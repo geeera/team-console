@@ -49,8 +49,7 @@
   line-height: var(--lh-tight);
 }
 
-:host(.tc-date-panel--sheet) .tc-date-panel__prev,
-:host(.tc-date-panel--sheet) .tc-date-panel__next {
+:host(.tc-date-panel--sheet) :is(.tc-date-panel__prev, .tc-date-panel__next) {
   width: var(--control-h-touch);
   height: var(--control-h-touch);
 }
@@ -165,10 +164,8 @@
 .tc-date-panel__day--hatched {
   background-image: repeating-linear-gradient(
     45deg,
-    var(--warning-soft) 0,
-    var(--warning-soft) var(--border-w-strong),
-    transparent var(--border-w-strong),
-    transparent var(--space-1)
+    var(--warning-soft) 0 var(--border-w-strong),
+    transparent var(--border-w-strong) var(--space-1)
   );
 }
 
@@ -188,8 +185,7 @@
   cursor: default;
 }
 
-.tc-date-panel__day--off:hover,
-.tc-date-panel__day--off:active {
+.tc-date-panel__day--off:is(:hover, :active) {
   background: none;
 }
 
