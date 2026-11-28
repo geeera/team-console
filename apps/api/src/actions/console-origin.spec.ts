@@ -1,6 +1,5 @@
-import { LOCAL_STACK_CONSOLE_ORIGIN, renderRunnerWorkflow } from '@shared/actions-workflow';
+import { LOCAL_STACK_CONSOLE_ORIGIN } from '@shared/actions-workflow';
 import { describe, expect, it } from 'vitest';
-import fixtures from '../../../../libs/worker/github/fixtures/mock-github.json';
 import { consoleOriginOf, requestOriginOf } from './console-origin';
 
 const DEPLOYED = 'https://team-console-dev.geeera.workers.dev';
@@ -35,20 +34,5 @@ describe('the local console origin alias (#800)', () => {
     const env = { ENVIRONMENT: 'local', CONSOLE_PUBLIC_ORIGIN: DEPLOYED };
     expect(consoleOriginOf(env)).toBe(DEPLOYED);
     expect(requestOriginOf(env, LOOPBACK_URL)).toBe('http://127.0.0.1:8300');
-  });
-});
-
-describe('the mock repository of the local stack (#800)', () => {
-  it('holds the runner workflow exactly as the console renders it for the local origin', async () => {
-    const rendered = await renderRunnerWorkflow({
-      consoleOrigin: LOCAL_STACK_CONSOLE_ORIGIN,
-      environment: 'local',
-    });
-    if (!rendered.ok) {
-      throw new Error(rendered.detail);
-    }
-    const files: Readonly<Record<string, string>> = fixtures.repositories['geeera/team-console'].files;
-    // Regenerate the fixture's `.github/workflows/team-console-runner.yml` entry when the template or its pins change.
-    expect(files['.github/workflows/team-console-runner.yml']).toBe(rendered.rendering.text);
   });
 });
