@@ -11,6 +11,7 @@ import type { Logger, WorkerHonoEnv } from '@worker/core';
 import { ActionsWorkflowStateRepo, JobsRepo, TeamStateRepo } from '@worker/db';
 import { GitHubError, InvalidRepoNameError, parseRepoName } from '@worker/github';
 import { actionsDriftOf, buildNeedsYou, type ProjectInboxResult } from '@worker/read-models';
+import { consoleOriginOf } from '../actions/console-origin';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { canManageProject, scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
@@ -157,7 +158,7 @@ async function actionsDriftsOf(
     return drifts;
   }
   const rendered = await renderRunnerWorkflow({
-    consoleOrigin: env.CONSOLE_PUBLIC_ORIGIN ?? '',
+    consoleOrigin: consoleOriginOf(env),
     environment: env.ENVIRONMENT,
   });
   if (!rendered.ok) {

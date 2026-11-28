@@ -49,6 +49,7 @@ import {
 } from '@worker/github';
 import type { ApiEnv } from '../env';
 import { setupWriteOf, type ApiGitHub } from '../github';
+import { consoleOriginOf } from './console-origin';
 import { repositoryUrlOf } from './github-links';
 import { workflowCommitMessageOf, workflowPrBodyOf, workflowPrTitleOf } from './workflow-pr-text';
 
@@ -162,7 +163,7 @@ export async function openWorkflowPr(
   if (!(await isSetupWriteAllowed(env))) {
     return { kind: 'write-disabled' };
   }
-  const consoleOrigin = env.CONSOLE_PUBLIC_ORIGIN ?? '';
+  const consoleOrigin = consoleOriginOf(env);
   const rendered = await renderRunnerWorkflow({ consoleOrigin, environment: env.ENVIRONMENT });
   if (!rendered.ok) {
     if (rendered.failure === 'template-invalid') {

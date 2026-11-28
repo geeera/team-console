@@ -31,6 +31,8 @@ const LOCAL_ONLY_VARS = [
   'PUSH_FAKE_ORIGIN',
   // #668: the test JWKS that stands in for GitHub's Actions OIDC keys.
   'ACTIONS_OIDC_JWKS',
+  // #800: the https origin a local stack stands in as its CONSOLE_PUBLIC_ORIGIN.
+  'LOCAL_CONSOLE_ORIGIN',
 ] as const;
 
 function readText(relativePath: string): string {

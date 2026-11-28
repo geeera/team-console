@@ -531,6 +531,23 @@ items:
       rotation: null
       gotchas: null
 
+  - name: LOCAL_CONSOLE_ORIGIN
+    optional: true
+    kind: variable
+    origin: generated
+    environments: [local]
+    locations: [{ place: local-only }]
+    neededBy:
+      [
+        'apps/api (проверка готовности GitHub Actions, #800: https-origin, которым локальный стенд подменяет CONSOLE_PUBLIC_ORIGIN)',
+      ]
+    purpose: Origin https без порта, который локальный стенд выдаёт за публичный адрес консоли; его называет сгенерированный workflow, и запрос с loopback считается пришедшим на него. Учитывается только при ENVIRONMENT=local.
+    guide:
+      obtain: null
+      scopes: null
+      rotation: null
+      gotchas: null
+
   # --- GitHub Actions secrets ------------------------------------------------------------------------------
   - name: CLOUDFLARE_API_TOKEN
     kind: secret

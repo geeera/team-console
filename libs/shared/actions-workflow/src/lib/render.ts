@@ -20,6 +20,8 @@ const PLACEHOLDER_PREFIX = '__TC_';
  * expression. (A JS `$` without the `m` flag matches the end of the input only, so a trailing newline fails too.)
  */
 export const CONSOLE_ORIGIN_PATTERN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+/** The origin a local stack stands in as its public one (#800); the mock repository's rendered workflow names it. */
+export const LOCAL_STACK_CONSOLE_ORIGIN = 'https://team-console-local.example.test';
 /** A DNS name is at most 253 characters; `https://` adds 8. */
 const CONSOLE_ORIGIN_MAX_LENGTH = 261;
 /** `runnerAudienceOf` over the closed environment enum, checked again on its output. */
