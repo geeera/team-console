@@ -113,15 +113,17 @@ test('a subscription project is refused with the reason, and a missing actions p
     await page.setViewportSize({ width: 1280, height: 1000 });
     const editor = await openDispatch(page, NO_PERMISSION_PROJECT);
     await editor.getByRole('radio', { name: ru('runners.dispatch.actions') }).check();
-    await editor.getByTestId('project-dispatch-save').click();
-    const alert = editor.getByRole('alert');
-    await expect(alert).toHaveText(ru('runners.err.accessSourceHosted'));
-    // The refusal leads to where the access source changes: the project's Settings › Team (#688).
-    await expect(editor.getByRole('link', { name: ru('runners.err.openTeam') })).toHaveAttribute(
-      'href',
-      `/settings/projects/${NO_PERMISSION_PROJECT}/team`,
-    );
-    await expectAccessible(page, 'Settings › Runners, dispatch refused for a subscription');
+    // The readiness check now answers for real: a subscription project is not ready (its access source), so the page
+    // holds Save (aria-disabled, which Playwright treats as disabled) once the line has loaded.
+    await expect(editor.getByTestId('project-dispatch-readiness')).toBeVisible();
+    await expect(editor.getByTestId('project-dispatch-save')).toHaveAttribute('aria-disabled', 'true');
+    await expectAccessible(page, 'Settings › Runners, a subscription project is not ready for Actions');
+    // The server still refuses the switch with its own reason, whatever the client shows.
+    const refused = await api.put(`/api/v1/projects/${NO_PERMISSION_PROJECT}/dispatch`, {
+      data: { dispatch: 'actions' },
+    });
+    expect(refused.status()).toBe(422);
+    expect(((await refused.json()) as { type: string }).type).toContain('access-source-hosted');
     const unchanged = await api.get(`/api/v1/projects/${NO_PERMISSION_PROJECT}/dispatch`);
     expect(((await unchanged.json()) as ProjectDispatchDto).dispatch).toBe('pull');
 
