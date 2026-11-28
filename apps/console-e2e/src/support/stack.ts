@@ -163,6 +163,15 @@ export async function apiClient(stack: Stack): Promise<APIRequestContext> {
   return stack.isLocal ? resendingIdleResets(api) : api;
 }
 
+/** The project's team configuration moves to an API key (ADR 0009 d.3: only such a project may go to Actions). */
+export async function useApiKey(api: APIRequestContext, slug: string): Promise<void> {
+  const response = await api.put(`/api/v1/projects/${slug}/team-config`, {
+    data: { config: { schema: 'team-config/v1', access: { source: 'api_key' } } },
+    headers: { 'If-Match': '"0"' },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 /** Which environment the target says it is (`local` for the local stack and the Docker image, `stage` for stage). */
 export async function environmentOf(request: APIRequestContext): Promise<Environment> {
   const response = await request.get('/api/v1/healthz');

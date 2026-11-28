@@ -10,15 +10,15 @@ import {
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { meetsMinTap } from './support/tap-target';
-import { seed } from './support/stack';
+import { apiClient, seed, useApiKey } from './support/stack';
 
 /**
- * The customer's GitHub Actions setup page (#759 PR 5) end to end. The local stack is served on localhost, not on
- * the `CONSOLE_PUBLIC_ORIGIN` its rendered workflow names, so its real readiness answer is 503
- * `console-origin-misconfigured`; that answer is checked first. Every other state is the route's own answer replayed
- * through `page.route()` (a ready mock repository is #800): the steps and sub-checks, the GitHub links (github.com
- * only), every answer of `POST …/workflow-pr`, the switch and its `actions-not-ready` refusal, a member's 403, and
- * the Runners readiness line.
+ * The customer's GitHub Actions setup page (#759 PR 5) end to end. The local stack names `LOCAL_CONSOLE_ORIGIN` as its
+ * public origin and its mock repository holds the rendered workflow, the Environment, its branch rule and the secret
+ * (#800), so its real readiness answer is "ready" and the first test runs the page and the switch unreplayed. Every
+ * other state is the route's own answer replayed through `page.route()`: the steps and sub-checks, the GitHub links
+ * (github.com only), every answer of `POST …/workflow-pr`, the switch and its `actions-not-ready` refusal, a member's
+ * 403, and the Runners readiness line.
  */
 
 const SLUG = 'team-console';
@@ -102,24 +102,27 @@ test.beforeEach(async ({ stack }) => {
   await seed(stack, [REPO]);
 });
 
-test('the local stack says the console cannot check here; the setup row reads «Не включено» without a check', async ({
+test('the local stack is ready for real: the check passes against the mock repository, and «Включить» switches on', async ({
   page,
+  stack,
 }) => {
-  const checks: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/actions-setup')) {
-      checks.push(request.url());
-    }
-  });
+  const api = await apiClient(stack);
+  try {
+    await useApiKey(api, SLUG);
+  } finally {
+    await api.dispose();
+  }
   await page.goto(`/settings/projects/${SLUG}`);
   const row = page.getByTestId('project-actions-entry');
   await expect(row.getByTestId('project-actions-chip')).toHaveText(ru('actions.row.chip.off'));
-  expect(checks).toEqual([]);
   await row.getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
-  await expect(page.getByTestId('actions-error')).toContainText(ru('actions.err.misconfigured'));
-  await expect(page.getByTestId('actions-retry')).toHaveCount(0);
-  await expectAccessible(page, 'GitHub Actions setup, console misconfigured');
+  await expect(page.getByTestId('actions-summary')).toContainText(ru('actions.sum.ready'));
+  await expect(page.getByTestId('actions-error')).toHaveCount(0);
+  await expectAccessible(page, 'GitHub Actions setup, ready against the mock repository');
+  await page.getByTestId('switch-on').click();
+  await expect(page.getByRole('heading', { level: 2, name: ru('actions.sum.on') })).toBeFocused();
+  await expect(page.getByTestId('switch-done')).toHaveText(ru('actions.switch.done'));
 });
 
 test('partial: each step names its fix and links only to github.com; the Copy path and a held switch', async ({

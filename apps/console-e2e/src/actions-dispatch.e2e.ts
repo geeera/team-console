@@ -3,7 +3,7 @@ import type { JobDto, ProjectDispatchDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { claimStatus, enrolRunner } from './support/runner';
-import { apiClient, seed } from './support/stack';
+import { apiClient, seed, useApiKey } from './support/stack';
 import { localD1, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
@@ -14,23 +14,13 @@ import { localD1, switchToConsoleTracker } from './support/tracker-seed';
  * placement is kept on an Actions project and picks the runner of its local-only jobs (#728). The phone layout is
  * checked for overflow.
  *
- * #759 PR 3: the switch to `actions` now runs the readiness check, and the local stack is never ready (it is served on
- * localhost, not on the `CONSOLE_PUBLIC_ORIGIN` its rendered workflow names), so the switch is refused here and an
- * Actions project is seeded in D1 as a ready switch would leave it. The server-side switch is covered by
- * `apps/api/src/actions/dispatch.spec.ts` and `apps/api/src/routes/actions-readiness.spec.ts`.
+ * #759 PR 3 / #800: the switch to `actions` runs the readiness check; the local stack answers it ready (its
+ * `LOCAL_CONSOLE_ORIGIN` and the mock repository's rendered workflow, Environment, branch rule and secret), so the
+ * first test switches through the real check. The other tests seed the state a ready switch leaves.
  */
 
 const ACTIONS_PROJECT = 'team-console';
 const NO_PERMISSION_PROJECT = 'private-product';
-
-/** The project's team configuration moves to an API key (ADR 0009 d.3: only such a project may go to Actions). */
-async function useApiKey(api: APIRequestContext, slug: string): Promise<void> {
-  const response = await api.put(`/api/v1/projects/${slug}/team-config`, {
-    data: { config: { schema: 'team-config/v1', access: { source: 'api_key' } } },
-    headers: { 'If-Match': '"0"' },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
 
 /** The project as a switch made while its repository was ready leaves it; the mock names `dev` its default branch. */
 async function seedOnActions(workerIndex: number, slug: string): Promise<void> {
@@ -67,10 +57,10 @@ test.beforeEach(async ({ stack }, testInfo) => {
   await switchToConsoleTracker(testInfo.workerIndex, NO_PERMISSION_PROJECT, 'PP');
 });
 
-test('the local stack refuses the switch as not ready; an Actions project shows its branch, and Run now is dispatched', async ({
+test('the switch passes the readiness check; an Actions project shows its branch, and Run now is dispatched', async ({
   page,
   stack,
-}, testInfo) => {
+}) => {
   const api = await apiClient(stack);
   try {
     await useApiKey(api, ACTIONS_PROJECT);
@@ -86,14 +76,10 @@ test('the local stack refuses the switch as not ready; an Actions project shows 
     );
     await expectAccessible(page, 'Settings › Runners, dispatch on pull');
 
-    // The readiness check runs inside the switch (#759): on this stack it never passes, so nothing changes.
+    // The readiness check runs inside the switch (#759): the mock repository is ready (#800), so the switch is kept.
     await actions.check();
     await editor.getByTestId('project-dispatch-save').click();
-    await expect(editor.getByTestId('project-dispatch-error')).toBeVisible();
-    const refused = await api.get(`/api/v1/projects/${ACTIONS_PROJECT}/dispatch`);
-    expect(((await refused.json()) as ProjectDispatchDto).dispatch).toBe('pull');
-
-    await seedOnActions(testInfo.workerIndex, ACTIONS_PROJECT);
+    await expect(editor.getByTestId('project-dispatch-error')).toBeHidden();
     const onActions = await openDispatch(page, ACTIONS_PROJECT);
     await expect(onActions.getByRole('radio', { name: ru('runners.dispatch.actions') })).toBeChecked();
     await expect(onActions.getByTestId('project-dispatch-branch')).toHaveText(
