@@ -54,6 +54,7 @@ import {
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { runnerReleaseOf } from '../routes/runner';
+import { consoleOriginOf } from './console-origin';
 import { repositoryUrlOf } from './github-links';
 import { isSetupWriteAllowed } from './workflow-pr';
 import { recordWorkflowJudgement } from './workflow-state';
@@ -461,7 +462,7 @@ export async function checkActionsReadiness(
   row: ProjectRow,
   target: ActionsReadinessTarget,
 ): Promise<ReadinessOutcome> {
-  const consoleOrigin = deps.env.CONSOLE_PUBLIC_ORIGIN ?? '';
+  const consoleOrigin = consoleOriginOf(deps.env);
   const rendered = await renderRunnerWorkflow({ consoleOrigin, environment: deps.env.ENVIRONMENT });
   if (!rendered.ok) {
     if (rendered.failure === 'template-invalid') {

@@ -85,6 +85,13 @@ export interface ApiEnv extends WorkerBaseEnv {
    */
   readonly CONSOLE_PUBLIC_ORIGIN?: string;
   /**
+   * An `https` origin (no port) a local stack stands in as its public origin (#800): the rendered runner workflow
+   * names it and a loopback request counts as arriving on it, so the Actions readiness check can pass on localhost.
+   * Honoured only with ENVIRONMENT=local, passed only as `--var` (tools/workspace-checks keeps it out of every
+   * `env.*` block); everywhere else `CONSOLE_PUBLIC_ORIGIN` is the only origin.
+   */
+  readonly LOCAL_CONSOLE_ORIGIN?: string;
+  /**
    * A JSON Web Key Set that stands in for GitHub's Actions OIDC keys (#668), so specs and the local integration run
    * sign their own tokens. Honoured only with ENVIRONMENT=local, passed only as `--var` (tools/workspace-checks keeps
    * it out of every `env.*` block); everywhere else the keys are GitHub's.

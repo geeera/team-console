@@ -13,6 +13,7 @@ import {
   statSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { LOCAL_STACK_CONSOLE_ORIGIN } from '@shared/actions-workflow';
 import { startCloseRelay, type CloseRelay } from './close-relay';
 import { STACK_PARENT_PID } from './orphan-watch.mts';
 import { signal } from './process-signal';
@@ -548,6 +549,9 @@ export class LocalStack {
           // #634 PR 7: a digest for that release's image, so the wizard's Linux choice gets the API's command.
           RUNNER_RELEASE_IMAGE_DIGEST: E2E_RUNNER_IMAGE_DIGEST,
           RUNNER_MINIMUM_VERSION: '0.2.0',
+          // #800: an https origin the rendered runner workflow names and a loopback request counts as arriving on, so
+          // the Actions readiness check passes on localhost; the api honours it on ENVIRONMENT=local only.
+          LOCAL_CONSOLE_ORIGIN: LOCAL_STACK_CONSOLE_ORIGIN,
         },
       },
       join(this.dir, 'api.log'),

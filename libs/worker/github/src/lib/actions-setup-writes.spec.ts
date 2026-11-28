@@ -11,7 +11,7 @@ import { judgePullProvenance, readActionsSetupPull, RUNNER_WORKFLOW_PATH } from 
 import { GitHubAppAuth } from './app-auth';
 import { GitHubClient } from './client';
 import { GitHubError } from './errors';
-import { createMockGitHub, MOCK_FIXTURES, type MockGitHub } from './mock';
+import { createMockGitHub, MOCK_FIXTURES, type MockFixtures, type MockGitHub } from './mock';
 import { parseRepoName } from './repo-name';
 import type { ScopedInstallationToken, ScopedMintAudit } from './scoped-mint';
 import type { FetchLike } from './transport';
@@ -43,8 +43,23 @@ interface World {
   readonly token: ScopedInstallationToken<'workflow-pr'>;
 }
 
+/** The fixture world as a repository without the runner workflow is (#800: the fixture itself now holds a rendered one). */
+function fixturesWithoutWorkflow(): MockFixtures {
+  const repository = MOCK_FIXTURES.repositories['geeera/team-console'];
+  if (repository === undefined) {
+    throw new Error('the fixture has no geeera/team-console');
+  }
+  const files = Object.fromEntries(
+    Object.entries(repository.files ?? {}).filter(([path]) => path !== RUNNER_WORKFLOW_PATH),
+  );
+  return {
+    ...MOCK_FIXTURES,
+    repositories: { ...MOCK_FIXTURES.repositories, 'geeera/team-console': { ...repository, files } },
+  };
+}
+
 async function world(): Promise<World> {
-  const mock = await createMockGitHub();
+  const mock = await createMockGitHub(fixturesWithoutWorkflow());
   const calls: Recorded[] = [];
   const fetch: FetchLike = async (input, init) => {
     calls.push({

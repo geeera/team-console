@@ -1,3 +1,4 @@
+import { LOCAL_STACK_CONSOLE_ORIGIN, renderRunnerWorkflow } from '@shared/actions-workflow';
 import { GitHubAppAuth, INSTALLATION_PERMISSIONS } from './app-auth';
 import { GitHubClient } from './client';
 import { GitHubError } from './errors';
@@ -438,5 +439,20 @@ describe('MOCK_OWNER_ACCOUNT', () => {
     for (const owner of owners) {
       expect(isRepoOwnedBy(MOCK_OWNER_ACCOUNT, owner)).toBe(true);
     }
+  });
+});
+
+describe('the mock repository of the local stack (#800)', () => {
+  it('holds the runner workflow exactly as the console renders it for the local origin', async () => {
+    const rendered = await renderRunnerWorkflow({
+      consoleOrigin: LOCAL_STACK_CONSOLE_ORIGIN,
+      environment: 'local',
+    });
+    if (!rendered.ok) {
+      throw new Error(rendered.detail);
+    }
+    const files: Readonly<Record<string, string>> = fixtures.repositories['geeera/team-console'].files;
+    // Regenerate the fixture's `.github/workflows/team-console-runner.yml` entry when the template or its pins change.
+    expect(files['.github/workflows/team-console-runner.yml']).toBe(rendered.rendering.text);
   });
 });

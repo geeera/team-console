@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { blockingItemsOf, checkProjectDispatchInput, type ProjectDispatchDto } from '@shared/contracts';
 import { problem, type ProblemExtensionValue, type WorkerHonoEnv } from '@worker/core';
 import { ProjectDispatchRepo } from '@worker/db';
+import { requestOriginOf } from '../actions/console-origin';
 import { checkActionsReadiness, readinessTargetOf } from '../actions/readiness';
 import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
@@ -82,7 +83,7 @@ export function createProjectDispatchRoutes(github: ApiGitHub): Hono<WorkerHonoE
             return limited;
           }
           const readiness = await checkActionsReadiness(
-            { env: c.env, github, logger: c.get('logger'), requestOrigin: new URL(c.req.url).origin },
+            { env: c.env, github, logger: c.get('logger'), requestOrigin: requestOriginOf(c.env, c.req.url) },
             row,
             target,
           );
