@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { TEAM_CONFIG_PRESET_ROLES } from '@shared/contracts';
+import { TASK_ROLES, TEAM_CONFIG_PRESET_ROLES } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
 import { ROLE_MODELS, jobRoleOf, type JobRole } from './roles';
 
@@ -13,6 +13,13 @@ const REFERENCE = resolve(
   import.meta.dirname,
   '../../../../.claude/product-team/reference/schedule-and-models.md',
 );
+
+/** The reference lists a developer under its agent's name; the job role is the short one (`TASK_ROLES`). */
+const REFERENCE_NAMES: Readonly<Partial<Record<JobRole, string>>> = {
+  dev: 'fullstack-dev',
+  'dev-light': 'fullstack-dev-light',
+  'dev-heavy': 'fullstack-dev-heavy',
+};
 
 /** `| Opus 5.5 | \`claude-opus-5-5\` | orchestrator (\`slot-*\`, …), \`pm\`, … |` → role → model id. */
 function referenceModels(): Map<string, string> {
@@ -39,7 +46,12 @@ describe('roles.ts model table', () => {
   const reference = referenceModels();
 
   it.each(Object.entries(ROLE_MODELS))('%s runs on the model the reference pins (%s)', (role, model) => {
-    expect(reference.get(role)).toBe(model);
+    expect(reference.get(REFERENCE_NAMES[role as JobRole] ?? role)).toBe(model);
+  });
+
+  it.each(TASK_ROLES)('has a model for the task role %s (ADR 0010 decision 4)', (role) => {
+    expect(jobRoleOf(role)).toBe(role);
+    expect(ROLE_MODELS[role]).toBe(TEAM_CONFIG_PRESET_ROLES.recommended[role].model);
   });
 
   it.each(Object.entries(ROLE_MODELS))(

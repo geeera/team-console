@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { CREDENTIAL_FILES, EnrolUsageError, checkEnrolOptions, enrol, type EnrolOptions } from '../cli/enrol';
 import { parseRunnerConfig, type EnrolBackend } from '../config/config';
 import { LaunchRefusal } from '../jobs/refusal';
-import { ACCOUNT_ID, RUNNER_ID, fakeConsole, json, sentinels } from '../testing/fake-console';
+import { ACCOUNT_ID, JOB_ID, RUNNER_ID, fakeConsole, json, sentinels } from '../testing/fake-console';
 import { runnerConfigFor } from '../testing/job-fixture';
 import { buildJobEnv } from './env-builder';
 import {
@@ -323,6 +323,7 @@ describe('the api-key credential from TC_INFERENCE_API_KEY', () => {
     ] as const) {
       expect(() =>
         buildJobEnv({
+          jobId: JOB_ID,
           jobToken: sentinels.jobToken,
           projectSlug: 'team-console',
           consoleUrl: 'https://console.example',

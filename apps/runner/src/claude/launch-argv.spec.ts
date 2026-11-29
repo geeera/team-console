@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claudeLaunchArgv, EMPTY_MCP_CONFIG } from './launch-argv';
+import { claudeLaunchArgv, EMPTY_MCP_CONFIG, SUBAGENT_TOOLS } from './launch-argv';
 
 const argv = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json' });
 
@@ -38,6 +38,39 @@ describe('claudeLaunchArgv (#639)', () => {
     ]);
     expect(limited.filter((arg) => arg === '--model')).toHaveLength(1);
   });
+
+  it('leaves the tool set alone unless tools are disallowed', () => {
+    expect(argv).not.toContain('--disallowedTools');
+    expect(
+      claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', disallowedTools: [] }),
+    ).toEqual(argv);
+  });
+
+  it('passes each disallowed tool as its own argv element, closed by the next flag (ADR 0010 decision 4)', () => {
+    const headless = claudeLaunchArgv({
+      prompt: 'P',
+      model: 'm',
+      settingsPath: '/s.json',
+      maxTurns: 40,
+      disallowedTools: SUBAGENT_TOOLS,
+    });
+    const at = headless.indexOf('--disallowedTools');
+    expect(headless.slice(at, at + 4)).toEqual(['--disallowedTools', 'Agent', 'Task', '--settings']);
+    expect(headless.filter((arg) => arg === '--disallowedTools')).toHaveLength(1);
+    // Nothing else moved: without the flag and its values the argv is the one every other kind gets.
+    expect(headless.filter((_arg, index) => index < at || index > at + 2)).toEqual(
+      claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', maxTurns: 40 }),
+    );
+  });
+
+  it.each(['--dangerously-skip-permissions', 'Agent --settings /x', 'Bash(git *)', 'Agent,Bash', '', '-p'])(
+    'refuses %j as a disallowed tool: a bare tool name only',
+    (tool) => {
+      expect(() =>
+        claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', disallowedTools: [tool] }),
+      ).toThrow(RangeError);
+    },
+  );
 
   it.each([0, -1, 1.5, Number.NaN])('refuses a turn limit of %d', (maxTurns) => {
     expect(() => claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json', maxTurns })).toThrow(
@@ -103,5 +136,65 @@ describe.skipIf(!hasClaude)('a project .mcp.json server with the real CLI (#639)
     });
     run([...flags, '--max-turns', '1']);
     expect(existsSync(marker())).toBe(false);
+  }, 150_000);
+});
+
+// What the pinned CLI does with the flag (ADR 0010 decision 4), against the real CLI where it is installed. A fresh
+// HOME has no login, so the session ends at its first request; the `init` event before it lists the session's tools.
+describe.skipIf(!hasClaude)('the subagent tool with the real CLI (#1039)', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'tcr-tools-'));
+    await writeFile(join(dir, 'managed.json'), '{"disableAllHooks":true}');
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const toolsOf = (disallowedTools: readonly string[]): string[] => {
+    const flags = claudeLaunchArgv({
+      prompt: 'reply ok',
+      model: 'haiku',
+      settingsPath: join(dir, 'managed.json'),
+      maxTurns: 1,
+      disallowedTools,
+    });
+    const run = spawnSync('claude', flags, {
+      cwd: dir,
+      env: {
+        PATH: process.env['PATH'] ?? '/usr/bin:/bin',
+        HOME: join(dir, 'home'),
+        DISABLE_AUTOUPDATER: '1',
+        DISABLE_TELEMETRY: '1',
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      },
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    for (const line of run.stdout.split('\n')) {
+      let event: unknown;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (typeof event === 'object' && event !== null && 'tools' in event && Array.isArray(event.tools)) {
+        return event.tools.filter((tool): tool is string => typeof tool === 'string');
+      }
+    }
+    throw new Error('the CLI printed no init event');
+  };
+
+  // One `it`: the negative half only means something once the same CLI was seen to offer the tool without the flag.
+  it('offers the subagent tool without the flag and not with it, and keeps every other tool', () => {
+    const offered = toolsOf([]);
+    const subagent = offered.filter((tool) => SUBAGENT_TOOLS.includes(tool));
+    expect(subagent).not.toEqual([]);
+
+    const headless = toolsOf(SUBAGENT_TOOLS);
+    expect(headless.filter((tool) => SUBAGENT_TOOLS.includes(tool))).toEqual([]);
+    expect(headless).toEqual(offered.filter((tool) => !SUBAGENT_TOOLS.includes(tool)));
   }, 150_000);
 });

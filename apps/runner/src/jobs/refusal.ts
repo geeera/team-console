@@ -14,6 +14,7 @@ export type LaunchRefusalReason =
   | 'project-settings-refused'
   | 'plugin-missing'
   | 'role-unknown'
+  | 'kind-unknown'
   | 'team-config-invalid'
   | 'credential-source-mismatch';
 

@@ -1,11 +1,19 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { isResolvedTeamConfig, type JobDto, type ResolvedTeamConfigDto } from '@shared/contracts';
+import {
+  isResolvedTeamConfig,
+  type JobDto,
+  type JobEventInput,
+  type ResolvedTeamConfigDto,
+} from '@shared/contracts';
+import type { LaunchSpec } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
+import { RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
-import { jobFixture, sentinels } from '../testing/fake-console';
+import { RUNNER_ID, fakeConsole, jobFixture, json, problem, sentinels } from '../testing/fake-console';
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
 import { runJob, type JobRunDeps } from './run-job';
 
@@ -325,5 +333,312 @@ describe('runJob with the claim’s team configuration (#685)', () => {
         reviewer_context: 'not-applied',
       });
     }, 30_000);
+  });
+});
+
+/**
+ * A console run's jobs (ADR 0010 decisions 4 and 6; #1039): the claims of a step and of a child are replayed through
+ * the runner's own client against the fake console, then run on the `none` backend with the fake CLI. The backend
+ * records what it was asked to launch, so the argv and the env are the ones the process got.
+ */
+
+interface ClaimReplay {
+  readonly response: { readonly body: Readonly<Record<string, unknown>> & { readonly job: JobDto } };
+}
+
+const replayOf = (name: 'orchestrate' | 'task'): ClaimReplay =>
+  JSON.parse(
+    readFileSync(resolve(import.meta.dirname, `../../fixtures/claim.${name}.json`), 'utf8'),
+  ) as ClaimReplay;
+
+class RecordingBackend extends NoneBackend {
+  readonly launches: LaunchSpec[] = [];
+
+  override async launch(...args: Parameters<NoneBackend['launch']>): ReturnType<NoneBackend['launch']> {
+    this.launches.push(args[1]);
+    return super.launch(...args);
+  }
+}
+
+describe('runJob for a console run’s step and child (#1039)', () => {
+  let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
+  let logs: string[];
+
+  beforeEach(async () => {
+    fixture = await makeRunnerHome();
+    logs = [];
+  });
+
+  afterEach(async () => {
+    await fixture.done();
+  });
+
+  interface Replayed {
+    readonly report: Awaited<ReturnType<typeof runJob>>;
+    readonly backend: RecordingBackend;
+    readonly jobId: string;
+    /** The one finish the console got. */
+    readonly finish: { result: string; summary: string; metrics: Record<string, unknown> };
+    readonly events: readonly JobEventInput[];
+    readonly heartbeats: number;
+  }
+
+  /**
+   * Claims the fixture's job from the fake console and runs it. `heartbeat` answers each beat once the CLI runs (or
+   * throws, as a network failure does); `shutdownAfterMs` ends a job that would otherwise hang.
+   */
+  async function replay(
+    name: 'orchestrate' | 'task',
+    options: {
+      readonly job?: Readonly<Record<string, unknown>>;
+      readonly teamConfig?: unknown;
+      readonly config?: Partial<RunnerConfig>;
+      readonly heartbeat?: () => Response;
+      readonly heartbeatMs?: number;
+      readonly shutdownAfterMs?: number;
+    } = {},
+  ): Promise<Replayed> {
+    const { body } = replayOf(name).response;
+    const backend = new RecordingBackend(fixture.home);
+    const leaseHeld = (): Response => json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() });
+    const fake = fakeConsole((request) => {
+      if (request.url.endsWith('/jobs/claim')) {
+        return json(200, {
+          ...body,
+          job: { ...body.job, ...options.job },
+          // The fixture's token is a placeholder; a claim carries a token of the real shape.
+          jobToken: sentinels.jobToken,
+          ...(options.teamConfig === undefined ? {} : { teamConfig: options.teamConfig }),
+        });
+      }
+      if (request.url.endsWith('/events')) {
+        return json(201, { lastSeq: 1, capped: false });
+      }
+      if (request.url.endsWith('/heartbeat')) {
+        // Before the launch a refusal ends the job with nothing to kill; these specs are about a running process.
+        return backend.launches.length === 0 ? leaseHeld() : (options.heartbeat?.() ?? leaseHeld());
+      }
+      return json(200, {});
+    });
+    const client = new RunnerClient({
+      apiUrl: 'https://console.example',
+      runnerId: RUNNER_ID,
+      audience: 'team-console:dev',
+      privateKey: generateKeyPairSync('ed25519').privateKey,
+      fetch: fake.fetch,
+    });
+    const claimed = await client.claim({ checks: ['smoke'] });
+    if (claimed.kind !== 'job') {
+      throw new Error(`the claim answered ${claimed.kind}`);
+    }
+    const shutdown = new AbortController();
+    const timer =
+      options.shutdownAfterMs === undefined
+        ? null
+        : setTimeout(() => shutdown.abort(), options.shutdownAfterMs);
+    const report = await runJob(
+      claimed.job,
+      claimed.jobToken,
+      {
+        home: fixture.home,
+        config: runnerConfigFor(fixture.repo, options.config),
+        client,
+        backend,
+        registry: new JobRegistry(),
+        sourceEnv: { PATH: process.env['PATH'], ANTHROPIC_API_KEY: sentinels.anthropicKey },
+        log: (line) => logs.push(line),
+        now: () => new Date(),
+        shutdown: shutdown.signal,
+        limitStreak: 0,
+        flushMs: 20,
+        ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+      },
+      claimed.teamConfig,
+    );
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    const bodiesOf = (suffix: string): unknown[] =>
+      fake.requests
+        .filter((request) => request.url.endsWith(suffix))
+        .map((request) => JSON.parse(request.body ?? 'null') as unknown);
+    const finishes = bodiesOf(`/jobs/${claimed.job.id}/finish`) as Replayed['finish'][];
+    expect(finishes).toHaveLength(1);
+    const finish = finishes[0];
+    if (finish === undefined) {
+      throw new Error('no finish reached the console');
+    }
+    return {
+      report,
+      backend,
+      jobId: claimed.job.id,
+      finish,
+      events: (bodiesOf(`/jobs/${claimed.job.id}/events`) as { events: JobEventInput[] }[]).flatMap(
+        (batch) => batch.events,
+      ),
+      heartbeats: fake.requests.filter((request) => request.url.endsWith('/heartbeat')).length,
+    };
+  }
+
+  /** The values after `--disallowedTools`, up to the next flag; `null` when the flag is absent. */
+  function disallowedOf(argv: readonly string[]): string[] | null {
+    const at = argv.indexOf('--disallowedTools');
+    if (at === -1) {
+      return null;
+    }
+    const rest = argv.slice(at + 1);
+    const end = rest.findIndex((arg) => arg.startsWith('--'));
+    return rest.slice(0, end === -1 ? rest.length : end);
+  }
+
+  const promptLinesOf = (argv: readonly string[]): string[] =>
+    (argv[argv.indexOf('-p') + 1] ?? '').split('\n');
+
+  it('launches the step of claim.orchestrate.json without the subagent tool and with its own job id', async () => {
+    const { report, backend, jobId, finish, events } = await replay('orchestrate');
+
+    expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+    expect(finish).toMatchObject({ result: 'finished', summary: 'Done: nothing to do' });
+    expect(backend.launches).toHaveLength(1);
+    const launch = backend.launches[0];
+    expect(disallowedOf(launch?.argv ?? [])).toEqual(['Agent', 'Task']);
+    expect(launch?.env['TC_JOB_ID']).toBe(jobId);
+    expect(launch?.env['TC_JOB_TOKEN']).toBe(sentinels.jobToken);
+    expect(promptLinesOf(launch?.argv ?? []).slice(2)).toEqual([
+      'Run the product-team skill `orchestrate` as the orchestrator role for project team-console.',
+      'No items were named.',
+    ]);
+    // The process itself saw the variable: the fake CLI lists its env's names.
+    const envLine = events.find((event) => String(event.payload['line']).startsWith('env: '));
+    expect(String(envLine?.payload['line']).split(/[ ,]/)).toContain('TC_JOB_ID');
+    expect(events[0]).toMatchObject({ kind: 'started', payload: { kind: 'orchestrate' } });
+  }, 30_000);
+
+  it('launches the child of claim.task.json as its developer role, on the role’s model, without the subagent tool', async () => {
+    const { report, backend, jobId } = await replay('task');
+
+    expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+    const launch = backend.launches[0];
+    const argv = launch?.argv ?? [];
+    expect(disallowedOf(argv)).toEqual(['Agent', 'Task']);
+    expect(argv[argv.indexOf('--model') + 1]).toBe('claude-opus-5-5');
+    expect(launch?.env['TC_JOB_ID']).toBe(jobId);
+    expect(promptLinesOf(argv).slice(2)).toEqual([
+      'Run the product-team skill `task` as the dev role for project team-console.',
+      'Items: #1.',
+    ]);
+  }, 30_000);
+
+  it('takes a child’s model and turn limit from the claim’s team configuration', async () => {
+    await mkdir(join(fixture.home, 'credentials'), { mode: 0o700 });
+    await writeFile(join(fixture.home, 'credentials', 'anthropic.key'), sentinels.anthropicKey, {
+      mode: 0o600,
+    });
+    const view = claim.response.body.teamConfig;
+    const { backend } = await replay('task', {
+      job: { role: 'dev-light' },
+      teamConfig: view,
+      config: { credential: { kind: 'api-key', file: 'credentials/anthropic.key' } },
+    });
+
+    const argv = backend.launches[0]?.argv ?? [];
+    expect(argv[argv.indexOf('--model') + 1]).toBe(view.roles['dev-light'].model);
+    expect(argv[argv.indexOf('--max-turns') + 1]).toBe(String(view.roles['dev-light'].max_turns));
+    expect(disallowedOf(argv)).toEqual(['Agent', 'Task']);
+  }, 30_000);
+
+  it.each<[string, string, string[] | null]>([
+    ['review', 'reviewer', ['Agent', 'Task']],
+    ['slot-dev', 'orchestrator', null],
+    ['slot-qa', 'orchestrator', null],
+    ['burn', 'orchestrator', null],
+  ])(
+    'a %s job (%s) launches with --disallowedTools %j',
+    async (kind, role, expected) => {
+      const { backend } = await replay('orchestrate', { job: { kind, role } });
+      expect(disallowedOf(backend.launches[0]?.argv ?? [])).toEqual(expected);
+    },
+    30_000,
+  );
+
+  it('fails a claim of a kind this release has no skill for with kind-unknown, without a launch', async () => {
+    const marker = join(fixture.root, 'cli-started');
+    const cli = join(fixture.root, 'cli.sh');
+    await writeFile(cli, `#!/bin/sh\ntouch ${marker}\n`);
+    await chmod(cli, 0o755);
+    const { report, backend, finish, events } = await replay('orchestrate', {
+      job: { kind: 'deploy' },
+      config: { toolchain: { path: '/usr/bin:/bin', claude: cli } },
+    });
+
+    expect(report).toEqual({ result: 'failed', reason: 'kind-unknown', limit: null });
+    expect(finish).toMatchObject({ result: 'failed', metrics: { reason: 'kind-unknown' } });
+    expect(finish.summary).toBe(
+      'Launch refused: this runner release has no skill for the job kind deploy; update the runner',
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        kind: 'notice',
+        payload: expect.objectContaining({ refused: 'kind-unknown' }),
+      }),
+    );
+    expect(backend.launches).toEqual([]);
+    await expect(readdir(fixture.root)).resolves.not.toContain('cli-started');
+  }, 30_000);
+
+  describe('a refused heartbeat is the cancel path', () => {
+    it.each([
+      [401, 'runner-revoked'],
+      [403, 'forbidden'],
+      [404, 'job-not-found'],
+      [409, 'job-finished'],
+    ])(
+      'the console answering %i %s stops the running process',
+      async (status, slug) => {
+        const started = Date.now();
+        const { report, backend, finish } = await replay('task', {
+          job: { items: [SCENARIO.hang] },
+          heartbeat: () => problem(status, slug),
+          heartbeatMs: 200,
+        });
+
+        expect(backend.launches).toHaveLength(1);
+        expect(report).toEqual({ result: 'failed', reason: 'lease-lost', limit: null });
+        // Killed by the runner, not ended by itself: the scenario never exits on its own.
+        expect(finish.metrics).toMatchObject({ reason: 'lease-lost', signal: 'SIGTERM' });
+        expect(Date.now() - started).toBeLessThan(15_000);
+      },
+      30_000,
+    );
+
+    it.each<[string, () => Response]>([
+      ['a 500', () => problem(500, 'internal')],
+      ['a 503 that is not JSON', () => new Response('<html>bad gateway</html>', { status: 503 })],
+      ['a 429', () => problem(429, 'rate-limited')],
+      [
+        'a network failure',
+        () => {
+          throw new TypeError('fetch failed');
+        },
+      ],
+    ])(
+      '%s on the heartbeat leaves the job running',
+      async (_label, heartbeat) => {
+        const { report, heartbeats, finish } = await replay('task', {
+          job: { items: [SCENARIO.hang] },
+          heartbeat,
+          heartbeatMs: 150,
+          shutdownAfterMs: 2_500,
+        });
+
+        // Several beats failed and the job was still there for the shutdown to end.
+        expect(heartbeats).toBeGreaterThanOrEqual(3);
+        expect(report).toEqual({ result: 'failed', reason: 'runner-shutdown', limit: null });
+        expect(finish.metrics).toMatchObject({ reason: 'runner-shutdown' });
+        expect(logs.join('\n')).not.toContain('stopping: lease-lost');
+      },
+      30_000,
+    );
   });
 });

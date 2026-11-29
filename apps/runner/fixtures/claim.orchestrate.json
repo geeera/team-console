@@ -1,0 +1,48 @@
+{
+  "route": "POST /api/v1/runner/jobs/claim",
+  "as": {
+    "kind": "runner",
+    "role": "runner",
+    "items": []
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/runner/jobs/claim",
+    "body": {
+      "checks": ["smoke"]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "job": {
+        "id": "01JC0000000000000000000ST1",
+        "projectSlug": "team-console",
+        "kind": "orchestrate",
+        "role": "orchestrator",
+        "state": "claimed",
+        "items": [],
+        "priority": 1,
+        "requestedBy": "system:orchestration",
+        "needsLocal": false,
+        "dispatch": "pull",
+        "runnerId": "01JC00000000000000000000R1",
+        "attempt": 1,
+        "maxMinutes": 90,
+        "createdAt": "2026-11-29T10:00:00.000Z",
+        "claimedAt": "2026-11-29T10:00:01.000Z",
+        "leaseUntil": "2026-11-29T10:05:01.000Z",
+        "startedAt": null,
+        "finishedAt": null,
+        "result": null
+      },
+      "jobToken": "tcj_job-token",
+      "leaseSeconds": 300,
+      "scope": {
+        "projectScope": "selected",
+        "allowedProjects": ["team-console"],
+        "projects": ["team-console"]
+      }
+    }
+  }
+}

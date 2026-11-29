@@ -5,7 +5,6 @@ import {
   isValidSlug,
   type RunnerIsolation,
   type FinishJobInput,
-  type JobDto,
   type JobEventInput,
   type JobEventsResponse,
   type HeartbeatResponse,
@@ -15,12 +14,12 @@ import type { IsolationBackend, RunningJob, Sandbox } from '../backends/backend'
 import { detectOutcome, type LimitReason } from '../budget/detect';
 import type { RunnerPause } from '../budget/state';
 import { launchPlanOf, teamConfigNoticeOf } from '../claude/job-team-config';
-import { claudeLaunchArgv } from '../claude/launch-argv';
+import { SUBAGENT_TOOLS, claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
-import { promptOf } from '../claude/prompts';
+import { kindLaunchOf, promptOf } from '../claude/prompts';
 import { EVENT_TEXT_MAX, parseStreamLine, type StreamResult } from '../claude/stream-json';
-import { RunnerApiError } from '../client/runner-client';
+import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
@@ -36,7 +35,8 @@ import { LaunchRefusal } from './refusal';
  * One claimed job from `started` to `finish` (ADR 0006 "Run", ADR 0008 decisions 3–9; architect note on #468, PR 2):
  * the sandbox, mirror, clone, plugin and settings are prepared, the launch is refused on any env, credential or git
  * finding, the CLI runs with exactly the built env while a heartbeat holds the lease, and its stream becomes events.
- * It is killed at `maxMinutes`, on a lost lease and on shutdown. The job token is dropped from the socket only after
+ * It is killed at `maxMinutes`, on a lost lease (a refused heartbeat: the owner's cancel and Stop land here, ADR 0010)
+ * and on shutdown. The job token is dropped from the socket only after
  * `finish`, and the sandbox is wiped whatever happened.
  */
 
@@ -139,15 +139,26 @@ function failed(summary: string, metrics: Record<string, unknown>): FinishJobInp
   return { result: 'failed', summary: clip(summary, JOB_SUMMARY_MAX_LENGTH), metrics, acted: false };
 }
 
-const isLeaseGone = (error: unknown): boolean =>
-  error instanceof RunnerApiError && (error.status === 409 || error.status === 404 || error.status === 410);
+/**
+ * The console's answers that say the job is no longer this runner's to run: 409 (finished, cancelled or past its
+ * lease), 404/410 (not this runner's job any more) and 401/403 (the runner or its hold on the job was revoked). A
+ * cancelled job answers one of these on its next heartbeat, and that is the only signal a cancel sends the runner.
+ */
+const HEARTBEAT_REFUSALS: ReadonlySet<number> = new Set([401, 403, 404, 409, 410]);
+
+/**
+ * A refused heartbeat, as opposed to one that merely failed: a network error, a timeout, a 429 or a 5xx says nothing
+ * about the job, so it is logged and the next beat tries again (the server's lease is the bound on that).
+ */
+const isHeartbeatRefused = (error: unknown): boolean =>
+  error instanceof RunnerApiError && HEARTBEAT_REFUSALS.has(error.status);
 
 /**
  * `teamConfig` is the claim's resolved view, as it came off the wire: `undefined` when the claim carried none (an
  * older console, `ROLE_MODELS`), anything else is judged by the shared guard before it steers the launch.
  */
 export async function runJob(
-  job: JobDto,
+  job: ClaimedJob,
   jobToken: string,
   deps: JobRunDeps,
   teamConfig?: unknown,
@@ -177,7 +188,7 @@ export async function runJob(
   const heartbeat = setInterval(() => {
     client.heartbeat(job.id).catch((error: unknown) => {
       reportError(error);
-      if (isLeaseGone(error)) {
+      if (isHeartbeatRefused(error)) {
         stop('lease-lost');
       }
     });
@@ -207,6 +218,7 @@ export async function runJob(
     }
 
     // Everything a launch may be refused on is judged before the CLI starts.
+    const kind = kindLaunchOf(job.kind);
     if (!isValidSlug(job.projectSlug)) {
       throw new LaunchRefusal('repository-not-configured', 'the job names no valid project slug');
     }
@@ -234,6 +246,7 @@ export async function runJob(
     sandbox = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
     const socketPath = join(sandbox.socketDir, 'tc.sock');
     const { env, passedThrough } = buildJobEnv({
+      jobId: job.id,
       jobToken,
       projectSlug: job.projectSlug,
       consoleUrl: config.apiUrl,
@@ -290,6 +303,7 @@ export async function runJob(
           model: plan.model,
           settingsPath,
           ...(plan.maxTurns === null ? {} : { maxTurns: plan.maxTurns }),
+          ...(kind.subagents ? {} : { disallowedTools: SUBAGENT_TOOLS }),
         }),
         env,
         cwd: sandbox.clone,
