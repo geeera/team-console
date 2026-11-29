@@ -76,10 +76,13 @@ export function createAccountRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       // from a query, so no other account is ever named. The service identity and a job are members of nothing.
       .get('/', async (c) => {
         const repo = new AccountsRepo(c.env.DB);
+        const memberships = membershipsOf(c.get('identity'), c.env);
+        // One batched lookup instead of one `findById` per membership (#525): memberships stay the order of record.
+        const byId = await repo.findByIds(memberships.map((membership) => membership.accountId));
         const accounts: AccountMembershipDto[] = [];
-        for (const membership of membershipsOf(c.get('identity'), c.env)) {
-          const account = await repo.findById(membership.accountId);
-          if (account !== null) {
+        for (const membership of memberships) {
+          const account = byId.get(membership.accountId);
+          if (account !== undefined) {
             accounts.push({ id: account.id, slug: account.slug, name: account.name, role: membership.role });
           }
         }

@@ -59,6 +59,12 @@ interface AccountRow {
 
 const COLUMNS = 'id, slug, name, plan, entitlements, created_at, suspended_at, default_runner_policy';
 
+/**
+ * D1 binds at most 100 parameters per statement; `findByIds` walks the ids in slices of this size, so a request's
+ * own memberships (never more than a handful) still cost one query.
+ */
+const ACCOUNT_IDS_PER_QUERY = 100;
+
 function toRecord(row: AccountRow): AccountRecord {
   return {
     id: row.id,
@@ -146,6 +152,31 @@ export class AccountsRepo {
       .bind(slug)
       .first<AccountRow>();
     return row === null ? null : toRecord(row);
+  }
+
+  /**
+   * These accounts, by id (#525): one query per 100 ids instead of one `findById` per caller's membership. An
+   * unknown id is simply absent from the map — the caller decides what a missing account means.
+   */
+  async findByIds(ids: readonly string[]): Promise<ReadonlyMap<string, AccountRecord>> {
+    const distinct = [...new Set(ids)];
+    if (distinct.length === 0) {
+      return new Map();
+    }
+    const records = new Map<string, AccountRecord>();
+    for (let start = 0; start < distinct.length; start += ACCOUNT_IDS_PER_QUERY) {
+      const slice = distinct.slice(start, start + ACCOUNT_IDS_PER_QUERY);
+      const placeholders = slice.map((_, index) => `?${String(index + 1)}`).join(', ');
+      const { results } = await this.db
+        .prepare(`SELECT ${COLUMNS} FROM accounts WHERE id IN (${placeholders})`)
+        .bind(...slice)
+        .all<AccountRow>();
+      for (const row of results) {
+        const record = toRecord(row);
+        records.set(record.id, record);
+      }
+    }
+    return records;
   }
 
   /**

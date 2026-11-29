@@ -38,6 +38,65 @@ describe('AccountsRepo', () => {
     await expect(repo.findBySlug('nobody')).resolves.toBeNull();
   });
 
+  describe('findByIds (#525)', () => {
+    it('answers the known accounts by id and ignores unknown ones', async () => {
+      const unknown = '01M6YSNJ0000000000000N0NE0';
+      const byId = await repo.findByIds([OWNER_ACCOUNT_ID, unknown, OWNER_ACCOUNT_ID]);
+      expect(byId.size).toBe(1);
+      expect(byId.get(OWNER_ACCOUNT_ID)).toEqual(await repo.findById(OWNER_ACCOUNT_ID));
+      expect(byId.has(unknown)).toBe(false);
+    });
+
+    it('asks D1 nothing for an empty list', async () => {
+      const prepare = vi.spyOn(env.DB, 'prepare');
+      try {
+        const byId = await repo.findByIds([]);
+        expect(byId.size).toBe(0);
+        expect(prepare).not.toHaveBeenCalled();
+      } finally {
+        prepare.mockRestore();
+      }
+    });
+
+    it('issues exactly one query for a typical number of ids', async () => {
+      const bob = '01M6YSNJ00000000000000BXB1';
+      await seedUser(bob, '901', 'bob-findbyids');
+      await repo.create({
+        id: '01M6YSNJ00000000000000BACC',
+        slug: 'bacc',
+        name: 'B',
+        ownerUserId: bob,
+        at: T0,
+      });
+
+      const prepare = vi.spyOn(env.DB, 'prepare');
+      try {
+        const byId = await repo.findByIds([OWNER_ACCOUNT_ID, '01M6YSNJ00000000000000BACC']);
+        expect(byId.size).toBe(2);
+        expect(prepare).toHaveBeenCalledTimes(1);
+      } finally {
+        prepare.mockRestore();
+      }
+    });
+
+    it('issues one query per 100 ids (D1 bind cap)', async () => {
+      const ids = Array.from(
+        { length: 150 },
+        (_, index) => `01M6YSNJ00000000000${String(index).padStart(3, '0')}X0`,
+      );
+      const owner = await repo.findById(OWNER_ACCOUNT_ID);
+
+      const prepare = vi.spyOn(env.DB, 'prepare');
+      try {
+        const byId = await repo.findByIds([...ids, OWNER_ACCOUNT_ID]);
+        expect(byId.get(OWNER_ACCOUNT_ID)).toEqual(owner);
+        expect(prepare).toHaveBeenCalledTimes(2);
+      } finally {
+        prepare.mockRestore();
+      }
+    });
+  });
+
   it('creates an account with its creator as owner and an audit row, in one batch', async () => {
     await expect(
       repo.create({ id: ACME, slug: 'acme', name: 'Acme', ownerUserId: ALICE, at: T0 }),
