@@ -4,7 +4,9 @@ import type {
   PushConfigDto,
   PushDeviceDto,
   PushDevicesDto,
+  PushLanguage,
   PushSendResultDto,
+  PushSubscribeRequest,
   PushSubscriptionRequest,
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -105,8 +107,10 @@ export class PushApi {
     return body.devices;
   }
 
-  async save(subscription: PushSubscriptionRequest): Promise<void> {
-    await firstValueFrom(this.http.put(PUSH_SUBSCRIPTIONS_URL, subscription, { responseType: 'text' }));
+  /** Stores this browser's subscription with the console language it is read in (#793): pushes to it use it. */
+  async save(subscription: PushSubscriptionRequest, language: PushLanguage): Promise<void> {
+    const body: PushSubscribeRequest = { ...subscription, language };
+    await firstValueFrom(this.http.put(PUSH_SUBSCRIPTIONS_URL, body, { responseType: 'text' }));
   }
 
   async remove(endpoint: string): Promise<void> {
@@ -115,7 +119,7 @@ export class PushApi {
     );
   }
 
-  async sendTest(language: 'ru' | 'en'): Promise<PushSendResultDto> {
+  async sendTest(language: PushLanguage): Promise<PushSendResultDto> {
     const body = await firstValueFrom(this.http.post<unknown>(PUSH_TEST_URL, { language }));
     if (!isPushSendResultDto(body)) {
       throw new UnexpectedPushResponse(PUSH_TEST_URL);

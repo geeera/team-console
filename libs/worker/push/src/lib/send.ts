@@ -23,6 +23,29 @@ export interface PushSubscriptionStore {
   remove(endpoint: string): Promise<boolean>;
 }
 
+/** A store that also knows whose device each row is (#793): the per-user fan-out of {@link PushSender.sendToUsers}. */
+export interface PushUserSubscriptionStore extends PushSubscriptionStore {
+  /** The devices of these users only; a row without a user is never one of them. */
+  listForUsers(userIds: readonly string[]): Promise<readonly StoredPushSubscription[]>;
+}
+
+/**
+ * The same store with another `list`: what `sendToAll` fans out to is whatever `list` answers, while every mark and
+ * prune still lands on the real rows. How a subset of devices (one user's, some users') is sent to without a second
+ * copy of the delivery loop.
+ */
+export function pushStoreOver(
+  store: PushSubscriptionStore,
+  list: () => Promise<readonly StoredPushSubscription[]>,
+): PushSubscriptionStore {
+  return {
+    list,
+    markSuccess: (endpoint, at) => store.markSuccess(endpoint, at),
+    markFailure: (endpoint, pruneAt) => store.markFailure(endpoint, pruneAt),
+    remove: (endpoint) => store.remove(endpoint),
+  };
+}
+
 export interface PushSendResult {
   readonly sent: number;
   readonly pruned: number;
@@ -93,6 +116,22 @@ export class PushSender {
       durationMs: this.now() - started,
     });
     return { sent, pruned, failed };
+  }
+
+  /**
+   * The same fan-out over the devices of `userIds` alone (#793, security pass: a notice reaches its account's owners
+   * and never another user's phone). `sendToAll` over a view of the store, so 404/410 pruning, failure counting, the
+   * TTL and the environment prefix are the same code path. No users: nothing is listed or sent.
+   */
+  async sendToUsers(
+    store: PushUserSubscriptionStore,
+    userIds: readonly string[],
+    message: PushNotification,
+  ): Promise<PushSendResult> {
+    return this.sendToAll(
+      pushStoreOver(store, () => (userIds.length === 0 ? Promise.resolve([]) : store.listForUsers(userIds))),
+      message,
+    );
   }
 
   private async deliver(subscription: StoredPushSubscription, plaintext: Uint8Array): Promise<Outcome> {

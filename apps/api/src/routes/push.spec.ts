@@ -18,6 +18,7 @@ import {
   uniqueTeamDomain,
 } from '../testing/access-kit';
 import { localEnv } from '../testing/github-kit';
+import { seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { PUSH_MAX_BODY_BYTES } from './push';
 
 // Every push goes to the fake push service through the route's fetch seam; no real push service is ever called.
@@ -74,6 +75,44 @@ async function devices(h: Harness): Promise<PushDevicesDto['devices']> {
   const response = await call(h, 'GET', '/subscriptions');
   expect(response.status).toBe(200);
   return ((await response.json()) as PushDevicesDto).devices;
+}
+
+/** The same call as a signed-in session user (#793): deployed-config bindings, the cookie, no Access JWT. */
+async function callAs(
+  h: Harness,
+  user: SessionUser,
+  method: 'GET' | 'PUT' | 'DELETE' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<Response> {
+  const response = await sendAsSession(user, method, `/api/v1/push${path}`, body, {
+    pushFetch: h.service.fetch,
+    pushNow: () => h.clock,
+    logSink: (line) => h.logs.push(line),
+  });
+  h.texts.push(await response.clone().text(), JSON.stringify([...response.headers.entries()]));
+  return response;
+}
+
+async function devicesOf(h: Harness, user: SessionUser): Promise<PushDevicesDto['devices']> {
+  const response = await callAs(h, user, 'GET', '/subscriptions');
+  expect(response.status).toBe(200);
+  return ((await response.json()) as PushDevicesDto).devices;
+}
+
+interface StoredRow {
+  readonly user_id: string | null;
+  readonly language: string;
+  readonly p256dh: string;
+  readonly last_success_at: string | null;
+}
+
+async function rowOf(endpoint: string): Promise<StoredRow | null> {
+  return env.DB.prepare(
+    'SELECT user_id, language, p256dh, last_success_at FROM push_subscriptions WHERE endpoint = ?1',
+  )
+    .bind(endpoint)
+    .first<StoredRow>();
 }
 
 beforeEach(async () => {
@@ -227,7 +266,7 @@ describe('subscriptions', () => {
 });
 
 describe('POST /api/v1/push/test', () => {
-  it('sends the test notification to every device, opening /needs-you, and prunes a gone device', async () => {
+  it('sends the test notification to every device of the caller, opening /needs-you, and prunes a gone device', async () => {
     const h = harness();
     const iphone = await h.service.subscribe('web.push.apple.com');
     const mac = await h.service.subscribe('fcm.googleapis.com');
@@ -396,5 +435,154 @@ describe('the VAPID private key (row 3)', () => {
     expect(everything).not.toContain(PRIVATE_KEY);
     // The JWT carried the key's signature to the push service, never into our own output.
     expect(everything).not.toMatch(/vapid t=/);
+  });
+});
+
+describe('account owners (#793)', () => {
+  it('lets a session user who owns an account subscribe: user_id from the identity, language from the body', async () => {
+    const h = harness();
+    const owner = await seedSessionUser('owner');
+    const device = await h.service.subscribe('web.push.apple.com');
+
+    const stored = await callAs(h, owner, 'PUT', '/subscriptions', { ...device, language: 'en' });
+
+    expect(stored.status).toBe(204);
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: owner.userId, language: 'en' });
+    expect(h.logs.join('\n')).toContain('"language":"en"');
+    expect(h.texts.join('\n')).not.toContain(new URL(device.endpoint).pathname);
+  });
+
+  it('stores ru when the body names no language, and refuses an unknown language with 422 before writing', async () => {
+    const h = harness();
+    const owner = await seedSessionUser('owner');
+    const device = await h.service.subscribe();
+    expect((await callAs(h, owner, 'PUT', '/subscriptions', device)).status).toBe(204);
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: owner.userId, language: 'ru' });
+
+    const other = await h.service.subscribe('fcm.googleapis.com');
+    const refused = await callAs(h, owner, 'PUT', '/subscriptions', { ...other, language: 'de' });
+    expect(refused.status).toBe(422);
+    await expect(slugOf(refused)).resolves.toBe('validation');
+    expect(await rowOf(other.endpoint)).toBeNull();
+  });
+
+  it.each([
+    ['GET', '/config'],
+    ['GET', '/subscriptions'],
+    ['PUT', '/subscriptions'],
+    ['DELETE', '/subscriptions'],
+    ['POST', '/test'],
+  ] as const)('%s %s answers a member 403 account-owner-only and changes nothing', async (method, path) => {
+    const h = harness();
+    const member = await seedSessionUser('member');
+    const device = await h.service.subscribe();
+
+    const response = await callAs(h, member, method, path, method === 'GET' ? undefined : device);
+
+    expect(response.status).toBe(403);
+    await expect(slugOf(response)).resolves.toBe('account-owner-only');
+    await expect(storedEndpoints()).resolves.toEqual([]);
+    expect(h.service.deliveries).toEqual([]);
+  });
+
+  it("answers 409 push-endpoint-owned for another user's endpoint and leaves the row as it was", async () => {
+    const h = harness();
+    const alice = await seedSessionUser('owner');
+    const bob = await seedSessionUser('owner');
+    const device = await h.service.subscribe('web.push.apple.com');
+    expect((await callAs(h, alice, 'PUT', '/subscriptions', device)).status).toBe(204);
+
+    const refused = await callAs(h, bob, 'PUT', '/subscriptions', {
+      ...device,
+      keys: { ...device.keys, p256dh: (await h.service.subscribe()).keys.p256dh },
+      language: 'en',
+    });
+
+    expect(refused.status).toBe(409);
+    await expect(slugOf(refused)).resolves.toBe('push-endpoint-owned');
+    expect(await rowOf(device.endpoint)).toMatchObject({
+      user_id: alice.userId,
+      language: 'ru',
+      p256dh: device.keys.p256dh,
+    });
+    expect(h.logs.join('\n')).toContain('"reason":"owned-by-another-user"');
+  });
+
+  it("answers 409 to an account owner who re-subscribes the environment owner's user-less device", async () => {
+    const h = harness();
+    const owner = await seedSessionUser('owner');
+    const device = await h.service.subscribe();
+    // The local bypass is the environment's owner without a user row: its device is stored user-less (0050).
+    expect((await call(h, 'PUT', '/subscriptions', device)).status).toBe(204);
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: null });
+
+    const refused = await callAs(h, owner, 'PUT', '/subscriptions', device);
+    expect(refused.status).toBe(409);
+    await expect(slugOf(refused)).resolves.toBe('push-endpoint-owned');
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: null });
+
+    // The environment's owner still refreshes it.
+    expect((await call(h, 'PUT', '/subscriptions', { ...device, language: 'en' })).status).toBe(204);
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: null, language: 'en' });
+  });
+
+  it("lists the caller's own devices only; the environment owner sees the user-less ones", async () => {
+    const h = harness();
+    const alice = await seedSessionUser('owner');
+    const bob = await seedSessionUser('owner');
+    const alicePhone = await h.service.subscribe('web.push.apple.com');
+    const bobMac = await h.service.subscribe('fcm.googleapis.com');
+    const ownerBrowser = await h.service.subscribe('updates.push.services.mozilla.com');
+    await callAs(h, alice, 'PUT', '/subscriptions', alicePhone);
+    await callAs(h, bob, 'PUT', '/subscriptions', bobMac);
+    await call(h, 'PUT', '/subscriptions', ownerBrowser);
+    await expect(storedEndpoints()).resolves.toHaveLength(3);
+
+    expect((await devicesOf(h, alice)).map((device) => device.service)).toEqual(['web.push.apple.com']);
+    expect((await devicesOf(h, bob)).map((device) => device.service)).toEqual(['fcm.googleapis.com']);
+    expect((await devices(h)).map((device) => device.service)).toEqual(['updates.push.services.mozilla.com']);
+  });
+
+  it("scopes DELETE to the caller: another user's endpoint or id is a 204 that removes nothing", async () => {
+    const h = harness();
+    const alice = await seedSessionUser('owner');
+    const bob = await seedSessionUser('owner');
+    const device = await h.service.subscribe('web.push.apple.com');
+    await callAs(h, alice, 'PUT', '/subscriptions', device);
+    const [listed] = await devicesOf(h, alice);
+
+    expect((await callAs(h, bob, 'DELETE', '/subscriptions', { endpoint: device.endpoint })).status).toBe(
+      204,
+    );
+    expect((await callAs(h, bob, 'DELETE', '/subscriptions', { id: listed?.id })).status).toBe(204);
+    // The environment's owner is scoped too: a user's device is not theirs to remove.
+    expect((await call(h, 'DELETE', '/subscriptions', { endpoint: device.endpoint })).status).toBe(204);
+    await expect(storedEndpoints()).resolves.toEqual([device.endpoint]);
+
+    expect((await callAs(h, alice, 'DELETE', '/subscriptions', { id: listed?.id })).status).toBe(204);
+    await expect(storedEndpoints()).resolves.toEqual([]);
+  });
+
+  it("sends the test push to the caller's devices alone; another owner's device is untouched", async () => {
+    const h = harness();
+    const alice = await seedSessionUser('owner');
+    const bob = await seedSessionUser('owner');
+    const alicePhone = await h.service.subscribe('web.push.apple.com');
+    const bobMac = await h.service.subscribe('fcm.googleapis.com');
+    await callAs(h, alice, 'PUT', '/subscriptions', alicePhone);
+    await callAs(h, bob, 'PUT', '/subscriptions', bobMac);
+    h.service.expire(bobMac.endpoint);
+
+    const response = await callAs(h, alice, 'POST', '/test', { language: 'en' });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()) as PushSendResultDto).toEqual({ sent: 1, pruned: 0, failed: 0 });
+    expect(h.service.deliveriesTo(alicePhone.endpoint)[0]?.payload).toMatchObject({
+      // Session calls run with the deployed-config bindings (`ENVIRONMENT=dev`): the title carries dev's prefix.
+      notification: { title: '[Dev] Test notification', lang: 'en' },
+    });
+    expect(h.service.deliveriesTo(bobMac.endpoint)).toEqual([]);
+    // Bob's expired device was never asked, so it was neither pruned nor counted.
+    expect(await rowOf(bobMac.endpoint)).toMatchObject({ user_id: bob.userId, last_success_at: null });
   });
 });

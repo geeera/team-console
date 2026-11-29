@@ -32,7 +32,18 @@ export interface PushSubscriptionRequest {
   };
 }
 
-/** `DELETE /api/v1/push/subscriptions`: this browser's own `endpoint`, or a listed device's `id`; 204 even when gone. */
+/**
+ * The body of `PUT /api/v1/push/subscriptions` (#793): the browser's subscription plus the console language the device
+ * is read in, so a push to it is worded in that language. Absent, the device is stored as `ru` (the reference copy).
+ */
+export interface PushSubscribeRequest extends PushSubscriptionRequest {
+  readonly language?: PushLanguage;
+}
+
+/**
+ * `DELETE /api/v1/push/subscriptions`: this browser's own `endpoint`, or a listed device's `id`; 204 even when gone.
+ * Scoped to the caller's own devices (#793): another user's endpoint is answered as one that does not exist.
+ */
 export type PushUnsubscribeRequest = { readonly endpoint: string } | { readonly id: string };
 
 /** `GET /api/v1/push/config`: the VAPID public key (base64url) for `requestSubscription`, and nothing else. */
@@ -71,6 +82,11 @@ export interface PushSendResultDto {
 export type PushProblemType =
   /** 422: not an allowed push endpoint, or malformed keys. */
   | 'push-invalid-subscription'
+  /**
+   * 409: the endpoint is registered as another user's device (#793). A device is never re-assigned: the browser must
+   * drop its subscription and subscribe again as the signed-in user.
+   */
+  | 'push-endpoint-owned'
   /** 503: the VAPID key pair or subject is not configured on this environment. */
   | 'push-misconfigured'
   /** 429 with `Retry-After`: a test push was sent less than 30 s ago. */

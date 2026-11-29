@@ -81,14 +81,37 @@ function recipientSql(userParam: string): string {
   )`;
 }
 
+/** A row whose payload is not of the fixed shape: the column is CHECKed, so this is a broken database, not input. */
+export class CorruptAccountNoticeError extends Error {
+  constructor(id: string) {
+    super(`account notice ${id} holds a payload outside its fixed shape`);
+    this.name = 'CorruptAccountNoticeError';
+  }
+}
+
+function payloadOf(row: NoticeRow): AccountNoticePayload {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(row.payload);
+  } catch (error: unknown) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
+    throw new CorruptAccountNoticeError(row.id);
+  }
+  if (!isAccountNoticePayload(row.kind, parsed)) {
+    throw new CorruptAccountNoticeError(row.id);
+  }
+  return parsed;
+}
+
 function toRecord(row: NoticeRow): AccountNoticeRecord {
-  // The column is CHECKed as the fixed shape, so a parse failure is a broken database, not input.
   return {
     id: row.id,
     accountId: row.account_id,
     kind: row.kind,
     dedupeKey: row.dedupe_key,
-    payload: JSON.parse(row.payload) as AccountNoticePayload,
+    payload: payloadOf(row),
     createdAt: row.created_at,
     readAt: row.read_at,
   };

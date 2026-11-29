@@ -18,6 +18,7 @@ export { SlotRequestsRepo } from './lib/slot-requests.repo';
 export type { SlotRequest, SlotRequestState } from './lib/slot-requests.repo';
 export { PushSubscriptionsRepo, PushTestSendsRepo } from './lib/push-subscriptions.repo';
 export type {
+  DeviceOwner,
   NewPushSubscription,
   PushSubscriptionRow,
   PushTestClaim,
@@ -126,6 +127,7 @@ export type { AuditEventRecord, AuditPage, NewAuditEvent } from './lib/accounts/
 export {
   ACCOUNT_NOTICES_LIST_MAX,
   AccountNoticesRepo,
+  CorruptAccountNoticeError,
   InvalidAccountNoticeError,
   accountNoticeStatement,
 } from './lib/accounts/account-notices.repo';

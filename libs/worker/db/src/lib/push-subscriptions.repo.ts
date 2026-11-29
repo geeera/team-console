@@ -18,13 +18,24 @@ export interface PushSubscriptionRow {
   readonly failures: number;
 }
 
-/** A subscription to store; the caller has validated the endpoint and keys, and `userId` comes from the identity. */
+/**
+ * Whose devices a route reads, stores or removes (#793): the identity's own user, never a body member. `adoptsUserless`
+ * is the environment's owner alone (the Access door or the local bypass — the identity the 0050 backfill would have
+ * given `OWNER_USER_ID`): the only one who sees, removes or takes over a user-less row, since only that owner's
+ * browsers could have registered one. Every other account owner is answered as if the row were another user's.
+ */
+export interface DeviceOwner {
+  readonly userId: string | null;
+  readonly adoptsUserless: boolean;
+}
+
+/** A subscription to store; the caller has validated the endpoint and keys, and `owner` comes from the identity. */
 export interface NewPushSubscription {
   readonly endpoint: string;
   readonly p256dh: string;
   readonly auth: string;
   readonly userAgent: string | null;
-  readonly userId: string | null;
+  readonly owner: DeviceOwner;
   readonly language: PushLanguage;
 }
 
@@ -50,6 +61,17 @@ interface Row {
 
 const COLUMNS =
   'endpoint, p256dh, auth, user_agent, user_id, language, created_at, last_success_at, failures';
+
+/**
+ * D1 binds at most 100 parameters per statement; `listForUsers` walks the ids in slices of this size. The owners of
+ * one account are a handful, so one slice is the common case.
+ */
+const USER_IDS_PER_QUERY = 50;
+
+/** The rows a `DeviceOwner` may touch: `user_id IS <userId>`, plus the user-less ones for the environment's owner. */
+function ownedRowSql(userId: string, adopts: string): string {
+  return `(user_id IS ${userId} OR (user_id IS NULL AND ${adopts} = 1))`;
+}
 
 function toPushSubscription(row: Row): PushSubscriptionRow {
   return {
@@ -81,26 +103,68 @@ export class PushSubscriptionsRepo {
     return results.map(toPushSubscription);
   }
 
+  /** The owner's own devices, newest first: the device list and the test push of `/api/v1/push/*` (#793). */
+  async listOf(owner: DeviceOwner): Promise<PushSubscriptionRow[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM push_subscriptions
+         WHERE ${ownedRowSql('?1', '?2')}
+         ORDER BY created_at DESC, endpoint`,
+      )
+      .bind(owner.userId, owner.adoptsUserless ? 1 : 0)
+      .all<Row>();
+    return results.map(toPushSubscription);
+  }
+
+  /**
+   * The devices of these users, newest first: the per-user fan-out (`PushSender.sendToUsers`, #793). A user-less row
+   * never matches (`IN` does not match NULL), an empty list asks nothing of D1, and the ids are bound, never
+   * interpolated.
+   */
+  async listForUsers(userIds: readonly string[]): Promise<PushSubscriptionRow[]> {
+    const distinct = [...new Set(userIds)];
+    if (distinct.length === 0) {
+      return [];
+    }
+    const rows: PushSubscriptionRow[] = [];
+    for (let start = 0; start < distinct.length; start += USER_IDS_PER_QUERY) {
+      const slice = distinct.slice(start, start + USER_IDS_PER_QUERY);
+      const placeholders = slice.map((_, index) => `?${String(index + 1)}`).join(', ');
+      const { results } = await this.db
+        .prepare(
+          `SELECT ${COLUMNS} FROM push_subscriptions
+           WHERE user_id IN (${placeholders})
+           ORDER BY created_at DESC, endpoint`,
+        )
+        .bind(...slice)
+        .all<Row>();
+      rows.push(...results.map(toPushSubscription));
+    }
+    return rows;
+  }
+
   /**
    * Inserts or refreshes the subscription (new keys and language, failures cleared, `created_at` kept), then keeps at
    * most `max` rows **of this user** by evicting their devices that have gone longest without a delivery. A row owned by
-   * another user is left alone and answered as `owned-by-another-user`; a row with no user yet (0050) is adopted. One
-   * batch: the refresh of a row the user may touch, the insert where none exists, and the eviction among the user's
-   * other rows only once this endpoint is theirs.
+   * another user is left alone and answered as `owned-by-another-user`; a row with no user yet (0050) is adopted by the
+   * environment's owner alone (`owner.adoptsUserless`) and is another user's to anyone else. One batch: the refresh of
+   * a row the owner may touch, the insert where none exists, and the eviction among the user's other rows only once
+   * this endpoint is theirs.
    */
   async upsert(subscription: NewPushSubscription, now: string, max: number): Promise<PushUpsertOutcome> {
     if (!Number.isInteger(max) || max < 1) {
       throw new Error(`max must be a positive integer: ${String(max)}`);
     }
-    const { endpoint, p256dh, auth, userAgent, userId, language } = subscription;
+    const { endpoint, p256dh, auth, userAgent, language } = subscription;
+    const { userId, adoptsUserless } = subscription.owner;
     const [refreshed, inserted, evicted] = await this.db.batch([
       this.db
         .prepare(
           `UPDATE push_subscriptions
            SET p256dh = ?2, auth = ?3, user_agent = ?4, user_id = ?5, language = ?6, failures = 0
-           WHERE endpoint = ?1 AND (user_id IS NULL OR user_id IS ?5)`,
+           WHERE endpoint = ?1 AND ${ownedRowSql('?5', '?7')}`,
         )
-        .bind(endpoint, p256dh, auth, userAgent, userId, language),
+        .bind(endpoint, p256dh, auth, userAgent, userId, language, adoptsUserless ? 1 : 0),
       this.db
         .prepare(
           `INSERT INTO push_subscriptions (${COLUMNS})
@@ -124,11 +188,23 @@ export class PushSubscriptionsRepo {
     return { kind: 'stored', evicted: evicted?.meta.changes ?? 0 };
   }
 
-  /** Returns whether a row was removed. */
+  /** Removes any user's row: the sender's prune of a device that answered 404/410. Returns whether a row was removed. */
   async remove(endpoint: string): Promise<boolean> {
     const result = await this.db
       .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1')
       .bind(endpoint)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /**
+   * Removes the endpoint only when it is one of the owner's own devices (#793): another user's row is left alone and
+   * answered as absent, so a route cannot tell a foreign endpoint from one that was never stored.
+   */
+  async removeOf(owner: DeviceOwner, endpoint: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(`DELETE FROM push_subscriptions WHERE endpoint = ?1 AND ${ownedRowSql('?2', '?3')}`)
+      .bind(endpoint, owner.userId, owner.adoptsUserless ? 1 : 0)
       .run();
     return result.meta.changes > 0;
   }
