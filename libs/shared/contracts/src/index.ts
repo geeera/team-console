@@ -85,6 +85,23 @@ export type {
   IdentityProvider,
   MemberRole,
 } from './lib/account';
+export {
+  ACCOUNT_NOTICE_DEDUPE_KEY_MAX_LENGTH,
+  ACCOUNT_NOTICE_KINDS,
+  ACCOUNT_NOTICE_RETENTION_DAYS,
+  ACCOUNT_NOTICE_RUNNER_COUNT_MAX,
+  RUNNER_SCOPE_SERVING_TRIGGERS,
+  isAccountNoticeDedupeKey,
+  isAccountNoticeKind,
+  isAccountNoticePayload,
+  isRunnerScopeServingPayload,
+} from './lib/account-notice';
+export type {
+  AccountNoticeKind,
+  AccountNoticePayload,
+  RunnerScopeServingPayload,
+  RunnerScopeServingTrigger,
+} from './lib/account-notice';
 export { DISPLAY_NAME_MAX } from './lib/guards';
 export {
   ENROLMENT_CODE_TTL_SECONDS,
@@ -619,12 +636,13 @@ export type {
   DesignRefKind,
   DesignScreenDto,
 } from './lib/designs';
-export { PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S } from './lib/push';
+export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
 export { CHAT_TAB_ENABLED } from './lib/chat-feature';
 export type {
   PushConfigDto,
   PushDeviceDto,
   PushDevicesDto,
+  PushLanguage,
   PushProblemType,
   PushSendResultDto,
   PushSubscriptionRequest,

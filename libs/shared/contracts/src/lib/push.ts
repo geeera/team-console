@@ -3,8 +3,19 @@
  * subscription and sends ngsw `notification` payloads whose tap target the Worker builds (threat model on #11).
  */
 
-/** At most this many devices; a new one evicts the device that has gone longest without a delivery. */
+/**
+ * At most this many devices per user (#793, migration 0050); a new one evicts the device of that user that has gone
+ * longest without a delivery.
+ */
 export const PUSH_MAX_SUBSCRIPTIONS = 10;
+
+/** The two languages of notification copy (`owner.language`); the language of a device is stored with it (#793). */
+export const PUSH_LANGUAGES = ['ru', 'en'] as const;
+export type PushLanguage = (typeof PUSH_LANGUAGES)[number];
+
+export function isPushLanguage(value: unknown): value is PushLanguage {
+  return (PUSH_LANGUAGES as readonly unknown[]).includes(value);
+}
 
 /** `POST /api/v1/push/test` is accepted once per this many seconds (threat model on #11, row 7). */
 export const PUSH_TEST_INTERVAL_S = 30;

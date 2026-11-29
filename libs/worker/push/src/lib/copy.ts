@@ -1,12 +1,13 @@
+import { isPushLanguage, type PushLanguage } from '@shared/contracts';
+
 /**
  * Notification copy. The Worker has no Transloco, so the two languages of `owner.language` live here (architect note
  * on #11); the wording follows the approved #36 design, with the polite «вы» (owner decision 2026-10-01).
  */
-export type PushLanguage = 'ru' | 'en';
 
-export function isPushLanguage(value: unknown): value is PushLanguage {
-  return value === 'ru' || value === 'en';
-}
+// The type and its guard moved to @shared/contracts with #793 (a device stores its language); re-exported so the
+// Workers keep importing them from here.
+export { isPushLanguage, type PushLanguage };
 
 interface PushCopy {
   readonly questionTitle: (project: string) => string;
