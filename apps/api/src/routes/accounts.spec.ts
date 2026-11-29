@@ -9,8 +9,9 @@ import {
   problemSlugOf,
   type AccountMembershipListDto,
 } from '@shared/contracts';
-import { AuditRepo } from '@worker/db';
+import { AccountsRepo, AuditRepo, type AccountRecord } from '@worker/db';
 import {
+  seedAccount,
   seedMembership,
   seedSession,
   seedSessionUser,
@@ -182,5 +183,52 @@ describe('GET /api/v1/accounts', () => {
     const response = await send('GET', '/api/v1/accounts', undefined, { job: jobActor('pm') });
     expect(response.status).toBe(403);
     expect(await slugOf(response)).toBe('owner-only');
+  });
+
+  // #525: the batched lookup must not reorder or re-group the memberships it was given.
+  it('keeps the memberships’ joined-at order and skips one whose account the batch answers nothing for', async () => {
+    const owner = await seedSessionUser('owner');
+    const third = await seedAccount('Third');
+    const missing = await seedAccount('Missing');
+    const second = await seedAccount('Second');
+    for (const [account, at] of [
+      [third, '2026-11-11T01:00:00.000Z'],
+      [missing, '2026-11-11T02:00:00.000Z'],
+      [second, '2026-11-11T03:00:00.000Z'],
+    ] as const) {
+      await env.DB.prepare(
+        `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, 'member', ?3)`,
+      )
+        .bind(account.id, owner.userId, at)
+        .run();
+    }
+    // The 0018 FK keeps a membership row from ever outliving its account in this schema, so the only way to put the
+    // route's defensive "account missing from the batch" branch (same as the old `findById` returning null, #525)
+    // under test is at the batch's boundary: `missing` simply never makes it into the map `findByIds` answers.
+    const findByIds = vi
+      .spyOn(AccountsRepo.prototype, 'findByIds')
+      .mockImplementationOnce(async (ids: readonly string[]) => {
+        const records = new Map<string, AccountRecord>();
+        for (const id of ids) {
+          if (id === missing.id) {
+            continue;
+          }
+          const record = await new AccountsRepo(env.DB).findById(id);
+          if (record !== null) {
+            records.set(id, record);
+          }
+        }
+        return records;
+      });
+
+    try {
+      const response = await sendAsSession(owner, 'GET', '/api/v1/accounts');
+      expect(response.status).toBe(200);
+      const { accounts } = (await response.json()) as AccountMembershipListDto;
+      expect(accounts.map((account) => account.id)).toEqual([owner.account.id, third.id, second.id]);
+      expect(accounts.every((account) => account.id !== missing.id)).toBe(true);
+    } finally {
+      findByIds.mockRestore();
+    }
   });
 });
