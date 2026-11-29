@@ -77,6 +77,20 @@ export class AccountPushSendsRepo {
     return { admitted: row.attempts <= rule.perWindow, attempts: row.attempts };
   }
 
+  /** Whether `takeDigests` would answer anything at `nowMs`: a read, so a sweep with nothing to send touches no row. */
+  async hasDigestsDue(nowMs: number, rule: PushCapRule = DEFAULT_PUSH_CAP): Promise<boolean> {
+    checkRule(rule);
+    checkNow(nowMs);
+    const row = await this.db
+      .prepare(
+        `SELECT 1 AS due FROM account_push_sends
+         WHERE pending > 0 OR (window_start <= ?1 - ?2 AND attempts > ?3) LIMIT 1`,
+      )
+      .bind(nowMs, rule.windowMs, rule.perWindow)
+      .first<{ due: number }>();
+    return row !== null;
+  }
+
   /**
    * The digests owed at `nowMs`, at most `limit` accounts, oldest window first: a parked overflow, or the overflow of
    * a window that has closed without a new push opening the next one. Both are folded into one count per account and

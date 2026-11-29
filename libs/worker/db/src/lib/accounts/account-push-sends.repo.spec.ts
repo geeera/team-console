@@ -83,11 +83,15 @@ describe('AccountPushSendsRepo.claim', () => {
 
 describe('AccountPushSendsRepo.takeDigests', () => {
   it('owes nothing while the window is open or had no overflow', async () => {
+    await expect(repo().hasDigestsDue(T0, RULE)).resolves.toBe(false);
     await claims(ACME, 7, T0);
     await claims(OTHER, 3, T0);
+    await expect(repo().hasDigestsDue(T0 + HOUR - 1, RULE)).resolves.toBe(false);
     await expect(repo().takeDigests(T0 + HOUR - 1, 10, RULE)).resolves.toEqual([]);
     // OTHER's window closes without overflow: no digest, and its row is left for the next claim to reopen.
+    await expect(repo().hasDigestsDue(T0 + HOUR, RULE)).resolves.toBe(true);
     await expect(repo().takeDigests(T0 + HOUR, 10, RULE)).resolves.toEqual([{ accountId: ACME, count: 2 }]);
+    await expect(repo().hasDigestsDue(T0 + HOUR, RULE)).resolves.toBe(false);
   });
 
   it('folds a closed idle window’s overflow into one digest and takes it once', async () => {

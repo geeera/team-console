@@ -1,20 +1,11 @@
-import { FakePushService, bytesOf } from '../testing';
-import { encodeBase64Url } from './base64url';
+import { FakePushService, testVapidConfig } from '../testing';
 import { configuredPushSender } from './configured-sender';
 import { PushSender } from './send';
 
 // #793 slice 3: the one way a background fan-out builds its sender — `null`, logged by setting name, when push is not
 // set up; nothing else is read of the bindings.
 
-async function vapidPair(): Promise<{ publicKey: string; privateKey: string }> {
-  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
-    'sign',
-    'verify',
-  ])) as CryptoKeyPair;
-  const jwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
-  const point = new Uint8Array([0x04, ...bytesOf(jwk.x ?? ''), ...bytesOf(jwk.y ?? '')]);
-  return { publicKey: encodeBase64Url(point), privateKey: jwk.d ?? '' };
-}
+const vapidPair = testVapidConfig;
 
 function capturing(): { logger: ConstructorParameters<typeof PushSender>[0]['logger'] & object; lines: unknown[] } {
   const lines: unknown[] = [];

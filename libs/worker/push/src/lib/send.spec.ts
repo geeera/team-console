@@ -1,6 +1,5 @@
 import type { PushSubscriptionRequest } from '@shared/contracts';
-import { FakePushService, bytesOf } from '../testing';
-import { encodeBase64Url } from './base64url';
+import { FakePushService, testVapidConfig } from '../testing';
 import { questionNotification, testNotification } from './message';
 import {
   InvalidPushTopicError,
@@ -13,21 +12,6 @@ import {
   type StoredPushSubscription,
 } from './send';
 import type { VapidConfig } from './vapid';
-
-/** A VAPID pair for this run only. */
-async function generateVapid(): Promise<VapidConfig> {
-  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
-    'sign',
-    'verify',
-  ])) as CryptoKeyPair;
-  const jwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
-  const point = new Uint8Array([0x04, ...bytesOf(jwk.x ?? ''), ...bytesOf(jwk.y ?? '')]);
-  return {
-    publicKey: encodeBase64Url(point),
-    privateKey: jwk.d ?? '',
-    subject: 'https://github.com/geeera/team-console',
-  };
-}
 
 class MemoryStore implements PushUserSubscriptionStore {
   readonly rows = new Map<
@@ -95,7 +79,7 @@ describe('PushSender.sendToAll', () => {
   };
 
   beforeAll(async () => {
-    vapid = await generateVapid();
+    vapid = await testVapidConfig();
   });
 
   beforeEach(() => {
@@ -337,7 +321,7 @@ describe('PushSender.sendToUsers (#793)', () => {
   let store: MemoryStore;
 
   beforeAll(async () => {
-    vapid = await generateVapid();
+    vapid = await testVapidConfig();
   });
 
   beforeEach(() => {
