@@ -56,6 +56,8 @@ export const STRIPPED_BY_SOURCE: Readonly<Record<AccessSource, readonly string[]
 const PASSTHROUGH_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 export interface JobEnvInput {
+  /** The job's id, `TC_JOB_ID`: what a console run's step or child reads its own row by (ADR 0010 decision 6). */
+  readonly jobId: string;
   readonly jobToken: string;
   readonly projectSlug: string;
   readonly consoleUrl: string;
@@ -83,6 +85,8 @@ export function buildJobEnv(input: JobEnvInput): JobEnv {
     TC_API_URL: JOB_API_URL,
     TC_RUNNER_SOCKET: input.socketPath,
     TC_JOB_TOKEN: input.jobToken,
+    // An identifier, not a credential: the job token is still what the console judges every call by.
+    TC_JOB_ID: input.jobId,
     TC_PROJECT: input.projectSlug,
     TC_CONSOLE_URL: input.consoleUrl,
     HOME: input.home,

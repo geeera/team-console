@@ -55,7 +55,7 @@ describe('launchPlanOf', () => {
   });
 
   it('refuses a role the runner has no prompt for before it reads the view', () => {
-    expect(refusalOf('dev', viewOf('api_key')).reason).toBe('role-unknown');
+    expect(refusalOf('architect', viewOf('api_key')).reason).toBe('role-unknown');
   });
 
   it.each([null, {}, 'team-config/v1', { ...viewOf('api_key'), revision: -1 }])(

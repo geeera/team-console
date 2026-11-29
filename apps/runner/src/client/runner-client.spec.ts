@@ -202,6 +202,25 @@ describe('RunnerClient', () => {
     });
   });
 
+  it('claim: hands on a job of a kind this release does not know, so the launch refuses and finishes it (#1039)', async () => {
+    const job = { ...jobFixture(), kind: 'deploy' };
+    const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));
+    await expect(client.claim()).resolves.toMatchObject({ kind: 'job', job: { id: job.id, kind: 'deploy' } });
+  });
+
+  it.each([
+    ['a kind that is not a string', { ...jobFixture(), kind: 7 }],
+    ['no kind', { ...jobFixture(), kind: undefined }],
+    ['an unknown kind on what is otherwise not a JobDto', { ...jobFixture(), kind: 'deploy', state: 'held' }],
+  ])('claim: refuses a job with %s', async (_label, job) => {
+    const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));
+    await expect(client.claim()).rejects.toMatchObject({
+      name: 'RunnerApiError',
+      status: 200,
+      problem: null,
+    });
+  });
+
   it.each([
     ['a job that is not a JobDto', { job: { id: 'x' }, jobToken: 'tcj_x', leaseSeconds: 300 }],
     ['a token of another shape', { job: jobFixture(), jobToken: 'not-a-token', leaseSeconds: 300 }],

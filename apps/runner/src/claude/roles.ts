@@ -12,6 +12,10 @@ export const ROLE_MODELS = {
   qa: 'claude-opus-5-5',
   security: 'claude-opus-5-5',
   reviewer: 'claude-sonnet-5',
+  // The roles of a console run's `task` child (`TASK_ROLES`, ADR 0010 decision 4).
+  dev: 'claude-opus-5-5',
+  'dev-light': 'claude-sonnet-5',
+  'dev-heavy': 'claude-fable-5-1',
 } as const satisfies Readonly<Record<string, string>>;
 export type JobRole = keyof typeof ROLE_MODELS;
 

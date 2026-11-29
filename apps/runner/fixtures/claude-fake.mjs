@@ -53,6 +53,12 @@ out({ type: 'system', subtype: 'init', model: flag('--model'), settings: flag('-
 switch (scenario) {
   case 1:
     say(`env: ${Object.keys(process.env).sort().join(',')}`);
+    // The tools the launch switched off (#1039): the flag's values, up to the next flag. Silent without the flag.
+    if (args.includes('--disallowedTools')) {
+      const rest = args.slice(args.indexOf('--disallowedTools') + 1);
+      const end = rest.findIndex((arg) => arg.startsWith('--'));
+      say(`disallowed: ${rest.slice(0, end === -1 ? rest.length : end).join(',')}`);
+    }
     out({
       type: 'assistant',
       message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }] },

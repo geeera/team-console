@@ -82,7 +82,7 @@ describe('job lifecycle', () => {
     expect(client.sent[0]).toMatchObject({ kind: 'started', payload: { kind: 'slot-dev', backend: 'none' } });
     const envLine = client.sent.find((event) => String(event.payload['line']).startsWith('env: '));
     expect(envLine?.payload['line']).toBe(
-      'env: DISABLE_AUTOUPDATER,HOME,LANG,PATH,TC_API_URL,TC_CONSOLE_URL,TC_JOB_TOKEN,TC_PROJECT,TC_RUNNER_SOCKET,TMPDIR,TZ' +
+      'env: DISABLE_AUTOUPDATER,HOME,LANG,PATH,TC_API_URL,TC_CONSOLE_URL,TC_JOB_ID,TC_JOB_TOKEN,TC_PROJECT,TC_RUNNER_SOCKET,TMPDIR,TZ' +
         (process.platform === 'darwin' ? ',__CF_USER_TEXT_ENCODING' : ''),
     );
     expect(client.sent.some((event) => event.payload['tool'] === 'Bash')).toBe(true);
