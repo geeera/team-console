@@ -1,12 +1,13 @@
 import type { JobDispatch } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
-import { sentinels } from '../testing/fake-console';
+import { JOB_ID, sentinels } from '../testing/fake-console';
 import type { JobCredential } from './credential';
 import { buildJobEnv, type JobEnvInput } from './env-builder';
 
 /** Threat model C3 cross-job row (a) and ADR 0008 decisions 4–5: the job env is built from nothing. */
 
 const base: JobEnvInput = {
+  jobId: JOB_ID,
   jobToken: sentinels.jobToken,
   projectSlug: 'team-console',
   consoleUrl: 'https://console.example',
@@ -61,6 +62,7 @@ describe('env-builder (ADR 0008 decision 4)', () => {
       TC_API_URL: 'http://tc/api/v1',
       TC_RUNNER_SOCKET: '/r/jobs/J/sock/tc.sock',
       TC_JOB_TOKEN: sentinels.jobToken,
+      TC_JOB_ID: JOB_ID,
       TC_PROJECT: 'team-console',
       TC_CONSOLE_URL: 'https://console.example',
       HOME: '/r/jobs/J/home',
@@ -71,6 +73,12 @@ describe('env-builder (ADR 0008 decision 4)', () => {
       DISABLE_AUTOUPDATER: '1',
     });
     expect(passedThrough).toEqual([]);
+  });
+
+  it('names the job by its id, which no credential rule would let a passthrough set (ADR 0010 decision 6)', () => {
+    const { env } = buildJobEnv({ ...base, source: { ...base.source, TC_JOB_ID: 'from-the-runner' } });
+    expect(env['TC_JOB_ID']).toBe(JOB_ID);
+    expect(env['TC_JOB_ID']).not.toBe(env['TC_JOB_TOKEN']);
   });
 
   it('adds an allow-listed passthrough name and reports it for the notice', () => {
@@ -89,6 +97,7 @@ describe('env-builder (ADR 0008 decision 4)', () => {
     ['CLAUDE_CODE_OAUTH_TOKEN', '*_TOKEN'],
     ['CLAUDE_CONFIG_DIR', 'CLAUDE_*'],
     ['TC_EXTRA', 'TC_*'],
+    ['TC_JOB_ID', 'TC_*'],
     ['SIGNING_KEY', '*_KEY'],
     ['NPM_PAT', '*_PAT'],
     ['DB_PASSWORD', '*_PASSWORD'],

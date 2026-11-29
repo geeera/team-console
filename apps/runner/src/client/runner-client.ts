@@ -16,6 +16,7 @@ import {
   type FinishRunnerCheckInput,
   type HeartbeatResponse,
   type JobDto,
+  type JobKind,
   type JobEventInput,
   type JobEventsResponse,
   type PauseRunnerInput,
@@ -60,10 +61,17 @@ export interface RunnerClientOptions {
   readonly now?: () => Date;
 }
 
+/**
+ * A job as a claim hands it over: a `JobDto` whose kind is still a string. A newer console can name a kind this
+ * release has never heard of; the job is already held, so it must reach `runJob`, which refuses the launch and
+ * finishes it (`kind-unknown`) instead of leaving it to the lease.
+ */
+export type ClaimedJob = Omit<JobDto, 'kind'> & { readonly kind: string };
+
 export type ClaimOutcome =
   | {
       readonly kind: 'job';
-      readonly job: JobDto;
+      readonly job: ClaimedJob;
       readonly jobToken: string;
       readonly leaseSeconds: number;
       /**
@@ -116,15 +124,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 type ClaimBody =
-  | { readonly kind: 'job'; readonly body: { job: JobDto; jobToken: string; leaseSeconds: number } }
+  | { readonly kind: 'job'; readonly body: { job: ClaimedJob; jobToken: string; leaseSeconds: number } }
   | { readonly kind: 'check'; readonly check: RunnerCheckClaimDto };
 
-function isJobClaimBody(value: unknown): value is { job: JobDto; jobToken: string; leaseSeconds: number } {
+/** Every member judged by the shared guard except the kind's membership of this build's list. */
+function isClaimedJob(value: unknown): value is ClaimedJob {
+  return (
+    isRecord(value) &&
+    typeof value['kind'] === 'string' &&
+    isJobDto({ ...value, kind: 'slot-dev' satisfies JobKind })
+  );
+}
+
+function isJobClaimBody(
+  value: unknown,
+): value is { job: ClaimedJob; jobToken: string; leaseSeconds: number } {
   return (
     isRecord(value) &&
     // A body that carries a check beside a job is neither (`isClaimResponse` in the contracts).
     !Object.hasOwn(value, 'check') &&
-    isJobDto(value['job']) &&
+    isClaimedJob(value['job']) &&
     typeof value['jobToken'] === 'string' &&
     JOB_TOKEN.test(value['jobToken']) &&
     typeof value['leaseSeconds'] === 'number' &&
