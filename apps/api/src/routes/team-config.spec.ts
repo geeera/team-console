@@ -907,7 +907,9 @@ describe('PUT …/team-config notifies the account owners when account-wide runn
     await seedMembership(account.id, member, 'member');
     const { slug } = await seedAccountProject(account, { tracker: 'console', repoId: 793_001 });
     // D3: with two owners an `all` runner serves the projects its enroller created.
-    await env.DB.prepare('UPDATE projects SET created_by = ?2 WHERE slug = ?1').bind(slug, owner.userId).run();
+    await env.DB.prepare('UPDATE projects SET created_by = ?2 WHERE slug = ?1')
+      .bind(slug, owner.userId)
+      .run();
     const runner = await enrolRunner(account.id, { projectScope: 'all', as: owner });
     const h = pushHarness();
     const aRu = await seedPushDevice(h.service, owner.userId, 'ru');

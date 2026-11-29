@@ -143,7 +143,10 @@ export async function pushAccountNotice(deps: NoticeSweepDeps, notice: StoredNot
     const recipients = await new AccountNoticesRepo(deps.db).recipientsOf(notice.id);
     const devices = await new PushSubscriptionsRepo(deps.db).listForUsers(recipients);
     if (devices.length === 0) {
-      deps.logger.info('account notice push skipped', { reason: 'no-devices', recipients: recipients.length });
+      deps.logger.info('account notice push skipped', {
+        reason: 'no-devices',
+        recipients: recipients.length,
+      });
       return;
     }
     const sender = deps.sender();

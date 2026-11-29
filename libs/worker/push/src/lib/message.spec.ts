@@ -207,7 +207,9 @@ describe('runnerScopeNotification (#793)', () => {
       language: 'en',
       projectName: 'Sto\u202Erify\u0000 \u200B' + 'x'.repeat(200),
     }).notification;
-    expect(body).not.toMatch(/[\u202E\u0000\u200B]/);
+    for (const forbidden of ['\u202E', '\u0000', '\u200B']) {
+      expect(body).not.toContain(forbidden);
+    }
     expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
     expect(body.startsWith('Project “Storify x')).toBe(true);
   });
@@ -234,8 +236,12 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
   });
 
   it('counts in English and caps the number it names', () => {
-    expect(noticeDigestNotification('en', 1).notification.title).toBe('1 new project on account-wide runners');
-    expect(noticeDigestNotification('en', 7).notification.title).toBe('7 new projects on account-wide runners');
+    expect(noticeDigestNotification('en', 1).notification.title).toBe(
+      '1 new project on account-wide runners',
+    );
+    expect(noticeDigestNotification('en', 7).notification.title).toBe(
+      '7 new projects on account-wide runners',
+    );
     expect(noticeDigestNotification('en', NOTICE_DIGEST_COUNT_MAX + 50).notification.title).toBe(
       `${String(NOTICE_DIGEST_COUNT_MAX)} new projects on account-wide runners`,
     );

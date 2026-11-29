@@ -144,14 +144,12 @@ beforeAll(async () => {
       `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, ?3, ?4)`,
     ).bind(account, userId, role, joinedAt);
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n3-acme', 'Acme', ?2)`).bind(
-      ACME,
-      T0,
-    ),
-    env.DB.prepare(`INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n3-other', 'Other', ?2)`).bind(
-      OTHER,
-      T0,
-    ),
+    env.DB.prepare(
+      `INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n3-acme', 'Acme', ?2)`,
+    ).bind(ACME, T0),
+    env.DB.prepare(
+      `INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n3-other', 'Other', ?2)`,
+    ).bind(OTHER, T0),
     user(OWNER_A, 1),
     user(OWNER_B, 2),
     user(MEMBER, 3),
@@ -187,9 +185,9 @@ describe('noticeOwnersOfRunnerScope', () => {
     const otherDevice = await seedDevice(h.service, OTHER_OWNER, 'ru');
     const event = input({ projectName: 'Storify‮ evil' });
 
-    await expect(noticeOwnersOfRunnerScope(h.deps, { ...event, alongside: [audit(event.projectSlug)] })).resolves.toBe(
-      'noticed',
-    );
+    await expect(
+      noticeOwnersOfRunnerScope(h.deps, { ...event, alongside: [audit(event.projectSlug)] }),
+    ).resolves.toBe('noticed');
     await Promise.all(h.tasks);
 
     const [notice] = await noticeRows();
@@ -209,9 +207,13 @@ describe('noticeOwnersOfRunnerScope', () => {
     });
     expect(titleOf(h.service.deliveriesTo(bEn)[0]?.payload)).toBe('New project on account-wide runners');
     // Topic = the notice id, on every delivery: a re-delivery replaces rather than stacks.
-    expect(new Set(h.service.deliveries.map((delivery) => delivery.headers.topic))).toEqual(new Set([notice?.id]));
+    expect(new Set(h.service.deliveries.map((delivery) => delivery.headers.topic))).toEqual(
+      new Set([notice?.id]),
+    );
     // Only the project's display name left the console: no runner, actor or repository in any payload.
-    expect(JSON.stringify(h.service.deliveries.map((delivery) => delivery.payload))).not.toMatch(/r1|r2|N3V1/);
+    expect(JSON.stringify(h.service.deliveries.map((delivery) => delivery.payload))).not.toMatch(
+      /r1|r2|N3V1/,
+    );
     expect(h.lines).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ message: 'account notice written', trigger: 'created' }),
@@ -274,7 +276,10 @@ describe('noticeOwnersOfRunnerScope', () => {
       noticeOwnersOfRunnerScope(h.deps, { ...event, alongside: [audit(event.projectSlug)] }),
     ).resolves.toBe('not-written');
     expect(await auditRows(event.projectSlug)).toBe(1);
-    expect(h.lines[0]).toMatchObject({ message: 'account notice not written', error: 'InvalidAccountNoticeError' });
+    expect(h.lines[0]).toMatchObject({
+      message: 'account notice not written',
+      error: 'InvalidAccountNoticeError',
+    });
   });
 
   it('a push the service refuses, or a device that is gone, leaves the notice and the other devices', async () => {
@@ -291,7 +296,9 @@ describe('noticeOwnersOfRunnerScope', () => {
     expect(await noticeRows()).toHaveLength(1);
     expect(h.service.deliveriesTo(failing)[0]?.outcome).toBe('unavailable');
     expect(h.service.deliveriesTo(fine)[0]?.outcome).toBe('ok');
-    const { results } = await env.DB.prepare('SELECT endpoint FROM push_subscriptions ORDER BY endpoint').all<{
+    const { results } = await env.DB.prepare(
+      'SELECT endpoint FROM push_subscriptions ORDER BY endpoint',
+    ).all<{
       endpoint: string;
     }>();
     // 410 pruned the gone device; the failing one is kept with one failure counted.
@@ -309,7 +316,9 @@ describe('noticeOwnersOfRunnerScope', () => {
     expect(await noticeRows()).toHaveLength(1);
     expect(h.service.deliveries).toEqual([]);
     expect(h.senderBuilds.count).toBe(1);
-    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM account_push_sends').first<{ n: number }>()).toEqual({
+    expect(
+      await env.DB.prepare('SELECT COUNT(*) AS n FROM account_push_sends').first<{ n: number }>(),
+    ).toEqual({
       n: 0,
     });
   });
@@ -325,7 +334,11 @@ describe('noticeOwnersOfRunnerScope', () => {
     expect(h.service.deliveries).toEqual([]);
     expect(h.senderBuilds.count).toBe(0);
     expect(h.lines).toContainEqual(
-      expect.objectContaining({ message: 'account notice push skipped', reason: 'no-devices', recipients: 2 }),
+      expect.objectContaining({
+        message: 'account notice push skipped',
+        reason: 'no-devices',
+        recipients: 2,
+      }),
     );
   });
 
@@ -350,13 +363,17 @@ describe('noticeOwnersOfRunnerScope', () => {
     const h = await harness();
     const endpoints: string[] = [];
     for (let index = 0; index < NOTICE_PUSH_DEVICES_MAX + 2; index += 1) {
-      endpoints.push(await seedDevice(h.service, index % 2 === 0 ? OWNER_A : OWNER_B, index % 3 === 0 ? 'en' : 'ru'));
+      endpoints.push(
+        await seedDevice(h.service, index % 2 === 0 ? OWNER_A : OWNER_B, index % 3 === 0 ? 'en' : 'ru'),
+      );
     }
     await expect(noticeOwnersOfRunnerScope(h.deps, input())).resolves.toBe('noticed');
     await Promise.all(h.tasks);
 
     expect(h.service.deliveries).toHaveLength(NOTICE_PUSH_DEVICES_MAX);
-    expect(new Set(h.service.deliveries.map((delivery) => delivery.endpoint)).size).toBe(NOTICE_PUSH_DEVICES_MAX);
+    expect(new Set(h.service.deliveries.map((delivery) => delivery.endpoint)).size).toBe(
+      NOTICE_PUSH_DEVICES_MAX,
+    );
     expect(h.lines).toContainEqual(
       expect.objectContaining({
         level: 'warn',
@@ -384,7 +401,9 @@ describe('the spam cap and its digest (decision 6a)', () => {
     expect(await noticeRows()).toHaveLength(burst);
     expect(h.service.deliveriesTo(ru)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW);
     expect(h.service.deliveriesTo(en)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW);
-    expect(h.lines.filter((line) => line['message'] === 'account notice push held for digest')).toHaveLength(3);
+    expect(h.lines.filter((line) => line['message'] === 'account notice push held for digest')).toHaveLength(
+      3,
+    );
 
     // Still inside the hour: nothing is owed yet, and no sender is built.
     h.clock = T0_MS + HOUR - 1;
@@ -402,7 +421,9 @@ describe('the spam cap and its digest (decision 6a)', () => {
       tag: 'account-notice-digest',
     });
     expect(digestRu?.headers.topic).toBe(`d-${ACME}`);
-    expect(titleOf(h.service.deliveriesTo(en).at(-1)?.payload)).toBe('3 new projects on account-wide runners');
+    expect(titleOf(h.service.deliveriesTo(en).at(-1)?.payload)).toBe(
+      '3 new projects on account-wide runners',
+    );
     // Taken once: the next sweep owes nothing.
     await expect(pushNoticeDigests(h.deps)).resolves.toBe(0);
     expect(h.service.deliveriesTo(ru)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1);
@@ -425,7 +446,9 @@ describe('the spam cap and its digest (decision 6a)', () => {
     await expect(pushNoticeDigests(h.deps)).resolves.toBe(0);
     // Owed still: the row keeps its overflow for an environment where push comes later.
     expect(
-      await env.DB.prepare('SELECT attempts FROM account_push_sends WHERE account_id = ?1').bind(ACME).first(),
+      await env.DB.prepare('SELECT attempts FROM account_push_sends WHERE account_id = ?1')
+        .bind(ACME)
+        .first(),
     ).toEqual({ attempts: ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1 });
 
     const live = await harness({ service: h.service });

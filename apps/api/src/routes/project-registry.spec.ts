@@ -1085,7 +1085,9 @@ describe('POST /api/v1/projects notifies the account owners of account-wide runn
     ]);
   });
 
-  async function devices(h: PushHarness): Promise<Record<'aRu' | 'aEn' | 'bEn' | 'member' | 'stranger', string>> {
+  async function devices(
+    h: PushHarness,
+  ): Promise<Record<'aRu' | 'aEn' | 'bEn' | 'member' | 'stranger', string>> {
     return {
       aRu: await seedPushDevice(h.service, ownerA, 'ru', 'web.push.apple.com'),
       aEn: await seedPushDevice(h.service, ownerA, 'en'),
@@ -1107,7 +1109,10 @@ describe('POST /api/v1/projects notifies the account owners of account-wide runn
     expect(response.status).toBe(201);
     expect(await accountNoticesOf(OWNER_ACCOUNT_ID)).toEqual([]);
     expect(h.service.deliveries).toEqual([]);
-    expect(await auditOf('storify')).toEqual({ repoId: expect.any(Number) as unknown, installationId: INSTALLATION_ID });
+    expect(await auditOf('storify')).toEqual({
+      repoId: expect.any(Number) as unknown,
+      installationId: INSTALLATION_ID,
+    });
     expect(d.aRu).toBeTruthy();
   });
 
@@ -1137,7 +1142,9 @@ describe('POST /api/v1/projects notifies the account owners of account-wide runn
       installationId: INSTALLATION_ID,
       servedByRunners: [runnerId],
     });
-    expect(h.service.deliveries.map((delivery) => delivery.endpoint).sort()).toEqual([d.aRu, d.aEn, d.bEn].sort());
+    expect(h.service.deliveries.map((delivery) => delivery.endpoint).sort()).toEqual(
+      [d.aRu, d.aEn, d.bEn].sort(),
+    );
     expect(h.service.deliveriesTo(d.member)).toEqual([]);
     expect(h.service.deliveriesTo(d.stranger)).toEqual([]);
     const ru = h.service.deliveriesTo(d.aRu)[0];
@@ -1180,7 +1187,9 @@ describe('POST /api/v1/projects notifies the account owners of account-wide runn
     expect(h.service.deliveriesTo(d.aEn)[0]?.outcome).toBe('ok');
     expect(h.lines.filter((line) => line['level'] === 'error')).toEqual([]);
     // The gone device was pruned; the log names the push service and status, never the endpoint.
-    const stored = await env.DB.prepare('SELECT endpoint FROM push_subscriptions').all<{ endpoint: string }>();
+    const stored = await env.DB.prepare('SELECT endpoint FROM push_subscriptions').all<{
+      endpoint: string;
+    }>();
     expect(stored.results.map((row) => row.endpoint)).not.toContain(d.bEn);
     expect(JSON.stringify(h.lines)).not.toContain(d.bEn);
   });

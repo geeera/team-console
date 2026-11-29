@@ -30,7 +30,9 @@ export default {
       runLoggedSweep(logger, 'account notice sweep failed', () => sweepAccountNotices(env, now, logger)),
     );
     ctx.waitUntil(
-      runLoggedSweep(logger, 'account notice digest sweep failed', () => sweepNoticeDigests(env, now, logger)),
+      runLoggedSweep(logger, 'account notice digest sweep failed', () =>
+        sweepNoticeDigests(env, now, logger),
+      ),
     );
   },
 } satisfies ExportedHandler<ApiEnv>;

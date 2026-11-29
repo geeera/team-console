@@ -133,9 +133,9 @@ describe('PushSender.sendToAll', () => {
     await expect(sender().sendToAll(store, testNotification('en'), { topic: 'has space' })).rejects.toThrow(
       InvalidPushTopicError,
     );
-    await expect(sender().sendToAll(store, testNotification('en'), { topic: 'x'.repeat(33) })).rejects.toThrow(
-      InvalidPushTopicError,
-    );
+    await expect(
+      sender().sendToAll(store, testNotification('en'), { topic: 'x'.repeat(33) }),
+    ).rejects.toThrow(InvalidPushTopicError);
     expect(service.deliveriesTo(device.endpoint)).toHaveLength(1);
     expect(isPushTopic('notice-digest')).toBe(true);
     expect(isPushTopic('')).toBe(false);

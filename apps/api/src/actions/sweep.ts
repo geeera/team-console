@@ -90,7 +90,9 @@ export async function sweepNoticeDigests(
   logger: Logger,
   push: NoticePushOptions = {},
 ): Promise<void> {
-  const sent = await pushNoticeDigests(noticeSweepDepsOf(env, logger, { pushNow: () => now.getTime(), ...push }));
+  const sent = await pushNoticeDigests(
+    noticeSweepDepsOf(env, logger, { pushNow: () => now.getTime(), ...push }),
+  );
   if (sent > 0) {
     logger.info('account notice digests sent', { sent });
   }

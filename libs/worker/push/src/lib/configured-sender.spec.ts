@@ -7,7 +7,10 @@ import { PushSender } from './send';
 
 const vapidPair = testVapidConfig;
 
-function capturing(): { logger: ConstructorParameters<typeof PushSender>[0]['logger'] & object; lines: unknown[] } {
+function capturing(): {
+  logger: ConstructorParameters<typeof PushSender>[0]['logger'] & object;
+  lines: unknown[];
+} {
   const lines: unknown[] = [];
   const push = (level: string) => (message: string, fields?: unknown) => {
     lines.push({ level, message, fields });
