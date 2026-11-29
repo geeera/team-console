@@ -1,6 +1,6 @@
 import { ACTIONS_NO_SHOW, ACTIONS_NO_SHOW_MINUTES } from '@shared/contracts';
 import type { Logger } from '@worker/core';
-import { EnrolmentIntentsRepo, JobsRepo, TeamStateRepo } from '@worker/db';
+import { AccountNoticesRepo, EnrolmentIntentsRepo, JobsRepo, TeamStateRepo } from '@worker/db';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { dispatchAdmittedActionsJobs } from './dispatch';
@@ -56,6 +56,24 @@ export async function sweepEnrolmentIntents(env: ApiEnv, now: Date, logger: Logg
   const deleted = await new EnrolmentIntentsRepo(env.DB).deleteRetired(now.toISOString(), SWEEP_INTENTS_MAX);
   if (deleted > 0) {
     logger.info('enrolment intents swept', { deleted });
+  }
+}
+
+/**
+ * The most notices one sweep deletes (#793). A notice is one row per project event per account, so this only bounds
+ * the statement; whatever is left goes in the next sweep.
+ */
+export const SWEEP_NOTICES_MAX = 500;
+
+/**
+ * The retention sweep of `account_notices` (#793, architect note "Retention"): notices older than
+ * `ACCOUNT_NOTICE_RETENTION_DAYS` go, with their read marks (the 0050 trigger). The audit row each one pointed at stays.
+ * Runs beside the other sweeps on the same Cron.
+ */
+export async function sweepAccountNotices(env: ApiEnv, now: Date, logger: Logger): Promise<void> {
+  const deleted = await new AccountNoticesRepo(env.DB).prune(now.toISOString(), SWEEP_NOTICES_MAX);
+  if (deleted > 0) {
+    logger.info('account notices swept', { deleted });
   }
 }
 

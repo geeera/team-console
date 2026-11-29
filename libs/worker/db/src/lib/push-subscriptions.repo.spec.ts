@@ -7,12 +7,18 @@ import {
 
 const repo = (): PushSubscriptionsRepo => new PushSubscriptionsRepo(env.DB);
 
+const ALICE = '01M6YSNJ0000000000000PA11C';
+const BOB = '01M6YSNJ0000000000000P0B0B';
+const T0 = '2026-10-01T10:00:00.000Z';
+
 function device(n: number, overrides: Partial<NewPushSubscription> = {}): NewPushSubscription {
   return {
     endpoint: `https://fcm.googleapis.com/fcm/send/device-${n}`,
     p256dh: `p256dh-${n}`,
     auth: `auth-${n}`,
     userAgent: `agent ${n}`,
+    userId: ALICE,
+    language: 'ru',
     ...overrides,
   };
 }
@@ -21,19 +27,42 @@ function at(minute: number): string {
   return new Date(Date.UTC(2026, 9, 1, 12, minute)).toISOString();
 }
 
+async function endpointsOf(userId: string | null): Promise<string[]> {
+  return (await repo().list())
+    .filter((row) => row.userId === userId)
+    .map((row) => row.endpoint)
+    .sort();
+}
+
 describe('PushSubscriptionsRepo', () => {
+  beforeAll(async () => {
+    await env.DB.batch(
+      [
+        [ALICE, '7001', 'alice'],
+        [BOB, '7002', 'bob'],
+      ].map(([id, providerUserId, login]) =>
+        env.DB.prepare(
+          `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+           VALUES (?1, 'github', ?2, ?3, ?4, ?4)`,
+        ).bind(id, providerUserId, login, T0),
+      ),
+    );
+  });
+
   beforeEach(async () => {
     await env.DB.prepare('DELETE FROM push_subscriptions').run();
   });
 
   it('stores, lists and removes a subscription (round trip)', async () => {
-    await expect(repo().upsert(device(1), at(0), 10)).resolves.toBe(0);
+    await expect(repo().upsert(device(1), at(0), 10)).resolves.toEqual({ kind: 'stored', evicted: 0 });
     await expect(repo().list()).resolves.toEqual([
       {
         endpoint: device(1).endpoint,
         p256dh: 'p256dh-1',
         auth: 'auth-1',
         userAgent: 'agent 1',
+        userId: ALICE,
+        language: 'ru',
         createdAt: at(0),
         lastSuccessAt: null,
         failures: 0,
@@ -44,35 +73,127 @@ describe('PushSubscriptionsRepo', () => {
     await expect(repo().list()).resolves.toEqual([]);
   });
 
-  it('refreshes the keys of a known endpoint, keeps created_at and clears failures', async () => {
+  it('refreshes the keys and language of a known endpoint, keeps created_at and clears failures', async () => {
     await repo().upsert(device(1), at(0), 10);
     await repo().markFailure(device(1).endpoint, 5);
-    await repo().upsert(device(1, { p256dh: 'new-key', auth: 'new-auth' }), at(5), 10);
+    await expect(
+      repo().upsert(device(1, { p256dh: 'new-key', auth: 'new-auth', language: 'en' }), at(5), 10),
+    ).resolves.toEqual({ kind: 'stored', evicted: 0 });
 
     const [row] = await repo().list();
-    expect(row).toMatchObject({ p256dh: 'new-key', auth: 'new-auth', createdAt: at(0), failures: 0 });
+    expect(row).toMatchObject({
+      p256dh: 'new-key',
+      auth: 'new-auth',
+      language: 'en',
+      createdAt: at(0),
+      failures: 0,
+    });
   });
 
-  it('keeps at most max devices, evicting the one longest without a delivery', async () => {
+  it('keeps at most max devices per user, evicting the one longest without a delivery', async () => {
     for (let n = 1; n <= 3; n += 1) {
       await repo().upsert(device(n), at(n), 3);
     }
     // Device 1 is the oldest but delivered recently; device 2 has gone longest without one.
     await repo().markSuccess(device(1).endpoint, at(30));
 
-    await expect(repo().upsert(device(4), at(40), 3)).resolves.toBe(1);
-    const endpoints = (await repo().list()).map((row) => row.endpoint);
+    await expect(repo().upsert(device(4), at(40), 3)).resolves.toEqual({ kind: 'stored', evicted: 1 });
+    const endpoints = await endpointsOf(ALICE);
     expect(endpoints).toHaveLength(3);
     expect(endpoints).not.toContain(device(2).endpoint);
     expect(endpoints).toContain(device(4).endpoint);
+  });
+
+  it("evicts only among the user's own devices, never another user's (#793)", async () => {
+    for (let n = 1; n <= 3; n += 1) {
+      await repo().upsert(device(n, { userId: BOB }), at(n), 3);
+    }
+    for (let n = 11; n <= 13; n += 1) {
+      await repo().upsert(device(n), at(n), 3);
+    }
+    await expect(repo().upsert(device(14), at(20), 3)).resolves.toEqual({ kind: 'stored', evicted: 1 });
+    expect(await endpointsOf(BOB)).toEqual([1, 2, 3].map((n) => device(n).endpoint).sort());
+    expect(await endpointsOf(ALICE)).toHaveLength(3);
   });
 
   it('never evicts the device being refreshed', async () => {
     for (let n = 1; n <= 3; n += 1) {
       await repo().upsert(device(n), at(n), 3);
     }
-    await expect(repo().upsert(device(1), at(50), 3)).resolves.toBe(0);
+    await expect(repo().upsert(device(1), at(50), 3)).resolves.toEqual({ kind: 'stored', evicted: 0 });
     expect(await repo().list()).toHaveLength(3);
+  });
+
+  it("refuses to re-assign another user's endpoint and writes nothing (security pass on #793)", async () => {
+    await repo().upsert(device(1), at(0), 10);
+    const before = await repo().list();
+
+    await expect(
+      repo().upsert(device(1, { userId: BOB, p256dh: 'bobs-key', auth: 'bobs-auth' }), at(5), 10),
+    ).resolves.toEqual({ kind: 'owned-by-another-user' });
+    await expect(repo().upsert(device(1, { userId: null }), at(5), 10)).resolves.toEqual({
+      kind: 'owned-by-another-user',
+    });
+    await expect(repo().list()).resolves.toEqual(before);
+  });
+
+  it("lets a user adopt a device registered before the owner had a user row, and never the reverse", async () => {
+    await repo().upsert(device(1, { userId: null }), at(0), 10);
+    await expect(repo().upsert(device(1, { userId: null }), at(1), 10)).resolves.toEqual({
+      kind: 'stored',
+      evicted: 0,
+    });
+
+    await expect(repo().upsert(device(1), at(2), 10)).resolves.toEqual({ kind: 'stored', evicted: 0 });
+    expect((await repo().list())[0]).toMatchObject({ userId: ALICE, createdAt: at(0) });
+    await expect(repo().upsert(device(1, { userId: null }), at(3), 10)).resolves.toEqual({
+      kind: 'owned-by-another-user',
+    });
+  });
+
+  it('keeps the user-less devices as a group of their own under the cap', async () => {
+    for (let n = 1; n <= 3; n += 1) {
+      await repo().upsert(device(n, { userId: null }), at(n), 3);
+    }
+    await repo().upsert(device(11), at(11), 3);
+    await expect(repo().upsert(device(4, { userId: null }), at(20), 3)).resolves.toEqual({
+      kind: 'stored',
+      evicted: 1,
+    });
+    expect(await endpointsOf(null)).toHaveLength(3);
+    expect(await endpointsOf(ALICE)).toEqual([device(11).endpoint]);
+  });
+
+  it('refuses a row re-pointed at another user by the schema as well', async () => {
+    await repo().upsert(device(1), at(0), 10);
+    await expect(
+      env.DB.prepare('UPDATE push_subscriptions SET user_id = ?2 WHERE endpoint = ?1')
+        .bind(device(1).endpoint, BOB)
+        .run(),
+    ).rejects.toThrow(/keeps its user/);
+    await expect(
+      env.DB.prepare(
+        `INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, created_at, user_id)
+         VALUES (?1, 'k', 'a', ?2, ?3)`,
+      )
+        .bind(device(1).endpoint, at(0), BOB)
+        .run(),
+    ).rejects.toThrow(/keeps its user/);
+  });
+
+  it("deletes a user's devices with the user", async () => {
+    const CAROL = '01M6YSNJ0000000000000PCAR0';
+    await env.DB.prepare(
+      `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+       VALUES (?1, 'github', '7003', 'carol', ?2, ?2)`,
+    )
+      .bind(CAROL, T0)
+      .run();
+    await repo().upsert(device(1, { userId: CAROL }), at(0), 10);
+    await repo().upsert(device(2), at(0), 10);
+
+    await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(CAROL).run();
+    expect((await repo().list()).map((row) => row.endpoint)).toEqual([device(2).endpoint]);
   });
 
   it('counts failures in a row, resets them on success, and prunes at the limit', async () => {
