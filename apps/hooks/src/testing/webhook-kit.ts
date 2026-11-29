@@ -84,6 +84,9 @@ export async function subscribeFakeDevice(service: FakePushService): Promise<str
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth,
       userAgent: null,
+      // The environment owner's device before they have a user row (0050); `sendToAll` reads every row regardless.
+      userId: null,
+      language: 'ru',
     },
     new Date().toISOString(),
     PUSH_MAX_SUBSCRIPTIONS,

@@ -23,6 +23,7 @@ import {
   type PushLanguage,
   type VapidConfig,
 } from '@worker/push';
+import type { Identity } from '../auth/auth.types';
 import { ownerOnlyMiddleware } from '../auth/owner-only.middleware';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
@@ -75,6 +76,16 @@ function vapidOf(c: Context): VapidConfig | Response {
     status: 503,
     detail: 'The VAPID key pair or subject is not set on this environment',
   });
+}
+
+/**
+ * The user a device is stored under (#793, migration 0050). Behind `ownerOnlyMiddleware` the identity is the
+ * environment's owner: through the Access door with their linked (or 0018-seeded) user row, or without one — before
+ * the link, or as the local bypass — in which case the row stays user-less until that owner re-subscribes with one.
+ * Slice 2 of #793 widens this to any account owner's session.
+ */
+function deviceUserIdOf(identity: Identity): string | null {
+  return identity.kind === 'user' ? identity.userId : null;
 }
 
 function userAgentOf(c: Context): string | null {
@@ -141,14 +152,25 @@ export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHo
         c.get('logger').warn('push subscription refused', { reason: check.reason });
         return invalidSubscription(c, check.reason);
       }
-      const evicted = await new PushSubscriptionsRepo(c.env.DB).upsert(
-        { ...check.subscription, userAgent: userAgentOf(c) },
+      const stored = await new PushSubscriptionsRepo(c.env.DB).upsert(
+        {
+          ...check.subscription,
+          userAgent: userAgentOf(c),
+          userId: deviceUserIdOf(c.get('identity')),
+          language: DEFAULT_LANGUAGE,
+        },
         new Date(now()).toISOString(),
         PUSH_MAX_SUBSCRIPTIONS,
       );
+      if (stored.kind === 'owned-by-another-user') {
+        // Never re-assign a device (security pass on #793): the same 422 as a malformed subscription, so the console's
+        // existing handling applies; the log names the reason, never the endpoint.
+        c.get('logger').warn('push subscription refused', { reason: stored.kind });
+        return invalidSubscription(c, 'This endpoint is registered by another user');
+      }
       c.get('logger').info('push subscription stored', {
         pushService: new URL(check.subscription.endpoint).host,
-        evicted,
+        evicted: stored.evicted,
       });
       return c.body(null, 204);
     })

@@ -110,6 +110,9 @@ export default defineConfig(async () => {
             MIGRATION_DB_0045: 'migration-steps-0045',
             // #799: 0048's creator/enroller backfill over projects and runners from before 0036.
             MIGRATION_DB_0048: 'migration-steps-0048',
+            // #793: 0050's per-user push devices over rows from before it, with and without the 0018 owner user.
+            MIGRATION_DB_0050: 'migration-steps-0050',
+            MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
           },
           bindings: {
             TEST_MIGRATIONS: await readD1Migrations(resolve(import.meta.dirname, 'migrations')),

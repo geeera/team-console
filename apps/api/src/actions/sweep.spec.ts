@@ -8,7 +8,7 @@ import { createLogger } from '@worker/core';
 import type { ApiEnv } from '../env';
 import { localEnv } from '../testing/github-kit';
 import worker from '../main';
-import { runLoggedSweep, sweepEnrolmentIntents } from './sweep';
+import { runLoggedSweep, sweepAccountNotices, sweepEnrolmentIntents } from './sweep';
 
 // #821: the Cron's retention sweep of `runner_enrolment_requests`. What a row's retention is, boundary included, is
 // `EnrolmentIntentsRepo.deleteRetired`'s spec; here it is the wiring and what a failure leaves behind.
@@ -103,5 +103,63 @@ describe('the Cron sweep: enrolment intent retention (#821)', () => {
       expect.objectContaining({ level: 'error', message: 'enrolment intent sweep failed', error: 'Error' }),
     ]);
     expect(JSON.stringify(lines)).not.toContain('no such table');
+  });
+});
+
+// #793: the Cron's retention sweep of `account_notices`. The boundary and the read marks going with a notice are
+// `AccountNoticesRepo.prune`'s spec; here it is the wiring.
+describe('the Cron sweep: account notice retention (#793)', () => {
+  let noticeCounter = 0;
+  async function noticeCreatedAt(createdAt: string): Promise<string> {
+    noticeCounter += 1;
+    const id = `01M6YSNJ0000000000000SN${String(noticeCounter).padStart(3, '0')}`;
+    await env.DB.prepare(
+      `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at)
+       VALUES (?1, ?2, 'runner.scope_serving', ?3, ?4, ?5)`,
+    )
+      .bind(
+        id,
+        ACCOUNT,
+        `created:sw-${String(noticeCounter)}`,
+        JSON.stringify({ projectSlug: `sw-${String(noticeCounter)}`, trigger: 'created', runnerCount: 1 }),
+        createdAt,
+      )
+      .run();
+    return id;
+  }
+  const noticeExists = async (id: string): Promise<boolean> =>
+    (await env.DB.prepare(`SELECT 1 AS hit FROM account_notices WHERE id = ?1`).bind(id).first()) !== null;
+
+  beforeEach(async () => {
+    await env.DB.prepare(`DELETE FROM account_notices`).run();
+  });
+
+  it('deletes the notices past 90 days and keeps the recent ones, logging the count', async () => {
+    const old = await noticeCreatedAt(ago(91 * 24));
+    const recent = await noticeCreatedAt(ago(89 * 24));
+    const { logger, lines } = capturingLogger();
+
+    await sweepAccountNotices(localEnv(), new Date(NOW), logger);
+
+    expect(await noticeExists(old)).toBe(false);
+    expect(await noticeExists(recent)).toBe(true);
+    expect(lines).toEqual([
+      expect.objectContaining({ level: 'info', message: 'account notices swept', deleted: 1 }),
+    ]);
+  });
+
+  it('logs nothing when there is nothing to delete', async () => {
+    await noticeCreatedAt(ago(1));
+    const { logger, lines } = capturingLogger();
+    await sweepAccountNotices(localEnv(), new Date(NOW), logger);
+    expect(lines).toEqual([]);
+  });
+
+  it('runs from the Worker’s scheduled handler', async () => {
+    const old = await noticeCreatedAt(ago(91 * 24));
+    const ctx = createExecutionContext();
+    worker.scheduled(createScheduledController({ scheduledTime: NOW, cron: '*/5 * * * *' }), localEnv(), ctx);
+    await waitOnExecutionContext(ctx);
+    expect(await noticeExists(old)).toBe(false);
   });
 });

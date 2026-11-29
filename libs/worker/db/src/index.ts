@@ -17,7 +17,12 @@ export type { OwnWrite, OwnWriteKind } from './lib/own-writes.repo';
 export { SlotRequestsRepo } from './lib/slot-requests.repo';
 export type { SlotRequest, SlotRequestState } from './lib/slot-requests.repo';
 export { PushSubscriptionsRepo, PushTestSendsRepo } from './lib/push-subscriptions.repo';
-export type { NewPushSubscription, PushSubscriptionRow, PushTestClaim } from './lib/push-subscriptions.repo';
+export type {
+  NewPushSubscription,
+  PushSubscriptionRow,
+  PushTestClaim,
+  PushUpsertOutcome,
+} from './lib/push-subscriptions.repo';
 export { WebhookDeliveriesRepo } from './lib/webhook-deliveries.repo';
 export type { DeliveryRecord, WebhookDelivery } from './lib/webhook-deliveries.repo';
 export { OwnerRequestsRepo } from './lib/owner-requests.repo';
@@ -118,6 +123,18 @@ export {
   auditEventStatement,
 } from './lib/accounts/audit.repo';
 export type { AuditEventRecord, AuditPage, NewAuditEvent } from './lib/accounts/audit.repo';
+export {
+  ACCOUNT_NOTICES_LIST_MAX,
+  AccountNoticesRepo,
+  InvalidAccountNoticeError,
+  accountNoticeStatement,
+} from './lib/accounts/account-notices.repo';
+export type {
+  AccountNoticeRecord,
+  MarkReadOutcome,
+  NewAccountNotice,
+  NoticeRecipient,
+} from './lib/accounts/account-notices.repo';
 export { RunnersRepo, SERVER_SET_ACCESS_SOURCES, TWO_POLLERS_WINDOW_MS } from './lib/runners/runners.repo';
 export type {
   EnrollerClaim,

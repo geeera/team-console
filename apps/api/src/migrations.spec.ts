@@ -22,6 +22,8 @@ describe('migrations on a fresh D1', () => {
 
     expect(results.map((row) => row.name)).toEqual([
       'account_members',
+      'account_notice_reads',
+      'account_notices',
       'accounts',
       'asks',
       'audit_events',
@@ -119,6 +121,7 @@ describe('migrations on a fresh D1', () => {
       '0047_runner_enrolment_requests_deleted_with_owner.sql',
       '0048_backfill_creator_enroller.sql',
       '0049_runner_checks.sql',
+      '0050_account_notices.sql',
     ]);
   });
 
@@ -636,6 +639,108 @@ describe('migrations on a fresh D1', () => {
     });
   });
 
+  // #793 (architect note "Data model", security pass): a device belongs to a user and carries its language; the
+  // schema refuses a device re-pointed at another user, an unknown language and an unknown user, and deletes a user's
+  // devices with the user. The notices' own guards are `account-notices.repo.spec.ts` of @worker/db.
+  describe('0050 per-user push devices', () => {
+    const user = '01M6YSNJ0000000000000M050A';
+    const other = '01M6YSNJ0000000000000M050B';
+    const T0 = '2026-11-28T10:00:00.000Z';
+    let counter = 0;
+    const insert = (columns: Record<string, string | number | null> = {}) => {
+      counter += 1;
+      const row: Record<string, string | number | null> = {
+        endpoint: `https://fcm.googleapis.com/fcm/send/m050-${String(counter)}`,
+        p256dh: 'k',
+        auth: 'a',
+        created_at: T0,
+        ...columns,
+      };
+      const names = Object.keys(row);
+      return env.DB.prepare(
+        `INSERT INTO push_subscriptions (${names.join(', ')}) VALUES (${names.map((_, index) => `?${String(index + 1)}`).join(', ')})`,
+      )
+        .bind(...names.map((name) => row[name] ?? null))
+        .run();
+    };
+    const rows = async (): Promise<{ user_id: string | null; language: string }[]> =>
+      (
+        await env.DB.prepare(
+          `SELECT user_id, language FROM push_subscriptions WHERE endpoint GLOB '*m050-*' ORDER BY endpoint`,
+        ).all<{ user_id: string | null; language: string }>()
+      ).results;
+
+    beforeAll(async () => {
+      const userRow = `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+                       VALUES (?1, 'gitlab', ?2, ?3, ?4, ?4)`;
+      await env.DB.batch([
+        env.DB.prepare(userRow).bind(user, '500501', 'm050u', T0),
+        env.DB.prepare(userRow).bind(other, '500502', 'm050v', T0),
+      ]);
+    });
+    afterEach(async () => {
+      await env.DB.prepare(`DELETE FROM push_subscriptions WHERE endpoint GLOB '*m050-*'`).run();
+    });
+
+    it('stores a device with its user and language, ru by default, and user-less for the owner without a row', async () => {
+      await insert({ user_id: user, language: 'en' });
+      await insert({ user_id: user });
+      await insert({});
+      expect(await rows()).toEqual([
+        { user_id: user, language: 'en' },
+        { user_id: user, language: 'ru' },
+        { user_id: null, language: 'ru' },
+      ]);
+    });
+
+    it.each<[string, Record<string, string | number | null>, RegExp]>([
+      ['another language', { language: 'de' }, /CHECK/],
+      ['a user that is not one', { user_id: '01M6YSNJ0000000000000M050D' }, /FOREIGN KEY/],
+    ])('refuses %s', async (_case, columns, error) => {
+      await expect(insert(columns)).rejects.toThrow(error);
+    });
+
+    it('lets a user-less device take a user once, then keeps it: never another user, never user-less again', async () => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/m050-adopted';
+      await insert({ endpoint });
+      const repoint = (to: string | null) =>
+        env.DB.prepare(`UPDATE push_subscriptions SET user_id = ?2 WHERE endpoint = ?1`)
+          .bind(endpoint, to)
+          .run();
+      await repoint(user);
+      await expect(repoint(other)).rejects.toThrow(/keeps its user/);
+      await expect(repoint(null)).rejects.toThrow(/keeps its user/);
+      await repoint(user);
+      await expect(
+        env.DB.prepare(
+          `INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, created_at, user_id) VALUES (?1, 'k', 'a', ?2, ?3)`,
+        )
+          .bind(endpoint, T0, other)
+          .run(),
+      ).rejects.toThrow(/keeps its user/);
+      expect(await rows()).toEqual([{ user_id: user, language: 'ru' }]);
+    });
+
+    it("deletes a user's devices with the user, and no other", async () => {
+      const leaver = '01M6YSNJ0000000000000M050C';
+      await env.DB.prepare(
+        `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+         VALUES (?1, 'gitlab', '500503', 'm050w', ?2, ?2)`,
+      )
+        .bind(leaver, T0)
+        .run();
+      await insert({ user_id: leaver });
+      await insert({ user_id: user });
+      await insert({});
+
+      await env.DB.prepare(`DELETE FROM users WHERE id = ?1`).bind(leaver).run();
+      expect(await rows()).toEqual([
+        { user_id: user, language: 'ru' },
+        { user_id: null, language: 'ru' },
+      ]);
+    });
+  });
+
   // #775: a display name is optional and bounded; rows from before the column have none until their next sign-in.
   describe('0038 user display name', () => {
     const insert = (id: string, name: string | null) =>
@@ -720,7 +825,7 @@ describe('migrations on a fresh D1', () => {
     });
   });
 
-  it('give push_subscriptions the columns of the #11 architect note, endpoint as the key', async () => {
+  it('give push_subscriptions the columns of the #11 architect note plus 0050’s user and language, endpoint as the key', async () => {
     const { results } = await env.DB.prepare('PRAGMA table_info(push_subscriptions)').all<{
       name: string;
       notnull: number;
@@ -735,6 +840,8 @@ describe('migrations on a fresh D1', () => {
       'created_at',
       'last_success_at',
       'failures',
+      'user_id',
+      'language',
     ]);
     expect(results.filter((column) => column.pk === 1).map((column) => column.name)).toEqual(['endpoint']);
   });
@@ -1914,6 +2021,80 @@ describe('the 0048 creator and enroller backfill', () => {
     }
     expect({ creators: await creators(db), enrollers: await enrollers(db) }).toEqual(before);
     expect(await backfillAudit(db)).toEqual(audited);
+  });
+});
+
+// #793: 0050 gives every existing device the owner's user (the row 0018 seeded, when it exists) and the default
+// language, and leaves a device user-less where there is no such row rather than name a user that is not there.
+describe('the 0050 push device backfill', () => {
+  const T0 = '2026-11-01T00:00:00.000Z';
+  const device = (db: D1Database, n: number) =>
+    db
+      .prepare(
+        `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at, last_success_at, failures)
+         VALUES (?1, 'k', 'a', 'agent', ?2, NULL, 2)`,
+      )
+      .bind(`https://fcm.googleapis.com/fcm/send/m50-${String(n)}`, T0);
+  const devices = async (db: D1Database) =>
+    (
+      await db
+        .prepare(`SELECT endpoint, user_id, language, failures FROM push_subscriptions ORDER BY endpoint`)
+        .all<{ endpoint: string; user_id: string | null; language: string; failures: number }>()
+    ).results;
+
+  it('attaches every device to the seeded owner user and keeps the rest of the row', async () => {
+    const db = env.MIGRATION_DB_0050;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0050'),
+    );
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+           VALUES (?1, 'github', '50', 'owner', ?2, ?2)`,
+        )
+        .bind(OWNER_USER_ID, T0),
+      device(db, 1),
+      device(db, 2),
+    ]);
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(await devices(db)).toEqual([
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1',
+        user_id: OWNER_USER_ID,
+        language: 'ru',
+        failures: 2,
+      },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/m50-2',
+        user_id: OWNER_USER_ID,
+        language: 'ru',
+        failures: 2,
+      },
+    ]);
+    expect(
+      await db
+        .prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'push_subscriptions_user'`)
+        .first(),
+    ).not.toBeNull();
+  });
+
+  it('leaves the devices user-less when 0018 seeded no owner user', async () => {
+    const db = env.MIGRATION_DB_0050_NO_OWNER;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0050'),
+    );
+    await device(db, 1).run();
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(await devices(db)).toEqual([
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1', user_id: null, language: 'ru', failures: 2 },
+    ]);
   });
 });
 
