@@ -7,6 +7,8 @@
 #      set VAPID_PRIVATE_KEY.
 #   2. An unrelated wrangler failure (auth) on the same call — the script must abort, never silently treat it
 #      as "not set".
+#   3-6 (#106). The repository: project.yml's `repo:` by default, TEAM_CONSOLE_REPO over it, an explicit error
+#      when neither is set, and a malformed value rejected — the last two before `gh` is ever called.
 # Deliberately not `set -e`: every command's exit code is checked explicitly so one failing assertion does
 # not hide the next.
 set -uo pipefail
@@ -29,6 +31,10 @@ new_scratch_repo() {
   cp "${SCRIPT_DIR}/vapid-keygen.js" "${dir}/repo/tools/owner-setup/vapid-keygen.js"
   # set-secrets.sh now sources this (#61 REVIEW round 1, shared with create-apps.sh) — no behavior change here.
   cp "${SCRIPT_DIR}/lib/wrangler-secret.sh" "${dir}/repo/tools/owner-setup/lib/wrangler-secret.sh"
+  # #106: the repository comes from this instance's project.yml (or TEAM_CONSOLE_REPO), never a literal.
+  cp "${SCRIPT_DIR}/lib/instance.sh" "${dir}/repo/tools/owner-setup/lib/instance.sh"
+  mkdir -p "${dir}/repo/.product-team"
+  printf 'name: Team Console\nrepo: geeera/team-console\n' > "${dir}/repo/.product-team/project.yml"
   : > "${dir}/repo/apps/api/wrangler.jsonc"
   : > "${dir}/repo/apps/hooks/wrangler.jsonc"
   printf '%s' "${dir}"
@@ -69,6 +75,8 @@ install_stub_gh() {
   local dir="$1" bin="${1}/bin/gh"
   cat > "${bin}" <<'STUB'
 #!/bin/bash
+# Every call's arguments, so the #106 scenarios can tell which repository the script acted on.
+printf '%s\n' "$*" >> "${GH_CALL_LOG:?GH_CALL_LOG not set}"
 case "$1 $2" in
   "secret list") exit 0 ;;
   "secret set") cat >/dev/null; exit 0 ;;
@@ -99,6 +107,13 @@ run_set_secrets() {
     unset GH_TOKEN GITHUB_TOKEN
     # shellcheck disable=SC2046 # word-splitting is the point: `compgen -v PT_` lists variable *names*.
     unset $(compgen -v PT_ || true)
+
+    # $2 (#106): TEAM_CONSOLE_REPO for this run; otherwise one from the caller's shell must not leak in.
+    unset TEAM_CONSOLE_REPO
+    if [ -n "${2:-}" ]; then
+      export TEAM_CONSOLE_REPO="$2"
+    fi
+    export GH_CALL_LOG="${dir}/gh-calls.log"
 
     resolved_gh=$(command -v gh)
     if [ "${resolved_gh}" != "${dir}/bin/gh" ]; then
@@ -157,6 +172,94 @@ elif ! printf '%s' "${output}" | grep -q 'cannot tell whether'; then
   printf '%s\n' "${output}"
 else
   echo "ok: an unrelated wrangler failure aborts the script"
+fi
+
+# #106 scenarios: which repository the script acts on. $1: scenario dir; prints the distinct `--repo` values gh got.
+repos_used() {
+  grep -oE -- '--repo [^ ]+' "${1}/gh-calls.log" 2>/dev/null | sort -u | sed 's/^--repo //'
+}
+
+echo
+echo "=== scenario 3: the repository comes from project.yml's 'repo:' ==="
+dir=$(new_scratch_repo)
+install_stub_wrangler "${dir}" not-found
+install_stub_gh "${dir}"
+output=$(run_set_secrets "${dir}")
+rc=$?
+used=$(repos_used "${dir}")
+rm -rf "${dir}"
+
+if [ "${rc}" -ne 0 ]; then
+  fail "expected set-secrets.sh to succeed with project.yml's repository, exited ${rc}"
+  printf '%s\n' "${output}"
+elif [ "${used}" != "geeera/team-console" ]; then
+  fail "expected every gh call to use project.yml's geeera/team-console, got: ${used:-<none>}"
+else
+  echo "ok: project.yml's repository is the one gh is called with"
+fi
+
+echo
+echo "=== scenario 4: TEAM_CONSOLE_REPO wins over project.yml ==="
+dir=$(new_scratch_repo)
+install_stub_wrangler "${dir}" not-found
+install_stub_gh "${dir}"
+output=$(run_set_secrets "${dir}" "acme-labs/console")
+rc=$?
+used=$(repos_used "${dir}")
+rm -rf "${dir}"
+
+if [ "${rc}" -ne 0 ]; then
+  fail "expected set-secrets.sh to succeed with TEAM_CONSOLE_REPO set, exited ${rc}"
+  printf '%s\n' "${output}"
+elif [ "${used}" != "acme-labs/console" ]; then
+  fail "expected every gh call to use TEAM_CONSOLE_REPO's acme-labs/console, got: ${used:-<none>}"
+else
+  echo "ok: TEAM_CONSOLE_REPO overrides project.yml"
+fi
+
+echo
+echo "=== scenario 5: no repository configured stops the script before any secret is written ==="
+dir=$(new_scratch_repo)
+install_stub_wrangler "${dir}" not-found
+install_stub_gh "${dir}"
+rm -f "${dir}/repo/.product-team/project.yml"
+output=$(run_set_secrets "${dir}")
+rc=$?
+calls=$(cat "${dir}/gh-calls.log" 2>/dev/null || true)
+rm -rf "${dir}"
+
+if [ "${rc}" -eq 0 ]; then
+  fail "expected set-secrets.sh to fail without a configured repository, it exited 0"
+  printf '%s\n' "${output}"
+elif ! printf '%s' "${output}" | grep -q 'no console repository configured'; then
+  fail "expected the 'no console repository configured' error"
+  printf '%s\n' "${output}"
+elif [ -n "${calls}" ]; then
+  fail "gh was called although no repository is configured: ${calls}"
+else
+  echo "ok: a missing repository is an explicit error, never a default"
+fi
+
+echo
+echo "=== scenario 6: a malformed repository is rejected ==="
+dir=$(new_scratch_repo)
+install_stub_wrangler "${dir}" not-found
+install_stub_gh "${dir}"
+output=$(run_set_secrets "${dir}" "https://github.com/acme-labs/console")
+rc=$?
+calls=$(cat "${dir}/gh-calls.log" 2>/dev/null || true)
+rm -rf "${dir}"
+
+if [ "${rc}" -eq 0 ]; then
+  fail "expected set-secrets.sh to reject a URL as the repository, it exited 0"
+  printf '%s\n' "${output}"
+elif ! printf '%s' "${output}" | grep -q 'not a GitHub repository as <owner>/<name>'; then
+  fail "expected the 'not a GitHub repository' error"
+  printf '%s\n' "${output}"
+elif [ -n "${calls}" ]; then
+  fail "gh was called with a malformed repository: ${calls}"
+else
+  echo "ok: a malformed repository is rejected before gh is called"
 fi
 
 echo

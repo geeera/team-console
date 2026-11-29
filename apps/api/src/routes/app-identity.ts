@@ -50,7 +50,11 @@ export function webManifestOf(environment: Environment): WebAppManifest {
     icons: [
       { src: `${icons}/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: `${icons}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: `${icons}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      // Non-prod icons carry an env band past BAND_TOP (tools/env-icons/generate.py): outside the maskable
+      // safe zone, so only production — whose icon is unbanded — claims the maskable purpose (#245).
+      ...(environment === 'production'
+        ? [{ src: `${icons}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }]
+        : []),
       { src: `${icons}/apple-touch-icon.png`, sizes: '180x180', type: 'image/png', purpose: 'any' },
     ],
   };
