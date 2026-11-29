@@ -93,6 +93,7 @@ describe('teamRunOf (#132)', () => {
     ];
     expect(teamRunOf(view({ issue, runs }), NOW)).toEqual({
       state: 'running',
+      hint: null,
       runLogUrl: issue.htmlUrl,
       recentRuns: [
         { slot: 'dev', slotName: 'slot-dev', state: 'running', at: at(20) },
@@ -110,8 +111,54 @@ describe('teamRunOf (#132)', () => {
   });
 
   it('has no link without a run log, nor for a page outside github.com', () => {
-    expect(teamRunOf(view({}), NOW)).toEqual({ state: 'running', runLogUrl: null, recentRuns: [] });
+    expect(teamRunOf(view({}), NOW)).toEqual({
+      state: 'running',
+      hint: 'noRunLog',
+      runLogUrl: null,
+      recentRuns: [],
+    });
     const elsewhere = view({ issue: { ...issue, htmlUrl: 'https://evil.example/22' } });
     expect(teamRunOf(elsewhere, NOW).runLogUrl).toBeNull();
+  });
+
+  describe('hint (#202)', () => {
+    // A `failed` entry an edit touched leaves only the trusted `started`: the run is dead after the overlap window.
+    const deadRun = (id: string, minutesAgo: number): Run => ({ ...runOf(id, 'started', minutesAgo), trusted: false });
+    const threeDead = [deadRun('a', 540), deadRun('b', 480), deadRun('c', 420)];
+
+    it('says timedOut when the failure streak holds runs that only counted as failed after the overlap window', () => {
+      const team = teamRunOf(view({ issue, runs: threeDead }), NOW);
+      expect(team.state).toBe('failing');
+      expect(team.hint).toBe('timedOut');
+      expect(team.recentRuns.map((run) => run.state)).toEqual(['unknown', 'unknown', 'unknown']);
+    });
+
+    it('says timedOut for one dead run among reported failures, and for a team that paused itself', () => {
+      const runs = [runOf('a', 'failed', 500), runOf('b', 'failed', 400), deadRun('c', 300)];
+      expect(teamRunOf(view({ issue, runs }), NOW).hint).toBe('timedOut');
+      const paused = view({ issue, runs, paused: true, pausedSince: at(30) });
+      expect(teamRunOf(paused, NOW)).toMatchObject({ state: 'failing', hint: 'timedOut' });
+    });
+
+    it('has no hint when every failure was reported by the run itself', () => {
+      expect(teamRunOf(view({ issue, runs: threeFailed }), NOW)).toMatchObject({ state: 'failing', hint: null });
+    });
+
+    it('ignores a dead run older than the failure streak', () => {
+      const runs = [deadRun('old', 900), ...threeFailed];
+      expect(teamRunOf(view({ issue, runs }), NOW)).toMatchObject({ state: 'failing', hint: null });
+    });
+
+    it('says noRunLog with no run log issue, or an issue without runs', () => {
+      expect(teamRunOf(view({}), NOW).hint).toBe('noRunLog');
+      expect(teamRunOf(view({ issue }), NOW)).toMatchObject({ state: 'running', hint: 'noRunLog' });
+    });
+
+    it('has no hint for a running team with runs, nor for a paused one', () => {
+      expect(teamRunOf(view({ issue, runs: [runOf('a', 'finished', 20)] }), NOW).hint).toBeNull();
+      const ownerPause = { record: {}, pausedAt: at(30) };
+      const paused = view({ issue, paused: true, ownerPause, pausedSince: at(30) });
+      expect(teamRunOf(paused, NOW)).toMatchObject({ state: 'paused', hint: null });
+    });
   });
 });

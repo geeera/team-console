@@ -10,6 +10,7 @@ import type {
   SprintPullRequestDto,
   SprintTier,
   TeamRunDto,
+  TeamRunHint,
   TeamRunState,
   TeamSlot,
 } from '@shared/contracts';
@@ -19,6 +20,7 @@ import {
   isOwnerRequestState,
   isRunEntryState,
   isSprintCiState,
+  isTeamRunHint,
   isTeamRunState,
   isTeamSlot,
   RECENT_RUNS_LIMIT,
@@ -102,6 +104,8 @@ export interface SprintRun {
 /** The "Run log" tile and the latest runs (#132), as the plugin's `runstate` reads the run log. */
 export interface SprintTeam {
   readonly state: TeamRunState;
+  /** Why the tile reads as it does when the state alone misleads (#202); `null` when it explains itself. */
+  readonly hint: TeamRunHint | null;
   /** The run-log issue on github.com; `null` without one. */
   readonly runLogUrl: string | null;
   /** Newest first, at most `RECENT_RUNS_LIMIT`. */
@@ -241,6 +245,8 @@ function isTeamRun(value: unknown): value is TeamRunDto {
   return (
     isRecord(value) &&
     isTeamRunState(value['state']) &&
+    // An API from before #202 sends no hint: the tile just has none.
+    (value['hint'] === undefined || value['hint'] === null || isTeamRunHint(value['hint'])) &&
     isNullableString(value['runLogUrl']) &&
     Array.isArray(value['recentRuns']) &&
     value['recentRuns'].every(isRecentRun)
@@ -308,6 +314,7 @@ export function sprintBoardOf(dto: SprintDto): SprintBoard {
     })),
     team: {
       state: dto.team.state,
+      hint: dto.team.hint ?? null,
       runLogUrl: safeUrl(dto.team.runLogUrl),
       // The server sends at most five; the board never lists more, whatever it is sent.
       recentRuns: dto.team.recentRuns.slice(0, RECENT_RUNS_LIMIT).map((run) => ({
