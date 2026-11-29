@@ -80,7 +80,8 @@ test('one dropped item stays with Try again; approved cards leave Needs you, eac
   await dialog.getByTestId('batch-ok').click();
 
   const alert = dialog.getByRole('alert');
-  await expect(alert).toContainText('Одобрено 1 из 2');
+  // One item dropped (#248): ru agrees in the singular — "Не записан", not "Не записаны".
+  await expect(alert).toContainText(ru('commands.batch.partial.one', { ok: 1, n: 2, ids: '#90007' }));
   await expect(dialog.locator('tc-check-row')).toHaveCount(1);
   await expect(dialog.locator('tc-check-row[data-number="90007"]')).toBeVisible();
   await expect(dialog.getByTestId('batch-ok')).toHaveText(ru('commands.batch.retry'));

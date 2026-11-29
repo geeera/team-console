@@ -1526,7 +1526,12 @@
       "retry": "Try again",
       "cancel": "Cancel",
       "done": "Approved: {{n}}. Recorded as you.",
-      "partial": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+      "partial": {
+        "one": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+        "few": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+        "many": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+        "other": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice."
+      },
       "error": {
         "connect": "GitHub is not connected, or another account is: answers are written from the repository owner's account. Connect it in Settings and try again.",
         "rate": "GitHub asks to wait. Try again in a minute — nothing already recorded is posted twice.",

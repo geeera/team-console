@@ -31,6 +31,13 @@
   }
 }
 
+@keyframes m-leave-slide {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * 2));
+  }
+}
+
 /* A new page or a live insert: fade and rise. */
 .m-enter {
   animation: m-enter var(--dur-base) var(--ease-enter) backwards;
@@ -49,6 +56,17 @@
 /* Exit: fades what is already closed; pair with `leave()`. */
 .m-leave {
   animation: m-leave var(--dur-fast) var(--ease-exit) both;
+  pointer-events: none;
+}
+
+/*
+ * Batch exit (#248): a group of rows confirmed at once (the batch dialog's approvals) slide out in a short stagger
+ * instead of vanishing together; set `--i` as `.m-stagger` does. Reduced motion zeroes `--motion-shift` and
+ * `--stagger`, so the slide and the delay both collapse and only the opacity fade (over `--dur-fade`, below) is left.
+ */
+.m-leave-slide {
+  animation: m-leave-slide var(--dur-base) var(--ease-exit) both;
+  animation-delay: calc(min(var(--i, 0), var(--stagger-max)) * var(--stagger));
   pointer-events: none;
 }
 
@@ -74,11 +92,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) :is(.m-enter, .m-push, .m-fade, .m-stagger, .m-route > :not(router-outlet, .m-route-skip)) {
+  :root:not([data-motion='full']) :is(.m-enter, .m-push, .m-fade, .m-stagger, .m-leave-slide, .m-route > :not(router-outlet, .m-route-skip)) {
     animation-duration: var(--dur-fade);
   }
 }
 
-:root[data-motion='reduce'] :is(.m-enter, .m-push, .m-fade, .m-stagger, .m-route > :not(router-outlet, .m-route-skip)) {
+:root[data-motion='reduce'] :is(.m-enter, .m-push, .m-fade, .m-stagger, .m-leave-slide, .m-route > :not(router-outlet, .m-route-skip)) {
   animation-duration: var(--dur-fade);
 }

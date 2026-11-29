@@ -171,8 +171,13 @@
 } } @else if (rows().length > 0) {
 <ul class="questions__list" [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
   @for (row of visibleRows(); track row.key) {
-  <li class="questions__row" [attr.data-row]="row.key" [attr.data-number]="row.item.number">
-    @if (row.answer === null || row.stamping) {
+  <li
+    class="questions__row"
+    [attr.data-row]="row.key"
+    [attr.data-number]="row.item.number"
+    [style.--i]="row.leaveIndex"
+  >
+    @if (row.answer === null || row.stamping || row.leaveIndex !== null) {
     <tc-question-card
       [item]="row.item"
       [showProject]="isAllProjects()"

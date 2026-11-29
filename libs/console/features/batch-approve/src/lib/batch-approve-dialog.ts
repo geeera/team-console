@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ItemsApi, newIdempotencyKey, type TrackerFailure } from '@console/entities/item';
 import { AnsweredItems, NeedsYouCounts } from '@console/entities/project';
 import { plainAskOf, type BatchLeftOut, type QuestionItem } from '@console/entities/question';
-import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { pluralKeyOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Banner,
   Button,
@@ -274,7 +274,12 @@ export class BatchApproveDialog {
       const approved = this.data.session.approved().length;
       messages.push(
         approved > 0 && (worst === 'github' || worst === null)
-          ? t('commands.batch.partial', { ok: approved, n: approved + failed.length, ids: ids(failed) })
+          ? // Pluralised on the failed count: "Не записан" (one) vs "Не записаны" (few/many/other).
+            t(pluralKeyOf('commands.batch.partial', this.transloco.getActiveLang(), failed.length), {
+              ok: approved,
+              n: approved + failed.length,
+              ids: ids(failed),
+            })
           : t(`commands.batch.error.${worst ?? 'github'}`),
       );
     }
