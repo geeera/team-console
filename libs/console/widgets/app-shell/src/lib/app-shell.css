@@ -155,6 +155,19 @@
   gap: var(--space-1);
 }
 
+/* #793: the phone's bell carries the unread count on its corner; the link's own label names it. */
+.shell__notices {
+  position: relative;
+}
+
+.shell__notices-badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  --chip-px: var(--space-1);
+  --chip-fs: var(--fs-2xs);
+}
+
 /* #470 item 1: at 390 px the project name next to the Local badge, search, Commands and settings showed as only
    ~3 letters — the badge shrinks here so the name gets the room back. `--chip-px`/`--chip-fs` are `tc-chip`'s own
    sizing hook (`chip.css`): a custom property cascades into the environment mark's chip with no `::ng-deep`, which

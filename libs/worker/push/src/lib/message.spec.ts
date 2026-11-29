@@ -3,6 +3,7 @@ import {
   ACCOUNT_NOTICE_PUSH_URL,
   InvalidPushTargetError,
   NOTICE_DIGEST_COUNT_MAX,
+  PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
   cleanPushText,
   forEnvironment,
@@ -184,6 +185,11 @@ describe('notification payloads (ngsw format)', () => {
 
 // #793 slice 3 (UX note "Push title"/"Push body", decision 5a): a generic title and the project name, nothing else.
 describe('runnerScopeNotification (#793)', () => {
+  it('leads to the console notice list, which the console allow-list admits (slice 5)', () => {
+    expect(ACCOUNT_NOTICE_PUSH_URL).toBe('/notices');
+    expect(PUSH_TEST_URL).toBe('/needs-you');
+  });
+
   it('builds the notice in Russian with «вы»-register copy and in English, opening the fixed path', () => {
     expect(runnerScopeNotification({ language: 'ru', projectName: 'Storify' }).notification).toEqual({
       title: 'Новый проект на общих раннерах',

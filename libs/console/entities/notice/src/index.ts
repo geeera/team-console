@@ -2,3 +2,4 @@
 export * from './lib/notice.model';
 export * from './lib/notices.api';
 export * from './lib/notices.store';
+export * from './lib/notice-card';

@@ -33,6 +33,8 @@
   Cache-Control: no-cache
 /needs-you
   Cache-Control: no-cache
+/notices
+  Cache-Control: no-cache
 /overview
   Cache-Control: no-cache
 /settings

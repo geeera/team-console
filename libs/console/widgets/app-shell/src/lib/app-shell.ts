@@ -14,9 +14,16 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { noticeBadgeTextOf, NoticesStore } from '@console/entities/notice';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore, spaceLocationOf } from '@console/entities/project';
 import { ProjectSwitcher } from '@console/features/project-switcher';
-import { LocalNumberPipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import {
+  LocalNumberPipe,
+  localNumberOf,
+  TranslocoPipe,
+  TranslocoPluralPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
 import { PersistedStateStore, scrollKeyOf } from '@console/shared/persisted-state';
 import { AppBadge } from '@console/shared/platform';
 import { EnvironmentMark } from '@console/entities/app-info';
@@ -63,6 +70,7 @@ import { shellAreaOf } from './shell-location';
     ToastOutlet,
     TopBar,
     TranslocoPipe,
+    TranslocoPluralPipe,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
@@ -83,6 +91,19 @@ export class AppShell {
 
   protected readonly projects = inject(ProjectsStore);
   protected readonly needsYou = inject(NeedsYouCounts);
+  protected readonly notices = inject(NoticesStore);
+  /**
+   * Notices are an account owner's (#793 slice 5): the entry appears once the Worker has answered, so a member (403)
+   * never sees it, and stays while a read fails — the badge then hides rather than show a stale count (UX note).
+   */
+  protected readonly showsNotices = computed(() => {
+    const status = this.notices.status();
+    return status === 'ready' || status === 'error';
+  });
+  protected readonly noticeCount = computed(() => this.notices.badgeCount() ?? 0);
+  protected readonly noticeBadgeText = computed(() =>
+    noticeBadgeTextOf(this.noticeCount(), (n) => localNumberOf(n, this.transloco.getActiveLang())),
+  );
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
 
@@ -119,6 +140,8 @@ export class AppShell {
     switch (this.area()) {
       case 'needs-you':
         return 'shell.needsYou';
+      case 'notices':
+        return 'shell.notices';
       case 'overview':
         return 'shell.overview';
       case 'settings':
@@ -133,6 +156,7 @@ export class AppShell {
     // Cross-project routes have no guard that awaits the list; the sidebar needs it either way.
     void this.projects.ready();
     destroyRef.onDestroy(this.needsYou.start());
+    destroyRef.onDestroy(this.notices.start());
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
     // minute while visible) and cleared at 0. A push itself cannot change it in v1 (ADR 0001, "Not yet").
     effect(() => {

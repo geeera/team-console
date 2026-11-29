@@ -8,11 +8,10 @@ export const PUSH_TEXT_MAX_LENGTH = 120;
 export const PUSH_TEST_URL = '/needs-you';
 
 /**
- * Where an account notice's push leads (#793). The console's notice list (`/notices`, slice 5) does not exist yet and
- * the console's `push-target.ts` allow-list admits nothing but Needs you and a question, so until slice 5 extends both
- * the tap opens Needs you — where the UX note pins the unread notice as a banner. A fixed path, never server-supplied.
+ * Where an account notice's push and its digest lead (#793 slice 5): the console's notice list, which the console's
+ * `push-target.ts` allow-list admits as this exact path. A fixed path, never server-supplied.
  */
-export const ACCOUNT_NOTICE_PUSH_URL = '/needs-you';
+export const ACCOUNT_NOTICE_PUSH_URL = '/notices';
 
 const iconOf = (environment: Environment): string => `${appIconDirOf(environment)}/icon-192.png`;
 const ICON = iconOf('production');

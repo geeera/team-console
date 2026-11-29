@@ -29,6 +29,7 @@ describe('PushTaps', () => {
       providers: [
         provideRouter([
           { path: 'needs-you', component: Blank },
+          { path: 'notices', component: Blank },
           { path: 'settings', component: Blank },
           { path: 'p/:slug/questions', component: Blank },
         ]),
@@ -50,6 +51,11 @@ describe('PushTaps', () => {
   it('opens Needs you for the test notification', async () => {
     clicks.next(click('/needs-you'));
     await vi.waitFor(() => expect(router.url).toBe('/needs-you'));
+  });
+
+  it('opens the notice list for an account notice (#793)', async () => {
+    clicks.next(click('/notices'));
+    await vi.waitFor(() => expect(router.url).toBe('/notices'));
   });
 
   it('ignores a target that is not one of the Worker’s', async () => {
