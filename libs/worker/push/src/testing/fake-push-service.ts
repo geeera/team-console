@@ -39,6 +39,8 @@ export interface FakeDelivery {
     readonly urgency: string | null;
     readonly contentEncoding: string | null;
     readonly contentType: string | null;
+    /** RFC 8030 `Topic`, when the sender collapses re-deliveries (#793). */
+    readonly topic: string | null;
   };
   /** The VAPID JWT as the push service reads it; `null` when the Authorization header is missing or malformed. */
   readonly vapid: {
@@ -143,6 +145,7 @@ export class FakePushService {
         urgency: request.headers.get('urgency'),
         contentEncoding: request.headers.get('content-encoding'),
         contentType: request.headers.get('content-type'),
+        topic: request.headers.get('topic'),
       },
       vapid: await readVapidAuthorization(request.headers.get('authorization')).catch(() => null),
       bodyBytes: body.length,

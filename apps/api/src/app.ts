@@ -109,9 +109,15 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // Hono's '/accounts/*' also matches '/accounts' itself.
   app.use('/api/v1/accounts/*', accountReadLimitMiddleware);
 
+  // The push seams of the routes that notify account owners (#793) and of `/push` itself.
+  const pushOptions = {
+    ...(options.pushFetch === undefined ? {} : { pushFetch: options.pushFetch }),
+    ...(options.pushNow === undefined ? {} : { pushNow: options.pushNow }),
+  };
+
   const v1 = new Hono<WorkerHonoEnv<ApiEnv>>();
   v1.route('/healthz', healthzRoutes);
-  v1.route('/projects', createProjectRegistryRoutes(github, owners));
+  v1.route('/projects', createProjectRegistryRoutes(github, owners, pushOptions));
   v1.route('/projects', createProjectsRoutes(github));
   v1.route('/projects', createProjectReadModelRoutes(github));
   v1.route('/projects', createArtifactRoutes(github));
@@ -152,8 +158,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route(
     '/push',
     createPushRoutes({
-      ...(options.pushFetch === undefined ? {} : { fetch: options.pushFetch }),
-      ...(options.pushNow === undefined ? {} : { now: options.pushNow }),
+      ...(pushOptions.pushFetch === undefined ? {} : { fetch: pushOptions.pushFetch }),
+      ...(pushOptions.pushNow === undefined ? {} : { now: pushOptions.pushNow }),
     }),
   );
   v1.route('/environment', createEnvironmentRoutes());
@@ -179,7 +185,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/accounts', createAccountRunnerCheckRoutes());
   v1.route('/runner', createRunnerCheckRoutes());
   // Team configuration (#687, ADR 0009): D1 behind the matrix; the import reads project.yml through the VCS adapter.
-  v1.route('/projects', createTeamConfigRoutes(github, owners));
+  v1.route('/projects', createTeamConfigRoutes(github, owners, pushOptions));
   // The runner's own pause on a usage or rate limit (#571): the claim skips it until `until`.
   v1.route('/runner', createRunnerPauseRoutes());
   // The runner's own row and the projects its scope serves (#775): what it holds itself to, refreshed without a restart.

@@ -1,5 +1,11 @@
 import { createLogger } from '@worker/core';
-import { runLoggedSweep, sweepAccountNotices, sweepEnrolmentIntents, sweepQueue } from './actions/sweep';
+import {
+  runLoggedSweep,
+  sweepAccountNotices,
+  sweepEnrolmentIntents,
+  sweepNoticeDigests,
+  sweepQueue,
+} from './actions/sweep';
 import { createApiApp } from './app';
 import type { ApiEnv } from './env';
 import { ApiGitHub } from './github';
@@ -10,9 +16,9 @@ const app = createApiApp({ github });
 
 export default {
   fetch: (request, env, ctx) => app.fetch(request, env, ctx),
-  // The Cron Trigger (#670): the queue's sweep, the enrolment intents' retention (#821) and the account notices'
-  // (#793), each on its own so one failing does not hold the others. A failure is logged, never left as an unhandled
-  // rejection.
+  // The Cron Trigger (#670): the queue's sweep, the enrolment intents' retention (#821), the account notices'
+  // retention and their push digests (#793), each on its own so one failing does not hold the others. A failure is
+  // logged, never left as an unhandled rejection.
   scheduled: (controller, env, ctx) => {
     const logger = createLogger({ service: 'api', component: 'cron' });
     const now = new Date(controller.scheduledTime);
@@ -22,6 +28,11 @@ export default {
     );
     ctx.waitUntil(
       runLoggedSweep(logger, 'account notice sweep failed', () => sweepAccountNotices(env, now, logger)),
+    );
+    ctx.waitUntil(
+      runLoggedSweep(logger, 'account notice digest sweep failed', () =>
+        sweepNoticeDigests(env, now, logger),
+      ),
     );
   },
 } satisfies ExportedHandler<ApiEnv>;

@@ -1,11 +1,16 @@
+import { ruPlural } from './copy';
 import {
+  ACCOUNT_NOTICE_PUSH_URL,
   InvalidPushTargetError,
+  NOTICE_DIGEST_COUNT_MAX,
   PUSH_TEXT_MAX_LENGTH,
   cleanPushText,
   forEnvironment,
   linkNotification,
+  noticeDigestNotification,
   questionNotification,
   questionPushUrl,
+  runnerScopeNotification,
   testNotification,
 } from './message';
 
@@ -174,6 +179,96 @@ describe('notification payloads (ngsw format)', () => {
       data: { onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: '/needs-you' } } },
     });
     expect(testNotification('en').notification.title).toBe('Test notification');
+  });
+});
+
+// #793 slice 3 (UX note "Push title"/"Push body", decision 5a): a generic title and the project name, nothing else.
+describe('runnerScopeNotification (#793)', () => {
+  it('builds the notice in Russian with «вы»-register copy and in English, opening the fixed path', () => {
+    expect(runnerScopeNotification({ language: 'ru', projectName: 'Storify' }).notification).toEqual({
+      title: 'Новый проект на общих раннерах',
+      body: 'Проект «Storify»: подробности в консоли.',
+      tag: 'account-notice',
+      icon: '/icons/production/icon-192.png',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL } },
+      },
+    });
+    expect(runnerScopeNotification({ language: 'en', projectName: 'Storify' }).notification).toMatchObject({
+      title: 'New project on account-wide runners',
+      body: 'Project “Storify”: details in the console.',
+      lang: 'en',
+    });
+  });
+
+  it('cleans the untrusted project name like every push text', () => {
+    const { body } = runnerScopeNotification({
+      language: 'en',
+      projectName: 'Sto\u202Erify\u0000 \u200B' + 'x'.repeat(200),
+    }).notification;
+    for (const forbidden of ['\u202E', '\u0000', '\u200B']) {
+      expect(body).not.toContain(forbidden);
+    }
+    expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
+    expect(body.startsWith('Project “Storify x')).toBe(true);
+  });
+});
+
+describe('noticeDigestNotification (#793, decision 6a)', () => {
+  it.each([
+    [1, '1 новый проект на общих раннерах'],
+    [2, '2 новых проекта на общих раннерах'],
+    [5, '5 новых проектов на общих раннерах'],
+    [11, '11 новых проектов на общих раннерах'],
+    [21, '21 новый проект на общих раннерах'],
+    [104, '104 новых проекта на общих раннерах'],
+  ])('counts %i in Russian with the right plural', (count, title) => {
+    expect(noticeDigestNotification('ru', count).notification).toMatchObject({
+      title,
+      body: 'Подробности в консоли.',
+      tag: 'account-notice-digest',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL } },
+      },
+    });
+  });
+
+  it('counts in English and caps the number it names', () => {
+    expect(noticeDigestNotification('en', 1).notification.title).toBe(
+      '1 new project on account-wide runners',
+    );
+    expect(noticeDigestNotification('en', 7).notification.title).toBe(
+      '7 new projects on account-wide runners',
+    );
+    expect(noticeDigestNotification('en', NOTICE_DIGEST_COUNT_MAX + 50).notification.title).toBe(
+      `${String(NOTICE_DIGEST_COUNT_MAX)} new projects on account-wide runners`,
+    );
+  });
+
+  it('refuses a count that is not a positive integer', () => {
+    expect(() => noticeDigestNotification('ru', 0)).toThrow(RangeError);
+    expect(() => noticeDigestNotification('ru', 1.5)).toThrow(RangeError);
+  });
+
+  it('ruPlural follows the last two digits', () => {
+    const form = (n: number): string => ruPlural(n, 'one', 'few', 'many');
+    expect([1, 2, 5, 11, 12, 14, 15, 21, 22, 25, 101, 111, 112].map(form)).toEqual([
+      'one',
+      'few',
+      'many',
+      'many',
+      'many',
+      'many',
+      'many',
+      'one',
+      'few',
+      'many',
+      'one',
+      'many',
+      'many',
+    ]);
   });
 });
 

@@ -121,6 +121,9 @@ describe('AccountsRepo', () => {
       ['alice', 'owner'],
       ['bob', 'member'],
     ]);
+    // The digest's recipients (#793): owners only, by id.
+    await expect(repo.ownerIdsOf(ACME)).resolves.toEqual([ALICE]);
+    await expect(repo.ownerIdsOf('01M6YSNJ00000000000000N0PE')).resolves.toEqual([]);
   });
 });
 

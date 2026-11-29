@@ -10,3 +10,4 @@ export {
   readVapidAuthorization,
 } from './receiver';
 export type { ReceiverKeys, VapidToken } from './receiver';
+export { testVapidConfig } from './vapid';

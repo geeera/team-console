@@ -6,6 +6,8 @@ import {
   type ProjectSetupDto,
 } from '@shared/contracts';
 import { MemoryReadCache } from '@worker/github';
+import { FakePushService, type FakeDelivery } from '@worker/push/testing';
+import type { PushNotification } from '@worker/push';
 import { ApiGitHub } from '../github';
 import { fetchApi, type ApiRequest } from '../testing/access-kit';
 import {
@@ -21,7 +23,9 @@ import {
   type StubGitHub,
 } from '../testing/github-kit';
 import { fakeGitHub, resetOwnerConnections, seedConnection } from '../testing/owner-kit';
-import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
+import { accountNoticesOf, seedPushDevice } from '../testing/push-kit';
+import { enrolRunner } from '../testing/runner-kit';
+import { seedMembership, seedSessionUser, seedUser, sendAsSession } from '../testing/session-kit';
 import { sendAsService } from '../testing/tracker-kit';
 import { AuditRepo, InstallationsRepo } from '@worker/db';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
@@ -1024,5 +1028,208 @@ describe('no secret in any registry response (#15 AC)', () => {
         expect(body.includes(forbidden), `${body} contains ${forbidden}`).toBe(false);
       }
     }
+  });
+});
+
+// #793 slice 3: creating a project that an `all`-scope runner serves tells every owner of the account — one notice,
+// one push per owner device — and nothing else changes about the create: a push or notice failure is logged and the
+// project is still created and audited.
+describe('POST /api/v1/projects notifies the account owners of account-wide runners (#793)', () => {
+  let ownerA = '';
+  let ownerB = '';
+  let member = '';
+  let stranger = '';
+  let runnerId: string | null = null;
+
+  interface PushHarness {
+    readonly service: FakePushService;
+    readonly lines: Record<string, unknown>[];
+    readonly extra: Partial<ApiRequest>;
+  }
+
+  function pushHarness(): PushHarness {
+    const service = new FakePushService();
+    const lines: Record<string, unknown>[] = [];
+    return {
+      service,
+      lines,
+      extra: {
+        pushFetch: service.fetch,
+        logSink: (line) => {
+          lines.push(JSON.parse(line) as Record<string, unknown>);
+        },
+      },
+    };
+  }
+
+  const titleOf = (delivery: FakeDelivery | undefined): string | undefined =>
+    (delivery?.payload as PushNotification | null)?.notification.title;
+
+  beforeAll(async () => {
+    // Two owners and a member of the environment owner's account (the one the local bypass creates in), and the
+    // owner of another account.
+    ownerA = await seedUser('owner-a');
+    ownerB = await seedUser('owner-b');
+    member = await seedUser('member');
+    await seedMembership(OWNER_ACCOUNT_ID, ownerA, 'owner');
+    await seedMembership(OWNER_ACCOUNT_ID, ownerB, 'owner');
+    await seedMembership(OWNER_ACCOUNT_ID, member, 'member');
+    stranger = (await seedSessionUser('owner')).userId;
+  });
+
+  beforeEach(async () => {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM push_subscriptions'),
+      env.DB.prepare('DELETE FROM account_notices'),
+      env.DB.prepare('DELETE FROM account_push_sends'),
+    ]);
+  });
+
+  async function devices(
+    h: PushHarness,
+  ): Promise<Record<'aRu' | 'aEn' | 'bEn' | 'member' | 'stranger', string>> {
+    return {
+      aRu: await seedPushDevice(h.service, ownerA, 'ru', 'web.push.apple.com'),
+      aEn: await seedPushDevice(h.service, ownerA, 'en'),
+      bEn: await seedPushDevice(h.service, ownerB, 'en', 'updates.push.services.mozilla.com'),
+      member: await seedPushDevice(h.service, member, 'ru'),
+      stranger: await seedPushDevice(h.service, stranger, 'ru'),
+    };
+  }
+
+  async function auditOf(slug: string): Promise<Record<string, unknown> | undefined> {
+    const page = await new AuditRepo(env.DB).listForAccount(OWNER_ACCOUNT_ID, null, 20);
+    return page.events.find((event) => event.kind === 'project.created' && event.target === slug)?.details;
+  }
+
+  it('with no account-wide runner: the project is created and audited, no notice, no push', async () => {
+    const h = pushHarness();
+    const d = await devices(h);
+    const response = await add({ repo: 'geeera/storify' }, harness(), ownerEnv(), h.extra);
+    expect(response.status).toBe(201);
+    expect(await accountNoticesOf(OWNER_ACCOUNT_ID)).toEqual([]);
+    expect(h.service.deliveries).toEqual([]);
+    expect(await auditOf('storify')).toEqual({
+      repoId: expect.any(Number) as unknown,
+      installationId: INSTALLATION_ID,
+    });
+    expect(d.aRu).toBeTruthy();
+  });
+
+  it('with an account-wide runner: one notice with the audit row, one push per owner device, in its language', async () => {
+    runnerId = (await enrolRunner(OWNER_ACCOUNT_ID, { projectScope: 'all', name: 'shared-mac' })).id;
+    const h = pushHarness();
+    const d = await devices(h);
+
+    const response = await add(
+      { repo: 'geeera/storify', displayName: 'Storify Shop' },
+      harness({ repository: repoWithId('geeera/storify', 860123) }),
+      ownerEnv(),
+      h.extra,
+    );
+    expect(response.status).toBe(201);
+
+    const notices = await accountNoticesOf(OWNER_ACCOUNT_ID);
+    expect(notices).toEqual([
+      {
+        id: expect.any(String) as unknown,
+        dedupe_key: 'created:storify',
+        payload: { projectSlug: 'storify', trigger: 'created', runnerCount: 1 },
+      },
+    ]);
+    expect(await auditOf('storify')).toEqual({
+      repoId: 860123,
+      installationId: INSTALLATION_ID,
+      servedByRunners: [runnerId],
+    });
+    expect(h.service.deliveries.map((delivery) => delivery.endpoint).sort()).toEqual(
+      [d.aRu, d.aEn, d.bEn].sort(),
+    );
+    expect(h.service.deliveriesTo(d.member)).toEqual([]);
+    expect(h.service.deliveriesTo(d.stranger)).toEqual([]);
+    const ru = h.service.deliveriesTo(d.aRu)[0];
+    expect(ru?.decryptError).toBeNull();
+    expect((ru?.payload as PushNotification).notification).toMatchObject({
+      title: '[Local] Новый проект на общих раннерах',
+      body: 'Проект «Storify Shop»: подробности в консоли.',
+      lang: 'ru',
+    });
+    expect(titleOf(h.service.deliveriesTo(d.bEn)[0])).toBe('[Local] New project on account-wide runners');
+    expect(new Set(h.service.deliveries.map((delivery) => delivery.headers.topic))).toEqual(
+      new Set([notices[0]?.id]),
+    );
+    // Nothing but the display name leaves: no runner id, repository or actor in any payload.
+    const payloads = JSON.stringify(h.service.deliveries.map((delivery) => delivery.payload));
+    expect(payloads).not.toContain(runnerId ?? 'runner');
+    expect(payloads).not.toContain('geeera/storify');
+    expect(payloads).not.toContain('local-owner');
+  });
+
+  it('a replay of the create is 409 and leaves the one notice and the one push', async () => {
+    const h = pushHarness();
+    const d = await devices(h);
+    expect((await add({ repo: 'geeera/storify' }, harness(), ownerEnv(), h.extra)).status).toBe(201);
+    expect((await add({ repo: 'geeera/storify' }, harness(), ownerEnv(), h.extra)).status).toBe(409);
+    expect(await accountNoticesOf(OWNER_ACCOUNT_ID)).toHaveLength(1);
+    expect(h.service.deliveriesTo(d.aRu)).toHaveLength(1);
+  });
+
+  it('a push the service refuses, or a device that is gone, changes nothing about the create', async () => {
+    const h = pushHarness();
+    const d = await devices(h);
+    h.service.next(d.aRu, 'unavailable');
+    h.service.expire(d.bEn);
+
+    expect((await add({ repo: 'geeera/storify' }, harness(), ownerEnv(), h.extra)).status).toBe(201);
+
+    expect(await accountNoticesOf(OWNER_ACCOUNT_ID)).toHaveLength(1);
+    expect(h.service.deliveriesTo(d.aRu)[0]?.outcome).toBe('unavailable');
+    expect(h.service.deliveriesTo(d.aEn)[0]?.outcome).toBe('ok');
+    expect(h.lines.filter((line) => line['level'] === 'error')).toEqual([]);
+    // The gone device was pruned; the log names the push service and status, never the endpoint.
+    const stored = await env.DB.prepare('SELECT endpoint FROM push_subscriptions').all<{
+      endpoint: string;
+    }>();
+    expect(stored.results.map((row) => row.endpoint)).not.toContain(d.bEn);
+    expect(JSON.stringify(h.lines)).not.toContain(d.bEn);
+  });
+
+  it('with push not configured: 201, the notice is stored, the misconfiguration is logged by setting name', async () => {
+    const h = pushHarness();
+    await devices(h);
+    const response = await add(
+      { repo: 'geeera/storify' },
+      harness(),
+      ownerEnv({ VAPID_PRIVATE_KEY: undefined }),
+      h.extra,
+    );
+    expect(response.status).toBe(201);
+    expect(await accountNoticesOf(OWNER_ACCOUNT_ID)).toHaveLength(1);
+    expect(h.service.deliveries).toEqual([]);
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({ level: 'error', message: 'push misconfigured', invalid: ['privateKey'] }),
+    );
+  });
+
+  it('a notice that cannot be written: 201, the audit row is still written, the failure is logged by name', async () => {
+    const h = pushHarness();
+    await devices(h);
+    await env.DB.prepare(
+      `CREATE TRIGGER spec_block_notices BEFORE INSERT ON account_notices BEGIN SELECT RAISE(ABORT, 'spec: blocked'); END`,
+    ).run();
+    let response: Response;
+    try {
+      response = await add({ repo: 'geeera/storify' }, harness(), ownerEnv(), h.extra);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER spec_block_notices').run();
+    }
+    expect(response.status).toBe(201);
+    expect(await accountNoticesOf(OWNER_ACCOUNT_ID)).toEqual([]);
+    expect(await auditOf('storify')).toMatchObject({ servedByRunners: [runnerId] });
+    expect(h.service.deliveries).toEqual([]);
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({ level: 'error', message: 'account notice not written', error: 'Error' }),
+    );
+    expect(JSON.stringify(h.lines)).not.toContain('blocked');
   });
 });

@@ -1,8 +1,10 @@
 import { ACTIONS_NO_SHOW, ACTIONS_NO_SHOW_MINUTES } from '@shared/contracts';
 import type { Logger } from '@worker/core';
 import { AccountNoticesRepo, EnrolmentIntentsRepo, JobsRepo, TeamStateRepo } from '@worker/db';
+import { pushNoticeDigests } from '@worker/notices';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
+import { noticeSweepDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { dispatchAdmittedActionsJobs } from './dispatch';
 
 /**
@@ -74,6 +76,25 @@ export async function sweepAccountNotices(env: ApiEnv, now: Date, logger: Logger
   const deleted = await new AccountNoticesRepo(env.DB).prune(now.toISOString(), SWEEP_NOTICES_MAX);
   if (deleted > 0) {
     logger.info('account notices swept', { deleted });
+  }
+}
+
+/**
+ * The digest half of the notice push cap (#793, decision 6a): once an account's hour has closed with more notices than
+ * the cap let through, its owners get one push naming the count. `pushNoticeDigests` takes each digest once and bounds
+ * the sweep; a digest whose push fails is not retried (decision 7a). Runs beside the other sweeps on the same Cron.
+ */
+export async function sweepNoticeDigests(
+  env: ApiEnv,
+  now: Date,
+  logger: Logger,
+  push: NoticePushOptions = {},
+): Promise<void> {
+  const sent = await pushNoticeDigests(
+    noticeSweepDepsOf(env, logger, { pushNow: () => now.getTime(), ...push }),
+  );
+  if (sent > 0) {
+    logger.info('account notice digests sent', { sent });
   }
 }
 

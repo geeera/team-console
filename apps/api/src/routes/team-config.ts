@@ -41,6 +41,7 @@ import {
   type TeamConfigRecord,
   type TeamConfigRevisionRecord,
 } from '@worker/db';
+import { noticeOwnersOfRunnerScope } from '@worker/notices';
 import { GitHubVcsAdapter } from '@worker/vcs-github';
 import { auditActorOf } from '../auth/scope';
 import {
@@ -51,6 +52,7 @@ import {
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
+import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { canManageProject, repoOf } from '../projects/lookup';
 import type { OwnerConnectionSource } from '../projects/owner-connection';
 import { repoIdOf } from '../read-models/repo-id';
@@ -219,6 +221,7 @@ async function save(
   input: TeamConfig,
   reason: string | null,
   current: TeamConfigRecord | null,
+  notices: NoticePushOptions,
 ): Promise<Response> {
   const config = { ...input, access: { source: input.access?.source ?? (await accessSourceOf(c, row)) } };
   const diff = teamConfigDiffOf(current?.config ?? null, config);
@@ -252,6 +255,21 @@ async function save(
   switch (outcome.kind) {
     case 'saved':
       c.get('logger').info('team config saved', { slug: row.slug, revision: outcome.revision });
+      if (servedByRunners !== null) {
+        // #793: every owner is told that account-wide runners now serve a subscription here. Written after the save
+        // took (never on a 412), on its own: a notice failure must not undo the compare-and-set, and the audit row in
+        // the save's batch is the compliance record. One notice per revision, so a replay with the same If-Match is 412
+        // and a later switch back and forth is a new, legitimate notice.
+        await noticeOwnersOfRunnerScope(noticeDepsOf(c, notices), {
+          accountId: row.account_id,
+          projectSlug: row.slug,
+          projectName: row.display_name,
+          trigger: 'subscription',
+          runnerCount: servedByRunners.length,
+          dedupeKey: `subscription:${row.slug}:${String(outcome.revision)}`,
+          at,
+        });
+      }
       return respondView(c, await viewOf(c, row, await repo.findCurrent(row.slug)));
     case 'stale':
       return teamConfigProblem(
@@ -294,6 +312,7 @@ function summaryOf(
 export function createTeamConfigRoutes(
   github: ApiGitHub,
   owners: OwnerConnectionSource,
+  notices: NoticePushOptions = {},
 ): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .get('/:slug/team-config', trackerAccess(`GET ${P}/team-config`), async (c) => {
@@ -330,7 +349,7 @@ export function createTeamConfigRoutes(
           );
         }
         const current = await new TeamConfigRepo(c.env.DB).findCurrent(row.slug);
-        return save(c, row, expected, check.value, reason.reason, current);
+        return save(c, row, expected, check.value, reason.reason, current, notices);
       },
     )
 
@@ -362,7 +381,7 @@ export function createTeamConfigRoutes(
             ([key]) => key !== 'roles',
           ),
         ) as TeamConfig;
-        return save(c, row, expected, { ...kept, preset }, null, current);
+        return save(c, row, expected, { ...kept, preset }, null, current, notices);
       },
     )
 

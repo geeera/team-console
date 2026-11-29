@@ -16,7 +16,11 @@ export { OwnWritesRepo } from './lib/own-writes.repo';
 export type { OwnWrite, OwnWriteKind } from './lib/own-writes.repo';
 export { SlotRequestsRepo } from './lib/slot-requests.repo';
 export type { SlotRequest, SlotRequestState } from './lib/slot-requests.repo';
-export { PushSubscriptionsRepo, PushTestSendsRepo } from './lib/push-subscriptions.repo';
+export {
+  PUSH_TEST_ENVIRONMENT_OWNER_KEY,
+  PushSubscriptionsRepo,
+  PushTestSendsRepo,
+} from './lib/push-subscriptions.repo';
 export type {
   DeviceOwner,
   NewPushSubscription,
@@ -137,6 +141,8 @@ export type {
   NewAccountNotice,
   NoticeRecipient,
 } from './lib/accounts/account-notices.repo';
+export { AccountPushSendsRepo, DEFAULT_PUSH_CAP } from './lib/accounts/account-push-sends.repo';
+export type { PushCapClaim, PushCapRule, PushDigestDue } from './lib/accounts/account-push-sends.repo';
 export { RunnersRepo, SERVER_SET_ACCESS_SOURCES, TWO_POLLERS_WINDOW_MS } from './lib/runners/runners.repo';
 export type {
   EnrollerClaim,

@@ -7,6 +7,13 @@ export const PUSH_TEXT_MAX_LENGTH = 120;
 /** Where the test notification leads: the cross-project Needs you list. */
 export const PUSH_TEST_URL = '/needs-you';
 
+/**
+ * Where an account notice's push leads (#793). The console's notice list (`/notices`, slice 5) does not exist yet and
+ * the console's `push-target.ts` allow-list admits nothing but Needs you and a question, so until slice 5 extends both
+ * the tap opens Needs you — where the UX note pins the unread notice as a banner. A fixed path, never server-supplied.
+ */
+export const ACCOUNT_NOTICE_PUSH_URL = '/needs-you';
+
 const iconOf = (environment: Environment): string => `${appIconDirOf(environment)}/icon-192.png`;
 const ICON = iconOf('production');
 
@@ -160,6 +167,50 @@ export function forEnvironment(message: PushNotification, environment: Environme
       icon: iconOf(environment),
     },
   };
+}
+
+export interface RunnerScopeNoticeInput {
+  readonly language: PushLanguage;
+  /** What the owner calls the project; untrusted text, cleaned like the title. */
+  readonly projectName: string;
+}
+
+/**
+ * An account notice that an `all`-scope runner serves a new or newly-subscription project (#793, decision 5a): a
+ * generic title and the project name, nothing else — no runner, actor, repository or installation (security pass
+ * "Data minimisation"). The tag keeps one card per notice kind on the device; the push service's `Topic` is the
+ * caller's (`PushSendOptions`), the notice id.
+ */
+export function runnerScopeNotification(input: RunnerScopeNoticeInput): PushNotification {
+  const copy = PUSH_COPY[input.language];
+  return notification(
+    input.language,
+    copy.runnerScopeTitle,
+    copy.runnerScopeBody(cleanPushText(input.projectName)),
+    'account-notice',
+    ACCOUNT_NOTICE_PUSH_URL,
+  );
+}
+
+/** How many notices one digest can name: anything larger is "many" by any reading, and the number stays short. */
+export const NOTICE_DIGEST_COUNT_MAX = 9999;
+
+/**
+ * The digest of notices the spam cap held back from pushing (#793, decision 6a): the count only. Replaces an earlier
+ * digest on the device (same tag) so a long burst leaves one card.
+ */
+export function noticeDigestNotification(language: PushLanguage, count: number): PushNotification {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new RangeError(`a digest counts at least one notice: ${String(count)}`);
+  }
+  const copy = PUSH_COPY[language];
+  return notification(
+    language,
+    copy.noticeDigestTitle(Math.min(count, NOTICE_DIGEST_COUNT_MAX)),
+    copy.noticeDigestBody,
+    'account-notice-digest',
+    ACCOUNT_NOTICE_PUSH_URL,
+  );
 }
 
 /** "Send a test" from Settings (#36): fixed text, opens Needs you. */
