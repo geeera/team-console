@@ -5,7 +5,6 @@ import { ApplicationInitStatus, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { HEALTH_URL } from '@console/entities/app-info';
-import { NOTICES_URL } from '@console/entities/notice';
 import { NEEDS_YOU_URL, PROJECTS_URL, ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import {
@@ -22,6 +21,9 @@ import { shellAreaOf } from './shell-location';
 // jsdom does no layout: the document's scroll position is faked below instead of by tall content.
 @Component({ template: '<div></div>' })
 class Tall {}
+
+// The shell loads the notice lib lazily (#123), so its spec does not import it either.
+const NOTICES_URL = '/api/v1/notices';
 
 describe('shellAreaOf', () => {
   it('tells the spaces, the cross-project screens and the rest apart', () => {
