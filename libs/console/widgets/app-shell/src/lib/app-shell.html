@@ -9,7 +9,12 @@
   </p>
 
   <tc-list plain class="shell__top">
-    <tc-list-row button [current]="area() === 'needs-you'" (click)="go('/needs-you')">
+    <tc-list-row
+      button
+      data-testid="sidebar-needs-you"
+      [current]="area() === 'needs-you'"
+      (click)="go('/needs-you')"
+    >
       <tc-icon tc-row-leading name="inbox" />
       <span tc-row-title>{{ 'shell.needsYou' | transloco }}</span>
       <tc-count-badge

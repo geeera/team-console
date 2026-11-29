@@ -46,7 +46,7 @@ async function refreshWaiting(page: Page): Promise<void> {
 test('the badge rolls down to the new count, then shrinks out at zero', async ({ page }) => {
   const setCount = await serveWaiting(page);
   await page.goto('/overview');
-  const badge = page.locator('.shell__sidebar .shell__top tc-count-badge');
+  const badge = page.getByTestId('sidebar-needs-you').locator('tc-count-badge');
   await expect(badge.locator('.tc-sr-only')).toHaveText(ru('shell.badge', { n: 2 }));
   await expectAccessible(page, 'Sidebar with the waiting badge');
 
@@ -64,7 +64,7 @@ test('under reduced motion the number changes at once and the badge fades out', 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const setCount = await serveWaiting(page);
   await page.goto('/overview');
-  const badge = page.locator('.shell__sidebar .shell__top tc-count-badge');
+  const badge = page.getByTestId('sidebar-needs-you').locator('tc-count-badge');
   await expect(badge.locator('.tc-sr-only')).toHaveText(ru('shell.badge', { n: 2 }));
 
   setCount(0);
