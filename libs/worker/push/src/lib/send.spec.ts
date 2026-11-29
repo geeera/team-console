@@ -258,6 +258,7 @@ describe('PushSender.sendToAll', () => {
       endpoint: 'https://127.0.0.1/x',
       p256dh: 'x',
       auth: 'y',
+      userId: null,
       failures: 0,
       lastSuccessAt: null,
     });
