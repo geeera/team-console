@@ -31,6 +31,7 @@ describe('motion classes (#506, #964)', () => {
     ['.m-push', 'm-push', '--dur-base', '--ease-standard'],
     ['.m-fade', 'm-fade', '--dur-fast', '--ease-standard'],
     ['.m-stagger', 'm-enter', '--dur-base', '--ease-enter'],
+    ['.m-leave-slide', 'm-leave-slide', '--dur-base', '--ease-exit'],
     ['.m-route > :not(router-outlet, .m-route-skip)', 'm-enter', '--dur-base', '--ease-enter'],
   ])('%s plays %s on the duration and easing tokens', (selector, name, duration, easing) => {
     expect(rule(selector)).toMatch(
@@ -69,14 +70,29 @@ describe('motion classes (#506, #964)', () => {
     expect(keyframes('m-leave')).toMatch(/to \{[^}]*opacity: 0;/);
   });
 
+  it('.m-leave-slide fades and slides out by --motion-shift * 2, holds its last frame, takes no pointer events (#248)', () => {
+    expect(rule('.m-leave-slide')).toMatch(
+      /animation:\s*m-leave-slide var\(--dur-base\) var\(--ease-exit\) both;/,
+    );
+    expect(rule('.m-leave-slide')).toContain('pointer-events: none;');
+    expect(keyframes('m-leave-slide')).toMatch(/to \{[^}]*opacity: 0;/);
+    expect(keyframes('m-leave-slide')).toContain('transform: translateX(calc(var(--motion-shift) * 2));');
+  });
+
   it('.m-stagger delays a row by its place, by the --stagger token, held at the shared --stagger-max cap (#968)', () => {
     expect(rule('.m-stagger')).toMatch(
       /animation-delay:\s*calc\(min\(var\(--i, 0\), var\(--stagger-max\)\) \* var\(--stagger\)\);/,
     );
   });
 
+  it('.m-leave-slide delays each row the same way, so a batch exit staggers like a batch enter (#248)', () => {
+    expect(rule('.m-leave-slide')).toMatch(
+      /animation-delay:\s*calc\(min\(var\(--i, 0\), var\(--stagger-max\)\) \* var\(--stagger\)\);/,
+    );
+  });
+
   it('only transform and opacity move (iPhone budget)', () => {
-    for (const name of ['m-enter', 'm-push', 'm-fade', 'm-leave']) {
+    for (const name of ['m-enter', 'm-push', 'm-fade', 'm-leave', 'm-leave-slide']) {
       const properties = [...keyframes(name).matchAll(/([a-z-]+):/g)].map((match) => match[1]);
       expect(properties.filter((property) => property !== 'opacity' && property !== 'transform')).toEqual([]);
     }
@@ -84,7 +100,9 @@ describe('motion classes (#506, #964)', () => {
 
   describe('under reduced motion', () => {
     // `.m-fade` joined the override in #972: it was already opacity-only, so this only shortens its duration.
-    const enters = '.m-enter, .m-push, .m-fade, .m-stagger, .m-route > :not(router-outlet, .m-route-skip)';
+    // `.m-leave-slide` joined in #248: its own shift already zeroes under reduced motion, this only shortens it too.
+    const enters =
+      '.m-enter, .m-push, .m-fade, .m-stagger, .m-leave-slide, .m-route > :not(router-outlet, .m-route-skip)';
 
     it('the media query swaps each rising, sliding or fading enter for the --dur-fade fade', () => {
       const media = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(motionCss)?.[1] ?? '';

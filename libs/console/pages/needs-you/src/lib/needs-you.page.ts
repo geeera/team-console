@@ -131,10 +131,14 @@ export class NeedsYouPage {
     this.heading().nativeElement.focus();
   }
 
-  /** The approved cards have left the list; focus goes to the receipt that says so, not to the page. */
+  /**
+   * The dialog closed: its approved cards play their exit in the list (#248), staggered, while focus already moves
+   * to the receipt that says so, not to the page.
+   */
   protected onBatch(result: BatchApproved): void {
     if (result.approved.length > 0) {
       this.batchDone.set((this.batchDone() ?? 0) + result.approved.length);
+      this.list()?.foldOutBatch(result.approved);
       afterNextRender(() => this.batchReceipt()?.nativeElement.focus(), { injector: this.injector });
     }
     if (result.hasChanged) {

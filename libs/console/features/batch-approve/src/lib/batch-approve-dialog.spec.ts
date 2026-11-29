@@ -174,13 +174,42 @@ describe('BatchApproveDialog', () => {
     expect([...root.querySelectorAll('tc-check-row')].map((row) => row.getAttribute('data-number'))).toEqual([
       '2',
     ]);
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Одобрено 2 из 3');
+    // One failed item (#248): ru agrees in the singular, "записан" not "записаны".
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Одобрено 2 из 3. Не записан: #2');
     expect(ok().textContent).toContain('Повторить');
 
     await press();
 
     expect(calls[1]?.request).toEqual({ numbers: [2], ownerSaid: 'Одобряю совет команды (пакетно, 3)' });
     expect(close).toHaveBeenCalled();
+  });
+
+  it('pluralises the ru partial message as "few" on 2 failed items (#248)', async () => {
+    const { root, press } = await render([item(1), item(2), item(3), item(4)], (_slug, request) => ({
+      ok: true,
+      results: request.numbers.map((number) =>
+        number <= 2 ? written(number) : failedWith(number, 'github-unavailable'),
+      ),
+    }));
+    await press();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'Одобрено 2 из 4. Не записаны: #3, #4',
+    );
+  });
+
+  it('pluralises the ru partial message as "many" on 5 failed items (#248)', async () => {
+    const items = [1, 2, 3, 4, 5, 6, 7].map((number) => item(number));
+    const { root, press } = await render(items, (_slug, request) => ({
+      ok: true,
+      results: request.numbers.map((number) =>
+        number <= 2 ? written(number) : failedWith(number, 'github-unavailable'),
+      ),
+    }));
+    await press();
+    // Same ru plural form as "few" here (predicate number agreement, not a counted noun phrase).
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'Одобрено 2 из 7. Не записаны: #3, #4, #5, #6, #7',
+    );
   });
 
   it('says why a whole request failed and keeps everything for Try again', async () => {
