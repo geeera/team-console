@@ -39,6 +39,9 @@
 #      never echoes the raw conversion JSON it captures) has an `owner` limited to exactly {login, type} — an
 #      extra field a real GitHub owner object could carry (here `email`) must not survive into it (SECURITY/QA
 #      review, PR #69).
+#  12. The app name, callback host and webhook host are the Workers' `env.<env>.name` (#106), not a built-in
+#      `team-console-` prefix.
+#  13. A wrangler config without that name stops the run before any breadcrumb is written (#106).
 # Deliberately not `set -e`: every assertion is checked explicitly so one failure does not hide the next.
 set -uo pipefail
 
@@ -51,6 +54,20 @@ fail() {
   FAILURES=$((FAILURES + 1))
 }
 
+# This instance's identity as create-apps.sh reads it (#106, lib/instance.sh): the repository from project.yml and
+# the Worker names from the two wrangler configs, with the values the real files hold.
+write_instance_fixture() {
+  local dir="$1"
+  mkdir -p "${dir}/repo/.product-team" "${dir}/repo/tools/deploy-guard"
+  cp "${SCRIPT_DIR}/lib/instance.sh" "${dir}/repo/tools/owner-setup/lib/instance.sh"
+  cp "${SCRIPT_DIR}/../deploy-guard/check-d1-placeholder.js" "${dir}/repo/tools/deploy-guard/check-d1-placeholder.js"
+  printf 'name: Team Console\nrepo: geeera/team-console\n' > "${dir}/repo/.product-team/project.yml"
+  printf '{\n  // comments are allowed, as in the real file\n  "env": { "dev": { "name": "team-console-dev" }, "stage": { "name": "team-console-stage" }, "production": { "name": "team-console-production" } },\n}\n' \
+    > "${dir}/repo/apps/api/wrangler.jsonc"
+  printf '{\n  "env": { "dev": { "name": "team-console-hooks-dev" }, "stage": { "name": "team-console-hooks-stage" }, "production": { "name": "team-console-hooks-production" } },\n}\n' \
+    > "${dir}/repo/apps/hooks/wrangler.jsonc"
+}
+
 new_scratch_repo() {
   local dir
   dir=$(mktemp -d)
@@ -59,8 +76,7 @@ new_scratch_repo() {
   cp "${SCRIPT_DIR}/create-apps.sh" "${dir}/repo/tools/owner-setup/create-apps.sh"
   cp "${SCRIPT_DIR}/create-apps-server.js" "${dir}/repo/tools/owner-setup/create-apps-server.js"
   cp "${SCRIPT_DIR}/lib/wrangler-secret.sh" "${dir}/repo/tools/owner-setup/lib/wrangler-secret.sh"
-  : > "${dir}/repo/apps/api/wrangler.jsonc"
-  : > "${dir}/repo/apps/hooks/wrangler.jsonc"
+  write_instance_fixture "${dir}"
   printf '%s' "${dir}"
 }
 
@@ -273,6 +289,8 @@ run_create_apps() {
     unset GH_TOKEN GITHUB_TOKEN
     # shellcheck disable=SC2046 # word-splitting is the point: `compgen -v PT_` lists variable *names*.
     unset $(compgen -v PT_ || true)
+    # #106: the fixture's project.yml is the repository; one exported in the caller's shell must not win.
+    unset TEAM_CONSOLE_REPO
 
     resolved_gh=$(command -v gh)
     if [ "${resolved_gh}" != "${dir}/bin/gh" ]; then
@@ -869,6 +887,61 @@ elif ! node "${dir}/assert-owner-allowlist.js" "${raw_json}"; then
   printf '%s\n' "${raw_json}"
 else
   echo "ok: create-apps-server.js's failure JSON owner is exactly {login, type} — no extra field leaked"
+fi
+
+rm -rf "${dir}"
+
+# ============================================================================================================
+echo
+echo "=== scenario 12: the app name and both URLs follow the Workers' env.<env>.name (#106) ==="
+dir=$(new_scratch_repo)
+install_stub_wrangler "${dir}"
+install_stub_gh "${dir}" "${DEFAULT_OWNER}" "${DEFAULT_OWNER}"
+printf '{ "env": { "dev": { "name": "acme-console-dev" } } }\n' > "${dir}/repo/apps/api/wrangler.jsonc"
+printf '{ "env": { "dev": { "name": "acme-console-hooks-dev" } } }\n' > "${dir}/repo/apps/hooks/wrangler.jsonc"
+
+# Nothing ever reaches /callback: the run stops at its own short timeout, after the breadcrumb and the URLs.
+output=$(run_create_apps "${dir}" "" 1000 "" --env dev --subdomain test-subdomain)
+breadcrumb=$(cat "${dir}/state/gh-var.dev.CONSOLE_GITHUB_APP_SLUG" 2>/dev/null || true)
+
+if ! printf '%s' "${output}" | grep -qF "Opening the App Manifest flow for acme-console-dev."; then
+  fail "expected the app to be named after the api Worker (acme-console-dev)"
+  printf '%s\n' "${output}"
+elif ! printf '%s' "${output}" | grep -qF "Callback: https://acme-console-dev.test-subdomain.workers.dev/api/v1/github/callback"; then
+  fail "expected the callback on the api Worker's host"
+  printf '%s\n' "${output}"
+elif ! printf '%s' "${output}" | grep -qF "Webhook:  https://acme-console-hooks-dev.test-subdomain.workers.dev/hooks/github"; then
+  fail "expected the webhook on the hooks Worker's host"
+  printf '%s\n' "${output}"
+elif [ "${breadcrumb}" != "acme-console-dev" ]; then
+  fail "expected the breadcrumb to name acme-console-dev, got '${breadcrumb}'"
+else
+  echo "ok: the app name, callback and webhook come from the wrangler configs, not a built-in prefix"
+fi
+
+rm -rf "${dir}"
+
+# ============================================================================================================
+echo
+echo "=== scenario 13: a wrangler config without env.<env>.name stops the run before GitHub is touched (#106) ==="
+dir=$(new_scratch_repo)
+install_stub_wrangler "${dir}"
+install_stub_gh "${dir}" "${DEFAULT_OWNER}" "${DEFAULT_OWNER}"
+printf '{ "env": { "stage": { "name": "team-console-stage" } } }\n' > "${dir}/repo/apps/api/wrangler.jsonc"
+
+output=$(run_create_apps "${dir}" "" 1000 "" --env dev --subdomain test-subdomain)
+rc=$?
+
+if [ "${rc}" -eq 0 ]; then
+  fail "expected a missing env.dev.name to abort, it exited 0"
+  printf '%s\n' "${output}"
+elif ! printf '%s' "${output}" | grep -qF "has no env.dev.name"; then
+  fail "expected an explicit 'has no env.dev.name' error"
+  printf '%s\n' "${output}"
+elif [ -e "${dir}/state/gh-var.dev.CONSOLE_GITHUB_APP_SLUG" ]; then
+  fail "a breadcrumb was written although the app name could not be determined"
+else
+  echo "ok: a missing Worker name is an explicit error, never a default name"
 fi
 
 rm -rf "${dir}"

@@ -1209,14 +1209,14 @@
     "add": {
       "title": "New project",
       "field": "GitHub repository",
-      "hint": "As owner/repo, for example geeera/storify. A link works too.",
+      "hint": "As owner/repo, for example octo-org/storify. A link works too.",
       "preview": "Address in the console: /p/{{slug}}",
       "submit": "Check and add",
       "submitting": "Checking…",
       "checkingLive": "Checking {{repo}}…",
       "invalid": {
         "empty": "Enter the repository as owner/repo.",
-        "format": "“{{value}}” doesn’t look like owner/repo. Example: geeera/storify."
+        "format": "“{{value}}” doesn’t look like owner/repo. Example: octo-org/storify."
       },
       "offline": "You’re offline: checking a repository needs a connection.",
       "duplicate": "{{repo}} is already on the list.",
