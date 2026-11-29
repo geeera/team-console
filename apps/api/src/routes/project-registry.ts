@@ -20,9 +20,11 @@ import {
   type TrackerProject,
 } from '@worker/db';
 import { isRepoOwnedBy, isValidRepoName, readCacheKey, type OwnerAccount } from '@worker/github';
+import { noticeOwnersOfRunnerScope } from '@worker/notices';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
+import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { ownerOnlyMiddleware, userOrOwnerMiddleware } from '../auth/owner-only.middleware';
 import { auditActorOf, membershipsOf } from '../auth/scope';
 import {
@@ -123,15 +125,6 @@ function setupOf(
 }
 
 /** R-SCOPE-2 (#775): the `all` runners serving the new project from now on, when there are any (ids only). */
-async function servedByRunnersOf(
-  db: D1Database,
-  accountId: string,
-  slug: string,
-): Promise<{ servedByRunners?: readonly string[] }> {
-  const serving = await new RunnersRepo(db).allScopeRunnersServing(accountId, slug);
-  return serving.length > 0 ? { servedByRunners: serving } : {};
-}
-
 /** An owner's registry action as an `audit_events` row (ADR 0008 decision 5): ids and enums only in `details`. */
 async function auditOwnerAction(
   c: Context,
@@ -160,6 +153,7 @@ async function auditOwnerAction(
 export function createProjectRegistryRoutes(
   github: ApiGitHub,
   owners: OwnerConnectionSource,
+  notices: NoticePushOptions = {},
 ): Hono<WorkerHonoEnv<ApiEnv>> {
   const limit = bodyLimit({ maxSize: MAX_BODY_BYTES });
 
@@ -353,18 +347,35 @@ export function createProjectRegistryRoutes(
                 : 'A project with this repository was added meanwhile',
           });
         }
-        await new AuditRepo(c.env.DB).append({
+        // R-SCOPE-2 (#775): the `all` runners that serve the new project from now on, so the audit says which machines
+        // (and whose Claude sign-in, D3) picked it up without anyone choosing it.
+        const serving = await new RunnersRepo(c.env.DB).allScopeRunnersServing(accountId, slug);
+        const audit = auditEventStatement(c.env.DB, {
           accountId,
           at,
           actorKind: actor.kind,
           actor: actor.actor,
           kind: 'project.created',
           target: slug,
-          // R-SCOPE-2 (#775): the `all` runners that serve the new project from now on, so the audit says which machines
-          // (and whose Claude sign-in, D3) picked it up without anyone choosing it.
-          details: { repoId, installationId, ...(await servedByRunnersOf(c.env.DB, accountId, slug)) },
+          details: { repoId, installationId, ...(serving.length > 0 ? { servedByRunners: serving } : {}) },
           ipCountry: c.req.header('CF-IPCountry') ?? null,
         });
+        if (serving.length === 0) {
+          await audit.run();
+        } else {
+          // #793: every owner of the account is told, in the audit row's own transaction; the push follows the
+          // response and a replay of this request is one notice. Never fails the create.
+          await noticeOwnersOfRunnerScope(noticeDepsOf(c, notices), {
+            accountId,
+            projectSlug: slug,
+            projectName: displayName,
+            trigger: 'created',
+            runnerCount: serving.length,
+            dedupeKey: `created:${slug}`,
+            at,
+            alongside: [audit],
+          });
+        }
         c.get('logger').info('project added', { slug });
         c.header('Location', `/api/v1/projects/${slug}`);
         return c.json(withTracker(withSlots(c.env, toProjectDto(row, github.now())), null), 201);

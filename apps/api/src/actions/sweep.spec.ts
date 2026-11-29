@@ -5,10 +5,13 @@ import {
   waitOnExecutionContext,
 } from 'cloudflare:test';
 import { createLogger } from '@worker/core';
+import type { PushNotification } from '@worker/push';
+import { FakePushService } from '@worker/push/testing';
 import type { ApiEnv } from '../env';
 import { localEnv } from '../testing/github-kit';
+import { seedPushDevice } from '../testing/push-kit';
 import worker from '../main';
-import { runLoggedSweep, sweepAccountNotices, sweepEnrolmentIntents } from './sweep';
+import { runLoggedSweep, sweepAccountNotices, sweepEnrolmentIntents, sweepNoticeDigests } from './sweep';
 
 // #821: the Cron's retention sweep of `runner_enrolment_requests`. What a row's retention is, boundary included, is
 // `EnrolmentIntentsRepo.deleteRetired`'s spec; here it is the wiring and what a failure leaves behind.
@@ -161,5 +164,84 @@ describe('the Cron sweep: account notice retention (#793)', () => {
     worker.scheduled(createScheduledController({ scheduledTime: NOW, cron: '*/5 * * * *' }), localEnv(), ctx);
     await waitOnExecutionContext(ctx);
     expect(await noticeExists(old)).toBe(false);
+  });
+});
+
+// #793 slice 3: the Cron's digest of notice pushes the spam cap held back. What is owed and when is
+// `AccountPushSendsRepo`'s spec; here it is the wiring and the push that goes out.
+describe('the Cron sweep: notice push digests (#793)', () => {
+  const OWNER = '01M6YSNJ0000000000000SW793';
+  const HOUR = 3600_000;
+
+  beforeAll(async () => {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+         VALUES (?1, 'github', '793793', 'sw793', ?2, ?2)`,
+      ).bind(OWNER, ago(48)),
+      env.DB.prepare(
+        `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, 'owner', ?3)`,
+      ).bind(ACCOUNT, OWNER, ago(48)),
+    ]);
+  });
+
+  beforeEach(async () => {
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM account_push_sends`),
+      env.DB.prepare(`DELETE FROM push_subscriptions`),
+    ]);
+  });
+
+  async function windowClosedWithOverflow(attempts: number): Promise<void> {
+    await env.DB.prepare(
+      `INSERT INTO account_push_sends (account_id, window_start, attempts, pending) VALUES (?1, ?2, ?3, 0)`,
+    )
+      .bind(ACCOUNT, NOW - 2 * HOUR, attempts)
+      .run();
+  }
+
+  it('sends one digest per account to its owners’ devices once the hour has closed, and logs the count', async () => {
+    await windowClosedWithOverflow(7);
+    const service = new FakePushService();
+    const ru = await seedPushDevice(service, OWNER, 'ru');
+    const { logger, lines } = capturingLogger();
+
+    await sweepNoticeDigests(localEnv(), new Date(NOW), logger, { pushFetch: service.fetch });
+
+    expect(service.deliveriesTo(ru)).toHaveLength(1);
+    expect((service.deliveriesTo(ru)[0]?.payload as PushNotification).notification).toMatchObject({
+      title: '[Local] 2 новых проекта на общих раннерах',
+      tag: 'account-notice-digest',
+    });
+    expect(lines).toContainEqual(
+      expect.objectContaining({ level: 'info', message: 'account notice digests sent', sent: 1 }),
+    );
+    // Taken once.
+    await sweepNoticeDigests(localEnv(), new Date(NOW), logger, { pushFetch: service.fetch });
+    expect(service.deliveriesTo(ru)).toHaveLength(1);
+  });
+
+  it('logs nothing and builds no sender when nothing is owed', async () => {
+    const service = new FakePushService();
+    await seedPushDevice(service, OWNER, 'ru');
+    const { logger, lines } = capturingLogger();
+    await sweepNoticeDigests(localEnv({ VAPID_PRIVATE_KEY: undefined }), new Date(NOW), logger, {
+      pushFetch: service.fetch,
+    });
+    expect(lines).toEqual([]);
+    expect(service.deliveries).toEqual([]);
+  });
+
+  it('runs from the Worker’s scheduled handler', async () => {
+    // No device: the digest is taken and nothing leaves the Worker (the suite never reaches a real push service).
+    await windowClosedWithOverflow(6);
+    const ctx = createExecutionContext();
+    worker.scheduled(createScheduledController({ scheduledTime: NOW, cron: '*/5 * * * *' }), localEnv(), ctx);
+    await waitOnExecutionContext(ctx);
+    expect(
+      await env.DB.prepare('SELECT attempts, pending FROM account_push_sends WHERE account_id = ?1')
+        .bind(ACCOUNT)
+        .first(),
+    ).toEqual({ attempts: 0, pending: 0 });
   });
 });
