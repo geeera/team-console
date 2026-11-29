@@ -24,5 +24,5 @@ test('the shell leads to /notices, which shows its state and passes axe', async 
   await expect(page).toHaveURL(/\/notices$/);
   await expect(page.getByRole('heading', { level: 1, name: ru('notices.title') })).toBeAttached();
   await expect(page.getByTestId('notices-empty')).toContainText(ru('notices.empty'));
-  await expectAccessible(page);
+  await expectAccessible(page, 'Notices');
 });
