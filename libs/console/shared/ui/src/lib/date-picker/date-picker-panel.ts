@@ -66,7 +66,7 @@ let nextPanelId = 0;
   selector: 'tc-date-picker-panel',
   imports: [Button, CdkTrapFocus, Icon, IconButton, NgTemplateOutlet, SheetFooter, TranslocoPipe],
   templateUrl: './date-picker-panel.html',
-  styleUrl: './date-picker-panel.css',
+  styleUrls: ['./date-picker-panel.css', './date-picker-panel-motion.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'tc-date-panel',

@@ -75,7 +75,7 @@ export class ListHeading {}
   selector: 'tc-list-row',
   imports: [NgTemplateOutlet, RouterLink],
   templateUrl: './list-row.html',
-  styleUrl: './list-row.css',
+  styleUrls: ['./list-row.css', './list-row-grid.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'tc-list-row',
