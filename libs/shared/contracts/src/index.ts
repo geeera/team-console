@@ -645,6 +645,7 @@ export type {
   PushLanguage,
   PushProblemType,
   PushSendResultDto,
+  PushSubscribeRequest,
   PushSubscriptionRequest,
   PushUnsubscribeRequest,
 } from './lib/push';

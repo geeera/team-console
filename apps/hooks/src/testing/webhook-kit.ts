@@ -85,7 +85,7 @@ export async function subscribeFakeDevice(service: FakePushService): Promise<str
       auth: subscription.keys.auth,
       userAgent: null,
       // The environment owner's device before they have a user row (0050); `sendToAll` reads every row regardless.
-      userId: null,
+      owner: { userId: null, adoptsUserless: true },
       language: 'ru',
     },
     new Date().toISOString(),

@@ -6,7 +6,8 @@ import {
   PUSH_PRUNE_AFTER_FAILURES,
   PUSH_TTL_S,
   PushSender,
-  type PushSubscriptionStore,
+  pushStoreOver,
+  type PushUserSubscriptionStore,
   type StoredPushSubscription,
 } from './send';
 import type { VapidConfig } from './vapid';
@@ -26,17 +27,20 @@ async function generateVapid(): Promise<VapidConfig> {
   };
 }
 
-class MemoryStore implements PushSubscriptionStore {
+class MemoryStore implements PushUserSubscriptionStore {
   readonly rows = new Map<
     string,
-    StoredPushSubscription & { failures: number; lastSuccessAt: string | null }
+    StoredPushSubscription & { userId: string | null; failures: number; lastSuccessAt: string | null }
   >();
+  /** Every `listForUsers` call, so a case can prove the fan-out asked for the right users (or nothing). */
+  readonly listedFor: (readonly string[])[] = [];
 
-  add(subscription: PushSubscriptionRequest): void {
+  add(subscription: PushSubscriptionRequest, userId: string | null = null): void {
     this.rows.set(subscription.endpoint, {
       endpoint: subscription.endpoint,
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth,
+      userId,
       failures: 0,
       lastSuccessAt: null,
     });
@@ -44,6 +48,11 @@ class MemoryStore implements PushSubscriptionStore {
 
   async list(): Promise<StoredPushSubscription[]> {
     return [...this.rows.values()];
+  }
+
+  async listForUsers(userIds: readonly string[]): Promise<StoredPushSubscription[]> {
+    this.listedFor.push(userIds);
+    return [...this.rows.values()].filter((row) => row.userId !== null && userIds.includes(row.userId));
   }
 
   async markSuccess(endpoint: string, at: string): Promise<void> {
@@ -292,5 +301,119 @@ describe('PushSender.sendToAll', () => {
       durationMs: expect.any(Number),
     });
     expect(JSON.stringify(lines)).not.toContain(vapid.privateKey);
+  });
+});
+
+describe('PushSender.sendToUsers (#793)', () => {
+  const ALICE = '01M6YSNJ0000000000000PA11C';
+  const BOB = '01M6YSNJ0000000000000P0B0B';
+  let vapid: VapidConfig;
+  let service: FakePushService;
+  let store: MemoryStore;
+
+  beforeAll(async () => {
+    vapid = await generateVapid();
+  });
+
+  beforeEach(() => {
+    service = new FakePushService();
+    store = new MemoryStore();
+  });
+
+  const sender = (): PushSender => new PushSender({ vapid, fetch: service.fetch, environment: 'production' });
+
+  it("reaches user A's devices and never touches user B's or a user-less one", async () => {
+    const alicePhone = await service.subscribe('web.push.apple.com');
+    const aliceMac = await service.subscribe('fcm.googleapis.com');
+    const bobPhone = await service.subscribe('web.push.apple.com');
+    const ownerless = await service.subscribe();
+    store.add(alicePhone, ALICE);
+    store.add(aliceMac, ALICE);
+    store.add(bobPhone, BOB);
+    store.add(ownerless, null);
+
+    await expect(sender().sendToUsers(store, [ALICE], testNotification('ru'))).resolves.toEqual({
+      sent: 2,
+      pruned: 0,
+      failed: 0,
+    });
+
+    expect(service.deliveriesTo(alicePhone.endpoint)).toHaveLength(1);
+    expect(service.deliveriesTo(aliceMac.endpoint)).toHaveLength(1);
+    expect(service.deliveriesTo(bobPhone.endpoint)).toEqual([]);
+    expect(service.deliveriesTo(ownerless.endpoint)).toEqual([]);
+    expect(store.rows.get(bobPhone.endpoint)).toMatchObject({ failures: 0, lastSuccessAt: null });
+    expect(store.rows.get(alicePhone.endpoint)?.lastSuccessAt).not.toBeNull();
+    expect(store.listedFor).toEqual([[ALICE]]);
+  });
+
+  it('sends to several users at once', async () => {
+    const alice = await service.subscribe();
+    const bob = await service.subscribe('web.push.apple.com');
+    store.add(alice, ALICE);
+    store.add(bob, BOB);
+
+    await expect(sender().sendToUsers(store, [ALICE, BOB], testNotification('en'))).resolves.toEqual({
+      sent: 2,
+      pruned: 0,
+      failed: 0,
+    });
+  });
+
+  it('prunes and counts failures exactly as sendToAll does, within the users’ devices only', async () => {
+    const gone = await service.subscribe('web.push.apple.com');
+    const limited = await service.subscribe('updates.push.services.mozilla.com');
+    const bobGone = await service.subscribe('web.push.apple.com');
+    store.add(gone, ALICE);
+    store.add(limited, ALICE);
+    store.add(bobGone, BOB);
+    service.next(gone.endpoint, 'gone');
+    service.next(limited.endpoint, 'rate-limited');
+    service.next(bobGone.endpoint, 'gone');
+
+    await expect(sender().sendToUsers(store, [ALICE], testNotification('en'))).resolves.toEqual({
+      sent: 0,
+      pruned: 1,
+      failed: 1,
+    });
+
+    // Alice's gone device is dropped and her limited one counted; Bob's "gone" device was never asked, so it stays.
+    expect([...store.rows.keys()].sort()).toEqual([limited.endpoint, bobGone.endpoint].sort());
+    expect(store.rows.get(limited.endpoint)?.failures).toBe(1);
+    expect(store.rows.get(bobGone.endpoint)?.failures).toBe(0);
+  });
+
+  it('lists and sends nothing for an empty user list', async () => {
+    store.add(await service.subscribe(), ALICE);
+
+    await expect(sender().sendToUsers(store, [], testNotification('en'))).resolves.toEqual({
+      sent: 0,
+      pruned: 0,
+      failed: 0,
+    });
+    expect(store.listedFor).toEqual([]);
+    expect(service.deliveries).toEqual([]);
+  });
+
+  it('pushStoreOver marks and prunes on the real store while listing through the view', async () => {
+    const kept = await service.subscribe();
+    const gone = await service.subscribe('web.push.apple.com');
+    const unlisted = await service.subscribe('fcm.googleapis.com');
+    store.add(kept, ALICE);
+    store.add(gone, ALICE);
+    store.add(unlisted, BOB);
+    service.next(gone.endpoint, 'gone');
+    const view = pushStoreOver(store, async () =>
+      [...store.rows.values()].filter((row) => row.userId === ALICE),
+    );
+
+    await expect(sender().sendToAll(view, testNotification('en'))).resolves.toEqual({
+      sent: 1,
+      pruned: 1,
+      failed: 0,
+    });
+    expect(store.rows.has(gone.endpoint)).toBe(false);
+    expect(store.rows.get(kept.endpoint)?.lastSuccessAt).not.toBeNull();
+    expect(service.deliveriesTo(unlisted.endpoint)).toEqual([]);
   });
 });

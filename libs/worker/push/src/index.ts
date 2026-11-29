@@ -15,12 +15,13 @@ export {
 export type { LinkNotificationInput, PushNotification, QuestionPushInput } from './lib/message';
 export { PushMisconfiguredError, pushFetch } from './lib/push-fetch';
 export type { PushFetchEnv } from './lib/push-fetch';
-export { PUSH_PRUNE_AFTER_FAILURES, PUSH_TTL_S, PushSender } from './lib/send';
+export { PUSH_PRUNE_AFTER_FAILURES, PUSH_TTL_S, PushSender, pushStoreOver } from './lib/send';
 export type {
   FetchLike,
   PushSendResult,
   PushSenderOptions,
   PushSubscriptionStore,
+  PushUserSubscriptionStore,
   StoredPushSubscription,
 } from './lib/send';
 export {
