@@ -4,10 +4,20 @@ import {
   type OverviewTeamState,
   type RecentRunDto,
   type TeamRunDto,
+  type TeamRunHint,
   type TeamSlot,
 } from '@shared/contracts';
 import { githubUrlOrNull } from '@worker/read-models';
-import { RUN_LOG_SLOTS, decide, recentRunsOf, resumedAfterPause } from '@worker/run-log';
+import {
+  FAILURE_LIMIT,
+  OVERLAP_WINDOW_MS,
+  RUN_LOG_SLOTS,
+  decide,
+  effectiveState,
+  recentRunsOf,
+  resumedAfterPause,
+  timeOf,
+} from '@worker/run-log';
 import type { RunLogView } from './run-log-reader';
 
 // No run carries an empty slot (the marker needs one), so `decide` checks the failure streak only.
@@ -28,10 +38,38 @@ export function overviewTeamStateOf(view: RunLogView, nowMs: number): OverviewTe
 }
 
 /** The run log could not be used (or read): the state is unknown and nothing is listed. */
-export const UNKNOWN_TEAM_RUN: TeamRunDto = { state: 'unknown', runLogUrl: null, recentRuns: [] };
+export const UNKNOWN_TEAM_RUN: TeamRunDto = { state: 'unknown', hint: null, runLogUrl: null, recentRuns: [] };
 
 function teamSlotOf(name: string): TeamSlot | null {
   return TEAM_SLOTS.find((slot) => RUN_LOG_SLOTS[slot] === name) ?? null;
+}
+
+/**
+ * Whether the failure streak holds a run that only counts as failed because it started over `OVERLAP_WINDOW_MS` ago
+ * and never reported an end (`effective_state`); the board lists such a run as unknown when an edit touched it.
+ */
+function failedByTimeout(view: RunLogView, nowMs: number): boolean {
+  const resetAt = view.paused
+    ? view.ownerResumeAt
+    : view.ownerResumeAt > view.pausedSince
+      ? view.ownerResumeAt
+      : view.pausedSince;
+  return view.runs
+    .filter((run) => (run.at ?? '') > resetAt && effectiveState(run, nowMs) !== 'started')
+    .slice(-FAILURE_LIMIT)
+    .some((run) => run.state === 'started' && nowMs - timeOf(run.at) >= OVERLAP_WINDOW_MS);
+}
+
+function hintOf(
+  view: RunLogView,
+  state: TeamRunDto['state'],
+  listedRuns: number,
+  nowMs: number,
+): TeamRunHint | null {
+  if (state === 'failing') {
+    return failedByTimeout(view, nowMs) ? 'timedOut' : null;
+  }
+  return state === 'running' && listedRuns === 0 ? 'noRunLog' : null;
 }
 
 /** The team's state and its latest runs as the board shows them (#132); edited entries make a run `unknown`. */
@@ -42,8 +80,10 @@ export function teamRunOf(view: RunLogView, nowMs: number): TeamRunDto {
     state: run.state,
     at: run.at,
   }));
+  const state = overviewTeamStateOf(view, nowMs);
   return {
-    state: overviewTeamStateOf(view, nowMs),
+    state,
+    hint: hintOf(view, state, recentRuns.length, nowMs),
     runLogUrl: view.issue === null ? null : githubUrlOrNull(view.issue.htmlUrl),
     recentRuns,
   };
