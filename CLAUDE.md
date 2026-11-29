@@ -456,21 +456,28 @@ Web push, server (#11; the client follows below): `@worker/push` — `checkPushS
 hosts only, no IP literal or port; `p256dh` 65 bytes `0x04`, `auth` 16 bytes), `checkVapidConfig`, `questionNotification` /
 `testNotification` (ngsw `notification` payloads; the tap URL is built only here, `/p/{slug}/questions#{n}` or `/needs-you`; text
 cleaned and cut to 120), the `ru|en` copy in `copy.ts` («вы»), and `PushSender.sendToAll(store, message)` (sequential; 404/410
-delete, 5 failures in a row delete, success resets; never follows redirects). Payload encryption and the VAPID JWT come from
+delete, 5 failures in a row delete, success resets; never follows redirects) with `sendToUsers(store, userIds, message)` (#793:
+`sendToAll` over `pushStoreOver(store, () => store.listForUsers(userIds))`, so one user's push never touches another's devices;
+the hooks webhook path keeps `sendToAll`). Payload encryption and the VAPID JWT come from
 `@block65/webcrypto-web-push` (WebCrypto only; RFC 8291 Appendix A pinned in `encryption.spec.ts`). Routes in `routes/push.ts`
-(`GET /api/v1/push/config`, `GET|PUT|DELETE …/subscriptions`, `POST …/test` once per 30 s), owner-only; `PushSubscriptionsRepo` /
+(`GET /api/v1/push/config`, `GET|PUT|DELETE …/subscriptions`, `POST …/test` once per 30 s), for account owners (#793:
+`userOrOwnerMiddleware` + an `owner` membership, a member gets 403 `account-owner-only`; the `own-devices` scope rule), each over
+their own devices (`DeviceOwner` of `@worker/db`: `user_id` from the identity, user-less 0050 rows seen, removed and adopted by
+the environment's owner alone; another user's endpoint is 409 `push-endpoint-owned`, never re-assigned; `language` in the PUT
+body from the console, default `ru`); `PushSubscriptionsRepo` (`listOf`, `listForUsers`, `removeOf`, `upsert`) /
 `PushTestSendsRepo` in `@worker/db`. Vars `VAPID_PUBLIC_KEY` (empty in the repo, from deploy.yml) and `VAPID_SUBJECT` (an https URL),
 secret `VAPID_PRIVATE_KEY`; any of them unusable → 503 `push-misconfigured`. Locally `nx run api:fake-push` (127.0.0.1:9997,
 `@worker/push/testing`'s `FakePushService`: hands out subscriptions, decrypts every delivery, verifies the JWT) + `--var
 PUSH_FAKE_ORIGIN:http://127.0.0.1:9997` and a throwaway pair from `node tools/owner-setup/vapid-keygen.js` as `--var`s; never a
 real push service.
 Web push, client (#36): three libs, no custom service worker (Angular's `SwPush`/ngsw). `@console/entities/push`: `PushApi`
-(`publicKey`, `devices`, `save`, `remove`, `sendTest` over `/api/v1/push/*`; answers checked by `isPushConfigDto` and its
+(`publicKey`, `devices`, `save(subscription, language)`, `remove`, `sendTest` over `/api/v1/push/*`; answers checked by `isPushConfigDto` and its
 siblings, else `UnexpectedPushResponse`; `subscriptionRequestOf`, `deviceIdOf` = SHA-256 of the endpoint, so a device finds itself
 in `devices()`), `PushDevice` (this browser's permission and subscription through `SwPush`; reading never asks, only `subscribe()`
 can show the prompt), `PushStore` (`phase` `checking|off|asking|saving|on|denied`, `view` = the phase or why push cannot work
-here, `failure` `server|offline|device`; `refresh()` only reads; `enable()` is the one way to the permission prompt and is
-called from a click only; a subscription the Worker refused is kept and re-saved without a second prompt; `turnOff()`,
+here, `failure` `server|offline|device`; `refresh()` only reads; `enable(language)` is the one way to the permission prompt and is
+called from a click only, with `ConsoleLanguage.active()` stored on the device (#793); a subscription the Worker refused is kept
+and re-saved without a second prompt; `turnOff()`,
 `sendTest(language)`), and the tap side: `pushTargetOf(url)` accepts only `/needs-you` or `/p/{slug}/questions#{n}` (digits
 only, same origin) and nothing else, `PushTaps` / `providePushTaps()` (started in `app.config.ts`) routes a tap inside an app
 that is already open, rebuilding the route from the checked parts, and `injectQuestionArrival()` gives the questions screen

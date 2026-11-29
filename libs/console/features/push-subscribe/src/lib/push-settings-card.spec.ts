@@ -56,6 +56,8 @@ describe('PushSettingsCard', () => {
 
     expect(device.subscribe).toHaveBeenCalledWith(KEY);
     expect(api.save).toHaveBeenCalledOnce();
+    // The console runs in Russian here: the device is stored in that language (#793).
+    expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ endpoint: expect.any(String) }), 'ru');
     const on = byTestId('push-on');
     expect(on?.textContent).toContain('Уведомления на этом устройстве включены');
     expect(document.activeElement).toBe(on?.querySelector('h3'));

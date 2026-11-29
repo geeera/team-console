@@ -2,7 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { httpProblemOf } from '@console/shared/api';
 import { Platform, type WebPushSupport } from '@console/shared/platform';
-import { PUSH_TEST_INTERVAL_S, type PushDeviceDto, type PushSubscriptionRequest } from '@shared/contracts';
+import {
+  PUSH_TEST_INTERVAL_S,
+  type PushDeviceDto,
+  type PushLanguage,
+  type PushSubscriptionRequest,
+} from '@shared/contracts';
 import { deviceIdOf, PushApi, subscriptionRequestOf, UnexpectedPushResponse } from './push.api';
 import { PushDevice } from './push-device';
 
@@ -92,15 +97,18 @@ export class PushStore {
     return this.reading;
   }
 
-  /** Turn on, from a tap only: the prompt when undecided, then subscribe and save; a kept subscription is re-saved. */
-  async enable(): Promise<void> {
+  /**
+   * Turn on, from a tap only: the prompt when undecided, then subscribe and save; a kept subscription is re-saved.
+   * `language` is the console language this device is read in, stored with it (#793) so pushes to it use it.
+   */
+  async enable(language: PushLanguage): Promise<void> {
     if (this.support !== 'ok' || this.isBusy()) {
       return;
     }
     this.failure.set(null);
     this.testOutcome.set(null);
     if (this.pending !== null) {
-      await this.save(this.pending);
+      await this.save(this.pending, language);
       return;
     }
     const permission = this.readPermission();
@@ -135,7 +143,7 @@ export class PushStore {
       this.fail('device', new Error('the browser returned a subscription without keys'));
       return;
     }
-    await this.save(request);
+    await this.save(request, language);
   }
 
   /** Turn off: the Worker forgets this device first, then the browser drops its subscription. */
@@ -164,8 +172,8 @@ export class PushStore {
     }
   }
 
-  /** Sends the fixed test notification to every device; the Worker accepts one per 30 s. */
-  async sendTest(language: 'ru' | 'en'): Promise<void> {
+  /** Sends the fixed test notification to every device of this user; the Worker accepts one per 30 s. */
+  async sendTest(language: PushLanguage): Promise<void> {
     if (this.isTesting()) {
       return;
     }
@@ -221,11 +229,11 @@ export class PushStore {
     this.phase.set('off');
   }
 
-  private async save(request: PushSubscriptionRequest): Promise<void> {
+  private async save(request: PushSubscriptionRequest, language: PushLanguage): Promise<void> {
     this.pending = request;
     this.phase.set('saving');
     try {
-      await this.api.save(request);
+      await this.api.save(request, language);
     } catch (error: unknown) {
       this.fail(failureOf(error));
       this.hasPendingSave.set(true);

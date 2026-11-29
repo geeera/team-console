@@ -122,9 +122,9 @@ describe('PushStore', () => {
       await store.refresh();
       expect(store.view()).toBe('off');
 
-      await store.enable();
+      await store.enable('ru');
       expect(device.subscribe).not.toHaveBeenCalled();
-      expect(api.save).toHaveBeenCalledWith(subscriptionJson());
+      expect(api.save).toHaveBeenCalledWith(subscriptionJson(), 'ru');
       expect(store.view()).toBe('on');
     });
 
@@ -164,11 +164,11 @@ describe('PushStore', () => {
       const { store, device, api } = setUp();
       await store.refresh();
 
-      const turningOn = store.enable();
+      const turningOn = store.enable('ru');
       await vi.waitFor(() => expect(device.subscribe).toHaveBeenCalledWith(KEY));
       await turningOn;
 
-      expect(api.save).toHaveBeenCalledWith(subscriptionJson());
+      expect(api.save).toHaveBeenCalledWith(subscriptionJson(), 'ru');
       expect(store.view()).toBe('on');
       expect(store.since()).not.toBeNull();
     });
@@ -179,7 +179,7 @@ describe('PushStore', () => {
       device.subscribe.mockImplementation(() => new Promise<PushSubscription>((done) => (answer = done)));
       await store.refresh();
 
-      const turningOn = store.enable();
+      const turningOn = store.enable('ru');
       await vi.waitFor(() => expect(store.phase()).toBe('asking'));
       answer(fakeSubscription());
       await turningOn;
@@ -189,14 +189,14 @@ describe('PushStore', () => {
     it('ends blocked when the owner refuses, and off when the prompt is dismissed', async () => {
       const refused = setUp();
       refused.device.answer = 'denied';
-      await refused.store.enable();
+      await refused.store.enable('ru');
       expect(refused.store.view()).toBe('denied');
       expect(refused.store.failure()).toBeNull();
 
       TestBed.resetTestingModule();
       const dismissed = setUp();
       dismissed.device.answer = 'default';
-      await dismissed.store.enable();
+      await dismissed.store.enable('ru');
       expect(dismissed.store.view()).toBe('off');
       expect(dismissed.store.failure()).toBeNull();
     });
@@ -205,14 +205,16 @@ describe('PushStore', () => {
       const { store, device, api } = setUp();
       api.save.mockRejectedValueOnce(httpError(503));
 
-      await store.enable();
+      await store.enable('ru');
       expect(store.view()).toBe('off');
       expect(store.failure()).toBe('server');
       expect(store.hasPendingSave()).toBe(true);
 
-      await store.enable();
+      // The language switched in between: the retry stores the device in the language it is read in now (#793).
+      await store.enable('en');
       expect(device.subscribe).toHaveBeenCalledTimes(1);
       expect(api.save).toHaveBeenCalledTimes(2);
+      expect(api.save).toHaveBeenLastCalledWith(subscriptionJson(), 'en');
       expect(store.view()).toBe('on');
       expect(store.failure()).toBeNull();
     });
@@ -220,7 +222,7 @@ describe('PushStore', () => {
     it('says offline when the Worker cannot be reached', async () => {
       const { store, api } = setUp();
       api.publicKey.mockRejectedValue(httpError(0));
-      await store.enable();
+      await store.enable('ru');
       expect(store.failure()).toBe('offline');
       expect(store.view()).toBe('off');
     });
@@ -231,14 +233,14 @@ describe('PushStore', () => {
       device.subscribe.mockRejectedValue(new DOMException('push service error', 'AbortError'));
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-      await store.enable();
+      await store.enable('ru');
 
       expect(store.failure()).toBe('device');
     });
 
     it('does nothing where push is not supported', async () => {
       const { store, device } = setUp('in-app');
-      await store.enable();
+      await store.enable('ru');
       expect(device.subscribe).not.toHaveBeenCalled();
     });
   });
@@ -246,7 +248,7 @@ describe('PushStore', () => {
   describe('turning off', () => {
     it('removes the subscription on the Worker and in the browser', async () => {
       const { store, device, api } = setUp();
-      await store.enable();
+      await store.enable('ru');
 
       await expect(store.turnOff()).resolves.toBe('off');
 
@@ -257,7 +259,7 @@ describe('PushStore', () => {
 
     it('keeps both when the Worker refuses', async () => {
       const { store, device, api } = setUp();
-      await store.enable();
+      await store.enable('ru');
       api.remove.mockRejectedValue(httpError(500));
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

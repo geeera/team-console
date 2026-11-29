@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { Router } from '@angular/router';
 import { PushStore } from '@console/entities/push';
 import { NetworkStatus } from '@console/shared/api';
-import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { ConsoleLanguage, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Icon, IconButton, Toaster } from '@console/shared/ui';
 import { FOCUS_APP_SETTINGS_STATE, PushNudgeMemory } from './nudge-memory';
 
@@ -26,6 +26,8 @@ export class PushNudge {
   private readonly memory = inject(PushNudgeMemory);
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
+  /** The console language is stored with the device (#793). */
+  private readonly language = inject(ConsoleLanguage);
   private readonly announcer = inject(LiveAnnouncer);
 
   protected readonly store = inject(PushStore);
@@ -68,7 +70,7 @@ export class PushNudge {
     if (this.store.isBusy()) {
       return;
     }
-    await this.store.enable();
+    await this.store.enable(this.language.active());
     if (this.store.isOn()) {
       this.turnedOn.set(true);
     } else if (this.store.view() === 'denied') {
