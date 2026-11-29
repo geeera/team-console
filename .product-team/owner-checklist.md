@@ -329,6 +329,37 @@ workflows. Tick an item by editing this file in a PR, or comment `/approve` on t
    ссылку на запуск. Если шаг «Give up root for the rest of the run» или «Check that root is gone» упал, пришлите его
    лог: секретов в нём нет.
 
+## Своя копия консоли: значения, которые задаёт новый экземпляр
+
+Код не знает, чей это экземпляр (#106): владелец, репозиторий и имена приложений берутся из конфигурации. Здесь
+это значения этого экземпляра (`geeera/team-console`); в своей копии замените их на свои до шагов выше.
+
+- **Репозиторий консоли** — строка `repo:` в `.product-team/project.yml`, или переменная окружения
+  `TEAM_CONSOLE_REPO=<владелец>/<репозиторий>` при запуске `set-secrets.sh` и `create-apps.sh` (она главнее).
+  Если ни того, ни другого нет или значение не в виде `<владелец>/<репозиторий>`, оба скрипта останавливаются
+  с ошибкой и ничего не записывают — значения по умолчанию нет.
+- **`OWNER_GITHUB_LOGIN`** вручную не задаётся: `create-apps.sh` берёт владельца репозитория из GitHub
+  (`gh api repos/<репозиторий>`) и записывает его в переменные окружений GitHub. В `apps/api/wrangler.jsonc` оно
+  пустое.
+- **Имена Worker'ов и GitHub App** — `env.<окружение>.name` в `apps/api/wrangler.jsonc` и
+  `apps/hooks/wrangler.jsonc`. GitHub App называется так же, как api Worker окружения. Имена GitHub App общие на
+  весь GitHub, а `team-console-<окружение>` уже заняты этим экземпляром, поэтому в копии переименуйте Worker'ы
+  (и поправьте `tools/workspace-checks/src/worker-config.spec.ts`, который закрепляет нынешние имена).
+- **Поддомен `workers.dev`** — `--subdomain` у `create-apps.sh`; адреса с ним — `CONSOLE_PUBLIC_ORIGIN` в
+  `apps/api/wrangler.jsonc`, `environments.*.url` в `.product-team/project.yml` и встроенный список консолей
+  раннера `apps/runner/src/config/console-origins.ts` (проверка держит его равным `wrangler.jsonc`).
+- **`VAPID_SUBJECT`** в обоих `wrangler.jsonc` — адрес вашего репозитория.
+- **Аккаунт Cloudflare** — `CLOUDFLARE_API_TOKEN` и `CLOUDFLARE_ACCOUNT_ID` (их задаёт `set-secrets.sh`) и
+  `database_id` баз D1 в обоих `wrangler.jsonc`.
+
+**Не меняется намеренно:** кто публикует релиз раннера — `RELEASE_REPOSITORY` в
+`libs/shared/contracts/src/lib/runner-release.ts` и `tools/deploy-guard/check-runner-release.js`, образ
+`ghcr.io/geeera/team-console-runner` и шаблон workflow раннера. Это якорь доверия: правка конфигурации экземпляра не
+должна менять, чей релиз считается подлинным, поэтому и своя копия проверяет раннер официального издателя.
+
+`tools/workspace-checks/src/instance-identity.spec.ts` падает, если логин владельца появится в коде вне тестов,
+фикстур, этой конфигурации и перечисленных закреплений; каждое исключение там записано с причиной.
+
 ## Полный список переменных и секретов
 
 Имя каждой переменной и секрета, что это такое, где она живёт (`wrangler secret`, GitHub Environment secret/variable,
