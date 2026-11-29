@@ -50,6 +50,11 @@ interface DesignFiles {
   readonly truncated: boolean;
 }
 
+interface LabelledIssues {
+  readonly issues: IssueRecord[];
+  readonly truncated: boolean;
+}
+
 interface Outcome {
   readonly items: readonly ArtifactDto[];
   readonly partial: readonly ArtifactsPartial[];
@@ -155,22 +160,28 @@ export class ArtifactReads {
   }
 
   private async designs(): Promise<Outcome> {
-    const [issues, files, storybookUrl] = await Promise.all([
+    const [labelled, files, storybookUrl] = await Promise.all([
       this.cached('artifacts-designs', ISSUE_TTL_SECONDS, async () => {
         const lists = await Promise.all(DESIGN_LABELS.map((label) => this.labelledIssues(label)));
-        return lists.flat();
+        return {
+          issues: lists.flatMap((list) => list.issues),
+          truncated: lists.some((list) => list.truncated),
+        };
       }),
       this.cached<DesignFiles>('artifacts-design-files', CONTENTS_TTL_SECONDS, () => this.designTree()),
       this.storybookUrl(),
     ]);
     return {
       items: designArtifactsOf({
-        issues,
+        issues: labelled.issues,
         files: files.entries,
         storybookUrl,
         issuesBaseUrl: issuesBaseUrlOf(this.repo),
       }),
-      partial: files.truncated ? ['design-files'] : [],
+      partial: [
+        ...(labelled.truncated ? (['design-issues'] as const) : []),
+        ...(files.truncated ? (['design-files'] as const) : []),
+      ],
     };
   }
 
@@ -201,10 +212,10 @@ export class ArtifactReads {
   }
 
   private async demo(): Promise<Outcome> {
-    const issues = await this.cached('artifacts-demo', ISSUE_TTL_SECONDS, () =>
+    const labelled = await this.cached('artifacts-demo', ISSUE_TTL_SECONDS, () =>
       this.labelledIssues(DEMO_LABEL),
     );
-    return { items: demoArtifactsOf(issues), partial: [] };
+    return { items: demoArtifactsOf(labelled.issues), partial: labelled.truncated ? ['demo-issues'] : [] };
   }
 
   /** A broken project.yml costs the Storybook link only, not the designs. */
@@ -219,14 +230,15 @@ export class ArtifactReads {
     }
   }
 
-  private async labelledIssues(label: string): Promise<IssueRecord[]> {
+  /** One page of 100 per label (subrequest budget); `truncated` says GitHub had a next page we did not read. */
+  private async labelledIssues(label: string): Promise<LabelledIssues> {
     const client = await this.reads.connect();
-    const raw = await client.paginate(
+    const raw = await client.paginateBounded(
       githubPath`/repos/${this.repo}/issues?state=all&labels=${label}&per_page=${100}`,
       isGitHubIssue,
       { maxPages: 1 },
     );
-    return raw.map(issueRecordOf);
+    return { issues: raw.items.map(issueRecordOf), truncated: !raw.complete };
   }
 
   /** A directory's entries; a missing directory (404) is an empty one, as the Contents API answers it. */
