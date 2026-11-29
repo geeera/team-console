@@ -501,9 +501,11 @@ describe('PushSender.sendToUsers (#793)', () => {
         },
       });
 
-      await expect(
-        timed.sendToAll(store, testNotification('en'), { deadlineMs: 5_000 }),
-      ).resolves.toEqual({ sent: 1, pruned: 0, failed: 0 });
+      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: 5_000 })).resolves.toEqual({
+        sent: 1,
+        pruned: 0,
+        failed: 0,
+      });
       expect(service.deliveries).toHaveLength(1);
       expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
         devices: 4,

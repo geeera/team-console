@@ -280,6 +280,42 @@ describe('account scope on every route (threat model C9, RR12)', () => {
     });
   });
 
+  // #793 slice 4: the notice inbox is per user over the accounts they own; a member is refused as on the push routes.
+  describe('own-notices routes', () => {
+    it('lists the notice routes', () => {
+      expect(ofRule('own-notices')).toEqual([
+        'GET /api/v1/notices',
+        'POST /api/v1/notices/read-all',
+        'POST /api/v1/notices/:id/read',
+      ]);
+    });
+
+    it.each(ofRule('own-notices'))('%s admits a session user who owns an account', async (route) => {
+      const { method, path } = concrete(route, '');
+      const response = await sendAsSession(other, method, path, method === 'GET' ? undefined : {});
+      expect(response.status, route).not.toBe(403);
+    });
+
+    it.each(ofRule('own-notices'))('%s refuses a member with 403 account-owner-only', async (route) => {
+      const member = await seedSessionUser('member');
+      const { method, path } = concrete(route, '');
+      const response = await sendAsSession(member, method, path, method === 'GET' ? undefined : {});
+      expect(response.status).toBe(403);
+      expect(await slugOf(response)).toBe('account-owner-only');
+    });
+
+    it.each(ofRule('own-notices'))('%s refuses a job and the service identity', async (route) => {
+      const { method, path } = concrete(route, '');
+      const job = await send(method as 'GET', path, method === 'GET' ? undefined : {}, {
+        job: jobActor('pm'),
+      });
+      expect(job.status).toBe(403);
+      const service = await sendAsService(method, path, method === 'GET' ? undefined : {});
+      expect(service.status).toBe(403);
+      expect(await slugOf(service)).toBe('owner-only');
+    });
+  });
+
   describe('account routes', () => {
     it.each(ofRule('account'))(
       '%s is unreachable for a job and answers the service identity 404',

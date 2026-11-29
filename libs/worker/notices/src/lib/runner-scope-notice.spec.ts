@@ -279,16 +279,23 @@ describe('noticeOwnersOfRunnerScope', () => {
     const device = await seedDevice(h.service, OWNER_A, 'ru');
     const event = input();
     const db = env.DB;
-    const lying: D1Database = Object.assign(Object.create(Object.getPrototypeOf(db) as object) as D1Database, db, {
-      prepare: (query: string) => db.prepare(query),
-      batch: async (statements: D1PreparedStatement[]) => {
-        await db.batch(statements);
-        throw new Error('spec: committed, then the wire dropped');
+    const lying: D1Database = Object.assign(
+      Object.create(Object.getPrototypeOf(db) as object) as D1Database,
+      db,
+      {
+        prepare: (query: string) => db.prepare(query),
+        batch: async (statements: D1PreparedStatement[]) => {
+          await db.batch(statements);
+          throw new Error('spec: committed, then the wire dropped');
+        },
       },
-    });
+    );
 
     await expect(
-      noticeOwnersOfRunnerScope({ ...h.deps, db: lying }, { ...event, alongside: [audit(event.projectSlug)] }),
+      noticeOwnersOfRunnerScope(
+        { ...h.deps, db: lying },
+        { ...event, alongside: [audit(event.projectSlug)] },
+      ),
     ).resolves.toBe('duplicate');
     await Promise.all(h.tasks);
 

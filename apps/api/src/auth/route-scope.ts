@@ -19,6 +19,9 @@ import { scopeOf } from './scope';
  * - `own-user`: the user's own connection; the owner's until T-4 binds it per user.
  * - `own-devices`: the caller's own push devices (#793): any signed-in account owner (the environment's owner
  *   included), rows scoped to their user id in `routes/push.ts`; a member gets 403 `account-owner-only`.
+ * - `own-notices`: the caller's own notice inbox (#793 slice 4): the accounts they own, from the identity's
+ *   memberships, and their own read marks (`routes/notices.ts`); a member gets 403 `account-owner-only`, another
+ *   account's notice id 404 `notice-not-found`.
  * - `runner`: `/runner/*` (#467): the `runner` identity alone, minted from its JWT by `runner-auth.ts`; what it
  *   then reaches is its `allowed_projects` inside its account (the claim statement and `projects/lookup.ts`).
  * - `enrolment`: `POST /runner/enrol`, `POST /runner/oidc-exchange` (#668) and `POST /runner/enrol/start|poll`
@@ -33,6 +36,7 @@ export type ScopeRule =
   | 'account'
   | 'own-user'
   | 'own-devices'
+  | 'own-notices'
   | 'operator'
   | 'runner'
   | 'enrolment'
@@ -119,6 +123,10 @@ export const ROUTE_SCOPES = {
   'PUT /api/v1/push/subscriptions': 'own-devices',
   'DELETE /api/v1/push/subscriptions': 'own-devices',
   'POST /api/v1/push/test': 'own-devices',
+  // #793 slice 4: the owner's notice inbox over the accounts the identity owns; read marks are the user's own.
+  'GET /api/v1/notices': 'own-notices',
+  'POST /api/v1/notices/read-all': 'own-notices',
+  'POST /api/v1/notices/:id/read': 'own-notices',
   // The operator's map of the environment (#750): the console's own rows, or one `?project=` reached through
   // `findProject`; never a listing of projects.
   'GET /api/v1/environment/status': PROJECT,
@@ -253,10 +261,11 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
     case 'projects':
     case 'own-user':
     case 'own-devices':
+    case 'own-notices':
     case 'account':
       // A job's scope is one project. The service identity passes here and is judged by the route's own gate
       // (`ownerOnlyMiddleware` on `own-user`, `userOrOwnerMiddleware` and the owner-membership check on
-      // `own-devices`, no membership on `account`), so its refusals keep their log lines.
+      // `own-devices` and `own-notices`, no membership on `account`), so its refusals keep their log lines.
       if (scope.kind !== 'accounts') {
         return refuse('no-account-scope');
       }

@@ -143,7 +143,10 @@ export class PushSender {
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > PUSH_CONCURRENCY_MAX) {
       throw new InvalidPushConcurrencyError();
     }
-    if (options.deadlineMs !== undefined && !(Number.isFinite(options.deadlineMs) && options.deadlineMs >= 0)) {
+    if (
+      options.deadlineMs !== undefined &&
+      !(Number.isFinite(options.deadlineMs) && options.deadlineMs >= 0)
+    ) {
       throw new RangeError('push deadlineMs is a non-negative number of milliseconds');
     }
     const started = this.now();
