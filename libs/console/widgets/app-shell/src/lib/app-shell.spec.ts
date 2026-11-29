@@ -92,7 +92,8 @@ describe('AppShell', () => {
     fixture = TestBed.createComponent(AppShell);
     await fixture.whenStable();
     http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }, { project: 'a' }]);
-    const noticesRead = http.expectOne(NOTICES_URL);
+    // The inbox loads with its own chunk after the shell is up (#123).
+    const noticesRead = await vi.waitFor(() => http.expectOne(NOTICES_URL));
     if (typeof notices === 'number') {
       noticesRead.flush(
         { type: 'https://team-console/problems/account-owner-only', title: 'x', status: notices },

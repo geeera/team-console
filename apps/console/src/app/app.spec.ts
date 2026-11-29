@@ -130,6 +130,10 @@ describe('App', () => {
     http
       .match((request) => request.url.endsWith('/jobs') || request.url === '/api/v1/accounts')
       .forEach((request) => request.flush({}, { status: 503, statusText: 'Service Unavailable' }));
+    // The shell reads the owner's notices for its bell (#793); the routing tests do not look.
+    http
+      .match('/api/v1/notices')
+      .forEach((request) => request.flush({}, { status: 403, statusText: 'Forbidden' }));
     // The window title and the environment mark ask where the app runs (#237); the routing tests do not look.
     http
       .match(HEALTH_URL)

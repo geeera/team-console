@@ -10,11 +10,12 @@ import {
   ElementRef,
   inject,
   Injector,
+  signal,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { noticeBadgeTextOf, NoticesStore } from '@console/entities/notice';
+import type { NoticesStore } from '@console/entities/notice';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore, spaceLocationOf } from '@console/entities/project';
 import { ProjectSwitcher } from '@console/features/project-switcher';
 import {
@@ -44,6 +45,11 @@ import {
 import { filter, map } from 'rxjs';
 import { restoreScroll, type ScrollRestore } from './scroll-restore';
 import { shellAreaOf } from './shell-location';
+
+interface LoadedNotices {
+  readonly store: NoticesStore;
+  readonly badgeTextOf: (count: number, format: (n: number) => string) => string;
+}
 
 /**
  * The frame around every screen: the Paper Desk sidebar on wide screens (pinned beside the page), a sticky top bar
@@ -91,19 +97,22 @@ export class AppShell {
 
   protected readonly projects = inject(ProjectsStore);
   protected readonly needsYou = inject(NeedsYouCounts);
-  protected readonly notices = inject(NoticesStore);
+  /** The notice inbox, once its chunk has loaded (#123: it stays out of the initial bundle, like the projects sheet). */
+  private readonly notices = signal<LoadedNotices | null>(null);
   /**
    * Notices are an account owner's (#793 slice 5): the entry appears once the Worker has answered, so a member (403)
    * never sees it, and stays while a read fails — the badge then hides rather than show a stale count (UX note).
    */
   protected readonly showsNotices = computed(() => {
-    const status = this.notices.status();
+    const status = this.notices()?.store.status();
     return status === 'ready' || status === 'error';
   });
-  protected readonly noticeCount = computed(() => this.notices.badgeCount() ?? 0);
-  protected readonly noticeBadgeText = computed(() =>
-    noticeBadgeTextOf(this.noticeCount(), (n) => localNumberOf(n, this.transloco.getActiveLang())),
-  );
+  protected readonly noticeCount = computed(() => this.notices()?.store.badgeCount() ?? 0);
+  protected readonly noticeBadgeText = computed(() => {
+    const loaded = this.notices();
+    const format = (n: number): string => localNumberOf(n, this.transloco.getActiveLang());
+    return loaded === null ? format(0) : loaded.badgeTextOf(this.noticeCount(), format);
+  });
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
 
@@ -156,7 +165,7 @@ export class AppShell {
     // Cross-project routes have no guard that awaits the list; the sidebar needs it either way.
     void this.projects.ready();
     destroyRef.onDestroy(this.needsYou.start());
-    destroyRef.onDestroy(this.notices.start());
+    void this.startNotices(destroyRef);
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
     // minute while visible) and cleared at 0. A push itself cannot change it in v1 (ADR 0001, "Not yet").
     effect(() => {
@@ -178,6 +187,19 @@ export class AppShell {
     if (this.router.navigated) {
       this.onNavigated(this.router.url);
     }
+  }
+
+  /** Loads the notice inbox after the shell is up; the bell never blocks the shell's render (UX note "Loading"). */
+  private async startNotices(destroyRef: DestroyRef): Promise<void> {
+    let isDestroyed = false;
+    destroyRef.onDestroy(() => (isDestroyed = true));
+    const { NoticesStore: Store, noticeBadgeTextOf } = await import('@console/entities/notice');
+    if (isDestroyed) {
+      return;
+    }
+    const store = this.injector.get(Store);
+    this.notices.set({ store, badgeTextOf: noticeBadgeTextOf });
+    destroyRef.onDestroy(store.start());
   }
 
   /**
