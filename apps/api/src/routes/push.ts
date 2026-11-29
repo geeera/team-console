@@ -284,7 +284,10 @@ export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHo
         return problem(c, { type: 'push-misconfigured', title: 'Push is not configured', status: 503 });
       }
 
-      const claim = await new PushTestSendsRepo(c.env.DB).claim(now(), PUSH_TEST_INTERVAL_S * 1000);
+      // The caller's own devices only (#793): one owner's test never buzzes another owner's phone, and their 30 s
+      // lock is their own (migration 0051).
+      const owner = deviceOwnerOf(c);
+      const claim = await new PushTestSendsRepo(c.env.DB).claim(owner, now(), PUSH_TEST_INTERVAL_S * 1000);
       if (!claim.claimed) {
         return problem(c, {
           type: 'push-test-too-soon',
@@ -295,9 +298,7 @@ export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHo
         });
       }
 
-      // The caller's own devices only (#793): one owner's test never buzzes another owner's phone.
       const repo = new PushSubscriptionsRepo(c.env.DB);
-      const owner = deviceOwnerOf(c);
       const sender = new PushSender({ vapid, fetch: transport, logger, now, environment });
       const result: PushSendResultDto = await sender.sendToAll(
         pushStoreOver(repo, () => repo.listOf(owner)),

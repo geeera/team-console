@@ -79,8 +79,8 @@ describe('PushSubscriptionsRepo', () => {
         failures: 0,
       },
     ]);
-    await expect(repo().remove(device(1).endpoint)).resolves.toBe(true);
-    await expect(repo().remove(device(1).endpoint)).resolves.toBe(false);
+    await expect(repo().removeAny(device(1).endpoint)).resolves.toBe(true);
+    await expect(repo().removeAny(device(1).endpoint)).resolves.toBe(false);
     await expect(repo().list()).resolves.toEqual([]);
   });
 
@@ -341,20 +341,36 @@ describe('PushTestSendsRepo', () => {
     await env.DB.prepare('DELETE FROM push_test_sends').run();
   });
 
+  const alice = { userId: ALICE, adoptsUserless: false };
+  const bob = { userId: BOB, adoptsUserless: false };
+  const environmentOwner = { userId: null, adoptsUserless: true };
+
   it('claims once per interval and says how long to wait', async () => {
-    await expect(testSends().claim(100_000, 30_000)).resolves.toEqual({ claimed: true });
-    await expect(testSends().claim(110_000, 30_000)).resolves.toEqual({
+    await expect(testSends().claim(alice, 100_000, 30_000)).resolves.toEqual({ claimed: true });
+    await expect(testSends().claim(alice, 110_000, 30_000)).resolves.toEqual({
       claimed: false,
       retryAfterMs: 20_000,
     });
-    await expect(testSends().claim(130_000, 30_000)).resolves.toEqual({ claimed: true });
+    await expect(testSends().claim(alice, 130_000, 30_000)).resolves.toEqual({ claimed: true });
   });
 
-  it('lets only one of two simultaneous taps through', async () => {
+  it('lets only one of two simultaneous taps of one user through', async () => {
     const claims = await Promise.all([
-      testSends().claim(200_000, 30_000),
-      testSends().claim(200_001, 30_000),
+      testSends().claim(alice, 200_000, 30_000),
+      testSends().claim(alice, 200_001, 30_000),
     ]);
     expect(claims.filter((claim) => claim.claimed)).toHaveLength(1);
+  });
+
+  // Developer note on #1087 (migration 0051): the lock was one row for the environment, so two owners shared the 429.
+  it('locks per user: another owner, and the environment owner before the link, each have their own 30 s', async () => {
+    await expect(testSends().claim(alice, 300_000, 30_000)).resolves.toEqual({ claimed: true });
+    await expect(testSends().claim(bob, 300_001, 30_000)).resolves.toEqual({ claimed: true });
+    await expect(testSends().claim(environmentOwner, 300_002, 30_000)).resolves.toEqual({ claimed: true });
+    await expect(testSends().claim(bob, 300_003, 30_000)).resolves.toMatchObject({ claimed: false });
+    await expect(testSends().claim(environmentOwner, 300_004, 30_000)).resolves.toMatchObject({
+      claimed: false,
+      retryAfterMs: 29_998,
+    });
   });
 });

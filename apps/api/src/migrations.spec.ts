@@ -24,6 +24,7 @@ describe('migrations on a fresh D1', () => {
       'account_members',
       'account_notice_reads',
       'account_notices',
+      'account_push_sends',
       'accounts',
       'asks',
       'audit_events',
@@ -122,6 +123,7 @@ describe('migrations on a fresh D1', () => {
       '0048_backfill_creator_enroller.sql',
       '0049_runner_checks.sql',
       '0050_account_notices.sql',
+      '0051_account_push_sends.sql',
     ]);
   });
 

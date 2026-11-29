@@ -1,23 +1,42 @@
 export { decodeBase64Url, encodeBase64Url } from './lib/base64url';
-export { PUSH_COPY, isPushLanguage } from './lib/copy';
+export { PUSH_COPY, isPushLanguage, ruPlural } from './lib/copy';
 export type { PushLanguage } from './lib/copy';
 export {
+  ACCOUNT_NOTICE_PUSH_URL,
   InvalidPushTargetError,
+  NOTICE_DIGEST_COUNT_MAX,
   PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
   cleanPushText,
   forEnvironment,
   linkNotification,
+  noticeDigestNotification,
   questionNotification,
   questionPushUrl,
+  runnerScopeNotification,
   testNotification,
 } from './lib/message';
-export type { LinkNotificationInput, PushNotification, QuestionPushInput } from './lib/message';
+export type {
+  LinkNotificationInput,
+  PushNotification,
+  QuestionPushInput,
+  RunnerScopeNoticeInput,
+} from './lib/message';
+export { configuredPushSender } from './lib/configured-sender';
+export type { ConfiguredPushSenderOptions, PushSenderEnv } from './lib/configured-sender';
 export { PushMisconfiguredError, pushFetch } from './lib/push-fetch';
 export type { PushFetchEnv } from './lib/push-fetch';
-export { PUSH_PRUNE_AFTER_FAILURES, PUSH_TTL_S, PushSender, pushStoreOver } from './lib/send';
+export {
+  InvalidPushTopicError,
+  PUSH_PRUNE_AFTER_FAILURES,
+  PUSH_TTL_S,
+  PushSender,
+  isPushTopic,
+  pushStoreOver,
+} from './lib/send';
 export type {
   FetchLike,
+  PushSendOptions,
   PushSendResult,
   PushSenderOptions,
   PushSubscriptionStore,

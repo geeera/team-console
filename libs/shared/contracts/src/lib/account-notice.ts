@@ -47,6 +47,14 @@ export function isAccountNoticeDedupeKey(value: unknown): value is string {
 /** Notices older than this are pruned by the api Worker's Cron (architect note "Retention"). */
 export const ACCOUNT_NOTICE_RETENTION_DAYS = 90;
 
+/**
+ * The spam cap of notice pushes (security pass "Abuse and spam limits", decision 6a; migration 0051): at most this
+ * many pushes per account per window. A notice past the cap is stored and shown all the same; the overflow is pushed
+ * later as one digest. The console's grouping of a burst covers the in-app side.
+ */
+export const ACCOUNT_NOTICE_PUSH_PER_WINDOW = 5;
+export const ACCOUNT_NOTICE_PUSH_WINDOW_MS = 60 * 60 * 1000;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

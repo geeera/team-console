@@ -189,6 +189,24 @@ export class AccountNoticesRepo {
     return row === null ? null : toRecord(row);
   }
 
+  /**
+   * Who the notice is pushed to (#793 slice 3): the same recipient rule as the reads, judged against the notice's
+   * own account and time, so the push never reaches a device the list would not show the notice on. Never from a
+   * client-supplied list. An unknown id is nobody.
+   */
+  async recipientsOf(noticeId: string): Promise<string[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT m.user_id FROM account_notices n
+         JOIN account_members m ON m.account_id = n.account_id
+         WHERE n.id = ?1 AND m.role = 'owner' AND julianday(m.joined_at) <= julianday(n.created_at)
+         ORDER BY m.joined_at, m.user_id`,
+      )
+      .bind(noticeId)
+      .all<{ user_id: string }>();
+    return results.map((row) => row.user_id);
+  }
+
   async unreadCountFor(recipient: NoticeRecipient): Promise<number> {
     const row = await this.db
       .prepare(

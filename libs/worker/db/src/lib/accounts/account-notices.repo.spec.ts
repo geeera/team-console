@@ -100,6 +100,31 @@ beforeEach(async () => {
   ]);
 });
 
+describe('AccountNoticesRepo.recipientsOf', () => {
+  it('names the owners the list would show the notice to, and nobody else', async () => {
+    const stored = notice();
+    await repo().insertIfAbsent(stored);
+    // Owner A, owner B and the early owner; not the member, not the owner who joined after T1, not the other account's.
+    await expect(repo().recipientsOf(stored.id)).resolves.toEqual([EARLY_OWNER, OWNER_A, OWNER_B]);
+    await expect(repo().recipientsOf(nextId())).resolves.toEqual([]);
+  });
+
+  it('drops a demoted owner, as the list does', async () => {
+    const stored = notice();
+    await repo().insertIfAbsent(stored);
+    await env.DB.prepare(`UPDATE account_members SET role = 'member' WHERE account_id = ?1 AND user_id = ?2`)
+      .bind(ACME, OWNER_B)
+      .run();
+    try {
+      await expect(repo().recipientsOf(stored.id)).resolves.toEqual([EARLY_OWNER, OWNER_A]);
+    } finally {
+      await env.DB.prepare(`UPDATE account_members SET role = 'owner' WHERE account_id = ?1 AND user_id = ?2`)
+        .bind(ACME, OWNER_B)
+        .run();
+    }
+  });
+});
+
 describe('AccountNoticesRepo.insertIfAbsent', () => {
   it('writes a notice once per (account, dedupe key) and tells a replay apart from a new one', async () => {
     const first = notice({ dedupeKey: 'created:tc', payload: payload('tc', 2) });

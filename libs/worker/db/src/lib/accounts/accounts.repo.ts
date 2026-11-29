@@ -235,6 +235,20 @@ export class AccountsRepo {
     return new Map(results.map((row) => [row.user_id, row.display_name] as const));
   }
 
+  /**
+   * The account's owners by user id, in the order they joined (#793 slice 3): who a digest of the account's notices is
+   * pushed to. A lookup key for the devices, never sent anywhere.
+   */
+  async ownerIdsOf(accountId: string): Promise<string[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT user_id FROM account_members WHERE account_id = ?1 AND role = 'owner' ORDER BY joined_at, user_id`,
+      )
+      .bind(accountId)
+      .all<{ user_id: string }>();
+    return results.map((row) => row.user_id);
+  }
+
   /** How many owners the account has (#825): D3 and #795 hold nothing back while it is at most one. */
   async ownerCountOf(accountId: string): Promise<number> {
     const count = await this.db

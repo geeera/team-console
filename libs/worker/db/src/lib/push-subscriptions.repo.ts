@@ -188,8 +188,11 @@ export class PushSubscriptionsRepo {
     return { kind: 'stored', evicted: evicted?.meta.changes ?? 0 };
   }
 
-  /** Removes any user's row: the sender's prune of a device that answered 404/410. Returns whether a row was removed. */
-  async remove(endpoint: string): Promise<boolean> {
+  /**
+   * Removes the row whoever's device it is: the sender's prune of a device that answered 404/410, where the endpoint
+   * itself is the proof. A route removes through `removeOf`, never this. Returns whether a row was removed.
+   */
+  async removeAny(endpoint: string): Promise<boolean> {
     const result = await this.db
       .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1')
       .bind(endpoint)
@@ -239,25 +242,33 @@ export class PushSubscriptionsRepo {
 export type PushTestClaim =
   { readonly claimed: true } | { readonly claimed: false; readonly retryAfterMs: number };
 
-/** The once-per-interval lock of "Send a test" (`push_test_sends`, migration 0009). */
+/** The lock's key for the environment's owner before the link (`DeviceOwner.userId === null`); a user's is their id. */
+export const PUSH_TEST_ENVIRONMENT_OWNER_KEY = 'environment-owner';
+
+/** The once-per-interval lock of "Send a test", per user (`push_test_sends`, migrations 0009 and 0051). */
 export class PushTestSendsRepo {
   constructor(private readonly db: D1Database) {}
 
-  /** Takes the lock at `nowMs` unless the last claim is younger than `intervalMs`; one statement, so two taps claim once. */
-  async claim(nowMs: number, intervalMs: number): Promise<PushTestClaim> {
+  /**
+   * Takes the user's lock at `nowMs` unless their last claim is younger than `intervalMs`; one statement, so two taps
+   * claim once. One owner's test never holds another owner's back.
+   */
+  async claim(owner: DeviceOwner, nowMs: number, intervalMs: number): Promise<PushTestClaim> {
+    const key = owner.userId ?? PUSH_TEST_ENVIRONMENT_OWNER_KEY;
     const claimed = await this.db
       .prepare(
-        `INSERT INTO push_test_sends (id, sent_at) VALUES (1, ?1)
-         ON CONFLICT (id) DO UPDATE SET sent_at = excluded.sent_at WHERE push_test_sends.sent_at <= ?2
+        `INSERT INTO push_test_sends (owner_key, sent_at) VALUES (?1, ?2)
+         ON CONFLICT (owner_key) DO UPDATE SET sent_at = excluded.sent_at WHERE push_test_sends.sent_at <= ?3
          RETURNING sent_at`,
       )
-      .bind(nowMs, nowMs - intervalMs)
+      .bind(key, nowMs, nowMs - intervalMs)
       .first<{ sent_at: number }>();
     if (claimed !== null) {
       return { claimed: true };
     }
     const last = await this.db
-      .prepare('SELECT sent_at FROM push_test_sends WHERE id = 1')
+      .prepare('SELECT sent_at FROM push_test_sends WHERE owner_key = ?1')
+      .bind(key)
       .first<{ sent_at: number }>();
     const retryAfterMs = last === null ? intervalMs : Math.max(0, last.sent_at + intervalMs - nowMs);
     return { claimed: false, retryAfterMs };

@@ -20,7 +20,8 @@ export interface PushSubscriptionStore {
   markSuccess(endpoint: string, at: string): Promise<void>;
   /** Returns the failures in a row, or `null` once the row is deleted. */
   markFailure(endpoint: string, pruneAt: number): Promise<number | null>;
-  remove(endpoint: string): Promise<boolean>;
+  /** Deletes the row whoever's device it is: the push service said the endpoint is gone (404/410). */
+  removeAny(endpoint: string): Promise<boolean>;
 }
 
 /** A store that also knows whose device each row is (#793): the per-user fan-out of {@link PushSender.sendToUsers}. */
@@ -42,7 +43,7 @@ export function pushStoreOver(
     list,
     markSuccess: (endpoint, at) => store.markSuccess(endpoint, at),
     markFailure: (endpoint, pruneAt) => store.markFailure(endpoint, pruneAt),
-    remove: (endpoint) => store.remove(endpoint),
+    removeAny: (endpoint) => store.removeAny(endpoint),
   };
 }
 
@@ -61,6 +62,28 @@ export interface PushSenderOptions {
   readonly timeoutMs?: number;
   /** The sending Worker's environment: outside production every title is prefixed (#237, {@link forEnvironment}). */
   readonly environment: Environment;
+}
+
+/**
+ * The `Topic` header (RFC 8030 §5.4): at most 32 characters of the URL-safe base64 alphabet. A push service keeps one
+ * undelivered message per topic, so a re-delivery replaces the earlier one on the device instead of stacking.
+ */
+const TOPIC = /^[A-Za-z0-9_-]{1,32}$/;
+
+export function isPushTopic(value: unknown): value is string {
+  return typeof value === 'string' && TOPIC.test(value);
+}
+
+export class InvalidPushTopicError extends Error {
+  constructor() {
+    super('a push topic is 1–32 characters of the URL-safe base64 alphabet');
+    this.name = 'InvalidPushTopicError';
+  }
+}
+
+export interface PushSendOptions {
+  /** Collapses undelivered messages at the push service (#793: the notice id, so a replay never shows twice). */
+  readonly topic?: string;
 }
 
 /** A device is dropped after this many failed deliveries in a row (threat model on #11). */
@@ -85,7 +108,14 @@ export class PushSender {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  async sendToAll(store: PushSubscriptionStore, message: PushNotification): Promise<PushSendResult> {
+  async sendToAll(
+    store: PushSubscriptionStore,
+    message: PushNotification,
+    options: PushSendOptions = {},
+  ): Promise<PushSendResult> {
+    if (options.topic !== undefined && !isPushTopic(options.topic)) {
+      throw new InvalidPushTopicError();
+    }
     const started = this.now();
     const plaintext = new TextEncoder().encode(
       JSON.stringify(forEnvironment(message, this.options.environment)),
@@ -95,12 +125,12 @@ export class PushSender {
     let pruned = 0;
     let failed = 0;
     for (const subscription of subscriptions) {
-      const outcome = await this.deliver(subscription, plaintext);
+      const outcome = await this.deliver(subscription, plaintext, options.topic);
       if (outcome === 'sent') {
         await store.markSuccess(subscription.endpoint, new Date(this.now()).toISOString());
         sent += 1;
       } else if (outcome === 'gone') {
-        await store.remove(subscription.endpoint);
+        await store.removeAny(subscription.endpoint);
         pruned += 1;
       } else if ((await store.markFailure(subscription.endpoint, PUSH_PRUNE_AFTER_FAILURES)) === null) {
         pruned += 1;
@@ -127,14 +157,20 @@ export class PushSender {
     store: PushUserSubscriptionStore,
     userIds: readonly string[],
     message: PushNotification,
+    options: PushSendOptions = {},
   ): Promise<PushSendResult> {
     return this.sendToAll(
       pushStoreOver(store, () => (userIds.length === 0 ? Promise.resolve([]) : store.listForUsers(userIds))),
       message,
+      options,
     );
   }
 
-  private async deliver(subscription: StoredPushSubscription, plaintext: Uint8Array): Promise<Outcome> {
+  private async deliver(
+    subscription: StoredPushSubscription,
+    plaintext: Uint8Array,
+    topic: string | undefined,
+  ): Promise<Outcome> {
     // Rows are checked on the way in; checked again here because this is the request that carries our VAPID JWT.
     if (!isAllowedPushEndpoint(subscription.endpoint)) {
       this.options.logger?.warn('push endpoint refused', { reason: 'not-allowed' });
@@ -156,6 +192,7 @@ export class PushSender {
           ...headers,
           TTL: String(PUSH_TTL_S),
           Urgency: 'high',
+          ...(topic === undefined ? {} : { Topic: topic }),
           'Content-Encoding': 'aes128gcm',
           'Content-Type': 'application/octet-stream',
         },

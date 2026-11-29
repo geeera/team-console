@@ -3,9 +3,11 @@ import { FakePushService, bytesOf } from '../testing';
 import { encodeBase64Url } from './base64url';
 import { questionNotification, testNotification } from './message';
 import {
+  InvalidPushTopicError,
   PUSH_PRUNE_AFTER_FAILURES,
   PUSH_TTL_S,
   PushSender,
+  isPushTopic,
   pushStoreOver,
   type PushUserSubscriptionStore,
   type StoredPushSubscription,
@@ -76,7 +78,7 @@ class MemoryStore implements PushUserSubscriptionStore {
     return row.failures;
   }
 
-  async remove(endpoint: string): Promise<boolean> {
+  async removeAny(endpoint: string): Promise<boolean> {
     return this.rows.delete(endpoint);
   }
 }
@@ -130,8 +132,30 @@ describe('PushSender.sendToAll', () => {
       urgency: 'high',
       contentEncoding: 'aes128gcm',
       contentType: 'application/octet-stream',
+      topic: null,
     });
     expect(store.rows.get(device.endpoint)?.lastSuccessAt).not.toBeNull();
+  });
+
+  // #793: a notice's push names its notice id as the RFC 8030 Topic, so a re-delivery replaces rather than stacks.
+  it('sends the Topic header when asked, and refuses one the push services would not take', async () => {
+    const device = await service.subscribe();
+    store.add(device, 'user-a');
+    const topic = '01M6YSNJ00000000000000N001';
+
+    await sender().sendToUsers(store, ['user-a'], testNotification('en'), { topic });
+    expect(service.deliveriesTo(device.endpoint)[0]?.headers.topic).toBe(topic);
+
+    await expect(sender().sendToAll(store, testNotification('en'), { topic: 'has space' })).rejects.toThrow(
+      InvalidPushTopicError,
+    );
+    await expect(sender().sendToAll(store, testNotification('en'), { topic: 'x'.repeat(33) })).rejects.toThrow(
+      InvalidPushTopicError,
+    );
+    expect(service.deliveriesTo(device.endpoint)).toHaveLength(1);
+    expect(isPushTopic('notice-digest')).toBe(true);
+    expect(isPushTopic('')).toBe(false);
+    expect(isPushTopic('a+b')).toBe(false);
   });
 
   it('signs a VAPID JWT for the endpoint origin, valid at most 12 hours, with the https subject (row 4)', async () => {
