@@ -16,7 +16,9 @@ import { scopeOf } from './scope';
  * - `projects`: a listing over the scope's projects (`scopedProjectsOf`), never the environment's — or, for
  *   `GET /accounts`, over the caller's own memberships (`membershipsOf`).
  * - `account`: `/api/v1/accounts/:id/*`, owner-of-account; a non-member gets 404 `account-not-found`.
- * - `own-user`: the user's own connection and devices; the owner's until T-4 binds them per user.
+ * - `own-user`: the user's own connection; the owner's until T-4 binds it per user.
+ * - `own-devices`: the caller's own push devices (#793): any signed-in account owner (the environment's owner
+ *   included), rows scoped to their user id in `routes/push.ts`; a member gets 403 `account-owner-only`.
  * - `runner`: `/runner/*` (#467): the `runner` identity alone, minted from its JWT by `runner-auth.ts`; what it
  *   then reaches is its `allowed_projects` inside its account (the claim statement and `projects/lookup.ts`).
  * - `enrolment`: `POST /runner/enrol`, `POST /runner/oidc-exchange` (#668) and `POST /runner/enrol/start|poll`
@@ -26,7 +28,15 @@ import { scopeOf } from './scope';
  * - `public`: no scope (`/healthz`).
  */
 export type ScopeRule =
-  'project' | 'projects' | 'account' | 'own-user' | 'operator' | 'runner' | 'enrolment' | 'public';
+  | 'project'
+  | 'projects'
+  | 'account'
+  | 'own-user'
+  | 'own-devices'
+  | 'operator'
+  | 'runner'
+  | 'enrolment'
+  | 'public';
 
 const P = '/api/v1/projects/:slug';
 const PROJECT = 'project' satisfies ScopeRule;
@@ -103,11 +113,12 @@ export const ROUTE_SCOPES = {
   'GET /api/v1/github/callback': 'own-user',
   'GET /api/v1/github/connection': 'own-user',
   'DELETE /api/v1/github/connection': 'own-user',
-  'GET /api/v1/push/config': 'own-user',
-  'GET /api/v1/push/subscriptions': 'own-user',
-  'PUT /api/v1/push/subscriptions': 'own-user',
-  'DELETE /api/v1/push/subscriptions': 'own-user',
-  'POST /api/v1/push/test': 'own-user',
+  // #793: every account owner's own devices; `routes/push.ts` scopes the rows to the identity's user id.
+  'GET /api/v1/push/config': 'own-devices',
+  'GET /api/v1/push/subscriptions': 'own-devices',
+  'PUT /api/v1/push/subscriptions': 'own-devices',
+  'DELETE /api/v1/push/subscriptions': 'own-devices',
+  'POST /api/v1/push/test': 'own-devices',
   // The operator's map of the environment (#750): the console's own rows, or one `?project=` reached through
   // `findProject`; never a listing of projects.
   'GET /api/v1/environment/status': PROJECT,
@@ -241,9 +252,11 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
       break;
     case 'projects':
     case 'own-user':
+    case 'own-devices':
     case 'account':
       // A job's scope is one project. The service identity passes here and is judged by the route's own gate
-      // (`ownerOnlyMiddleware` on `own-user`, no membership on `account`), so its refusals keep their log lines.
+      // (`ownerOnlyMiddleware` on `own-user`, `userOrOwnerMiddleware` and the owner-membership check on
+      // `own-devices`, no membership on `account`), so its refusals keep their log lines.
       if (scope.kind !== 'accounts') {
         return refuse('no-account-scope');
       }
