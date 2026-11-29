@@ -54,10 +54,31 @@ you give it: the previous good commit instead of a newer one. There is no separa
      gh workflow run deploy.yml --ref stage -f environment=stage -f ref=<previous-sha-or-tag>
      ```
 4. Watch the run: `guard` re-validates the ref is reachable from `stage`/`dev`/`main`'s history, `deploy`
-   rebuilds and redeploys that exact commit, reruns D1 migrations (safe — migrations are expand-only per
-   release, so redeploying an older commit never needs a down-migration) and reruns the smoke checks.
+   rebuilds and redeploys that exact commit, reruns D1 migrations and reruns the smoke checks. `d1 migrations apply` on an older commit
+   applies nothing and **never reverts**: the database keeps the schema of the newest release that ran. See
+   "How far back a rollback is safe" below.
 5. Record the result on the originating issue: run URL, the `ref` rolled back to, and the smoke-check
    outcome.
+
+#### How far back a rollback is safe
+
+Migrations are only backward compatible for **one release** (expand → migrate → contract; see
+`.claude/product-team/reference/deploy-recipes.md`). Rolling back to the **previous release** therefore needs no
+down-migration. Rolling back **further** can run old code against a schema it does not know, and nothing in
+`deploy.yml` stops it.
+
+Before using an older `ref`, list what changed since it and read each file:
+
+```
+git diff --name-status <ref> origin/<branch> -- apps/api/migrations/
+```
+
+Treat any migration as a blocker if it drops or renames a table, column, index or trigger, rebuilds a table
+(`CREATE TABLE …_new` + `DROP TABLE` + `RENAME`), tightens a `CHECK`, `NOT NULL` or unique constraint, or adds a
+guard trigger that the old code's writes would trip. Table rebuilds exist today (`0014`, `0019`, `0029`, `0045`),
+and several migrations replace or drop guard triggers (`0030`, `0042`–`0044`). If one is in range, don't roll back
+to that `ref`: roll forward with a fix instead, or restore the D1 database from a Time Travel bookmark taken before
+the migration (`wrangler d1 time-travel restore`). That also loses every write made after the bookmark.
 
 This repository has no branch protection on the free GitHub plan, so `branch-guard.yml` is the after-the-fact
 check — it opens a `sev:critical` issue if `dev`, `stage` or `main` ever moves without a merged PR. A
