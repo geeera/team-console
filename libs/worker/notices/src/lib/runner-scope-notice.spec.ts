@@ -272,44 +272,82 @@ describe('noticeOwnersOfRunnerScope', () => {
     expect(JSON.stringify(h.lines)).not.toContain('blocked');
   });
 
-  // Slice 4 follow-up (a): D1 can commit the batch and still answer with an error. The notice row is the witness that
-  // the audit row landed with it; the fallback must not write a second `project.created` for the one event.
-  it('writes no second audit row when the batch committed but the request saw an error, and pushes nothing', async () => {
+  /** `env.DB` with another `batch`: how D1's answer to the one transaction is scripted. */
+  function dbWithBatch(batch: (statements: D1PreparedStatement[]) => Promise<D1Result[]>): D1Database {
+    const db = env.DB;
+    return Object.assign(Object.create(Object.getPrototypeOf(db) as object) as D1Database, db, {
+      prepare: (query: string) => db.prepare(query),
+      batch,
+    });
+  }
+
+  // Slice 4 follow-up (a): D1 can commit the batch and still answer with an error. The new notice's own row is the
+  // witness that the audit row landed with it; the fallback must not write a second `project.created` for the one
+  // event, and the owners are nudged as for any inserted notice.
+  it('writes no second audit row when the batch committed but the request saw an error, and pushes once', async () => {
     const h = await harness();
     const device = await seedDevice(h.service, OWNER_A, 'ru');
     const event = input();
-    const db = env.DB;
-    const lying: D1Database = Object.assign(
-      Object.create(Object.getPrototypeOf(db) as object) as D1Database,
-      db,
-      {
-        prepare: (query: string) => db.prepare(query),
-        batch: async (statements: D1PreparedStatement[]) => {
-          await db.batch(statements);
-          throw new Error('spec: committed, then the wire dropped');
-        },
-      },
-    );
+    const lying = dbWithBatch(async (statements) => {
+      await env.DB.batch(statements);
+      throw new Error('spec: committed, then the wire dropped');
+    });
 
     await expect(
       noticeOwnersOfRunnerScope(
         { ...h.deps, db: lying },
         { ...event, alongside: [audit(event.projectSlug)] },
       ),
-    ).resolves.toBe('duplicate');
+    ).resolves.toBe('noticed');
     await Promise.all(h.tasks);
 
     expect(await auditRows(event.projectSlug)).toBe(1);
     expect(await noticeRows()).toHaveLength(1);
-    expect(h.service.deliveriesTo(device)).toEqual([]);
-    expect(h.lines).toEqual([
+    expect(h.service.deliveriesTo(device)).toHaveLength(1);
+    expect(h.lines[0]).toEqual(
       expect.objectContaining({
         level: 'warn',
         message: 'account notice batch committed despite error',
         error: 'Error',
       }),
-    ]);
+    );
     expect(JSON.stringify(h.lines)).not.toContain('wire dropped');
+  });
+
+  // The witness is the fresh id, never the dedupe key: an older notice with the same key must not hide a batch that
+  // really failed, or the audit row of this event would be lost.
+  it('still writes the audit row when the batch genuinely fails while an older notice holds the same dedupe key', async () => {
+    const h = await harness();
+    const device = await seedDevice(h.service, OWNER_A, 'ru');
+    const event = input();
+    await expect(noticeOwnersOfRunnerScope(h.deps, event)).resolves.toBe('noticed');
+    await Promise.all(h.tasks);
+    const [older] = await noticeRows();
+    // The one transaction fails without writing; the fallback write of the audit row alone goes through.
+    let batches = 0;
+    const failing = dbWithBatch((statements) => {
+      batches += 1;
+      return batches === 1 ? Promise.reject(new Error('spec: D1 unavailable')) : env.DB.batch(statements);
+    });
+
+    await expect(
+      noticeOwnersOfRunnerScope(
+        { ...h.deps, db: failing },
+        { ...event, alongside: [audit(event.projectSlug)] },
+      ),
+    ).resolves.toBe('not-written');
+    await Promise.all(h.tasks);
+
+    expect(await auditRows(event.projectSlug)).toBe(1);
+    expect((await noticeRows()).map((row) => row.id)).toEqual([older?.id]);
+    expect(h.service.deliveriesTo(device)).toHaveLength(1);
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({ level: 'error', message: 'account notice not written', error: 'Error' }),
+    );
+    expect(h.lines).not.toContainEqual(
+      expect.objectContaining({ message: 'account notice batch committed despite error' }),
+    );
+    expect(JSON.stringify(h.lines)).not.toContain('unavailable');
   });
 
   it('refuses a payload outside the fixed shape the same way, before D1 sees it', async () => {

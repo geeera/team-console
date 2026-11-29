@@ -115,7 +115,8 @@ export const PUSH_PRUNE_AFTER_FAILURES = 5;
 export const PUSH_TTL_S = 24 * 60 * 60;
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-type Outcome = 'sent' | 'gone' | 'failed';
+/** `skipped`: the fan-out's deadline cut this delivery short; nothing is held against the device. */
+type Outcome = 'sent' | 'gone' | 'failed' | 'skipped';
 
 /**
  * Fan-out to every stored device, one at a time unless `concurrency` says otherwise (ECDH + AES-GCM per device; 2–3
@@ -171,7 +172,9 @@ export class PushSender {
           continue;
         }
         const outcome = await this.deliver(subscription, plaintext, options.topic, deadlineAt);
-        if (outcome === 'sent') {
+        if (outcome === 'skipped') {
+          totals.skipped += 1;
+        } else if (outcome === 'sent') {
           await store.markSuccess(subscription.endpoint, new Date(this.now()).toISOString());
           totals.sent += 1;
         } else if (outcome === 'gone') {
@@ -221,11 +224,11 @@ export class PushSender {
     topic: string | undefined,
     deadlineAt: number | undefined,
   ): Promise<Outcome> {
-    // The per-device timeout, cut to what is left before the deadline (at least a tick, so the request is made).
-    const timeoutMs =
-      deadlineAt === undefined
-        ? this.timeoutMs
-        : Math.max(1, Math.min(this.timeoutMs, deadlineAt - this.now()));
+    // The per-device timeout, cut to what is left before the deadline (at least a tick, so the request is made). A
+    // delivery the cut aborts is the fan-out's budget running out, not the device's fault: `skipped`, never a failure.
+    const remainingMs = deadlineAt === undefined ? Infinity : deadlineAt - this.now();
+    const isCutByDeadline = remainingMs < this.timeoutMs;
+    const timeoutMs = isCutByDeadline ? Math.max(1, remainingMs) : this.timeoutMs;
     // Rows are checked on the way in; checked again here because this is the request that carries our VAPID JWT.
     if (!isAllowedPushEndpoint(subscription.endpoint)) {
       this.options.logger?.warn('push endpoint refused', { reason: 'not-allowed' });
@@ -264,10 +267,12 @@ export class PushSender {
       this.options.logger?.warn('push delivery refused', { pushService, status: response.status });
       return response.status === 404 || response.status === 410 ? 'gone' : 'failed';
     } catch (error: unknown) {
-      this.options.logger?.warn('push delivery failed', {
-        pushService,
-        error: error instanceof Error ? error.name : 'unknown',
-      });
+      const name = error instanceof Error ? error.name : 'unknown';
+      if (isCutByDeadline && (name === 'TimeoutError' || name === 'AbortError')) {
+        this.options.logger?.info('push delivery skipped', { pushService, reason: 'deadline' });
+        return 'skipped';
+      }
+      this.options.logger?.warn('push delivery failed', { pushService, error: name });
       return 'failed';
     }
   }

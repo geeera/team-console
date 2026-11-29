@@ -10,6 +10,7 @@ import {
   PushSender,
   isPushTopic,
   pushStoreOver,
+  type FetchLike,
   type PushUserSubscriptionStore,
   type StoredPushSubscription,
 } from './send';
@@ -518,6 +519,83 @@ describe('PushSender.sendToUsers (#793)', () => {
       await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: -1 })).rejects.toThrow(
         RangeError,
       );
+    });
+
+    /** A push service that never answers: the delivery ends only when the sender's signal aborts it. */
+    const hanging: FetchLike = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal;
+        if (signal === null || signal === undefined) {
+          reject(new Error('spec: no signal'));
+          return;
+        }
+        signal.addEventListener('abort', () => reject(signal.reason as unknown), { once: true });
+      });
+
+    it('counts a delivery the deadline cut short as skipped: no failure, nothing pruned', async () => {
+      const endpoints = await devicesOf(3);
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const cut = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        timeoutMs: 10_000,
+        fetch: hanging,
+      });
+
+      // 40 ms of budget against a 10 s per-device timeout: the first delivery is cut, the rest never start.
+      await expect(cut.sendToAll(store, testNotification('en'), { deadlineMs: 40 })).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 0,
+      });
+      expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
+        devices: 3,
+        failed: 0,
+        skipped: 3,
+      });
+      expect(lines.filter((line) => line.message === 'push delivery skipped')).toHaveLength(1);
+      expect(lines.filter((line) => line.message === 'push delivery failed')).toEqual([]);
+      for (const endpoint of endpoints) {
+        expect(store.rows.get(endpoint)?.failures).toBe(0);
+      }
+    });
+
+    it('still counts a device’s own timeout as a failure when no deadline cut it', async () => {
+      const [endpoint] = await devicesOf(1);
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const slow = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        timeoutMs: 40,
+        fetch: hanging,
+      });
+
+      // A deadline far beyond the device timeout does not cut it; the timeout is the device's.
+      await expect(slow.sendToAll(store, testNotification('en'), { deadlineMs: 60_000 })).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 1,
+      });
+      await expect(slow.sendToAll(store, testNotification('en'))).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 1,
+      });
+      expect(store.rows.get(endpoint ?? '')?.failures).toBe(2);
+      expect(lines.filter((line) => line.message === 'push delivery failed')).toHaveLength(2);
+      expect(lines.filter((line) => line.message === 'push delivery skipped')).toEqual([]);
     });
 
     it('refuses a concurrency outside 1..PUSH_CONCURRENCY_MAX before listing anything', async () => {

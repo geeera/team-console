@@ -157,13 +157,14 @@ export class AccountNoticesRepo {
   }
 
   /**
-   * Whether the account holds a notice with this dedupe key: how a trigger learns, after a D1 batch that reported an
-   * error, whether the batch committed all the same (#793 slice 4 follow-up: never a second audit row for one event).
+   * Whether a notice with this id is stored: how a trigger learns, after a D1 batch that reported an error, whether
+   * the batch committed all the same (#793 slice 4 follow-up: never a second audit row for one event). By the fresh
+   * id, never by the dedupe key: an older notice with the same key says nothing about this batch.
    */
-  async hasDedupeKey(accountId: string, dedupeKey: string): Promise<boolean> {
+  async exists(id: string): Promise<boolean> {
     const row = await this.db
-      .prepare(`SELECT 1 AS found FROM account_notices WHERE account_id = ?1 AND dedupe_key = ?2`)
-      .bind(accountId, dedupeKey)
+      .prepare(`SELECT 1 AS found FROM account_notices WHERE id = ?1`)
+      .bind(id)
       .first<{ found: number }>();
     return row !== null;
   }

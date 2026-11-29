@@ -81,12 +81,9 @@ export interface RunnerScopeNoticeInput {
 }
 
 export type RunnerScopeNoticeOutcome =
-  /** A new notice; its push is on its way after the response. */
+  /** A new notice (its batch committed, even if D1 reported an error); its push is on its way after the response. */
   | 'noticed'
-  /**
-   * A notice with this dedupe key exists in the account (a replay, or a batch whose commit the request did not see):
-   * nothing written, nothing pushed.
-   */
+  /** A notice with this dedupe key exists in the account (a replay): nothing written, nothing pushed. */
   | 'duplicate'
   /** The notice could not be written; logged, and `alongside` was still written. The request goes on. */
   | 'not-written';
@@ -102,13 +99,14 @@ function errorName(error: unknown): string {
 }
 
 /**
- * Whether the notice is in D1 after a batch that reported an error. A lookup that fails itself reads as "not
- * committed" (logged by name): the audit row is then written on its own, as before, which risks a duplicate audit
- * row only when D1 is failing reads and writes alike.
+ * Whether this notice — by its fresh id, so an older notice with the same dedupe key can never stand in for it — is
+ * in D1 after a batch that reported an error. A lookup that fails itself reads as "not committed" (logged by name):
+ * the audit row is then written on its own, as before, which risks a duplicate audit row only when D1 is failing
+ * reads and writes alike.
  */
 async function noticeCommitted(deps: NoticeSweepDeps, notice: NewAccountNotice): Promise<boolean> {
   try {
-    return await new AccountNoticesRepo(deps.db).hasDedupeKey(notice.accountId, notice.dedupeKey);
+    return await new AccountNoticesRepo(deps.db).exists(notice.id);
   } catch (error: unknown) {
     deps.logger.error('account notice commit check failed', { error: errorName(error) });
     return false;
@@ -138,15 +136,23 @@ export async function noticeOwnersOfRunnerScope(
     const results = await deps.db.batch([...alongside, accountNoticeStatement(deps.db, notice)]);
     inserted = results[alongside.length]?.meta.changes === 1;
   } catch (error: unknown) {
-    // D1 can commit a batch and still answer the request with an error. The notice row is the witness: with it in
-    // place the audit row landed too, and writing `alongside` again would be a second `project.created` for one event.
+    // D1 can commit a batch and still answer the request with an error. The new notice's own row is the witness: with
+    // it in place the audit row landed too, and writing `alongside` again would be a second `project.created` for one
+    // event. The row is new, so its owners are nudged as for any other inserted notice.
     if (await noticeCommitted(deps, notice)) {
       deps.logger.warn('account notice batch committed despite error', {
         error: errorName(error),
         trigger: input.trigger,
         slug: input.projectSlug,
       });
-      return 'duplicate';
+      deps.waitUntil(
+        pushAccountNotice(deps, {
+          id: notice.id,
+          accountId: input.accountId,
+          projectName: input.projectName,
+        }),
+      );
+      return 'noticed';
     }
     deps.logger.error('account notice not written', {
       error: errorName(error),
