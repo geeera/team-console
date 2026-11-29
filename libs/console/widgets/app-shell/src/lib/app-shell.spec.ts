@@ -180,11 +180,28 @@ describe('AppShell', () => {
       expect(bell.querySelector('tc-count-badge')?.hasAttribute('hidden')).toBe(true);
     });
 
-    it('a failed read keeps the entry and hides the count rather than show a stale one', async () => {
+    it('a first read that fails shows no entry: the shell cannot tell an owner yet', async () => {
       await setup(true, undefined, 500);
-      const row = root().querySelector('[data-testid="sidebar-notices"]') as HTMLElement;
-      expect(row).not.toBeNull();
-      expect(row.querySelector('tc-count-badge')?.hasAttribute('hidden')).toBe(true);
+      expect(root().querySelector('[data-testid="sidebar-notices"]')).toBeNull();
+    });
+
+    it('a refresh that fails later keeps the entry and hides the count rather than show a stale one', async () => {
+      await setup(true, undefined, unread(2));
+      const row = (): HTMLElement => root().querySelector('[data-testid="sidebar-notices"]') as HTMLElement;
+      expect(row().querySelector('tc-count-badge')?.hasAttribute('hidden')).toBe(false);
+
+      // The same lazy chunk the shell loaded; never a static import of it here (#123).
+      const { NoticesStore } = await import('@console/entities/notice');
+      const refreshed = TestBed.inject(NoticesStore).refresh();
+      http.expectOne(NOTICES_URL).flush(null, { status: 500, statusText: 'Server Error' });
+      await refreshed;
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      expect(row()).not.toBeNull();
+      // The pill plays its exit (#248) before it is hidden; the count it carries is already 0, not the stale 2.
+      expect(row().querySelector('tc-count-badge .tc-sr-only')?.textContent?.trim()).toBe(
+        '0 непрочитанных уведомлений',
+      );
     });
   });
 

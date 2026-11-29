@@ -8,6 +8,7 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  ErrorHandler,
   inject,
   Injector,
   signal,
@@ -94,19 +95,18 @@ export class AppShell {
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly state = inject(PersistedStateStore);
   private readonly badge = inject(AppBadge);
+  private readonly errorHandler = inject(ErrorHandler);
 
   protected readonly projects = inject(ProjectsStore);
   protected readonly needsYou = inject(NeedsYouCounts);
   /** The notice inbox, once its chunk has loaded (#123: it stays out of the initial bundle, like the projects sheet). */
   private readonly notices = signal<LoadedNotices | null>(null);
   /**
-   * Notices are an account owner's (#793 slice 5): the entry appears once the Worker has answered, so a member (403)
-   * never sees it, and stays while a read fails — the badge then hides rather than show a stale count (UX note).
+   * Notices are an account owner's (#793 slice 5): the entry appears once a read succeeded, so a member (403) — or
+   * anyone whose first read failed — never sees it. A later failed refresh keeps the store `ready`: the entry stays and
+   * the badge hides rather than show a stale count (UX note "Error").
    */
-  protected readonly showsNotices = computed(() => {
-    const status = this.notices()?.store.status();
-    return status === 'ready' || status === 'error';
-  });
+  protected readonly showsNotices = computed(() => this.notices()?.store.status() === 'ready');
   protected readonly noticeCount = computed(() => this.notices()?.store.badgeCount() ?? 0);
   protected readonly noticeBadgeText = computed(() => {
     const loaded = this.notices();
@@ -165,7 +165,7 @@ export class AppShell {
     // Cross-project routes have no guard that awaits the list; the sidebar needs it either way.
     void this.projects.ready();
     destroyRef.onDestroy(this.needsYou.start());
-    void this.startNotices(destroyRef);
+    this.startNotices(destroyRef);
     // The app icon's number is Needs you (#36): set after each refresh (on open, on return to the front, each
     // minute while visible) and cleared at 0. A push itself cannot change it in v1 (ADR 0001, "Not yet").
     effect(() => {
@@ -189,17 +189,40 @@ export class AppShell {
     }
   }
 
-  /** Loads the notice inbox after the shell is up; the bell never blocks the shell's render (UX note "Loading"). */
-  private async startNotices(destroyRef: DestroyRef): Promise<void> {
+  /**
+   * Loads the notice inbox after the shell is up; the bell never blocks the shell's render (UX note "Loading"). A chunk
+   * that cannot load (offline, a stale service-worker cache) is reported and tried again on the next navigation.
+   */
+  private startNotices(destroyRef: DestroyRef): void {
     let isDestroyed = false;
-    destroyRef.onDestroy(() => (isDestroyed = true));
-    const { NoticesStore: Store, noticeBadgeTextOf } = await import('@console/entities/notice');
-    if (isDestroyed) {
-      return;
-    }
-    const store = this.injector.get(Store);
-    this.notices.set({ store, badgeTextOf: noticeBadgeTextOf });
-    destroyRef.onDestroy(store.start());
+    let isLoading = false;
+    const load = async (): Promise<void> => {
+      if (isLoading || isDestroyed || this.notices() !== null) {
+        return;
+      }
+      isLoading = true;
+      try {
+        const { NoticesStore: Store, noticeBadgeTextOf } = await import('@console/entities/notice');
+        if (isDestroyed) {
+          return;
+        }
+        const store = this.injector.get(Store);
+        this.notices.set({ store, badgeTextOf: noticeBadgeTextOf });
+        destroyRef.onDestroy(store.start());
+      } catch (error: unknown) {
+        this.errorHandler.handleError(error);
+      } finally {
+        isLoading = false;
+      }
+    };
+    const retries = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(() => void load());
+    destroyRef.onDestroy(() => {
+      isDestroyed = true;
+      retries.unsubscribe();
+    });
+    void load();
   }
 
   /**
