@@ -53,6 +53,7 @@ function sprintDto(overrides: Partial<SprintDto> = {}): SprintDto {
     ],
     team: {
       state: 'running',
+      hint: null,
       runLogUrl: 'https://github.com/o/r/issues/22',
       recentRuns: [{ slot: 'dev', slotName: 'slot-dev', state: 'finished', at: '2026-10-04T15:45:00Z' }],
     },
@@ -107,13 +108,18 @@ describe('isSprintDto', () => {
     ['a board without the team', { ...sprintDto(), team: undefined }],
     [
       'a team state the board does not know',
-      sprintDto({ team: { state: 'paused-by-owner' as never, runLogUrl: null, recentRuns: [] } }),
+      sprintDto({ team: { state: 'paused-by-owner' as never, hint: null, runLogUrl: null, recentRuns: [] } }),
+    ],
+    [
+      'a hint the board does not know',
+      sprintDto({ team: { state: 'running', hint: 'later' as never, runLogUrl: null, recentRuns: [] } }),
     ],
     [
       'a run state the board does not know',
       sprintDto({
         team: {
           state: 'running',
+          hint: null,
           runLogUrl: null,
           recentRuns: [{ slot: 'dev', slotName: 'slot-dev', state: 'started' as never, at: null }],
         },
@@ -124,6 +130,7 @@ describe('isSprintDto', () => {
       sprintDto({
         team: {
           state: 'running',
+          hint: null,
           runLogUrl: null,
           recentRuns: [{ slot: 'burn' as never, slotName: 'slot-burn', state: 'finished', at: null }],
         },
@@ -174,6 +181,7 @@ describe('sprintBoardOf', () => {
       sprintDto({
         team: {
           state: 'unknown',
+          hint: null,
           runLogUrl: 'https://evil.example/22',
           recentRuns: Array.from({ length: 7 }, () => run),
         },

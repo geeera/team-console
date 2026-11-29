@@ -410,7 +410,12 @@
       "running": "Running",
       "paused": "Paused",
       "failing": "Failing",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "none": "None yet",
+      "hint": {
+        "timedOut": "A run with no known outcome after 3 hours counts as failed. Three in a row pause the team.",
+        "noRunLog": "The team hasn't run yet."
+      }
     },
     "run": {
       "state": {

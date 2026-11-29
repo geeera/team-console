@@ -419,7 +419,18 @@ export class SprintBoard {
           ? TEAM_RUN_ICONS.unknown
           : JOBS_TILE_ICONS[state];
     }
-    return TEAM_RUN_ICONS[this.board()?.team.state ?? 'unknown'];
+    return this.teamHint() === 'noRunLog'
+      ? TEAM_RUN_ICONS.unknown
+      : TEAM_RUN_ICONS[this.board()?.team.state ?? 'unknown'];
+  });
+  /** Why the run-log tile reads as it does (#202); the job queue tile has no such case. */
+  protected readonly teamHint = computed(() =>
+    this.isJobsBoard() ? null : (this.board()?.team.hint ?? null),
+  );
+  protected readonly teamHintText = computed(() => {
+    this.lang();
+    const hint = this.teamHint();
+    return hint === null ? null : this.transloco.translate(`board.team.hint.${hint}`);
   });
   protected readonly teamTone = computed((): StatTone => {
     if (this.isJobsBoard()) {
@@ -427,6 +438,9 @@ export class SprintBoard {
       return state === 'failed' ? 'danger' : state === 'running' ? 'success' : 'neutral';
     }
     const state = this.board()?.team.state;
+    if (this.teamHint() === 'noRunLog') {
+      return 'neutral';
+    }
     return state === 'failing' ? 'danger' : state === 'running' ? 'success' : 'neutral';
   });
   protected readonly teamValue = computed(() => {
@@ -446,7 +460,12 @@ export class SprintBoard {
         n: localNumberOf(tile.count, this.lang()),
       });
     }
-    return this.transloco.translate(`board.team.${this.board()?.team.state ?? 'unknown'}`);
+    // A team that never ran is not «running»: the state stays, the tile says what is true (#202).
+    return this.transloco.translate(
+      this.teamHint() === 'noRunLog'
+        ? 'board.team.none'
+        : `board.team.${this.board()?.team.state ?? 'unknown'}`,
+    );
   });
   /** What the runs tab counts: the job cards shown, plus the run log's latest runs on a GitHub-tracker project. */
   protected readonly runsCount = computed(
@@ -473,7 +492,11 @@ export class SprintBoard {
     });
   });
   protected readonly ciAria = computed(() => this.tileAria('board.stat.ci', this.ciValue(), 'pulls'));
-  protected readonly teamAria = computed(() => this.tileAria('board.stat.runs', this.teamValue(), 'runs'));
+  protected readonly teamAria = computed(() => {
+    const aria = this.tileAria('board.stat.runs', this.teamValue(), 'runs');
+    const hint = this.teamHintText();
+    return hint === null ? aria : `${aria}. ${hint}`;
+  });
   protected readonly waitingAria = computed(() =>
     this.tileAria('board.stat.waiting', this.waitingValue(), 'questions'),
   );

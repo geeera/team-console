@@ -121,7 +121,7 @@ function sprint(overrides: Partial<SprintDto> = {}): SprintDto {
         ci: 'failure',
       },
     ],
-    team: { state: 'running', runLogUrl: null, recentRuns: [] },
+    team: { state: 'running', hint: null, runLogUrl: null, recentRuns: [] },
     ...overrides,
   };
 }
@@ -435,9 +435,70 @@ describe('SprintBoard', () => {
     });
     const team = (overrides: Partial<TeamRunDto> = {}): TeamRunDto => ({
       state: 'running',
+      hint: null,
       runLogUrl: LOG,
       recentRuns: [],
       ...overrides,
+    });
+
+    it('explains a failing team whose runs only timed out, in both languages (#202)', async () => {
+      const { root, fixture, settle } = await render();
+      http
+        .expectOne(projectSprintUrl(TC.slug))
+        .flush(
+          sprint({ team: team({ state: 'failing', hint: 'timedOut', recentRuns: [run('unknown', 'dev')] }) }),
+        );
+      await settle();
+
+      const tile = root.querySelector('[data-testid="team-stat"]') as HTMLElement;
+      const hint = root.querySelector('[data-testid="team-hint"]') as HTMLElement;
+      expect(tile.querySelector('dd')?.textContent?.trim()).toBe('Сбой');
+      expect(tile.classList.contains('tc-stat--danger')).toBe(true);
+      expect(hint.textContent?.trim()).toBe(
+        'Через 3 часа прогон без известного итога считается сбоем. После трёх подряд — пауза.',
+      );
+      expect(tile.querySelector('button')?.getAttribute('aria-label')).toContain(hint.textContent?.trim());
+
+      await firstValueFrom(TestBed.inject(TranslocoService).load('en'));
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      await settle();
+      fixture.detectChanges();
+      expect(hint.textContent?.trim()).toBe(
+        'A run with no known outcome after 3 hours counts as failed. Three in a row pause the team.',
+      );
+    });
+
+    it('says "none yet" instead of "running" for a team without a run log, with a hint (#202)', async () => {
+      const { root, fixture, settle } = await render();
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint({ team: team({ hint: 'noRunLog' }) }));
+      await settle();
+
+      const tile = root.querySelector('[data-testid="team-stat"]') as HTMLElement;
+      expect(tile.getAttribute('data-team')).toBe('running');
+      expect(tile.querySelector('dd')?.textContent?.trim()).toBe('Пока нет');
+      expect(tile.classList.contains('tc-stat--success')).toBe(false);
+      expect(root.querySelector('[data-testid="team-hint"]')?.textContent?.trim()).toBe(
+        'Команда ещё ни разу не запускалась.',
+      );
+
+      await firstValueFrom(TestBed.inject(TranslocoService).load('en'));
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      await settle();
+      fixture.detectChanges();
+      expect(tile.querySelector('dd')?.textContent?.trim()).toBe('None yet');
+      expect(root.querySelector('[data-testid="team-hint"]')?.textContent?.trim()).toBe(
+        "The team hasn't run yet.",
+      );
+    });
+
+    it('shows no hint when the state explains itself', async () => {
+      const { root, settle } = await render();
+      http
+        .expectOne(projectSprintUrl(TC.slug))
+        .flush(sprint({ team: team({ recentRuns: [run('finished', 'dev')] }) }));
+      await settle();
+      expect(root.querySelector('[data-testid="team-hint"]')).toBeNull();
+      expect(root.querySelector('[data-testid="team-stat"] dd')?.textContent?.trim()).toBe('В работе');
     });
 
     it.each([
@@ -531,7 +592,7 @@ describe('SprintBoard', () => {
       const { root, settle } = await render();
       http
         .expectOne(projectSprintUrl(TC.slug))
-        .flush(sprint({ team: team({ state: 'running', runLogUrl: null }) }));
+        .flush(sprint({ team: team({ state: 'running', hint: null, runLogUrl: null }) }));
       await settle();
       expect(root.querySelector('[data-testid="runs-empty"]')).not.toBeNull();
       expect(root.querySelector('[data-testid="runs-unavailable"]')).toBeNull();
@@ -542,7 +603,7 @@ describe('SprintBoard', () => {
       const { root, fixture, settle } = await render();
       http
         .expectOne(projectSprintUrl(TC.slug))
-        .flush(sprint({ team: team({ state: 'unknown', runLogUrl: null }) }));
+        .flush(sprint({ team: team({ state: 'unknown', hint: null, runLogUrl: null }) }));
       await settle();
 
       const lane = root.querySelector('[data-testid="runs"]') as HTMLElement;
@@ -1561,6 +1622,7 @@ describe('SprintBoard', () => {
         sprint({
           team: options.team ?? {
             state: 'running',
+            hint: null,
             runLogUrl: 'https://github.com/geeera/team-console/issues/1',
             recentRuns: [
               {

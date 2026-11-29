@@ -672,11 +672,11 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
       });
 
       expect((await sprintOf(github)).team).toEqual({
-      state: 'unknown',
-      hint: null,
-      runLogUrl: null,
-      recentRuns: [],
-    });
+        state: 'unknown',
+        hint: null,
+        runLogUrl: null,
+        recentRuns: [],
+      });
     });
 
     it('a run log GitHub refuses is unknown and the board still answers, then read again on the next load', async () => {
@@ -692,11 +692,11 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
       const first = await sprintOf(github);
       expect(first.milestone?.number).toBe(7);
       expect(first.team).toEqual({
-      state: 'unknown',
-      hint: null,
-      runLogUrl: null,
-      recentRuns: [],
-    });
+        state: 'unknown',
+        hint: null,
+        runLogUrl: null,
+        recentRuns: [],
+      });
 
       refuse = false;
       expect((await sprintOf(github)).team.state).toBe('running');
@@ -721,11 +721,11 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
 
       expect(body.milestone?.number).toBe(7);
       expect(body.team).toEqual({
-      state: 'unknown',
-      hint: null,
-      runLogUrl: null,
-      recentRuns: [],
-    });
+        state: 'unknown',
+        hint: null,
+        runLogUrl: null,
+        recentRuns: [],
+      });
     });
 
     it('a cold load with a run log and 60 open pull requests stays within the budget, under 50 subrequests', async () => {

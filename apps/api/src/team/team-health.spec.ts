@@ -123,7 +123,10 @@ describe('teamRunOf (#132)', () => {
 
   describe('hint (#202)', () => {
     // A `failed` entry an edit touched leaves only the trusted `started`: the run is dead after the overlap window.
-    const deadRun = (id: string, minutesAgo: number): Run => ({ ...runOf(id, 'started', minutesAgo), trusted: false });
+    const deadRun = (id: string, minutesAgo: number): Run => ({
+      ...runOf(id, 'started', minutesAgo),
+      trusted: false,
+    });
     const threeDead = [deadRun('a', 540), deadRun('b', 480), deadRun('c', 420)];
 
     it('says timedOut when the failure streak holds runs that only counted as failed after the overlap window', () => {
@@ -141,7 +144,10 @@ describe('teamRunOf (#132)', () => {
     });
 
     it('has no hint when every failure was reported by the run itself', () => {
-      expect(teamRunOf(view({ issue, runs: threeFailed }), NOW)).toMatchObject({ state: 'failing', hint: null });
+      expect(teamRunOf(view({ issue, runs: threeFailed }), NOW)).toMatchObject({
+        state: 'failing',
+        hint: null,
+      });
     });
 
     it('ignores a dead run older than the failure streak', () => {
