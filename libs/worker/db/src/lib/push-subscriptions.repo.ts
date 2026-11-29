@@ -48,7 +48,8 @@ interface Row {
   failures: number;
 }
 
-const COLUMNS = 'endpoint, p256dh, auth, user_agent, user_id, language, created_at, last_success_at, failures';
+const COLUMNS =
+  'endpoint, p256dh, auth, user_agent, user_id, language, created_at, last_success_at, failures';
 
 function toPushSubscription(row: Row): PushSubscriptionRow {
   return {

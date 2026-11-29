@@ -137,7 +137,7 @@ describe('PushSubscriptionsRepo', () => {
     await expect(repo().list()).resolves.toEqual(before);
   });
 
-  it("lets a user adopt a device registered before the owner had a user row, and never the reverse", async () => {
+  it('lets a user adopt a device registered before the owner had a user row, and never the reverse', async () => {
     await repo().upsert(device(1, { userId: null }), at(0), 10);
     await expect(repo().upsert(device(1, { userId: null }), at(1), 10)).resolves.toEqual({
       kind: 'stored',

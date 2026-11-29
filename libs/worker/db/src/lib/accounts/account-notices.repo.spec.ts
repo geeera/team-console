@@ -71,14 +71,12 @@ beforeAll(async () => {
       `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (?1, ?2, ?3, ?4)`,
     ).bind(account, userId, role, joinedAt);
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n793-acme', 'Acme', ?2)`).bind(
-      ACME,
-      T0,
-    ),
-    env.DB.prepare(`INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n793-other', 'Other', ?2)`).bind(
-      OTHER,
-      T0,
-    ),
+    env.DB.prepare(
+      `INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n793-acme', 'Acme', ?2)`,
+    ).bind(ACME, T0),
+    env.DB.prepare(
+      `INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n793-other', 'Other', ?2)`,
+    ).bind(OTHER, T0),
     user(OWNER_A, 1),
     user(OWNER_B, 2),
     user(MEMBER, 3),
@@ -108,7 +106,11 @@ describe('AccountNoticesRepo.insertIfAbsent', () => {
     await expect(repo().insertIfAbsent(first)).resolves.toBe(first.id);
     await expect(repo().insertIfAbsent({ ...first, id: nextId() })).resolves.toBeNull();
 
-    const sameKeyOtherAccount = notice({ accountId: OTHER, dedupeKey: 'created:tc', payload: payload('tc', 2) });
+    const sameKeyOtherAccount = notice({
+      accountId: OTHER,
+      dedupeKey: 'created:tc',
+      payload: payload('tc', 2),
+    });
     await expect(repo().insertIfAbsent(sameKeyOtherAccount)).resolves.toBe(sameKeyOtherAccount.id);
 
     const [stored] = await repo().listFor(asA);
@@ -141,7 +143,9 @@ describe('AccountNoticesRepo.insertIfAbsent', () => {
     expect(() =>
       accountNoticeStatement(
         env.DB,
-        notice({ payload: { ...payload('tc'), runnerNames: ['mac'] } as unknown as RunnerScopeServingPayload }),
+        notice({
+          payload: { ...payload('tc'), runnerNames: ['mac'] } as unknown as RunnerScopeServingPayload,
+        }),
       ),
     ).toThrow(/payload/);
     expect(() => accountNoticeStatement(env.DB, notice({ dedupeKey: 'Created: tc' }))).toThrow(/dedupe-key/);
@@ -253,7 +257,9 @@ describe('AccountNoticesRepo read state', () => {
     await mark(OWNER_A);
     await expect(mark(OWNER_A)).rejects.toThrow(/read once/);
     await expect(
-      env.DB.prepare(`UPDATE account_notice_reads SET read_at = ?1 WHERE notice_id = ?2`).bind(T2, written.id).run(),
+      env.DB.prepare(`UPDATE account_notice_reads SET read_at = ?1 WHERE notice_id = ?2`)
+        .bind(T2, written.id)
+        .run(),
     ).rejects.toThrow(/read once/);
   });
 });
@@ -304,10 +310,9 @@ describe('the 0050 schema around notices', () => {
     const GONE = '01M6YSNJ00000000000000N0A9';
     const LEAVER = '01M6YSNJ00000000000000N0V9';
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n793-gone', 'Gone', ?2)`).bind(
-        GONE,
-        T0,
-      ),
+      env.DB.prepare(
+        `INSERT INTO accounts (id, slug, name, created_at) VALUES (?1, 'n793-gone', 'Gone', ?2)`,
+      ).bind(GONE, T0),
       env.DB.prepare(
         `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
          VALUES (?1, 'github', '7939', 'n793-leaver', ?2, ?2)`,

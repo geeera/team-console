@@ -72,7 +72,10 @@ export function isRunnerScopeServingPayload(value: unknown): value is RunnerScop
   );
 }
 
-export function isAccountNoticePayload(kind: AccountNoticeKind, value: unknown): value is AccountNoticePayload {
+export function isAccountNoticePayload(
+  kind: AccountNoticeKind,
+  value: unknown,
+): value is AccountNoticePayload {
   switch (kind) {
     case 'runner.scope_serving':
       return isRunnerScopeServingPayload(value);

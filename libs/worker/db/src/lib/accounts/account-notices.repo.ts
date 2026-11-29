@@ -133,7 +133,10 @@ export class AccountNoticesRepo {
   }
 
   /** The recipient's notices of the account, unread first, then newest first; at most `limit` (1–100). */
-  async listFor(recipient: NoticeRecipient, limit: number = ACCOUNT_NOTICES_LIST_MAX): Promise<AccountNoticeRecord[]> {
+  async listFor(
+    recipient: NoticeRecipient,
+    limit: number = ACCOUNT_NOTICES_LIST_MAX,
+  ): Promise<AccountNoticeRecord[]> {
     const size = Math.min(Math.max(Math.trunc(limit), 1), ACCOUNT_NOTICES_LIST_MAX);
     const { results } = await this.db
       .prepare(
@@ -222,7 +225,9 @@ export class AccountNoticesRepo {
     retentionDays: number = ACCOUNT_NOTICE_RETENTION_DAYS,
   ): Promise<number> {
     if (!Number.isInteger(limit) || limit < 1 || !Number.isInteger(retentionDays) || retentionDays < 1) {
-      throw new Error(`prune limit and retention must be positive integers: ${String(limit)}, ${String(retentionDays)}`);
+      throw new Error(
+        `prune limit and retention must be positive integers: ${String(limit)}, ${String(retentionDays)}`,
+      );
     }
     // `RETURNING`, not `meta.changes`: D1 counts the read marks the 0050 trigger deletes along with the notices.
     const { results } = await this.db

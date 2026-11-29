@@ -704,7 +704,9 @@ describe('migrations on a fresh D1', () => {
       const endpoint = 'https://fcm.googleapis.com/fcm/send/m050-adopted';
       await insert({ endpoint });
       const repoint = (to: string | null) =>
-        env.DB.prepare(`UPDATE push_subscriptions SET user_id = ?2 WHERE endpoint = ?1`).bind(endpoint, to).run();
+        env.DB.prepare(`UPDATE push_subscriptions SET user_id = ?2 WHERE endpoint = ?1`)
+          .bind(endpoint, to)
+          .run();
       await repoint(user);
       await expect(repoint(other)).rejects.toThrow(/keeps its user/);
       await expect(repoint(null)).rejects.toThrow(/keeps its user/);
@@ -2036,9 +2038,7 @@ describe('the 0050 push device backfill', () => {
   const devices = async (db: D1Database) =>
     (
       await db
-        .prepare(
-          `SELECT endpoint, user_id, language, failures FROM push_subscriptions ORDER BY endpoint`,
-        )
+        .prepare(`SELECT endpoint, user_id, language, failures FROM push_subscriptions ORDER BY endpoint`)
         .all<{ endpoint: string; user_id: string | null; language: string; failures: number }>()
     ).results;
 
@@ -2062,11 +2062,23 @@ describe('the 0050 push device backfill', () => {
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
     expect(await devices(db)).toEqual([
-      { endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1', user_id: OWNER_USER_ID, language: 'ru', failures: 2 },
-      { endpoint: 'https://fcm.googleapis.com/fcm/send/m50-2', user_id: OWNER_USER_ID, language: 'ru', failures: 2 },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1',
+        user_id: OWNER_USER_ID,
+        language: 'ru',
+        failures: 2,
+      },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/m50-2',
+        user_id: OWNER_USER_ID,
+        language: 'ru',
+        failures: 2,
+      },
     ]);
     expect(
-      await db.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'push_subscriptions_user'`).first(),
+      await db
+        .prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'push_subscriptions_user'`)
+        .first(),
     ).not.toBeNull();
   });
 
