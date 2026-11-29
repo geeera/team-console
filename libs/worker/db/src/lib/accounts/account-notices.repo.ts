@@ -1,5 +1,6 @@
 import {
   ACCOUNT_NOTICE_RETENTION_DAYS,
+  ACCOUNT_NOTICES_LIST_MAX,
   isAccountNoticeDedupeKey,
   isAccountNoticePayload,
   type AccountNoticeKind,
@@ -55,8 +56,8 @@ export class InvalidAccountNoticeError extends Error {
   }
 }
 
-/** The most notices one list answers; the badge shows "9+" and the list is a short inbox, not a log. */
-export const ACCOUNT_NOTICES_LIST_MAX = 100;
+// The list cap is the contract's (`@shared/contracts`), so the console knows it too; re-exported for the Workers.
+export { ACCOUNT_NOTICES_LIST_MAX };
 
 interface NoticeRow {
   id: string;
@@ -153,6 +154,18 @@ export class AccountNoticesRepo {
   async insertIfAbsent(notice: NewAccountNotice): Promise<string | null> {
     const result = await accountNoticeStatement(this.db, notice).run();
     return result.meta.changes === 1 ? notice.id : null;
+  }
+
+  /**
+   * Whether the account holds a notice with this dedupe key: how a trigger learns, after a D1 batch that reported an
+   * error, whether the batch committed all the same (#793 slice 4 follow-up: never a second audit row for one event).
+   */
+  async hasDedupeKey(accountId: string, dedupeKey: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(`SELECT 1 AS found FROM account_notices WHERE account_id = ?1 AND dedupe_key = ?2`)
+      .bind(accountId, dedupeKey)
+      .first<{ found: number }>();
+    return row !== null;
   }
 
   /** The recipient's notices of the account, unread first, then newest first; at most `limit` (1–100). */

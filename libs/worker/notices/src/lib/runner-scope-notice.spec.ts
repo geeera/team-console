@@ -2,9 +2,10 @@ import { env } from 'cloudflare:test';
 import { ACCOUNT_NOTICE_PUSH_PER_WINDOW, type PushLanguage } from '@shared/contracts';
 import { createLogger } from '@worker/core';
 import { auditEventStatement } from '@worker/db';
-import { PushSender, type PushNotification } from '@worker/push';
+import { PushSender, type PushNotification, type VapidConfig } from '@worker/push';
 import { FakePushService, testVapidConfig, type FakePushHost } from '@worker/push/testing';
 import {
+  NOTICE_PUSH_CONCURRENCY,
   NOTICE_PUSH_DEVICES_MAX,
   noticeOwnersOfRunnerScope,
   pushNoticeDigests,
@@ -30,6 +31,7 @@ const HOUR = 3600_000;
 interface Harness {
   readonly deps: NoticeDeps;
   readonly service: FakePushService;
+  readonly vapid: VapidConfig;
   readonly tasks: Promise<unknown>[];
   readonly lines: Record<string, unknown>[];
   readonly senderBuilds: { count: number };
@@ -49,6 +51,7 @@ async function harness(
   const senderBuilds = { count: 0 };
   const h: Harness = {
     service,
+    vapid,
     tasks,
     lines,
     senderBuilds,
@@ -269,6 +272,39 @@ describe('noticeOwnersOfRunnerScope', () => {
     expect(JSON.stringify(h.lines)).not.toContain('blocked');
   });
 
+  // Slice 4 follow-up (a): D1 can commit the batch and still answer with an error. The notice row is the witness that
+  // the audit row landed with it; the fallback must not write a second `project.created` for the one event.
+  it('writes no second audit row when the batch committed but the request saw an error, and pushes nothing', async () => {
+    const h = await harness();
+    const device = await seedDevice(h.service, OWNER_A, 'ru');
+    const event = input();
+    const db = env.DB;
+    const lying: D1Database = Object.assign(Object.create(Object.getPrototypeOf(db) as object) as D1Database, db, {
+      prepare: (query: string) => db.prepare(query),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await db.batch(statements);
+        throw new Error('spec: committed, then the wire dropped');
+      },
+    });
+
+    await expect(
+      noticeOwnersOfRunnerScope({ ...h.deps, db: lying }, { ...event, alongside: [audit(event.projectSlug)] }),
+    ).resolves.toBe('duplicate');
+    await Promise.all(h.tasks);
+
+    expect(await auditRows(event.projectSlug)).toBe(1);
+    expect(await noticeRows()).toHaveLength(1);
+    expect(h.service.deliveriesTo(device)).toEqual([]);
+    expect(h.lines).toEqual([
+      expect.objectContaining({
+        level: 'warn',
+        message: 'account notice batch committed despite error',
+        error: 'Error',
+      }),
+    ]);
+    expect(JSON.stringify(h.lines)).not.toContain('wire dropped');
+  });
+
   it('refuses a payload outside the fixed shape the same way, before D1 sees it', async () => {
     const h = await harness();
     const event = input({ runnerCount: 0 });
@@ -357,6 +393,59 @@ describe('noticeOwnersOfRunnerScope', () => {
       expect.objectContaining({ level: 'error', message: 'account notice push failed', error: 'TypeError' }),
     );
     expect(JSON.stringify(h.lines)).not.toContain('exploded');
+  });
+
+  // Slice 4 follow-up (b): the fan-out is bounded in flight and in time; a stalled push service never holds the rest.
+  it('delivers six at a time under one deadline, and a device that hangs neither blocks the others nor the notice', async () => {
+    const h = await harness();
+    const slow = await seedDevice(h.service, OWNER_A, 'ru');
+    const others: string[] = [];
+    // One language group: the groups are sent one after the other, so only the slow device's own group shows
+    // whether the pool keeps going around it.
+    for (let index = 0; index < 8; index += 1) {
+      others.push(await seedDevice(h.service, index % 2 === 0 ? OWNER_A : OWNER_B, 'ru'));
+    }
+    let releaseSlow: (() => void) | null = null;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const service = h.service;
+    const stalling: NoticeDeps = {
+      ...h.deps,
+      sender: () =>
+        new PushSender({
+          vapid: h.vapid,
+          environment: 'production',
+          logger: h.deps.logger,
+          now: h.deps.now,
+          fetch: async (input, init) => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            if (input === slow) {
+              await new Promise<void>((resolve) => (releaseSlow = resolve));
+            }
+            inFlight -= 1;
+            return service.fetch(input, init);
+          },
+        }),
+    };
+
+    await expect(noticeOwnersOfRunnerScope(stalling, input())).resolves.toBe('noticed');
+    // The row is there before any push is attempted.
+    expect(await noticeRows()).toHaveLength(1);
+    for (let index = 0; index < 40 && service.deliveries.length < others.length; index += 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+    // Every other device heard while the slow one still hangs.
+    expect(new Set(service.deliveries.map((delivery) => delivery.endpoint))).toEqual(new Set(others));
+    expect(releaseSlow).not.toBeNull();
+    (releaseSlow as unknown as () => void)();
+    await Promise.all(h.tasks);
+
+    expect(service.deliveries).toHaveLength(others.length + 1);
+    expect(maxInFlight).toBeLessThanOrEqual(NOTICE_PUSH_CONCURRENCY);
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({ message: 'push fan-out', concurrency: NOTICE_PUSH_CONCURRENCY, skipped: 0 }),
+    );
   });
 
   it('fans out to at most 50 devices per push and logs how many were left to the console', async () => {

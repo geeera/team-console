@@ -32,6 +32,16 @@ import {
  */
 export const NOTICE_PUSH_DEVICES_MAX = 50;
 
+/**
+ * How many devices one fan-out delivers to at once, and how long the whole fan-out may run. It runs inside
+ * `ctx.waitUntil` (30 s after the response): 50 devices one at a time, each allowed its 10 s timeout, could outrun
+ * that, and a push service that stalls would then take the rest of the queue with it. Six at once over a 20 s
+ * deadline keeps the worst case inside the budget; a device not reached by then is logged as skipped and its owner
+ * has the notice in the console all the same.
+ */
+export const NOTICE_PUSH_CONCURRENCY = 6;
+export const NOTICE_PUSH_DEADLINE_MS = 20_000;
+
 /** The most accounts one Cron sweep sends a digest to; whatever is left waits for the next sweep (5 minutes). */
 export const NOTICE_DIGESTS_PER_SWEEP = 10;
 
@@ -73,7 +83,10 @@ export interface RunnerScopeNoticeInput {
 export type RunnerScopeNoticeOutcome =
   /** A new notice; its push is on its way after the response. */
   | 'noticed'
-  /** A notice with this dedupe key exists in the account (a replay): nothing written, nothing pushed. */
+  /**
+   * A notice with this dedupe key exists in the account (a replay, or a batch whose commit the request did not see):
+   * nothing written, nothing pushed.
+   */
   | 'duplicate'
   /** The notice could not be written; logged, and `alongside` was still written. The request goes on. */
   | 'not-written';
@@ -86,6 +99,20 @@ interface StoredNotice {
 
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown';
+}
+
+/**
+ * Whether the notice is in D1 after a batch that reported an error. A lookup that fails itself reads as "not
+ * committed" (logged by name): the audit row is then written on its own, as before, which risks a duplicate audit
+ * row only when D1 is failing reads and writes alike.
+ */
+async function noticeCommitted(deps: NoticeSweepDeps, notice: NewAccountNotice): Promise<boolean> {
+  try {
+    return await new AccountNoticesRepo(deps.db).hasDedupeKey(notice.accountId, notice.dedupeKey);
+  } catch (error: unknown) {
+    deps.logger.error('account notice commit check failed', { error: errorName(error) });
+    return false;
+  }
 }
 
 /**
@@ -111,6 +138,16 @@ export async function noticeOwnersOfRunnerScope(
     const results = await deps.db.batch([...alongside, accountNoticeStatement(deps.db, notice)]);
     inserted = results[alongside.length]?.meta.changes === 1;
   } catch (error: unknown) {
+    // D1 can commit a batch and still answer the request with an error. The notice row is the witness: with it in
+    // place the audit row landed too, and writing `alongside` again would be a second `project.created` for one event.
+    if (await noticeCommitted(deps, notice)) {
+      deps.logger.warn('account notice batch committed despite error', {
+        error: errorName(error),
+        trigger: input.trigger,
+        slug: input.projectSlug,
+      });
+      return 'duplicate';
+    }
     deps.logger.error('account notice not written', {
       error: errorName(error),
       trigger: input.trigger,
@@ -216,15 +253,17 @@ export async function pushNoticeDigests(deps: NoticeSweepDeps): Promise<number> 
 }
 
 /**
- * Sends `messageOf(language)` to each device in its own language, at most `NOTICE_PUSH_DEVICES_MAX` devices in all;
- * the sender's delivery loop (pruning, failure counts, the environment prefix) is reused over a view of the store.
+ * Sends `messageOf(language)` to each device in its own language, at most `NOTICE_PUSH_DEVICES_MAX` devices in all,
+ * `NOTICE_PUSH_CONCURRENCY` at a time and all inside one `NOTICE_PUSH_DEADLINE_MS` deadline shared by both language
+ * groups; the sender's delivery loop (pruning, failure counts, the environment prefix) is reused over a view of the
+ * store.
  */
 async function fanOut(
   deps: NoticeSweepDeps,
   sender: PushSender,
   devices: readonly PushSubscriptionRow[],
   messageOf: (language: PushSubscriptionRow['language']) => PushNotification,
-  options: PushSendOptions,
+  options: Pick<PushSendOptions, 'topic'>,
 ): Promise<PushSendResult> {
   const capped = devices.slice(0, NOTICE_PUSH_DEVICES_MAX);
   if (capped.length < devices.length) {
@@ -235,15 +274,22 @@ async function fanOut(
   }
   const store = new PushSubscriptionsRepo(deps.db);
   const totals = { sent: 0, pruned: 0, failed: 0 };
+  // One deadline for the whole fan-out: the second language group gets what the first left of it.
+  const deadlineAt = deps.now() + NOTICE_PUSH_DEADLINE_MS;
   for (const language of PUSH_LANGUAGES) {
     const group = capped.filter((device) => device.language === language);
     if (group.length === 0) {
       continue;
     }
+    const bounded: PushSendOptions = {
+      ...options,
+      concurrency: NOTICE_PUSH_CONCURRENCY,
+      deadlineMs: Math.max(0, deadlineAt - deps.now()),
+    };
     const result = await sender.sendToAll(
       pushStoreOver(store, () => Promise.resolve(group)),
       messageOf(language),
-      options,
+      bounded,
     );
     totals.sent += result.sent;
     totals.pruned += result.pruned;

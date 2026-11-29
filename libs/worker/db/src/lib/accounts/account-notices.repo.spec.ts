@@ -150,6 +150,15 @@ describe('AccountNoticesRepo.insertIfAbsent', () => {
     });
   });
 
+  it('hasDedupeKey answers for the account alone: the same key in another account is not it', async () => {
+    const stored = notice({ dedupeKey: 'created:seen', payload: payload('seen') });
+    await expect(repo().hasDedupeKey(ACME, 'created:seen')).resolves.toBe(false);
+    await repo().insertIfAbsent(stored);
+    await expect(repo().hasDedupeKey(ACME, 'created:seen')).resolves.toBe(true);
+    await expect(repo().hasDedupeKey(OTHER, 'created:seen')).resolves.toBe(false);
+    await expect(repo().hasDedupeKey(ACME, 'created:unseen')).resolves.toBe(false);
+  });
+
   it('is a statement the caller can put in its own batch, counting a replay as no change', async () => {
     const written = notice();
     const [a, b] = await env.DB.batch([

@@ -27,7 +27,9 @@ export type { ConfiguredPushSenderOptions, PushSenderEnv } from './lib/configure
 export { PushMisconfiguredError, pushFetch } from './lib/push-fetch';
 export type { PushFetchEnv } from './lib/push-fetch';
 export {
+  InvalidPushConcurrencyError,
   InvalidPushTopicError,
+  PUSH_CONCURRENCY_MAX,
   PUSH_PRUNE_AFTER_FAILURES,
   PUSH_TTL_S,
   PushSender,
