@@ -31,15 +31,24 @@ const LOCAL_MOCK =
   "the mock GitHub's fixture owner (MOCK_OWNER_ACCOUNT) for local mock mode, not this instance's real owner";
 
 export const IDENTITY_ALLOWLIST: readonly IdentityAllowance[] = [
+  {
+    path: 'tools/workspace-checks/src/support/instance-identity.ts',
+    text: `INSTANCE_OWNER_LOGIN = '${INSTANCE_OWNER_LOGIN}'`,
+    reason: 'the one place the check spells what it looks for',
+  },
   { path: /\.(spec|test|stories|e2e)\.[cm]?[jt]s$/, reason: TESTS_AND_FIXTURES },
   { path: /\.stub-test\.sh$/, reason: TESTS_AND_FIXTURES },
   { path: /(^|\/)(fixtures|testing)\//, reason: TESTS_AND_FIXTURES },
   { path: /^apps\/console-e2e\//, reason: TESTS_AND_FIXTURES },
   { path: /\.story-kit\.ts$/, reason: TESTS_AND_FIXTURES },
   { path: 'apps/api/vitest.config.mts', reason: TESTS_AND_FIXTURES },
-  { path: 'libs/worker/github/src/lib/mock.ts', text: "login: 'geeera'", reason: LOCAL_MOCK },
-  { path: 'apps/api/project.json', text: 'OWNER_GITHUB_LOGIN:geeera', reason: LOCAL_MOCK },
-  { path: 'Dockerfile', text: 'OWNER_GITHUB_LOGIN:geeera', reason: LOCAL_MOCK },
+  {
+    path: 'libs/worker/github/src/lib/mock.ts',
+    text: `login: '${INSTANCE_OWNER_LOGIN}'`,
+    reason: LOCAL_MOCK,
+  },
+  { path: 'apps/api/project.json', text: `OWNER_GITHUB_LOGIN:${INSTANCE_OWNER_LOGIN}`, reason: LOCAL_MOCK },
+  { path: 'Dockerfile', text: `OWNER_GITHUB_LOGIN:${INSTANCE_OWNER_LOGIN}`, reason: LOCAL_MOCK },
   { path: /^docs\//, reason: 'records and designs: history, not code' },
   { path: /^\.claude\//, reason: 'the vendored product-team plugin, updated from upstream' },
   { path: /^\.product-team\//, reason: `${CONFIG} — project.yml's \`repo:\` and the owner checklist` },
@@ -53,28 +62,28 @@ export const IDENTITY_ALLOWLIST: readonly IdentityAllowance[] = [
   },
   {
     path: 'apps/runner/src/config/console-origins.ts',
-    text: '.geeera.workers.dev',
+    text: `.${INSTANCE_OWNER_LOGIN}.workers.dev`,
     reason:
       "the runner's built-in console origins (threat model C4), kept equal to wrangler.jsonc by console-origins.spec.ts",
   },
   {
     path: 'libs/shared/contracts/src/lib/runner-release.ts',
-    text: "= 'geeera/team-console';",
+    text: `= '${INSTANCE_OWNER_LOGIN}/team-console';`,
     reason: TRUST_ANCHOR,
   },
   {
     path: 'tools/deploy-guard/check-runner-release.js',
-    text: "= 'geeera/team-console';",
+    text: `= '${INSTANCE_OWNER_LOGIN}/team-console';`,
     reason: TRUST_ANCHOR,
   },
   {
     path: 'libs/shared/contracts/src/lib/runner-linux.ts',
-    text: 'ghcr.io/geeera/team-console-runner',
+    text: `ghcr.io/${INSTANCE_OWNER_LOGIN}/team-console-runner`,
     reason: TRUST_ANCHOR,
   },
   {
     path: '.github/workflows/release-runner.yml',
-    text: 'ghcr.io/geeera/team-console-runner',
+    text: `ghcr.io/${INSTANCE_OWNER_LOGIN}/team-console-runner`,
     reason: TRUST_ANCHOR,
   },
   { path: 'apps/runner/templates/team-console-runner.yml', reason: TRUST_ANCHOR },
@@ -114,10 +123,10 @@ export function parseGitGrep(output: string): IdentityHit[] {
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => {
-      const match = GREP_LINE.exec(line);
-      if (match === null) {
+      const [, path, lineNumber, text] = GREP_LINE.exec(line) ?? [];
+      if (path === undefined || lineNumber === undefined || text === undefined) {
         throw new Error(`unexpected git grep line: ${line}`);
       }
-      return { path: match[1], line: Number(match[2]), text: match[3] };
+      return { path, line: Number(lineNumber), text };
     });
 }
