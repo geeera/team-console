@@ -74,6 +74,16 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   90 s (one 404 otherwise), a version matching `RUNNER_CHECK_VERSION_PATTERN` and a `RUNNER_REPORTED_CHECK_REASONS`
   code. The claim declares before it records the sighting (N8). Never read a check in the claim SQL, placement,
   `jobs`, the streak or a budget (`runner-checks-advisory.spec.ts`); a pass authorises nothing.
+- Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
+  `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
+  towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
+  with the same) calls `noticeOwnersOfRunnerScope` of `@worker/notices` and nothing else: one row per
+  `(account_id, dedupe_key)`, the push only when a row was inserted, in `ctx.waitUntil`, to the owners the list would
+  show it to (`recipientsOf`), each device in its own language, `Topic` = the notice id, title plus project name only.
+  At most `ACCOUNT_NOTICE_PUSH_PER_WINDOW` (5) pushes per account per hour (`AccountPushSendsRepo`, one statement);
+  the overflow is one digest from the Cron (`sweepNoticeDigests`). A notice or push failure is logged by error name and
+  never fails the request; the audit row is the compliance record. The push tap opens `/needs-you` until slice 5 adds
+  `/notices` to the console and its `push-target` allow-list.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
