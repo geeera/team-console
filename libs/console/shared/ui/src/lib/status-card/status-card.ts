@@ -13,7 +13,7 @@ export type StatusCardTone = 'neutral' | 'success' | 'warning' | 'danger';
  *   <div tc-status-card-row>
  *     <span tc-status-card-mark aria-hidden="true"><tc-icon name="check" size="sm" /></span>
  *     <div tc-status-card-who>
- *       <h3 tc-status-card-title tabindex="-1">Connected as geeera</h3>
+ *       <h3 tc-status-card-title tabindex="-1">Connected as octocat</h3>
  *       <p tc-status-card-meta>Since 2 October</p>
  *     </div>
  *   </div>
