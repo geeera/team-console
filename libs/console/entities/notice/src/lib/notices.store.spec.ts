@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { IDLE_POLL_MS } from '@console/shared/utils';
 import type { AccountNoticeDto, AccountNoticeListDto, AccountNoticesReadAllDto } from '@shared/contracts';
 import { NoticesApi, UnexpectedNoticeResponse } from './notices.api';
 import { NoticesStore } from './notices.store';
@@ -209,5 +210,49 @@ describe('NoticesStore', () => {
     // Nothing unread: the Worker is not asked again.
     await expect(store.markAllRead()).resolves.toBe(true);
     expect(api.readAllCalls).toBe(2);
+  });
+  describe('start (#793 slice 5)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('reads now, every minute while visible, and on return to the front; stop ends it', async () => {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      const store = setup();
+      const stop = store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(api.listCalls).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(IDLE_POLL_MS);
+      expect(api.listCalls).toBe(2);
+
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(IDLE_POLL_MS * 3);
+      expect(api.listCalls).toBe(2);
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(api.listCalls).toBe(3);
+
+      stop();
+      await vi.advanceTimersByTimeAsync(IDLE_POLL_MS * 2);
+      expect(api.listCalls).toBe(3);
+      visibility.mockRestore();
+    });
+
+    it('stops asking once the Worker says this identity owns no account', async () => {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      const store = setup();
+      api.lists.push(problem(403, 'account-owner-only'));
+      const stop = store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.status()).toBe('forbidden');
+
+      await vi.advanceTimersByTimeAsync(IDLE_POLL_MS * 3);
+      expect(api.listCalls).toBe(1);
+      stop();
+      visibility.mockRestore();
+    });
   });
 });

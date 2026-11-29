@@ -1,8 +1,9 @@
 import { pushTargetOf, questionNumberOf } from './push-target';
 
 describe('pushTargetOf', () => {
-  it('accepts the two targets the Worker builds', () => {
+  it('accepts the targets the Worker builds', () => {
     expect(pushTargetOf('/needs-you')).toEqual({ kind: 'needs-you' });
+    expect(pushTargetOf('/notices')).toEqual({ kind: 'notices' });
     expect(pushTargetOf('/p/storify/questions#42')).toEqual({
       kind: 'question',
       slug: 'storify',
@@ -23,6 +24,13 @@ describe('pushTargetOf', () => {
     ['a relative path', 'p/storify/questions#1'],
     ['a query', '/needs-you?x=1'],
     ['a fragment on Needs you', '/needs-you#1'],
+    ['a fragment on the notices', '/notices#01M6YSNJ000000000000000001'],
+    ['a query on the notices', '/notices?id=1'],
+    ['one notice by path', '/notices/01M6YSNJ000000000000000001'],
+    ['a trailing slash on the notices', '/notices/'],
+    ['the notices on another origin', 'https://evil.example/notices'],
+    ['an encoded notices path', '/notic%65s'],
+    ['a look-alike path', '/notices-settings'],
     ['no fragment', '/p/storify/questions'],
     ['a fragment that is not digits', '/p/storify/questions#42abc'],
     ['an element id as fragment', '/p/storify/questions#tc-main'],

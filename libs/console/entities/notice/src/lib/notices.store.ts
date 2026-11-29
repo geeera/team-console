@@ -1,4 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { IDLE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
 import type { AccountNoticeDto } from '@shared/contracts';
 import { noticeFailureOf, withAllNoticesRead, withNoticeRead, type NoticeFailure } from './notice.model';
 import { NoticesApi } from './notices.api';
@@ -19,6 +21,7 @@ export type NoticesStatus = 'idle' | 'loading' | 'ready' | 'forbidden' | 'error'
 @Injectable({ providedIn: 'root' })
 export class NoticesStore {
   private readonly api = inject(NoticesApi);
+  private readonly document = inject(DOCUMENT);
   private reading: Promise<void> | null = null;
 
   readonly status = signal<NoticesStatus>('idle');
@@ -40,6 +43,19 @@ export class NoticesStore {
   /** The first read, once; later callers share the read in flight. */
   ready(): Promise<void> {
     return this.status() === 'idle' ? this.refresh() : (this.reading ?? Promise.resolve());
+  }
+
+  /**
+   * Keeps the badge current for the shell (#793 slice 5): reads now, on each return to the front and every
+   * `IDLE_POLL_MS` while visible — a push may have landed while the app was in the background. Once the Worker says
+   * this identity owns no account (`forbidden`) nothing more is read. Returns the stop.
+   */
+  start(): () => void {
+    return pollWhileVisible(
+      this.document,
+      () => (this.status() === 'forbidden' ? Promise.resolve() : this.refresh()),
+      () => IDLE_POLL_MS,
+    );
   }
 
   /** One read of the inbox. Concurrent calls share it. Never throws. */

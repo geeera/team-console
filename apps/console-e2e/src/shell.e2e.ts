@@ -184,6 +184,8 @@ test.describe('with two active projects', () => {
       'GET /api/v1/projects/team-console/questions',
       // The app's environment for the window title, the iOS Home Screen title and the shell mark (#237), once per load.
       'GET /api/v1/healthz',
+      // The shell's notices entry and badge (#793 slice 5).
+      'GET /api/v1/notices',
     ]);
     // The Artifacts section's design rows read each design's manifest and the thumbnail's bytes (#277), GETs too.
     const designRead = /^GET \/api\/v1\/projects\/team-console\/designs\/\d+(?:\/[0-9a-f]{40,64}\/file)?$/;

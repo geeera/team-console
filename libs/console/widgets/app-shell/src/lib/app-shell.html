@@ -9,7 +9,12 @@
   </p>
 
   <tc-list plain class="shell__top">
-    <tc-list-row button [current]="area() === 'needs-you'" (click)="go('/needs-you')">
+    <tc-list-row
+      button
+      data-testid="sidebar-needs-you"
+      [current]="area() === 'needs-you'"
+      (click)="go('/needs-you')"
+    >
       <tc-icon tc-row-leading name="inbox" />
       <span tc-row-title>{{ 'shell.needsYou' | transloco }}</span>
       <tc-count-badge
@@ -19,6 +24,23 @@
         [label]="'shell.badge' | transloco: { n: needsYou.total() }"
       />
     </tc-list-row>
+    @if (showsNotices()) {
+    <tc-list-row
+      button
+      data-testid="sidebar-notices"
+      [current]="area() === 'notices'"
+      (click)="go('/notices')"
+    >
+      <tc-icon tc-row-leading name="bell" />
+      <span tc-row-title>{{ 'shell.notices' | transloco }}</span>
+      <tc-count-badge
+        tc-row-trailing
+        [count]="noticeCount()"
+        [text]="noticeBadgeText()"
+        [label]="'shell.noticesBadge' | translocoPlural: noticeCount()"
+      />
+    </tc-list-row>
+    }
     <tc-list-row button [current]="area() === 'overview'" (click)="go('/overview')">
       <tc-icon tc-row-leading name="grid" />
       <span tc-row-title>{{ 'shell.overview' | transloco }}</span>
@@ -74,6 +96,29 @@
   <span tc-top-bar-trailing class="shell__actions">
     <tc-environment-mark />
     <ng-container [ngTemplateOutlet]="screenAction()" />
+    @if (showsNotices()) {
+    <a
+      tc-icon-button
+      class="shell__notices"
+      routerLink="/notices"
+      data-testid="bar-notices"
+      [attr.aria-current]="area() === 'notices' ? 'page' : null"
+      [attr.aria-label]="
+        noticeCount() > 0
+          ? ('shell.noticesBadge' | translocoPlural: noticeCount())
+          : ('shell.noticesOpen' | transloco)
+      "
+    >
+      <tc-icon name="bell" size="lg" />
+      <tc-count-badge
+        class="shell__notices-badge"
+        aria-hidden="true"
+        [count]="noticeCount()"
+        [text]="noticeBadgeText()"
+        [label]="''"
+      />
+    </a>
+    }
     <a tc-icon-button routerLink="/settings" [attr.aria-label]="'shell.settings' | transloco">
       <tc-icon name="settings" size="lg" />
     </a>

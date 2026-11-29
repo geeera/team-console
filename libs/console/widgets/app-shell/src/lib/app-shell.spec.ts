@@ -13,6 +13,7 @@ import {
   PERSISTED_STATE_STORAGE,
   PersistedStateStore,
 } from '@console/shared/persisted-state';
+import type { AccountNoticeDto, AccountNoticeListDto } from '@shared/contracts';
 import { of } from 'rxjs';
 import { AppShell } from './app-shell';
 import { shellAreaOf } from './shell-location';
@@ -21,10 +22,14 @@ import { shellAreaOf } from './shell-location';
 @Component({ template: '<div></div>' })
 class Tall {}
 
+// The shell loads the notice lib lazily (#123), so its spec does not import it either.
+const NOTICES_URL = '/api/v1/notices';
+
 describe('shellAreaOf', () => {
   it('tells the spaces, the cross-project screens and the rest apart', () => {
     expect(shellAreaOf('/p/a/chat')).toBe('space');
     expect(shellAreaOf('/needs-you?x=1')).toBe('needs-you');
+    expect(shellAreaOf('/notices')).toBe('notices');
     expect(shellAreaOf('/overview')).toBe('overview');
     expect(shellAreaOf('/settings/projects/new')).toBe('settings');
     expect(shellAreaOf('/admin/environment/production')).toBe('settings');
@@ -40,7 +45,14 @@ describe('AppShell', () => {
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  async function setup(wide: boolean, stored = JSON.stringify(emptyPersistedState())) {
+  /** What `GET /api/v1/notices` answers: a list, or a status (403 = a member, the default). */
+  type NoticesAnswer = AccountNoticeListDto | number;
+
+  async function setup(
+    wide: boolean,
+    stored = JSON.stringify(emptyPersistedState()),
+    notices: NoticesAnswer = 403,
+  ) {
     await TestBed.configureTestingModule({
       imports: [AppShell],
       providers: [
@@ -82,6 +94,16 @@ describe('AppShell', () => {
     fixture = TestBed.createComponent(AppShell);
     await fixture.whenStable();
     http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }, { project: 'a' }]);
+    // The inbox loads with its own chunk after the shell is up (#123).
+    const noticesRead = await vi.waitFor(() => http.expectOne(NOTICES_URL));
+    if (typeof notices === 'number') {
+      noticesRead.flush(
+        { type: 'https://team-console/problems/account-owner-only', title: 'x', status: notices },
+        { status: notices, statusText: 'Refused' },
+      );
+    } else {
+      noticesRead.flush(notices);
+    }
     // The counts land a microtask after the flush; give the signal a turn before the next render.
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
@@ -111,6 +133,77 @@ describe('AppShell', () => {
       expect(mark?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Окружение: Stage');
     },
   );
+
+  describe('notices (#793 slice 5)', () => {
+    const unread = (n: number): AccountNoticeListDto => ({
+      notices: Array.from({ length: Math.min(n, 3) }, (_, i): AccountNoticeDto => ({
+        id: `01M6YSNJ00000000000000000${i}`,
+        accountId: '01M6YSNJ000000000000000001',
+        kind: 'runner.scope_serving',
+        payload: { projectSlug: 'alpha', trigger: 'created', runnerCount: 1 },
+        createdAt: '2026-11-20T10:00:00.000Z',
+        readAt: null,
+      })),
+      unreadCount: n,
+    });
+
+    it('a member sees no notices entry in either layout', async () => {
+      await setup(true);
+      expect(root().querySelector('[data-testid="sidebar-notices"]')).toBeNull();
+    });
+
+    it('wide: an owner gets the Notices row with the unread count named for assistive tech', async () => {
+      await setup(true, undefined, unread(3));
+      const row = root().querySelector('[data-testid="sidebar-notices"]') as HTMLElement;
+      expect(row.textContent).toContain('Уведомления');
+      expect(row.querySelector('.tc-sr-only')?.textContent?.trim()).toBe('3 непрочитанных уведомления');
+    });
+
+    it('caps the badge at 9+', async () => {
+      await setup(true, undefined, unread(12));
+      const row = root().querySelector('[data-testid="sidebar-notices"]') as HTMLElement;
+      expect(row.querySelector('tc-roll')?.textContent).toContain('9+');
+      expect(row.querySelector('.tc-sr-only')?.textContent?.trim()).toBe('12 непрочитанных уведомлений');
+    });
+
+    it('phone: the bell in the top bar leads to /notices and names the count', async () => {
+      await setup(false, undefined, unread(1));
+      const bell = root().querySelector('[data-testid="bar-notices"]') as HTMLAnchorElement;
+      expect(bell.getAttribute('href')).toBe('/notices');
+      expect(bell.getAttribute('aria-label')).toBe('1 непрочитанное уведомление');
+    });
+
+    it('phone: with nothing unread the bell is a plain link to the list', async () => {
+      await setup(false, undefined, { notices: [], unreadCount: 0 });
+      const bell = root().querySelector('[data-testid="bar-notices"]') as HTMLAnchorElement;
+      expect(bell.getAttribute('aria-label')).toBe('Открыть уведомления');
+      expect(bell.querySelector('tc-count-badge')?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('a first read that fails shows no entry: the shell cannot tell an owner yet', async () => {
+      await setup(true, undefined, 500);
+      expect(root().querySelector('[data-testid="sidebar-notices"]')).toBeNull();
+    });
+
+    it('a refresh that fails later keeps the entry and hides the count rather than show a stale one', async () => {
+      await setup(true, undefined, unread(2));
+      const row = (): HTMLElement => root().querySelector('[data-testid="sidebar-notices"]') as HTMLElement;
+      expect(row().querySelector('tc-count-badge')?.hasAttribute('hidden')).toBe(false);
+
+      // The same lazy chunk the shell loaded; never a static import of it here (#123).
+      const { NoticesStore } = await import('@console/entities/notice');
+      const refreshed = TestBed.inject(NoticesStore).refresh();
+      http.expectOne(NOTICES_URL).flush(null, { status: 500, statusText: 'Server Error' });
+      await refreshed;
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      expect(row()).not.toBeNull();
+      // The pill plays its exit (#248) before it is hidden; the count it carries is already 0, not the stale 2.
+      expect(row().querySelector('tc-count-badge .tc-sr-only')?.textContent?.trim()).toBe(
+        '0 непрочитанных уведомлений',
+      );
+    });
+  });
 
   it('wide: a sidebar with the navigation, the switcher and Settings; the badge on Needs you', async () => {
     await setup(true);

@@ -16,6 +16,14 @@
   "shell": {
     "nav": "Navigation",
     "needsYou": "Needs you",
+    "notices": "Notices",
+    "noticesBadge": {
+      "one": "{{n}} unread notice",
+      "few": "{{n}} unread notices",
+      "many": "{{n}} unread notices",
+      "other": "{{n}} unread notices"
+    },
+    "noticesOpen": "Open notices",
     "overview": "All projects",
     "settings": "Settings",
     "addProject": "Add a project",
@@ -73,6 +81,34 @@
         "update": "{{name}}: a newer GitHub Actions workflow is available; check the setup",
         "checked": "Checked {{day}} at {{time}}"
       }
+    }
+  },
+  "notices": {
+    "title": "Notices",
+    "loading": "Loading notices…",
+    "loadFailed": "Could not load notices. Try again.",
+    "forbidden": "Only account owners see notices.",
+    "empty": "No new notices.",
+    "unread": "Unread",
+    "at": "{{day}}, {{time}}",
+    "kind": {
+      "created": {
+        "title": "New project is served by account-wide runners"
+      },
+      "subscription": {
+        "title": "Project switched to subscription: account-wide runners now serve it"
+      }
+    },
+    "body": "Project “{{project}}” is now served by runners with access to all of the account's projects: {{n}}. They run under the runner owner's sign-in. If you did not expect this, review the runners.",
+    "openRunners": "Open runners",
+    "markRead": "Mark as read",
+    "markAllRead": "Mark all as read",
+    "markFailed": "Could not mark the notice. Try again.",
+    "burst": {
+      "one": "{{n}} notice within a minute",
+      "few": "{{n}} notices within a minute",
+      "many": "{{n}} notices within a minute",
+      "other": "{{n}} notices within a minute"
     }
   },
   "push": {

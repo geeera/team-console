@@ -1,11 +1,13 @@
 import { isValidSlug } from '@shared/contracts';
 
 /**
- * Where a tapped notification may lead (#11 builds the URL on the server): the cross-project Needs you list, or one
- * question in its project. Anything else is ignored — a notification never navigates the app anywhere else.
+ * Where a tapped notification may lead (#11 builds the URL on the server): the cross-project Needs you list, the
+ * account owner's notices (#793), or one question in its project. Anything else is ignored — a notification never
+ * navigates the app anywhere else.
  */
 export type PushTarget =
   | { readonly kind: 'needs-you' }
+  | { readonly kind: 'notices' }
   | { readonly kind: 'question'; readonly slug: string; readonly number: number };
 
 const QUESTIONS_PATH = /^\/p\/([^/]+)\/questions$/;
@@ -37,6 +39,9 @@ export function pushTargetOf(url: unknown): PushTarget | null {
   }
   if (parsed.pathname === '/needs-you') {
     return parsed.hash === '' ? { kind: 'needs-you' } : null;
+  }
+  if (parsed.pathname === '/notices') {
+    return parsed.hash === '' ? { kind: 'notices' } : null;
   }
   const match = QUESTIONS_PATH.exec(parsed.pathname);
   const slug = match?.[1];

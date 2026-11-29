@@ -206,7 +206,7 @@ describe('noticeOwnersOfRunnerScope', () => {
       title: 'Новый проект на общих раннерах',
       body: 'Проект «Storify evil»: подробности в консоли.',
       lang: 'ru',
-      data: { onActionClick: { default: { url: '/needs-you' } } },
+      data: { onActionClick: { default: { url: '/notices' } } },
     });
     expect(titleOf(h.service.deliveriesTo(bEn)[0]?.payload)).toBe('New project on account-wide runners');
     // Topic = the notice id, on every delivery: a re-delivery replaces rather than stacks.
