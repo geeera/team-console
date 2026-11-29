@@ -4,7 +4,12 @@
 # machine, after `gh auth login`, `npx wrangler login` and `npm ci`, once each environment's Worker
 # hostnames exist (after the first deploy of that environment, #25) — it is never run by an agent or in CI.
 #
-# What it does, per environment (`team-console-<env>`):
+# Instance identity (#106, tools/owner-setup/lib/instance.sh): the repository is TEAM_CONSOLE_REPO or the `repo:`
+# line of .product-team/project.yml; each app is named after its environment's api Worker (`env.<env>.name` in
+# apps/api/wrangler.jsonc, `team-console-<env>` on this instance) and its webhook goes to the hooks Worker's
+# `env.<env>.name`. GitHub App names are global, so a copy of the console renames its Workers, not this script.
+#
+# What it does, per environment (the api Worker's name, e.g. `team-console-<env>`):
 #   1. Records a breadcrumb (CONSOLE_GITHUB_APP_SLUG = the expected app name) as a GitHub Environment
 #      variable BEFORE ever contacting GitHub — so a Ctrl-C, a crash, or the 15-minute timeout still leaves a
 #      pointer the next run (or the owner, reading the checklist) can use (SECURITY review round 2, #67).
@@ -21,7 +26,7 @@
 #      `node_modules/.bin/wrangler secret put`, and the client secret **last** (see the comment at that call
 #      site for why the order matters), plus sets CONSOLE_GITHUB_APP_ID, CONSOLE_GITHUB_APP_CLIENT_ID and
 #      OWNER_GITHUB_LOGIN with `gh variable set`.
-#   5. Opens the app's Install page so the owner can install it (dev/stage: only geeera/team-console;
+#   5. Opens the app's Install page so the owner can install it (dev/stage: only the console repository;
 #      production: the owner's choice of product repositories, ADR 0003 decision 1).
 #
 # Safety properties (same bar as set-secrets.sh, PR #54):
@@ -48,12 +53,12 @@
 # Workers; the new GitHub Environment variables reach them on the next `deploy.yml` run.
 set -euo pipefail
 
-REPO="geeera/team-console"
 API_WRANGLER="apps/api/wrangler.jsonc"
 HOOKS_WRANGLER="apps/hooks/wrangler.jsonc"
 WRANGLER="node_modules/.bin/wrangler"
 SERVER_JS="tools/owner-setup/create-apps-server.js"
 WRANGLER_SECRET_LIB="tools/owner-setup/lib/wrangler-secret.sh"
+INSTANCE_LIB="tools/owner-setup/lib/instance.sh"
 ALL_ENVIRONMENTS=(dev stage production)
 
 ENV_FILTER=""
@@ -103,8 +108,8 @@ require gh
 require node
 require openssl
 
-if [ ! -f "${API_WRANGLER}" ] || [ ! -f "${HOOKS_WRANGLER}" ] || [ ! -f "${SERVER_JS}" ] || [ ! -f "${WRANGLER_SECRET_LIB}" ]; then
-  echo "error: run this from the repository root (expected ${API_WRANGLER}, ${HOOKS_WRANGLER}, ${SERVER_JS}, ${WRANGLER_SECRET_LIB})" >&2
+if [ ! -f "${API_WRANGLER}" ] || [ ! -f "${HOOKS_WRANGLER}" ] || [ ! -f "${SERVER_JS}" ] || [ ! -f "${WRANGLER_SECRET_LIB}" ] || [ ! -f "${INSTANCE_LIB}" ]; then
+  echo "error: run this from the repository root (expected ${API_WRANGLER}, ${HOOKS_WRANGLER}, ${SERVER_JS}, ${WRANGLER_SECRET_LIB}, ${INSTANCE_LIB})" >&2
   exit 1
 fi
 
@@ -116,6 +121,10 @@ fi
 
 # shellcheck source=tools/owner-setup/lib/wrangler-secret.sh
 source "${WRANGLER_SECRET_LIB}"
+# shellcheck source=tools/owner-setup/lib/instance.sh
+source "${INSTANCE_LIB}"
+
+REPO=$(instance_repo) || exit 1
 
 if [ -z "${SUBDOMAIN}" ]; then
   read -rp "Cloudflare workers.dev subdomain (dashboard.cloudflare.com -> Workers & Pages, shown as <name>.workers.dev; not secret): " SUBDOMAIN
@@ -197,7 +206,8 @@ fi
 owner_login="${repo_owner_login}"
 
 for env in "${ENVIRONMENTS[@]}"; do
-  app_name="team-console-${env}"
+  app_name=$(instance_worker_name "${API_WRANGLER}" "${env}") || exit 1
+  hooks_worker=$(instance_worker_name "${HOOKS_WRANGLER}" "${env}") || exit 1
   echo "=== ${app_name} ==="
   app_id=""
   slug=""
@@ -232,8 +242,9 @@ for env in "${ENVIRONMENTS[@]}"; do
     fi
   fi
 
-  callback_url="https://team-console-${env}.${SUBDOMAIN}.workers.dev/api/v1/github/callback"
-  webhook_url="https://team-console-hooks-${env}.${SUBDOMAIN}.workers.dev/hooks/github"
+  # The api Worker's host is the app's name: both come from the same `env.<env>.name`.
+  callback_url="https://${app_name}.${SUBDOMAIN}.workers.dev/api/v1/github/callback"
+  webhook_url="https://${hooks_worker}.${SUBDOMAIN}.workers.dev/hooks/github"
 
   echo "Opening the App Manifest flow for ${app_name}."
   echo "Homepage: https://github.com/${REPO}"
@@ -374,7 +385,7 @@ for env in "${ENVIRONMENTS[@]}"; do
 
   # Moved here on purpose (SECURITY review round 2 note A): while `print_recovery_hint` could still fire
   # (i.e. before `trap - ERR`), it must be able to read app_id/slug.
-  unset -v app_id client_id slug
+  unset -v app_id client_id slug hooks_worker
 done
 
 echo "Done. Redeploy the affected environment(s) so the new GitHub Environment variables reach the Worker."

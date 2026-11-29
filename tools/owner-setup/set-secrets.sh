@@ -26,15 +26,18 @@
 # GitHub App (ADR 0003, #61) — those need a browser and stay click-by-click steps in
 # .product-team/owner-checklist.md. It also does not set WEBHOOK_SECRET: that value must equal the console
 # GitHub App's own webhook secret, so it is set by #61's app-setup script, not here.
+#
+# Instance identity (#106): the repository whose environments get the secrets is TEAM_CONSOLE_REPO or the `repo:`
+# line of .product-team/project.yml (tools/owner-setup/lib/instance.sh); neither set stops the script.
 set -euo pipefail
 
-REPO="geeera/team-console"
 ENVIRONMENTS=(dev stage production)
 API_WRANGLER="apps/api/wrangler.jsonc"
 HOOKS_WRANGLER="apps/hooks/wrangler.jsonc"
 WRANGLER="node_modules/.bin/wrangler"
 VAPID_KEYGEN="tools/owner-setup/vapid-keygen.js"
 WRANGLER_SECRET_LIB="tools/owner-setup/lib/wrangler-secret.sh"
+INSTANCE_LIB="tools/owner-setup/lib/instance.sh"
 
 ROTATE=false
 for arg in "$@"; do
@@ -57,8 +60,8 @@ require() {
 require gh
 require node
 
-if [ ! -f "${API_WRANGLER}" ] || [ ! -f "${HOOKS_WRANGLER}" ] || [ ! -f "${VAPID_KEYGEN}" ] || [ ! -f "${WRANGLER_SECRET_LIB}" ]; then
-  echo "error: run this from the repository root (expected ${API_WRANGLER}, ${HOOKS_WRANGLER}, ${VAPID_KEYGEN}, ${WRANGLER_SECRET_LIB})" >&2
+if [ ! -f "${API_WRANGLER}" ] || [ ! -f "${HOOKS_WRANGLER}" ] || [ ! -f "${VAPID_KEYGEN}" ] || [ ! -f "${WRANGLER_SECRET_LIB}" ] || [ ! -f "${INSTANCE_LIB}" ]; then
+  echo "error: run this from the repository root (expected ${API_WRANGLER}, ${HOOKS_WRANGLER}, ${VAPID_KEYGEN}, ${WRANGLER_SECRET_LIB}, ${INSTANCE_LIB})" >&2
   exit 1
 fi
 
@@ -70,6 +73,10 @@ fi
 
 # shellcheck source=tools/owner-setup/lib/wrangler-secret.sh
 source "${WRANGLER_SECRET_LIB}"
+# shellcheck source=tools/owner-setup/lib/instance.sh
+source "${INSTANCE_LIB}"
+
+REPO=$(instance_repo) || exit 1
 
 # --- helpers: does this secret already exist? A failed listing is an error, never "not set". ----------------
 
@@ -117,6 +124,8 @@ put_worker_secret() {
 
 # --------------------------------------------------------------------------------------------------------
 
+echo "Repository: ${REPO} (TEAM_CONSOLE_REPO or .product-team/project.yml's 'repo:')"
+echo
 echo "This sets, for dev/stage/production (skipping anything already set — pass --rotate to replace):"
 echo "  - CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as GitHub Environment secrets"
 echo "  - a VAPID key pair: the private half as a Worker secret on 'api' and 'hooks', the public half printed"
