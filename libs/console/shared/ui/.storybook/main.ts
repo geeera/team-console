@@ -23,6 +23,8 @@ const config: StorybookConfig = {
     '../../../entities/runner/src/**/*.stories.ts',
     // The add-runner wizard's steps (#634 PR 4, Settings › Runners).
     '../../../features/add-runner/src/**/*.stories.ts',
+    // The owner notice card's states (#793, /notices).
+    '../../../entities/notice/src/**/*.stories.ts',
     // The job card's states (#464, the board's runs section).
     '../../../entities/job/src/**/*.stories.ts',
     // The team's Start/Stop beside Run now (#1042, the board's runs section).

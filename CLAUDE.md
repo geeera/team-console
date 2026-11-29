@@ -82,8 +82,9 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   show it to (`recipientsOf`), each device in its own language, `Topic` = the notice id, title plus project name only.
   At most `ACCOUNT_NOTICE_PUSH_PER_WINDOW` (5) pushes per account per hour (`AccountPushSendsRepo`, one statement);
   the overflow is one digest from the Cron (`sweepNoticeDigests`). A notice or push failure is logged by error name and
-  never fails the request; the audit row is the compliance record. The push tap opens `/needs-you` until slice 5 adds
-  `/notices` to the console and its `push-target` allow-list.
+  never fails the request; the audit row is the compliance record. The push tap opens `/notices` (slice 5:
+  `@console/pages/notices` over `@console/widgets/notice-list` and `NoticesStore`; the shell's Notices row and phone bell
+  appear only once the Worker answered, so a member's 403 shows nothing).
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
@@ -488,7 +489,7 @@ can show the prompt), `PushStore` (`phase` `checking|off|asking|saving|on|denied
 here, `failure` `server|offline|device`; `refresh()` only reads; `enable(language)` is the one way to the permission prompt and is
 called from a click only, with `ConsoleLanguage.active()` stored on the device (#793); a subscription the Worker refused is kept
 and re-saved without a second prompt; `turnOff()`,
-`sendTest(language)`), and the tap side: `pushTargetOf(url)` accepts only `/needs-you` or `/p/{slug}/questions#{n}` (digits
+`sendTest(language)`), and the tap side: `pushTargetOf(url)` accepts only `/needs-you`, `/notices` or `/p/{slug}/questions#{n}` (digits
 only, same origin) and nothing else, `PushTaps` / `providePushTaps()` (started in `app.config.ts`) routes a tap inside an app
 that is already open, rebuilding the route from the checked parts, and `injectQuestionArrival()` gives the questions screen
 the item to show per navigation (a repeat tap is a new arrival). Its `index.ts` re-exports whole files only (`export *`), so
