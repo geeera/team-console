@@ -832,6 +832,8 @@
       "demo": "Couldn't load the demos.",
       "decision-titles": "Some decisions are shown by file name.",
       "design-files": "Not every file in docs/design is shown: there are more than the console reads at once.",
+      "design-issues": "Not every design issue is shown: a label has more than the 100 issues the console reads at once.",
+      "demo-issues": "Not every demo issue is shown: the label has more than the 100 issues the console reads at once.",
       "hint": "Press “Check again” to retry."
     },
     "error": {

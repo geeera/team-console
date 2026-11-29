@@ -54,6 +54,8 @@ interface World {
   readonly designFiles?: readonly string[];
   /** The tree answer's own `truncated` flag (GitHub's, over 100,000 entries), not a folder count of ours. */
   readonly designTreeTruncated?: boolean;
+  /** Labels whose first issues page carries `Link: rel="next"`, i.e. more than the 100 the Worker reads. */
+  readonly labelsWithNextPage?: readonly string[];
 }
 
 const DEFAULT_DESIGN_FILES = [
@@ -119,9 +121,15 @@ function handlerFor(world: World): (call: GitHubCall) => Response {
     if (path === 'issues') {
       const label = call.url.searchParams.get('labels') ?? '';
       const all = [...DESIGN_ISSUES, ...DEMO_ISSUES];
+      const hasNext = world.labelsWithNextPage?.includes(label) === true;
       return json(
         200,
         all.filter((item) => (item['labels'] as { name: string }[]).some((entry) => entry.name === label)),
+        hasNext
+          ? {
+              link: `<https://api.github.com/repos/${REPO}/issues?state=all&page=2&per_page=100>; rel="next"`,
+            }
+          : {},
       );
     }
     return json(404, { message: 'Not Found' });
@@ -250,6 +258,29 @@ describe('GET /api/v1/projects/:slug/artifacts', () => {
     const body = (await (await artifacts(github)).json()) as ArtifactsResponse;
 
     expect(body.partial).toEqual(['design-files']);
+  });
+
+  it('reports design-issues when a design label has more issues than the one page read', async () => {
+    const { github } = setup({ labelsWithNextPage: ['design:approved'] });
+    const body = (await (await artifacts(github)).json()) as ArtifactsResponse;
+
+    expect(body.partial).toEqual(['design-issues']);
+    expect(body.items.some((item) => item.type === 'design')).toBe(true);
+  });
+
+  it('reports demo-issues when the demo label has more issues than the one page read', async () => {
+    const { github } = setup({ labelsWithNextPage: ['team:demo'] });
+    const body = (await (await artifacts(github)).json()) as ArtifactsResponse;
+
+    expect(body.partial).toEqual(['demo-issues']);
+    expect(body.items.some((item) => item.type === 'demo')).toBe(true);
+  });
+
+  it('reports no issue partials when every label fits one page', async () => {
+    const { github } = setup();
+    const body = (await (await artifacts(github)).json()) as ArtifactsResponse;
+
+    expect(body.partial).toBeUndefined();
   });
 
   it('answers a second request within the TTL from the read cache', async () => {

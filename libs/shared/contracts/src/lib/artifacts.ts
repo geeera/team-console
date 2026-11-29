@@ -27,9 +27,11 @@ export interface ArtifactDto {
 
 /**
  * What a response is missing: a type whose read failed, `decision-titles` when some decisions are listed by file
- * name only, `design-files` when docs/design has more folders than one read lists.
+ * name only, `design-files` when the docs/design tree answer is truncated, `design-issues` / `demo-issues` when a
+ * label has more issues than the one page of 100 the Worker reads.
  */
-export type ArtifactsPartial = ArtifactType | 'decision-titles' | 'design-files';
+export type ArtifactsPartial =
+  ArtifactType | 'decision-titles' | 'design-files' | 'design-issues' | 'demo-issues';
 
 export const ARTIFACTS_PARTIALS: readonly ArtifactsPartial[] = [
   'decision',
@@ -37,6 +39,8 @@ export const ARTIFACTS_PARTIALS: readonly ArtifactsPartial[] = [
   'demo',
   'decision-titles',
   'design-files',
+  'design-issues',
+  'demo-issues',
 ];
 
 export interface ArtifactsResponse {
