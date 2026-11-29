@@ -33,6 +33,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'healthz',
   'invites',
   'jobs',
+  // #793 slice 4: the owner's notice inbox, `/api/v1/notices` (and the console's `/notices` of slice 5).
+  'notices',
   'projects',
   'push',
 ]);

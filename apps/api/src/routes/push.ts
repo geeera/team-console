@@ -24,8 +24,8 @@ import {
   type FetchLike,
   type VapidConfig,
 } from '@worker/push';
+import { accountOwnerOnlyMiddleware } from '../auth/account-owner.middleware';
 import { isOwnerIdentity, userOrOwnerMiddleware } from '../auth/owner-only.middleware';
-import { membershipsOf } from '../auth/scope';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { sha256Hex } from '../owner/owner-writer';
@@ -77,15 +77,6 @@ function vapidOf(c: Context): VapidConfig | Response {
     status: 503,
     detail: 'The VAPID key pair or subject is not set on this environment',
   });
-}
-
-/**
- * Whether the identity owns an account (#793): `account_members.role = 'owner'` read from D1 per request for a
- * session user, the owner's account for the Access door and the local bypass (`membershipsOf`). A member has no
- * devices here: notices and the test push are the owners' (security pass on #793).
- */
-function isAccountOwner(c: Context): boolean {
-  return membershipsOf(c.get('identity'), c.env).some((membership) => membership.role === 'owner');
 }
 
 /**
@@ -143,24 +134,13 @@ export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHo
 
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .use('*', userOrOwnerMiddleware)
-    .use('*', async (c, next) => {
-      if (!isAccountOwner(c)) {
-        c.get('logger').warn('push route refused', {
-          reason: 'account-owner-only',
-          identity: c.get('identity').kind,
-          method: c.req.method,
-          path: c.req.path,
-        });
-        return problem(c, {
-          type: 'account-owner-only',
-          title: 'Forbidden',
-          status: 403,
-          detail: 'Push notifications are for owners of an account',
-        });
-      }
-      await next();
-      return;
-    })
+    .use(
+      '*',
+      accountOwnerOnlyMiddleware({
+        refused: 'push route refused',
+        detail: 'Push notifications are for owners of an account',
+      }),
+    )
 
     .get('/config', (c) => {
       const vapid = vapidOf(c);

@@ -92,15 +92,22 @@ export {
   ACCOUNT_NOTICE_PUSH_WINDOW_MS,
   ACCOUNT_NOTICE_RETENTION_DAYS,
   ACCOUNT_NOTICE_RUNNER_COUNT_MAX,
+  ACCOUNT_NOTICES_LIST_MAX,
   RUNNER_SCOPE_SERVING_TRIGGERS,
   isAccountNoticeDedupeKey,
+  isAccountNoticeDto,
   isAccountNoticeKind,
+  isAccountNoticeListDto,
   isAccountNoticePayload,
+  isAccountNoticesReadAllDto,
   isRunnerScopeServingPayload,
 } from './lib/account-notice';
 export type {
+  AccountNoticeDto,
   AccountNoticeKind,
+  AccountNoticeListDto,
   AccountNoticePayload,
+  AccountNoticesReadAllDto,
   RunnerScopeServingPayload,
   RunnerScopeServingTrigger,
 } from './lib/account-notice';

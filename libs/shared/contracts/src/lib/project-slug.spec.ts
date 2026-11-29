@@ -40,6 +40,7 @@ describe('isReservedSlug', () => {
     'jobs',
     'projects',
     'push',
+    'notices',
     'environment',
     'healthz',
     'brand',

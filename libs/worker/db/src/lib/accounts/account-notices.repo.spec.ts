@@ -150,6 +150,16 @@ describe('AccountNoticesRepo.insertIfAbsent', () => {
     });
   });
 
+  it('exists answers by the id alone: a replay’s unwritten id is not there, whatever its dedupe key', async () => {
+    const stored = notice({ dedupeKey: 'created:seen', payload: payload('seen') });
+    await expect(repo().exists(stored.id)).resolves.toBe(false);
+    await repo().insertIfAbsent(stored);
+    await expect(repo().exists(stored.id)).resolves.toBe(true);
+    const replay = { ...stored, id: nextId() };
+    await repo().insertIfAbsent(replay);
+    await expect(repo().exists(replay.id)).resolves.toBe(false);
+  });
+
   it('is a statement the caller can put in its own batch, counting a replay as no change', async () => {
     const written = notice();
     const [a, b] = await env.DB.batch([

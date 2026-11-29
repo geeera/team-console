@@ -42,6 +42,7 @@ import { createOverviewRoutes } from './routes/overview';
 import { createSprintCommandsRoutes } from './routes/sprint-commands';
 import { createTeamCommandsRoutes } from './routes/team-commands';
 import { createPushRoutes } from './routes/push';
+import { createNoticeRoutes } from './routes/notices';
 import { createNotificationsRoutes } from './routes/notifications';
 import { createEnvironmentRoutes } from './routes/environment';
 import { createTrackerAskRoutes } from './routes/tracker/asks';
@@ -161,6 +162,11 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
       ...(pushOptions.pushFetch === undefined ? {} : { fetch: pushOptions.pushFetch }),
       ...(pushOptions.pushNow === undefined ? {} : { now: pushOptions.pushNow }),
     }),
+  );
+  // The owner's notice inbox (#793 slice 4): the accounts the identity owns, the user's own read marks.
+  v1.route(
+    '/notices',
+    createNoticeRoutes(pushOptions.pushNow === undefined ? {} : { now: pushOptions.pushNow }),
   );
   v1.route('/environment', createEnvironmentRoutes());
   // The account's own settings, members and audit (ADR 0008 decision 5, T-2): owner-of-account only.

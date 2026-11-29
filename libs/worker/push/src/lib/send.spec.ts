@@ -2,12 +2,15 @@ import type { PushSubscriptionRequest } from '@shared/contracts';
 import { FakePushService, testVapidConfig } from '../testing';
 import { questionNotification, testNotification } from './message';
 import {
+  InvalidPushConcurrencyError,
   InvalidPushTopicError,
+  PUSH_CONCURRENCY_MAX,
   PUSH_PRUNE_AFTER_FAILURES,
   PUSH_TTL_S,
   PushSender,
   isPushTopic,
   pushStoreOver,
+  type FetchLike,
   type PushUserSubscriptionStore,
   type StoredPushSubscription,
 } from './send';
@@ -390,6 +393,221 @@ describe('PushSender.sendToUsers (#793)', () => {
     expect([...store.rows.keys()].sort()).toEqual([limited.endpoint, bobGone.endpoint].sort());
     expect(store.rows.get(limited.endpoint)?.failures).toBe(1);
     expect(store.rows.get(bobGone.endpoint)?.failures).toBe(0);
+  });
+
+  // #793 slice 4 follow-up: a background fan-out over up to 50 devices is bounded in time and in flight.
+  describe('concurrency and the deadline', () => {
+    /** A push service whose deliveries wait until the case releases them; counts how many are in flight at once. */
+    class HeldService {
+      readonly releases: (() => void)[] = [];
+      inFlight = 0;
+      maxInFlight = 0;
+
+      constructor(private readonly real: FakePushService) {}
+
+      readonly fetch = async (input: string, init: RequestInit): Promise<Response> => {
+        this.inFlight += 1;
+        this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+        await new Promise<void>((resolve) => this.releases.push(resolve));
+        this.inFlight -= 1;
+        return this.real.fetch(input, init);
+      };
+
+      /** Lets the deliveries waiting now through, in the order they arrived. */
+      release(count = this.releases.length): void {
+        for (const resolve of this.releases.splice(0, count)) {
+          resolve();
+        }
+      }
+    }
+
+    async function devicesOf(count: number): Promise<string[]> {
+      const endpoints: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const device = await service.subscribe();
+        store.add(device, ALICE);
+        endpoints.push(device.endpoint);
+      }
+      return endpoints;
+    }
+
+    /** Lets the pool's workers reach their `fetch` calls (each is several awaits deep). */
+    const settle = async (): Promise<void> => {
+      for (let index = 0; index < 20; index += 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    };
+
+    it('never has more deliveries in flight than the concurrency, and delivers to every device', async () => {
+      const held = new HeldService(service);
+      const endpoints = await devicesOf(10);
+      const pooled = new PushSender({ vapid, fetch: held.fetch, environment: 'production' });
+
+      const result = pooled.sendToUsers(store, [ALICE], testNotification('en'), { concurrency: 3 });
+      await settle();
+      expect(held.inFlight).toBe(3);
+      while (held.releases.length > 0 || held.inFlight > 0) {
+        held.release(1);
+        await settle();
+      }
+
+      await expect(result).resolves.toEqual({ sent: 10, pruned: 0, failed: 0 });
+      expect(held.maxInFlight).toBe(3);
+      expect(new Set(service.deliveries.map((delivery) => delivery.endpoint))).toEqual(new Set(endpoints));
+    });
+
+    it('one device that hangs does not hold the others back', async () => {
+      const [slow] = await devicesOf(1);
+      const others = await devicesOf(5);
+      let releaseSlow: (() => void) | null = null;
+      const stalling = new PushSender({
+        vapid,
+        environment: 'production',
+        fetch: async (input, init) => {
+          if (input === slow) {
+            await new Promise<void>((resolve) => (releaseSlow = resolve));
+          }
+          return service.fetch(input, init);
+        },
+      });
+
+      const result = stalling.sendToUsers(store, [ALICE], testNotification('en'), { concurrency: 2 });
+      await settle();
+      // Every other device was served while the slow one is still waiting.
+      expect(new Set(service.deliveries.map((delivery) => delivery.endpoint))).toEqual(new Set(others));
+      expect(releaseSlow).not.toBeNull();
+      (releaseSlow as unknown as () => void)();
+
+      await expect(result).resolves.toEqual({ sent: 6, pruned: 0, failed: 0 });
+    });
+
+    it('attempts no device after the deadline and counts those as skipped, never as failed', async () => {
+      await devicesOf(4);
+      let clock = 1_000_000;
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const timed = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        now: () => clock,
+        fetch: async (input, init) => {
+          // The first delivery takes the whole deadline with it.
+          clock += 5_000;
+          return service.fetch(input, init);
+        },
+      });
+
+      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: 5_000 })).resolves.toEqual({
+        sent: 1,
+        pruned: 0,
+        failed: 0,
+      });
+      expect(service.deliveries).toHaveLength(1);
+      expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
+        devices: 4,
+        sent: 1,
+        skipped: 3,
+        concurrency: 1,
+      });
+      // Nothing was marked against the devices that were never asked.
+      expect([...store.rows.values()].filter((row) => row.failures > 0)).toEqual([]);
+      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: -1 })).rejects.toThrow(
+        RangeError,
+      );
+    });
+
+    /** A push service that never answers: the delivery ends only when the sender's signal aborts it. */
+    const hanging: FetchLike = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal;
+        if (signal === null || signal === undefined) {
+          reject(new Error('spec: no signal'));
+          return;
+        }
+        signal.addEventListener('abort', () => reject(signal.reason as unknown), { once: true });
+      });
+
+    it('counts a delivery the deadline cut short as skipped: no failure, nothing pruned', async () => {
+      const endpoints = await devicesOf(3);
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const cut = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        timeoutMs: 10_000,
+        fetch: hanging,
+      });
+
+      // 40 ms of budget against a 10 s per-device timeout: the first delivery is cut, the rest never start.
+      await expect(cut.sendToAll(store, testNotification('en'), { deadlineMs: 40 })).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 0,
+      });
+      expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
+        devices: 3,
+        failed: 0,
+        skipped: 3,
+      });
+      expect(lines.filter((line) => line.message === 'push delivery skipped')).toHaveLength(1);
+      expect(lines.filter((line) => line.message === 'push delivery failed')).toEqual([]);
+      for (const endpoint of endpoints) {
+        expect(store.rows.get(endpoint)?.failures).toBe(0);
+      }
+    });
+
+    it('still counts a device’s own timeout as a failure when no deadline cut it', async () => {
+      const [endpoint] = await devicesOf(1);
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const slow = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        timeoutMs: 40,
+        fetch: hanging,
+      });
+
+      // A deadline far beyond the device timeout does not cut it; the timeout is the device's.
+      await expect(slow.sendToAll(store, testNotification('en'), { deadlineMs: 60_000 })).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 1,
+      });
+      await expect(slow.sendToAll(store, testNotification('en'))).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 1,
+      });
+      expect(store.rows.get(endpoint ?? '')?.failures).toBe(2);
+      expect(lines.filter((line) => line.message === 'push delivery failed')).toHaveLength(2);
+      expect(lines.filter((line) => line.message === 'push delivery skipped')).toEqual([]);
+    });
+
+    it('refuses a concurrency outside 1..PUSH_CONCURRENCY_MAX before listing anything', async () => {
+      store.add(await service.subscribe(), ALICE);
+      for (const concurrency of [0, 1.5, PUSH_CONCURRENCY_MAX + 1, -1]) {
+        await expect(
+          sender().sendToUsers(store, [ALICE], testNotification('en'), { concurrency }),
+        ).rejects.toThrow(InvalidPushConcurrencyError);
+      }
+      expect(store.listedFor).toEqual([]);
+      expect(service.deliveries).toEqual([]);
+    });
   });
 
   it('lists and sends nothing for an empty user list', async () => {

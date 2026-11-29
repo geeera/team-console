@@ -89,3 +89,65 @@ export function isAccountNoticePayload(
       return isRunnerScopeServingPayload(value);
   }
 }
+
+/** The most notices one list answers; the badge shows "9+" and the list is a short inbox, not a log. */
+export const ACCOUNT_NOTICES_LIST_MAX = 100;
+
+/**
+ * A notice as `GET /api/v1/notices` answers it to one recipient (#793 slice 4): the fixed shape and nothing more —
+ * no dedupe key, no runner names (the console links to the account's audit log for those). `readAt` is this user's
+ * own mark, `null` while unread; another owner's reading never shows here.
+ */
+export interface AccountNoticeDto {
+  readonly id: string;
+  readonly accountId: string;
+  readonly kind: AccountNoticeKind;
+  readonly payload: AccountNoticePayload;
+  readonly createdAt: string;
+  readonly readAt: string | null;
+}
+
+/** The recipient's inbox: unread first, then newest, at most `ACCOUNT_NOTICES_LIST_MAX`; `unreadCount` is the badge. */
+export interface AccountNoticeListDto {
+  readonly notices: readonly AccountNoticeDto[];
+  readonly unreadCount: number;
+}
+
+/** `POST /api/v1/notices/read-all`: how many notices this call marked (a replay marks none). */
+export interface AccountNoticesReadAllDto {
+  readonly marked: number;
+}
+
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function isAccountNoticeDto(value: unknown): value is AccountNoticeDto {
+  if (!isRecord(value) || !isAccountNoticeKind(value['kind'])) {
+    return false;
+  }
+  return (
+    typeof value['id'] === 'string' &&
+    ULID.test(value['id']) &&
+    typeof value['accountId'] === 'string' &&
+    ULID.test(value['accountId']) &&
+    isAccountNoticePayload(value['kind'], value['payload']) &&
+    typeof value['createdAt'] === 'string' &&
+    (value['readAt'] === null || typeof value['readAt'] === 'string')
+  );
+}
+
+export function isAccountNoticeListDto(value: unknown): value is AccountNoticeListDto {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['notices']) &&
+    value['notices'].every(isAccountNoticeDto) &&
+    isCount(value['unreadCount'])
+  );
+}
+
+export function isAccountNoticesReadAllDto(value: unknown): value is AccountNoticesReadAllDto {
+  return isRecord(value) && isCount(value['marked']);
+}
