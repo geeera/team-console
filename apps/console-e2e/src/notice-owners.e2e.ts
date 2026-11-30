@@ -169,6 +169,47 @@ test('a project on account-wide runners is a notice with the unread badge, and a
   await expectAccessible(page, 'Notices with an unread notice');
 });
 
+test('enrolling an all-projects runner onto an existing project is one notice and one push per owner (#1085)', async ({
+  page,
+  context,
+  stack,
+}) => {
+  const annDevice = await deviceOf(stack, ann);
+  const bobDevice = await deviceOf(stack, bob);
+  const api = await apiClient(stack);
+  let project: string;
+  try {
+    // The project first, then the runner: it starts serving a project that already exists.
+    await addProject(api, REPO);
+    project = await displayNameOf(api, SLUG);
+    await enrolRunner(api, 'all');
+  } finally {
+    await api.dispose();
+  }
+
+  for (const device of [annDevice, bobDevice]) {
+    await expect.poll(async () => (await fakePushDeliveries(stack, device.endpoint)).length).toBe(1);
+    const [delivery] = await fakePushDeliveries(stack, device.endpoint);
+    expect(delivery?.outcome).toBe('ok');
+    expect(delivery?.payload).toMatchObject({
+      notification: {
+        title: expect.stringContaining('Раннер получил доступ ко всем проектам'),
+        body: pushBodyOf(project),
+        data: { onActionClick: { default: { url: '/notices' } } },
+      },
+    });
+  }
+
+  await signIn(context, ann);
+  await page.goto('/notices');
+  const card = page.getByTestId('notice-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(ru('notices.kind.enrolled.title'));
+  await expect(card.getByTestId('notice-body')).toContainText(project);
+  await expectAccessible(page, 'Notices with an enrolled-runner notice');
+  expect((await inboxOf(stack, bob)).unreadCount).toBe(1);
+});
+
 test('marking read is per owner and survives a reload; mark all clears the badge', async ({
   page,
   context,
