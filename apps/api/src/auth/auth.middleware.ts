@@ -29,8 +29,9 @@ const ACCESS_HEADER = 'Cf-Access-Jwt-Assertion';
  * login is Access's job, not ours. Only the header is read — the `CF_Authorization` cookie is not accepted.
  *
  * The local bypass needs both flags; they are passed only as `--var` by `nx serve api` and the Dockerfile, never
- * from an `env.*` block (tools/workspace-checks). Under it a request is the owner (`local`), or the job its
- * `Authorization: Bearer local-job.…` stand-in names (#444).
+ * from an `env.*` block (tools/workspace-checks). Under it a request is the owner (`local`), the user of a live
+ * session cookie (#793: the e2e stack's several owners), or the job its `Authorization: Bearer local-job.…` stand-in
+ * names (#444).
  *
  * Before the Access check, a live `__Host-tc_session` cookie is the console's own door (ADR 0008 decision 3, #466):
  * its user and memberships come from D1. A cookie that is not a live session grants nothing and the request goes
@@ -87,7 +88,9 @@ export const authMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c
   }
   if (isLocalBypass(c.env)) {
     if (bearer.kind === 'none') {
-      await grant({ kind: 'local' });
+      // A live session cookie is its user here too, so the e2e stack can act as several owners of one account
+      // (#793); anything else is the local owner, as before. The cookie is judged exactly as on a deployment.
+      await grant((await sessionIdentityOf(c, logger)) ?? { kind: 'local' });
       return;
     }
     // A header that is not a well-formed stand-in is refused rather than read as the owner: a job whose token is

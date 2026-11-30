@@ -63,7 +63,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           fakeURL: local.fakeURL,
           fakePushURL: local.fakePushURL,
           isLocal: true,
-          reset: () => local.reset(),
+          reset: (options) => local.reset(options),
           incidents: () => local.incidents(),
         });
       } finally {

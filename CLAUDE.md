@@ -830,6 +830,11 @@ the moment the system started it: a live process is taken for that server, and i
 three still fit, so a process that took the pid later is left alone. A group with a member the process table
 could not be read for is left alone as well (`stack/process-group.ts`), and the home and the records are only ever
 made in real directories of this user, never behind a symbolic link (`stack/private-directory.ts`).
+Several owners (#793 slice 6, `support/session-owners.ts`): `seedSessionOwners` writes owner users and live sessions
+into the fresh database before the api starts (`stack.reset({sql})`, no route creates them before T-3), and under the
+local bypass a live session cookie is its user (`auth.middleware.ts`), so `ownerApiClient`/`signIn` act as that owner
+while a request without it stays the bypass owner. `runCron(stack, at)` runs the api's Cron as if fired at `at`
+(Miniflare's `/cdn-cgi/local/scheduled`), e.g. the notice digest of a closed hour.
 Specs live in `src/*.e2e.ts`, find
 controls through `ru()` (the ru.json copy) and `data-testid`, wait on conditions only, and fail on any request off the
 app origin, any uncaught page error and any serious/critical axe violation (`expectAccessible`). `BASE_URL` (+
