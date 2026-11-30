@@ -20,6 +20,7 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   // (team-console runs its console runs on the GitHub tracker until #437).
   'POST /api/v1/projects/:slug/orchestration/start',
   'POST /api/v1/projects/:slug/orchestration/stop',
+  'POST /api/v1/projects/:slug/orchestration/continue',
   'POST /api/v1/projects/:slug/jobs/:id/children',
   'POST /api/v1/projects/:slug/jobs/:id/cancel',
 ]);

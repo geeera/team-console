@@ -17,6 +17,7 @@ import {
   type WorkerHonoEnv,
 } from '@worker/core';
 import {
+  AuditRepo,
   JobsRepo,
   OrchestrationRepo,
   TeamStateRepo,
@@ -33,7 +34,13 @@ import {
 } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { ORCHESTRATION_REQUESTER, orchestratorDedupeKeyOf, stepNextOf } from '../jobs/orchestration-wake';
+import {
+  ORCHESTRATION_REQUESTER,
+  orchestratorDedupeKeyOf,
+  stepOutcomeOf,
+  waitReasonOf,
+  wakeAfter,
+} from '../jobs/orchestration-wake';
 import { liveOrchestratorParentOf } from '../jobs/parent-job';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
@@ -55,6 +62,7 @@ const IDLE: OrchestrationDto = {
   state: 'idle',
   liveStepId: null,
   children: { queued: 0, running: 0, finished: 0, failed: 0 },
+  waitReason: null,
 };
 
 function invalid(c: Context, type: string, field: string, detail: string): Response {
@@ -68,25 +76,27 @@ const jobNotFound = (c: Context): Response =>
 const jobExists = (c: Context, detail: string): Response =>
   problem(c, { type: 'job-exists', title: 'Conflict', status: 409, detail });
 
-/** The run as D1 holds it now: idle, waiting for the owner (nothing live, the last step said `owner`), or running. */
+/** The run as D1 holds it now: idle, waiting for the owner (nothing live and a wait reason), or running. */
 async function orchestrationDtoOf(db: D1Database, slug: string): Promise<OrchestrationDto> {
   const run = await new TeamStateRepo(db).orchestrationOf(slug);
   if (run.runId === null) {
     return IDLE;
   }
   const repo = new OrchestrationRepo(db);
-  const [live, lastStep, children] = await Promise.all([
+  const [live, steps, children] = await Promise.all([
     repo.liveOfRun(slug, run.runId),
-    repo.lastStepOf(slug, run.runId),
+    repo.lastStepsOf(slug, run.runId, 2),
     repo.childCountsOf(slug, run.runId),
   ]);
-  const isWaitingOwner = live.length === 0 && stepNextOf(lastStep?.result ?? null) === 'owner';
+  // The wake's own reading of the tail (#1035), so GET, Needs you and the wake never disagree.
+  const waitReason = live.length === 0 ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
   return {
     runId: run.runId,
     steps: run.steps,
-    state: isWaitingOwner ? 'waiting-owner' : 'running',
+    state: waitReason === null ? 'running' : 'waiting-owner',
     liveStepId: live.find((job) => job.kind === 'orchestrate')?.id ?? null,
     children,
+    waitReason,
   };
 }
 
@@ -122,6 +132,7 @@ function cutOverRefusal(c: Context, kind: 'orchestrate' | 'task'): Response | nu
  * Console-driven orchestration (#1039, #633 slice 1a, ADR 0010), behind the route matrix:
  * - `POST …/orchestration/start|stop` (owner): the run lock and its first step in one batch; Stop is a hard cancel of
  *   every live job of the run in the batch that clears it (owner decision 2026-11-26).
+ * - `POST …/orchestration/continue` (owner, #1035): ends a wait for the owner of any reason with the next step.
  * - `GET …/orchestration` (read): the run as an `OrchestrationDto`.
  * - `POST …/jobs/:id/children` (the orchestrator job, of itself): `task` jobs for `TASK_ROLES`, one per item.
  * - `GET …/jobs/:id/children` (read).
@@ -141,6 +152,12 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
       trackerAccess(`POST ${P}/orchestration/stop`),
       writeLimit(SMALL_WRITE_MAX_BYTES),
       async (c) => stopRun(c),
+    )
+    .post(
+      '/:slug/orchestration/continue',
+      trackerAccess(`POST ${P}/orchestration/continue`),
+      writeLimit(SMALL_WRITE_MAX_BYTES),
+      async (c) => continueRun(c),
     )
     .get('/:slug/orchestration', trackerAccess(`GET ${P}/orchestration`), async (c) => {
       c.header('Cache-Control', 'no-store');
@@ -274,6 +291,42 @@ async function stopRun(c: Context): Promise<Response> {
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
 }
 
+/**
+ * Continue (#1035): the owner's hand on a run that waits — for an answer given where no wake reaches (on GitHub
+ * itself), a step lost twice, a step the owner cancelled or one that ended without a plan. The audit row comes first
+ * and the wake judges the run as D1 holds it, so a second tap finds the new step live and enqueues nothing.
+ */
+async function continueRun(c: Context): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const refused = await commandRefusal(c);
+  if (refused !== null) {
+    return refused;
+  }
+  const teamState = new TeamStateRepo(c.env.DB);
+  const run = await teamState.orchestrationOf(row.slug);
+  if (run.runId === null) {
+    return problem(c, {
+      type: 'orchestration-idle',
+      title: 'Conflict',
+      status: 409,
+      detail: 'No team run is on for this project',
+    });
+  }
+  if ((await teamState.get(row.slug)).pausedAt !== null) {
+    return runPaused(c);
+  }
+  const now = new Date();
+  const at = now.toISOString();
+  await new AuditRepo(c.env.DB).append(
+    jobAuditOf(c, row.account_id, at, 'orchestration.continued', row.slug, {
+      run: run.runId,
+      steps: run.steps,
+    }),
+  );
+  await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'continue', now);
+  return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
+}
+
 async function createChildren(c: Context, github: ApiGitHub): Promise<Response> {
   const actor = policyActorOfContext(c);
   if (actor.kind !== 'job') {
@@ -299,6 +352,17 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   }
   const { role, items, base, branchPrefix, pr } = input.value;
   const parent = await liveOrchestratorParentOf(c.env.DB, actor, row.slug);
+  if (parent !== null && parent.kind !== 'orchestrate') {
+    // Gap 1 of ADR 0010 (#1035): a slot, burn or kickoff job is an orchestrator too, but its children would carry no
+    // run, so Stop could not reach them. Reviews (#612) keep the role-only check.
+    c.get('logger').warn('child jobs refused', { type: 'child-parent-kind' });
+    return problem(c, {
+      type: 'child-parent-kind',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Children are minted by a console run step (an orchestrate job) only',
+    });
+  }
   if (parent === null) {
     c.get('logger').warn('child jobs refused', { type: 'child-parent-not-live' });
     return problem(c, {
@@ -451,6 +515,8 @@ async function cancelJob(c: Context): Promise<Response> {
     });
   }
   c.get('logger').info('job cancelled', { slug: row.slug, jobId: job.id, children: outcome.children });
+  // #1035: the last live job of a run cancelled wakes it now, not at the next sweep; a cancelled step waits instead.
+  await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'cancel', new Date());
   const cancelled = await jobs.findInProject(row.slug, job.id);
   return c.json(cancelled === null ? null : jobDtoOf(cancelled));
 }

@@ -265,15 +265,85 @@ export class OrchestrationRepo {
 
   /** The run's newest step, live or ended; `null` before its first. */
   async lastStepOf(projectSlug: string, runId: string): Promise<JobRecord | null> {
-    const row = await this.db
+    return (await this.lastStepsOf(projectSlug, runId, 1))[0] ?? null;
+  }
+
+  /**
+   * The run's `limit` newest steps, newest first (#1035): the wait reasons read the two newest, so a step lost twice
+   * in a row is told from one lost once without any stored counter.
+   */
+  async lastStepsOf(projectSlug: string, runId: string, limit: number): Promise<JobRecord[]> {
+    const { results } = await this.db
       .prepare(
         `SELECT ${JOB_COLUMNS} FROM jobs
          WHERE project_slug = ?1 AND kind = 'orchestrate' AND json_extract(payload, '$.run') = ?2
-         ORDER BY id DESC LIMIT 1`,
+         ORDER BY id DESC LIMIT ?3`,
       )
-      .bind(projectSlug, runId)
-      .first<JobRow>();
-    return row === null ? null : jobRecordOf(row);
+      .bind(projectSlug, runId, limit)
+      .all<JobRow>();
+    return results.map(jobRecordOf);
+  }
+
+  /**
+   * The recovery sweep's candidates (#1035): projects whose run holds the lock with no job of it live, while the team
+   * is not paused (a pause holds the run and its resume wakes it). In random order, so runs that wait for the owner
+   * (which a wake leaves untouched) cannot keep a stalled run out of a bounded sweep tick after tick.
+   */
+  async stalledRunsOf(limit: number): Promise<{ readonly projectSlug: string; readonly runId: string }[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT t.project_slug, t.orchestrate_run_id FROM team_state t
+         WHERE t.orchestrate_run_id IS NOT NULL AND t.paused_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM jobs j WHERE j.project_slug = t.project_slug AND j.state IN ${LIVE}
+               AND (json_extract(j.payload, '$.run') = t.orchestrate_run_id
+                 OR j.parent_job_id IN (SELECT p.id FROM jobs p WHERE p.project_slug = t.project_slug
+                   AND json_extract(p.payload, '$.run') = t.orchestrate_run_id)))
+         ORDER BY random() LIMIT ?1`,
+      )
+      .bind(limit)
+      .all<{ project_slug: string; orchestrate_run_id: string }>();
+    return results.map((row) => ({ projectSlug: row.project_slug, runId: row.orchestrate_run_id }));
+  }
+
+  /** The projects of `slugs` whose run holds the lock while the team is not paused (#1035, the Needs-you rows). */
+  async unpausedRunsOf(
+    slugs: readonly string[],
+  ): Promise<{ readonly projectSlug: string; readonly runId: string; readonly steps: number }[]> {
+    if (slugs.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT project_slug, orchestrate_run_id, orchestrate_steps FROM team_state
+         WHERE orchestrate_run_id IS NOT NULL AND paused_at IS NULL
+           AND project_slug IN (SELECT value FROM json_each(?1))`,
+      )
+      .bind(JSON.stringify(slugs))
+      .all<{ project_slug: string; orchestrate_run_id: string; orchestrate_steps: number }>();
+    return results.map((row) => ({
+      projectSlug: row.project_slug,
+      runId: row.orchestrate_run_id,
+      steps: row.orchestrate_steps,
+    }));
+  }
+
+  /**
+   * Whether the owner answered anything in the project after `since` (#1035): a console-tracker decision, or an answer
+   * the console posted to the project's GitHub repository. A run whose step finished `next: owner` after such an answer
+   * would otherwise wait for an answer already given.
+   */
+  async ownerAnsweredSince(projectSlug: string, repo: string, since: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM owner_decisions WHERE project_slug = ?1 AND via != 'import'
+             AND julianday(decided_at) > julianday(?3))
+           OR EXISTS (SELECT 1 FROM own_writes WHERE repo = ?2 AND kind = 'answer'
+             AND julianday(created_at) > julianday(?3)) AS answered`,
+      )
+      .bind(projectSlug, repo, since)
+      .first<{ answered: number }>();
+    return row?.answered === 1;
   }
 
   /** The run's `task` children by state (`running` with claimed, `failed` with lost and cancelled). */

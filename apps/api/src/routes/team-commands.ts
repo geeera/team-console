@@ -64,6 +64,7 @@ import {
 import { routinesFetch } from '../team/routines';
 import { missingSlotsOf, slotTriggerOf } from '../team/slot-secrets';
 import { budgetMonthOf, consoleTeamStateOf, type ConsoleTeamState } from '../team/console-team-state';
+import { wakeAfter } from '../jobs/orchestration-wake';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -118,6 +119,10 @@ async function consoleTeamCommand(
       : problem(c, { type: 'team-not-paused', title: 'The team is not paused', status: 409 });
   }
   await refreshTeamReads(c, project);
+  if (kind === 'resume') {
+    // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
+    await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
+  }
   const after = await repo.get(project.slug);
   const body: TeamStateDto = {
     paused: after.pausedAt !== null,
@@ -516,6 +521,9 @@ export function createTeamCommandsRoutes(
       logger.error('team command written but not recorded', { ...fields, error: errorFieldsOf(error) });
     }
     await refreshTeamReads(c, project);
+    if (kind === 'resume') {
+      await wakeAfter(c.env.DB, logger, project.slug, 'resume', new Date());
+    }
     logger.info('team command written', fields);
     return answer(write, kind === 'pause' ? 'paused-by-owner' : 'running', false);
   }

@@ -165,6 +165,7 @@ export const ROUTE_SCOPES = {
   // #1039: console-driven orchestration; the run, a step's children and the owner's cancel, all within the project.
   [`POST ${P}/orchestration/start`]: PROJECT,
   [`POST ${P}/orchestration/stop`]: PROJECT,
+  [`POST ${P}/orchestration/continue`]: PROJECT,
   [`GET ${P}/orchestration`]: PROJECT,
   [`POST ${P}/jobs/:id/children`]: PROJECT,
   [`GET ${P}/jobs/:id/children`]: PROJECT,

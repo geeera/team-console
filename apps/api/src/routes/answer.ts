@@ -35,6 +35,7 @@ import { ownerWriter } from '../owner/owner-writer';
 import { ANSWER_IN_PROGRESS, answerBodyHash, postOwnerAnswer } from '../owner/post-owner-answer';
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
+import { wakeAfter } from '../jobs/orchestration-wake';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -318,8 +319,11 @@ export function createAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv
       });
       switch (outcome.kind) {
         case 'written':
+          // #1035: an owner answer releases a console run waiting for it; a replay already woke it the first time.
+          await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'answer', new Date());
+          return answered(c, outcome.write, section, request.command, false);
         case 'replayed':
-          return answered(c, outcome.write, section, request.command, outcome.kind === 'replayed');
+          return answered(c, outcome.write, section, request.command, true);
         case 'in-progress':
           return problem(c, ANSWER_IN_PROGRESS);
         case 'refused':

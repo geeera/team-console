@@ -3,6 +3,7 @@ import type { OwnerCategory, TeamRecommendation } from './batch-answer';
 import type { TeamRunDto } from './team';
 import type { NeedsYouActionsDriftDto } from './actions-runner';
 import type { OwnerRequestStatusDto } from './owner-request';
+import type { OrchestrationWaitReason } from './orchestration';
 
 /**
  * Read models of a product repository (#35): what the owner's inbox, the questions list, the sprint board and
@@ -238,11 +239,26 @@ export interface NeedsYouProjectDto extends NeedsYouProjectRef {
    */
   readonly actionsDrift?: NeedsYouActionsDriftDto;
   /**
+   * Present while the project's console run waits for the owner (#1035) and the team is not paused (the pause has its
+   * own row); only to a caller who may manage the project, since Continue is the owner's.
+   */
+  readonly orchestrationWait?: NeedsYouOrchestrationWaitDto;
+  /**
    * Whether this identity may make the project's owner-grade writes (#735; the same check `projectOwnerRefusal`
    * enforces at write time, read here for a hint only — the write routes refuse on their own regardless of this
    * field). Optional so a server that predates #735 is still read; absent reads as `true`, today's behaviour.
    */
   readonly canManage?: boolean;
+}
+
+/** A console run that waits for the owner (#1035, ADR 0010 amendment): why, and since its newest step ended. */
+export interface NeedsYouOrchestrationWaitDto {
+  readonly runId: string;
+  /** The run's step count; its newest step is this number. */
+  readonly steps: number;
+  readonly reason: OrchestrationWaitReason;
+  /** When the newest step ended (ISO 8601). */
+  readonly since: string;
 }
 
 /**

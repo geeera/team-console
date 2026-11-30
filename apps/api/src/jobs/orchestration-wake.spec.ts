@@ -1,23 +1,122 @@
-import { ORCHESTRATE_MAX_STEPS } from '@shared/contracts';
-import { stepNextOf, wakeDecisionOf, type WakeDecision, type WakeInput } from './orchestration-wake';
+import { ORCHESTRATE_MAX_STEPS, type JobState, type OrchestrationWaitReason } from '@shared/contracts';
+import {
+  releases,
+  stepNextOf,
+  stepOutcomeOf,
+  waitReasonOf,
+  wakeDecisionOf,
+  type StepOutcome,
+  type WakeCause,
+  type WakeDecision,
+  type WakeInput,
+} from './orchestration-wake';
 
-// #1039 (ADR 0010 decision 1): the wake is a pure decision over the run's rows; the routes apply it
-// (orchestration.spec.ts proves the finish path end to end).
+// #1039, #1035 (ADR 0010 decision 1 and its amendment): the wake is a pure decision over the run's rows; the routes
+// and the sweep apply it (orchestration.spec.ts and orchestration-recovery.spec.ts prove those paths end to end).
 
 const RUN = '01M6YSNJ00000000000000RR01';
-const finishedWith = (next: unknown): Readonly<Record<string, unknown>> => ({
-  summary: 'step',
-  metrics: { next },
-  acted: true,
-});
+const CAUSES: readonly WakeCause[] = ['finish', 'answer', 'resume', 'continue', 'cancel', 'sweep'];
 const BASE: WakeInput = {
   runId: RUN,
   steps: 1,
   liveStep: false,
   liveChildren: 0,
-  lastStepResult: finishedWith('children'),
   paused: false,
+  tail: ['children'],
+  cause: 'finish',
+  answeredSinceStep: false,
 };
+const finished = (next: unknown): { state: JobState; result: Record<string, unknown> } => ({
+  state: 'finished',
+  result: { summary: 'step', metrics: { exitCode: 0, next }, acted: false },
+});
+
+describe('stepOutcomeOf', () => {
+  it.each<[string, Parameters<typeof stepOutcomeOf>[0], StepOutcome]>([
+    ['no step yet', null, 'none'],
+    ['a queued step', { state: 'queued', result: null }, 'live'],
+    ['a claimed step', { state: 'claimed', result: null }, 'live'],
+    ['a running step', { state: 'running', result: null }, 'live'],
+    ['next: children', finished('children'), 'children'],
+    ['next: review', finished('review'), 'review'],
+    ['next: owner', finished('owner'), 'owner'],
+    ['next: done', finished('done'), 'done'],
+    ['a finish without next', { state: 'finished', result: { metrics: { exitCode: 0 } } }, 'next-missing'],
+    ['a finish with an unknown next', finished('merge-everything'), 'next-missing'],
+    ['a finish with a next that is no string', finished(7), 'next-missing'],
+    [
+      'a finish whose metrics are no object',
+      { state: 'finished', result: { metrics: 'done' } },
+      'next-missing',
+    ],
+    ['a finish with no result', { state: 'finished', result: null }, 'next-missing'],
+    ['a failed step', { state: 'failed', result: { reason: 'exit' } }, 'failed'],
+    ['a lost step', { state: 'lost', result: { reason: 'lost' } }, 'lost'],
+    [
+      'a step the owner cancelled',
+      { state: 'cancelled', result: { reason: 'owner-cancelled' } },
+      'cancelled',
+    ],
+    [
+      'a step cancelled with its parent',
+      { state: 'cancelled', result: { reason: 'parent-cancelled' } },
+      'failed',
+    ],
+    ['a cancelled step without a reason', { state: 'cancelled', result: null }, 'failed'],
+  ])('%s → %s', (_, step, outcome) => {
+    expect(stepOutcomeOf(step)).toBe(outcome);
+  });
+});
+
+describe('stepNextOf', () => {
+  it('reads metrics.next as one of the four values, anything else as null', () => {
+    expect(stepNextOf(finished('review').result)).toBe('review');
+    expect(stepNextOf(finished(null).result)).toBeNull();
+    expect(stepNextOf({ metrics: 'done' })).toBeNull();
+    expect(stepNextOf(null)).toBeNull();
+  });
+});
+
+describe('waitReasonOf (newest step first)', () => {
+  it.each<[readonly StepOutcome[], OrchestrationWaitReason | null]>([
+    [[], null],
+    [['none'], null],
+    [['children'], null],
+    [['review', 'owner'], null],
+    [['owner'], 'owner'],
+    [['owner', 'lost'], 'owner'],
+    [['next-missing'], 'next-missing'],
+    [['cancelled'], 'step-cancelled'],
+    [['failed'], null],
+    [['failed', 'failed'], null],
+    // A lost step is retried once: one loss is due, two in a row wait.
+    [['lost'], null],
+    [['lost', 'children'], null],
+    [['lost', 'failed'], null],
+    [['lost', 'lost'], 'step-lost'],
+    [['children', 'lost'], null],
+  ])('%o → %s', (tail, reason) => {
+    expect(waitReasonOf(tail)).toBe(reason);
+  });
+});
+
+describe('releases', () => {
+  const REASONS: readonly OrchestrationWaitReason[] = [
+    'owner',
+    'next-missing',
+    'step-lost',
+    'step-cancelled',
+  ];
+  const expected = (cause: WakeCause, reason: OrchestrationWaitReason): boolean =>
+    cause === 'resume' || cause === 'continue' || (cause === 'answer' && reason === 'owner');
+
+  it.each(CAUSES.flatMap((cause) => REASONS.map((reason) => [cause, reason] as const)))(
+    '%s releases %s only when the owner acted on that reason',
+    (cause, reason) => {
+      expect(releases(cause, reason)).toBe(expected(cause, reason));
+    },
+  );
+});
 
 describe('wakeDecisionOf', () => {
   it.each<[string, Partial<WakeInput>, WakeDecision]>([
@@ -26,45 +125,69 @@ describe('wakeDecisionOf', () => {
     ['live children', { liveChildren: 2 }, 'wait-children'],
     ['a live step while paused', { liveStep: true, paused: true }, 'wait-children'],
     ['live children at the cap', { liveChildren: 1, steps: ORCHESTRATE_MAX_STEPS }, 'wait-children'],
-    ['a pause with nothing live', { paused: true }, 'paused'],
-    ['a pause after next: done', { paused: true, lastStepResult: finishedWith('done') }, 'paused'],
-    ['next: children', {}, 'enqueue-step'],
-    ['next: review', { lastStepResult: finishedWith('review') }, 'enqueue-step'],
-    ['next: owner', { lastStepResult: finishedWith('owner') }, 'wait-owner'],
-    ['next: done', { lastStepResult: finishedWith('done') }, 'end-run'],
     [
-      'next: done at the cap',
-      { lastStepResult: finishedWith('done'), steps: ORCHESTRATE_MAX_STEPS },
-      'end-run',
+      'live children while the run waits for the owner',
+      { liveChildren: 1, tail: ['owner'] },
+      'wait-children',
     ],
-    ['an unknown next', { lastStepResult: finishedWith('merge-everything') }, 'enqueue-step'],
-    ['a next that is no string', { lastStepResult: finishedWith(7) }, 'enqueue-step'],
-    ['a step result without metrics', { lastStepResult: { reason: 'owner-cancelled' } }, 'enqueue-step'],
-    ['no step result yet', { lastStepResult: null }, 'enqueue-step'],
+    ['a pause with nothing live', { paused: true }, 'paused'],
+    ['a pause after next: done', { paused: true, tail: ['done'] }, 'paused'],
+    ['a pause woken by Continue', { paused: true, cause: 'continue', tail: ['owner'] }, 'paused'],
+    ['next: children', {}, 'enqueue-step'],
+    ['next: review', { tail: ['review'] }, 'enqueue-step'],
+    ['next: owner', { tail: ['owner'] }, 'wait-owner'],
+    ['next: done', { tail: ['done'] }, 'end-run'],
+    ['next: done at the cap', { tail: ['done'], steps: ORCHESTRATE_MAX_STEPS }, 'end-run'],
+    ['a finish without next (was a re-step before #1035)', { tail: ['next-missing'] }, 'wait-owner'],
+    ['a failed step goes on', { tail: ['failed'] }, 'enqueue-step'],
+    ['a first lost step is retried', { tail: ['lost', 'children'], cause: 'sweep' }, 'enqueue-step'],
+    ['a second lost step in a row waits', { tail: ['lost', 'lost'], cause: 'sweep' }, 'wait-owner'],
+    ['a step the owner cancelled waits', { tail: ['cancelled'], cause: 'cancel' }, 'wait-owner'],
+    ['no step result yet', { tail: [] }, 'enqueue-step'],
     ['one step under the cap', { steps: ORCHESTRATE_MAX_STEPS - 1 }, 'enqueue-step'],
     ['the cap (20 steps, owner decision 2026-11-26)', { steps: ORCHESTRATE_MAX_STEPS }, 'cap'],
     ['past the cap', { steps: ORCHESTRATE_MAX_STEPS + 3 }, 'cap'],
+    ['next: owner at the cap', { tail: ['owner'], steps: ORCHESTRATE_MAX_STEPS }, 'cap'],
+    ['Continue at the cap', { tail: ['owner'], steps: ORCHESTRATE_MAX_STEPS, cause: 'continue' }, 'cap'],
+    // An answer given while the step ran: its `next: owner` was asked of an answer already given.
+    ['next: owner answered during the step', { tail: ['owner'], answeredSinceStep: true }, 'enqueue-step'],
     [
-      'next: owner at the cap',
-      { lastStepResult: finishedWith('owner'), steps: ORCHESTRATE_MAX_STEPS },
-      'cap',
+      'next-missing answered during the step (an answer is about an item)',
+      { tail: ['next-missing'], answeredSinceStep: true },
+      'wait-owner',
     ],
   ])('%s → %s', (_, input, decision) => {
-    expect(wakeDecisionOf({ ...BASE, ...input })).toBe(decision);
+    expect(wakeDecisionOf({ ...BASE, ...input }).decision).toBe(decision);
+  });
+
+  const REASON_TAILS: readonly [OrchestrationWaitReason, readonly StepOutcome[]][] = [
+    ['owner', ['owner']],
+    ['next-missing', ['next-missing']],
+    ['step-lost', ['lost', 'lost']],
+    ['step-cancelled', ['cancelled']],
+  ];
+
+  it.each(CAUSES.flatMap((cause) => REASON_TAILS.map(([reason, tail]) => [cause, reason, tail] as const)))(
+    'a %s wake of a run waiting on %s',
+    (cause, reason, tail) => {
+      const verdict = wakeDecisionOf({ ...BASE, tail, cause });
+      if (releases(cause, reason)) {
+        expect(verdict).toEqual({ decision: 'enqueue-step', reason: null });
+      } else {
+        expect(verdict).toEqual({ decision: 'wait-owner', reason });
+      }
+    },
+  );
+
+  it('carries no reason with any decision but wait-owner', () => {
+    expect(wakeDecisionOf(BASE).reason).toBeNull();
+    expect(wakeDecisionOf({ ...BASE, paused: true, tail: ['owner'] }).reason).toBeNull();
+    expect(wakeDecisionOf({ ...BASE, steps: ORCHESTRATE_MAX_STEPS, tail: ['owner'] }).reason).toBeNull();
   });
 
   it('caps at 20', () => {
     expect(ORCHESTRATE_MAX_STEPS).toBe(20);
-    expect(wakeDecisionOf({ ...BASE, steps: 19 })).toBe('enqueue-step');
-    expect(wakeDecisionOf({ ...BASE, steps: 20 })).toBe('cap');
-  });
-});
-
-describe('stepNextOf', () => {
-  it('reads metrics.next as one of the four values, anything else as children', () => {
-    expect(stepNextOf(finishedWith('review'))).toBe('review');
-    expect(stepNextOf(finishedWith(null))).toBe('children');
-    expect(stepNextOf({ metrics: 'done' })).toBe('children');
-    expect(stepNextOf(null)).toBe('children');
+    expect(wakeDecisionOf({ ...BASE, steps: 19 }).decision).toBe('enqueue-step');
+    expect(wakeDecisionOf({ ...BASE, steps: 20 }).decision).toBe('cap');
   });
 });

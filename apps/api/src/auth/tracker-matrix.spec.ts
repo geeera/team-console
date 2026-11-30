@@ -207,6 +207,17 @@ const ROWS: readonly Row[] = [
     },
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  {
+    route: `POST ${P}/:slug/orchestration/continue`,
+    setup: async (project) => {
+      const started = await send('POST', `${P}/${project.slug}/orchestration/start`, {});
+      if (started.status !== 201) {
+        throw new Error(`starting a run answered ${String(started.status)}`);
+      }
+      return { method: 'POST', path: `${P}/${project.slug}/orchestration/continue`, body: {} };
+    },
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
   reads(`GET ${P}/:slug/orchestration`, async (project) => `${P}/${project.slug}/orchestration`),
   {
     route: `POST ${P}/:slug/jobs/:id/cancel`,
@@ -224,7 +235,8 @@ const ROWS: readonly Row[] = [
   {
     route: `POST ${P}/:slug/jobs/:id/children`,
     setup: async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug);
+      // #1035: a console run's step; any other orchestrator kind is refused past the matrix (child-parent-kind).
+      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
       return {
         method: 'POST',
         path: `${P}/${project.slug}/jobs/${jobId}/children`,
@@ -593,6 +605,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1039: a console run is started and stopped, and a job cancelled, by the owner alone.
   `POST ${P}/:slug/orchestration/start`,
   `POST ${P}/:slug/orchestration/stop`,
+  // #1035: Continue of a waiting run is the owner's too.
+  `POST ${P}/:slug/orchestration/continue`,
   `POST ${P}/:slug/jobs/:id/cancel`,
 ];
 const PLANNING_ROWS: readonly TrackerRoute[] = [
