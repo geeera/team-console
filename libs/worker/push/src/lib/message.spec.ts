@@ -373,10 +373,13 @@ describe('chatReplyNotification (#17)', () => {
       tag: '/p/storify/chat',
       icon: '/icons/production/icon-192.png',
       lang: 'ru',
-      data: { onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: '/p/storify/chat' } } },
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: '/p/storify/chat' } },
+      },
     });
     expect(
-      chatReplyNotification({ language: 'en', slug: 'storify', projectName: 'Storify', reply: 'Done.' }).notification,
+      chatReplyNotification({ language: 'en', slug: 'storify', projectName: 'Storify', reply: 'Done.' })
+        .notification,
     ).toMatchObject({ title: 'Storify · PM replied', body: 'Done.', lang: 'en' });
   });
 

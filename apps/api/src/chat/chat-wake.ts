@@ -124,8 +124,15 @@ export interface ChatEnqueueRequest {
 }
 
 /** Enqueues the project's `chat` job unless one is live; the role's own `max_minutes` binds when it is lower. */
-export async function enqueueChatJob(db: D1Database, request: ChatEnqueueRequest): Promise<ChatEnqueueOutcome> {
-  const limits = roleEnqueueLimitsOf(await currentResolvedViewOf(db, request.slug), 'pm', CHAT_JOB_MAX_MINUTES);
+export async function enqueueChatJob(
+  db: D1Database,
+  request: ChatEnqueueRequest,
+): Promise<ChatEnqueueOutcome> {
+  const limits = roleEnqueueLimitsOf(
+    await currentResolvedViewOf(db, request.slug),
+    'pm',
+    CHAT_JOB_MAX_MINUTES,
+  );
   if (!limits.enabled) {
     return { kind: 'role-disabled' };
   }

@@ -21,7 +21,11 @@ import {
   type NewAuditEvent,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
-import { policyActorOfContext, trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
+import {
+  policyActorOfContext,
+  trackerAccess,
+  trackerProjectOfContext,
+} from '../auth/tracker-access.middleware';
 import { pushChatReply } from '../chat/chat-reply-push';
 import { enqueueChatJob, readChatStatus, type ChatEnqueueOutcome } from '../chat/chat-wake';
 import type { ApiEnv } from '../env';
@@ -128,7 +132,10 @@ async function sendLimitRefusal(c: Context, slug: string, at: number): Promise<R
  * - `POST …/chat/replies` (the project's live `chat` job): a reply, then the push.
  * Every write has an audit row with ids only; message text never reaches a log, an audit row or a job payload.
  */
-export function createChatRoutes(github: ApiGitHub, pushOptions: NoticePushOptions): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createChatRoutes(
+  github: ApiGitHub,
+  pushOptions: NoticePushOptions,
+): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .get('/:slug/chat', trackerAccess(`GET ${P}/chat`), async (c) => {
       const query = pageQueryOf(c);
@@ -137,7 +144,10 @@ export function createChatRoutes(github: ApiGitHub, pushOptions: NoticePushOptio
       }
       const page = await new ChatMessagesRepo(c.env.DB).pageOf(trackerProjectOfContext(c).slug, query);
       c.header('Cache-Control', 'no-store');
-      return c.json({ messages: page.messages.map(dtoOf), nextCursor: page.nextCursor } satisfies ChatPageDto);
+      return c.json({
+        messages: page.messages.map(dtoOf),
+        nextCursor: page.nextCursor,
+      } satisfies ChatPageDto);
     })
     .get('/:slug/chat/status', trackerAccess(`GET ${P}/chat/status`), async (c) => {
       c.header('Cache-Control', 'no-store');
@@ -169,7 +179,11 @@ export function createChatRoutes(github: ApiGitHub, pushOptions: NoticePushOptio
 }
 
 /** Wakes the project's `chat` job; an Actions project's job is dispatched at once, as Run now's is (#670). */
-async function wakeChat(c: Context, github: ApiGitHub, cause: 'message' | 'wake'): Promise<ChatEnqueueOutcome> {
+async function wakeChat(
+  c: Context,
+  github: ApiGitHub,
+  cause: 'message' | 'wake',
+): Promise<ChatEnqueueOutcome> {
   const row = trackerProjectOfContext(c);
   const outcome = await enqueueChatJob(c.env.DB, {
     accountId: row.account_id,
@@ -177,7 +191,12 @@ async function wakeChat(c: Context, github: ApiGitHub, cause: 'message' | 'wake'
     requestedBy: 'owner',
     now: new Date(),
     auditOf: (jobId, at) =>
-      jobAuditOf(c, row.account_id, at, 'job.dispatched', jobId, { kind: 'chat', role: 'pm', slug: row.slug, cause }),
+      jobAuditOf(c, row.account_id, at, 'job.dispatched', jobId, {
+        kind: 'chat',
+        role: 'pm',
+        slug: row.slug,
+        cause,
+      }),
   });
   if (outcome.kind === 'queued') {
     const job = await new JobsRepo(c.env.DB).findInProject(row.slug, outcome.jobId);
@@ -215,7 +234,10 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
   }
   const id = newUlid(now.getTime());
   const at = now.toISOString();
-  const audit: NewAuditEvent = jobAuditOf(c, row.account_id, at, 'chat.sent', id, { message: id, slug: row.slug });
+  const audit: NewAuditEvent = jobAuditOf(c, row.account_id, at, 'chat.sent', id, {
+    message: id,
+    slug: row.slug,
+  });
   const outcome = await repo.insertOwner(
     { id, accountId: row.account_id, projectSlug: row.slug, authorUserId, ...input.value, at },
     audit,

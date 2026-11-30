@@ -151,7 +151,12 @@ export const TRACKER_MATRIX = {
   },
   // #17 (ADR 0011): the PM chat. The account reads the thread and the status; the project's `pm` job reads the thread
   // and what is unanswered; the owner writes and wakes; only the `pm` job replies (the route adds `kind = 'chat'`).
-  [`GET ${P}/chat`]: { ...READ, job: PM_ONLY, refusal: 'chat-role', detail: 'The chat is read by the account and the PM' },
+  [`GET ${P}/chat`]: {
+    ...READ,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'The chat is read by the account and the PM',
+  },
   [`GET ${P}/chat/status`]: ACCOUNT_READ('The PM chat status is read by the account'),
   [`GET ${P}/chat/unanswered`]: {
     owner: true,

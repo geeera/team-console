@@ -65,7 +65,12 @@ export async function pushChatReply(deps: ChatPushDeps, reply: ChatReplyPush): P
       }
       await sender.sendToAll(
         pushStoreOver(store, () => Promise.resolve(group)),
-        chatReplyNotification({ language, slug: reply.slug, projectName: reply.projectName, reply: reply.reply }),
+        chatReplyNotification({
+          language,
+          slug: reply.slug,
+          projectName: reply.projectName,
+          reply: reply.reply,
+        }),
         { concurrency: CHAT_PUSH_CONCURRENCY, deadlineMs: Math.max(0, deadlineAt - deps.now()) },
       );
     }

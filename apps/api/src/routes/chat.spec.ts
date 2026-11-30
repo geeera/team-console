@@ -46,7 +46,9 @@ async function status(slug: string): Promise<ChatStatusDto> {
   return dto as ChatStatusDto;
 }
 
-async function chatJobsOf(slug: string): Promise<{ id: string; state: string; priority: number; payload: string }[]> {
+async function chatJobsOf(
+  slug: string,
+): Promise<{ id: string; state: string; priority: number; payload: string }[]> {
   const { results } = await env.DB.prepare(
     `SELECT id, state, priority, payload FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id`,
   )
@@ -74,12 +76,23 @@ describe('POST …/chat', () => {
   it('stores the owner message and queues one chat job with no text in its payload', async () => {
     const slug = await seedGitHubProject();
     const dto = await sent(slug, 'Secret plan: ship on Friday');
-    expect(dto.message).toMatchObject({ authorKind: 'owner', jobId: null, body: 'Secret plan: ship on Friday' });
+    expect(dto.message).toMatchObject({
+      authorKind: 'owner',
+      jobId: null,
+      body: 'Secret plan: ship on Friday',
+    });
     expect(dto.status).toMatchObject({ wake: 'queued', pending: 1, latestMessageId: dto.message.id });
     const jobs = await chatJobsOf(slug);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.priority).toBe(2);
     expect(jobs[0]?.payload).not.toContain('Secret');
+    const { results } = await env.DB.prepare(
+      `SELECT kind, details FROM audit_events WHERE kind IN ('chat.sent', 'job.dispatched') AND details LIKE ?1`,
+    )
+      .bind(`%${slug}%`)
+      .all<{ kind: string; details: string }>();
+    expect(results.map((row) => row.kind).sort()).toEqual(['chat.sent', 'job.dispatched']);
+    expect(JSON.stringify(results)).not.toContain('Secret');
   });
 
   it('reuses the live chat job for a second message', async () => {
@@ -98,7 +111,9 @@ describe('POST …/chat', () => {
     const again = await sendMessage(slug, 'hello', key);
     expect(again.status).toBe(200);
     expect(again.headers.get('Idempotent-Replayed')).toBe('true');
-    expect(((await again.json()) as ChatSendDto).message.id).toBe(((await first.json()) as ChatSendDto).message.id);
+    expect(((await again.json()) as ChatSendDto).message.id).toBe(
+      ((await first.json()) as ChatSendDto).message.id,
+    );
     const other = await sendMessage(slug, 'something else', key);
     expect(other.status).toBe(422);
     expect(await slugOf(other)).toBe('chat-key-reused');
@@ -145,21 +160,25 @@ describe('GET …/chat', () => {
     expect(isChatPageDto(page)).toBe(true);
     expect(page.messages.map((m) => m.body)).toEqual(['c', 'b']);
     expect(page.nextCursor).toBe(ids[1]);
-    const older = (await (await send('GET', `${P}/${slug}/chat?before=${ids[1] ?? ''}`)).json()) as ChatPageDto;
+    const older = (await (
+      await send('GET', `${P}/${slug}/chat?before=${ids[1] ?? ''}`)
+    ).json()) as ChatPageDto;
     expect(older).toEqual({ messages: [expect.objectContaining({ body: 'a' })], nextCursor: null });
     const tail = (await (await send('GET', `${P}/${slug}/chat?after=${ids[0] ?? ''}`)).json()) as ChatPageDto;
     expect(tail.messages.map((m) => m.body)).toEqual(['b', 'c']);
   });
 
-  it.each(['?before=x', '?limit=0', '?limit=101', '?before=01M6YSNJ00000000000000000A&after=01M6YSNJ00000000000000000A'])(
-    'answers %s with 400 query-invalid',
-    async (query) => {
-      const slug = await seedGitHubProject();
-      const response = await send('GET', `${P}/${slug}/chat${query}`);
-      expect(response.status).toBe(400);
-      expect(await slugOf(response)).toBe('query-invalid');
-    },
-  );
+  it.each([
+    '?before=x',
+    '?limit=0',
+    '?limit=101',
+    '?before=01M6YSNJ00000000000000000A&after=01M6YSNJ00000000000000000A',
+  ])('answers %s with 400 query-invalid', async (query) => {
+    const slug = await seedGitHubProject();
+    const response = await send('GET', `${P}/${slug}/chat${query}`);
+    expect(response.status).toBe(400);
+    expect(await slugOf(response)).toBe('query-invalid');
+  });
 });
 
 describe('POST …/chat/replies', () => {
@@ -180,6 +199,16 @@ describe('POST …/chat/replies', () => {
     const dto: unknown = await reply.json();
     expect(isChatMessageDto(dto)).toBe(true);
     expect(dto).toMatchObject({ authorKind: 'pm', jobId });
+    const audit = await env.DB.prepare(
+      `SELECT details FROM audit_events WHERE kind = 'chat.replied' AND target = ?1`,
+    )
+      .bind((dto as { id: string }).id)
+      .first<{ details: string }>();
+    expect(JSON.parse(audit?.details ?? '{}')).toEqual({
+      message: (dto as { id: string }).id,
+      slug,
+      job: jobId,
+    });
     expect(await status(slug)).toMatchObject({ wake: 'running', pending: 0, job: { id: jobId } });
   });
 
@@ -253,7 +282,11 @@ describe('the wake status and POST …/chat/wake', () => {
     });
     expect(finish.status).toBe(200);
     expect(jobToken).not.toBe('');
-    expect(await status(slug)).toMatchObject({ wake: 'failed', pending: 1, job: { id: jobId, state: 'failed' } });
+    expect(await status(slug)).toMatchObject({
+      wake: 'failed',
+      pending: 1,
+      job: { id: jobId, state: 'failed' },
+    });
     const woken = await send('POST', `${P}/${slug}/chat/wake`, {});
     expect(woken.status).toBe(200);
     expect(await woken.json()).toMatchObject({ wake: 'queued' });

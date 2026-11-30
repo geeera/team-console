@@ -2,6 +2,9 @@ import asksCreated from '../../../fixtures/tracker/asks.created.json';
 import cancelCancelled from '../../../fixtures/tracker/cancel.cancelled.json';
 import cancelNotCancellable from '../../../fixtures/tracker/cancel.not-cancellable.json';
 import cancelOwnerOnly from '../../../fixtures/tracker/cancel.owner-only.json';
+import chatReplyCreated from '../../../fixtures/tracker/chat.reply-created.json';
+import chatReplyRole from '../../../fixtures/tracker/chat.reply-role.json';
+import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
@@ -53,8 +56,14 @@ import sprintsCreated from '../../../fixtures/tracker/sprints.created.json';
 import sprintsGet from '../../../fixtures/tracker/sprints.get.json';
 import sprintsList from '../../../fixtures/tracker/sprints.list.json';
 import { env } from 'cloudflare:test';
-import { TEAM_CONFIG_SCHEMA } from '@shared/contracts';
-import { cancelJobsInFlight, enqueueJob, seedClaimedJob } from '../../testing/runner-kit';
+import { OWNER_ACCOUNT_ID, TEAM_CONFIG_SCHEMA, type ClaimResponse } from '@shared/contracts';
+import {
+  cancelJobsInFlight,
+  enqueueJob,
+  enrolRunner,
+  seedClaimedJob,
+  sendAsRunner,
+} from '../../testing/runner-kit';
 import {
   pullRequestsGitHub,
   seedAsk,
@@ -147,6 +156,26 @@ const finishedJob = async (project: SeededProject): Promise<string> => {
     .bind(jobId, '2026-11-12T10:00:00.000Z')
     .run();
   return jobId;
+};
+
+/**
+ * #17: an owner message (which queues the project's `chat` job) and that job claimed by a runner serving the project
+ * alone: what the plugin's `pm-chat` skill starts from.
+ */
+const seedChatTurn: Setup = async (project) => {
+  const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
+    body: 'What is left in the sprint?',
+    clientKey: 'owner-0001',
+  });
+  if (sent.status !== 201) {
+    throw new Error(`sending a chat message answered ${String(sent.status)}`);
+  }
+  const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+  const claimed = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
+  if (claimed.status !== 200) {
+    throw new Error(`claiming the chat job answered ${String(claimed.status)}`);
+  }
+  return { jobId: ((await claimed.json()) as ClaimResponse).job.id };
 };
 
 const seedFeature = (project: SeededProject, title: string, status?: 'approved') =>
@@ -336,6 +365,9 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'orchestration.stopped': [orchestrationStopped, startRun],
   'orchestration.idle': [orchestrationIdle, async () => undefined],
   'orchestration.get': [orchestrationGet, startRun],
+  'chat.unanswered': [chatUnanswered, seedChatTurn],
+  'chat.reply-created': [chatReplyCreated, seedChatTurn],
+  'chat.reply-role': [chatReplyRole, seedChatTurn],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],
   'children.not-own-job': [
@@ -453,6 +485,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
   it('has a setup for every fixture and a fixture per route the plugin needs', () => {
     const routes = new Set(Object.values(SETUPS).map(([fixture]) => fixture.route));
     expect([...routes].sort()).toEqual([
+      'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',
       'GET /api/v1/projects/:slug/inbox',
       'GET /api/v1/projects/:slug/items',
@@ -470,6 +503,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/sprints/:number',
       'PATCH /api/v1/projects/:slug/items/:key',
       'PATCH /api/v1/projects/:slug/sprints/:number',
+      'POST /api/v1/projects/:slug/chat/replies',
       'POST /api/v1/projects/:slug/items',
       'POST /api/v1/projects/:slug/items/:key/asks',
       'POST /api/v1/projects/:slug/items/:key/comments',
