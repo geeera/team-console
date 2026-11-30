@@ -321,6 +321,37 @@ describe('the budget stop (#684)', () => {
   });
 });
 
+describe('the console run waiting for the owner (#1035)', () => {
+  const wait = {
+    runId: '01M6YSNJ00000000000000R001',
+    steps: 3,
+    reason: 'step-lost',
+    since: '2026-11-30T10:00:00.000Z',
+  };
+
+  it('lists one row per project whose run waits, and none without', () => {
+    const body = needsYou();
+    const view = needsYouViewOf({
+      ...body,
+      projects: [{ ...body.projects[0]!, orchestrationWait: wait }, body.projects[1]!, body.projects[2]!],
+    });
+    expect(view.orchestrationWaits).toEqual([
+      { project: { slug: 'team-console', name: 'Team Console' }, ...wait },
+    ]);
+    expect(needsYouViewOf(body).orchestrationWaits).toEqual([]);
+  });
+
+  it.each([
+    ['an unknown reason', { ...wait, reason: 'bored' }],
+    ['a run id that is no ULID', { ...wait, runId: 'run-1' }],
+    ['no step', { ...wait, steps: 0 }],
+    ['no since', { runId: wait.runId, steps: 3, reason: 'owner' }],
+  ])('refuses %s', (_name, orchestrationWait) => {
+    const body = needsYou();
+    expect(isNeedsYouDto({ ...body, projects: [{ ...body.projects[0], orchestrationWait }] })).toBe(false);
+  });
+});
+
 describe('the concurrency stop (#746)', () => {
   it('lists one row per project the account’s entitlement holds back, and none without', () => {
     const body = needsYou();

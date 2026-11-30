@@ -11,6 +11,7 @@ export type {
   QuestionActionsDrift,
   QuestionBudgetStop,
   QuestionConcurrencyStop,
+  QuestionOrchestrationWait,
   QuestionItem,
   QuestionProjectProblem,
   QuestionProjectSetup,

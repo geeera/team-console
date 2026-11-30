@@ -1,5 +1,6 @@
 import { idleOrchestrationFixture, runningOrchestrationFixture } from '@console/entities/orchestration';
 import { controlsViewOf, type ControlsInput } from './orchestration-controls.model';
+import type { OrchestrationDto } from '@shared/contracts';
 
 const base: ControlsInput = {
   status: 'ready',
@@ -16,23 +17,34 @@ describe('controlsViewOf', () => {
       isOff: false,
       reasonKey: null,
       stateKey: 'orchestration.state.idle',
-      stateParams: { steps: '0', max: '20' },
+      stateParams: { steps: '0', step: '0', max: '20' },
     });
   });
 
-  it.each([
+  it.each<readonly [string, OrchestrationDto, string]>([
     ['running', runningOrchestrationFixture({ steps: 3 }), 'orchestration.state.running'],
-    [
-      'waiting for the owner',
-      runningOrchestrationFixture({ state: 'waiting-owner', liveStepId: null, steps: 3 }),
-      'orchestration.state.waitingOwner',
-    ],
+    // #1035: a wait says why, in the words of its Needs-you row.
+    ...(
+      [
+        ['owner', 'orchestration.wait.owner'],
+        ['next-missing', 'orchestration.wait.nextMissing'],
+        ['step-lost', 'orchestration.wait.stepLost'],
+        ['step-cancelled', 'orchestration.wait.stepCancelled'],
+      ] as const
+    ).map(
+      ([waitReason, key]) =>
+        [
+          `waiting for the owner (${waitReason})`,
+          runningOrchestrationFixture({ state: 'waiting-owner', liveStepId: null, steps: 3, waitReason }),
+          key,
+        ] as const,
+    ),
   ])('offers Stop while the run is %s, with its step count', (_name, run, stateKey) => {
     const view = controlsViewOf({ ...base, run });
     expect(view.action).toBe('stop');
     expect(view.isOff).toBe(false);
     expect(view.stateKey).toBe(stateKey);
-    expect(view.stateParams).toEqual({ steps: '3', max: '20' });
+    expect(view.stateParams).toEqual({ steps: '3', step: '3', max: '20' });
   });
 
   it('holds Stop while the run is already stopping', () => {
