@@ -20,7 +20,7 @@ import {
   sendAsRunner,
   type TestRunner,
 } from '../testing/runner-kit';
-import { jobActor, newKey, seedGitHubProject, send } from '../testing/tracker-kit';
+import { jobActor, newKey, seedGitHubProject, send, slugOf } from '../testing/tracker-kit';
 
 // #17 (ADR 0011): the PM chat on local D1 through the whole app — the owner's send and its wake, the replay, the
 // status, the `chat` job's reply and every refusal of it. Who reaches each row at all is tracker-matrix.spec.ts.
@@ -101,7 +101,7 @@ describe('POST …/chat', () => {
     expect(((await again.json()) as ChatSendDto).message.id).toBe(((await first.json()) as ChatSendDto).message.id);
     const other = await sendMessage(slug, 'something else', key);
     expect(other.status).toBe(422);
-    expect(await other.json()).toMatchObject({ type: 'chat-key-reused' });
+    expect(await slugOf(other)).toBe('chat-key-reused');
   });
 
   it.each([
@@ -112,7 +112,8 @@ describe('POST …/chat', () => {
     const slug = await seedGitHubProject();
     const response = await send('POST', `${P}/${slug}/chat`, body);
     expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({ type: 'chat-invalid', field });
+    expect(await slugOf(response)).toBe('chat-invalid');
+    expect(await response.json()).toMatchObject({ field });
     expect(await chatJobsOf(slug)).toEqual([]);
   });
 
@@ -156,7 +157,7 @@ describe('GET …/chat', () => {
       const slug = await seedGitHubProject();
       const response = await send('GET', `${P}/${slug}/chat${query}`);
       expect(response.status).toBe(400);
-      expect(await response.json()).toMatchObject({ type: 'query-invalid' });
+      expect(await slugOf(response)).toBe('query-invalid');
     },
   );
 });
@@ -198,7 +199,7 @@ describe('POST …/chat/replies', () => {
       clientKey: `${jobId}:99`,
     });
     expect(extra.status).toBe(409);
-    expect(await extra.json()).toMatchObject({ type: 'chat-reply-cap' });
+    expect(await slugOf(extra)).toBe('chat-reply-cap');
   });
 
   it('refuses a secret in a reply with 422 body-secret, never echoing it', async () => {
@@ -220,7 +221,7 @@ describe('POST …/chat/replies', () => {
     const slug = await seedGitHubProject();
     const owner = await send('POST', `${P}/${slug}/chat/replies`, { body: 'x', clientKey: 'k-12345678' });
     expect(owner.status).toBe(403);
-    expect(await owner.json()).toMatchObject({ type: 'chat-reply-role' });
+    expect(await slugOf(owner)).toBe('chat-reply-role');
     // The local stand-in names a job id that is no `chat` job of the project.
     const standIn = await send(
       'POST',
@@ -229,7 +230,7 @@ describe('POST …/chat/replies', () => {
       { job: jobActor('pm', '01M6YSNJ0000000000000NOJOB') },
     );
     expect(standIn.status).toBe(409);
-    expect(await standIn.json()).toMatchObject({ type: 'chat-job-kind' });
+    expect(await slugOf(standIn)).toBe('chat-job-kind');
   });
 });
 
@@ -239,7 +240,7 @@ describe('the wake status and POST …/chat/wake', () => {
     expect(await status(slug)).toMatchObject({ wake: 'idle', pending: 0, job: null, latestMessageId: null });
     const response = await send('POST', `${P}/${slug}/chat/wake`, {});
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ type: 'chat-nothing-pending' });
+    expect(await slugOf(response)).toBe('chat-nothing-pending');
   });
 
   it('reads failed after the chat job fails, and a wake queues a new one', async () => {
