@@ -297,6 +297,7 @@ describe('GET …/orchestration', () => {
       state: 'idle',
       liveStepId: null,
       children: { queued: 0, running: 0, finished: 0, failed: 0 },
+      waitReason: null,
     });
     const { stepId, children, asStep } = await runningStep(slug);
     expect((await children({ role: 'dev-light', items: [7, 8] })).status).toBe(201);
