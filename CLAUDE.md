@@ -97,6 +97,8 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   project), `POST …/chat/wake` (owner; Retry and a `stale` status), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
   `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
+  The runner's `finish` calls `wakeChatAfterFinish` after the orchestration wake: only a `chat` job that *finished*,
+  and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
