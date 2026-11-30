@@ -28,6 +28,8 @@ interface PushCopy {
    */
   readonly noticeDigestTitle: (count: number) => string;
   readonly noticeDigestBody: string;
+  /** A PM chat reply (#17, owner-approved copy 2026-11-30). */
+  readonly chatReplyTitle: (project: string) => string;
 }
 
 /**
@@ -65,6 +67,7 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     noticeDigestTitle: (count) =>
       `${String(count)} ${ruPlural(count, 'уведомление', 'уведомления', 'уведомлений')} о раннерах`,
     noticeDigestBody: 'Подробности в консоли.',
+    chatReplyTitle: (project) => `PM ответил · ${project}`,
   },
   en: {
     questionTitle: (project) => `${project} · your answer is needed`,
@@ -79,5 +82,6 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
         : `Project “${project}” and ${String(more)} more: details in the console.`,
     noticeDigestTitle: (count) => `${String(count)} runner ${count === 1 ? 'notice' : 'notices'}`,
     noticeDigestBody: 'Details in the console.',
+    chatReplyTitle: (project) => `PM replied · ${project}`,
   },
 };

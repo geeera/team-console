@@ -1,0 +1,75 @@
+import type { JobState } from '@shared/contracts';
+import { chatDedupeKeyOf, chatStatusOf, type ChatStatusInput } from './chat-wake';
+
+const SENT = '2026-11-30T10:00:00.000Z';
+const BEFORE = '2026-11-30T09:00:00.000Z';
+const AFTER = '2026-11-30T10:00:05.000Z';
+const JOB = '01M6YSNJ0000000000000JOB01';
+
+const input = (over: Partial<ChatStatusInput> = {}): ChatStatusInput => ({
+  pending: 1,
+  oldestPendingAt: SENT,
+  lastJob: null,
+  isRoleEnabled: true,
+  runnerAvailability: 'ready',
+  pausedBy: null,
+  latestMessageId: '01M6YSNJ0000000000000CHAT1',
+  ...over,
+});
+
+const job = (state: JobState, createdAt = AFTER) => ({ id: JOB, state, createdAt });
+
+describe('chatStatusOf (ADR 0011 decision 4)', () => {
+  it.each<[string, Partial<ChatStatusInput>, string]>([
+    ['nothing waits and no job ever ran', { pending: 0, oldestPendingAt: null }, 'idle'],
+    [
+      'nothing waits after a finished job',
+      { pending: 0, oldestPendingAt: null, lastJob: job('finished') },
+      'idle',
+    ],
+    ['a queued job', { lastJob: job('queued') }, 'queued'],
+    ['a claimed job', { lastJob: job('claimed') }, 'running'],
+    ['a running job', { lastJob: job('running') }, 'running'],
+    [
+      'a live job even with the PM switched off since',
+      { lastJob: job('running'), isRoleEnabled: false },
+      'running',
+    ],
+    ['messages wait and the PM is switched off', { isRoleEnabled: false }, 'role-disabled'],
+    ['the job meant for these messages failed', { lastJob: job('failed') }, 'failed'],
+    ['the job meant for these messages was lost', { lastJob: job('lost') }, 'failed'],
+    ['the job meant for these messages was cancelled', { lastJob: job('cancelled') }, 'failed'],
+    ['an older job failed before these messages', { lastJob: job('failed', BEFORE) }, 'stale'],
+    ['the job finished without answering', { lastJob: job('finished') }, 'stale'],
+    ['messages wait and no job ever ran', {}, 'stale'],
+  ])('reads %s as %s', (_name, over, wake) => {
+    expect(chatStatusOf(input(over)).wake).toBe(wake);
+  });
+
+  it('carries the job, the pending count and the newest message as read', () => {
+    expect(chatStatusOf(input({ pending: 3, lastJob: job('queued') }))).toEqual({
+      wake: 'queued',
+      pending: 3,
+      job: { id: JOB, state: 'queued' },
+      runnerAvailability: 'ready',
+      pausedBy: null,
+      latestMessageId: '01M6YSNJ0000000000000CHAT1',
+    });
+  });
+
+  it.each([
+    ['owner', 'owner'],
+    ['system:budget', 'system:budget'],
+    ['system:failure-streak', 'system:failure-streak'],
+    ['system:something-new', 'other'],
+    [null, null],
+  ])('names the pauser %s as %s', (pausedBy, expected) => {
+    expect(chatStatusOf(input({ pausedBy, runnerAvailability: 'team-paused' })).pausedBy).toBe(expected);
+  });
+});
+
+describe('chatDedupeKeyOf', () => {
+  it('gives one key per project, apart from the orchestrator’s', () => {
+    expect(chatDedupeKeyOf('tc')).toBe('tc:chat');
+  });
+});

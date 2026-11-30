@@ -245,6 +245,7 @@ export { ProjectSpendRepo, utcMonthOf } from './lib/team-config/project-spend.re
 export type { ProjectSpendRecord } from './lib/team-config/project-spend.repo';
 export { ChatMessagesRepo } from './lib/chat/chat-messages.repo';
 export type {
+  ChatJobRef,
   ChatMessageRecord,
   ChatPage,
   ChatPageQuery,
