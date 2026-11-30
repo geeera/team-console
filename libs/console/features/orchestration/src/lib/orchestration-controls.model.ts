@@ -1,6 +1,6 @@
 import type { OrchestrationStatus } from '@console/entities/orchestration';
 import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto, type RunnerAvailability } from '@shared/contracts';
-import { WAIT_KEYS } from './orchestration-wait';
+import { WAIT_KEYS } from './wait-keys';
 
 /**
  * What the one button does now: Start with no run, Stop while a run is on (running or waiting for the owner), and

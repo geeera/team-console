@@ -18,8 +18,9 @@ const MALFORMED = { ok: false, failure: { kind: 'error', slug: null } } as const
 
 /**
  * The console-driven run of a project (#1042 over the routes of #1039, ADR 0010): where it stands, Start, Stop and
- * Continue (#1035). The commands send no members (the Worker refuses any), and both answer the run as it is after the command. Never
- * throws: every call is an `OrchestrationResult`, every answer is checked by `isOrchestrationDto` first.
+ * Continue (#1035). Each command answers the run as it is after it; Stop sends `{mode: 'graceful'}` for the graceful
+ * stop and no members otherwise. Never throws: every call is an `OrchestrationResult`, every answer is checked by
+ * `isOrchestrationDto` first.
  */
 @Injectable({ providedIn: 'root' })
 export class OrchestrationApi {

@@ -6,6 +6,7 @@ import {
 } from '@console/entities/orchestration';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout } from '@console/shared/ui';
+import { WAIT_KEYS } from './wait-keys';
 import type { NeedsYouProjectRef, OrchestrationWaitReason } from '@shared/contracts';
 
 /** The run's wait as the row needs it: whose run, why it waits and its newest step. */
@@ -14,14 +15,6 @@ export interface OrchestrationWaitInput {
   readonly reason: OrchestrationWaitReason;
   readonly steps: number;
 }
-
-/** One copy per reason (owner decision 2026-11-30 on #1035), shared with the board's controls. */
-export const WAIT_KEYS: Readonly<Record<OrchestrationWaitReason, string>> = {
-  owner: 'orchestration.wait.owner',
-  'next-missing': 'orchestration.wait.nextMissing',
-  'step-lost': 'orchestration.wait.stepLost',
-  'step-cancelled': 'orchestration.wait.stepCancelled',
-};
 
 /** Refusals that only say the row is out of date (the run ended, or a pause now holds it): the list reads again. */
 const STALE: ReadonlySet<OrchestrationFailure['kind']> = new Set(['idle', 'paused']);
