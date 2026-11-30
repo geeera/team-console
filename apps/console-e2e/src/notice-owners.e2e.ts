@@ -269,7 +269,6 @@ test('past five pushes in an hour the notices wait, and the Cron sends one diges
 test('an owner with no notices sees the empty list and no badge; a failed load says so and recovers on Try again', async ({
   page,
   context,
-  stack,
 }) => {
   await signIn(context, ann);
   await page.goto('/notices');
