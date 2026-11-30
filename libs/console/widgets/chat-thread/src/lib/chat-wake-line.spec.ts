@@ -4,7 +4,7 @@ import { chatStatusFixture, type ChatFailure } from '@console/entities/chat';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { provideRouter } from '@angular/router';
 import type { ChatStatusDto } from '@shared/contracts';
-import { ChatWakeLine, chatWakeViewOf, type ChatWakeView } from './chat-wake-line';
+import { ChatWakeLine, chatWakeViewOf, type ChatPauseLine, type ChatWakeView } from './chat-wake-line';
 
 @Component({
   imports: [ChatWakeLine],
@@ -12,6 +12,7 @@ import { ChatWakeLine, chatWakeViewOf, type ChatWakeView } from './chat-wake-lin
     [status]="status()"
     [wakeFailure]="failure()"
     [isWaking]="isWaking()"
+    [pause]="pause()"
     name="Storify"
     (retry)="retried = retried + 1"
   />`,
@@ -20,6 +21,7 @@ class Host {
   readonly status = signal<ChatStatusDto | null>(null);
   readonly failure = signal<ChatFailure | null>(null);
   readonly isWaking = signal(false);
+  readonly pause = signal<ChatPauseLine | null>(null);
   retried = 0;
 }
 
@@ -63,6 +65,7 @@ describe('chatWakeViewOf', () => {
     ],
     ['failed', { wake: 'failed', pending: 1 }, 'no-answer'],
     ['stale after the wake', { wake: 'stale', pending: 1 }, 'no-answer'],
+    ['stalled in the queue with a runner ready', { wake: 'stalled', pending: 1 }, 'no-answer'],
     ['the PM switched off', { wake: 'role-disabled', pending: 1 }, 'role-disabled'],
   ])('maps %s', (_, status, view) => {
     expect(chatWakeViewOf(chatStatusFixture(status), null, false)).toBe(view);
@@ -95,11 +98,25 @@ describe('ChatWakeLine', () => {
 
   const line = (root: HTMLElement) => root.querySelector('tc-chat-wake') as HTMLElement;
 
+  it("says until when the owner's runners are paused, with the board's copy", () => {
+    const { root } = render((host) => {
+      host.status.set(chatStatusFixture({ wake: 'queued', pending: 1, runnerAvailability: 'paused' }));
+      host.pause.set({ reason: 'usage-limit', time: '14:30' });
+    });
+    expect(line(root).textContent).toContain('Раннер на паузе до 14:30 — лимит использования.');
+    expect(line(root).textContent).toContain('До этого времени задача подождёт в очереди.');
+  });
+
   it.each<[Partial<ChatStatusDto>, string, string]>([
     [{ wake: 'running', pending: 1 }, 'typing', 'PM печатает'],
     [{ wake: 'queued', pending: 1 }, 'queued', 'В очереди'],
     [{ wake: 'queued', pending: 1, runnerAvailability: 'offline' }, 'runner-offline', 'Раннер не в сети.'],
-    [{ wake: 'queued', pending: 1, runnerAvailability: 'paused' }, 'runner-paused', 'Раннер на паузе.'],
+    [
+      { wake: 'queued', pending: 1, runnerAvailability: 'paused' },
+      'runner-paused',
+      'Раннер на паузе. Задачи начнутся, когда пауза закончится.',
+    ],
+    [{ wake: 'stalled', pending: 1 }, 'no-answer', 'PM не ответил. Сообщение сохранено — повторите.'],
     [
       { wake: 'queued', pending: 1, runnerAvailability: 'none' },
       'runner-none',

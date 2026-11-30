@@ -14,6 +14,7 @@ import { newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worke
 import {
   ChatMessagesRepo,
   JobsRepo,
+  OrchestrationRepo,
   RateLimitsRepo,
   rateWindowOf,
   retryAfterOf,
@@ -278,6 +279,20 @@ async function wake(c: Context, github: ApiGitHub): Promise<Response> {
   // A live job answers already; the status says so and nothing is written.
   if (status.wake === 'queued' || status.wake === 'running') {
     return c.json(status);
+  }
+  // A stalled job is replaced: it is cancelled (token cleared, audited) and a fresh one queued in its place.
+  if (status.wake === 'stalled' && status.job !== null) {
+    const at = new Date().toISOString();
+    await new OrchestrationRepo(c.env.DB).cancel(
+      row.slug,
+      status.job.id,
+      at,
+      jobAuditOf(c, row.account_id, at, 'job.cancelled', status.job.id, {
+        kind: 'chat',
+        slug: row.slug,
+        cause: 'stalled',
+      }),
+    );
   }
   const outcome = await wakeChat(c, github, 'wake');
   if (outcome.kind === 'role-disabled') {

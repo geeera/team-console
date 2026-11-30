@@ -20,7 +20,7 @@ import {
 import { SendMessage } from '@console/features/send-message';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Spinner, StateBlock } from '@console/shared/ui';
-import { ChatWakeLine } from './chat-wake-line';
+import { ChatWakeLine, type ChatPauseLine } from './chat-wake-line';
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
 function scrollParentOf(element: HTMLElement): Element {
@@ -68,6 +68,8 @@ export class ChatThread {
   readonly name = input.required<string>();
   /** `false` for a member of the project's account: the thread is read-only for them. */
   readonly canWrite = input(true);
+  /** The runners' pause line for the owner (the board's #571 copy); `null` for a member or while unknown. */
+  readonly pause = input<ChatPauseLine | null>(null);
 
   protected readonly isEmpty = computed(
     () => this.store.messages().length === 0 && this.store.pending().length === 0,

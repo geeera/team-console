@@ -10,8 +10,11 @@
   {{ 'jobs.availability.offlineLead' | transloco }} {{ 'jobs.availability.offlineOwner' | transloco }}
 </p>
 } @case ('runner-paused') {
-<p class="wake__line">
-  {{ 'jobs.availability.pausedLead' | transloco }} {{ 'jobs.availability.pausedOwner' | transloco }}
+<p class="wake__line" data-testid="chat-runner-paused">
+  @if (pause(); as pause) {
+  <b>{{ 'jobs.availability.pausedUntil.' + pause.reason | transloco: { time: pause.time } }}</b>
+  {{ 'jobs.availability.pausedOwner' | transloco }} } @else { {{ 'jobs.availability.pausedLead' | transloco }}
+  {{ 'jobs.availability.pausedMember' | transloco }} }
 </p>
 } @case ('runner-none') {
 <p class="wake__line">

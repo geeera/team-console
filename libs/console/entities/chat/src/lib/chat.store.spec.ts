@@ -239,6 +239,19 @@ describe('ChatStore', () => {
     stop();
   });
 
+  it('keeps two failed sends in the order they were written', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    api.sends.push(failed('timeout'), failed('timeout'));
+    await store.send('first', 'key-first-01');
+    await vi.advanceTimersByTimeAsync(1000);
+    await store.send('second', 'key-second-02');
+    expect(store.pending().map((send) => send.body)).toEqual(['first', 'second']);
+    expect(store.pending().every((send) => send.startedAt !== '')).toBe(true);
+    stop();
+  });
+
   it('keeps a failed send as not sent and resends it under the same client key on retry', async () => {
     const store = setup();
     const stop = store.watch('team-console');

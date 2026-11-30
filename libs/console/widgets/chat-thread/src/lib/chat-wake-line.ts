@@ -5,6 +5,12 @@ import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Spinner } from '@console/shared/ui';
 import type { ChatStatusDto } from '@shared/contracts';
 
+/** The runners' pause as the owner's line words it (#571): the reason and a local time; `null` when not known. */
+export interface ChatPauseLine {
+  readonly reason: string;
+  readonly time: string;
+}
+
 /** Where the owner connects a runner when none serves the project (`jobs.none.open`). */
 export const CHAT_RUNNERS_URL = '/settings/runners';
 
@@ -59,6 +65,7 @@ export function chatWakeViewOf(
     case 'failed':
       return isWaking ? 'none' : 'no-answer';
     case 'stale':
+    case 'stalled':
       return isWaking ? 'none' : 'no-answer';
     case 'queued':
       break;
@@ -114,6 +121,8 @@ export class ChatWakeLine {
   readonly isWaking = input(false);
   /** The project's display name, for the paused and budget lines. */
   readonly name = input.required<string>();
+  /** When the paused runners claim again; only the account's owner reads runners, so a member gets the plain line. */
+  readonly pause = input<ChatPauseLine | null>(null);
   readonly retry = output<void>();
 
   protected readonly runnersUrl = CHAT_RUNNERS_URL;

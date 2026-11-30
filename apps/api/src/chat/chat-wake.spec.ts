@@ -14,6 +14,7 @@ const input = (over: Partial<ChatStatusInput> = {}): ChatStatusInput => ({
   runnerAvailability: 'ready',
   pausedBy: null,
   latestMessageId: '01M6YSNJ0000000000000CHAT1',
+  now: '2026-11-30T10:01:05.000Z',
   ...over,
 });
 
@@ -28,6 +29,21 @@ describe('chatStatusOf (ADR 0011 decision 4)', () => {
       'idle',
     ],
     ['a queued job', { lastJob: job('queued') }, 'queued'],
+    [
+      'a job queued past the stall time with a runner ready',
+      { lastJob: job('queued'), now: '2026-11-30T10:10:06.000Z' },
+      'stalled',
+    ],
+    [
+      'a job queued exactly at the stall time',
+      { lastJob: job('queued'), now: '2026-11-30T10:10:05.000Z' },
+      'queued',
+    ],
+    [
+      'a job queued long while the runner is offline',
+      { lastJob: job('queued'), now: '2026-11-30T12:00:00.000Z', runnerAvailability: 'offline' },
+      'queued',
+    ],
     ['a claimed job', { lastJob: job('claimed') }, 'running'],
     ['a running job', { lastJob: job('running') }, 'running'],
     [

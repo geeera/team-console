@@ -369,3 +369,34 @@ describe('the finish re-wake (slice 4)', () => {
     expect((await status(slug)).wake).toBe('stale');
   });
 });
+
+describe('a stalled chat job', () => {
+  it('reads stalled after the stall time with a runner ready, and a wake replaces the job', async () => {
+    const slug = await seedGitHubProject();
+    // A chat job queued 11 minutes ago (created_at is fixed at insert), then the owner's message it should answer.
+    const stuckId = '01M6YSNJ0000000000000STK01';
+    await env.DB.prepare(
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, dedupe_key, priority, created_at)
+       VALUES (?1, ?2, ?3, 'chat', 'pm', 'owner', ?4, 2, ?5)`,
+    )
+      .bind(stuckId, OWNER_ACCOUNT_ID, slug, `${slug}:chat`, new Date(Date.now() - 11 * 60_000).toISOString())
+      .run();
+    await sent(slug);
+    // A runner of the project that has been seen just now: ready, yet it never claimed the job.
+    const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [slug] });
+    expect((await sendAsRunner(runner, 'GET', '/api/v1/runner/self')).status).toBe(200);
+    expect(await status(slug)).toMatchObject({
+      wake: 'stalled',
+      runnerAvailability: 'ready',
+      job: { id: stuckId },
+    });
+    const woken = await send('POST', `${P}/${slug}/chat/wake`, {});
+    expect(woken.status).toBe(200);
+    expect(await woken.json()).toMatchObject({ wake: 'queued' });
+    const jobs = await chatJobsOf(slug);
+    expect(jobs.map((row) => [row.id === stuckId, row.state])).toEqual([
+      [true, 'cancelled'],
+      [false, 'queued'],
+    ]);
+  });
+});

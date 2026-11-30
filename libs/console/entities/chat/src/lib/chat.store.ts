@@ -167,14 +167,9 @@ export class ChatStore {
       return { ok: false, failure: { kind: 'error', slug: null, field: null, retryAfterSeconds: null } };
     }
     const ticket = this.ticket;
-    const earlier = this.pendingByKey().get(clientKey);
-    this.setPending({
-      clientKey,
-      body,
-      state: 'sending',
-      failure: null,
-      startedAt: earlier?.startedAt ?? new Date().toISOString(),
-    });
+    // A retried send keeps its first place among the pending ones, so a failure never reorders them.
+    const startedAt = this.pendingByKey().get(clientKey)?.startedAt ?? new Date().toISOString();
+    this.setPending({ clientKey, body, state: 'sending', failure: null, startedAt });
     const result = await this.api.send(slug, body, clientKey);
     if (ticket !== this.ticket) {
       return result;
@@ -188,7 +183,7 @@ export class ChatStore {
         body,
         state: 'failed',
         failure: result.failure,
-        startedAt: earlier?.startedAt ?? '',
+        startedAt,
       });
       return result;
     }
