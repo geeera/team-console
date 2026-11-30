@@ -11,7 +11,7 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "team-console",
   "main": "src/main.ts",
-  // Bound by workerd 1.20260815 that wrangler 4.124 / vitest-pool-workers 0.22 ship; bump together with them.
+  // At most the workerd that wrangler and @cloudflare/vitest-plugin ship (1.20260908); bump together with them.
   "compatibility_date": "2026-08-15",
   "assets": {
     "directory": "../../dist/apps/console/browser",

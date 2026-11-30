@@ -154,7 +154,7 @@ severity, an `npm audit` exit that yields no parsed advisories, a malformed allo
 owner grants one, is removed in the PR that makes its advisory go away (bump the dependency, confirm with `npm
 audit --json` locally) — never left to expire — with a comment on its issue saying so.
 Transitive fixes the lockfile cannot reach inside a parent's range are exact `overrides` in `package.json` (#395:
-`miniflare.undici`, `nx.follow-redirects`, `@cloudflare/vitest-pool-workers.zod`); the deprecated
+`miniflare.undici`, `nx.follow-redirects`, `@cloudflare/vitest-plugin.zod`); the deprecated
 `@angular-devkit/build-angular` and `@angular/platform-browser-dynamic` (Storybook peers) are pinned there to the
 Angular release too, since npm otherwise resolves them to the last non-deprecated major and fails on the peers.
 
@@ -844,10 +844,13 @@ fake GitHub skip themselves there, `smoke.e2e.ts` is the read-only part. The Acc
 target request itself with no redirect followed, and the `request` fixture adds it per call (`page.request` carries
 none, so a spec for such a target uses `request`); with the token set the run keeps no trace and no HTML report, and
 `tools/workspace-checks` fails on any workflow job with the token or a `BASE_URL` that uploads an artifact.
-Worker tests run in workerd through `@cloudflare/vitest-pool-workers` (`SELF.fetch`, an isolated in-memory D1
-migrated in `src/test-setup.ts`); `apps/api/test-assets` stands in for the Angular build. `wrangler`,
-`@cloudflare/vitest-pool-workers` and `compatibility_date` move together (one workerd for dev, Docker and tests) —
-one exception (#230): `wrangler` is 4.130.0 for `wrangler dev` (Docker, `nx build`, and the Miniflare the e2e stack
-runs on), the first release where a dropped dev-proxy connection no longer kills the dev server, while `@cloudflare/vitest-pool-workers` 0.22.0 (the
-latest release) keeps its own nested wrangler 4.124.0 and `deploy.yml` still pins 4.124.0. Realign when a pool
-release catches up.
+Worker tests run in workerd through `@cloudflare/vitest-plugin` (the renamed, no longer updated
+`@cloudflare/vitest-pool-workers`; `SELF.fetch`, an isolated in-memory D1 migrated in `src/test-setup.ts`);
+`apps/api/test-assets` stands in for the Angular build. `wrangler`, `@cloudflare/vitest-plugin`, every
+`wranglerVersion` in `.github/workflows/` and `compatibility_date` move together: one wrangler and one
+miniflare/workerd for dev, Docker, the e2e stack, the Worker tests and the deploy (#264). Today wrangler 4.130.0
+(the first release where a dropped dev-proxy connection no longer kills the dev server, #230) with
+`@cloudflare/vitest-plugin` 1.1.6, the release built on it. A bump takes the plugin release whose miniflare equals
+the new wrangler's (from 1.9.0 the plugin ships no wrangler of its own); `tools/workspace-checks`
+`wrangler-alignment.spec.ts` fails on a second wrangler, miniflare or workerd in the lockfile and on a workflow pin
+that differs from the root devDependency.
