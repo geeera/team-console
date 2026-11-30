@@ -1,0 +1,45 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import { Markdown } from '@console/shared/markdown';
+import { Button, Icon, Spinner } from '@console/shared/ui';
+import type { ChatAuthorKind } from '@shared/contracts';
+
+/** What one row shows: a stored message (`ChatMessageDto` fits) or a send on its way, keyed by its client key. */
+export interface ChatMessageView {
+  readonly id: string;
+  readonly authorKind: ChatAuthorKind;
+  readonly body: string;
+  readonly createdAt: string;
+}
+
+/** The marker of an owner row: the Worker's row is `sent`; a send on its way or one that failed says so. */
+export type ChatSendState = 'sent' | 'sending' | 'failed';
+
+/**
+ * One message of the thread (#17, Paper Desk `.msg--pm` / `.msg--owner`): the PM writes like a letter — avatar,
+ * name and time, the body as sanitised markdown in the display font through `<tc-markdown>` (team-authored text, the
+ * renderer lazy) — and the owner's reply sits on the right as plain text, interpolated with `dir="auto"`, with its
+ * time and a sent / sending / not-sent marker. No raw HTML anywhere: a hostile body is text or sanitised prose.
+ */
+@Component({
+  selector: 'tc-chat-message',
+  imports: [Button, Icon, LocalTimePipe, Markdown, Spinner, TranslocoPipe],
+  templateUrl: './chat-message-row.html',
+  styleUrl: './chat-message-row.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'tc-chat-message',
+    '[class.tc-chat-message--pm]': 'isPm()',
+    '[class.tc-chat-message--owner]': '!isPm()',
+    '[attr.data-author]': 'message().authorKind',
+    '[attr.data-state]': 'isPm() ? null : state()',
+  },
+})
+export class ChatMessageRow {
+  readonly message = input.required<ChatMessageView>();
+  readonly state = input<ChatSendState>('sent');
+  /** The owner tapped «Повторить» on a message that did not arrive. */
+  readonly retry = output<void>();
+
+  protected readonly isPm = computed(() => this.message().authorKind === 'pm');
+}

@@ -119,6 +119,8 @@ export function checkChatWriteInput(body: unknown): InputCheck<ChatWriteInput> {
 export const CHAT_JOB_PRIORITY = 2;
 /** A PM turn is short; the role's own `max_minutes` applies when it is lower. */
 export const CHAT_JOB_MAX_MINUTES = 15;
+/** A `chat` job queued this long while a runner is ready has not been taken: the status says `stalled`. */
+export const CHAT_QUEUE_STALL_MINUTES = 10;
 /** Owner sends per project: a minute's burst and an hour's total (`rate_limits` windows end at an hour). */
 export const CHAT_SENDS_PER_MINUTE = 20;
 export const CHAT_SENDS_PER_HOUR = 100;
@@ -130,11 +132,20 @@ export const CHAT_PUSHES_PER_HOUR = 30;
  * - `idle`: nothing waits for a reply;
  * - `queued`: a `chat` job waits for a runner (`runnerAvailability` and `team` say why it may wait long);
  * - `running`: the PM is answering;
+ * - `stalled`: queued longer than `CHAT_QUEUE_STALL_MINUTES` while a runner is ready to take it (Retry replaces it);
  * - `failed`: the last `chat` job ended without finishing after the newest owner message (Retry wakes it again);
  * - `stale`: messages wait, nothing is live and the last job finished (the console asks for a wake once);
  * - `role-disabled`: the team configuration has the PM switched off.
  */
-export const CHAT_WAKE_STATES = ['idle', 'queued', 'running', 'failed', 'stale', 'role-disabled'] as const;
+export const CHAT_WAKE_STATES = [
+  'idle',
+  'queued',
+  'running',
+  'stalled',
+  'failed',
+  'stale',
+  'role-disabled',
+] as const;
 export type ChatWakeState = (typeof CHAT_WAKE_STATES)[number];
 export const isChatWakeState = (value: unknown): value is ChatWakeState =>
   (CHAT_WAKE_STATES as readonly unknown[]).includes(value);

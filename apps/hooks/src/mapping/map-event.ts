@@ -148,8 +148,8 @@ function mapIssueComment(project: MappedProject, action: string | null, payload:
     return UNTRUSTED_AUTHOR;
   }
   if (comment.body.includes(PM_REPLY_MARKER)) {
-    // `chat` is a placeholder until #17 ships (#203); `CHAT_TAB_ENABLED` is the one switch that brings it
-    // back, in the console's `space-routes.ts` too. Until then the push lands on the project's default section.
+    // `CHAT_TAB_ENABLED` (#203, on since #17) is the one switch for the chat tab, in the console's
+    // `space-routes.ts` too; off, the push lands on the project's default section instead.
     const section = CHAT_TAB_ENABLED ? 'chat' : 'questions';
     return push(project, 'pm-reply', deepLinkOf(project.slug, section), {
       number: issue.number,

@@ -1,0 +1,42 @@
+@if (isPm()) {
+<span class="chat-msg__avatar" aria-hidden="true">{{ 'item.who.pm' | transloco }}</span>
+<div class="chat-msg__body">
+  <p class="chat-msg__meta">
+    <b>{{ 'item.who.pm' | transloco }}</b>
+    <time [attr.datetime]="message().createdAt">{{ message().createdAt | localTime }}</time>
+  </p>
+  <div class="chat-msg__bubble" data-testid="chat-body">
+    <tc-markdown [text]="message().body" />
+  </div>
+</div>
+} @else {
+<div class="chat-msg__body">
+  <p class="chat-msg__bubble" dir="auto" data-testid="chat-body">{{ message().body }}</p>
+  <p class="chat-msg__meta">
+    <span class="tc-sr-only">{{ 'chat.you' | transloco }}</span>
+    <time [attr.datetime]="message().createdAt">{{ message().createdAt | localTime }}</time>
+    @switch (state()) { @case ('sending') {
+    <span class="chat-msg__state" data-testid="chat-sending">
+      <tc-spinner />
+      <span class="tc-sr-only">{{ 'item.commentSending' | transloco }}</span>
+    </span>
+    } @case ('failed') {
+    <button
+      tc-button
+      size="sm"
+      variant="quiet"
+      type="button"
+      class="chat-msg__retry"
+      data-testid="chat-retry"
+      [attr.aria-label]="'chat.notSent' | transloco"
+      (click)="retry.emit()"
+    >
+      <tc-icon name="alert" size="sm" />
+      {{ 'ui.error.retry' | transloco }}
+    </button>
+    } @default {
+    <tc-icon class="chat-msg__state" name="check" size="sm" [label]="'chat.sent' | transloco" />
+    } }
+  </p>
+</div>
+}

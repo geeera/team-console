@@ -2,6 +2,7 @@ import {
   BUDGET_PAUSER,
   CHAT_JOB_MAX_MINUTES,
   CHAT_JOB_PRIORITY,
+  CHAT_QUEUE_STALL_MINUTES,
   type ChatStatusDto,
   type ChatTeamPauser,
   type ChatWakeState,
@@ -40,7 +41,11 @@ export interface ChatStatusInput {
   readonly runnerAvailability: RunnerAvailability;
   readonly pausedBy: string | null;
   readonly latestMessageId: string | null;
+  /** ISO 8601 UTC: a queued job's age is judged against it. */
+  readonly now: string;
 }
+
+const STALL_MS = CHAT_QUEUE_STALL_MINUTES * 60_000;
 
 const pauserOf = (pausedBy: string | null): ChatTeamPauser | null =>
   pausedBy === null
@@ -52,7 +57,14 @@ const pauserOf = (pausedBy: string | null): ChatTeamPauser | null =>
 function wakeOf(input: ChatStatusInput): ChatWakeState {
   const { lastJob } = input;
   if (lastJob !== null && LIVE.has(lastJob.state)) {
-    return lastJob.state === 'queued' ? 'queued' : 'running';
+    if (lastJob.state !== 'queued') {
+      return 'running';
+    }
+    // A ready runner that has not taken the job in this long will not: the owner hears it instead of a silent wait.
+    const isStalled =
+      input.runnerAvailability === 'ready' &&
+      Date.parse(input.now) - Date.parse(lastJob.createdAt) > STALL_MS;
+    return isStalled ? 'stalled' : 'queued';
   }
   if (input.pending === 0) {
     return 'idle';
@@ -102,6 +114,7 @@ export async function readChatStatus(db: D1Database, slug: string, now: Date): P
     runnerAvailability: availability,
     pausedBy: team.pausedAt === null ? null : team.pausedBy,
     latestMessageId,
+    now: now.toISOString(),
   });
 }
 

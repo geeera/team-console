@@ -1,0 +1,47 @@
+<form class="composer" novalidate autocomplete="off" (submit)="$event.preventDefault(); send()">
+  <div class="composer__box" [class.composer__box--invalid]="isInvalid()">
+    <label class="tc-sr-only" [attr.for]="id">{{ 'chat.composer.label' | transloco }}</label>
+    <textarea
+      #field
+      rows="1"
+      class="composer__field"
+      data-testid="chat-field"
+      [id]="id"
+      [value]="draft()"
+      [readOnly]="isSending()"
+      [attr.maxlength]="maxLength"
+      [attr.placeholder]="'chat.composer.placeholder' | transloco: { name: name() }"
+      [attr.aria-invalid]="isInvalid() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="setText($any($event.target).value)"
+      (keydown)="onKeydown($event)"
+    ></textarea>
+    <button
+      tc-button
+      variant="primary"
+      size="sm"
+      type="submit"
+      data-testid="chat-send"
+      [loading]="isSending()"
+      [off]="isOff()"
+      [attr.aria-disabled]="isOff() ? 'true' : null"
+      [attr.aria-describedby]="isOffline() ? id + '-offline' : null"
+    >
+      {{ 'chat.composer.send' | transloco }}
+    </button>
+  </div>
+  @if (isOffline()) {
+  <p class="composer__note" data-testid="chat-offline" [id]="id + '-offline'">
+    {{ 'commands.why.offline' | transloco }}
+  </p>
+  } @if (failureKey(); as key) {
+  <p
+    class="composer__note composer__note--error"
+    role="alert"
+    data-testid="chat-send-error"
+    [id]="id + '-error'"
+  >
+    {{ key | transloco }}
+  </p>
+  }
+</form>

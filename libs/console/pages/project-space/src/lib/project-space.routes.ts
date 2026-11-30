@@ -4,23 +4,22 @@ import { CHAT_TAB_ENABLED } from '@shared/contracts';
 import { DEFAULT_SPACE_SECTION, SPACE_SECTIONS, SpaceSection } from '@console/entities/project';
 import { ArtifactsSectionPage } from './artifacts-section.page';
 import { BoardSectionPage } from './board-section.page';
-import { ChatPlaceholderPage } from './chat-placeholder.page';
+import { ChatSectionPage } from './chat-section.page';
 import { DemoSectionPage } from './demo-section.page';
 import { QuestionsSectionPage } from './questions-section.page';
 
-// A new section fails to compile until it has a screen here, even while it is not routed (see `chat` below).
+// A new section fails to compile until it has a screen here.
 const SECTION_PAGES: Readonly<Record<SpaceSection, Type<unknown>>> = {
   questions: QuestionsSectionPage,
-  chat: ChatPlaceholderPage,
+  chat: ChatSectionPage,
   board: BoardSectionPage,
   artifacts: ArtifactsSectionPage,
   demo: DemoSectionPage,
 };
 
 /**
- * One section's child route: a real screen, or — for `chat` while `CHAT_TAB_ENABLED` is off (#203, brought
- * back by #17) — a redirect to the default section, so a typed URL, an old bookmark or the `pm-reply` push
- * never shows the placeholder or an error screen.
+ * One section's child route: a real screen, or — for `chat` while `CHAT_TAB_ENABLED` is off (#203) — a redirect
+ * to the default section, so a typed URL, an old bookmark or the `pm-reply` push never shows an error screen.
  */
 function routeOf(section: SpaceSection): Route {
   if (section === 'chat' && !CHAT_TAB_ENABLED) {

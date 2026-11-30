@@ -59,6 +59,9 @@ export class PushTaps {
     if (target.kind === 'notices') {
       return this.router.createUrlTree(['/notices']);
     }
+    if (target.kind === 'chat') {
+      return this.router.createUrlTree(['/p', target.slug, 'chat']);
+    }
     return this.router.createUrlTree(['/p', target.slug, 'questions'], { fragment: String(target.number) });
   }
 }

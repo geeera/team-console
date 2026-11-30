@@ -1,0 +1,65 @@
+<section class="thread" data-testid="chat-thread" [attr.aria-label]="'space.chat' | transloco">
+  @switch (store.status()) { @case ('ready') {
+  <div class="thread__log" role="log">
+    @if (store.hasOlder()) {
+    <div #top class="thread__older" data-testid="chat-older" [attr.data-older]="store.olderStatus()">
+      @switch (store.olderStatus()) { @case ('loading') {
+      <tc-spinner />
+      <span class="tc-sr-only">{{ 'ui.loading' | transloco }}</span>
+      } @case ('error') {
+      <span>{{ 'ui.error.title' | transloco }}</span>
+      <button tc-button size="sm" type="button" data-testid="chat-older-retry" (click)="loadOlder()">
+        {{ 'ui.error.retry' | transloco }}
+      </button>
+      } }
+    </div>
+    } @if (isEmpty()) {
+    <tc-state-block kind="empty" compact data-testid="chat-empty" [title]="'chat.empty' | transloco" />
+    }
+    <ol #list class="thread__list" data-testid="chat-messages">
+      @for (message of store.messages(); track message.id) {
+      <li class="thread__row" [attr.data-message-id]="message.id">
+        <tc-chat-message [message]="message" />
+      </li>
+      } @for (item of pendingViews(); track item.send.clientKey) {
+      <li class="thread__row" data-testid="chat-pending" [attr.data-message-id]="item.send.clientKey">
+        <tc-chat-message
+          [message]="item.view"
+          [state]="item.send.state"
+          (retry)="store.retry(item.send.clientKey)"
+        />
+      </li>
+      }
+    </ol>
+    <tc-chat-wake
+      [status]="store.wake()"
+      [wakeFailure]="store.wakeFailure()"
+      [isWaking]="store.isWaking()"
+      [name]="name()"
+      [pause]="pause()"
+      (retry)="store.wakePm()"
+    />
+    <div #end class="thread__end" aria-hidden="true"></div>
+  </div>
+  @if (showsComposer()) {
+  <div class="thread__composer">
+    <tc-send-message [slug]="slug()" [name]="name()" />
+  </div>
+  } } @case ('loading') {
+  <tc-state-block kind="loading" data-testid="chat-loading" />
+  } @case ('idle') {
+  <tc-state-block kind="loading" data-testid="chat-loading" />
+  } @default {
+  <tc-state-block kind="error" data-testid="chat-error" [description]="failureKey() | transloco">
+    <button
+      tc-button
+      tc-state-action
+      type="button"
+      data-testid="chat-error-retry"
+      (click)="store.refreshStatus()"
+    >
+      {{ 'ui.error.retry' | transloco }}
+    </button>
+  </tc-state-block>
+  } }
+</section>
