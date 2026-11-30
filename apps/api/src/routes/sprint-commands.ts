@@ -219,7 +219,10 @@ export function createSprintCommandsRoutes(github: ApiGitHub): Hono<WorkerHonoEn
     try {
       await new ProjectsRepo(c.env.DB).bumpCacheEpoch(project.slug);
     } catch (error: unknown) {
-      c.get('logger').error('sprint written, read cache not refreshed', { slug: project.slug, error: errorFieldsOf(error) });
+      c.get('logger').error('sprint written, read cache not refreshed', {
+        slug: project.slug,
+        error: errorFieldsOf(error),
+      });
     }
   }
 

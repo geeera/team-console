@@ -14,7 +14,13 @@ import {
   type TeamStateDto,
   type TeamStatusDto,
 } from '@shared/contracts';
-import { errorFieldsOf, problem, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  errorFieldsOf,
+  problem,
+  type ProblemInit,
+  type WorkerContext,
+  type WorkerHonoEnv,
+} from '@worker/core';
 import {
   OwnWritesRepo,
   OwnerRequestsRepo,
@@ -171,7 +177,10 @@ async function refreshTeamReads(c: Context, project: ProjectRow): Promise<void> 
   try {
     await new ProjectsRepo(c.env.DB).bumpCacheEpoch(project.slug);
   } catch (error: unknown) {
-    c.get('logger').error('team paused or resumed, read cache not refreshed', { slug: project.slug, error: errorFieldsOf(error) });
+    c.get('logger').error('team paused or resumed, read cache not refreshed', {
+      slug: project.slug,
+      error: errorFieldsOf(error),
+    });
   }
 }
 

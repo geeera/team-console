@@ -451,7 +451,10 @@ export function createOwnerRequestRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<
           });
         } catch (error: unknown) {
           // The comment exists: an error would invite a retry. The board just misses the badge until a rebuild.
-          c.get('logger').error('owner request written but not indexed', { ...fields, error: errorFieldsOf(error) });
+          c.get('logger').error('owner request written but not indexed', {
+            ...fields,
+            error: errorFieldsOf(error),
+          });
         }
         const response: OwnerRequestResponse = {
           commentId: write.commentId,

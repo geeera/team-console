@@ -229,7 +229,11 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
   if (scoped === null) {
     // Hono's own 404 for unknown paths is the same answer; a *registered* route landing here is a missing inventory
     // row, which route-scope.spec.ts fails on, so this is a safety net, not the gate.
-    logger.warn('route refused', { reason: 'route-unscoped', method: c.req.method, route: routePatternOf(c) });
+    logger.warn('route refused', {
+      reason: 'route-unscoped',
+      method: c.req.method,
+      route: routePatternOf(c),
+    });
     return problem(c, { type: 'not-found', title: 'Not Found', status: 404 });
   }
   const identity = c.get('identity');

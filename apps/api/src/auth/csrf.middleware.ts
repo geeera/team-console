@@ -36,7 +36,11 @@ export const csrfMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c
   const kind = c.get('identity').kind;
   const isBearerIdentity = kind === 'job' || kind === 'runner' || kind === 'enrolment';
   if (!isSameOrigin && !isBearerIdentity) {
-    c.get('logger').warn('write rejected', { reason: 'csrf', method: c.req.method, route: routePatternOf(c) });
+    c.get('logger').warn('write rejected', {
+      reason: 'csrf',
+      method: c.req.method,
+      route: routePatternOf(c),
+    });
     return problem(c, { type: 'csrf', title: 'Forbidden', status: 403 });
   }
 

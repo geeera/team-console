@@ -8,7 +8,13 @@ import {
   type GitHubConnectStartDto,
   type GitHubConnectionDto,
 } from '@shared/contracts';
-import { errorFieldsOf, randomHex, timingSafeEqualText, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  errorFieldsOf,
+  randomHex,
+  timingSafeEqualText,
+  type WorkerContext,
+  type WorkerHonoEnv,
+} from '@worker/core';
 import { OwnerConnectionsRepo, UsersRepo } from '@worker/db';
 import {
   GitHubError,
