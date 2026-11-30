@@ -22,6 +22,10 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   'POST /api/v1/projects/:slug/orchestration/stop',
   'POST /api/v1/projects/:slug/jobs/:id/children',
   'POST /api/v1/projects/:slug/jobs/:id/cancel',
+  // #17: the PM chat is its own D1 table, not the console tracker; `chat` is in `JOB_KINDS_BEFORE_CUTOVER`.
+  'POST /api/v1/projects/:slug/chat',
+  'POST /api/v1/projects/:slug/chat/wake',
+  'POST /api/v1/projects/:slug/chat/replies',
 ]);
 
 const WRITES = (Object.keys(TRACKER_MATRIX) as TrackerRoute[]).filter(
