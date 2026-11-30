@@ -12,6 +12,7 @@ import {
   questionNotification,
   questionPushUrl,
   runnerScopeNotification,
+  runnerWidenedNotification,
   testNotification,
 } from './message';
 
@@ -218,6 +219,51 @@ describe('runnerScopeNotification (#793)', () => {
     }
     expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
     expect(body.startsWith('Project “Storify x')).toBe(true);
+  });
+});
+
+describe('runnerWidenedNotification (#1085)', () => {
+  it('names the first project and how many more, in both languages, opening the notice list', () => {
+    expect(runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 2 }).notification).toEqual({
+      title: 'Раннер получил доступ ко всем проектам',
+      body: 'Проект «Storify» и ещё 2: подробности в консоли.',
+      tag: 'account-notice',
+      icon: '/icons/production/icon-192.png',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL } },
+      },
+    });
+    expect(
+      runnerWidenedNotification({ language: 'en', projectName: 'Storify', moreProjects: 2 }).notification,
+    ).toMatchObject({
+      title: 'A runner now has access to all projects',
+      body: 'Project “Storify” and 2 more: details in the console.',
+      lang: 'en',
+    });
+  });
+
+  it('reads as the one-project body when the runner serves a single project', () => {
+    expect(runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 0 }).notification.body).toBe(
+      'Проект «Storify»: подробности в консоли.',
+    );
+    expect(runnerWidenedNotification({ language: 'en', projectName: 'Storify', moreProjects: 0 }).notification.body).toBe(
+      'Project “Storify”: details in the console.',
+    );
+  });
+
+  it('cleans the untrusted project name and refuses a count that is not one', () => {
+    const { body } = runnerWidenedNotification({
+      language: 'en',
+      projectName: 'Sto\u202Erify\u0000 \u200B' + 'x'.repeat(200),
+      moreProjects: 3,
+    }).notification;
+    for (const forbidden of ['\u202E', '\u0000', '\u200B']) {
+      expect(body).not.toContain(forbidden);
+    }
+    expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
+    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: -1 })).toThrow(RangeError);
+    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: 1.5 })).toThrow(RangeError);
   });
 });
 

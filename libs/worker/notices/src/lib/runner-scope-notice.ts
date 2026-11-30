@@ -1,4 +1,10 @@
-import { PUSH_LANGUAGES, type RunnerScopeServingTrigger } from '@shared/contracts';
+import {
+  ACCOUNT_NOTICE_PROJECTS_MAX,
+  PUSH_LANGUAGES,
+  type PushLanguage,
+  type RunnerScopeServingTrigger,
+  type RunnerScopeWidenedTrigger,
+} from '@shared/contracts';
 import { newUlid, type Logger } from '@worker/core';
 import {
   AccountNoticesRepo,
@@ -13,6 +19,7 @@ import {
   noticeDigestNotification,
   pushStoreOver,
   runnerScopeNotification,
+  runnerWidenedNotification,
   type PushNotification,
   type PushSendOptions,
   type PushSendResult,
@@ -23,7 +30,9 @@ import {
  * The notice service of #793 (architect note "Trigger points", "Dedup / idempotency", "Failure handling"): the one
  * place a trigger writes an `account_notices` row and nudges the account's owners by push. The row is the record; the
  * push is best-effort, runs after the response and never fails the request. Called from the project registry's create
- * and the team-config save; the enrol/re-scope trigger of follow-up 8a reuses it.
+ * and the team-config save (`noticeOwnersOfRunnerScope`), and from a runner's enrolment and re-scope to `all`
+ * (`noticeOwnersOfWidenedRunner`, #1085, follow-up 8a): both go through the one writer below, so dedupe, the push to
+ * the recipients, the cap and its digest are the same for every kind.
  */
 
 /**
@@ -88,10 +97,32 @@ export type RunnerScopeNoticeOutcome =
   /** The notice could not be written; logged, and `alongside` was still written. The request goes on. */
   | 'not-written';
 
+/** A runner that now serves every project of the account (#1085), and the projects that came with it. */
+export interface WidenedRunnerNoticeInput {
+  readonly accountId: string;
+  /** Only for the dedupe key: the notice itself never names the runner (data minimisation). */
+  readonly runnerId: string;
+  readonly trigger: RunnerScopeWidenedTrigger;
+  /** Every project the runner started serving, `name` what the owner calls it (the push names the first). */
+  readonly projects: readonly { readonly slug: string; readonly name: string }[];
+  /** ISO 8601 UTC, the event's time (the audit row's `at`); for a re-scope also the dedupe key's discriminator. */
+  readonly at: string;
+  readonly alongside?: readonly D1PreparedStatement[];
+}
+
+/** A stored notice and the push that tells of it, in each device's language. */
 interface StoredNotice {
   readonly id: string;
   readonly accountId: string;
-  readonly projectName: string;
+  readonly message: (language: PushLanguage) => PushNotification;
+}
+
+/** One notice to write, its push, and what its log lines say about it (never a name, only kind and slug or count). */
+interface NoticeWrite {
+  readonly notice: NewAccountNotice;
+  readonly message: (language: PushLanguage) => PushNotification;
+  readonly logFields: Readonly<Record<string, string | number>>;
+  readonly alongside: readonly D1PreparedStatement[];
 }
 
 function errorName(error: unknown): string {
@@ -114,64 +145,102 @@ async function noticeCommitted(deps: NoticeSweepDeps, notice: NewAccountNotice):
 }
 
 /**
- * Writes the notice (dedupe on `(account_id, dedupe_key)`) in one transaction with `alongside`, and when a row was
- * actually inserted schedules the push to the account's owners. Never throws for the notice's sake: a failure is
- * logged by error name and `alongside` is written on its own, so the request answers as it would have without #793.
+ * The notice of #793: an `all`-scope runner serves a new or newly-subscription project. See `writeNotice`.
  */
 export async function noticeOwnersOfRunnerScope(
   deps: NoticeDeps,
   input: RunnerScopeNoticeInput,
 ): Promise<RunnerScopeNoticeOutcome> {
-  const alongside = input.alongside ?? [];
-  const notice: NewAccountNotice = {
-    id: newUlid(deps.now()),
-    accountId: input.accountId,
-    kind: 'runner.scope_serving',
-    dedupeKey: input.dedupeKey,
-    payload: { projectSlug: input.projectSlug, trigger: input.trigger, runnerCount: input.runnerCount },
-    at: input.at,
-  };
+  return writeNotice(deps, {
+    notice: {
+      id: newUlid(deps.now()),
+      accountId: input.accountId,
+      kind: 'runner.scope_serving',
+      dedupeKey: input.dedupeKey,
+      payload: { projectSlug: input.projectSlug, trigger: input.trigger, runnerCount: input.runnerCount },
+      at: input.at,
+    },
+    message: (language) => runnerScopeNotification({ language, projectName: input.projectName }),
+    logFields: { trigger: input.trigger, slug: input.projectSlug },
+    alongside: input.alongside ?? [],
+  });
+}
+
+/**
+ * The notice of #1085: a runner enrolled with `all`, or re-scoped to it, now serves these existing projects. One
+ * notice per event — `enrolled:<runner>` (a runner enrols once) or `rescoped:<runner>:<epoch ms of at>` — listing the
+ * first `ACCOUNT_NOTICE_PROJECTS_MAX` slugs in order and counting them all; the push names the first project and how
+ * many more. The caller passes at least one project. See `writeNotice`.
+ */
+export async function noticeOwnersOfWidenedRunner(
+  deps: NoticeDeps,
+  input: WidenedRunnerNoticeInput,
+): Promise<RunnerScopeNoticeOutcome> {
+  const projects = [...new Map(input.projects.map((project) => [project.slug, project])).values()].sort((a, b) =>
+    a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0,
+  );
+  const runner = input.runnerId.toLowerCase();
+  const dedupeKey =
+    input.trigger === 'enrolled' ? `enrolled:${runner}` : `rescoped:${runner}:${String(Date.parse(input.at))}`;
+  const first = projects[0];
+  return writeNotice(deps, {
+    notice: {
+      id: newUlid(deps.now()),
+      accountId: input.accountId,
+      kind: 'runner.scope_widened',
+      dedupeKey,
+      payload: {
+        trigger: input.trigger,
+        projectSlugs: projects.slice(0, ACCOUNT_NOTICE_PROJECTS_MAX).map((project) => project.slug),
+        projectCount: projects.length,
+      },
+      at: input.at,
+    },
+    message: (language) =>
+      runnerWidenedNotification({
+        language,
+        projectName: first?.name ?? '',
+        moreProjects: Math.max(0, projects.length - 1),
+      }),
+    logFields: { trigger: input.trigger, projects: projects.length },
+    alongside: input.alongside ?? [],
+  });
+}
+
+/**
+ * Writes the notice (dedupe on `(account_id, dedupe_key)`) in one transaction with `alongside`, and when a row was
+ * actually inserted schedules the push to the account's owners. Never throws for the notice's sake: a failure (a
+ * payload off its fixed shape included) is logged by error name and `alongside` is written on its own, so the request
+ * answers as it would have without the notice.
+ */
+async function writeNotice(deps: NoticeDeps, write: NoticeWrite): Promise<RunnerScopeNoticeOutcome> {
+  const { notice, alongside, logFields } = write;
+  const stored: StoredNotice = { id: notice.id, accountId: notice.accountId, message: write.message };
   let inserted: boolean;
   try {
     const results = await deps.db.batch([...alongside, accountNoticeStatement(deps.db, notice)]);
     inserted = results[alongside.length]?.meta.changes === 1;
   } catch (error: unknown) {
     // D1 can commit a batch and still answer the request with an error. The new notice's own row is the witness: with
-    // it in place the audit row landed too, and writing `alongside` again would be a second `project.created` for one
-    // event. The row is new, so its owners are nudged as for any other inserted notice.
+    // it in place the audit row landed too, and writing `alongside` again would be a second audit row for one event.
+    // The row is new, so its owners are nudged as for any other inserted notice.
     if (await noticeCommitted(deps, notice)) {
-      deps.logger.warn('account notice batch committed despite error', {
-        error: errorName(error),
-        trigger: input.trigger,
-        slug: input.projectSlug,
-      });
-      deps.waitUntil(
-        pushAccountNotice(deps, {
-          id: notice.id,
-          accountId: input.accountId,
-          projectName: input.projectName,
-        }),
-      );
+      deps.logger.warn('account notice batch committed despite error', { error: errorName(error), ...logFields });
+      deps.waitUntil(pushAccountNotice(deps, stored));
       return 'noticed';
     }
-    deps.logger.error('account notice not written', {
-      error: errorName(error),
-      trigger: input.trigger,
-      slug: input.projectSlug,
-    });
+    deps.logger.error('account notice not written', { error: errorName(error), ...logFields });
     if (alongside.length > 0) {
       await deps.db.batch([...alongside]);
     }
     return 'not-written';
   }
   if (!inserted) {
-    deps.logger.info('account notice replayed', { trigger: input.trigger, slug: input.projectSlug });
+    deps.logger.info('account notice replayed', logFields);
     return 'duplicate';
   }
-  deps.logger.info('account notice written', { trigger: input.trigger, slug: input.projectSlug });
-  deps.waitUntil(
-    pushAccountNotice(deps, { id: notice.id, accountId: input.accountId, projectName: input.projectName }),
-  );
+  deps.logger.info('account notice written', logFields);
+  deps.waitUntil(pushAccountNotice(deps, stored));
   return 'noticed';
 }
 
@@ -206,7 +275,7 @@ export async function pushAccountNotice(deps: NoticeSweepDeps, notice: StoredNot
       deps,
       sender,
       devices,
-      (language) => runnerScopeNotification({ language, projectName: notice.projectName }),
+      notice.message,
       { topic: notice.id },
     );
   } catch (error: unknown) {
