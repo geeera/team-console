@@ -23,6 +23,14 @@ import {
   type GitHubCall,
   type StubGitHub,
 } from '../testing/github-kit';
+import {
+  claimStep,
+  finish,
+  finishedStep,
+  orchestrationOf,
+  stepsOf,
+  wakeCausesOf,
+} from '../testing/orchestration-kit';
 import { OWNER, fakeGitHub, parsedLogs, resetOwnerConnections, seedConnection } from '../testing/owner-kit';
 
 // #10: POST /api/v1/projects/:slug/issues/:number/answer, end to end through the Worker. The fake GitHub holds the
@@ -1208,5 +1216,27 @@ describe('an identity that is neither the owner nor the service (#443)', () => {
     const log = h.logs.join('\n');
     expect(log).toContain('"identity":"runner"');
     expect(log).toContain('"reason":"runner"');
+  });
+});
+
+// Last in the file: the run's jobs keep project `tc` referenced, so no later case's reset runs after it.
+describe('a console run waiting for the owner (#1035)', () => {
+  it('takes one step when an answer is written, and none when the same answer is replayed', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    const { runner } = await finishedStep('tc', 'owner');
+    const body = { command: 'approve', text: '', ownerSaid: 'да' };
+
+    expect((await answer(h, 7, body)).status).toBe(201);
+    expect(await stepsOf('tc')).toHaveLength(2);
+    expect(await wakeCausesOf('tc')).toEqual(['answer']);
+
+    // The new step asks again; a replay of the first answer is no new answer.
+    const second = await claimStep('tc', runner);
+    expect((await finish(runner, second.stepId, 'owner')).status).toBe(200);
+    h.clock += 1_000;
+    expect((await answer(h, 7, body)).status).toBe(200);
+    expect(await stepsOf('tc')).toHaveLength(2);
+    expect((await orchestrationOf('tc')).waitReason).toBe('owner');
   });
 });
