@@ -289,7 +289,7 @@ describe('linkNotification (#12)', () => {
       url: '/p/storify/chat',
     });
     expect(message.notification).toMatchObject({
-      title: 'Storify · PM replied',
+      title: 'PM replied · Storify',
       body: '#3 Plan',
       tag: '/p/storify/chat',
       lang: 'en',
@@ -368,7 +368,7 @@ describe('chatReplyNotification (#17)', () => {
         reply: '**Готово:** TC-12 и [TC-14](https://example.com).',
       }).notification,
     ).toEqual({
-      title: 'Storify · PM ответил',
+      title: 'PM ответил · Storify',
       body: 'Готово: TC-12 и TC-14.',
       tag: '/p/storify/chat',
       icon: '/icons/production/icon-192.png',
@@ -380,7 +380,7 @@ describe('chatReplyNotification (#17)', () => {
     expect(
       chatReplyNotification({ language: 'en', slug: 'storify', projectName: 'Storify', reply: 'Done.' })
         .notification,
-    ).toMatchObject({ title: 'Storify · PM replied', body: 'Done.', lang: 'en' });
+    ).toMatchObject({ title: 'PM replied · Storify', body: 'Done.', lang: 'en' });
   });
 
   it('cuts a long reply and strips invisibles and bidi marks', () => {

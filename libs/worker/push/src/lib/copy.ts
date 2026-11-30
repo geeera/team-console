@@ -19,7 +19,7 @@ interface PushCopy {
   /** The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). */
   readonly noticeDigestTitle: (count: number) => string;
   readonly noticeDigestBody: string;
-  /** A PM chat reply (#17): the wording of the hooks Worker's GitHub-era `pm-reply` push, kept. */
+  /** A PM chat reply (#17, owner-approved copy 2026-11-30). */
   readonly chatReplyTitle: (project: string) => string;
 }
 
@@ -53,7 +53,7 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     noticeDigestTitle: (count) =>
       `${String(count)} ${ruPlural(count, 'новый проект', 'новых проекта', 'новых проектов')} на общих раннерах`,
     noticeDigestBody: 'Подробности в консоли.',
-    chatReplyTitle: (project) => `${project} · PM ответил`,
+    chatReplyTitle: (project) => `PM ответил · ${project}`,
   },
   en: {
     questionTitle: (project) => `${project} · your answer is needed`,
@@ -64,6 +64,6 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     noticeDigestTitle: (count) =>
       `${String(count)} new ${count === 1 ? 'project' : 'projects'} on account-wide runners`,
     noticeDigestBody: 'Details in the console.',
-    chatReplyTitle: (project) => `${project} · PM replied`,
+    chatReplyTitle: (project) => `PM replied · ${project}`,
   },
 };

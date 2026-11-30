@@ -89,7 +89,7 @@ describe('pushChatReply', () => {
     expect(endpoints).not.toContain(strangerDevice);
     const ru = sent.find((s) => s.endpoints.includes(ownerRu));
     expect(ru?.message.notification).toMatchObject({
-      title: 'Storify · PM ответил',
+      title: 'PM ответил · Storify',
       body: 'Done.',
       lang: 'ru',
     });
