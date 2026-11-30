@@ -95,13 +95,14 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 
 ## Consequences
 
-- **Recovery is slice 2.** Because the wake's only trigger in 1a is a child's `finish`, a run can be left with
-  nothing live and no step queued if the last live child is cancelled (owner cancel, or Stop racing a `finish`)
-  or if a wake call itself fails (logged, not retried) — the run then sits idle-but-locked until the owner's
-  Stop. A periodic recovery sweep that re-wakes a stalled run is explicitly slice 2, not this PR.
+- **Recovery (closed by #1035, see the amendment).** A run whose last live job was lost or cancelled, or whose
+  wake failed, is woken by the recovery sweep on the Cron tick (≤ 5 minutes) or at once by the owner's cancel;
+  nothing leaves a run idle-but-locked without a Needs-you row or a sweep candidate.
 - **Two known gaps**, both accepted for slice 1a and left as follow-ups, plus one missing check the architect
   note planned but this slice does not implement:
-  1. `liveOrchestratorParentOf` and the `…/jobs/:id/children` matrix row both check the caller's **role**
+  1. **Closed by #1035:** the children route now refuses an orchestrator-role parent whose kind is not
+     `orchestrate` (403 `child-parent-kind`); the reviews route (#612) keeps the role-only check. As shipped in
+     slice 1a: `liveOrchestratorParentOf` and the `…/jobs/:id/children` matrix row both check the caller's **role**
      (`orchestrator`), not its **kind**. Any live orchestrator-role job — `slot-pm`/`slot-dev`/`slot-qa`, `burn`,
      `kickoff`, not only `orchestrate` — can mint `task` children through this route today, exactly as a console
      step can. Those children's `payload.run` is `null` (a slot job carries no run), so **Stop does not cancel
@@ -161,10 +162,54 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 - Plugin skills `orchestrate` and `task` (1b), `review` and `pr request-reviews` (1c) — product-team-plugin,
   owner merge.
 - Start/Stop buttons in the console UI (1d).
-- Slice 2: wake on an owner answer or on resume, the recovery sweep, a "Needs you" row for `waiting-owner`.
+- ~~Slice 2: wake on an owner answer or on resume, the recovery sweep, a "Needs you" row for `waiting-owner`.~~
+  Done in #1035 (amendment below).
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
-- Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above); an `item-not-workable` check (beside
-  gap 1 above); a run-wide child cap (gap 2 above).
+- ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
+  `item-not-workable` check (beside gap 1 above); a run-wide child cap (gap 2 above); a wake on an owner's comment
+  made on GitHub itself (the hooks Worker; until then the owner's Continue).
+
+## Amendment (#1035, #633 slice 2) — wake, waits and recovery
+
+Owner decisions 2026-11-30 on #1035: a «Продолжить» button on the Needs-you row for every wait reason, backed by an
+owner-only route; the row copy as proposed in the architect addendum; graceful stop in this slice as its own PR. The
+rest is the architect addendum on #1035, a team decision.
+
+1. **What wakes a run.** `WakeCause = finish | answer | resume | continue | cancel | sweep`, recorded on the
+   `job.dispatched` audit row of the step a wake enqueues. Every wake runs after the write that decided its response
+   (`wakeAfter`): it never throws and never changes that response; a failure is logged with the slug, the cause and
+   the error's name, and the next sweep judges the same rows again.
+   - `answer`: an owner answer written by `routes/answer.ts` or `routes/batch-answer.ts` (never a replay), and every
+     console-tracker owner decision (`/approve` included). A request to the PM, a snooze or a pause is not an answer.
+   - `resume`: `POST …/team/resume` on either tracker.
+   - `continue`: `POST …/orchestration/continue` (owner only, no members): one `orchestration.continued` audit row,
+     then the wake; 409 `orchestration-idle` without a run, 409 `run-paused` while paused; a second tap is a no-op.
+   - `cancel`: the owner's cancel of one job (`POST …/jobs/:id/cancel`).
+   - `sweep`: the recovery sweep on the existing `*/5` Cron (`sweepOrchestration` in `sweepQueue`, after the lease
+     sweep and before the Actions dispatch): up to `SWEEP_WAKE_MAX = 3` runs a tick that hold the lock with nothing
+     live on an unpaused team, in random order so runs that wait for the owner cannot keep a stalled one out.
+2. **How a step ended** (`stepOutcomeOf`) and **why a run waits** (`waitReasonOf`, over its two newest steps):
+   `owner` (the step said `next: owner`), `next-missing` (a finished step with no valid `metrics.next` — this
+   **supersedes** decision 2's "an unknown value reads as `children`": such a step now waits for the owner instead
+   of re-stepping to the cap), `step-cancelled` (the owner cancelled the step), `step-lost` (the two newest steps
+   were both lost). A lost step is **retried once**: one loss is simply "a step is due"; the second loss in a row
+   waits, and the run stays **locked** (its children and step count kept for the owner, Stop one tap away). A failed
+   step goes on as before, bounded by the failure streak and the cap; a cancelled child is ordinary (the next step
+   sees it).
+3. **Decision order** (`wakeDecisionOf`): no run → end; anything live → wait; paused → hold; newest step `done` →
+   end; the step cap → end; a wait reason → wait unless the cause releases it; otherwise a step. An answer releases
+   `owner` only (it is about an item, not a broken step); resume and Continue release every reason. A `finish` whose
+   step said `owner` also steps once when the owner answered after that step was claimed (`ownerAnsweredSince`), so
+   an answer given while the step ran is not lost.
+4. **What the owner sees.** `OrchestrationDto.waitReason` (set exactly while `state = 'waiting-owner'`) and
+   `NeedsYouProjectDto.orchestrationWait {runId, steps, reason, since}` — D1 only, absent while paused (the pause
+   has its own row) and for a caller without `canManage`; GET, Needs you and the wake share `waitReasonOf`. The
+   console's Needs-you row (`OrchestrationWait`, `@console/features/orchestration`) words each reason and offers
+   Continue; the board's controls word the wait the same way.
+5. **Gap 1 closed.** See Consequences.
+
+The runner reads a step's final `next: <value>` line into `metrics.next` for `orchestrate` jobs only (#1107); an
+older runner reports none, so its steps wait as `next-missing` — visible, never a loop.
 
 ## References
 
