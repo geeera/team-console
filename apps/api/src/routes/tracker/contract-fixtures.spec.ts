@@ -380,13 +380,13 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
       if (saved.status !== 200) {
         throw new Error(`saving the configuration answered ${String(saved.status)}`);
       }
-      return { jobId: (await seedClaimedJob(project.slug)).jobId };
+      return { jobId: (await seedClaimedJob(project.slug, 'orchestrate')).jobId };
     },
   ],
   'children.list': [
     childrenList,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug);
+      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
       await createChildren(project, jobId, [12, 13]);
       return { jobId };
     },
