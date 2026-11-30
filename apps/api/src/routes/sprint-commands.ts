@@ -8,7 +8,7 @@ import {
   type NextSprintResponse,
   type SprintRefDto,
 } from '@shared/contracts';
-import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { errorFieldsOf, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { ProjectsRepo, type ProjectRow } from '@worker/db';
 import { GitHubError, githubPath, type RepoName } from '@worker/github';
 import { ownerOnlyMiddleware } from '../auth/owner-only.middleware';
@@ -219,7 +219,7 @@ export function createSprintCommandsRoutes(github: ApiGitHub): Hono<WorkerHonoEn
     try {
       await new ProjectsRepo(c.env.DB).bumpCacheEpoch(project.slug);
     } catch (error: unknown) {
-      c.get('logger').error('sprint written, read cache not refreshed', { slug: project.slug, error });
+      c.get('logger').error('sprint written, read cache not refreshed', { slug: project.slug, error: errorFieldsOf(error) });
     }
   }
 

@@ -8,7 +8,7 @@ import {
   type GitHubConnectStartDto,
   type GitHubConnectionDto,
 } from '@shared/contracts';
-import { randomHex, timingSafeEqualText, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { errorFieldsOf, randomHex, timingSafeEqualText, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { OwnerConnectionsRepo, UsersRepo } from '@worker/db';
 import {
   GitHubError,
@@ -78,7 +78,7 @@ async function refreshOwnerDisplayName(c: WorkerContext<ApiEnv>, user: GitHubUse
   try {
     await new UsersRepo(c.env.DB).refreshDisplayName('github', String(user.id), user.name);
   } catch (error: unknown) {
-    c.get('logger').error('owner display name not refreshed', { error });
+    c.get('logger').error('owner display name not refreshed', { error: errorFieldsOf(error) });
   }
 }
 
@@ -176,7 +176,7 @@ export function createGitHubConnectionRoutes(github: ApiGitHub): Hono<WorkerHono
         keys = await loadOwnerKeys(c.env.TOKEN_ENCRYPTION_KEY, c.env.ENVIRONMENT);
       } catch (error: unknown) {
         if (error instanceof GitHubError) {
-          return refuse('misconfigured', { detail: error.problem.detail });
+          return refuse('misconfigured', { problem: error.problem.type });
         }
         throw error;
       }
@@ -235,7 +235,6 @@ export function createGitHubConnectionRoutes(github: ApiGitHub): Hono<WorkerHono
           const revoked = await revokeUnwanted(c, oauth, pair.accessToken, 'grant');
           logger.warn('owner connect refused: GitHub login is not the owner', {
             securitySignal: 'owner-login-refused',
-            login: user.login,
             revoked,
           });
           return backToSettings('wrong-account', user.login);
@@ -247,12 +246,11 @@ export function createGitHubConnectionRoutes(github: ApiGitHub): Hono<WorkerHono
           // The only line for this refusal: `connect` leaves the logging to its caller (#901).
           logger.warn('owner connect refused: the GitHub user id is not the connected one', {
             securitySignal: 'owner-user-id-changed',
-            login: user.login,
             revoked,
           });
           return backToSettings('user-id-changed');
         }
-        logger.info('owner connected', { login: user.login });
+        logger.info('owner connected');
         await refreshOwnerDisplayName(c, user);
         return backToSettings('connected');
       } catch (error: unknown) {
@@ -265,7 +263,7 @@ export function createGitHubConnectionRoutes(github: ApiGitHub): Hono<WorkerHono
             revoked,
           });
         }
-        logger.error('owner connect failed after the exchange', { error, revoked });
+        logger.error('owner connect failed after the exchange', { error: errorFieldsOf(error), revoked });
         return backToSettings('failed');
       }
     })

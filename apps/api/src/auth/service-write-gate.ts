@@ -1,4 +1,4 @@
-import { problem, type WorkerContext } from '@worker/core';
+import { problem, routePatternOf, type WorkerContext } from '@worker/core';
 import { GitHubError, type ListTail, type RepoName } from '@worker/github';
 import type { ApiEnv } from '../env';
 import { isOwnerIdentity } from './owner-only.middleware';
@@ -175,7 +175,7 @@ function refusalResponse(c: WorkerContext<ApiEnv>, refusal: ServiceWriteRefusal,
     reason: refusal.reason,
     stage,
     method: c.req.method,
-    path: c.req.path,
+    route: routePatternOf(c),
   });
   return problem(c, {
     type: refusal.type,
@@ -206,7 +206,7 @@ export function ownerWriteGate(c: WorkerContext<ApiEnv>): 'owner' | 'service' | 
   c.get('logger').warn('owner write refused', {
     reason: identity.kind,
     method: c.req.method,
-    path: c.req.path,
+    route: routePatternOf(c),
   });
   return problem(c, {
     type: 'owner-only',
@@ -264,7 +264,7 @@ export async function refuseServiceWrite(
   if (byOwner !== null) {
     return refusalResponse(c, byOwner, 'history');
   }
-  c.get('logger').info('service owner write allowed on a fixture issue', { path: c.req.path });
+  c.get('logger').info('service owner write allowed on a fixture issue', { route: routePatternOf(c) });
   return null;
 }
 

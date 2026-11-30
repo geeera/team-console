@@ -12,6 +12,7 @@ import {
 import { requestComment, requestMarker } from '@shared/owner-grammar';
 import { withoutInvisibles } from '@shared/plain-text';
 import {
+  errorFieldsOf,
   problem,
   type LogFields,
   type ProblemInit,
@@ -215,7 +216,7 @@ async function requestedAtOf(
     } catch (error: unknown) {
       // GitHub holds the comment already: a 500 here would invite a retry. The replay answers with the Worker clock.
       const message = 'owner request: the recorded request could not be read, the Worker clock stands in';
-      c.get('logger').warn(message, { ...fields, error });
+      c.get('logger').warn(message, { ...fields, error: errorFieldsOf(error) });
       return new Date(outcome.write.createdAt).toISOString();
     }
   }
@@ -450,7 +451,7 @@ export function createOwnerRequestRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<
           });
         } catch (error: unknown) {
           // The comment exists: an error would invite a retry. The board just misses the badge until a rebuild.
-          c.get('logger').error('owner request written but not indexed', { ...fields, error });
+          c.get('logger').error('owner request written but not indexed', { ...fields, error: errorFieldsOf(error) });
         }
         const response: OwnerRequestResponse = {
           commentId: write.commentId,

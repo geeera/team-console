@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { problem, type WorkerHonoEnv } from '@worker/core';
+import { problem, routePatternOf, type WorkerHonoEnv } from '@worker/core';
 import type { ApiEnv } from '../env';
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -36,7 +36,7 @@ export const csrfMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = async (c
   const kind = c.get('identity').kind;
   const isBearerIdentity = kind === 'job' || kind === 'runner' || kind === 'enrolment';
   if (!isSameOrigin && !isBearerIdentity) {
-    c.get('logger').warn('write rejected', { reason: 'csrf', method: c.req.method, path: c.req.path });
+    c.get('logger').warn('write rejected', { reason: 'csrf', method: c.req.method, route: routePatternOf(c) });
     return problem(c, { type: 'csrf', title: 'Forbidden', status: 403 });
   }
 

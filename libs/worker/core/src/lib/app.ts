@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { requestId } from 'hono/request-id';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { WorkerBaseEnv } from './env';
+import { routePatternOf } from './log-fields';
 import { createLogger, type LogFields, type LogSink, type Logger } from './logger';
 import { problem, type ProblemInit } from './problem';
 
@@ -124,7 +125,7 @@ export function createWorkerApp<B extends WorkerBaseEnv>(
     const logger = loggerOf(c, options.service, options.logSink);
     if (error instanceof HTTPException) {
       const status: ContentfulStatusCode = error.status;
-      logger.warn('request rejected', { status, method: c.req.method, path: c.req.path });
+      logger.warn('request rejected', { status, method: c.req.method, route: routePatternOf(c) });
       return problem(c, {
         type: HTTP_EXCEPTION_SLUGS[status] ?? 'http-error',
         title: error.message || 'Request rejected',
@@ -139,12 +140,12 @@ export function createWorkerApp<B extends WorkerBaseEnv>(
         problem: mapped.problem.type,
         status: mapped.problem.status,
         method: c.req.method,
-        path: c.req.path,
+        route: routePatternOf(c),
       });
       return problem(c, mapped.problem);
     }
     // The stack goes to the log only; the body carries just the request id to find it by.
-    logger.error('unhandled error', { error, method: c.req.method, path: c.req.path });
+    logger.error('unhandled error', { error, method: c.req.method, route: routePatternOf(c) });
     return problem(c, { type: 'internal', title: 'Internal Server Error', status: 500 });
   });
 

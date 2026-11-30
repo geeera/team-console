@@ -1,5 +1,5 @@
 import type { GitHubConnectionDto } from '@shared/contracts';
-import { UnsealError, openText, sealText, type Logger } from '@worker/core';
+import { UnsealError, errorFieldsOf, openText, sealText, type Logger } from '@worker/core';
 import type { OwnerConnectionRow, OwnerConnectionsRepo, SealedTokenPair } from '@worker/db';
 import {
   GitHubError,
@@ -193,7 +193,7 @@ export class OwnerConnection implements OwnerTokenSource {
         // (#901). An unexpected failure is logged and the previous pair is left to lapse at GitHub.
         this.logger.error('owner reconnect: retiring the previous pair failed unexpectedly', {
           securitySignal: 'owner-previous-pair-not-retired',
-          error,
+          error: errorFieldsOf(error),
         });
       }
     }

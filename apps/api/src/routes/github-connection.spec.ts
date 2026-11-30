@@ -333,6 +333,8 @@ describe('GET /api/v1/github/callback', () => {
     expect(JSON.stringify(row)).not.toMatch(/gh[ur]_/);
     expect(h.fake.activeGrants()).toBe(1);
     expect(parsedLogs(h.logs).some((line) => line['message'] === 'owner connected')).toBe(true);
+    // #859: Workers Logs keep every line; the login is on the connection row, never in a log.
+    expect(h.logs.join('\n')).not.toMatch(/geeera/i);
   });
 
   // #775 (migration 0038): the owner's connect is the sign-in until T-3; it writes the profile name, cleaned, onto the
@@ -390,10 +392,10 @@ describe('GET /api/v1/github/callback', () => {
       expect.objectContaining({
         level: 'warn',
         securitySignal: 'owner-login-refused',
-        login: 'stranger',
         revoked: true,
       }),
     );
+    expect(h.logs.join('\n')).not.toContain('stranger');
   });
 
   it('GitHub access_denied → back to Settings as denied, cookie cleared, no GitHub call', async () => {
@@ -591,8 +593,14 @@ describe('GET /api/v1/github/callback', () => {
       expect(h.fake.activeGrants()).toBe(1);
       expect(await storedRow()).not.toBeNull();
       expect(parsedLogs(h.logs)).toContainEqual(
-        expect.objectContaining({ message: 'owner connect failed after the exchange', revoked: true }),
+        expect.objectContaining({
+          message: 'owner connect failed after the exchange',
+          error: { name: expect.any(String), message: expect.any(String) },
+          revoked: true,
+        }),
       );
+      // #859: name and message only, never the stack.
+      expect(h.logs.join('\n')).not.toContain('"stack"');
       expect(h.fake.isAccessTokenLive(seeded.accessToken)).toBe(true);
       await expect((await ownerConnection(h.fake)).getToken()).resolves.toBe(seeded.accessToken);
     });
@@ -679,10 +687,10 @@ describe('GET /api/v1/github/callback', () => {
         level: 'warn',
         message: 'owner connect refused: the GitHub user id is not the connected one',
         securitySignal: 'owner-user-id-changed',
-        login: OWNER.login,
         revoked: true,
       }),
     ]);
+    expect(h.logs.join('\n')).not.toContain(OWNER.login);
   });
 
   it('redirects only to the fixed Settings URL, whatever else the query carries', async () => {
