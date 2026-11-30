@@ -289,7 +289,7 @@ describe('linkNotification (#12)', () => {
       url: '/p/storify/chat',
     });
     expect(message.notification).toMatchObject({
-      title: 'PM replied · Storify',
+      title: 'Storify · PM replied',
       body: '#3 Plan',
       tag: '/p/storify/chat',
       lang: 'en',
