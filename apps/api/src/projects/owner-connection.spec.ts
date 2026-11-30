@@ -69,8 +69,15 @@ describe('connectedOwnerSource (the registry over the #59 connection)', () => {
       ),
     ).resolves.toBeNull();
     expect(parsedLogs(logs)).toContainEqual(
-      expect.objectContaining({ message: 'owner connection not configured on this Worker' }),
+      expect.objectContaining({
+        message: 'owner connection not configured on this Worker',
+        problem: 'github-auth',
+      }),
     );
+    // #859: the problem's free-text detail stays out of the log.
+    expect(
+      parsedLogs(logs).find((line) => line['message'] === 'owner connection not configured on this Worker'),
+    ).not.toHaveProperty('detail');
   });
 
   it('is the mock world owner only in local mock mode', async () => {

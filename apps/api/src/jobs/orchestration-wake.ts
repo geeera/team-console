@@ -1,5 +1,5 @@
 import { ORCHESTRATE_MAX_STEPS, isStepNext, type StepNext } from '@shared/contracts';
-import { newUlid, type Logger } from '@worker/core';
+import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import { OrchestrationRepo, ProjectsRepo, TeamStateRepo, type NewAuditEvent, type NewJob } from '@worker/db';
 import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 
@@ -193,7 +193,7 @@ export async function wakeAfterFinish(
   } catch (error: unknown) {
     logger.error('orchestration wake failed', {
       slug,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorFieldsOf(error),
     });
     return null;
   }

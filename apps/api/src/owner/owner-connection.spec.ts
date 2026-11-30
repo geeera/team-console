@@ -489,7 +489,8 @@ describe('OwnerConnection.connect', () => {
         expect.objectContaining({
           level: 'error',
           securitySignal: 'owner-previous-pair-not-retired',
-          error: expect.objectContaining({ name: 'TypeError', message: 'unexpected while retiring' }),
+          // #859: name and message only, never the stack.
+          error: { name: 'TypeError', message: 'unexpected while retiring' },
         }),
       ]);
       expect(logs.join('\n')).not.toMatch(/gh[ur]_/);
