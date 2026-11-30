@@ -94,7 +94,7 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
   (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored), `GET …/chat/unanswered` (owner +
   `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
-  project), `POST …/chat/wake` (owner; Retry and a `stale` status), `POST …/chat/replies` (the `pm` job whose row is
+  project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
   `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
   `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
   The runner's `finish` calls `wakeChatAfterFinish` after the orchestration wake: only a `chat` job that *finished*,

@@ -1,3 +1,4 @@
+import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import type { Locator, Page, Request } from '@playwright/test';
 import { expect, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
@@ -179,10 +180,12 @@ test.describe('with two active projects', () => {
       `GET ${TEAM_STATUS}`,
       // The Artifacts section reads its list (#19).
       'GET /api/v1/projects/team-console/artifacts',
-      // The chat reads its thread, the PM's turn and the caller's role in the project's account (#17).
+      // The chat reads its thread, the PM's turn, the caller's role in the project's account and, for the owner, the
+      // account's runners (when a paused runner claims again, #17 / #571).
       'GET /api/v1/projects/team-console/chat',
       'GET /api/v1/projects/team-console/chat/status',
       'GET /api/v1/accounts',
+      `GET /api/v1/accounts/${OWNER_ACCOUNT_ID}/runners`,
       // The app's environment for the window title, the iOS Home Screen title and the shell mark (#237), once per load.
       'GET /api/v1/healthz',
       // The shell's notices entry and badge (#793 slice 5).
