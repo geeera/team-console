@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { problem, type WorkerHonoEnv } from '@worker/core';
+import { problem, routePatternOf, type WorkerHonoEnv } from '@worker/core';
 import type { ApiEnv } from '../env';
 import type { Identity } from './auth.types';
 import { isLocalBypass } from './local-bypass';
@@ -64,7 +64,7 @@ export function ownerOnlyRefusal(
   c.get('logger').warn('owner route refused', {
     reason: c.get('identity').kind,
     method: c.req.method,
-    path: c.req.path,
+    route: routePatternOf(c),
   });
   return problem(c, {
     type: 'owner-only',

@@ -91,6 +91,14 @@ export async function seedConnection(
   return pair;
 }
 
+/**
+ * SQL for a sealed column that no longer opens: its first hex digit (part of the random IV) always changes.
+ * Writing a fixed byte instead is a no-op 1 time in 256, when the IV already starts with it (#959).
+ */
+export function undecryptableSql(column: 'access_token_enc' | 'refresh_token_enc'): string {
+  return `CASE substr(${column}, 1, 1) WHEN 'f' THEN '0' ELSE 'f' END || substr(${column}, 2)`;
+}
+
 export function parsedLogs(lines: readonly string[]): Record<string, unknown>[] {
   return lines.map((line) => JSON.parse(line) as Record<string, unknown>);
 }
