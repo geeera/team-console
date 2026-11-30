@@ -60,6 +60,9 @@ async function serve(options: ServeWorkerOptions): Promise<void> {
       log: new Log(LogLevel.INFO),
       // wrangler dev printed one line per request; the logs keep them as evidence.
       logRequests: true,
+      // `/cdn-cgi/local/scheduled?time=<ms>` runs the Cron handler at a chosen time, as `wrangler dev
+      // --test-scheduled` does: the notice digest (#793) is owed only once an hour has closed.
+      unsafeTriggerHandlers: true,
     }),
   );
   onOrphaned(() => void stopOrphaned(() => miniflare.dispose()), {

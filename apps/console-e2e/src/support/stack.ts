@@ -5,6 +5,7 @@ import {
   type BrowserContext,
 } from '@playwright/test';
 import { isEnvironment, type Environment } from '@shared/contracts';
+import type { StackResetOptions } from '../stack/local-stack';
 import { fetchResendingIdleResets, resendingIdleResets } from './idle-reset';
 
 /**
@@ -19,8 +20,8 @@ export interface Stack {
   /** The fake push service's origin (#36, `apps/api/fake-push`); `null` when the target sends to real push services. */
   readonly fakePushURL: string | null;
   readonly isLocal: boolean;
-  /** Fresh database and api isolate. Local stacks only. */
-  reset(): Promise<void>;
+  /** Fresh database and api isolate, with `options.sql` run on it before the api starts. Local stacks only. */
+  reset(options?: StackResetOptions): Promise<void>;
   /** Every time a local server stopped serving on its own (a workerd crash, its process exiting); none for a target. */
   incidents(): readonly string[];
 }
@@ -152,13 +153,17 @@ export async function routeGitHubToFake(context: BrowserContext, stack: Stack): 
 }
 
 /**
- * An API client that passes the Worker's CSRF check the way the browser does. On the local stack it resends a request
+ * An API client that passes the Worker's CSRF check the way the browser does, with `headers` on every request (a
+ * session cookie, `support/session-owners.ts`). On the local stack it resends a request
  * workerd's 5 s idle close failed before the Worker read it (#957, `support/idle-reset.ts`); a target never closes so soon.
  */
-export async function apiClient(stack: Stack): Promise<APIRequestContext> {
+export async function apiClient(
+  stack: Stack,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<APIRequestContext> {
   const api = await playwrightRequest.newContext({
     baseURL: stack.baseURL,
-    extraHTTPHeaders: { 'Sec-Fetch-Site': 'same-origin' },
+    extraHTTPHeaders: { ...headers, 'Sec-Fetch-Site': 'same-origin' },
   });
   return stack.isLocal ? resendingIdleResets(api) : api;
 }
@@ -242,5 +247,21 @@ export async function seed(stack: Stack, repos: readonly string[]): Promise<void
     }
   } finally {
     await api.dispose();
+  }
+}
+
+/**
+ * The api Worker's Cron handler, run once as if it fired at `at` (Miniflare's `/cdn-cgi/local/scheduled`, the local
+ * stack's api only): the sweeps that wait for time to pass, such as the notice digest of a closed hour (#793).
+ */
+export async function runCron(stack: Stack, at: Date): Promise<void> {
+  if (!stack.isLocal) {
+    throw new Error('Only the local stack runs the Cron on demand');
+  }
+  const response = await fetchResendingIdleResets(
+    `${stack.baseURL}/cdn-cgi/local/scheduled?time=${String(at.getTime())}`,
+  );
+  if (!response.ok) {
+    throw new Error(`scheduled run: ${response.status} ${await response.text()}`);
   }
 }

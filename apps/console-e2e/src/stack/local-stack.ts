@@ -11,6 +11,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_STACK_CONSOLE_ORIGIN } from '@shared/actions-workflow';
@@ -24,6 +25,11 @@ import { streamSuffix, type StackPorts } from './stack-ports';
 import { WORKSPACE_ROOT } from './workspace';
 
 export { signal } from './process-signal';
+
+export interface StackResetOptions {
+  /** SQL run on the fresh database before the api starts. */
+  readonly sql?: string;
+}
 export { portsFor, type StackPorts } from './stack-ports';
 export { WORKSPACE_ROOT } from './workspace';
 
@@ -371,10 +377,13 @@ export class LocalStack {
     return stack;
   }
 
-  /** A fresh database and a fresh api isolate (no cached connection or reads); the fake GitHub keeps running. */
-  async reset(): Promise<void> {
+  /**
+   * A fresh database and a fresh api isolate (no cached connection or reads); the fake GitHub keeps running. `sql`
+   * runs on the fresh database before the api starts: rows no route writes yet, such as session users (#793).
+   */
+  async reset(options: StackResetOptions = {}): Promise<void> {
     await this.retireApi();
-    await this.startApi();
+    await this.startApi(options.sql);
   }
 
   /**
@@ -510,15 +519,42 @@ export class LocalStack {
     return this.template;
   }
 
+  /** `sql` on the database at `persist` while no server has it open, through wrangler like the migrations. */
+  private async seedDatabase(persist: string, sql: string): Promise<void> {
+    const file = join(this.dir, 'seed.sql');
+    writeFileSync(file, sql, { mode: 0o600 });
+    await run(
+      [
+        'd1',
+        'execute',
+        'team-console-dev',
+        '--local',
+        '--config',
+        API_CONFIG,
+        '--env',
+        'dev',
+        '--persist-to',
+        persist,
+        '--file',
+        file,
+        '--yes',
+      ],
+      join(this.dir, 'seed.log'),
+    );
+  }
+
   /**
    * Every reset starts from a copy of this worker's migrated template instead of re-running all migrations: the
    * `wrangler d1 migrations apply` subprocess took ~15 s per test on CI and pushed long specs past the 30 s timeout
    * (#864). The template is migrated once per stack, so a run still tests the migrations it was started with.
    */
-  private async startApi(): Promise<void> {
+  private async startApi(sql?: string): Promise<void> {
     const persist = join(this.dir, 'api-state');
     rmSync(persist, { recursive: true, force: true });
     cpSync(await this.migratedTemplate(), persist, { recursive: true });
+    if (sql !== undefined) {
+      await this.seedDatabase(persist, sql);
+    }
     this.api = StackProcess.spawn(
       `${this.name} api`,
       {
