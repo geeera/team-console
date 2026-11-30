@@ -1,6 +1,7 @@
 import { JOB_ITEMS_MAX, REVIEW_JOB_ROLES, roleOfJobKind } from './job';
 import {
   ORCHESTRATE_MAX_STEPS,
+  ORCHESTRATION_WAIT_REASONS,
   TASK_ROLES,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
@@ -106,6 +107,7 @@ const IDLE: OrchestrationDto = {
   state: 'idle',
   liveStepId: null,
   children: { queued: 0, running: 0, finished: 0, failed: 0 },
+  waitReason: null,
 };
 const RUNNING: OrchestrationDto = {
   runId: RUN,
@@ -113,10 +115,20 @@ const RUNNING: OrchestrationDto = {
   state: 'running',
   liveStepId: STEP,
   children: { queued: 1, running: 2, finished: 4, failed: 1 },
+  waitReason: null,
 };
 
 describe('isOrchestrationDto', () => {
-  it.each([IDLE, RUNNING, { ...RUNNING, state: 'waiting-owner', liveStepId: null }])('takes %o', (dto) => {
+  it.each([
+    IDLE,
+    RUNNING,
+    ...ORCHESTRATION_WAIT_REASONS.map((waitReason) => ({
+      ...RUNNING,
+      state: 'waiting-owner',
+      liveStepId: null,
+      waitReason,
+    })),
+  ])('takes %o', (dto) => {
     expect(isOrchestrationDto(dto)).toBe(true);
   });
 
@@ -131,6 +143,11 @@ describe('isOrchestrationDto', () => {
     ['a missing child count', { ...RUNNING, children: { queued: 0, running: 0, finished: 0 } }],
     ['a fractional child count', { ...RUNNING, children: { ...RUNNING.children, failed: 0.5 } }],
     ['no object', 'running'],
+    // #1035: the reason is there exactly while the run waits for the owner.
+    ['a wait without a reason', { ...RUNNING, state: 'waiting-owner', liveStepId: null }],
+    ['a running run with a reason', { ...RUNNING, waitReason: 'owner' }],
+    ['an unknown reason', { ...RUNNING, state: 'waiting-owner', waitReason: 'bored' }],
+    ['no waitReason at all', { ...RUNNING, waitReason: undefined }],
   ])('refuses %s', (_, value) => {
     expect(isOrchestrationDto(value)).toBe(false);
   });

@@ -7,10 +7,12 @@ import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
 import childrenList from '../../../fixtures/tracker/children.list.json';
 import childrenNotOwnJob from '../../../fixtures/tracker/children.not-own-job.json';
+import childrenParentKind from '../../../fixtures/tracker/children.parent-kind.json';
 import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not-live.json';
 import childrenRole from '../../../fixtures/tracker/children.role.json';
 import childrenRoleDisabled from '../../../fixtures/tracker/children.role-disabled.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
+import orchestrationContinued from '../../../fixtures/tracker/orchestration.continued.json';
 import orchestrationGet from '../../../fixtures/tracker/orchestration.get.json';
 import orchestrationIdle from '../../../fixtures/tracker/orchestration.idle.json';
 import orchestrationOwnerOnly from '../../../fixtures/tracker/orchestration.owner-only.json';
@@ -119,8 +121,10 @@ const seedReviewable: Setup = async (project) => {
   return { jobId: (await seedClaimedJob(project.slug)).jobId };
 };
 
-/** #1039: a claimed `slot-qa` job (the orchestrator) to mint children of itself. */
-const seedParent: Setup = async (project) => ({ jobId: (await seedClaimedJob(project.slug)).jobId });
+/** #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself. */
+const seedParent: Setup = async (project) => ({
+  jobId: (await seedClaimedJob(project.slug, 'orchestrate')).jobId,
+});
 
 const startRun = async (project: SeededProject): Promise<void> => {
   const response = await send('POST', `/api/v1/projects/${project.slug}/orchestration/start`, {});
@@ -335,6 +339,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'orchestration.owner-only': [orchestrationOwnerOnly, async () => undefined],
   'orchestration.stopped': [orchestrationStopped, startRun],
   'orchestration.idle': [orchestrationIdle, async () => undefined],
+  'orchestration.continued': [orchestrationContinued, startRun],
   'orchestration.get': [orchestrationGet, startRun],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],
@@ -345,6 +350,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
       otherJobId: await enqueueJob(project.slug, { kind: 'chat' }),
     }),
   ],
+  // #1035: a slot job is an orchestrator too, but only a run's step mints children.
+  'children.parent-kind': [
+    childrenParentKind,
+    async (project) => ({ jobId: (await seedClaimedJob(project.slug)).jobId }),
+  ],
   'children.parent-not-live': [
     childrenParentNotLive,
     async (project) => ({ jobId: await finishedJob(project) }),
@@ -353,7 +363,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.exists': [
     childrenExists,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug);
+      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
       await createChildren(project, jobId, [12]);
       return { jobId };
     },
@@ -478,6 +488,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/jobs/:id/cancel',
       'POST /api/v1/projects/:slug/jobs/:id/children',
       'POST /api/v1/projects/:slug/labels',
+      'POST /api/v1/projects/:slug/orchestration/continue',
       'POST /api/v1/projects/:slug/orchestration/start',
       'POST /api/v1/projects/:slug/orchestration/stop',
       'POST /api/v1/projects/:slug/prs/:number/reviews',

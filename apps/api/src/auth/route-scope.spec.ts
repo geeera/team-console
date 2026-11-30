@@ -66,6 +66,8 @@ describe('the deny-by-default route inventory', () => {
         // #1039: console-driven orchestration, every route of slice 1a.
         'POST /api/v1/projects/:slug/orchestration/start',
         'POST /api/v1/projects/:slug/orchestration/stop',
+        // #1035: Continue of a run that waits for the owner.
+        'POST /api/v1/projects/:slug/orchestration/continue',
         'GET /api/v1/projects/:slug/orchestration',
         'POST /api/v1/projects/:slug/jobs/:id/children',
         'GET /api/v1/projects/:slug/jobs/:id/children',

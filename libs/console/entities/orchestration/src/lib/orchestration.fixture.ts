@@ -14,6 +14,7 @@ export function idleOrchestrationFixture(): OrchestrationDto {
     state: 'idle',
     liveStepId: null,
     children: { queued: 0, running: 0, finished: 0, failed: 0 },
+    waitReason: null,
   };
 }
 
@@ -25,6 +26,7 @@ export function runningOrchestrationFixture(overrides: Partial<OrchestrationDto>
     state: 'running',
     liveStepId: ORCHESTRATION_FIXTURE_IDS.step,
     children: { queued: 0, running: 0, finished: 0, failed: 0 },
+    waitReason: null,
     ...overrides,
   };
 }

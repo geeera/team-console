@@ -31,6 +31,7 @@ import { idempotent, type CompleteKey } from '../../tracker/idempotency';
 import { planItemUpdate, type ItemUpdatePlan } from '../../tracker/item-change';
 import { itemReadOf } from '../../tracker/item-reads';
 import { trackerWriteContextOf } from '../../tracker/write-context';
+import { wakeAfter } from '../../jobs/orchestration-wake';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -185,6 +186,8 @@ async function decide(
       answered: askId !== null,
       effect: judged.plan?.events.map((event) => event.kind).join(',') ?? 'none',
     });
+    // #1035: every owner decision (an `/approve` included) releases a console run waiting for the owner.
+    await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'answer', new Date());
     if (recorded === null) {
       return problem(c, { type: 'decision-not-found', title: 'Decision not found', status: 404 });
     }

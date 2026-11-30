@@ -109,8 +109,8 @@ export function isChildJobListDto(value: unknown): value is ChildJobListDto {
 
 /**
  * Where a run stands: `idle` no run; `running` a step or a child is live, or the next step is due; `waiting-owner`
- * nothing is live and the last step finished with `next: owner`; `stopping` is reserved for the graceful stop of
- * slice 2 (Stop is a hard cancel in 1a, so this slice never answers it).
+ * nothing is live and the run waits for the owner (`waitReason` says why); `stopping` is reserved for a graceful stop
+ * (Stop is a hard cancel, so nothing answers it yet).
  */
 export const ORCHESTRATION_STATES = ['idle', 'running', 'waiting-owner', 'stopping'] as const;
 export type OrchestrationState = (typeof ORCHESTRATION_STATES)[number];
@@ -125,6 +125,16 @@ export interface OrchestrationChildCounts {
   readonly failed: number;
 }
 
+/**
+ * Why a run waits for the owner (#1035): `owner` its newest step asked (`next: owner`); `next-missing` its newest step
+ * finished without a valid `next`; `step-lost` its two newest steps were both lost (a lost step is retried once);
+ * `step-cancelled` the owner cancelled its newest step. An answer releases `owner`; resume and Continue release all.
+ */
+export const ORCHESTRATION_WAIT_REASONS = ['owner', 'next-missing', 'step-lost', 'step-cancelled'] as const;
+export type OrchestrationWaitReason = (typeof ORCHESTRATION_WAIT_REASONS)[number];
+export const isOrchestrationWaitReason = (value: unknown): value is OrchestrationWaitReason =>
+  (ORCHESTRATION_WAIT_REASONS as readonly unknown[]).includes(value);
+
 /** `GET /api/v1/projects/:slug/orchestration`. */
 export interface OrchestrationDto {
   readonly runId: string | null;
@@ -132,6 +142,8 @@ export interface OrchestrationDto {
   readonly state: OrchestrationState;
   readonly liveStepId: string | null;
   readonly children: OrchestrationChildCounts;
+  /** Set exactly while `state` is `waiting-owner`. */
+  readonly waitReason: OrchestrationWaitReason | null;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -159,13 +171,15 @@ export function isOrchestrationDto(value: unknown): value is OrchestrationDto {
     isOrchestrationState(value['state']) &&
     (value['state'] === 'idle') === (value['runId'] === null) &&
     isNullable(value['liveStepId'], isUlid) &&
-    isChildCounts(value['children'])
+    isChildCounts(value['children']) &&
+    isNullable(value['waitReason'], isOrchestrationWaitReason) &&
+    (value['state'] === 'waiting-owner') === (value['waitReason'] !== null)
   );
 }
 
 /**
- * What a step tells the console it wants next, as `finish`'s `metrics.next` (ADR 0010 decision 2). An unknown or
- * missing value reads as `children`: the wake keeps going within `ORCHESTRATE_MAX_STEPS` rather than stall a run.
+ * What a step tells the console it wants next, as `finish`'s `metrics.next` (ADR 0010 decision 2). A finished step
+ * with an unknown or missing value waits for the owner (`next-missing`, #1035) rather than re-step to the cap.
  */
 export const STEP_NEXTS = ['children', 'review', 'owner', 'done'] as const;
 export type StepNext = (typeof STEP_NEXTS)[number];
@@ -175,7 +189,8 @@ export const isStepNext = (value: unknown): value is StepNext =>
 /**
  * The problem `type` slugs of the orchestration routes: `orchestration-active` (a run is on), `orchestration-idle`
  * (no run to stop), `child-role` (only the orchestrator job mints children), `child-parent-not-live` (the parent is
- * not a claimed or running orchestrator job), `child-not-own-job` (a step mints children of itself only),
+ * not a claimed or running orchestrator job), `child-parent-kind` (the parent is an orchestrator job of another kind
+ * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only),
  * `job-not-cancellable` (the job already ended).
  */
 export const ORCHESTRATION_PROBLEMS = [
@@ -183,6 +198,7 @@ export const ORCHESTRATION_PROBLEMS = [
   'orchestration-idle',
   'child-role',
   'child-parent-not-live',
+  'child-parent-kind',
   'child-not-own-job',
   'job-not-cancellable',
 ] as const;

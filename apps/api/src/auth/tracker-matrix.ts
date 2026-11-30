@@ -137,6 +137,7 @@ export const TRACKER_MATRIX = {
   // and a job's children; only the orchestrator job mints children, and only of itself (the route's rule).
   [`POST ${P}/orchestration/start`]: OWNER_ONLY('A team run is started by the owner'),
   [`POST ${P}/orchestration/stop`]: OWNER_ONLY('A team run is stopped by the owner'),
+  [`POST ${P}/orchestration/continue`]: OWNER_ONLY('A waiting team run is continued by the owner'),
   [`POST ${P}/jobs/:id/cancel`]: OWNER_ONLY('A job is cancelled by the owner'),
   [`GET ${P}/orchestration`]: READ,
   [`GET ${P}/jobs/:id/children`]: READ,

@@ -1,15 +1,101 @@
-import { ORCHESTRATE_MAX_STEPS, isStepNext, type StepNext } from '@shared/contracts';
+import {
+  ORCHESTRATE_MAX_STEPS,
+  isStepNext,
+  type NeedsYouOrchestrationWaitDto,
+  type OrchestrationWaitReason,
+  type StepNext,
+} from '@shared/contracts';
 import { newUlid, type Logger } from '@worker/core';
-import { OrchestrationRepo, ProjectsRepo, TeamStateRepo, type NewAuditEvent, type NewJob } from '@worker/db';
+import {
+  OrchestrationRepo,
+  ProjectsRepo,
+  TeamStateRepo,
+  type JobRecord,
+  type NewAuditEvent,
+  type NewJob,
+} from '@worker/db';
 import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 
 /**
- * The wake of a console run (#1039, ADR 0010 decision 1): server code with no model input. It reads `jobs` and
- * `team_state` only; the one value a step contributes is `metrics.next`, an enum, and an unknown value reads as
- * `children`.
+ * The wake of a console run (#1039, #1035, ADR 0010 decision 1 and its amendment): server code with no model input.
+ * It reads `jobs` and `team_state` only; the one value a step contributes is `metrics.next`, an enum.
  */
 
 export type WakeDecision = 'enqueue-step' | 'wait-children' | 'wait-owner' | 'end-run' | 'cap' | 'paused';
+
+/** How the run's newest step ended, as the wake reads it; `none` before the first step. */
+export type StepOutcome = 'none' | 'live' | StepNext | 'next-missing' | 'failed' | 'lost' | 'cancelled';
+
+export function stepOutcomeOf(step: Pick<JobRecord, 'state' | 'result'> | null): StepOutcome {
+  if (step === null) {
+    return 'none';
+  }
+  switch (step.state) {
+    case 'queued':
+    case 'claimed':
+    case 'running':
+      return 'live';
+    case 'finished':
+      return stepNextOf(step.result) ?? 'next-missing';
+    case 'lost':
+      return 'lost';
+    case 'cancelled':
+      // An owner's cancel of the step is the owner's hand; a cancel for any other reason (a parent's, a Stop that
+      // raced) is a step that did not run, and the run goes on as after a failure.
+      return step.result?.['reason'] === 'owner-cancelled' ? 'cancelled' : 'failed';
+    case 'failed':
+      return 'failed';
+  }
+}
+
+/** What a finished step asked for; `null` when its `metrics.next` is missing or not one of `STEP_NEXTS`. */
+export function stepNextOf(result: Readonly<Record<string, unknown>> | null): StepNext | null {
+  const metrics = result?.['metrics'];
+  const next =
+    typeof metrics === 'object' && metrics !== null
+      ? (metrics as Record<string, unknown>)['next']
+      : undefined;
+  return isStepNext(next) ? next : null;
+}
+
+/**
+ * Why a run with nothing live waits for the owner, from its newest steps (newest first); `null` when a step is due.
+ * A failed step goes on (the failure streak and the cap bound it); a lost step is retried once, so only two lost in a
+ * row wait (`step-lost`).
+ */
+export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitReason | null {
+  const [newest, previous] = tail;
+  switch (newest) {
+    case 'owner':
+      return 'owner';
+    case 'next-missing':
+      return 'next-missing';
+    case 'cancelled':
+      return 'step-cancelled';
+    case 'lost':
+      return previous === 'lost' ? 'step-lost' : null;
+    default:
+      return null;
+  }
+}
+
+/** What woke the run: a job's finish, the owner's answer, resume or Continue, a cancel, or the recovery sweep. */
+export type WakeCause = 'finish' | 'answer' | 'resume' | 'continue' | 'cancel' | 'sweep';
+
+/** Whether a wake of this cause ends a wait of this reason: an answer is about an item, so it ends `owner` only. */
+export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boolean {
+  switch (cause) {
+    case 'resume':
+    case 'continue':
+      return true;
+    case 'answer':
+      return reason === 'owner';
+    case 'finish':
+    case 'cancel':
+    case 'sweep':
+      return false;
+  }
+}
 
 export interface WakeInput {
   /** `null` while the project is idle: there is no run to wake, which reads as `end-run` and writes nothing. */
@@ -18,52 +104,79 @@ export interface WakeInput {
   readonly liveStep: boolean;
   /** Live jobs of the run besides its step: `task` children and the reviews a step requested. */
   readonly liveChildren: number;
-  /** The newest step's `result` (`{summary, metrics, acted}` from its finish); `null` before any step ended. */
-  readonly lastStepResult: Readonly<Record<string, unknown>> | null;
   readonly paused: boolean;
+  /** The outcomes of the run's newest steps, newest first (two are enough). */
+  readonly tail: readonly StepOutcome[];
+  readonly cause: WakeCause;
+  /** The owner answered after the newest step was claimed: its `next: owner` was asked of an answer already given. */
+  readonly answeredSinceStep: boolean;
 }
 
-/** What the last step asked for; a step that ended without a valid `metrics.next` (failed, lost, cancelled) goes on. */
-export function stepNextOf(result: Readonly<Record<string, unknown>> | null): StepNext {
-  const metrics = result?.['metrics'];
-  const next =
-    typeof metrics === 'object' && metrics !== null
-      ? (metrics as Record<string, unknown>)['next']
-      : undefined;
-  return isStepNext(next) ? next : 'children';
+export interface WakeVerdict {
+  readonly decision: WakeDecision;
+  /** Set exactly when `decision` is `wait-owner`. */
+  readonly reason: OrchestrationWaitReason | null;
 }
+
+const verdict = (decision: WakeDecision): WakeVerdict => ({ decision, reason: null });
 
 /**
- * Anything live waits: its own finish wakes the run again. Then the pause holds the run (resume wakes it in slice 2),
- * `done` ends it, the step cap ends it (threat model C8), `owner` waits for the owner, and anything else is a step.
+ * In order: no run ends; anything live waits (its own finish wakes the run again); a pause holds the run (resume wakes
+ * it); `done` ends it; the step cap ends it (threat model C8); a wait reason waits unless this wake releases it;
+ * otherwise a step is due.
  */
-export function wakeDecisionOf(input: WakeInput): WakeDecision {
+export function wakeDecisionOf(input: WakeInput): WakeVerdict {
   if (input.runId === null) {
-    return 'end-run';
+    return verdict('end-run');
   }
   if (input.liveStep || input.liveChildren > 0) {
-    return 'wait-children';
+    return verdict('wait-children');
   }
   if (input.paused) {
-    return 'paused';
+    return verdict('paused');
   }
-  const next = stepNextOf(input.lastStepResult);
-  if (next === 'done') {
-    return 'end-run';
+  if (input.tail[0] === 'done') {
+    return verdict('end-run');
   }
   if (input.steps >= ORCHESTRATE_MAX_STEPS) {
-    return 'cap';
+    return verdict('cap');
   }
-  return next === 'owner' ? 'wait-owner' : 'enqueue-step';
+  const reason = waitReasonOf(input.tail);
+  if (reason === null || releases(input.cause, reason) || (reason === 'owner' && input.answeredSinceStep)) {
+    return verdict('enqueue-step');
+  }
+  return { decision: 'wait-owner', reason };
 }
-
-/** What woke the run, for its audit row. Start enqueues its first step in the lock's own batch; slice 2 adds the owner's answer and resume. */
-export type WakeCause = 'finish';
 
 export interface WakeResult {
   readonly decision: WakeDecision;
+  readonly reason: OrchestrationWaitReason | null;
   /** The step this wake enqueued; `null` when it enqueued none (another wake won the dedupe key, or no step was due). */
   readonly stepId: string | null;
+}
+
+/**
+ * The Needs-you rows of runs that wait for the owner (#1035), from D1 only: for each unpaused run of `slugs` with
+ * nothing live, the wake's own `waitReasonOf` over its two newest steps. Two reads per run with a lock; none without.
+ */
+export async function orchestrationWaitsOf(
+  db: D1Database,
+  slugs: readonly string[],
+): Promise<Map<string, NeedsYouOrchestrationWaitDto>> {
+  const repo = new OrchestrationRepo(db);
+  const waits = new Map<string, NeedsYouOrchestrationWaitDto>();
+  for (const run of await repo.unpausedRunsOf(slugs)) {
+    const [live, steps] = await Promise.all([
+      repo.liveOfRun(run.projectSlug, run.runId),
+      repo.lastStepsOf(run.projectSlug, run.runId, 2),
+    ]);
+    const reason = live.length === 0 ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
+    const since = steps[0]?.finishedAt ?? null;
+    if (reason !== null && since !== null) {
+      waits.set(run.projectSlug, { runId: run.runId, steps: run.steps, reason, since });
+    }
+  }
+  return waits;
 }
 
 /** The step's dedupe key: one live orchestrator job per project (ADR 0010 decision 3), Run now's slots included. */
@@ -104,30 +217,42 @@ export async function wakeOrchestration(
   const teamState = new TeamStateRepo(db);
   const run = await teamState.orchestrationOf(slug);
   if (run.runId === null) {
-    return { decision: 'end-run', stepId: null };
+    return { decision: 'end-run', reason: null, stepId: null };
   }
   const runId = run.runId;
   const repo = new OrchestrationRepo(db);
-  const [live, lastStep, state] = await Promise.all([
+  const [live, steps, state] = await Promise.all([
     repo.liveOfRun(slug, runId),
-    repo.lastStepOf(slug, runId),
+    repo.lastStepsOf(slug, runId, 2),
     teamState.get(slug),
   ]);
-  const decision = wakeDecisionOf({
+  const lastStep = steps[0] ?? null;
+  const tail = steps.map(stepOutcomeOf);
+  const project = await new ProjectsRepo(db).findActiveBySlug(slug);
+  // Only a finish can follow an answer given while the step ran; every other cause judges the run as it stands.
+  const claimedAt = lastStep?.claimedAt ?? null;
+  const answeredSinceStep =
+    cause === 'finish' &&
+    tail[0] === 'owner' &&
+    project !== null &&
+    claimedAt !== null &&
+    (await repo.ownerAnsweredSince(slug, project.repo, claimedAt));
+  const { decision, reason } = wakeDecisionOf({
     runId,
     steps: run.steps,
     liveStep: live.some((job) => job.kind === 'orchestrate'),
     liveChildren: live.filter((job) => job.kind !== 'orchestrate').length,
-    lastStepResult: lastStep?.result ?? null,
     paused: state.pausedAt !== null,
+    tail,
+    cause,
+    answeredSinceStep,
   });
   if (decision !== 'enqueue-step' && decision !== 'end-run' && decision !== 'cap') {
-    return { decision, stepId: null };
+    return { decision, reason, stepId: null };
   }
-  const project = await new ProjectsRepo(db).findActiveBySlug(slug);
   if (project === null) {
     // An archived project's run takes no step; Stop still clears it.
-    return { decision, stepId: null };
+    return { decision, reason, stepId: null };
   }
   const at = now.toISOString();
   if (decision !== 'enqueue-step') {
@@ -141,7 +266,7 @@ export async function wakeOrchestration(
         steps: run.steps,
       }),
     );
-    return { decision, stepId: null };
+    return { decision, reason, stepId: null };
   }
   const stepNumber = run.steps + 1;
   const step: NewJob = {
@@ -171,29 +296,32 @@ export async function wakeOrchestration(
       slug,
     }),
   );
-  return { decision, stepId: outcome === 'enqueued' ? step.id : null };
+  return { decision, reason, stepId: outcome === 'enqueued' ? step.id : null };
 }
 
 /**
- * The wake after a job's finish. The finish has committed by then, so a failure here must not turn it into an error
- * the runner would retry: it is logged with the run's project, and the run waits for the next finish or Stop.
+ * The wake after a write that already decided its response: a runner's finish, the owner's answer, resume, Continue
+ * or cancel, or the sweep. That write has committed, so a failure here must not turn it into an error: it is logged
+ * with the project and the error's name only, and the next sweep tick judges the same rows again.
  */
-export async function wakeAfterFinish(
+export async function wakeAfter(
   db: D1Database,
   logger: Logger,
   slug: string,
+  cause: WakeCause,
   now: Date,
 ): Promise<WakeResult | null> {
   try {
-    const result = await wakeOrchestration(db, slug, 'finish', now);
+    const result = await wakeOrchestration(db, slug, cause, now);
     if (result.stepId !== null) {
-      logger.info('orchestration step enqueued', { slug, jobId: result.stepId });
+      logger.info('orchestration step enqueued', { slug, jobId: result.stepId, cause });
     }
     return result;
   } catch (error: unknown) {
     logger.error('orchestration wake failed', {
       slug,
-      error: error instanceof Error ? error.message : String(error),
+      cause,
+      error: error instanceof Error ? error.name : 'unknown',
     });
     return null;
   }

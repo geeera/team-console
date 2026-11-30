@@ -14,6 +14,7 @@ import { actionsDriftOf, buildNeedsYou, type ProjectInboxResult } from '@worker/
 import { consoleOriginOf } from '../actions/console-origin';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
+import { orchestrationWaitsOf } from '../jobs/orchestration-wake';
 import { canManageProject, scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
 import { projectProblemOf } from '../read-models/errors';
 import { ProjectReads } from '../read-models/project-reads';
@@ -139,7 +140,22 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
       c.get('logger'),
       read.map((row) => row.slug),
     );
-    return c.json(buildNeedsYou(results, omitted, budgetStops, canManage, concurrencyStops, actionsDrifts));
+    // #1035: console runs that wait for the owner; two D1 reads per run with a lock, none without.
+    const orchestrationWaits = await orchestrationWaitsOf(
+      c.env.DB,
+      read.map((row) => row.slug),
+    );
+    return c.json(
+      buildNeedsYou(
+        results,
+        omitted,
+        budgetStops,
+        canManage,
+        concurrencyStops,
+        actionsDrifts,
+        orchestrationWaits,
+      ),
+    );
   });
 }
 

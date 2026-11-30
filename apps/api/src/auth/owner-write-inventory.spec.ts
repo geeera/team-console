@@ -88,6 +88,7 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #1039: a console run's start and stop and the owner's cancel of a job, owner rows of the matrix (D1 only).
   'POST /api/v1/projects/:slug/orchestration/start': 'tracker-matrix',
   'POST /api/v1/projects/:slug/orchestration/stop': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/orchestration/continue': 'tracker-matrix',
   'POST /api/v1/projects/:slug/jobs/:id/cancel': 'tracker-matrix',
   // #1039: a step's child jobs, the orchestrator job only (the owner gets 403 child-role).
   'POST /api/v1/projects/:slug/jobs/:id/children': 'job-only',
