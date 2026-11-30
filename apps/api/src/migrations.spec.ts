@@ -28,6 +28,7 @@ describe('migrations on a fresh D1', () => {
       'accounts',
       'asks',
       'audit_events',
+      'chat_messages',
       'comments',
       'd1_migrations',
       'idempotency_keys',
@@ -124,6 +125,7 @@ describe('migrations on a fresh D1', () => {
       '0049_runner_checks.sql',
       '0050_account_notices.sql',
       '0051_account_push_sends.sql',
+      '0053_chat_messages.sql',
     ]);
   });
 

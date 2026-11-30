@@ -109,7 +109,7 @@ typed them; rendering stays plain text or `tc-markdown` for team-authored text (
 | `imports`, `import_map` | `imports`: `id`, `project_slug`, `source`, `state`, `started_at`, `finished_at`, `since`, `stats TEXT`; `import_map`: `project_slug`, `source_kind` (`issue` \| `milestone` \| `comment` \| `pr`), `source_id TEXT`, `target_table`, `target_id`, PK (`project_slug`, `source_kind`, `source_id`) | Idempotent re-runs; "find the old GitHub issue". Phase 1b. |
 
 Dropped at Phase 6: `slot_requests`, the GitHub-comment semantics of `own_writes` (kept for owner-grade GitHub
-writes of #386), the old `owner_requests`. The PM chat (ADR 0001 decision 11) moves to `chat_messages`
+writes of #386), the old `owner_requests`. The PM chat (ADR 0001 decision 11) moves to `chat_messages` ([ADR 0011](0011-pm-chat.md), migration 0053)
 (`project_slug`, `author_kind`, `body`, `job_id`, `created_at`) in Phase 4; the demo page is an item with the
 `team:demo` flag whose go/no-go is an `owner_decisions` row.
 

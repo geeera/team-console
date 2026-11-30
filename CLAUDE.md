@@ -85,6 +85,12 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   never fails the request; the audit row is the compliance record. The push tap opens `/notices` (slice 5:
   `@console/pages/notices` over `@console/widgets/notice-list` and `NoticesStore`; the shell's Notices row and phone bell
   appear only once the Worker answered, so a member's 403 shows nothing).
+- PM chat (#17, ADR 0011, migration 0053, `ChatMessagesRepo` the only reader and writer of `chat_messages`): a message
+  is a row written by the identity that owns it — an owner row from an owner identity, a `pm` row only from the
+  project's own live `chat` job (route and the 0053 trigger). Message text never enters a prompt: the `pm-chat` skill
+  reads `…/chat/unanswered` with its job token. One live `chat` job per project (dedupe `<slug>:chat`); at most
+  `CHAT_REPLIES_PER_JOB` (5) replies per job, judged inside the INSERT; a send's `clientKey` is the replay guard.
+  Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
