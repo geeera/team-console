@@ -26,6 +26,7 @@ import {
   resetOwnerConnections,
   seedConnection,
   storedRow,
+  undecryptableSql,
 } from '../testing/owner-kit';
 
 // #59 (ADR 0003 decision 3; threat model on #59, rows 1–11): the owner connection routes, end to end through the
@@ -862,7 +863,7 @@ describe('DELETE /api/v1/github/connection', () => {
       const h = harness();
       await seedConnection(h.fake);
       await env.DB.prepare(
-        "UPDATE owner_connections SET access_token_enc = 'ff' || substr(access_token_enc, 3)",
+        `UPDATE owner_connections SET access_token_enc = ${undecryptableSql('access_token_enc')}`,
       ).run();
 
       await expectIncomplete(
