@@ -45,6 +45,8 @@ import {
 } from '@worker/db';
 import { auditActorOf } from '../auth/scope';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeOwnersOfAllScopeRunner } from '../notices/widened-runner';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { ownedAccountOf } from './accounts';
@@ -284,7 +286,7 @@ async function currentRunnerDtoOf(
  * another account is 404 `runner-not-found`, the same as one that does not exist; an allowed-projects list names
  * the account's own active projects only. Every change is an `audit_events` row in the change's batch.
  */
-export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createAccountRunnerRoutes(notices: NoticePushOptions = {}): Hono<WorkerHonoEnv<ApiEnv>> {
   return (
     new Hono<WorkerHonoEnv<ApiEnv>>()
       .post('/:id/runners/enrolment-code', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
@@ -537,6 +539,11 @@ export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
           projectScope: runner.projectScope,
           allowedProjects: runner.allowedProjects,
         };
+        // #1085: what the runner serves now, so a widening to `all` tells the owners only of what it adds.
+        const servedBefore =
+          input.value.projectScope === 'all' && runner.projectScope !== 'all'
+            ? new Set((await runners.servedProjectsOf(account.id, runner.id)).map((row) => row.slug))
+            : null;
         // The runner's live jobs in projects the new scope no longer serves are cancelled in the same batch (#490 review,
         // R-SCOPE-5, #794) — judged by the claim's own term, so `selected`→`all` under D3 cancels what it drops too. A
         // no-op writes, audits and cancels nothing.
@@ -563,6 +570,18 @@ export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
             status: 403,
             detail:
               'Only the owner who enrolled this runner can add projects to it: its sign-in may be their subscription',
+          });
+        }
+        if (written === 'changed' && servedBefore !== null) {
+          await noticeOwnersOfAllScopeRunner(c, notices, {
+            accountId: account.id,
+            runnerId: runner.id,
+            trigger: 'rescoped',
+            newlyServed: async () =>
+              (await runners.servedProjectsOf(account.id, runner.id))
+                .map((row) => row.slug)
+                .filter((slug) => !servedBefore.has(slug)),
+            at: now.toISOString(),
           });
         }
         return c.json(await currentRunnerDtoOf(c, runners, account, runner, now));
