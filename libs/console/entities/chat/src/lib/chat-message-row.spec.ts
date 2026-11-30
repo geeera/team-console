@@ -1,0 +1,74 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import { ChatMessageRow, type ChatMessageView, type ChatSendState } from './chat-message-row';
+import { ownerMessageFixture, pmMessageFixture } from './chat.fixture';
+
+@Component({
+  imports: [ChatMessageRow],
+  template: `<tc-chat-message [message]="message()" [state]="state()" (retry)="retried = retried + 1" />`,
+})
+class Host {
+  readonly message = signal<ChatMessageView>(pmMessageFixture());
+  readonly state = signal<ChatSendState>('sent');
+  retried = 0;
+}
+
+describe('ChatMessageRow', () => {
+  async function render(change: (host: Host) => void = () => undefined) {
+    TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] });
+    const fixture = TestBed.createComponent(Host);
+    change(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('renders the PM reply as sanitised markdown in its bubble, with the avatar and the time', async () => {
+    const { root } = await render((host) =>
+      host.message.set(pmMessageFixture({ body: '**Done.** <img src=x onerror="window.__pwned=1"> [ok](javascript:alert(1))' })),
+    );
+    const row = root.querySelector('tc-chat-message') as HTMLElement;
+    expect(row.getAttribute('data-author')).toBe('pm');
+    expect(row.querySelector('.chat-msg__avatar')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelector('.chat-msg__meta b')?.textContent).toBe('PM');
+    const body = row.querySelector('[data-testid="chat-body"]') as HTMLElement;
+    expect(body.querySelector('strong')?.textContent).toBe('Done.');
+    expect(body.querySelector('img')).toBeNull();
+    expect(body.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(body.innerHTML).not.toContain('onerror');
+  });
+
+  it('renders the owner message as plain text with its direction left to the text, marked as sent', async () => {
+    const { root } = await render((host) =>
+      host.message.set(ownerMessageFixture({ body: '<b>not bold</b> & plain' })),
+    );
+    const row = root.querySelector('tc-chat-message') as HTMLElement;
+    expect(row.getAttribute('data-author')).toBe('owner');
+    expect(row.getAttribute('data-state')).toBe('sent');
+    const body = row.querySelector('[data-testid="chat-body"]') as HTMLElement;
+    expect(body.getAttribute('dir')).toBe('auto');
+    expect(body.textContent).toBe('<b>not bold</b> & plain');
+    expect(body.querySelector('b')).toBeNull();
+    expect(row.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Отправлено');
+    expect(row.querySelector('.tc-sr-only')?.textContent).toBe('Вы');
+  });
+
+  it('says a send is on its way, and offers Retry under its own label when it did not arrive', async () => {
+    const { fixture, root } = await render((host) => {
+      host.message.set(ownerMessageFixture());
+      host.state.set('sending');
+    });
+    expect(root.querySelector('[data-testid="chat-sending"]')?.textContent).toContain('Отправляем…');
+    expect(root.querySelector('[data-testid="chat-retry"]')).toBeNull();
+
+    fixture.componentInstance.state.set('failed');
+    fixture.detectChanges();
+    const retry = root.querySelector('[data-testid="chat-retry"]') as HTMLButtonElement;
+    expect(retry.getAttribute('aria-label')).toBe('Не отправлено. Повторить');
+    expect(retry.textContent).toContain('Повторить');
+    retry.click();
+    expect(fixture.componentInstance.retried).toBe(1);
+  });
+});

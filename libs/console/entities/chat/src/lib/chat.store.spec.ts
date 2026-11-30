@@ -1,0 +1,314 @@
+import { TestBed } from '@angular/core/testing';
+import type { ChatMessageDto, ChatPageDto, ChatSendDto, ChatStatusDto } from '@shared/contracts';
+import type { ChatFailure, ChatResult } from './chat-failure';
+import { ChatApi, type ChatCursor } from './chat.api';
+import { CHAT_FIXTURE_IDS, chatStatusFixture, ownerMessageFixture, pmMessageFixture } from './chat.fixture';
+import { CHAT_IDLE_POLL_MS, CHAT_LIVE_POLL_MS, ChatStore } from './chat.store';
+
+const ok = <T>(value: T): ChatResult<T> => ({ ok: true, value });
+const failed = (kind: ChatFailure['kind'], retryAfterSeconds: number | null = null): ChatResult<never> => ({
+  ok: false,
+  failure: { kind, slug: null, field: null, retryAfterSeconds },
+});
+const pageOf = (messages: ChatMessageDto[], nextCursor: string | null = null): ChatResult<ChatPageDto> =>
+  ok({ messages, nextCursor });
+
+const KEY = '01M6YSNJ00000000000000K001';
+const THIRD = ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third, body: 'And the demo?' });
+const FOURTH = pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth, body: 'Friday, as planned.' });
+
+/** A ChatApi whose answers each case queues; every call is recorded. */
+class FakeChatApi {
+  readonly pages: ChatResult<ChatPageDto>[] = [];
+  readonly statuses: ChatResult<ChatStatusDto>[] = [];
+  readonly sends: ChatResult<ChatSendDto>[] = [];
+  readonly wakes: ChatResult<ChatStatusDto>[] = [];
+  readonly pageCalls: (ChatCursor | null)[] = [];
+  readonly sendCalls: { body: string; clientKey: string }[] = [];
+  wakeCalls = 0;
+  statusCalls = 0;
+  /** Set to hold a send open until the case releases it. */
+  sendGate: Promise<void> | null = null;
+
+  page(slug: string, cursor: ChatCursor | null = null): Promise<ChatResult<ChatPageDto>> {
+    this.pageCalls.push(cursor);
+    return Promise.resolve(this.pages.shift() ?? pageOf([]));
+  }
+
+  status(): Promise<ChatResult<ChatStatusDto>> {
+    this.statusCalls += 1;
+    return Promise.resolve(this.statuses.shift() ?? ok(chatStatusFixture()));
+  }
+
+  async send(slug: string, body: string, clientKey: string): Promise<ChatResult<ChatSendDto>> {
+    this.sendCalls.push({ body, clientKey });
+    await this.sendGate;
+    return this.sends.shift() ?? ok({ message: ownerMessageFixture({ body }), status: chatStatusFixture() });
+  }
+
+  wake(): Promise<ChatResult<ChatStatusDto>> {
+    this.wakeCalls += 1;
+    return Promise.resolve(this.wakes.shift() ?? ok(chatStatusFixture({ wake: 'queued', pending: 1 })));
+  }
+}
+
+describe('ChatStore', () => {
+  let api: FakeChatApi;
+  let visibility: ReturnType<typeof vi.spyOn>;
+
+  function setup(): ChatStore {
+    api = new FakeChatApi();
+    TestBed.configureTestingModule({ providers: [ChatStore, { provide: ChatApi, useValue: api }] });
+    return TestBed.inject(ChatStore);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    visibility.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('reads the newest page and shows it ascending by id, with the status beside it', async () => {
+    const store = setup();
+    api.pages.push(pageOf([pmMessageFixture(), ownerMessageFixture()], CHAT_FIXTURE_IDS.first));
+    api.statuses.push(ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.second })));
+    const stop = store.watch('team-console');
+    expect(store.status()).toBe('loading');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.status()).toBe('ready');
+    expect(store.messages().map((m) => m.id)).toEqual([CHAT_FIXTURE_IDS.first, CHAT_FIXTURE_IDS.second]);
+    expect(store.hasOlder()).toBe(true);
+    expect(store.wake()?.wake).toBe('idle');
+    // The page already held the newest message: no tail read.
+    expect(api.pageCalls).toEqual([null]);
+    stop();
+  });
+
+  it('reads the tail only when the status says the newest message moved, and never re-reads one it holds', async () => {
+    const store = setup();
+    api.pages.push(pageOf([pmMessageFixture(), ownerMessageFixture()]));
+    api.statuses.push(ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.second })));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.pageCalls).toHaveLength(1);
+
+    // The same newest id a minute later: nothing to read.
+    api.statuses.push(ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.second })));
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+    expect(api.pageCalls).toHaveLength(1);
+
+    // A newer id: the tail after the newest held, appended once even if it repeats a held row.
+    api.statuses.push(ok(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.fourth })));
+    api.pages.push(pageOf([pmMessageFixture(), THIRD, FOURTH]));
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+    expect(api.pageCalls).toEqual([null, { after: CHAT_FIXTURE_IDS.second }]);
+    expect(store.messages().map((m) => m.id)).toEqual([
+      CHAT_FIXTURE_IDS.first,
+      CHAT_FIXTURE_IDS.second,
+      CHAT_FIXTURE_IDS.third,
+      CHAT_FIXTURE_IDS.fourth,
+    ]);
+    stop();
+  });
+
+  it('loads older pages before the cursor in front of the thread, without duplicates, until the start', async () => {
+    const store = setup();
+    api.pages.push(pageOf([FOURTH, THIRD], CHAT_FIXTURE_IDS.third));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.hasOlder()).toBe(true);
+
+    api.pages.push(pageOf([pmMessageFixture(), ownerMessageFixture(), THIRD], null));
+    const older = store.older();
+    expect(store.olderStatus()).toBe('loading');
+    // A second tap while the page is on its way reads nothing more.
+    await store.older();
+    await older;
+    expect(api.pageCalls).toEqual([null, { before: CHAT_FIXTURE_IDS.third }]);
+    expect(store.messages().map((m) => m.id)).toEqual([
+      CHAT_FIXTURE_IDS.first,
+      CHAT_FIXTURE_IDS.second,
+      CHAT_FIXTURE_IDS.third,
+      CHAT_FIXTURE_IDS.fourth,
+    ]);
+    expect(store.hasOlder()).toBe(false);
+    expect(store.olderStatus()).toBe('idle');
+
+    // At the start, another call is a no-op.
+    await store.older();
+    expect(api.pageCalls).toHaveLength(2);
+    stop();
+  });
+
+  it('keeps the thread and reports an older page that failed, so Retry can ask again', async () => {
+    const store = setup();
+    api.pages.push(pageOf([THIRD], CHAT_FIXTURE_IDS.third));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    api.pages.push(failed('offline'));
+    await store.older();
+    expect(store.olderStatus()).toBe('error');
+    expect(store.messages()).toHaveLength(1);
+    expect(store.hasOlder()).toBe(true);
+    stop();
+  });
+
+  it('polls the status every 10 s while the turn is live and every minute otherwise, only while visible', async () => {
+    const store = setup();
+    api.statuses.push(ok(chatStatusFixture({ wake: 'queued', pending: 1 })));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.statusCalls).toBe(1);
+    expect(store.isLive()).toBe(true);
+
+    api.statuses.push(ok(chatStatusFixture({ wake: 'running', pending: 1 })));
+    await vi.advanceTimersByTimeAsync(CHAT_LIVE_POLL_MS);
+    expect(api.statusCalls).toBe(2);
+
+    api.statuses.push(ok(chatStatusFixture()));
+    await vi.advanceTimersByTimeAsync(CHAT_LIVE_POLL_MS);
+    expect(api.statusCalls).toBe(3);
+    expect(store.isLive()).toBe(false);
+    await vi.advanceTimersByTimeAsync(CHAT_LIVE_POLL_MS);
+    expect(api.statusCalls).toBe(3);
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS - CHAT_LIVE_POLL_MS);
+    expect(api.statusCalls).toBe(4);
+
+    visibility.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS * 3);
+    expect(api.statusCalls).toBe(4);
+    stop();
+  });
+
+  it('asks for one wake per stale status, never in a loop, and again only for a new thread state', async () => {
+    const store = setup();
+    const stale = chatStatusFixture({ wake: 'stale', pending: 1, latestMessageId: CHAT_FIXTURE_IDS.third });
+    api.pages.push(pageOf([THIRD]));
+    api.statuses.push(ok(stale));
+    // The wake is refused (the role is off): the same stale status must not be woken again.
+    api.wakes.push(failed('role-disabled'));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.wakeCalls).toBe(1);
+    expect(store.wakeFailure()?.kind).toBe('role-disabled');
+
+    api.statuses.push(ok(stale), ok(stale));
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS * 2);
+    expect(api.statusCalls).toBe(3);
+    expect(api.wakeCalls).toBe(1);
+
+    // A newer message makes it a new stale status: one more wake, which this time queues the job.
+    api.statuses.push(ok({ ...stale, latestMessageId: CHAT_FIXTURE_IDS.fourth }));
+    api.pages.push(pageOf([FOURTH]));
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+    expect(api.wakeCalls).toBe(2);
+    expect(store.wake()?.wake).toBe('queued');
+    expect(store.wakeFailure()).toBeNull();
+    stop();
+  });
+
+  it('shows a send as sending, then as the stored row, and clears the pending entry', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    let release = (): void => undefined;
+    api.sendGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent = store.send('What is new?', KEY);
+    expect(store.pending()).toMatchObject([{ clientKey: KEY, body: 'What is new?', state: 'sending' }]);
+    expect(store.isSending()).toBe(true);
+    api.sends.push(
+      ok({ message: ownerMessageFixture({ body: 'What is new?' }), status: chatStatusFixture({ wake: 'queued' }) }),
+    );
+    release();
+    const result = await sent;
+    expect(result.ok).toBe(true);
+    expect(store.pending()).toEqual([]);
+    expect(store.messages().map((m) => m.body)).toEqual(['What is new?']);
+    expect(store.wake()?.wake).toBe('queued');
+    stop();
+  });
+
+  it('keeps a failed send as not sent and resends it under the same client key on retry', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    api.sends.push(failed('timeout'));
+    await store.send('What is new?', KEY);
+    expect(store.pending()).toMatchObject([{ clientKey: KEY, state: 'failed', failure: { kind: 'timeout' } }]);
+    expect(store.messages()).toEqual([]);
+
+    await store.retry(KEY);
+    expect(api.sendCalls).toEqual([
+      { body: 'What is new?', clientKey: KEY },
+      { body: 'What is new?', clientKey: KEY },
+    ]);
+    expect(store.pending()).toEqual([]);
+    expect(store.messages()).toHaveLength(1);
+    // A key no longer pending is nothing to retry.
+    await store.retry(KEY);
+    expect(api.sendCalls).toHaveLength(2);
+    stop();
+  });
+
+  it('does not retry a 429 by itself: the failure and its wait stay for the owner', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    api.sends.push(failed('rate-limited', 30));
+    await store.send('Again', KEY);
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS * 2);
+    expect(api.sendCalls).toHaveLength(1);
+    expect(store.pending()[0]?.failure).toMatchObject({ kind: 'rate-limited', retryAfterSeconds: 30 });
+    stop();
+  });
+
+  it('reports a first page that failed and reads it again with the next status; a forbidden read says so', async () => {
+    const store = setup();
+    // The first page, and the retry the first status read makes at once.
+    api.pages.push(failed('offline'), failed('offline'));
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.status()).toBe('error');
+    expect(api.pageCalls).toEqual([null, null]);
+
+    api.pages.push(pageOf([THIRD]));
+    await vi.advanceTimersByTimeAsync(CHAT_IDLE_POLL_MS);
+    expect(store.status()).toBe('ready');
+    expect(store.messages()).toHaveLength(1);
+    stop();
+
+    api.pages.push(failed('forbidden'));
+    const next = store.watch('storify');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.status()).toBe('forbidden');
+    next();
+  });
+
+  it('drops a read that answers after the view moved to another project', async () => {
+    const store = setup();
+    let release = (): void => undefined;
+    api.sendGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    const sent = store.send('For team-console', KEY);
+    stop();
+    const next = store.watch('storify');
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await sent;
+    expect(store.slug()).toBe('storify');
+    expect(store.messages()).toEqual([]);
+    expect(store.pending()).toEqual([]);
+    next();
+  });
+});
