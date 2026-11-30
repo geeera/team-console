@@ -224,7 +224,9 @@ describe('runnerScopeNotification (#793)', () => {
 
 describe('runnerWidenedNotification (#1085)', () => {
   it('names the first project and how many more, in both languages, opening the notice list', () => {
-    expect(runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 2 }).notification).toEqual({
+    expect(
+      runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 2 }).notification,
+    ).toEqual({
       title: 'Раннер получил доступ ко всем проектам',
       body: 'Проект «Storify» и ещё 2: подробности в консоли.',
       tag: 'account-notice',
@@ -244,12 +246,14 @@ describe('runnerWidenedNotification (#1085)', () => {
   });
 
   it('reads as the one-project body when the runner serves a single project', () => {
-    expect(runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 0 }).notification.body).toBe(
-      'Проект «Storify»: подробности в консоли.',
-    );
-    expect(runnerWidenedNotification({ language: 'en', projectName: 'Storify', moreProjects: 0 }).notification.body).toBe(
-      'Project “Storify”: details in the console.',
-    );
+    expect(
+      runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 0 }).notification
+        .body,
+    ).toBe('Проект «Storify»: подробности в консоли.');
+    expect(
+      runnerWidenedNotification({ language: 'en', projectName: 'Storify', moreProjects: 0 }).notification
+        .body,
+    ).toBe('Project “Storify”: details in the console.');
   });
 
   it('cleans the untrusted project name and refuses a count that is not one', () => {
@@ -262,8 +266,12 @@ describe('runnerWidenedNotification (#1085)', () => {
       expect(body).not.toContain(forbidden);
     }
     expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
-    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: -1 })).toThrow(RangeError);
-    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: 1.5 })).toThrow(RangeError);
+    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: -1 })).toThrow(
+      RangeError,
+    );
+    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: 1.5 })).toThrow(
+      RangeError,
+    );
   });
 });
 

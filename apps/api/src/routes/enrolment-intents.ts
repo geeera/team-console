@@ -175,7 +175,9 @@ function intentOwnerOf(c: Context, account: AccountRecord): IntentOwner {
  * there is no approve page a stranger's link could lead to. The approval creates the runner from the intent row alone
  * (R-INT-6) after comparing the fingerprint the wizard displayed with the bound key (compare-and-set).
  */
-export function createAccountEnrolmentIntentRoutes(notices: NoticePushOptions = {}): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createAccountEnrolmentIntentRoutes(
+  notices: NoticePushOptions = {},
+): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .post('/:id/runners/enrolment-intents', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const account = await ownedAccountOf(c);

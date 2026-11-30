@@ -597,7 +597,10 @@ describe('the spam cap and its digest (decision 6a)', () => {
 describe('noticeOwnersOfWidenedRunner (#1085)', () => {
   const RUNNER = '01M6YSNJ00000000000000N3R1';
   const projects = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({ slug: `w-${String(n - i).padStart(2, '0')}`, name: `Project ${String(n - i)}` }));
+    Array.from({ length: n }, (_, i) => ({
+      slug: `w-${String(n - i).padStart(2, '0')}`,
+      name: `Project ${String(n - i)}`,
+    }));
 
   async function widenedRows(): Promise<{ dedupe_key: string; kind: string; payload: string }[]> {
     const { results } = await env.DB.prepare(
@@ -651,7 +654,13 @@ describe('noticeOwnersOfWidenedRunner (#1085)', () => {
   it('an enrolment is one notice however often it is told; each re-scope is its own', async () => {
     const h = await harness();
     const device = await seedDevice(h.service, OWNER_A, 'en');
-    const enrolled = { accountId: ACME, runnerId: RUNNER, trigger: 'enrolled', projects: projects(2), at: T0 } as const;
+    const enrolled = {
+      accountId: ACME,
+      runnerId: RUNNER,
+      trigger: 'enrolled',
+      projects: projects(2),
+      at: T0,
+    } as const;
 
     await expect(noticeOwnersOfWidenedRunner(h.deps, enrolled)).resolves.toBe('noticed');
     await expect(noticeOwnersOfWidenedRunner(h.deps, { ...enrolled, projects: projects(3) })).resolves.toBe(
@@ -715,7 +724,11 @@ describe('noticeOwnersOfWidenedRunner (#1085)', () => {
     expect(await widenedRows()).toEqual([]);
     expect(await auditRows('n3-widened-empty')).toBe(1);
     expect(h.lines).toEqual([
-      expect.objectContaining({ level: 'error', message: 'account notice not written', error: 'InvalidAccountNoticeError' }),
+      expect.objectContaining({
+        level: 'error',
+        message: 'account notice not written',
+        error: 'InvalidAccountNoticeError',
+      }),
     ]);
   });
 });

@@ -427,7 +427,9 @@ describe('the 0052 schema: runner.scope_widened (#1085)', () => {
     expect(() =>
       accountNoticeStatement(env.DB, notice({ kind: 'runner.scope_widened', dedupeKey: 'enrolled:r1085b' })),
     ).toThrow(InvalidAccountNoticeError);
-    await expect(rawInsert('runner.scope_widened', payload('gamma'), 'enrolled:r1085c')).rejects.toThrow(/CHECK/);
+    await expect(rawInsert('runner.scope_widened', payload('gamma'), 'enrolled:r1085c')).rejects.toThrow(
+      /CHECK/,
+    );
     await expect(rawInsert('runner.scope_serving', widened, 'created:r1085d')).rejects.toThrow(/CHECK/);
   });
 
@@ -438,8 +440,8 @@ describe('the 0052 schema: runner.scope_widened (#1085)', () => {
     ['an unknown trigger', { ...widened, trigger: 'created' }],
     ['a slug that is not text', { ...widened, projectSlugs: [7] }],
   ])('refuses %s in the schema itself', async (_case, value) => {
-    await expect(rawInsert('runner.scope_widened', value, `enrolled:r1085-${String(counter)}`)).rejects.toThrow(
-      /CHECK/,
-    );
+    await expect(
+      rawInsert('runner.scope_widened', value, `enrolled:r1085-${String(counter)}`),
+    ).rejects.toThrow(/CHECK/);
   });
 });

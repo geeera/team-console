@@ -119,6 +119,34 @@ describe('NoticeList (#793 slice 5)', () => {
     expect(byTestId('notices-mark-all')?.textContent).toContain('Отметить всё прочитанным');
   });
 
+  it('names the projects of an enrolled or re-scoped all runner, and how many more (#1085)', async () => {
+    await load({
+      notices: [
+        notice(5, {
+          kind: 'runner.scope_widened',
+          payload: { trigger: 'enrolled', projectSlugs: ['gone', 'storify'], projectCount: 2 },
+        }),
+        notice(1, {
+          kind: 'runner.scope_widened',
+          payload: { trigger: 'rescoped', projectSlugs: ['storify'], projectCount: 4 },
+        }),
+      ],
+      unreadCount: 2,
+    });
+
+    const [enrolled, rescoped] = cards();
+    expect(enrolled?.querySelector('h3')?.textContent).toContain(
+      'Подключён раннер с доступом ко всем проектам',
+    );
+    expect(enrolled?.querySelector('[data-testid="notice-body"]')?.textContent).toContain(
+      'Теперь он обслуживает проекты: gone, Storify.',
+    );
+    expect(rescoped?.querySelector('h3')?.textContent).toContain('Раннеру открыт доступ ко всем проектам');
+    expect(rescoped?.querySelector('[data-testid="notice-body"]')?.textContent).toContain(
+      'Теперь он обслуживает проекты: Storify и ещё 3.',
+    );
+  });
+
   it('puts a burst under one heading with its count', async () => {
     await load({
       notices: [

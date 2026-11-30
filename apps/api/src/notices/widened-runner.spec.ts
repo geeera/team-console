@@ -60,7 +60,9 @@ async function fixture(projects = 2): Promise<Fixture> {
 
 // Two owners: a runner that may carry a subscription serves only its enroller's projects (D3). An `api_key` runner
 // serves them all, which is the exposure this issue is about.
-const API_KEY_ONLY: { capabilities: { local: boolean; maxConcurrency: number; accessSources: AccessSource[] } } = {
+const API_KEY_ONLY: {
+  capabilities: { local: boolean; maxConcurrency: number; accessSources: AccessSource[] };
+} = {
   capabilities: { local: true, maxConcurrency: 1, accessSources: ['api_key'] },
 };
 
@@ -74,7 +76,12 @@ async function enrolWithCode(f: Fixture, projectScope: 'all' | 'selected', allow
   return ((await response.json()) as { runnerId: string }).runnerId;
 }
 
-const rescope = (f: Fixture, runnerId: string, projectScope: 'all' | 'selected', allowedProjects: string[] = []) =>
+const rescope = (
+  f: Fixture,
+  runnerId: string,
+  projectScope: 'all' | 'selected',
+  allowedProjects: string[] = [],
+) =>
   sendAsSession(
     f.owner,
     'PATCH',
@@ -121,11 +128,17 @@ describe('enrolling an all-scope runner with a code', () => {
   it('lists only what the claim serves: a subscription runner in a two-owner account, its enroller’s projects (D3)', async () => {
     const f = await fixture(2);
     const [mine, theirs] = f.slugs;
-    await env.DB.prepare(`UPDATE projects SET created_by = ?2 WHERE slug = ?1`).bind(mine, f.owner.userId).run();
-    await env.DB.prepare(`UPDATE projects SET created_by = ?2 WHERE slug = ?1`).bind(theirs, f.otherOwner).run();
+    await env.DB.prepare(`UPDATE projects SET created_by = ?2 WHERE slug = ?1`)
+      .bind(mine, f.owner.userId)
+      .run();
+    await env.DB.prepare(`UPDATE projects SET created_by = ?2 WHERE slug = ?1`)
+      .bind(theirs, f.otherOwner)
+      .run();
     const { code } = await createEnrolmentCode(f.owner.account.id, { projectScope: 'all' }, f.owner);
     const key = await generateRunnerKey();
-    expect((await postEnrol(enrolBodyOf(code, key.publicKeyJwk), { pushFetch: f.service.fetch })).status).toBe(201);
+    expect(
+      (await postEnrol(enrolBodyOf(code, key.publicKeyJwk), { pushFetch: f.service.fetch })).status,
+    ).toBe(201);
 
     expect((await accountNoticesOf(f.owner.account.id)).map((notice) => notice.payload)).toEqual([
       { trigger: 'enrolled', projectSlugs: [mine], projectCount: 1 },

@@ -40,7 +40,10 @@ describe('isRunnerScopeServingPayload', () => {
 });
 
 const widened = { trigger: 'enrolled', projectSlugs: ['alpha', 'beta'], projectCount: 2 };
-const tenSlugs = Array.from({ length: ACCOUNT_NOTICE_PROJECTS_MAX }, (_, i) => `p${String(i).padStart(2, '0')}`);
+const tenSlugs = Array.from(
+  { length: ACCOUNT_NOTICE_PROJECTS_MAX },
+  (_, i) => `p${String(i).padStart(2, '0')}`,
+);
 
 describe('isRunnerScopeWidenedPayload', () => {
   it.each([
@@ -76,10 +79,9 @@ describe('isRunnerScopeWidenedPayload', () => {
 describe('noticeProjectSlugsOf', () => {
   it('names the one project of a serving notice and the listed ones of a widened notice', () => {
     expect(noticeProjectSlugsOf({ projectSlug: 'tc', trigger: 'created', runnerCount: 1 })).toEqual(['tc']);
-    expect(noticeProjectSlugsOf({ trigger: 'rescoped', projectSlugs: ['a1', 'b2'], projectCount: 3 })).toEqual([
-      'a1',
-      'b2',
-    ]);
+    expect(
+      noticeProjectSlugsOf({ trigger: 'rescoped', projectSlugs: ['a1', 'b2'], projectCount: 3 }),
+    ).toEqual(['a1', 'b2']);
   });
 });
 

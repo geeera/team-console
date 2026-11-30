@@ -6,9 +6,17 @@ import { isUnreadNotice } from './notice.model';
 
 let nextCardId = 0;
 
+/** The body's copy key and its parameters, by the notice's kind. */
+interface NoticeBody {
+  readonly key: string;
+  readonly params: Readonly<Record<string, string | number>>;
+}
+
 /**
  * One owner notice (#793 slice 5, UX note "Copy"): a title by what made the account-wide runners serve the project,
- * the body with the project's name and how many runners, and when it happened. Unread is a bold title, the warning
+ * the body with the project's name and how many runners, and when it happened. A `runner.scope_widened` notice
+ * (#1085: a runner enrolled with, or re-scoped to, every project) names the projects it now serves instead, and how
+ * many more past the listed ones. Unread is a bold title, the warning
  * edge and a word for assistive tech; read is regular weight and neutral. The project name is interpolated only.
  * Actions are projected (`[tc-notice-actions]`).
  */
@@ -41,7 +49,7 @@ let nextCardId = 0;
         </div>
       </div>
       <p tc-status-card-body dir="auto" data-testid="notice-body">
-        {{ 'notices.body' | transloco: { project: projectName(), n: notice().payload.runnerCount } }}
+        {{ body().key | transloco: body().params }}
       </p>
       <div tc-status-card-actions class="notice-card__actions">
         <ng-content select="[tc-notice-actions]" />
@@ -65,9 +73,28 @@ let nextCardId = 0;
 })
 export class NoticeCard {
   readonly notice = input.required<AccountNoticeDto>();
-  /** What the owner calls the project; the slug when the console does not know it (archived, another account). */
-  readonly projectName = input.required<string>();
+  /**
+   * What the owner calls each project the notice names, in the payload's order (`noticeProjectSlugsOf`); a slug when
+   * the console does not know it (archived, another account).
+   */
+  readonly projectNames = input.required<readonly string[]>();
 
   protected readonly titleId = `tc-notice-card-${nextCardId++}`;
   protected readonly isUnread = computed(() => isUnreadNotice(this.notice()));
+  protected readonly body = computed((): NoticeBody => {
+    const payload = this.notice().payload;
+    const names = this.projectNames();
+    if (!('projectSlugs' in payload)) {
+      return {
+        key: 'notices.body',
+        params: { project: names[0] ?? payload.projectSlug, n: payload.runnerCount },
+      };
+    }
+    const listed = names.length > 0 ? names : payload.projectSlugs;
+    const more = payload.projectCount - listed.length;
+    const projects = listed.join(', ');
+    return more > 0
+      ? { key: 'notices.widened.bodyMore', params: { projects, more } }
+      : { key: 'notices.widened.body', params: { projects } };
+  });
 }

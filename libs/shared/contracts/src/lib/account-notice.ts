@@ -125,9 +125,7 @@ export function isRunnerScopeWidenedPayload(value: unknown): value is RunnerScop
   const slugs: unknown[] = projectSlugs;
   const ordered = slugs.every(
     (slug, index) =>
-      typeof slug === 'string' &&
-      isValidSlug(slug) &&
-      (index === 0 || (slugs[index - 1] as string) < slug),
+      typeof slug === 'string' && isValidSlug(slug) && (index === 0 || (slugs[index - 1] as string) < slug),
   );
   return (
     ordered &&

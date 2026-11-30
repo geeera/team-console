@@ -176,12 +176,14 @@ export async function noticeOwnersOfWidenedRunner(
   deps: NoticeDeps,
   input: WidenedRunnerNoticeInput,
 ): Promise<RunnerScopeNoticeOutcome> {
-  const projects = [...new Map(input.projects.map((project) => [project.slug, project])).values()].sort((a, b) =>
-    a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0,
+  const projects = [...new Map(input.projects.map((project) => [project.slug, project])).values()].sort(
+    (a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
   );
   const runner = input.runnerId.toLowerCase();
   const dedupeKey =
-    input.trigger === 'enrolled' ? `enrolled:${runner}` : `rescoped:${runner}:${String(Date.parse(input.at))}`;
+    input.trigger === 'enrolled'
+      ? `enrolled:${runner}`
+      : `rescoped:${runner}:${String(Date.parse(input.at))}`;
   const first = projects[0];
   return writeNotice(deps, {
     notice: {
@@ -225,7 +227,10 @@ async function writeNotice(deps: NoticeDeps, write: NoticeWrite): Promise<Runner
     // it in place the audit row landed too, and writing `alongside` again would be a second audit row for one event.
     // The row is new, so its owners are nudged as for any other inserted notice.
     if (await noticeCommitted(deps, notice)) {
-      deps.logger.warn('account notice batch committed despite error', { error: errorName(error), ...logFields });
+      deps.logger.warn('account notice batch committed despite error', {
+        error: errorName(error),
+        ...logFields,
+      });
       deps.waitUntil(pushAccountNotice(deps, stored));
       return 'noticed';
     }
@@ -271,13 +276,7 @@ export async function pushAccountNotice(deps: NoticeSweepDeps, notice: StoredNot
       deps.logger.info('account notice push held for digest', { attempts: claim.attempts });
       return;
     }
-    await fanOut(
-      deps,
-      sender,
-      devices,
-      notice.message,
-      { topic: notice.id },
-    );
+    await fanOut(deps, sender, devices, notice.message, { topic: notice.id });
   } catch (error: unknown) {
     deps.logger.error('account notice push failed', { error: errorName(error) });
   }
