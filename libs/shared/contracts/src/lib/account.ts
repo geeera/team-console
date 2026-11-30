@@ -92,8 +92,9 @@ export const AUDIT_EVENT_KINDS = [
   'job.cancelled',
   'orchestration.started',
   'orchestration.stopped',
-  // The owner's Continue of a run that waits for them (#1035).
+  // The owner's Continue of a run that waits for them, and a graceful stop begun (#1035).
   'orchestration.continued',
+  'orchestration.stopping',
   // A limit failure the failure streak left out, backed by the runner's pause (#596).
   'job.streak-excluded',
   'team.paused',

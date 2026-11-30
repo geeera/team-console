@@ -67,8 +67,9 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   never a verdict role. Never touch the claim code (`JobsRepo.claim`, `claim-admission.ts`, `access-source.ts`) for
   this: the one-orchestrator-per-project rule is the existing dedupe index, not a claim term. `ORCHESTRATE_MAX_STEPS`
   (20) ends a run that would loop. A run is woken only through `wakeAfter` (#1035: a finish, an owner answer, resume,
-  the owner's Continue or cancel, the Cron's recovery sweep), never failing the write that triggered it; a waiting
-  run's reason is `waitReasonOf`, shared by GET, Needs you and the wake.
+  the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop), never failing the write that triggered
+  it; a waiting run's reason is `waitReasonOf`, shared by GET, Needs you and the wake. A graceful stop is
+  `team_state.orchestrate_stopping_at` (migration 0054): no step or child while it is set, cleared with the lock.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,

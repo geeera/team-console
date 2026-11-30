@@ -79,8 +79,11 @@ export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitRea
   }
 }
 
-/** What woke the run: a job's finish, the owner's answer, resume or Continue, a cancel, or the recovery sweep. */
-export type WakeCause = 'finish' | 'answer' | 'resume' | 'continue' | 'cancel' | 'sweep';
+/**
+ * What woke the run: a job's finish, the owner's answer, resume or Continue, a cancel, the recovery sweep, or a
+ * graceful stop (which ends a run with nothing live at once).
+ */
+export type WakeCause = 'finish' | 'answer' | 'resume' | 'continue' | 'cancel' | 'sweep' | 'stop';
 
 /** Whether a wake of this cause ends a wait of this reason: an answer is about an item, so it ends `owner` only. */
 export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boolean {
@@ -93,6 +96,7 @@ export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boo
     case 'finish':
     case 'cancel':
     case 'sweep':
+    case 'stop':
       return false;
   }
 }
@@ -105,6 +109,8 @@ export interface WakeInput {
   /** Live jobs of the run besides its step: `task` children and the reviews a step requested. */
   readonly liveChildren: number;
   readonly paused: boolean;
+  /** A graceful stop is on (#1035): no step is taken, and the run ends once nothing is live. */
+  readonly stopping: boolean;
   /** The outcomes of the run's newest steps, newest first (two are enough). */
   readonly tail: readonly StepOutcome[];
   readonly cause: WakeCause;
@@ -121,8 +127,8 @@ export interface WakeVerdict {
 const verdict = (decision: WakeDecision): WakeVerdict => ({ decision, reason: null });
 
 /**
- * In order: no run ends; anything live waits (its own finish wakes the run again); a pause holds the run (resume wakes
- * it); `done` ends it; the step cap ends it (threat model C8); a wait reason waits unless this wake releases it;
+ * In order: no run ends; anything live waits (its own finish wakes the run again); a graceful stop ends it; a pause
+ * holds the run (resume wakes it); `done` ends it; the step cap ends it (threat model C8); a wait reason waits unless this wake releases it;
  * otherwise a step is due.
  */
 export function wakeDecisionOf(input: WakeInput): WakeVerdict {
@@ -131,6 +137,9 @@ export function wakeDecisionOf(input: WakeInput): WakeVerdict {
   }
   if (input.liveStep || input.liveChildren > 0) {
     return verdict('wait-children');
+  }
+  if (input.stopping) {
+    return verdict('end-run');
   }
   if (input.paused) {
     return verdict('paused');
@@ -221,6 +230,11 @@ export async function wakeOrchestration(
   }
   const runId = run.runId;
   const repo = new OrchestrationRepo(db);
+  const at = now.toISOString();
+  if (run.stoppingAt !== null) {
+    // A job asked for after the graceful stop (a running step's child or review) never starts.
+    await repo.cancelQueuedOfStopping(slug, runId, at);
+  }
   const [live, steps, state] = await Promise.all([
     repo.liveOfRun(slug, runId),
     repo.lastStepsOf(slug, runId, 2),
@@ -243,6 +257,7 @@ export async function wakeOrchestration(
     liveStep: live.some((job) => job.kind === 'orchestrate'),
     liveChildren: live.filter((job) => job.kind !== 'orchestrate').length,
     paused: state.pausedAt !== null,
+    stopping: run.stoppingAt !== null,
     tail,
     cause,
     answeredSinceStep,
@@ -254,7 +269,6 @@ export async function wakeOrchestration(
     // An archived project's run takes no step; Stop still clears it.
     return { decision, reason, stepId: null };
   }
-  const at = now.toISOString();
   if (decision !== 'enqueue-step') {
     await repo.end(
       slug,
@@ -262,7 +276,7 @@ export async function wakeOrchestration(
       at,
       systemAudit(project.account_id, at, 'orchestration.stopped', slug, {
         run: runId,
-        reason: decision === 'cap' ? 'cap' : 'done',
+        reason: decision === 'cap' ? 'cap' : run.stoppingAt !== null ? 'graceful' : 'done',
         steps: run.steps,
       }),
     );

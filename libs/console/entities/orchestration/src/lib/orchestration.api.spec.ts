@@ -56,6 +56,22 @@ describe('OrchestrationApi', () => {
     http.verify();
   });
 
+  it('stops gracefully with {mode: graceful} and continues with an empty body (#1035)', async () => {
+    const { api, http } = setup();
+    const stopping = api.stop('team-console', 'graceful');
+    const request = http.expectOne({ method: 'POST', url: `${URL}/stop` });
+    expect(request.request.body).toEqual({ mode: 'graceful' });
+    request.flush(runningOrchestrationFixture({ state: 'stopping' }));
+    expect(await stopping).toEqual({ ok: true, value: runningOrchestrationFixture({ state: 'stopping' }) });
+
+    const continued = api.continue('team-console');
+    const next = http.expectOne({ method: 'POST', url: `${URL}/continue` });
+    expect(next.request.body).toEqual({});
+    next.flush(runningOrchestrationFixture({ steps: 2 }));
+    expect(await continued).toEqual({ ok: true, value: runningOrchestrationFixture({ steps: 2 }) });
+    http.verify();
+  });
+
   it('stops with an empty body; a second Stop is the idle refusal', async () => {
     const { api, http } = setup();
     const stopped = api.stop('team-console');

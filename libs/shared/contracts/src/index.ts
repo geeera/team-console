@@ -404,9 +404,11 @@ export {
   ORCHESTRATION_STATES,
   ORCHESTRATION_WAIT_REASONS,
   STEP_NEXTS,
+  STOP_MODES,
   TASK_ROLES,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
+  checkOrchestrationStopInput,
   isChildJobListDto,
   isOrchestrationDto,
   isOrchestrationWaitReason,
@@ -424,6 +426,7 @@ export type {
   OrchestrationState,
   OrchestrationWaitReason,
   StepNext,
+  StopMode,
   TaskRole,
 } from './lib/orchestration';
 export {

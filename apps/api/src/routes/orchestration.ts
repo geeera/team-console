@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import {
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
+  checkOrchestrationStopInput,
   isJobKindBeforeCutover,
   isJobState,
   isUlid,
   type ChildJobListDto,
   type JobState,
   type OrchestrationDto,
+  type StopMode,
 } from '@shared/contracts';
 import {
   newUlid,
@@ -89,11 +91,12 @@ async function orchestrationDtoOf(db: D1Database, slug: string): Promise<Orchest
     repo.childCountsOf(slug, run.runId),
   ]);
   // The wake's own reading of the tail (#1035), so GET, Needs you and the wake never disagree.
-  const waitReason = live.length === 0 ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
+  const isStopping = run.stoppingAt !== null;
+  const waitReason = live.length === 0 && !isStopping ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
   return {
     runId: run.runId,
     steps: run.steps,
-    state: waitReason === null ? 'running' : 'waiting-owner',
+    state: isStopping ? 'stopping' : waitReason === null ? 'running' : 'waiting-owner',
     liveStepId: live.find((job) => job.kind === 'orchestrate')?.id ?? null,
     children,
     waitReason,
@@ -131,7 +134,8 @@ function cutOverRefusal(c: Context, kind: 'orchestrate' | 'task'): Response | nu
 /**
  * Console-driven orchestration (#1039, #633 slice 1a, ADR 0010), behind the route matrix:
  * - `POST …/orchestration/start|stop` (owner): the run lock and its first step in one batch; Stop is a hard cancel of
- *   every live job of the run in the batch that clears it (owner decision 2026-11-26).
+ *   every live job of the run in the batch that clears it (owner decision 2026-11-26), or with `{mode: 'graceful'}`
+ *   lets the running jobs finish and starts nothing new (#1035).
  * - `POST …/orchestration/continue` (owner, #1035): ends a wait for the owner of any reason with the next step.
  * - `GET …/orchestration` (read): the run as an `OrchestrationDto`.
  * - `POST …/jobs/:id/children` (the orchestrator job, of itself): `task` jobs for `TASK_ROLES`, one per item.
@@ -253,9 +257,9 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
 
 async function stopRun(c: Context): Promise<Response> {
   const row = trackerProjectOfContext(c);
-  const refused = await commandRefusal(c);
-  if (refused !== null) {
-    return refused;
+  const mode = await stopModeOf(c);
+  if (mode instanceof Response) {
+    return mode;
   }
   const idle = (): Response =>
     problem(c, {
@@ -267,6 +271,9 @@ async function stopRun(c: Context): Promise<Response> {
   const run = await new TeamStateRepo(c.env.DB).orchestrationOf(row.slug);
   if (run.runId === null) {
     return idle();
+  }
+  if (mode === 'graceful') {
+    return stopGracefully(c, run.runId, run.steps);
   }
   const at = new Date().toISOString();
   const stopped = await new OrchestrationRepo(c.env.DB).stop(
@@ -327,6 +334,44 @@ async function continueRun(c: Context): Promise<Response> {
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
 }
 
+/** Stop's body: none or `{}` is the hard cancel, `{mode: 'graceful'}` the graceful stop (#1035). */
+async function stopModeOf(c: Context): Promise<StopMode | Response> {
+  const text = await c.req.text();
+  let body: unknown;
+  if (text.trim() !== '') {
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      // Malformed JSON is the client's input, answered as a validation problem; the parser's message is dropped.
+      body = null;
+    }
+  }
+  const input = checkOrchestrationStopInput(body);
+  return input.ok ? input.value.mode : invalid(c, 'orchestration-invalid', input.field, input.detail);
+}
+
+/**
+ * The graceful stop (#1035, owner decision 2026-11-30): the run is marked stopping and its queued jobs cancelled in one
+ * batch; the claimed and running ones finish, and the wake ends the run once nothing of it is live — at once here
+ * when nothing is. A second press while stopping writes nothing and answers the run as it is.
+ */
+async function stopGracefully(c: Context, runId: string, steps: number): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const now = new Date();
+  const at = now.toISOString();
+  const outcome = await new OrchestrationRepo(c.env.DB).stopGracefully(
+    row.slug,
+    runId,
+    at,
+    jobAuditOf(c, row.account_id, at, 'orchestration.stopping', row.slug, { run: runId, steps }),
+  );
+  if (outcome.stopping) {
+    c.get('logger').info('orchestration stopping', { slug: row.slug, runId, cancelled: outcome.cancelled });
+    await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'stop', now);
+  }
+  return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
+}
+
 async function createChildren(c: Context, github: ApiGitHub): Promise<Response> {
   const actor = policyActorOfContext(c);
   if (actor.kind !== 'job') {
@@ -361,6 +406,15 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
       title: 'Forbidden',
       status: 403,
       detail: 'Children are minted by a console run step (an orchestrate job) only',
+    });
+  }
+  if (parent !== null && (await new TeamStateRepo(c.env.DB).orchestrationOf(row.slug)).stoppingAt !== null) {
+    // A graceful stop starts nothing new; a child that races past this check is cancelled by the next wake.
+    return problem(c, {
+      type: 'orchestration-stopping',
+      title: 'Conflict',
+      status: 409,
+      detail: 'The team run is stopping: it finishes its current jobs and starts nothing new',
     });
   }
   if (parent === null) {

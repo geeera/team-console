@@ -36,9 +36,13 @@ const OF_RUN = `project_slug = ?1 AND (json_extract(payload, '$.run') = ?2
 /** The live run's row is still `runId` (placeholders numbered from the insert's first extra one). */
 const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)})`;
 
-/** Under the step cap too: `orchestrate_steps` counts the steps already enqueued. */
+/**
+ * Under the step cap too (`orchestrate_steps` counts the steps already enqueued), and not stopping (#1035): a graceful
+ * stop that commits between a wake's read and its insert still takes no step.
+ */
 const RUN_HOLDS_UNDER_CAP = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
-  AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)})`;
+  AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)}
+  AND orchestrate_stopping_at IS NULL)`;
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason = 'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled';
@@ -139,6 +143,65 @@ export class OrchestrationRepo {
     ];
   }
 
+  /**
+   * The graceful stop (#1035, owner decision 2026-11-30): marks the run stopping and, only when that took, cancels its
+   * queued jobs in the same batch; claimed and running ones finish, and the wake ends the run once nothing is live.
+   * A run already stopping writes nothing (`stopping: false`), so a second press is not a second audit row.
+   */
+  gracefulStopStatements(
+    projectSlug: string,
+    runId: string,
+    now: string,
+    audit: NewAuditEvent,
+  ): D1PreparedStatement[] {
+    return [
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE team_state SET orchestrate_stopping_at = ?3, updated_at = ?3
+             WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND orchestrate_stopping_at IS NULL`,
+          )
+          .bind(projectSlug, runId, now),
+        audit,
+      ),
+      this.cancelQueuedStatement(projectSlug, runId, now, AUDITED_WRITE_HAPPENED_SQL),
+    ];
+  }
+
+  async stopGracefully(
+    projectSlug: string,
+    runId: string,
+    now: string,
+    audit: NewAuditEvent,
+  ): Promise<{ readonly stopping: boolean; readonly cancelled: number }> {
+    const [marked, , cancel] = await this.db.batch(
+      this.gracefulStopStatements(projectSlug, runId, now, audit),
+    );
+    return { stopping: (marked?.meta.changes ?? 0) === 1, cancelled: cancel?.meta.changes ?? 0 };
+  }
+
+  /**
+   * The queued jobs of a stopping run, cancelled by the wake (#1035): a child or review a running step asked for
+   * after the stop never starts. Only while the run is still `runId` and stopping.
+   */
+  async cancelQueuedOfStopping(projectSlug: string, runId: string, now: string): Promise<number> {
+    const result = await this.cancelQueuedStatement(
+      projectSlug,
+      runId,
+      now,
+      `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1 AND orchestrate_run_id = ?2
+         AND orchestrate_stopping_at IS NOT NULL)`,
+    ).run();
+    return result.meta.changes ?? 0;
+  }
+
+  private cancelQueuedStatement(projectSlug: string, runId: string, now: string, condition: string) {
+    return this.db
+      .prepare(`UPDATE jobs SET ${CANCEL_SET} WHERE ${OF_RUN} AND state = 'queued' AND ${condition}`)
+      .bind(projectSlug, runId, now, cancelledResult('orchestration-stopped'));
+  }
+
   /** `stopped: false` when the run was no longer `runId` (ended or stopped since the read); nothing written then. */
   async stop(
     projectSlug: string,
@@ -161,7 +224,8 @@ export class OrchestrationRepo {
       this.db,
       this.db
         .prepare(
-          `UPDATE team_state SET orchestrate_run_id = NULL, orchestrate_steps = 0, updated_at = ?3
+          `UPDATE team_state SET orchestrate_run_id = NULL, orchestrate_steps = 0, orchestrate_stopping_at = NULL,
+             updated_at = ?3
            WHERE project_slug = ?1 AND orchestrate_run_id = ?2`,
         )
         .bind(projectSlug, runId, now),
@@ -316,7 +380,7 @@ export class OrchestrationRepo {
     const { results } = await this.db
       .prepare(
         `SELECT project_slug, orchestrate_run_id, orchestrate_steps FROM team_state
-         WHERE orchestrate_run_id IS NOT NULL AND paused_at IS NULL
+         WHERE orchestrate_run_id IS NOT NULL AND paused_at IS NULL AND orchestrate_stopping_at IS NULL
            AND project_slug IN (SELECT value FROM json_each(?1))`,
       )
       .bind(JSON.stringify(slugs))

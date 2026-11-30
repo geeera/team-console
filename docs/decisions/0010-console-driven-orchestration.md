@@ -151,8 +151,9 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
   let Run now of a slot and a console run overlap on one project).
 - `ORCHESTRATE_MAX_STEPS = 40` as the architect note first asked the owner about; the owner set it to 20
   (2026-11-26), closer to a day's orchestrator-model turns on his own subscription.
-- A graceful Stop ("finish the current job, start nothing new") in this slice; the owner accepted a hard cancel
-  for 1a and asked for graceful stop as slice 2 (question 3 of the #633 architect note).
+- A graceful Stop ("finish the current job, start nothing new") in slice 1; the owner accepted a hard cancel for
+  1a and asked for graceful stop as slice 2 (question 3 of the #633 architect note) — shipped in #1035 (amendment,
+  item 6).
 
 ## Out of scope (follow-ups, not this PR)
 
@@ -207,6 +208,14 @@ rest is the architect addendum on #1035, a team decision.
    console's Needs-you row (`OrchestrationWait`, `@console/features/orchestration`) words each reason and offers
    Continue; the board's controls word the wait the same way.
 5. **Gap 1 closed.** See Consequences.
+6. **Graceful stop** (migration 0054, owner decision 2026-11-30): `POST …/orchestration/stop {mode: 'graceful'}`
+   sets `team_state.orchestrate_stopping_at` and cancels the run's **queued** jobs in one batch (audit
+   `orchestration.stopping`); claimed and running jobs finish. While it is set no step is inserted (the step insert's
+   own guard, so a stop that commits mid-wake still wins), the children route answers 409 `orchestration-stopping`,
+   a wake cancels any job of the run that is still queued, and once nothing of the run is live the wake ends it
+   (`orchestration.stopped`, reason `graceful`). Every end of the run clears the column with the lock; a hard Stop
+   (no body, or `{mode: 'now'}`) works at any time, a stopping run included. The DTO reads `stopping`; the console's
+   Stop asks «Завершить текущую задачу» (primary) or «Остановить сейчас», and while stopping offers the hard cancel.
 
 The runner reads a step's final `next: <value>` line into `metrics.next` for `orchestrate` jobs only (#1107); an
 older runner reports none, so its steps wait as `next-missing` — visible, never a loop.

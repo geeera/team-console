@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { isOrchestrationDto, type OrchestrationDto } from '@shared/contracts';
+import { isOrchestrationDto, type OrchestrationDto, type StopMode } from '@shared/contracts';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
 import {
   ORCHESTRATION_CALL_TIMEOUT_MS,
@@ -33,8 +33,10 @@ export class OrchestrationApi {
     return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/start`, {}));
   }
 
-  stop(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
-    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, {}));
+  /** `now` is the hard cancel; `graceful` lets the running jobs finish and starts nothing new (#1035). */
+  stop(slug: string, mode: StopMode = 'now'): Promise<OrchestrationResult<OrchestrationDto>> {
+    const body = mode === 'graceful' ? { mode } : {};
+    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, body));
   }
 
   /** #1035: the owner's Continue of a run that waits for them; the run as it is after the wake. */

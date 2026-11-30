@@ -19,6 +19,7 @@ import orchestrationOwnerOnly from '../../../fixtures/tracker/orchestration.owne
 import orchestrationPaused from '../../../fixtures/tracker/orchestration.paused.json';
 import orchestrationStarted from '../../../fixtures/tracker/orchestration.started.json';
 import orchestrationStopped from '../../../fixtures/tracker/orchestration.stopped.json';
+import orchestrationStopping from '../../../fixtures/tracker/orchestration.stopping.json';
 import asksList from '../../../fixtures/tracker/asks.list.json';
 import commentsCreated from '../../../fixtures/tracker/comments.created.json';
 import commentsList from '../../../fixtures/tracker/comments.list.json';
@@ -338,6 +339,8 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   ],
   'orchestration.owner-only': [orchestrationOwnerOnly, async () => undefined],
   'orchestration.stopped': [orchestrationStopped, startRun],
+  // #1035: a graceful stop with nothing running yet cancels the queued step and ends the run at once.
+  'orchestration.stopping': [orchestrationStopping, startRun],
   'orchestration.idle': [orchestrationIdle, async () => undefined],
   'orchestration.continued': [orchestrationContinued, startRun],
   'orchestration.get': [orchestrationGet, startRun],
