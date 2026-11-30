@@ -100,6 +100,38 @@ describe('the session door', () => {
   });
 });
 
+// #793 slice 6: under the local bypass a live session is its user, so the e2e stack can act as several owners.
+describe('a session under the local bypass', () => {
+  const bypass = (): ReturnType<typeof accessEnv> =>
+    accessEnv(uniqueTeamDomain(), { ENVIRONMENT: 'local', AUTH_MODE: 'local' });
+
+  async function accountIdsOf(response: Response): Promise<string[]> {
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { accounts: { id: string }[] };
+    return body.accounts.map((account) => account.id);
+  }
+
+  it('is the session user with its own memberships, not the local owner', async () => {
+    const user = await seedSessionUser('member');
+    const response = await sendAsSession(user, 'GET', '/api/v1/accounts', undefined, {}, bypass());
+    expect(await accountIdsOf(response)).toEqual([user.account.id]);
+  });
+
+  it.each([
+    ['malformed', 'not-a-session-id'],
+    ['unknown', 'A'.repeat(43)],
+  ])('is the local owner on a %s cookie, as without one', async (_, cookie) => {
+    const response = await sendAsSession({ cookie }, 'GET', '/api/v1/accounts', undefined, {}, bypass());
+    expect(await accountIdsOf(response)).toEqual([OWNER_ACCOUNT_ID]);
+  });
+
+  it('is the local owner on an expired session', async () => {
+    const cookie = await seedSession(await seedUser('stale'), { expiresAt: '2020-01-01T00:00:00.000Z' });
+    const response = await sendAsSession({ cookie }, 'GET', '/api/v1/accounts', undefined, {}, bypass());
+    expect(await accountIdsOf(response)).toEqual([OWNER_ACCOUNT_ID]);
+  });
+});
+
 describe('the Access owner', () => {
   async function asOwner(path: string, subject: string): Promise<Response> {
     const jwks = stubJwksServer();
