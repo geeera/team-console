@@ -167,9 +167,9 @@ async function started(slug: string): Promise<{ runId: string; stepId: string }>
 describe('TeamStateRepo.orchestrationOf', () => {
   it('reads idle for a project without a team_state row, and the run once one starts', async () => {
     const slug = await project();
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
     const { runId } = await started(slug);
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 1 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 1, stoppingAt: null });
   });
 });
 
@@ -224,7 +224,7 @@ describe('OrchestrationRepo.start', () => {
         audit('job.dispatched', first.id),
       ),
     ).toBe('job-exists');
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
     expect(await auditCount('orchestration.started', slug)).toBe(0);
     expect(await jobs.findById(first.id)).toBeNull();
   });
@@ -282,7 +282,7 @@ describe('OrchestrationRepo.stop', () => {
     }
     expect((await rowOf(finishedChild)).state).toBe('finished');
     expect((await rowOf(unrelated)).state).toBe('queued');
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
     expect(await auditCount('orchestration.stopped', slug)).toBe(1);
   });
 
@@ -307,7 +307,7 @@ describe('OrchestrationRepo.wake', () => {
       .run();
     const next = step(slug, runId, 2);
     expect(await repo.wake(slug, runId, next, audit('job.dispatched', next.id))).toBe('enqueued');
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2, stoppingAt: null });
     expect(await auditCount('job.dispatched', next.id)).toBe(1);
     expect(await repo.lastStepOf(slug, runId)).toMatchObject({ id: next.id, state: 'queued' });
   });
@@ -324,7 +324,7 @@ describe('OrchestrationRepo.wake', () => {
       repo.wake(slug, runId, b, audit('job.dispatched', b.id)),
     ]);
     expect([...outcomes].sort()).toEqual(['enqueued', 'job-exists']);
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2, stoppingAt: null });
     expect((await auditCount('job.dispatched', a.id)) + (await auditCount('job.dispatched', b.id))).toBe(1);
   });
 
@@ -356,7 +356,7 @@ describe('OrchestrationRepo.end', () => {
     expect(await repo.end(slug, runId, T1, audit('orchestration.stopped', `${slug}:end`))).toBe(true);
     expect(await repo.end(slug, runId, T1, audit('orchestration.stopped', `${slug}:end`))).toBe(false);
     expect(await auditCount('orchestration.stopped', `${slug}:end`)).toBe(1);
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
   });
 });
 

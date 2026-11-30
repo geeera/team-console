@@ -124,6 +124,7 @@ describe('migrations on a fresh D1', () => {
       '0049_runner_checks.sql',
       '0050_account_notices.sql',
       '0051_account_push_sends.sql',
+      '0054_orchestration_stopping.sql',
     ]);
   });
 
