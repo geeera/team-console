@@ -312,3 +312,60 @@ describe('the wake status and POST …/chat/wake', () => {
     expect(await chatJobsOf(slug)).toHaveLength(2);
   });
 });
+
+describe('the finish re-wake (slice 4)', () => {
+  const finish = (runner: TestRunner, jobId: string, result: 'finished' | 'failed') =>
+    sendAsRunner(runner, 'POST', `/api/v1/runner/jobs/${jobId}/finish`, { result, summary: 'done' });
+
+  async function requesterOf(jobId: string): Promise<string | null> {
+    const row = await env.DB.prepare(`SELECT requested_by FROM jobs WHERE id = ?1`)
+      .bind(jobId)
+      .first<{ requested_by: string }>();
+    return row?.requested_by ?? null;
+  }
+
+  it('queues the next PM turn for a message sent while the job ran, audited as the console', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug, 'first');
+    const { runner, jobId, jobToken } = await claimChat(slug);
+    const reply = await sendAsJob(runner, jobToken, 'POST', `${P}/${slug}/chat/replies`, {
+      body: 'On it.',
+      clientKey: `${jobId}:1`,
+    });
+    expect(reply.status).toBe(201);
+    // The owner writes again while the job still runs: the live job answers the send.
+    expect((await sent(slug, 'and one more thing')).status.wake).toBe('running');
+    expect((await finish(runner, jobId, 'finished')).status).toBe(200);
+    const jobs = await chatJobsOf(slug);
+    expect(jobs).toHaveLength(2);
+    const next = jobs[1];
+    expect(next?.state).toBe('queued');
+    expect(await requesterOf(next?.id ?? '')).toBe('system:chat');
+    const audit = await env.DB.prepare(
+      `SELECT actor_kind, details FROM audit_events WHERE kind = 'chat.woken' AND target = ?1`,
+    )
+      .bind(next?.id ?? '')
+      .first<{ actor_kind: string; details: string }>();
+    expect(audit?.actor_kind).toBe('system');
+    expect(JSON.parse(audit?.details ?? '{}')).toMatchObject({ cause: 'finish', after: jobId });
+  });
+
+  it('does not re-wake after a failed job', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug, 'first');
+    const { runner, jobId } = await claimChat(slug);
+    await sent(slug, 'second');
+    expect((await finish(runner, jobId, 'failed')).status).toBe(200);
+    expect(await chatJobsOf(slug)).toHaveLength(1);
+    expect((await status(slug)).wake).toBe('failed');
+  });
+
+  it('does not re-wake when the job saw every waiting message and chose not to answer', async () => {
+    const slug = await seedGitHubProject();
+    await sent(slug, 'first');
+    const { runner, jobId } = await claimChat(slug);
+    expect((await finish(runner, jobId, 'finished')).status).toBe(200);
+    expect(await chatJobsOf(slug)).toHaveLength(1);
+    expect((await status(slug)).wake).toBe('stale');
+  });
+});

@@ -8,7 +8,7 @@ import {
   type JobState,
   type RunnerAvailability,
 } from '@shared/contracts';
-import { newUlid } from '@worker/core';
+import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
   ChatMessagesRepo,
   FAILURE_STREAK_PAUSER,
@@ -162,5 +162,63 @@ export async function enqueueChatJob(
       return { kind: 'live' };
     case 'access-source-hosted':
       return { kind: 'dispatch-refused' };
+  }
+}
+
+/** Who asks for a re-wake after a finish: the console itself, never an identity. */
+export const CHAT_REWAKE_REQUESTER = 'system:chat';
+
+/** The finished job as the runner's `finish` route holds it. */
+export interface FinishedChatJob {
+  readonly id: string;
+  readonly kind: string;
+  readonly accountId: string;
+  readonly projectSlug: string;
+  /** When the runner took the job: a message after it may have arrived after the skill's last read. */
+  readonly claimedAt: string | null;
+}
+
+/**
+ * The finish re-wake (ADR 0011 decision 3, layer 3): a `chat` job that finished cleanly while an owner message it could
+ * not have read waits — one sent after the job was claimed — wakes the next PM turn. A failed or lost job never does
+ * (the owner's Retry is the wake then), and a job that saw every waiting message and chose not to answer does not
+ * either, so a PM that never replies cannot loop. The finish has committed by then: a failure is logged, never thrown.
+ */
+export async function wakeChatAfterFinish(
+  db: D1Database,
+  logger: Logger,
+  job: FinishedChatJob,
+  result: 'finished' | 'failed',
+  now: Date,
+): Promise<ChatEnqueueOutcome | null> {
+  if (job.kind !== 'chat' || result !== 'finished' || job.claimedAt === null) {
+    return null;
+  }
+  try {
+    const claimedAt = job.claimedAt;
+    const { messages } = await new ChatMessagesRepo(db).unansweredOf(job.projectSlug);
+    if (!messages.some((message) => message.createdAt > claimedAt)) {
+      return null;
+    }
+    const outcome = await enqueueChatJob(db, {
+      accountId: job.accountId,
+      slug: job.projectSlug,
+      requestedBy: CHAT_REWAKE_REQUESTER,
+      now,
+      auditOf: (jobId, at) => ({
+        accountId: job.accountId,
+        at,
+        actorKind: 'system',
+        actor: CHAT_REWAKE_REQUESTER,
+        kind: 'chat.woken',
+        target: jobId,
+        details: { slug: job.projectSlug, job: jobId, after: job.id, cause: 'finish' },
+      }),
+    });
+    logger.info('chat re-woken after finish', { slug: job.projectSlug, outcome: outcome.kind });
+    return outcome;
+  } catch (error: unknown) {
+    logger.error('chat re-wake failed', { slug: job.projectSlug, error: errorFieldsOf(error) });
+    return null;
   }
 }
