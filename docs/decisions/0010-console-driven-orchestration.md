@@ -216,6 +216,8 @@ rest is the architect addendum on #1035, a team decision.
    (`orchestration.stopped`, reason `graceful`). Every end of the run clears the column with the lock; a hard Stop
    (no body, or `{mode: 'now'}`) works at any time, a stopping run included. The DTO reads `stopping`; the console's
    Stop asks «Завершить текущую задачу» (primary) or «Остановить сейчас», and while stopping offers the hard cancel.
+   Residual: a child minted between the stop's commit and the children route's check is queued and cancelled by the
+   next wake; a runner with a free slot could claim it first, so at worst one child of the current step runs.
 
 The runner reads a step's final `next: <value>` line into `metrics.next` for `orchestrate` jobs only (#1107); an
 older runner reports none, so its steps wait as `next-missing` — visible, never a loop.
