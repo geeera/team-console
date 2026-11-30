@@ -2,12 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "../../../dist/out-tsc",
-    "types": [
-      "@cloudflare/workers-types",
-      "@cloudflare/vitest-plugin/types",
-      "vitest/globals",
-      "vitest"
-    ]
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "vitest/globals", "vitest"]
   },
   "include": ["vitest.config.mts", "src/**/*.spec.ts", "src/**/*.d.ts"]
 }
