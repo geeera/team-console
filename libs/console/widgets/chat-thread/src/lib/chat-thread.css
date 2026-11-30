@@ -44,10 +44,10 @@
   height: var(--space-px);
 }
 
-/* Sticks to the bottom of the shell's scrolling main, over the thread, above the phone's tab bar. */
+/* Sticks to the viewport's bottom over the thread; on the phone it lifts above the tab bar (`base.css`, #192). */
 .thread__composer {
   position: sticky;
-  bottom: 0;
+  bottom: var(--bottom-bar-lift, 0px);
   padding: var(--space-2) 0 var(--space-3);
   background: var(--bg);
 }
