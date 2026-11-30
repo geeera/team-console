@@ -14,6 +14,7 @@ export {
   questionNotification,
   questionPushUrl,
   runnerScopeNotification,
+  runnerWidenedNotification,
   testNotification,
 } from './lib/message';
 export type {
@@ -21,6 +22,7 @@ export type {
   PushNotification,
   QuestionPushInput,
   RunnerScopeNoticeInput,
+  RunnerWidenedNoticeInput,
 } from './lib/message';
 export { configuredPushSender } from './lib/configured-sender';
 export type { ConfiguredPushSenderOptions, PushSenderEnv } from './lib/configured-sender';

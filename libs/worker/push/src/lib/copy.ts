@@ -16,7 +16,16 @@ interface PushCopy {
   /** An account notice of an `all`-scope runner serving a project (#793, UX note "Push title"/"Push body"). */
   readonly runnerScopeTitle: string;
   readonly runnerScopeBody: (project: string) => string;
-  /** The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). */
+  /**
+   * An account notice of a runner that now serves every project (#1085): enrolled with `all` or re-scoped to it. The
+   * body names the first project and how many more; a single project reads as `runnerScopeBody`.
+   */
+  readonly runnerWidenedTitle: string;
+  readonly runnerWidenedBody: (project: string, more: number) => string;
+  /**
+   * The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). Neutral about the kind
+   * (owner, 2026-11-30, on #1085): one digest may hold new-project and widened-runner notices alike.
+   */
   readonly noticeDigestTitle: (count: number) => string;
   readonly noticeDigestBody: string;
 }
@@ -48,8 +57,13 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     testBody: 'Работает. Нажмите, чтобы открыть «Ждут вас».',
     runnerScopeTitle: 'Новый проект на общих раннерах',
     runnerScopeBody: (project) => `Проект «${project}»: подробности в консоли.`,
+    runnerWidenedTitle: 'Раннер получил доступ ко всем проектам',
+    runnerWidenedBody: (project, more) =>
+      more === 0
+        ? `Проект «${project}»: подробности в консоли.`
+        : `Проект «${project}» и ещё ${String(more)}: подробности в консоли.`,
     noticeDigestTitle: (count) =>
-      `${String(count)} ${ruPlural(count, 'новый проект', 'новых проекта', 'новых проектов')} на общих раннерах`,
+      `${String(count)} ${ruPlural(count, 'уведомление', 'уведомления', 'уведомлений')} о раннерах`,
     noticeDigestBody: 'Подробности в консоли.',
   },
   en: {
@@ -58,8 +72,12 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     testBody: 'It works. Tap to open Needs you.',
     runnerScopeTitle: 'New project on account-wide runners',
     runnerScopeBody: (project) => `Project “${project}”: details in the console.`,
-    noticeDigestTitle: (count) =>
-      `${String(count)} new ${count === 1 ? 'project' : 'projects'} on account-wide runners`,
+    runnerWidenedTitle: 'A runner now has access to all projects',
+    runnerWidenedBody: (project, more) =>
+      more === 0
+        ? `Project “${project}”: details in the console.`
+        : `Project “${project}” and ${String(more)} more: details in the console.`,
+    noticeDigestTitle: (count) => `${String(count)} runner ${count === 1 ? 'notice' : 'notices'}`,
     noticeDigestBody: 'Details in the console.',
   },
 };

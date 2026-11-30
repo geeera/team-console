@@ -93,7 +93,9 @@ export {
   ACCOUNT_NOTICE_RETENTION_DAYS,
   ACCOUNT_NOTICE_RUNNER_COUNT_MAX,
   ACCOUNT_NOTICES_LIST_MAX,
+  ACCOUNT_NOTICE_PROJECTS_MAX,
   RUNNER_SCOPE_SERVING_TRIGGERS,
+  RUNNER_SCOPE_WIDENED_TRIGGERS,
   isAccountNoticeDedupeKey,
   isAccountNoticeDto,
   isAccountNoticeKind,
@@ -101,6 +103,8 @@ export {
   isAccountNoticePayload,
   isAccountNoticesReadAllDto,
   isRunnerScopeServingPayload,
+  isRunnerScopeWidenedPayload,
+  noticeProjectSlugsOf,
 } from './lib/account-notice';
 export type {
   AccountNoticeDto,
@@ -110,6 +114,8 @@ export type {
   AccountNoticesReadAllDto,
   RunnerScopeServingPayload,
   RunnerScopeServingTrigger,
+  RunnerScopeWidenedPayload,
+  RunnerScopeWidenedTrigger,
 } from './lib/account-notice';
 export { DISPLAY_NAME_MAX } from './lib/guards';
 export {

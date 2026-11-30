@@ -191,6 +191,32 @@ export function runnerScopeNotification(input: RunnerScopeNoticeInput): PushNoti
   );
 }
 
+export interface RunnerWidenedNoticeInput {
+  readonly language: PushLanguage;
+  /** The first project the runner now serves, by what the owner calls it; untrusted text, cleaned like the title. */
+  readonly projectName: string;
+  /** How many other projects it now serves besides that one. */
+  readonly moreProjects: number;
+}
+
+/**
+ * An account notice that a runner now serves every project of the account (#1085): enrolled with `all` or re-scoped
+ * to it. As `runnerScopeNotification`, a generic title and a project name, plus how many more — never the runner.
+ */
+export function runnerWidenedNotification(input: RunnerWidenedNoticeInput): PushNotification {
+  if (!Number.isInteger(input.moreProjects) || input.moreProjects < 0) {
+    throw new RangeError(`more projects is a count: ${String(input.moreProjects)}`);
+  }
+  const copy = PUSH_COPY[input.language];
+  return notification(
+    input.language,
+    copy.runnerWidenedTitle,
+    copy.runnerWidenedBody(cleanPushText(input.projectName), input.moreProjects),
+    'account-notice',
+    ACCOUNT_NOTICE_PUSH_URL,
+  );
+}
+
 /** How many notices one digest can name: anything larger is "many" by any reading, and the number stays short. */
 export const NOTICE_DIGEST_COUNT_MAX = 9999;
 

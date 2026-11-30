@@ -97,9 +97,19 @@
       },
       "subscription": {
         "title": "Project switched to subscription: account-wide runners now serve it"
+      },
+      "enrolled": {
+        "title": "A runner with access to all projects was enrolled"
+      },
+      "rescoped": {
+        "title": "A runner was given access to all projects"
       }
     },
     "body": "Project “{{project}}” is now served by runners with access to all of the account's projects: {{n}}. They run under the runner owner's sign-in. If you did not expect this, review the runners.",
+    "widened": {
+      "body": "It now serves these projects: {{projects}}. It runs under the runner owner's sign-in. If you did not expect this, review the runners.",
+      "bodyMore": "It now serves these projects: {{projects}} and {{more}} more. It runs under the runner owner's sign-in. If you did not expect this, review the runners."
+    },
     "openRunners": "Open runners",
     "markRead": "Mark as read",
     "markAllRead": "Mark all as read",
