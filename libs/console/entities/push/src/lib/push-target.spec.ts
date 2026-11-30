@@ -14,6 +14,7 @@ describe('pushTargetOf', () => {
       slug: 'team-console',
       number: 7,
     });
+    expect(pushTargetOf('/p/storify/chat')).toEqual({ kind: 'chat', slug: 'storify' });
   });
 
   it.each([
@@ -41,6 +42,12 @@ describe('pushTargetOf', () => {
     ['an encoded slug', '/p/st%6Frify/questions#1'],
     ['dot segments', '/p/storify/../settings/questions#1'],
     ['another section', '/p/storify/board#1'],
+    ['a fragment on the chat', '/p/storify/chat#1'],
+    ['a query on the chat', '/p/storify/chat?after=1'],
+    ['a trailing slash on the chat', '/p/storify/chat/'],
+    ['a deeper chat path', '/p/storify/chat/01M6YSNJ000000000000000001'],
+    ['an invalid slug on the chat', '/p/Storify/chat'],
+    ['an encoded chat path', '/p/storify/ch%61t'],
     ['a deeper path', '/p/storify/questions/1#1'],
     ['not a string', 42],
     ['nothing', undefined],

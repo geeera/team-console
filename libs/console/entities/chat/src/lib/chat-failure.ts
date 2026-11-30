@@ -37,8 +37,7 @@ export interface ChatFailure {
 }
 
 export type ChatResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly failure: ChatFailure };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly failure: ChatFailure };
 
 /** A call with no answer in this long is reported as `timeout`; the message stays on screen as "not sent". */
 export const CHAT_CALL_TIMEOUT_MS = 20_000;

@@ -1,0 +1,232 @@
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
+  ChatMessageRow,
+  ChatStore,
+  chatFailureKeyOf,
+  type ChatMessageView,
+  type PendingSend,
+} from '@console/entities/chat';
+import { SendMessage } from '@console/features/send-message';
+import { TranslocoPipe } from '@console/shared/i18n';
+import { Button, Spinner, StateBlock } from '@console/shared/ui';
+import { ChatWakeLine } from './chat-wake-line';
+
+/** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
+function scrollParentOf(element: HTMLElement): Element {
+  let node = element.parentElement;
+  while (node !== null) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return element.ownerDocument.scrollingElement ?? element.ownerDocument.documentElement;
+}
+
+/** Where an older page is kept in place: the first row and where its top edge was before the page arrived. */
+interface ScrollAnchor {
+  readonly element: HTMLElement;
+  readonly top: number;
+}
+
+/**
+ * The project's PM chat (#17): the thread oldest to newest with the newest at the bottom on open, older pages when
+ * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
+ * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
+ * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
+ * after the Worker's 403.
+ */
+@Component({
+  selector: 'tc-chat-thread',
+  imports: [Button, ChatMessageRow, ChatWakeLine, SendMessage, Spinner, StateBlock, TranslocoPipe],
+  providers: [ChatStore],
+  templateUrl: './chat-thread.html',
+  styleUrl: './chat-thread.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'tc-chat-thread' },
+})
+export class ChatThread {
+  protected readonly store = inject(ChatStore);
+  private readonly top = viewChild<ElementRef<HTMLElement>>('top');
+  private readonly end = viewChild<ElementRef<HTMLElement>>('end');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+
+  readonly slug = input.required<string>();
+  /** The project's display name, for the composer's placeholder and the paused lines. */
+  readonly name = input.required<string>();
+  /** `false` for a member of the project's account: the thread is read-only for them. */
+  readonly canWrite = input(true);
+
+  protected readonly isEmpty = computed(
+    () => this.store.messages().length === 0 && this.store.pending().length === 0,
+  );
+  protected readonly showsComposer = computed(() => this.canWrite() && !this.store.writeRefused());
+  protected readonly pendingViews = computed(() =>
+    this.store.pending().map((send) => ({ send, view: viewOf(send) })),
+  );
+  protected readonly failureKey = computed(() => {
+    const failure = this.store.failure();
+    return failure === null ? 'jobs.err.error' : chatFailureKeyOf(failure);
+  });
+
+  /** The slug whose thread was scrolled to its end once it arrived. */
+  private scrolledFor: string | null = null;
+  private anchor: ScrollAnchor | null = null;
+  /** The newest row before a change, so a reply or a send scrolls the thread only when the reader was at its end. */
+  private wasAtEnd = true;
+  private newestKey: string | null = null;
+
+  constructor() {
+    effect((onCleanup) => {
+      const slug = this.slug();
+      untracked(() => {
+        this.scrolledFor = null;
+        this.anchor = null;
+        this.newestKey = null;
+      });
+      onCleanup(this.store.watch(slug));
+    });
+
+    // Before the rows are refreshed: whether the reader was at the end, read from the layout still on screen.
+    effect(() => {
+      this.store.messages();
+      this.store.pending();
+      untracked(() => {
+        const end = this.end()?.nativeElement;
+        this.wasAtEnd = end === undefined || isInView(end);
+      });
+    });
+
+    afterRenderEffect(() => {
+      const status = this.store.status();
+      const slug = this.slug();
+      const messages = this.store.messages();
+      const pending = this.store.pending();
+      untracked(() => {
+        if (status !== 'ready') {
+          return;
+        }
+        if (this.scrolledFor !== slug) {
+          this.scrolledFor = slug;
+          this.newestKey = newestKeyOf(messages, pending);
+          this.scrollToEnd();
+          this.observeTop();
+          return;
+        }
+        this.keepOlderPageInPlace();
+        const newest = newestKeyOf(messages, pending);
+        if (newest !== this.newestKey) {
+          const appended = this.newestKey === null || newest === null || newest > this.newestKey;
+          this.newestKey = newest;
+          if (appended && this.wasAtEnd) {
+            this.scrollToEnd();
+          }
+        }
+      });
+    });
+
+    effect((onCleanup) => {
+      const sentinel = this.top()?.nativeElement;
+      if (sentinel === undefined || typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void this.loadOlder();
+        }
+      });
+      this.observer = observer;
+      onCleanup(() => {
+        observer.disconnect();
+        this.observer = null;
+      });
+      this.observeTop();
+    });
+  }
+
+  private observer: IntersectionObserver | null = null;
+
+  /** The page before the oldest row, with the row kept where it is on screen. */
+  async loadOlder(): Promise<void> {
+    if (
+      this.scrolledFor !== this.slug() ||
+      !this.store.hasOlder() ||
+      this.store.olderStatus() === 'loading'
+    ) {
+      return;
+    }
+    const first = this.list()?.nativeElement.querySelector<HTMLElement>('[data-message-id]');
+    this.anchor =
+      first === null || first === undefined
+        ? null
+        : { element: first, top: first.getBoundingClientRect().top };
+    await this.store.older();
+  }
+
+  private observeTop(): void {
+    const sentinel = this.top()?.nativeElement;
+    if (this.observer === null || sentinel === undefined || this.scrolledFor !== this.slug()) {
+      return;
+    }
+    this.observer.disconnect();
+    this.observer.observe(sentinel);
+  }
+
+  private keepOlderPageInPlace(): void {
+    const anchor = this.anchor;
+    if (anchor === null) {
+      return;
+    }
+    this.anchor = null;
+    // Chromium's scroll anchoring may have moved the view already: the delta is what is left to move.
+    const delta = anchor.element.getBoundingClientRect().top - anchor.top;
+    if (delta !== 0) {
+      scrollParentOf(anchor.element).scrollTop += delta;
+    }
+    // A thread shorter than the screen keeps the top in view, which fires no new intersection: read on.
+    const sentinel = this.top()?.nativeElement;
+    if (
+      sentinel !== undefined &&
+      isInView(sentinel) &&
+      this.store.hasOlder() &&
+      this.store.olderStatus() === 'idle'
+    ) {
+      void this.loadOlder();
+    }
+  }
+
+  private scrollToEnd(): void {
+    const end = this.end()?.nativeElement;
+    if (end !== undefined && typeof end.scrollIntoView === 'function') {
+      end.scrollIntoView({ block: 'end' });
+    }
+  }
+}
+
+function viewOf(send: PendingSend): ChatMessageView {
+  return { id: send.clientKey, authorKind: 'owner', body: send.body, createdAt: send.startedAt };
+}
+
+/** The key of the last row: a pending send after every stored message, else the newest message's id. */
+function newestKeyOf(messages: readonly { id: string }[], pending: readonly PendingSend[]): string | null {
+  return pending.at(-1)?.clientKey ?? messages.at(-1)?.id ?? null;
+}
+
+/** Whether `element` sits inside the window's visible area (a hidden layout, as in a spec, counts as in view). */
+function isInView(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  const height = element.ownerDocument.defaultView?.innerHeight ?? 0;
+  return height === 0 || (rect.bottom >= 0 && rect.top <= height);
+}

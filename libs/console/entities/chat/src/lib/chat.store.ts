@@ -1,7 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from '@console/shared/utils';
-import { CHAT_PAGE_DEFAULT, type ChatMessageDto, type ChatSendDto, type ChatStatusDto } from '@shared/contracts';
+import {
+  CHAT_PAGE_DEFAULT,
+  type ChatMessageDto,
+  type ChatSendDto,
+  type ChatStatusDto,
+} from '@shared/contracts';
 import type { ChatFailure, ChatResult } from './chat-failure';
 import { ChatApi } from './chat.api';
 
@@ -68,6 +73,8 @@ export class ChatStore {
   readonly wake = signal<ChatStatusDto | null>(null);
   readonly wakeFailure = signal<ChatFailure | null>(null);
   readonly isWaking = signal(false);
+  /** A send the Worker refused with 403: a member reads the chat and never writes it, so the composer goes. */
+  readonly writeRefused = signal(false);
   private readonly pendingByKey = signal<ReadonlyMap<string, PendingSend>>(new Map());
 
   readonly hasOlder = computed(() => this.nextCursor() !== null);
@@ -173,7 +180,16 @@ export class ChatStore {
       return result;
     }
     if (!result.ok) {
-      this.setPending({ clientKey, body, state: 'failed', failure: result.failure, startedAt: earlier?.startedAt ?? '' });
+      if (result.failure.kind === 'forbidden') {
+        this.writeRefused.set(true);
+      }
+      this.setPending({
+        clientKey,
+        body,
+        state: 'failed',
+        failure: result.failure,
+        startedAt: earlier?.startedAt ?? '',
+      });
       return result;
     }
     this.pendingByKey.update((held) => {
@@ -236,6 +252,7 @@ export class ChatStore {
     this.wake.set(null);
     this.wakeFailure.set(null);
     this.isWaking.set(false);
+    this.writeRefused.set(false);
     this.pendingByKey.set(new Map());
   }
 

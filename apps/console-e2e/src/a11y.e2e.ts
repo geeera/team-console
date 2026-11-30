@@ -120,12 +120,12 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
-    // The chat tab is a placeholder until #17 ships (#203): the route redirects to the default section.
-    name: 'Project chat (redirects to the default section)',
+    // The PM chat (#17): the empty thread with its composer.
+    name: 'Project chat',
     open: (page) =>
       visit(page, '/p/team-console/chat', async (p) => {
-        await expect(p).toHaveURL(/\/p\/team-console\/questions$/);
-        await expect(p.locator('li[data-number="72"]')).toBeVisible();
+        await expect(p.getByTestId('chat-empty')).toBeVisible();
+        await expect(p.getByTestId('chat-field')).toBeVisible();
       }),
   },
   {

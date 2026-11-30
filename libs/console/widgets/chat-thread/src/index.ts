@@ -1,1 +1,2 @@
-export * from './lib/console-widgets-chat-thread/console-widgets-chat-thread';
+export * from './lib/chat-thread';
+export * from './lib/chat-wake-line';

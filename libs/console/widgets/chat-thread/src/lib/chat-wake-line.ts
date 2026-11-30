@@ -1,0 +1,127 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { chatFailureKeyOf, type ChatFailure } from '@console/entities/chat';
+import { TranslocoPipe } from '@console/shared/i18n';
+import { Button, Spinner } from '@console/shared/ui';
+import type { ChatStatusDto } from '@shared/contracts';
+
+/** Where the owner connects a runner when none serves the project (`jobs.none.open`). */
+export const CHAT_RUNNERS_URL = '/settings/runners';
+
+/**
+ * What the one line under the last message says (the #17 copy check, S1–S9):
+ * - `typing` — the PM is answering (the only state with a spinner);
+ * - `queued` — a runner is ready, the job waits its turn;
+ * - `runner-offline` | `runner-paused` | `runner-none` — why the queued job may wait long;
+ * - `team-paused` | `budget` | `failure-streak` — the team is paused, the message waits;
+ * - `no-answer` — the last turn ended without a reply, or the wake did not take: Retry wakes it again;
+ * - `role-disabled` — the team configuration has the PM switched off;
+ * - `wake-failed` — the wake itself was refused (a 429, no network), worded by its failure;
+ * - `none` — nothing to say.
+ */
+export type ChatWakeView =
+  | 'none'
+  | 'typing'
+  | 'queued'
+  | 'runner-offline'
+  | 'runner-paused'
+  | 'runner-none'
+  | 'team-paused'
+  | 'budget'
+  | 'failure-streak'
+  | 'no-answer'
+  | 'role-disabled'
+  | 'wake-failed';
+
+/** The status to its line; a `stale` status being woken right now says nothing until the wake answered. */
+export function chatWakeViewOf(
+  status: ChatStatusDto | null,
+  wakeFailure: ChatFailure | null,
+  isWaking: boolean,
+): ChatWakeView {
+  if (status === null) {
+    return 'none';
+  }
+  if (
+    wakeFailure !== null &&
+    wakeFailure.kind !== 'role-disabled' &&
+    wakeFailure.kind !== 'nothing-pending'
+  ) {
+    return 'wake-failed';
+  }
+  switch (status.wake) {
+    case 'idle':
+      return 'none';
+    case 'running':
+      return 'typing';
+    case 'role-disabled':
+      return 'role-disabled';
+    case 'failed':
+      return isWaking ? 'none' : 'no-answer';
+    case 'stale':
+      return isWaking ? 'none' : 'no-answer';
+    case 'queued':
+      break;
+  }
+  if (wakeFailure?.kind === 'role-disabled') {
+    return 'role-disabled';
+  }
+  switch (status.pausedBy) {
+    case 'owner':
+    case 'other':
+      return 'team-paused';
+    case 'system:budget':
+      return 'budget';
+    case 'system:failure-streak':
+      return 'failure-streak';
+    case null:
+      break;
+  }
+  switch (status.runnerAvailability) {
+    case 'offline':
+      return 'runner-offline';
+    case 'paused':
+      return 'runner-paused';
+    case 'none':
+      return 'runner-none';
+    case 'team-paused':
+      return 'team-paused';
+    case 'ready':
+      return 'queued';
+  }
+}
+
+/**
+ * The quiet line under the last message (#17 §3): the PM's turn in words — typing, queued and why it may wait,
+ * paused, not answered with Retry. Never a spinner forever: every state is a function of the status the Worker
+ * derived from rows, and only `running` shows one.
+ */
+@Component({
+  selector: 'tc-chat-wake',
+  imports: [Button, RouterLink, Spinner, TranslocoPipe],
+  templateUrl: './chat-wake-line.html',
+  styleUrl: './chat-wake-line.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'tc-chat-wake',
+    '[attr.data-wake]': 'view()',
+    '[class.tc-chat-wake--empty]': 'view() === "none"',
+  },
+})
+export class ChatWakeLine {
+  readonly status = input<ChatStatusDto | null>(null);
+  readonly wakeFailure = input<ChatFailure | null>(null);
+  readonly isWaking = input(false);
+  /** The project's display name, for the paused and budget lines. */
+  readonly name = input.required<string>();
+  readonly retry = output<void>();
+
+  protected readonly runnersUrl = CHAT_RUNNERS_URL;
+  protected readonly view = computed(() =>
+    chatWakeViewOf(this.status(), this.wakeFailure(), this.isWaking()),
+  );
+  protected readonly wakeFailureKey = computed(() => {
+    const failure = this.wakeFailure();
+    return failure === null ? null : chatFailureKeyOf(failure);
+  });
+}

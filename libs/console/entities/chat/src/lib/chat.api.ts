@@ -40,9 +40,15 @@ export class UnexpectedChatResponse extends Error {
 export class ChatApi {
   private readonly http = inject(HttpClient);
 
-  /** Newest first without a cursor or with `before`; oldest first with `after` (the tail). */
-  page(slug: string, cursor: ChatCursor | null = null, limit = CHAT_PAGE_DEFAULT): Promise<ChatResult<ChatPageDto>> {
-    let params = new HttpParams().set('limit', String(limit));
+  /**
+   * Newest first without a cursor or with `before`; oldest first with `after` (the tail). The Worker's own page size
+   * (`CHAT_PAGE_DEFAULT`) applies unless `limit` says otherwise, so the first read is a bodiless GET with no query.
+   */
+  page(slug: string, cursor: ChatCursor | null = null, limit?: number): Promise<ChatResult<ChatPageDto>> {
+    let params = new HttpParams();
+    if (limit !== undefined && limit !== CHAT_PAGE_DEFAULT) {
+      params = params.set('limit', String(limit));
+    }
     if (cursor !== null) {
       params = 'before' in cursor ? params.set('before', cursor.before) : params.set('after', cursor.after);
     }

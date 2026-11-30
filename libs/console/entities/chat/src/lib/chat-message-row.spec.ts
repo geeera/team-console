@@ -27,7 +27,11 @@ describe('ChatMessageRow', () => {
 
   it('renders the PM reply as sanitised markdown in its bubble, with the avatar and the time', async () => {
     const { root } = await render((host) =>
-      host.message.set(pmMessageFixture({ body: '**Done.** <img src=x onerror="window.__pwned=1"> [ok](javascript:alert(1))' })),
+      host.message.set(
+        pmMessageFixture({
+          body: '**Done.** <img src=x onerror="window.__pwned=1"> [ok](javascript:alert(1))',
+        }),
+      ),
     );
     const row = root.querySelector('tc-chat-message') as HTMLElement;
     expect(row.getAttribute('data-author')).toBe('pm');

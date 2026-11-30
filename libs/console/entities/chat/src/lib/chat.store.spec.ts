@@ -225,7 +225,10 @@ describe('ChatStore', () => {
     expect(store.pending()).toMatchObject([{ clientKey: KEY, body: 'What is new?', state: 'sending' }]);
     expect(store.isSending()).toBe(true);
     api.sends.push(
-      ok({ message: ownerMessageFixture({ body: 'What is new?' }), status: chatStatusFixture({ wake: 'queued' }) }),
+      ok({
+        message: ownerMessageFixture({ body: 'What is new?' }),
+        status: chatStatusFixture({ wake: 'queued' }),
+      }),
     );
     release();
     const result = await sent;
@@ -242,7 +245,9 @@ describe('ChatStore', () => {
     await vi.advanceTimersByTimeAsync(0);
     api.sends.push(failed('timeout'));
     await store.send('What is new?', KEY);
-    expect(store.pending()).toMatchObject([{ clientKey: KEY, state: 'failed', failure: { kind: 'timeout' } }]);
+    expect(store.pending()).toMatchObject([
+      { clientKey: KEY, state: 'failed', failure: { kind: 'timeout' } },
+    ]);
     expect(store.messages()).toEqual([]);
 
     await store.retry(KEY);
@@ -256,6 +261,19 @@ describe('ChatStore', () => {
     await store.retry(KEY);
     expect(api.sendCalls).toHaveLength(2);
     stop();
+  });
+
+  it('remembers a 403 on send: a member reads the chat and never writes it', async () => {
+    const store = setup();
+    const stop = store.watch('team-console');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.writeRefused()).toBe(false);
+    api.sends.push(failed('forbidden'));
+    await store.send('Hello', KEY);
+    expect(store.writeRefused()).toBe(true);
+    stop();
+    store.watch('storify')();
+    expect(store.writeRefused()).toBe(false);
   });
 
   it('does not retry a 429 by itself: the failure and its wait stay for the owner', async () => {

@@ -27,6 +27,9 @@ const config: StorybookConfig = {
     '../../../entities/notice/src/**/*.stories.ts',
     // The job card's states (#464, the board's runs section).
     '../../../entities/job/src/**/*.stories.ts',
+    // The PM chat's message row and the wake line under the thread (#17).
+    '../../../entities/chat/src/**/*.stories.ts',
+    '../../../widgets/chat-thread/src/**/*.stories.ts',
     // The team's Start/Stop beside Run now (#1042, the board's runs section).
     '../../../features/orchestration/src/**/*.stories.ts',
     // The GitHub Actions setup ledger's states (#759).

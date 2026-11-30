@@ -1,0 +1,49 @@
+/* One quiet line under the last message (#17): words, not a card; the PM's avatar column keeps it aligned. */
+:host {
+  display: block;
+  padding-inline-start: calc(var(--avatar-size) + var(--space-3));
+}
+
+:host(.tc-chat-wake--empty) {
+  display: none;
+}
+
+.wake__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.wake__line b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.wake__line--typing {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--text-3);
+}
+
+.wake__line--paused {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.wake__line--paused b {
+  color: inherit;
+}
+
+.wake__line--failed {
+  color: var(--danger-text);
+}
+
+.wake__link {
+  color: var(--accent-text);
+}

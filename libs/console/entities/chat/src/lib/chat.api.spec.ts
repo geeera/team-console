@@ -19,14 +19,22 @@ describe('ChatApi', () => {
   it('reads the newest page, an older one before a cursor and the tail after one', async () => {
     const first = api.page('team-console');
     const request = http.expectOne((r) => r.url === projectChatUrl('team-console'));
-    expect(request.request.params.get('limit')).toBe('50');
-    expect(request.request.params.has('before')).toBe(false);
-    request.flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: CHAT_FIXTURE_IDS.first });
+    // No query at all: the Worker's own page size applies, and the read stays a bodiless GET.
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush({
+      messages: [pmMessageFixture(), ownerMessageFixture()],
+      nextCursor: CHAT_FIXTURE_IDS.first,
+    });
     const page = await first;
-    expect(page.ok && page.value.messages.map((m) => m.id)).toEqual([CHAT_FIXTURE_IDS.second, CHAT_FIXTURE_IDS.first]);
+    expect(page.ok && page.value.messages.map((m) => m.id)).toEqual([
+      CHAT_FIXTURE_IDS.second,
+      CHAT_FIXTURE_IDS.first,
+    ]);
 
     const older = api.page('team-console', { before: CHAT_FIXTURE_IDS.first });
-    http.expectOne((r) => r.params.get('before') === CHAT_FIXTURE_IDS.first).flush({ messages: [], nextCursor: null });
+    http
+      .expectOne((r) => r.params.get('before') === CHAT_FIXTURE_IDS.first)
+      .flush({ messages: [], nextCursor: null });
     expect((await older).ok).toBe(true);
 
     const tail = api.page('team-console', { after: CHAT_FIXTURE_IDS.second }, 10);
@@ -44,7 +52,9 @@ describe('ChatApi', () => {
 
   it('refuses a page or a status of the wrong shape as a failed call', async () => {
     const page = api.page('team-console');
-    http.expectOne((r) => r.url === projectChatUrl('team-console')).flush({ messages: [{ id: 'x' }], nextCursor: null });
+    http
+      .expectOne((r) => r.url === projectChatUrl('team-console'))
+      .flush({ messages: [{ id: 'x' }], nextCursor: null });
     expect(await page).toMatchObject({ ok: false, failure: { kind: 'error' } });
 
     const status = api.status('team-console');
@@ -67,10 +77,12 @@ describe('ChatApi', () => {
 
   it('maps a refused send to its failure, with the field of a 422', async () => {
     const sent = api.send('team-console', '   ', '01M6YSNJ00000000000000K001');
-    http.expectOne(projectChatUrl('team-console')).flush(
-      { type: 'chat-invalid', title: 'Invalid request', status: 422, field: 'body' },
-      { status: 422, statusText: 'Unprocessable' },
-    );
+    http
+      .expectOne(projectChatUrl('team-console'))
+      .flush(
+        { type: 'chat-invalid', title: 'Invalid request', status: 422, field: 'body' },
+        { status: 422, statusText: 'Unprocessable' },
+      );
     expect(await sent).toMatchObject({ ok: false, failure: { kind: 'invalid', field: 'body' } });
   });
 

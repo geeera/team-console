@@ -32,9 +32,7 @@ describe('chatFailureOf', () => {
   });
 
   it('keeps the Retry-After wait of a 429, which the console never retries by itself', () => {
-    const failure = chatFailureOf(
-      http(429, 'rate-limited', {}, new HttpHeaders({ 'Retry-After': '45' })),
-    );
+    const failure = chatFailureOf(http(429, 'rate-limited', {}, new HttpHeaders({ 'Retry-After': '45' })));
     expect(failure).toMatchObject({ kind: 'rate-limited', slug: 'rate-limited', retryAfterSeconds: 45 });
   });
 
