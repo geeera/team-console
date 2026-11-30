@@ -140,7 +140,10 @@ export class ChatMessagesRepo {
     if (result !== undefined && result.meta.changes === 1) {
       return { kind: 'inserted', message: await this.mustFind(message.projectSlug, message.id) };
     }
-    return this.replayOf(message, (first) => first.authorKind === 'owner' && first.authorUserId === message.authorUserId);
+    return this.replayOf(
+      message,
+      (first) => first.authorKind === 'owner' && first.authorUserId === message.authorUserId,
+    );
   }
 
   /**

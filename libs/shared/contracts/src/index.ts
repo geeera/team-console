@@ -663,7 +663,13 @@ export {
   isChatPageDto,
   isChatUnansweredDto,
 } from './lib/chat';
-export type { ChatAuthorKind, ChatMessageDto, ChatPageDto, ChatUnansweredDto, ChatWriteInput } from './lib/chat';
+export type {
+  ChatAuthorKind,
+  ChatMessageDto,
+  ChatPageDto,
+  ChatUnansweredDto,
+  ChatWriteInput,
+} from './lib/chat';
 export type {
   PushConfigDto,
   PushDeviceDto,

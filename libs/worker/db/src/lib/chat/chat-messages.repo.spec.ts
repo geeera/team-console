@@ -1,5 +1,10 @@
 import { env } from 'cloudflare:test';
-import { CHAT_REPLIES_PER_JOB, OWNER_ACCOUNT_ID, OWNER_USER_ID, type AuditEventKind } from '@shared/contracts';
+import {
+  CHAT_REPLIES_PER_JOB,
+  OWNER_ACCOUNT_ID,
+  OWNER_USER_ID,
+  type AuditEventKind,
+} from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { AT, seedGitHubProject } from '../../testing/tracker-kit';
 import { ChatMessagesRepo, type NewOwnerMessage, type NewPmReply } from './chat-messages.repo';
@@ -61,7 +66,13 @@ async function job(slug: string, kind = 'chat', state = 'running'): Promise<stri
       state,
       live ? await runner() : null,
       live ? LEASE : null,
-      live ? id.toLowerCase().replace(/[^0-9a-f]/g, 'a').padEnd(64, '0').slice(0, 64) : null,
+      live
+        ? id
+            .toLowerCase()
+            .replace(/[^0-9a-f]/g, 'a')
+            .padEnd(64, '0')
+            .slice(0, 64)
+        : null,
       AT,
     )
     .run();
@@ -117,7 +128,9 @@ describe('ChatMessagesRepo', () => {
       const slug = await seedGitHubProject();
       const first = ownerMessage(slug);
       await repo.insertOwner(first, auditOf('chat.sent', slug));
-      expect(await repo.insertOwner({ ...first, id: ulid('CM'), body: 'else' }, auditOf('chat.sent', slug))).toEqual({
+      expect(
+        await repo.insertOwner({ ...first, id: ulid('CM'), body: 'else' }, auditOf('chat.sent', slug)),
+      ).toEqual({
         kind: 'key-reused',
       });
     });
@@ -125,8 +138,12 @@ describe('ChatMessagesRepo', () => {
     it('lets two projects use the same key', async () => {
       const [a, b] = [await seedGitHubProject(), await seedGitHubProject()];
       const key = ulid('KY');
-      expect((await repo.insertOwner(ownerMessage(a, 'hi', key), auditOf('chat.sent', a))).kind).toBe('inserted');
-      expect((await repo.insertOwner(ownerMessage(b, 'hi', key), auditOf('chat.sent', b))).kind).toBe('inserted');
+      expect((await repo.insertOwner(ownerMessage(a, 'hi', key), auditOf('chat.sent', a))).kind).toBe(
+        'inserted',
+      );
+      expect((await repo.insertOwner(ownerMessage(b, 'hi', key), auditOf('chat.sent', b))).kind).toBe(
+        'inserted',
+      );
     });
   });
 
@@ -135,7 +152,10 @@ describe('ChatMessagesRepo', () => {
       const slug = await seedGitHubProject();
       const jobId = await job(slug);
       const outcome = await repo.insertReply(pmReply(slug, jobId), auditOf('chat.replied', slug));
-      expect(outcome).toMatchObject({ kind: 'inserted', message: { authorKind: 'pm', jobId, authorUserId: null } });
+      expect(outcome).toMatchObject({
+        kind: 'inserted',
+        message: { authorKind: 'pm', jobId, authorUserId: null },
+      });
       expect(await auditCount('chat.replied', slug)).toBe(1);
     });
 
@@ -155,20 +175,27 @@ describe('ChatMessagesRepo', () => {
     it("refuses another project's live chat job", async () => {
       const [mine, other] = [await seedGitHubProject(), await seedGitHubProject()];
       const jobId = await job(other);
-      expect((await repo.insertReply(pmReply(mine, jobId), auditOf('chat.replied', mine))).kind).toBe('job-not-live');
+      expect((await repo.insertReply(pmReply(mine, jobId), auditOf('chat.replied', mine))).kind).toBe(
+        'job-not-live',
+      );
     });
 
     it(`stops at ${String(CHAT_REPLIES_PER_JOB)} replies per job, judged inside the INSERT`, async () => {
       const slug = await seedGitHubProject();
       const jobId = await job(slug);
       for (let n = 1; n <= CHAT_REPLIES_PER_JOB; n += 1) {
-        expect((await repo.insertReply(pmReply(slug, jobId, n), auditOf('chat.replied', slug))).kind).toBe('inserted');
+        expect((await repo.insertReply(pmReply(slug, jobId, n), auditOf('chat.replied', slug))).kind).toBe(
+          'inserted',
+        );
       }
       const extra = pmReply(slug, jobId, CHAT_REPLIES_PER_JOB + 1);
       expect(await repo.insertReply(extra, auditOf('chat.replied', slug))).toEqual({ kind: 'reply-cap' });
       expect(await auditCount('chat.replied', slug)).toBe(CHAT_REPLIES_PER_JOB);
       // A replay of a stored reply is still answered past the cap.
-      const replay = await repo.insertReply({ ...pmReply(slug, jobId, 1), body: 'Two items left.' }, auditOf('chat.replied', slug));
+      const replay = await repo.insertReply(
+        { ...pmReply(slug, jobId, 1), body: 'Two items left.' },
+        auditOf('chat.replied', slug),
+      );
       expect(replay.kind).toBe('replayed');
     });
 
@@ -198,7 +225,7 @@ describe('ChatMessagesRepo', () => {
       expect(second.messages.map((m) => m.id)).toEqual([ids[2], ids[1]]);
       const last = await repo.pageOf(slug, { before: second.nextCursor ?? '', limit: 2 });
       expect(last).toEqual({ messages: [expect.objectContaining({ id: ids[0] })], nextCursor: null });
-      const tail = await repo.pageOf(slug, { after: ids[2] });
+      const tail = await repo.pageOf(slug, { after: ids[2] ?? '' });
       expect(tail.messages.map((m) => m.id)).toEqual([ids[3], ids[4]]);
       expect(await repo.latestIdOf(slug)).toBe(ids[4]);
     });

@@ -59,7 +59,11 @@ describe('checkChatWriteInput', () => {
     'names %s as a server member instead of accepting it',
     (member) => {
       const result = checkChatWriteInput({ body: 'hi', clientKey: KEY, [member]: 'x' });
-      expect(result).toEqual({ ok: false, field: member, detail: `${member} is set by the server, never by the request` });
+      expect(result).toEqual({
+        ok: false,
+        field: member,
+        detail: `${member} is set by the server, never by the request`,
+      });
     },
   );
 
@@ -107,7 +111,9 @@ describe('chat DTO guards', () => {
     expect(isChatPageDto({ messages: [PM_ROW, OWNER_ROW], nextCursor: OWNER_ROW.id })).toBe(true);
     expect(isChatPageDto({ messages: [], nextCursor: null })).toBe(true);
     expect(isChatPageDto({ messages: [OWNER_ROW], nextCursor: 'x' })).toBe(false);
-    expect(isChatPageDto({ messages: Array(CHAT_PAGE_MAX + 1).fill(OWNER_ROW), nextCursor: null })).toBe(false);
+    expect(isChatPageDto({ messages: Array(CHAT_PAGE_MAX + 1).fill(OWNER_ROW), nextCursor: null })).toBe(
+      false,
+    );
     expect(isChatUnansweredDto({ messages: [OWNER_ROW], lastReplyId: PM_ROW.id })).toBe(true);
     expect(isChatUnansweredDto({ messages: [OWNER_ROW] })).toBe(false);
   });
