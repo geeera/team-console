@@ -325,7 +325,7 @@ describe('the console run waiting for the owner (#1035)', () => {
   const wait = {
     runId: '01M6YSNJ00000000000000R001',
     steps: 3,
-    reason: 'step-lost',
+    reason: 'step-lost' as const,
     since: '2026-11-30T10:00:00.000Z',
   };
 
