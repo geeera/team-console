@@ -5,7 +5,7 @@ import {
   type OrchestrationWaitReason,
   type StepNext,
 } from '@shared/contracts';
-import { newUlid, type Logger } from '@worker/core';
+import { errorFieldsOf, newUlid, type Logger } from '@worker/core';
 import {
   OrchestrationRepo,
   ProjectsRepo,
@@ -316,7 +316,7 @@ export async function wakeOrchestration(
 /**
  * The wake after a write that already decided its response: a runner's finish, the owner's answer, resume, Continue
  * or cancel, or the sweep. That write has committed, so a failure here must not turn it into an error: it is logged
- * with the project and the error's name only, and the next sweep tick judges the same rows again.
+ * with the project, the cause and `errorFieldsOf` (#859), and the next sweep tick judges the same rows again.
  */
 export async function wakeAfter(
   db: D1Database,
@@ -335,7 +335,7 @@ export async function wakeAfter(
     logger.error('orchestration wake failed', {
       slug,
       cause,
-      error: error instanceof Error ? error.name : 'unknown',
+      error: errorFieldsOf(error),
     });
     return null;
   }

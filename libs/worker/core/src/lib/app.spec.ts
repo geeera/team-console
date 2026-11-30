@@ -18,6 +18,12 @@ function build(logSink?: (line: string) => void) {
   app.get('/boom', () => {
     throw new Error(`boom ${JWT_SENTINEL}`);
   });
+  app.get('/projects/:slug/boom', () => {
+    throw new Error('boom');
+  });
+  app.get('/projects/:slug/teapot', () => {
+    throw new HTTPException(418, { message: 'Short and stout' });
+  });
   app.get('/too-big', () => {
     throw new HTTPException(413, { message: 'Body too large' });
   });
@@ -106,6 +112,19 @@ describe('createWorkerApp', () => {
     expect(logged).toContain(`"requestId":"${body.instance}"`);
     expect(logged).not.toContain(JWT_SENTINEL);
   });
+
+  // #859: Workers Logs keep every line; a path carries project slugs, the registered pattern does not.
+  it.each(['/projects/secret-customer/boom', '/projects/secret-customer/teapot'])(
+    'logs the route pattern of %s, never the request path',
+    async (path) => {
+      const lines: string[] = [];
+      await build((line) => lines.push(line)).request(path, {}, env);
+
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({ route: path.replace('secret-customer', ':slug') });
+      expect(lines[0]).not.toContain('secret-customer');
+    },
+  );
 
   it('maps an HTTPException to a problem with the same status and a stable slug', async () => {
     const response = await build().request('/too-big', {}, env);

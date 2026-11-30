@@ -13,6 +13,7 @@ import {
   resetOwnerConnections,
   seedConnection,
   storedRow,
+  undecryptableSql,
 } from '../testing/owner-kit';
 import { LEASE_WAIT_ATTEMPTS, LEASE_WAIT_MS } from './owner-connection';
 import { loadOwnerKeys } from './owner-keys';
@@ -488,7 +489,8 @@ describe('OwnerConnection.connect', () => {
         expect.objectContaining({
           level: 'error',
           securitySignal: 'owner-previous-pair-not-retired',
-          error: expect.objectContaining({ name: 'TypeError', message: 'unexpected while retiring' }),
+          // #859: name and message only, never the stack.
+          error: { name: 'TypeError', message: 'unexpected while retiring' },
         }),
       ]);
       expect(logs.join('\n')).not.toMatch(/gh[ur]_/);
@@ -500,7 +502,7 @@ describe('OwnerConnection.connect', () => {
     ['expired', 'UPDATE owner_connections SET access_expires_at = 1, refresh_expires_at = 1'],
     [
       'undecryptable',
-      "UPDATE owner_connections SET access_token_enc = 'ff' || substr(access_token_enc, 3), refresh_token_enc = 'ff' || substr(refresh_token_enc, 3)",
+      `UPDATE owner_connections SET access_token_enc = ${undecryptableSql('access_token_enc')}, refresh_token_enc = ${undecryptableSql('refresh_token_enc')}`,
     ],
     ['under another master key', "UPDATE owner_connections SET key_id = '00000000'"],
   ])(

@@ -129,6 +129,11 @@ export const AUDIT_EVENT_KINDS = [
   // #477: the owner's scrub of stored tracker text (an item's history, comments, asks, request reasons, or a sprint's
   // title and description). Details hold the item or sprint number, ids and field names, never text.
   'tracker.scrubbed',
+  // #17: a PM chat message from the owner, a reply from the project's `chat` job, and a wake of that job. Details hold
+  // the message and job ids and the cause, never text.
+  'chat.sent',
+  'chat.replied',
+  'chat.woken',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

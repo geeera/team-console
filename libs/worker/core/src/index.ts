@@ -3,6 +3,8 @@ export { localFakeOriginOf } from './lib/local-fake-origin';
 export type { LocalFakeOrigin } from './lib/local-fake-origin';
 export { createLogger, redact } from './lib/logger';
 export type { LogFields, LogLevel, LogSink, Logger } from './lib/logger';
+export { errorFieldsOf, routePatternOf } from './lib/log-fields';
+export type { LoggedError } from './lib/log-fields';
 export { problem, problemBody } from './lib/problem';
 export type { ProblemExtensionValue, ProblemInit } from './lib/problem';
 export {

@@ -14,7 +14,13 @@ import {
   type TeamStateDto,
   type TeamStatusDto,
 } from '@shared/contracts';
-import { problem, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  errorFieldsOf,
+  problem,
+  type ProblemInit,
+  type WorkerContext,
+  type WorkerHonoEnv,
+} from '@worker/core';
 import {
   OwnWritesRepo,
   OwnerRequestsRepo,
@@ -176,7 +182,10 @@ async function refreshTeamReads(c: Context, project: ProjectRow): Promise<void> 
   try {
     await new ProjectsRepo(c.env.DB).bumpCacheEpoch(project.slug);
   } catch (error: unknown) {
-    c.get('logger').error('team paused or resumed, read cache not refreshed', { slug: project.slug, error });
+    c.get('logger').error('team paused or resumed, read cache not refreshed', {
+      slug: project.slug,
+      error: errorFieldsOf(error),
+    });
   }
 }
 
@@ -509,7 +518,7 @@ export function createTeamCommandsRoutes(
       await writes.record(write);
       await writes.release(bodyHash);
     } catch (error: unknown) {
-      logger.error('team command written but not recorded', { ...fields, error });
+      logger.error('team command written but not recorded', { ...fields, error: errorFieldsOf(error) });
     }
     await refreshTeamReads(c, project);
     if (kind === 'resume') {

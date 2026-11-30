@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { unstable_getMiniflareWorkerOptions, unstable_readConfig } from 'wrangler';
-// Types only, from the hoisted copy; the value below is the Miniflare wrangler itself depends on.
+// Types only: `tsconfig.base.json` maps `miniflare` to wrangler's nested copy, the one the value below comes from.
 import type * as MiniflareModule from 'miniflare';
 import { describeError, onOrphaned, parentPidFrom, STACK_PARENT_PID, stopOrphaned } from './orphan-watch.mts';
 import {

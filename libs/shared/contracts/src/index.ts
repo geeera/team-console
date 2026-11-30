@@ -656,6 +656,27 @@ export type {
 } from './lib/designs';
 export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
 export { CHAT_TAB_ENABLED } from './lib/chat-feature';
+export {
+  CHAT_AUTHOR_KINDS,
+  CHAT_BODY_MAX_BYTES,
+  CHAT_BODY_MAX_CHARS,
+  CHAT_PAGE_DEFAULT,
+  CHAT_PAGE_MAX,
+  CHAT_REPLIES_PER_JOB,
+  checkChatWriteInput,
+  isChatAuthorKind,
+  isChatClientKey,
+  isChatMessageDto,
+  isChatPageDto,
+  isChatUnansweredDto,
+} from './lib/chat';
+export type {
+  ChatAuthorKind,
+  ChatMessageDto,
+  ChatPageDto,
+  ChatUnansweredDto,
+  ChatWriteInput,
+} from './lib/chat';
 export type {
   PushConfigDto,
   PushDeviceDto,
