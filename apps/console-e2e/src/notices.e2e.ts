@@ -5,7 +5,8 @@ import { seed } from './support/stack';
 
 /**
  * The notice list smoke test (#793 slice 5): the route exists, the shell leads to it in both layouts, and the list
- * answers. The local owner has no user row, so its inbox is empty; notices across two session owners are slice 6.
+ * answers. The local owner has no user row, so its inbox is empty; notices across two session owners are
+ * `notice-owners.e2e.ts`.
  */
 
 const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 900;
