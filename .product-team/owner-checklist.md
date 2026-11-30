@@ -42,7 +42,7 @@ workflows. Tick an item by editing this file in a PR, or comment `/approve` on t
       подписано "Account ID" под названием аккаунта).
 
 1. **Склонируй репозиторий и собери зависимости**, если ещё не сделал (нужно, чтобы шаг 2 использовал именно
-   pinned `wrangler` 4.124 из `package-lock.json`, а не что попало из `npx`):
+   pinned `wrangler` 4.130 из `package-lock.json`, а не что попало из `npx`):
    ```
    git clone https://github.com/geeera/team-console && cd team-console && npm ci
    ```
