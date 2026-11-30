@@ -551,14 +551,12 @@ describe('the spam cap and its digest (decision 6a)', () => {
     expect(h.service.deliveriesTo(ru)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1);
     const digestRu = h.service.deliveriesTo(ru).at(-1);
     expect((digestRu?.payload as PushNotification).notification).toMatchObject({
-      title: '3 новых проекта на общих раннерах',
+      title: '3 уведомления о раннерах',
       body: 'Подробности в консоли.',
       tag: 'account-notice-digest',
     });
     expect(digestRu?.headers.topic).toBe(`d-${ACME}`);
-    expect(titleOf(h.service.deliveriesTo(en).at(-1)?.payload)).toBe(
-      '3 new projects on account-wide runners',
-    );
+    expect(titleOf(h.service.deliveriesTo(en).at(-1)?.payload)).toBe('3 runner notices');
     // Taken once: the next sweep owes nothing.
     await expect(pushNoticeDigests(h.deps)).resolves.toBe(0);
     expect(h.service.deliveriesTo(ru)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1);

@@ -293,7 +293,7 @@ test('past five pushes in an hour the notices wait, and the Cron sends one diges
   expect(digest?.outcome).toBe('ok');
   expect(digest?.payload).toMatchObject({
     notification: {
-      title: expect.stringContaining('1 новый проект на общих раннерах'),
+      title: expect.stringContaining('1 уведомление о раннерах'),
       body: 'Подробности в консоли.',
       data: { onActionClick: { default: { url: '/notices' } } },
     },

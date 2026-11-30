@@ -22,7 +22,10 @@ interface PushCopy {
    */
   readonly runnerWidenedTitle: string;
   readonly runnerWidenedBody: (project: string, more: number) => string;
-  /** The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). */
+  /**
+   * The digest of notices pushed as none under the spam cap (#793, security pass; decision 6a). Neutral about the kind
+   * (owner, 2026-11-30, on #1085): one digest may hold new-project and widened-runner notices alike.
+   */
   readonly noticeDigestTitle: (count: number) => string;
   readonly noticeDigestBody: string;
 }
@@ -60,7 +63,7 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
         ? `Проект «${project}»: подробности в консоли.`
         : `Проект «${project}» и ещё ${String(more)}: подробности в консоли.`,
     noticeDigestTitle: (count) =>
-      `${String(count)} ${ruPlural(count, 'новый проект', 'новых проекта', 'новых проектов')} на общих раннерах`,
+      `${String(count)} ${ruPlural(count, 'уведомление', 'уведомления', 'уведомлений')} о раннерах`,
     noticeDigestBody: 'Подробности в консоли.',
   },
   en: {
@@ -74,8 +77,7 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Project “${project}”: details in the console.`
         : `Project “${project}” and ${String(more)} more: details in the console.`,
-    noticeDigestTitle: (count) =>
-      `${String(count)} new ${count === 1 ? 'project' : 'projects'} on account-wide runners`,
+    noticeDigestTitle: (count) => `${String(count)} runner ${count === 1 ? 'notice' : 'notices'}`,
     noticeDigestBody: 'Details in the console.',
   },
 };

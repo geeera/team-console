@@ -277,12 +277,12 @@ describe('runnerWidenedNotification (#1085)', () => {
 
 describe('noticeDigestNotification (#793, decision 6a)', () => {
   it.each([
-    [1, '1 новый проект на общих раннерах'],
-    [2, '2 новых проекта на общих раннерах'],
-    [5, '5 новых проектов на общих раннерах'],
-    [11, '11 новых проектов на общих раннерах'],
-    [21, '21 новый проект на общих раннерах'],
-    [104, '104 новых проекта на общих раннерах'],
+    [1, '1 уведомление о раннерах'],
+    [2, '2 уведомления о раннерах'],
+    [5, '5 уведомлений о раннерах'],
+    [11, '11 уведомлений о раннерах'],
+    [21, '21 уведомление о раннерах'],
+    [104, '104 уведомления о раннерах'],
   ])('counts %i in Russian with the right plural', (count, title) => {
     expect(noticeDigestNotification('ru', count).notification).toMatchObject({
       title,
@@ -296,14 +296,10 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
   });
 
   it('counts in English and caps the number it names', () => {
-    expect(noticeDigestNotification('en', 1).notification.title).toBe(
-      '1 new project on account-wide runners',
-    );
-    expect(noticeDigestNotification('en', 7).notification.title).toBe(
-      '7 new projects on account-wide runners',
-    );
+    expect(noticeDigestNotification('en', 1).notification.title).toBe('1 runner notice');
+    expect(noticeDigestNotification('en', 7).notification.title).toBe('7 runner notices');
     expect(noticeDigestNotification('en', NOTICE_DIGEST_COUNT_MAX + 50).notification.title).toBe(
-      `${String(NOTICE_DIGEST_COUNT_MAX)} new projects on account-wide runners`,
+      `${String(NOTICE_DIGEST_COUNT_MAX)} runner notices`,
     );
   });
 
