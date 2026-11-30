@@ -1,5 +1,9 @@
 import { env } from 'cloudflare:test';
-import { ACCOUNT_NOTICE_RETENTION_DAYS, type RunnerScopeServingPayload } from '@shared/contracts';
+import {
+  ACCOUNT_NOTICE_RETENTION_DAYS,
+  type RunnerScopeServingPayload,
+  type RunnerScopeWidenedPayload,
+} from '@shared/contracts';
 import {
   AccountNoticesRepo,
   InvalidAccountNoticeError,
@@ -395,5 +399,47 @@ describe('the 0050 schema around notices', () => {
         .bind(written.id, ACME, JSON.stringify(payload('replaced')), T1)
         .run(),
     ).rejects.toThrow(/keeps its identity/);
+  });
+});
+
+describe('the 0052 schema: runner.scope_widened (#1085)', () => {
+  const widened: RunnerScopeWidenedPayload = {
+    trigger: 'enrolled',
+    projectSlugs: ['alpha', 'beta'],
+    projectCount: 3,
+  };
+  const rawInsert = (kind: string, value: unknown, key: string): Promise<D1Result> =>
+    env.DB.prepare(
+      `INSERT INTO account_notices (id, account_id, kind, dedupe_key, payload, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+    )
+      .bind(nextId(), ACME, kind, key, JSON.stringify(value), T1)
+      .run();
+
+  it('stores and reads back a widened notice for the owners, like any other kind', async () => {
+    const written = notice({ kind: 'runner.scope_widened', dedupeKey: 'enrolled:r1085a', payload: widened });
+    await expect(repo().insertIfAbsent(written)).resolves.toBe(written.id);
+    const read = await repo().findFor(asA, written.id);
+    expect(read?.kind).toBe('runner.scope_widened');
+    expect(read?.payload).toEqual(widened);
+  });
+
+  it('refuses a payload of the other kind, in the repo and in the schema', async () => {
+    expect(() =>
+      accountNoticeStatement(env.DB, notice({ kind: 'runner.scope_widened', dedupeKey: 'enrolled:r1085b' })),
+    ).toThrow(InvalidAccountNoticeError);
+    await expect(rawInsert('runner.scope_widened', payload('gamma'), 'enrolled:r1085c')).rejects.toThrow(/CHECK/);
+    await expect(rawInsert('runner.scope_serving', widened, 'created:r1085d')).rejects.toThrow(/CHECK/);
+  });
+
+  it.each([
+    ['no projects', { ...widened, projectSlugs: [], projectCount: 0 }],
+    ['eleven projects', { ...widened, projectSlugs: Array.from({ length: 11 }, (_, i) => `p${String(i)}`) }],
+    ['a count below the list', { ...widened, projectCount: 1 }],
+    ['an unknown trigger', { ...widened, trigger: 'created' }],
+    ['a slug that is not text', { ...widened, projectSlugs: [7] }],
+  ])('refuses %s in the schema itself', async (_case, value) => {
+    await expect(rawInsert('runner.scope_widened', value, `enrolled:r1085-${String(counter)}`)).rejects.toThrow(
+      /CHECK/,
+    );
   });
 });
