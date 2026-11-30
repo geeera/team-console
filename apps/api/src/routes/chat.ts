@@ -1,0 +1,337 @@
+import { Hono } from 'hono';
+import {
+  CHAT_PAGE_MAX,
+  CHAT_SENDS_PER_HOUR,
+  CHAT_SENDS_PER_MINUTE,
+  checkChatWriteInput,
+  isUlid,
+  type ChatMessageDto,
+  type ChatPageDto,
+  type ChatSendDto,
+  type ChatUnansweredDto,
+} from '@shared/contracts';
+import { newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  ChatMessagesRepo,
+  JobsRepo,
+  RateLimitsRepo,
+  rateWindowOf,
+  retryAfterOf,
+  type ChatMessageRecord,
+  type NewAuditEvent,
+} from '@worker/db';
+import { dispatchActionsJob } from '../actions/dispatch';
+import { policyActorOfContext, trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
+import { pushChatReply } from '../chat/chat-reply-push';
+import { enqueueChatJob, readChatStatus, type ChatEnqueueOutcome } from '../chat/chat-wake';
+import type { ApiEnv } from '../env';
+import type { ApiGitHub } from '../github';
+import { jsonBody } from '../json-body';
+import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
+import { bodySecretRefusal } from '../tracker/body-secret';
+import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
+import { jobAuditOf } from './jobs';
+
+type Context = WorkerContext<ApiEnv>;
+
+const P = '/api/v1/projects/:slug';
+/** A message is ≤ 16 KB; JSON escaping can double it, and nothing else rides in the body. */
+const CHAT_WRITE_MAX_BYTES = 48 * 1024;
+const MINUTE = 60;
+const HOUR = 3600;
+
+function dtoOf(record: ChatMessageRecord): ChatMessageDto {
+  return {
+    id: record.id,
+    authorKind: record.authorKind,
+    authorUserId: record.authorUserId,
+    jobId: record.jobId,
+    body: record.body,
+    createdAt: record.createdAt,
+  };
+}
+
+const chatInvalid = (c: Context, field: string, detail: string): Response =>
+  problem(c, { type: 'chat-invalid', title: 'Invalid request', status: 422, detail, extensions: { field } });
+
+const keyReused = (c: Context): Response =>
+  problem(c, {
+    type: 'chat-key-reused',
+    title: 'Invalid request',
+    status: 422,
+    detail: 'This clientKey was used for another message',
+  });
+
+const replayed = (c: Context, body: unknown, status: 200 | 201 = 200): Response => {
+  c.header('Idempotent-Replayed', 'true');
+  return c.json(body, status);
+};
+
+/** One of `before` / `after` (a message id) and `limit` 1..100; anything else is 400 `query-invalid`. */
+function pageQueryOf(c: Context): { before?: string; after?: string; limit?: number } | Response {
+  const before = c.req.query('before');
+  const after = c.req.query('after');
+  const limit = c.req.query('limit');
+  const isLimitValid =
+    limit === undefined || (/^[1-9][0-9]{0,2}$/.test(limit) && Number(limit) <= CHAT_PAGE_MAX);
+  if (
+    (before !== undefined && after !== undefined) ||
+    (before !== undefined && !isUlid(before)) ||
+    (after !== undefined && !isUlid(after)) ||
+    !isLimitValid
+  ) {
+    return problem(c, {
+      type: 'query-invalid',
+      title: 'Invalid request',
+      status: 400,
+      detail: `at most one of before and after (a message id), and limit 1 to ${String(CHAT_PAGE_MAX)}`,
+    });
+  }
+  return {
+    ...(before === undefined ? {} : { before }),
+    ...(after === undefined ? {} : { after }),
+    ...(limit === undefined ? {} : { limit: Number(limit) }),
+  };
+}
+
+/** The owner's sends per project: a minute's burst and an hour's total, both counted before anything is written. */
+async function sendLimitRefusal(c: Context, slug: string, at: number): Promise<Response | null> {
+  const limits = new RateLimitsRepo(c.env.DB);
+  for (const [window, limit] of [
+    [MINUTE, CHAT_SENDS_PER_MINUTE],
+    [HOUR, CHAT_SENDS_PER_HOUR],
+  ] as const) {
+    const hit = await limits.hit(`chat-send:${String(window)}:${slug}`, rateWindowOf(at, window), limit);
+    if (!hit.allowed) {
+      if (hit.count === limit + 1) {
+        c.get('logger').warn('chat sends rate limited', { slug, window });
+      }
+      return problem(c, {
+        type: 'rate-limited',
+        title: 'Too Many Requests',
+        status: 429,
+        detail: 'Too many messages; wait a moment',
+        retryAfter: retryAfterOf(at, window),
+      });
+    }
+  }
+  return null;
+}
+
+/**
+ * The PM chat (#17, ADR 0011), behind the route matrix:
+ * - `GET …/chat` (the account and the project's `pm` job): the thread, newest first, or the tail after an id;
+ * - `GET …/chat/status` (the account): the PM's turn, derived from rows;
+ * - `GET …/chat/unanswered` (the owner and the `pm` job): what the PM has not answered yet;
+ * - `POST …/chat` (owner): a message, then the `chat` job's wake;
+ * - `POST …/chat/wake` (owner): the wake again, for Retry and a stale status;
+ * - `POST …/chat/replies` (the project's live `chat` job): a reply, then the push.
+ * Every write has an audit row with ids only; message text never reaches a log, an audit row or a job payload.
+ */
+export function createChatRoutes(github: ApiGitHub, pushOptions: NoticePushOptions): Hono<WorkerHonoEnv<ApiEnv>> {
+  return new Hono<WorkerHonoEnv<ApiEnv>>()
+    .get('/:slug/chat', trackerAccess(`GET ${P}/chat`), async (c) => {
+      const query = pageQueryOf(c);
+      if (query instanceof Response) {
+        return query;
+      }
+      const page = await new ChatMessagesRepo(c.env.DB).pageOf(trackerProjectOfContext(c).slug, query);
+      c.header('Cache-Control', 'no-store');
+      return c.json({ messages: page.messages.map(dtoOf), nextCursor: page.nextCursor } satisfies ChatPageDto);
+    })
+    .get('/:slug/chat/status', trackerAccess(`GET ${P}/chat/status`), async (c) => {
+      c.header('Cache-Control', 'no-store');
+      return c.json(await readChatStatus(c.env.DB, trackerProjectOfContext(c).slug, new Date()));
+    })
+    .get('/:slug/chat/unanswered', trackerAccess(`GET ${P}/chat/unanswered`), async (c) => {
+      const unanswered = await new ChatMessagesRepo(c.env.DB).unansweredOf(trackerProjectOfContext(c).slug);
+      c.header('Cache-Control', 'no-store');
+      return c.json({
+        messages: unanswered.messages.map(dtoOf),
+        lastReplyId: unanswered.lastReplyId,
+      } satisfies ChatUnansweredDto);
+    })
+    .post('/:slug/chat', trackerAccess(`POST ${P}/chat`), writeLimit(CHAT_WRITE_MAX_BYTES), async (c) =>
+      sendMessage(c, github),
+    )
+    .post(
+      '/:slug/chat/wake',
+      trackerAccess(`POST ${P}/chat/wake`),
+      writeLimit(SMALL_WRITE_MAX_BYTES),
+      async (c) => wake(c, github),
+    )
+    .post(
+      '/:slug/chat/replies',
+      trackerAccess(`POST ${P}/chat/replies`),
+      writeLimit(CHAT_WRITE_MAX_BYTES),
+      async (c) => reply(c, pushOptions),
+    );
+}
+
+/** Wakes the project's `chat` job; an Actions project's job is dispatched at once, as Run now's is (#670). */
+async function wakeChat(c: Context, github: ApiGitHub, cause: 'message' | 'wake'): Promise<ChatEnqueueOutcome> {
+  const row = trackerProjectOfContext(c);
+  const outcome = await enqueueChatJob(c.env.DB, {
+    accountId: row.account_id,
+    slug: row.slug,
+    requestedBy: 'owner',
+    now: new Date(),
+    auditOf: (jobId, at) =>
+      jobAuditOf(c, row.account_id, at, 'job.dispatched', jobId, { kind: 'chat', role: 'pm', slug: row.slug, cause }),
+  });
+  if (outcome.kind === 'queued') {
+    const job = await new JobsRepo(c.env.DB).findInProject(row.slug, outcome.jobId);
+    if (job?.dispatch === 'actions') {
+      await dispatchActionsJob({ env: c.env, github, logger: c.get('logger') }, job.id);
+    }
+  }
+  c.get('logger').info('chat woken', { slug: row.slug, cause, outcome: outcome.kind });
+  return outcome;
+}
+
+async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const input = checkChatWriteInput(await jsonBody(c));
+  if (!input.ok) {
+    return chatInvalid(c, input.field, input.detail);
+  }
+  const identity = c.get('identity');
+  const authorUserId = identity.kind === 'user' ? identity.userId : null;
+  // A replay is answered before the rate limit: the owner's retry of a sent message is never refused as a new one.
+  const repo = new ChatMessagesRepo(c.env.DB);
+  const earlier = await repo.findByClientKey(row.slug, input.value.clientKey);
+  if (earlier !== null) {
+    return earlier.authorKind === 'owner' && earlier.body === input.value.body
+      ? replayed(c, {
+          message: dtoOf(earlier),
+          status: await readChatStatus(c.env.DB, row.slug, new Date()),
+        } satisfies ChatSendDto)
+      : keyReused(c);
+  }
+  const now = new Date();
+  const limited = await sendLimitRefusal(c, row.slug, now.getTime());
+  if (limited !== null) {
+    return limited;
+  }
+  const id = newUlid(now.getTime());
+  const at = now.toISOString();
+  const audit: NewAuditEvent = jobAuditOf(c, row.account_id, at, 'chat.sent', id, { message: id, slug: row.slug });
+  const outcome = await repo.insertOwner(
+    { id, accountId: row.account_id, projectSlug: row.slug, authorUserId, ...input.value, at },
+    audit,
+  );
+  if (outcome.kind === 'key-reused') {
+    return keyReused(c);
+  }
+  if (outcome.kind === 'replayed') {
+    // A concurrent send of the same key won the INSERT.
+    return replayed(c, {
+      message: dtoOf(outcome.message),
+      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+    } satisfies ChatSendDto);
+  }
+  c.get('logger').info('chat message sent', { slug: row.slug, messageId: id });
+  // The row is stored whatever the wake answers: a switched-off PM or a refused dispatch shows in the status.
+  await wakeChat(c, github, 'message');
+  return c.json(
+    {
+      message: dtoOf(outcome.message),
+      status: await readChatStatus(c.env.DB, row.slug, new Date()),
+    } satisfies ChatSendDto,
+    201,
+  );
+}
+
+async function wake(c: Context, github: ApiGitHub): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const status = await readChatStatus(c.env.DB, row.slug, new Date());
+  if (status.pending === 0) {
+    return problem(c, {
+      type: 'chat-nothing-pending',
+      title: 'Conflict',
+      status: 409,
+      detail: 'Every message has a reply',
+    });
+  }
+  // A live job answers already; the status says so and nothing is written.
+  if (status.wake === 'queued' || status.wake === 'running') {
+    return c.json(status);
+  }
+  const outcome = await wakeChat(c, github, 'wake');
+  if (outcome.kind === 'role-disabled') {
+    return problem(c, {
+      type: 'role-disabled',
+      title: 'Conflict',
+      status: 409,
+      detail: 'The team configuration has this role switched off',
+      extensions: { role: 'pm' },
+    });
+  }
+  return c.json(await readChatStatus(c.env.DB, row.slug, new Date()));
+}
+
+async function reply(c: Context, pushOptions: NoticePushOptions): Promise<Response> {
+  const actor = policyActorOfContext(c);
+  if (actor.kind !== 'job') {
+    // The matrix row admits the `pm` job only; anything else reaching here is a bug, never an open door.
+    throw new Error('a chat reply reached the handler without a job actor');
+  }
+  const row = trackerProjectOfContext(c);
+  const job = await new JobsRepo(c.env.DB).findInProject(row.slug, actor.jobId);
+  if (job === null || job.kind !== 'chat') {
+    return problem(c, {
+      type: 'chat-job-kind',
+      title: 'Conflict',
+      status: 409,
+      detail: 'Only the project’s chat job writes PM replies',
+    });
+  }
+  const input = checkChatWriteInput(await jsonBody(c));
+  if (!input.ok) {
+    return chatInvalid(c, input.field, input.detail);
+  }
+  const secret = bodySecretRefusal(c, actor, { body: input.value.body });
+  if (secret !== null) {
+    return secret;
+  }
+  const now = new Date();
+  const id = newUlid(now.getTime());
+  const at = now.toISOString();
+  const outcome = await new ChatMessagesRepo(c.env.DB).insertReply(
+    { id, accountId: row.account_id, projectSlug: row.slug, jobId: job.id, ...input.value, at },
+    jobAuditOf(c, row.account_id, at, 'chat.replied', id, { message: id, slug: row.slug, job: job.id }),
+  );
+  switch (outcome.kind) {
+    case 'key-reused':
+      return keyReused(c);
+    case 'replayed':
+      return replayed(c, dtoOf(outcome.message));
+    case 'reply-cap':
+      return problem(c, {
+        type: 'chat-reply-cap',
+        title: 'Conflict',
+        status: 409,
+        detail: 'This job has written as many replies as one job may',
+      });
+    case 'job-not-live':
+      return problem(c, {
+        type: 'job-finished',
+        title: 'Conflict',
+        status: 409,
+        detail: 'The chat job is no longer running',
+      });
+    case 'inserted':
+      break;
+  }
+  c.get('logger').info('chat reply written', { slug: row.slug, messageId: id, jobId: job.id });
+  const deps = noticeDepsOf(c, pushOptions);
+  deps.waitUntil(
+    pushChatReply(deps, {
+      accountId: row.account_id,
+      slug: row.slug,
+      projectName: row.display_name,
+      reply: outcome.message.body,
+    }),
+  );
+  return c.json(dtoOf(outcome.message), 201);
+}

@@ -7,6 +7,8 @@ export {
   NOTICE_DIGEST_COUNT_MAX,
   PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
+  chatPushUrl,
+  chatReplyNotification,
   cleanPushText,
   forEnvironment,
   linkNotification,
@@ -17,6 +19,7 @@ export {
   testNotification,
 } from './lib/message';
 export type {
+  ChatReplyPushInput,
   LinkNotificationInput,
   PushNotification,
   QuestionPushInput,

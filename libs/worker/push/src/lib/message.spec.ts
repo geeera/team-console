@@ -5,6 +5,8 @@ import {
   NOTICE_DIGEST_COUNT_MAX,
   PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
+  chatPushUrl,
+  chatReplyNotification,
   cleanPushText,
   forEnvironment,
   linkNotification,
@@ -353,5 +355,44 @@ describe('forEnvironment (#237)', () => {
     expect([...marked.notification.title]).toHaveLength(PUSH_TEXT_MAX_LENGTH);
     expect(marked.notification.title.startsWith('[Stage] x')).toBe(true);
     expect(marked.notification.title.endsWith('…')).toBe(true);
+  });
+});
+
+describe('chatReplyNotification (#17)', () => {
+  it('opens the project chat, titled with the project, the reply as plain text', () => {
+    expect(
+      chatReplyNotification({
+        language: 'ru',
+        slug: 'storify',
+        projectName: 'Storify',
+        reply: '**Готово:** TC-12 и [TC-14](https://example.com).',
+      }).notification,
+    ).toEqual({
+      title: 'Storify · PM ответил',
+      body: 'Готово: TC-12 и TC-14.',
+      tag: '/p/storify/chat',
+      icon: '/icons/production/icon-192.png',
+      lang: 'ru',
+      data: { onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: '/p/storify/chat' } } },
+    });
+    expect(
+      chatReplyNotification({ language: 'en', slug: 'storify', projectName: 'Storify', reply: 'Done.' }).notification,
+    ).toMatchObject({ title: 'Storify · PM replied', body: 'Done.', lang: 'en' });
+  });
+
+  it('cuts a long reply and strips invisibles and bidi marks', () => {
+    const { body } = chatReplyNotification({
+      language: 'en',
+      slug: 'storify',
+      projectName: 'Storify',
+      reply: `a\u202Eb\u200B${'x'.repeat(500)}`,
+    }).notification;
+    expect([...body].length).toBe(PUSH_TEXT_MAX_LENGTH);
+    expect(body.startsWith('abx')).toBe(true);
+  });
+
+  it('refuses a slug that is not a project slug', () => {
+    expect(() => chatPushUrl('../x')).toThrow(InvalidPushTargetError);
+    expect(chatPushUrl('storify')).toBe('/p/storify/chat');
   });
 });

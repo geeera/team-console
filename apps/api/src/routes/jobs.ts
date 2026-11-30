@@ -30,6 +30,7 @@ import {
   type NewAuditEvent,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
+import { chatDedupeKeyOf } from '../chat/chat-wake';
 import { isJobRole } from '../auth/job-roles';
 import { orchestratorDedupeKeyOf } from '../jobs/orchestration-wake';
 import type { ApiGitHub } from '../github';
@@ -112,14 +113,17 @@ function limitOf(c: Context): number | Response {
 /**
  * Run now's dedupe key (ADR 0006: the overlap guard): every kind that runs as the orchestrator (`slot-*`, `burn`,
  * `kickoff`, a console run's `orchestrate` step) shares `<slug>:orchestrator`, so Run now and a console run never
- * overlap (ADR 0010 decision 3); `import` keeps its own; `review` and `task` take theirs from their own routes.
+ * overlap (ADR 0010 decision 3); `import` keeps its own, and `chat` shares the chat's wake key (#17, one PM turn at a
+ * time); `review` and `task` take theirs from their own routes.
  */
 export function dedupeKeyOf(slug: string, kind: JobKind): string | null {
   return roleOfJobKind(kind, null) === 'orchestrator'
     ? orchestratorDedupeKeyOf(slug)
     : kind === 'import'
       ? `${slug}:import`
-      : null;
+      : kind === 'chat'
+        ? chatDedupeKeyOf(slug)
+        : null;
 }
 
 /** An audit row of a write on the queue; who acted comes from the identity, never from a body. */
