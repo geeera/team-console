@@ -1,5 +1,5 @@
 import { ANSWER_REPLAY_WINDOW_MS } from '@shared/contracts';
-import type { LogFields, ProblemInit, WorkerContext } from '@worker/core';
+import { errorFieldsOf, type LogFields, type ProblemInit, type WorkerContext } from '@worker/core';
 import { OwnWritesRepo, type OwnWrite, type OwnWriteKind } from '@worker/db';
 import { githubPath, type GitHubClient, type RepoName } from '@worker/github';
 import type { ApiEnv } from '../env';
@@ -163,7 +163,7 @@ export async function postOwnerAnswer(
   } catch (error: unknown) {
     // The comment exists: answering an error would invite a retry that posts it again. The claim (if it could
     // not be released) still holds a repeat off for the replay window.
-    logger.error('owner answer written but not recorded', { ...fields, error });
+    logger.error('owner answer written but not recorded', { ...fields, error: errorFieldsOf(error) });
   }
   logger.info('owner answer written', fields);
   return { kind: 'written', write, createdAt: githubCreatedAtOf(comment) };

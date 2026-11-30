@@ -4,6 +4,7 @@ import { en, ru } from './support/i18n';
 import { seed } from './support/stack';
 import {
   BUILD_MARKER,
+  expectAppStarted,
   leaveAndReturn,
   openInstalled,
   routeDeploys,
@@ -19,8 +20,10 @@ import {
 
 const buildMarker = (page: Page) => page.locator(`meta[name="${BUILD_MARKER}"]`);
 
+/** Build B runs: its shell is loaded and the app on it has started (the marker alone shows before that). */
 async function expectBuildB(page: Page): Promise<void> {
   await expect(buildMarker(page)).toHaveAttribute('content', 'B', { timeout: 20_000 });
+  await expectAppStarted(page);
 }
 
 test.describe('PWA updates', () => {
@@ -110,6 +113,7 @@ test.describe('PWA updates', () => {
     await expect(page.getByTestId('updated-note')).toHaveCount(0, { timeout: 10_000 });
 
     await page.reload();
+    await expectAppStarted(page);
     await expect(page.getByTestId('updated-note'), 'the note shows once').toHaveCount(0);
   });
 
@@ -136,6 +140,7 @@ test.describe('PWA updates', () => {
     await expectAccessible(page, 'the page after a same-build switch');
 
     await page.reload();
+    await expectAppStarted(page);
     await expect(page.getByTestId('updated-note'), 'still no note on a later reload').toHaveCount(0);
   });
 

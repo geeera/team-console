@@ -19,6 +19,7 @@ import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
 import { kindLaunchOf, promptOf } from '../claude/prompts';
 import { EVENT_TEXT_MAX, parseStreamLine, type StreamResult } from '../claude/stream-json';
+import { stepNextMetricOf } from '../claude/step-next';
 import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { jobCredentialOf, type CredentialConfig } from '../env/credential';
@@ -315,7 +316,7 @@ export async function runJob(
       if (stopReason !== null) {
         backend.kill(launched).catch(reportError);
       }
-      ({ finish, limit } = await watch(launched, events, deps, () => stopReason));
+      ({ finish, limit } = await watch(launched, job.kind, events, deps, () => stopReason));
     }
   } catch (error: unknown) {
     if (error instanceof LaunchRefusal) {
@@ -371,6 +372,7 @@ export async function runJob(
 /** Streams the CLI into events until it exits, then says how the job ended. */
 async function watch(
   running: RunningJob,
+  kind: ClaimedJob['kind'],
   events: EventQueue,
   deps: JobRunDeps,
   stopReason: () => StopReason | null,
@@ -429,7 +431,7 @@ async function watch(
         finish: {
           result: 'finished',
           summary: clip(final?.text ?? '', JOB_SUMMARY_MAX_LENGTH),
-          metrics: { exitCode: 0, ...metricsOf(final) },
+          metrics: { exitCode: 0, ...metricsOf(final), ...stepNextMetricOf(kind, final?.text ?? '') },
           acted: false,
         },
         limit: null,

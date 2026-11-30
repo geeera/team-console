@@ -35,7 +35,10 @@ export function connectedOwnerSource(github: ApiGitHub): OwnerConnectionSource {
           return null;
         }
         if (error.problem.type === 'github-auth') {
-          logger.warn('owner connection not configured on this Worker', { detail: error.problem.detail });
+          logger.warn('owner connection not configured on this Worker', {
+            problem: error.problem.type,
+            githubStatus: error.githubStatus,
+          });
           return null;
         }
         throw error;

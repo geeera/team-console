@@ -514,6 +514,26 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     expect(events[0]).toMatchObject({ kind: 'started', payload: { kind: 'orchestrate' } });
   }, 30_000);
 
+  it('reports the step’s last `next:` line as metrics.next (#1035)', async () => {
+    const { finish } = await replay('orchestrate', { job: { items: [10] } });
+
+    expect(finish).toMatchObject({ result: 'finished', metrics: { exitCode: 0, next: 'owner' } });
+  }, 30_000);
+
+  it('reports no next for a step whose final message has no `next:` line', async () => {
+    const { finish } = await replay('orchestrate');
+
+    expect(finish.result).toBe('finished');
+    expect(finish.metrics).not.toHaveProperty('next');
+  }, 30_000);
+
+  it('reports no next for a task child, whatever its final message says', async () => {
+    const { finish } = await replay('task', { job: { items: [10] } });
+
+    expect(finish.result).toBe('finished');
+    expect(finish.metrics).not.toHaveProperty('next');
+  }, 30_000);
+
   it('launches the child of claim.task.json as its developer role, on the role’s model, without the subagent tool', async () => {
     const { report, backend, jobId } = await replay('task');
 

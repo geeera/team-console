@@ -66,6 +66,17 @@ export async function openInstalled(page: Page, path: string): Promise<void> {
     .toEqual([]);
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await expectAppStarted(page);
+}
+
+/**
+ * Waits until the app has bootstrapped. Angular stamps `ng-version` on the root component only after the app
+ * initializers ran, `AppUpdates.start()` among them: until then the updated mark is unread, no visibility listener
+ * exists, and a check that the «Обновлено» note is absent passes for nothing. Build B's marker is in the static
+ * shell, so it shows before any of that (#959).
+ */
+export async function expectAppStarted(page: Page): Promise<void> {
+  await expect(page.locator('tc-root[ng-version]')).toHaveCount(1);
 }
 
 interface NgswManifest {

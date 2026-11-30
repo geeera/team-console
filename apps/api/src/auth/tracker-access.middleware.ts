@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { problem, routePatternOf, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import type { ProjectRow } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { findProject, projectNotFound } from '../projects/lookup';
@@ -101,7 +101,7 @@ export const jobScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = asyn
     c.get('identity').kind === 'job' &&
     !isJobRoute(c.req.method, c.req.path, (name) => c.req.query(name) !== undefined)
   ) {
-    c.get('logger').warn('job refused off the tracker', { method: c.req.method, path: c.req.path });
+    c.get('logger').warn('job refused off the tracker', { method: c.req.method, route: routePatternOf(c) });
     return problem(c, {
       type: 'owner-only',
       title: 'Forbidden',
