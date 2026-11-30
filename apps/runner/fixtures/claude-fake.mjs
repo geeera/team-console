@@ -167,6 +167,10 @@ switch (scenario) {
     );
     break;
   }
+  case 10:
+    // A console step's final message (#1035): the run protocol's `next:` line is its exact last line.
+    result('Dispatched one item for the owner to see.\nnext: owner\n');
+    break;
   default:
     process.stderr.write('boom\n');
     process.exitCode = 3;
