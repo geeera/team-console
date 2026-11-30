@@ -853,4 +853,6 @@ miniflare/workerd for dev, Docker, the e2e stack, the Worker tests and the deplo
 `@cloudflare/vitest-plugin` 1.1.6, the release built on it. A bump takes the plugin release whose miniflare equals
 the new wrangler's (from 1.9.0 the plugin ships no wrangler of its own); `tools/workspace-checks`
 `wrangler-alignment.spec.ts` fails on a second wrangler, miniflare or workerd in the lockfile and on a workflow pin
-that differs from the root devDependency.
+that differs from the root devDependency. Keep miniflare nested under `wrangler` (not hoisted to the root): with
+a root `node_modules/miniflare` the pruned Docker runtime tree reports the `miniflare.sharp|undici` overrides as
+invalid and the `runtime-image` job fails (#264).
