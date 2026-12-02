@@ -179,7 +179,8 @@ test('the switch to the console is held back, with its reasons, until the runner
   await expect(toConsole).toHaveAccessibleDescription(new RegExp(ru('gate.switch.blocked.role-keys')));
   await expectAccessible(page, 'Settings › Team, gate source held back');
 
-  await toConsole.click();
+  // `aria-disabled` keeps the button focusable with its reasons; a press still does nothing.
+  await toConsole.click({ force: true });
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(section.getByTestId('gate-switch-current')).toHaveText(ru('gate.switch.current.github'));
   // Nothing on this page scrolls sideways, the phone included.
