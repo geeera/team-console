@@ -17,15 +17,7 @@ export const RUN_STALLED_AFTER_MS = 10 * 60_000;
  * `RUN_STALLED_AFTER_MS` (S12); `waiting` the run waits for the owner (S4); `stopping` a graceful stop (S13).
  */
 export type RunPhase =
-  | 'never'
-  | 'ended'
-  | 'starting'
-  | 'step'
-  | 'children'
-  | 'between'
-  | 'stalled'
-  | 'waiting'
-  | 'stopping';
+  'never' | 'ended' | 'starting' | 'step' | 'children' | 'between' | 'stalled' | 'waiting' | 'stopping';
 
 const LIVE: ReadonlySet<JobState> = new Set(['queued', 'claimed', 'running']);
 export const isLiveJob = (job: Pick<JobDto, 'state'>): boolean => LIVE.has(job.state);
@@ -96,7 +88,10 @@ export function nowLineOf(run: OrchestrationRunDto, phase: RunPhase, max: number
 }
 
 /** S1: the first step waits for a runner that is away; `null` while one is ready or unknown. */
-export function startingOfflineKeyOf(phase: RunPhase, availability: RunnerAvailability | null): string | null {
+export function startingOfflineKeyOf(
+  phase: RunPhase,
+  availability: RunnerAvailability | null,
+): string | null {
   const isAway = availability === 'offline' || availability === 'paused' || availability === 'team-paused';
   return phase === 'starting' && isAway ? 'run.state.startingOffline' : null;
 }
@@ -125,7 +120,10 @@ export function isLeaseLapsed(job: Pick<JobDto, 'state' | 'leaseUntil'>, nowMs: 
 }
 
 /** How long a running job has run, from its start (else its claim); `null` for a job not held. */
-export function elapsedMsOf(job: Pick<JobDto, 'state' | 'startedAt' | 'claimedAt'>, nowMs: number): number | null {
+export function elapsedMsOf(
+  job: Pick<JobDto, 'state' | 'startedAt' | 'claimedAt'>,
+  nowMs: number,
+): number | null {
   if (job.state !== 'claimed' && job.state !== 'running') {
     return null;
   }

@@ -77,7 +77,13 @@ export function orchestrationRunFixture(overrides: Partial<OrchestrationRunDto> 
     updatedAt: FIXTURE_AT,
     steps: [
       runStepFixture({
-        job: runJobFixture({ state: 'queued', claimedAt: null, startedAt: null, finishedAt: null, result: null }),
+        job: runJobFixture({
+          state: 'queued',
+          claimedAt: null,
+          startedAt: null,
+          finishedAt: null,
+          result: null,
+        }),
         next: null,
       }),
     ],

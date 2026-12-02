@@ -22,7 +22,11 @@ export const JOB_CARD_EVENTS_SHOWN = 20;
   imports: [Chip, LocalTimePipe, TranslocoPipe],
   template: `
     @if (shown().length > 0) {
-      <ol class="job-events" data-testid="job-events" [attr.aria-label]="label() ?? ('jobs.card.events' | transloco)">
+      <ol
+        class="job-events"
+        data-testid="job-events"
+        [attr.aria-label]="label() ?? ('jobs.card.events' | transloco)"
+      >
         @for (event of shown(); track event.seq) {
           <li class="job-events__event" data-testid="job-event" [attr.data-kind]="event.kind">
             <time class="job-events__at" [attr.datetime]="event.at">{{ event.at | localTime }}</time>

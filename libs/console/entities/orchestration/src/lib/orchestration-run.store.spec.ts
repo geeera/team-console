@@ -11,7 +11,12 @@ type Answer = OrchestrationResult<OrchestrationRunDto>;
 const ok = (value: OrchestrationRunDto): Answer => ({ ok: true, value });
 const offline: Answer = { ok: false, failure: { kind: 'offline', slug: null } };
 const idleRun = (): OrchestrationRunDto =>
-  orchestrationRunFixture({ orchestration: idleOrchestrationFixture(), steps: [], startedAt: null, updatedAt: null });
+  orchestrationRunFixture({
+    orchestration: idleOrchestrationFixture(),
+    steps: [],
+    startedAt: null,
+    updatedAt: null,
+  });
 
 describe('OrchestrationRunStore', () => {
   let answers: Answer[];

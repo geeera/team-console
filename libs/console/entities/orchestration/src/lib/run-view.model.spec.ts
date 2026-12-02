@@ -44,7 +44,11 @@ describe('runPhaseOf', () => {
       orchestrationRunFixture({ orchestration: idleOrchestrationFixture(), steps: [], lastRun: null }),
       'never',
     ],
-    ['S7–S9 ended', orchestrationRunFixture({ orchestration: idleOrchestrationFixture(), lastRun: LAST }), 'ended'],
+    [
+      'S7–S9 ended',
+      orchestrationRunFixture({ orchestration: idleOrchestrationFixture(), lastRun: LAST }),
+      'ended',
+    ],
     ['S1 starting', orchestrationRunFixture(), 'starting'],
     [
       'S2 a later queued step',
@@ -55,7 +59,9 @@ describe('runPhaseOf', () => {
     ],
     [
       'S2 a running step',
-      orchestrationRunFixture({ steps: [runStepFixture({ job: runJobFixture({ state: 'running' }), next: null })] }),
+      orchestrationRunFixture({
+        steps: [runStepFixture({ job: runJobFixture({ state: 'running' }), next: null })],
+      }),
       'step',
     ],
     [
@@ -85,7 +91,11 @@ describe('runPhaseOf', () => {
     [
       'S4 waiting',
       orchestrationRunFixture({
-        orchestration: runningOrchestrationFixture({ state: 'waiting-owner', waitReason: 'owner', liveStepId: null }),
+        orchestration: runningOrchestrationFixture({
+          state: 'waiting-owner',
+          waitReason: 'owner',
+          liveStepId: null,
+        }),
       }),
       'waiting',
     ],
@@ -148,9 +158,9 @@ describe('the small readings', () => {
   });
 
   it('measures a held job from its start, else its claim', () => {
-    expect(elapsedMsOf({ state: 'running', startedAt: at(18 * 60_000), claimedAt: at(20 * 60_000) }, NOW)).toBe(
-      18 * 60_000,
-    );
+    expect(
+      elapsedMsOf({ state: 'running', startedAt: at(18 * 60_000), claimedAt: at(20 * 60_000) }, NOW),
+    ).toBe(18 * 60_000);
     expect(elapsedMsOf({ state: 'claimed', startedAt: null, claimedAt: at(60_000) }, NOW)).toBe(60_000);
     expect(elapsedMsOf({ state: 'queued', startedAt: null, claimedAt: null }, NOW)).toBeNull();
   });
