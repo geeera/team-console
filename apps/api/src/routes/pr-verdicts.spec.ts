@@ -383,3 +383,151 @@ describe('POST /api/v1/projects/:slug/prs/:number/verdicts', () => {
     }
   });
 });
+
+/*
+ * The contract fixtures the plugin's `pr review` (S4) is coded against for what a stand-in job cannot reach: the 201
+ * and every refusal judged on a real token, key and signature. A fixture's request body shows the shape only (its
+ * values are fixed); each case here signs a fresh submission, and the answer is compared with ids, instants and hashes
+ * fixed as `contract-fixtures.spec.ts` fixes them. To update one, run this spec and copy the printed `actual`.
+ */
+interface VerdictFixture {
+  readonly route: string;
+  readonly response: { readonly status: number; readonly body: Record<string, unknown> };
+}
+
+type Scenario = (world: ReviewWorld) => Promise<Response>;
+
+const submitWith =
+  (
+    options: Parameters<typeof signedSubmission>[1] = {},
+    before?: (world: ReviewWorld) => Promise<unknown>,
+  ): Scenario =>
+  async (world) => {
+    const submission = await signedSubmission(world, options);
+    await before?.(world);
+    return submitVerdict(world, submission);
+  };
+
+const FIXTURE_SCENARIOS: Readonly<
+  Record<string, readonly [string, Scenario, Parameters<typeof seedReviewWorld>[0]?]>
+> = {
+  recorded: ['reviewer', submitWith()],
+  'not-found': [
+    'reviewer',
+    async (world) =>
+      sendAsJob(
+        world.reviewer,
+        world.reviewToken,
+        'POST',
+        world.path.replace(`/prs/${String(VERDICT_PR)}/`, '/prs/6/'),
+        await signedSubmission(world),
+      ),
+  ],
+  'not-open': [
+    'reviewer',
+    submitWith({}, (world) =>
+      env.DB.prepare(`UPDATE pull_requests SET state = 'merged' WHERE project_slug = ?1`)
+        .bind(world.project.slug)
+        .run(),
+    ),
+  ],
+  fork: [
+    'reviewer',
+    submitWith({}, (world) =>
+      env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE project_slug = ?1`)
+        .bind(world.project.slug)
+        .run(),
+    ),
+  ],
+  'not-canonical': [
+    'reviewer',
+    async (world) => {
+      const submission = await signedSubmission(world);
+      return submitVerdict(world, {
+        ...submission,
+        payload: JSON.stringify(JSON.parse(submission.payload) as unknown, null, 1),
+      });
+    },
+  ],
+  'body-secret': ['reviewer', submitWith({ body: `Found ${GITHUB_TOKEN} in the diff.` })],
+  body: [
+    'reviewer',
+    async (world) => submitVerdict(world, { ...(await signedSubmission(world)), body: 'Something else.' }),
+  ],
+  lineage: ['reviewer', submitWith(), { parentKind: 'task' }],
+  env: ['reviewer', submitWith({ payload: { env: runnerAudienceOf('production') } })],
+  expired: [
+    'reviewer',
+    submitWith({ payload: { issued_at: new Date(Date.now() - 11 * 60_000).toISOString() } }),
+  ],
+  key: [
+    'reviewer',
+    submitWith({}, async (world) =>
+      registerRoleKey(world.reviewer, world.role, await generateRoleKey(), true),
+    ),
+  ],
+  signature: [
+    'reviewer',
+    async (world) => submitVerdict(world, await signedSubmission(world, { key: await generateRoleKey() })),
+  ],
+  replay: [
+    'reviewer',
+    async (world) => {
+      const submission = await signedSubmission(world);
+      await submitVerdict(world, submission);
+      return submitVerdict(world, submission);
+    },
+  ],
+  'stale-head': [
+    'reviewer',
+    submitWith({}, (world) =>
+      env.DB.prepare(`UPDATE pull_requests SET head_sha = ?2 WHERE project_slug = ?1`)
+        .bind(world.project.slug, 'd'.repeat(40))
+        .run(),
+    ),
+  ],
+};
+
+/** Ids, instants, hashes and the body's own text fixed, as the tracker fixtures fix them. */
+function stabilisedVerdictAnswer(body: Record<string, unknown>, world: ReviewWorld): Record<string, unknown> {
+  const fixed: Record<string, unknown> = { ...body };
+  if ('instance' in fixed) fixed['instance'] = 'request-id';
+  if (fixed['jobId'] === world.reviewJobId) fixed['jobId'] = '00000000000000000000000001';
+  if (fixed['runnerId'] === world.reviewer.id) fixed['runnerId'] = '00000000000000000000000002';
+  if (typeof fixed['id'] === 'string') fixed['id'] = '00000000000000000000000003';
+  if (typeof fixed['roleKeyId'] === 'number') fixed['roleKeyId'] = 1;
+  for (const at of ['issuedAt', 'createdAt']) {
+    if (at in fixed) fixed[at] = '2026-11-12T10:00:00.000Z';
+  }
+  return fixed;
+}
+
+describe('the verdict contract fixtures (#1102)', () => {
+  const fixtures = import.meta.glob<VerdictFixture>('../../fixtures/tracker/verdicts.*.json', {
+    eager: true,
+    import: 'default',
+  });
+  const signed = Object.keys(FIXTURE_SCENARIOS);
+
+  it('has a scenario for every fixture the stand-in replay cannot reach', () => {
+    const names = Object.keys(fixtures).map((path) => /verdicts\.(.+)\.json$/.exec(path)?.[1] ?? '');
+    const standIn = ['role', 'invalid', 'binding'];
+    expect(names.filter((name) => !standIn.includes(name)).sort()).toEqual([...signed].sort());
+  });
+
+  it.each(signed)('verdicts.%s answers as the fixture says', async (name) => {
+    const [role, scenario, options] = FIXTURE_SCENARIOS[name] ?? ['reviewer', submitWith()];
+    const fixture = fixtures[`../../fixtures/tracker/verdicts.${name}.json`];
+    const world = await seedReviewWorld({ role: role as 'reviewer', ...options });
+    const response = await scenario(world);
+    const actual = {
+      status: response.status,
+      body: stabilisedVerdictAnswer((await response.json()) as Record<string, unknown>, world),
+    };
+    if (JSON.stringify(actual) !== JSON.stringify(fixture?.response)) {
+      console.log(`VERDICT FIXTURE ${name} ${JSON.stringify(actual)}`);
+    }
+    expect(fixture?.route).toBe('POST /api/v1/projects/:slug/prs/:number/verdicts');
+    expect(actual).toEqual(fixture?.response);
+  });
+});
