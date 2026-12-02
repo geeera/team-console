@@ -19,9 +19,15 @@
     "../../../entities/job/src/**/*.ts",
     "../../../entities/notice/src/**/*.ts",
     "../../../features/orchestration/src/**/*.ts",
-    "../../../widgets/sprint-board/src/**/*.ts"
+    "../../../widgets/sprint-board/src/**/*.ts",
+    "../../../widgets/run-view/src/**/*.ts",
+    "../../../entities/orchestration/src/**/*.ts"
   ],
   "exclude": [
+    "../../../widgets/run-view/src/**/*.spec.ts",
+    "../../../widgets/run-view/src/test-setup.ts",
+    "../../../entities/orchestration/src/**/*.spec.ts",
+    "../../../entities/orchestration/src/test-setup.ts",
     "../src/**/*.spec.ts",
     "../src/test-setup.ts",
     "../../../widgets/github-repositories/src/**/*.spec.ts",

@@ -24,12 +24,14 @@ import { RunView } from './run-view';
 // The run view's states (UX spec #1036 §5, S0–S15) over fake APIs: no request leaves Storybook. Times are relative to
 // when the story opens, so elapsed times and the stalled rule read as they would live.
 
+type Answer = OrchestrationResult<OrchestrationRunDto>;
+
 const MIN = 60_000;
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
 const id = (n: number): string => `01M6YSNJ0000000000000C${String(n).padStart(4, '0')}`;
 
 interface Fakes {
-  readonly read: OrchestrationResult<OrchestrationRunDto> | 'pending';
+  readonly read: Answer | 'pending';
   readonly canRunNow?: boolean;
   readonly availability?: RunnerAvailability;
   readonly teamState?: TeamState;
@@ -113,7 +115,7 @@ function withFakes(fakes: Fakes) {
   });
 }
 
-const ok = (value: OrchestrationRunDto): OrchestrationResult<OrchestrationRunDto> => ({ ok: true, value });
+const ok = (value: OrchestrationRunDto): Answer => ({ ok: true, value });
 
 /** Step 3 of a run: two developers at work (one with a PR and a log), one waiting for a runner; steps 2 and 1 done. */
 function workingSteps(): OrchestrationRunStepDto[] {
