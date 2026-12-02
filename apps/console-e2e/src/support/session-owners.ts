@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { apiClient, connectOwner, type Stack } from './stack';
+import { localD1 } from './tracker-seed';
 
 /**
  * Owners of the owner account who sign in with the console's own session (#793 slice 6): the local stack's bypass
@@ -27,7 +28,7 @@ function quoted(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function ownerRowsOf(owner: SessionOwner, n: number, now: Date): string {
+function ownerRowsOf(owner: SessionOwner, n: number, now: Date, role: 'owner' | 'member' = 'owner'): string {
   // Joined a minute ago: a notice is shown to the owners who had joined when it was written.
   const joined = new Date(now.getTime() - 60_000).toISOString();
   const at = now.toISOString();
@@ -47,7 +48,7 @@ function ownerRowsOf(owner: SessionOwner, n: number, now: Date): string {
     `INSERT INTO account_members (account_id, user_id, role, joined_at) VALUES (${[
       OWNER_ACCOUNT_ID,
       owner.userId,
-      'owner',
+      role,
       joined,
     ]
       .map(quoted)
@@ -97,4 +98,17 @@ export function ownerApiClient(stack: Stack, owner: SessionOwner): Promise<APIRe
  */
 export async function signIn(context: BrowserContext, owner: SessionOwner): Promise<void> {
   await context.setExtraHTTPHeaders({ Cookie: `${SESSION_COOKIE}=${owner.session}` });
+}
+
+/**
+ * A member (not an owner) of the owner account with a live session, written into the running stack's D1 (#1106): the
+ * account's people read what a member may, and a member's requests are judged by the api as on a deployment.
+ */
+export async function seedSessionMember(workerIndex: number, login: string): Promise<SessionOwner> {
+  if (!/^[a-z0-9-]{1,39}$/.test(login)) {
+    throw new Error('login is not a fixed fixture value');
+  }
+  const member = { login, userId: userIdOf(90), session: randomBytes(32).toString('base64url') };
+  await localD1(workerIndex, ownerRowsOf(member, 90, new Date(), 'member'));
+  return member;
 }

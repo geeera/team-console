@@ -2075,7 +2075,8 @@ describe('SprintBoard', () => {
       expect(text('[data-testid="demo"]')).toMatch(/^Демо 16 октября/);
       expect(lanes()).toEqual({ approved: 0, 'in-progress': 1, qa: 0, blocked: 1, done: 1 });
       expect(root.querySelector('[data-testid="done-stat"] dd')?.textContent?.trim()).toBe('1 из 3');
-      // Rows open the console task (#557), not GitHub; the pull requests still come from GitHub.
+      // Rows open the console task (#557), not GitHub; the pull requests come from GitHub and open their console
+      // page with the gate and verdicts (#1106), which links on to GitHub.
       expect(root.querySelector('tc-lane [data-number="11"] a')?.getAttribute('href')).toBe(
         '/p/team-console/t/11',
       );
@@ -2084,7 +2085,7 @@ describe('SprintBoard', () => {
       );
       expect(text('[data-testid="open-count"]')).toBe('2 открытые');
       expect(root.querySelector('[data-testid="pulls"] a')?.getAttribute('href')).toBe(
-        'https://github.com/geeera/team-console/pull/45',
+        '/p/team-console/prs/45',
       );
     });
 

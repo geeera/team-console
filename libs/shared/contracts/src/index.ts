@@ -237,8 +237,10 @@ export type {
   SubmitVerdictInput,
   Verdict,
   VerdictDto,
+  VerdictListDto,
   VerdictPayload,
   VerdictProblemType,
+  VerdictShadowDto,
 } from './lib/verdict';
 export {
   RUNNER_CHECKS_PER_ACCOUNT_PER_HOUR,
@@ -999,15 +1001,28 @@ export type {
   TeamRoleSettings,
   TeamSprint,
 } from './lib/team-config';
-export { GATE_SOURCES, checkGateSourceInput, isGateSource, isGateSourceDto } from './lib/gate';
+export {
+  GATE_SOURCES,
+  SHADOW_WINDOW_MIN_DAYS,
+  SHADOW_WINDOW_MIN_MERGED_PRS,
+  checkGateSourceInput,
+  isGateSource,
+  isGateSourceDto,
+} from './lib/gate';
+
 export type {
   GateCiDto,
   GateDto,
   GatePolicyDto,
+  GateReadinessDto,
+  GateReadinessRunnerDto,
   GateRequirementDto,
+  GateShadowMismatchDto,
+  GateShadowWindowDto,
   GateSource,
   GateSourceDto,
   GateSourceInput,
+  GateSourceStatusDto,
   GateVerdictDto,
   GateVerdictRole,
 } from './lib/gate';

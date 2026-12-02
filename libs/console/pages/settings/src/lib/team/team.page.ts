@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
+import { GateSourceSwitch } from '@console/features/gate-source';
 import { TeamConfigEditor } from '@console/features/team-config';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
 
 /**
  * `/settings/projects/:slug/team` (#688): Settings › project › Team, in the sub-page frame of Settings › Runners and
- * its own lazy chunk. The page is the frame and the way back; the editor owns the form, its states and its save.
+ * its own lazy chunk. The page is the frame and the way back; the editor owns the form, its states and its save. The
+ * gate-source switch (#1106) sits below it, drawn only for the owner.
  */
 @Component({
   selector: 'tc-team-page',
-  imports: [Icon, RouterLink, TeamConfigEditor, TranslocoPipe],
+  imports: [GateSourceSwitch, Icon, RouterLink, TeamConfigEditor, TranslocoPipe],
   template: `
     <div class="tc-page subpage team-page">
       <nav class="subpage__crumbs" [attr.aria-label]="'settings.breadcrumb' | transloco">
@@ -20,12 +22,18 @@ import { Icon } from '@console/shared/ui';
         </a>
       </nav>
       <tc-team-config-editor [slug]="slug()" [projectName]="projectName()" [focus]="focus() ?? null" />
+      <!-- #1106: an immediate, audited action of its own, outside the editor's draft and save bar. -->
+      <tc-gate-source-switch class="team-page__gate" [slug]="slug()" />
     </div>
   `,
   styleUrls: ['../settings-subpage.css'],
   styles: `
     .team-page {
       padding-bottom: var(--space-8);
+    }
+
+    .team-page__gate {
+      margin-top: var(--space-6);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

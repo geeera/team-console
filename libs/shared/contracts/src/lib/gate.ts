@@ -1,3 +1,4 @@
+import type { ReviewJobRole } from './job';
 import { checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
 
 /**
@@ -81,4 +82,56 @@ export interface GateDto {
   readonly source: 'console';
   /** Which gate is authoritative for this project; with `github` this answer is the shadow. */
   readonly gate_source: GateSource;
+}
+
+/** Owner decision D1 (a) on #446: the shadow window before a project's gate may become the console's. */
+export const SHADOW_WINDOW_MIN_MERGED_PRS = 10;
+export const SHADOW_WINDOW_MIN_DAYS = 7;
+
+/**
+ * One runner the project's placement admits for its review jobs (#1106), as the owner sees it: a self-hosted runner
+ * with the review roles it holds no live key for, or the project's GitHub Actions dispatch, which makes a key per job
+ * (owner decision D3 (a)) and is always ready.
+ */
+export interface GateReadinessRunnerDto {
+  readonly kind: 'runner' | 'actions';
+  /** The runner's id; `null` for Actions. */
+  readonly id: string | null;
+  /** The owner's own label for the runner; `null` for Actions. */
+  readonly name: string | null;
+  readonly missingRoles: readonly ReviewJobRole[];
+}
+
+export interface GateReadinessDto {
+  /** Every admitted runner holds a live key for every review role, and there is at least one. */
+  readonly ready: boolean;
+  readonly runners: readonly GateReadinessRunnerDto[];
+}
+
+export interface GateShadowMismatchDto {
+  readonly pr: number;
+  readonly at: string;
+  readonly keys: readonly string[];
+}
+
+/**
+ * The shadow window's evidence (#1106): the `gate-shadow` notices the project's `orchestrate` steps posted. The window
+ * starts at the first agreement after the latest mismatch; `mergedPrs` counts the pull requests compared inside it
+ * that are merged now. Reported by the team's tooling, not re-judged by the console.
+ */
+export interface GateShadowWindowDto {
+  readonly since: string | null;
+  readonly mergedPrs: number;
+  /** Whole days since `since`; 0 without a window. */
+  readonly days: number;
+  readonly lastMismatch: GateShadowMismatchDto | null;
+  /** `mergedPrs` and `days` both reached the D1 minimums. */
+  readonly met: boolean;
+}
+
+/** `GET /api/v1/projects/:slug/gate-source` (#1106, owner only): the switch's value and what it waits for. */
+export interface GateSourceStatusDto {
+  readonly gateSource: GateSource;
+  readonly readiness: GateReadinessDto;
+  readonly shadow: GateShadowWindowDto;
 }

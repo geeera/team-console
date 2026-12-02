@@ -1,0 +1,162 @@
+import type { GateDto, GateSourceStatusDto, PullRequestDto } from '@shared/contracts';
+import {
+  gateSwitchBlockersOf,
+  githubPullRequestUrlOf,
+  isGateDto,
+  isGateSourceStatusDto,
+  isPullRequestDto,
+  isVerdictListDto,
+} from './gate.guards';
+import { verdictListFixture } from './gate.fixture';
+
+describe('the gate-source status (#1106)', () => {
+  const status = (over: Partial<GateSourceStatusDto> = {}): GateSourceStatusDto => ({
+    gateSource: 'github',
+    readiness: { ready: true, runners: [{ kind: 'actions', id: null, name: null, missingRoles: [] }] },
+    shadow: { since: '2026-11-20T10:00:00.000Z', mergedPrs: 12, days: 9, lastMismatch: null, met: true },
+    ...over,
+  });
+
+  it('accepts a status and refuses a runner without a name or with an unknown role', () => {
+    expect(isGateSourceStatusDto(status())).toBe(true);
+    expect(
+      isGateSourceStatusDto(
+        status({
+          readiness: { ready: false, runners: [{ kind: 'runner', id: 'r1', name: null, missingRoles: [] }] },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isGateSourceStatusDto({
+        ...status(),
+        readiness: {
+          ready: false,
+          runners: [{ kind: 'runner', id: 'r1', name: 'a', missingRoles: ['dev'] }],
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a mismatch whose keys are not short key names', () => {
+    const shadow = (keys: unknown): unknown => ({
+      ...status().shadow,
+      met: false,
+      lastMismatch: { pr: 3, at: '2026-11-20T10:00:00.000Z', keys },
+    });
+    expect(isGateSourceStatusDto({ ...status(), shadow: shadow(['verdicts']) })).toBe(true);
+    expect(isGateSourceStatusDto({ ...status(), shadow: shadow(['<b>x</b>']) })).toBe(false);
+  });
+
+  it('holds the switch back for no runner, missing keys and an unmet window, in that order', () => {
+    expect(gateSwitchBlockersOf(status())).toEqual([]);
+    expect(
+      gateSwitchBlockersOf(
+        status({
+          readiness: { ready: false, runners: [] },
+          shadow: { since: null, mergedPrs: 0, days: 0, lastMismatch: null, met: false },
+        }),
+      ),
+    ).toEqual(['no-runner', 'shadow-window']);
+    expect(
+      gateSwitchBlockersOf(
+        status({
+          readiness: {
+            ready: false,
+            runners: [{ kind: 'runner', id: 'r1', name: 'a', missingRoles: ['security'] }],
+          },
+        }),
+      ),
+    ).toEqual(['role-keys']);
+  });
+});
+
+describe('isGateDto', () => {
+  const gate: GateDto = {
+    passed: false,
+    required: ['QA', 'REVIEW'],
+    verdicts: { QA: { verdict: 'APPROVED', current: true, at: '2026-12-02T10:00:00.000Z' } },
+    missing: ['REVIEW'],
+    why: {
+      QA: { required: true, why: 'code changed' },
+      REVIEW: { required: true, why: 'code changed' },
+      SECURITY: { required: false, why: 'no security path' },
+    },
+    policy: null,
+    ci: { state: 'pass' },
+    base: 'dev',
+    head_sha: 'c'.repeat(40),
+    security_reasons: [],
+    source: 'console',
+    gate_source: 'github',
+  };
+
+  it('accepts the route’s answer, a refused judgement (why null) included', () => {
+    expect(isGateDto(gate)).toBe(true);
+    expect(isGateDto({ ...gate, why: null })).toBe(true);
+  });
+
+  it('refuses an unknown role, verdict or CI state', () => {
+    expect(isGateDto({ ...gate, required: ['DEV'] })).toBe(false);
+    expect(isGateDto({ ...gate, verdicts: { QA: { verdict: 'MAYBE', current: true, at: null } } })).toBe(
+      false,
+    );
+    expect(isGateDto({ ...gate, ci: { state: 'green' } })).toBe(false);
+  });
+});
+
+const PR: PullRequestDto = {
+  number: 7,
+  title: 'Gate view',
+  state: 'open',
+  draft: false,
+  headRef: 'feature/tc-1-gate',
+  headSha: 'c'.repeat(40),
+  baseRef: 'dev',
+  author: 'octo',
+  url: 'https://github.com/acme/app/pull/7',
+  ci: 'success',
+  ciStale: false,
+  updatedAt: '2026-12-02T10:00:00.000Z',
+  syncedAt: '2026-12-02T10:00:00.000Z',
+};
+
+describe('isPullRequestDto', () => {
+  it('accepts the route’s answer', () => {
+    expect(isPullRequestDto(PR)).toBe(true);
+    expect(isPullRequestDto({ ...PR, author: null })).toBe(true);
+  });
+
+  it('refuses an unknown state or CI, a short head or a missing title', () => {
+    expect(isPullRequestDto({ ...PR, state: 'draft' })).toBe(false);
+    expect(isPullRequestDto({ ...PR, ci: 'green' })).toBe(false);
+    expect(isPullRequestDto({ ...PR, headSha: 'abc' })).toBe(false);
+    const { title: _title, ...untitled } = PR;
+    expect(isPullRequestDto(untitled)).toBe(false);
+    expect(isPullRequestDto(null)).toBe(false);
+  });
+});
+
+describe('githubPullRequestUrlOf', () => {
+  it('builds the page from the repository and the number alone', () => {
+    expect(githubPullRequestUrlOf('geeera/team-console', 4)).toBe(
+      'https://github.com/geeera/team-console/pull/4',
+    );
+  });
+
+  it('builds nothing from a repository that is not one, or a number that is not a PR’s', () => {
+    expect(githubPullRequestUrlOf('evil.com/x?y', 4)).toBeNull();
+    expect(githubPullRequestUrlOf('a/b/c', 4)).toBeNull();
+    expect(githubPullRequestUrlOf('a/b', 0)).toBeNull();
+    expect(githubPullRequestUrlOf(null, 4)).toBeNull();
+  });
+});
+
+describe('isVerdictListDto', () => {
+  it('accepts the list with or without a shadow compare, and refuses a compare with markup in its keys', () => {
+    expect(isVerdictListDto(verdictListFixture())).toBe(true);
+    const shadow = { agree: false, keys: ['verdicts'], at: '2026-12-02T10:00:00.000Z' };
+    expect(isVerdictListDto(verdictListFixture({ shadow }))).toBe(true);
+    expect(isVerdictListDto({ ...verdictListFixture(), shadow: { ...shadow, keys: ['<i>'] } })).toBe(false);
+    expect(isVerdictListDto({ ...verdictListFixture(), headSha: 'abc' })).toBe(false);
+  });
+});

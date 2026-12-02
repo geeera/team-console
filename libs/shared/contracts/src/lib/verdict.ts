@@ -253,6 +253,26 @@ export function isVerdictDto(value: unknown): value is VerdictDto {
   );
 }
 
+/**
+ * `GET /api/v1/projects/:slug/prs/:number/verdicts` (#1106): every verdict on the pull request, newest first, for the
+ * account's people only (no job reads another reviewer's text). `headSha` is the pull request's head now, so a row
+ * names whether it was given on it.
+ */
+export interface VerdictListDto {
+  readonly number: number;
+  readonly headSha: string;
+  readonly verdicts: readonly VerdictDto[];
+  /** The newest shadow compare of this pull request an `orchestrate` step reported; `null` when none did. */
+  readonly shadow: VerdictShadowDto | null;
+}
+
+/** One `gate-shadow` compare (#1105): whether the GitHub-era gate and the console's agreed, and on which keys not. */
+export interface VerdictShadowDto {
+  readonly agree: boolean;
+  readonly keys: readonly string[];
+  readonly at: string;
+}
+
 /** The problem slugs of `POST …/prs/:number/verdicts`, in the order the route judges them (#1102). */
 export const VERDICT_PROBLEM_TYPES = [
   'verdict-role',

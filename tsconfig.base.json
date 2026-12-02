@@ -119,7 +119,9 @@
       "@console/entities/chat": ["./libs/console/entities/chat/src/index.ts"],
       "@console/features/send-message": ["./libs/console/features/send-message/src/index.ts"],
       "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"],
-      "@console/widgets/run-view": ["./libs/console/widgets/run-view/src/index.ts"]
+      "@console/widgets/run-view": ["./libs/console/widgets/run-view/src/index.ts"],
+      "@console/entities/gate": ["./libs/console/entities/gate/src/index.ts"],
+      "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

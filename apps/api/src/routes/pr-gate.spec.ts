@@ -1,5 +1,12 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, TEAM_CONFIG_SCHEMA, type GateDto, type GateSourceDto } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  TEAM_CONFIG_SCHEMA,
+  type GateDto,
+  type GateSourceDto,
+  type GateSourceStatusDto,
+  type VerdictListDto,
+} from '@shared/contracts';
 import { RoleKeysRepo, VerdictsRepo, type NewAuditEvent } from '@worker/db';
 import type { GitHubCall } from '../testing/github-kit';
 import { json } from '../testing/github-kit';
@@ -484,5 +491,245 @@ describe('PUT …/gate-source', () => {
     );
     expect(response.status).toBe(403);
     expect(await auditRows(gate.project.slug)).toHaveLength(0);
+  });
+});
+
+let jobCounter = 0;
+
+/** One `gate-shadow` notice on a job of `kind` (the plugin's `pr gate` posts it from an `orchestrate` step). */
+async function shadowNotice(
+  project: SeededProject,
+  payload: Record<string, unknown>,
+  at: string,
+  kind = 'orchestrate',
+): Promise<void> {
+  jobCounter += 1;
+  const jobId = `01M6YSNJ0000000000SH${String(jobCounter).padStart(6, '0')}`;
+  await env.DB.prepare(
+    `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, 'owner', 'finished', ?6)`,
+  )
+    .bind(jobId, OWNER_ACCOUNT_ID, project.slug, kind, kind === 'orchestrate' ? 'orchestrator' : 'dev', at)
+    .run();
+  await env.DB.prepare(
+    `INSERT INTO job_events (job_id, seq, at, level, kind, payload) VALUES (?1, 1, ?2, 'info', 'notice', ?3)`,
+  )
+    .bind(jobId, at, JSON.stringify(payload))
+    .run();
+}
+
+describe('GET …/prs/:number/verdicts', () => {
+  it('lists every verdict row newest first, with the pull request’s head now, for the owner', async () => {
+    const gate = await gateWorld();
+    await recordVerdict(gate, 'qa', 'changes-requested', {
+      headSha: OLD_HEAD,
+      createdAt: '2026-12-02T09:00:00.000Z',
+    });
+    await recordVerdict(gate, 'qa', 'approved', { createdAt: '2026-12-02T11:00:00.000Z' });
+    const response = await send('GET', `${P}/${gate.project.slug}/prs/${String(NUMBER)}/verdicts`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body = (await response.json()) as VerdictListDto;
+    expect(body.number).toBe(NUMBER);
+    expect(body.headSha).toBe(HEAD);
+    expect(body.verdicts.map((row) => [row.role, row.verdict, row.headSha])).toEqual([
+      ['qa', 'approved', HEAD],
+      ['qa', 'changes-requested', OLD_HEAD],
+    ]);
+    expect(body.verdicts[0]?.body).toBe('Checked.');
+    expect(body.shadow).toBeNull();
+  });
+
+  it('answers an empty list for a pull request with no verdict, and 404 for one the console does not hold', async () => {
+    const gate = await gateWorld();
+    const empty = await send('GET', `${P}/${gate.project.slug}/prs/${String(NUMBER)}/verdicts`);
+    expect(((await empty.json()) as VerdictListDto).verdicts).toEqual([]);
+    const missing = await send('GET', `${P}/${gate.project.slug}/prs/404/verdicts`);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ type: expect.stringMatching(/\/pull-request-not-found$/) });
+  });
+
+  it('names the newest shadow compare of this pull request an orchestrate step reported', async () => {
+    const gate = await gateWorld();
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'agree', keys: [], pr: NUMBER },
+      '2026-12-02T09:00:00.000Z',
+    );
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'mismatch', keys: ['verdicts'], pr: NUMBER },
+      '2026-12-02T10:00:00.000Z',
+    );
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'agree', keys: [], pr: NUMBER + 1 },
+      '2026-12-02T11:00:00.000Z',
+    );
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'agree', keys: [], pr: NUMBER },
+      '2026-12-02T12:00:00.000Z',
+      'task',
+    );
+    const response = await send('GET', `${P}/${gate.project.slug}/prs/${String(NUMBER)}/verdicts`);
+    expect(((await response.json()) as VerdictListDto).shadow).toEqual({
+      agree: false,
+      keys: ['verdicts'],
+      at: '2026-12-02T10:00:00.000Z',
+    });
+  });
+
+  it('refuses every job, a reviewer included: no job reads another role’s text', async () => {
+    const gate = await gateWorld();
+    const response = await send(
+      'GET',
+      `${P}/${gate.project.slug}/prs/${String(NUMBER)}/verdicts`,
+      undefined,
+      {
+        job: jobActor('reviewer'),
+      },
+    );
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('GET …/gate-source', () => {
+  let runnerCounter = 0;
+
+  /** An enrolled runner serving every project of the account, with a live key for each role in `roles`. */
+  async function seedRunner(
+    name: string,
+    roles: readonly ('qa' | 'reviewer' | 'security')[],
+  ): Promise<string> {
+    runnerCounter += 1;
+    const id = `01M6YSNJ0000000000RG${String(runnerCounter).padStart(6, '0')}`;
+    await env.DB.prepare(
+      `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at, project_scope)
+       VALUES (?1, ?2, ?3, ?4, 'user', '0.1.0', ?5, 'all')`,
+    )
+      .bind(id, OWNER_ACCOUNT_ID, name, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) }), AT)
+      .run();
+    for (const role of roles) {
+      const key = await new RoleKeysRepo(env.DB).register(
+        {
+          runnerId: id,
+          role,
+          publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: random(43) },
+          thumbprint: random(43),
+          at: AT,
+        },
+        audit('runner.role-key-registered', id),
+      );
+      if (key.kind !== 'created') {
+        throw new Error(`no role key: ${key.kind}`);
+      }
+    }
+    return id;
+  }
+
+  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+
+  async function statusOf(project: SeededProject): Promise<GateSourceStatusDto> {
+    const response = await send('GET', `${P}/${project.slug}/gate-source`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body = (await response.json()) as GateSourceStatusDto;
+    return body;
+  }
+
+  it('is not ready with no runner and no shadow evidence', async () => {
+    const project = await seedTrackerProject();
+    const status = await statusOf(project);
+    expect(status).toEqual({
+      gateSource: 'github',
+      readiness: { ready: false, runners: [] },
+      shadow: { since: null, mergedPrs: 0, days: 0, lastMismatch: null, met: false },
+    });
+  });
+
+  it('names the review roles each admitted runner holds no live key for', async () => {
+    const project = await seedTrackerProject();
+    const ready = await seedRunner('mac-mini', ['qa', 'reviewer', 'security']);
+    const partial = await seedRunner('linux-box', ['qa']);
+    const { readiness } = await statusOf(project);
+    expect(readiness.ready).toBe(false);
+    expect(readiness.runners).toEqual([
+      { kind: 'runner', id: partial, name: 'linux-box', missingRoles: ['reviewer', 'security'] },
+      { kind: 'runner', id: ready, name: 'mac-mini', missingRoles: [] },
+    ]);
+  });
+
+  it('judges only the runners the placement admits: a pinned runner with every key is ready', async () => {
+    const project = await seedTrackerProject();
+    const ready = await seedRunner('mac-mini', ['qa', 'reviewer', 'security']);
+    await seedRunner('linux-box', []);
+    await env.DB.prepare(`UPDATE projects SET runner_policy = ?2 WHERE slug = ?1`)
+      .bind(project.slug, JSON.stringify({ mode: 'pinned', runner: ready }))
+      .run();
+    const { readiness } = await statusOf(project);
+    expect(readiness).toEqual({
+      ready: true,
+      runners: [{ kind: 'runner', id: ready, name: 'mac-mini', missingRoles: [] }],
+    });
+  });
+
+  it('counts a GitHub Actions dispatch as ready (D3: a key per job)', async () => {
+    const project = await seedTrackerProject();
+    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = ?1`).bind(project.slug).run();
+    const { readiness } = await statusOf(project);
+    expect(readiness).toEqual({
+      ready: true,
+      runners: [{ kind: 'actions', id: null, name: null, missingRoles: [] }],
+    });
+  });
+
+  it('meets the D1 window with 10 merged pull requests compared alike over 7 days', async () => {
+    const project = await seedTrackerProject();
+    const first = daysAgo(9.5);
+    for (let pr = 1; pr <= 10; pr += 1) {
+      await seedPullRequest(project.slug, pr, { state: 'merged' });
+      await shadowNotice(
+        project,
+        { gate_shadow: 'agree', keys: [], pr },
+        pr === 1 ? first : daysAgo(10 - pr * 0.5),
+      );
+    }
+    const { shadow } = await statusOf(project);
+    expect(shadow).toEqual({ since: first, mergedPrs: 10, days: 9, lastMismatch: null, met: true });
+  });
+
+  it('restarts the window at a mismatch, and ignores open pull requests and other jobs’ notices', async () => {
+    const project = await seedTrackerProject();
+    await seedPullRequest(project.slug, 1, { state: 'merged' });
+    await seedPullRequest(project.slug, 2, { state: 'merged' });
+    await seedPullRequest(project.slug, 3, { state: 'open' });
+    await shadowNotice(project, { gate_shadow: 'agree', keys: [], pr: 1 }, daysAgo(20));
+    const mismatchAt = daysAgo(8);
+    await shadowNotice(
+      project,
+      { gate_shadow: 'mismatch', keys: ['verdicts', 'BAD KEY'], pr: 1 },
+      mismatchAt,
+    );
+    await shadowNotice(project, { gate_shadow: 'agree', keys: [], pr: 2 }, daysAgo(3));
+    await shadowNotice(project, { gate_shadow: 'agree', keys: [], pr: 3 }, daysAgo(2));
+    // A developer job cannot fill the window with its own agreements.
+    for (let pr = 4; pr <= 20; pr += 1) {
+      await seedPullRequest(project.slug, pr, { state: 'merged' });
+      await shadowNotice(project, { gate_shadow: 'agree', keys: [], pr }, daysAgo(1), 'task');
+    }
+    const { shadow } = await statusOf(project);
+    expect(shadow.mergedPrs).toBe(1);
+    expect(shadow.days).toBe(3);
+    expect(shadow.met).toBe(false);
+    expect(shadow.lastMismatch).toEqual({ pr: 1, at: mismatchAt, keys: ['verdicts'] });
+  });
+
+  it('refuses a member and a job (the matrix spec has every role)', async () => {
+    const project = await seedTrackerProject();
+    const response = await send('GET', `${P}/${project.slug}/gate-source`, undefined, {
+      job: jobActor('orchestrator'),
+    });
+    expect(response.status).toBe(403);
   });
 });

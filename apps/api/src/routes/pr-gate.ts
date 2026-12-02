@@ -4,13 +4,24 @@ import {
   resolveTeamConfig,
   type GateCiDto,
   type GateDto,
+  type GateReadinessDto,
   type GateSourceDto,
+  type GateSourceStatusDto,
   type SprintCiState,
+  type VerdictDto,
+  type VerdictListDto,
+  SHADOW_WINDOW_MIN_DAYS,
+  SHADOW_WINDOW_MIN_MERGED_PRS,
 } from '@shared/contracts';
 import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
+  GateReadinessRepo,
   GateSourceRepo,
   ItemsRepo,
+  admittedReviewRunners,
+  effectivePolicyOf,
+  missingRolesOf,
+  shadowWindowOf,
   PullRequestsRepo,
   TeamConfigRepo,
   VerdictsRepo,
@@ -87,6 +98,10 @@ export function createGateRoutes(
     .get('/:slug/prs/:number/gate', trackerAccess(`GET ${P}/prs/:number/gate`), async (c) =>
       readGate(c, github, owners),
     )
+    .get('/:slug/prs/:number/verdicts', trackerAccess(`GET ${P}/prs/:number/verdicts`), async (c) =>
+      listVerdicts(c),
+    )
+    .get('/:slug/gate-source', trackerAccess(`GET ${P}/gate-source`), async (c) => readGateSource(c))
     .put(
       '/:slug/gate-source',
       trackerAccess(`PUT ${P}/gate-source`),
@@ -342,6 +357,106 @@ async function setGateSource(c: Context): Promise<Response> {
     c.get('logger').info('gate source changed', { slug: project.slug, gateSource });
   }
   const body: GateSourceDto = { gateSource };
+  c.header('Cache-Control', 'no-store');
+  return c.json(body);
+}
+
+function verdictDtoOf(row: VerdictRecord): VerdictDto {
+  return {
+    id: row.id,
+    number: row.prNumber,
+    headSha: row.headSha,
+    role: row.role,
+    verdict: row.verdict,
+    body: row.body,
+    bodySha256: row.bodySha256,
+    jobId: row.jobId,
+    runnerId: row.runnerId,
+    roleKeyId: row.roleKeyId,
+    issuedAt: row.issuedAt,
+    createdAt: row.createdAt,
+  };
+}
+
+/**
+ * `GET …/prs/:number/verdicts` (#1106): every verdict row of the pull request, newest first, and its newest shadow
+ * compare, for the PR view. The matrix row admits the account's people only; the body is the reviewer's text, which
+ * the console renders as text.
+ */
+async function listVerdicts(c: Context): Promise<Response> {
+  const number = pullRequestNumberOf(c);
+  if (number instanceof Response) {
+    return number;
+  }
+  const project = trackerProjectOfContext(c);
+  const verdicts = new VerdictsRepo(c.env.DB);
+  const target = await verdicts.targetOf(project.slug, number);
+  if (target === null) {
+    return problem(c, {
+      type: 'pull-request-not-found',
+      title: 'Not found',
+      status: 404,
+      detail: 'The console holds no such pull request',
+    });
+  }
+  const [rows, shadow] = await Promise.all([
+    verdicts.listForPullRequest(target.id),
+    new GateReadinessRepo(c.env.DB).latestShadowOf(project.slug, number),
+  ]);
+  const body: VerdictListDto = {
+    number,
+    headSha: target.headSha,
+    verdicts: rows.map(verdictDtoOf),
+    shadow: shadow === null ? null : { agree: shadow.agree, keys: shadow.keys, at: shadow.at },
+  };
+  c.header('Cache-Control', 'no-store');
+  return c.json(body);
+}
+
+/**
+ * `GET …/gate-source` (#1106, owner only): the switch's value, whether every runner a review may land on holds a key
+ * for every review role (an Actions dispatch makes one per job, D3 (a)), and the D1 shadow window's evidence.
+ */
+async function readGateSource(c: Context): Promise<Response> {
+  const project = trackerProjectOfContext(c);
+  const readinessRepo = new GateReadinessRepo(c.env.DB);
+  const [gateSource, placement, notices] = await Promise.all([
+    new GateSourceRepo(c.env.DB).find(project.slug),
+    readinessRepo.placementOf(project.slug),
+    readinessRepo.shadowNoticesOf(project.slug),
+  ]);
+  if (gateSource === null || placement === null) {
+    return problem(c, {
+      type: 'project-not-found',
+      title: 'Not found',
+      status: 404,
+      detail: 'No such project',
+    });
+  }
+  let readiness: GateReadinessDto;
+  if (placement.dispatch === 'actions') {
+    readiness = { ready: true, runners: [{ kind: 'actions', id: null, name: null, missingRoles: [] }] };
+  } else {
+    const runners = admittedReviewRunners(placement.runners, effectivePolicyOf(placement.policy, null)).map(
+      (runner) => ({
+        kind: 'runner' as const,
+        id: runner.id,
+        name: runner.name,
+        missingRoles: missingRolesOf(runner),
+      }),
+    );
+    readiness = {
+      ready: runners.length > 0 && runners.every((runner) => runner.missingRoles.length === 0),
+      runners,
+    };
+  }
+  const shadow = shadowWindowOf(
+    notices,
+    new Date().toISOString(),
+    SHADOW_WINDOW_MIN_MERGED_PRS,
+    SHADOW_WINDOW_MIN_DAYS,
+  );
+  const body: GateSourceStatusDto = { gateSource, readiness, shadow };
   c.header('Cache-Control', 'no-store');
   return c.json(body);
 }

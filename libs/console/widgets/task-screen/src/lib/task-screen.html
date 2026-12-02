@@ -201,7 +201,7 @@
 
     <section class="tc-task-screen__section" aria-labelledby="tc-task-history">
       <h2 class="tc-task-screen__h2" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
-      <tc-task-history [history]="history()" [names]="names" />
+      <tc-task-history [history]="history()" [names]="names" [slug]="slug()" />
       @if (!isClosed()) {
       <tc-item-comment
         [slug]="slug()"

@@ -305,6 +305,8 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  // #1106: the switch's state and readiness are the owner's to read.
+  accountReads(`GET ${P}/:slug/gate-source`, async (project) => `${P}/${project.slug}/gate-source`),
   // #1103: which gate decides the project's merges is the owner's alone.
   {
     route: `PUT ${P}/:slug/gate-source`,
@@ -368,6 +370,13 @@ const ROWS: readonly Row[] = [
     route: `GET ${P}/:slug/prs/:number/gate`,
     setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/gate` }),
     expect: () => refused('pull-request-not-found', 404),
+    admittedRead: refused('pull-request-not-found', 404),
+  },
+  // #1106: the verdict texts are the account's to read, never a job's (routes/pr-gate.spec.ts has the 200).
+  {
+    route: `GET ${P}/:slug/prs/:number/verdicts`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/verdicts` }),
+    expect: (who) => (who === 'owner' ? refused('pull-request-not-found', 404) : refused('owner-only')),
     admittedRead: refused('pull-request-not-found', 404),
   },
   {
@@ -675,8 +684,11 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #670: the dispatch is the account's to read and the owner's to switch.
   `GET ${P}/:slug/dispatch`,
   `PUT ${P}/:slug/dispatch`,
-  // #1103: the gate source is the owner's to switch.
+  // #1103: the gate source is the owner's to switch; #1106: and to read with its readiness.
+  `GET ${P}/:slug/gate-source`,
   `PUT ${P}/:slug/gate-source`,
+  // #1106: the verdict texts are the account's to read.
+  `GET ${P}/:slug/prs/:number/verdicts`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.
   `GET ${P}/:slug/actions-setup/workflow`,
   `GET ${P}/:slug/actions-setup`,
@@ -745,6 +757,8 @@ describe('the member actor is decided on every row', () => {
   const ownerOnlyReads: ReadonlySet<string> = new Set([
     `GET ${P}/:slug/actions-setup`,
     `GET ${P}/:slug/chat/unanswered`,
+    // #1106: the gate-source switch's readiness names the account's runners; it is the owner's.
+    `GET ${P}/:slug/gate-source`,
   ]);
 
   it.each(routes)('%s', (route) => {

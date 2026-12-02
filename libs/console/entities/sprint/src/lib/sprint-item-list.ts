@@ -17,7 +17,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
  * Sprint issues (with their tier icon) or pull requests (with their CI state and a draft mark) as rows. Titles are untrusted GitHub text and
  * only ever interpolated; an item from outside the team carries the same mark as a question card (#16). A row with a
  * github.com link opens it in a new tab; a console-tracker task (no link) opens its task screen when `slug` is set
- * (#557). The kind word leads the subtitle. `rowAction` renders beside each issue row, outside its link (#558).
+ * (#557), and a pull request its console page when `pullRequestSlug` is (#1106). The kind word leads the subtitle. `rowAction` renders beside each issue row, outside its link (#558).
  */
 @Component({
   selector: 'tc-sprint-item-list',
@@ -27,7 +27,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
       @for (item of items(); track item.number; let index = $index) {
         <tc-list-row
           [class.m-enter]="isUnfolding(index)"
-          [href]="item.url ?? ''"
+          [href]="consoleLinkOf(item) === null ? (item.url ?? '') : ''"
           external
           [link]="consoleLinkOf(item)"
           [attr.data-number]="item.number"
@@ -35,7 +35,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
           <span tc-row-leading class="sprint-item__number">#{{ item.number }}</span>
           <span tc-row-title dir="auto"
             >{{ item.title }}
-            @if (item.url) {
+            @if (item.url && consoleLinkOf(item) === null) {
               <span class="tc-sr-only">{{ 'board.opensGitHub' | transloco }}</span>
             }
           </span>
@@ -104,6 +104,11 @@ export class SprintItemList {
   readonly ciScope = input<string | null>(null);
   /** Rows from this index on fade and rise as they arrive ("Show N more"); the height changes at once (#506). `null`: none animates. */
   readonly unfoldFrom = input<number | null>(null);
+  /**
+   * #1106: the project whose pull requests the console judges (a console-tracker one); with it a PR row opens the
+   * console's PR page `/p/:slug/prs/:n`, which links on to GitHub, instead of GitHub itself.
+   */
+  readonly pullRequestSlug = input<string | null>(null);
   /** A control per issue row (the Move menu, #558); declared here so the list owns where it sits. */
   readonly rowAction = input<TemplateRef<{ $implicit: SprintIssue }> | null>(null);
 
@@ -118,6 +123,10 @@ export class SprintItemList {
   }
 
   protected consoleLinkOf(item: SprintListItem): string[] | null {
+    const pullSlug = this.pullRequestSlug();
+    if (pullSlug !== null && !isIssue(item)) {
+      return ['/p', pullSlug, 'prs', String(item.number)];
+    }
     const slug = this.slug();
     // The task route as `itemRouteOf` (@console/entities/item) builds it; an entity cannot import another.
     return slug !== null && item.url === null && isIssue(item)

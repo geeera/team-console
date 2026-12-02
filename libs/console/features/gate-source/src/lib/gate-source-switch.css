@@ -1,0 +1,93 @@
+/* #1106: the gate-source switch, a section of Settings › Team below the team configuration. */
+:host {
+  display: block;
+}
+
+.gate-switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.gate-switch__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.gate-switch__subtitle {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.gate-switch__lead,
+.gate-switch__current,
+.gate-switch__line {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.gate-switch__lead {
+  color: var(--text-2);
+}
+
+.gate-switch__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gate-switch__block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gate-switch__list,
+.gate-switch__blocked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gate-switch__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-md);
+}
+
+.gate-switch__name {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.gate-switch__row--missing,
+.gate-switch__danger {
+  color: var(--danger-text);
+}
+
+.gate-switch__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.gate-switch__blocked {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
