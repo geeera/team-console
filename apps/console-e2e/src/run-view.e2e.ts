@@ -97,6 +97,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(children.first().getByTestId('job-event').last()).toContainText('pnpm test: 41 passed');
         await expect(children.nth(1)).toHaveAttribute('data-state', 'queued');
         await expectAccessible(page, `Run view, developers working (${colorScheme})`);
+        // A log is read, not announced: the live region never carries the event tail.
+        await expect(view.getByTestId('run-announcement')).not.toContainText('41 passed');
 
         // The disclosure closes and opens again, focus kept on its toggle.
         const toggle = stepRow.getByTestId('run-step-toggle');
@@ -159,3 +161,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('reflows at 320 px with no horizontal scroll (UX spec #1036 §6)', async ({ page, stack }) => {
+  await seed(stack, ['geeera/team-console']);
+  const api = await apiClient(stack);
+  try {
+    const runner = await enrolRunner(api, SLUG);
+    expect(await claimStatus(api, runner)).toBe(204);
+    expect((await api.post(`${ORCHESTRATION}/start`, { data: {} })).status()).toBe(201);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(RUN);
+    await expect(page.getByTestId('run-now')).toHaveText(ru('run.state.starting'));
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  } finally {
+    await api.dispose();
+  }
+});

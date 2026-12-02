@@ -416,3 +416,37 @@ describe('RunView announcements (#1036 §6)', () => {
     );
   });
 });
+
+describe('RunView keeps the reader’s place', () => {
+  let visibility: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(NOW);
+    visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    visibility.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('keeps a step open that was the newest when a newer step arrives', async () => {
+    const first = runStepFixture({ n: 1, job: runJobFixture({ id: ULID(1) }) });
+    const second = runStepFixture({
+      n: 2,
+      job: runJobFixture({ id: ULID(2), state: 'queued', result: null }),
+      next: null,
+    });
+    const view = await render({
+      reads: [
+        ok(orchestrationRunFixture({ steps: [first] })),
+        ok(orchestrationRunFixture({ steps: [second, first] })),
+      ],
+    });
+    await view.store?.refresh();
+    await view.settle();
+    const toggles = view.root.querySelectorAll('[data-testid="run-step-toggle"]');
+    expect([...toggles].map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
+  });
+});
