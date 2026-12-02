@@ -87,7 +87,10 @@ describe('job socket: /ops/sign-verdict (#1104)', () => {
       },
       token,
     );
-    registry.attachSigning(JOB_ID, { key: { id: 3, role: 'security', privateKey }, repo: 'geeera/team-console' });
+    registry.attachSigning(JOB_ID, {
+      key: { id: 3, role: 'security', privateKey },
+      repo: 'geeera/team-console',
+    });
     registry.register(
       {
         id: OTHER_JOB_ID,
@@ -116,7 +119,11 @@ describe('job socket: /ops/sign-verdict (#1104)', () => {
     const body = JSON.parse(answer.body) as { payload: string; signature: string; roleKeyId: number };
     expect(Object.keys(body).sort()).toEqual(['payload', 'roleKeyId', 'signature']);
     expect(body.roleKeyId).toBe(3);
-    expect(verdictPayloadOf(body.payload)).toMatchObject({ role: 'security', job_id: JOB_ID, verdict: 'changes-requested' });
+    expect(verdictPayloadOf(body.payload)).toMatchObject({
+      role: 'security',
+      job_id: JOB_ID,
+      verdict: 'changes-requested',
+    });
     expect(signed).toEqual([{ role: 'security', roleKeyId: 3 }]);
     expect(notices).toEqual([]);
     expect(forwarded).toBe(0);
@@ -143,12 +150,17 @@ describe('job socket: /ops/sign-verdict (#1104)', () => {
     await open();
     const answer = await sign(requestBody({ jobToken: otherToken }), otherToken);
     expect(answer.status).toBe(401);
-    expect(notices).toEqual([{ proxy: 'refused', method: 'POST', pathClass: 'op', status: 401, reason: 'token-foreign' }]);
+    expect(notices).toEqual([
+      { proxy: 'refused', method: 'POST', pathClass: 'op', status: 401, reason: 'token-foreign' },
+    ]);
   });
 
   it('refuses a job that is not a review, whatever it sends', async () => {
     registry.drop(JOB_ID);
-    registry.register({ id: JOB_ID, projectSlug: 'team-console', kind: 'task', role: 'dev', review: null }, token);
+    registry.register(
+      { id: JOB_ID, projectSlug: 'team-console', kind: 'task', role: 'dev', review: null },
+      token,
+    );
     await open();
     const answer = await sign(requestBody());
     expect(answer.status).toBe(403);

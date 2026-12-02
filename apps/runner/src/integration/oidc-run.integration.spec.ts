@@ -343,15 +343,23 @@ describe('integration: run-once --oidc against the local stack', () => {
     expect(run.exit).toBe(EXIT_OK);
     const done = await readBack(reviewId);
     show('actions review', done.job, done.events);
-    expect(done.job).toMatchObject({ state: 'finished', dispatch: 'actions', result: { summary: 'verdict 201 approved' } });
+    expect(done.job).toMatchObject({
+      state: 'finished',
+      dispatch: 'actions',
+      result: { summary: 'verdict 201 approved' },
+    });
     const notices = done.events.filter((event) => event.kind === 'notice').map((event) => event.payload);
-    expect(notices).toContainEqual(expect.objectContaining({ roleKey: 'registered', role: 'security', store: 'memory' }));
+    expect(notices).toContainEqual(
+      expect.objectContaining({ roleKey: 'registered', role: 'security', store: 'memory' }),
+    );
     expect(notices).toContainEqual(expect.objectContaining({ keyAgent: 'signed', role: 'security' }));
     // Nothing of the key on the VM's disk: the run's home has no keys/ at all.
     const runnerTemp = temps.at(-1) ?? '';
-    await expect(readFile(join(runnerTemp, 'tc', 'keys', 'role-security.key'), 'utf8')).rejects.toMatchObject({
-      code: 'ENOENT',
-    });
+    await expect(readFile(join(runnerTemp, 'tc', 'keys', 'role-security.key'), 'utf8')).rejects.toMatchObject(
+      {
+        code: 'ENOENT',
+      },
+    );
     // The identity's key was registered, and `finish` revoked it with the runner (the 0023 trigger). A statement that
     // overflows (and so fails) unless exactly that holds: one role key of an `actions:` runner, revoked, none live.
     await stack.d1(

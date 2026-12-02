@@ -132,7 +132,12 @@ describe('RunnerClient', () => {
 
   // #1104: a review claim carries its target, judged with the review kind (it was refused as `slot-dev` before).
   it('claim: 200 with a review job keeps its review target', async () => {
-    const job = jobFixture({ kind: 'review', role: 'qa', items: [], review: { pr: 3, head_sha: 'a'.repeat(40), role: 'qa' } });
+    const job = jobFixture({
+      kind: 'review',
+      role: 'qa',
+      items: [],
+      review: { pr: 3, head_sha: 'a'.repeat(40), role: 'qa' },
+    });
     const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));
     await expect(client.claim()).resolves.toMatchObject({ kind: 'job', job: { review: job.review } });
   });
@@ -142,7 +147,9 @@ describe('RunnerClient', () => {
       jobFixture({ review: { pr: 3, head_sha: 'a'.repeat(40), role: 'qa' } }),
       { ...jobFixture({ kind: 'review', role: 'qa' }), review: { pr: 3, head_sha: 'short', role: 'qa' } },
     ]) {
-      const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));
+      const { client } = clientWith(() =>
+        json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }),
+      );
       await expect(client.claim()).rejects.toThrow('claim: unexpected answer');
     }
   });
@@ -162,8 +169,14 @@ describe('RunnerClient', () => {
       thumbprint: 'T'.repeat(43),
     });
     expect(requests[0]).toMatchObject({ url: `${API}/api/v1/runner/keys`, method: 'POST' });
-    expect(JSON.parse(requests[0]?.body ?? 'null')).toEqual({ role: 'security', publicKeyJwk, rotate: false });
-    await expect(client.registerRoleKey({ role: 'security', publicKeyJwk, rotate: false })).rejects.toMatchObject({
+    expect(JSON.parse(requests[0]?.body ?? 'null')).toEqual({
+      role: 'security',
+      publicKeyJwk,
+      rotate: false,
+    });
+    await expect(
+      client.registerRoleKey({ role: 'security', publicKeyJwk, rotate: false }),
+    ).rejects.toMatchObject({
       status: 409,
       problem: 'role-key-exists',
     });

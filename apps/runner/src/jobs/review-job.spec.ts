@@ -53,20 +53,30 @@ describe('review job (#1104)', () => {
     client.forwardForProject = async (_token, request) => {
       forwarded.push(request);
       if (request.pathAndQuery.endsWith(`/jobs/${job.id}`)) {
-        return { status: 200, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(job)) };
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: Buffer.from(JSON.stringify(job)),
+        };
       }
       if (request.pathAndQuery.endsWith('/items')) {
         return {
           status: 200,
           headers: { 'content-type': 'application/json' },
-          body: Buffer.from(JSON.stringify({ items: [], nextCursor: null, provider: 'github', repo: 'geeera/team-console' })),
+          body: Buffer.from(
+            JSON.stringify({ items: [], nextCursor: null, provider: 'github', repo: 'geeera/team-console' }),
+          ),
         };
       }
       const answer =
         verdictStatus === 201
           ? { verdict: 'approved' }
           : { type: 'https://team-console/problems/verdict-key', title: 'Forbidden', status: verdictStatus };
-      return { status: verdictStatus, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(answer)) };
+      return {
+        status: verdictStatus,
+        headers: { 'content-type': 'application/json' },
+        body: Buffer.from(JSON.stringify(answer)),
+      };
     };
     const keys = {
       self: async () => {
@@ -139,7 +149,12 @@ describe('review job (#1104)', () => {
       throw new Error('no key held');
     }
     expect(
-      verify(null, Buffer.from(checked.value.payload), createPublicKey(privateKey), Buffer.from(checked.value.signature, 'base64url')),
+      verify(
+        null,
+        Buffer.from(checked.value.payload),
+        createPublicKey(privateKey),
+        Buffer.from(checked.value.signature, 'base64url'),
+      ),
     ).toBe(true);
 
     // The log sentinel: no key material, signature or job token in the runner's log or the job's events.
@@ -172,10 +187,14 @@ describe('review job (#1104)', () => {
     expect(report.result).toBe('failed');
     expect(client.finished[0]?.summary).toBe('sign 503 role-key-unavailable');
     expect(client.sent).toContainEqual(
-      expect.objectContaining({ payload: expect.objectContaining({ roleKey: 'unavailable', reason: 'role-key-console' }) }),
+      expect.objectContaining({
+        payload: expect.objectContaining({ roleKey: 'unavailable', reason: 'role-key-console' }),
+      }),
     );
     expect(client.sent).toContainEqual(
-      expect.objectContaining({ payload: expect.objectContaining({ proxy: 'refused', reason: 'role-key-unavailable' }) }),
+      expect.objectContaining({
+        payload: expect.objectContaining({ proxy: 'refused', reason: 'role-key-unavailable' }),
+      }),
     );
   });
 

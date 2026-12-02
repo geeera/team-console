@@ -149,7 +149,10 @@ export class RoleKeyring {
         `the console holds another live ${role} key for this runner than the one stored here; run \`team-console-runner role-keys rotate ${role}\` (docs/runbooks/runner.md › Role keys)`,
       );
     }
-    return new RoleKeyError('role-key-console', `the ${role} key could not be registered: ${messageOf(error)}`);
+    return new RoleKeyError(
+      'role-key-console',
+      `the ${role} key could not be registered: ${messageOf(error)}`,
+    );
   }
 }
 

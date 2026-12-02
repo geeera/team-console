@@ -2,7 +2,13 @@ import { createPrivateKey, type KeyObject } from 'node:crypto';
 import type { ReviewJobRole } from '@shared/contracts';
 import { keysDirOf, roleKeyPathOf } from './config';
 import { KeychainError, type Keychain } from './keychain';
-import { RunnerFileError, ensurePrivateDir, pathExists, readPrivateFile, replacePrivateFile } from './private-files';
+import {
+  RunnerFileError,
+  ensurePrivateDir,
+  pathExists,
+  readPrivateFile,
+  replacePrivateFile,
+} from './private-files';
 import {
   hostKeyStoreDeps,
   keyStoreKeychainOf,
@@ -33,7 +39,8 @@ export interface RoleKeyStore {
   save(role: ReviewJobRole, key: KeyObject, options: { readonly replace: boolean }): Promise<void>;
 }
 
-const pkcs8Base64Of = (key: KeyObject): string => key.export({ format: 'der', type: 'pkcs8' }).toString('base64');
+const pkcs8Base64Of = (key: KeyObject): string =>
+  key.export({ format: 'der', type: 'pkcs8' }).toString('base64');
 
 function ed25519Of(key: KeyObject, where: string): KeyObject {
   if (key.asymmetricKeyType !== 'ed25519') {
@@ -79,9 +86,13 @@ class FileRoleKeyStore implements RoleKeyStore {
     assertPrivate(key);
     await ensurePrivateDir(keysDirOf(this.home));
     const pem = key.export({ format: 'pem', type: 'pkcs8' });
-    await replacePrivateFile(roleKeyPathOf(this.home, role), typeof pem === 'string' ? pem : pem.toString('utf8'), {
-      replace: options.replace,
-    });
+    await replacePrivateFile(
+      roleKeyPathOf(this.home, role),
+      typeof pem === 'string' ? pem : pem.toString('utf8'),
+      {
+        replace: options.replace,
+      },
+    );
   }
 }
 
@@ -111,7 +122,10 @@ class KeychainRoleKeyStore implements RoleKeyStore {
     try {
       if ((await this.keychain.read(account)) !== null) {
         if (!options.replace) {
-          throw new RunnerFileError('file-exists', `the keychain item ${account} in ${this.keychain.path} already exists`);
+          throw new RunnerFileError(
+            'file-exists',
+            `the keychain item ${account} in ${this.keychain.path} already exists`,
+          );
         }
         await this.keychain.remove(account);
       }
@@ -156,7 +170,10 @@ export class MemoryRoleKeyStore implements RoleKeyStore {
 }
 
 /** The persistent store of an enrolled runner's home: its keychain where the runner key's would be, else `keys/`. */
-export async function openRoleKeyStore(home: string, deps: RunnerKeyDeps = hostKeyStoreDeps()): Promise<RoleKeyStore> {
+export async function openRoleKeyStore(
+  home: string,
+  deps: RunnerKeyDeps = hostKeyStoreDeps(),
+): Promise<RoleKeyStore> {
   const keychain = await keyStoreKeychainOf(deps);
   return keychain === null ? new FileRoleKeyStore(home) : new KeychainRoleKeyStore(home, keychain);
 }

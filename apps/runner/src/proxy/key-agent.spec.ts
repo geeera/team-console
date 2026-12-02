@@ -83,7 +83,11 @@ describe('key agent: /ops/sign-verdict (#1104)', () => {
 
   it('ignores identity members a job sends: the request is exactly the five members', () => {
     const entry = entryOf();
-    for (const extra of [{ role: 'security' }, { env: 'team-console:production' }, { job_id: OTHER_JOB_ID }]) {
+    for (const extra of [
+      { role: 'security' },
+      { env: 'team-console:production' },
+      { job_id: OTHER_JOB_ID },
+    ]) {
       expect(signVerdict(entry, entry, request(extra), deps)).toEqual({
         ok: false,
         status: 422,
@@ -93,10 +97,15 @@ describe('key agent: /ops/sign-verdict (#1104)', () => {
   });
 
   it.each([
-    ['a missing member', (() => {
-      const { verdict: _dropped, ...rest } = request();
-      return rest;
-    })(), 422, 'verdict-invalid'],
+    [
+      'a missing member',
+      (() => {
+        const { verdict: _dropped, ...rest } = request();
+        return rest;
+      })(),
+      422,
+      'verdict-invalid',
+    ],
     ['a verdict outside the enum', request({ verdict: 'APPROVED' }), 422, 'verdict-invalid'],
     ['a verdict parsed out of text', request({ verdict: 'QA: approved' }), 422, 'verdict-invalid'],
     ['a body hash that is not hex SHA-256', request({ body_sha256: 'x'.repeat(64) }), 422, 'verdict-invalid'],
@@ -114,12 +123,19 @@ describe('key agent: /ops/sign-verdict (#1104)', () => {
     const entry = entryOf();
     const other = entryOf(reviewJob({ id: OTHER_JOB_ID }));
     expect(signVerdict(entry, null, request(), deps)).toMatchObject({ reason: 'verdict-token', status: 401 });
-    expect(signVerdict(entry, other, request(), deps)).toMatchObject({ reason: 'verdict-token', status: 401 });
+    expect(signVerdict(entry, other, request(), deps)).toMatchObject({
+      reason: 'verdict-token',
+      status: 401,
+    });
   });
 
   it('refuses a job of another kind: a dev job never signs', () => {
     const dev = entryOf(reviewJob({ kind: 'slot-dev', role: 'dev', review: null }), null);
-    expect(signVerdict(dev, dev, request(), deps)).toEqual({ ok: false, status: 403, reason: 'verdict-kind' });
+    expect(signVerdict(dev, dev, request(), deps)).toEqual({
+      ok: false,
+      status: 403,
+      reason: 'verdict-kind',
+    });
     const noTarget = entryOf(reviewJob({ review: null }));
     expect(signVerdict(noTarget, noTarget, request(), deps)).toMatchObject({ reason: 'verdict-kind' });
   });

@@ -460,7 +460,9 @@ async function runRoleKeys(args: readonly string[], deps: CliDeps): Promise<numb
     const config = await loadRunnerConfig(home);
     const client = await clientOf(home, config, deps);
     const rotated = await new RoleKeyring(await openRoleKeyStore(home), client).rotate(role);
-    deps.stdout(`Rotated the ${role} key: role key ${String(rotated.id)} is live; the previous one is revoked.`);
+    deps.stdout(
+      `Rotated the ${role} key: role key ${String(rotated.id)} is live; the previous one is revoked.`,
+    );
     return EXIT_OK;
   } catch (error: unknown) {
     deps.stderr(`role-keys rotate refused: ${describeFailure(error)}`);

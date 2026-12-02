@@ -87,7 +87,9 @@ describe('role keyring (#1104)', () => {
 
     expect(readiness).toBe('registered');
     expect(fake.selfCalls).toBe(0);
-    expect(fake.registered).toEqual([{ role: 'reviewer', publicKeyJwk: publicJwkOf(key.privateKey), rotate: false }]);
+    expect(fake.registered).toEqual([
+      { role: 'reviewer', publicKeyJwk: publicJwkOf(key.privateKey), rotate: false },
+    ]);
     expect(await store.load('reviewer')).toBe(key.privateKey);
     expect(key).toMatchObject({ id: 1, role: 'reviewer' });
   });

@@ -78,7 +78,10 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
     console.info(
       `[${label}] job ${job.id} kind=${job.kind} role=${job.role} ${job.state} result=${JSON.stringify(job.result)}\n` +
         events
-          .map((event) => `  #${String(event.seq)} ${event.level} ${event.kind} ${JSON.stringify(event.payload)}`)
+          .map(
+            (event) =>
+              `  #${String(event.seq)} ${event.level} ${event.kind} ${JSON.stringify(event.payload)}`,
+          )
           .join('\n'),
     );
   }
@@ -131,7 +134,10 @@ describe('integration: review job → sign-verdict → verdict row (#1104)', () 
       stderr: (line) => err.push(line),
     });
     expect(enrolled).toBe(EXIT_OK);
-    const config: RunnerConfig = { ...runnerConfigFor(join(repoDir, 'repo')), ...(await loadRunnerConfig(home)) };
+    const config: RunnerConfig = {
+      ...runnerConfigFor(join(repoDir, 'repo')),
+      ...(await loadRunnerConfig(home)),
+    };
     await rm(configPathOf(home));
     await writePrivateFile(configPathOf(home), JSON.stringify(config));
 

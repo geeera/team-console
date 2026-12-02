@@ -62,7 +62,13 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
     registry = new JobRegistry();
     registry.register({ ...job, kind: 'slot-dev', role: 'orchestrator', review: null }, token);
     registry.register(
-      { id: OTHER_JOB_ID, projectSlug: 'other-product', kind: 'slot-dev', role: 'orchestrator', review: null },
+      {
+        id: OTHER_JOB_ID,
+        projectSlug: 'other-product',
+        kind: 'slot-dev',
+        role: 'orchestrator',
+        review: null,
+      },
       otherToken,
     );
     notices = [];

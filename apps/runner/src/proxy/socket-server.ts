@@ -236,7 +236,10 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       return refuse(response, method, 'op', outcome.status, outcome.reason);
     }
     const body = JSON.stringify(outcome.answer);
-    response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+    response.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(body),
+    });
     response.end(body);
     options.onSigned?.(job.id, { role: outcome.role, roleKeyId: outcome.answer.roleKeyId });
   };

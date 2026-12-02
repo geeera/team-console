@@ -37,7 +37,11 @@ export interface RunnerKeyDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-export const hostKeyStoreDeps = (): RunnerKeyDeps => ({ platform: process.platform, exec: hostExec, env: process.env });
+export const hostKeyStoreDeps = (): RunnerKeyDeps => ({
+  platform: process.platform,
+  exec: hostExec,
+  env: process.env,
+});
 
 export interface RunnerKeyPair {
   readonly privateKey: KeyObject;
@@ -270,7 +274,10 @@ export async function saveRunnerKey(
  * older release is moved into it (written, read back, then the file deleted); a file next to an item that holds the
  * same key is the tail of an interrupted move and is deleted, one that holds another key is refused.
  */
-export async function loadRunnerKey(home: string, deps: RunnerKeyDeps = hostKeyStoreDeps()): Promise<KeyObject> {
+export async function loadRunnerKey(
+  home: string,
+  deps: RunnerKeyDeps = hostKeyStoreDeps(),
+): Promise<KeyObject> {
   const keychain = await keyStoreKeychainOf(deps);
   const path = runnerKeyPathOf(home);
   if (keychain === null) {

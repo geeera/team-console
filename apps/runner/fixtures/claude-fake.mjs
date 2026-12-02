@@ -264,6 +264,9 @@ async function review() {
     body,
   });
   const ok = posted.status === 201;
-  result(`verdict ${String(posted.status)} ${ok ? posted.body.verdict : slugOf(posted.body?.type)}`, ok ? {} : { is_error: true });
+  result(
+    `verdict ${String(posted.status)} ${ok ? posted.body.verdict : slugOf(posted.body?.type)}`,
+    ok ? {} : { is_error: true },
+  );
   process.exitCode = ok ? 0 : 1;
 }

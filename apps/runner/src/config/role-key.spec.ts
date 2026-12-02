@@ -14,7 +14,11 @@ import { RUNNER_KEY_STORE_ENV, generateRunnerKey, publicJwkOf, type RunnerKeyDep
  * keychain item `role-key:<role>:<home>` with one, memory on `actions-ephemeral`.
  */
 
-const linux: RunnerKeyDeps = { platform: 'linux', exec: async () => ({ code: 0, stdout: '', stderr: '' }), env: {} };
+const linux: RunnerKeyDeps = {
+  platform: 'linux',
+  exec: async () => ({ code: 0, stdout: '', stderr: '' }),
+  env: {},
+};
 const xOf = (key: Parameters<typeof publicJwkOf>[0]): string => publicJwkOf(key).x;
 
 describe('role key store (#1104)', () => {
@@ -80,7 +84,9 @@ describe('role key store (#1104)', () => {
       const tcjob: LocalUser = { uid: homeInfo.uid + 4242, gids: [homeInfo.gid] };
 
       expect(await canRead(home, roleKeyPathOf(home, 'security'), tcjob)).toBe(false);
-      expect(await canRead(home, roleKeyPathOf(home, 'security'), { uid: homeInfo.uid, gids: [] })).toBe(true);
+      expect(await canRead(home, roleKeyPathOf(home, 'security'), { uid: homeInfo.uid, gids: [] })).toBe(
+        true,
+      );
       // The control: what the job group is meant to reach stays reachable, so the false above is the keys' own.
       const shared = join(home, 'jobs', 'sock');
       await mkdir(shared, { recursive: true, mode: 0o750 });
@@ -124,7 +130,9 @@ describe('role key store (#1104)', () => {
       const loaded = await store.load('qa');
       expect(loaded === null ? null : xOf(loaded)).toBe(xOf(first));
       const second = generateRunnerKey().privateKey;
-      await expect(store.save('qa', second, { replace: false })).rejects.toMatchObject({ problem: 'file-exists' });
+      await expect(store.save('qa', second, { replace: false })).rejects.toMatchObject({
+        problem: 'file-exists',
+      });
       await store.save('qa', second, { replace: true });
       const replaced = await store.load('qa');
       expect(replaced === null ? null : xOf(replaced)).toBe(xOf(second));
@@ -135,7 +143,9 @@ describe('role key store (#1104)', () => {
       await writeFile(keychainFile, '');
       const fake = fakeKeychain({ defaultKeychain: keychainFile, dropAdds: true });
       const store = await openRoleKeyStore(home, { platform: 'darwin', exec: fake.exec, env: {} });
-      await expect(store.save('reviewer', generateRunnerKey().privateKey, { replace: false })).rejects.toMatchObject({
+      await expect(
+        store.save('reviewer', generateRunnerKey().privateKey, { replace: false }),
+      ).rejects.toMatchObject({
         problem: 'key-unavailable',
       });
       await expect(stat(keysDirOf(home))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -148,14 +158,18 @@ describe('role key store (#1104)', () => {
       const key = generateRunnerKey().privateKey;
       await store.save('reviewer', key, { replace: false });
       expect(await store.load('reviewer')).toBe(key);
-      await expect(store.save('reviewer', key, { replace: false })).rejects.toMatchObject({ problem: 'file-exists' });
+      await expect(store.save('reviewer', key, { replace: false })).rejects.toMatchObject({
+        problem: 'file-exists',
+      });
       expect(await readdir(home)).toEqual([]);
     });
 
     it('takes a private Ed25519 key only', async () => {
       const store = new MemoryRoleKeyStore();
       const { privateKey } = generateRunnerKey();
-      await expect(store.save('qa', createPublicKey(privateKey), { replace: false })).rejects.toBeInstanceOf(TypeError);
+      await expect(store.save('qa', createPublicKey(privateKey), { replace: false })).rejects.toBeInstanceOf(
+        TypeError,
+      );
     });
   });
 });

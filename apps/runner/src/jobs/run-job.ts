@@ -309,7 +309,9 @@ export async function runJob(
         events.push({ level: 'warn', kind: 'notice', payload: { ...notice } });
       },
       keyAgent:
-        deps.reviewSigning === undefined ? undefined : { audience: deps.reviewSigning.audience, now: deps.now },
+        deps.reviewSigning === undefined
+          ? undefined
+          : { audience: deps.reviewSigning.audience, now: deps.now },
       onSigned: (_jobId, signed) => {
         events.push({ level: 'info', kind: 'notice', payload: { keyAgent: 'signed', ...signed } });
       },
@@ -399,7 +401,12 @@ export function githubRepoOfUpstream(upstream: string): string | null {
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username !== '' || url.password !== '') {
+  if (
+    url.protocol !== 'https:' ||
+    url.hostname !== 'github.com' ||
+    url.username !== '' ||
+    url.password !== ''
+  ) {
     return null;
   }
   const repo = url.pathname.replace(/^\//, '').replace(/\.git$/, '');
@@ -424,13 +431,20 @@ async function readySigning(
       events.push({
         level: 'warn',
         kind: 'notice',
-        payload: { roleKey: 'unavailable', reason: review === undefined ? 'review-target-missing' : 'key-agent-off' },
+        payload: {
+          roleKey: 'unavailable',
+          reason: review === undefined ? 'review-target-missing' : 'key-agent-off',
+        },
       });
     }
     return;
   }
   if (job.role !== review.role) {
-    events.push({ level: 'warn', kind: 'notice', payload: { roleKey: 'unavailable', reason: 'role-mismatch' } });
+    events.push({
+      level: 'warn',
+      kind: 'notice',
+      payload: { roleKey: 'unavailable', reason: 'role-mismatch' },
+    });
     return;
   }
   const { keyring } = deps.reviewSigning;
@@ -450,7 +464,12 @@ async function readySigning(
     events.push({
       level: 'warn',
       kind: 'notice',
-      payload: { roleKey: 'unavailable', role: review.role, reason: error.reason, detail: clip(error.message, 500) },
+      payload: {
+        roleKey: 'unavailable',
+        role: review.role,
+        reason: error.reason,
+        detail: clip(error.message, 500),
+      },
     });
   }
 }
