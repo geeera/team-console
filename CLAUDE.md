@@ -94,6 +94,26 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   reads `…/chat/unanswered` with its job token. One live `chat` job per project (dedupe `<slug>:chat`); at most
   `CHAT_REPLIES_PER_JOB` (5) replies per job, judged inside the INSERT; a send's `clientKey` is the replay guard.
   Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
+  Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
+  (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored), `GET …/chat/unanswered` (owner +
+  `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
+  project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
+  `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
+  `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
+  The runner's `finish` calls `wakeChatAfterFinish` after the orchestration wake: only a `chat` job that *finished*,
+  and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
+  Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
+  contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
+  ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
+  `?after=` tail only when `latestMessageId` moved, pending sends keyed by `clientKey`, one `wake()` per `stale`
+  status, `writeRefused` on a 403; `ChatMessageRow` — a `pm` body through `<tc-markdown>`, an owner body as text
+  with `dir="auto"`; `newChatClientKey` mints the per-send ULID), `@console/features/send-message` (`SendMessage`:
+  the persisted `chatDraft`, cleared only on a 2xx; one key per text, kept across Retry; a 429 is never retried by
+  itself), `@console/widgets/chat-thread` (`ChatThread`: older pages on an `IntersectionObserver` at the top with the
+  place kept, newest at the bottom on open, the composer sticky over the thread and lifted by `--bottom-bar-lift`
+  on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
+  a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
+  Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
@@ -223,7 +243,7 @@ never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `rea
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
 `@console/features/project-switcher` (pinned first, the rest collapsible, badge), `@console/widgets/app-shell` (sidebar
 ≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen), pages
-`project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat is still a placeholder), `project-not-found`,
+`project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat since #17), `project-not-found`,
 `needs-you`, `overview`, `settings` (language switch). Routes and the two guards live in `apps/console/src/app/`.
 
 Questions (#16): `@console/entities/question` (read-model guards, `QuestionsApi`, `QuestionCard` — issue text only by

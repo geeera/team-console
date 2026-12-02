@@ -22,7 +22,9 @@ export type TrackerRefusalType =
   | 'member-role'
   | 'pr-link-role'
   | 'review-request-role'
-  | 'child-role';
+  | 'child-role'
+  | 'chat-role'
+  | 'chat-reply-role';
 
 export interface TrackerRouteRule {
   readonly owner: boolean;
@@ -147,6 +149,31 @@ export const TRACKER_MATRIX = {
     job: roleDecisions((role) => role === 'orchestrator'),
     refusal: 'child-role',
     detail: 'Child jobs are minted by the orchestrator job',
+  },
+  // #17 (ADR 0011): the PM chat. The account reads the thread and the status; the project's `pm` job reads the thread
+  // and what is unanswered; the owner writes and wakes; only the `pm` job replies (the route adds `kind = 'chat'`).
+  [`GET ${P}/chat`]: {
+    ...READ,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'The chat is read by the account and the PM',
+  },
+  [`GET ${P}/chat/status`]: ACCOUNT_READ('The PM chat status is read by the account'),
+  [`GET ${P}/chat/unanswered`]: {
+    owner: true,
+    member: false,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'What the PM has not answered is read by the owner and the PM',
+  },
+  [`POST ${P}/chat`]: OWNER_ONLY('A chat message is the owner’s'),
+  [`POST ${P}/chat/wake`]: OWNER_ONLY('The PM is woken by the owner'),
+  [`POST ${P}/chat/replies`]: {
+    owner: false,
+    member: false,
+    job: PM_ONLY,
+    refusal: 'chat-reply-role',
+    detail: 'PM replies are written by the project’s chat job',
   },
   // #670: pull or GitHub Actions; the account reads it, the owner switches it (it spends the owner's Actions minutes).
   [`GET ${P}/dispatch`]: ACCOUNT_READ('How the project’s jobs run is read by the account'),

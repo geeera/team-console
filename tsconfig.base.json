@@ -114,7 +114,10 @@
       "@console/features/team-config": ["./libs/console/features/team-config/src/index.ts"],
       "@console/entities/actions-setup": ["./libs/console/entities/actions-setup/src/index.ts"],
       "@console/features/actions-setup": ["./libs/console/features/actions-setup/src/index.ts"],
-      "@console/shared/utils": ["./libs/console/shared/utils/src/index.ts"]
+      "@console/shared/utils": ["./libs/console/shared/utils/src/index.ts"],
+      "@console/entities/chat": ["./libs/console/entities/chat/src/index.ts"],
+      "@console/features/send-message": ["./libs/console/features/send-message/src/index.ts"],
+      "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

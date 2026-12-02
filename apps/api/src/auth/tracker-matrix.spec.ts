@@ -9,6 +9,7 @@ import {
 import { LABELS_SEED } from '@worker/db';
 import { createApiApp } from '../app';
 import {
+  newKey,
   countRows,
   jobActor,
   pullRequestsGitHub,
@@ -246,6 +247,48 @@ const ROWS: readonly Row[] = [
     },
     // The orchestrator job alone, the owner included among the refused.
     expect: (who) => (who === 'orchestrator' ? ok(201) : refused('child-role')),
+  },
+  // #17 (ADR 0011): the account and the `pm` job read the thread; the account reads the status; the owner and the
+  // `pm` job read what is unanswered; the owner sends and wakes; the project's live `chat` job alone replies.
+  {
+    route: `GET ${P}/:slug/chat`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/chat` }),
+    expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
+  },
+  accountReads(`GET ${P}/:slug/chat/status`, async (project) => `${P}/${project.slug}/chat/status`),
+  {
+    route: `GET ${P}/:slug/chat/unanswered`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/chat/unanswered` }),
+    expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
+  },
+  {
+    route: `POST ${P}/:slug/chat`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/chat`,
+      body: { body: 'What is left?', clientKey: newKey() },
+    }),
+    expect: (who) => (who === 'owner' ? ok(201) : refused('owner-only')),
+  },
+  {
+    // Admitted, the owner hears that nothing waits for a reply on a fresh project.
+    route: `POST ${P}/:slug/chat/wake`,
+    setup: async (project) => ({ method: 'POST', path: `${P}/${project.slug}/chat/wake`, body: {} }),
+    expect: (who) => (who === 'owner' ? refused('chat-nothing-pending', 409) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/chat/replies`,
+    setup: async (project) => {
+      const { jobId } = await seedClaimedJob(project.slug, 'chat');
+      return {
+        method: 'POST',
+        path: `${P}/${project.slug}/chat/replies`,
+        body: { body: 'Two items left.', clientKey: `${jobId}:1` },
+        jobId,
+      };
+    },
+    // The `pm` role alone, the owner included among the refused; the route then requires a live `chat` job.
+    expect: (who) => (who === 'pm' ? ok(201) : refused('chat-reply-role')),
   },
   // #670: the account reads the dispatch, the owner switches it (`pull` here: no GitHub call).
   accountReads(`GET ${P}/:slug/dispatch`, async (project) => `${P}/${project.slug}/dispatch`),
@@ -534,7 +577,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|actions-setup|orchestration)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|actions-setup|orchestration|chat)\b/.test(
               route.path,
             ),
         )
@@ -608,6 +651,10 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1035: Continue of a waiting run is the owner's too.
   `POST ${P}/:slug/orchestration/continue`,
   `POST ${P}/:slug/jobs/:id/cancel`,
+  // #17: the chat's status is the account's to read; a message and a wake are the owner's.
+  `GET ${P}/:slug/chat/status`,
+  `POST ${P}/:slug/chat`,
+  `POST ${P}/:slug/chat/wake`,
 ];
 const PLANNING_ROWS: readonly TrackerRoute[] = [
   `POST ${P}/:slug/sprints`,
@@ -621,7 +668,13 @@ const PR_LINK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/pr-links`;
 const REVIEW_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/reviews`;
 // #1039: child jobs are the orchestrator's to mint.
 const CHILD_ROW: TrackerRoute = `POST ${P}/:slug/jobs/:id/children`;
-const TEAM_REFUSED: readonly TrackerRoute[] = [...OWNER_ROWS, ...PLANNING_ROWS, ...PM_ROWS];
+// #17: the thread, what is unanswered and the reply are the `pm` job's among the roles.
+const CHAT_PM_ROWS: readonly TrackerRoute[] = [
+  `GET ${P}/:slug/chat`,
+  `GET ${P}/:slug/chat/unanswered`,
+  `POST ${P}/:slug/chat/replies`,
+];
+const TEAM_REFUSED: readonly TrackerRoute[] = [...OWNER_ROWS, ...PLANNING_ROWS, ...PM_ROWS, ...CHAT_PM_ROWS];
 const NON_LINKERS: readonly TrackerRoute[] = [...TEAM_REFUSED, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW];
 
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
@@ -647,7 +700,11 @@ describe('the member actor is decided on every row', () => {
   const member = { kind: 'member', userId: '01M6YSNJ00000000000000VS01' } as const;
 
   // #759 PR 3: the one read a member may not make, because each call mints a token at GitHub.
-  const ownerOnlyReads: ReadonlySet<string> = new Set([`GET ${P}/:slug/actions-setup`]);
+  // #17: what the PM has not answered is the owner's and the PM's, not a member's.
+  const ownerOnlyReads: ReadonlySet<string> = new Set([
+    `GET ${P}/:slug/actions-setup`,
+    `GET ${P}/:slug/chat/unanswered`,
+  ]);
 
   it.each(routes)('%s', (route) => {
     const rule = TRACKER_MATRIX[route];

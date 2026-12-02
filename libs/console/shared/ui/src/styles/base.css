@@ -134,7 +134,9 @@ html {
    * height; the bar already covers the safe-area inset, so the banner drops its own.
    */
   body:has(.tc-tab-bar--bottom) {
-    --update-banner-lift: calc(var(--tab-bar-h) + var(--safe-bottom));
+    /* What anything sticky at the viewport's bottom lifts by while the bar is on screen (the chat composer, #17). */
+    --bottom-bar-lift: calc(var(--tab-bar-h) + var(--safe-bottom));
+    --update-banner-lift: var(--bottom-bar-lift);
     --update-banner-safe: 0px;
   }
 }

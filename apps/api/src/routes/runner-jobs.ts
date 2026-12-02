@@ -45,6 +45,7 @@ import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, TEXT_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { claimTeamConfigOf } from '../team-config/resolved';
 import { wakeAfter } from '../jobs/orchestration-wake';
+import { wakeChatAfterFinish } from '../chat/chat-wake';
 import { jobDtoOf } from './jobs';
 
 type Context = WorkerContext<ApiEnv>;
@@ -464,6 +465,8 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       }
       // #1039: any finish may be the last live job of a console run, so the run's next step is judged once, here.
       await wakeAfter(c.env.DB, logger, job.projectSlug, 'finish', new Date(now));
+      // #17 (ADR 0011 decision 3): a chat job that finished while a newer owner message waited wakes the next PM turn.
+      await wakeChatAfterFinish(c.env.DB, logger, job, input.value.result, new Date(now));
       // #716, #746: this job's slot is free, so the account's Actions jobs held back by a role's `max_parallel` or by the
       // account's entitled concurrency get their run now rather than at the next sweep, whichever way this job ran. The
       // dispatch's own write judges admission; nothing here can start one too many. No waiting job reads nothing more.

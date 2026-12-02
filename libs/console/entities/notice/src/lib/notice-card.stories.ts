@@ -6,7 +6,7 @@ import { NoticeCard } from './notice-card';
 
 interface Args {
   readonly notice: AccountNoticeDto;
-  readonly projectName: string;
+  readonly projectNames: readonly string[];
   readonly withActions: boolean;
 }
 
@@ -27,7 +27,7 @@ const meta: Meta<Args> = {
     props: args,
     template: `
       <div style="max-width: calc(var(--sidebar-w) * 2)">
-        <tc-notice-card [notice]="notice" [projectName]="projectName">
+        <tc-notice-card [notice]="notice" [projectNames]="projectNames">
           @if (withActions) {
             <span tc-notice-actions style="display: flex; gap: var(--space-2)">
               <a tc-button size="sm" href="#">{{ 'notices.openRunners' | transloco }}</a>
@@ -40,7 +40,7 @@ const meta: Meta<Args> = {
       </div>
     `,
   }),
-  args: { notice: notice(), projectName: 'Storify', withActions: true },
+  args: { notice: notice(), projectNames: ['Storify'], withActions: true },
 };
 
 export default meta;
@@ -57,7 +57,27 @@ export const Read: Story = { args: { notice: notice({ readAt: '2026-11-29T10:00:
 /** A long project name wraps without breaking the card. */
 export const LongName: Story = {
   args: {
-    projectName: 'Очень длинное название проекта, которое не помещается в одну строку на телефоне',
+    projectNames: ['Очень длинное название проекта, которое не помещается в одну строку на телефоне'],
     notice: notice({ payload: { projectSlug: 'storify', trigger: 'created', runnerCount: 12 } }),
+  },
+};
+/** #1085: an account-wide runner was enrolled and now serves existing projects. */
+export const UnreadEnrolled: Story = {
+  args: {
+    projectNames: ['Storify', 'Team Console'],
+    notice: notice({
+      kind: 'runner.scope_widened',
+      payload: { trigger: 'enrolled', projectSlugs: ['storify', 'team-console'], projectCount: 2 },
+    }),
+  },
+};
+/** #1085: a runner re-scoped to all projects, more of them than the notice lists. */
+export const UnreadRescopedMany: Story = {
+  args: {
+    projectNames: ['Storify', 'Team Console'],
+    notice: notice({
+      kind: 'runner.scope_widened',
+      payload: { trigger: 'rescoped', projectSlugs: ['storify', 'team-console'], projectCount: 14 },
+    }),
   },
 };

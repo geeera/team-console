@@ -93,7 +93,9 @@ export {
   ACCOUNT_NOTICE_RETENTION_DAYS,
   ACCOUNT_NOTICE_RUNNER_COUNT_MAX,
   ACCOUNT_NOTICES_LIST_MAX,
+  ACCOUNT_NOTICE_PROJECTS_MAX,
   RUNNER_SCOPE_SERVING_TRIGGERS,
+  RUNNER_SCOPE_WIDENED_TRIGGERS,
   isAccountNoticeDedupeKey,
   isAccountNoticeDto,
   isAccountNoticeKind,
@@ -101,6 +103,8 @@ export {
   isAccountNoticePayload,
   isAccountNoticesReadAllDto,
   isRunnerScopeServingPayload,
+  isRunnerScopeWidenedPayload,
+  noticeProjectSlugsOf,
 } from './lib/account-notice';
 export type {
   AccountNoticeDto,
@@ -110,6 +114,8 @@ export type {
   AccountNoticesReadAllDto,
   RunnerScopeServingPayload,
   RunnerScopeServingTrigger,
+  RunnerScopeWidenedPayload,
+  RunnerScopeWidenedTrigger,
 } from './lib/account-notice';
 export { DISPLAY_NAME_MAX } from './lib/guards';
 export {
@@ -660,21 +666,36 @@ export {
   CHAT_AUTHOR_KINDS,
   CHAT_BODY_MAX_BYTES,
   CHAT_BODY_MAX_CHARS,
+  CHAT_JOB_MAX_MINUTES,
+  CHAT_JOB_PRIORITY,
   CHAT_PAGE_DEFAULT,
   CHAT_PAGE_MAX,
+  CHAT_PUSHES_PER_HOUR,
+  CHAT_QUEUE_STALL_MINUTES,
   CHAT_REPLIES_PER_JOB,
+  CHAT_SENDS_PER_HOUR,
+  CHAT_SENDS_PER_MINUTE,
+  CHAT_TEAM_PAUSERS,
+  CHAT_WAKE_STATES,
   checkChatWriteInput,
   isChatAuthorKind,
   isChatClientKey,
   isChatMessageDto,
   isChatPageDto,
+  isChatSendDto,
+  isChatStatusDto,
   isChatUnansweredDto,
+  isChatWakeState,
 } from './lib/chat';
 export type {
   ChatAuthorKind,
   ChatMessageDto,
   ChatPageDto,
+  ChatSendDto,
+  ChatStatusDto,
+  ChatTeamPauser,
   ChatUnansweredDto,
+  ChatWakeState,
   ChatWriteInput,
 } from './lib/chat';
 export type {

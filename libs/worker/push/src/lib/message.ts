@@ -1,3 +1,4 @@
+import { markdownToPlainText } from '@shared/plain-text';
 import { appIconDirOf, environmentLabelOf, isValidSlug, type Environment } from '@shared/contracts';
 import { PUSH_COPY, type PushLanguage } from './copy';
 
@@ -191,6 +192,32 @@ export function runnerScopeNotification(input: RunnerScopeNoticeInput): PushNoti
   );
 }
 
+export interface RunnerWidenedNoticeInput {
+  readonly language: PushLanguage;
+  /** The first project the runner now serves, by what the owner calls it; untrusted text, cleaned like the title. */
+  readonly projectName: string;
+  /** How many other projects it now serves besides that one. */
+  readonly moreProjects: number;
+}
+
+/**
+ * An account notice that a runner now serves every project of the account (#1085): enrolled with `all` or re-scoped
+ * to it. As `runnerScopeNotification`, a generic title and a project name, plus how many more — never the runner.
+ */
+export function runnerWidenedNotification(input: RunnerWidenedNoticeInput): PushNotification {
+  if (!Number.isInteger(input.moreProjects) || input.moreProjects < 0) {
+    throw new RangeError(`more projects is a count: ${String(input.moreProjects)}`);
+  }
+  const copy = PUSH_COPY[input.language];
+  return notification(
+    input.language,
+    copy.runnerWidenedTitle,
+    copy.runnerWidenedBody(cleanPushText(input.projectName), input.moreProjects),
+    'account-notice',
+    ACCOUNT_NOTICE_PUSH_URL,
+  );
+}
+
 /** How many notices one digest can name: anything larger is "many" by any reading, and the number stays short. */
 export const NOTICE_DIGEST_COUNT_MAX = 9999;
 
@@ -216,4 +243,36 @@ export function noticeDigestNotification(language: PushLanguage, count: number):
 export function testNotification(language: PushLanguage): PushNotification {
   const copy = PUSH_COPY[language];
   return notification(language, copy.testTitle, copy.testBody, 'test', PUSH_TEST_URL);
+}
+
+export interface ChatReplyPushInput {
+  readonly language: PushLanguage;
+  readonly slug: string;
+  /** What the owner calls the project; untrusted text, cleaned like the title. */
+  readonly projectName: string;
+  /** The PM's reply as stored (markdown): shown as plain text, cut to the push length. */
+  readonly reply: string;
+}
+
+/** `/p/{slug}/chat`: the project's chat, never another origin. */
+export function chatPushUrl(slug: string): string {
+  if (!isValidSlug(slug)) {
+    throw new InvalidPushTargetError('slug');
+  }
+  return `/p/${slug}/chat`;
+}
+
+/**
+ * A PM chat reply (#17, ADR 0011 decision 5): the project in the title and the start of the reply as plain text. The
+ * tag is the chat's path, so a second reply replaces the first card on the device.
+ */
+export function chatReplyNotification(input: ChatReplyPushInput): PushNotification {
+  const url = chatPushUrl(input.slug);
+  return notification(
+    input.language,
+    PUSH_COPY[input.language].chatReplyTitle(cleanPushText(input.projectName)),
+    markdownToPlainText(input.reply),
+    url,
+    url,
+  );
 }

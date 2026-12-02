@@ -5,7 +5,7 @@ import { NoticeCard, noticeGroupsOf, NoticesStore } from '@console/entities/noti
 import { ProjectsStore } from '@console/entities/project';
 import { TranslocoPipe, TranslocoPluralPipe } from '@console/shared/i18n';
 import { Banner, Button, Icon, StateBlock } from '@console/shared/ui';
-import type { AccountNoticeDto } from '@shared/contracts';
+import { noticeProjectSlugsOf, type AccountNoticeDto } from '@shared/contracts';
 
 /** Where a notice sends the owner to check who serves the project (UX note "Secondary link"). */
 export const NOTICE_RUNNERS_URL = '/settings/runners';
@@ -123,7 +123,7 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
     }
 
     <ng-template #row let-notice>
-      <tc-notice-card [notice]="notice" [projectName]="projectNameOf(notice)">
+      <tc-notice-card [notice]="notice" [projectNames]="projectNamesOf(notice)">
         <span tc-notice-actions class="notice-list__row-actions">
           <a tc-button size="sm" [routerLink]="runnersUrl" (click)="open(notice)">
             {{ 'notices.openRunners' | transloco }}
@@ -199,10 +199,11 @@ export class NoticeList {
   protected readonly runnersUrl = NOTICE_RUNNERS_URL;
   protected readonly groups = computed(() => noticeGroupsOf(this.store.notices()));
 
-  /** The console's name for the project, or its slug (archived, or not in this console's list). */
-  protected projectNameOf(notice: AccountNoticeDto): string {
-    const slug = notice.payload.projectSlug;
-    return this.projects.bySlug(slug)?.displayName ?? slug;
+  /** The console's name for each project the notice names, or its slug (archived, or not in this console's list). */
+  protected projectNamesOf(notice: AccountNoticeDto): readonly string[] {
+    return noticeProjectSlugsOf(notice.payload).map(
+      (slug) => this.projects.bySlug(slug)?.displayName ?? slug,
+    );
   }
 
   protected retry(): void {

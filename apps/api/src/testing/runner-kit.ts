@@ -176,6 +176,7 @@ export async function postEnrol(
     headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': uniqueAddress(), ...request.headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
     ...(request.logSink === undefined ? {} : { logSink: request.logSink }),
+    ...(request.pushFetch === undefined ? {} : { pushFetch: request.pushFetch }),
   });
 }
 

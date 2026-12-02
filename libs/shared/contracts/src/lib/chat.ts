@@ -1,6 +1,7 @@
 import { withoutInvisibles } from '@shared/plain-text';
 import { isUlid } from './account';
 import { isNullable, isString, isTimestamp } from './guards';
+import { isJobState, isRunnerAvailability, type JobState, type RunnerAvailability } from './job';
 import { InputError, checked, isRecord, record, text, type InputCheck } from './tracker/inputs';
 
 /**
@@ -112,4 +113,82 @@ export function checkChatWriteInput(body: unknown): InputCheck<ChatWriteInput> {
     }
     return { body: value, clientKey };
   });
+}
+
+/** The `chat` job's queue priority: ahead of a queued `orchestrate` step (1), because the owner is waiting (ADR 0011). */
+export const CHAT_JOB_PRIORITY = 2;
+/** A PM turn is short; the role's own `max_minutes` applies when it is lower. */
+export const CHAT_JOB_MAX_MINUTES = 15;
+/** A `chat` job queued this long while a runner is ready has not been taken: the status says `stalled`. */
+export const CHAT_QUEUE_STALL_MINUTES = 10;
+/** Owner sends per project: a minute's burst and an hour's total (`rate_limits` windows end at an hour). */
+export const CHAT_SENDS_PER_MINUTE = 20;
+export const CHAT_SENDS_PER_HOUR = 100;
+/** Reply pushes per account per hour; past it the thread is the record and the push is dropped. */
+export const CHAT_PUSHES_PER_HOUR = 30;
+
+/**
+ * Where the project's PM turn stands, derived from rows (ADR 0011 decision 4), never stored:
+ * - `idle`: nothing waits for a reply;
+ * - `queued`: a `chat` job waits for a runner (`runnerAvailability` and `team` say why it may wait long);
+ * - `running`: the PM is answering;
+ * - `stalled`: queued longer than `CHAT_QUEUE_STALL_MINUTES` while a runner is ready to take it (Retry replaces it);
+ * - `failed`: the last `chat` job ended without finishing after the newest owner message (Retry wakes it again);
+ * - `stale`: messages wait, nothing is live and the last job finished (the console asks for a wake once);
+ * - `role-disabled`: the team configuration has the PM switched off.
+ */
+export const CHAT_WAKE_STATES = [
+  'idle',
+  'queued',
+  'running',
+  'stalled',
+  'failed',
+  'stale',
+  'role-disabled',
+] as const;
+export type ChatWakeState = (typeof CHAT_WAKE_STATES)[number];
+export const isChatWakeState = (value: unknown): value is ChatWakeState =>
+  (CHAT_WAKE_STATES as readonly unknown[]).includes(value);
+
+export const CHAT_TEAM_PAUSERS = ['owner', 'system:budget', 'system:failure-streak', 'other'] as const;
+export type ChatTeamPauser = (typeof CHAT_TEAM_PAUSERS)[number];
+const isChatTeamPauser = (value: unknown): value is ChatTeamPauser =>
+  (CHAT_TEAM_PAUSERS as readonly unknown[]).includes(value);
+
+export interface ChatStatusDto {
+  readonly wake: ChatWakeState;
+  /** Owner messages after the PM's last reply. */
+  readonly pending: number;
+  /** The live `chat` job, else the newest one; `null` when the project never had one. */
+  readonly job: { readonly id: string; readonly state: JobState } | null;
+  readonly runnerAvailability: RunnerAvailability;
+  /** Who paused the team, `null` while it runs: a budget stop and a failure streak read differently from the owner. */
+  readonly pausedBy: ChatTeamPauser | null;
+  /** The newest message of the thread: the client reads the tail only when this moved. */
+  readonly latestMessageId: string | null;
+}
+
+export function isChatStatusDto(value: unknown): value is ChatStatusDto {
+  if (!isRecord(value)) return false;
+  const job = value['job'];
+  return (
+    isChatWakeState(value['wake']) &&
+    typeof value['pending'] === 'number' &&
+    Number.isSafeInteger(value['pending']) &&
+    value['pending'] >= 0 &&
+    (job === null || (isRecord(job) && isUlid(job['id']) && isJobState(job['state']))) &&
+    isRunnerAvailability(value['runnerAvailability']) &&
+    isNullable(value['pausedBy'], isChatTeamPauser) &&
+    isNullable(value['latestMessageId'], isUlid)
+  );
+}
+
+/** `POST …/chat`: the stored message (or the first one, on a replay) and the PM's turn after it. */
+export interface ChatSendDto {
+  readonly message: ChatMessageDto;
+  readonly status: ChatStatusDto;
+}
+
+export function isChatSendDto(value: unknown): value is ChatSendDto {
+  return isRecord(value) && isChatMessageDto(value['message']) && isChatStatusDto(value['status']);
 }

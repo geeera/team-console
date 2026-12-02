@@ -4,6 +4,7 @@ export {
   NOTICE_PUSH_DEADLINE_MS,
   NOTICE_PUSH_DEVICES_MAX,
   noticeOwnersOfRunnerScope,
+  noticeOwnersOfWidenedRunner,
   pushAccountNotice,
   pushNoticeDigests,
 } from './lib/runner-scope-notice';
@@ -12,4 +13,5 @@ export type {
   NoticeSweepDeps,
   RunnerScopeNoticeInput,
   RunnerScopeNoticeOutcome,
+  WidenedRunnerNoticeInput,
 } from './lib/runner-scope-notice';
