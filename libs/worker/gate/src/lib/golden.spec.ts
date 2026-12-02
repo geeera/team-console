@@ -1,6 +1,7 @@
 import type { TeamGates } from '@shared/contracts';
 import prGate from '../../fixtures/pr-gate.json';
 import review from '../../fixtures/review.json';
+import { ciOnlyAllowed } from './ci-only';
 import { composeGate, linkedItemReasons } from './compose';
 import { GateConfigError, GatePolicyInvalid } from './errors';
 import { itemRef, itemRefs, namesItem } from './item-refs';
@@ -8,7 +9,6 @@ import { codeChanges, globRegex, securityReasons } from './paths';
 import { PR_FILES_LIMIT, policyFromGates, requiredVerdicts } from './policy';
 import type { GateRole, ReviewPolicy } from './policy';
 import { securityPathsFromText } from './project-yml';
-import { ciOnlyAllowed } from './ci-only';
 import { gate, latestVerdicts, verdictOf } from './verdicts';
 import type { GitHubReview } from './verdicts';
 
