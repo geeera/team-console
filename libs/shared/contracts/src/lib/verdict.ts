@@ -155,12 +155,15 @@ export function verdictPayloadOf(text: string): VerdictPayload | null {
 }
 
 /**
- * `POST /api/v1/projects/:slug/prs/:number/verdicts`. `payload` is the exact text the runner signed (its answer to
- * `/ops/sign-verdict`), sent as a string so the API judges the bytes that were signed, never a re-serialised copy.
+ * `POST /api/v1/projects/:slug/prs/:number/verdicts`. `payload`, `signature` and `roleKeyId` are the runner's answer
+ * to `/ops/sign-verdict` as it gave them: the payload as the exact text it signed, so the API judges the signed bytes,
+ * never a re-serialised copy; the key id so a key rotated or revoked while the review ran is named as such
+ * (403 `verdict-key`), never mistaken for a bad signature.
  */
 export interface SubmitVerdictInput {
   readonly payload: string;
   readonly signature: string;
+  readonly roleKeyId: number;
   readonly body: string;
 }
 
@@ -178,7 +181,7 @@ const UTF8 = new TextEncoder();
  */
 export function checkSubmitVerdictInput(body: unknown): InputCheck<CheckedVerdictSubmission> {
   return checked(() => {
-    const fields = record(body, ['payload', 'signature', 'body']);
+    const fields = record(body, ['payload', 'signature', 'roleKeyId', 'body']);
     const payload = fields['payload'];
     if (typeof payload !== 'string') {
       throw new InputError('payload', 'payload must be the signed text');
@@ -191,6 +194,10 @@ export function checkSubmitVerdictInput(body: unknown): InputCheck<CheckedVerdic
     if (!isVerdictSignature(signature)) {
       throw new InputError('signature', 'signature must be a base64url Ed25519 signature');
     }
+    const roleKeyId = fields['roleKeyId'];
+    if (typeof roleKeyId !== 'number' || !Number.isSafeInteger(roleKeyId) || roleKeyId < 1) {
+      throw new InputError('roleKeyId', 'roleKeyId must be the id of the role key that signed');
+    }
     const text = fields['body'];
     if (typeof text !== 'string' || UTF8.encode(text).byteLength > VERDICT_BODY_MAX_BYTES) {
       throw new InputError(
@@ -198,7 +205,7 @@ export function checkSubmitVerdictInput(body: unknown): InputCheck<CheckedVerdic
         `body must be a string of at most ${String(VERDICT_BODY_MAX_BYTES)} bytes`,
       );
     }
-    return { payload, signature, body: text, parsed };
+    return { payload, signature, roleKeyId, body: text, parsed };
   });
 }
 

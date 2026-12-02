@@ -38,7 +38,7 @@ const CANONICAL =
 const PUBLIC_JWK = { kty: 'OKP', crv: 'Ed25519', x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo' };
 const SIGNATURE = 'J7JPM78ejc7gLaZMS_ewTG0CHWa3gzMZ_npcKzJHP8hjqG7rY2qAxFQGaBWgZidF6BcHp5GhckbxYnre51lNAw';
 
-function base64urlBytes(text: string): Uint8Array {
+function base64urlBytes(text: string): Uint8Array<ArrayBuffer> {
   const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
@@ -120,7 +120,7 @@ describe('the pr member', () => {
 });
 
 describe('checkSubmitVerdictInput', () => {
-  const input = { payload: CANONICAL, signature: SIGNATURE, body: 'foo' };
+  const input = { payload: CANONICAL, signature: SIGNATURE, roleKeyId: 7, body: 'foo' };
 
   it('takes a submission and hands back its parsed payload', () => {
     expect(checkSubmitVerdictInput(input)).toEqual({ ok: true, value: { ...input, parsed: PAYLOAD } });
@@ -132,7 +132,10 @@ describe('checkSubmitVerdictInput', () => {
     ['a payload that is not one', { ...input, payload: '{"v":1}' }, 'payload'],
     ['a signature of the wrong length', { ...input, signature: SIGNATURE.slice(1) }, 'signature'],
     ['a body over the byte bound', { ...input, body: 'é'.repeat(VERDICT_BODY_MAX_BYTES / 2 + 1) }, 'body'],
-    ['no body', { payload: CANONICAL, signature: SIGNATURE }, 'body'],
+    ['no body', { payload: CANONICAL, signature: SIGNATURE, roleKeyId: 7 }, 'body'],
+    ['no key id', { payload: CANONICAL, signature: SIGNATURE, body: 'foo' }, 'roleKeyId'],
+    ['a key id of zero', { ...input, roleKeyId: 0 }, 'roleKeyId'],
+    ['a key id as text', { ...input, roleKeyId: '7' }, 'roleKeyId'],
   ])('refuses %s', (_label, body, field) => {
     const result = checkSubmitVerdictInput(body);
     expect(result.ok).toBe(false);
