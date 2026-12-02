@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import type { ContainerSettings } from '../config/config';
+import { roleKeyPathOf, type ContainerSettings } from '../config/config';
 import type { CredentialConfig } from '../env/credential';
 import type { Exec, ExecResult, Spawn } from '../host/exec';
 import { runCheck } from '../jobs/run-check';
@@ -141,7 +141,7 @@ describe('container backend', () => {
     expect(backend().runArgs(sandbox, spec(sandbox))).not.toContain('--userns');
   });
 
-  it('mounts the clone as the only writable volume and never TC_RUNNER_HOME or its secrets', async () => {
+  it('mounts the clone as the only writable volume and never TC_RUNNER_HOME, its secrets or role keys', async () => {
     const user = backend({ credential: { kind: 'claude-config-dir', path: '/Users/me/.claude' } });
     const sandbox = await user.prepare({ jobId: JOB_ID, projectSlug: 'team-console' });
     const args = user.runArgs(sandbox, spec(sandbox));
@@ -154,6 +154,10 @@ describe('container backend', () => {
       home,
       join(home, 'config.json'),
       join(home, 'keys'),
+      // The role keys (#1104): never mounted, whatever the role.
+      roleKeyPathOf(home, 'qa'),
+      roleKeyPathOf(home, 'reviewer'),
+      roleKeyPathOf(home, 'security'),
       join(home, 'credentials'),
       join(home, 'work'),
     ]) {

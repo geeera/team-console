@@ -1,46 +1,17 @@
 import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
-import { request as httpRequest, type OutgoingHttpHeaders } from 'node:http';
+import type { OutgoingHttpHeaders } from 'node:http';
 import { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ForwardRequest, ForwardResponse } from '../client/runner-client';
 import { JOB_ID, OTHER_JOB_ID } from '../testing/fake-console';
+import { sendOnSocket as send, type SocketAnswer } from '../testing/socket-request';
 import { JobRegistry } from './job-registry';
 import { PROXY_BODY_MAX_BYTES, startJobSocket, type JobSocket, type ProxyNotice } from './socket-server';
 
 const job = { id: JOB_ID, projectSlug: 'team-console' };
 const token = `tcj_${'a'.repeat(43)}`;
 const otherToken = `tcj_${'b'.repeat(43)}`;
-
-interface Answer {
-  readonly status: number;
-  readonly headers: Readonly<Record<string, string | string[] | undefined>>;
-  readonly body: string;
-}
-
-function send(
-  socketPath: string,
-  options: { method?: string; path: string; headers?: OutgoingHttpHeaders; body?: string | Buffer },
-): Promise<Answer> {
-  return new Promise((resolve, reject) => {
-    const request = httpRequest(
-      { socketPath, path: options.path, method: options.method ?? 'GET', headers: options.headers ?? {} },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () =>
-          resolve({
-            status: response.statusCode ?? 0,
-            headers: response.headers,
-            body: Buffer.concat(chunks).toString('utf8'),
-          }),
-        );
-      },
-    );
-    request.on('error', reject);
-    request.end(options.body);
-  });
-}
 
 const auth = (value: string): OutgoingHttpHeaders => ({ Authorization: `Bearer ${value}` });
 
@@ -301,7 +272,7 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
     // #583: built at run time so no secret-shaped literal sits in the source.
     const wholeKey = `sk-ant-api03-${'Z'.repeat(40)}`;
     const prose = 'a finding: never commit a PRIVATE KEY, an sk-ant-x key or a tcj_x token';
-    const postJson = async (path: string, value: unknown): Promise<Answer> =>
+    const postJson = async (path: string, value: unknown): Promise<SocketAnswer> =>
       send(socketPath(), {
         method: 'POST',
         path,
