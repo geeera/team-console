@@ -18,9 +18,10 @@ const flag = (name) => {
   return at === -1 ? undefined : args[at + 1];
 };
 const prompt = flag('-p') ?? '';
-// A `review` job names no items (#1104): its scenario is the skill it was launched for.
+// A `review` job names no items (#1104): without one, its scenario is the skill it was launched for.
 const REVIEW = 11;
-const scenario = prompt.includes('skill `review`') ? REVIEW : Number(/#(\d+)/.exec(prompt)?.[1] ?? '1');
+const item = /#(\d+)/.exec(prompt)?.[1];
+const scenario = item !== undefined ? Number(item) : prompt.includes('skill `review`') ? REVIEW : 1;
 const pluginRoot = /at (\/\S+) \(read-only\)/.exec(prompt)?.[1] ?? '';
 const home = process.env.HOME ?? '';
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);

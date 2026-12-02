@@ -99,10 +99,7 @@ describe('key agent: /ops/sign-verdict (#1104)', () => {
   it.each([
     [
       'a missing member',
-      (() => {
-        const { verdict: _dropped, ...rest } = request();
-        return rest;
-      })(),
+      Object.fromEntries(Object.entries(request()).filter(([key]) => key !== 'verdict')),
       422,
       'verdict-invalid',
     ],
