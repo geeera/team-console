@@ -253,6 +253,29 @@ export function isVerdictDto(value: unknown): value is VerdictDto {
   );
 }
 
+/**
+ * `GET /api/v1/projects/:slug/prs/:number/verdicts` (#1106): every verdict on the pull request, newest first, for the
+ * account's people only (no job reads another reviewer's text). `headSha` is the pull request's head now, so a row
+ * names whether it was given on it.
+ */
+export interface VerdictListDto {
+  readonly number: number;
+  readonly headSha: string;
+  readonly verdicts: readonly VerdictDto[];
+}
+
+export function isVerdictListDto(value: unknown): value is VerdictListDto {
+  return (
+    isRecord(value) &&
+    isCount(value['number']) &&
+    value['number'] >= 1 &&
+    typeof value['headSha'] === 'string' &&
+    GIT_SHA.test(value['headSha']) &&
+    Array.isArray(value['verdicts']) &&
+    value['verdicts'].every(isVerdictDto)
+  );
+}
+
 /** The problem slugs of `POST …/prs/:number/verdicts`, in the order the route judges them (#1102). */
 export const VERDICT_PROBLEM_TYPES = [
   'verdict-role',

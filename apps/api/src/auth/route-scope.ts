@@ -115,6 +115,8 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/prs/:number/verdicts`]: PROJECT,
   // #1103 (2-C): the merge gate and its source, read and written within the project.
   [`GET ${P}/prs/:number/gate`]: PROJECT,
+  [`GET ${P}/prs/:number/verdicts`]: PROJECT,
+  [`GET ${P}/gate-source`]: PROJECT,
   [`PUT ${P}/gate-source`]: PROJECT,
   // Which repositories the installation sees, with the scope's registrations only.
   'GET /api/v1/github/installation/repositories': 'projects',

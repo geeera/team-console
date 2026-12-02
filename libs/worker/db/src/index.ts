@@ -220,6 +220,19 @@ export type {
 export { ProjectDispatchRepo } from './lib/jobs/project-dispatch.repo';
 export { GateSourceRepo } from './lib/gate/gate-source.repo';
 export type { GateSourceWrite } from './lib/gate/gate-source.repo';
+export {
+  GateReadinessRepo,
+  SHADOW_NOTICES_READ_MAX,
+  admittedReviewRunners,
+  missingRolesOf,
+  shadowWindowOf,
+} from './lib/gate/gate-readiness.repo';
+export type {
+  ReviewPlacementRecord,
+  ReviewRunnerRecord,
+  ShadowNoticeRecord,
+  ShadowWindow,
+} from './lib/gate/gate-readiness.repo';
 export type {
   ActionsReadinessTarget,
   ProjectDispatchOutcome,

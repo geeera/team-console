@@ -140,7 +140,10 @@ export const TRACKER_MATRIX = {
   },
   // #1103 (2-C): the console's merge gate; read by the account and any job of the project, like `pr gate`.
   [`GET ${P}/prs/:number/gate`]: READ,
+  // #1106: the reviewers' text is for the account's people; no job reads another role's verdict body.
+  [`GET ${P}/prs/:number/verdicts`]: ACCOUNT_READ('Verdict texts are read by the account'),
   // #1103 (D5 (a)): which gate decides the project's merges is the owner's alone.
+  [`GET ${P}/gate-source`]: OWNER_ONLY('The gate-source switch and its readiness are the owner’s'),
   [`PUT ${P}/gate-source`]: OWNER_ONLY('Which gate decides merges is the owner’s'),
   // #467: the queue and its run log; a job reads its own project's (R4), the owner enqueues (Run now).
   [`GET ${P}/jobs`]: READ,
