@@ -1,5 +1,6 @@
 import { isUlid } from './account';
 import { isCount, isDisplayName, isNullable, isString, isStringList, isTimestamp } from './guards';
+import { isReviewJobRole, type ReviewJobRole } from './job';
 import { isValidSlug } from './project-slug';
 import { ACCESS_SOURCES, isAccessSource, type AccessSource } from './team-config';
 import { InputError, checked, isRecord, oneOf, record, text, type InputCheck } from './tracker/inputs';
@@ -176,6 +177,22 @@ export function isEd25519PublicJwk(value: unknown): value is Ed25519PublicJwk {
   );
 }
 
+/** SHA-256 over the key's RFC 7638 members, `{"crv","kty","x"}` in that order and nothing else. */
+export async function ed25519JwkDigestOf(key: Ed25519PublicJwk): Promise<Uint8Array> {
+  const canonical = JSON.stringify({ crv: key.crv, kty: key.kty, x: key.x });
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical)));
+}
+
+/** The key's RFC 7638 JWK thumbprint, base64url without padding (43 characters): one key, one thumbprint. */
+export async function ed25519JwkThumbprintOf(key: Ed25519PublicJwk): Promise<string> {
+  const digest = await ed25519JwkDigestOf(key);
+  let binary = '';
+  for (const byte of digest) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 export interface RunnerHostDto {
   readonly os: string;
   readonly arch: string;
@@ -292,7 +309,12 @@ export interface RunnerSelfDto {
     readonly lastSeenAt: string | null;
   };
   /** The active projects the runner may claim now, in slug order; the scope's effective answer, D3 applied. */
-  readonly projects: readonly { readonly slug: string; readonly accessSource: AccessSource }[];
+  readonly projects: readonly { readonly slug: string; readonly accessSource: AccessSource }[];  /**
+   * The runner's live role keys (#1102), one per role at most: what it has registered, so it registers a role's key
+   * lazily at the first `review` job of that role (owner decision D2) and never twice. Absent from an API older than
+   * #1102, which a runner reads as "unknown", never as "none registered".
+   */
+  readonly roleKeys?: readonly RoleKeyDto[];
 }
 
 /**
@@ -752,7 +774,9 @@ export function isRunnerSelfDto(value: unknown): value is RunnerSelfDto {
     value['projects'].every(
       (project: unknown) =>
         isRecord(project) && isSlug(project['slug']) && isAccessSource(project['accessSource']),
-    )
+    ) &&
+    (value['roleKeys'] === undefined ||
+      (Array.isArray(value['roleKeys']) && value['roleKeys'].every(isRoleKeyDto)))
   );
 }
 
@@ -832,3 +856,63 @@ export function isEnrolmentCodeDto(value: unknown): value is EnrolmentCodeDto {
     isRunnerProjectScopeDto(value)
   );
 }
+
+/**
+ * `POST /api/v1/runner/keys` (runner JWT): register the public half of a role key. `rotate: true` revokes the live
+ * key of the same role in the same batch; without it a second live key is 409 `role-key-exists`.
+ */
+export interface RegisterRoleKeyInput {
+  readonly role: ReviewJobRole;
+  readonly publicKeyJwk: Ed25519PublicJwk;
+  readonly rotate: boolean;
+}
+
+export function checkRegisterRoleKeyInput(body: unknown): InputCheck<RegisterRoleKeyInput> {
+  return checked(() => {
+    const fields = record(body, ['role', 'publicKeyJwk', 'rotate']);
+    const role = fields['role'];
+    if (!isReviewJobRole(role)) {
+      throw new InputError('role', 'role must be qa, reviewer or security');
+    }
+    const key = fields['publicKeyJwk'];
+    if (!isEd25519PublicJwk(key)) {
+      throw new InputError('publicKeyJwk', 'publicKeyJwk must be an Ed25519 public JWK with no private member');
+    }
+    const rotate = fields['rotate'] ?? false;
+    if (typeof rotate !== 'boolean') {
+      throw new InputError('rotate', 'rotate must be a boolean');
+    }
+    // Only the members the thumbprint covers are kept: `alg`, `use` and `kid` are the client's labels, not the key.
+    return { role, publicKeyJwk: { kty: key.kty, crv: key.crv, x: key.x }, rotate };
+  });
+}
+
+/** A live role key as the runner reads it (`GET /runner/self`, the register answer). Never key material. */
+export interface RoleKeyDto {
+  readonly id: number;
+  readonly role: ReviewJobRole;
+  /** RFC 7638 thumbprint, base64url: `ed25519JwkThumbprintOf`. */
+  readonly thumbprint: string;
+}
+
+const THUMBPRINT = /^[A-Za-z0-9_-]{43}$/;
+
+export function isRoleKeyThumbprint(value: unknown): value is string {
+  return typeof value === 'string' && THUMBPRINT.test(value);
+}
+
+export function isRoleKeyDto(value: unknown): value is RoleKeyDto {
+  return (
+    isRecord(value) &&
+    isCount(value['id']) &&
+    isReviewJobRole(value['role']) &&
+    isRoleKeyThumbprint(value['thumbprint'])
+  );
+}
+
+/** The problem slugs of the role-key routes. */
+export type RoleKeyProblemType =
+  | 'role-key-invalid'
+  | 'role-key-exists'
+  | 'role-key-not-found'
+  | 'role-key-revoked';

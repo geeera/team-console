@@ -330,6 +330,32 @@ export function checkRequestReviewsInput(body: unknown): InputCheck<RequestRevie
   });
 }
 
+/**
+ * What a `review` job reviews (#1102): the pull request, the head the console bound it to and the role, from the job's
+ * payload as `POST …/prs/:number/reviews` wrote it. The job reads it from `GET …/jobs/:id` instead of deriving its
+ * target; the runner holds a verdict to it. Snake case like the payload and the signed verdict.
+ */
+export interface ReviewTargetDto {
+  readonly pr: number;
+  readonly head_sha: string;
+  readonly role: ReviewJobRole;
+}
+
+const GIT_SHA = /^[0-9a-f]{40}$/;
+
+export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 3 &&
+    typeof value['pr'] === 'number' &&
+    Number.isSafeInteger(value['pr']) &&
+    value['pr'] >= 1 &&
+    typeof value['head_sha'] === 'string' &&
+    GIT_SHA.test(value['head_sha']) &&
+    isReviewJobRole(value['role'])
+  );
+}
+
 /** The answer of `POST …/prs/:number/reviews`: the pull request's head the jobs are bound to, and the jobs. */
 export interface ReviewRequestDto {
   readonly number: number;
@@ -356,7 +382,8 @@ export interface JobDto {
   readonly leaseUntil: string | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
-  readonly result: Readonly<Record<string, unknown>> | null;
+  readonly result: Readonly<Record<string, unknown>> | null;  /** Present on a `review` job only (#1102), absent on every other kind; older clients ignore it. */
+  readonly review?: ReviewTargetDto;
 }
 
 /**
@@ -450,7 +477,8 @@ export function isJobDto(value: unknown): value is JobDto {
     isNullable(value['leaseUntil'], isTimestamp) &&
     isNullable(value['startedAt'], isTimestamp) &&
     isNullable(value['finishedAt'], isTimestamp) &&
-    isNullable(value['result'], isRecord)
+    isNullable(value['result'], isRecord) &&
+    (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review'])))
   );
 }
 

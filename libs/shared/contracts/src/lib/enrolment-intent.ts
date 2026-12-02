@@ -4,6 +4,7 @@ import {
   RUNNER_HOST_FIELD_MAX_LENGTH,
   UNSHOWN_CHARACTER,
   capabilities,
+  ed25519JwkDigestOf,
   isEd25519PublicJwk,
   isEnrolmentIsolation,
   isRunnerProjectScopeDto,
@@ -82,8 +83,7 @@ export function isRunnerKeyFingerprint(value: unknown): value is string {
  * it from its own key and refuses a server answer that differs; the console computes it at the bind.
  */
 export async function runnerKeyFingerprintOf(key: Ed25519PublicJwk): Promise<string> {
-  const canonical = JSON.stringify({ crv: key.crv, kty: key.kty, x: key.x });
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical)));
+  const digest = await ed25519JwkDigestOf(key);
   let bits = 0n;
   for (const byte of digest.subarray(0, FINGERPRINT_BITS / 8)) {
     bits = (bits << 8n) | BigInt(byte);

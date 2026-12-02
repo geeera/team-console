@@ -443,3 +443,23 @@ describe('roleOfJobKind', () => {
     expect(roleOfJobKind('orchestrate', 'dev')).toBe('orchestrator');
   });
 });
+
+describe('JobDto.review (#1102)', () => {
+  const review = { pr: 1102, head_sha: '0123456789abcdef0123456789abcdef01234567', role: 'qa' } as const;
+  const reviewJob: JobDto = { ...JOB, kind: 'review', role: 'qa', review };
+
+  it('is read on a review job and absent on every other kind', () => {
+    expect(isJobDto(reviewJob)).toBe(true);
+    expect(isJobDto({ ...reviewJob, review: undefined })).toBe(true);
+    expect(isJobDto({ ...JOB, review })).toBe(false);
+  });
+
+  it.each<[string, unknown]>([
+    ['a head that is not a SHA', { ...review, head_sha: 'main' }],
+    ['a role that does not review', { ...review, role: 'dev' }],
+    ['no number', { head_sha: review.head_sha, role: 'qa' }],
+    ['the note beside it', { ...review, note: 'x' }],
+  ])('refuses %s', (_label, target) => {
+    expect(isJobDto({ ...reviewJob, review: target })).toBe(false);
+  });
+});
