@@ -15,13 +15,14 @@ import {
 // and the sweep apply it (orchestration.spec.ts and orchestration-recovery.spec.ts prove those paths end to end).
 
 const RUN = '01M6YSNJ00000000000000RR01';
-const CAUSES: readonly WakeCause[] = ['finish', 'answer', 'resume', 'continue', 'cancel', 'sweep'];
+const CAUSES: readonly WakeCause[] = ['finish', 'answer', 'resume', 'continue', 'cancel', 'sweep', 'stop'];
 const BASE: WakeInput = {
   runId: RUN,
   steps: 1,
   liveStep: false,
   liveChildren: 0,
   paused: false,
+  stopping: false,
   tail: ['children'],
   cause: 'finish',
   answeredSinceStep: false,
@@ -131,6 +132,12 @@ describe('wakeDecisionOf', () => {
       'wait-children',
     ],
     ['a pause with nothing live', { paused: true }, 'paused'],
+    // #1035 graceful stop: live jobs finish, then the run ends — before a pause, a wait or the cap is judged.
+    ['a graceful stop with a live step', { stopping: true, liveStep: true }, 'wait-children'],
+    ['a graceful stop with nothing live', { stopping: true }, 'end-run'],
+    ['a graceful stop while paused', { stopping: true, paused: true }, 'end-run'],
+    ['a graceful stop of a run waiting for the owner', { stopping: true, tail: ['owner'] }, 'end-run'],
+    ['a graceful stop woken by Continue', { stopping: true, cause: 'continue' }, 'end-run'],
     ['a pause after next: done', { paused: true, tail: ['done'] }, 'paused'],
     ['a pause woken by Continue', { paused: true, cause: 'continue', tail: ['owner'] }, 'paused'],
     ['next: children', {}, 'enqueue-step'],

@@ -336,3 +336,99 @@ describe('POST …/jobs/:id/children from an orchestrator job of another kind', 
     expect((await children({ role: 'dev', items: [2] })).status).toBe(201);
   });
 });
+
+describe('the graceful stop (#1035)', () => {
+  const stopGracefully = (slug: string): Promise<Response> =>
+    send('POST', `${P}/${slug}/orchestration/stop`, { mode: 'graceful' });
+
+  it('lets the running step finish, takes no further step, then ends the run', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    const stopping = await stopGracefully(slug);
+    expect(stopping.status).toBe(200);
+    expect(await stopping.json()).toMatchObject({ state: 'stopping', liveStepId: stepId, waitReason: null });
+    expect(await auditCount('orchestration.stopping', slug)).toBe(1);
+
+    expect((await finish(runner, stepId, 'children')).status).toBe(200);
+    expect(await stepsOf(slug)).toHaveLength(1);
+    expect((await orchestrationOf(slug)).state).toBe('idle');
+    const ended = await env.DB.prepare(
+      `SELECT details FROM audit_events WHERE kind = 'orchestration.stopped' AND target = ?1 ORDER BY id DESC LIMIT 1`,
+    )
+      .bind(slug)
+      .first<{ details: string }>();
+    expect(JSON.parse(ended?.details ?? '{}')).toMatchObject({ reason: 'graceful' });
+  });
+
+  it('cancels queued children at once, keeps running ones, and refuses new children (409 orchestration-stopping)', async () => {
+    const { slug } = await seedTrackerProject();
+    const { stepId, children } = await runningStep(slug);
+    const created = (await (await children({ role: 'dev', items: [1, 2] })).json()) as {
+      jobs: { id: string }[];
+    };
+    expect((await stopGracefully(slug)).status).toBe(200);
+    const states = await env.DB.prepare(`SELECT state FROM jobs WHERE id IN (?1, ?2)`)
+      .bind(created.jobs[0]?.id ?? '', created.jobs[1]?.id ?? '')
+      .all<{ state: string }>();
+    expect(states.results.map((row) => row.state)).toEqual(['cancelled', 'cancelled']);
+    expect(
+      (await env.DB.prepare(`SELECT state FROM jobs WHERE id = ?1`).bind(stepId).first())?.['state'],
+    ).toBe('claimed');
+    const refused = await children({ role: 'dev', items: [3] });
+    expect(refused.status).toBe(409);
+    expect(await slugOf(refused)).toBe('orchestration-stopping');
+  });
+
+  it('ends a run with nothing live at once, and a second press changes nothing', async () => {
+    const { slug } = await seedTrackerProject();
+    await finishedStep(slug, 'owner');
+    const stopped = await stopGracefully(slug);
+    expect(stopped.status).toBe(200);
+    expect((await stopped.json()) as unknown).toMatchObject({ state: 'idle' });
+    const again = await stopGracefully(slug);
+    expect(again.status).toBe(409);
+    expect(await slugOf(again)).toBe('orchestration-idle');
+  });
+
+  it('is answered twice as one stop while the step still runs', async () => {
+    const { slug } = await seedTrackerProject();
+    await runningStep(slug);
+    expect((await stopGracefully(slug)).status).toBe(200);
+    expect((await stopGracefully(slug)).status).toBe(200);
+    expect(await auditCount('orchestration.stopping', slug)).toBe(1);
+  });
+
+  it('gives way to a hard Stop, which cancels the running step and clears the stop', async () => {
+    const { slug } = await seedTrackerProject();
+    const { stepId } = await runningStep(slug);
+    expect((await stopGracefully(slug)).status).toBe(200);
+    expect((await send('POST', `${P}/${slug}/orchestration/stop`, {})).status).toBe(200);
+    expect(
+      (await env.DB.prepare(`SELECT state FROM jobs WHERE id = ?1`).bind(stepId).first())?.['state'],
+    ).toBe('cancelled');
+    const row = await env.DB.prepare(`SELECT orchestrate_stopping_at FROM team_state WHERE project_slug = ?1`)
+      .bind(slug)
+      .first<{ orchestrate_stopping_at: string | null }>();
+    expect(row?.orchestrate_stopping_at).toBeNull();
+  });
+
+  it('refuses an unknown mode with 422 and keeps the run', async () => {
+    const { slug } = await seedTrackerProject();
+    await runningStep(slug);
+    const refused = await send('POST', `${P}/${slug}/orchestration/stop`, { mode: 'later' });
+    expect(refused.status).toBe(422);
+    expect((await orchestrationOf(slug)).state).toBe('running');
+  });
+
+  it('is never shown as a Needs-you wait, and the sweep ends a stopping run whose wake was lost', async () => {
+    const { slug } = await seedTrackerProject();
+    const { runner, stepId } = await runningStep(slug);
+    expect((await stopGracefully(slug)).status).toBe(200);
+    vi.spyOn(OrchestrationRepo.prototype, 'end').mockRejectedValueOnce(new Error('D1 is down'));
+    expect((await finish(runner, stepId, 'owner')).status).toBe(200);
+    vi.restoreAllMocks();
+    expect((await needsYouOf(slug))?.orchestrationWait).toBeUndefined();
+    await sweep();
+    expect((await orchestrationOf(slug)).state).toBe('idle');
+  });
+});

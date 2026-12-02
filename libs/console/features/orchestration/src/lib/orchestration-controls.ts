@@ -17,8 +17,10 @@ import {
 } from '@console/entities/orchestration';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, ConfirmFailure, Icon, Sheet } from '@console/shared/ui';
-import type { OrchestrationDto, RunnerAvailability } from '@shared/contracts';
+import type { OrchestrationDto, RunnerAvailability, StopMode } from '@shared/contracts';
+import { firstValueFrom } from 'rxjs';
 import { controlsViewOf } from './orchestration-controls.model';
+import { StopSheet } from './stop-sheet';
 
 let nextControlsId = 0;
 
@@ -71,6 +73,9 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
         @if (view().action === 'start') {
           <tc-icon name="play" size="sm" />
           {{ 'orchestration.start' | transloco }}
+        } @else if (view().action === 'stop-now') {
+          <tc-icon name="x" size="sm" />
+          {{ 'orchestration.confirm.now' | transloco }}
         } @else {
           <tc-icon name="x" size="sm" />
           {{ 'orchestration.stop' | transloco }}
@@ -189,6 +194,8 @@ export class OrchestrationControls {
     }
     if (view.action === 'start') {
       await this.start();
+    } else if (view.action === 'stop') {
+      await this.chooseStop();
     } else {
       await this.stop();
     }
@@ -223,6 +230,43 @@ export class OrchestrationControls {
     }
   }
 
+  /**
+   * #1035: Stop asks how — finish the current job (graceful) or stop now (the hard cancel). The choice in the sheet is
+   * the confirmation, so the call is made at once and its answer is the line under the button.
+   */
+  private async chooseStop(): Promise<void> {
+    const slug = this.slug();
+    this.outcome.set(null);
+    const ref = this.sheet.open<StopMode>(StopSheet, {
+      title: this.transloco.translate('orchestration.confirm.title'),
+      role: 'alertdialog',
+    });
+    const mode = await firstValueFrom(ref.closed);
+    if (mode === undefined) {
+      return;
+    }
+    this.isPending.set(true);
+    try {
+      const result = await this.api.stop(slug, mode);
+      if (result.ok) {
+        this.store.apply(result.value);
+        this.changed.emit(result.value);
+        // A graceful stop that has a job to finish is said by the state line; one that ended the run says so.
+        this.outcome.set(
+          result.value.state === 'idle' ? { tone: 'positive', key: 'orchestration.outcome.stopped' } : null,
+        );
+        return;
+      }
+      this.outcome.set(this.refusalOf(result.failure));
+      if (SETTLED.has(result.failure.kind)) {
+        await this.store.refresh();
+      }
+    } finally {
+      this.isPending.set(false);
+    }
+  }
+
+  /** The hard cancel behind a confirm: «Остановить сейчас» while a graceful stop is on. */
   private async stop(): Promise<void> {
     const t = (key: string): string => this.transloco.translate(key);
     const slug = this.slug();

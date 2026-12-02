@@ -42,6 +42,8 @@ export interface BudgetStopRecord {
 export interface OrchestrationRunRecord {
   readonly runId: string | null;
   readonly steps: number;
+  /** Set while a graceful stop lets the run's running jobs finish (#1035, migration 0054). */
+  readonly stoppingAt: string | null;
 }
 
 /** Who paused on the failure streak, as `paused_by` records it. */
@@ -143,12 +145,22 @@ export class TeamStateRepo {
   /** The two run columns; a project without a `team_state` row is idle. */
   async orchestrationOf(projectSlug: string): Promise<OrchestrationRunRecord> {
     const row = await this.db
-      .prepare(`SELECT orchestrate_run_id, orchestrate_steps FROM team_state WHERE project_slug = ?1`)
+      .prepare(
+        `SELECT orchestrate_run_id, orchestrate_steps, orchestrate_stopping_at FROM team_state WHERE project_slug = ?1`,
+      )
       .bind(projectSlug)
-      .first<{ orchestrate_run_id: string | null; orchestrate_steps: number }>();
+      .first<{
+        orchestrate_run_id: string | null;
+        orchestrate_steps: number;
+        orchestrate_stopping_at: string | null;
+      }>();
     return row === null
-      ? { runId: null, steps: 0 }
-      : { runId: row.orchestrate_run_id, steps: row.orchestrate_steps };
+      ? { runId: null, steps: 0, stoppingAt: null }
+      : {
+          runId: row.orchestrate_run_id,
+          steps: row.orchestrate_steps,
+          stoppingAt: row.orchestrate_stopping_at,
+        };
   }
 
   /**

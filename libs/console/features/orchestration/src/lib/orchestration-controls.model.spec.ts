@@ -47,10 +47,10 @@ describe('controlsViewOf', () => {
     expect(view.stateParams).toEqual({ steps: '3', step: '3', max: '20' });
   });
 
-  it('holds Stop while the run is already stopping', () => {
+  it('offers «Остановить сейчас» while a graceful stop is on (#1035)', () => {
     const view = controlsViewOf({ ...base, run: runningOrchestrationFixture({ state: 'stopping' }) });
-    expect(view.action).toBe('stop');
-    expect(view.isOff).toBe(true);
+    expect(view.action).toBe('stop-now');
+    expect(view.isOff).toBe(false);
     expect(view.stateKey).toBe('orchestration.state.stopping');
   });
 

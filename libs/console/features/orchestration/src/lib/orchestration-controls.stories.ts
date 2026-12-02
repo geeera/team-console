@@ -107,6 +107,11 @@ export const WaitingStepLost: Story = {
   ],
 };
 
+/** A graceful stop is on (#1035): the current job finishes; «Остановить сейчас» is the hard cancel. */
+export const Stopping: Story = {
+  decorators: [withAnswers({ read: ok(runningOrchestrationFixture({ state: 'stopping', steps: 5 })) })],
+};
+
 /** No runner serves the project: Start stays readable and focusable, held back with the reason under it. */
 export const NoRunner: Story = {
   args: { availability: 'none' },

@@ -128,6 +128,7 @@ describe('migrations on a fresh D1', () => {
       '0051_account_push_sends.sql',
       '0052_account_notice_scope_widened.sql',
       '0053_chat_messages.sql',
+      '0054_orchestration_stopping.sql',
       '0055_verdicts.sql',
     ]);
   });

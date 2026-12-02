@@ -1,9 +1,12 @@
 import type { OrchestrationStatus } from '@console/entities/orchestration';
 import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto, type RunnerAvailability } from '@shared/contracts';
-import { WAIT_KEYS } from './orchestration-wait';
+import { WAIT_KEYS } from './wait-keys';
 
-/** What the one button does now: Start with no run, Stop while a run is on (running, waiting for the owner, stopping). */
-export type ControlsAction = 'start' | 'stop';
+/**
+ * What the one button does now: Start with no run, Stop while a run is on (running or waiting for the owner), and
+ * «Остановить сейчас» while a graceful stop lets the current job finish (#1035).
+ */
+export type ControlsAction = 'start' | 'stop' | 'stop-now';
 
 export interface ControlsInput {
   readonly status: OrchestrationStatus;
@@ -36,12 +39,14 @@ const STATE_KEYS: Readonly<Record<OrchestrationDto['state'], string>> = {
 /**
  * The controls' state (#1042), pure so every branch is a table row in the spec. A failed read with no run shows
  * Start: if a run is on after all, the Worker answers `orchestration-active` and the line says so. Only Start is held
- * back for «no runner» — Stop is server-side and must work whatever the runners do. `stopping` (slice 2) waits.
+ * back for «no runner» — Stop is server-side and must work whatever the runners do. While a graceful stop is on, the
+ * button is the hard «Остановить сейчас» (#1035).
  */
 export function controlsViewOf(input: ControlsInput): ControlsView {
   const { status, run, availability, isPending } = input;
   const isLoading = status === 'idle' || status === 'loading';
-  const action: ControlsAction = run !== null && run.state !== 'idle' ? 'stop' : 'start';
+  const action: ControlsAction =
+    run === null || run.state === 'idle' ? 'start' : run.state === 'stopping' ? 'stop-now' : 'stop';
   const params = {
     steps: String(run?.steps ?? 0),
     step: String(run?.steps ?? 0),
@@ -55,11 +60,10 @@ export function controlsViewOf(input: ControlsInput): ControlsView {
       ? 'orchestration.state.unknown'
       : (waitKey ?? STATE_KEYS[run.state]);
   const hasNoRunner = action === 'start' && availability === 'none';
-  const isStopping = run?.state === 'stopping';
   return {
     action,
     isBusy: isLoading || isPending,
-    isOff: isLoading || isPending || hasNoRunner || isStopping,
+    isOff: isLoading || isPending || hasNoRunner,
     reasonKey: hasNoRunner ? 'orchestration.reason.noRunner' : null,
     stateKey,
     stateParams: params,

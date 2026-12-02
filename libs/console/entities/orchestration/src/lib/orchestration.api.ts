@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { isOrchestrationDto, type OrchestrationDto } from '@shared/contracts';
+import { isOrchestrationDto, type OrchestrationDto, type StopMode } from '@shared/contracts';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
 import {
   ORCHESTRATION_CALL_TIMEOUT_MS,
@@ -18,8 +18,9 @@ const MALFORMED = { ok: false, failure: { kind: 'error', slug: null } } as const
 
 /**
  * The console-driven run of a project (#1042 over the routes of #1039, ADR 0010): where it stands, Start, Stop and
- * Continue (#1035). The commands send no members (the Worker refuses any), and both answer the run as it is after the command. Never
- * throws: every call is an `OrchestrationResult`, every answer is checked by `isOrchestrationDto` first.
+ * Continue (#1035). Each command answers the run as it is after it; Stop sends `{mode: 'graceful'}` for the graceful
+ * stop and no members otherwise. Never throws: every call is an `OrchestrationResult`, every answer is checked by
+ * `isOrchestrationDto` first.
  */
 @Injectable({ providedIn: 'root' })
 export class OrchestrationApi {
@@ -33,8 +34,10 @@ export class OrchestrationApi {
     return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/start`, {}));
   }
 
-  stop(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
-    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, {}));
+  /** `now` is the hard cancel; `graceful` lets the running jobs finish and starts nothing new (#1035). */
+  stop(slug: string, mode: StopMode = 'now'): Promise<OrchestrationResult<OrchestrationDto>> {
+    const body = mode === 'graceful' ? { mode } : {};
+    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, body));
   }
 
   /** #1035: the owner's Continue of a run that waits for them; the run as it is after the wake. */

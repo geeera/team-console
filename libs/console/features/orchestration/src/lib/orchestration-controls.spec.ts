@@ -9,7 +9,8 @@ import {
 } from '@console/entities/orchestration';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { ConfirmFailure, Sheet, type ConfirmOptions } from '@console/shared/ui';
-import type { OrchestrationDto, RunnerAvailability } from '@shared/contracts';
+import type { OrchestrationDto, RunnerAvailability, StopMode } from '@shared/contracts';
+import { of } from 'rxjs';
 import { OrchestrationControls } from './orchestration-controls';
 
 type Answer = OrchestrationResult<OrchestrationDto>;
@@ -34,7 +35,7 @@ class Host {
 }
 
 describe('OrchestrationControls (#1042)', () => {
-  async function setup(first: Answer, options: { cancel?: boolean } = {}) {
+  async function setup(first: Answer, options: { cancel?: boolean; choice?: StopMode } = {}) {
     const reads: Answer[] = [first];
     const starts: Answer[] = [];
     const stops: Answer[] = [];
@@ -46,7 +47,13 @@ describe('OrchestrationControls (#1042)', () => {
       stop: vi.fn(async () => stops.shift() ?? ok(idleOrchestrationFixture())),
     };
     // Like the real dialog: a ConfirmFailure keeps it open with the message, then the owner cancels.
+    const opened: unknown[] = [];
     const sheet = {
+      // The stop sheet (#1035): closes with the owner's choice, or nothing when `choice` is unset.
+      open: vi.fn((content: unknown, sheetOptions: unknown) => {
+        opened.push(sheetOptions);
+        return { closed: of(options.choice) };
+      }),
       confirm: vi.fn(async (confirm: ConfirmOptions) => {
         confirms.push(confirm);
         if (options.cancel === true) {
@@ -96,6 +103,7 @@ describe('OrchestrationControls (#1042)', () => {
       api,
       sheet,
       confirms,
+      opened,
       failures,
       starts,
       stops,
@@ -179,48 +187,79 @@ describe('OrchestrationControls (#1042)', () => {
     expect(view.button().dataset['action']).toBe('stop');
   });
 
-  it('asks before Stop with a danger confirmation, then stops, says so and tells the host', async () => {
-    const view = await setup(ok(runningOrchestrationFixture()));
+  it('asks how to stop; «Остановить сейчас» stops at once, says so and tells the host', async () => {
+    const view = await setup(ok(runningOrchestrationFixture()), { choice: 'now' });
     expect(view.button().dataset['action']).toBe('stop');
     expect(view.button().textContent).toContain('Остановить');
 
     await view.press();
-    expect(view.confirms[0]).toMatchObject({
-      title: 'Остановить команду?',
-      tone: 'danger',
-      confirmLabel: 'Остановить',
-      cancelLabel: 'Не останавливать',
-    });
-    expect(view.api.stop).toHaveBeenCalledWith('team-console');
+    expect(view.opened[0]).toMatchObject({ title: 'Остановить команду?', role: 'alertdialog' });
+    expect(view.confirms).toEqual([]);
+    expect(view.api.stop).toHaveBeenCalledWith('team-console', 'now');
     expect(view.text('orchestration-outcome')).toBe('Команда остановлена, её задачи отменены.');
     expect(view.fixture.componentInstance.changes).toEqual([idleOrchestrationFixture()]);
     expect(view.button().dataset['action']).toBe('start');
   });
 
-  it('stops nothing when the owner backs out', async () => {
-    const view = await setup(ok(runningOrchestrationFixture()), { cancel: true });
+  it('«Завершить текущую задачу» stops gracefully: the state says so and the button becomes «Остановить сейчас»', async () => {
+    const view = await setup(ok(runningOrchestrationFixture()), { choice: 'graceful' });
+    view.stops.push(ok(runningOrchestrationFixture({ state: 'stopping' })));
+    await view.press();
+    expect(view.api.stop).toHaveBeenCalledWith('team-console', 'graceful');
+    expect(view.text('orchestration-state')).toBe('Команда остановится после текущей задачи');
+    expect(view.text('orchestration-outcome')).toBe('');
+    expect(view.button().dataset['action']).toBe('stop-now');
+    expect(view.button().textContent).toContain('Остановить сейчас');
+    expect(view.button().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('says the team stopped when a graceful stop had nothing to finish', async () => {
+    const view = await setup(ok(runningOrchestrationFixture()), { choice: 'graceful' });
+    await view.press();
+    expect(view.text('orchestration-outcome')).toBe('Команда остановлена, её задачи отменены.');
+    expect(view.button().dataset['action']).toBe('start');
+  });
+
+  it('stops nothing when the owner backs out of the choice', async () => {
+    const view = await setup(ok(runningOrchestrationFixture()));
     await view.press();
     expect(view.api.stop).not.toHaveBeenCalled();
     expect(view.text('orchestration-outcome')).toBe('');
     expect(view.button().dataset['action']).toBe('stop');
   });
 
-  it('keeps the dialog with the reason on a refused Stop', async () => {
-    const view = await setup(ok(runningOrchestrationFixture()));
+  it('words a refused stop under the button', async () => {
+    const view = await setup(ok(runningOrchestrationFixture()), { choice: 'now' });
     view.stops.push(refused('rate-limited', 'rate-limited'));
     await view.press();
-    expect(view.failures).toEqual(['Слишком много запросов. Подождите минуту и попробуйте снова.']);
-    expect(view.text('orchestration-outcome')).toBe('');
+    expect(view.text('orchestration-outcome')).toBe(
+      'Слишком много запросов. Подождите минуту и попробуйте снова.',
+    );
   });
 
-  it('closes on orchestration-idle with a neutral line and the run read again', async () => {
-    const view = await setup(ok(runningOrchestrationFixture()));
+  it('on orchestration-idle says so neutrally and reads the run again', async () => {
+    const view = await setup(ok(runningOrchestrationFixture()), { choice: 'graceful' });
     view.stops.push(refused('idle', 'orchestration-idle'));
     view.reads.push(ok(idleOrchestrationFixture()));
     await view.press();
-    expect(view.failures).toEqual([]);
     expect(view.text('orchestration-outcome')).toBe('Команда уже остановлена — останавливать нечего.');
     expect(view.button().dataset['action']).toBe('start');
+  });
+
+  it('while stopping, «Остановить сейчас» asks with the danger confirmation, then hard-cancels', async () => {
+    const view = await setup(ok(runningOrchestrationFixture({ state: 'stopping' })));
+    await view.press();
+    expect(view.opened).toEqual([]);
+    expect(view.confirms[0]).toMatchObject({ title: 'Остановить команду?', tone: 'danger' });
+    expect(view.api.stop).toHaveBeenCalledWith('team-console');
+    expect(view.button().dataset['action']).toBe('start');
+  });
+
+  it('keeps the hard-cancel dialog with the reason on a refusal', async () => {
+    const view = await setup(ok(runningOrchestrationFixture({ state: 'stopping' })));
+    view.stops.push(refused('rate-limited', 'rate-limited'));
+    await view.press();
+    expect(view.failures).toEqual(['Слишком много запросов. Подождите минуту и попробуйте снова.']);
   });
 
   it('holds Start with a visible reason when no runner serves the project, and a press does nothing', async () => {

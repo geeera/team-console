@@ -92,6 +92,24 @@ export function checkOrchestrationCommandInput(body: unknown): InputCheck<Record
   });
 }
 
+/**
+ * `POST …/orchestration/stop` (#1035): no body or `{}` is the hard cancel of slice 1; `{mode: 'graceful'}` lets the
+ * running jobs finish and starts nothing new (owner decision 2026-11-30). Any other member is refused.
+ */
+export const STOP_MODES = ['now', 'graceful'] as const;
+export type StopMode = (typeof STOP_MODES)[number];
+const isStopMode = (value: unknown): value is StopMode => (STOP_MODES as readonly unknown[]).includes(value);
+
+export function checkOrchestrationStopInput(body: unknown): InputCheck<{ readonly mode: StopMode }> {
+  return checked(() => {
+    if (body === undefined) {
+      return { mode: 'now' as const };
+    }
+    const fields = record(body, ['mode']);
+    return { mode: oneOf('mode', fields['mode'] ?? 'now', isStopMode) };
+  });
+}
+
 /** `POST|GET …/jobs/:id/children`: the children, oldest first; `nextCursor` is the last id shown when there are more. */
 export interface ChildJobListDto {
   readonly jobs: readonly JobDto[];
@@ -109,8 +127,8 @@ export function isChildJobListDto(value: unknown): value is ChildJobListDto {
 
 /**
  * Where a run stands: `idle` no run; `running` a step or a child is live, or the next step is due; `waiting-owner`
- * nothing is live and the run waits for the owner (`waitReason` says why); `stopping` is reserved for a graceful stop
- * (Stop is a hard cancel, so nothing answers it yet).
+ * nothing is live and the run waits for the owner (`waitReason` says why); `stopping` a graceful stop lets the
+ * running jobs finish and starts nothing new (#1035).
  */
 export const ORCHESTRATION_STATES = ['idle', 'running', 'waiting-owner', 'stopping'] as const;
 export type OrchestrationState = (typeof ORCHESTRATION_STATES)[number];
@@ -190,7 +208,8 @@ export const isStepNext = (value: unknown): value is StepNext =>
  * The problem `type` slugs of the orchestration routes: `orchestration-active` (a run is on), `orchestration-idle`
  * (no run to stop), `child-role` (only the orchestrator job mints children), `child-parent-not-live` (the parent is
  * not a claimed or running orchestrator job), `child-parent-kind` (the parent is an orchestrator job of another kind
- * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only),
+ * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only), `orchestration-stopping` (a graceful stop is on: no
+ * new child),
  * `job-not-cancellable` (the job already ended).
  */
 export const ORCHESTRATION_PROBLEMS = [
@@ -200,6 +219,7 @@ export const ORCHESTRATION_PROBLEMS = [
   'child-parent-not-live',
   'child-parent-kind',
   'child-not-own-job',
+  'orchestration-stopping',
   'job-not-cancellable',
 ] as const;
 export type OrchestrationProblemType = (typeof ORCHESTRATION_PROBLEMS)[number];

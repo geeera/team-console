@@ -2802,7 +2802,7 @@
       "idle": "The team is not working. Once started, it takes approved tasks step by step.",
       "running": "The team is working: step {{steps}} of {{max}}.",
       "waitingOwner": "The team is waiting for your decision: step {{steps}} of {{max}}.",
-      "stopping": "The team is stopping…",
+      "stopping": "The team will stop after the current job",
       "unknown": "Could not tell whether the team is working."
     },
     "wait": {
@@ -2827,7 +2827,10 @@
       "ok": "Stop",
       "cancel": "Keep working",
       "busy": "Stopping…",
-      "retry": "Try again"
+      "retry": "Try again",
+      "graceful": "Finish the current job",
+      "now": "Stop now",
+      "gracefulNote": "Finish the current job — nothing new starts, and the current job runs to its end."
     },
     "err": {
       "active": "The team is already working. To start over, stop it first.",
