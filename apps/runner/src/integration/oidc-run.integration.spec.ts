@@ -316,6 +316,50 @@ describe('integration: run-once --oidc against the local stack', () => {
     expect(out.every((line) => /^[0-9A-HJKMNP-TV-Z]{26}$/.test(line))).toBe(true);
   }, 180_000);
 
+  // #1104, owner decision D3 (a): an Actions run is verdict-capable with an in-memory key, revoked with the identity.
+  it('signs a review with a key held in memory only, registered for the run and revoked with it at finish', async () => {
+    const pr = 31;
+    const head = '9'.repeat(40);
+    const parentId = '01KA00000000000000000000P1';
+    const reviewId = '01KA00000000000000000000R1';
+    const now = new Date().toISOString();
+    // The verdicts route takes a console-tracker project only.
+    await stack.d1(
+      `UPDATE projects SET tracker = 'console', key_prefix = 'AA', cutover_at = '${now}' WHERE slug = '${SLUG}'`,
+    );
+    await stack.d1(
+      `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url, updated_at, synced_at) VALUES ('${SLUG}', '${String(pr)}', ${String(pr)}, 'PR', 'feature/x', '${head}', 'main', 'open', 'https://github.com/${ACTIONS_REPOSITORY}/pull/${String(pr)}', '${now}', '${now}')`,
+    );
+    await stack.d1(
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, payload, created_at, finished_at) VALUES ('${parentId}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'orchestrate', 'orchestrator', 'owner', 'finished', '{}', '${now}', '${now}')`,
+    );
+    const runId = freshRunId();
+    await stack.d1(
+      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, parent_job_id, created_at, dispatch, dispatched_at, actions_run_id, payload, max_minutes) VALUES ('${reviewId}', '${OWNER_ACCOUNT_ID}', '${SLUG}', 'review', 'security', 'job:${parentId}', '${parentId}', '${now}', 'actions', '${now}', '${runId}', '{"pr":${String(pr)},"head_sha":"${head}","role":"security"}', 5)`,
+    );
+    nextClaims = (audience) => runClaimsOf({ repositoryId: REPO_ID, runId, audience });
+
+    const run = await cli(reviewId);
+    expect(run.exit).toBe(EXIT_OK);
+    const done = await readBack(reviewId);
+    show('actions review', done.job, done.events);
+    expect(done.job).toMatchObject({ state: 'finished', dispatch: 'actions', result: { summary: 'verdict 201 approved' } });
+    const notices = done.events.filter((event) => event.kind === 'notice').map((event) => event.payload);
+    expect(notices).toContainEqual(expect.objectContaining({ roleKey: 'registered', role: 'security', store: 'memory' }));
+    expect(notices).toContainEqual(expect.objectContaining({ keyAgent: 'signed', role: 'security' }));
+    // Nothing of the key on the VM's disk: the run's home has no keys/ at all.
+    const runnerTemp = temps.at(-1) ?? '';
+    await expect(readFile(join(runnerTemp, 'tc', 'keys', 'role-security.key'), 'utf8')).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    // The identity's key was registered, and `finish` revoked it with the runner (the 0023 trigger). A statement that
+    // overflows (and so fails) unless exactly that holds: one role key of an `actions:` runner, revoked, none live.
+    await stack.d1(
+      `SELECT CASE WHEN (SELECT count(*) FROM role_keys k JOIN runners r ON r.id = k.runner_id WHERE r.isolation = 'actions-ephemeral' AND k.role = 'security' AND k.revoked_at IS NOT NULL) = 1 AND (SELECT count(*) FROM role_keys WHERE revoked_at IS NULL) = 0 THEN 1 ELSE abs(-9223372036854775808) END`,
+    );
+    expect((await liveRunners()).filter((name) => name.startsWith('actions:'))).toEqual([]);
+  }, 180_000);
+
   it('the template’s job step, run by bash on the built bundle, takes the request token on stdin only and ignores SIGUSR1 (#712)', async () => {
     // The VM's layout as the template's earlier steps leave it: node, the release files, the CLI under RUNNER_TEMP.
     const runnerTemp = await shortTempDir('t-');
