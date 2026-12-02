@@ -7,10 +7,14 @@ import {
   checkOrchestrationCommandInput,
   isChildJobListDto,
   isOrchestrationDto,
+  isOrchestrationRunDto,
+  RUN_STEP_CHILDREN_MAX,
   isStepNext,
   isTaskRole,
   type OrchestrationDto,
+  type OrchestrationRunDto,
 } from './orchestration';
+import type { JobDto } from './job';
 
 describe('TASK_ROLES', () => {
   it('holds the developer roles and never a verdict role (R2)', () => {
@@ -183,5 +187,110 @@ describe('isStepNext', () => {
       expect(isStepNext(next)).toBe(true);
     }
     expect(isStepNext('merge')).toBe(false);
+  });
+});
+
+describe('isOrchestrationRunDto (#1036)', () => {
+  const ULID = '01M6YSNJ000000000000000001';
+  const AT = '2026-12-02T10:00:00.000Z';
+  const job = (overrides: Partial<JobDto>): JobDto => ({
+    id: ULID,
+    projectSlug: 'tc',
+    kind: 'orchestrate',
+    role: 'orchestrator',
+    state: 'finished',
+    items: [],
+    priority: 1,
+    requestedBy: 'system:orchestration',
+    needsLocal: false,
+    dispatch: 'pull',
+    runnerId: null,
+    attempt: 1,
+    maxMinutes: 30,
+    createdAt: AT,
+    claimedAt: AT,
+    leaseUntil: null,
+    startedAt: AT,
+    finishedAt: AT,
+    result: { summary: 'ok', metrics: { next: 'children' } },
+    ...overrides,
+  });
+  const VALID: OrchestrationRunDto = {
+    orchestration: {
+      runId: ULID,
+      steps: 1,
+      state: 'running',
+      liveStepId: null,
+      children: { queued: 0, running: 1, finished: 0, failed: 0 },
+      waitReason: null,
+    },
+    startedAt: AT,
+    updatedAt: AT,
+    steps: [
+      {
+        n: 1,
+        job: job({}),
+        next: 'children',
+        children: [{ job: job({ kind: 'task', role: 'dev', state: 'running', items: [412] }), prNumber: 455 }],
+        moreChildren: false,
+      },
+    ],
+    lastRun: {
+      runId: ULID,
+      reason: 'cap',
+      endedAt: AT,
+      steps: 20,
+      children: { finished: 3, failed: 1, cancelled: 0 },
+    },
+  };
+
+  it('takes a run with its steps, children and last run, and an idle one with none', () => {
+    expect(isOrchestrationRunDto(VALID)).toBe(true);
+    expect(
+      isOrchestrationRunDto({
+        orchestration: { ...VALID.orchestration, runId: null, steps: 0, state: 'idle' },
+        startedAt: null,
+        updatedAt: null,
+        steps: [],
+        lastRun: null,
+      }),
+    ).toBe(true);
+  });
+
+  const step = VALID.steps[0];
+  it.each<[string, unknown]>([
+    ['an invalid run', { ...VALID, orchestration: { ...VALID.orchestration, state: 'idle' } }],
+    ['a non-timestamp start', { ...VALID, startedAt: '14:02' }],
+    ['a step past the cap', { ...VALID, steps: [{ ...step, n: 21 }] }],
+    ['a step that is not an orchestrate job', { ...VALID, steps: [{ ...step, job: job({ kind: 'task' }) }] }],
+    ['an unknown next', { ...VALID, steps: [{ ...step, next: 'loop' }] }],
+    [
+      'a child of another kind',
+      { ...VALID, steps: [{ ...step, children: [{ job: job({ kind: 'chat' }), prNumber: null }] }] },
+    ],
+    [
+      'a pull request of 0',
+      { ...VALID, steps: [{ ...step, children: [{ job: job({ kind: 'task' }), prNumber: 0 }] }] },
+    ],
+    [
+      'more children than a step lists',
+      {
+        ...VALID,
+        steps: [
+          {
+            ...step,
+            children: Array.from({ length: RUN_STEP_CHILDREN_MAX + 1 }, () => ({
+              job: job({ kind: 'task' }),
+              prNumber: null,
+            })),
+          },
+        ],
+      },
+    ],
+    ['a pause as an end reason', { ...VALID, lastRun: { ...VALID.lastRun, reason: 'paused' } }],
+    ['a last run without its tally', { ...VALID, lastRun: { ...VALID.lastRun, children: undefined } }],
+    ['no steps list', { ...VALID, steps: undefined }],
+  ])('refuses %s', (_name, value) => {
+    expect(isOrchestrationRunDto(value)).toBe(false);
   });
 });

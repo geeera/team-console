@@ -222,6 +222,21 @@ rest is the architect addendum on #1035, a team decision.
 The runner reads a step's final `next: <value>` line into `metrics.next` for `orchestrate` jobs only (#1107); an
 older runner reports none, so its steps wait as `next-missing` — visible, never a loop.
 
+## Amendment (#1036, #633 slice 3) — the run view's read model
+
+`GET …/orchestration/run` answers `OrchestrationRunDto`: the run as `GET …/orchestration` reads it, its steps newest
+first (`payload.step`, `metrics.next` of a finished step), each step's `task` and `review` children oldest first (at
+most `RUN_STEP_CHILDREN_MAX`, with `moreChildren`) with the pull request each works on, the run's start (its first
+step's enqueue) and its newest move, and `lastRun`. It is one read per concern for the whole run, never one per step.
+The route is the account's (owner and members, `ACCOUNT_READ`): no job needs the whole story, so a step reads
+`GET …/orchestration` as before. A child's pull request is a review's or a rework task's payload `pr`, else the newest
+unmarked `pr-linked` event the task wrote with its own token (`item_events.job_id`), so nothing a model wrote becomes
+a link. `lastRun` is migration 0056's `team_state.orchestrate_last_run_id|reason|ended_at|steps`, written by
+`OrchestrationRepo.endStatements` in the statement that clears the lock (reasons `done`, `cap`, `stopped` — a hard or
+a graceful Stop); the audit row stays the compliance record. A pause holds a run and never ends it, so no end reason
+names it. While idle the steps shown are the last run's, so a stopped run's cancelled jobs stay listed until the next
+end replaces the record. Runs that ended before 0056 have no record.
+
 ## References
 
 - Architect note on #633 (implementation note; §1 decisions 1–7, §3, §4, §5, §7, §9 questions 3 and 4).
