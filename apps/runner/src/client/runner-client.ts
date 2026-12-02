@@ -4,6 +4,7 @@ import {
   RETRY_AFTER_MAX_SECONDS,
   RETRY_AFTER_MIN_SECONDS,
   isJobDto,
+  isJobKind,
   isProblemDetails,
   isRunnerCheckClaimResponse,
   isRoleKeyDto,
@@ -130,12 +131,15 @@ type ClaimBody =
   | { readonly kind: 'job'; readonly body: { job: ClaimedJob; jobToken: string; leaseSeconds: number } }
   | { readonly kind: 'check'; readonly check: RunnerCheckClaimDto };
 
-/** Every member judged by the shared guard except the kind's membership of this build's list. */
+/**
+ * Every member judged by the shared guard except the kind's membership of this build's list. A known kind is judged
+ * as itself, so the members that depend on it (a `review` job's `review` target, #1104) are judged too.
+ */
 function isClaimedJob(value: unknown): value is ClaimedJob {
   return (
     isRecord(value) &&
     typeof value['kind'] === 'string' &&
-    isJobDto({ ...value, kind: 'slot-dev' satisfies JobKind })
+    isJobDto({ ...value, kind: isJobKind(value['kind']) ? value['kind'] : ('slot-dev' satisfies JobKind) })
   );
 }
 

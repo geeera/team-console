@@ -130,6 +130,45 @@ describe('RunnerClient', () => {
     });
   });
 
+  // #1104: a review claim carries its target, judged with the review kind (it was refused as `slot-dev` before).
+  it('claim: 200 with a review job keeps its review target', async () => {
+    const job = jobFixture({ kind: 'review', role: 'qa', items: [], review: { pr: 3, head_sha: 'a'.repeat(40), role: 'qa' } });
+    const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));
+    await expect(client.claim()).resolves.toMatchObject({ kind: 'job', job: { review: job.review } });
+  });
+
+  it('claim: a review target on another kind, or a malformed one, is an unexpected answer', async () => {
+    for (const job of [
+      jobFixture({ review: { pr: 3, head_sha: 'a'.repeat(40), role: 'qa' } }),
+      { ...jobFixture({ kind: 'review', role: 'qa' }), review: { pr: 3, head_sha: 'short', role: 'qa' } },
+    ]) {
+      const { client } = clientWith(() => json(200, { job, jobToken: sentinels.jobToken, leaseSeconds: 300 }));
+      await expect(client.claim()).rejects.toThrow('claim: unexpected answer');
+    }
+  });
+
+  it('registerRoleKey: posts the public key and answers the registered key; a refusal carries its slug', async () => {
+    const { publicKey } = generateKeyPairSync('ed25519');
+    const jwk = publicKey.export({ format: 'jwk' });
+    const publicKeyJwk = { kty: 'OKP' as const, crv: 'Ed25519' as const, x: String(jwk.x) };
+    const answers = [
+      json(201, { id: 4, role: 'security', thumbprint: 'T'.repeat(43) }),
+      problem(409, 'role-key-exists'),
+    ];
+    const { client, requests } = clientWith(() => answers.shift() ?? problem(500, 'x'));
+    await expect(client.registerRoleKey({ role: 'security', publicKeyJwk, rotate: false })).resolves.toEqual({
+      id: 4,
+      role: 'security',
+      thumbprint: 'T'.repeat(43),
+    });
+    expect(requests[0]).toMatchObject({ url: `${API}/api/v1/runner/keys`, method: 'POST' });
+    expect(JSON.parse(requests[0]?.body ?? 'null')).toEqual({ role: 'security', publicKeyJwk, rotate: false });
+    await expect(client.registerRoleKey({ role: 'security', publicKeyJwk, rotate: false })).rejects.toMatchObject({
+      status: 409,
+      problem: 'role-key-exists',
+    });
+  });
+
   // #775: the declaration goes in the body; the scope comes back only when it is one.
   it('claim: sends the access sources it was given and hands the console’s scope on, dropping one that is not a scope', async () => {
     const job = jobFixture();
