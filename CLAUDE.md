@@ -70,6 +70,11 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop), never failing the write that triggered
   it; a waiting run's reason is `waitReasonOf`, shared by GET, Needs you and the wake. A graceful stop is
   `team_state.orchestrate_stopping_at` (migration 0054): no step or child while it is set, cleared with the lock.
+  The run view (#1036) reads `GET …/orchestration/run` (`OrchestrationRunDto`, the account only: no job needs it): the
+  run, its steps newest first with their `task`/`review` children (`RUN_STEP_CHILDREN_MAX` each, one read for the run)
+  and each child's pull request (a review's or rework's `pr`, else the task's own `pr-linked` event by `job_id`), and
+  `lastRun` from `team_state.orchestrate_last_*` (migration 0056), written only by `endStatements` in the statement
+  that clears the lock (`done` | `cap` | `stopped`); while idle the steps shown are the last run's.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,

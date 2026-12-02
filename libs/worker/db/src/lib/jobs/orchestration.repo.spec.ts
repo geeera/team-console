@@ -353,10 +353,59 @@ describe('OrchestrationRepo.end', () => {
   it('clears the run once, with its audit row', async () => {
     const slug = await project();
     const { runId } = await started(slug);
-    expect(await repo.end(slug, runId, T1, audit('orchestration.stopped', `${slug}:end`))).toBe(true);
-    expect(await repo.end(slug, runId, T1, audit('orchestration.stopped', `${slug}:end`))).toBe(false);
+    expect(await repo.end(slug, runId, T1, 'done', audit('orchestration.stopped', `${slug}:end`))).toBe(true);
+    expect(await repo.end(slug, runId, T1, 'cap', audit('orchestration.stopped', `${slug}:end`))).toBe(false);
     expect(await auditCount('orchestration.stopped', `${slug}:end`)).toBe(1);
     expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
+    // #1036: the losing end does not overwrite how the run ended.
+    expect(await teamState.lastRunOf(slug)).toEqual({ runId, reason: 'done', endedAt: T1, steps: 1 });
+  });
+
+  it('records the last run on a hard Stop and replaces it with the next end (#1036)', async () => {
+    const slug = await project();
+    expect(await teamState.lastRunOf(slug)).toBeNull();
+    const first = await started(slug);
+    expect(
+      (await repo.stop(slug, first.runId, T1, audit('orchestration.stopped', `${slug}:stop`))).stopped,
+    ).toBe(true);
+    expect(await teamState.lastRunOf(slug)).toEqual({
+      runId: first.runId,
+      reason: 'stopped',
+      endedAt: T1,
+      steps: 1,
+    });
+    const second = await started(slug);
+    // A new run keeps the record until it ends itself.
+    expect((await teamState.lastRunOf(slug))?.runId).toBe(first.runId);
+    await env.DB.prepare(`UPDATE team_state SET orchestrate_steps = ?2 WHERE project_slug = ?1`)
+      .bind(slug, ORCHESTRATE_MAX_STEPS)
+      .run();
+    expect(await repo.end(slug, second.runId, T0, 'cap', audit('orchestration.stopped', `${slug}:cap`))).toBe(
+      true,
+    );
+    expect(await teamState.lastRunOf(slug)).toEqual({
+      runId: second.runId,
+      reason: 'cap',
+      endedAt: T0,
+      steps: ORCHESTRATE_MAX_STEPS,
+    });
+  });
+
+  it('refuses a reason or a time the schema does not know', async () => {
+    const slug = await project();
+    await started(slug);
+    await expect(
+      env.DB.prepare(`UPDATE team_state SET orchestrate_last_reason = 'paused' WHERE project_slug = ?1`)
+        .bind(slug)
+        .run(),
+    ).rejects.toThrow(/CHECK/);
+    await expect(
+      env.DB.prepare(
+        `UPDATE team_state SET orchestrate_last_ended_at = '2026-11-26 10:00' WHERE project_slug = ?1`,
+      )
+        .bind(slug)
+        .run(),
+    ).rejects.toThrow(/CHECK/);
   });
 });
 
@@ -444,6 +493,69 @@ describe('the run reads', () => {
       (await repo.childrenOf(slug, stepId, { limit: 10, state: 'failed' })).map((job) => job.id),
     ).toEqual([ids[3]]);
     expect(await repo.childrenOf(await project(), stepId, { limit: 10 })).toEqual([]);
+  });
+
+  it('reads a run’s steps, its children capped per step, its newest move, tally and pr links (#1036)', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    const kids: string[] = [];
+    for (const n of [1, 2, 3]) {
+      kids.push(
+        await enqueued(slug, {
+          payload: { items: [n], run: runId },
+          parentJobId: stepId,
+          dedupeKey: `${slug}:task:${String(n)}`,
+        }),
+      );
+    }
+    await env.DB.prepare(`UPDATE jobs SET state = 'finished', finished_at = ?2 WHERE id = ?1`)
+      .bind(stepId, T1)
+      .run();
+    await env.DB.prepare(`UPDATE jobs SET state = 'cancelled', finished_at = ?2 WHERE id = ?1`)
+      .bind(kids[0], T0)
+      .run();
+    await env.DB.prepare(`UPDATE jobs SET state = 'lost', finished_at = ?2 WHERE id = ?1`)
+      .bind(kids[1], T0)
+      .run();
+    await claimed(kids[2] ?? '', runnerId);
+    const second = step(slug, runId, 2);
+    expect(await repo.wake(slug, runId, second, audit('job.dispatched', second.id))).toBe('enqueued');
+
+    expect((await repo.stepsOfRun(slug, runId)).map((job) => job.id)).toEqual([second.id, stepId]);
+    const two = await repo.childrenOfSteps(slug, [stepId, second.id], 2);
+    // One more than asked for, so the caller tells a step that has more.
+    expect(two.map((job) => job.id)).toEqual(kids);
+    expect((await repo.childrenOfSteps(slug, [stepId], 1)).map((job) => job.id)).toEqual(kids.slice(0, 2));
+    expect(await repo.childrenOfSteps(slug, [], 5)).toEqual([]);
+    expect(await repo.childrenOfSteps(await project(), [stepId], 5)).toEqual([]);
+    expect(await repo.lastMovedAtOf(slug, runId)).toBe(T1);
+    expect(await repo.lastMovedAtOf(slug, ulid('RR'))).toBeNull();
+    expect(await repo.childTallyOf(slug, runId)).toEqual({ finished: 0, failed: 1, cancelled: 1 });
+
+    const item = await env.DB.prepare(
+      `INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at, updated_at)
+       VALUES (?1, 7, 'feature', 'proposed', 't', 'owner', 'owner', ?2, ?2) RETURNING id`,
+    )
+      .bind(slug, T0)
+      .first<{ id: number }>();
+    const link = (job: string, number: number) =>
+      env.DB.prepare(
+        `INSERT INTO item_events (item_id, at, actor_kind, actor, job_id, kind, after)
+         VALUES (?1, ?2, 'job', 'dev', ?3, 'pr-linked', ?4)`,
+      )
+        .bind(
+          item?.id,
+          T0,
+          job,
+          JSON.stringify({ number, url: 'https://github.com/acme/x/pull/1', headRef: 'f' }),
+        )
+        .run();
+    await link(kids[2] ?? '', 455);
+    await link(kids[0] ?? '', 456);
+    const links = await repo.linkedPullRequestsOf(slug, [kids[2] ?? '']);
+    expect([...links]).toEqual([[kids[2], 455]]);
+    expect((await repo.linkedPullRequestsOf(await project(), kids)).size).toBe(0);
   });
 
   it('binds every value: a hostile requester is stored as written, never run', async () => {

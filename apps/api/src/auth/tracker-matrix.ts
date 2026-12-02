@@ -156,6 +156,8 @@ export const TRACKER_MATRIX = {
   [`POST ${P}/orchestration/continue`]: OWNER_ONLY('A waiting team run is continued by the owner'),
   [`POST ${P}/jobs/:id/cancel`]: OWNER_ONLY('A job is cancelled by the owner'),
   [`GET ${P}/orchestration`]: READ,
+  // #1036: the run view is the account's (the owner and members follow a run); no job needs the whole story.
+  [`GET ${P}/orchestration/run`]: ACCOUNT_READ('The team run view is read by the account'),
   [`GET ${P}/jobs/:id/children`]: READ,
   [`POST ${P}/jobs/:id/children`]: {
     owner: false,

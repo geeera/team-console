@@ -181,6 +181,7 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/orchestration/stop`]: PROJECT,
   [`POST ${P}/orchestration/continue`]: PROJECT,
   [`GET ${P}/orchestration`]: PROJECT,
+  [`GET ${P}/orchestration/run`]: PROJECT,
   [`POST ${P}/jobs/:id/children`]: PROJECT,
   [`GET ${P}/jobs/:id/children`]: PROJECT,
   [`POST ${P}/jobs/:id/cancel`]: PROJECT,

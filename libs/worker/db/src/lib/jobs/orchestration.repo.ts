@@ -1,4 +1,9 @@
-import { ORCHESTRATE_MAX_STEPS, type JobState, type OrchestrationChildCounts } from '@shared/contracts';
+import {
+  ORCHESTRATE_MAX_STEPS,
+  type JobState,
+  type OrchestrationChildCounts,
+  type OrchestrationEndReason,
+} from '@shared/contracts';
 import {
   AUDITED_WRITE_HAPPENED_SQL,
   auditEventStatement,
@@ -57,6 +62,13 @@ const CANCEL_SET = `state = 'cancelled', finished_at = ?3, result = ?4, token_ha
 
 export type StartOutcome = 'started' | 'orchestration-active' | Exclude<EnqueueOutcome, 'ok'>;
 export type WakeOutcome = 'enqueued' | 'run-moved' | Exclude<EnqueueOutcome, 'ok'>;
+
+/** A run's `task` children by outcome, for the last run's card (#1036). */
+export interface OrchestrationChildTally {
+  readonly finished: number;
+  readonly failed: number;
+  readonly cancelled: number;
+}
 
 export interface ChildrenFilter {
   readonly state?: JobState;
@@ -134,7 +146,7 @@ export class OrchestrationRepo {
     audit: NewAuditEvent,
   ): D1PreparedStatement[] {
     return [
-      ...this.endStatements(projectSlug, runId, now, audit),
+      ...this.endStatements(projectSlug, runId, now, 'stopped', audit),
       this.db
         .prepare(
           `UPDATE jobs SET ${CANCEL_SET} WHERE ${OF_RUN} AND state IN ${LIVE} AND ${AUDITED_WRITE_HAPPENED_SQL}`,
@@ -213,28 +225,39 @@ export class OrchestrationRepo {
     return { stopped: (cleared?.meta.changes ?? 0) === 1, cancelled: cancel?.meta.changes ?? 0 };
   }
 
-  /** The run ends (`done`, the step cap, or Stop): the lock is cleared and the step count reset, with its audit row. */
+  /**
+   * The run ends (`done`, the step cap, or Stop): the lock is cleared and the step count reset, with its audit row. The
+   * same statement records how it ended (#1036, migration 0056), so the last run never disagrees with the lock.
+   */
   endStatements(
     projectSlug: string,
     runId: string,
     now: string,
+    reason: OrchestrationEndReason,
     audit: NewAuditEvent,
   ): readonly [D1PreparedStatement, D1PreparedStatement] {
     return auditedWrite(
       this.db,
       this.db
         .prepare(
-          `UPDATE team_state SET orchestrate_run_id = NULL, orchestrate_steps = 0, orchestrate_stopping_at = NULL,
-             updated_at = ?3
+          `UPDATE team_state SET orchestrate_last_run_id = orchestrate_run_id, orchestrate_last_reason = ?4,
+             orchestrate_last_ended_at = ?3, orchestrate_last_steps = orchestrate_steps,
+             orchestrate_run_id = NULL, orchestrate_steps = 0, orchestrate_stopping_at = NULL, updated_at = ?3
            WHERE project_slug = ?1 AND orchestrate_run_id = ?2`,
         )
-        .bind(projectSlug, runId, now),
+        .bind(projectSlug, runId, now, reason),
       audit,
     );
   }
 
-  async end(projectSlug: string, runId: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [cleared] = await this.db.batch([...this.endStatements(projectSlug, runId, now, audit)]);
+  async end(
+    projectSlug: string,
+    runId: string,
+    now: string,
+    reason: OrchestrationEndReason,
+    audit: NewAuditEvent,
+  ): Promise<boolean> {
+    const [cleared] = await this.db.batch([...this.endStatements(projectSlug, runId, now, reason, audit)]);
     return (cleared?.meta.changes ?? 0) === 1;
   }
 
@@ -436,5 +459,94 @@ export class OrchestrationRepo {
       .bind(projectSlug, parentId, filter.state ?? null, filter.after ?? null, filter.limit + 1)
       .all<JobRow>();
     return results.map(jobRecordOf);
+  }
+
+  /**
+   * The run's steps, newest first (#1036): at most `ORCHESTRATE_MAX_STEPS`, which the step count already bounds, so a
+   * run's whole story is one read.
+   */
+  async stepsOfRun(projectSlug: string, runId: string): Promise<JobRecord[]> {
+    return this.lastStepsOf(projectSlug, runId, ORCHESTRATE_MAX_STEPS);
+  }
+
+  /**
+   * The children of `stepIds` (tasks and the reviews a step asked for), oldest first per step, at most `perStep + 1`
+   * each so the caller can tell a step that has more (#1036). One read for the whole run.
+   */
+  async childrenOfSteps(
+    projectSlug: string,
+    stepIds: readonly string[],
+    perStep: number,
+  ): Promise<JobRecord[]> {
+    if (stepIds.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${JOB_COLUMNS} FROM (
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY parent_job_id ORDER BY id) AS place FROM jobs
+           WHERE project_slug = ?1 AND parent_job_id IN (SELECT value FROM json_each(?2))
+         ) WHERE place <= ?3 ORDER BY parent_job_id, id`,
+      )
+      .bind(projectSlug, JSON.stringify(stepIds), perStep + 1)
+      .all<JobRow>();
+    return results.map(jobRecordOf);
+  }
+
+  /**
+   * The newest moment anything of the run moved (#1036): a job of it enqueued, claimed, started or ended. `null` for
+   * a run with no job. The run view's «nothing moved for 10 minutes» reads it.
+   */
+  async lastMovedAtOf(projectSlug: string, runId: string): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT MAX(MAX(created_at, COALESCE(claimed_at, ''), COALESCE(started_at, ''), COALESCE(finished_at, '')))
+           AS moved
+         FROM jobs WHERE ${OF_RUN}`,
+      )
+      .bind(projectSlug, runId)
+      .first<{ moved: string | null }>();
+    return row?.moved ?? null;
+  }
+
+  /** A run's `task` children by how they ended or stand (#1036, the last run's card): cancelled apart from failed. */
+  async childTallyOf(projectSlug: string, runId: string): Promise<OrchestrationChildTally> {
+    const row = await this.db
+      .prepare(
+        `SELECT COALESCE(SUM(state = 'finished'), 0) AS finished,
+           COALESCE(SUM(state IN ('failed', 'lost')), 0) AS failed,
+           COALESCE(SUM(state = 'cancelled'), 0) AS cancelled
+         FROM jobs WHERE project_slug = ?1 AND kind = 'task' AND json_extract(payload, '$.run') = ?2`,
+      )
+      .bind(projectSlug, runId)
+      .first<OrchestrationChildTally>();
+    return row ?? { finished: 0, failed: 0, cancelled: 0 };
+  }
+
+  /**
+   * The pull request each of `jobIds` linked through `POST …/items/:key/pr-links` with its own token (#1036): the
+   * newest unmarked `pr-linked` event a job wrote, for the items of this project only.
+   */
+  async linkedPullRequestsOf(projectSlug: string, jobIds: readonly string[]): Promise<Map<string, number>> {
+    const links = new Map<string, number>();
+    if (jobIds.length === 0) {
+      return links;
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT e.job_id AS job_id, json_extract(e.after, '$.number') AS number
+         FROM item_events e JOIN items i ON i.id = e.item_id
+         WHERE i.project_slug = ?1 AND e.kind = 'pr-linked' AND e.duplicate_of IS NULL
+           AND e.job_id IN (SELECT value FROM json_each(?2))
+         ORDER BY e.id`,
+      )
+      .bind(projectSlug, JSON.stringify(jobIds))
+      .all<{ job_id: string; number: unknown }>();
+    for (const row of results) {
+      if (typeof row.number === 'number' && Number.isSafeInteger(row.number) && row.number >= 1) {
+        links.set(row.job_id, row.number);
+      }
+    }
+    return links;
   }
 }
