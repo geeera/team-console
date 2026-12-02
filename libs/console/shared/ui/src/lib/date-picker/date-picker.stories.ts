@@ -35,6 +35,8 @@ interface StoryArgs {
   readonly open: boolean;
   /** The current demo circled and its freeze hatched, as in «Перенести демо» (#346). */
   readonly demoMarks: boolean;
+  /** The current demo, when it is not the chosen day (days from today); `null` marks the chosen day. */
+  readonly markedIn: number | null;
 }
 
 @Component({
@@ -84,6 +86,7 @@ class DatePickerStory {
   readonly typed = input('');
   readonly open = input(false);
   readonly demoMarks = input(false);
+  readonly markedIn = input<number | null>(null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly picker = viewChild.required(DatePicker);
@@ -93,7 +96,9 @@ class DatePickerStory {
   protected readonly problem = signal<DatePickerProblem | null>(null);
   protected readonly min = computed(() => this.dayIn(this.minIn()));
   protected readonly max = computed(() => this.dayIn(this.maxIn()));
-  protected readonly marked = computed(() => (this.demoMarks() ? this.dayIn(this.valueIn()) : null));
+  protected readonly marked = computed(() =>
+    this.demoMarks() ? this.dayIn(this.markedIn() ?? this.valueIn()) : null,
+  );
   protected readonly hatched = computed(() =>
     this.demoMarks() ? { min: this.dayIn(4), max: this.dayIn(8) } : null,
   );
@@ -140,13 +145,15 @@ const meta: Meta<StoryArgs> = {
     typed: '',
     open: false,
     demoMarks: false,
+    markedIn: null,
   },
   // The calendar renders in the CDK overlay container, outside the story root; axe must see both.
   parameters: { a11y: { context: 'body' } },
   render: (args) => ({
     props: args,
     template: `<tc-story-date-picker [valueIn]="valueIn" [minIn]="minIn" [maxIn]="maxIn" [noWeekends]="noWeekends"
-      [disabled]="disabled" [typed]="typed" [open]="open" [demoMarks]="demoMarks" />`,
+      [disabled]="disabled" [typed]="typed" [open]="open" [demoMarks]="demoMarks"
+      [markedIn]="markedIn" />`,
   }),
 };
 
@@ -168,6 +175,13 @@ export const DisabledDays: Story = { args: { minIn: 0, noWeekends: true, open: t
 /** The keys: → twice, ↓, PageDown; focus is the ring, not the selection. */
 /** «Перенести демо» (#346): the current demo circled, the freeze hatched, the chosen day inked in. */
 export const DemoMarks: Story = { args: { minIn: 0, valueIn: 8, demoMarks: true, open: true } };
+/**
+ * The owner picked another day: the current demo is no longer the chosen one but still inside the freeze, so its
+ * stamp ring sits over the hatching on the surface patch (#1121) and stays round.
+ */
+export const DemoMarksMovedAway: Story = {
+  args: { minIn: 0, valueIn: 12, markedIn: 8, demoMarks: true, open: true },
+};
 export const DemoMarksReducedMotion: Story = {
   ...reducedMotion,
   args: { minIn: 0, valueIn: 8, demoMarks: true, open: true },
