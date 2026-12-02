@@ -252,7 +252,7 @@ async function recordVerdict(c: Context, now: () => number): Promise<Response> {
       verdict: verdict.verdict,
       job: job.id,
       runner: verdict.runnerId,
-      roleKey: key.id,
+      roleKeyId: key.id,
     }),
   );
   switch (outcome) {
