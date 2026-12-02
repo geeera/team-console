@@ -19,10 +19,15 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
 
 /** `owner/name` as GitHub spells a repository: the only repository a PR link is built for. */
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const isDotSegment = (repo: string): boolean => repo.split('/').some((part) => part === '.' || part === '..');
 
 /** A PR link built from numbers alone (UX spec #1036 §6): never from a step's text. */
 export function pullRequestUrlOf(repo: string | null, number: number): string | null {
-  return repo !== null && REPO.test(repo) && Number.isSafeInteger(number) && number >= 1
+  return repo !== null &&
+    REPO.test(repo) &&
+    !isDotSegment(repo) &&
+    Number.isSafeInteger(number) &&
+    number >= 1
     ? `https://github.com/${repo}/pull/${String(number)}`
     : null;
 }

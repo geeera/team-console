@@ -138,10 +138,14 @@ export class RunView {
 
   /** S10: the story is older than the last attempt to read it. */
   protected readonly staleKey = computed(() => {
-    if (this.store.status() !== 'ready' || this.store.failure() === null) {
+    if (this.store.status() !== 'ready') {
       return null;
     }
-    return this.network.online() ? 'run.stale' : 'run.staleOffline';
+    // Offline is said at once, not only after the next read fails (UX spec S10).
+    if (!this.network.online()) {
+      return 'run.staleOffline';
+    }
+    return this.store.failure() === null ? null : 'run.stale';
   });
 
   protected readonly startedAt = computed(() => (this.isActive() ? (this.run()?.startedAt ?? null) : null));
@@ -163,6 +167,7 @@ export class RunView {
       const slug = this.slug();
       untracked(() => {
         this.toggledSteps.set(new Map());
+        this.seenNewest.set(new Set());
         this.lastPhase = null;
         const stopRun = this.store.watch(slug);
         const stopJobs = this.jobs.watch(slug);
@@ -171,6 +176,12 @@ export class RunView {
           stopJobs();
         });
       });
+    });
+    effect(() => {
+      const newest = this.run()?.steps[0]?.job.id;
+      if (newest !== undefined && !untracked(this.seenNewest).has(newest)) {
+        this.seenNewest.update((seen) => new Set([...seen, newest]));
+      }
     });
     effect(() => {
       const phase = this.phase();
@@ -193,8 +204,11 @@ export class RunView {
   }
 
   protected isOpen(step: OrchestrationRunStepDto, index: number): boolean {
-    return this.toggledSteps().get(step.job.id) ?? index === 0;
+    return this.toggledSteps().get(step.job.id) ?? (index === 0 || this.seenNewest().has(step.job.id));
   }
+
+  /** Every step that was once the newest: it stays open when a newer one arrives, so the owner's place is kept. */
+  private readonly seenNewest = signal<ReadonlySet<string>>(new Set());
 
   protected toggle(step: OrchestrationRunStepDto, index: number): void {
     const next = new Map(this.toggledSteps());
@@ -219,11 +233,9 @@ export class RunView {
 
   private announcementOf(phase: RunPhase): string {
     const run = this.run();
-    if (phase === 'waiting') {
-      return this.transloco.translate('run.state.waiting');
-    }
-    if (phase === 'stalled') {
-      return this.transloco.translate('run.stalled');
+    if (phase === 'waiting' || phase === 'stalled') {
+      // Their block is an alert of its own: said once there, never twice.
+      return '';
     }
     if (phase === 'ended') {
       return this.transloco.translate('run.last.title');

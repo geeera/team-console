@@ -33,7 +33,7 @@ export class OrchestrationApi {
   private readonly http = inject(HttpClient);
 
   get(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
-    return this.call(this.http.get<unknown>(orchestrationUrl(slug)));
+    return this.call(this.http.get<unknown>(orchestrationUrl(slug)), isOrchestrationDto);
   }
 
   /** #1036: the run view's story — the run, its steps with their children, and how the last run ended. */
@@ -42,23 +42,23 @@ export class OrchestrationApi {
   }
 
   start(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
-    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/start`, {}));
+    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/start`, {}), isOrchestrationDto);
   }
 
   /** `now` is the hard cancel; `graceful` lets the running jobs finish and starts nothing new (#1035). */
   stop(slug: string, mode: StopMode = 'now'): Promise<OrchestrationResult<OrchestrationDto>> {
     const body = mode === 'graceful' ? { mode } : {};
-    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, body));
+    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, body), isOrchestrationDto);
   }
 
   /** #1035: the owner's Continue of a run that waits for them; the run as it is after the wake. */
   continue(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
-    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/continue`, {}));
+    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/continue`, {}), isOrchestrationDto);
   }
 
-  private async call<T = OrchestrationDto>(
+  private async call<T>(
     request: Observable<unknown>,
-    isAnswer: (value: unknown) => value is T = isOrchestrationDto as (value: unknown) => value is T,
+    isAnswer: (value: unknown) => value is T,
   ): Promise<OrchestrationResult<T>> {
     try {
       const value = await firstValueFrom(request.pipe(timeout(ORCHESTRATION_CALL_TIMEOUT_MS)));

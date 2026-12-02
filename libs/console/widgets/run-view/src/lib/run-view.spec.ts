@@ -363,11 +363,90 @@ describe('the small parts', () => {
     expect(pullRequestUrlOf('geeera/team-console', 4)).toBe('https://github.com/geeera/team-console/pull/4');
     expect(pullRequestUrlOf('evil.com/x?y', 4)).toBeNull();
     expect(pullRequestUrlOf('a/b', 0)).toBeNull();
+    expect(pullRequestUrlOf('../x', 4)).toBeNull();
+    expect(pullRequestUrlOf('a/.', 4)).toBeNull();
     expect(pullRequestUrlOf(null, 4)).toBeNull();
   });
 
   it('clamps a long summary', () => {
     expect(isLongSummary('short')).toBe(false);
     expect(isLongSummary('x'.repeat(241))).toBe(true);
+  });
+});
+
+describe('RunView announcements (#1036 §6)', () => {
+  let visibility: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(NOW);
+    visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    visibility.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('says a transition once, and leaves a waiting run to its alert', async () => {
+    const waiting = orchestrationRunFixture({
+      orchestration: runningOrchestrationFixture({
+        state: 'waiting-owner',
+        waitReason: 'owner',
+        liveStepId: null,
+      }),
+    });
+    const view = await render({ reads: [ok(orchestrationRunFixture()), ok(waiting)] });
+    expect(view.text('run-announcement')).toBe('');
+    await view.store?.refresh();
+    await view.settle();
+    expect(view.has('run-waiting')).toBe(true);
+    expect(view.text('run-announcement')).toBe('');
+  });
+
+  it('announces the step starting after the run began', async () => {
+    const step = orchestrationRunFixture({
+      steps: [runStepFixture({ job: runJobFixture({ state: 'running', result: null }), next: null })],
+    });
+    const view = await render({ reads: [ok(orchestrationRunFixture()), ok(step)] });
+    await view.store?.refresh();
+    await view.settle();
+    expect(view.text('run-announcement')).toBe(
+      'Шаг 1 из 20: команда разбирает очередь и решает, что делать дальше.',
+    );
+  });
+});
+
+describe('RunView keeps the reader’s place', () => {
+  let visibility: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(NOW);
+    visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    visibility.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('keeps a step open that was the newest when a newer step arrives', async () => {
+    const first = runStepFixture({ n: 1, job: runJobFixture({ id: ULID(1) }) });
+    const second = runStepFixture({
+      n: 2,
+      job: runJobFixture({ id: ULID(2), state: 'queued', result: null }),
+      next: null,
+    });
+    const view = await render({
+      reads: [
+        ok(orchestrationRunFixture({ steps: [first] })),
+        ok(orchestrationRunFixture({ steps: [second, first] })),
+      ],
+    });
+    await view.store?.refresh();
+    await view.settle();
+    const toggles = view.root.querySelectorAll('[data-testid="run-step-toggle"]');
+    expect([...toggles].map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
   });
 });

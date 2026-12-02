@@ -100,7 +100,9 @@ describe('OrchestrationRunStore', () => {
         answer = resolve;
       });
     const stop = store.watch('first');
+    expect(store.refreshing()).toBe(true);
     stop();
+    expect(store.refreshing()).toBe(false);
     answer?.(ok(orchestrationRunFixture()));
     await vi.advanceTimersByTimeAsync(0);
     expect(store.run()).toBeNull();
