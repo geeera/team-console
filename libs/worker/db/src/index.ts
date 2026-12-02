@@ -232,11 +232,17 @@ export {
   TeamStateRepo,
   isTeamStatePaused,
 } from './lib/jobs/team-state.repo';
-export type { BudgetStopRecord, OrchestrationRunRecord, TeamStateRecord } from './lib/jobs/team-state.repo';
+export type {
+  BudgetStopRecord,
+  OrchestrationLastRunRecord,
+  OrchestrationRunRecord,
+  TeamStateRecord,
+} from './lib/jobs/team-state.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildrenFilter,
   JobCancelReason,
+  OrchestrationChildTally,
   StartOutcome,
   WakeOutcome,
 } from './lib/jobs/orchestration.repo';

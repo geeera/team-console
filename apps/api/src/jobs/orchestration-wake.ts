@@ -274,6 +274,7 @@ export async function wakeOrchestration(
       slug,
       runId,
       at,
+      decision === 'cap' ? 'cap' : run.stoppingAt !== null ? 'stopped' : 'done',
       systemAudit(project.account_id, at, 'orchestration.stopped', slug, {
         run: runId,
         reason: decision === 'cap' ? 'cap' : run.stoppingAt !== null ? 'graceful' : 'done',

@@ -1,5 +1,5 @@
 import { isUlid } from './account';
-import { isNullable } from './guards';
+import { isNullable, isTimestamp } from './guards';
 import { JOB_ITEMS_MAX, isJobDto, type JobDto } from './job';
 import { InputError, checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
 
@@ -223,3 +223,123 @@ export const ORCHESTRATION_PROBLEMS = [
   'job-not-cancellable',
 ] as const;
 export type OrchestrationProblemType = (typeof ORCHESTRATION_PROBLEMS)[number];
+
+/**
+ * How a run ended (#1036, migration 0056): `done` its step found no approved work, `cap` it reached
+ * `ORCHESTRATE_MAX_STEPS`, `stopped` the owner stopped it (at once or gracefully). A pause holds a run, never ends it.
+ */
+export const ORCHESTRATION_END_REASONS = ['done', 'cap', 'stopped'] as const;
+export type OrchestrationEndReason = (typeof ORCHESTRATION_END_REASONS)[number];
+export const isOrchestrationEndReason = (value: unknown): value is OrchestrationEndReason =>
+  (ORCHESTRATION_END_REASONS as readonly unknown[]).includes(value);
+
+/** The children one step lists in the run view; past it the step says it has more (`moreChildren`). */
+export const RUN_STEP_CHILDREN_MAX = 100;
+
+/** A step's child in the run view: a `task` or a `review` job, and the pull request it works on when one is known. */
+export interface OrchestrationRunChildDto {
+  readonly job: JobDto;
+  /**
+   * A review's pull request, a rework task's `pr`, or the one the task linked with its own token
+   * (`POST …/items/:key/pr-links`); `null` when none is known yet.
+   */
+  readonly prNumber: number | null;
+}
+
+export interface OrchestrationRunStepDto {
+  /** The step's number in its run, 1 for the first (`payload.step`). */
+  readonly n: number;
+  readonly job: JobDto;
+  /** What a finished step asked for (`metrics.next`); `null` while it runs or when it ended without a valid one. */
+  readonly next: StepNext | null;
+  /** Oldest first, at most `RUN_STEP_CHILDREN_MAX`. */
+  readonly children: readonly OrchestrationRunChildDto[];
+  readonly moreChildren: boolean;
+}
+
+/** A run's `task` children by outcome. */
+export interface OrchestrationChildTallyDto {
+  readonly finished: number;
+  readonly failed: number;
+  readonly cancelled: number;
+}
+
+export interface OrchestrationLastRunDto {
+  readonly runId: string;
+  readonly reason: OrchestrationEndReason;
+  readonly endedAt: string;
+  readonly steps: number;
+  readonly children: OrchestrationChildTallyDto;
+}
+
+/**
+ * `GET /api/v1/projects/:slug/orchestration/run` (#1036, the live run view): the run as `GET …/orchestration` answers
+ * it, plus its story. `steps`, `startedAt` and `updatedAt` are of the run on now, or, while idle, of the last run
+ * (`lastRun`), so a stopped run's cancelled jobs stay listed until the next Start; all three are empty without either.
+ */
+export interface OrchestrationRunDto {
+  readonly orchestration: OrchestrationDto;
+  /** When the shown run's first step was enqueued. */
+  readonly startedAt: string | null;
+  /** The newest moment anything of the shown run was enqueued, claimed, started or ended. */
+  readonly updatedAt: string | null;
+  /** Newest first. */
+  readonly steps: readonly OrchestrationRunStepDto[];
+  /** How the project's last run ended; kept while a new run is on, so the view decides when to show it. */
+  readonly lastRun: OrchestrationLastRunDto | null;
+}
+
+const isPositive = (value: unknown): value is number => isCount(value) && value >= 1;
+
+function isRunChildDto(value: unknown): value is OrchestrationRunChildDto {
+  return (
+    isRecord(value) &&
+    isJobDto(value['job']) &&
+    (value['job'].kind === 'task' || value['job'].kind === 'review') &&
+    isNullable(value['prNumber'], isPositive)
+  );
+}
+
+function isRunStepDto(value: unknown): value is OrchestrationRunStepDto {
+  return (
+    isRecord(value) &&
+    isPositive(value['n']) &&
+    value['n'] <= ORCHESTRATE_MAX_STEPS &&
+    isJobDto(value['job']) &&
+    value['job'].kind === 'orchestrate' &&
+    isNullable(value['next'], isStepNext) &&
+    Array.isArray(value['children']) &&
+    value['children'].length <= RUN_STEP_CHILDREN_MAX &&
+    value['children'].every(isRunChildDto) &&
+    typeof value['moreChildren'] === 'boolean'
+  );
+}
+
+function isLastRunDto(value: unknown): value is OrchestrationLastRunDto {
+  const children = isRecord(value) ? value['children'] : undefined;
+  return (
+    isRecord(value) &&
+    isUlid(value['runId']) &&
+    isOrchestrationEndReason(value['reason']) &&
+    isTimestamp(value['endedAt']) &&
+    isCount(value['steps']) &&
+    value['steps'] <= ORCHESTRATE_MAX_STEPS &&
+    isRecord(children) &&
+    isCount(children['finished']) &&
+    isCount(children['failed']) &&
+    isCount(children['cancelled'])
+  );
+}
+
+export function isOrchestrationRunDto(value: unknown): value is OrchestrationRunDto {
+  return (
+    isRecord(value) &&
+    isOrchestrationDto(value['orchestration']) &&
+    isNullable(value['startedAt'], isTimestamp) &&
+    isNullable(value['updatedAt'], isTimestamp) &&
+    Array.isArray(value['steps']) &&
+    value['steps'].length <= ORCHESTRATE_MAX_STEPS &&
+    value['steps'].every(isRunStepDto) &&
+    isNullable(value['lastRun'], isLastRunDto)
+  );
+}

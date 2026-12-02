@@ -130,6 +130,7 @@ describe('migrations on a fresh D1', () => {
       '0053_chat_messages.sql',
       '0054_orchestration_stopping.sql',
       '0055_verdicts.sql',
+      '0056_orchestration_last_run.sql',
     ]);
   });
 

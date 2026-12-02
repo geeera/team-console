@@ -220,6 +220,7 @@ const ROWS: readonly Row[] = [
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
   reads(`GET ${P}/:slug/orchestration`, async (project) => `${P}/${project.slug}/orchestration`),
+  accountReads(`GET ${P}/:slug/orchestration/run`, async (project) => `${P}/${project.slug}/orchestration/run`),
   {
     route: `POST ${P}/:slug/jobs/:id/cancel`,
     setup: async (project) => ({
@@ -684,6 +685,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1035: Continue of a waiting run is the owner's too.
   `POST ${P}/:slug/orchestration/continue`,
   `POST ${P}/:slug/jobs/:id/cancel`,
+  // #1036: the run view is the account's to read.
+  `GET ${P}/:slug/orchestration/run`,
   // #17: the chat's status is the account's to read; a message and a wake are the owner's.
   `GET ${P}/:slug/chat/status`,
   `POST ${P}/:slug/chat`,

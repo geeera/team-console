@@ -8,7 +8,6 @@ import {
   isUlid,
   type ChildJobListDto,
   type JobState,
-  type OrchestrationDto,
   type StopMode,
 } from '@shared/contracts';
 import {
@@ -39,8 +38,6 @@ import type { ApiGitHub } from '../github';
 import {
   ORCHESTRATION_REQUESTER,
   orchestratorDedupeKeyOf,
-  stepOutcomeOf,
-  waitReasonOf,
   wakeAfter,
 } from '../jobs/orchestration-wake';
 import { liveOrchestratorParentOf } from '../jobs/parent-job';
@@ -51,21 +48,13 @@ import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf } from './jobs';
+import { orchestrationDtoOf, orchestrationRunDtoOf } from './orchestration-run';
 import { runPaused } from './team-commands';
 
 type Context = WorkerContext<ApiEnv>;
 
 const P = '/api/v1/projects/:slug';
 const LIVE_STATES: ReadonlySet<JobState> = new Set(['queued', 'claimed', 'running']);
-
-const IDLE: OrchestrationDto = {
-  runId: null,
-  steps: 0,
-  state: 'idle',
-  liveStepId: null,
-  children: { queued: 0, running: 0, finished: 0, failed: 0 },
-  waitReason: null,
-};
 
 function invalid(c: Context, type: string, field: string, detail: string): Response {
   const extensions: Record<string, ProblemExtensionValue> = { field };
@@ -77,31 +66,6 @@ const jobNotFound = (c: Context): Response =>
 
 const jobExists = (c: Context, detail: string): Response =>
   problem(c, { type: 'job-exists', title: 'Conflict', status: 409, detail });
-
-/** The run as D1 holds it now: idle, waiting for the owner (nothing live and a wait reason), or running. */
-async function orchestrationDtoOf(db: D1Database, slug: string): Promise<OrchestrationDto> {
-  const run = await new TeamStateRepo(db).orchestrationOf(slug);
-  if (run.runId === null) {
-    return IDLE;
-  }
-  const repo = new OrchestrationRepo(db);
-  const [live, steps, children] = await Promise.all([
-    repo.liveOfRun(slug, run.runId),
-    repo.lastStepsOf(slug, run.runId, 2),
-    repo.childCountsOf(slug, run.runId),
-  ]);
-  // The wake's own reading of the tail (#1035), so GET, Needs you and the wake never disagree.
-  const isStopping = run.stoppingAt !== null;
-  const waitReason = live.length === 0 && !isStopping ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
-  return {
-    runId: run.runId,
-    steps: run.steps,
-    state: isStopping ? 'stopping' : waitReason === null ? 'running' : 'waiting-owner',
-    liveStepId: live.find((job) => job.kind === 'orchestrate')?.id ?? null,
-    children,
-    waitReason,
-  };
-}
 
 /**
  * The member-less body of Start and Stop: none at all, or JSON that `checkOrchestrationCommandInput` judges. Text that
@@ -138,6 +102,7 @@ function cutOverRefusal(c: Context, kind: 'orchestrate' | 'task'): Response | nu
  *   lets the running jobs finish and starts nothing new (#1035).
  * - `POST …/orchestration/continue` (owner, #1035): ends a wait for the owner of any reason with the next step.
  * - `GET …/orchestration` (read): the run as an `OrchestrationDto`.
+ * - `GET …/orchestration/run` (the account, #1036): the run view's story, `OrchestrationRunDto`.
  * - `POST …/jobs/:id/children` (the orchestrator job, of itself): `task` jobs for `TASK_ROLES`, one per item.
  * - `GET …/jobs/:id/children` (read).
  * - `POST …/jobs/:id/cancel` (owner): the job and its queued children; the token dies in the same statement.
@@ -166,6 +131,10 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     .get('/:slug/orchestration', trackerAccess(`GET ${P}/orchestration`), async (c) => {
       c.header('Cache-Control', 'no-store');
       return c.json(await orchestrationDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
+    })
+    .get('/:slug/orchestration/run', trackerAccess(`GET ${P}/orchestration/run`), async (c) => {
+      c.header('Cache-Control', 'no-store');
+      return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
     })
     .post(
       '/:slug/jobs/:id/children',
