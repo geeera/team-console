@@ -105,7 +105,7 @@ describe('job lifecycle', () => {
       heldAtFinish = registry.jobOfToken(sentinels.jobToken);
     };
     await runJob(job(SCENARIO.ok), sentinels.jobToken, depsFor(client, { registry }));
-    expect(heldAtFinish).toEqual({ id: JOB_ID, projectSlug: 'team-console' });
+    expect(heldAtFinish).toMatchObject({ id: JOB_ID, projectSlug: 'team-console' });
     expect(registry.jobOfToken(sentinels.jobToken)).toBeNull();
   });
 

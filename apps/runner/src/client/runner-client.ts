@@ -6,6 +6,7 @@ import {
   isJobDto,
   isProblemDetails,
   isRunnerCheckClaimResponse,
+  isRoleKeyDto,
   isRunnerReleaseDto,
   isRunnerScopeDto,
   isRunnerSelfDto,
@@ -20,6 +21,8 @@ import {
   type JobEventInput,
   type JobEventsResponse,
   type PauseRunnerInput,
+  type RegisterRoleKeyInput,
+  type RoleKeyDto,
   type RunnerCheckClaimDto,
   type RunnerReleaseDto,
   type RunnerScopeDto,
@@ -232,6 +235,11 @@ export class RunnerClient {
     this.now = options.now ?? (() => new Date());
   }
 
+  /** The enrolment audience, `team-console:<environment>`: what a signed verdict names as its `env` (#1104). */
+  get audience(): string {
+    return this.options.audience;
+  }
+
   /** A new JWT per call: the console refuses a `jti` it has seen. */
   runnerJwt(): string {
     return mintRunnerJwt({
@@ -355,6 +363,23 @@ export class RunnerClient {
       throw await apiErrorOf(response, 'check finish');
     }
     await response.body?.cancel();
+  }
+
+  /**
+   * Registers a role key's public half (#1104, `POST /runner/keys`): 201 for a new key, 200 for the same live key
+   * again (idempotent on its thumbprint). A refusal is a `RunnerApiError` carrying the problem slug
+   * (`role-key-exists`, `role-key-revoked`, …) for the keyring to act on.
+   */
+  async registerRoleKey(input: RegisterRoleKeyInput): Promise<RoleKeyDto> {
+    const response = await this.send('POST', '/api/v1/runner/keys', input);
+    if (response.status !== 200 && response.status !== 201) {
+      throw await apiErrorOf(response, 'role key');
+    }
+    const body = await jsonOf(response);
+    if (!isRoleKeyDto(body) || body.role !== input.role) {
+      throw new RunnerApiError(response.status, null, 'role key: unexpected answer');
+    }
+    return body;
   }
 
   /** Mirrors the runner's local pause (#571): the console's claim skips this runner until `until`. */

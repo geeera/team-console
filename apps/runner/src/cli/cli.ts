@@ -1,6 +1,6 @@
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ENROL_CODE_ENV, RUNNER_BINARY, type RunnerHostDto } from '@shared/contracts';
+import { ENROL_CODE_ENV, RUNNER_BINARY, isReviewJobRole, type RunnerHostDto } from '@shared/contracts';
 import { BackendError, type IsolationBackend } from '../backends/backend';
 import { ContainerBackend } from '../backends/container';
 import { NoneBackend } from '../backends/none';
@@ -21,6 +21,8 @@ import { DOCUMENTED_DEFAULTS, jobExecOf, nodeOf } from '../install/templates';
 import { RunnerFileError } from '../config/private-files';
 import { loadRunnerKey, runnerKeyLocationOf, type RunnerKeyDeps } from '../config/runner-key';
 import { runLoop } from '../jobs/loop';
+import { RoleKeyError, RoleKeyring } from '../jobs/role-keyring';
+import { openRoleKeyStore } from '../config/role-key';
 import { RUNNER_VERSION } from '../version';
 import { autoUpdater } from '../update/auto-update';
 import { UpdateError, applyUpdate, checkForUpdate, type ApplyDeps } from '../update/update';
@@ -133,6 +135,8 @@ const USAGE = [
   "        TC_INFERENCE_API_KEY and GitHub's) and, with --request-token -, ACTIONS_ID_TOKEN_REQUEST_TOKEN as one line",
   '        of stdin instead of the env; keeps nothing; prints only the job id.',
   '  run --loop  Claim and run jobs until Ctrl-C.',
+  '  role-keys rotate qa|reviewer|security  Replace the role’s signing key: a new key on the console (the old',
+  '        one revoked in the same step), then here. A review signing with the old key is refused and fails.',
   '  update [--check]  Install the release the console names after `gh attestation verify` accepts it',
   '        (never a lower version); --check only says whether one is available.',
   '  version   Print this runner’s version.',
@@ -166,7 +170,8 @@ function describeFailure(error: unknown): string {
     error instanceof ActionsRunError ||
     error instanceof SetupError ||
     error instanceof CredentialSetupError ||
-    error instanceof ToolchainError
+    error instanceof ToolchainError ||
+    error instanceof RoleKeyError
   ) {
     return error.message;
   }
@@ -444,6 +449,25 @@ async function clientOf(home: string, config: RunnerConfig, deps: CliDeps): Prom
   });
 }
 
+/** `role-keys rotate <role>` (#1104, runbook › Role keys): run as the runner's user, like `run`. */
+async function runRoleKeys(args: readonly string[], deps: CliDeps): Promise<number> {
+  const role = args[1];
+  if (args.length !== 2 || args[0] !== 'rotate' || !isReviewJobRole(role)) {
+    return usageError(deps, 'role-keys takes rotate qa|reviewer|security.');
+  }
+  try {
+    const home = runnerHomeOf(deps.env, deps.homeDir);
+    const config = await loadRunnerConfig(home);
+    const client = await clientOf(home, config, deps);
+    const rotated = await new RoleKeyring(await openRoleKeyStore(home), client).rotate(role);
+    deps.stdout(`Rotated the ${role} key: role key ${String(rotated.id)} is live; the previous one is revoked.`);
+    return EXIT_OK;
+  } catch (error: unknown) {
+    deps.stderr(`role-keys rotate refused: ${describeFailure(error)}`);
+    return EXIT_FAILED;
+  }
+}
+
 async function runUpdate(args: readonly string[], deps: CliDeps): Promise<number> {
   if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
     return usageError(deps, 'update takes only --check.');
@@ -500,6 +524,10 @@ async function runJobs(mode: 'once' | 'loop', deps: CliDeps): Promise<number> {
       config,
       client,
       backend: backendOf(config, home, deps),
+      reviewSigning: {
+        keyring: new RoleKeyring(await openRoleKeyStore(home), client),
+        audience: config.audience,
+      },
       sourceEnv: deps.env,
       log: deps.stdout,
       now,
@@ -885,6 +913,8 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
       return rest.length === 0
         ? runJobs('once', deps)
         : usageError(deps, 'run-once takes only --oidc [--request-token -].');
+    case 'role-keys':
+      return runRoleKeys(rest, deps);
     case 'update':
       return runUpdate(rest, deps);
     case 'run':

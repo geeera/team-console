@@ -112,7 +112,7 @@ describe('integration: enrol against the local stack, then claim', () => {
     const registry = new JobRegistry();
     const jobId = '01JC00000000000000000000J1';
     const jobToken = `tcj_${'q'.repeat(43)}`;
-    registry.register({ id: jobId, projectSlug: 'team-console' }, jobToken);
+    registry.register({ id: jobId, projectSlug: 'team-console', kind: 'slot-dev', role: 'orchestrator', review: null }, jobToken);
     const notices: ProxyNotice[] = [];
     const socketDir = await mkdtemp(join(tmpdir(), 'tcr-sock-'));
     const socket = await startJobSocket({

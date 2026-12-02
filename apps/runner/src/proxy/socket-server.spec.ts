@@ -89,8 +89,11 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
     await mkdir(join(dir, 'jobs', JOB_ID.slice(-6)), { recursive: true, mode: 0o700 });
     socket = null;
     registry = new JobRegistry();
-    registry.register(job, token);
-    registry.register({ id: OTHER_JOB_ID, projectSlug: 'other-product' }, otherToken);
+    registry.register({ ...job, kind: 'slot-dev', role: 'orchestrator', review: null }, token);
+    registry.register(
+      { id: OTHER_JOB_ID, projectSlug: 'other-product', kind: 'slot-dev', role: 'orchestrator', review: null },
+      otherToken,
+    );
     notices = [];
     errors = [];
     forwarded = [];
@@ -216,17 +219,19 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
       expect(forwarded).toEqual([]);
     });
 
-    it.each(['/ops/sign-verdict', '/ops/vcs-token'])(
-      '%s answers 501 not-yet until 2-C / 3b',
-      async (path) => {
-        await open();
-        const answer = await send(socketPath(), { method: 'POST', path, headers: auth(token), body: '{}' });
+    it('/ops/vcs-token answers 501 not-yet until 3b', async () => {
+      await open();
+      const answer = await send(socketPath(), {
+        method: 'POST',
+        path: '/ops/vcs-token',
+        headers: auth(token),
+        body: '{}',
+      });
 
-        expect(answer.status).toBe(501);
-        expect(JSON.parse(answer.body)).toMatchObject({ type: 'https://team-console/problems/not-yet' });
-        expect(forwarded).toEqual([]);
-      },
-    );
+      expect(answer.status).toBe(501);
+      expect(JSON.parse(answer.body)).toMatchObject({ type: 'https://team-console/problems/not-yet' });
+      expect(forwarded).toEqual([]);
+    });
 
     it('a key-agent op without a valid token is 401 first', async () => {
       await open();

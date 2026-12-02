@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   JOB_SUMMARY_MAX_LENGTH,
+  isRepoFullName,
   isValidSlug,
   type RunnerIsolation,
   type FinishJobInput,
@@ -31,6 +32,7 @@ import type { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket, type JobSocket, type ProxyForwarder } from '../proxy/socket-server';
 import { EventQueue } from './event-queue';
 import { LaunchRefusal } from './refusal';
+import { RoleKeyError, type RoleKeyring } from './role-keyring';
 
 /**
  * One claimed job from `started` to `finish` (ADR 0006 "Run", ADR 0008 decisions 3–9; architect note on #468, PR 2):
@@ -85,6 +87,11 @@ export interface JobRunDeps {
    * project's failure streak only while the finishing runner holds a pause. Errors are the callee's to report.
    */
   readonly announcePause?: (pause: RunnerPause) => Promise<void>;
+  /**
+   * The key agent of a `review` job (#1104): the role keys and the enrolment audience a verdict names as its `env`.
+   * Without it `/ops/sign-verdict` refuses every request (503 `role-key-unavailable`).
+   */
+  readonly reviewSigning?: { readonly keyring: RoleKeyring; readonly audience: string };
   readonly heartbeatMs?: number;
   readonly flushMs?: number;
   /** One minute of `maxMinutes`; shorter in specs. */
@@ -169,7 +176,16 @@ export async function runJob(
   const reportError = (error: unknown): void => {
     log(error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error');
   };
-  registry.register({ id: job.id, projectSlug: job.projectSlug }, jobToken);
+  registry.register(
+    {
+      id: job.id,
+      projectSlug: job.projectSlug,
+      kind: job.kind,
+      role: job.role,
+      review: job.kind === 'review' ? (job.review ?? null) : null,
+    },
+    jobToken,
+  );
   const events = new EventQueue(client, job.id, reportError, deps.flushMs ?? FLUSH_MS);
 
   let stopReason: StopReason | null = null;
@@ -243,6 +259,7 @@ export async function runJob(
         `config.json has no repositories.${job.projectSlug}`,
       );
     }
+    await readySigning(job, upstream, deps, events);
     const credential = await jobCredentialOf(deps.home, config.credential, config.backend, deps.sourceEnv);
     sandbox = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
     const socketPath = join(sandbox.socketDir, 'tc.sock');
@@ -290,6 +307,11 @@ export async function runJob(
       socketMode: sandbox.socketMode,
       notice: async (_jobId, notice) => {
         events.push({ level: 'warn', kind: 'notice', payload: { ...notice } });
+      },
+      keyAgent:
+        deps.reviewSigning === undefined ? undefined : { audience: deps.reviewSigning.audience, now: deps.now },
+      onSigned: (_jobId, signed) => {
+        events.push({ level: 'info', kind: 'notice', payload: { keyAgent: 'signed', ...signed } });
       },
       onError: reportError,
     });
@@ -367,6 +389,70 @@ export async function runJob(
   const reason = typeof finish.metrics['reason'] === 'string' ? finish.metrics['reason'] : null;
   log(`${finish.result}${reason === null ? '' : ` (${reason})`}`);
   return { result: finish.result, reason, limit };
+}
+
+/** `owner/name` when the upstream is a GitHub https URL, as the console's registry spells it; else null. */
+export function githubRepoOfUpstream(upstream: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(upstream);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username !== '' || url.password !== '') {
+    return null;
+  }
+  const repo = url.pathname.replace(/^\//, '').replace(/\.git$/, '');
+  return isRepoFullName(repo) ? repo : null;
+}
+
+/**
+ * A `review` job's role key, made ready before the launch (#1104): generated at the first review of its role,
+ * registered unless the console already lists it live, then attached to the job's registry entry alone. A key that
+ * cannot be made ready does not stop the review: the job still runs and posts what it can (the GitHub review, D4),
+ * its sign requests are refused, and the notice says why (the reason and the role, never a key).
+ */
+async function readySigning(
+  job: ClaimedJob,
+  upstream: string,
+  deps: JobRunDeps,
+  events: EventQueue,
+): Promise<void> {
+  const review = job.kind === 'review' ? job.review : undefined;
+  if (review === undefined || deps.reviewSigning === undefined) {
+    if (job.kind === 'review') {
+      events.push({
+        level: 'warn',
+        kind: 'notice',
+        payload: { roleKey: 'unavailable', reason: review === undefined ? 'review-target-missing' : 'key-agent-off' },
+      });
+    }
+    return;
+  }
+  if (job.role !== review.role) {
+    events.push({ level: 'warn', kind: 'notice', payload: { roleKey: 'unavailable', reason: 'role-mismatch' } });
+    return;
+  }
+  const { keyring } = deps.reviewSigning;
+  try {
+    const { key, readiness } = await keyring.keyFor(review.role);
+    deps.registry.attachSigning(job.id, { key, repo: githubRepoOfUpstream(upstream) });
+    events.push({
+      level: 'info',
+      kind: 'notice',
+      payload: { roleKey: readiness, role: key.role, roleKeyId: key.id, store: keyring.storeKind },
+    });
+  } catch (error: unknown) {
+    if (!(error instanceof RoleKeyError)) {
+      throw error;
+    }
+    deps.log(redactSecrets(`job ${job.id}: role key not ready: ${error.message}`, 'loose'));
+    events.push({
+      level: 'warn',
+      kind: 'notice',
+      payload: { roleKey: 'unavailable', role: review.role, reason: error.reason, detail: clip(error.message, 500) },
+    });
+  }
 }
 
 /** Streams the CLI into events until it exits, then says how the job ended. */
