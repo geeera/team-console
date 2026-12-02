@@ -10,8 +10,9 @@ import {
   type ChipTone,
   type StatusCardTone,
 } from '@console/shared/ui';
-import type { JobDto, JobEventDto, JobEventLevel, JobState } from '@shared/contracts';
-import { isActionsSetupFailure, JOB_STATE_ICONS, jobEventTextOf, jobSummaryOf } from './job.model';
+import type { JobDto, JobEventDto, JobState } from '@shared/contracts';
+import { JobEventTail } from './job-event-tail';
+import { isActionsSetupFailure, JOB_STATE_ICONS, jobSummaryOf } from './job.model';
 
 const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
   queued: 'neutral',
@@ -22,15 +23,6 @@ const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
   lost: 'danger',
   cancelled: 'neutral',
 };
-
-const LEVEL_TONES: Readonly<Record<JobEventLevel, ChipTone>> = {
-  info: 'neutral',
-  warn: 'warning',
-  error: 'danger',
-};
-
-/** The tail of the log a card shows; the store keeps a little more. */
-export const JOB_CARD_EVENTS_SHOWN = 20;
 
 let nextCardId = 0;
 
@@ -44,6 +36,7 @@ let nextCardId = 0;
   imports: [
     Chip,
     Icon,
+    JobEventTail,
     Ledger,
     LedgerRow,
     LocalDayPipe,
@@ -111,27 +104,8 @@ let nextCardId = 0;
           {{ 'jobs.card.checkActionsSetup' | transloco }}<tc-icon name="chevron-right" size="sm" />
         </a>
       }
-      @if (shownEvents().length > 0) {
-        <ol
-          class="job-card__events"
-          data-testid="job-events"
-          [attr.aria-label]="'jobs.card.events' | transloco"
-        >
-          @for (event of shownEvents(); track event.seq) {
-            <li class="job-card__event" data-testid="job-event" [attr.data-kind]="event.kind">
-              <time class="job-card__event-at" [attr.datetime]="event.at">{{ event.at | localTime }}</time>
-              <span class="job-card__event-kind">{{ 'jobs.event.' + event.kind | transloco }}</span>
-              @if (event.level !== 'info') {
-                <tc-chip [tone]="levelTone(event.level)">{{
-                  'jobs.level.' + event.level | transloco
-                }}</tc-chip>
-              }
-              @if (textOf(event); as text) {
-                <span class="job-card__event-text" dir="auto">{{ text }}</span>
-              }
-            </li>
-          }
-        </ol>
+      @if (events().length > 0) {
+        <tc-job-event-tail [events]="events()" />
       } @else if (isHeld()) {
         <p tc-status-card-body class="job-card__note" data-testid="job-events-none">
           {{ 'jobs.card.noEvents' | transloco }}
@@ -145,31 +119,8 @@ let nextCardId = 0;
     </article>
   `,
   styles: `
-    .job-card__events {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      font-size: var(--fs-sm);
-    }
-
-    .job-card__event {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: var(--space-2);
-    }
-
-    .job-card__event-at,
     .job-card__note {
       color: var(--text-2);
-    }
-
-    .job-card__event-text {
-      flex-basis: 100%;
-      overflow-wrap: anywhere;
     }
 
     .job-card__note {
@@ -206,13 +157,4 @@ export class JobCard {
   );
   protected readonly setupLinkShown = computed(() => isActionsSetupFailure(this.job()));
   protected readonly summary = computed(() => jobSummaryOf(this.job()));
-  protected readonly shownEvents = computed(() => this.events().slice(-JOB_CARD_EVENTS_SHOWN));
-
-  protected textOf(event: JobEventDto): string | null {
-    return jobEventTextOf(event);
-  }
-
-  protected levelTone(level: JobEventLevel): ChipTone {
-    return LEVEL_TONES[level];
-  }
 }

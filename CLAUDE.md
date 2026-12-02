@@ -74,7 +74,14 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   run, its steps newest first with their `task`/`review` children (`RUN_STEP_CHILDREN_MAX` each, one read for the run)
   and each child's pull request (a review's or rework's `pr`, else the task's own `pr-linked` event by `job_id`), and
   `lastRun` from `team_state.orchestrate_last_*` (migration 0056), written only by `endStatements` in the statement
-  that clears the lock (`done` | `cap` | `stopped`); while idle the steps shown are the last run's.
+  that clears the lock (`done` | `cap` | `stopped`); while idle the steps shown are the last run's. Console:
+  `/p/:slug/run` (`RunSectionPage`, a pane beside the board on a Mac like `t/:n`, a page on the phone) over
+  `@console/widgets/run-view` (`RunView`: `OrchestrationRunStore` polled while visible, keeping the last story on a
+  failed refresh; its own `JobsStore` for availability, `canRunNow` and the held jobs' event tails; the pure
+  `runPhaseOf`/`nowLineOf` of `@console/entities/orchestration` decide S0–S13 of the UX spec; one polite live region
+  says phase changes only; runner names are never shown, PR links are built from numbers only). Start/Stop there are
+  `OrchestrationControls` `headless` with `startKey`; the board card links to the page (`RunBoardLine`), a member's
+  board shows the link alone and never reads the run.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,

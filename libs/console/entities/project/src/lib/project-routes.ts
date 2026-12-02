@@ -35,3 +35,13 @@ export function projectEnvironmentGuideRouteOf(
 export function projectActionsRouteOf(slug: string): readonly string[] {
   return [...projectSetupRouteOf(slug), 'actions'];
 }
+
+/** Router commands for a project's team run (#1036): a child of the board, like a task. */
+export function projectRunRouteOf(slug: string): readonly string[] {
+  return ['/p', slug, 'run'];
+}
+
+/** Router commands for a project's questions, where the owner answers what a waiting run asks. */
+export function projectQuestionsRouteOf(slug: string): readonly string[] {
+  return ['/p', slug, 'questions'];
+}

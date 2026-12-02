@@ -1693,6 +1693,10 @@ describe('SprintBoard', () => {
       // #1042: a member sees neither Start nor Stop, and the board never asks for the run.
       expect(lane.querySelector('[data-testid="orchestration"]')).toBeNull();
       expect(http.match((request) => /\/orchestration$/.test(request.url))).toHaveLength(0);
+      // #1036: the way to the run view, read-only, without a read of its own.
+      expect(lane.querySelector('[data-testid="run-open"]')?.getAttribute('href')).toBe(
+        '/p/team-console/run',
+      );
     });
 
     it('offline, owner: an ochre line with the Runners link, Run stays enabled and says the job waits', async () => {
