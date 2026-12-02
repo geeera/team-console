@@ -1,0 +1,71 @@
+import type { GateDto, GateVerdictRole, ReviewJobRole, VerdictDto } from '@shared/contracts';
+
+export const GATE_ROLE_ORDER: readonly GateVerdictRole[] = ['QA', 'REVIEW', 'SECURITY'];
+
+const GATE_ROLE_OF: Readonly<Record<ReviewJobRole, GateVerdictRole>> = {
+  qa: 'QA',
+  reviewer: 'REVIEW',
+  security: 'SECURITY',
+};
+
+export function gateRoleOf(role: ReviewJobRole): GateVerdictRole {
+  return GATE_ROLE_OF[role];
+}
+
+/** A commit as people read it: the first seven characters. */
+export function shortShaOf(sha: string): string {
+  return sha.slice(0, 7);
+}
+
+/** The gate's outcome as the badge says it: passed, blocked, or not judged (no policy it could read). */
+export type GateOutcome = 'passed' | 'blocked' | 'unjudged';
+
+export function gateOutcomeOf(gate: GateDto): GateOutcome {
+  if (gate.why === null) {
+    return 'unjudged';
+  }
+  return gate.passed ? 'passed' : 'blocked';
+}
+
+export interface GateRequirementRow {
+  readonly role: GateVerdictRole;
+  readonly required: boolean;
+  /** The gate's own reason (English, from the policy), shown as text. */
+  readonly why: string;
+}
+
+/** The roles in a fixed order, the required ones first; nothing when the gate refused to judge. */
+export function requirementRowsOf(gate: GateDto): GateRequirementRow[] {
+  const why = gate.why;
+  if (why === null) {
+    return [];
+  }
+  const rows = GATE_ROLE_ORDER.map((role) => ({ role, required: why[role].required, why: why[role].why }));
+  return [...rows.filter((row) => row.required), ...rows.filter((row) => !row.required)];
+}
+
+export interface VerdictRows {
+  /** The newest verdict of each role, in role order. */
+  readonly latest: readonly VerdictDto[];
+  /** Every other verdict, newest first. */
+  readonly earlier: readonly VerdictDto[];
+}
+
+/** `verdicts` newest first, as the list route answers them. */
+export function verdictRowsOf(verdicts: readonly VerdictDto[]): VerdictRows {
+  const latestByRole = new Map<GateVerdictRole, VerdictDto>();
+  const earlier: VerdictDto[] = [];
+  for (const verdict of verdicts) {
+    const role = gateRoleOf(verdict.role);
+    if (latestByRole.has(role)) {
+      earlier.push(verdict);
+    } else {
+      latestByRole.set(role, verdict);
+    }
+  }
+  const latest = GATE_ROLE_ORDER.flatMap((role) => {
+    const verdict = latestByRole.get(role);
+    return verdict === undefined ? [] : [verdict];
+  });
+  return { latest, earlier };
+}

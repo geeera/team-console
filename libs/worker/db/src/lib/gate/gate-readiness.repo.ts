@@ -119,6 +119,24 @@ export class GateReadinessRepo {
       ];
     });
   }
+
+  /** The newest `gate-shadow` notice an `orchestrate` step posted about pull request `pr`, or `null`. */
+  async latestShadowOf(slug: string, pr: number): Promise<ShadowNoticeRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT e.at, json_extract(e.payload, '$.gate_shadow') AS verdict, json_extract(e.payload, '$.keys') AS keys
+         FROM jobs j JOIN job_events e ON e.job_id = j.id
+         WHERE j.project_slug = ?1 AND j.kind = 'orchestrate' AND e.kind = 'notice'
+           AND json_extract(e.payload, '$.gate_shadow') IN ('agree', 'mismatch')
+           AND json_extract(e.payload, '$.pr') = ?2
+         ORDER BY e.at DESC, e.id DESC LIMIT 1`,
+      )
+      .bind(slug, pr)
+      .first<{ at: string; verdict: string; keys: unknown }>();
+    return row === null
+      ? null
+      : { at: row.at, pr, agree: row.verdict === 'agree', keys: shadowKeysOf(row.keys), merged: false };
+  }
 }
 
 /** The runners a review may land on under `policy`: all of them for `any`, else exactly the ones it names. */

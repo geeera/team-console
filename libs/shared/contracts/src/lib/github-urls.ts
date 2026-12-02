@@ -57,3 +57,13 @@ export function permissionSettingsUrlOf(extensions: Readonly<Record<string, unkn
 export function isGitHubLogin(value: unknown): value is string {
   return typeof value === 'string' && GITHUB_LOGIN.test(value);
 }
+
+/** `owner/name` as GitHub spells a repository. */
+const GITHUB_REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/** A pull request's page on GitHub, built from the registry's repository and the number alone; `null` otherwise. */
+export function githubPullRequestUrlOf(repo: string | null, number: number): string | null {
+  return repo !== null && GITHUB_REPO.test(repo) && Number.isSafeInteger(number) && number >= 1
+    ? `https://github.com/${repo}/pull/${String(number)}`
+    : null;
+}

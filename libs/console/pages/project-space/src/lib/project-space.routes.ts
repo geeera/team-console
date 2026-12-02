@@ -47,6 +47,12 @@ export const projectSpaceChildRoutes: Routes = [
     loadComponent: () => import('./run-section.page').then((m) => m.RunSectionPage),
     data: { section: 'board' },
   },
+  // #1106: a pull request's console gate and verdicts, its own lazy chunk.
+  {
+    path: 'prs/:number',
+    loadComponent: () => import('./pr-section.page').then((m) => m.PrSectionPage),
+    data: { section: 'board' },
+  },
   // #435: Find a task (`?q=`), its own lazy chunk.
   {
     path: 'find',

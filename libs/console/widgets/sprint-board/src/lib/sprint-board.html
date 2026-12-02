@@ -238,6 +238,7 @@
     <tc-sprint-item-list
       [items]="visiblePulls()"
       [ciScope]="project().slug"
+      [pullRequestSlug]="isJobsBoard() ? project().slug : null"
       [unfoldFrom]="unfoldFrom('pulls')"
     />
     @if (hidden(board.pullRequests) > 0) {

@@ -1,0 +1,99 @@
+<p class="tc-sr-only" role="status" data-testid="gate-switch-announcement">{{ announcement() }}</p>
+@if (status(); as status) {
+<section class="gate-switch" aria-labelledby="tc-gate-switch-title" data-testid="gate-switch">
+  <h2 id="tc-gate-switch-title" class="gate-switch__title">{{ 'gate.switch.title' | transloco }}</h2>
+  <p class="gate-switch__lead">{{ 'gate.switch.lead' | transloco }}</p>
+  <p class="gate-switch__current" data-testid="gate-switch-current">
+    {{ 'gate.switch.current.' + status.gateSource | transloco }}
+  </p>
+
+  <div class="gate-switch__block">
+    <div class="gate-switch__block-head">
+      <h3 class="gate-switch__subtitle">{{ 'gate.switch.readiness.title' | transloco }}</h3>
+      <tc-chip [tone]="status.readiness.ready ? 'success' : 'warning'" data-testid="gate-switch-readiness">
+        {{ (status.readiness.ready ? 'gate.switch.readiness.ready' : 'gate.switch.readiness.notReady') |
+        transloco }}
+      </tc-chip>
+    </div>
+    @if (status.readiness.runners.length === 0) {
+    <p class="gate-switch__line">{{ 'gate.switch.readiness.none' | transloco }}</p>
+    } @else {
+    <ul class="gate-switch__list" data-testid="gate-switch-runners">
+      @for (runner of status.readiness.runners; track $index) {
+      <li class="gate-switch__row" [class.gate-switch__row--missing]="runner.missingRoles.length > 0">
+        @if (runner.kind === 'actions') {
+        <span>{{ 'gate.switch.readiness.actions' | transloco }}</span>
+        } @else {
+        <span class="gate-switch__name" dir="auto">{{ runner.name }}</span>
+        <span>
+          @if (runner.missingRoles.length === 0) { {{ 'gate.switch.readiness.runnerReady' | transloco }} }
+          @else { {{ 'gate.switch.readiness.runnerMissing' | transloco: { roles: rolesOf(runner.missingRoles)
+          } }} }
+        </span>
+        }
+      </li>
+      }
+    </ul>
+    }
+  </div>
+
+  <div class="gate-switch__block">
+    <div class="gate-switch__block-head">
+      <h3 class="gate-switch__subtitle">{{ 'gate.switch.window.title' | transloco }}</h3>
+      <tc-chip [tone]="status.shadow.met ? 'success' : 'warning'" data-testid="gate-switch-window">
+        {{ (status.shadow.met ? 'gate.switch.window.met' : 'gate.switch.window.notMet') | transloco }}
+      </tc-chip>
+    </div>
+    @if (status.shadow.since === null && status.shadow.lastMismatch === null) {
+    <p class="gate-switch__line">{{ 'gate.switch.window.empty' | transloco }}</p>
+    } @else {
+    <p class="gate-switch__line" data-testid="gate-switch-progress">
+      {{ 'gate.switch.window.progress' | transloco: { prs: status.shadow.mergedPrs, minPrs: minPrs, days:
+      status.shadow.days, minDays: minDays } }}
+    </p>
+    } @if (status.shadow.lastMismatch; as mismatch) {
+    <p class="gate-switch__line gate-switch__danger" data-testid="gate-switch-mismatch">
+      {{ 'gate.switch.window.lastMismatch' | transloco: { pr: mismatch.pr, at: (mismatch.at | localTime),
+      keys: mismatch.keys.join(', ') } }}
+    </p>
+    }
+  </div>
+
+  @if (status.gateSource === 'github') {
+  <div class="gate-switch__action">
+    <button
+      tc-button
+      variant="primary"
+      type="button"
+      data-testid="gate-switch-to-console"
+      [off]="blockers().length > 0"
+      [attr.aria-disabled]="blockers().length > 0 ? 'true' : null"
+      [attr.aria-describedby]="blockers().length > 0 ? 'tc-gate-switch-blocked' : null"
+      (click)="toConsole()"
+    >
+      {{ 'gate.switch.toConsole' | transloco }}
+    </button>
+    @if (blockers().length > 0) {
+    <ul class="gate-switch__blocked" id="tc-gate-switch-blocked" data-testid="gate-switch-blocked">
+      @for (blocker of blockers(); track blocker) {
+      <li>
+        {{ 'gate.switch.blocked.' + blocker | transloco: { prs: status.shadow.mergedPrs, minPrs: minPrs, days:
+        status.shadow.days, minDays: minDays } }}
+      </li>
+      }
+    </ul>
+    }
+  </div>
+  } @else { @if (!status.readiness.ready) {
+  <section tc-callout tone="warning" data-testid="gate-switch-warning">
+    <p>{{ 'gate.switch.readinessWarning' | transloco }}</p>
+  </section>
+  }
+  <div class="gate-switch__action">
+    <button tc-button type="button" data-testid="gate-switch-to-github" (click)="switchTo('github')">
+      {{ 'gate.switch.toGithub' | transloco }}
+    </button>
+  </div>
+  }
+</section>
+}

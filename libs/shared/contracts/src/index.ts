@@ -13,6 +13,7 @@ export type { Environment, HealthDto, PublicHealthDto } from './lib/health';
 export { APP_NAME, appIconDirOf, appNameOf, appShortNameOf, environmentLabelOf } from './lib/app-identity';
 export {
   githubAuthorizeUrlOf,
+  githubPullRequestUrlOf,
   isGitHubAuthorizeUrl,
   PERMISSION_NOT_ACCEPTED_PROBLEM,
   isGitHubLogin,
@@ -239,6 +240,7 @@ export type {
   Verdict,
   VerdictDto,
   VerdictListDto,
+  VerdictShadowDto,
   VerdictPayload,
   VerdictProblemType,
 } from './lib/verdict';
@@ -924,6 +926,7 @@ export {
   checkScrubSprintInput,
 } from './lib/tracker/scrub';
 export type { ScrubItemInput, ScrubSprintInput, SprintScrubField } from './lib/tracker/scrub';
+export { isPullRequestDto } from './lib/pull-requests';
 export type {
   PullRequestDto,
   PullRequestItemsDto,

@@ -379,8 +379,9 @@ function verdictDtoOf(row: VerdictRecord): VerdictDto {
 }
 
 /**
- * `GET …/prs/:number/verdicts` (#1106): every verdict row of the pull request, newest first, for the PR view. The
- * matrix row admits the account's people only; the body is the reviewer's text, which the console renders as text.
+ * `GET …/prs/:number/verdicts` (#1106): every verdict row of the pull request, newest first, and its newest shadow
+ * compare, for the PR view. The matrix row admits the account's people only; the body is the reviewer's text, which
+ * the console renders as text.
  */
 async function listVerdicts(c: Context): Promise<Response> {
   const number = pullRequestNumberOf(c);
@@ -398,8 +399,16 @@ async function listVerdicts(c: Context): Promise<Response> {
       detail: 'The console holds no such pull request',
     });
   }
-  const rows = await verdicts.listForPullRequest(target.id);
-  const body: VerdictListDto = { number, headSha: target.headSha, verdicts: rows.map(verdictDtoOf) };
+  const [rows, shadow] = await Promise.all([
+    verdicts.listForPullRequest(target.id),
+    new GateReadinessRepo(c.env.DB).latestShadowOf(project.slug, number),
+  ]);
+  const body: VerdictListDto = {
+    number,
+    headSha: target.headSha,
+    verdicts: rows.map(verdictDtoOf),
+    shadow: shadow === null ? null : { agree: shadow.agree, keys: shadow.keys, at: shadow.at },
+  };
   c.header('Cache-Control', 'no-store');
   return c.json(body);
 }

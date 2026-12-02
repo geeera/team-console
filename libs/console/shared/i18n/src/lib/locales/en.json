@@ -838,7 +838,8 @@
       "retry": "Try again"
     },
     "decisionHeading": "Waiting for your decision",
-    "decisionMeta": "{{key}} · {{time}} · the team reads it on its next run"
+    "decisionMeta": "{{key}} · {{time}} · the team reads it on its next run",
+    "prLink": "PR #{{n}}"
   },
   "artifacts": {
     "title": "Artifacts",
@@ -3652,5 +3653,119 @@
   },
   "permissionNotAccepted": {
     "open": "Open installation settings"
+  },
+  "gate": {
+    "card": {
+      "title": "Gate"
+    },
+    "outcome": {
+      "passed": "Passed",
+      "blocked": "Not passed",
+      "unjudged": "Not judged"
+    },
+    "source": {
+      "github": "GitHub’s gate decides merges; the console’s gate runs as its shadow.",
+      "console": "The console’s gate decides merges."
+    },
+    "shadow": {
+      "agree": "Shadow: the GitHub and console gates agreed.",
+      "mismatch": "Shadow: the gates disagreed ({{keys}}).",
+      "none": "Shadow: the gates have not been compared yet."
+    },
+    "unjudged": "The gate could not judge this PR: its policy could not be read. Such a PR does not pass.",
+    "requirements": "Verdicts needed",
+    "required": "Needed:",
+    "notRequired": "Not needed:",
+    "missing": "Missing",
+    "securityReasons": "Why SECURITY is needed",
+    "ci": {
+      "pass": "CI passed",
+      "fail": "CI failed",
+      "pending": "CI is still running",
+      "unknown": "CI state unknown"
+    },
+    "notCutOver": "The console gate is not available: the project still tracks its tasks in GitHub Issues.",
+    "failed": "Could not read the gate",
+    "retry": "Try again",
+    "verdicts": {
+      "title": "Verdicts",
+      "empty": "No verdicts yet.",
+      "none": "no verdict",
+      "approved": "Approved",
+      "changes-requested": "Changes requested",
+      "current": "current head",
+      "stale": "older head",
+      "earlier": "Earlier verdicts: {{n}}",
+      "unfold": "Show all",
+      "fold": "Show less",
+      "failed": "Could not read the verdicts"
+    },
+    "pr": {
+      "breadcrumb": "Pull request navigation",
+      "back": "Board",
+      "openGithub": "Open on GitHub",
+      "openGithubAria": "Open PR #{{n}} on GitHub",
+      "notFound": "No such PR",
+      "notFoundNumber": "PR #{{n}} not found",
+      "failed": "Could not open the PR",
+      "loading": "Loading the PR",
+      "state": {
+        "open": "Open",
+        "merged": "Merged",
+        "closed": "Closed"
+      }
+    },
+    "switch": {
+      "title": "Gate source",
+      "lead": "Which gate decides whether this project’s PRs may merge.",
+      "current": {
+        "github": "GitHub’s gate decides now; the console’s gate runs as its shadow.",
+        "console": "The console’s gate decides now."
+      },
+      "loading": "Reading the gate state",
+      "failed": "Could not read the gate state",
+      "readiness": {
+        "title": "Runner readiness",
+        "ready": "Ready",
+        "notReady": "Not ready",
+        "actions": "GitHub Actions: a key is made for every run",
+        "runnerReady": "has QA, REVIEW and SECURITY keys",
+        "runnerMissing": "no key for: {{roles}}",
+        "none": "No runner serves this project."
+      },
+      "window": {
+        "title": "Shadow window",
+        "progress": "PRs merged without a mismatch: {{prs}} of {{minPrs}} · days: {{days}} of {{minDays}}",
+        "empty": "The gates have not been compared yet.",
+        "met": "Window met",
+        "notMet": "Window not met",
+        "lastMismatch": "Last mismatch: PR #{{pr}}, {{at}} ({{keys}}). The window started over."
+      },
+      "toConsole": "Switch to the console",
+      "toGithub": "Back to GitHub",
+      "blocked": {
+        "no-runner": "Cannot switch: no runner serves this project.",
+        "role-keys": "Cannot switch: not every runner has QA, REVIEW and SECURITY keys.",
+        "shadow-window": "Cannot switch: the shadow window is not met ({{prs}} of {{minPrs}} PRs, {{days}} of {{minDays}} days)."
+      },
+      "readinessWarning": "Not every runner has review keys: verdicts from them will not be accepted.",
+      "confirm": {
+        "consoleTitle": "Switch the gate to the console?",
+        "consoleBody": "The console’s gate will decide merges from signed verdicts. Reviews keep being posted on GitHub beside them. You can switch back to GitHub at any time.",
+        "consoleAction": "Switch",
+        "githubTitle": "Switch back to GitHub’s gate?",
+        "githubBody": "GitHub’s gate will decide merges again, and the console’s gate keeps running as its shadow.",
+        "githubAction": "Back to GitHub"
+      },
+      "saved": {
+        "console": "Gate source: the console",
+        "github": "Gate source: GitHub"
+      },
+      "refused": {
+        "forbidden": "Only the project’s owner can switch the gate source.",
+        "error": "Could not switch the gate source. Please try again.",
+        "offline": "No connection. The gate source did not change."
+      }
+    }
   }
 }

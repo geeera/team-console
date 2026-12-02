@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import type { HistoryEntry } from '@console/entities/item';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import { RouterLink } from '@angular/router';
 import { Button } from '@console/shared/ui';
 import type { TaskNames } from './task-names';
 
@@ -10,7 +11,7 @@ export const HISTORY_SHOWN = 20;
 /** A task's History (#409 §3, §5): an `ol`, oldest first, each entry's author and time first. */
 @Component({
   selector: 'tc-task-history',
-  imports: [Button, LocalDayPipe, LocalTimePipe, TranslocoPipe],
+  imports: [Button, LocalDayPipe, LocalTimePipe, RouterLink, TranslocoPipe],
   template: `
     @if (earlierCount() > 0) {
       <button
@@ -33,6 +34,14 @@ export const HISTORY_SHOWN = 20;
           </span>
           @if (entry.line.kind === 'comment') {
             <p class="tc-task-history__text" dir="auto">{{ entry.line.text }}</p>
+          } @else if (entry.line.kind === 'pr-linked' && entry.line.number !== null && slug() !== null) {
+            <!-- #1106: the pull request's console page, with its gate and verdicts. -->
+            <p class="tc-task-history__what">
+              {{ names().line(entry) }}
+              <a [routerLink]="['/p', slug(), 'prs', entry.line.number]" data-testid="task-history-pr">{{
+                'item.prLink' | transloco: { n: entry.line.number }
+              }}</a>
+            </p>
           } @else {
             <p class="tc-task-history__what">{{ names().line(entry) }}</p>
           }
@@ -47,6 +56,8 @@ export const HISTORY_SHOWN = 20;
 export class TaskHistory {
   readonly history = input.required<readonly HistoryEntry[]>();
   readonly names = input.required<TaskNames>();
+  /** The project, for the linked pull request's console page (#1106); `null` shows the line alone. */
+  readonly slug = input<string | null>(null);
 
   protected readonly isFull = signal(false);
   protected readonly shown = computed(() => {

@@ -1,0 +1,54 @@
+<section class="tc-gate-block__frame" aria-labelledby="tc-gate-title" data-testid="gate-card">
+  <div class="tc-gate-block__head">
+    <h2 id="tc-gate-title" class="tc-gate-block__title">{{ 'gate.card.title' | transloco }}</h2>
+    <tc-chip [tone]="tone()" data-testid="gate-outcome"
+      >{{ 'gate.outcome.' + outcome() | transloco }}</tc-chip
+    >
+  </div>
+
+  <p class="tc-gate-block__line" data-testid="gate-source">
+    {{ (isShadow() ? 'gate.source.github' : 'gate.source.console') | transloco }}
+  </p>
+  @if (isShadow()) {
+  <p class="tc-gate-block__line" data-testid="gate-shadow">
+    @if (shadow(); as shadow) { @if (shadow.agree) { {{ 'gate.shadow.agree' | transloco }} } @else {
+    <span class="tc-gate-block__danger"
+      >{{ 'gate.shadow.mismatch' | transloco: { keys: shadow.keys.join(', ') } }}</span
+    >
+    } } @else { {{ 'gate.shadow.none' | transloco }} }
+  </p>
+  } @if (outcome() === 'unjudged') {
+  <p class="tc-gate-block__line tc-gate-block__danger" data-testid="gate-unjudged">
+    {{ 'gate.unjudged' | transloco }}
+  </p>
+  } @else {
+  <h3 class="tc-gate-block__subtitle">{{ 'gate.requirements' | transloco }}</h3>
+  <ul class="tc-gate-block__list" data-testid="gate-requirements">
+    @for (row of requirements(); track row.role) {
+    <li class="tc-gate-block__row" [class.tc-gate-block__row--muted]="!row.required">
+      <span class="tc-gate-block__role">{{ row.role }}</span>
+      <span>
+        {{ (row.required ? 'gate.required' : 'gate.notRequired') | transloco }}
+        <span class="tc-gate-block__why" dir="auto">{{ row.why }}</span>
+      </span>
+    </li>
+    }
+  </ul>
+  }
+  <p class="tc-gate-block__line" data-testid="gate-ci">{{ 'gate.ci.' + gate().ci.state | transloco }}</p>
+  @if (gate().missing.length > 0) {
+  <h3 class="tc-gate-block__subtitle">{{ 'gate.missing' | transloco }}</h3>
+  <ul class="tc-gate-block__list" data-testid="gate-missing">
+    @for (reason of gate().missing; track $index) {
+    <li class="tc-gate-block__row" dir="auto">{{ reason }}</li>
+    }
+  </ul>
+  } @if (gate().security_reasons.length > 0) {
+  <h3 class="tc-gate-block__subtitle">{{ 'gate.securityReasons' | transloco }}</h3>
+  <ul class="tc-gate-block__list" data-testid="gate-security-reasons">
+    @for (reason of gate().security_reasons; track $index) {
+    <li class="tc-gate-block__row" dir="auto">{{ reason }}</li>
+    }
+  </ul>
+  }
+</section>

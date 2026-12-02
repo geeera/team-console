@@ -262,6 +262,27 @@ export interface VerdictListDto {
   readonly number: number;
   readonly headSha: string;
   readonly verdicts: readonly VerdictDto[];
+  /** The newest shadow compare of this pull request an `orchestrate` step reported; `null` when none did. */
+  readonly shadow: VerdictShadowDto | null;
+}
+
+/** One `gate-shadow` compare (#1105): whether the GitHub-era gate and the console's agreed, and on which keys not. */
+export interface VerdictShadowDto {
+  readonly agree: boolean;
+  readonly keys: readonly string[];
+  readonly at: string;
+}
+
+const SHADOW_KEY_NAME = /^[a-z_]{1,32}$/;
+
+function isVerdictShadowDto(value: unknown): value is VerdictShadowDto {
+  return (
+    isRecord(value) &&
+    typeof value['agree'] === 'boolean' &&
+    Array.isArray(value['keys']) &&
+    value['keys'].every((key) => typeof key === 'string' && SHADOW_KEY_NAME.test(key)) &&
+    isTimestamp(value['at'])
+  );
 }
 
 export function isVerdictListDto(value: unknown): value is VerdictListDto {
@@ -272,7 +293,8 @@ export function isVerdictListDto(value: unknown): value is VerdictListDto {
     typeof value['headSha'] === 'string' &&
     GIT_SHA.test(value['headSha']) &&
     Array.isArray(value['verdicts']) &&
-    value['verdicts'].every(isVerdictDto)
+    value['verdicts'].every(isVerdictDto) &&
+    (value['shadow'] === null || isVerdictShadowDto(value['shadow']))
   );
 }
 

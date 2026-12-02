@@ -1,0 +1,71 @@
+<section class="tc-gate-block__frame" aria-labelledby="tc-verdicts-title" data-testid="verdict-list">
+  <h2 id="tc-verdicts-title" class="tc-gate-block__title">{{ 'gate.verdicts.title' | transloco }}</h2>
+  @if (verdicts().length === 0) {
+  <p class="tc-gate-block__line" data-testid="verdicts-empty">{{ 'gate.verdicts.empty' | transloco }}</p>
+  } @else {
+  <ul class="tc-gate-block__list">
+    @for (verdict of rows().latest; track verdict.id) {
+    <ng-container *ngTemplateOutlet="row; context: { $implicit: verdict }" />
+    } @for (role of missingRoles(); track role) {
+    <li class="tc-gate-block__verdict tc-gate-block__row--muted" data-testid="verdict-missing">
+      <span class="tc-gate-block__role">{{ role }}</span>
+      <span>{{ 'gate.verdicts.none' | transloco }}</span>
+    </li>
+    }
+  </ul>
+  @if (rows().earlier.length > 0) {
+  <button
+    type="button"
+    class="tc-gate-block__toggle"
+    data-testid="verdicts-earlier-toggle"
+    [attr.aria-expanded]="showEarlier()"
+    aria-controls="tc-verdicts-earlier"
+    (click)="showEarlier.set(!showEarlier())"
+  >
+    {{ 'gate.verdicts.earlier' | transloco: { n: rows().earlier.length } }}
+  </button>
+  @if (showEarlier()) {
+  <ul class="tc-gate-block__list" id="tc-verdicts-earlier" data-testid="verdicts-earlier">
+    @for (verdict of rows().earlier; track verdict.id) {
+    <ng-container *ngTemplateOutlet="row; context: { $implicit: verdict }" />
+    }
+  </ul>
+  } } }
+</section>
+
+<ng-template #row let-verdict>
+  <li class="tc-gate-block__verdict" data-testid="verdict-row">
+    <div class="tc-gate-block__verdict-head">
+      <span class="tc-gate-block__role">{{ roleOf(verdict.role) }}</span>
+      <tc-chip [tone]="verdict.verdict === 'approved' ? 'success' : 'danger'" data-testid="verdict-value">
+        {{ 'gate.verdicts.' + verdict.verdict | transloco }}
+      </tc-chip>
+      <span class="tc-gate-block__meta">
+        <span class="tc-gate-block__sha">{{ shortSha(verdict.headSha) }}</span>
+        ({{ (verdict.headSha === headSha() ? 'gate.verdicts.current' : 'gate.verdicts.stale') | transloco }})
+        · <time [attr.datetime]="verdict.createdAt">{{ verdict.createdAt | localTime }}</time>
+      </span>
+    </div>
+    @if (verdict.body.length > 0) {
+    <p
+      class="tc-gate-block__body"
+      [class.tc-gate-block__body--folded]="isLong(verdict.body) && !isExpanded(verdict.id)"
+      [id]="'tc-verdict-body-' + verdict.id"
+      dir="auto"
+      data-testid="verdict-body"
+    >
+      {{ verdict.body }}
+    </p>
+    @if (isLong(verdict.body)) {
+    <button
+      type="button"
+      class="tc-gate-block__toggle"
+      [attr.aria-expanded]="isExpanded(verdict.id)"
+      [attr.aria-controls]="'tc-verdict-body-' + verdict.id"
+      (click)="toggle(verdict.id)"
+    >
+      {{ (isExpanded(verdict.id) ? 'gate.verdicts.fold' : 'gate.verdicts.unfold') | transloco }}
+    </button>
+    } }
+  </li>
+</ng-template>

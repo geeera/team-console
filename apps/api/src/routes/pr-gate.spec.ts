@@ -497,6 +497,30 @@ describe('PUT …/gate-source', () => {
   });
 });
 
+let jobCounter = 0;
+
+/** One `gate-shadow` notice on a job of `kind` (the plugin's `pr gate` posts it from an `orchestrate` step). */
+async function shadowNotice(
+  project: SeededProject,
+  payload: Record<string, unknown>,
+  at: string,
+  kind = 'orchestrate',
+): Promise<void> {
+  jobCounter += 1;
+  const jobId = `01M6YSNJ0000000000SH${String(jobCounter).padStart(6, '0')}`;
+  await env.DB.prepare(
+    `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, 'owner', 'finished', ?6)`,
+  )
+    .bind(jobId, OWNER_ACCOUNT_ID, project.slug, kind, kind === 'orchestrate' ? 'orchestrator' : 'dev', at)
+    .run();
+  await env.DB.prepare(
+    `INSERT INTO job_events (job_id, seq, at, level, kind, payload) VALUES (?1, 1, ?2, 'info', 'notice', ?3)`,
+  )
+    .bind(jobId, at, JSON.stringify(payload))
+    .run();
+}
+
 describe('GET …/prs/:number/verdicts', () => {
   it('lists every verdict row newest first, with the pull request’s head now, for the owner', async () => {
     const gate = await gateWorld();
@@ -517,6 +541,7 @@ describe('GET …/prs/:number/verdicts', () => {
       ['qa', 'changes-requested', OLD_HEAD],
     ]);
     expect(body.verdicts[0]?.body).toBe('Checked.');
+    expect(body.shadow).toBeNull();
   });
 
   it('answers an empty list for a pull request with no verdict, and 404 for one the console does not hold', async () => {
@@ -526,6 +551,37 @@ describe('GET …/prs/:number/verdicts', () => {
     const missing = await send('GET', `${P}/${gate.project.slug}/prs/404/verdicts`);
     expect(missing.status).toBe(404);
     expect(await missing.json()).toMatchObject({ type: expect.stringMatching(/\/pull-request-not-found$/) });
+  });
+
+  it('names the newest shadow compare of this pull request an orchestrate step reported', async () => {
+    const gate = await gateWorld();
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'agree', keys: [], pr: NUMBER },
+      '2026-12-02T09:00:00.000Z',
+    );
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'mismatch', keys: ['verdicts'], pr: NUMBER },
+      '2026-12-02T10:00:00.000Z',
+    );
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'agree', keys: [], pr: NUMBER + 1 },
+      '2026-12-02T11:00:00.000Z',
+    );
+    await shadowNotice(
+      gate.project,
+      { gate_shadow: 'agree', keys: [], pr: NUMBER },
+      '2026-12-02T12:00:00.000Z',
+      'task',
+    );
+    const response = await send('GET', `${P}/${gate.project.slug}/prs/${String(NUMBER)}/verdicts`);
+    expect(((await response.json()) as VerdictListDto).shadow).toEqual({
+      agree: false,
+      keys: ['verdicts'],
+      at: '2026-12-02T10:00:00.000Z',
+    });
   });
 
   it('refuses every job, a reviewer included: no job reads another role’s text', async () => {
@@ -574,30 +630,6 @@ describe('GET …/gate-source', () => {
       }
     }
     return id;
-  }
-
-  let jobCounter = 0;
-
-  /** One `gate-shadow` notice on a job of `kind` (the plugin's `pr gate` posts it from an `orchestrate` step). */
-  async function shadowNotice(
-    project: SeededProject,
-    payload: Record<string, unknown>,
-    at: string,
-    kind = 'orchestrate',
-  ): Promise<void> {
-    jobCounter += 1;
-    const jobId = `01M6YSNJ0000000000SH${String(jobCounter).padStart(6, '0')}`;
-    await env.DB.prepare(
-      `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, 'owner', 'finished', ?6)`,
-    )
-      .bind(jobId, OWNER_ACCOUNT_ID, project.slug, kind, kind === 'orchestrate' ? 'orchestrator' : 'dev', at)
-      .run();
-    await env.DB.prepare(
-      `INSERT INTO job_events (job_id, seq, at, level, kind, payload) VALUES (?1, 1, ?2, 'info', 'notice', ?3)`,
-    )
-      .bind(jobId, at, JSON.stringify(payload))
-      .run();
   }
 
   const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
