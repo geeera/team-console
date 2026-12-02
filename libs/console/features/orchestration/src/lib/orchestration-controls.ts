@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -77,7 +78,7 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
       >
         @if (view().action === 'start') {
           <tc-icon name="play" size="sm" />
-          {{ 'orchestration.start' | transloco }}
+          {{ startKey() | transloco }}
         } @else if (view().action === 'stop-now') {
           <tc-icon name="x" size="sm" />
           {{ 'orchestration.confirm.now' | transloco }}
@@ -165,7 +166,9 @@ export class OrchestrationControls {
    * The run view's header (#1036): the button, its reason and outcome only — the page says where the run stands and
    * has its own link back, so the title, the state line and the board line are left out.
    */
-  readonly headless = input(false);
+  readonly headless = input(false, { transform: booleanAttribute });
+  /** Start's words: «Запустить команду», or the run view's «Запустить команду снова» after a run ended (#1036 D4). */
+  readonly startKey = input('orchestration.start');
   /** A command changed the project's jobs (a step queued, or the run's jobs cancelled). */
   readonly changed = output<OrchestrationDto>();
 
