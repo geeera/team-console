@@ -37,7 +37,12 @@ async function linkPr(slug: string, jobId: string, item: number, pr: number): Pr
     `INSERT INTO item_events (item_id, at, actor_kind, actor, job_id, kind, after)
      VALUES (?1, ?2, 'job', 'dev', ?3, 'pr-linked', ?4)`,
   )
-    .bind(row?.id, new Date().toISOString(), jobId, JSON.stringify({ number: pr, url: 'https://x', headRef: 'f' }))
+    .bind(
+      row?.id,
+      new Date().toISOString(),
+      jobId,
+      JSON.stringify({ number: pr, url: 'https://x', headRef: 'f' }),
+    )
     .run();
 }
 
@@ -242,9 +247,9 @@ describe('prNumberOf', () => {
     const links = new Map([['01M6YSNJ0000000000000TASK2', 455]]);
     expect(prNumberOf(record({ kind: 'review', payload: { pr: 12 } }), links)).toBe(12);
     expect(prNumberOf(record({ kind: 'task', payload: { pr: 7 } }), links)).toBe(7);
-    expect(prNumberOf(record({ id: '01M6YSNJ0000000000000TASK2', kind: 'task', payload: { pr: null } }), links)).toBe(
-      455,
-    );
+    expect(
+      prNumberOf(record({ id: '01M6YSNJ0000000000000TASK2', kind: 'task', payload: { pr: null } }), links),
+    ).toBe(455);
     expect(prNumberOf(record({ kind: 'review', payload: { pr: 0 } }), links)).toBeNull();
     expect(prNumberOf(record({ kind: 'task', payload: {} }), new Map())).toBeNull();
   });

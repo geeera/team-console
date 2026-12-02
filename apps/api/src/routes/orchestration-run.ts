@@ -85,9 +85,12 @@ export function runStepsOf(
       n,
       job: jobDtoOf(step),
       next: step.state === 'finished' ? stepNextOf(step.result) : null,
-      children: own.slice(0, RUN_STEP_CHILDREN_MAX).map(
-        (child): OrchestrationRunChildDto => ({ job: jobDtoOf(child), prNumber: prNumberOf(child, links) }),
-      ),
+      children: own
+        .slice(0, RUN_STEP_CHILDREN_MAX)
+        .map((child): OrchestrationRunChildDto => ({
+          job: jobDtoOf(child),
+          prNumber: prNumberOf(child, links),
+        })),
       moreChildren: own.length > RUN_STEP_CHILDREN_MAX,
     });
   }

@@ -231,7 +231,9 @@ describe('isOrchestrationRunDto (#1036)', () => {
         n: 1,
         job: job({}),
         next: 'children',
-        children: [{ job: job({ kind: 'task', role: 'dev', state: 'running', items: [412] }), prNumber: 455 }],
+        children: [
+          { job: job({ kind: 'task', role: 'dev', state: 'running', items: [412] }), prNumber: 455 },
+        ],
         moreChildren: false,
       },
     ],
