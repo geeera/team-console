@@ -18,7 +18,12 @@ let nextStepId = 0;
   selector: 'tc-run-step',
   imports: [Icon, JobEventTail, LocalTimePipe, RunChild, RunSummary, TranslocoPipe],
   template: `
-    <div class="run-step" data-testid="run-step" [attr.data-state]="step().job.state" [attr.data-n]="step().n">
+    <div
+      class="run-step"
+      data-testid="run-step"
+      [attr.data-state]="step().job.state"
+      [attr.data-n]="step().n"
+    >
       <button
         type="button"
         class="run-step__toggle"
@@ -52,7 +57,10 @@ let nextStepId = 0;
             </p>
           }
           @if (isHeld()) {
-            <tc-job-event-tail [events]="eventsOf()(step().job.id)" [label]="'run.events.toggle' | transloco" />
+            <tc-job-event-tail
+              [events]="eventsOf()(step().job.id)"
+              [label]="'run.events.toggle' | transloco"
+            />
           }
           @if (step().children.length > 0) {
             <ul class="run-step__children" data-testid="run-step-children">
@@ -68,7 +76,9 @@ let nextStepId = 0;
               }
             </ul>
           } @else if (!isLive()) {
-            <p class="run-step__note" data-testid="run-step-no-children">{{ 'run.child.noChildren' | transloco }}</p>
+            <p class="run-step__note" data-testid="run-step-no-children">
+              {{ 'run.child.noChildren' | transloco }}
+            </p>
           }
         </div>
       }

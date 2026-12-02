@@ -36,6 +36,8 @@ const config: StorybookConfig = {
     '../../../features/actions-setup/src/**/*.stories.ts',
     // The board's folder states (#557).
     '../../../widgets/sprint-board/src/**/*.stories.ts',
+    // The team run view's states S0–S15 (#1036).
+    '../../../widgets/run-view/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

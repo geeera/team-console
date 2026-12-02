@@ -25,7 +25,9 @@ let nextSummaryId = 0;
       dir="auto"
       [id]="id"
       [class.run-summary--clamped]="isLong() && !isOpen()"
-    >{{ shown() }}</p>
+    >
+      {{ shown() }}
+    </p>
     @if (isLong()) {
       <button
         type="button"

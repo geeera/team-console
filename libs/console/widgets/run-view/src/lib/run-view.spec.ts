@@ -14,12 +14,7 @@ import {
 } from '@console/entities/orchestration';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import type {
-  JobEventDto,
-  OrchestrationRunDto,
-  RunnerAvailability,
-  TeamState,
-} from '@shared/contracts';
+import type { JobEventDto, OrchestrationRunDto, RunnerAvailability, TeamState } from '@shared/contracts';
 import { pullRequestUrlOf } from './run-child';
 import { isLongSummary } from './run-summary';
 import { RunView } from './run-view';
@@ -204,9 +199,9 @@ describe('RunView (#1036)', () => {
 
     (toggles[1] as HTMLButtonElement).click();
     await view.settle();
-    expect(view.root.querySelectorAll('[data-testid="run-step-toggle"]')[1]?.getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(
+      view.root.querySelectorAll('[data-testid="run-step-toggle"]')[1]?.getAttribute('aria-expanded'),
+    ).toBe('true');
   });
 
   it('S4: waiting on the owner comes first, as an alert, with the way to the questions', async () => {
@@ -219,7 +214,12 @@ describe('RunView (#1036)', () => {
               waitReason: 'owner',
               liveStepId: null,
             }),
-            steps: [runStepFixture({ next: 'owner', job: runJobFixture({ result: { metrics: { next: 'owner' } } }) })],
+            steps: [
+              runStepFixture({
+                next: 'owner',
+                job: runJobFixture({ result: { metrics: { next: 'owner' } } }),
+              }),
+            ],
           }),
         ),
       ],
@@ -346,7 +346,9 @@ describe('RunView (#1036)', () => {
         ok(
           orchestrationRunFixture({
             orchestration: runningOrchestrationFixture({ liveStepId: null }),
-            steps: [runStepFixture({ job: runJobFixture({ result: { summary: '<img src=x onerror=alert(1)>' } }) })],
+            steps: [
+              runStepFixture({ job: runJobFixture({ result: { summary: '<img src=x onerror=alert(1)>' } }) }),
+            ],
           }),
         ),
       ],

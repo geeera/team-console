@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { isRunActive, OrchestrationStore } from '@console/entities/orchestration';
+import { isRunActive } from '@console/entities/orchestration';
 import { projectRunRouteOf } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
@@ -8,7 +16,8 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
 
 /**
  * The board card's one line about the team run (#1036, UX spec D1): «Идёт · шаг n из 20» while a run is on, and the
- * link to the run view either way. Presentational: the run comes from the host's store.
+ * link to the run view either way. Presentational: the run comes from the host's store; without one (a member's board,
+ * which never reads the run, #1042) it is the link alone.
  */
 @Component({
   selector: 'tc-run-board-line',
@@ -57,27 +66,4 @@ export class RunBoardLine {
     const run = this.run();
     return run !== null && isRunActive(run) ? run : null;
   });
-}
-
-/**
- * The same line for a reader without the controls (a member of the account, #1036 S14): it reads the run itself, at
- * the controls' cadence.
- */
-@Component({
-  selector: 'tc-run-board-summary',
-  imports: [RunBoardLine],
-  providers: [OrchestrationStore],
-  template: `<tc-run-board-line [slug]="slug()" [run]="store.run()" />`,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-export class RunBoardSummary {
-  protected readonly store = inject(OrchestrationStore);
-  readonly slug = input.required<string>();
-
-  constructor() {
-    effect((onCleanup) => {
-      const slug = this.slug();
-      untracked(() => onCleanup(this.store.watch(slug)));
-    });
-  }
 }

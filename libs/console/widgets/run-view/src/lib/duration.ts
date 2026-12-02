@@ -17,7 +17,9 @@ export function localDurationOf(ms: number, lang: string): string {
   const hours = Math.floor(total / 60);
   const minutes = total % 60;
   const unit = (value: number, name: 'hour' | 'minute'): string =>
-    new Intl.NumberFormat(intlLocaleOf(lang), { style: 'unit', unit: name, unitDisplay: 'short' }).format(value);
+    new Intl.NumberFormat(intlLocaleOf(lang), { style: 'unit', unit: name, unitDisplay: 'short' }).format(
+      value,
+    );
   if (hours === 0) {
     return unit(minutes, 'minute');
   }
@@ -35,6 +37,8 @@ export class LocalDurationPipe implements PipeTransform {
   }
 
   transform(value: number | null | undefined): string {
-    return value === null || value === undefined ? '' : localDurationOf(value, this.transloco.getActiveLang());
+    return value === null || value === undefined
+      ? ''
+      : localDurationOf(value, this.transloco.getActiveLang());
   }
 }

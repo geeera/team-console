@@ -36,7 +36,12 @@ export function pullRequestUrlOf(repo: string | null, number: number): string | 
   selector: 'tc-run-child',
   imports: [Chip, Icon, JobEventTail, LocalDurationPipe, RunSummary, TranslocoPipe],
   template: `
-    <div class="run-child" data-testid="run-child" [attr.data-state]="job().state" [attr.data-kind]="job().kind">
+    <div
+      class="run-child"
+      data-testid="run-child"
+      [attr.data-state]="job().state"
+      [attr.data-kind]="job().kind"
+    >
       <p class="run-child__line">
         <tc-icon class="run-child__mark" [name]="mark()" size="sm" />
         <span class="run-child__title">
@@ -49,20 +54,31 @@ export function pullRequestUrlOf(repo: string | null, number: number): string | 
         @if (job().kind === 'task') {
           <span class="run-child__role">{{ roleKey() | transloco }}</span>
         }
-        <tc-chip [tone]="tone()" data-testid="run-child-state">{{ 'jobs.state.' + job().state | transloco }}</tc-chip>
+        <tc-chip [tone]="tone()" data-testid="run-child-state">{{
+          'jobs.state.' + job().state | transloco
+        }}</tc-chip>
         @if (elapsed(); as ms) {
-          <span class="run-child__meta">{{ 'run.child.elapsed' | transloco: { duration: (ms | localDuration) } }}</span>
+          <span class="run-child__meta">{{
+            'run.child.elapsed' | transloco: { duration: (ms | localDuration) }
+          }}</span>
         }
         @if (job().attempt > 1) {
           <span class="run-child__meta">{{ 'jobs.card.attempt' | transloco }} {{ job().attempt }}</span>
         }
         @if (child().prNumber; as pr) {
           @if (prUrl(); as url) {
-            <a class="run-child__pr" data-testid="run-child-pr" [href]="url" target="_blank" rel="noopener noreferrer">{{
-              'run.child.pr' | transloco: { n: pr }
-            }}</a>
+            <a
+              class="run-child__pr"
+              data-testid="run-child-pr"
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ 'run.child.pr' | transloco: { n: pr } }}</a
+            >
           } @else {
-            <span class="run-child__meta" data-testid="run-child-pr">{{ 'run.child.pr' | transloco: { n: pr } }}</span>
+            <span class="run-child__meta" data-testid="run-child-pr">{{
+              'run.child.pr' | transloco: { n: pr }
+            }}</span>
           }
         }
       </p>
@@ -146,7 +162,9 @@ export class RunChild {
   protected readonly tone = computed(() => TONES[this.job().state]);
   protected readonly roleKey = computed(() => `teamConfig.role.name.${this.job().role}`);
   protected readonly items = computed(() => this.job().items.join(', #'));
-  protected readonly isHeld = computed(() => this.job().state === 'claimed' || this.job().state === 'running');
+  protected readonly isHeld = computed(
+    () => this.job().state === 'claimed' || this.job().state === 'running',
+  );
   protected readonly elapsed = computed(() => elapsedMsOf(this.job(), this.nowMs()));
   protected readonly isLapsed = computed(() => isLeaseLapsed(this.job(), this.nowMs()));
   protected readonly outcome = computed(() => (this.isHeld() ? null : jobOutcomeTextOf(this.job())));

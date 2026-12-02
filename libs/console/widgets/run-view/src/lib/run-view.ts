@@ -112,7 +112,11 @@ export class RunView {
     const run = this.run();
     return reason === null || run === null
       ? null
-      : { project: { slug: this.slug(), name: this.projectName() || this.slug() }, reason, steps: run.orchestration.steps };
+      : {
+          project: { slug: this.slug(), name: this.projectName() || this.slug() },
+          reason,
+          steps: run.orchestration.steps,
+        };
   });
   protected readonly questionsLink = computed(() => projectQuestionsRouteOf(this.slug()));
 
