@@ -10,7 +10,10 @@ describe('gate source', () => {
   });
 
   it('accepts exactly {gateSource}', () => {
-    expect(checkGateSourceInput({ gateSource: 'console' })).toEqual({ ok: true, value: { gateSource: 'console' } });
+    expect(checkGateSourceInput({ gateSource: 'console' })).toEqual({
+      ok: true,
+      value: { gateSource: 'console' },
+    });
   });
 
   it.each([

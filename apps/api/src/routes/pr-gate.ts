@@ -87,8 +87,11 @@ export function createGateRoutes(
     .get('/:slug/prs/:number/gate', trackerAccess(`GET ${P}/prs/:number/gate`), async (c) =>
       readGate(c, github, owners),
     )
-    .put('/:slug/gate-source', trackerAccess(`PUT ${P}/gate-source`), writeLimit(SMALL_WRITE_MAX_BYTES), async (c) =>
-      setGateSource(c),
+    .put(
+      '/:slug/gate-source',
+      trackerAccess(`PUT ${P}/gate-source`),
+      writeLimit(SMALL_WRITE_MAX_BYTES),
+      async (c) => setGateSource(c),
     );
 }
 
@@ -122,7 +125,12 @@ async function providerReads(
   let baseProjectYml = '';
   try {
     // The base branch, never the head: a PR cannot drop its own `security_paths` by editing them.
-    const file = await vcs.files.read(ref, TEAM_CONFIG_IMPORT_PATH, target.baseRef, TEAM_CONFIG_IMPORT_MAX_BYTES);
+    const file = await vcs.files.read(
+      ref,
+      TEAM_CONFIG_IMPORT_PATH,
+      target.baseRef,
+      TEAM_CONFIG_IMPORT_MAX_BYTES,
+    );
     if (file === 'too-large' || (file !== 'not-found' && file.text === null)) {
       unknownReasons.push(
         `project.yml on the base branch ${target.baseRef} cannot be read (${file === 'too-large' ? 'too large' : 'not UTF-8'}): review required`,
@@ -170,7 +178,13 @@ async function providerReads(
       ci = 'unknown';
     }
   }
-  return { baseProjectYml, paths, ...(unlistedFiles === undefined ? {} : { unlistedFiles }), unknownReasons, ci };
+  return {
+    baseProjectYml,
+    paths,
+    ...(unlistedFiles === undefined ? {} : { unlistedFiles }),
+    unknownReasons,
+    ci,
+  };
 }
 
 /** What blocks the merge besides CI and the verdicts. */
@@ -182,12 +196,16 @@ function blockersOf(target: PullRequestGateTarget, linkedKeys: readonly string[]
   if (target.headFork === true) {
     blockers.push('fork head');
   } else if (target.headFork === null) {
-    blockers.push(`head repository unknown: read the pull request again (prs/${String(target.number)}?fresh=1)`);
+    blockers.push(
+      `head repository unknown: read the pull request again (prs/${String(target.number)}?fresh=1)`,
+    );
   }
   // #537 item 2: a head branch renamed away from its item no longer says which item it is for.
   const refs = itemRefs(target.headRef, '', '', true);
   if (linkedKeys.length > 0 && !linkedKeys.some((key) => namesItem(refs, key))) {
-    blockers.push(`head branch ${target.headRef} names no linked item (${linkedKeys.slice(0, 3).join(', ')})`);
+    blockers.push(
+      `head branch ${target.headRef} names no linked item (${linkedKeys.slice(0, 3).join(', ')})`,
+    );
   }
   return blockers;
 }

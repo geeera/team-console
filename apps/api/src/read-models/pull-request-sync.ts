@@ -1,7 +1,14 @@
 import type { Logger } from '@worker/core';
 import { ProjectsRepo, PullRequestsRepo, type ProjectRow } from '@worker/db';
 import { GitHubError, readCacheKey, type ReadCacheKey, type RepoName } from '@worker/github';
-import { VcsError, isForkHead, type CiState, type PullRequest, type RepoRef, type VcsAdapter } from '@worker/vcs';
+import {
+  VcsError,
+  isForkHead,
+  type CiState,
+  type PullRequest,
+  type RepoRef,
+  type VcsAdapter,
+} from '@worker/vcs';
 import { GitHubVcsAdapter, vcsErrorOf } from '@worker/vcs-github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -191,10 +198,10 @@ export function syncPullRequests(
           const pull = await adapter.pullRequests.get(ref, number);
           if (pull !== null) {
             await rows.upsert(project.slug, pull, {
-        repositoryId: repoId,
-        syncedAt: syncedAt(),
-        headFork: isForkHead(pull.headRepository, repoFullNameOf(repo)),
-      });
+              repositoryId: repoId,
+              syncedAt: syncedAt(),
+              headFork: isForkHead(pull.headRepository, repoFullNameOf(repo)),
+            });
           }
         } catch (error: unknown) {
           if (!isAbsorbed(error)) {

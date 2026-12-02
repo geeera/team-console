@@ -109,6 +109,8 @@ export function pullRequestEvent(
     mergedAt?: string;
     /** The repository's id in the delivery (#463: matched against `projects.repo_id`). */
     repoId?: number;
+    /** The head's repository (#1103): a fork's name, or `null` for a deleted fork; the base repository by default. */
+    headRepo?: string | null;
   } = {},
 ): Record<string, unknown> {
   const repo = options.repo ?? 'geeera/storify';
@@ -126,7 +128,11 @@ export function pullRequestEvent(
       updated_at: options.updatedAt ?? '2026-10-06T12:00:00Z',
       html_url: `https://github.com/${repo}/pull/${String(options.number ?? 77)}`,
       base: { ref: options.base ?? 'main' },
-      head: { ref: 'stage', sha: options.headSha ?? PULL_HEAD_SHA, repo: { full_name: repo } },
+      head: {
+        ref: 'stage',
+        sha: options.headSha ?? PULL_HEAD_SHA,
+        repo: options.headRepo === null ? null : { full_name: options.headRepo ?? repo },
+      },
       author_association: options.association ?? 'OWNER',
       user: user('geeera'),
     },

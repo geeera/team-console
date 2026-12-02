@@ -126,7 +126,10 @@ export function composeGate(input: GateInput, what = 'pr gate'): GateReport {
     throw error;
   }
   const judged = judgeVerdicts(requiredRoles(required.roles, reasons.length > 0), input.verdicts);
-  const blockers = [...(input.ci.state === 'pass' ? [] : [`CI: ${input.ci.state}`]), ...(input.blockers ?? [])];
+  const blockers = [
+    ...(input.ci.state === 'pass' ? [] : [`CI: ${input.ci.state}`]),
+    ...(input.blockers ?? []),
+  ];
   return {
     ...judged,
     missing: [...blockers, ...judged.missing],

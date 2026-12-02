@@ -154,13 +154,19 @@ describe('PullRequestsRepo', () => {
   it('records the fork mark, keeps it when a write cannot tell, and reads it with the row id (#1103)', async () => {
     await repo().upsert('storify', pull(9), write);
     await expect(repo().gateTargetOf('storify', 9)).resolves.toMatchObject({ number: 9, headFork: null });
-    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:01:00.000Z' }), { ...write, headFork: true });
+    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:01:00.000Z' }), {
+      ...write,
+      headFork: true,
+    });
     const target = await repo().gateTargetOf('storify', 9);
     expect(target).toMatchObject({ number: 9, headFork: true, headSha: HEAD, ciStale: true });
     expect(target?.id).toEqual(expect.any(Number));
     await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:02:00.000Z' }), write);
     await expect(repo().gateTargetOf('storify', 9)).resolves.toMatchObject({ headFork: true });
-    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:03:00.000Z' }), { ...write, headFork: false });
+    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:03:00.000Z' }), {
+      ...write,
+      headFork: false,
+    });
     await expect(repo().gateTargetOf('storify', 9)).resolves.toMatchObject({ headFork: false });
     await repo().upsert('storify', pull(10), { ...write, headFork: true });
     await expect(repo().gateTargetOf('storify', 10)).resolves.toMatchObject({ headFork: true });

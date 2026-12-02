@@ -986,12 +986,7 @@ export type {
   TeamRoleSettings,
   TeamSprint,
 } from './lib/team-config';
-export {
-  GATE_SOURCES,
-  checkGateSourceInput,
-  isGateSource,
-  isGateSourceDto,
-} from './lib/gate';
+export { GATE_SOURCES, checkGateSourceInput, isGateSource, isGateSourceDto } from './lib/gate';
 export type {
   GateCiDto,
   GateDto,

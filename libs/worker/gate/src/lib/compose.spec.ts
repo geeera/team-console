@@ -29,7 +29,9 @@ describe('composeGate, console inputs', () => {
   });
 
   it('takes an unlisted rest of the files for code, so REVIEW is required', () => {
-    const report = composeGate(input({ unlistedFiles: 'the console reads only the first 100 changed files' }));
+    const report = composeGate(
+      input({ unlistedFiles: 'the console reads only the first 100 changed files' }),
+    );
     expect(report.required).toEqual(['QA', 'REVIEW']);
     expect(report.why?.REVIEW.why).toContain('the console reads only the first 100 changed files');
     expect(report.passed).toBe(false);

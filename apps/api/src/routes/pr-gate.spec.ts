@@ -97,7 +97,10 @@ function repository(world: Repository = {}): ScriptedRead {
 
 async function readGate(gate: Gate, world: Repository = {}, as?: ReturnType<typeof jobActor>) {
   const { github, stub } = pullRequestsGitHub(() => gate.headRef, repository(world));
-  const response = await send('GET', gate.path, undefined, { github, ...(as === undefined ? {} : { job: as }) });
+  const response = await send('GET', gate.path, undefined, {
+    github,
+    ...(as === undefined ? {} : { job: as }),
+  });
   return { response, stub };
 }
 
@@ -164,7 +167,9 @@ async function recordVerdict(
   )
     .bind(jobId, OWNER_ACCOUNT_ID, gate.project.slug, role, runnerId, tokenHash, AT)
     .run();
-  const pr = await env.DB.prepare(`SELECT id, head_sha FROM pull_requests WHERE project_slug = ?1 AND number = ?2`)
+  const pr = await env.DB.prepare(
+    `SELECT id, head_sha FROM pull_requests WHERE project_slug = ?1 AND number = ?2`,
+  )
     .bind(gate.project.slug, NUMBER)
     .first<{ id: number; head_sha: string }>();
   const headSha = options.headSha ?? HEAD;
@@ -199,7 +204,9 @@ async function recordVerdict(
   if (outcome !== 'recorded') {
     throw new Error(`no verdict: ${outcome}`);
   }
-  await env.DB.prepare(`UPDATE pull_requests SET head_sha = ?2 WHERE id = ?1`).bind(pr?.id, pr?.head_sha).run();
+  await env.DB.prepare(`UPDATE pull_requests SET head_sha = ?2 WHERE id = ?1`)
+    .bind(pr?.id, pr?.head_sha)
+    .run();
 }
 
 async function saveGates(project: SeededProject, gates: Record<string, unknown>): Promise<void> {
@@ -282,7 +289,9 @@ describe('GET …/prs/:number/gate', () => {
     expect(body.required).toEqual(['QA', 'SECURITY']);
     expect(body.security_reasons).toEqual(['project security path (docs/**): docs/a.md']);
     expect(body.missing).toEqual(['SECURITY: no verdict']);
-    const contents = stub.reads().find((call) => call.url.pathname.endsWith('/contents/.product-team/project.yml'));
+    const contents = stub
+      .reads()
+      .find((call) => call.url.pathname.endsWith('/contents/.product-team/project.yml'));
     expect(contents?.url.searchParams.get('ref')).toBe('dev');
   });
 
@@ -290,7 +299,9 @@ describe('GET …/prs/:number/gate', () => {
     const gate = await gateWorld();
     const body = await gateOf(gate, { projectYml: 'security_paths: apps/**\n' });
     expect(body.required).toContain('SECURITY');
-    expect(body.security_reasons[0]).toMatch(/^project\.yml on the base branch: security_paths must be a list/);
+    expect(body.security_reasons[0]).toMatch(
+      /^project\.yml on the base branch: security_paths must be a list/,
+    );
   });
 
   it('requires SECURITY for a security item and for a pull request linked to no item', async () => {
@@ -304,7 +315,12 @@ describe('GET …/prs/:number/gate', () => {
     )
       .bind(project.slug)
       .run();
-    const unlinked: Gate = { project, key: '', headRef: 'feature/x', path: `${P}/${project.slug}/prs/7/gate` };
+    const unlinked: Gate = {
+      project,
+      key: '',
+      headRef: 'feature/x',
+      path: `${P}/${project.slug}/prs/7/gate`,
+    };
     const body = await gateOf(unlinked);
     expect(body.required).toContain('SECURITY');
     expect(body.security_reasons).toEqual([
@@ -315,13 +331,20 @@ describe('GET …/prs/:number/gate', () => {
   it('reads renamed files by their old path too, and takes a longer list than one page for code', async () => {
     const gate = await gateWorld();
     const renamed = await gateOf(gate, {
-      files: [file('src/moved/helpers.ts', { status: 'renamed', previous_filename: 'apps/api/src/auth/helpers.ts' })],
+      files: [
+        file('src/moved/helpers.ts', {
+          status: 'renamed',
+          previous_filename: 'apps/api/src/auth/helpers.ts',
+        }),
+      ],
     });
     expect(renamed.security_reasons).toEqual(['sensitive path: apps/api/src/auth/helpers.ts']);
 
     const long = await gateOf(gate, { moreFiles: true });
     expect(long.required).toEqual(['QA', 'REVIEW', 'SECURITY']);
-    expect(long.security_reasons).toContain('the console reads only the first 100 changed files: review required');
+    expect(long.security_reasons).toContain(
+      'the console reads only the first 100 changed files: review required',
+    );
   });
 
   it('counts the newest verdict per role on the current head only; changes requested fails', async () => {
@@ -339,7 +362,9 @@ describe('GET …/prs/:number/gate', () => {
   it('never passes a fork head, or a head the console never judged', async () => {
     const gate = await gateWorld();
     await recordVerdict(gate, 'qa', 'approved');
-    await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE project_slug = ?1`).bind(gate.project.slug).run();
+    await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE project_slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
     expect(await gateOf(gate)).toMatchObject({ passed: false, missing: ['fork head'] });
     await env.DB.prepare(`UPDATE pull_requests SET head_fork = NULL WHERE project_slug = ?1`)
       .bind(gate.project.slug)
@@ -366,7 +391,9 @@ describe('GET …/prs/:number/gate', () => {
     const fresh = await readGate(gate);
     expect(fresh.stub.reads().filter((call) => call.url.pathname.includes('/check-runs'))).toHaveLength(0);
 
-    await env.DB.prepare(`UPDATE pull_requests SET ci_stale = 1 WHERE project_slug = ?1`).bind(gate.project.slug).run();
+    await env.DB.prepare(`UPDATE pull_requests SET ci_stale = 1 WHERE project_slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
     const stale = await readGate(gate, {
       checkRuns: [{ name: 'e2e', status: 'in_progress', conclusion: null }],
     });
@@ -392,7 +419,9 @@ describe('GET …/prs/:number/gate', () => {
     } finally {
       prepare.mockRestore();
     }
-    await env.DB.prepare(`UPDATE pull_requests SET ci_stale = 1 WHERE project_slug = ?1`).bind(gate.project.slug).run();
+    await env.DB.prepare(`UPDATE pull_requests SET ci_stale = 1 WHERE project_slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
     expect((await readGate(gate)).stub.reads()).toHaveLength(4);
   });
 
