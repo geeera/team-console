@@ -54,7 +54,9 @@ describe('canonicalVerdictPayload', () => {
     const key = await crypto.subtle.importKey('jwk', PUBLIC_JWK, { name: 'Ed25519' }, false, ['verify']);
     const bytes = new TextEncoder().encode(canonicalVerdictPayload(PAYLOAD));
     expect(await crypto.subtle.verify('Ed25519', key, base64urlBytes(SIGNATURE), bytes)).toBe(true);
-    const changed = new TextEncoder().encode(canonicalVerdictPayload({ ...PAYLOAD, verdict: 'changes-requested' }));
+    const changed = new TextEncoder().encode(
+      canonicalVerdictPayload({ ...PAYLOAD, verdict: 'changes-requested' }),
+    );
     expect(await crypto.subtle.verify('Ed25519', key, base64urlBytes(SIGNATURE), changed)).toBe(false);
   });
 

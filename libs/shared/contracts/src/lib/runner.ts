@@ -309,7 +309,7 @@ export interface RunnerSelfDto {
     readonly lastSeenAt: string | null;
   };
   /** The active projects the runner may claim now, in slug order; the scope's effective answer, D3 applied. */
-  readonly projects: readonly { readonly slug: string; readonly accessSource: AccessSource }[];  /**
+  readonly projects: readonly { readonly slug: string; readonly accessSource: AccessSource }[]; /**
    * The runner's live role keys (#1102), one per role at most: what it has registered, so it registers a role's key
    * lazily at the first `review` job of that role (owner decision D2) and never twice. Absent from an API older than
    * #1102, which a runner reads as "unknown", never as "none registered".
@@ -876,7 +876,10 @@ export function checkRegisterRoleKeyInput(body: unknown): InputCheck<RegisterRol
     }
     const key = fields['publicKeyJwk'];
     if (!isEd25519PublicJwk(key)) {
-      throw new InputError('publicKeyJwk', 'publicKeyJwk must be an Ed25519 public JWK with no private member');
+      throw new InputError(
+        'publicKeyJwk',
+        'publicKeyJwk must be an Ed25519 public JWK with no private member',
+      );
     }
     const rotate = fields['rotate'] ?? false;
     if (typeof rotate !== 'boolean') {
@@ -912,7 +915,4 @@ export function isRoleKeyDto(value: unknown): value is RoleKeyDto {
 
 /** The problem slugs of the role-key routes. */
 export type RoleKeyProblemType =
-  | 'role-key-invalid'
-  | 'role-key-exists'
-  | 'role-key-not-found'
-  | 'role-key-revoked';
+  'role-key-invalid' | 'role-key-exists' | 'role-key-not-found' | 'role-key-revoked';

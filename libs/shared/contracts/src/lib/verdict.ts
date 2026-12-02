@@ -13,7 +13,8 @@ import { InputError, checked, isRecord, record, type InputCheck } from './tracke
 
 export const VERDICTS = ['approved', 'changes-requested'] as const;
 export type Verdict = (typeof VERDICTS)[number];
-export const isVerdict = (value: unknown): value is Verdict => (VERDICTS as readonly unknown[]).includes(value);
+export const isVerdict = (value: unknown): value is Verdict =>
+  (VERDICTS as readonly unknown[]).includes(value);
 
 /** The payload format; a later one is a new number, never a reinterpretation of this one. */
 export const VERDICT_PAYLOAD_VERSION = 1;
@@ -76,14 +77,18 @@ export function verdictPullRequestRefOf(repo: string, number: number): string {
 }
 
 /** The repository and number a `pr` member names, or `null` when it is not one. */
-export function verdictPullRequestOf(ref: unknown): { readonly repo: string; readonly number: number } | null {
+export function verdictPullRequestOf(
+  ref: unknown,
+): { readonly repo: string; readonly number: number } | null {
   if (typeof ref !== 'string') {
     return null;
   }
   const match = PR_REF.exec(ref);
   const repo = match?.[1];
   const number = match?.[2];
-  return repo !== undefined && number !== undefined && isRepoFullName(repo) ? { repo, number: Number(number) } : null;
+  return repo !== undefined && number !== undefined && isRepoFullName(repo)
+    ? { repo, number: Number(number) }
+    : null;
 }
 
 export function isVerdictNonce(value: unknown): value is string {
@@ -188,7 +193,10 @@ export function checkSubmitVerdictInput(body: unknown): InputCheck<CheckedVerdic
     }
     const text = fields['body'];
     if (typeof text !== 'string' || UTF8.encode(text).byteLength > VERDICT_BODY_MAX_BYTES) {
-      throw new InputError('body', `body must be a string of at most ${String(VERDICT_BODY_MAX_BYTES)} bytes`);
+      throw new InputError(
+        'body',
+        `body must be a string of at most ${String(VERDICT_BODY_MAX_BYTES)} bytes`,
+      );
     }
     return { payload, signature, body: text, parsed };
   });
