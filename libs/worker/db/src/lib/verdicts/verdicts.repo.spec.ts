@@ -71,6 +71,7 @@ async function job(
   kind: string,
   runnerId: string | null,
   parent: string | null = null,
+  role: 'qa' | 'reviewer' | 'security' = 'reviewer',
 ): Promise<string> {
   const id = ulid('JB');
   const live = runnerId !== null;
@@ -80,7 +81,7 @@ async function job(
   await env.DB.prepare(
     `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, lease_until, token_hash,
        created_at, parent_job_id)
-     VALUES (?1, ?2, ?3, ?4, 'reviewer', 'owner', ?5, ?6, ?7, ?8, ?9, ?10)`,
+     VALUES (?1, ?2, ?3, ?4, ?11, 'owner', ?5, ?6, ?7, ?8, ?9, ?10)`,
   )
     .bind(
       id,
@@ -93,6 +94,7 @@ async function job(
       live ? TOKEN_HASH : null,
       AT,
       parent,
+      role,
     )
     .run();
   if (live) {
@@ -257,6 +259,32 @@ describe('VerdictsRepo.record', () => {
       await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
     ).toBe('binding');
     expect(await verdictCount(w.slug)).toBe(0);
+  });
+});
+
+describe('VerdictsRepo.latestPerRole', () => {
+  it('answers the newest verdict of each role, an older one of the same role left out', async () => {
+    const w = await world();
+    const older = verdictOf(w, { createdAt: '2026-11-04T10:00:00.000Z' });
+    const newer = verdictOf(w, { verdict: 'changes-requested', createdAt: '2026-11-04T10:05:00.000Z' });
+    for (const verdict of [older, newer]) {
+      expect(await repo.record(verdict, w.tokenHash, { ...audit, target: verdict.id })).toBe('recorded');
+    }
+    const qaKey = await roleKey(w.runnerId, 'qa');
+    const qaJob = await job(w.slug, 'review', w.runnerId, null, 'qa');
+    const qa = verdictOf(w, { role: 'qa', jobId: qaJob, roleKeyId: qaKey });
+    expect(await repo.record(qa, TOKENS.get(qaJob) ?? '', { ...audit, target: qa.id })).toBe('recorded');
+
+    const latest = await repo.latestPerRole(w.pullRequestId);
+    expect(latest.map((v) => [v.role, v.id])).toEqual([
+      ['qa', qa.id],
+      ['reviewer', newer.id],
+    ]);
+  });
+
+  it('answers nothing for a pull request without verdicts', async () => {
+    const w = await world();
+    expect(await repo.latestPerRole(w.pullRequestId)).toEqual([]);
   });
 });
 

@@ -178,7 +178,7 @@ describe('pr gate', () => {
       revision: input.revision,
       paths: pathsOf(input.files as Paths),
       labels: items.flatMap((item) => item.labels),
-      linkReasons: linkedItemReasons(input.number, items.length),
+      unknownReasons: linkedItemReasons(input.number, items.length),
       baseProjectYml: input.base_yml,
       verdicts: latestVerdicts(input.reviews as GitHubReview[], input.head_sha),
       ci: input.ci,

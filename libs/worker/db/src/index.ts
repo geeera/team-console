@@ -40,6 +40,7 @@ export type {
 export { PullRequestsRepo } from './lib/pull-requests.repo';
 export type {
   PullRequestFilter,
+  PullRequestGateTarget,
   PullRequestPage,
   PullRequestRecord,
   PullRequestRowState,
@@ -217,6 +218,8 @@ export type {
   ActionsWorkflowStoredStatus,
 } from './lib/jobs/actions-workflow-state.repo';
 export { ProjectDispatchRepo } from './lib/jobs/project-dispatch.repo';
+export { GateSourceRepo } from './lib/gate/gate-source.repo';
+export type { GateSourceWrite } from './lib/gate/gate-source.repo';
 export type {
   ActionsReadinessTarget,
   ProjectDispatchOutcome,

@@ -1,4 +1,4 @@
-import type { SprintCiState } from '@shared/contracts';
+import type { GateSource, SprintCiState } from '@shared/contracts';
 
 export type PullRequestRowState = 'open' | 'closed' | 'merged';
 
@@ -29,6 +29,14 @@ export interface PullRequestRecord extends PullRequestSnapshot {
   readonly syncedAt: string;
 }
 
+/** The row the gate reads: `headFork` is `null` for a row no write has judged yet (before #1103). */
+export interface PullRequestGateTarget extends PullRequestRecord {
+  readonly id: number;
+  readonly headFork: boolean | null;
+  /** The project's `gate_source`, read in the same statement. */
+  readonly gateSource: GateSource;
+}
+
 export interface PullRequestWrite {
   /**
    * The provider's repository id the pull request was read or delivered for: the row is written only when it
@@ -38,6 +46,11 @@ export interface PullRequestWrite {
   readonly repositoryId: number;
   /** The head's CI read together with the snapshot; absent keeps the row's CI while the head is unchanged. */
   readonly ci?: SprintCiState;
+  /**
+   * The head lives outside the project's repository (`isForkHead` of `@worker/vcs`, #1103); absent keeps the row's
+   * value, so a write that cannot tell never clears a fork mark.
+   */
+  readonly headFork?: boolean;
   readonly syncedAt: string;
 }
 
@@ -125,8 +138,8 @@ export class PullRequestsRepo {
       .prepare(
         `INSERT INTO pull_requests (
            project_slug, provider, external_id, number, title, author_login, head_ref, head_sha, base_ref, state,
-           draft, url, ci_state, ci_stale, updated_at, synced_at)
-         SELECT p.slug, p.provider, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
+           draft, url, ci_state, ci_stale, updated_at, synced_at, head_fork)
+         SELECT p.slug, p.provider, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?18
          FROM projects p
          WHERE p.slug = ?1 AND p.archived_at IS NULL AND p.repo_id = ?16
          ON CONFLICT (project_slug, number) DO UPDATE SET
@@ -147,6 +160,7 @@ export class PullRequestsRepo {
              WHEN pull_requests.head_sha = excluded.head_sha THEN pull_requests.ci_stale
              ELSE 1 END,
            head_sha = excluded.head_sha,
+           head_fork = COALESCE(?18, pull_requests.head_fork),
            updated_at = excluded.updated_at,
            synced_at = excluded.synced_at
          -- >= on purpose: a same-second tie goes to the later write (see above).
@@ -170,6 +184,7 @@ export class PullRequestsRepo {
         write.syncedAt,
         write.repositoryId,
         hasCi ? 1 : 0,
+        write.headFork === undefined ? null : write.headFork ? 1 : 0,
       )
       .run();
     return result.meta.changes > 0;
@@ -207,6 +222,25 @@ export class PullRequestsRepo {
       .bind(slug, headSha, repositoryId)
       .run();
     return result.meta.changes;
+  }
+
+  /** The row the gate judges (#1103): the record with its id and fork mark, in one read. */
+  async gateTargetOf(slug: string, number: number): Promise<PullRequestGateTarget | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, head_fork, (SELECT p.gate_source FROM projects p WHERE p.slug = ?1) AS gate_source, ${COLUMNS}
+         FROM pull_requests WHERE project_slug = ?1 AND number = ?2`,
+      )
+      .bind(slug, number)
+      .first<PullRequestRow & { id: number; head_fork: number | null; gate_source: GateSource }>();
+    return row === null
+      ? null
+      : {
+          ...toRecord(row),
+          id: row.id,
+          headFork: row.head_fork === null ? null : row.head_fork === 1,
+          gateSource: row.gate_source,
+        };
   }
 
   async find(slug: string, number: number): Promise<PullRequestRecord | null> {

@@ -1,7 +1,7 @@
 import type { Logger } from '@worker/core';
 import { ProjectsRepo, PullRequestsRepo, type ProjectRow } from '@worker/db';
 import { GitHubError, readCacheKey, type ReadCacheKey, type RepoName } from '@worker/github';
-import { VcsError, type CiState, type PullRequest, type RepoRef, type VcsAdapter } from '@worker/vcs';
+import { VcsError, isForkHead, type CiState, type PullRequest, type RepoRef, type VcsAdapter } from '@worker/vcs';
 import { GitHubVcsAdapter, vcsErrorOf } from '@worker/vcs-github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -27,6 +27,10 @@ const READ_TTL_SECONDS = 30;
 
 export interface SyncOutcome {
   readonly complete: boolean;
+}
+
+function repoFullNameOf(repo: RepoName): string {
+  return `${repo.owner}/${repo.name}`;
 }
 
 /** The registered repository **by id** (ADR 0008 decision 2): the adapter refuses a name that now points elsewhere. */
@@ -167,7 +171,11 @@ export function syncPullRequests(
       complete = false;
     }
     for (const pull of open) {
-      await rows.upsert(project.slug, pull, { repositoryId: repoId, syncedAt: syncedAt() });
+      await rows.upsert(project.slug, pull, {
+        repositoryId: repoId,
+        syncedAt: syncedAt(),
+        headFork: isForkHead(pull.headRepository, repoFullNameOf(repo)),
+      });
     }
 
     // Only when the open list is whole can "not listed" mean "no longer open".
@@ -182,7 +190,11 @@ export function syncPullRequests(
         try {
           const pull = await adapter.pullRequests.get(ref, number);
           if (pull !== null) {
-            await rows.upsert(project.slug, pull, { repositoryId: repoId, syncedAt: syncedAt() });
+            await rows.upsert(project.slug, pull, {
+        repositoryId: repoId,
+        syncedAt: syncedAt(),
+        headFork: isForkHead(pull.headRepository, repoFullNameOf(repo)),
+      });
           }
         } catch (error: unknown) {
           if (!isAbsorbed(error)) {
@@ -288,6 +300,7 @@ async function readPullRequest(
   }
   await new PullRequestsRepo(env.DB).upsert(project.slug, pull, {
     repositoryId: repoId,
+    headFork: isForkHead(pull.headRepository, repoFullNameOf(repo)),
     syncedAt: new Date(now()).toISOString(),
     ...(ci === undefined ? {} : { ci }),
   });

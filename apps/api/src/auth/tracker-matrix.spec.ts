@@ -301,6 +301,16 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  // #1103: which gate decides the project's merges is the owner's alone.
+  {
+    route: `PUT ${P}/:slug/gate-source`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/gate-source`,
+      body: { gateSource: 'console' },
+    }),
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
   // #759: the account reads the rendered workflow. This stack is served on http://api.test, not on the configured
   // CONSOLE_PUBLIC_ORIGIN, so an admitted owner gets the 503 behind the gate (routes/actions-setup.spec.ts has the 200).
   {
@@ -348,6 +358,14 @@ const ROWS: readonly Row[] = [
     return `${P}/${project.slug}/prs/1`;
   }),
   reads(`GET ${P}/:slug/prs/:number/items`, async (project) => `${P}/${project.slug}/prs/1/items`),
+  // #1103: admitted, a number the console does not hold is the route's 404, before any provider read
+  // (routes/pr-gate.spec.ts has the 200).
+  {
+    route: `GET ${P}/:slug/prs/:number/gate`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/gate` }),
+    expect: () => refused('pull-request-not-found', 404),
+    admittedRead: refused('pull-request-not-found', 404),
+  },
   {
     route: `POST ${P}/:slug/prs/:number/reviews`,
     setup: async (project) => {
@@ -590,7 +608,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|actions-setup|orchestration|chat)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|actions-setup|orchestration|chat)\b/.test(
               route.path,
             ),
         )
@@ -653,6 +671,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #670: the dispatch is the account's to read and the owner's to switch.
   `GET ${P}/:slug/dispatch`,
   `PUT ${P}/:slug/dispatch`,
+  // #1103: the gate source is the owner's to switch.
+  `PUT ${P}/:slug/gate-source`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.
   `GET ${P}/:slug/actions-setup/workflow`,
   `GET ${P}/:slug/actions-setup`,

@@ -151,6 +151,22 @@ describe('PullRequestsRepo', () => {
     expect(await repo().find('storify', 9)).toMatchObject({ ciStale: false });
   });
 
+  it('records the fork mark, keeps it when a write cannot tell, and reads it with the row id (#1103)', async () => {
+    await repo().upsert('storify', pull(9), write);
+    await expect(repo().gateTargetOf('storify', 9)).resolves.toMatchObject({ number: 9, headFork: null });
+    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:01:00.000Z' }), { ...write, headFork: true });
+    const target = await repo().gateTargetOf('storify', 9);
+    expect(target).toMatchObject({ number: 9, headFork: true, headSha: HEAD, ciStale: true });
+    expect(target?.id).toEqual(expect.any(Number));
+    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:02:00.000Z' }), write);
+    await expect(repo().gateTargetOf('storify', 9)).resolves.toMatchObject({ headFork: true });
+    await repo().upsert('storify', pull(9, { updatedAt: '2026-11-09T10:03:00.000Z' }), { ...write, headFork: false });
+    await expect(repo().gateTargetOf('storify', 9)).resolves.toMatchObject({ headFork: false });
+    await repo().upsert('storify', pull(10), { ...write, headFork: true });
+    await expect(repo().gateTargetOf('storify', 10)).resolves.toMatchObject({ headFork: true });
+    await expect(repo().gateTargetOf('storify', 11)).resolves.toBeNull();
+  });
+
   it('lists in number order after a cursor, by state, with the next cursor', async () => {
     for (const number of [3, 1, 2, 5]) {
       await repo().upsert('storify', pull(number, number === 5 ? { state: 'merged' } : {}), write);

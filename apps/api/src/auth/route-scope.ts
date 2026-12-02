@@ -113,6 +113,9 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/prs/:number/reviews`]: PROJECT,
   // #1102 (2-C): a review job's signed verdict; its job, the pull request and the key are read within the project.
   [`POST ${P}/prs/:number/verdicts`]: PROJECT,
+  // #1103 (2-C): the merge gate and its source, read and written within the project.
+  [`GET ${P}/prs/:number/gate`]: PROJECT,
+  [`PUT ${P}/gate-source`]: PROJECT,
   // Which repositories the installation sees, with the scope's registrations only.
   'GET /api/v1/github/installation/repositories': 'projects',
   'POST /api/v1/github/connect': 'own-user',
