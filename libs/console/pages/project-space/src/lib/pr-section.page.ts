@@ -9,13 +9,15 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { type GateDto, type PullRequestDto, type VerdictListDto } from '@shared/contracts';
 import {
+  GateApi,
+  GateCard,
   githubPullRequestUrlOf,
-  type GateDto,
-  type PullRequestDto,
-  type VerdictListDto,
-} from '@shared/contracts';
-import { GateApi, GateCard, shortShaOf, VerdictList, type GateFailure } from '@console/entities/gate';
+  shortShaOf,
+  VerdictList,
+  type GateFailure,
+} from '@console/entities/gate';
 import { itemNumberOfSegment } from '@console/entities/item';
 import { ProjectsStore } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';

@@ -1,11 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  isGateDto,
   isGateSourceDto,
-  isGateSourceStatusDto,
-  isPullRequestDto,
-  isVerdictListDto,
   type GateDto,
   type GateSource,
   type GateSourceDto,
@@ -15,6 +11,7 @@ import {
 } from '@shared/contracts';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
 import { GATE_CALL_TIMEOUT_MS, gateFailureOf, type GateResult } from './gate-failure';
+import { isGateDto, isGateSourceStatusDto, isPullRequestDto, isVerdictListDto } from './gate.guards';
 
 function projectUrl(slug: string): string {
   return `/api/v1/projects/${encodeURIComponent(slug)}`;

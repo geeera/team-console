@@ -2,9 +2,6 @@ import { env } from 'cloudflare:test';
 import {
   OWNER_ACCOUNT_ID,
   TEAM_CONFIG_SCHEMA,
-  gateSwitchBlockersOf,
-  isGateSourceStatusDto,
-  isVerdictListDto,
   type GateDto,
   type GateSourceDto,
   type GateSourceStatusDto,
@@ -533,7 +530,6 @@ describe('GET …/prs/:number/verdicts', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const body = (await response.json()) as VerdictListDto;
-    expect(isVerdictListDto(body)).toBe(true);
     expect(body.number).toBe(NUMBER);
     expect(body.headSha).toBe(HEAD);
     expect(body.verdicts.map((row) => [row.role, row.verdict, row.headSha])).toEqual([
@@ -639,7 +635,6 @@ describe('GET …/gate-source', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const body = (await response.json()) as GateSourceStatusDto;
-    expect(isGateSourceStatusDto(body)).toBe(true);
     return body;
   }
 
@@ -651,7 +646,6 @@ describe('GET …/gate-source', () => {
       readiness: { ready: false, runners: [] },
       shadow: { since: null, mergedPrs: 0, days: 0, lastMismatch: null, met: false },
     });
-    expect(gateSwitchBlockersOf(status)).toEqual(['no-runner', 'shadow-window']);
   });
 
   it('names the review roles each admitted runner holds no live key for', async () => {

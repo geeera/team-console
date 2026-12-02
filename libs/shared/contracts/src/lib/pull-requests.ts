@@ -1,4 +1,4 @@
-import { SPRINT_CI_STATES, type SprintCiState } from './read-models';
+import type { SprintCiState } from './read-models';
 import type { ItemSummaryDto } from './tracker/dto';
 
 /** `GET /api/v1/projects/:slug/prs` (#463): pull requests as the console mirrors them in `pull_requests`. */
@@ -66,32 +66,3 @@ export type PullRequestProblemType =
   | 'review-lineage'
   // #1102: a head from a fork is never reviewed or judged.
   | 'pull-request-fork';
-
-const PULL_REQUEST_STATES: readonly PullRequestStateDto[] = ['open', 'closed', 'merged'];
-const PR_HEAD_SHA = /^[0-9a-f]{40}$/;
-
-/** The members the console reads of `GET …/prs/:number`; the URL is never taken from it (see `githubPullRequestUrlOf`). */
-export function isPullRequestDto(value: unknown): value is PullRequestDto {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const pr = value as Record<string, unknown>;
-  return (
-    typeof pr['number'] === 'number' &&
-    Number.isSafeInteger(pr['number']) &&
-    pr['number'] >= 1 &&
-    typeof pr['title'] === 'string' &&
-    (PULL_REQUEST_STATES as readonly unknown[]).includes(pr['state']) &&
-    typeof pr['draft'] === 'boolean' &&
-    typeof pr['headRef'] === 'string' &&
-    typeof pr['headSha'] === 'string' &&
-    PR_HEAD_SHA.test(pr['headSha']) &&
-    typeof pr['baseRef'] === 'string' &&
-    (pr['author'] === null || typeof pr['author'] === 'string') &&
-    typeof pr['url'] === 'string' &&
-    (SPRINT_CI_STATES as readonly unknown[]).includes(pr['ci']) &&
-    typeof pr['ciStale'] === 'boolean' &&
-    typeof pr['updatedAt'] === 'string' &&
-    typeof pr['syncedAt'] === 'string'
-  );
-}

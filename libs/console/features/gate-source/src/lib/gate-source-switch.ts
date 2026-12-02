@@ -11,12 +11,11 @@ import {
 import {
   SHADOW_WINDOW_MIN_DAYS,
   SHADOW_WINDOW_MIN_MERGED_PRS,
-  gateSwitchBlockersOf,
   type GateSource,
   type GateSourceStatusDto,
   type ReviewJobRole,
 } from '@shared/contracts';
-import { GateApi, gateRoleOf, type GateFailure } from '@console/entities/gate';
+import { GateApi, gateRoleOf, gateSwitchBlockersOf, type GateFailure } from '@console/entities/gate';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Chip, ConfirmFailure, Sheet } from '@console/shared/ui';
 

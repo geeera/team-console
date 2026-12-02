@@ -13,7 +13,6 @@ export type { Environment, HealthDto, PublicHealthDto } from './lib/health';
 export { APP_NAME, appIconDirOf, appNameOf, appShortNameOf, environmentLabelOf } from './lib/app-identity';
 export {
   githubAuthorizeUrlOf,
-  githubPullRequestUrlOf,
   isGitHubAuthorizeUrl,
   PERMISSION_NOT_ACCEPTED_PROBLEM,
   isGitHubLogin,
@@ -226,7 +225,6 @@ export {
   isCanonicalVerdictText,
   isVerdict,
   isVerdictDto,
-  isVerdictListDto,
   isVerdictNonce,
   isVerdictPayload,
   isVerdictSignature,
@@ -240,9 +238,9 @@ export type {
   Verdict,
   VerdictDto,
   VerdictListDto,
-  VerdictShadowDto,
   VerdictPayload,
   VerdictProblemType,
+  VerdictShadowDto,
 } from './lib/verdict';
 export {
   RUNNER_CHECKS_PER_ACCOUNT_PER_HOUR,
@@ -926,7 +924,6 @@ export {
   checkScrubSprintInput,
 } from './lib/tracker/scrub';
 export type { ScrubItemInput, ScrubSprintInput, SprintScrubField } from './lib/tracker/scrub';
-export { isPullRequestDto } from './lib/pull-requests';
 export type {
   PullRequestDto,
   PullRequestItemsDto,
@@ -1009,12 +1006,10 @@ export {
   SHADOW_WINDOW_MIN_DAYS,
   SHADOW_WINDOW_MIN_MERGED_PRS,
   checkGateSourceInput,
-  gateSwitchBlockersOf,
-  isGateDto,
   isGateSource,
   isGateSourceDto,
-  isGateSourceStatusDto,
 } from './lib/gate';
+
 export type {
   GateCiDto,
   GateDto,
@@ -1028,7 +1023,6 @@ export type {
   GateSourceDto,
   GateSourceInput,
   GateSourceStatusDto,
-  GateSwitchBlocker,
   GateVerdictDto,
   GateVerdictRole,
 } from './lib/gate';

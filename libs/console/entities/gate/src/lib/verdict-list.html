@@ -53,9 +53,8 @@
       [id]="'tc-verdict-body-' + verdict.id"
       dir="auto"
       data-testid="verdict-body"
-    >
-      {{ verdict.body }}
-    </p>
+      [textContent]="verdict.body"
+    ></p>
     @if (isLong(verdict.body)) {
     <button
       type="button"

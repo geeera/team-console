@@ -446,6 +446,23 @@ queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-s
 audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
 `gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
 
+Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
+`routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
+`VerdictListDto` — every row newest first, the PR's head now, and `shadow`, the newest `gate-shadow` notice of an
+`orchestrate` step about that PR. `GET gate-source` (owner only) answers `GateSourceStatusDto`: the value, readiness
+(`GateReadinessRepo.placementOf` — the unrevoked non-Actions runners serving the project by scope and access source,
+narrowed by the effective placement; each with the review roles it has no live key for; an `actions` dispatch is one
+always-ready entry, D3) and the D1 window (`shadowWindowOf`: from the first agreement after the latest mismatch,
+merged PRs compared and whole days, `met` at `SHADOW_WINDOW_MIN_*`). Shadow evidence is read only from `orchestrate`
+jobs' notices, so a dev or review job cannot fill the window; it is the plugin's report, not re-judged. The switch's
+hold (`gateSwitchBlockersOf`) is the console's; `PUT gate-source` still accepts either value (the plugin's
+`run-local.sh` relies on it). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
+`VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
+(`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
+open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by
+`githubPullRequestUrlOf` from the registry's repo). A console-tracker board's PR rows and a task's `pr-linked` line
+lead there.
+
 VCS adapter, reads (#463, ADR 0006 decision 7 / "VCS adapter", ADR 0008 row 3a): `@worker/vcs` (provider-neutral types,
 `VcsAdapter`, `VcsWebhooks`, `VcsError` with `kind` and the provider's problem, `mapVcsError` in `createApiApp`'s
 `mapError`) and `@worker/vcs-github` (`GitHubVcsAdapter` over `GitHubClient` + `GitHubAppAuth.tokenSourceFor`, the
