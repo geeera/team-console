@@ -1,0 +1,7 @@
+{
+  "name": "worker-gate",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/worker/gate/src",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:worker"]
+}
