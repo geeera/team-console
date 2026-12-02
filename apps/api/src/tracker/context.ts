@@ -120,6 +120,7 @@ export function invalid(
     | 'request-invalid'
     | 'pr-link-invalid'
     | 'review-request-invalid'
+    | 'verdict-invalid'
     | 'decision-command'
     | 'query-invalid',
   field: string,

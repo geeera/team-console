@@ -9,6 +9,9 @@ import { VerdictsRepo, type NewVerdict } from './verdicts.repo';
 // `pull_requests.head_fork` against a fresh D1, and `VerdictsRepo.record`'s in-batch judgements.
 
 const HEAD = 'a'.repeat(40);
+// `jobs.token_hash` is unique among live jobs: each case's job gets its own.
+let TOKEN_HASH = '';
+const TOKENS = new Map<string, string>();
 const LEASE = '2026-11-04T11:00:00.000Z';
 const repo = new VerdictsRepo(env.DB);
 const keys = new RoleKeysRepo(env.DB);
@@ -63,9 +66,17 @@ async function roleKey(runnerId: string, role: 'qa' | 'reviewer' | 'security' = 
   return outcome.id;
 }
 
-async function job(slug: string, kind: string, runnerId: string | null, parent: string | null = null): Promise<string> {
+async function job(
+  slug: string,
+  kind: string,
+  runnerId: string | null,
+  parent: string | null = null,
+): Promise<string> {
   const id = ulid('JB');
   const live = runnerId !== null;
+  if (live) {
+    TOKEN_HASH = randomHex(64);
+  }
   await env.DB.prepare(
     `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, lease_until, token_hash,
        created_at, parent_job_id)
@@ -79,11 +90,14 @@ async function job(slug: string, kind: string, runnerId: string | null, parent: 
       live ? 'running' : 'finished',
       runnerId,
       live ? LEASE : null,
-      live ? randomHex(64) : null,
+      live ? TOKEN_HASH : null,
       AT,
       parent,
     )
     .run();
+  if (live) {
+    TOKENS.set(id, TOKEN_HASH);
+  }
   return id;
 }
 
@@ -107,6 +121,7 @@ interface World {
   readonly runnerId: string;
   readonly roleKeyId: number;
   readonly jobId: string;
+  readonly tokenHash: string;
 }
 
 async function world(): Promise<World> {
@@ -115,7 +130,7 @@ async function world(): Promise<World> {
   const runnerId = await runner();
   const roleKeyId = await roleKey(runnerId);
   const jobId = await job(slug, 'review', runnerId);
-  return { slug, pullRequestId, runnerId, roleKeyId, jobId };
+  return { slug, pullRequestId, runnerId, roleKeyId, jobId, tokenHash: TOKEN_HASH };
 }
 
 function verdictOf(w: World, overrides: Partial<NewVerdict> = {}): NewVerdict {
@@ -151,7 +166,9 @@ async function verdictCount(slug: string): Promise<number> {
 }
 
 async function auditCount(target: string): Promise<number> {
-  const row = await env.DB.prepare(`SELECT count(*) AS n FROM audit_events WHERE kind = 'verdict.recorded' AND target = ?1`)
+  const row = await env.DB.prepare(
+    `SELECT count(*) AS n FROM audit_events WHERE kind = 'verdict.recorded' AND target = ?1`,
+  )
     .bind(target)
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -161,8 +178,14 @@ describe('VerdictsRepo.record', () => {
   it('records a verdict with its audit row', async () => {
     const w = await world();
     const verdict = verdictOf(w);
-    expect(await repo.record(verdict, { ...audit, target: verdict.id })).toBe('recorded');
-    expect(await repo.findById(verdict.id)).toMatchObject({ prNumber: 5, role: 'reviewer', verdict: 'approved' });
+    expect(
+      await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
+    ).toBe('recorded');
+    expect(await repo.findById(verdict.id)).toMatchObject({
+      prNumber: 5,
+      role: 'reviewer',
+      verdict: 'approved',
+    });
     expect(await auditCount(verdict.id)).toBe(1);
     expect(await repo.listForPullRequest(w.pullRequestId)).toHaveLength(1);
   });
@@ -170,9 +193,13 @@ describe('VerdictsRepo.record', () => {
   it('answers replay for a nonce used before, writing nothing', async () => {
     const w = await world();
     const first = verdictOf(w);
-    expect(await repo.record(first, { ...audit, target: first.id })).toBe('recorded');
+    expect(await repo.record(first, TOKENS.get(first.jobId) ?? '', { ...audit, target: first.id })).toBe(
+      'recorded',
+    );
     const again = verdictOf(w, { nonce: first.nonce });
-    expect(await repo.record(again, { ...audit, target: again.id })).toBe('replay');
+    expect(await repo.record(again, TOKENS.get(again.jobId) ?? '', { ...audit, target: again.id })).toBe(
+      'replay',
+    );
     expect(await verdictCount(w.slug)).toBe(1);
     expect(await auditCount(again.id)).toBe(0);
   });
@@ -181,7 +208,9 @@ describe('VerdictsRepo.record', () => {
     const w = await world();
     await env.DB.prepare(`UPDATE role_keys SET revoked_at = ?2 WHERE id = ?1`).bind(w.roleKeyId, AT).run();
     const verdict = verdictOf(w);
-    expect(await repo.record(verdict, { ...audit, target: verdict.id })).toBe('key');
+    expect(
+      await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
+    ).toBe('key');
     expect(await verdictCount(w.slug)).toBe(0);
     expect(await auditCount(verdict.id)).toBe(0);
   });
@@ -189,14 +218,20 @@ describe('VerdictsRepo.record', () => {
   it('answers key for another role’s key of the same runner', async () => {
     const w = await world();
     const verdict = verdictOf(w, { role: 'qa' });
-    expect(await repo.record(verdict, { ...audit, target: verdict.id })).toBe('key');
+    expect(
+      await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
+    ).toBe('key');
   });
 
   it('answers stale when the head moved, binding when the job stopped running', async () => {
     const w = await world();
-    await env.DB.prepare(`UPDATE pull_requests SET head_sha = ?2 WHERE id = ?1`).bind(w.pullRequestId, 'd'.repeat(40)).run();
+    await env.DB.prepare(`UPDATE pull_requests SET head_sha = ?2 WHERE id = ?1`)
+      .bind(w.pullRequestId, 'd'.repeat(40))
+      .run();
     const stale = verdictOf(w);
-    expect(await repo.record(stale, { ...audit, target: stale.id })).toBe('stale');
+    expect(await repo.record(stale, TOKENS.get(stale.jobId) ?? '', { ...audit, target: stale.id })).toBe(
+      'stale',
+    );
 
     const v = await world();
     await env.DB.prepare(
@@ -205,7 +240,9 @@ describe('VerdictsRepo.record', () => {
       .bind(v.jobId, AT)
       .run();
     const finished = verdictOf(v);
-    expect(await repo.record(finished, { ...audit, target: finished.id })).toBe('binding');
+    expect(
+      await repo.record(finished, TOKENS.get(finished.jobId) ?? '', { ...audit, target: finished.id }),
+    ).toBe('binding');
     expect(await verdictCount(w.slug)).toBe(0);
     expect(await verdictCount(v.slug)).toBe(0);
     expect(await auditCount(stale.id)).toBe(0);
@@ -216,7 +253,9 @@ describe('VerdictsRepo.record', () => {
     const w = await world();
     await env.DB.prepare(`UPDATE pull_requests SET head_fork = 1 WHERE id = ?1`).bind(w.pullRequestId).run();
     const verdict = verdictOf(w);
-    expect(await repo.record(verdict, { ...audit, target: verdict.id })).toBe('binding');
+    expect(
+      await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id }),
+    ).toBe('binding');
     expect(await verdictCount(w.slug)).toBe(0);
   });
 });
@@ -240,17 +279,17 @@ describe('0055 guards', () => {
   it('keeps verdicts append-only: no update, no delete, no replace', async () => {
     const w = await world();
     const verdict = verdictOf(w);
-    await repo.record(verdict, { ...audit, target: verdict.id });
+    await repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id });
     await expect(
-      env.DB.prepare(`UPDATE verdicts SET verdict = 'changes-requested' WHERE id = ?1`).bind(verdict.id).run(),
+      env.DB.prepare(`UPDATE verdicts SET verdict = 'changes-requested' WHERE id = ?1`)
+        .bind(verdict.id)
+        .run(),
     ).rejects.toThrow(/append-only/);
     await expect(env.DB.prepare(`DELETE FROM verdicts WHERE id = ?1`).bind(verdict.id).run()).rejects.toThrow(
       /append-only/,
     );
     await expect(
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO verdicts SELECT * FROM verdicts WHERE id = ?1`,
-      )
+      env.DB.prepare(`INSERT OR REPLACE INTO verdicts SELECT * FROM verdicts WHERE id = ?1`)
         .bind(verdict.id)
         .run(),
     ).rejects.toThrow(/append-only|used once/);
@@ -259,7 +298,8 @@ describe('0055 guards', () => {
 
   it('refuses a verdict outside the enum, a body over 16384 bytes and a role that does not review', async () => {
     const w = await world();
-    const insert = (verdict: NewVerdict) => repo.record(verdict, { ...audit, target: verdict.id });
+    const insert = (verdict: NewVerdict) =>
+      repo.record(verdict, TOKENS.get(verdict.jobId) ?? '', { ...audit, target: verdict.id });
     await expect(insert(verdictOf(w, { verdict: 'approve' as 'approved' }))).rejects.toThrow(/CHECK/);
     await expect(insert(verdictOf(w, { body: 'é'.repeat(8193) }))).rejects.toThrow(/CHECK/);
     expect(await insert(verdictOf(w, { body: 'x'.repeat(16384) }))).toBe('recorded');

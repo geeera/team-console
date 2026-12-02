@@ -16,6 +16,8 @@ import { createAccountRunnerCheckRoutes, createRunnerCheckRoutes } from './route
 import { createRunnerJobRoutes } from './routes/runner-jobs';
 import { createRunnerPauseRoutes } from './routes/runner-pause';
 import { createRunnerSelfRoutes } from './routes/runner-self';
+import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
+import { createVerdictRoutes } from './routes/pr-verdicts';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
 import { createChatRoutes } from './routes/chat';
 import { createJobRoutes } from './routes/jobs';
@@ -153,6 +155,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createTrackerPrLinkRoutes(github, owners));
   // Pull requests (#463): D1's mirror behind the same matrix; `?fresh=1` reads GitHub through the VCS adapter.
   v1.route('/projects', createPullRequestRoutes(github, owners));
+  // #1102 (2-C): a review job's signed verdict on a pull request's head.
+  v1.route('/projects', createVerdictRoutes());
   // Before the connection routes: their owner-only `use('*')` would otherwise also guard this read (#194), which
   // the service identity may make on dev/stage like every other read (installation-repositories.spec.ts proves it).
   v1.route('/github', createInstallationRepositoriesRoutes(github, owners));
@@ -174,6 +178,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/accounts', createAccountRoutes());
   // Runners of the account (#467, ADR 0008 row 2-A): enrolment codes, list, allowed projects, revoke.
   v1.route('/accounts', createAccountRunnerRoutes(pushOptions));
+  // #1102 (2-C): the owner revokes one role key of a runner of the account.
+  v1.route('/accounts', createAccountRoleKeyRoutes());
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).
   v1.route('/runner', createRunnerRoutes(pushOptions));
   // Enrolment intents (#634): the owner's wizard makes and approves a request, the runner binds its key and polls.
@@ -199,6 +205,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/runner', createRunnerPauseRoutes());
   // The runner's own row and the projects its scope serves (#775): what it holds itself to, refreshed without a restart.
   v1.route('/runner', createRunnerSelfRoutes());
+  // #1102 (2-C): the runner registers a role's key lazily, at its first review job of that role.
+  v1.route('/runner', createRunnerKeyRoutes());
   // A GitHub Actions run's OIDC token for an ephemeral identity of its one job (#668).
   v1.route('/runner', createRunnerOidcRoutes());
   app.route('/api/v1', v1);

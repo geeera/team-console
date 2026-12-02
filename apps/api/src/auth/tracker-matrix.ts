@@ -1,4 +1,4 @@
-import { DEVELOPER_ROLES, roleDecisions, type JobRole } from './job-roles';
+import { DEVELOPER_ROLES, REVIEWER_ROLES, roleDecisions, type JobRole } from './job-roles';
 import type { PolicyActor } from './policy';
 import { matchRoute, routePatternsOf } from './route-pattern';
 
@@ -22,6 +22,7 @@ export type TrackerRefusalType =
   | 'member-role'
   | 'pr-link-role'
   | 'review-request-role'
+  | 'verdict-role'
   | 'child-role'
   | 'chat-role'
   | 'chat-reply-role';
@@ -127,6 +128,15 @@ export const TRACKER_MATRIX = {
     job: roleDecisions((role) => role === 'orchestrator'),
     refusal: 'review-request-role',
     detail: 'Reviews of a pull request are requested by the orchestrator job',
+  },
+  // #1102 (2-C): a review job records its signed verdict. The review roles only — never the owner, a member, the
+  // orchestrator or a developer — refused here before the body is read; the binding and the signature are the route's.
+  [`POST ${P}/prs/:number/verdicts`]: {
+    owner: false,
+    member: false,
+    job: roleDecisions((role) => REVIEWER_ROLES.has(role)),
+    refusal: 'verdict-role',
+    detail: 'A verdict is recorded by a qa, reviewer or security review job',
   },
   // #467: the queue and its run log; a job reads its own project's (R4), the owner enqueues (Run now).
   [`GET ${P}/jobs`]: READ,

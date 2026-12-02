@@ -114,7 +114,12 @@ export class VerdictsRepo {
         `SELECT id, state, head_sha, head_fork FROM pull_requests WHERE project_slug = ?1 AND number = ?2`,
       )
       .bind(slug, number)
-      .first<{ id: number; state: VerdictTargetRecord['state']; head_sha: string; head_fork: number | null }>();
+      .first<{
+        id: number;
+        state: VerdictTargetRecord['state'];
+        head_sha: string;
+        head_fork: number | null;
+      }>();
     return row === null
       ? null
       : {
@@ -148,9 +153,10 @@ export class VerdictsRepo {
 
   /**
    * Writes the verdict and its audit row in one batch. The INSERT happens only while the pull request is open on the
-   * signed head and the job is running on the runner that signed; the audit row only when the INSERT did.
+   * signed head and the job is running on the runner that signed, under the token that asked (#580's in-batch
+   * re-judgement: a cancel or revoke since authentication wins); the audit row only when the INSERT did.
    */
-  async record(verdict: NewVerdict, audit: NewAuditEvent): Promise<VerdictWrite> {
+  async record(verdict: NewVerdict, jobTokenHash: string, audit: NewAuditEvent): Promise<VerdictWrite> {
     const insert = this.db
       .prepare(
         `INSERT INTO verdicts (id, account_id, project_slug, pull_request_id, pr_number, head_sha, role, verdict, body,
@@ -161,7 +167,8 @@ export class VerdictsRepo {
              WHERE id = ?4 AND project_slug = ?3 AND head_sha = ?6 AND state = 'open' AND head_fork IS NOT 1)
            AND EXISTS (
              SELECT 1 FROM jobs
-             WHERE id = ?11 AND project_slug = ?3 AND kind = 'review' AND state = 'running' AND runner_id = ?12)`,
+             WHERE id = ?11 AND project_slug = ?3 AND kind = 'review' AND state = 'running' AND runner_id = ?12
+               AND token_hash = ?20)`,
       )
       .bind(
         verdict.id,
@@ -183,6 +190,7 @@ export class VerdictsRepo {
         verdict.env,
         verdict.issuedAt,
         verdict.createdAt,
+        jobTokenHash,
       );
     let inserted: number;
     try {

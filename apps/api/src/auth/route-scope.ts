@@ -111,6 +111,8 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/prs/:number/items`]: PROJECT,
   // #612: the orchestrator job's review request; the parent job and the pull request are read within the project.
   [`POST ${P}/prs/:number/reviews`]: PROJECT,
+  // #1102 (2-C): a review job's signed verdict; its job, the pull request and the key are read within the project.
+  [`POST ${P}/prs/:number/verdicts`]: PROJECT,
   // Which repositories the installation sees, with the scope's registrations only.
   'GET /api/v1/github/installation/repositories': 'projects',
   'POST /api/v1/github/connect': 'own-user',
@@ -140,6 +142,8 @@ export const ROUTE_SCOPES = {
   'GET /api/v1/accounts/:id/runners': 'account',
   'PATCH /api/v1/accounts/:id/runners/:runner': 'account',
   'POST /api/v1/accounts/:id/runners/:runner/revoke': 'account',
+  // #1102: the owner revokes one role key of a runner of the account; another account's key is 404.
+  'POST /api/v1/accounts/:id/runners/:runner/keys/:key/revoke': 'account',
   // #492: the owner clears a suspect mark and withdraws a pending code; another account's is 404, as above.
   'POST /api/v1/accounts/:id/runners/:runner/clear-suspect': 'account',
   // #827: the sole owner claims a runner from before `enrolled_by`; another account's is 404, as above.
@@ -205,6 +209,8 @@ export const ROUTE_SCOPES = {
   'GET /api/v1/runner/release': 'runner',
   // #775: the runner's own row and the projects its scope serves now (R-SELF: the exact key set, nothing else).
   'GET /api/v1/runner/self': 'runner',
+  // #1102: the runner registers its own role keys; runner and account come from the JWT alone.
+  'POST /api/v1/runner/keys': 'runner',
   'POST /api/v1/runner/jobs/claim': 'runner',
   'POST /api/v1/runner/jobs/:id/heartbeat': 'runner',
   'POST /api/v1/runner/jobs/:id/events': 'runner',

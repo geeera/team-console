@@ -887,6 +887,7 @@ describe('migrations on a fresh D1', () => {
       'actions_workflow_status',
       'actions_workflow_sha256',
       'actions_workflow_checked_at',
+      'gate_source',
     ]);
     expect(results.filter((column) => column.notnull === 1).map((column) => column.name)).toEqual([
       'repo',
@@ -900,6 +901,7 @@ describe('migrations on a fresh D1', () => {
       'account_id',
       'dispatch',
       'access_source',
+      'gate_source',
     ]);
   });
 
