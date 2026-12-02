@@ -63,4 +63,6 @@ export type PullRequestProblemType =
   | 'pull-request-not-open'
   | 'review-request-invalid'
   | 'review-request-role'
-  | 'review-lineage';
+  | 'review-lineage'
+  // #1102: a head from a fork is never reviewed or judged.
+  | 'pull-request-fork';

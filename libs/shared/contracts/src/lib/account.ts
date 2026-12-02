@@ -133,6 +133,12 @@ export const AUDIT_EVENT_KINDS = [
   'chat.sent',
   'chat.replied',
   'chat.woken',
+  // #1102 (2-C): a runner registered or rotated a role key, an owner revoked one, and a review job's signed verdict was
+  // recorded. Details hold ids and enums only, never key material, a signature or the verdict's text.
+  'runner.role-key-registered',
+  'runner.role-key-rotated',
+  'runner.role-key-revoked',
+  'verdict.recorded',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>
