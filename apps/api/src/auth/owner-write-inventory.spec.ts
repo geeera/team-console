@@ -57,6 +57,9 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/accounts/:id/runners/enrolment-code': 'no-owner-write',
   'PATCH /api/v1/accounts/:id/runners/:runner': 'no-owner-write',
   'POST /api/v1/accounts/:id/runners/:runner/revoke': 'no-owner-write',
+  // #1102: D1 only, owner-of-account (runner-keys.spec.ts); the registration is the runner's JWT alone.
+  'POST /api/v1/accounts/:id/runners/:runner/keys/:key/revoke': 'no-owner-write',
+  'POST /api/v1/runner/keys': 'runner-door',
   'POST /api/v1/accounts/:id/runners/:runner/clear-suspect': 'no-owner-write',
   'POST /api/v1/accounts/:id/runners/:runner/claim-enroller': 'no-owner-write',
   'POST /api/v1/accounts/:id/runners/enrolment-codes/:enrolment/withdraw': 'no-owner-write',
@@ -99,6 +102,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects/:slug/chat/replies': 'job-only',
   // #670: the dispatch switch, an owner-only row of the matrix.
   'PUT /api/v1/projects/:slug/dispatch': 'tracker-matrix',
+  // #1103: which gate decides the project's merges, an owner-only row of the matrix.
+  'PUT /api/v1/projects/:slug/gate-source': 'tracker-matrix',
   // #687 (ADR 0009 d.9, threat model C12 row 1): the team configuration's writes, owner-only rows of the matrix.
   'PUT /api/v1/projects/:slug/team-config': 'tracker-matrix',
   'POST /api/v1/projects/:slug/team-config/reset': 'tracker-matrix',
@@ -149,6 +154,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects/:slug/items/:key/pr-links': 'job-only',
   // #612: review jobs on a pull request, the orchestrator job only (the owner gets 403 review-request-role).
   'POST /api/v1/projects/:slug/prs/:number/reviews': 'job-only',
+  // #1102: a review job's signed verdict; the owner and every other identity are refused by the matrix row.
+  'POST /api/v1/projects/:slug/prs/:number/verdicts': 'job-only',
   // #372: the registry is the owner's; rename and archive also reach an account owner's session (#482), so they
   // refuse the service identity with `userOrOwnerMiddleware` rather than `ownerOnlyMiddleware`.
   'POST /api/v1/projects': 'owner-only',
@@ -329,6 +336,7 @@ describe('owner-write inventory (#62)', () => {
         'request-handled-role',
         'pr-link-role',
         'review-request-role',
+        'verdict-role',
         'child-role',
         'chat-reply-role',
       ]).toContain(await slugOf(owner));

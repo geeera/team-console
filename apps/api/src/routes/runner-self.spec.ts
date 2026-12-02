@@ -19,7 +19,7 @@ describe('GET /api/v1/runner/self', () => {
     expect(first.status).toBe(200);
     const body = (await first.json()) as RunnerSelfDto;
     expect(isRunnerSelfDto(body)).toBe(true);
-    expect(Object.keys(body).sort()).toEqual(['projects', 'runner']);
+    expect(Object.keys(body).sort()).toEqual(['projects', 'roleKeys', 'runner']);
     expect(Object.keys(body.runner).sort()).toEqual(
       [
         'accountId',

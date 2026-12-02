@@ -1,4 +1,4 @@
-# Runner — install, enrol, GitHub Actions, the runner key, credentials, pause, update, revoke and the manual isolation check
+# Runner — install, enrol, GitHub Actions, the runner key, role keys, credentials, pause, update, revoke and the manual isolation check
 
 The runner runs on the customer's machine and claims jobs from the console. It runs each job as a separate
 locked-down user (`user` backend, macOS) or in its own container (`container` backend). `none` is for local
@@ -498,6 +498,72 @@ there too: the next start copies it to the real-path account, reads it back and 
 does not exist is reported as a missing key, not as a keychain failure. `enrol` refuses a home whose item or file still exists before it sends
 the code, so a code is never spent on a home that is already enrolled.
 
+## Role keys and signed verdicts (#1104, Phase 2-C)
+
+A `review` job (QA, REVIEW or SECURITY on a pull request the console asked to review) ends in a verdict. The runner
+signs it with a **role key**: an Ed25519 key per role (`qa`, `reviewer`, `security`) and per runner, separate from
+the runner key. The console keeps a verdict as a row only when the signature verifies with a live role key of the
+runner that ran that review job (`POST …/prs/:number/verdicts`, ADR 0006 "Amendment (#1102)").
+
+**When a key is made.** Lazily, at the first `review` job of that role the runner claims (owner decision D2). The
+runner generates the key, stores it, registers its public half with `POST /api/v1/runner/keys` and notes
+`roleKey: registered` in the job's events. Later reviews of the role find the key live in `GET /runner/self` and
+register nothing (`roleKey: live`). Enrolment, setup and the Add runner wizard make no role key.
+
+**Where it lives.** The same store as the runner key, with the same `TC_RUNNER_KEY_STORE` pin:
+
+| Backend / host | Store | Why the job cannot read it |
+| --- | --- | --- |
+| macOS, runner user with a keychain (`container` or `none` on a Mac) | Keychain item, service `team-console-runner`, account `role-key:<role>:<real path of TC_RUNNER_HOME>` | The job never runs as that user on `container`; on `none` it does, which is why `none` is for fixtures only. |
+| `user` backend (`_tcrunner`, no keychain) | `TC_RUNNER_HOME/keys/role-<role>.key`, 0600, in the 0700 `keys/` | The job runs as `_tcjob`. The home is 0710 and `keys/` 0700, so `_tcjob` can pass through the home to its own socket but cannot list or open `keys/` (`role-key.spec.ts` checks it by mode bits). |
+| `container` backend (Linux `tcrunner`, or Docker/OrbStack on a Mac) | `TC_RUNNER_HOME/keys/role-<role>.key`, 0600 (or the keychain item on a Mac user with one) | Nothing of `TC_RUNNER_HOME` is mounted into the job's container; the clone is the only writable mount (`container.spec.ts`). |
+| `none` | As the runner key | Fixtures only. The console refuses a `none` runner on production. |
+| GitHub Actions (`actions-ephemeral`) | This process's memory only, never a file | The key lives for one job (owner decision D3). The console revokes the run's identity at `finish`, and the `role_keys` trigger revokes its key with it: one revoked key row per Actions review job stays as the audit record. |
+
+**How a job gets a signature.** The job never sees the key. It asks its socket:
+`POST /ops/sign-verdict {jobToken, pr, head_sha, verdict, body_sha256}`, where `pr` is
+`github:<owner>/<name>#<number>`. The runner refuses the request, with a `notice` on the job, when the token is not
+that job's (`verdict-token`), the job is not a `review` (`verdict-kind`), the role is not the claim's
+(`verdict-role`), `pr` or `head_sha` is not what the console bound the review to (`verdict-binding`), or the
+members are malformed or `verdict` is not `approved|changes-requested` (`verdict-invalid`). It answers 503
+`role-key-unavailable` when the role key could not be made ready (the job's events say why). Otherwise it fills in
+the environment, job id, role, time and a fresh nonce itself, signs, and answers `{payload, signature, roleKeyId}`.
+The job then submits that, with the verdict text, to `POST …/prs/:number/verdicts` through the same socket. The key,
+the signature and the job token never appear in the runner's log or the job's events: the events carry only
+`{keyAgent: signed, role, roleKeyId}`.
+
+**Rotating a role key** (as the runner's user, like `run`):
+
+```sh
+team-console-runner role-keys rotate security
+```
+
+The runner registers a new key with `rotate: true` (the console revokes the old one in the same step), then stores it
+in place of the old one. A review signed with the old key and not yet submitted is refused with 403 `verdict-key`
+and fails; the next review signs with the new key.
+
+**If the console holds another key than the runner.** When the stored key is not the role's live key and another
+one is (a second process on the same home rotated it, or the keychain item was lost), the runner does not take the
+role over by itself. The review's events show `roleKey: unavailable, reason: role-key-mismatch`, and its sign
+requests answer 503. Run `role-keys rotate <role>` on the host that should keep signing.
+
+**Revoking.** Revoking the runner (below) revokes all its role keys. The owner can revoke one role key with
+`POST /api/v1/accounts/:id/runners/:runner/keys/:key/revoke`; the runner then makes and registers a fresh key at
+the next review of that role. To stop a host from signing at all, revoke the runner. To remove a key from the host,
+delete its file or item as for the runner key, with `role-<role>.key` or the account `role-key:<role>:<home>`.
+
+**What a verdict proves, and what it does not (threat model RR16).** A verdict row proves that a `review` job of
+that role, which the console enqueued for that pull request and head, ran on that runner and signed that body at
+that time. It does not prove that the host is honest. The owner of a customer-owned runner host, or root on it, can
+read the role keys and sign for every role. The gate bounds the **agents** — a developer job, a prompt-injected
+reviewer, a leaked job token — never the account owner. That is what the gate is for: a team protecting itself from
+its agents, not from itself. The customer terms say the same.
+
+**Runner release.** Signing needs a runner release with #1104. An older runner reads a `review` claim that carries
+its target (every claim since #1102) as an unexpected answer: the job lapses back to the queue once and is lost on
+the second lapse. Until a release with #1104 is the console's `RUNNER_MINIMUM_VERSION`, keep review jobs to runners
+that run it.
+
 ## Credentials: a location or a token, and how to revoke each (RR11, decision 5)
 
 The runner never posts a credential to the console. The console does not know which kind is configured. A Claude
@@ -689,7 +755,8 @@ message points here. Update by hand, as an admin:
    `launchctl bootout gui/$(id -u)/com.team-console.runner` on `container`.
 3. Revoke its Claude credential as the table above says. Delete the runner key from its store ("Where the runner
    key is kept" above: the keychain item on a Mac whose runner user has a keychain, otherwise
-   `TC_RUNNER_HOME/keys/runner.key`) and `TC_RUNNER_HOME/credentials/`.
+   `TC_RUNNER_HOME/keys/runner.key`), its role keys (`role-key:<role>:<home>` items or `keys/role-<role>.key`; the
+   console already revoked them with the runner) and `TC_RUNNER_HOME/credentials/`.
 4. To enrol the host again, use a new code and an empty `TC_RUNNER_HOME` with no keychain item left for it. The
    runner never overwrites an existing `config.json` or key.
 

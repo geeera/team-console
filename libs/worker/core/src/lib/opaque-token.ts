@@ -1,3 +1,5 @@
+import { base64urlOf } from './base64url';
+
 const RANDOM_BYTES = 32;
 
 /**
@@ -7,9 +9,5 @@ const RANDOM_BYTES = 32;
  */
 export function randomOpaqueToken(prefix: string): string {
   const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_BYTES));
-  const base64url = btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-  return `${prefix}${base64url}`;
+  return `${prefix}${base64urlOf(bytes)}`;
 }

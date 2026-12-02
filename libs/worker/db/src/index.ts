@@ -40,6 +40,7 @@ export type {
 export { PullRequestsRepo } from './lib/pull-requests.repo';
 export type {
   PullRequestFilter,
+  PullRequestGateTarget,
   PullRequestPage,
   PullRequestRecord,
   PullRequestRowState,
@@ -156,6 +157,16 @@ export type {
   ServedProjectRecord,
   SightingOutcome,
 } from './lib/runners/runners.repo';
+export { RoleKeysRepo } from './lib/runners/role-keys.repo';
+export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
+export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
+export type {
+  JobAncestorRecord,
+  NewVerdict,
+  VerdictRecord,
+  VerdictTargetRecord,
+  VerdictWrite,
+} from './lib/verdicts/verdicts.repo';
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
 export type {
@@ -207,6 +218,8 @@ export type {
   ActionsWorkflowStoredStatus,
 } from './lib/jobs/actions-workflow-state.repo';
 export { ProjectDispatchRepo } from './lib/jobs/project-dispatch.repo';
+export { GateSourceRepo } from './lib/gate/gate-source.repo';
+export type { GateSourceWrite } from './lib/gate/gate-source.repo';
 export type {
   ActionsReadinessTarget,
   ProjectDispatchOutcome,

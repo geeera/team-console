@@ -4,6 +4,7 @@ import {
   checkRunnerPolicy,
   isJobKindBeforeCutover,
   isJobState,
+  isReviewTargetDto,
   isUlid,
   roleOfJobKind,
   runnerIdsOfPolicy,
@@ -11,6 +12,7 @@ import {
   type JobEventListDto,
   type JobKind,
   type JobListDto,
+  type ReviewTargetDto,
   type RunnerPolicyDto,
 } from '@shared/contracts';
 import {
@@ -72,8 +74,21 @@ export function accessSourceHosted(c: Context): Response {
   );
 }
 
+/**
+ * What a `review` job reviews (#1102), from the payload the reviews route wrote (`{pr, head_sha, role, note?}`) and
+ * nothing else; `undefined` on any other kind, or a payload that does not carry one.
+ */
+function reviewTargetOf(job: JobRecord): ReviewTargetDto | undefined {
+  if (job.kind !== 'review') {
+    return undefined;
+  }
+  const target = { pr: job.payload['pr'], head_sha: job.payload['head_sha'], role: job.payload['role'] };
+  return isReviewTargetDto(target) ? target : undefined;
+}
+
 export function jobDtoOf(job: JobRecord): JobDto {
   const items = job.payload['items'];
+  const review = reviewTargetOf(job);
   return {
     id: job.id,
     projectSlug: job.projectSlug,
@@ -94,6 +109,7 @@ export function jobDtoOf(job: JobRecord): JobDto {
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     result: job.result,
+    ...(review === undefined ? {} : { review }),
   };
 }
 

@@ -114,6 +114,27 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
+  reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
+  console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
+  a role key, idempotent on the RFC 7638 thumbprint (`x` must re-encode to itself), 409 `role-key-exists` unless
+  `rotate: true` (one batch), never a revoked or foreign key again; `GET /runner/self` lists `roleKeys`; the owner
+  revokes one with `POST /accounts/:id/runners/:runner/keys/:key/revoke`. `POST …/prs/:number/verdicts`
+  (`routes/pr-verdicts.ts`, matrix row: `qa|reviewer|security` jobs only, 403 `verdict-role` before the body is read)
+  takes `{payload, signature, roleKeyId, body}` — the payload the exact text `canonicalVerdictPayload` produced — and
+  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, job and key are
+  judged again inside the INSERT's batch. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
+  verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
+  `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
+  The runner's side (#1104, S3; runbook › Role keys): `RoleKeyring` (`apps/runner/src/jobs/role-keyring.ts`) makes a
+  role's key at the first `review` claim, registers it unless `GET /runner/self` lists its thumbprint live, replaces an
+  owner-revoked one, and never takes over another live key (`role-key-mismatch`; `role-keys rotate <role>` is the
+  operator's). Stores in `config/role-key.ts`: the runner key's keychain/file choice (`role-key:<role>:<home>`,
+  `keys/role-<role>.key` 0600), memory on `actions-ephemeral`. `JobRegistry` holds each job's `kind`/`role`/`review`
+  and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
+  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
+  501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
@@ -394,6 +415,24 @@ answers `PullRequestItemsDto` — the items whose `pr-linked` events name that n
 `?after=&limit=` in queue order — plus the project's `provider` and `repo` (`owner/name`), so the plugin checks the
 PR's repository against `TC_PROJECT`. D1 only, never the provider: a PR linked to nothing (or unknown to the mirror) is
 an empty page, not a 404. Fixtures `pr-items.linked|none.json`.
+Console merge gate (#1103, 2-C S2): `@worker/gate` is a port of the plugin's `ptlib/review.py` (`securityReasons`,
+`globRegex`, `requiredVerdicts`, `gate`, `ciOnlyAllowed`, item refs) plus `policyFromGates`, `securityPathsFromText`
+and `composeGate` (`pr gate`'s assembly). It is golden-tested against `fixtures/{review,pr-gate}.json`, which
+`fixtures/generate.py --plugin <checkout>` writes from a plugin commit; that commit and the source SHA-256s are
+recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.claude/product-team`.
+`GET prs/:number/gate` (`routes/pr-gate.ts`, matrix `READ`) answers `GateDto`, with `pr gate`'s snake_case keys plus
+`source: 'console'` and `gate_source`. Its inputs:
+- policy: `gates` of the current team config in D1, never project.yml;
+- `security_paths`: project.yml on the PR's base branch, which can only add;
+- one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
+- linked items: no item, or a `security` one, requires SECURITY;
+- CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
+- verdicts: `VerdictsRepo.latestPerRole`, `current` = the PR's head.
+A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
+counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
+queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
+audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
+`gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
 
 VCS adapter, reads (#463, ADR 0006 decision 7 / "VCS adapter", ADR 0008 row 3a): `@worker/vcs` (provider-neutral types,
 `VcsAdapter`, `VcsWebhooks`, `VcsError` with `kind` and the provider's problem, `mapVcsError` in `createApiApp`'s

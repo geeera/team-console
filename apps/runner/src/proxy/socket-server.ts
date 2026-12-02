@@ -6,6 +6,7 @@ import { redactedJsonBody } from '../client/redact';
 import type { ForwardRequest, ForwardResponse } from '../client/runner-client';
 import { ensurePrivateDir, pathExists } from '../config/private-files';
 import type { JobRegistry } from './job-registry';
+import { isSignRefusal, signVerdict, type KeyAgentDeps, type SignRefusal } from './key-agent';
 import { pathClassOf, routeOf, type PathClass, type ProxyJob, type ProxyRefusal } from './router';
 
 /**
@@ -21,6 +22,8 @@ import { pathClassOf, routeOf, type PathClass, type ProxyJob, type ProxyRefusal 
 
 /** Architect note on #468, decision 6 — not ADR 0008, whose decision 6 is billing; see #584. */
 export const PROXY_BODY_MAX_BYTES = 256 * 1024;
+/** A sign request is five short members; a few hundred bytes. */
+export const SIGN_VERDICT_BODY_MAX_BYTES = 4096;
 /** `sun_path` holds 104 bytes on macOS (108 on Linux), the terminating NUL included. */
 export const SOCKET_PATH_MAX_BYTES = 103;
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -35,7 +38,13 @@ const FORWARDED_REQUEST_HEADERS = [
 ] as const;
 
 export type ProxyNoticeReason =
-  ProxyRefusal | 'token-missing' | 'token-unknown' | 'token-foreign' | 'body-too-large' | 'body-not-json';
+  | ProxyRefusal
+  | SignRefusal
+  | 'token-missing'
+  | 'token-unknown'
+  | 'token-foreign'
+  | 'body-too-large'
+  | 'body-not-json';
 
 export interface ProxyNotice {
   readonly proxy: 'refused';
@@ -63,6 +72,13 @@ export interface JobSocketOptions {
   /** The socket file's mode; 0600 (the runner's user only) unless a backend opens it to its job user. */
   readonly socketMode?: number | undefined;
   readonly maxBodyBytes?: number;
+  /**
+   * The key agent's settings (#1104): without them `/ops/sign-verdict` answers 503 `role-key-unavailable`. Whether
+   * this job may sign at all is the registry's entry, never this option.
+   */
+  readonly keyAgent?: KeyAgentDeps | undefined;
+  /** A verdict was signed: ids and enums only, for the job's own events. */
+  readonly onSigned?: ((jobId: string, signed: { role: string; roleKeyId: number }) => void) | undefined;
 }
 
 export interface JobSocket {
@@ -138,6 +154,18 @@ function redactedBodyOf(
   }
 }
 
+/** A JSON body as parsed, or `undefined` when it is not JSON; nothing is redacted, since nothing is forwarded. */
+function jsonOf(raw: Buffer, contentType: string | undefined): unknown {
+  if (contentType === undefined || !/^application\/json\b/i.test(contentType)) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(raw.toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function startJobSocket(options: JobSocketOptions): Promise<JobSocket> {
   const { socketPath, job, registry, forwarder } = options;
   if (Buffer.byteLength(socketPath) > SOCKET_PATH_MAX_BYTES) {
@@ -162,7 +190,8 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     sendProblem(
       response,
       status,
-      `proxy-${reason}`,
+      // The key agent's refusals carry their own slugs (`verdict-binding`, …), as the console's do.
+      pathClass === 'op' && isSignRefusal(reason) ? reason : `proxy-${reason}`,
       status === 401 ? 'Unauthorized' : 'Refused by the runner',
     );
     try {
@@ -170,6 +199,49 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     } catch (error: unknown) {
       options.onError(error);
     }
+  };
+
+  /** `/ops/sign-verdict`: never forwarded, never logged; the answer is the signed payload or one refusal slug. */
+  const signOp = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    method: string,
+    bearer: string,
+  ): Promise<void> => {
+    let raw: Buffer;
+    try {
+      raw = await readBody(request, SIGN_VERDICT_BODY_MAX_BYTES);
+    } catch (error: unknown) {
+      if (error instanceof BodyTooLarge) {
+        response.setHeader('Connection', 'close');
+        return refuse(response, method, 'op', 413, 'body-too-large');
+      }
+      throw error;
+    }
+    const input = jsonOf(raw, request.headers['content-type']);
+    if (input === undefined) {
+      return refuse(response, method, 'op', 415, 'body-not-json');
+    }
+    const entry = registry.entryOfToken(bearer);
+    if (entry === null || options.keyAgent === undefined) {
+      return refuse(response, method, 'op', 503, 'role-key-unavailable');
+    }
+    const presented =
+      typeof input === 'object' && input !== null && !Array.isArray(input)
+        ? (input as Record<string, unknown>)['jobToken']
+        : undefined;
+    const tokenOwner = typeof presented === 'string' ? registry.entryOfToken(presented) : null;
+    const outcome = signVerdict(entry, tokenOwner, input, options.keyAgent);
+    if (!outcome.ok) {
+      return refuse(response, method, 'op', outcome.status, outcome.reason);
+    }
+    const body = JSON.stringify(outcome.answer);
+    response.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(body),
+    });
+    response.end(body);
+    options.onSigned?.(job.id, { role: outcome.role, roleKeyId: outcome.answer.roleKeyId });
   };
 
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
@@ -192,9 +264,12 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       return refuse(response, method, route.pathClass, route.status, route.reason);
     }
     if (route.kind === 'not-yet') {
-      // The key agent's ops arrive with 2-C (sign-verdict) and 3b (vcs-token).
+      // `vcs-token` arrives with 3b.
       sendProblem(response, 501, 'not-yet', 'Not Implemented');
       return;
+    }
+    if (route.kind === 'op') {
+      return signOp(request, response, method, bearer);
     }
 
     let raw: Buffer;

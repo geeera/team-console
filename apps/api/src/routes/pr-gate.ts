@@ -1,0 +1,347 @@
+import { Hono } from 'hono';
+import {
+  checkGateSourceInput,
+  resolveTeamConfig,
+  type GateCiDto,
+  type GateDto,
+  type GateSourceDto,
+  type SprintCiState,
+} from '@shared/contracts';
+import { problem, type ProblemExtensionValue, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  GateSourceRepo,
+  ItemsRepo,
+  PullRequestsRepo,
+  TeamConfigRepo,
+  VerdictsRepo,
+  type PullRequestGateTarget,
+  type VerdictRecord,
+} from '@worker/db';
+import {
+  composeGate,
+  itemRefs,
+  linkedItemReasons,
+  namesItem,
+  type GateRole,
+  type VerdictMap,
+  type VerdictState,
+} from '@worker/gate';
+import type { RepoName } from '@worker/github';
+import { VcsError, type RepoRef, type VcsAdapter } from '@worker/vcs';
+import { GitHubVcsAdapter } from '@worker/vcs-github';
+import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
+import type { ApiEnv } from '../env';
+import type { ApiGitHub } from '../github';
+import { jsonBody } from '../json-body';
+import { repoOf, trackerProjectOf } from '../projects/lookup';
+import type { OwnerConnectionSource } from '../projects/owner-connection';
+import { repoIdOf } from '../read-models/repo-id';
+import { SubrequestBudget } from '../read-models/subrequest-budget';
+import { TEAM_CONFIG_IMPORT_MAX_BYTES, TEAM_CONFIG_IMPORT_PATH } from '../team-config/import-draft';
+import { keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
+import { labelsOf } from '../tracker/dto';
+import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
+import { jobAuditOf } from './jobs';
+import { pullRequestNumberOf } from './pull-requests';
+
+type Context = WorkerContext<ApiEnv>;
+
+const P = '/api/v1/projects/:slug';
+
+/**
+ * Subrequests of one gate read, cold isolate: token 2 + the repository by id 1 + `project.yml` on the base branch 1 +
+ * one page of changed files 1 + the head's CI 1 only when the mirror's is stale or unknown. D1: the pull request with
+ * the project's gate source, the current team config, the linked items, the newest verdict per role — 4 queries.
+ */
+export const GATE_READ_BUDGET = 6;
+/** One page of changed files; a longer list is judged fail-closed (the rest taken for code, SECURITY required). */
+const CHANGED_FILES_PAGE = 100;
+/** Linked items read in one page; more than this is judged fail-closed. */
+const LINKED_ITEMS_PAGE = 100;
+
+const ROLE_OF_VERDICT: Readonly<Record<VerdictRecord['role'], GateRole>> = {
+  qa: 'QA',
+  reviewer: 'REVIEW',
+  security: 'SECURITY',
+};
+
+/** The mirror's CI in `pr gate`'s words: only `success` lets the verdicts decide; no checks at all is pending. */
+const GATE_CI_OF: Readonly<Record<SprintCiState, GateCiDto['state']>> = {
+  success: 'pass',
+  failure: 'fail',
+  pending: 'pending',
+  none: 'pending',
+  unknown: 'unknown',
+};
+
+/**
+ * `GET …/prs/:number/gate` and the owner's `PUT …/gate-source` (#1103, Phase 2-C S2; architect note on #446 §3):
+ * the console's merge gate, a port of the plugin's `pr gate` (`@worker/gate`), judged with the policy set in the
+ * console and verdict rows, never with anything the pull request itself can change.
+ */
+export function createGateRoutes(
+  github: ApiGitHub,
+  owners: OwnerConnectionSource,
+): Hono<WorkerHonoEnv<ApiEnv>> {
+  return new Hono<WorkerHonoEnv<ApiEnv>>()
+    .get('/:slug/prs/:number/gate', trackerAccess(`GET ${P}/prs/:number/gate`), async (c) =>
+      readGate(c, github, owners),
+    )
+    .put(
+      '/:slug/gate-source',
+      trackerAccess(`PUT ${P}/gate-source`),
+      writeLimit(SMALL_WRITE_MAX_BYTES),
+      async (c) => setGateSource(c),
+    );
+}
+
+function verdictMapOf(rows: readonly VerdictRecord[], headSha: string): VerdictMap {
+  const map: Partial<Record<GateRole, VerdictState>> = {};
+  for (const row of rows) {
+    map[ROLE_OF_VERDICT[row.role]] = {
+      verdict: row.verdict === 'approved' ? 'APPROVED' : 'CHANGES REQUESTED',
+      current: row.headSha === headSha,
+      at: row.createdAt,
+    };
+  }
+  return map;
+}
+
+/** The provider reads the gate needs, each failing closed into a reason instead of failing the read. */
+interface ProviderReads {
+  readonly baseProjectYml: string;
+  readonly paths: readonly string[];
+  readonly unlistedFiles?: string;
+  readonly unknownReasons: readonly string[];
+  readonly ci: GateCiDto['state'];
+}
+
+async function providerReads(
+  vcs: VcsAdapter,
+  ref: RepoRef,
+  target: PullRequestGateTarget,
+): Promise<ProviderReads> {
+  const unknownReasons: string[] = [];
+  let baseProjectYml = '';
+  try {
+    // The base branch, never the head: a PR cannot drop its own `security_paths` by editing them.
+    const file = await vcs.files.read(
+      ref,
+      TEAM_CONFIG_IMPORT_PATH,
+      target.baseRef,
+      TEAM_CONFIG_IMPORT_MAX_BYTES,
+    );
+    if (file === 'too-large' || (file !== 'not-found' && file.text === null)) {
+      unknownReasons.push(
+        `project.yml on the base branch ${target.baseRef} cannot be read (${file === 'too-large' ? 'too large' : 'not UTF-8'}): review required`,
+      );
+    } else if (file !== 'not-found') {
+      baseProjectYml = file.text ?? '';
+    }
+  } catch (error: unknown) {
+    if (!(error instanceof VcsError)) {
+      throw error;
+    }
+    unknownReasons.push(
+      `security_paths could not be read from project.yml on the base branch ${target.baseRef} (${error.kind}): review required`,
+    );
+  }
+
+  const paths: string[] = [];
+  let unlistedFiles: string | undefined;
+  try {
+    const page = await vcs.pullRequests.files(ref, target.number, { page: 1, perPage: CHANGED_FILES_PAGE });
+    for (const file of page.items) {
+      // A renamed file's old path too: moving code out of auth/ is still auth work.
+      paths.push(file.path, ...(file.previousPath === null ? [] : [file.previousPath]));
+    }
+    if (page.nextPage !== null) {
+      unlistedFiles = `the console reads only the first ${String(CHANGED_FILES_PAGE)} changed files`;
+      unknownReasons.push(`${unlistedFiles}: review required`);
+    }
+  } catch (error: unknown) {
+    if (!(error instanceof VcsError)) {
+      throw error;
+    }
+    unlistedFiles = `the changed files could not be read (${error.kind})`;
+    unknownReasons.push(`${unlistedFiles}: review required`);
+  }
+
+  let ci = GATE_CI_OF[target.ciState];
+  if (target.ciStale || target.ciState === 'unknown') {
+    try {
+      ci = GATE_CI_OF[await vcs.ci.status(ref, target.headSha)];
+    } catch (error: unknown) {
+      if (!(error instanceof VcsError)) {
+        throw error;
+      }
+      ci = 'unknown';
+    }
+  }
+  return {
+    baseProjectYml,
+    paths,
+    ...(unlistedFiles === undefined ? {} : { unlistedFiles }),
+    unknownReasons,
+    ci,
+  };
+}
+
+/** What blocks the merge besides CI and the verdicts. */
+function blockersOf(target: PullRequestGateTarget, linkedKeys: readonly string[]): string[] {
+  const blockers: string[] = [];
+  if (target.state !== 'open') {
+    blockers.push(`pull request: ${target.state}`);
+  }
+  if (target.headFork === true) {
+    blockers.push('fork head');
+  } else if (target.headFork === null) {
+    blockers.push(
+      `head repository unknown: read the pull request again (prs/${String(target.number)}?fresh=1)`,
+    );
+  }
+  // #537 item 2: a head branch renamed away from its item no longer says which item it is for.
+  const refs = itemRefs(target.headRef, '', '', true);
+  if (linkedKeys.length > 0 && !linkedKeys.some((key) => namesItem(refs, key))) {
+    blockers.push(
+      `head branch ${target.headRef} names no linked item (${linkedKeys.slice(0, 3).join(', ')})`,
+    );
+  }
+  return blockers;
+}
+
+async function adapterOf(github: ApiGitHub, env: ApiEnv, repo: RepoName): Promise<VcsAdapter> {
+  const budget = new SubrequestBudget(GATE_READ_BUDGET);
+  return new GitHubVcsAdapter(await budget.connectionFor(await github.connect(env), repo));
+}
+
+async function readGate(c: Context, github: ApiGitHub, owners: OwnerConnectionSource): Promise<Response> {
+  const number = pullRequestNumberOf(c);
+  if (number instanceof Response) {
+    return number;
+  }
+  const project = trackerProjectOfContext(c);
+  const notCutOver = trackerWriteRefusal(c, trackerProjectOf(project), {
+    detail: 'The console judges merges once the project has moved to the console',
+  });
+  if (notCutOver !== null) {
+    return notCutOver;
+  }
+  const target = await new PullRequestsRepo(c.env.DB).gateTargetOf(project.slug, number);
+  if (target === null) {
+    return problem(c, {
+      type: 'pull-request-not-found',
+      title: 'Not found',
+      status: 404,
+      detail: 'The console holds no such pull request',
+    });
+  }
+  const current = await new TeamConfigRepo(c.env.DB).findCurrent(project.slug);
+  // Only `gates` is read, which no access source changes; the owner's console policy, never project.yml's.
+  const { gates, revision } = resolveTeamConfig(current?.config ?? null, {
+    revision: current?.revision ?? 0,
+    accessSource: 'subscription',
+  });
+  const linked = await new ItemsRepo(c.env.DB).list(
+    project.slug,
+    { state: 'all', pullRequest: number },
+    0,
+    LINKED_ITEMS_PAGE,
+  );
+  const verdicts = verdictMapOf(await new VerdictsRepo(c.env.DB).latestPerRole(target.id), target.headSha);
+
+  const repo = repoOf(c, project);
+  if (repo instanceof Response) {
+    return repo;
+  }
+  const repoId = await repoIdOf(c, github, owners, project, repo);
+  if (repoId instanceof Response) {
+    return repoId;
+  }
+  const vcs = await adapterOf(github, c.env, repo);
+  const ref: RepoRef = { provider: 'github', owner: repo.owner, name: repo.name, externalId: String(repoId) };
+  // The registered repository by id: a name that now answers another repository is refused before any read.
+  await vcs.repository(ref);
+  const reads = await providerReads(vcs, ref, target);
+
+  const prefix = keyPrefixOf(trackerProjectOf(project));
+  const linkedKeys = linked.items.map((item) => `${prefix}-${String(item.number)}`);
+  const unknownReasons = [
+    ...linkedItemReasons(number, linked.items.length),
+    ...(linked.next === null
+      ? []
+      : [`PR #${String(number)} is linked to more than ${String(LINKED_ITEMS_PAGE)} items: review required`]),
+    ...reads.unknownReasons,
+  ];
+  const report = composeGate(
+    {
+      number,
+      base: target.baseRef,
+      headSha: target.headSha,
+      gates,
+      revision,
+      paths: reads.paths,
+      labels: linked.items.flatMap((item) => labelsOf(item)),
+      unknownReasons,
+      baseProjectYml: reads.baseProjectYml,
+      verdicts,
+      ci: { state: reads.ci },
+      ...(reads.unlistedFiles === undefined ? {} : { unlistedFiles: reads.unlistedFiles }),
+      blockers: blockersOf(target, linkedKeys),
+    },
+    'the console gate',
+  );
+  const body: GateDto = {
+    passed: report.passed,
+    required: report.required,
+    verdicts: report.verdicts,
+    missing: report.missing,
+    why: report.why ?? null,
+    policy: report.policy ?? null,
+    ci: { state: reads.ci },
+    base: target.baseRef,
+    head_sha: target.headSha,
+    security_reasons: report.security_reasons,
+    source: 'console',
+    gate_source: target.gateSource,
+  };
+  c.header('Cache-Control', 'no-store');
+  return c.json(body);
+}
+
+/**
+ * `PUT …/gate-source {gateSource}` (owner decision D5 (a)): which gate decides the project's merges. The matrix row
+ * admits the project's owner alone; the audit row carries the two enums and is written only on a change.
+ */
+async function setGateSource(c: Context): Promise<Response> {
+  const project = trackerProjectOfContext(c);
+  const input = checkGateSourceInput(await jsonBody(c));
+  if (!input.ok) {
+    const extensions: Record<string, ProblemExtensionValue> = { field: input.field };
+    return problem(c, {
+      type: 'gate-source-invalid',
+      title: 'Invalid request',
+      status: 422,
+      detail: input.detail,
+      extensions,
+    });
+  }
+  const { gateSource } = input.value;
+  const repo = new GateSourceRepo(c.env.DB);
+  const before = await repo.find(project.slug);
+  const at = new Date().toISOString();
+  const changed = await repo.set({
+    slug: project.slug,
+    gateSource,
+    audit: jobAuditOf(c, project.account_id, at, 'project.gate-source-changed', project.slug, {
+      from: before,
+      to: gateSource,
+    }),
+  });
+  if (changed) {
+    c.get('logger').info('gate source changed', { slug: project.slug, gateSource });
+  }
+  const body: GateSourceDto = { gateSource };
+  c.header('Cache-Control', 'no-store');
+  return c.json(body);
+}

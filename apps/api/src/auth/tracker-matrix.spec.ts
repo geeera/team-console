@@ -301,6 +301,16 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  // #1103: which gate decides the project's merges is the owner's alone.
+  {
+    route: `PUT ${P}/:slug/gate-source`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/gate-source`,
+      body: { gateSource: 'console' },
+    }),
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
   // #759: the account reads the rendered workflow. This stack is served on http://api.test, not on the configured
   // CONSOLE_PUBLIC_ORIGIN, so an admitted owner gets the 503 behind the gate (routes/actions-setup.spec.ts has the 200).
   {
@@ -348,6 +358,14 @@ const ROWS: readonly Row[] = [
     return `${P}/${project.slug}/prs/1`;
   }),
   reads(`GET ${P}/:slug/prs/:number/items`, async (project) => `${P}/${project.slug}/prs/1/items`),
+  // #1103: admitted, a number the console does not hold is the route's 404, before any provider read
+  // (routes/pr-gate.spec.ts has the 200).
+  {
+    route: `GET ${P}/:slug/prs/:number/gate`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/gate` }),
+    expect: () => refused('pull-request-not-found', 404),
+    admittedRead: refused('pull-request-not-found', 404),
+  },
   {
     route: `POST ${P}/:slug/prs/:number/reviews`,
     setup: async (project) => {
@@ -357,6 +375,19 @@ const ROWS: readonly Row[] = [
     },
     // #612: the orchestrator job alone, the owner included among the refused.
     expect: (who) => (who === 'orchestrator' ? ok(201) : refused('review-request-role')),
+  },
+  {
+    route: `POST ${P}/:slug/prs/:number/verdicts`,
+    setup: async (project) => {
+      await seedPullRequest(project.slug, 4);
+      return { method: 'POST', path: `${P}/${project.slug}/prs/4/verdicts`, body: {} };
+    },
+    // #1102: the review roles alone reach the route (which then judges the empty body); every other actor is
+    // refused by the row before the body is read.
+    expect: (who) =>
+      who === 'qa' || who === 'reviewer' || who === 'security'
+        ? refused('verdict-invalid', 422)
+        : refused('verdict-role'),
   },
   {
     route: `POST ${P}/:slug/items`,
@@ -577,7 +608,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|actions-setup|orchestration|chat)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|actions-setup|orchestration|chat)\b/.test(
               route.path,
             ),
         )
@@ -640,6 +671,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #670: the dispatch is the account's to read and the owner's to switch.
   `GET ${P}/:slug/dispatch`,
   `PUT ${P}/:slug/dispatch`,
+  // #1103: the gate source is the owner's to switch.
+  `PUT ${P}/:slug/gate-source`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.
   `GET ${P}/:slug/actions-setup/workflow`,
   `GET ${P}/:slug/actions-setup`,
@@ -666,6 +699,8 @@ const ASK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/asks`;
 const PR_LINK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/pr-links`;
 // #612: review jobs are the orchestrator's to request.
 const REVIEW_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/reviews`;
+// #1102: verdicts are the review roles' to record.
+const VERDICT_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/verdicts`;
 // #1039: child jobs are the orchestrator's to mint.
 const CHILD_ROW: TrackerRoute = `POST ${P}/:slug/jobs/:id/children`;
 // #17: the thread, what is unanswered and the reply are the `pm` job's among the roles.
@@ -678,20 +713,20 @@ const TEAM_REFUSED: readonly TrackerRoute[] = [...OWNER_ROWS, ...PLANNING_ROWS, 
 const NON_LINKERS: readonly TrackerRoute[] = [...TEAM_REFUSED, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW];
 
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
-  pm: [...OWNER_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW],
-  architect: NON_LINKERS,
-  orchestrator: TEAM_REFUSED,
-  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW],
-  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW],
-  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW],
+  pm: [...OWNER_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  architect: [...NON_LINKERS, VERDICT_ROW],
+  orchestrator: [...TEAM_REFUSED, VERDICT_ROW],
+  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
   qa: NON_LINKERS,
   reviewer: NON_LINKERS,
   security: NON_LINKERS,
-  devops: NON_LINKERS,
-  analyst: NON_LINKERS,
-  scribe: NON_LINKERS,
-  'ux-designer': NON_LINKERS,
-  'ui-designer': NON_LINKERS,
+  devops: [...NON_LINKERS, VERDICT_ROW],
+  analyst: [...NON_LINKERS, VERDICT_ROW],
+  scribe: [...NON_LINKERS, VERDICT_ROW],
+  'ux-designer': [...NON_LINKERS, VERDICT_ROW],
+  'ui-designer': [...NON_LINKERS, VERDICT_ROW],
 };
 
 // #466: the `member` actor is decided on every row — reads only until the tables know a `user` actor (T-3).

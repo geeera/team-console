@@ -11,11 +11,13 @@ import {
 import { RunnerClient, type FetchLike } from '../client/runner-client';
 import { RUNNER_HOME_ENV, apiOriginOf } from '../config/config';
 import { ensurePrivateDir, lstatOrNull } from '../config/private-files';
+import { MemoryRoleKeyStore } from '../config/role-key';
 import { generateRunnerKey } from '../config/runner-key';
 import { INFERENCE_API_KEY_ENV, jobCredentialOf } from '../env/credential';
 import { RUNNER_GIT_ENV_ALLOWED } from '../git/git';
 import type { Exec } from '../host/exec';
 import { LaunchRefusal } from '../jobs/refusal';
+import { RoleKeyring } from '../jobs/role-keyring';
 import { runJob, type JobReport, type JobRunConfig } from '../jobs/run-job';
 import { JobRegistry } from '../proxy/job-registry';
 import { RUNNER_VERSION } from '../version';
@@ -285,19 +287,26 @@ export async function runOnceOidc(deps: OidcRunDeps): Promise<OidcRunEnd> {
     credential,
     ...(settings.readToken === null ? {} : { vcs: { readToken: settings.readToken } }),
   };
+  const client = new RunnerClient({
+    apiUrl: settings.apiUrl,
+    runnerId: exchanged.runner.id,
+    audience: exchanged.runner.audience,
+    privateKey: key.privateKey,
+    fetch: deps.fetch,
+  });
   const report = await runJob(
     job,
     exchanged.jobToken,
     {
       home: settings.home,
       config,
-      client: new RunnerClient({
-        apiUrl: settings.apiUrl,
-        runnerId: exchanged.runner.id,
+      client,
+      // Owner decision D3 (a): the role key lives in this process's memory for the one job; the console revokes the
+      // identity at `finish`, and the 0023 trigger revokes its key with it.
+      reviewSigning: {
+        keyring: new RoleKeyring(new MemoryRoleKeyStore(), client),
         audience: exchanged.runner.audience,
-        privateKey: key.privateKey,
-        fetch: deps.fetch,
-      }),
+      },
       backend,
       registry: new JobRegistry(),
       sourceEnv,

@@ -14,6 +14,8 @@ import childrenParentKind from '../../../fixtures/tracker/children.parent-kind.j
 import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not-live.json';
 import childrenRole from '../../../fixtures/tracker/children.role.json';
 import childrenRoleDisabled from '../../../fixtures/tracker/children.role-disabled.json';
+import gateNotCutOver from '../../../fixtures/tracker/gate.not-cut-over.json';
+import gateNotFound from '../../../fixtures/tracker/gate.not-found.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
 import orchestrationContinued from '../../../fixtures/tracker/orchestration.continued.json';
 import orchestrationGet from '../../../fixtures/tracker/orchestration.get.json';
@@ -54,6 +56,9 @@ import requestsQueryInvalid from '../../../fixtures/tracker/requests.query-inval
 import reviewsInvalid from '../../../fixtures/tracker/reviews.invalid.json';
 import reviewsRequested from '../../../fixtures/tracker/reviews.requested.json';
 import reviewsRole from '../../../fixtures/tracker/reviews.role.json';
+import verdictsBinding from '../../../fixtures/tracker/verdicts.binding.json';
+import verdictsInvalid from '../../../fixtures/tracker/verdicts.invalid.json';
+import verdictsRole from '../../../fixtures/tracker/verdicts.role.json';
 import sprintsChanged from '../../../fixtures/tracker/sprints.changed.json';
 import sprintsCreated from '../../../fixtures/tracker/sprints.created.json';
 import sprintsGet from '../../../fixtures/tracker/sprints.get.json';
@@ -275,6 +280,14 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     itemsOtherProject,
     async () => ({ projectSlug: (await seedTrackerProject()).slug }),
   ],
+  // #1103: the merge gate's refusals the plugin's `pr gate` reads before it judges anything.
+  'gate.not-found': [gateNotFound, async () => ({})],
+  'gate.not-cut-over': [
+    gateNotCutOver,
+    async (project) => ({
+      pathProject: { slug: await seedGitHubProject(), keyPrefix: project.keyPrefix },
+    }),
+  ],
   'items.not-cut-over': [
     itemsNotCutOver,
     async (project) => ({
@@ -350,6 +363,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'reviews.requested': [reviewsRequested, seedReviewable],
   'reviews.role': [reviewsRole, seedReviewable],
   'reviews.invalid': [reviewsInvalid, seedReviewable],
+  // #1102: the refusals a review job meets before its signature is judged; the 201 and the refusals that need a real
+  // token and key are `verdicts.*.json` replayed by `routes/pr-verdicts.spec.ts`, which signs for real.
+  'verdicts.role': [verdictsRole, seedReviewable],
+  'verdicts.invalid': [verdictsInvalid, seedReviewable],
+  'verdicts.binding': [verdictsBinding, seedReviewable],
   // #627: the merge gate reads the console's links, not the PR's text.
   'pr-items.linked': [prItemsLinked, seedLinked],
   'pr-items.none': [prItemsNone, seedLinked],
@@ -510,6 +528,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/jobs/:id/children',
       'GET /api/v1/projects/:slug/labels',
       'GET /api/v1/projects/:slug/orchestration',
+      'GET /api/v1/projects/:slug/prs/:number/gate',
       'GET /api/v1/projects/:slug/prs/:number/items',
       'GET /api/v1/projects/:slug/requests',
       'GET /api/v1/projects/:slug/sprints',
@@ -529,6 +548,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/orchestration/start',
       'POST /api/v1/projects/:slug/orchestration/stop',
       'POST /api/v1/projects/:slug/prs/:number/reviews',
+      'POST /api/v1/projects/:slug/prs/:number/verdicts',
       'POST /api/v1/projects/:slug/sprints',
     ]);
   });

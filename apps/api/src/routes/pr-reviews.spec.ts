@@ -65,8 +65,8 @@ describe('POST /api/v1/projects/:slug/prs/:number/reviews', () => {
     const body = (await response.json()) as ReviewRequestDto;
     expect(body).toMatchObject({ number: 5, headSha: HEAD });
     expect(body.jobs.map((job) => [job.kind, job.role, job.state, job.requestedBy])).toEqual([
-      ['review', 'qa', 'queued', 'orchestrator'],
-      ['review', 'security', 'queued', 'orchestrator'],
+      ['review', 'qa', 'queued', `job:${jobId}`],
+      ['review', 'security', 'queued', `job:${jobId}`],
     ]);
 
     const rows = await reviewRows(project.slug);

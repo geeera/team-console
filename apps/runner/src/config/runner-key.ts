@@ -37,7 +37,11 @@ export interface RunnerKeyDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-const hostDeps = (): RunnerKeyDeps => ({ platform: process.platform, exec: hostExec, env: process.env });
+export const hostKeyStoreDeps = (): RunnerKeyDeps => ({
+  platform: process.platform,
+  exec: hostExec,
+  env: process.env,
+});
 
 export interface RunnerKeyPair {
   readonly privateKey: KeyObject;
@@ -66,22 +70,26 @@ export function generateRunnerKey(): RunnerKeyPair {
  * the key store being unavailable, never a raw filesystem error.
  */
 export async function keychainAccountOf(home: string): Promise<string> {
-  let real: string;
+  return `runner-key:${await realHomeOf(home)}`;
+}
+
+/** The home as its keychain accounts name it (see `keychainAccountOf`); shared with the role keys' accounts. */
+export async function realHomeOf(home: string): Promise<string> {
   try {
-    real = await realpath(home);
+    return await realpath(home);
   } catch (error: unknown) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       throw new RunnerFileError('file-missing', `the runner home ${home} does not exist`);
     }
-    throw unavailable(error);
+    throw keyStoreUnavailable(error);
   }
-  return `runner-key:${real}`;
 }
 
 /** The account the first keychain release (#673) used: `resolve`, which does not follow symlinks. */
 export const legacyKeychainAccountOf = (home: string): string => `runner-key:${resolve(home)}`;
 
-function unavailable(error: unknown): RunnerFileError {
+/** A key store failure as the one refusal a caller acts on; a `RunnerFileError` passes as it is. */
+export function keyStoreUnavailable(error: unknown): RunnerFileError {
   if (error instanceof RunnerFileError) {
     return error;
   }
@@ -90,10 +98,10 @@ function unavailable(error: unknown): RunnerFileError {
 }
 
 /**
- * The keychain this home's key belongs in, or null for the 0600 file. Unset: the user's keychain on macOS when it has
- * one. An unknown value is refused, never guessed.
+ * The keychain this home's keys belong in, or null for 0600 files under `keys/`. Unset: the user's keychain on macOS
+ * when it has one. An unknown value is refused, never guessed. The role keys (#1104) follow the same choice.
  */
-async function keychainOf(deps: RunnerKeyDeps): Promise<Keychain | null> {
+export async function keyStoreKeychainOf(deps: RunnerKeyDeps): Promise<Keychain | null> {
   const pinned = deps.env[RUNNER_KEY_STORE_ENV];
   if (pinned !== undefined && pinned !== '' && pinned !== 'keychain' && pinned !== 'file') {
     throw new RunnerFileError('key-unavailable', `${RUNNER_KEY_STORE_ENV} must be keychain or file`);
@@ -106,7 +114,7 @@ async function keychainOf(deps: RunnerKeyDeps): Promise<Keychain | null> {
     try {
       keychain = await openUserKeychain(deps.exec);
     } catch (error: unknown) {
-      throw unavailable(error);
+      throw keyStoreUnavailable(error);
     }
   }
   if (keychain === null && pinned === 'keychain') {
@@ -163,7 +171,7 @@ async function storeInKeychain(keychain: Keychain, home: string, privateKey: Key
       throw new KeychainError(`${keychain.path} did not keep the item ${account}`);
     }
   } catch (error: unknown) {
-    throw error instanceof RunnerFileError ? error : unavailable(error);
+    throw error instanceof RunnerFileError ? error : keyStoreUnavailable(error);
   }
 }
 
@@ -171,7 +179,7 @@ async function readKeychainItem(keychain: Keychain, home: string): Promise<strin
   try {
     return await keychain.read(await keychainAccountOf(home));
   } catch (error: unknown) {
-    throw unavailable(error);
+    throw keyStoreUnavailable(error);
   }
 }
 
@@ -184,7 +192,7 @@ async function readLegacyKeychainItem(keychain: Keychain, home: string): Promise
   try {
     return await keychain.read(legacy);
   } catch (error: unknown) {
-    throw unavailable(error);
+    throw keyStoreUnavailable(error);
   }
 }
 
@@ -213,7 +221,7 @@ async function readKeychainItemMigrating(keychain: Keychain, home: string): Prom
   try {
     await keychain.remove(legacy);
   } catch (error: unknown) {
-    throw unavailable(error);
+    throw keyStoreUnavailable(error);
   }
   return current ?? legacySecret;
 }
@@ -221,12 +229,12 @@ async function readKeychainItemMigrating(keychain: Keychain, home: string): Prom
 /** Where an existing key of this home is, or null; `enrol` asks before it registers anything with the console. */
 export async function runnerKeyLocationOf(
   home: string,
-  deps: RunnerKeyDeps = hostDeps(),
+  deps: RunnerKeyDeps = hostKeyStoreDeps(),
 ): Promise<string | null> {
   if (await pathExists(runnerKeyPathOf(home))) {
     return runnerKeyPathOf(home);
   }
-  const keychain = await keychainOf(deps);
+  const keychain = await keyStoreKeychainOf(deps);
   if (keychain === null) {
     return null;
   }
@@ -244,9 +252,9 @@ export async function runnerKeyLocationOf(
 export async function saveRunnerKey(
   home: string,
   privateKey: KeyObject,
-  deps: RunnerKeyDeps = hostDeps(),
+  deps: RunnerKeyDeps = hostKeyStoreDeps(),
 ): Promise<RunnerKeyStoreKind> {
-  const keychain = await keychainOf(deps);
+  const keychain = await keyStoreKeychainOf(deps);
   if (keychain === null) {
     await ensurePrivateDir(keysDirOf(home));
     const pem = privateKey.export({ format: 'pem', type: 'pkcs8' });
@@ -266,8 +274,11 @@ export async function saveRunnerKey(
  * older release is moved into it (written, read back, then the file deleted); a file next to an item that holds the
  * same key is the tail of an interrupted move and is deleted, one that holds another key is refused.
  */
-export async function loadRunnerKey(home: string, deps: RunnerKeyDeps = hostDeps()): Promise<KeyObject> {
-  const keychain = await keychainOf(deps);
+export async function loadRunnerKey(
+  home: string,
+  deps: RunnerKeyDeps = hostKeyStoreDeps(),
+): Promise<KeyObject> {
+  const keychain = await keyStoreKeychainOf(deps);
   const path = runnerKeyPathOf(home);
   if (keychain === null) {
     return keyFromPem(await readPrivateFile(path), home);
