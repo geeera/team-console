@@ -23,6 +23,21 @@
   );
 }
 
+/*
+ * The number sits on the panel's own surface over the hatching, so it keeps its contrast whatever falls behind it
+ * and axe can measure it (a gradient is unmeasurable); the hatching still shows around it. The selected day has its
+ * own solid fill.
+ */
+.tc-date-panel__day--hatched:not([aria-selected='true']) .tc-date-panel__date {
+  background: var(--surface);
+}
+
+/* The demo day (always inside the freeze) keeps its round stamp ring; any other freeze day gets a small patch. */
+.tc-date-panel__day--hatched:not([aria-selected='true'], .tc-date-panel__day--marked) .tc-date-panel__date {
+  padding: 0 var(--space-1);
+  border-radius: var(--r-sm);
+}
+
 .tc-date-panel__day--today[aria-selected='true']::after {
   background: var(--accent-contrast);
 }
