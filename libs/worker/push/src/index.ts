@@ -7,6 +7,8 @@ export {
   NOTICE_DIGEST_COUNT_MAX,
   PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
+  chatPushUrl,
+  chatReplyNotification,
   cleanPushText,
   forEnvironment,
   linkNotification,
@@ -14,13 +16,16 @@ export {
   questionNotification,
   questionPushUrl,
   runnerScopeNotification,
+  runnerWidenedNotification,
   testNotification,
 } from './lib/message';
 export type {
+  ChatReplyPushInput,
   LinkNotificationInput,
   PushNotification,
   QuestionPushInput,
   RunnerScopeNoticeInput,
+  RunnerWidenedNoticeInput,
 } from './lib/message';
 export { configuredPushSender } from './lib/configured-sender';
 export type { ConfiguredPushSenderOptions, PushSenderEnv } from './lib/configured-sender';

@@ -1,0 +1,91 @@
+/* Paper Desk `.msg` (#17): the PM's letter on the left with its avatar, the owner's bubble on the right. */
+:host {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+:host(.tc-chat-message--owner) {
+  justify-content: flex-end;
+}
+
+.chat-msg__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-round);
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-style: italic;
+  font-weight: var(--fw-semibold);
+}
+
+.chat-msg__body {
+  min-width: 0;
+  flex: 1;
+}
+
+:host(.tc-chat-message--owner) .chat-msg__body {
+  flex: 0 1 auto;
+  max-width: 82%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.chat-msg__meta {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.chat-msg__meta b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+:host(.tc-chat-message--owner) .chat-msg__meta {
+  margin: var(--space-1) var(--space-1) 0;
+}
+
+.chat-msg__bubble {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The PM writes like a letter: the display face, the reading leading, full ink. The prose is rendered unencapsulated
+   by `tc-markdown`, hence the pierce (the kit's pattern for projected parts). */
+:host(.tc-chat-message--pm) .chat-msg__bubble ::ng-deep .tc-markdown {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  line-height: var(--lh-prose);
+}
+
+:host(.tc-chat-message--owner) .chat-msg__bubble {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-lg);
+  background: var(--owner-bubble);
+  color: var(--owner-text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-snug);
+  white-space: pre-wrap;
+}
+
+.chat-msg__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chat-msg__retry {
+  margin-inline-start: var(--space-1);
+}

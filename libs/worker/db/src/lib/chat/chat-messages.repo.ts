@@ -3,6 +3,7 @@ import {
   CHAT_PAGE_MAX,
   CHAT_REPLIES_PER_JOB,
   type ChatAuthorKind,
+  type JobState,
 } from '@shared/contracts';
 import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
@@ -62,6 +63,13 @@ export type ChatReplyOutcome =
   | { readonly kind: 'reply-cap' }
   /** The job is not a live `chat` job of the project (0053's trigger refused the row). */
   | { readonly kind: 'job-not-live' };
+
+/** A `chat` job as the wake status needs it. */
+export interface ChatJobRef {
+  readonly id: string;
+  readonly state: JobState;
+  readonly createdAt: string;
+}
 
 export interface ChatPageQuery {
   /** Older than this id, newest first. */
@@ -263,6 +271,33 @@ export class ChatMessagesRepo {
       .bind(projectSlug)
       .first<{ id: string | null }>();
     return row?.id ?? null;
+  }
+
+  /**
+   * The project's newest `chat` job, live or ended (the wake status reads it). Read here rather than in `JobsRepo`
+   * because only the chat asks for "the newest job of one kind".
+   */
+  async lastChatJobOf(projectSlug: string): Promise<ChatJobRef | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, state, created_at FROM jobs WHERE project_slug = ?1 AND kind = 'chat' ORDER BY id DESC LIMIT 1`,
+      )
+      .bind(projectSlug)
+      .first<{ id: string; state: JobState; created_at: string }>();
+    return row === null ? null : { id: row.id, state: row.state, createdAt: row.created_at };
+  }
+
+  /** The oldest owner message waiting for a reply, or `null` when nothing waits. */
+  async oldestPendingAtOf(projectSlug: string): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT min(created_at) AS at FROM chat_messages
+         WHERE project_slug = ?1 AND author_kind = 'owner'
+           AND id > COALESCE((SELECT max(id) FROM chat_messages WHERE project_slug = ?1 AND author_kind = 'pm'), '')`,
+      )
+      .bind(projectSlug)
+      .first<{ at: string | null }>();
+    return row?.at ?? null;
   }
 
   private async replayOf(

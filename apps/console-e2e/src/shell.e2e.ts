@@ -1,3 +1,4 @@
+import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import type { Locator, Page, Request } from '@playwright/test';
 import { expect, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
@@ -114,32 +115,31 @@ test.describe('with two active projects', () => {
     await expect(page).toHaveURL(/\/p\/team-console\/artifacts$/);
   });
 
-  // The chat tab is a placeholder until #17 ships (#203): every way to reach it lands on the default section.
-  test('the chat tab is hidden; its deep link, its saved last section and the switcher all land on the default section', async ({
+  // The chat tab is on since #17 (`CHAT_TAB_ENABLED`, #203): every way to reach it opens the thread.
+  test('the chat tab is shown; its deep link, its saved last section and the switcher all open the chat', async ({
     page,
   }) => {
     await page.goto('/p/team-console/questions');
-    await expect(page.getByRole('link', { name: ru('space.chat') })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: ru('space.chat') })).toHaveCount(1);
 
-    // A typed URL, an old bookmark or the `pm-reply` push: no error screen, no placeholder text box.
+    // A typed URL, an old bookmark or the `pm-reply` push: the thread, no error screen.
     await page.goto('/p/team-console/chat');
-    await expect(page).toHaveURL(/\/p\/team-console\/questions$/);
-    await expect(page.locator('li[data-number="72"]')).toBeVisible();
-    await expect(page.getByTestId('chat-draft')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/p\/team-console\/chat$/);
+    await expect(page.getByTestId('chat-empty')).toBeVisible();
+    await expect(page.getByTestId('chat-field')).toBeVisible();
 
-    // A `lastPath` of `chat` saved before #203: app start replaces it with the section actually shown
-    // (the store debounces its write, hence the poll).
+    // A `lastPath` of `chat`: app start opens it and keeps it (the store debounces its write, hence the poll).
     await setLastPath(page, 'team-console', 'chat');
     await page.goto('/');
-    await expect(page).toHaveURL(/\/p\/team-console\/questions$/);
-    await expect.poll(() => lastPathOf(page, 'team-console')).toBe('questions');
+    await expect(page).toHaveURL(/\/p\/team-console\/chat$/);
+    await expect.poll(() => lastPathOf(page, 'team-console')).toBe('chat');
 
     // The switcher reopening a saved `chat` section behaves the same way.
     await switchTo(page, 'private-product');
     await setLastPath(page, 'team-console', 'chat');
     await switchTo(page, 'team-console');
-    await expect(page).toHaveURL(/\/p\/team-console\/questions$/);
-    await expect.poll(() => lastPathOf(page, 'team-console')).toBe('questions');
+    await expect(page).toHaveURL(/\/p\/team-console\/chat$/);
+    await expect.poll(() => lastPathOf(page, 'team-console')).toBe('chat');
   });
 
   test('shell screens send only bodiless GETs: projects, needs-you, the overview and the open space team status', async ({
@@ -180,8 +180,12 @@ test.describe('with two active projects', () => {
       `GET ${TEAM_STATUS}`,
       // The Artifacts section reads its list (#19).
       'GET /api/v1/projects/team-console/artifacts',
-      // `/chat` is a placeholder until #17 ships (#203): it redirects to Questions, which reads its own list.
-      'GET /api/v1/projects/team-console/questions',
+      // The chat reads its thread, the PM's turn, the caller's role in the project's account and, for the owner, the
+      // account's runners (when a paused runner claims again, #17 / #571).
+      'GET /api/v1/projects/team-console/chat',
+      'GET /api/v1/projects/team-console/chat/status',
+      'GET /api/v1/accounts',
+      `GET /api/v1/accounts/${OWNER_ACCOUNT_ID}/runners`,
       // The app's environment for the window title, the iOS Home Screen title and the shell mark (#237), once per load.
       'GET /api/v1/healthz',
       // The shell's notices entry and badge (#793 slice 5).

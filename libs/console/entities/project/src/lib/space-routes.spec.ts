@@ -14,8 +14,8 @@ describe('spaceUrlOf', () => {
     expect(spaceUrlOf('a', undefined)).toBe('/p/a/questions');
   });
 
-  it('opens the default section instead of a saved `chat` (#203): chat is a placeholder until #17', () => {
-    expect(spaceUrlOf('a', 'chat')).toBe('/p/a/questions');
+  it('opens a saved `chat` now that the tab is on (#17; #203 sent it to the default section)', () => {
+    expect(spaceUrlOf('a', 'chat')).toBe('/p/a/chat');
   });
 
   it('encodes the slug so it cannot add segments', () => {
@@ -50,8 +50,8 @@ describe('isSpaceSection', () => {
 });
 
 describe('isVisibleSpaceSection', () => {
-  it('excludes chat while the tab is hidden (#203), but still recognises every other section', () => {
-    expect(isVisibleSpaceSection('chat')).toBe(false);
+  it('recognises every section, chat included since #17, and nothing else', () => {
+    expect(isVisibleSpaceSection('chat')).toBe(true);
     expect(isVisibleSpaceSection('questions')).toBe(true);
     expect(isVisibleSpaceSection('board')).toBe(true);
     expect(isVisibleSpaceSection('artifacts')).toBe(true);
@@ -61,7 +61,7 @@ describe('isVisibleSpaceSection', () => {
 });
 
 describe('VISIBLE_SPACE_SECTIONS', () => {
-  it('keeps tab order and drops chat', () => {
-    expect(VISIBLE_SPACE_SECTIONS).toEqual(['questions', 'board', 'artifacts', 'demo']);
+  it('keeps tab order, chat included (#17)', () => {
+    expect(VISIBLE_SPACE_SECTIONS).toEqual(['questions', 'chat', 'board', 'artifacts', 'demo']);
   });
 });

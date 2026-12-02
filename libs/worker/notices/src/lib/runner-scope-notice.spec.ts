@@ -8,6 +8,7 @@ import {
   NOTICE_PUSH_CONCURRENCY,
   NOTICE_PUSH_DEVICES_MAX,
   noticeOwnersOfRunnerScope,
+  noticeOwnersOfWidenedRunner,
   pushNoticeDigests,
   type NoticeDeps,
   type RunnerScopeNoticeInput,
@@ -550,14 +551,12 @@ describe('the spam cap and its digest (decision 6a)', () => {
     expect(h.service.deliveriesTo(ru)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1);
     const digestRu = h.service.deliveriesTo(ru).at(-1);
     expect((digestRu?.payload as PushNotification).notification).toMatchObject({
-      title: '3 новых проекта на общих раннерах',
+      title: '3 уведомления о раннерах',
       body: 'Подробности в консоли.',
       tag: 'account-notice-digest',
     });
     expect(digestRu?.headers.topic).toBe(`d-${ACME}`);
-    expect(titleOf(h.service.deliveriesTo(en).at(-1)?.payload)).toBe(
-      '3 new projects on account-wide runners',
-    );
+    expect(titleOf(h.service.deliveriesTo(en).at(-1)?.payload)).toBe('3 runner notices');
     // Taken once: the next sweep owes nothing.
     await expect(pushNoticeDigests(h.deps)).resolves.toBe(0);
     expect(h.service.deliveriesTo(ru)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1);
@@ -590,5 +589,144 @@ describe('the spam cap and its digest (decision 6a)', () => {
     await expect(pushNoticeDigests(live.deps)).resolves.toBe(1);
     expect(live.service.deliveriesTo(otherDevice)).toEqual([]);
     expect(h.service.deliveriesTo(otherDevice)).toEqual([]);
+  });
+});
+
+describe('noticeOwnersOfWidenedRunner (#1085)', () => {
+  const RUNNER = '01M6YSNJ00000000000000N3R1';
+  const projects = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      slug: `w-${String(n - i).padStart(2, '0')}`,
+      name: `Project ${String(n - i)}`,
+    }));
+
+  async function widenedRows(): Promise<{ dedupe_key: string; kind: string; payload: string }[]> {
+    const { results } = await env.DB.prepare(
+      `SELECT dedupe_key, kind, payload FROM account_notices WHERE account_id = ?1 ORDER BY created_at, id`,
+    )
+      .bind(ACME)
+      .all<{ dedupe_key: string; kind: string; payload: string }>();
+    return results;
+  }
+
+  it('writes one notice listing the projects in order and pushes once to every owner device, naming the first', async () => {
+    const h = await harness();
+    const aRu = await seedDevice(h.service, OWNER_A, 'ru');
+    const bEn = await seedDevice(h.service, OWNER_B, 'en');
+    const memberDevice = await seedDevice(h.service, MEMBER, 'ru');
+    const otherDevice = await seedDevice(h.service, OTHER_OWNER, 'ru');
+
+    await expect(
+      noticeOwnersOfWidenedRunner(h.deps, {
+        accountId: ACME,
+        runnerId: RUNNER,
+        trigger: 'enrolled',
+        projects: projects(12),
+        at: T0,
+      }),
+    ).resolves.toBe('noticed');
+    await Promise.all(h.tasks);
+
+    const [row] = await widenedRows();
+    expect(row?.kind).toBe('runner.scope_widened');
+    expect(row?.dedupe_key).toBe(`enrolled:${RUNNER.toLowerCase()}`);
+    expect(JSON.parse(row?.payload ?? '{}')).toEqual({
+      trigger: 'enrolled',
+      projectSlugs: ['w-01', 'w-02', 'w-03', 'w-04', 'w-05', 'w-06', 'w-07', 'w-08', 'w-09', 'w-10'],
+      projectCount: 12,
+    });
+    expect(h.service.deliveries.map((delivery) => delivery.endpoint).sort()).toEqual([aRu, bEn].sort());
+    for (const device of [memberDevice, otherDevice]) {
+      expect(h.service.deliveriesTo(device)).toEqual([]);
+    }
+    expect((h.service.deliveriesTo(aRu)[0]?.payload as PushNotification).notification).toMatchObject({
+      title: 'Раннер получил доступ ко всем проектам',
+      body: 'Проект «Project 1» и ещё 11: подробности в консоли.',
+    });
+    expect(titleOf(h.service.deliveriesTo(bEn)[0]?.payload)).toBe('A runner now has access to all projects');
+    // The runner never leaves the console: not in the payload, not in the push.
+    expect(JSON.stringify(h.service.deliveries.map((delivery) => delivery.payload))).not.toContain('N3R1');
+    expect(row?.payload).not.toContain('N3R1');
+  });
+
+  it('an enrolment is one notice however often it is told; each re-scope is its own', async () => {
+    const h = await harness();
+    const device = await seedDevice(h.service, OWNER_A, 'en');
+    const enrolled = {
+      accountId: ACME,
+      runnerId: RUNNER,
+      trigger: 'enrolled',
+      projects: projects(2),
+      at: T0,
+    } as const;
+
+    await expect(noticeOwnersOfWidenedRunner(h.deps, enrolled)).resolves.toBe('noticed');
+    await expect(noticeOwnersOfWidenedRunner(h.deps, { ...enrolled, projects: projects(3) })).resolves.toBe(
+      'duplicate',
+    );
+    const rescoped = { ...enrolled, trigger: 'rescoped' } as const;
+    await expect(noticeOwnersOfWidenedRunner(h.deps, rescoped)).resolves.toBe('noticed');
+    await expect(noticeOwnersOfWidenedRunner(h.deps, rescoped)).resolves.toBe('duplicate');
+    await expect(
+      noticeOwnersOfWidenedRunner(h.deps, { ...rescoped, at: '2026-11-20T11:00:00.000Z' }),
+    ).resolves.toBe('noticed');
+    await Promise.all(h.tasks);
+
+    // One clock and one `at` for all three: the rows' order is not the writes', so compare as a set.
+    expect((await widenedRows()).map((row) => row.dedupe_key).sort()).toEqual([
+      `enrolled:${RUNNER.toLowerCase()}`,
+      `rescoped:${RUNNER.toLowerCase()}:${String(T0_MS)}`,
+      `rescoped:${RUNNER.toLowerCase()}:${String(T0_MS + HOUR)}`,
+    ]);
+    expect(h.service.deliveriesTo(device)).toHaveLength(3);
+  });
+
+  it('counts against the same per-account push cap as every other notice, and is stored past it', async () => {
+    const h = await harness();
+    const device = await seedDevice(h.service, OWNER_A, 'ru');
+    for (let i = 0; i < ACCOUNT_NOTICE_PUSH_PER_WINDOW; i += 1) {
+      await noticeOwnersOfRunnerScope(h.deps, input());
+      await Promise.all(h.tasks);
+    }
+
+    await expect(
+      noticeOwnersOfWidenedRunner(h.deps, {
+        accountId: ACME,
+        runnerId: RUNNER,
+        trigger: 'rescoped',
+        projects: projects(1),
+        at: T0,
+      }),
+    ).resolves.toBe('noticed');
+    await Promise.all(h.tasks);
+
+    expect(await widenedRows()).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW + 1);
+    expect(h.service.deliveriesTo(device)).toHaveLength(ACCOUNT_NOTICE_PUSH_PER_WINDOW);
+    expect(h.lines).toEqual(
+      expect.arrayContaining([expect.objectContaining({ message: 'account notice push held for digest' })]),
+    );
+  });
+
+  it('logs a notice with no project as not written, and still writes what goes alongside it', async () => {
+    const h = await harness();
+    await expect(
+      noticeOwnersOfWidenedRunner(h.deps, {
+        accountId: ACME,
+        runnerId: RUNNER,
+        trigger: 'enrolled',
+        projects: [],
+        at: T0,
+        alongside: [audit('n3-widened-empty')],
+      }),
+    ).resolves.toBe('not-written');
+    expect(await widenedRows()).toEqual([]);
+    expect(await auditRows('n3-widened-empty')).toBe(1);
+    expect(h.lines).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: 'account notice not written',
+        error: 'InvalidAccountNoticeError',
+      }),
+    ]);
   });
 });

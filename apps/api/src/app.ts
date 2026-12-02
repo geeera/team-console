@@ -17,6 +17,7 @@ import { createRunnerJobRoutes } from './routes/runner-jobs';
 import { createRunnerPauseRoutes } from './routes/runner-pause';
 import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
+import { createChatRoutes } from './routes/chat';
 import { createJobRoutes } from './routes/jobs';
 import { createOrchestrationRoutes } from './routes/orchestration';
 import { createProjectDispatchRoutes } from './routes/project-dispatch';
@@ -172,16 +173,18 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   // The account's own settings, members and audit (ADR 0008 decision 5, T-2): owner-of-account only.
   v1.route('/accounts', createAccountRoutes());
   // Runners of the account (#467, ADR 0008 row 2-A): enrolment codes, list, allowed projects, revoke.
-  v1.route('/accounts', createAccountRunnerRoutes());
+  v1.route('/accounts', createAccountRunnerRoutes(pushOptions));
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).
-  v1.route('/runner', createRunnerRoutes());
+  v1.route('/runner', createRunnerRoutes(pushOptions));
   // Enrolment intents (#634): the owner's wizard makes and approves a request, the runner binds its key and polls.
-  v1.route('/accounts', createAccountEnrolmentIntentRoutes());
+  v1.route('/accounts', createAccountEnrolmentIntentRoutes(pushOptions));
   v1.route('/runner', createRunnerEnrolmentIntentRoutes());
   // The queue (#467): the owner's Run now and the reads behind the matrix; the runner's claim, heartbeat, events, finish.
   v1.route('/projects', createJobRoutes(github));
   // #1039: console-driven orchestration, beside the queue it writes.
   v1.route('/projects', createOrchestrationRoutes(github));
+  // #17: the PM chat; an owner message wakes the project's `chat` job, its reply is pushed to the account's owners.
+  v1.route('/projects', createChatRoutes(github, pushOptions));
   // Pull or GitHub Actions per project (#670): the owner's switch; an Actions job is dispatched at enqueue.
   v1.route('/projects', createProjectDispatchRoutes(github));
   // The customer's Actions setup (#759): this console's rendering of the runner workflow and the readiness check.

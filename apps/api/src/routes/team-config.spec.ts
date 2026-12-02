@@ -911,6 +911,8 @@ describe('PUT …/team-config notifies the account owners when account-wide runn
       .bind(slug, owner.userId)
       .run();
     const runner = await enrolRunner(account.id, { projectScope: 'all', as: owner });
+    // #1085: enrolling the `all` runner onto the existing project is its own notice; this case is about the save's.
+    await env.DB.prepare('DELETE FROM account_notices WHERE account_id = ?1').bind(account.id).run();
     const h = pushHarness();
     const aRu = await seedPushDevice(h.service, owner.userId, 'ru');
     const bEn = await seedPushDevice(h.service, ownerB, 'en', 'web.push.apple.com');
@@ -980,6 +982,8 @@ describe('PUT …/team-config notifies the account owners when account-wide runn
     await seedMembership(account.id, owner.userId, 'owner');
     const { slug } = await seedAccountProject(account, { tracker: 'console', repoId: 793_003 });
     await enrolRunner(account.id, { projectScope: 'all', as: owner });
+    // #1085: enrolling the `all` runner onto the existing project is its own notice; this case is about the save's.
+    await env.DB.prepare('DELETE FROM account_notices WHERE account_id = ?1').bind(account.id).run();
     const h = pushHarness();
     await seedPushDevice(h.service, owner.userId, 'ru');
     await env.DB.prepare(

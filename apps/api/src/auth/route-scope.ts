@@ -162,6 +162,13 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/jobs/:id/events`]: PROJECT,
   [`GET ${P}/runner-policy`]: PROJECT,
   [`PUT ${P}/runner-policy`]: PROJECT,
+  // #17: the PM chat of the project.
+  [`GET ${P}/chat`]: PROJECT,
+  [`GET ${P}/chat/status`]: PROJECT,
+  [`GET ${P}/chat/unanswered`]: PROJECT,
+  [`POST ${P}/chat`]: PROJECT,
+  [`POST ${P}/chat/wake`]: PROJECT,
+  [`POST ${P}/chat/replies`]: PROJECT,
   // #1039: console-driven orchestration; the run, a step's children and the owner's cancel, all within the project.
   [`POST ${P}/orchestration/start`]: PROJECT,
   [`POST ${P}/orchestration/stop`]: PROJECT,

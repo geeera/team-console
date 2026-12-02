@@ -48,6 +48,8 @@ import {
 import { DoorRateLimits, type DoorLimitScope } from '../auth/door-rate-limits';
 import { auditActorOf } from '../auth/scope';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeOwnersOfAllScopeRunner } from '../notices/widened-runner';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { auditOf, foreignSlugsOf } from './account-runners';
@@ -173,7 +175,9 @@ function intentOwnerOf(c: Context, account: AccountRecord): IntentOwner {
  * there is no approve page a stranger's link could lead to. The approval creates the runner from the intent row alone
  * (R-INT-6) after comparing the fingerprint the wizard displayed with the bound key (compare-and-set).
  */
-export function createAccountEnrolmentIntentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createAccountEnrolmentIntentRoutes(
+  notices: NoticePushOptions = {},
+): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .post('/:id/runners/enrolment-intents', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const account = await ownedAccountOf(c);
@@ -363,6 +367,17 @@ export function createAccountEnrolmentIntentRoutes(): Hono<WorkerHonoEnv<ApiEnv>
         return current === null ? intentNotFound(c) : settled(current);
       }
       c.get('logger').info('runner enrolled', { runnerId, isolation: approved.isolation, via: 'intent' });
+      if (approved.projectScope === 'all') {
+        // #1085: as the code enrolment, every owner is told which existing projects the new runner serves.
+        await noticeOwnersOfAllScopeRunner(c, notices, {
+          accountId: account.id,
+          runnerId,
+          trigger: 'enrolled',
+          newlyServed: async () =>
+            (await new RunnersRepo(c.env.DB).servedProjectsOf(account.id, runnerId)).map((row) => row.slug),
+          at,
+        });
+      }
       return c.json(intentDtoOf(approved, at));
     })
 

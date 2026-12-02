@@ -6,7 +6,7 @@ import { isValidSlug } from './project-slug';
  * are derived at read time (the account's owners who joined before the notice), never stored.
  */
 
-export const ACCOUNT_NOTICE_KINDS = ['runner.scope_serving'] as const;
+export const ACCOUNT_NOTICE_KINDS = ['runner.scope_serving', 'runner.scope_widened'] as const;
 export type AccountNoticeKind = (typeof ACCOUNT_NOTICE_KINDS)[number];
 
 export function isAccountNoticeKind(value: unknown): value is AccountNoticeKind {
@@ -27,12 +27,37 @@ export interface RunnerScopeServingPayload {
   readonly runnerCount: number;
 }
 
-export type AccountNoticePayload = RunnerScopeServingPayload;
+/** What made one runner serve every project of the account (#1085, decision 8a of #793). */
+export const RUNNER_SCOPE_WIDENED_TRIGGERS = ['enrolled', 'rescoped'] as const;
+export type RunnerScopeWidenedTrigger = (typeof RUNNER_SCOPE_WIDENED_TRIGGERS)[number];
+
+/**
+ * The most project slugs one `runner.scope_widened` notice names; `projectCount` keeps the full number. Ten slugs of
+ * at most 39 characters stay well under the 1 KB payload CHECK of migration 0052.
+ */
+export const ACCOUNT_NOTICE_PROJECTS_MAX = 10;
+
+/**
+ * The payload of `runner.scope_widened` (#1085): an `all`-scope runner was enrolled, or a runner was re-scoped to
+ * `all`, and so started serving existing projects. `projectSlugs` are the first of them by slug (at most
+ * `ACCOUNT_NOTICE_PROJECTS_MAX`), `projectCount` all of them. As for `runner.scope_serving`, no runner name or id:
+ * those stay in the audit row.
+ */
+export interface RunnerScopeWidenedPayload {
+  readonly trigger: RunnerScopeWidenedTrigger;
+  readonly projectSlugs: readonly string[];
+  readonly projectCount: number;
+}
+
+export type AccountNoticePayload = RunnerScopeServingPayload | RunnerScopeWidenedPayload;
 
 /** The schema CHECKs the same bound; `RUNNER_ALLOWED_PROJECTS_MAX`-sized accounts never come near it. */
 export const ACCOUNT_NOTICE_RUNNER_COUNT_MAX = 10_000;
 
-/** `account_notices.dedupe_key`: `created:<slug>` or `subscription:<slug>:<revision>` (architect note "Dedup"). */
+/**
+ * `account_notices.dedupe_key`: `created:<slug>` or `subscription:<slug>:<revision>` (architect note "Dedup"), and for
+ * #1085 `enrolled:<runner id>` or `rescoped:<runner id>:<epoch ms>`, the runner id lower-cased.
+ */
 export const ACCOUNT_NOTICE_DEDUPE_KEY_MAX_LENGTH = 255;
 const DEDUPE_KEY = /^[a-z0-9][a-z0-9:._-]*$/;
 
@@ -80,6 +105,42 @@ export function isRunnerScopeServingPayload(value: unknown): value is RunnerScop
   );
 }
 
+/**
+ * The fixed shape of `runner.scope_widened`: exactly three keys, a known trigger, one to `ACCOUNT_NOTICE_PROJECTS_MAX`
+ * distinct real slugs in ascending order, and a count no smaller than the list and no larger than the schema's bound.
+ */
+export function isRunnerScopeWidenedPayload(value: unknown): value is RunnerScopeWidenedPayload {
+  if (!isRecord(value) || Object.keys(value).length !== 3) {
+    return false;
+  }
+  const { trigger, projectSlugs, projectCount } = value;
+  if (
+    !(RUNNER_SCOPE_WIDENED_TRIGGERS as readonly unknown[]).includes(trigger) ||
+    !Array.isArray(projectSlugs) ||
+    projectSlugs.length < 1 ||
+    projectSlugs.length > ACCOUNT_NOTICE_PROJECTS_MAX
+  ) {
+    return false;
+  }
+  const slugs: unknown[] = projectSlugs;
+  const ordered = slugs.every(
+    (slug, index) =>
+      typeof slug === 'string' && isValidSlug(slug) && (index === 0 || (slugs[index - 1] as string) < slug),
+  );
+  return (
+    ordered &&
+    typeof projectCount === 'number' &&
+    Number.isInteger(projectCount) &&
+    projectCount >= slugs.length &&
+    projectCount <= ACCOUNT_NOTICE_RUNNER_COUNT_MAX
+  );
+}
+
+/** The slugs a notice names, whatever its kind: what the console resolves to project names. */
+export function noticeProjectSlugsOf(payload: AccountNoticePayload): readonly string[] {
+  return 'projectSlugs' in payload ? payload.projectSlugs : [payload.projectSlug];
+}
+
 export function isAccountNoticePayload(
   kind: AccountNoticeKind,
   value: unknown,
@@ -87,6 +148,8 @@ export function isAccountNoticePayload(
   switch (kind) {
     case 'runner.scope_serving':
       return isRunnerScopeServingPayload(value);
+    case 'runner.scope_widened':
+      return isRunnerScopeWidenedPayload(value);
   }
 }
 

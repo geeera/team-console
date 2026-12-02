@@ -21,6 +21,8 @@ import {
 import { AccountsRepo, RunnersRepo } from '@worker/db';
 import { DoorRateLimits, type DoorLimitScope } from '../auth/door-rate-limits';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeOwnersOfAllScopeRunner } from '../notices/widened-runner';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 
@@ -85,7 +87,7 @@ function codeInvalid(c: Context, reason: string): Response {
  * applies (workers.dev has no zone): the code's entropy, single use at the row, and D1 rate counters per address and
  * for the environment.
  */
-export function createRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createRunnerRoutes(notices: NoticePushOptions = {}): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .post('/enrol', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const logger = c.get('logger');
@@ -196,6 +198,17 @@ export function createRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         return codeInvalid(c, 'code-used');
       }
       logger.info('runner enrolled', { runnerId, isolation: value.isolation });
+      if (enrolment.projectScope === 'all') {
+        // #1085: an `all` runner serves the account's existing projects from this moment; every owner is told.
+        await noticeOwnersOfAllScopeRunner(c, notices, {
+          accountId: enrolment.accountId,
+          runnerId,
+          trigger: 'enrolled',
+          newlyServed: async () =>
+            (await runners.servedProjectsOf(enrolment.accountId, runnerId)).map((row) => row.slug),
+          at,
+        });
+      }
       const body: EnrolRunnerResponse = {
         runnerId,
         accountId: enrolment.accountId,

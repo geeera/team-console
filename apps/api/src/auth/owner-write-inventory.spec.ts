@@ -92,6 +92,11 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects/:slug/jobs/:id/cancel': 'tracker-matrix',
   // #1039: a step's child jobs, the orchestrator job only (the owner gets 403 child-role).
   'POST /api/v1/projects/:slug/jobs/:id/children': 'job-only',
+  // #17: a chat message and a wake, owner rows of the matrix (D1 only); a reply, the `pm` job only (the owner gets 403
+  // chat-reply-role).
+  'POST /api/v1/projects/:slug/chat': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/chat/wake': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/chat/replies': 'job-only',
   // #670: the dispatch switch, an owner-only row of the matrix.
   'PUT /api/v1/projects/:slug/dispatch': 'tracker-matrix',
   // #687 (ADR 0009 d.9, threat model C12 row 1): the team configuration's writes, owner-only rows of the matrix.
@@ -325,6 +330,7 @@ describe('owner-write inventory (#62)', () => {
         'pr-link-role',
         'review-request-role',
         'child-role',
+        'chat-reply-role',
       ]).toContain(await slugOf(owner));
       const service = await sendAsService(method, path, {});
       expect(service.status).toBe(403);
