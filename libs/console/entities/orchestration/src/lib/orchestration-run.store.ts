@@ -47,6 +47,7 @@ export class OrchestrationRunStore {
       stop();
       // A read still on its way must not land in the next project's view.
       this.ticket += 1;
+      this.refreshing.set(false);
     };
   }
 

@@ -363,6 +363,8 @@ describe('the small parts', () => {
     expect(pullRequestUrlOf('geeera/team-console', 4)).toBe('https://github.com/geeera/team-console/pull/4');
     expect(pullRequestUrlOf('evil.com/x?y', 4)).toBeNull();
     expect(pullRequestUrlOf('a/b', 0)).toBeNull();
+    expect(pullRequestUrlOf('../x', 4)).toBeNull();
+    expect(pullRequestUrlOf('a/.', 4)).toBeNull();
     expect(pullRequestUrlOf(null, 4)).toBeNull();
   });
 
