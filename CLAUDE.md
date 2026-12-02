@@ -113,6 +113,19 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
   a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
   Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
+  reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
+  console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
+  a role key, idempotent on the RFC 7638 thumbprint (`x` must re-encode to itself), 409 `role-key-exists` unless
+  `rotate: true` (one batch), never a revoked or foreign key again; `GET /runner/self` lists `roleKeys`; the owner
+  revokes one with `POST /accounts/:id/runners/:runner/keys/:key/revoke`. `POST …/prs/:number/verdicts`
+  (`routes/pr-verdicts.ts`, matrix row: `qa|reviewer|security` jobs only, 403 `verdict-role` before the body is read)
+  takes `{payload, signature, roleKeyId, body}` — the payload the exact text `canonicalVerdictPayload` produced — and
+  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, job and key are
+  judged again inside the INSERT's batch. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
+  verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
+  `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
