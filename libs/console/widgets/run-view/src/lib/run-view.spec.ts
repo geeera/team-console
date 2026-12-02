@@ -373,3 +373,46 @@ describe('the small parts', () => {
     expect(isLongSummary('x'.repeat(241))).toBe(true);
   });
 });
+
+describe('RunView announcements (#1036 §6)', () => {
+  let visibility: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(NOW);
+    visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    visibility.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('says a transition once, and leaves a waiting run to its alert', async () => {
+    const waiting = orchestrationRunFixture({
+      orchestration: runningOrchestrationFixture({
+        state: 'waiting-owner',
+        waitReason: 'owner',
+        liveStepId: null,
+      }),
+    });
+    const view = await render({ reads: [ok(orchestrationRunFixture()), ok(waiting)] });
+    expect(view.text('run-announcement')).toBe('');
+    await view.store?.refresh();
+    await view.settle();
+    expect(view.has('run-waiting')).toBe(true);
+    expect(view.text('run-announcement')).toBe('');
+  });
+
+  it('announces the step starting after the run began', async () => {
+    const step = orchestrationRunFixture({
+      steps: [runStepFixture({ job: runJobFixture({ state: 'running', result: null }), next: null })],
+    });
+    const view = await render({ reads: [ok(orchestrationRunFixture()), ok(step)] });
+    await view.store?.refresh();
+    await view.settle();
+    expect(view.text('run-announcement')).toBe(
+      'Шаг 1 из 20: команда разбирает очередь и решает, что делать дальше.',
+    );
+  });
+});

@@ -219,11 +219,9 @@ export class RunView {
 
   private announcementOf(phase: RunPhase): string {
     const run = this.run();
-    if (phase === 'waiting') {
-      return this.transloco.translate('run.state.waiting');
-    }
-    if (phase === 'stalled') {
-      return this.transloco.translate('run.stalled');
+    if (phase === 'waiting' || phase === 'stalled') {
+      // Their block is an alert of its own: said once there, never twice.
+      return '';
     }
     if (phase === 'ended') {
       return this.transloco.translate('run.last.title');
