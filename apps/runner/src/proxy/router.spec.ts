@@ -43,7 +43,7 @@ describe('proxy router (architect note on #468, decision 6): one row per rule', 
     ],
     ['POST', `${own}/events`, { kind: 'runner-job', pathAndQuery: `${own}/events` }],
     ['POST', `${own}/heartbeat`, { kind: 'runner-job', pathAndQuery: `${own}/heartbeat` }],
-    ['POST', '/ops/sign-verdict', { kind: 'not-yet', op: 'sign-verdict' }],
+    ['POST', '/ops/sign-verdict', { kind: 'op', op: 'sign-verdict' }],
     ['POST', '/ops/vcs-token', { kind: 'not-yet', op: 'vcs-token' }],
   ])('forwards %s %s', (method, target, expected) => {
     expect(routeOf(method, target, job)).toEqual(expected);

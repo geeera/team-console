@@ -126,6 +126,14 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
   verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
   `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
+  The runner's side (#1104, S3; runbook › Role keys): `RoleKeyring` (`apps/runner/src/jobs/role-keyring.ts`) makes a
+  role's key at the first `review` claim, registers it unless `GET /runner/self` lists its thumbprint live, replaces an
+  owner-revoked one, and never takes over another live key (`role-key-mismatch`; `role-keys rotate <role>` is the
+  operator's). Stores in `config/role-key.ts`: the runner key's keychain/file choice (`role-key:<role>:<home>`,
+  `keys/role-<role>.key` 0600), memory on `actions-ephemeral`. `JobRegistry` holds each job's `kind`/`role`/`review`
+  and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
+  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
+  501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not

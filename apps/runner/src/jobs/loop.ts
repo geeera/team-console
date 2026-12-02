@@ -49,6 +49,8 @@ export interface LoopDeps {
   readonly timing?: Pick<JobRunDeps, 'heartbeatMs' | 'flushMs' | 'minuteMs'>;
   /** Called before each claim, while no job runs; `true` ends the loop (`update.policy = auto` installed a release). */
   readonly beforeClaim?: () => Promise<boolean>;
+  /** The role keys of `review` jobs (#1104); the CLI opens them on the home's key store. */
+  readonly reviewSigning?: JobRunDeps['reviewSigning'];
   /** A runner check's clock and time limit; specs only. */
   readonly checkTiming?: Pick<CheckRunDeps, 'clock' | 'armTimeout'>;
 }
@@ -229,6 +231,7 @@ export async function runLoop(mode: 'once' | 'loop', deps: LoopDeps): Promise<Lo
         shutdown: deps.shutdown,
         limitStreak: state.limitStreak,
         scope,
+        ...(deps.reviewSigning === undefined ? {} : { reviewSigning: deps.reviewSigning }),
         announcePause: async (limitPause) => {
           mirrored = await mirrorPause(deps, limitPause, mirrored);
         },

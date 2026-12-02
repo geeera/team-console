@@ -4,6 +4,7 @@ import {
   isRunnerProjectScope,
   isUlid,
   isValidSlug,
+  type ReviewJobRole,
   type RunnerIsolation,
   type RunnerProjectScope,
 } from '@shared/contracts';
@@ -146,6 +147,9 @@ export function runnerHomeOf(env: Readonly<Record<string, string | undefined>>, 
 export const configPathOf = (home: string): string => join(home, CONFIG_FILE);
 export const keysDirOf = (home: string): string => join(home, KEYS_DIR);
 export const runnerKeyPathOf = (home: string): string => join(keysDirOf(home), RUNNER_KEY_FILE);
+/** A role key's 0600 file (#1104) where the runner's user has no keychain: `keys/role-<role>.key`. */
+export const roleKeyPathOf = (home: string, role: ReviewJobRole): string =>
+  join(keysDirOf(home), `role-${role}.key`);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

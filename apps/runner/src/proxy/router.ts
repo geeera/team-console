@@ -25,6 +25,8 @@ export type KeyAgentOp = 'sign-verdict' | 'vcs-token';
 export type ProxyRoute =
   | { readonly kind: 'project'; readonly pathAndQuery: string }
   | { readonly kind: 'runner-job'; readonly pathAndQuery: string }
+  /** A key-agent op this release answers itself (#1104: `sign-verdict`); it never reaches the console. */
+  | { readonly kind: 'op'; readonly op: 'sign-verdict' }
   | { readonly kind: 'not-yet'; readonly op: KeyAgentOp }
   | {
       readonly kind: 'refused';
@@ -74,9 +76,11 @@ export function routeOf(method: string, target: string, job: ProxyJob): ProxyRou
 
   const op = KEY_AGENT_OPS[path];
   if (op !== undefined) {
-    return method === 'POST' && query === ''
-      ? { kind: 'not-yet', op }
-      : refused(405, 'method-not-allowed', 'op');
+    if (method !== 'POST' || query !== '') {
+      return refused(405, 'method-not-allowed', 'op');
+    }
+    // `vcs-token` arrives with 3b.
+    return op === 'sign-verdict' ? { kind: 'op', op } : { kind: 'not-yet', op };
   }
 
   if (segments[0] !== 'api' || segments[1] !== 'v1') {

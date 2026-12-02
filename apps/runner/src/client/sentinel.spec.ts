@@ -116,7 +116,10 @@ describe('sentinel: no planted secret leaves the runner in a body', () => {
       });
       const registry = new JobRegistry();
       const jobToken = `tcj_${'k'.repeat(43)}`;
-      registry.register({ id: JOB_ID, projectSlug: 'team-console' }, jobToken);
+      registry.register(
+        { id: JOB_ID, projectSlug: 'team-console', kind: 'slot-dev', role: 'orchestrator', review: null },
+        jobToken,
+      );
       socket = await startJobSocket({
         socketPath: join(dir, 'sock', 'tc.sock'),
         job: { id: JOB_ID, projectSlug: 'team-console' },
