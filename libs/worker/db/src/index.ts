@@ -156,6 +156,16 @@ export type {
   ServedProjectRecord,
   SightingOutcome,
 } from './lib/runners/runners.repo';
+export { RoleKeysRepo } from './lib/runners/role-keys.repo';
+export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
+export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
+export type {
+  JobAncestorRecord,
+  NewVerdict,
+  VerdictRecord,
+  VerdictTargetRecord,
+  VerdictWrite,
+} from './lib/verdicts/verdicts.repo';
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
 export type {

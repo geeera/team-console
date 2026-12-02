@@ -53,6 +53,9 @@ import requestsQueryInvalid from '../../../fixtures/tracker/requests.query-inval
 import reviewsInvalid from '../../../fixtures/tracker/reviews.invalid.json';
 import reviewsRequested from '../../../fixtures/tracker/reviews.requested.json';
 import reviewsRole from '../../../fixtures/tracker/reviews.role.json';
+import verdictsBinding from '../../../fixtures/tracker/verdicts.binding.json';
+import verdictsInvalid from '../../../fixtures/tracker/verdicts.invalid.json';
+import verdictsRole from '../../../fixtures/tracker/verdicts.role.json';
 import sprintsChanged from '../../../fixtures/tracker/sprints.changed.json';
 import sprintsCreated from '../../../fixtures/tracker/sprints.created.json';
 import sprintsGet from '../../../fixtures/tracker/sprints.get.json';
@@ -349,6 +352,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'reviews.requested': [reviewsRequested, seedReviewable],
   'reviews.role': [reviewsRole, seedReviewable],
   'reviews.invalid': [reviewsInvalid, seedReviewable],
+  // #1102: the refusals a review job meets before its signature is judged; the 201 and the refusals that need a real
+  // token and key are `verdicts.*.json` replayed by `routes/pr-verdicts.spec.ts`, which signs for real.
+  'verdicts.role': [verdictsRole, seedReviewable],
+  'verdicts.invalid': [verdictsInvalid, seedReviewable],
+  'verdicts.binding': [verdictsBinding, seedReviewable],
   // #627: the merge gate reads the console's links, not the PR's text.
   'pr-items.linked': [prItemsLinked, seedLinked],
   'pr-items.none': [prItemsNone, seedLinked],
@@ -526,6 +534,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/orchestration/start',
       'POST /api/v1/projects/:slug/orchestration/stop',
       'POST /api/v1/projects/:slug/prs/:number/reviews',
+      'POST /api/v1/projects/:slug/prs/:number/verdicts',
       'POST /api/v1/projects/:slug/sprints',
     ]);
   });
