@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { isOrchestrationDto, type OrchestrationDto, type StopMode } from '@shared/contracts';
+import {
+  isOrchestrationDto,
+  isOrchestrationRunDto,
+  type OrchestrationDto,
+  type OrchestrationRunDto,
+  type StopMode,
+} from '@shared/contracts';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
 import {
   ORCHESTRATION_CALL_TIMEOUT_MS,
@@ -20,7 +26,7 @@ const MALFORMED = { ok: false, failure: { kind: 'error', slug: null } } as const
  * The console-driven run of a project (#1042 over the routes of #1039, ADR 0010): where it stands, Start, Stop and
  * Continue (#1035). Each command answers the run as it is after it; Stop sends `{mode: 'graceful'}` for the graceful
  * stop and no members otherwise. Never throws: every call is an `OrchestrationResult`, every answer is checked by
- * `isOrchestrationDto` first.
+ * its contract guard first.
  */
 @Injectable({ providedIn: 'root' })
 export class OrchestrationApi {
@@ -28,6 +34,11 @@ export class OrchestrationApi {
 
   get(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
     return this.call(this.http.get<unknown>(orchestrationUrl(slug)));
+  }
+
+  /** #1036: the run view's story — the run, its steps with their children, and how the last run ended. */
+  getRun(slug: string): Promise<OrchestrationResult<OrchestrationRunDto>> {
+    return this.call(this.http.get<unknown>(`${orchestrationUrl(slug)}/run`), isOrchestrationRunDto);
   }
 
   start(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
@@ -45,10 +56,13 @@ export class OrchestrationApi {
     return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/continue`, {}));
   }
 
-  private async call(request: Observable<unknown>): Promise<OrchestrationResult<OrchestrationDto>> {
+  private async call<T = OrchestrationDto>(
+    request: Observable<unknown>,
+    isAnswer: (value: unknown) => value is T = isOrchestrationDto as (value: unknown) => value is T,
+  ): Promise<OrchestrationResult<T>> {
     try {
       const value = await firstValueFrom(request.pipe(timeout(ORCHESTRATION_CALL_TIMEOUT_MS)));
-      return isOrchestrationDto(value) ? { ok: true, value } : MALFORMED;
+      return isAnswer(value) ? { ok: true, value } : MALFORMED;
     } catch (error: unknown) {
       return { ok: false, failure: orchestrationFailureOf(error) };
     }
