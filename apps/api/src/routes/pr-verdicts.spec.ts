@@ -1,3 +1,17 @@
+import verdictsRecorded from '../../fixtures/tracker/verdicts.recorded.json';
+import verdictsNotFound from '../../fixtures/tracker/verdicts.not-found.json';
+import verdictsNotOpen from '../../fixtures/tracker/verdicts.not-open.json';
+import verdictsFork from '../../fixtures/tracker/verdicts.fork.json';
+import verdictsNotCanonical from '../../fixtures/tracker/verdicts.not-canonical.json';
+import verdictsBodySecret from '../../fixtures/tracker/verdicts.body-secret.json';
+import verdictsBody from '../../fixtures/tracker/verdicts.body.json';
+import verdictsLineage from '../../fixtures/tracker/verdicts.lineage.json';
+import verdictsEnv from '../../fixtures/tracker/verdicts.env.json';
+import verdictsExpired from '../../fixtures/tracker/verdicts.expired.json';
+import verdictsKey from '../../fixtures/tracker/verdicts.key.json';
+import verdictsSignature from '../../fixtures/tracker/verdicts.signature.json';
+import verdictsReplay from '../../fixtures/tracker/verdicts.replay.json';
+import verdictsStaleHead from '../../fixtures/tracker/verdicts.stale-head.json';
 import { env } from 'cloudflare:test';
 import { runnerAudienceOf, type JobDto, type VerdictDto } from '@shared/contracts';
 import { cancelJobsInFlight, sendAsJob } from '../testing/runner-kit';
@@ -503,21 +517,31 @@ function stabilisedVerdictAnswer(body: Record<string, unknown>, world: ReviewWor
 }
 
 describe('the verdict contract fixtures (#1102)', () => {
-  const fixtures = import.meta.glob<VerdictFixture>('../../fixtures/tracker/verdicts.*.json', {
-    eager: true,
-    import: 'default',
-  });
+  const fixtures: Readonly<Record<string, VerdictFixture>> = {
+    recorded: verdictsRecorded,
+    'not-found': verdictsNotFound,
+    'not-open': verdictsNotOpen,
+    fork: verdictsFork,
+    'not-canonical': verdictsNotCanonical,
+    'body-secret': verdictsBodySecret,
+    body: verdictsBody,
+    lineage: verdictsLineage,
+    env: verdictsEnv,
+    expired: verdictsExpired,
+    key: verdictsKey,
+    signature: verdictsSignature,
+    replay: verdictsReplay,
+    'stale-head': verdictsStaleHead,
+  };
   const signed = Object.keys(FIXTURE_SCENARIOS);
 
-  it('has a scenario for every fixture the stand-in replay cannot reach', () => {
-    const names = Object.keys(fixtures).map((path) => /verdicts\.(.+)\.json$/.exec(path)?.[1] ?? '');
-    const standIn = ['role', 'invalid', 'binding'];
-    expect(names.filter((name) => !standIn.includes(name)).sort()).toEqual([...signed].sort());
+  it('has a scenario for every signed fixture', () => {
+    expect(Object.keys(fixtures).sort()).toEqual([...signed].sort());
   });
 
   it.each(signed)('verdicts.%s answers as the fixture says', async (name) => {
     const [role, scenario, options] = FIXTURE_SCENARIOS[name] ?? ['reviewer', submitWith()];
-    const fixture = fixtures[`../../fixtures/tracker/verdicts.${name}.json`];
+    const fixture = fixtures[name];
     const world = await seedReviewWorld({ role: role as 'reviewer', ...options });
     const response = await scenario(world);
     const actual = {
