@@ -2805,6 +2805,13 @@
       "stopping": "The team is stopping…",
       "unknown": "Could not tell whether the team is working."
     },
+    "wait": {
+      "owner": "The team is waiting for your answer (step {{step}})",
+      "nextMissing": "Step {{step}} ended without a plan — update the runner or continue",
+      "stepLost": "Step {{step}} was lost twice — check the runner and continue",
+      "stepCancelled": "You cancelled step {{step}} — continue?",
+      "continue": "Continue"
+    },
     "reason": {
       "noRunner": "The team can’t be started yet: no runner serves this project."
     },

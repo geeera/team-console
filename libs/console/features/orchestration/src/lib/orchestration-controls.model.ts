@@ -1,5 +1,6 @@
 import type { OrchestrationStatus } from '@console/entities/orchestration';
 import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto, type RunnerAvailability } from '@shared/contracts';
+import { WAIT_KEYS } from './orchestration-wait';
 
 /** What the one button does now: Start with no run, Stop while a run is on (running, waiting for the owner, stopping). */
 export type ControlsAction = 'start' | 'stop';
@@ -41,12 +42,18 @@ export function controlsViewOf(input: ControlsInput): ControlsView {
   const { status, run, availability, isPending } = input;
   const isLoading = status === 'idle' || status === 'loading';
   const action: ControlsAction = run !== null && run.state !== 'idle' ? 'stop' : 'start';
-  const params = { steps: String(run?.steps ?? 0), max: String(ORCHESTRATE_MAX_STEPS) };
+  const params = {
+    steps: String(run?.steps ?? 0),
+    step: String(run?.steps ?? 0),
+    max: String(ORCHESTRATE_MAX_STEPS),
+  };
+  // #1035: a run waiting for the owner says why, in the words of its Needs-you row.
+  const waitKey = run === null || run.waitReason === null ? null : WAIT_KEYS[run.waitReason];
   const stateKey = isLoading
     ? 'orchestration.state.loading'
     : run === null
       ? 'orchestration.state.unknown'
-      : STATE_KEYS[run.state];
+      : (waitKey ?? STATE_KEYS[run.state]);
   const hasNoRunner = action === 'start' && availability === 'none';
   const isStopping = run?.state === 'stopping';
   return {

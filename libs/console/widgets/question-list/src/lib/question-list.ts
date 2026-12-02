@@ -31,6 +31,7 @@ import {
   QuestionCard,
   QuestionConcurrencyStop,
   QuestionItem,
+  QuestionOrchestrationWait,
   QuestionProjectProblem,
   QuestionProjectSetup,
   QuestionsApi,
@@ -39,6 +40,7 @@ import {
 import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
 import { DesignViewer } from '@console/features/design-viewer';
+import { OrchestrationWait } from '@console/features/orchestration';
 import { teamLimitsLinkOf } from '@console/features/team-config';
 import {
   localDayOf,
@@ -128,6 +130,7 @@ interface Row {
     Callout,
     Chip,
     Icon,
+    OrchestrationWait,
     QuestionCard,
     QuestionDesignPreviews,
     Receipt,
@@ -177,6 +180,8 @@ export class QuestionList {
   protected readonly concurrencyStops = signal<readonly QuestionConcurrencyStop[]>([]);
   /** Actions projects whose workflow drifted (#874): one row each, to the project's Actions setup page. */
   protected readonly actionsDrifts = signal<readonly QuestionActionsDrift[]>([]);
+  /** Console runs that wait for the owner (#1035): one row each, with Continue. */
+  protected readonly orchestrationWaits = signal<readonly QuestionOrchestrationWait[]>([]);
   protected readonly omitted = signal<readonly NeedsYouProjectRef[]>([]);
   private readonly stamping = signal<ReadonlySet<string>>(new Set());
   /** Batch-approved rows playing their exit (#248): key → stagger place; gone from here once the exit ends. */
@@ -247,7 +252,8 @@ export class QuestionList {
       this.problems().length +
       this.budgetStops().length +
       this.concurrencyStops().length +
-      this.actionsDrifts().length,
+      this.actionsDrifts().length +
+      this.orchestrationWaits().length,
   );
   /** The lead's project count: projects with a waiting card and projects with a row above the cards alike. */
   protected readonly projectCount = computed(
@@ -259,6 +265,7 @@ export class QuestionList {
         ...this.budgetStops().map((stop) => stop.project.slug),
         ...this.concurrencyStops().map((stop) => stop.project.slug),
         ...this.actionsDrifts().map((drift) => drift.project.slug),
+        ...this.orchestrationWaits().map((wait) => wait.project.slug),
       ]).size,
   );
   protected readonly omittedNames = computed(() =>
@@ -534,6 +541,7 @@ export class QuestionList {
         this.budgetStops.set(view.budgetStops);
         this.concurrencyStops.set(view.concurrencyStops);
         this.actionsDrifts.set(view.actionsDrifts);
+        this.orchestrationWaits.set(view.orchestrationWaits);
         this.omitted.set(view.omitted);
         this.answeredItems.reconcile(view.readSlugs, this.refsOf(view.items));
       } else {
@@ -547,6 +555,7 @@ export class QuestionList {
         this.budgetStops.set([]);
         this.concurrencyStops.set([]);
         this.actionsDrifts.set([]);
+        this.orchestrationWaits.set([]);
         this.omitted.set([]);
         this.answeredItems.reconcile([project.slug], this.refsOf(items));
       }

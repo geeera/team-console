@@ -42,6 +42,10 @@
       (resolved)="reload()"
     />
   </li>
+  } @for (wait of orchestrationWaits(); track wait.project.slug) {
+  <li>
+    <tc-orchestration-wait [wait]="wait" (resolved)="reload()" />
+  </li>
   } @for (stop of concurrencyStops(); track stop.project.slug) {
   <li>
     <div

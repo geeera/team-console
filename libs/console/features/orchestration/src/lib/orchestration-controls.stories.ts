@@ -75,11 +75,34 @@ export const Running: Story = {
   decorators: [withAnswers({ read: ok(runningOrchestrationFixture({ steps: 3 })) })],
 };
 
-/** The last step finished with `next: owner`: still on, so still Stop. */
+/** The last step finished with `next: owner`: still on, so still Stop; the line says why it waits (#1035). */
 export const WaitingForOwner: Story = {
   decorators: [
     withAnswers({
-      read: ok(runningOrchestrationFixture({ state: 'waiting-owner', liveStepId: null, steps: 4 })),
+      read: ok(
+        runningOrchestrationFixture({
+          state: 'waiting-owner',
+          liveStepId: null,
+          steps: 4,
+          waitReason: 'owner',
+        }),
+      ),
+    }),
+  ],
+};
+
+/** Two lost steps in a row (#1035): the run waits, worded as its Needs-you row. */
+export const WaitingStepLost: Story = {
+  decorators: [
+    withAnswers({
+      read: ok(
+        runningOrchestrationFixture({
+          state: 'waiting-owner',
+          liveStepId: null,
+          steps: 6,
+          waitReason: 'step-lost',
+        }),
+      ),
     }),
   ],
 };

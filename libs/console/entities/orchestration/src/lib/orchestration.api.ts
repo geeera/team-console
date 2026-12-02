@@ -17,8 +17,8 @@ export function orchestrationUrl(slug: string): string {
 const MALFORMED = { ok: false, failure: { kind: 'error', slug: null } } as const;
 
 /**
- * The console-driven run of a project (#1042 over the routes of #1039, ADR 0010): where it stands, Start and Stop.
- * Start and Stop send no members (the Worker refuses any), and both answer the run as it is after the command. Never
+ * The console-driven run of a project (#1042 over the routes of #1039, ADR 0010): where it stands, Start, Stop and
+ * Continue (#1035). The commands send no members (the Worker refuses any), and both answer the run as it is after the command. Never
  * throws: every call is an `OrchestrationResult`, every answer is checked by `isOrchestrationDto` first.
  */
 @Injectable({ providedIn: 'root' })
@@ -35,6 +35,11 @@ export class OrchestrationApi {
 
   stop(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
     return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/stop`, {}));
+  }
+
+  /** #1035: the owner's Continue of a run that waits for them; the run as it is after the wake. */
+  continue(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {
+    return this.call(this.http.post<unknown>(`${orchestrationUrl(slug)}/continue`, {}));
   }
 
   private async call(request: Observable<unknown>): Promise<OrchestrationResult<OrchestrationDto>> {
