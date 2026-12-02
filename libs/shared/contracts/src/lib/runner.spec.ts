@@ -368,6 +368,7 @@ describe('role keys (#1102)', () => {
     const roleKey = { id: 1, role: 'reviewer', thumbprint: 'kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k' };
     expect(isRoleKeyDto(roleKey)).toBe(true);
     expect(isRoleKeyDto({ ...roleKey, role: 'pm' })).toBe(false);
+    expect(isRoleKeyDto({ ...roleKey, id: 0 })).toBe(false);
     expect(isRoleKeyDto({ ...roleKey, thumbprint: 'short' })).toBe(false);
     const self = {
       runner: {

@@ -309,7 +309,8 @@ export interface RunnerSelfDto {
     readonly lastSeenAt: string | null;
   };
   /** The active projects the runner may claim now, in slug order; the scope's effective answer, D3 applied. */
-  readonly projects: readonly { readonly slug: string; readonly accessSource: AccessSource }[]; /**
+  readonly projects: readonly { readonly slug: string; readonly accessSource: AccessSource }[];
+  /**
    * The runner's live role keys (#1102), one per role at most: what it has registered, so it registers a role's key
    * lazily at the first `review` job of that role (owner decision D2) and never twice. Absent from an API older than
    * #1102, which a runner reads as "unknown", never as "none registered".
@@ -900,6 +901,11 @@ export interface RoleKeyDto {
 
 const THUMBPRINT = /^[A-Za-z0-9_-]{43}$/;
 
+/** A `role_keys` row id: a positive integer (SQLite's rowid starts at 1). */
+export function isRoleKeyId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
 export function isRoleKeyThumbprint(value: unknown): value is string {
   return typeof value === 'string' && THUMBPRINT.test(value);
 }
@@ -907,7 +913,7 @@ export function isRoleKeyThumbprint(value: unknown): value is string {
 export function isRoleKeyDto(value: unknown): value is RoleKeyDto {
   return (
     isRecord(value) &&
-    isCount(value['id']) &&
+    isRoleKeyId(value['id']) &&
     isReviewJobRole(value['role']) &&
     isRoleKeyThumbprint(value['thumbprint'])
   );

@@ -167,5 +167,6 @@ describe('isVerdictDto', () => {
     expect(isVerdictDto(dto)).toBe(true);
     expect(isVerdictDto({ ...dto, verdict: 'approve' })).toBe(false);
     expect(isVerdictDto({ ...dto, roleKeyId: '3' })).toBe(false);
+    expect(isVerdictDto({ ...dto, roleKeyId: 0 })).toBe(false);
   });
 });

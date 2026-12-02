@@ -150,6 +150,7 @@ export {
   isEd25519PublicJwk,
   isEnrolmentCodeDto,
   isRoleKeyDto,
+  isRoleKeyId,
   isRoleKeyThumbprint,
   isEnrolmentId,
   isPendingEnrolmentDto,

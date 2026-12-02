@@ -382,9 +382,8 @@ export interface JobDto {
   readonly leaseUntil: string | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
-  readonly result: Readonly<
-    Record<string, unknown>
-  > | null; /** Present on a `review` job only (#1102), absent on every other kind; older clients ignore it. */
+  readonly result: Readonly<Record<string, unknown>> | null;
+  /** Present on a `review` job only (#1102), absent on every other kind; older clients ignore it. */
   readonly review?: ReviewTargetDto;
 }
 

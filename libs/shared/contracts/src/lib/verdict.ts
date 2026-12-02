@@ -2,6 +2,7 @@ import { isUlid } from './account';
 import { isCount, isString, isTimestamp } from './guards';
 import { isReviewJobRole, type ReviewJobRole } from './job';
 import { isRepoFullName } from './repo-name';
+import { isRoleKeyId } from './runner';
 import { InputError, checked, isRecord, record, type InputCheck } from './tracker/inputs';
 
 /**
@@ -195,7 +196,7 @@ export function checkSubmitVerdictInput(body: unknown): InputCheck<CheckedVerdic
       throw new InputError('signature', 'signature must be a base64url Ed25519 signature');
     }
     const roleKeyId = fields['roleKeyId'];
-    if (typeof roleKeyId !== 'number' || !Number.isSafeInteger(roleKeyId) || roleKeyId < 1) {
+    if (!isRoleKeyId(roleKeyId)) {
       throw new InputError('roleKeyId', 'roleKeyId must be the id of the role key that signed');
     }
     const text = fields['body'];
@@ -236,6 +237,7 @@ export function isVerdictDto(value: unknown): value is VerdictDto {
     isRecord(value) &&
     isUlid(value['id']) &&
     isCount(value['number']) &&
+    value['number'] >= 1 &&
     typeof value['headSha'] === 'string' &&
     GIT_SHA.test(value['headSha']) &&
     isReviewJobRole(value['role']) &&
@@ -245,7 +247,7 @@ export function isVerdictDto(value: unknown): value is VerdictDto {
     SHA256_HEX.test(value['bodySha256']) &&
     isUlid(value['jobId']) &&
     isString(value['runnerId']) &&
-    isCount(value['roleKeyId']) &&
+    isRoleKeyId(value['roleKeyId']) &&
     isTimestamp(value['issuedAt']) &&
     isTimestamp(value['createdAt'])
   );
