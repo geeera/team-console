@@ -21,13 +21,11 @@ export { PLURAL_CATEGORIES, TranslocoPluralPipe, pluralCategoryOf, pluralKeyOf }
 export type { PluralCategory } from './lib/plural';
 export {
   LocalDayPipe,
-  LocalDurationPipe,
   LocalNumberPipe,
   LocalTimePipe,
   localCalendarDayOf,
   localCalendarRangeOf,
   localDayOf,
-  localDurationOf,
   localNumberOf,
   localShortDayOf,
   localTimeOf,

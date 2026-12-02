@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { JOB_STATE_ICONS, JobEventTail } from '@console/entities/job';
 import { elapsedMsOf, isLeaseLapsed, jobOutcomeTextOf } from '@console/entities/orchestration';
-import { LocalDurationPipe, TranslocoPipe } from '@console/shared/i18n';
+import { TranslocoPipe } from '@console/shared/i18n';
+import { LocalDurationPipe } from './duration';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
 import type { JobEventDto, JobState, OrchestrationRunChildDto } from '@shared/contracts';
 import { RunSummary } from './run-summary';
