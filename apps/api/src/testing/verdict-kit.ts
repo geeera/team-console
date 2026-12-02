@@ -12,7 +12,7 @@ import {
   type Verdict,
   type VerdictPayload,
 } from '@shared/contracts';
-import { sha256Hex } from '@worker/core';
+import { base64urlOf, sha256Hex } from '@worker/core';
 import type { ApiEnv } from '../env';
 import { enrolRunner, seedClaimedJob, sendAsJob, sendAsRunner, type TestRunner } from './runner-kit';
 import { seedPullRequest, seedTrackerProject, type SeededProject } from './tracker-kit';
@@ -42,14 +42,6 @@ export async function generateRoleKey(): Promise<RoleKeyPair> {
     throw new Error('the generated role key has no x');
   }
   return { privateKey: pair.privateKey, publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: jwk.x } };
-}
-
-function base64urlOf(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function newNonce(): string {

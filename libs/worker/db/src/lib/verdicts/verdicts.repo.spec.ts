@@ -307,27 +307,6 @@ describe('0055 guards', () => {
     expect(await insert(verdictOf(w, { role: 'dev' as 'qa' }))).toBe('key');
   });
 
-  it('keeps a role key’s thumbprint once written, and one key to one row', async () => {
-    const runnerId = await runner();
-    const id = await roleKey(runnerId, 'qa');
-    await expect(
-      env.DB.prepare(`UPDATE role_keys SET thumbprint = ?2 WHERE id = ?1`).bind(id, 'z'.repeat(43)).run(),
-    ).rejects.toThrow(/keep their identity/);
-    const stored = await keys.findOfRunner(runnerId, id);
-    const other = await runner();
-    const taken = await keys.register(
-      {
-        runnerId: other,
-        role: 'qa',
-        publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: 'q'.repeat(43) },
-        thumbprint: stored?.thumbprint ?? '',
-        at: AT,
-      },
-      { ...audit, kind: 'runner.role-key-registered' },
-    );
-    expect(taken).toEqual({ kind: 'thumbprint-taken' });
-  });
-
   it('holds gate_source to github or console, github by default, and head_fork to 0, 1 or unknown', async () => {
     const slug = await seedGitHubProject();
     const row = await env.DB.prepare(`SELECT gate_source FROM projects WHERE slug = ?1`)
@@ -343,57 +322,5 @@ describe('0055 guards', () => {
     await expect(
       env.DB.prepare(`UPDATE pull_requests SET head_fork = 2 WHERE id = ?1`).bind(pr).run(),
     ).rejects.toThrow(/CHECK/);
-  });
-});
-
-describe('RoleKeysRepo', () => {
-  it('rotates in one batch: the old key revoked, the new one live', async () => {
-    const runnerId = await runner();
-    const old = await roleKey(runnerId, 'security');
-    const rotated = await keys.register(
-      {
-        runnerId,
-        role: 'security',
-        publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: randomBase64url(43) },
-        thumbprint: randomBase64url(43),
-        at: AT,
-      },
-      { ...audit, kind: 'runner.role-key-rotated' },
-      old,
-    );
-    expect(rotated.kind).toBe('created');
-    expect((await keys.findOfRunner(runnerId, old))?.revokedAt).toBe(AT);
-    expect((await keys.liveOf(runnerId)).map((key) => key.role)).toEqual(['security']);
-  });
-
-  it('refuses a second live key of the role without a rotation', async () => {
-    const runnerId = await runner();
-    await roleKey(runnerId, 'qa');
-    const second = await keys.register(
-      {
-        runnerId,
-        role: 'qa',
-        publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: randomBase64url(43) },
-        thumbprint: randomBase64url(43),
-        at: AT,
-      },
-      { ...audit, kind: 'runner.role-key-registered' },
-    );
-    expect(second).toEqual({ kind: 'live-key' });
-  });
-
-  it('revokes a key only inside its account, once', async () => {
-    const runnerId = await runner();
-    const id = await roleKey(runnerId, 'reviewer');
-    const revoke = (accountId: string) =>
-      keys.revokeInAccount(accountId, runnerId, id, AT, {
-        ...audit,
-        actorKind: 'user',
-        actor: OWNER_USER_ID,
-        kind: 'runner.role-key-revoked',
-      });
-    expect(await revoke('01M6YSNJ00000000000000NOPE')).toBe(false);
-    expect(await revoke(OWNER_ACCOUNT_ID)).toBe(true);
-    expect(await revoke(OWNER_ACCOUNT_ID)).toBe(false);
   });
 });

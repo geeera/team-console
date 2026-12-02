@@ -10,7 +10,14 @@ import {
   type VerdictDto,
   type VerdictProblemType,
 } from '@shared/contracts';
-import { newUlid, problem, sha256Hex, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  bytesOfBase64url,
+  newUlid,
+  problem,
+  sha256Hex,
+  type WorkerContext,
+  type WorkerHonoEnv,
+} from '@worker/core';
 import { JOB_LINEAGE_MAX_DEPTH, JobsRepo, RoleKeysRepo, VerdictsRepo, type NewVerdict } from '@worker/db';
 import {
   policyActorOfContext,
@@ -60,11 +67,6 @@ function refused(
   });
 }
 
-function base64urlBytes(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
-
 async function isSignedBy(
   key: { readonly kty: 'OKP'; readonly crv: 'Ed25519'; readonly x: string },
   signature: string,
@@ -77,7 +79,8 @@ async function isSignedBy(
     false,
     ['verify'],
   );
-  return crypto.subtle.verify('Ed25519', verifier, base64urlBytes(signature), new TextEncoder().encode(text));
+  const bytes = bytesOfBase64url(signature);
+  return bytes !== null && crypto.subtle.verify('Ed25519', verifier, bytes, new TextEncoder().encode(text));
 }
 
 /**

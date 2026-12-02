@@ -7,7 +7,7 @@ import {
   type Ed25519PublicJwk,
   type RoleKeyDto,
 } from '@shared/contracts';
-import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { base64urlOf, bytesOfBase64url, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { RoleKeysRepo, RunnersRepo, type NewAuditEvent, type RoleKeyRecord } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
@@ -37,33 +37,13 @@ function invalidKey(c: Context, field: string, detail: string): Response {
   });
 }
 
-function base64urlBytes(text: string): Uint8Array | null {
-  try {
-    const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  } catch (error: unknown) {
-    if (error instanceof DOMException) {
-      return null;
-    }
-    throw error;
-  }
-}
-
-function base64urlOf(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 /**
  * Whether `x` is the one encoding of a 32-byte Ed25519 point that the platform accepts as a verifying key. The 43rd
  * base64url character carries two spare bits; a key sent with them set would decode to the same point under a second
  * thumbprint, so only the encoding that re-encodes to itself is taken.
  */
 async function isUsableEd25519Key(key: Ed25519PublicJwk): Promise<boolean> {
-  const bytes = base64urlBytes(key.x);
+  const bytes = bytesOfBase64url(key.x);
   if (bytes === null || bytes.byteLength !== 32 || base64urlOf(bytes) !== key.x) {
     return false;
   }

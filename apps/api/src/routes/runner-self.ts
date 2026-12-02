@@ -12,8 +12,9 @@ import { runnerPauseOf } from './runner-pause';
  * `GET /api/v1/runner/self` (#775, architect note on #634 section 2; threat model R-SELF): what the runner needs to
  * hold itself to its scope without a restart and to compare its credential with each project's access source. The
  * exact key set of `RunnerSelfDto` and nothing else — no suspect mark, no country, no other runner, no policy, no
- * team config. `roleKeys` (#1102) names its live role keys, never their material. `projects` is the claim's own answer (`runnerServesSql`, D3 applied) for the runner's account alone.
- * The runner JWT alone is the credential; a runner revoked since authentication answers as the door does.
+ * team config. `projects` is the claim's own answer (`runnerServesSql`, D3 applied) for the runner's account alone;
+ * `roleKeys` (#1102) names its live role keys, never their material. The runner JWT alone is the credential; a runner
+ * revoked since authentication answers as the door does.
  */
 export function createRunnerSelfRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>().get('/self', async (c) => {
