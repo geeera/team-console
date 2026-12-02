@@ -20,6 +20,7 @@ import { Button, ConfirmFailure, Icon, Sheet } from '@console/shared/ui';
 import type { OrchestrationDto, RunnerAvailability, StopMode } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 import { controlsViewOf } from './orchestration-controls.model';
+import { RunBoardLine } from './run-board-line';
 import { StopSheet } from './stop-sheet';
 
 let nextControlsId = 0;
@@ -43,19 +44,23 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
  */
 @Component({
   selector: 'tc-orchestration-controls',
-  imports: [Button, Icon, TranslocoPipe],
+  imports: [Button, Icon, RunBoardLine, TranslocoPipe],
   providers: [OrchestrationStore],
   template: `
     <section
       class="orchestration"
       data-testid="orchestration"
       [attr.data-state]="store.run()?.state ?? store.status()"
-      [attr.aria-labelledby]="titleId"
+      [attr.aria-labelledby]="headless() ? null : titleId"
+      [attr.aria-label]="headless() ? ('orchestration.title' | transloco) : null"
     >
-      <h4 class="orchestration__title" [id]="titleId">{{ 'orchestration.title' | transloco }}</h4>
-      <p class="orchestration__state" data-testid="orchestration-state">
-        {{ view().stateKey | transloco: view().stateParams }}
-      </p>
+      @if (!headless()) {
+        <h4 class="orchestration__title" [id]="titleId">{{ 'orchestration.title' | transloco }}</h4>
+        <p class="orchestration__state" data-testid="orchestration-state">
+          {{ view().stateKey | transloco: view().stateParams }}
+        </p>
+        <tc-run-board-line [slug]="slug()" [run]="store.run()" />
+      }
       <button
         tc-button
         type="button"
@@ -156,6 +161,11 @@ export class OrchestrationControls {
   readonly slug = input.required<string>();
   /** The jobs list's `runnerAvailability`: Start is held back for `none`, and says the step waits when away. */
   readonly availability = input<RunnerAvailability | null>(null);
+  /**
+   * The run view's header (#1036): the button, its reason and outcome only — the page says where the run stands and
+   * has its own link back, so the title, the state line and the board line are left out.
+   */
+  readonly headless = input(false);
   /** A command changed the project's jobs (a step queued, or the run's jobs cancelled). */
   readonly changed = output<OrchestrationDto>();
 

@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { JobDto, JobEventDto } from '@shared/contracts';
-import { JOB_CARD_EVENTS_SHOWN, JobCard } from './job-card';
+import { JobCard } from './job-card';
+import { JOB_CARD_EVENTS_SHOWN } from './job-event-tail';
 import { jobEventFixture, jobFixture, queuedJobFixture } from './job.fixture';
 
 @Component({

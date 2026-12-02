@@ -3,6 +3,8 @@ import {
   projectEnvironmentGuideRouteOf,
   projectEnvironmentRouteOf,
   projectActionsRouteOf,
+  projectQuestionsRouteOf,
+  projectRunRouteOf,
   projectSetupRouteOf,
 } from './project-routes';
 
@@ -25,5 +27,10 @@ describe('project routes', () => {
       'production',
       'ROUTINE_TOKEN_STORIFY',
     ]);
+  });
+
+  it('puts the team run and the questions in the project space (#1036)', () => {
+    expect(projectRunRouteOf('storify')).toEqual(['/p', 'storify', 'run']);
+    expect(projectQuestionsRouteOf('storify')).toEqual(['/p', 'storify', 'questions']);
   });
 });

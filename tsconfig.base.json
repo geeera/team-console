@@ -118,7 +118,8 @@
       "@console/shared/utils": ["./libs/console/shared/utils/src/index.ts"],
       "@console/entities/chat": ["./libs/console/entities/chat/src/index.ts"],
       "@console/features/send-message": ["./libs/console/features/send-message/src/index.ts"],
-      "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"]
+      "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"],
+      "@console/widgets/run-view": ["./libs/console/widgets/run-view/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

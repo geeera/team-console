@@ -11,7 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { JobCard, jobFailureKeyOf, JobsStore, runnerLabelOf, type JobFailure } from '@console/entities/job';
 import { projectActionsRouteOf } from '@console/entities/project';
-import { OrchestrationControls } from '@console/features/orchestration';
+import { OrchestrationControls, RunBoardSummary } from '@console/features/orchestration';
 import { RunNow, type RunNowWait } from '@console/features/run-now';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
@@ -53,6 +53,7 @@ export function isolatedName(name: string): string {
     NgTemplateOutlet,
     OrchestrationControls,
     RouterLink,
+    RunBoardSummary,
     RunNow,
     StateBlock,
     TranslocoPipe,
@@ -145,6 +146,8 @@ export function isolatedName(name: string): string {
                 : ('jobs.member.lineNamed' | transloco: { owners: ownersLabel() })
             }}</span>
           </p>
+          <!-- #1036: a member follows the team run on its own page, read-only. -->
+          <tc-run-board-summary class="board-jobs__panel" [slug]="slug()" />
         }
       }
 

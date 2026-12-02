@@ -1,5 +1,6 @@
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import {
   idleOrchestrationFixture,
   OrchestrationApi,
@@ -25,12 +26,14 @@ const refused = (kind: OrchestrationFailureKind, slug: string | null = null): An
   imports: [OrchestrationControls],
   template: `<tc-orchestration-controls
     [slug]="'team-console'"
+    [headless]="headless()"
     [availability]="availability()"
     (changed)="changes.push($event)"
   />`,
 })
 class Host {
   readonly availability = signal<RunnerAvailability | null>('ready');
+  readonly headless = signal(false);
   readonly changes: OrchestrationDto[] = [];
 }
 
@@ -75,6 +78,7 @@ describe('OrchestrationControls (#1042)', () => {
       imports: [Host],
       providers: [
         provideConsoleI18n(),
+        provideRouter([]),
         { provide: OrchestrationApi, useValue: api },
         { provide: Sheet, useValue: sheet },
       ],
@@ -282,5 +286,21 @@ describe('OrchestrationControls (#1042)', () => {
       'Нет сети. Ничего не изменилось — попробуйте, когда связь вернётся.',
     );
     expect(view.button().dataset['action']).toBe('start');
+  });
+
+  it('links to the run view, with the step while a run is on, and leaves both out when headless (#1036)', async () => {
+    const { fixture, root, settle } = await setup(ok(runningOrchestrationFixture({ steps: 3 })));
+    await settle();
+    expect(root.querySelector('[data-testid="run-board-line-state"]')?.textContent?.trim()).toBe(
+      'Идёт · шаг 3 из 20',
+    );
+    expect(root.querySelector('[data-testid="run-open"]')?.getAttribute('href')).toBe('/p/team-console/run');
+    fixture.componentInstance.headless.set(true);
+    await settle();
+    expect(root.querySelector('[data-testid="run-board-line"]')).toBeNull();
+    expect(root.querySelector('[data-testid="orchestration-state"]')).toBeNull();
+    expect(root.querySelector('h4')).toBeNull();
+    expect(root.querySelector('[data-testid="orchestration"]')?.getAttribute('aria-label')).toBe('Команда');
+    expect(root.querySelector('[data-testid="orchestration-action"]')).not.toBeNull();
   });
 });

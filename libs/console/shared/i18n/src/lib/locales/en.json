@@ -2847,6 +2847,76 @@
       "error": "Something went wrong. Try again."
     }
   },
+  "run": {
+    "title": "Team run",
+    "openRun": "Open the run",
+    "boardLine": "Running · step {{n}} of {{max}}",
+    "state": {
+      "starting": "The run is starting: its first step is queued.",
+      "startingOffline": "The first step begins when the runner is back.",
+      "step": "Step {{n}} of {{max}}: the team is reading the queue and deciding what to do next.",
+      "children": "Developers are working: {{running}} running, {{queued}} queued, {{finished}} done.",
+      "between": "The tasks are done. Preparing the next step…",
+      "waiting": "The team is waiting for your decision. Answer and the run continues on its own."
+    },
+    "waiting": {
+      "title": "Waiting for your decision",
+      "cta": "Go to questions",
+      "stepLost": "A team step was interrupted twice. Check the runner, then stop the run and start it again."
+    },
+    "paused": "Development is paused: {{reason}}. The run continues once the pause is lifted.",
+    "pauseReason": {
+      "failures": "three failures in a row",
+      "budget": "the monthly budget is reached",
+      "owner": "the owner paused it"
+    },
+    "tally": {
+      "label": "Tasks",
+      "text": "running {{running}} · queued {{queued}} · done {{finished}} · failed {{failed}}"
+    },
+    "steps": {
+      "title": "Steps"
+    },
+    "step": {
+      "title": "Step {{n}}",
+      "next": {
+        "children": "Handed tasks to developers",
+        "review": "Requested reviews",
+        "owner": "Waiting for your decision",
+        "done": "The queue is empty",
+        "none": "No result"
+      },
+      "summaryMore": "Show all",
+      "summaryLess": "Show less",
+      "expand": "Show the tasks of step {{n}}",
+      "collapse": "Hide the tasks of step {{n}}"
+    },
+    "child": {
+      "task": "Task #{{item}}",
+      "review": "Review · {{role}}",
+      "pr": "PR #{{n}}",
+      "elapsed": "running for {{duration}}",
+      "noChildren": "This step created no tasks."
+    },
+    "events": {
+      "toggle": "Latest events"
+    },
+    "leaseLapsed": "The runner has not answered for this job in a while. If that continues, the console marks it lost and retries.",
+    "stalled": "The run has not moved for a while: nothing is running and no next step is queued. Stop the run and start it again.",
+    "stale": "Could not refresh — showing data from {{time}}.",
+    "staleOffline": "No network. Showing data from {{time}}; we refresh when you are back online.",
+    "updatedAt": "Updated {{time}}",
+    "cap": "One run takes up to {{max}} steps.",
+    "last": {
+      "title": "Last run",
+      "done": "The run is complete: no approved tasks are left in the queue. Steps: {{n}}.",
+      "cap": "The run stopped automatically: it reached the limit of {{max}} steps. Some tasks may still be in the queue.",
+      "stopped": "You stopped it at {{time}}. Steps: {{n}}. Cancelled tasks are marked in the list; an unfinished branch may remain in the repository.",
+      "again": "Start the team again"
+    },
+    "member": "The account owner started this run. You can follow it but not control it.",
+    "refresh": "Refresh"
+  },
   "quickTask": {
     "new": "New task",
     "newDraft": "New task, draft waiting",
