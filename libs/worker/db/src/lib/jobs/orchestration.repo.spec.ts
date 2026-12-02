@@ -365,17 +365,24 @@ describe('OrchestrationRepo.end', () => {
     const slug = await project();
     expect(await teamState.lastRunOf(slug)).toBeNull();
     const first = await started(slug);
-    expect((await repo.stop(slug, first.runId, T1, audit('orchestration.stopped', `${slug}:stop`))).stopped).toBe(
-      true,
-    );
-    expect(await teamState.lastRunOf(slug)).toEqual({ runId: first.runId, reason: 'stopped', endedAt: T1, steps: 1 });
+    expect(
+      (await repo.stop(slug, first.runId, T1, audit('orchestration.stopped', `${slug}:stop`))).stopped,
+    ).toBe(true);
+    expect(await teamState.lastRunOf(slug)).toEqual({
+      runId: first.runId,
+      reason: 'stopped',
+      endedAt: T1,
+      steps: 1,
+    });
     const second = await started(slug);
     // A new run keeps the record until it ends itself.
     expect((await teamState.lastRunOf(slug))?.runId).toBe(first.runId);
     await env.DB.prepare(`UPDATE team_state SET orchestrate_steps = ?2 WHERE project_slug = ?1`)
       .bind(slug, ORCHESTRATE_MAX_STEPS)
       .run();
-    expect(await repo.end(slug, second.runId, T0, 'cap', audit('orchestration.stopped', `${slug}:cap`))).toBe(true);
+    expect(await repo.end(slug, second.runId, T0, 'cap', audit('orchestration.stopped', `${slug}:cap`))).toBe(
+      true,
+    );
     expect(await teamState.lastRunOf(slug)).toEqual({
       runId: second.runId,
       reason: 'cap',
@@ -393,7 +400,9 @@ describe('OrchestrationRepo.end', () => {
         .run(),
     ).rejects.toThrow(/CHECK/);
     await expect(
-      env.DB.prepare(`UPDATE team_state SET orchestrate_last_ended_at = '2026-11-26 10:00' WHERE project_slug = ?1`)
+      env.DB.prepare(
+        `UPDATE team_state SET orchestrate_last_ended_at = '2026-11-26 10:00' WHERE project_slug = ?1`,
+      )
         .bind(slug)
         .run(),
     ).rejects.toThrow(/CHECK/);
@@ -535,7 +544,12 @@ describe('the run reads', () => {
         `INSERT INTO item_events (item_id, at, actor_kind, actor, job_id, kind, after)
          VALUES (?1, ?2, 'job', 'dev', ?3, 'pr-linked', ?4)`,
       )
-        .bind(item?.id, T0, job, JSON.stringify({ number, url: 'https://github.com/acme/x/pull/1', headRef: 'f' }))
+        .bind(
+          item?.id,
+          T0,
+          job,
+          JSON.stringify({ number, url: 'https://github.com/acme/x/pull/1', headRef: 'f' }),
+        )
         .run();
     await link(kids[2] ?? '', 455);
     await link(kids[0] ?? '', 456);

@@ -220,7 +220,10 @@ const ROWS: readonly Row[] = [
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
   reads(`GET ${P}/:slug/orchestration`, async (project) => `${P}/${project.slug}/orchestration`),
-  accountReads(`GET ${P}/:slug/orchestration/run`, async (project) => `${P}/${project.slug}/orchestration/run`),
+  accountReads(
+    `GET ${P}/:slug/orchestration/run`,
+    async (project) => `${P}/${project.slug}/orchestration/run`,
+  ),
   {
     route: `POST ${P}/:slug/jobs/:id/cancel`,
     setup: async (project) => ({
