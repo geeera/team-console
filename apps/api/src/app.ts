@@ -18,6 +18,7 @@ import { createRunnerPauseRoutes } from './routes/runner-pause';
 import { createRunnerSelfRoutes } from './routes/runner-self';
 import { createAccountRoleKeyRoutes, createRunnerKeyRoutes } from './routes/runner-keys';
 import { createVerdictRoutes } from './routes/pr-verdicts';
+import { createGateRoutes } from './routes/pr-gate';
 import { createRunnerOidcRoutes } from './routes/runner-oidc';
 import { createChatRoutes } from './routes/chat';
 import { createJobRoutes } from './routes/jobs';
@@ -157,6 +158,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createPullRequestRoutes(github, owners));
   // #1102 (2-C): a review job's signed verdict on a pull request's head.
   v1.route('/projects', createVerdictRoutes());
+  // #1103 (2-C): the console's merge gate over verdict rows, and the owner's switch of which gate decides.
+  v1.route('/projects', createGateRoutes(github, owners));
   // Before the connection routes: their owner-only `use('*')` would otherwise also guard this read (#194), which
   // the service identity may make on dev/stage like every other read (installation-repositories.spec.ts proves it).
   v1.route('/github', createInstallationRepositoriesRoutes(github, owners));

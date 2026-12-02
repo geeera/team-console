@@ -697,6 +697,24 @@ describe('POST /hooks/github — pull_requests sync (#463)', () => {
     expect(await pullRow('storify', 12)).toMatchObject({ state: 'merged' });
   });
 
+  it('records whether the head lives in a fork: another repository or a deleted one (#1103)', async () => {
+    const forkOf = async (number: number): Promise<number | null | undefined> =>
+      (
+        await env.DB.prepare('SELECT head_fork FROM pull_requests WHERE project_slug = ?1 AND number = ?2')
+          .bind('storify', number)
+          .first<{ head_fork: number | null }>()
+      )?.head_fork;
+    await deliver(pullRequestEvent('opened', { number: 21 }), { event: 'pull_request' });
+    await deliver(pullRequestEvent('opened', { number: 22, headRepo: 'someone/storify' }), {
+      event: 'pull_request',
+    });
+    await deliver(pullRequestEvent('opened', { number: 23, headRepo: null }), { event: 'pull_request' });
+    await deliver(pullRequestEvent('opened', { number: 24, headRepo: 'GEEERA/Storify' }), {
+      event: 'pull_request',
+    });
+    expect([await forkOf(21), await forkOf(22), await forkOf(23), await forkOf(24)]).toEqual([0, 1, 1, 0]);
+  });
+
   it('marks the CI of a head stale when a workflow run on it completes', async () => {
     await deliver(pullRequestEvent('opened', { number: 12 }), { event: 'pull_request' });
     await env.DB.prepare("UPDATE pull_requests SET ci_state = 'pending', ci_stale = 0").run();

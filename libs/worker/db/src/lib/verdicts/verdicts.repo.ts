@@ -233,7 +233,25 @@ export class VerdictsRepo {
     return row === null ? null : toRecord(row);
   }
 
-  /** Every verdict on one pull request, newest first: the gate's (S2) and the audit's read. */
+  /**
+   * The newest verdict of each role on one pull request (the gate, #1103), over the 0055 `verdicts_latest` index;
+   * whether it was given on the current head is the caller's comparison.
+   */
+  async latestPerRole(pullRequestId: number): Promise<VerdictRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM verdicts v
+         WHERE v.pull_request_id = ?1 AND v.id = (
+           SELECT w.id FROM verdicts w WHERE w.pull_request_id = v.pull_request_id AND w.role = v.role
+           ORDER BY w.created_at DESC, w.id DESC LIMIT 1)
+         ORDER BY v.role`,
+      )
+      .bind(pullRequestId)
+      .all<VerdictRow>();
+    return results.map(toRecord);
+  }
+
+  /** Every verdict on one pull request, newest first: the audit's read. */
   async listForPullRequest(pullRequestId: number): Promise<VerdictRecord[]> {
     const { results } = await this.db
       .prepare(`SELECT ${COLUMNS} FROM verdicts WHERE pull_request_id = ?1 ORDER BY created_at DESC, id DESC`)

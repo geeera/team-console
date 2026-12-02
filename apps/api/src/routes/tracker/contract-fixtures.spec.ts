@@ -14,6 +14,8 @@ import childrenParentKind from '../../../fixtures/tracker/children.parent-kind.j
 import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not-live.json';
 import childrenRole from '../../../fixtures/tracker/children.role.json';
 import childrenRoleDisabled from '../../../fixtures/tracker/children.role-disabled.json';
+import gateNotCutOver from '../../../fixtures/tracker/gate.not-cut-over.json';
+import gateNotFound from '../../../fixtures/tracker/gate.not-found.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
 import orchestrationContinued from '../../../fixtures/tracker/orchestration.continued.json';
 import orchestrationGet from '../../../fixtures/tracker/orchestration.get.json';
@@ -277,6 +279,14 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     itemsOtherProject,
     async () => ({ projectSlug: (await seedTrackerProject()).slug }),
   ],
+  // #1103: the merge gate's refusals the plugin's `pr gate` reads before it judges anything.
+  'gate.not-found': [gateNotFound, async () => ({})],
+  'gate.not-cut-over': [
+    gateNotCutOver,
+    async (project) => ({
+      pathProject: { slug: await seedGitHubProject(), keyPrefix: project.keyPrefix },
+    }),
+  ],
   'items.not-cut-over': [
     itemsNotCutOver,
     async (project) => ({
@@ -515,6 +525,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/jobs/:id/children',
       'GET /api/v1/projects/:slug/labels',
       'GET /api/v1/projects/:slug/orchestration',
+      'GET /api/v1/projects/:slug/prs/:number/gate',
       'GET /api/v1/projects/:slug/prs/:number/items',
       'GET /api/v1/projects/:slug/requests',
       'GET /api/v1/projects/:slug/sprints',

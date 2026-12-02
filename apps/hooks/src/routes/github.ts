@@ -11,6 +11,7 @@ import {
   type ProjectRow,
 } from '@worker/db';
 import { handledRequestOf } from '@worker/read-models';
+import { isForkHead } from '@worker/vcs';
 import { githubWebhooks } from '@worker/vcs-github/webhooks';
 import type { HooksEnv } from '../env';
 import { WEBHOOK_BODY_MAX_BYTES, readBodyCapped } from '../github/body';
@@ -306,7 +307,11 @@ async function syncPullRequests(
   const repositoryId = Number(parsed.repository.externalId);
   const pulls = new PullRequestsRepo(db);
   if ('pullRequest' in parsed) {
-    await pulls.upsert(slug, parsed.pullRequest, { repositoryId, syncedAt: receivedAt });
+    await pulls.upsert(slug, parsed.pullRequest, {
+      repositoryId,
+      syncedAt: receivedAt,
+      headFork: isForkHead(parsed.pullRequest.headRepository, parsed.repository.fullName),
+    });
   } else if (parsed.kind === 'ci.completed') {
     await pulls.markCiStale(slug, parsed.sha, repositoryId);
   }

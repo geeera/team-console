@@ -41,12 +41,16 @@ export interface GateInput {
   readonly paths: readonly string[];
   /** The PR's own labels, then each linked item's. */
   readonly labels: readonly string[];
-  /** Reasons the linked items could not be told (`linkedItemReasons`). */
-  readonly linkReasons: readonly string[];
+  /** What the gate could not tell, each making SECURITY required (`linkedItemReasons`, an unread file, …). */
+  readonly unknownReasons: readonly string[];
   /** project.yml on the PR's base branch ('' when it has none). */
   readonly baseProjectYml: string;
   readonly verdicts: VerdictMap;
   readonly ci: GateCi;
+  /** Why `paths` may be short of the PR's real list; the rest is then taken for code (`requiredVerdicts`). */
+  readonly unlistedFiles?: string;
+  /** What blocks the merge besides CI and the verdicts (a fork head, a branch naming no linked item): never a pass. */
+  readonly blockers?: readonly string[];
 }
 
 const SECURITY_REASONS_SHOWN = 10;
@@ -109,12 +113,12 @@ export function composeGate(input: GateInput, what = 'pr gate'): GateReport {
   const project = baseSecurityPaths(input.baseProjectYml);
   const reasons = [
     ...securityReasons(input.paths, input.labels, project.globs),
-    ...input.linkReasons,
+    ...input.unknownReasons,
     ...project.reasons,
   ];
   let required: ReturnType<typeof requiredVerdicts>;
   try {
-    required = requiredVerdicts(policy, input.paths, reasons);
+    required = requiredVerdicts(policy, input.paths, reasons, input.unlistedFiles);
   } catch (error) {
     if (error instanceof GateConfigError) {
       return refusedGate(error.message);
@@ -122,11 +126,14 @@ export function composeGate(input: GateInput, what = 'pr gate'): GateReport {
     throw error;
   }
   const judged = judgeVerdicts(requiredRoles(required.roles, reasons.length > 0), input.verdicts);
-  const ciBlocks = input.ci.state !== 'pass';
+  const blockers = [
+    ...(input.ci.state === 'pass' ? [] : [`CI: ${input.ci.state}`]),
+    ...(input.blockers ?? []),
+  ];
   return {
     ...judged,
-    missing: ciBlocks ? [`CI: ${input.ci.state}`, ...judged.missing] : judged.missing,
-    passed: judged.passed && !ciBlocks,
+    missing: [...blockers, ...judged.missing],
+    passed: judged.passed && blockers.length === 0,
     why: required.why,
     base: input.base,
     head_sha: input.headSha,

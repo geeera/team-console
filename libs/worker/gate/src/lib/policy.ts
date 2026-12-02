@@ -75,12 +75,14 @@ function clipped(items: readonly string[], separator: string): string {
 
 /**
  * Which verdicts a PR needs under `policy`, and why each is or is not required. SECURITY is never configurable:
- * `security` is what `securityReasons` found for this PR.
+ * `security` is what `securityReasons` found for this PR. `unlisted` says why `paths` may be short of the PR's real
+ * list (the console reads one page): the unlisted rest may be code, exactly as past GitHub's own cap.
  */
 export function requiredVerdicts(
   policy: ReviewPolicy,
   paths: readonly string[],
   security: readonly string[],
+  unlisted?: string,
 ): { readonly roles: GateRole[]; readonly why: RequirementWhy } {
   const source =
     policy.source ||
@@ -88,10 +90,10 @@ export function requiredVerdicts(
   const codePaths = policy.code_paths ?? [];
   let code: readonly string[] = codeChanges(paths, codePaths);
   let shown = clipped(code, ', ');
-  if (paths.length >= PR_FILES_LIMIT) {
+  if (paths.length >= PR_FILES_LIMIT || unlisted !== undefined) {
     // GitHub stops listing there: the unlisted rest may be code.
-    code = code.length > 0 ? code : paths;
-    shown = `GitHub lists only the first ${String(PR_FILES_LIMIT)} files`;
+    code = code.length > 0 ? code : paths.length > 0 ? paths : ['(unlisted)'];
+    shown = unlisted ?? `GitHub lists only the first ${String(PR_FILES_LIMIT)} files`;
   }
   const roles: GateRole[] = [];
   const why: Partial<Record<GateRole, RoleRequirement>> = {};
