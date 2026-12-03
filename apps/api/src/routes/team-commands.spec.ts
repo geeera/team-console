@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test';
+import { OwnWritesRepo } from '@worker/db';
 import { isProblemDetails, problemSlugOf, type ProjectDto, type TeamStatusDto } from '@shared/contracts';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { FakeRoutines } from '@worker/routines/testing';
@@ -54,7 +55,7 @@ interface Harness {
   readonly texts: string[];
   clock: number;
   /** Runs after GitHub answered each call, as if someone wrote to GitHub meanwhile (#143). */
-  afterCall?: (call: GitHubCall) => void;
+  afterCall?: (call: GitHubCall) => void | Promise<void>;
 }
 
 function toRequest(call: GitHubCall): Request {
@@ -93,7 +94,7 @@ function harness(labels: string[] = ['team:run-log'], author: string = OWNER.log
       });
     }
     const response = await fake.handle(toRequest(call));
-    h.afterCall?.(call);
+    await h.afterCall?.(call);
     return response;
   });
   Object.assign(h, {
@@ -256,6 +257,26 @@ describe('POST /team/pause and /team/resume', () => {
       state: 'paused-by-owner',
       pausedAt: '2026-10-01T12:00:00Z',
     });
+  });
+
+  // #1131: GitHub can deliver the comment's webhook before the console records it; the hooks Worker then matches it
+  // by issue and body, so that mark must already hold while the comment is posted, and go once the record does.
+  it('marks the comment as its own before posting it, and lets the mark go once it is recorded', async () => {
+    const h = harness();
+    await seedConnection(h.fake, { nowMs: h.clock });
+    const writes = new OwnWritesRepo(env.DB);
+    const seen: boolean[] = [];
+    h.afterCall = async (c) => {
+      if (c.method === 'POST' && c.url.pathname.endsWith('/comments') && typeof c.body === 'string') {
+        const { body } = JSON.parse(c.body) as { body: string };
+        seen.push(await writes.isOwnComment({ commentId: 1, repo: REPO, issueNumber: LOG, body }, h.clock));
+      }
+    };
+
+    expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(201);
+    expect(seen).toEqual([true]);
+    const { results } = await env.DB.prepare('SELECT body_hash FROM own_write_claims').all();
+    expect(results).toEqual([]);
   });
 
   it('a repeat within 60 s is replayed; after it, pausing a paused team changes nothing (409)', async () => {

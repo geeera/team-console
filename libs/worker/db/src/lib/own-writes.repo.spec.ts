@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { OwnWritesRepo, type OwnWrite } from './own-writes.repo';
+import { OwnWritesRepo, ownWriteContentHash, type OwnWrite } from './own-writes.repo';
 
 function write(overrides: Partial<OwnWrite> = {}): OwnWrite {
   return {
@@ -59,10 +59,36 @@ describe('OwnWritesRepo', () => {
     expect(results).toEqual([{ body_hash: null }]);
   });
 
+  const delivered = (commentId: number, body = 'Approved.', issueNumber = 7) => ({
+    commentId,
+    repo: 'geeera/team-console',
+    issueNumber,
+    body,
+  });
+
   it('tells a comment the console wrote from any other', async () => {
     await repo.record(write({ commentId: 4242 }));
-    await expect(repo.isOwnComment(4242)).resolves.toBe(true);
-    await expect(repo.isOwnComment(4243)).resolves.toBe(false);
+    await expect(repo.isOwnComment(delivered(4242), 0)).resolves.toBe(true);
+    await expect(repo.isOwnComment(delivered(4243), 0)).resolves.toBe(false);
+  });
+
+  // #1131: the delivery can come before the record; the claim on the issue and body is already there.
+  it('tells a comment the console is still writing by its unexpired claim on issue and body', async () => {
+    await repo.claim(await ownWriteContentHash('geeera/team-console', 7, 'Approved.\n\nGo'), 1_000, 60_000);
+    await expect(repo.isOwnComment(delivered(1, 'Approved.\n\nGo'), 2_000)).resolves.toBe(true);
+    await expect(repo.isOwnComment(delivered(1, 'Approved.\r\n\r\nGo'), 2_000)).resolves.toBe(true);
+    await expect(repo.isOwnComment(delivered(1, 'Approved.'), 2_000)).resolves.toBe(false);
+    await expect(repo.isOwnComment(delivered(1, 'Approved.\n\nGo', 8), 2_000)).resolves.toBe(false);
+    await expect(repo.isOwnComment(delivered(1, 'Approved.\n\nGo'), 61_000)).resolves.toBe(false);
+  });
+
+  it('marks a write in flight without taking a claim from its holder, keeping the later expiry', async () => {
+    const hash = await ownWriteContentHash('geeera/team-console', 7, 'Paused.');
+    await repo.markInFlight(hash, 1_000, 60_000);
+    await repo.markInFlight(hash, 2_000, 10_000);
+    await expect(repo.isOwnComment(delivered(1, 'Paused.'), 60_999)).resolves.toBe(true);
+    await repo.release(hash);
+    await expect(repo.isOwnComment(delivered(1, 'Paused.'), 2_000)).resolves.toBe(false);
   });
 
   it('gives a claim to one holder until it is released or expires', async () => {

@@ -160,7 +160,11 @@ describe('an owner comment on GitHub (#1128)', () => {
   // #1131: the console records its comment only after GitHub answered the POST, and the delivery can come first.
   // What the console holds before the POST (the claim on the comment's issue and body) already marks it as its own.
   it.each([
-    ['exactly as posted', 'Owner request: ship the onboarding first.', 'Owner request: ship the onboarding first.'],
+    [
+      'exactly as posted',
+      'Owner request: ship the onboarding first.',
+      'Owner request: ship the onboarding first.',
+    ],
     ['with the line ends GitHub may hand back', 'Paused.\n\nReason: travel', 'Paused.\r\n\r\nReason: travel'],
   ])(
     'takes no step for a console comment whose delivery beats the record (%s)',

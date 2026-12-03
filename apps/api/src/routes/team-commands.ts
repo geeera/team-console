@@ -23,6 +23,7 @@ import {
 } from '@worker/core';
 import {
   OwnWritesRepo,
+  ownWriteContentHash,
   OwnerRequestsRepo,
   ProjectsRepo,
   SlotRequestsRepo,
@@ -464,6 +465,16 @@ export function createTeamCommandsRoutes(
     }
 
     const now = github.now();
+    const body =
+      kind === 'pause' ? pauseCommentBody({ reason, source: 'team-console' }, now) : resumeCommentBody(now);
+    // The replay key is the command, not this body: mark the body too, so the hooks Worker knows the comment as ours
+    // if its delivery comes before the record (#1131).
+    const contentHash = await ownWriteContentHash(project.repo, issue.number, body);
+    const releaseClaims = async (): Promise<void> => {
+      await writes.release(bodyHash);
+      await writes.release(contentHash);
+    };
+    await writes.markInFlight(contentHash, now, COMMAND_REPLAY_WINDOW_MS);
     let isSent = false;
     let comment: GitHubComment;
     try {
@@ -489,8 +500,6 @@ export function createTeamCommandsRoutes(
           }
         }
       }
-      const body =
-        kind === 'pause' ? pauseCommentBody({ reason, source: 'team-console' }, now) : resumeCommentBody(now);
       comment = await writer.postJson(
         githubPath`/repos/${repo}/issues/${issue.number}/comments`,
         { body },
@@ -498,7 +507,7 @@ export function createTeamCommandsRoutes(
       );
     } catch (error: unknown) {
       if (!isSent || isNotWritten(error)) {
-        await writes.release(bodyHash);
+        await releaseClaims();
       } else {
         logger.warn('team command may have been written; a repeat is held for the replay window', fields);
       }
@@ -516,7 +525,7 @@ export function createTeamCommandsRoutes(
     };
     try {
       await writes.record(write);
-      await writes.release(bodyHash);
+      await releaseClaims();
     } catch (error: unknown) {
       logger.error('team command written but not recorded', { ...fields, error: errorFieldsOf(error) });
     }
