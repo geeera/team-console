@@ -91,7 +91,12 @@ async function saveSchedule(c: Context): Promise<Response> {
   }
   const schedule = input.value;
   const repo = new SchedulesRepo(c.env.DB);
-  const before = await repo.find(row.slug);
+  const [before, accessSource] = await Promise.all([
+    repo.find(row.slug),
+    new TeamConfigRepo(c.env.DB).accessSourceOf(row.slug),
+  ]);
+  const source = accessSource ?? 'subscription';
+  const was = before?.enabled ?? false;
   const at = new Date().toISOString();
   const outcome = await repo.save({
     projectSlug: row.slug,
@@ -102,13 +107,22 @@ async function saveSchedule(c: Context): Promise<Response> {
     acceptUnattendedRisk: schedule.acceptUnattendedRisk,
     at,
     by: auditActorOf(c.get('identity')).actor,
-    audit: jobAuditOf(c, row.account_id, at, 'schedule.changed', row.slug, {
-      enabled: schedule.enabled,
-      was: before?.enabled ?? false,
-      entries: schedule.entries.length,
-      timezone: schedule.timezone,
-      consent: schedule.acceptUnattendedRisk,
-    }),
+    // AC 4: switching on is its own kind; `consent` is what the write stamps (a tick under api_key stamps nothing).
+    audit: jobAuditOf(
+      c,
+      row.account_id,
+      at,
+      schedule.enabled && !was ? 'schedule.enabled' : 'schedule.changed',
+      row.slug,
+      {
+        enabled: schedule.enabled,
+        was,
+        entries: schedule.entries.length,
+        timezone: schedule.timezone,
+        accessSource: source,
+        consent: schedule.acceptUnattendedRisk && source === 'subscription',
+      },
+    ),
   });
   if (outcome === 'consent-required') {
     const extensions: Record<string, ProblemExtensionValue> = { field: 'acceptUnattendedRisk' };

@@ -9,9 +9,12 @@ import {
 import type { DispatchDeps } from '../actions/dispatch';
 import { startOrchestrationRun } from './orchestration-start';
 
-/** Enabled schedules one tick reads; least recently fired first, so the rest come in the next ticks. */
-export const SCHEDULE_SCAN_MAX = 200;
-/** Due slots one tick acts on. A start is a handful of D1 reads and one batch; the rest wait 5 minutes (≪ 30 late). */
+/** Enabled schedules one tick reads, longest unacted first, so the rest come in the next ticks. */
+export const SCHEDULE_SCAN_MAX = 500;
+/** Due slots one tick acts on, starts and skips alike: each costs a few D1 reads and one batch. */
+export const SCHEDULE_SLOTS_PER_TICK = 25;
+/** Runs one tick starts; the rest wait 5 minutes (≪ 30 late). Skips do not count, so a pile-up of skips at a shared
+ * slot never makes another account's schedule late. */
 export const SCHEDULE_FIRES_PER_TICK = 5;
 
 export const scheduleRequesterOf = (slug: string): string => `schedule:${slug}`;
@@ -91,10 +94,10 @@ async function fire(
  */
 export async function sweepSchedules(deps: DispatchDeps, now: Date): Promise<number> {
   const repo = new SchedulesRepo(deps.env.DB);
-  let fired = 0;
+  let acted = 0;
   let started = 0;
   for (const schedule of await repo.enabled(SCHEDULE_SCAN_MAX)) {
-    if (fired >= SCHEDULE_FIRES_PER_TICK) {
+    if (acted >= SCHEDULE_SLOTS_PER_TICK || started >= SCHEDULE_FIRES_PER_TICK) {
       break;
     }
     const since =
@@ -109,7 +112,7 @@ export async function sweepSchedules(deps: DispatchDeps, now: Date): Promise<num
     if (!(await repo.claimSlot(schedule.projectSlug, slotAt, now.toISOString()))) {
       continue;
     }
-    fired += 1;
+    acted += 1;
     try {
       const result = await fire(deps, schedule, due.late, now);
       await repo.recordOutcome(
