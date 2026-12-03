@@ -26,13 +26,15 @@ import {
 } from './design-doc';
 import { designComponentSpecOf, isDesignComponentName, type DesignPropSpec } from './design-registry';
 
-export const DESIGN_DOC_PROBLEM_CODES = [
+export const DESIGN_DOC_REASON_CODES = [
   'too-large',
   'not-json',
   'schema',
   'shape',
+  'unsafe-text',
   'unknown-component',
   'unknown-prop',
+  'unknown-slot',
   'bad-prop',
   'unknown-token',
   'children-not-allowed',
@@ -41,10 +43,10 @@ export const DESIGN_DOC_PROBLEM_CODES = [
   'duplicate-id',
   'unknown-variant',
 ] as const;
-export type DesignDocProblemCode = (typeof DESIGN_DOC_PROBLEM_CODES)[number];
+export type DesignDocReasonCode = (typeof DESIGN_DOC_REASON_CODES)[number];
 
-export interface DesignDocProblem {
-  readonly code: DesignDocProblemCode;
+export interface DesignDocReason {
+  readonly code: DesignDocReasonCode;
   /** Where, as `frames[0].root.children[2].props.tone`; `''` for the document itself. */
   readonly path: string;
   /** English, for logs and the CLI; the console words its own copy from `code` and `value`. */
@@ -55,7 +57,7 @@ export interface DesignDocProblem {
 
 export type DesignDocCheck =
   | { readonly ok: true; readonly doc: DesignDocument }
-  | { readonly ok: false; readonly problem: DesignDocProblem };
+  | { readonly ok: false; readonly reason: DesignDocReason };
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -64,21 +66,30 @@ const ROUND = /^v[1-9][0-9]{0,2}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
 
+// Text is drawn by interpolation, so markup could not run; a document carrying it is still refused (#1166), because
+// the same text reaches the agent, the screenshots and the code a design becomes.
+const UNSAFE_TEXT: readonly { readonly pattern: RegExp; readonly what: string }[] = [
+  { pattern: /<\/?[A-Za-z!?][^<>]*>/, what: 'HTML or a script' },
+  { pattern: /\b(?:javascript|vbscript):|\bdata:[a-z]+\/[a-z0-9.+-]+/i, what: 'a script URL' },
+  { pattern: /\b(?!https:\/\/)[a-z][a-z0-9+.-]*:\/\//i, what: 'a URL that is not https:' },
+  { pattern: /\burl\s*\(|\bexpression\s*\(|@import\b|\{[^{}]*:[^{}]*;[^{}]*\}/i, what: 'CSS' },
+];
+
 const DOC_KEYS = ['schema', 'issue', 'round', 'title', 'picked', 'frames'];
 const FRAME_KEYS = ['id', 'name', 'state', 'device', 'themes', 'variant', 'root'];
 const BASE_KEYS = ['id', 'type', 'name', 'hidden'];
 const STACK_LAYOUT_KEYS = ['dir', 'gap', 'pad', 'align', 'justify', 'wrap', 'grow', 'surface'];
 const GRID_LAYOUT_KEYS = ['columns', 'gap', 'pad', 'align', 'grow', 'surface'];
 
-class Problem extends Error {
-  constructor(readonly problem: DesignDocProblem) {
-    super(problem.detail);
+class Refusal extends Error {
+  constructor(readonly reason: DesignDocReason) {
+    super(reason.detail);
   }
 }
 
-function fail(code: DesignDocProblemCode, path: string, detail: string, value?: string): never {
+function fail(code: DesignDocReasonCode, path: string, detail: string, value?: string): never {
   const shown = value === undefined ? {} : { value: value.slice(0, DESIGN_LABEL_MAX) };
-  throw new Problem({ code, path, detail, ...shown });
+  throw new Refusal({ code, path, detail, ...shown });
 }
 
 const at = (path: string, key: string | number): string =>
@@ -111,6 +122,8 @@ function textAt(value: unknown, path: string, max: number, allowEmpty: boolean):
   // Code points, not UTF-16 units.
   if (value.length > max && [...value].length > max) fail('shape', path, `longer than ${max} characters`);
   if (CONTROL.test(value)) fail('shape', path, 'control characters are not allowed');
+  const unsafe = UNSAFE_TEXT.find(({ pattern }) => pattern.test(value));
+  if (unsafe !== undefined) fail('unsafe-text', path, `text carries ${unsafe.what}`);
   return value;
 }
 
@@ -127,7 +140,7 @@ function optionalBoolAt(object: Json, key: string, path: string): void {
   if (Object.hasOwn(object, key)) boolAt(object[key], at(path, key));
 }
 
-function oneOf(value: unknown, list: readonly string[], path: string, code: DesignDocProblemCode): void {
+function oneOf(value: unknown, list: readonly string[], path: string, code: DesignDocReasonCode): void {
   if (typeof value !== 'string' || !list.includes(value)) {
     fail(code, path, `expected one of ${list.join(', ')}`, typeof value === 'string' ? value : undefined);
   }
@@ -257,7 +270,7 @@ function checkNode(value: unknown, path: string, depth: number, walk: Walk): voi
 }
 
 function checkComponent(node: Json, path: string, depth: number, walk: Walk): void {
-  onlyKeys(node, [...BASE_KEYS, 'component', 'props', 'children'], path);
+  onlyKeys(node, [...BASE_KEYS, 'component', 'props', 'children', 'slots'], path);
   const name = node['component'];
   if (!isDesignComponentName(name)) {
     fail(
@@ -279,6 +292,14 @@ function checkComponent(node: Json, path: string, depth: number, walk: Walk): vo
     if (!spec.acceptsChildren)
       fail('children-not-allowed', at(path, 'children'), `${name} takes no children`, name);
     checkChildren(node['children'], at(path, 'children'), depth, walk);
+  }
+  if (Object.hasOwn(node, 'slots')) {
+    const slotsPath = at(path, 'slots');
+    for (const [slot, children] of Object.entries(objectAt(node['slots'], slotsPath))) {
+      if (!spec.slots.includes(slot))
+        fail('unknown-slot', at(slotsPath, slot), `${name} has no slot ${slot}`, slot);
+      checkChildren(children, at(slotsPath, slot), depth, walk);
+    }
   }
 }
 
@@ -354,7 +375,7 @@ export function checkDesignDoc(value: unknown): DesignDocCheck {
   try {
     return { ok: true, doc: checkDocument(value) };
   } catch (error) {
-    if (error instanceof Problem) return { ok: false, problem: error.problem };
+    if (error instanceof Refusal) return { ok: false, reason: error.reason };
     throw error;
   }
 }
@@ -365,7 +386,7 @@ export function parseDesignDoc(text: string): DesignDocCheck {
   if (bytes > DESIGN_DOC_MAX_BYTES) {
     return {
       ok: false,
-      problem: { code: 'too-large', path: '', detail: `${bytes} bytes, over ${DESIGN_DOC_MAX_BYTES}` },
+      reason: { code: 'too-large', path: '', detail: `${bytes} bytes, over ${DESIGN_DOC_MAX_BYTES}` },
     };
   }
   let value: unknown;
@@ -373,7 +394,7 @@ export function parseDesignDoc(text: string): DesignDocCheck {
     value = JSON.parse(text);
   } catch (error) {
     const detail = error instanceof SyntaxError ? error.message : 'unreadable JSON';
-    return { ok: false, problem: { code: 'not-json', path: '', detail } };
+    return { ok: false, reason: { code: 'not-json', path: '', detail } };
   }
   return checkDesignDoc(value);
 }

@@ -1,10 +1,10 @@
 import { globSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DESIGN_DOC_MAX_BYTES, parseDesignDoc, type DesignDocProblem } from '@shared/contracts';
+import { DESIGN_DOC_MAX_BYTES, parseDesignDoc, type DesignDocReason } from '@shared/contracts';
 
 export type FileCheck =
   | { readonly file: string; readonly ok: true }
-  | { readonly file: string; readonly ok: false; readonly problem: DesignDocProblem };
+  | { readonly file: string; readonly ok: false; readonly reason: DesignDocReason };
 
 const GLOB = /[*?[{]/;
 
@@ -45,9 +45,9 @@ export function checkFile(file: string, cwd: string): FileCheck {
     return {
       file,
       ok: false,
-      problem: { code: 'too-large', path: '', detail: `${size} bytes, over ${DESIGN_DOC_MAX_BYTES}` },
+      reason: { code: 'too-large', path: '', detail: `${size} bytes, over ${DESIGN_DOC_MAX_BYTES}` },
     };
   }
   const result = parseDesignDoc(readFileSync(path, 'utf8'));
-  return result.ok ? { file, ok: true } : { file, ok: false, problem: result.problem };
+  return result.ok ? { file, ok: true } : { file, ok: false, reason: result.reason };
 }

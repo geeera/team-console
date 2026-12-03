@@ -16,8 +16,8 @@ node dist/tools/tc-design/tc-design.mjs check 'docs/design/**/design.json'
   reason.
 - The `lint` target runs the check over `docs/design/**/design.json` and the golden fixtures in
   `libs/shared/contracts/fixtures/design/`, so CI fails on an invalid design in a PR.
-- `tokens.spec.ts` keeps the contract's token names (spacing, text colours, each component's `tokens`) in step with the
-  kit's `tokens.css`.
+- `tokens.spec.ts` keeps the contract in step with the kit: `DESIGN_TOKENS` spacing and radii both ways, text colours
+  and each component's `tokens` against `tokens.css`, and `DESIGN_ICONS` against the glyphs of `icon.ts`.
 
-Adding a component: add it to `DESIGN_COMPONENTS` (props typed, `acceptsChildren`, the kit tokens it reads), then to
+Adding a component: add it to `DESIGN_COMPONENTS` (props typed, `acceptsChildren`, `slots`, the kit tokens it reads), then to
 the renderer's map (#780 S3). Unknown names make every document that uses them invalid, by design.

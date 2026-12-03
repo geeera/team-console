@@ -29,7 +29,7 @@ export function runCli(args: readonly string[], io: CliIo): number {
       io.out(`ok    ${file}`);
     } else {
       invalid += 1;
-      const { code, path, detail } = result.problem;
+      const { code, path, detail } = result.reason;
       io.out(`FAIL  ${file}: ${code}${path === '' ? '' : ` at ${path}`}: ${detail}`);
     }
   }

@@ -1,4 +1,9 @@
-import { DESIGN_COMPONENTS, designComponentSpecOf, isDesignComponentName, type DesignComponentName } from './design-registry';
+import {
+  DESIGN_COMPONENTS,
+  designComponentSpecOf,
+  isDesignComponentName,
+  type DesignComponentName,
+} from './design-registry';
 
 const names = Object.keys(DESIGN_COMPONENTS) as DesignComponentName[];
 
@@ -12,6 +17,12 @@ describe('DESIGN_COMPONENTS', () => {
       if (spec.kind === 'number') expect(spec.min).toBeLessThanOrEqual(spec.max);
       if (spec.kind === 'text' && spec.maxLength !== undefined) expect(spec.maxLength).toBeGreaterThan(0);
     }
+  });
+
+  it.each(names)('%s names its slots once each', (name) => {
+    const { slots } = designComponentSpecOf(name);
+    expect(new Set(slots).size).toBe(slots.length);
+    for (const slot of slots) expect(slot).toMatch(/^[a-z][a-z-]*$/);
   });
 
   it.each(names)('%s names its tokens as custom properties', (name) => {

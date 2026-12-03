@@ -5,7 +5,7 @@
  * a document is valid as a whole or rejected with one reason, never half-drawn.
  */
 
-import type { DesignComponentName, DesignPropValue } from './design-registry';
+import { designComponentSpecOf, type DesignComponentName, type DesignPropValue } from './design-registry';
 
 export const DESIGN_DOC_SCHEMA = 'tc-design/v1';
 
@@ -38,7 +38,15 @@ export const DESIGN_SPACE_TOKENS = [
 export type DesignSpaceToken = (typeof DESIGN_SPACE_TOKENS)[number];
 
 /** Named type roles; the renderer maps each to the kit's font, size and weight tokens. */
-export const DESIGN_TEXT_STYLES = ['display-xl', 'display-lg', 'title', 'body', 'body-sm', 'caption', 'mono'] as const;
+export const DESIGN_TEXT_STYLES = [
+  'display-xl',
+  'display-lg',
+  'title',
+  'body',
+  'body-sm',
+  'caption',
+  'mono',
+] as const;
 export type DesignTextStyle = (typeof DESIGN_TEXT_STYLES)[number];
 
 /** Text colour tokens (`--text`, `--text-2`, …). */
@@ -56,6 +64,23 @@ export type DesignTextColor = (typeof DESIGN_TEXT_COLORS)[number];
 /** A layout block's background: kit surfaces only; `night` is the «Пульт» look (#1154), never a raw colour. */
 export const DESIGN_SURFACES = ['none', 'surface', 'sunken', 'night'] as const;
 export type DesignSurface = (typeof DESIGN_SURFACES)[number];
+
+/** The kit's radii (`--r-*`); shown read-only for now, no node member takes one yet. */
+export const DESIGN_RADIUS_TOKENS = ['r-xs', 'r-sm', 'r-md', 'r-lg', 'r-pill', 'r-round', 'r-sheet'] as const;
+export type DesignRadiusToken = (typeof DESIGN_RADIUS_TOKENS)[number];
+
+/**
+ * Every token name a document may use, by kind. `space`, `radius` and `textColor` are `tokens.css` names without
+ * `--`; `textStyle` and `surface` are named roles the renderer maps onto kit tokens and classes.
+ * `tools/tc-design`'s `tokens.spec.ts` fails when these and `tokens.css` disagree.
+ */
+export const DESIGN_TOKENS = {
+  space: DESIGN_SPACE_TOKENS,
+  radius: DESIGN_RADIUS_TOKENS,
+  textStyle: DESIGN_TEXT_STYLES,
+  textColor: DESIGN_TEXT_COLORS,
+  surface: DESIGN_SURFACES,
+} as const;
 
 export const DESIGN_THEMES = ['light', 'dark'] as const;
 export type DesignTheme = (typeof DESIGN_THEMES)[number];
@@ -141,12 +166,16 @@ export interface DesignTextNode extends DesignNodeBase {
   readonly draft?: boolean;
 }
 
-/** A registry component with typed props; `children` only where the registry says it accepts them. */
+/**
+ * A registry component with typed props. `children` fill its default content and `slots` its named places, each only
+ * where the registry says the component has them.
+ */
 export interface DesignComponentNode extends DesignNodeBase {
   readonly type: 'component';
   readonly component: DesignComponentName;
   readonly props: Readonly<Record<string, DesignPropValue>>;
   readonly children?: readonly DesignNode[];
+  readonly slots?: Readonly<Record<string, readonly DesignNode[]>>;
 }
 
 /** «Место»: an empty, labelled place for a part not designed yet («сюда — список задач»). */
@@ -155,7 +184,8 @@ export interface DesignSlotNode extends DesignNodeBase {
   readonly label: string;
 }
 
-export type DesignNode = DesignStackNode | DesignGridNode | DesignTextNode | DesignComponentNode | DesignSlotNode;
+export type DesignNode =
+  DesignStackNode | DesignGridNode | DesignTextNode | DesignComponentNode | DesignSlotNode;
 export type DesignNodeType = DesignNode['type'];
 export type DesignLayoutNode = DesignStackNode | DesignGridNode;
 
@@ -184,14 +214,17 @@ export interface DesignDocument {
   readonly frames: readonly DesignFrame[];
 }
 
-/** Children of any node, empty for leaves: the one walk every reader shares. */
+/** Children of any node in layer order (a component's slots, in registry order, then its children); empty for leaves. */
 export function designChildrenOf(node: DesignNode): readonly DesignNode[] {
   switch (node.type) {
     case 'stack':
     case 'grid':
       return node.children;
-    case 'component':
-      return node.children ?? [];
+    case 'component': {
+      const slots = node.slots ?? {};
+      const slotted = designComponentSpecOf(node.component).slots.flatMap((name) => slots[name] ?? []);
+      return [...slotted, ...(node.children ?? [])];
+    }
     case 'text':
     case 'slot':
       return [];

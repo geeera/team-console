@@ -724,6 +724,7 @@ export {
   DESIGN_GRID_MAX_COLUMNS,
   DESIGN_JUSTIFIES,
   DESIGN_LABEL_MAX,
+  DESIGN_RADIUS_TOKENS,
   DESIGN_SPACE_TOKENS,
   DESIGN_STACK_DIRS,
   DESIGN_SURFACES,
@@ -731,6 +732,7 @@ export {
   DESIGN_TEXT_MAX,
   DESIGN_TEXT_STYLES,
   DESIGN_THEMES,
+  DESIGN_TOKENS,
   designChildrenOf,
   designFrameSize,
 } from './lib/design-doc';
@@ -747,6 +749,7 @@ export type {
   DesignLayoutNode,
   DesignNode,
   DesignNodeType,
+  DesignRadiusToken,
   DesignSize,
   DesignSlotNode,
   DesignSpaceToken,
@@ -761,6 +764,7 @@ export type {
 } from './lib/design-doc';
 export {
   DESIGN_COMPONENTS,
+  DESIGN_ICONS,
   DESIGN_PROP_KINDS,
   designComponentSpecOf,
   isDesignComponentName,
@@ -768,12 +772,13 @@ export {
 export type {
   DesignComponentName,
   DesignComponentSpec,
+  DesignIcon,
   DesignPropKind,
   DesignPropSpec,
   DesignPropValue,
 } from './lib/design-registry';
-export { DESIGN_DOC_PROBLEM_CODES, checkDesignDoc, parseDesignDoc } from './lib/design-check';
-export type { DesignDocCheck, DesignDocProblem, DesignDocProblemCode } from './lib/design-check';
+export { DESIGN_DOC_REASON_CODES, checkDesignDoc, parseDesignDoc } from './lib/design-check';
+export type { DesignDocCheck, DesignDocReason, DesignDocReasonCode } from './lib/design-check';
 export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
 export { CHAT_TAB_ENABLED } from './lib/chat-feature';
 export {

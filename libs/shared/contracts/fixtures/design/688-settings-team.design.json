@@ -110,7 +110,6 @@
             "type": "component",
             "component": "Card",
             "props": {
-              "stamp": "",
               "flush": false
             },
             "children": [
@@ -491,8 +490,7 @@
                 "props": {
                   "label": "Отменить",
                   "variant": "quiet",
-                  "size": "md",
-                  "icon": ""
+                  "size": "md"
                 }
               },
               {
@@ -560,7 +558,6 @@
             "type": "component",
             "component": "Card",
             "props": {
-              "stamp": "",
               "flush": false
             },
             "children": [

@@ -111,7 +111,6 @@
                 "type": "component",
                 "component": "Card",
                 "props": {
-                  "stamp": "",
                   "flush": false
                 },
                 "children": [
@@ -235,7 +234,6 @@
             "type": "component",
             "component": "Card",
             "props": {
-              "stamp": "",
               "flush": false
             },
             "children": [
