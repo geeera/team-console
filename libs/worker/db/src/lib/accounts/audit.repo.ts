@@ -118,8 +118,7 @@ export interface AuditCondition {
  * the statement's own rows, never a trigger's. Module-private (#522): `auditedWrite` is the only way to use it, so the
  * audit row always sits directly after its write.
  */
-/** `onlyIf` for an audit row written only when the statement just before it changed a row. */
-export const WROTE_PREVIOUS_STATEMENT: AuditCondition = {
+const WROTE_PREVIOUS_STATEMENT: AuditCondition = {
   exists: 'SELECT 1 WHERE changes() > 0',
   params: [],
 };

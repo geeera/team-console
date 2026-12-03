@@ -6,7 +6,6 @@ import {
 } from '@shared/contracts';
 import {
   AUDITED_WRITE_HAPPENED_SQL,
-  WROTE_PREVIOUS_STATEMENT,
   auditEventStatement,
   auditedWrite,
   type NewAuditEvent,
@@ -311,6 +310,12 @@ export class OrchestrationRepo {
     audit: NewAuditEvent,
     causeAudit?: NewAuditEvent,
   ): D1PreparedStatement[] {
+    const countStep = this.db
+      .prepare(
+        `UPDATE team_state SET orchestrate_steps = orchestrate_steps + 1, updated_at = ?3
+         WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND ${AUDITED_WRITE_HAPPENED_SQL}`,
+      )
+      .bind(projectSlug, runId, step.at);
     return [
       ...auditedWrite(
         this.db,
@@ -320,16 +325,9 @@ export class OrchestrationRepo {
         }),
         audit,
       ),
-      this.db
-        .prepare(
-          `UPDATE team_state SET orchestrate_steps = orchestrate_steps + 1, updated_at = ?3
-           WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND ${AUDITED_WRITE_HAPPENED_SQL}`,
-        )
-        .bind(projectSlug, runId, step.at),
-      // The owner's act that caused the wake (Continue, #1131) is audited only when it took a step.
-      ...(causeAudit === undefined
-        ? []
-        : [auditEventStatement(this.db, causeAudit, WROTE_PREVIOUS_STATEMENT)]),
+      // The owner's act that caused the wake (Continue, #1131) is audited only when it took a step: the count moves
+      // only then.
+      ...(causeAudit === undefined ? [countStep] : auditedWrite(this.db, countStep, causeAudit)),
     ];
   }
 

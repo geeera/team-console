@@ -77,6 +77,7 @@ import {
   enqueueJob,
   enrolRunner,
   seedClaimedJob,
+  seedClaimedRunStep,
   sendAsRunner,
 } from '../../testing/runner-kit';
 import {
@@ -150,20 +151,8 @@ const startRun = async (project: SeededProject): Promise<void> => {
   }
 };
 
-/**
- * #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself: step 1 of a started run, since a
- * step that carries no run mints none (#1131).
- */
-const seedParent = async (project: SeededProject): Promise<{ jobId: string }> => {
-  await startRun(project);
-  const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
-  const response = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
-  const claim = (await response.json()) as ClaimResponse;
-  if (response.status !== 200 || claim.job.kind !== 'orchestrate') {
-    throw new Error(`claiming the run's step answered ${String(response.status)}`);
-  }
-  return { jobId: claim.job.id };
-};
+/** #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself. */
+const seedParent: Setup = async (project) => ({ jobId: (await seedClaimedRunStep(project.slug)).jobId });
 
 const createChildren = async (project: SeededProject, jobId: string, items: readonly number[]) => {
   const response = await send(
@@ -439,7 +428,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.run-cap': [
     childrenRunCap,
     async (project) => {
-      const { jobId } = await seedParent(project);
+      const { jobId } = await seedClaimedRunStep(project.slug);
       await createChildren(
         project,
         jobId,
@@ -451,7 +440,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.exists': [
     childrenExists,
     async (project) => {
-      const { jobId } = await seedParent(project);
+      const { jobId } = await seedClaimedRunStep(project.slug);
       await createChildren(project, jobId, [12]);
       return { jobId };
     },
@@ -474,7 +463,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.list': [
     childrenList,
     async (project) => {
-      const { jobId } = await seedParent(project);
+      const { jobId } = await seedClaimedRunStep(project.slug);
       await createChildren(project, jobId, [12, 13]);
       return { jobId };
     },
