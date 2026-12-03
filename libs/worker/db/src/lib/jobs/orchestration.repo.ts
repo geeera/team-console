@@ -14,9 +14,14 @@ import {
   JOB_COLUMNS,
   JOB_INSERT_EXTRA_FIRST,
   enqueueOutcomeOf,
+  jobInsertGuardOf,
   jobInsertStatement,
   jobRecordOf,
+  jobTokenHoldCondition,
+  jobTokenStillHolds,
   type EnqueueOutcome,
+  type JobInsertCondition,
+  type JobTokenHold,
   type JobRecord,
   type JobRow,
   type NewJob,
@@ -48,6 +53,23 @@ const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND 
 const RUN_HOLDS_UNDER_CAP = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
   AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)}
   AND orchestrate_stopping_at IS NULL)`;
+
+/**
+ * The run's `task` children so far, every state counted, plus the `adding` of this batch stay within `max` (#1127):
+ * placeholders run id, adding, max. Judged once, on the batch's first insert: D1 runs one batch at a time, so no other
+ * write lands between that count and the batch's last insert.
+ */
+const runChildrenFit = (runId: string, adding: number, max: number): JobInsertCondition => ({
+  sql: (first) => `(SELECT COUNT(*) FROM jobs WHERE project_slug = ?3 AND kind = 'task'
+    AND json_extract(payload, '$.run') = ?${String(first)}) + ?${String(first + 1)} <= ?${String(first + 2)}`,
+  extra: [runId, adding, max],
+});
+
+/** A run's children request past its run-wide cap (#1127): what the run already holds, nothing written. */
+export interface RunChildrenCapped {
+  readonly kind: 'run-children-cap';
+  readonly used: number;
+}
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason = 'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled';
@@ -431,6 +453,51 @@ export class OrchestrationRepo {
       .bind(projectSlug, repo, since)
       .first<{ answered: number }>();
     return row?.answered === 1;
+  }
+
+  /**
+   * A step's `task` children for run `runId`, all or none in one batch (#1127): like `JobsRepo.enqueueAll`, and the
+   * first insert also judges the run's `task` children so far plus this batch against `max`, so two calls racing past
+   * one read cannot both fit. A batch refused that way answers what the run holds now; a lost token hold, and any
+   * other failure, is rethrown for the caller to map (`withJobTokenHold`), even when the run is also full.
+   */
+  async enqueueChildren(
+    entries: readonly { readonly job: NewJob; readonly audit: NewAuditEvent }[],
+    run: { readonly runId: string; readonly max: number },
+    hold?: JobTokenHold,
+  ): Promise<EnqueueOutcome | RunChildrenCapped> {
+    const first = entries[0];
+    if (first === undefined) {
+      return 'ok';
+    }
+    const holds = hold === undefined ? [] : [jobTokenHoldCondition(hold)];
+    const firstGuard = jobInsertGuardOf([...holds, runChildrenFit(run.runId, entries.length, run.max)]);
+    const guard = jobInsertGuardOf(holds);
+    try {
+      return await enqueueOutcomeOf(() =>
+        this.db.batch(
+          entries.flatMap(({ job, audit }, index) => [
+            jobInsertStatement(this.db, job, index === 0 ? firstGuard : guard),
+            auditEventStatement(this.db, audit),
+          ]),
+        ),
+      );
+    } catch (error: unknown) {
+      if (hold !== undefined && !(await jobTokenStillHolds(this.db, hold))) {
+        throw error;
+      }
+      const used = await this.taskChildrenOf(first.job.projectSlug, run.runId);
+      if (used + entries.length > run.max) {
+        return { kind: 'run-children-cap', used };
+      }
+      throw error;
+    }
+  }
+
+  /** How many `task` children run `runId` has minted, in every state (#1127's run-wide cap counts them all). */
+  async taskChildrenOf(projectSlug: string, runId: string): Promise<number> {
+    const counts = await this.childCountsOf(projectSlug, runId);
+    return counts.queued + counts.running + counts.finished + counts.failed;
   }
 
   /** The run's `task` children by state (`running` with claimed, `failed` with lost and cancelled). */

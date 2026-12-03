@@ -454,6 +454,87 @@ describe('OrchestrationRepo.cancel', () => {
   });
 });
 
+describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
+  const entriesOf = (slug: string, runId: string, stepId: string, items: readonly number[]) =>
+    items.map((n) => {
+      const job = newJob(slug, {
+        payload: { items: [n], run: runId },
+        parentJobId: stepId,
+        dedupeKey: `${slug}:task:${String(n)}`,
+      });
+      return { job, audit: audit('job.dispatched', job.id) };
+    });
+
+  it('mints up to the run-wide cap, counting every state and this run only, and refuses past it whole', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    const run = { runId, max: 3 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1, 2]), run)).toBe('ok');
+    await env.DB.prepare(
+      `UPDATE jobs SET state = 'finished', finished_at = ?2 WHERE project_slug = ?1 AND kind = 'task'`,
+    )
+      .bind(slug, T0)
+      .run();
+    // Another run's task children are not this run's.
+    await enqueued(slug, { payload: { items: [9], run: ulid('RR') } });
+
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [3, 4]), run)).toEqual({
+      kind: 'run-children-cap',
+      used: 2,
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(2);
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [3]), run)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [4]), run)).toEqual({
+      kind: 'run-children-cap',
+      used: 3,
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(3);
+  });
+
+  it('still answers job-exists for a live item, and writes nothing for an empty request', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    const run = { runId, max: 10 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [2, 1]), run)).toBe('job-exists');
+    expect(await repo.enqueueChildren([], run)).toBe('ok');
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(1);
+  });
+
+  it('judges a job-token hold in the same guard: a held step mints, a dead token mints nothing', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    await claimed(stepId, runnerId);
+    const { token_hash: tokenHash } = await rowOf(stepId);
+    const run = { runId, max: 10 };
+    const hold = { tokenHash: tokenHash ?? '', jobId: stepId, at: T1 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run, hold)).toBe('ok');
+    await expect(
+      repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, { ...hold, tokenHash: 'f'.repeat(64) }),
+    ).rejects.toThrow();
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(1);
+  });
+
+  it('rethrows a lost token hold even when the run is also full, so the caller answers the hold', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    await claimed(stepId, runnerId);
+    const { token_hash: tokenHash } = await rowOf(stepId);
+    const hold = { tokenHash: tokenHash ?? '', jobId: stepId, at: T1 };
+    const run = { runId, max: 1 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run, hold)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, hold)).toEqual({
+      kind: 'run-children-cap',
+      used: 1,
+    });
+    await expect(
+      repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, { ...hold, tokenHash: 'f'.repeat(64) }),
+    ).rejects.toThrow();
+  });
+});
+
 describe('the run reads', () => {
   it('lists the run’s live jobs, its last step, its child counts and a job’s children by page', async () => {
     const slug = await project();

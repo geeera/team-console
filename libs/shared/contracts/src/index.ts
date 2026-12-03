@@ -447,6 +447,7 @@ export {
   CHILD_BASES,
   CHILD_BRANCH_PREFIXES,
   ORCHESTRATE_MAX_STEPS,
+  ORCHESTRATE_RUN_CHILDREN_MAX,
   ORCHESTRATION_END_REASONS,
   ORCHESTRATION_PROBLEMS,
   ORCHESTRATION_STATES,
@@ -711,6 +712,8 @@ export type {
   DesignRefKind,
   DesignScreenDto,
 } from './lib/designs';
+export { LANGUAGES, LANGUAGE_INFO, REFERENCE_LANGUAGE, isLanguage, languageOfTag } from './lib/languages';
+export type { Language, LanguageInfo } from './lib/languages';
 export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
 export { CHAT_TAB_ENABLED } from './lib/chat-feature';
 export {

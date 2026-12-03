@@ -16,8 +16,23 @@ import { connectOutcomeOf } from '@console/entities/github-connection';
 import { GitHubConnectionCard } from '@console/features/connect-github';
 import { InstallSettings } from '@console/features/install-app';
 import { FOCUS_APP_SETTINGS_STATE, PushSettingsCard } from '@console/features/push-subscribe';
-import { ConsoleLang, ConsoleLanguage, TranslocoPipe } from '@console/shared/i18n';
-import { Button, Chip, Icon, List, ListRow, SrOnlyOnPhone } from '@console/shared/ui';
+import {
+  CONSOLE_LANGS,
+  ConsoleLang,
+  ConsoleLanguage,
+  nativeNameOf,
+  TranslocoPipe,
+} from '@console/shared/i18n';
+import {
+  Button,
+  Chip,
+  Icon,
+  List,
+  ListRow,
+  Segment,
+  SegmentedRadio,
+  SrOnlyOnPhone,
+} from '@console/shared/ui';
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
 
@@ -38,6 +53,8 @@ import { readNavigationState } from './settings-navigation';
     List,
     ListRow,
     PushSettingsCard,
+    Segment,
+    SegmentedRadio,
     SrOnlyOnPhone,
     TranslocoPipe,
   ],
@@ -87,7 +104,9 @@ export class SettingsPage {
     connectOutcomeOf(this.query().get('github'), this.query().get('login')),
   );
 
-  protected readonly otherLang = computed<ConsoleLang>(() => (this.language.active() === 'ru' ? 'en' : 'ru'));
+  protected readonly languages = CONSOLE_LANGS;
+  protected readonly active = this.language.active;
+  protected readonly nativeNameOf = nativeNameOf;
 
   constructor() {
     void this.deployment.ensureLoaded();
@@ -125,7 +144,7 @@ export class SettingsPage {
   }
 
   /** The whole interface follows at once, and the choice is remembered on this device (#4, #125). */
-  protected switchLang(): void {
-    void this.language.use(this.otherLang());
+  protected choose(lang: ConsoleLang): void {
+    void this.language.use(lang);
   }
 }
