@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  ORCHESTRATE_RUN_CHILDREN_MAX,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
   checkOrchestrationStopInput,
@@ -438,10 +439,29 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
     };
   });
   const jobs = new JobsRepo(c.env.DB);
-  // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins.
-  const enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold));
+  // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. A run's children
+  // are also judged against the run-wide cap there (#1127), so racing calls of one step cannot pass it together.
+  const enqueued = await withJobTokenHold(c, now, (hold) =>
+    run === null
+      ? jobs.enqueueAll(entries, hold)
+      : new OrchestrationRepo(c.env.DB).enqueueChildren(
+          entries,
+          { runId: run, max: ORCHESTRATE_RUN_CHILDREN_MAX },
+          hold,
+        ),
+  );
   if (enqueued instanceof Response) {
     return enqueued;
+  }
+  if (typeof enqueued === 'object') {
+    c.get('logger').warn('child jobs refused', { type: 'run-children-cap', used: enqueued.used });
+    return problem(c, {
+      type: 'run-children-cap',
+      title: 'Conflict',
+      status: 409,
+      detail: `The team run has minted ${String(enqueued.used)} of its ${String(ORCHESTRATE_RUN_CHILDREN_MAX)} task jobs; this request would pass the cap`,
+      extensions: { cap: ORCHESTRATE_RUN_CHILDREN_MAX, used: enqueued.used },
+    });
   }
   if (enqueued === 'job-exists') {
     return jobExists(c, 'An item of the request already has a live task job');

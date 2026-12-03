@@ -115,15 +115,17 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
     projects (ADR 0009); it is **not implemented here on any tracker**, so a step can mint a child for an item
     nobody approved whether the project is on the GitHub tracker or the console tracker. A follow-up, not a
     residual specific to one tracker.
-  2. **No cap on total children per run.** The per-item dedupe (`<slug>:task:<item>`) refuses a duplicate only
+  2. **Closed by #1127:** a run mints at most `ORCHESTRATE_RUN_CHILDREN_MAX` (100, owner decision 2026-12-03)
+     `task` children across all its steps, every state counted; the children route judges the count inside the
+     insert batch and answers 409 `run-children-cap` (`cap`, `used`) for a request that would pass it, writing none
+     of it. As shipped in slice 1a: **no cap on total children per run.** The per-item dedupe (`<slug>:task:<item>`) refuses a duplicate only
      while that item's `task` job is still live (queued, claimed or running); once it finishes, the next step is
      free to mint it again, and `wakeDecisionOf` enqueues the next step as soon as `liveChildren === 0`, with
      nothing re-checking what the previous step already asked for. The run-wide bound is therefore
      `ORCHESTRATE_MAX_STEPS` (20) steps, each able to call `…/children` more than once with up to `JOB_ITEMS_MAX`
      (100) distinct items — a large ceiling on `task` jobs per run, not a cap. What actually stops a run that
      keeps minting work is the failed-streak pause, the monthly budget stop (ADR 0009 decision 6) and the
-     owner's Stop — cost and operator attention, not a structural cap. A run-wide child cap is an open
-     follow-up.
+     owner's Stop — cost and operator attention, not a structural cap.
 - **Stage A credential residual, more visible.** Every job of a GitHub-tracker project — a `task` child
   included — still receives its runner's configured `env.passthrough` `PT_*` keys (needed for `pr
   push|merge|review`), so a `task` child could in principle call `pr merge`. This is unchanged in *kind* from
@@ -168,7 +170,7 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
 - ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
   `item-not-workable` status check in the children route (beside gap 1 above; #1126 added the wait reason a step
-  reports with `next: blocked`, not this check); a run-wide child cap (gap 2 above); a wake on an owner's comment
+  reports with `next: blocked`, not this check); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); a wake on an owner's comment
   made on GitHub itself (the hooks Worker; until then the owner's Continue).
 
 ## Amendment (#1035, #633 slice 2) — wake, waits and recovery
