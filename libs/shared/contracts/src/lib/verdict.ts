@@ -215,7 +215,11 @@ export function isCanonicalVerdictText(text: string, parsed: VerdictPayload): bo
   return canonicalVerdictPayload(parsed) === text;
 }
 
-/** One recorded verdict (`verdicts` row) as the API answers it. Ids and enums, the body as plain text. */
+/**
+ * One recorded verdict (`verdicts` row) as the API answers it. Ids and enums, the body as plain text. `jobId`,
+ * `runnerId` and `roleKeyId` stay in the members' list on purpose (#1138): they are the verdict's provenance (which
+ * job, runner and key signed it), visible only to the account's own people, and carry no credential.
+ */
 export interface VerdictDto {
   readonly id: string;
   readonly number: number;
