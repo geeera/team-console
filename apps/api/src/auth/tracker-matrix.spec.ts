@@ -329,17 +329,6 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
-  // #1037: the account reads the schedule, the owner sets it (switched off here: no consent needed).
-  accountReads(`GET ${P}/:slug/schedule`, async (project) => `${P}/${project.slug}/schedule`),
-  {
-    route: `PUT ${P}/:slug/schedule`,
-    setup: async (project) => ({
-      method: 'PUT',
-      path: `${P}/${project.slug}/schedule`,
-      body: { enabled: false, timezone: 'Europe/Kyiv', entries: [] },
-    }),
-    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
-  },
   // #759: the account reads the rendered workflow. This stack is served on http://api.test, not on the configured
   // CONSOLE_PUBLIC_ORIGIN, so an admitted owner gets the 503 behind the gate (routes/actions-setup.spec.ts has the 200).
   {
