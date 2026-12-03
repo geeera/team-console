@@ -472,11 +472,14 @@ async function shadowNotice(
 
 let runnerCounter = 0;
 
+// Runners belong to the account, not a project, and this file's D1 is not reset per case: start each case with none
+// live, so readiness is only what the case seeds.
+beforeEach(async () => {
+  await env.DB.prepare(`UPDATE runners SET revoked_at = ?1 WHERE revoked_at IS NULL`).bind(AT).run();
+});
+
 /** An enrolled runner serving every project of the account, with a live key for each role in `roles`. */
-async function seedRunner(
-  name: string,
-  roles: readonly ('qa' | 'reviewer' | 'security')[],
-): Promise<string> {
+async function seedRunner(name: string, roles: readonly ('qa' | 'reviewer' | 'security')[]): Promise<string> {
   runnerCounter += 1;
   const id = `01M6YSNJ0000000000RG${String(runnerCounter).padStart(6, '0')}`;
   await env.DB.prepare(
@@ -504,7 +507,6 @@ async function seedRunner(
 }
 
 const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
-
 
 /** Ten merged pull requests an `orchestrate` step compared alike, the first 9.5 days ago: the D1 window is met. */
 async function seedMetWindow(project: SeededProject): Promise<void> {
@@ -534,7 +536,10 @@ describe('PUT …/gate-source', () => {
     return row?.gate_source;
   }
 
-  async function expectHeld(response: Response, blockers: readonly string[]): Promise<Record<string, unknown>> {
+  async function expectHeld(
+    response: Response,
+    blockers: readonly string[],
+  ): Promise<Record<string, unknown>> {
     expect(response.status).toBe(409);
     const body = (await response.json()) as Record<string, unknown>;
     expect(body).toMatchObject({ type: expect.stringMatching(/\/gate-source-held$/), blockers });
@@ -613,7 +618,9 @@ describe('PUT …/gate-source', () => {
 
   it('counts a GitHub Actions dispatch as ready, so only the window holds it', async () => {
     const gate = await gateWorld();
-    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = ?1`).bind(gate.project.slug).run();
+    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = ?1`)
+      .bind(gate.project.slug)
+      .run();
     await expectHeld(await put(gate.project, 'console'), ['shadow-window']);
     await seedMetWindow(gate.project);
     expect((await put(gate.project, 'console')).status).toBe(200);

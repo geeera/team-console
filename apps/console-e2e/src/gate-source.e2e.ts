@@ -187,6 +187,40 @@ test('the switch to the console is held back, with its reasons, until the runner
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('the Worker holds the switch when a key was revoked after the page read it, with the hold copy', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await prepared(stack, testInfo.workerIndex);
+  const runner = await seedRunner(testInfo.workerIndex, 'mac-mini', ['qa', 'reviewer', 'security']);
+  await seedMetWindow(testInfo.workerIndex);
+
+  await page.goto(TEAM);
+  const section = page.getByTestId('gate-switch');
+  const toConsole = section.getByTestId('gate-switch-to-console');
+  await expect(section.getByTestId('gate-switch-readiness')).toHaveText(ru('gate.switch.readiness.ready'));
+  await expect(toConsole).not.toHaveAttribute('aria-disabled', 'true');
+
+  // #1137: the page still shows it ready; the server judges again on the PUT.
+  await localD1(
+    testInfo.workerIndex,
+    `UPDATE role_keys SET revoked_at = ${sqlText(iso(0))} WHERE runner_id = ${sqlText(runner.id)} AND role = 'security';`,
+  );
+  await toConsole.click();
+  const dialog = page.getByRole('alertdialog', { name: ru('gate.switch.confirm.consoleTitle') });
+  const held = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/projects/${SLUG}/gate-source`) && response.request().method() === 'PUT',
+  );
+  await dialog.getByRole('button', { name: ru('gate.switch.confirm.consoleAction') }).click();
+  expect((await held).status()).toBe(409);
+  await expect(dialog).toContainText(ru('gate.switch.blocked.role-keys'));
+  await expectAccessible(page, 'Settings › Team, gate source held by the Worker');
+  await dialog.getByRole('button', { name: ru('ui.confirm.cancel') }).click();
+  await expect(section.getByTestId('gate-switch-current')).toHaveText(ru('gate.switch.current.github'));
+  await expect(toConsole).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('a member never sees the gate-source switch', async ({ page, stack, context }, testInfo) => {
   await prepared(stack, testInfo.workerIndex);
   await seedRunner(testInfo.workerIndex, 'mac-mini', ['qa', 'reviewer', 'security']);
