@@ -112,9 +112,22 @@
   pointer-events: none;
 }
 
-/* «Пульт» monitor */
+/* «Пульт» monitor. Paper Desk roles remapped to the night canvas inside it, as in #781's `.tg__canvas`, so kit parts
+   (the live dot, focus rings) read their night values. */
 
 .an-monitor {
+  --text: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--night-text-2);
+  --surface: var(--night-surface);
+  --surface-2: var(--night-bg);
+  --border: var(--night-border);
+  --border-strong: var(--night-border-strong);
+  --bg-sunken: var(--night-bg);
+  --accent: var(--night-build);
+  --success-text: var(--night-build);
+  --danger-text: var(--night-guard);
+  --focus: var(--night-text);
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -163,8 +176,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--night-text);
-  --accent: var(--night-build);
+  color: var(--text);
 }
 
 .an-monitor__caption {
@@ -319,15 +331,15 @@
 }
 
 .an-delta--good {
-  color: var(--night-build);
+  color: var(--success-text);
 }
 
 .an-delta--bad {
-  color: var(--night-guard);
+  color: var(--danger-text);
 }
 
 .an-delta--neutral {
-  color: var(--night-text-2);
+  color: var(--text-2);
 }
 
 .an-stamp {
