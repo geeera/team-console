@@ -1158,6 +1158,13 @@
     "title": "Settings",
     "language": "Interface language",
     "languageChoose": "Choose a language",
+    "skin": {
+      "title": "Look",
+      "choose": "Choose the console's look",
+      "classic": "Classic",
+      "pult": "Pult",
+      "hint": "Your choice applies on this device only."
+    },
     "breadcrumb": "Breadcrumb",
     "gh": {
       "title": "GitHub",

@@ -52,6 +52,11 @@
     </fieldset>
   </section>
 
+  <section class="settings__section" aria-labelledby="settings-skin" data-testid="skin-section">
+    <h2 id="settings-skin" class="settings__section-title">{{ 'settings.skin.title' | transloco }}</h2>
+    <tc-skin-setting />
+  </section>
+
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->
   @if (isOperator()) { @if (environmentCopy.failed()) {
   <section class="settings__section" data-testid="env-section">

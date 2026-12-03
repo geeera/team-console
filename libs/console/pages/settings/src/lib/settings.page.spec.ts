@@ -125,6 +125,7 @@ describe('SettingsPage', () => {
       'Уведомления',
       'Раннеры',
       'Язык интерфейса',
+      'Вид',
       'Оператор консоли',
     ]);
     expect(root().querySelector('[data-testid="runners-entry"] a')?.getAttribute('href')).toBe(
@@ -155,6 +156,7 @@ describe('SettingsPage', () => {
       'Notifications',
       'Runners',
       'Interface language',
+      'Look',
       'Console operator',
     ]);
     expect(languageStorage.value).toBe('en');

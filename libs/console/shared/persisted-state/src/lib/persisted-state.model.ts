@@ -9,6 +9,19 @@ import { isItemKind, SPRINT_TARGETS } from '@shared/contracts';
 export const PERSISTED_STATE_VERSION = 1;
 export const PERSISTED_STATE_KEY = `tc.state.v${PERSISTED_STATE_VERSION}`;
 
+/**
+ * The console's look (#1160, ADR 0012), chosen per device in Settings › App. `classic` is Paper Desk and stays the
+ * default until the flip (#1185); `pult` shows as `data-skin="pult"` on `<html>`. The pre-paint script
+ * `apps/console/public/skin-init.js` repeats the key and the value, and its spec keeps the two in step.
+ */
+export const SKINS = ['classic', 'pult'] as const;
+export type Skin = (typeof SKINS)[number];
+export const DEFAULT_SKIN: Skin = 'classic';
+
+export function isSkin(value: unknown): value is Skin {
+  return (SKINS as readonly unknown[]).includes(value);
+}
+
 export interface ArtifactFilter {
   readonly type?: string;
   readonly q?: string;
@@ -66,6 +79,8 @@ export interface PersistedStateV1 {
   readonly projects: Readonly<Record<string, ProjectUiState>>;
   /** One draft per device (#107): `undefined` once sent, cleared, or never started. */
   readonly quickTaskDraft?: QuickTaskDraft;
+  /** Absent means the default (`classic`): a state written before #1179 stays valid. */
+  readonly skin?: Skin;
 }
 
 export function emptyProjectUiState(): ProjectUiState {
@@ -175,7 +190,8 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
     typeof value['collapsed'] === 'boolean' &&
     isRecord(projects) &&
     Object.values(projects).every(isProjectUiState) &&
-    (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft']))
+    (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft'])) &&
+    (value['skin'] === undefined || isSkin(value['skin']))
   );
 }
 

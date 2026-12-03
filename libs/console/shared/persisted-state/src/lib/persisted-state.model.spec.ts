@@ -1,7 +1,9 @@
 import {
   emptyPersistedState,
   isPersistedStateV1,
+  DEFAULT_SKIN,
   isQuickTaskDraft,
+  isSkin,
   parsePersistedState,
   PersistedStateV1,
   QuickTaskDraft,
@@ -117,5 +119,31 @@ describe('scrollKeyOf', () => {
     expect(scrollKeyOf('artifacts?type=decisions&q=x')).toBe('artifacts');
     expect(scrollKeyOf('needs-you#n12')).toBe('needs-you');
     expect(scrollKeyOf('chat')).toBe('chat');
+  });
+});
+
+describe('skin (#1179)', () => {
+  it('defaults to the classic look', () => {
+    expect(DEFAULT_SKIN).toBe('classic');
+    expect(emptyPersistedState().skin).toBeUndefined();
+  });
+
+  it('knows exactly the two looks', () => {
+    expect(isSkin('classic')).toBe(true);
+    expect(isSkin('pult')).toBe(true);
+    expect(isSkin('paper')).toBe(false);
+    expect(isSkin(undefined)).toBe(false);
+  });
+
+  it('accepts a state with a skin or without one, and refuses an unknown skin', () => {
+    expect(isPersistedStateV1({ ...valid, skin: 'pult' })).toBe(true);
+    expect(isPersistedStateV1({ ...valid, skin: 'classic' })).toBe(true);
+    expect(isPersistedStateV1(valid)).toBe(true);
+    expect(isPersistedStateV1({ ...valid, skin: 'neon' })).toBe(false);
+    expect(isPersistedStateV1({ ...valid, skin: 1 })).toBe(false);
+  });
+
+  it('starts fresh when the stored skin is not one of the two', () => {
+    expect(parsePersistedState(JSON.stringify({ ...valid, skin: 'neon' }))).toEqual(emptyPersistedState());
   });
 });
