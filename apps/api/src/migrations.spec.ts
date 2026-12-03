@@ -172,6 +172,58 @@ describe('migrations on a fresh D1', () => {
     ]);
   });
 
+  // #1037: a schedule belongs to its project's account, keeps its project, is never replaced, and its slot only moves
+  // forward, so a replayed or late tick never re-opens a slot already acted on.
+  describe('0057 schedules', () => {
+    const T0 = '2026-12-03T10:00:00.000Z';
+    async function project(): Promise<string> {
+      const slug = `s57-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare(
+        'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+      )
+        .bind(slug, `acme/${slug}`, T0)
+        .run();
+      return slug;
+    }
+    const insert = (slug: string, account = OWNER_ACCOUNT_ID) =>
+      env.DB.prepare(
+        `INSERT INTO schedules (project_slug, account_id, enabled, timezone, entries, updated_at, updated_by)
+         VALUES (?1, ?2, 0, 'UTC', '[]', ?3, 'owner')`,
+      )
+        .bind(slug, account, T0)
+        .run();
+
+    it('refuses another account, a second row and a moved project', async () => {
+      const slug = await project();
+      await expect(insert(slug, '01M6YSNJ0000000000000S57AX')).rejects.toThrow();
+      await insert(slug);
+      await expect(insert(slug)).rejects.toThrow(/never replaced/);
+      const other = await project();
+      await expect(
+        env.DB.prepare('UPDATE schedules SET project_slug = ?2 WHERE project_slug = ?1')
+          .bind(slug, other)
+          .run(),
+      ).rejects.toThrow(/keep their project/);
+    });
+
+    it('moves the slot forward only, and keeps an enabled schedule with entries', async () => {
+      const slug = await project();
+      await insert(slug);
+      const slot = (at: string) =>
+        env.DB.prepare(
+          `UPDATE schedules SET last_slot_at = ?2, last_fired_at = ?2, last_outcome = 'late' WHERE project_slug = ?1`,
+        )
+          .bind(slug, at)
+          .run();
+      await slot('2026-12-03T21:15:00.000Z');
+      await expect(slot('2026-12-02T21:15:00.000Z')).rejects.toThrow(/only moves forward/);
+      await slot('2026-12-04T21:15:00.000Z');
+      await expect(
+        env.DB.prepare('UPDATE schedules SET enabled = 1 WHERE project_slug = ?1').bind(slug).run(),
+      ).rejects.toThrow();
+    });
+  });
+
   // #634 PR 3: the enrolment intent's row guards — what the owner decided is never rewritten, the first bind wins and
   // stays, one approval, and the state only moves forward (R-INT-1, R-INT-6).
   describe('0037 runner enrolment requests', () => {

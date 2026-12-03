@@ -1,0 +1,306 @@
+import { env } from 'cloudflare:test';
+import { OWNER_ACCOUNT_ID, isScheduleDto, type ScheduleDto, type ScheduleEntry } from '@shared/contracts';
+import { createLogger } from '@worker/core';
+import type { ApiEnv } from '../env';
+import { ApiGitHub } from '../github';
+import { sweepSchedules } from '../jobs/schedule-sweep';
+import { localEnv } from '../testing/github-kit';
+import { runnerOf, startRun } from '../testing/orchestration-kit';
+import { cancelJobsInFlight, setProjectAccessSource } from '../testing/runner-kit';
+import { seedMembership, seedSessionUser, sendAsSession } from '../testing/session-kit';
+import { seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
+
+// #1037 (#633 slice 4): the project's scheduled start on local D1, through the whole app — the owner's save and the
+// subscription consent, the Team settings save switching an unconsented schedule off, and the Cron's fires and skips.
+// Who reaches each route at all is proven cell by cell in tracker-matrix.spec.ts; the slot maths in schedule.spec.ts
+// of the contracts.
+
+const P = '/api/v1/projects';
+const EVERY_DAY = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const pathOf = (slug: string): string => `${P}/${slug}/schedule`;
+const put = (slug: string, body: unknown): Promise<Response> => send('PUT', pathOf(slug), body);
+
+async function scheduleOf(slug: string): Promise<ScheduleDto> {
+  const response = await send('GET', pathOf(slug));
+  expect(response.status).toBe(200);
+  const body: unknown = await response.json();
+  if (!isScheduleDto(body)) {
+    throw new Error('not a ScheduleDto');
+  }
+  return body;
+}
+
+async function auditsOf(kind: string, target: string): Promise<Record<string, unknown>[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT details FROM audit_events WHERE kind = ?1 AND target = ?2 ORDER BY id`,
+  )
+    .bind(kind, target)
+    .all<{ details: string }>();
+  return results.map((row) => JSON.parse(row.details) as Record<string, unknown>);
+}
+
+/** An entry whose slot is the whole minute `minutesAgo` before `now`, in UTC. */
+function entryAt(now: Date, minutesAgo: number): ScheduleEntry {
+  const slot = new Date(Math.floor(now.getTime() / 60_000) * 60_000 - minutesAgo * 60_000);
+  const time = `${String(slot.getUTCHours()).padStart(2, '0')}:${String(slot.getUTCMinutes()).padStart(2, '0')}`;
+  return { days: [...EVERY_DAY], time };
+}
+
+/** A project with a consented schedule on, saved an hour before `now` so its slot is due. */
+async function scheduledProject(now: Date, minutesAgo = 1): Promise<string> {
+  const { slug } = await seedTrackerProject();
+  const saved = await put(slug, {
+    enabled: true,
+    timezone: 'UTC',
+    entries: [entryAt(now, minutesAgo)],
+    acceptUnattendedRisk: true,
+  });
+  expect(saved.status).toBe(200);
+  await env.DB.prepare(`UPDATE schedules SET updated_at = ?2 WHERE project_slug = ?1`)
+    .bind(slug, new Date(now.getTime() - 3_600_000).toISOString())
+    .run();
+  return slug;
+}
+
+/** A runner serving `slug` that the console saw just now, so `availabilityOf` reads `ready`. */
+async function readyRunner(slug: string): Promise<void> {
+  const runner = await runnerOf(slug);
+  await env.DB.prepare(`UPDATE runners SET last_seen_at = ?2 WHERE id = ?1`)
+    .bind(runner.id, new Date().toISOString())
+    .run();
+}
+
+function sweep(now: Date): Promise<number> {
+  const logger = createLogger({ service: 'spec' }, () => undefined);
+  return sweepSchedules({ env: localEnv() as ApiEnv, github: new ApiGitHub(), logger }, now);
+}
+
+beforeEach(async () => {
+  // D1 is shared by the file's cases: other cases' schedules and runs would be this sweep's too.
+  await cancelJobsInFlight();
+  await env.DB.prepare(`UPDATE schedules SET enabled = 0`).run();
+  await env.DB.prepare(`UPDATE team_state SET orchestrate_run_id = NULL, orchestrate_steps = 0`).run();
+});
+
+describe('GET …/schedule', () => {
+  it('reads a project without a schedule as off, no entries, Kyiv time', async () => {
+    const { slug } = await seedTrackerProject();
+    expect(await scheduleOf(slug)).toEqual({
+      enabled: false,
+      timezone: 'Europe/Kyiv',
+      entries: [],
+      accessSource: 'subscription',
+      acceptedRiskAt: null,
+      nextFireAt: null,
+      last: null,
+      canManage: true,
+    });
+  });
+
+  it('is read by a member of the account, who is told they cannot manage it', async () => {
+    const { slug } = await seedTrackerProject();
+    const member = await seedSessionUser('member');
+    await seedMembership(OWNER_ACCOUNT_ID, member.userId, 'member');
+    const response = await sendAsSession(member, 'GET', pathOf(slug));
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as ScheduleDto).canManage).toBe(false);
+    expect(
+      (await sendAsSession(member, 'PUT', pathOf(slug), { enabled: false, timezone: 'UTC', entries: [] }))
+        .status,
+    ).toBe(403);
+  });
+});
+
+describe('PUT …/schedule', () => {
+  it('refuses an invalid body with 422 schedule-invalid naming the field, and writes nothing', async () => {
+    const { slug } = await seedTrackerProject();
+    const response = await put(slug, {
+      enabled: true,
+      timezone: 'UTC',
+      entries: [{ days: ['mon'], time: '25:00' }],
+    });
+    expect(response.status).toBe(422);
+    expect(await slugOf(response)).toBe('schedule-invalid');
+    expect(((await response.json()) as { field: string }).field).toBe('entries[0].time');
+    expect((await scheduleOf(slug)).entries).toEqual([]);
+  });
+
+  it('switches a schedule on under api_key with no consent, and audits the save', async () => {
+    const { slug } = await seedTrackerProject();
+    await setProjectAccessSource(slug, 'api_key');
+    const response = await put(slug, {
+      enabled: true,
+      timezone: 'Europe/Kyiv',
+      entries: [{ days: ['fri', 'mon'], time: '23:15' }],
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as ScheduleDto;
+    expect(body).toMatchObject({
+      enabled: true,
+      accessSource: 'api_key',
+      acceptedRiskAt: null,
+      entries: [{ days: ['mon', 'fri'], time: '23:15' }],
+    });
+    expect(body.nextFireAt).not.toBeNull();
+    expect(await auditsOf('schedule.changed', slug)).toEqual([
+      { enabled: true, was: false, entries: 1, timezone: 'Europe/Kyiv', consent: false },
+    ]);
+  });
+
+  it('needs the consent to switch it on under a subscription; an edit of a consented schedule does not ask again', async () => {
+    const { slug } = await seedTrackerProject();
+    const on = { enabled: true, timezone: 'UTC', entries: [{ days: ['mon'], time: '04:21' }] };
+    const refused = await put(slug, on);
+    expect(refused.status).toBe(422);
+    expect(await slugOf(refused)).toBe('schedule-consent-required');
+    expect((await scheduleOf(slug)).enabled).toBe(false);
+    expect(await auditsOf('schedule.changed', slug)).toEqual([]);
+
+    const consented = await put(slug, { ...on, acceptUnattendedRisk: true });
+    expect(consented.status).toBe(200);
+    expect(((await consented.json()) as ScheduleDto).acceptedRiskAt).not.toBeNull();
+    expect((await put(slug, { ...on, entries: [{ days: ['tue'], time: '05:00' }] })).status).toBe(200);
+
+    // Off, then on again: switching it on asks every time.
+    expect((await put(slug, { ...on, enabled: false })).status).toBe(200);
+    expect((await put(slug, on)).status).toBe(422);
+  });
+});
+
+describe('the Team settings save and the consent', () => {
+  it('switches an unconsented schedule off when the project moves to a subscription, and audits it', async () => {
+    const { slug } = await seedTrackerProject();
+    await setProjectAccessSource(slug, 'api_key');
+    expect(
+      (await put(slug, { enabled: true, timezone: 'UTC', entries: [{ days: ['mon'], time: '04:21' }] }))
+        .status,
+    ).toBe(200);
+    const config = await send('GET', `${P}/${slug}/team-config`);
+    const { revision } = (await config.json()) as { revision: number };
+    const moved = await send(
+      'PUT',
+      `${P}/${slug}/team-config`,
+      { config: { schema: 'team-config/v1', access: { source: 'subscription' } } },
+      { ifMatch: `"${String(revision)}"` },
+    );
+    expect(moved.status).toBe(200);
+    expect(await scheduleOf(slug)).toMatchObject({ enabled: false, accessSource: 'subscription' });
+    expect(await auditsOf('schedule.disabled', slug)).toEqual([{ reason: 'access-source' }]);
+  });
+
+  it('drops the consent when the project moves to api_key, so the next subscription asks again', async () => {
+    const { slug } = await seedTrackerProject();
+    expect(
+      (
+        await put(slug, {
+          enabled: true,
+          timezone: 'UTC',
+          entries: [{ days: ['mon'], time: '04:21' }],
+          acceptUnattendedRisk: true,
+        })
+      ).status,
+    ).toBe(200);
+    await setProjectAccessSource(slug, 'api_key');
+    expect(await scheduleOf(slug)).toMatchObject({ enabled: true, acceptedRiskAt: null });
+    expect(await auditsOf('schedule.disabled', slug)).toEqual([]);
+  });
+});
+
+describe('the Cron’s scheduled starts', () => {
+  it('starts a run for a due slot, as the schedule, once', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await readyRunner(slug);
+    expect(await sweep(now)).toBe(1);
+
+    const step = await env.DB.prepare(`SELECT requested_by, kind FROM jobs WHERE project_slug = ?1`)
+      .bind(slug)
+      .first<{ requested_by: string; kind: string }>();
+    expect(step).toEqual({ requested_by: `schedule:${slug}`, kind: 'orchestrate' });
+    expect((await auditsOf('orchestration.started', slug))[0]).toMatchObject({ via: 'schedule' });
+    const schedule = await scheduleOf(slug);
+    expect(schedule.last).toMatchObject({ outcome: 'started', slotAt: entrySlotIso(now, 1) });
+    expect(await auditsOf('schedule.fired', slug)).toEqual([
+      expect.objectContaining({ slot: entrySlotIso(now, 1), outcome: 'started' }),
+    ]);
+
+    // The next tick finds the slot acted on.
+    expect(await sweep(new Date(now.getTime() + 60_000))).toBe(0);
+    expect(await auditsOf('schedule.fired', slug)).toHaveLength(1);
+  });
+
+  it('skips a slot while a run is on', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await readyRunner(slug);
+    expect((await startRun(slug)).status).toBe(201);
+    await sweep(now);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('run-active');
+  });
+
+  it('skips a slot while the team is paused, and leaves the pause', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await readyRunner(slug);
+    expect((await send('POST', `${P}/${slug}/team/pause`, {})).status).toBe(201);
+    await sweep(now);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('paused');
+    const state = await env.DB.prepare(`SELECT paused_at FROM team_state WHERE project_slug = ?1`)
+      .bind(slug)
+      .first<{ paused_at: string | null }>();
+    expect(state?.paused_at).not.toBeNull();
+  });
+
+  it('skips a slot when no runner is ready to take it', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await sweep(now);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('no-runner');
+    expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
+  });
+
+  it('skips a slot reached more than 30 minutes late, never catching it up', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now, 31);
+    await readyRunner(slug);
+    await sweep(now);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('late');
+    expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
+  });
+
+  it('never fires a slot that was already past when the schedule was saved', async () => {
+    const now = new Date();
+    const { slug } = await seedTrackerProject();
+    await readyRunner(slug);
+    expect(
+      (
+        await put(slug, {
+          enabled: true,
+          timezone: 'UTC',
+          entries: [entryAt(now, 1)],
+          acceptUnattendedRisk: true,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await sweep(now)).toBe(0);
+    expect((await scheduleOf(slug)).last).toBeNull();
+  });
+
+  it('does nothing for a schedule that is off', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await readyRunner(slug);
+    expect((await put(slug, { enabled: false, timezone: 'UTC', entries: [entryAt(now, 1)] })).status).toBe(
+      200,
+    );
+    await env.DB.prepare(`UPDATE schedules SET updated_at = ?2 WHERE project_slug = ?1`)
+      .bind(slug, new Date(now.getTime() - 3_600_000).toISOString())
+      .run();
+    expect(await sweep(now)).toBe(0);
+    expect((await scheduleOf(slug)).last).toBeNull();
+  });
+});
+
+function entrySlotIso(now: Date, minutesAgo: number): string {
+  return new Date(Math.floor(now.getTime() / 60_000) * 60_000 - minutesAgo * 60_000).toISOString();
+}

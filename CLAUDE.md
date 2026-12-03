@@ -82,6 +82,14 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   says phase changes only; runner names are never shown, PR links are built from numbers only). Start/Stop there are
   `OrchestrationControls` `headless` with `startKey`; the board card links to the page (`RunBoardLine`), a member's
   board shows the link alone and never reads the run.
+- Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
+  `schedules`): one row per project, and it only ever starts a console run. A fire goes through
+  `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
+  each due slot once by moving `last_slot_at` forward, then starts the run or records a skip
+  (`late|paused|run-active|no-runner|access-source-hosted`, `error` if the tick threw). A fire never queues, never
+  catches up and never lifts a pause. Switching it on under `subscription` needs `acceptUnattendedRisk`, judged inside
+  the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
+  (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
