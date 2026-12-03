@@ -31,7 +31,7 @@ async function expectSettingsIn(page: Page, lang: 'ru' | 'en'): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
 
-const switchButton = (page: Page): Locator => page.getByTestId('switch-lang');
+const choice = (page: Page, lang: 'ru' | 'en'): Locator => page.getByTestId(`lang-${lang}`);
 
 test.describe('on a Russian device', () => {
   test('starts in Russian; Settings switches to English at once and the choice survives a reload', async ({
@@ -39,18 +39,18 @@ test.describe('on a Russian device', () => {
   }) => {
     await page.goto('/settings');
     await expectSettingsIn(page, 'ru');
-    await expect(switchButton(page)).toHaveText(ru('settings.switchLang'));
-    await expect(switchButton(page)).toHaveAttribute('lang', 'en');
+    await expect(choice(page, 'ru')).toHaveText('Русский');
+    await expect(choice(page, 'en')).toHaveText('English');
+    await expect(choice(page, 'ru').getByRole('radio')).toBeChecked();
 
     // No reload: the same document switches, the shell included.
     const before = await page.evaluate(() => performance.timeOrigin);
-    await switchButton(page).click();
+    await choice(page, 'en').click();
     await expectSettingsIn(page, 'en');
     expect(await page.evaluate(() => performance.timeOrigin), 'the switch must not reload the page').toBe(
       before,
     );
-    await expect(switchButton(page)).toHaveText(en('settings.switchLang'));
-    await expect(switchButton(page)).toHaveAttribute('lang', 'ru');
+    await expect(choice(page, 'en').getByRole('radio')).toBeChecked();
     await expectAccessible(page, 'Settings in English');
 
     await page.reload();
@@ -62,7 +62,7 @@ test.describe('on a Russian device', () => {
 
     // And back to Russian, remembered as well.
     await page.goto('/settings');
-    await switchButton(page).click();
+    await choice(page, 'ru').click();
     await expectSettingsIn(page, 'ru');
     await page.reload();
     await expectSettingsIn(page, 'ru');

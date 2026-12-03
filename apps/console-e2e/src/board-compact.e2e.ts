@@ -226,7 +226,7 @@ for (const lang of ['ru', 'en'] as const) {
   test(`no button, chip, tab or tile label wraps (${lang})`, async ({ page }) => {
     if (lang === 'en') {
       await page.goto('/settings');
-      await page.getByTestId('switch-lang').click();
+      await page.getByTestId('lang-en').click();
       // The choice is stored once English has loaded; the full load below must not race it.
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     }

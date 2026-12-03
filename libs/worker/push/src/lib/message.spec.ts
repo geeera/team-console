@@ -1,4 +1,4 @@
-import { ruPlural } from './copy';
+import { pluralOf } from './copy';
 import {
   ACCOUNT_NOTICE_PUSH_URL,
   InvalidPushTargetError,
@@ -310,8 +310,8 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
     expect(() => noticeDigestNotification('ru', 1.5)).toThrow(RangeError);
   });
 
-  it('ruPlural follows the last two digits', () => {
-    const form = (n: number): string => ruPlural(n, 'one', 'few', 'many');
+  it('pluralOf follows the language: ru by the last two digits', () => {
+    const form = (n: number): string => pluralOf('ru', n, { one: 'one', few: 'few', many: 'many', other: 'other' });
     expect([1, 2, 5, 11, 12, 14, 15, 21, 22, 25, 101, 111, 112].map(form)).toEqual([
       'one',
       'few',

@@ -136,11 +136,15 @@ describe('SettingsPage', () => {
 
   it('switches the language without a reload and remembers it on the device (#4, #125)', async () => {
     await open('/settings');
-    const button = root().querySelector('[data-testid="switch-lang"]') as HTMLButtonElement;
-    expect(button.textContent?.trim()).toBe('English');
-    expect(button.lang).toBe('en');
+    const choice = (lang: string): HTMLLabelElement =>
+      root().querySelector(`[data-testid="lang-${lang}"]`) as HTMLLabelElement;
+    expect(Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim())).toEqual(
+      ['Русский', 'English'],
+    );
+    expect(choice('en').lang).toBe('en');
+    expect((choice('ru').querySelector('input') as HTMLInputElement).checked).toBe(true);
 
-    button.click();
+    choice('en').click();
     // English is a lazy chunk (#123): the switch applies once it has loaded.
     await vi.waitFor(() => expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('en'));
     await settle();
@@ -155,10 +159,10 @@ describe('SettingsPage', () => {
     ]);
     expect(languageStorage.value).toBe('en');
 
-    // And back: the button now offers Russian, in Russian.
-    expect(button.textContent?.trim()).toBe('Русский');
-    expect(button.lang).toBe('ru');
-    button.click();
+    // And back: every language is named in its own tongue, whatever the active one.
+    expect(choice('ru').textContent?.trim()).toBe('Русский');
+    expect((choice('en').querySelector('input') as HTMLInputElement).checked).toBe(true);
+    choice('ru').click();
     await settle();
     expect(text('h1')).toBe('Настройки');
     expect(languageStorage.value).toBe('ru');

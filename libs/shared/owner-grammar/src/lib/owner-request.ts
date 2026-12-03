@@ -1,4 +1,4 @@
-import type { OwnerRequest } from '@shared/contracts';
+import type { Language, OwnerRequest } from '@shared/contracts';
 import { pyOneLine } from './python-text';
 
 /**
@@ -13,7 +13,7 @@ import { pyOneLine } from './python-text';
  * in prose or a shape this version does not know must do nothing. Golden fixtures pin both against the plugin.
  */
 
-export type RequestLanguage = 'ru' | 'en';
+export type RequestLanguage = Language;
 export type HandledResult = 'applied' | 'declined';
 
 export interface HandledMarker {
