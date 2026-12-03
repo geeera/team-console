@@ -19,7 +19,9 @@ export const TOUCH_HEIGHT_ALLOWED: readonly string[] = [
 const USE = /var\(\s*--control-h-touch\s*\)/g;
 
 export function isTouchHeightAllowed(file: string): boolean {
-  return TOUCH_HEIGHT_ALLOWED.some((allowed) => (allowed.endsWith('/') ? file.startsWith(allowed) : file === allowed));
+  return TOUCH_HEIGHT_ALLOWED.some((allowed) =>
+    allowed.endsWith('/') ? file.startsWith(allowed) : file === allowed,
+  );
 }
 
 export function findTouchHeightUses(source: string): TouchHeightUse[] {

@@ -30,7 +30,9 @@ describe('tap targets — UX spec §5, 44px on the phone (#124 item 4)', () => {
 
   it('on touch every control height is the 44px target, the sm size included (#1145)', () => {
     expect(tokenValue(tokensCss, 'control-h-touch')).toBe('44px');
-    const touch = /@media \(pointer: coarse\), \(max-width: 519\.98px\) \{\s*:root \{([^}]*)\}/.exec(tokensCss);
+    const touch = /@media \(pointer: coarse\), \(max-width: 519\.98px\) \{\s*:root \{([^}]*)\}/.exec(
+      tokensCss,
+    );
     expect(touch?.[1]).toMatch(/--control-h: var\(--control-h-touch\);/);
     expect(touch?.[1]).toMatch(/--control-h-sm: var\(--control-h-touch\);/);
   });
