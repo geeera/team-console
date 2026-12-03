@@ -120,7 +120,7 @@
 
 .tc-gate-block__toggle {
   align-self: flex-start;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: 0;
   border: 0;
   background: none;

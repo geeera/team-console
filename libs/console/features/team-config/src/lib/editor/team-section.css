@@ -20,7 +20,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: 0;
   border: 0;
   background: none;

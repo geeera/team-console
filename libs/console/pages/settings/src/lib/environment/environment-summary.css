@@ -29,8 +29,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--control-h-touch);
-  height: var(--control-h-touch);
+  width: var(--control-h);
+  height: var(--control-h);
   border-radius: var(--r-round);
   background: var(--warning-soft);
   color: var(--warning-text);
@@ -70,7 +70,7 @@
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   color: var(--accent-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
@@ -90,7 +90,7 @@
 }
 
 .env__skeleton {
-  min-height: calc(3 * var(--control-h-touch));
+  min-height: calc(3 * var(--control-h));
 }
 
 .env__bar {

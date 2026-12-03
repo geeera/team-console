@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Language } from '@shared/contracts';
 import { WORKSPACE_ROOT } from '../stack/local-stack';
 
 type Copy = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
-function catalogue(lang: 'ru' | 'en'): Copy {
+function catalogue(lang: Language): Copy {
   const main: unknown = JSON.parse(
     readFileSync(join(WORKSPACE_ROOT, `libs/console/shared/i18n/src/lib/locales/${lang}.json`), 'utf8'),
   );
@@ -40,3 +41,15 @@ export const ru: Copy = catalogue('ru');
 
 /** The English copy for `key`: for the language specs (#4). */
 export const en: Copy = catalogue('en');
+
+const copies = new Map<Language, Copy>();
+
+/** The copy of any product language (#782), read once; for specs that loop over every language. */
+export function copyIn(lang: Language): Copy {
+  let copy = copies.get(lang);
+  if (copy === undefined) {
+    copy = catalogue(lang);
+    copies.set(lang, copy);
+  }
+  return copy;
+}

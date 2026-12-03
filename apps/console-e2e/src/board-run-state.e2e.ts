@@ -172,7 +172,7 @@ test('under reduced motion the dot stays still', async ({ page }) => {
 
 test('the run state follows the language', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByTestId('switch-lang').click();
+  await page.getByTestId('lang-en').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.goto('/p/team-console/board?tab=runs');
 

@@ -16,10 +16,11 @@ import {
   JobsRepo,
   RunnersRepo,
   TeamStateRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type ChatJobRef,
   type NewAuditEvent,
 } from '@worker/db';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 
 /**
  * The PM's turn (#17, ADR 0011 decisions 2–4): one live `chat` job per project, woken by an owner message, and the

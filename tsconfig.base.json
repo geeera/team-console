@@ -43,6 +43,7 @@
       "@worker/github": ["./libs/worker/github/src/index.ts"],
       "@worker/github/testing": ["./libs/worker/github/src/testing/index.ts"],
       "@worker/notices": ["./libs/worker/notices/src/index.ts"],
+      "@worker/orchestration": ["./libs/worker/orchestration/src/index.ts"],
       "@worker/read-models": ["./libs/worker/read-models/src/index.ts"],
       "@worker/routines": ["./libs/worker/routines/src/index.ts"],
       "@worker/routines/testing": ["./libs/worker/routines/src/testing/index.ts"],
@@ -121,7 +122,9 @@
       "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"],
       "@console/widgets/run-view": ["./libs/console/widgets/run-view/src/index.ts"],
       "@console/entities/gate": ["./libs/console/entities/gate/src/index.ts"],
-      "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"]
+      "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"],
+      "@console/entities/schedule": ["./libs/console/entities/schedule/src/index.ts"],
+      "@console/features/schedule": ["./libs/console/features/schedule/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

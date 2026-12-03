@@ -22,6 +22,7 @@ import {
   type RunPhase,
 } from '@console/entities/orchestration';
 import { projectQuestionsRouteOf } from '@console/entities/project';
+import { ScheduleLine } from '@console/entities/schedule';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { OrchestrationControls, OrchestrationWait, WAIT_KEYS } from '@console/features/orchestration';
 import { NetworkStatus } from '@console/shared/api';
@@ -55,6 +56,7 @@ import { RunStep } from './run-step';
     RouterLink,
     RunLastCard,
     RunStep,
+    ScheduleLine,
     StateBlock,
     TranslocoPipe,
   ],

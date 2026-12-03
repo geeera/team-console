@@ -1,5 +1,5 @@
 export { decodeBase64Url, encodeBase64Url } from './lib/base64url';
-export { PUSH_COPY, isPushLanguage, ruPlural } from './lib/copy';
+export { PUSH_COPY, isPushLanguage, pluralOf } from './lib/copy';
 export type { PushLanguage } from './lib/copy';
 export {
   ACCOUNT_NOTICE_PUSH_URL,

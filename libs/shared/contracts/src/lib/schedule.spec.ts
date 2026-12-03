@@ -4,6 +4,7 @@ import {
   isScheduleDto,
   isTimezone,
   nextSlotOf,
+  startOfLocalDayOf,
   type ScheduleEntry,
 } from './schedule';
 
@@ -154,5 +155,29 @@ describe('isScheduleDto', () => {
     expect(isScheduleDto({ ...dto, last: { ...dto.last, outcome: 'maybe' } })).toBe(false);
     expect(isScheduleDto({ ...dto, accessSource: 'free' })).toBe(false);
     expect(isScheduleDto({ ...dto, canManage: undefined })).toBe(false);
+  });
+});
+
+describe('startOfLocalDayOf', () => {
+  it('is local midnight as an instant, on either side of UTC midnight', () => {
+    expect(startOfLocalDayOf(KYIV, at('2026-12-03T10:00:00Z')).toISOString()).toBe(
+      '2026-12-02T22:00:00.000Z',
+    );
+    expect(startOfLocalDayOf(KYIV, at('2026-12-02T23:30:00Z')).toISOString()).toBe(
+      '2026-12-02T22:00:00.000Z',
+    );
+    expect(startOfLocalDayOf('UTC', at('2026-12-03T10:00:00Z')).toISOString()).toBe(
+      '2026-12-03T00:00:00.000Z',
+    );
+    expect(startOfLocalDayOf('America/New_York', at('2026-12-03T03:00:00Z')).toISOString()).toBe(
+      '2026-12-02T05:00:00.000Z',
+    );
+  });
+
+  it('starts a day whose midnight a clock skips at the first minute it shows', () => {
+    // Chile moves 00:00 to 01:00 on 2026-09-06: that day begins at 01:00 local, UTC-3.
+    expect(startOfLocalDayOf('America/Santiago', at('2026-09-06T15:00:00Z')).toISOString()).toBe(
+      '2026-09-06T04:00:00.000Z',
+    );
   });
 });

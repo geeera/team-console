@@ -293,6 +293,11 @@ test('a member sees values only; the subscription says why it is off; the Batch 
   const api = await prepared(stack, testInfo.workerIndex);
   try {
     await routeView(page, (view) => ({ ...view, canManage: false }));
+    // #1037: the schedule section below reads its own `canManage`; a member is told no there too.
+    await page.route(`**/api/v1/projects/${SLUG}/schedule`, async (route: Route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...((await response.json()) as object), canManage: false } });
+    });
     await openTeam(page);
     await expect(page.getByTestId('team-read-only')).toHaveText(ru('teamConfig.readOnly'));
     await expect(page.locator('main').getByRole('switch')).toHaveCount(0);

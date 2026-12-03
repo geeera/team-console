@@ -139,7 +139,7 @@ let nextNoneId = 0;
     .jobs-none__why summary {
       display: flex;
       align-items: center;
-      min-height: var(--control-h-touch);
+      min-height: var(--control-h);
       color: var(--accent-text);
       font-weight: var(--fw-semibold);
       cursor: pointer;

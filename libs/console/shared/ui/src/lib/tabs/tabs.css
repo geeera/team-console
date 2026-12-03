@@ -23,7 +23,7 @@
 
 .tc-tabs__tab {
   min-width: 0;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: 0 var(--space-2);
   overflow: hidden;
   border: 0;

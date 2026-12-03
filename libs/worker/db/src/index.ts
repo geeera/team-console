@@ -161,7 +161,9 @@ export { RoleKeysRepo } from './lib/runners/role-keys.repo';
 export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
 export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
 export type {
+  GraphPullRequestRecord,
   JobAncestorRecord,
+  LatestVerdictRecord,
   NewVerdict,
   VerdictRecord,
   VerdictTargetRecord,
@@ -198,6 +200,7 @@ export type {
   ActionsExchange,
   ActionsExchangeOutcome,
   ActionsTargetRecord,
+  RoleTallyRecord,
   ClaimRequest,
   ConcurrencyStopRecord,
   DispatchScope,
@@ -268,6 +271,13 @@ export type {
   IdempotentResultKind,
 } from './lib/tracker/idempotency-keys.repo';
 export { TeamConfigRepo } from './lib/team-config/team-config.repo';
+export {
+  claimTeamConfigOf,
+  currentResolvedViewOf,
+  resolvedViewOf,
+  roleEnqueueLimitsOf,
+} from './lib/team-config/resolved-view';
+export type { RoleEnqueueLimits } from './lib/team-config/resolved-view';
 export type {
   TeamConfigRecord,
   TeamConfigRevisionRecord,

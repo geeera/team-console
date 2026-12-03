@@ -294,3 +294,9 @@ export function nextSlotOf(entries: readonly ScheduleEntry[], timezone: string, 
   const next = slotsAround(entries, timezone, now.getTime(), 8).filter((slot) => slot > now.getTime());
   return next.length === 0 ? null : new Date(Math.min(...next));
 }
+
+/** The instant `now`'s local day began in `timezone` (its midnight, or the first minute after a skipped one). */
+export function startOfLocalDayOf(timezone: string, now: Date): Date {
+  const today = Math.floor(wallOf(now.getTime(), timezone) / DAY_MS) * DAY_MS;
+  return new Date(instantOfWall(today, timezone));
+}

@@ -45,6 +45,18 @@ const COLUMNS =
 export class OwnerConnectionsRepo {
   constructor(private readonly db: D1Database) {}
 
+  /**
+   * The connected owner's GitHub user id alone (#1128): for a reader that must never hold the token ciphertext, such
+   * as the hooks Worker (ADR 0003 decision 8).
+   */
+  async userIdOf(environment: string): Promise<number | null> {
+    const row = await this.db
+      .prepare('SELECT user_id FROM owner_connections WHERE environment = ?1')
+      .bind(environment)
+      .first<{ user_id: number }>();
+    return row?.user_id ?? null;
+  }
+
   async find(environment: string): Promise<OwnerConnectionRow | null> {
     return this.db
       .prepare(`SELECT ${COLUMNS} FROM owner_connections WHERE environment = ?1`)

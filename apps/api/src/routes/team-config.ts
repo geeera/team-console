@@ -37,6 +37,7 @@ import {
   UsersRepo,
   rateWindowOf,
   retryAfterOf,
+  resolvedViewOf,
   type ProjectRow,
   type TeamConfigRecord,
   type TeamConfigRevisionRecord,
@@ -62,7 +63,6 @@ import {
   TEAM_CONFIG_IMPORT_PATH,
   teamConfigDraftOf,
 } from '../team-config/import-draft';
-import { resolvedViewOf } from '../team-config/resolved';
 import { SMALL_WRITE_MAX_BYTES, pageOf, writeLimit } from '../tracker/http';
 import { jobAuditOf } from './jobs';
 

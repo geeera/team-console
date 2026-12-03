@@ -48,6 +48,7 @@ export * from './lib/sheet/sheet-close-guard';
 export * from './lib/sheet/sheet-scroll-lock.public';
 export * from './lib/sheet/confirm-dialog.public';
 export * from './lib/sheet/dialog.public';
+export * from './lib/sheet/tick-confirm-sheet';
 export * from './lib/toast/toast';
 export * from './lib/sr-only-on-phone/sr-only-on-phone';
 export * from './lib/spinner/spinner';

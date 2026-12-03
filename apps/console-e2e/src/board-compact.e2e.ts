@@ -1,8 +1,9 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import type { SprintDto } from '@shared/contracts';
+import { LANGUAGES, type SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { en, ru } from './support/i18n';
+import { copyIn, ru } from './support/i18n';
 import { settled } from './support/motion';
+import { controlPxFor } from './support/tap-target';
 import {
   clearFakeMilestones,
   fakePost,
@@ -222,19 +223,19 @@ test('the key status is on the first screen: sprint, demo date and the four tile
   await expectAccessible(page, 'Compact board');
 });
 
-for (const lang of ['ru', 'en'] as const) {
+for (const lang of LANGUAGES) {
   test(`no button, chip, tab or tile label wraps (${lang})`, async ({ page }) => {
-    if (lang === 'en') {
+    if (lang !== 'ru') {
       await page.goto('/settings');
-      await page.getByTestId('switch-lang').click();
-      // The choice is stored once English has loaded; the full load below must not race it.
-      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await page.getByTestId(`lang-${lang}`).click();
+      // The choice is stored once the language has loaded; the full load below must not race it.
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
     if (isPhone(page)) {
       for (const tab of ['board.tabs.pulls', 'board.tabs.runs']) {
-        const copy = lang === 'ru' ? ru : en;
+        const copy = copyIn(lang);
         await page
           .getByRole('tab', { name: new RegExp(`^${copy(tab, { n: 0 }).replace(/\s*0$/, '')}`) })
           .click();
@@ -258,7 +259,7 @@ for (const lang of ['ru', 'en'] as const) {
     const add = row.getByTestId('repo-add');
     await settled(page);
     const [rowBox, addBox] = [await row.boundingBox(), await add.boundingBox()];
-    expect(addBox?.height ?? 0).toBeLessThanOrEqual(isPhone(page) ? 44.5 : 34.5);
+    expect(addBox?.height ?? 0).toBeLessThanOrEqual(controlPxFor(isPhone(page)) + 0.5);
     const rowMiddle = (rowBox?.y ?? 0) + (rowBox?.height ?? 0) / 2;
     expect(Math.abs((addBox?.y ?? 0) + (addBox?.height ?? 0) / 2 - rowMiddle)).toBeLessThan(2);
   });

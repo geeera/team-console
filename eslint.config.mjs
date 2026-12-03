@@ -36,7 +36,8 @@ export const scopeConstraints = [
   // The runner on the customer's host (ADR 0008 decision 1): shared contracts and redaction, never Worker code.
   { sourceTag: 'scope:runner', onlyDependOnLibsWithTags: ['scope:runner', 'scope:shared'] },
   { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
-  { sourceTag: 'scope:tooling', onlyDependOnLibsWithTags: ['scope:tooling'] },
+  // Tools may read the shared contracts (tc-design checks documents with `@shared/contracts`, #780).
+  { sourceTag: 'scope:tooling', onlyDependOnLibsWithTags: ['scope:tooling', 'scope:shared'] },
 ];
 
 export const moduleBoundaries = {

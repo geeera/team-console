@@ -1,3 +1,4 @@
+import type { Language } from './languages';
 import type { ProblemDetails } from './problem-details';
 import type { SnoozeDto } from './snooze';
 import type { ProjectSlotsDto } from './team';
@@ -93,7 +94,7 @@ export interface ProjectSetupDto {
   /** ISO 8601 UTC; set by #12 when the app lost access to the repository. */
   readonly accessLostAt: string | null;
   /** `owner.language` of the project's `.product-team/project.yml`; `ru` when absent. */
-  readonly ownerLanguage: 'ru' | 'en';
+  readonly ownerLanguage: Language;
   /** The app's install page for this environment (#83), present only while `appInstalled` is `missing`. */
   readonly installUrl?: string;
   /** The repository owner's login as GitHub spells it, present once it was read (`repoOwner` ok or mismatch). */

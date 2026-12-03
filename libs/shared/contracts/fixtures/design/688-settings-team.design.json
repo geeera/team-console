@@ -1,0 +1,934 @@
+{
+  "schema": "tc-design/v1",
+  "issue": 688,
+  "round": "v2",
+  "title": "Настройки › Команда",
+  "frames": [
+    {
+      "id": "f688-mac",
+      "name": "Роли",
+      "state": "roles",
+      "device": "mac",
+      "root": {
+        "id": "s112",
+        "type": "stack",
+        "name": "Страница",
+        "layout": {
+          "dir": "col",
+          "gap": "space-6",
+          "pad": "space-10",
+          "align": "stretch",
+          "justify": "start",
+          "wrap": false,
+          "grow": false,
+          "surface": "none"
+        },
+        "children": [
+          {
+            "id": "s73",
+            "type": "stack",
+            "name": "Заголовок",
+            "layout": {
+              "dir": "col",
+              "gap": "space-1",
+              "pad": "space-0",
+              "align": "stretch",
+              "justify": "start",
+              "wrap": false,
+              "grow": false,
+              "surface": "none"
+            },
+            "children": [
+              {
+                "id": "t71",
+                "type": "text",
+                "text": "Настройки › Команда",
+                "style": "display-xl",
+                "color": "text"
+              },
+              {
+                "id": "t72",
+                "type": "text",
+                "text": "Модели, лимиты и проверки команды team-console. Изменения вступают в силу со следующей задачи.",
+                "style": "body",
+                "color": "text-2"
+              }
+            ]
+          },
+          {
+            "id": "c78",
+            "type": "component",
+            "component": "Callout",
+            "props": {
+              "tone": "warning"
+            },
+            "children": [
+              {
+                "id": "s77",
+                "type": "stack",
+                "name": "Бюджет",
+                "layout": {
+                  "dir": "col",
+                  "gap": "space-2",
+                  "pad": "space-0",
+                  "align": "stretch",
+                  "justify": "start",
+                  "wrap": false,
+                  "grow": false,
+                  "surface": "none"
+                },
+                "children": [
+                  {
+                    "id": "t74",
+                    "type": "text",
+                    "text": "Бюджет месяца израсходован на 82 %",
+                    "style": "title",
+                    "color": "warning-text"
+                  },
+                  {
+                    "id": "c75",
+                    "type": "component",
+                    "component": "Meter",
+                    "props": {
+                      "value": 82,
+                      "max": 100
+                    }
+                  },
+                  {
+                    "id": "t76",
+                    "type": "text",
+                    "text": "При 100 % команда встанет на паузу до следующего месяца.",
+                    "style": "body-sm",
+                    "color": "text-2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "c108",
+            "type": "component",
+            "component": "Card",
+            "props": {
+              "flush": false
+            },
+            "children": [
+              {
+                "id": "s107",
+                "type": "stack",
+                "name": "Роли",
+                "layout": {
+                  "dir": "col",
+                  "gap": "space-4",
+                  "pad": "space-0",
+                  "align": "stretch",
+                  "justify": "start",
+                  "wrap": false,
+                  "grow": false,
+                  "surface": "none"
+                },
+                "children": [
+                  {
+                    "id": "s85",
+                    "type": "stack",
+                    "name": "Роль · PM",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s81",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t79",
+                            "type": "text",
+                            "text": "PM",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t80",
+                            "type": "text",
+                            "text": "планирует спринт и отвечает в чате",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s84",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c82",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Opus 5.5",
+                              "tone": "neutral",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c83",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": true,
+                              "label": "PM: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s92",
+                    "type": "stack",
+                    "name": "Роль · Разработчик",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s88",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t86",
+                            "type": "text",
+                            "text": "Разработчик",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t87",
+                            "type": "text",
+                            "text": "обычные задачи · до 2 сразу · до 40 мин",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s91",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c89",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Sonnet 5",
+                              "tone": "neutral",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c90",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": true,
+                              "label": "Разработчик: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s99",
+                    "type": "stack",
+                    "name": "Роль · Разработчик · сложные",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s95",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t93",
+                            "type": "text",
+                            "text": "Разработчик · сложные",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t94",
+                            "type": "text",
+                            "text": "миграции и производительность",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s98",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c96",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Opus 5.5",
+                              "tone": "warning",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c97",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": false,
+                              "label": "Разработчик · сложные: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s106",
+                    "type": "stack",
+                    "name": "Роль · QA",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s102",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t100",
+                            "type": "text",
+                            "text": "QA",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t101",
+                            "type": "text",
+                            "text": "проверяет каждый PR",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s105",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c103",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Sonnet 5",
+                              "tone": "neutral",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c104",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": true,
+                              "label": "QA: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s111",
+            "type": "stack",
+            "name": "Сохранение",
+            "layout": {
+              "dir": "row",
+              "gap": "space-3",
+              "pad": "space-0",
+              "align": "stretch",
+              "justify": "end",
+              "wrap": false,
+              "grow": false,
+              "surface": "none"
+            },
+            "children": [
+              {
+                "id": "c109",
+                "type": "component",
+                "component": "Button",
+                "props": {
+                  "label": "Отменить",
+                  "variant": "quiet",
+                  "size": "md"
+                }
+              },
+              {
+                "id": "c110",
+                "type": "component",
+                "component": "Button",
+                "props": {
+                  "label": "Сохранить",
+                  "variant": "primary",
+                  "size": "md",
+                  "icon": "check"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "f688-phone",
+      "name": "Роли",
+      "state": "roles",
+      "device": "phone",
+      "root": {
+        "id": "s147",
+        "type": "stack",
+        "name": "Страница",
+        "layout": {
+          "dir": "col",
+          "gap": "space-4",
+          "pad": "space-4",
+          "align": "stretch",
+          "justify": "start",
+          "wrap": false,
+          "grow": false,
+          "surface": "none"
+        },
+        "children": [
+          {
+            "id": "t113",
+            "type": "text",
+            "text": "Команда",
+            "style": "display-lg",
+            "color": "text"
+          },
+          {
+            "id": "c115",
+            "type": "component",
+            "component": "Callout",
+            "props": {
+              "tone": "warning"
+            },
+            "children": [
+              {
+                "id": "t114",
+                "type": "text",
+                "text": "Бюджет израсходован на 82 %",
+                "style": "body-sm",
+                "color": "warning-text"
+              }
+            ]
+          },
+          {
+            "id": "c145",
+            "type": "component",
+            "component": "Card",
+            "props": {
+              "flush": false
+            },
+            "children": [
+              {
+                "id": "s144",
+                "type": "stack",
+                "name": "Роли",
+                "layout": {
+                  "dir": "col",
+                  "gap": "space-4",
+                  "pad": "space-0",
+                  "align": "stretch",
+                  "justify": "start",
+                  "wrap": false,
+                  "grow": false,
+                  "surface": "none"
+                },
+                "children": [
+                  {
+                    "id": "s122",
+                    "type": "stack",
+                    "name": "Роль · PM",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s118",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t116",
+                            "type": "text",
+                            "text": "PM",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t117",
+                            "type": "text",
+                            "text": "планирует спринт и отвечает в чате",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s121",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c119",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Opus 5.5",
+                              "tone": "neutral",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c120",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": true,
+                              "label": "PM: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s129",
+                    "type": "stack",
+                    "name": "Роль · Разработчик",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s125",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t123",
+                            "type": "text",
+                            "text": "Разработчик",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t124",
+                            "type": "text",
+                            "text": "обычные задачи · до 2 сразу · до 40 мин",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s128",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c126",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Sonnet 5",
+                              "tone": "neutral",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c127",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": true,
+                              "label": "Разработчик: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s136",
+                    "type": "stack",
+                    "name": "Роль · Разработчик · сложные",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s132",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t130",
+                            "type": "text",
+                            "text": "Разработчик · сложные",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t131",
+                            "type": "text",
+                            "text": "миграции и производительность",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s135",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c133",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Opus 5.5",
+                              "tone": "warning",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c134",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": false,
+                              "label": "Разработчик · сложные: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s143",
+                    "type": "stack",
+                    "name": "Роль · QA",
+                    "layout": {
+                      "dir": "row",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "center",
+                      "justify": "between",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "s139",
+                        "type": "stack",
+                        "name": "Описание",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-1",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t137",
+                            "type": "text",
+                            "text": "QA",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t138",
+                            "type": "text",
+                            "text": "проверяет каждый PR",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "s142",
+                        "type": "stack",
+                        "name": "Управление",
+                        "layout": {
+                          "dir": "row",
+                          "gap": "space-3",
+                          "pad": "space-0",
+                          "align": "center",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "c140",
+                            "type": "component",
+                            "component": "Chip",
+                            "props": {
+                              "label": "Sonnet 5",
+                              "tone": "neutral",
+                              "dot": true
+                            }
+                          },
+                          {
+                            "id": "c141",
+                            "type": "component",
+                            "component": "Switch",
+                            "props": {
+                              "on": true,
+                              "label": "QA: включена"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "c146",
+            "type": "component",
+            "component": "Button",
+            "props": {
+              "label": "Сохранить",
+              "variant": "primary",
+              "size": "md",
+              "icon": "check"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
