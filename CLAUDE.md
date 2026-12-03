@@ -455,8 +455,10 @@ narrowed by the effective placement; each with the review roles it has no live k
 always-ready entry, D3) and the D1 window (`shadowWindowOf`: from the first agreement after the latest mismatch,
 merged PRs compared and whole days, `met` at `SHADOW_WINDOW_MIN_*`). Shadow evidence is read only from `orchestrate`
 jobs' notices, so a dev or review job cannot fill the window; it is the plugin's report, not re-judged. The switch's
-hold (`gateSwitchBlockersOf`) is the console's; `PUT gate-source` still accepts either value (the plugin's
-`run-local.sh` relies on it). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
+hold is `gateSwitchBlockersOf` of `@shared/contracts`, shared by the console and the Worker: since #1137 `PUT
+gate-source {console}` on a `github` project answers 409 `gate-source-held` with `blockers` (`no-runner` |
+`role-keys` | `shadow-window`), `mergedPrs` and `days`, writing and auditing nothing; back to `github`, and a repeat
+of `console`, are never held. The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
 `VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
 (`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
 open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by
