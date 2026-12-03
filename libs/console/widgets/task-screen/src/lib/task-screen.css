@@ -50,7 +50,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: 0 var(--space-2);
   border: 0;
   background: none;
@@ -179,7 +179,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   color: var(--accent-text);
   font-weight: var(--fw-semibold);
 }

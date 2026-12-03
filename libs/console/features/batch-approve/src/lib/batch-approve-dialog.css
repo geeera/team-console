@@ -27,7 +27,7 @@
 .batch__out summary {
   display: flex;
   align-items: center;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   cursor: pointer;
   color: var(--accent-text);
   font-weight: var(--fw-semibold);

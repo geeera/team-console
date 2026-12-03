@@ -50,7 +50,7 @@ import { boundedIntegerOf } from '../team-fields';
     }
 
     .number__input {
-      max-width: calc(var(--control-h-touch) * 4);
+      max-width: calc(var(--control-h) * 4);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

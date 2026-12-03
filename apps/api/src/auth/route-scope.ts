@@ -187,6 +187,8 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/orchestration/continue`]: PROJECT,
   [`GET ${P}/orchestration`]: PROJECT,
   [`GET ${P}/orchestration/run`]: PROJECT,
+  // #1153: the team graph's read model, within the project (the matrix keeps it the account's).
+  [`GET ${P}/team/graph`]: PROJECT,
   [`POST ${P}/jobs/:id/children`]: PROJECT,
   [`GET ${P}/jobs/:id/children`]: PROJECT,
   [`POST ${P}/jobs/:id/cancel`]: PROJECT,

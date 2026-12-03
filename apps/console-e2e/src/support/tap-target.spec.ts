@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MIN_TAP_PX, meetsMinTap } from './tap-target';
+import { CONTROL_PX_FINE, MIN_TAP_PX, controlPxFor, meetsMinTap } from './tap-target';
 
 describe('meetsMinTap', () => {
   it('passes at exactly the minimum', () => {
@@ -20,5 +22,25 @@ describe('meetsMinTap', () => {
 
   it('fails when boundingBox() returned nothing', () => {
     expect(meetsMinTap(undefined)).toBe(false);
+  });
+});
+
+describe('controlPxFor (#1145)', () => {
+  it('is the 44px tap target on touch', () => {
+    expect(controlPxFor(true)).toBe(MIN_TAP_PX);
+  });
+
+  it('stays equal to the tokens it stands for', () => {
+    const tokens = readFileSync(
+      join(import.meta.dirname, '../../../../libs/console/shared/ui/src/tokens/tokens.css'),
+      'utf8',
+    );
+    expect(tokens).toMatch(new RegExp(`--control-h: ${String(CONTROL_PX_FINE)}px;`));
+    expect(tokens).toMatch(new RegExp(`--control-h-touch: ${String(MIN_TAP_PX)}px;`));
+  });
+
+  it('is the denser Mac height with a fine pointer', () => {
+    expect(controlPxFor(false)).toBe(CONTROL_PX_FINE);
+    expect(meetsMinTap(36, controlPxFor(false))).toBe(true);
   });
 });

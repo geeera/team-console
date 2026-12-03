@@ -11,6 +11,7 @@ import {
   BUDGET_PAUSER,
   JOB_EVENTS_MAX_PER_JOB,
   JOB_MAX_ATTEMPTS,
+  JOB_MAX_MINUTES_MAX,
   RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
 } from '@shared/contracts';
 import {
@@ -467,6 +468,26 @@ export async function enqueueOutcomeOf(run: () => Promise<unknown>): Promise<Enq
   return 'ok';
 }
 
+/** One role's row of `roleTallyOf`. */
+export interface RoleTallyRecord {
+  readonly role: string;
+  readonly queued: number;
+  readonly running: number;
+  readonly failed: number;
+  readonly lost: number;
+  readonly items: readonly number[];
+}
+
+/** The aggregate's JSON array, kept to item numbers: a payload is the job's, so anything else is dropped. */
+function liveItemsOf(text: string): number[] {
+  const parsed: unknown = JSON.parse(text);
+  return Array.isArray(parsed)
+    ? parsed.filter(
+        (value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1,
+      )
+    : [];
+}
+
 export class JobsRepo {
   /** `eventsCap`: the per-job run-log cap; the default is the product's, a spec lowers it to reach the cap path. */
   constructor(
@@ -560,6 +581,53 @@ export class JobsRepo {
       .bind(projectSlug, filter.state ?? null, filter.after ?? null, filter.limit + 1)
       .all<JobRow>();
     return results.map(toRecord);
+  }
+
+  /**
+   * The team graph's job counts (#1153), one row per role that has any: live jobs now (queued; claimed or running)
+   * whenever they were enqueued, through `jobs_account_live`, and jobs that ended `failed` or `lost` since `since`,
+   * through `jobs_project`. An ended job is looked for among those created up to two longest runs before `since`, so
+   * the scan stays bounded. `items`: the first item of up to `itemsPerRole` live jobs that hold one, running first,
+   * oldest first. One read, whatever the number of roles.
+   */
+  async roleTallyOf(
+    accountId: string,
+    projectSlug: string,
+    since: string,
+    itemsPerRole: number,
+  ): Promise<RoleTallyRecord[]> {
+    const createdFrom = new Date(Date.parse(since) - 2 * JOB_MAX_MINUTES_MAX * 60_000).toISOString();
+    const { results } = await this.db
+      .prepare(
+        `WITH scoped AS (
+           SELECT id, role, state, created_at, json_extract(payload, '$.items[0]') AS item FROM jobs
+           WHERE account_id = ?1 AND state IN ('queued', 'claimed', 'running') AND project_slug = ?2
+           UNION ALL
+           SELECT id, role, state, created_at, NULL FROM jobs
+           WHERE project_slug = ?2 AND created_at >= ?4 AND state IN ('failed', 'lost') AND finished_at >= ?3
+         ), ranked AS (
+           SELECT role, state, item, ROW_NUMBER() OVER (
+             PARTITION BY role, item IS NULL ORDER BY state = 'queued', created_at, item, id) AS place
+           FROM scoped
+         )
+         SELECT role,
+           SUM(state = 'queued') AS queued,
+           SUM(state IN ('claimed', 'running')) AS running,
+           SUM(state = 'failed') AS failed,
+           SUM(state = 'lost') AS lost,
+           json_group_array(CASE WHEN item IS NOT NULL AND place <= ?5 THEN item END) AS items
+         FROM ranked GROUP BY role ORDER BY role`,
+      )
+      .bind(accountId, projectSlug, since, createdFrom, itemsPerRole)
+      .all<{ role: string; queued: number; running: number; failed: number; lost: number; items: string }>();
+    return results.map((row) => ({
+      role: row.role,
+      queued: row.queued,
+      running: row.running,
+      failed: row.failed,
+      lost: row.lost,
+      items: liveItemsOf(row.items),
+    }));
   }
 
   /**

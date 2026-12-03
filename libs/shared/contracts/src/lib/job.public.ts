@@ -1,5 +1,6 @@
 // The public names of `job.ts`, re-exported by the barrel (#1037): the rest of that file is internal to the lib.
 export {
+  JOB_MAX_MINUTES_MAX,
   BUDGET_PAUSER,
   JOB_COST_USD_MAX,
   JOB_EVENTS_MAX_PER_BATCH,

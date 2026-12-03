@@ -48,3 +48,4 @@ export * from './lib/pull-requests';
 export * from './lib/team-config';
 export * from './lib/gate';
 export * from './lib/schedule';
+export * from './lib/team-graph';

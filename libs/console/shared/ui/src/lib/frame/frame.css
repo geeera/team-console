@@ -72,7 +72,7 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
   justify-self: start;
-  min-height: var(--control-h-touch-sm);
+  min-height: var(--control-h);
   color: var(--accent-text);
   font-size: var(--fs-sm);
   text-underline-offset: var(--space-1);
