@@ -160,7 +160,7 @@ export function uniqueIpv6Prefix(): string {
 let addressCounter = 0;
 
 /** A source address of its own per call, so the per-address enrol limit judges one case, not the whole file. */
-function uniqueAddress(): string {
+export function uniqueAddress(): string {
   addressCounter += 1;
   return `10.${String(Math.floor(addressCounter / 65536) % 256)}.${String(Math.floor(addressCounter / 256) % 256)}.${String(addressCounter % 256)}`;
 }

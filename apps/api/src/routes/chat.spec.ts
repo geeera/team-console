@@ -16,6 +16,7 @@ import {
 import {
   cancelJobsInFlight,
   enrolRunner,
+  inOneRateWindow,
   sendAsJob,
   sendAsRunner,
   type TestRunner,
@@ -133,16 +134,15 @@ describe('POST …/chat', () => {
   });
 
   it(`limits sends to ${String(CHAT_SENDS_PER_MINUTE)} a minute per project, with Retry-After`, async () => {
-    const slug = await seedGitHubProject();
-    const window = String(Math.floor(Date.now() / 60_000) * 60);
-    await env.DB.prepare(`INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, ?3)`)
-      .bind(`chat-send:60:${slug}`, window, CHAT_SENDS_PER_MINUTE)
-      .run();
-    const response = await sendMessage(slug, 'one more');
-    // A minute boundary between the seed and the send would start a fresh window; the bucket then holds one hit.
-    if (response.status === 201) {
-      return;
-    }
+    // A minute boundary between the seed and the send would start a fresh window, so the case reruns then (#959).
+    const { slug, response } = await inOneRateWindow(async () => {
+      const seeded = await seedGitHubProject();
+      const window = String(Math.floor(Date.now() / 60_000) * 60);
+      await env.DB.prepare(`INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, ?3)`)
+        .bind(`chat-send:60:${seeded}`, window, CHAT_SENDS_PER_MINUTE)
+        .run();
+      return { slug: seeded, response: await sendMessage(seeded, 'one more') };
+    });
     expect(response.status).toBe(429);
     expect(response.headers.get('Retry-After')).toMatch(/^[0-9]+$/);
     expect((await send('GET', `${P}/${slug}/chat`)).status).toBe(200);
