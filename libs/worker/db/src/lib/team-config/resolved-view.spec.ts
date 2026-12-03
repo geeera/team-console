@@ -8,12 +8,21 @@ import {
   type RunnerRole,
   type TeamConfig,
 } from '@shared/contracts';
-import { TeamConfigRepo } from '@worker/db';
 import { newUlid } from '@worker/core';
-import { seedGitHubProject } from '../testing/tracker-kit';
-import { jobModelOfRecord } from './resolved';
+import { jobModelOfRecord } from './resolved-view';
+import { TeamConfigRepo } from './team-config.repo';
 
 const ROLES = Object.keys(ROLE_MODELS) as RunnerRole[];
+
+async function seedProject(): Promise<string> {
+  const slug = `jm-${crypto.randomUUID().slice(0, 8)}`;
+  await env.DB.prepare(
+    'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+  )
+    .bind(slug, `acme/${slug}`, '2026-11-01T00:00:00Z')
+    .run();
+  return slug;
+}
 
 /** Economy, the reviewer moved to Opus, `dev-heavy` switched off: every way a revision can change a role's model. */
 const CONFIG = {
@@ -24,7 +33,7 @@ const CONFIG = {
 } as const satisfies TeamConfig;
 
 async function projectWithRevision(): Promise<string> {
-  const slug = await seedGitHubProject();
+  const slug = await seedProject();
   const at = new Date().toISOString();
   const outcome = await new TeamConfigRepo(env.DB).save({
     projectSlug: slug,
@@ -71,14 +80,14 @@ describe('jobModelOfRecord (#783 S1)', () => {
   });
 
   it.each(ROLES)('falls back to ROLE_MODELS for %s on a job claimed without a revision', async (role) => {
-    const projectSlug = await seedGitHubProject();
+    const projectSlug = await seedProject();
     await expect(jobModelOfRecord(env.DB, { projectSlug, role, teamConfigRevision: null })).resolves.toBe(
       ROLE_MODELS[role],
     );
   });
 
   it('answers null for a role no runner launches', async () => {
-    const projectSlug = await seedGitHubProject();
+    const projectSlug = await seedProject();
     await expect(
       jobModelOfRecord(env.DB, { projectSlug, role: 'architect', teamConfigRevision: null }),
     ).resolves.toBeNull();

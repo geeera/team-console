@@ -274,6 +274,7 @@ export { TeamConfigRepo } from './lib/team-config/team-config.repo';
 export {
   claimTeamConfigOf,
   currentResolvedViewOf,
+  jobModelOfRecord,
   resolvedViewOf,
   roleEnqueueLimitsOf,
 } from './lib/team-config/resolved-view';
