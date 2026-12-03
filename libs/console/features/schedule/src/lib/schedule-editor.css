@@ -83,6 +83,7 @@
 
 .schedule__days {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   gap: var(--space-1);
   min-width: 0;
@@ -136,7 +137,8 @@
 }
 
 .schedule__time {
-  flex: 0 1 var(--space-12);
+  /* Wide enough for HH:MM and its hint; the days take their own row above. */
+  flex: 0 1 calc(var(--space-12) * 3);
 }
 
 .schedule__actions {
