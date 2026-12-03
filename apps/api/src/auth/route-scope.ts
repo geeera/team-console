@@ -118,6 +118,9 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/prs/:number/verdicts`]: PROJECT,
   [`GET ${P}/gate-source`]: PROJECT,
   [`PUT ${P}/gate-source`]: PROJECT,
+  // #1037: the project's scheduled start.
+  [`GET ${P}/schedule`]: PROJECT,
+  [`PUT ${P}/schedule`]: PROJECT,
   // Which repositories the installation sees, with the scope's registrations only.
   'GET /api/v1/github/installation/repositories': 'projects',
   'POST /api/v1/github/connect': 'own-user',

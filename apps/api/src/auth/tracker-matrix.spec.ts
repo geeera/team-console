@@ -318,6 +318,17 @@ const ROWS: readonly Row[] = [
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  // #1037: the account reads the schedule, the owner sets it (switched off here: no consent needed).
+  accountReads(`GET ${P}/:slug/schedule`, async (project) => `${P}/${project.slug}/schedule`),
+  {
+    route: `PUT ${P}/:slug/schedule`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/schedule`,
+      body: { enabled: false, timezone: 'Europe/Kyiv', entries: [] },
+    }),
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
   // #759: the account reads the rendered workflow. This stack is served on http://api.test, not on the configured
   // CONSOLE_PUBLIC_ORIGIN, so an admitted owner gets the 503 behind the gate (routes/actions-setup.spec.ts has the 200).
   {
@@ -622,7 +633,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|actions-setup|orchestration|chat)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat)\b/.test(
               route.path,
             ),
         )
@@ -688,6 +699,9 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1103: the gate source is the owner's to switch; #1106: and to read with its readiness.
   `GET ${P}/:slug/gate-source`,
   `PUT ${P}/:slug/gate-source`,
+  // #1037: the schedule is the account's to read and the owner's to set.
+  `GET ${P}/:slug/schedule`,
+  `PUT ${P}/:slug/schedule`,
   // #1106: the verdict texts are the account's to read.
   `GET ${P}/:slug/prs/:number/verdicts`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.

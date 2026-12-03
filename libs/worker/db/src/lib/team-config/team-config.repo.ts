@@ -1,6 +1,7 @@
 import { BUDGET_PAUSER, type AccessSource, type TeamConfig, type TeamConfigChange } from '@shared/contracts';
 import { AUDITED_WRITE_HAPPENED_SQL, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { subscriptionHostedSql } from './access-source';
+import { SchedulesRepo } from '../schedules/schedules.repo';
 
 /**
  * Team configuration storage (ADR 0009 d.7, d.8, migration 0032): `team_configs` holds the project's current document,
@@ -201,6 +202,18 @@ export class TeamConfigRepo {
         )
         .bind(write.projectSlug, write.config.access.source, write.id),
       ...this.budgetStopStatements(write, json),
+      ...new SchedulesRepo(this.db).accessSourceStatements(
+        write.projectSlug,
+        write.config.access.source,
+        write.at,
+        { sql: 'EXISTS (SELECT 1 FROM team_config_revisions WHERE id = ?4)', params: [write.id] },
+        {
+          ...write.audit,
+          kind: 'schedule.disabled',
+          target: write.projectSlug,
+          details: { reason: 'access-source' },
+        },
+      ),
     ]);
     if (results[2]?.meta.changes === 1) {
       return { kind: 'saved', revision: next };

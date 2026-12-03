@@ -23,6 +23,7 @@ import { createRunnerOidcRoutes } from './routes/runner-oidc';
 import { createChatRoutes } from './routes/chat';
 import { createJobRoutes } from './routes/jobs';
 import { createOrchestrationRoutes } from './routes/orchestration';
+import { createScheduleRoutes } from './routes/schedule';
 import { createProjectDispatchRoutes } from './routes/project-dispatch';
 import { createActionsSetupRoutes } from './routes/actions-setup';
 import { createTeamConfigRoutes } from './routes/team-config';
@@ -192,6 +193,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createJobRoutes(github));
   // #1039: console-driven orchestration, beside the queue it writes.
   v1.route('/projects', createOrchestrationRoutes(github));
+  // #1037: the scheduled start of a console run; the Cron fires it (`actions/sweep.ts` `sweepSchedules`).
+  v1.route('/projects', createScheduleRoutes());
   // #17: the PM chat; an owner message wakes the project's `chat` job, its reply is pushed to the account's owners.
   v1.route('/projects', createChatRoutes(github, pushOptions));
   // Pull or GitHub Actions per project (#670): the owner's switch; an Actions job is dispatched at enqueue.
