@@ -331,6 +331,7 @@
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
+  --pressed-solid: color-mix(in oklab, var(--surface) 90%, var(--text) 10%);
   --accent-hover: color-mix(in oklab, var(--accent) 88%, var(--text) 12%);
   --danger-hover: color-mix(in oklab, var(--danger) 88%, var(--text) 12%);
   --disabled-opacity: 0.55;

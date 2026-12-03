@@ -32,6 +32,15 @@
   background: var(--surface);
 }
 
+/* The patch is opaque, so it takes the cell's hover and press tint as solid colours, or it shows as a lighter box. */
+.tc-date-panel__day--hatched:not([aria-selected='true']):hover .tc-date-panel__date {
+  background: var(--hover-solid);
+}
+
+.tc-date-panel__day--hatched:not([aria-selected='true']):active .tc-date-panel__date {
+  background: var(--pressed-solid);
+}
+
 /* The demo day (always inside the freeze) keeps its round stamp ring; any other freeze day gets a small patch. */
 .tc-date-panel__day--hatched:not([aria-selected='true'], .tc-date-panel__day--marked) .tc-date-panel__date {
   padding: 0 var(--space-1);
