@@ -10,9 +10,7 @@
     "path": "/api/v1/projects/tc/jobs/{job}/children",
     "body": {
       "role": "dev",
-      "items": [
-        101
-      ]
+      "items": [101]
     }
   },
   "response": {

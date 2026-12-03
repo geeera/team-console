@@ -282,7 +282,10 @@ export interface JobInsertCondition {
 
 /** The condition that the job a write is made under still holds (#580). */
 export function jobTokenHoldCondition(hold: JobTokenHold): JobInsertCondition {
-  return { sql: (first) => `EXISTS (${jobTokenHoldsSql(first)})`, extra: [hold.tokenHash, hold.jobId, hold.at] };
+  return {
+    sql: (first) => `EXISTS (${jobTokenHoldsSql(first)})`,
+    extra: [hold.tokenHash, hold.jobId, hold.at],
+  };
 }
 
 /**

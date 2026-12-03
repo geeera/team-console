@@ -469,10 +469,14 @@ describe('POST …/jobs/:id/children', () => {
     const { slug } = await seedTrackerProject();
     const { children } = await runningStep(slug);
     const items = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
-    expect((await children({ role: 'dev', items: items(1, ORCHESTRATE_RUN_CHILDREN_MAX - 1) })).status).toBe(201);
+    expect((await children({ role: 'dev', items: items(1, ORCHESTRATE_RUN_CHILDREN_MAX - 1) })).status).toBe(
+      201,
+    );
     // A finished child still counts: the cap bounds what the run minted, not what is live.
-    await env.DB.prepare(`UPDATE jobs SET state = 'cancelled', result = '{"reason":"owner-cancelled"}', token_hash = NULL
-      WHERE project_slug = ?1 AND kind = 'task'`)
+    await env.DB.prepare(
+      `UPDATE jobs SET state = 'cancelled', result = '{"reason":"owner-cancelled"}', token_hash = NULL
+      WHERE project_slug = ?1 AND kind = 'task'`,
+    )
       .bind(slug)
       .run();
 
