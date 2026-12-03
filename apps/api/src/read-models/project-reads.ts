@@ -23,6 +23,7 @@ import {
   ciStateOf,
   embedOriginsOf,
   isGitHubCheckRunsPage,
+  DESIGN_LABELS,
   isGitHubIssue,
   isGitHubMilestone,
   isGitHubPullRequest,
@@ -39,6 +40,13 @@ import {
   type PullRequestRecord,
 } from '@worker/read-models';
 import type { ApiEnv } from '../env';
+
+export interface LabelledIssues {
+  readonly issues: IssueRecord[];
+  /** GitHub had a next page of some label that was not read. */
+  readonly truncated: boolean;
+}
+
 import type { ApiGitHub, GitHubConnection } from '../github';
 import { freezeDaysOf } from '../projects/project-yml';
 import { readProjectYmlFile, type ProjectYmlFile } from '../projects/repository-checks';
@@ -331,6 +339,26 @@ export class ProjectReads {
     return this.cached('milestones-all', LIST_TTL_SECONDS, async () =>
       readAllMilestones(await this.connect(), this.repo),
     );
+  }
+
+  /** One page of 100 issues per label (subrequest budget); `truncated` says GitHub had a next page we did not read. */
+  async labelledIssues(label: string): Promise<LabelledIssues> {
+    const client = await this.connect();
+    const raw = await client.paginateBounded(
+      githubPath`/repos/${this.repo}/issues?state=all&labels=${label}&per_page=${100}`,
+      isGitHubIssue,
+      { maxPages: 1 },
+    );
+    return { issues: raw.items.map(issueRecordOf), truncated: !raw.complete };
+  }
+
+  /**
+   * The issues of every design stage label (`DESIGN_LABELS`), one read per label, uncached: the Artifacts list and
+   * the design board cache it under the same `artifacts-designs` key.
+   */
+  async designIssues(): Promise<LabelledIssues> {
+    const lists = await Promise.all(DESIGN_LABELS.map((label) => this.labelledIssues(label)));
+    return { issues: lists.flatMap((list) => list.issues), truncated: lists.some((list) => list.truncated) };
   }
 
   /** The open pull requests, newest first (the board, and #277's design ref), shared as `open-pulls`. */

@@ -55,6 +55,19 @@ function toRecord(row: ItemEventRow): ItemEventRecord {
   };
 }
 
+/** A pull request linked to an item (`pr-linked`), with the mirror's state or `null` when it holds none. */
+export interface LinkedPullRequestRecord {
+  readonly item: number;
+  readonly number: number;
+  readonly state: 'open' | 'merged' | 'closed' | null;
+}
+
+interface LinkedPullRequestRow {
+  item: number;
+  number: unknown;
+  state: 'open' | 'merged' | 'closed' | null;
+}
+
 /**
  * The event row of a write, for the write's own batch, so it lands in the same transaction as the change it
  * describes. `item` is the row id, or the project and number of an item inserted earlier in that batch.
@@ -263,6 +276,36 @@ export class ItemEventsRepo {
       .bind(itemId, number)
       .first<ItemEventRow>();
     return row === null ? null : toRecord(row);
+  }
+
+  /**
+   * The pull requests `pr-linked` to the project's items numbered `numbers` (#780 S4, G4), in one query: each link
+   * once (never a row a race duplicated), with the mirror's state when the console holds the pull request. Ordered by
+   * item number, then link order.
+   */
+  async linkedPullRequestsOf(slug: string, numbers: readonly number[]): Promise<LinkedPullRequestRecord[]> {
+    if (numbers.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT items.number AS item, json_extract(item_events.after, '$.number') AS number,
+                pull_requests.state AS state
+           FROM items
+           JOIN item_events ON item_events.item_id = items.id
+                           AND item_events.kind = 'pr-linked' AND item_events.duplicate_of IS NULL
+           LEFT JOIN pull_requests ON pull_requests.project_slug = items.project_slug
+                                  AND pull_requests.number = json_extract(item_events.after, '$.number')
+          WHERE items.project_slug = ?1 AND items.number IN (SELECT value FROM json_each(?2))
+          ORDER BY items.number, item_events.id`,
+      )
+      .bind(slug, JSON.stringify(numbers))
+      .all<LinkedPullRequestRow>();
+    return results.flatMap((row) =>
+      typeof row.number === 'number' && Number.isSafeInteger(row.number) && row.number >= 1
+        ? [{ item: row.item, number: row.number, state: row.state }]
+        : [],
+    );
   }
 
   /** Oldest first, after the event id `after` (the cursor), at most `limit`. */

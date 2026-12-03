@@ -99,6 +99,7 @@ export { ItemEventsRepo, SCRUBBED_TEXT, scrubIdsMissing } from './lib/tracker/it
 export type {
   ItemEventRecord,
   ItemScrubScope,
+  LinkedPullRequestRecord,
   NewItemEvent,
   ScrubRowKind,
   TrackerActor,

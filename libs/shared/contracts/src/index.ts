@@ -707,6 +707,8 @@ export {
 export type {
   DesignDevice,
   DesignImageType,
+  DesignDocDto,
+  DesignDocInvalidDto,
   DesignInteractiveDto,
   DesignManifestDto,
   DesignRefKind,
@@ -779,6 +781,28 @@ export type {
   DesignPropValue,
 } from './lib/design-registry';
 export { DESIGN_DOC_REASON_CODES, checkDesignDoc, parseDesignDoc } from './lib/design-check';
+export {
+  DESIGN_BOARD_DECISION_READS,
+  DESIGN_BOARD_DOC_FEATURES,
+  DESIGN_BOARD_PARTIALS,
+  DESIGN_BOARD_PR_HEADS,
+  DESIGN_LINKED_PR_STATES,
+  DESIGN_STAMPS,
+  designBoardUrlOf,
+} from './lib/design-board';
+export type {
+  DesignBoardDecisionDto,
+  DesignBoardDto,
+  DesignBoardFeatureDto,
+  DesignBoardFrameDto,
+  DesignBoardLinksDto,
+  DesignBoardPartial,
+  DesignBoardRoundDto,
+  DesignBoardScreenDto,
+  DesignLinkedPrDto,
+  DesignLinkedPrState,
+  DesignStamp,
+} from './lib/design-board';
 export type { DesignDocCheck, DesignDocReason, DesignDocReasonCode } from './lib/design-check';
 export { LANGUAGES, LANGUAGE_INFO, REFERENCE_LANGUAGE, isLanguage, languageOfTag } from './lib/languages';
 export type { Language, LanguageInfo } from './lib/languages';
