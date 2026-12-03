@@ -451,6 +451,9 @@ export class TeamGraphProto {
   });
 
   protected readonly particles = [0, 1, 2] as const;
+  protected readonly hasHero = computed(() =>
+    ['running', 'waiting', 'paused', 'stale'].includes(this.phase()),
+  );
   protected readonly activeEdges = computed(() => this.edges().filter((edge) => edge.look === 'active'));
 
   protected pathCss(d: string): string {

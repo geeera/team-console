@@ -423,7 +423,7 @@
   --surface: var(--night-surface);
   --surface-2: var(--night-bg);
   --border: var(--night-border);
-  --border-strong: var(--night-border);
+  --border-strong: var(--night-border-strong);
   --bg-sunken: var(--night-bg);
   --accent: var(--night-build);
   --accent-text: var(--night-build);
@@ -468,7 +468,7 @@
 }
 
 :host([data-look='night']) .tg__node {
-  border-color: var(--night-border);
+  border-color: var(--night-border-strong);
   background: var(--night-surface);
   box-shadow: inset 0 1px 0 var(--night-border);
 }
@@ -485,7 +485,7 @@
 }
 
 :host([data-look='night']) .tg__edge {
-  stroke: var(--night-border);
+  stroke: var(--night-border-strong);
 }
 
 :host([data-look='night']) .tg__edge--active {
@@ -503,7 +503,7 @@
 
 :host([data-look='night']) .tg__arrow--idle path,
 :host([data-look='night']) .tg__arrow--off path {
-  fill: var(--night-border);
+  fill: var(--night-border-strong);
 }
 
 :host([data-look='night']) .tg__arrow--active path {
@@ -515,7 +515,7 @@
 }
 
 :host([data-look='night']) .tg__helper {
-  border-color: var(--night-border);
+  border-color: var(--night-border-strong);
   background: var(--night-surface);
 }
 
@@ -799,4 +799,59 @@
 :host(.tg--v2.tg--phone) :is(.tg__node--qa, .tg__node--reviewer, .tg__node--security) .tg__model {
   font-size: var(--fs-2xs);
   white-space: nowrap;
+}
+
+/* A hero over a run that is not moving (paused, stale): the pulse holds still. */
+.tg__hero--still .tg__pulse {
+  background: var(--text-3);
+}
+
+.tg__hero--still .tg__pulse::after {
+  content: none;
+}
+
+/* ───────────── Approved: Пульт with the «Влито» stamp of Печать (owner, 2026-12-03) ───────────── */
+
+:host([data-look='night']) .tg__canvas {
+  --skeleton: var(--night-border);
+}
+
+:host([data-look='night']) .tg__burst-seal {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-w-strong) double var(--night-ship);
+  border-radius: var(--r-md);
+  background: var(--night-bg);
+  color: var(--night-ship);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  rotate: calc(var(--card-tilt) * -3);
+  text-shadow: 0 0 var(--space-2) var(--night-ship);
+  box-shadow:
+    0 0 var(--space-4) calc(var(--space-1) * -1) var(--night-ship),
+    inset 0 0 var(--space-3) calc(var(--space-2) * -1) var(--night-ship);
+}
+
+:host([data-look='night']) .tg__burst-ring {
+  border-color: var(--night-ship);
+  box-shadow: 0 0 var(--space-4) var(--night-ship);
+}
+
+:host([data-look='night'].tg--celebrate) .tg__node--merge {
+  box-shadow:
+    0 0 0 var(--border-w) var(--night-ship),
+    0 0 var(--space-6) calc(var(--space-1) * -1) var(--night-ship);
+}
+
+/* Loading: the shape only — no glyph, glow or hue until the first read answers. */
+:host(.tg--v2) .tg__node--skeleton,
+:host(.tg--v2) .tg__node--skeleton:hover {
+  border-color: transparent;
+  background: var(--skeleton);
+  box-shadow: none;
+  transform: none;
+}
+
+:host(.tg--v2) .tg__node--skeleton::before,
+:host(.tg--v2) .tg__node--skeleton::after {
+  content: none;
 }

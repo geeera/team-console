@@ -53,8 +53,8 @@
     }
   </header>
 
-  @if (look() !== 'v1' && (phase() === 'running' || phase() === 'waiting')) {
-  <section class="tg__hero" [attr.aria-label]="runChip().text">
+  @if (look() !== 'v1' && hasHero()) {
+  <section class="tg__hero" [class.tg__hero--still]="!isMoving()" [attr.aria-label]="runChip().text">
     <div class="tg__hero-status">
       <span class="tg__pulse" aria-hidden="true"></span>
       <span class="tg__hero-step">{{ hero().step }}</span>
@@ -251,7 +251,7 @@
           (click)="select(node.id)"
         >
           <span class="tg__node-head">
-            @if (look() !== 'v1') {
+            @if (look() !== 'v1' && phase() !== 'loading') {
             <span class="tg__glyph" aria-hidden="true">
               <svg class="tg__ring" viewBox="0 0 48 48">
                 <circle class="tg__ring-track" cx="24" cy="24" r="21" />

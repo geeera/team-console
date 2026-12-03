@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { TeamGraphProto, type ProtoDevice, type ProtoVariant, type ProtoView } from './team-graph-proto';
+import {
+  TeamGraphProto,
+  type ProtoDevice,
+  type ProtoLook,
+  type ProtoVariant,
+  type ProtoView,
+} from './team-graph-proto';
 import {
   ENDED,
   IDLE,
@@ -16,9 +22,10 @@ import {
   type Scenario,
 } from './team-graph.mock';
 
-// #781 design prototype: the team as a live graph, every state of UX spec §4 over mock data, on a Mac frame and a
-// phone frame. Theme, motion and language come from the toolbar. Click a node to open its details; «Вариант Б»
-// stories add the quick on/off switch and model choice in the details, for the owner to compare with «Вариант А».
+// #781 design prototype, the approved look (owner, 2026-12-03): direction «Пульт» with the «Влито» stamp of
+// «Печать», variant Б (quick on/off and model in the details) by default. Every state of UX spec §4 over mock data,
+// on a Mac frame and a phone frame; theme, motion and language from the toolbar. The `look` control shows the
+// other directions and the first look (`v1`) for comparison.
 
 interface ProtoArgs {
   readonly scenario: Scenario;
@@ -26,6 +33,7 @@ interface ProtoArgs {
   readonly variant: ProtoVariant;
   readonly initialSelection: NodeId | null;
   readonly initialView: ProtoView;
+  readonly look: ProtoLook;
 }
 
 const meta: Meta<ProtoArgs> = {
@@ -46,16 +54,26 @@ const meta: Meta<ProtoArgs> = {
           [scenario]="scenario"
           [device]="device"
           [variant]="variant"
+          [look]="look"
+          [live]="true"
           [initialSelection]="initialSelection"
           [initialView]="initialView" />
       </div>`,
   }),
-  args: { scenario: RUNNING, device: 'mac', variant: 'a', initialSelection: null, initialView: 'graph' },
+  args: {
+    scenario: RUNNING,
+    device: 'mac',
+    variant: 'b',
+    look: 'night',
+    initialSelection: null,
+    initialView: 'graph',
+  },
   argTypes: {
     scenario: { control: false },
     device: { control: 'inline-radio', options: ['mac', 'phone'] },
     variant: { control: 'inline-radio', options: ['a', 'b'] },
     initialView: { control: 'inline-radio', options: ['graph', 'steps', 'list'] },
+    look: { control: 'inline-radio', options: ['night', 'studio', 'paper', 'v1'] },
   },
 };
 export default meta;
@@ -66,17 +84,17 @@ const phone = { device: 'phone' as const };
 
 // Mac
 export const MacRunning: Story = { name: 'Mac · Идёт прогон' };
-export const MacRunningDetailsA: Story = {
-  name: 'Mac · Подробности (вариант А)',
+export const MacRunningDetails: Story = {
+  name: 'Mac · Подробности: разработчики',
   args: { initialSelection: 'devs' },
 };
-export const MacRunningDetailsB: Story = {
-  name: 'Mac · Подробности (вариант Б)',
-  args: { initialSelection: 'devs', variant: 'b' },
+export const MacGateDetails: Story = {
+  name: 'Mac · Подробности: проверка QA',
+  args: { initialSelection: 'qa' },
 };
-export const MacGateDetailsB: Story = {
-  name: 'Mac · Проверка QA (вариант Б)',
-  args: { initialSelection: 'qa', variant: 'b' },
+export const MacRunningDetailsA: Story = {
+  name: 'Mac · Подробности, вариант А (для сравнения)',
+  args: { initialSelection: 'devs', variant: 'a' },
 };
 export const MacWaiting: Story = { name: 'Mac · Ждёт вас', args: { scenario: WAITING } };
 export const MacProblem: Story = {
@@ -99,13 +117,9 @@ export const MacSteps: Story = { name: 'Mac · Шаги', args: { initialView: '
 
 // Phone
 export const PhoneRunning: Story = { name: 'Phone · Идёт прогон', args: { ...phone } };
-export const PhoneDetailsA: Story = {
-  name: 'Phone · Подробности (вариант А)',
+export const PhoneDetails: Story = {
+  name: 'Phone · Подробности: разработчики',
   args: { ...phone, initialSelection: 'devs' },
-};
-export const PhoneDetailsB: Story = {
-  name: 'Phone · Подробности (вариант Б)',
-  args: { ...phone, initialSelection: 'devs', variant: 'b' },
 };
 export const PhoneWaiting: Story = { name: 'Phone · Ждёт вас', args: { ...phone, scenario: WAITING } };
 export const PhoneProblem: Story = {
@@ -116,3 +130,18 @@ export const PhonePaused: Story = { name: 'Phone · Пауза', args: { ...phon
 export const PhoneIdle: Story = { name: 'Phone · Не запущена', args: { ...phone, scenario: IDLE } };
 export const PhoneLoading: Story = { name: 'Phone · Загрузка', args: { ...phone, scenario: LOADING } };
 export const PhoneList: Story = { name: 'Phone · Списком', args: { ...phone, initialView: 'list' } };
+export const PhoneRunnerOffline: Story = {
+  name: 'Phone · Раннер не в сети',
+  args: { ...phone, scenario: OFFLINE_RUNNER },
+};
+export const PhoneEnded: Story = { name: 'Phone · Прогон завершён', args: { ...phone, scenario: ENDED } };
+export const PhoneStale: Story = { name: 'Phone · Не удалось обновить', args: { ...phone, scenario: STALE } };
+export const PhoneError: Story = {
+  name: 'Phone · Ошибка загрузки',
+  args: { ...phone, scenario: LOAD_ERROR },
+};
+export const PhoneMember: Story = {
+  name: 'Phone · Участник (только чтение)',
+  args: { ...phone, scenario: MEMBER, initialSelection: 'reviewer' },
+};
+export const PhoneSteps: Story = { name: 'Phone · Шаги', args: { ...phone, initialView: 'steps' } };
