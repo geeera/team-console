@@ -10,6 +10,7 @@ import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
 import childrenList from '../../../fixtures/tracker/children.list.json';
 import childrenNotOwnJob from '../../../fixtures/tracker/children.not-own-job.json';
+import childrenNoRun from '../../../fixtures/tracker/children.no-run.json';
 import childrenParentKind from '../../../fixtures/tracker/children.parent-kind.json';
 import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not-live.json';
 import childrenRole from '../../../fixtures/tracker/children.role.json';
@@ -142,16 +143,26 @@ const seedReviewable: Setup = async (project) => {
   return { jobId: (await seedClaimedJob(project.slug)).jobId };
 };
 
-/** #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself. */
-const seedParent: Setup = async (project) => ({
-  jobId: (await seedClaimedJob(project.slug, 'orchestrate')).jobId,
-});
-
 const startRun = async (project: SeededProject): Promise<void> => {
   const response = await send('POST', `/api/v1/projects/${project.slug}/orchestration/start`, {});
   if (response.status !== 201) {
     throw new Error(`starting a run answered ${String(response.status)}`);
   }
+};
+
+/**
+ * #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself: step 1 of a started run, since a
+ * step that carries no run mints none (#1131).
+ */
+const seedParent = async (project: SeededProject): Promise<{ jobId: string }> => {
+  await startRun(project);
+  const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+  const response = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
+  const claim = (await response.json()) as ClaimResponse;
+  if (response.status !== 200 || claim.job.kind !== 'orchestrate') {
+    throw new Error(`claiming the run's step answered ${String(response.status)}`);
+  }
+  return { jobId: claim.job.id };
 };
 
 const createChildren = async (project: SeededProject, jobId: string, items: readonly number[]) => {
@@ -414,6 +425,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     childrenParentKind,
     async (project) => ({ jobId: (await seedClaimedJob(project.slug)).jobId }),
   ],
+  // #1131: a step that carries no run (none is ever enqueued so) mints no children.
+  'children.no-run': [
+    childrenNoRun,
+    async (project) => ({ jobId: (await seedClaimedJob(project.slug, 'orchestrate')).jobId }),
+  ],
   'children.parent-not-live': [
     childrenParentNotLive,
     async (project) => ({ jobId: await finishedJob(project) }),
@@ -423,10 +439,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.run-cap': [
     childrenRunCap,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
-      await env.DB.prepare(`UPDATE jobs SET payload = json_set(payload, '$.run', ?2) WHERE id = ?1`)
-        .bind(jobId, '01M6YSNJ00000000000000RC01')
-        .run();
+      const { jobId } = await seedParent(project);
       await createChildren(
         project,
         jobId,
@@ -438,7 +451,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.exists': [
     childrenExists,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
+      const { jobId } = await seedParent(project);
       await createChildren(project, jobId, [12]);
       return { jobId };
     },
@@ -461,7 +474,7 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'children.list': [
     childrenList,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
+      const { jobId } = await seedParent(project);
       await createChildren(project, jobId, [12, 13]);
       return { jobId };
     },
