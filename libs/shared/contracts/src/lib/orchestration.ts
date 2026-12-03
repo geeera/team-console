@@ -24,6 +24,12 @@ export const isTaskRole = (value: unknown): value is TaskRole =>
  */
 export const ORCHESTRATE_MAX_STEPS = 20;
 
+/**
+ * The most `task` children one run mints across all its steps, in every state (#1127, gap 2 of ADR 0010; owner decision
+ * 2026-12-03). The per-item dedupe bounds one step only; past this the children route answers 409 `run-children-cap`.
+ */
+export const ORCHESTRATE_RUN_CHILDREN_MAX = 100;
+
 export const CHILD_BASES = ['dev', 'stage', 'main'] as const;
 export type ChildBase = (typeof CHILD_BASES)[number];
 const isChildBase = (value: unknown): value is ChildBase =>
@@ -217,7 +223,7 @@ export const isStepNext = (value: unknown): value is StepNext =>
  * (no run to stop), `child-role` (only the orchestrator job mints children), `child-parent-not-live` (the parent is
  * not a claimed or running orchestrator job), `child-parent-kind` (the parent is an orchestrator job of another kind
  * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only), `orchestration-stopping` (a graceful stop is on: no
- * new child),
+ * new child), `run-children-cap` (the request would take the run past `ORCHESTRATE_RUN_CHILDREN_MAX`, #1127),
  * `job-not-cancellable` (the job already ended).
  */
 export const ORCHESTRATION_PROBLEMS = [
@@ -228,6 +234,7 @@ export const ORCHESTRATION_PROBLEMS = [
   'child-parent-kind',
   'child-not-own-job',
   'orchestration-stopping',
+  'run-children-cap',
   'job-not-cancellable',
 ] as const;
 export type OrchestrationProblemType = (typeof ORCHESTRATION_PROBLEMS)[number];

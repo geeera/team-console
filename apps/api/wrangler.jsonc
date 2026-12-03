@@ -43,14 +43,14 @@
         "OWNER_GITHUB_LOGIN": "",
         "VAPID_PUBLIC_KEY": "",
         "VAPID_SUBJECT": "https://github.com/geeera/team-console",
-        "RUNNER_RELEASE_VERSION": "",
-        "RUNNER_MINIMUM_VERSION": "",
+        "RUNNER_RELEASE_VERSION": "0.2.0",
+        "RUNNER_MINIMUM_VERSION": "0.2.0",
         // #634 PR 5 (S1): the release's SHA256SUMS text, set with RUNNER_RELEASE_VERSION; deploy.yml checks it against
         // the attested file before deploying. Empty with an empty version: no install one-liner is offered.
-        "RUNNER_RELEASE_SHA256SUMS": "",
+        "RUNNER_RELEASE_SHA256SUMS": "9ee63b3b14992d008299d1ec111668fd8dece9ded26225e476b6e8836b6242ce  team-console-runner-0.2.0-darwin-arm64.tar.gz\n70bb43d6d3b8268b004c6d083cde917c81b60574a02043d2b77814dbfaaccfe3  team-console-runner-0.2.0-darwin-x64.tar.gz\ne3d9ccda8114b7caf7beb1c3b0fdd8b3a3436494f5c1e6b803ba35299a659539  team-console-runner-0.2.0-linux-arm64.tar.gz\n9e2a99ceed637201aea4752f75ec44dcaa2623cbe9e376e0084441dba1acdea7  team-console-runner-0.2.0-linux-x64.tar.gz\n",
         // #634 PR 7 (R-LNX): the runner image digest (sha256:…) of RUNNER_RELEASE_VERSION; deploy.yml verifies its attestation.
         // Empty: the console offers no Linux command.
-        "RUNNER_RELEASE_IMAGE_DIGEST": "",
+        "RUNNER_RELEASE_IMAGE_DIGEST": "sha256:ebf12ca755c3da758d614ff57e32f28e3954b7b31f9a7ec7b04536e45c9395be",
         // #759 kill switch of the Actions setup's write path: on for dev (owner decision 1 on #759), off on stage and
         // production until the write route passes its security review.
         "ALLOW_ACTIONS_SETUP_WRITE": "true",
