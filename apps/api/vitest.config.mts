@@ -129,6 +129,12 @@ export default defineConfig(async () => {
             OWNER_GITHUB_LOGIN: 'geeera',
             VAPID_PUBLIC_KEY: vapid.publicKey,
             VAPID_PRIVATE_KEY: vapid.privateKey,
+            // The specs assert the unreleased defaults; a release dev names in wrangler.jsonc must not leak into them.
+            // Specs that need a release pass their own vars.
+            RUNNER_RELEASE_VERSION: '',
+            RUNNER_MINIMUM_VERSION: '',
+            RUNNER_RELEASE_SHA256SUMS: '',
+            RUNNER_RELEASE_IMAGE_DIGEST: '',
           },
         },
       }),
