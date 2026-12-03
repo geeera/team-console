@@ -3,12 +3,12 @@ import { TranslocoPipe } from '@console/shared/i18n';
 import { isSkin, PersistedStateStore, SKINS } from '@console/shared/persisted-state';
 import { Segment, SegmentedRadio } from '@console/shared/ui';
 
-/** Settings › App › Вид (#1179): «Классический» or «Пульт», remembered on this device and never sent anywhere. */
+/** Settings › Вид (#1179): «Классический» or «Пульт», remembered on this device and never sent anywhere. */
 @Component({
   selector: 'tc-skin-setting',
   imports: [Segment, SegmentedRadio, TranslocoPipe],
   template: `
-    <fieldset tc-segmented [legend]="'settings.skin.title' | transloco" data-testid="skin-setting">
+    <fieldset tc-segmented [legend]="'settings.skin.choose' | transloco" data-testid="skin-setting">
       @for (skin of skins; track skin) {
         <label tc-segment [attr.data-testid]="'skin-' + skin">
           <input

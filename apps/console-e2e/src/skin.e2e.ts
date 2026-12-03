@@ -30,7 +30,7 @@ test('switches on and off in Settings, survives a reload, and is applied before 
   });
 
   await page.goto('/settings');
-  await expect(page.getByRole('group', { name: ru('settings.skin.title') })).toBeVisible();
+  await expect(page.getByRole('group', { name: ru('settings.skin.choose') })).toBeVisible();
   await expect(choice(page, 'classic')).toBeChecked();
   await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
 

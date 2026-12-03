@@ -11,7 +11,6 @@
       {{ 'settings.app.title' | transloco }}
     </h2>
     <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
-    <tc-skin-setting />
   </section>
 
   <section class="settings__section" aria-labelledby="settings-push" data-testid="push-section">
@@ -51,6 +50,11 @@
       </label>
       }
     </fieldset>
+  </section>
+
+  <section class="settings__section" aria-labelledby="settings-skin" data-testid="skin-section">
+    <h2 id="settings-skin" class="settings__section-title">{{ 'settings.skin.title' | transloco }}</h2>
+    <tc-skin-setting />
   </section>
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->

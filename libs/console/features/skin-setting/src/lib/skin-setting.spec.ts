@@ -27,7 +27,7 @@ describe('SkinSetting', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('legend')?.textContent).toContain('Вид');
+    expect(root.querySelector('legend')?.textContent).toContain('Выберите вид консоли');
     expect(root.querySelector('[data-testid="skin-classic"]')?.textContent).toContain('Классический');
     expect(root.querySelector('[data-testid="skin-pult"]')?.textContent).toContain('Пульт');
     expect(radio(root, 'classic').checked).toBe(true);
