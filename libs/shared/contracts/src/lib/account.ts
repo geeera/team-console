@@ -123,6 +123,11 @@ export const AUDIT_EVENT_KINDS = [
   'project.dispatch-changed',
   // #1103: the owner switched which gate decides the project's merges (`github` or `console`).
   'project.gate-source-changed',
+  // #1037: the owner's schedule save, the Team settings save switching it off (no consent on `subscription`), each
+  // fire of a slot with its outcome.
+  'schedule.changed',
+  'schedule.disabled',
+  'schedule.fired',
   // #759 PR 4: the owner asked the console to open the runner-workflow pull request in the project's repository.
   // `attempted` is written before the write token is minted, then `opened` or `failed` (a fixed reason).
   'project.actions-workflow-pr-attempted',

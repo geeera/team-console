@@ -31,7 +31,6 @@ export const SCHEDULE_OUTCOMES = [
   'paused',
   'no-runner',
   'late',
-  'not-cut-over',
   'access-source-hosted',
   'error',
 ] as const;

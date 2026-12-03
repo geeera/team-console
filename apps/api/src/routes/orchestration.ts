@@ -26,7 +26,7 @@ import {
   type NewAuditEvent,
   type NewJob,
 } from '@worker/db';
-import { dispatchActionsJob, dispatchActionsJobs } from '../actions/dispatch';
+import { dispatchActionsJobs } from '../actions/dispatch';
 import { withJobTokenHold } from '../auth/job-auth';
 import {
   policyActorOfContext,
@@ -35,7 +35,8 @@ import {
 } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { ORCHESTRATION_REQUESTER, orchestratorDedupeKeyOf, wakeAfter } from '../jobs/orchestration-wake';
+import { startOrchestrationRun } from '../jobs/orchestration-start';
+import { ORCHESTRATION_REQUESTER, wakeAfter } from '../jobs/orchestration-wake';
 import { liveOrchestratorParentOf } from '../jobs/parent-job';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
@@ -163,39 +164,14 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
   if ((await new TeamStateRepo(c.env.DB).get(row.slug)).pausedAt !== null) {
     return runPaused(c);
   }
-  const now = new Date();
-  const at = now.toISOString();
-  const runId = newUlid(now.getTime());
-  const stepId = newUlid(now.getTime());
-  const step: NewJob = {
-    id: stepId,
-    accountId: row.account_id,
-    projectSlug: row.slug,
-    kind: 'orchestrate',
-    role: 'orchestrator',
-    payload: { items: [], run: runId, step: 1 },
-    priority: 1,
+  const { outcome } = await startOrchestrationRun({
+    deps: { env: c.env, github, logger: c.get('logger') },
+    project: { slug: row.slug, accountId: row.account_id },
     requestedBy: ORCHESTRATION_REQUESTER,
-    dedupeKey: orchestratorDedupeKeyOf(row.slug),
-    needsLocal: false,
-    // The orchestrator is never off (NEVER_OFF_ROLES); its `max_minutes` bounds every step.
-    maxMinutes: roleEnqueueLimitsOf(await currentResolvedViewOf(c.env.DB, row.slug), 'orchestrator', null)
-      .maxMinutes,
-    at,
-  };
-  const outcome = await new OrchestrationRepo(c.env.DB).start(
-    row.slug,
-    runId,
-    step,
-    jobAuditOf(c, row.account_id, at, 'orchestration.started', row.slug, { run: runId, step: stepId }),
-    jobAuditOf(c, row.account_id, at, 'job.dispatched', stepId, {
-      kind: 'orchestrate',
-      role: 'orchestrator',
-      run: runId,
-      step: 1,
-      slug: row.slug,
-    }),
-  );
+    now: new Date(),
+    auditOf: (at, kind, target, details) => jobAuditOf(c, row.account_id, at, kind, target, details),
+    via: 'owner',
+  });
   switch (outcome) {
     case 'orchestration-active':
       return problem(c, {
@@ -210,12 +186,6 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
       return actionsOnSubscription(c);
     case 'started':
       break;
-  }
-  c.get('logger').info('orchestration started', { slug: row.slug, runId, jobId: stepId });
-  const queued = await new JobsRepo(c.env.DB).findInProject(row.slug, stepId);
-  // #670: an Actions project's step is dispatched now, as Run now's is; a failed call leaves it `failed`.
-  if (queued?.dispatch === 'actions') {
-    await dispatchActionsJob({ env: c.env, github, logger: c.get('logger') }, queued.id);
   }
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug), 201);
 }
