@@ -1,0 +1,168 @@
+{
+  "schema": "tc-design/v1",
+  "issue": 780,
+  "round": "v1",
+  "title": "Fixture",
+  "frames": [
+    {
+      "id": "f-phone",
+      "name": "Телефон",
+      "device": "phone",
+      "root": {
+        "id": "n-root",
+        "type": "stack",
+        "layout": {
+          "dir": "col",
+          "gap": "space-4",
+          "pad": ["space-4"],
+          "align": "stretch",
+          "width": "fill"
+        },
+        "surface": {
+          "bg": "bg"
+        },
+        "children": [
+          {
+            "id": "n-title",
+            "type": "text",
+            "text": "Команда",
+            "style": "display-xl"
+          },
+          {
+            "id": "n-stats",
+            "type": "component",
+            "component": "Stats",
+            "props": {
+              "columns": 2
+            },
+            "children": [
+              {
+                "id": "n-stat-1",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "В работе",
+                  "value": "2"
+                }
+              },
+              {
+                "id": "n-stat-2",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "Влито",
+                  "value": "5",
+                  "tone": "success"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-chip",
+            "type": "component",
+            "component": "Chip",
+            "props": {
+              "label": "Идёт",
+              "tone": "accent",
+              "dot": true
+            }
+          },
+          {
+            "id": "n-button",
+            "type": "component",
+            "component": "Button",
+            "props": {
+              "label": "Открыть",
+              "variant": "primary"
+            }
+          },
+          {
+            "id": "n-slot",
+            "type": "slot",
+            "label": "сюда — список задач"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f-mac",
+      "name": "Mac",
+      "device": "mac",
+      "root": {
+        "id": "n-root-mac",
+        "type": "stack",
+        "layout": {
+          "dir": "col",
+          "gap": "space-4",
+          "pad": ["space-4"],
+          "align": "stretch",
+          "width": "fill"
+        },
+        "surface": {
+          "bg": "bg"
+        },
+        "children": [
+          {
+            "id": "n-title-mac",
+            "type": "text",
+            "text": "Команда",
+            "style": "display-xl"
+          },
+          {
+            "id": "n-stats-mac",
+            "type": "component",
+            "component": "Stats",
+            "props": {
+              "columns": 4
+            },
+            "children": [
+              {
+                "id": "n-stat-1-mac",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "В работе",
+                  "value": "2"
+                }
+              },
+              {
+                "id": "n-stat-2-mac",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "Влито",
+                  "value": "5",
+                  "tone": "success"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-chip-mac",
+            "type": "component",
+            "component": "Chip",
+            "props": {
+              "label": "Идёт",
+              "tone": "accent",
+              "dot": true
+            }
+          },
+          {
+            "id": "n-button-mac",
+            "type": "component",
+            "component": "Button",
+            "props": {
+              "label": "Открыть",
+              "variant": "primary"
+            }
+          },
+          {
+            "id": "n-slot-mac",
+            "type": "slot",
+            "label": "сюда — список задач"
+          }
+        ]
+      }
+    }
+  ]
+}
