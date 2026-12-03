@@ -1026,3 +1026,27 @@ export type {
   GateVerdictDto,
   GateVerdictRole,
 } from './lib/gate';
+export {
+  SCHEDULE_DEFAULT_ENTRY,
+  SCHEDULE_DEFAULT_TIMEZONE,
+  SCHEDULE_ENTRIES_MAX,
+  SCHEDULE_LATE_MINUTES,
+  SCHEDULE_OUTCOMES,
+  WEEKDAYS,
+  checkScheduleInput,
+  dueSlotOf,
+  isScheduleDto,
+  isScheduleOutcome,
+  isScheduleTime,
+  isTimezone,
+  isWeekday,
+  nextSlotOf,
+} from './lib/schedule';
+export type {
+  ScheduleDto,
+  ScheduleEntry,
+  ScheduleInput,
+  ScheduleLastFireDto,
+  ScheduleOutcome,
+  Weekday,
+} from './lib/schedule';
