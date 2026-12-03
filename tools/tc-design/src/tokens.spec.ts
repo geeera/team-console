@@ -11,6 +11,8 @@ const declaredOf = (prefix: string): string[] =>
 
 // `--space-px` is a hairline for the kit's own borders, not a layout step.
 const SPACE_NOT_OFFERED = ['space-px'];
+// `--owner-text` is the chat bubble's own colour, not a text role.
+const TEXT_COLOR_NOT_OFFERED = ['owner-text'];
 
 describe('DESIGN_TOKENS and tokens.css', () => {
   it('offers exactly the kit spacing scale', () => {
@@ -22,8 +24,23 @@ describe('DESIGN_TOKENS and tokens.css', () => {
     expect([...DESIGN_TOKENS.radius].sort()).toEqual(declaredOf('r-').sort());
   });
 
-  it.each(DESIGN_TOKENS.textColor)('--%s is a kit token', (name) => {
-    expect(declared.has(`--${name}`)).toBe(true);
+  it('offers exactly the kit text colours', () => {
+    const kit = [...declared]
+      .map((name) => name.slice(2))
+      .filter((name) => /^text(-\d)?$|^[a-z]+-text$/.test(name) && !TEXT_COLOR_NOT_OFFERED.includes(name));
+    expect([...DESIGN_TOKENS.textColor].sort()).toEqual(kit.sort());
+  });
+
+  it('backs every kit surface with a kit token', () => {
+    // `night` is the «Пульт» class of #1154, not a single token; `none` draws nothing.
+    const backing: Record<string, string | null> = {
+      none: null,
+      surface: '--surface',
+      sunken: '--bg-sunken',
+      night: null,
+    };
+    expect(Object.keys(backing).sort()).toEqual([...DESIGN_TOKENS.surface].sort());
+    for (const token of Object.values(backing)) if (token !== null) expect(declared.has(token)).toBe(true);
   });
 
   it.each(Object.entries(DESIGN_COMPONENTS))('%s reads only kit tokens', (_, spec) => {

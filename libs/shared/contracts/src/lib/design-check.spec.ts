@@ -316,6 +316,10 @@ describe('checkDesignDoc', () => {
       ['data:text/html;base64,PGI+', 'text'],
       ['http://example.com', 'text'],
       ['ftp://example.com/file', 'text'],
+      ['_http://example.com', 'text'],
+      ['1http://example.com', 'text'],
+      ['xhttps://example.com', 'text'],
+      ['see https://a.test and http://b.test', 'text'],
       ['background: url(https://x.test/a.png)', 'text'],
       ['.a { color: red; }', 'text'],
       ['@import "x.css"', 'text'],
@@ -349,14 +353,16 @@ describe('checkDesignDoc', () => {
       'a'.repeat(1999) + ':',
       'url'.repeat(666),
       'data:a'.repeat(333),
+      'a://'.repeat(500),
+      'a'.repeat(1996) + '://',
     ];
 
     it.each(UNSAFE_TEXT.map(({ what }, index) => [what, index] as const))(
       'checks for %s in linear time',
       (_, index) => {
-        const { pattern } = UNSAFE_TEXT[index] ?? { pattern: /$^/ };
+        const { test } = UNSAFE_TEXT[index] ?? { test: () => false };
         const started = performance.now();
-        for (const text of worst) pattern.test(text);
+        for (const text of worst) test(text);
         expect(performance.now() - started).toBeLessThan(50);
       },
     );
@@ -409,6 +415,49 @@ describe('checkDesignDoc', () => {
         `"${'я'.repeat(DESIGN_DOC_MAX_BYTES / 2)}"`,
       );
       expect(reasonOf(parseDesignDoc(text))).toEqual({ code: 'too-large', path: '' });
+    });
+
+    it('refuses a parsed value over the byte limit too', () => {
+      const doc = sample();
+      for (let i = 0; i < 300; i += 1) {
+        stackOf(doc)['children'].push({
+          id: `big${i}`,
+          type: 'text',
+          text: 'я'.repeat(1000),
+          style: 'body',
+          color: 'text',
+        });
+      }
+      expect(reasonOf(checkDesignDoc(doc))).toEqual({ code: 'too-large', path: '' });
+    });
+
+    it('answers a reason, never a stack overflow, for absurd nesting', () => {
+      const text = '{"schema":"tc-design/v1","frames":' + '['.repeat(100_000) + ']'.repeat(100_000) + '}';
+      expect(reasonOf(parseDesignDoc(text)).code).toMatch(/^(shape|too-deep)$/);
+      let deep: unknown[] = [];
+      const value = { schema: 'tc-design/v1', frames: deep };
+      for (let i = 0; i < 100_000; i += 1) {
+        const next: unknown[] = [];
+        deep.push(next);
+        deep = next;
+      }
+      expect(reasonOf(checkDesignDoc(value)).code).toMatch(/^(shape|too-deep)$/);
+    });
+
+    it(`refuses one children list of more than ${DESIGN_DOC_MAX_NODES} as too many nodes`, () => {
+      const reason = refused((doc) => {
+        stackOf(doc)['children'] = Array.from({ length: DESIGN_DOC_MAX_NODES + 1 }, (_, i) => leaf(`m${i}`));
+      });
+      expect(reason).toEqual({ code: 'too-many-nodes', path: 'frames[0].root.children[0].children' });
+    });
+
+    it('refuses an array with holes', () => {
+      const reason = refused((doc) => {
+        const children: unknown[] = [];
+        children[1] = leaf('hole');
+        stackOf(doc)['children'] = children;
+      });
+      expect(reason).toEqual({ code: 'shape', path: 'frames[0].root.children[0].children[0]' });
     });
 
     it('refuses text that is not JSON', () => {

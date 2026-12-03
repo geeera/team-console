@@ -68,14 +68,33 @@ const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
 
 // Text is drawn by interpolation, so markup could not run; a document carrying it is still refused (#1166), because
 // the same text reaches the agent, the screenshots and the code a design becomes.
-// Every pattern is linear in the text (no two unbounded runs can split the same characters): a 2,000-character text
-// is checked in microseconds, and the spec times each one on its worst inputs.
-export const UNSAFE_TEXT: readonly { readonly pattern: RegExp; readonly what: string }[] = [
-  { pattern: /<\/?[A-Za-z!?][^<>]*>/, what: 'HTML or a script' },
-  { pattern: /\b(?:javascript|vbscript):|\bdata:[a-z]+\/[a-z0-9.+-]+/i, what: 'a script URL' },
-  { pattern: /\b(?!https:\/\/)[a-z][a-z0-9+.-]*:\/\//i, what: 'a URL that is not https:' },
-  { pattern: /\burl\s*\(|\bexpression\s*\(|@import\b|\{[^{}:]*:[^{};]*;[^{}]*\}/i, what: 'CSS' },
+// Every test is linear in the text (no two unbounded runs can split the same characters): a 2,000-character text
+// is checked in microseconds, and the spec times each one on its worst inputs. A heuristic, not a sanitiser: readers
+// still render text by interpolation only.
+export const UNSAFE_TEXT: readonly { readonly what: string; readonly test: (text: string) => boolean }[] = [
+  { what: 'HTML or a script', test: (text) => /<\/?[A-Za-z!?][^<>]*>/.test(text) },
+  {
+    what: 'a script URL',
+    test: (text) => /(?:javascript|vbscript):|data:[a-z]+\/[a-z0-9.+-]+/i.test(text),
+  },
+  { what: 'a URL that is not https:', test: hasNonHttpsUrl },
+  {
+    what: 'CSS',
+    test: (text) => /\burl\s*\(|\bexpression\s*\(|@import\b|\{[^{}:]*:[^{};]*;[^{}]*\}/i.test(text),
+  },
 ];
+
+const SCHEME_CHAR = /[A-Za-z0-9+.\-_]/;
+
+/** Any `scheme://` whose scheme run is not exactly `https` (`_http://`, `1http://` and `xhttps://` included). */
+function hasNonHttpsUrl(text: string): boolean {
+  for (let end = text.indexOf('://'); end !== -1; end = text.indexOf('://', end + 3)) {
+    let start = end;
+    while (start > 0 && SCHEME_CHAR.test(text.charAt(start - 1))) start -= 1;
+    if (text.slice(start, end).toLowerCase() !== 'https') return true;
+  }
+  return false;
+}
 
 const DOC_KEYS = ['schema', 'issue', 'round', 'title', 'picked', 'frames'];
 const FRAME_KEYS = ['id', 'name', 'state', 'device', 'themes', 'variant', 'root'];
@@ -109,6 +128,10 @@ function objectAt(value: unknown, path: string): Json {
 function arrayAt(value: unknown, path: string, min: number, max: number): readonly unknown[] {
   if (!Array.isArray(value)) fail('shape', path, 'expected an array');
   if (value.length < min || value.length > max) fail('shape', path, `expected ${min}–${max} items`);
+  // JSON has no holes, and `forEach` would skip one unchecked.
+  for (let index = 0; index < value.length; index += 1) {
+    if (!(index in value)) fail('shape', at(path, index), 'missing item');
+  }
   return value;
 }
 
@@ -124,7 +147,7 @@ function textAt(value: unknown, path: string, max: number, allowEmpty: boolean):
   // Code points, not UTF-16 units.
   if (value.length > max && [...value].length > max) fail('shape', path, `longer than ${max} characters`);
   if (CONTROL.test(value)) fail('shape', path, 'control characters are not allowed');
-  const unsafe = UNSAFE_TEXT.find(({ pattern }) => pattern.test(value));
+  const unsafe = UNSAFE_TEXT.find(({ test }) => test(value));
   if (unsafe !== undefined) fail('unsafe-text', path, `text carries ${unsafe.what}`);
   return value;
 }
@@ -223,6 +246,9 @@ function checkProp(spec: DesignPropSpec, value: unknown, path: string, key: stri
 }
 
 function checkChildren(value: unknown, path: string, depth: number, walk: Walk): void {
+  if (Array.isArray(value) && value.length > DESIGN_DOC_MAX_NODES) {
+    fail('too-many-nodes', path, `more than ${DESIGN_DOC_MAX_NODES} nodes`);
+  }
   const children = arrayAt(value, path, 0, DESIGN_DOC_MAX_NODES);
   children.forEach((child, index) => checkNode(child, at(path, index), depth + 1, walk));
 }
@@ -372,42 +398,66 @@ function checkDocument(value: unknown): DesignDocument {
   return value as DesignDocument;
 }
 
-/** Checks an already parsed value (the console's answer, a fixture). */
-export function checkDesignDoc(value: unknown): DesignDocCheck {
-  // The check runs on a plain-data copy and answers that copy, so getters, proxies or a later mutation of the
-  // caller's value can never make what was checked differ from what is drawn.
-  let data: unknown;
-  try {
-    data = structuredClone(value);
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'DataCloneError') {
-      return { ok: false, reason: { code: 'shape', path: '', detail: 'not plain JSON data' } };
-    }
-    throw error;
-  }
+function refused(reason: DesignDocReason): DesignDocCheck {
+  return { ok: false, reason };
+}
+
+function tooLarge(bytes: number): DesignDocCheck | null {
+  return bytes > DESIGN_DOC_MAX_BYTES
+    ? refused({ code: 'too-large', path: '', detail: `${bytes} bytes, over ${DESIGN_DOC_MAX_BYTES}` })
+    : null;
+}
+
+const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
+
+/** The walk over plain JSON data, which `JSON.parse` output and a `structuredClone` copy both are. */
+function checkData(data: unknown): DesignDocCheck {
   try {
     return { ok: true, doc: checkDocument(data) };
   } catch (error) {
-    if (error instanceof Refusal) return { ok: false, reason: error.reason };
+    if (error instanceof Refusal) return refused(error.reason);
     throw error;
   }
 }
 
+/**
+ * Checks an already parsed value (the console's answer, a fixture). It runs on a plain-data copy and answers that
+ * copy, so getters, proxies or a later change to the caller's value never make what was checked differ from what is
+ * drawn; the size limit applies to the copy's compact JSON.
+ */
+export function checkDesignDoc(value: unknown): DesignDocCheck {
+  let data: unknown;
+  let json: string | undefined;
+  try {
+    data = structuredClone(value);
+    json = JSON.stringify(data);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'DataCloneError') {
+      return refused({ code: 'shape', path: '', detail: 'not plain JSON data' });
+    }
+    // Nesting deep enough to exhaust the stack while copying is over every depth limit.
+    if (error instanceof RangeError) {
+      return refused({ code: 'too-deep', path: '', detail: `nested deeper than ${DESIGN_DOC_MAX_DEPTH}` });
+    }
+    throw error;
+  }
+  if (json === undefined) return refused({ code: 'shape', path: '', detail: 'expected an object' });
+  return tooLarge(utf8Bytes(json)) ?? checkData(data);
+}
+
 /** Checks a file's text: its UTF-8 size first, then JSON, then the document. */
 export function parseDesignDoc(text: string): DesignDocCheck {
-  const bytes = new TextEncoder().encode(text).length;
-  if (bytes > DESIGN_DOC_MAX_BYTES) {
-    return {
-      ok: false,
-      reason: { code: 'too-large', path: '', detail: `${bytes} bytes, over ${DESIGN_DOC_MAX_BYTES}` },
-    };
-  }
+  const large = tooLarge(utf8Bytes(text));
+  if (large !== null) return large;
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch (error) {
-    const detail = error instanceof SyntaxError ? error.message : 'unreadable JSON';
-    return { ok: false, reason: { code: 'not-json', path: '', detail } };
+    if (error instanceof SyntaxError) return refused({ code: 'not-json', path: '', detail: error.message });
+    if (error instanceof RangeError) {
+      return refused({ code: 'too-deep', path: '', detail: `nested deeper than ${DESIGN_DOC_MAX_DEPTH}` });
+    }
+    throw error;
   }
-  return checkDesignDoc(value);
+  return checkData(value);
 }
