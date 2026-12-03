@@ -955,13 +955,11 @@ export class AnalyticsProto {
 
   protected spendTip(col: ReturnType<typeof this.spendChart>['cols'][number]): TipRow[] {
     return [
-      ...[...FAMILIES]
-        .reverse()
-        .map((f) => ({
-          swatch: FAMILY_CLASS[f],
-          label: this.t(FAMILY_KEYS[f]),
-          value: this.usd(col.b.byFamily[f]),
-        })),
+      ...[...FAMILIES].reverse().map((f) => ({
+        swatch: FAMILY_CLASS[f],
+        label: this.t(FAMILY_KEYS[f]),
+        value: this.usd(col.b.byFamily[f]),
+      })),
       { swatch: null, label: this.t('tooltipTotal'), value: this.usd(col.b.total) },
     ];
   }

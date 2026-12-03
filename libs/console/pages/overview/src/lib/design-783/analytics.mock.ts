@@ -183,7 +183,6 @@ function generate(): {
       }
       // Reviewer context moved to `diff` on day −20: review spend falls; the week of −16…−12 lost a runner.
       const diffReviews = day >= -20;
-      let dayBuild = 0;
       let dayCheck = 0;
       const buildByModel: Partial<Record<ModelKey, number>> = {};
       for (let i = 0; i < merged; i += 1) {
@@ -234,7 +233,6 @@ function generate(): {
           costUsd: round2(devCost + checkCost + 0.7),
           devModel: DEV_MODEL[tier],
         });
-        dayBuild += devCost;
         buildByModel[DEV_MODEL[tier]] = (buildByModel[DEV_MODEL[tier]] ?? 0) + devCost;
         dayCheck += checkCost;
       }
