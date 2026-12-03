@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { TASK_ROLES, TEAM_CONFIG_PRESET_ROLES } from '@shared/contracts';
+import { ROLE_MODELS, TASK_ROLES, TEAM_CONFIG_PRESET_ROLES, type RunnerRole } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
-import { ROLE_MODELS, jobRoleOf, type JobRole } from './roles';
+import { jobRoleOf } from './roles';
 
 /**
- * `roles.ts` against the plugin's `reference/schedule-and-models.md` (the vendored copy in this repository): each
+ * `ROLE_MODELS` (`@shared/contracts`) against the plugin's `reference/schedule-and-models.md` (the vendored copy in this repository): each
  * role's model is the pinned ID the reference lists that role under.
  */
 
@@ -15,7 +15,7 @@ const REFERENCE = resolve(
 );
 
 /** The reference lists a developer under its agent's name; the job role is the short one (`TASK_ROLES`). */
-const REFERENCE_NAMES: Readonly<Partial<Record<JobRole, string>>> = {
+const REFERENCE_NAMES: Readonly<Partial<Record<RunnerRole, string>>> = {
   dev: 'fullstack-dev',
   'dev-light': 'fullstack-dev-light',
   'dev-heavy': 'fullstack-dev-heavy',
@@ -42,11 +42,11 @@ function referenceModels(): Map<string, string> {
   return models;
 }
 
-describe('roles.ts model table', () => {
+describe('ROLE_MODELS against the reference', () => {
   const reference = referenceModels();
 
   it.each(Object.entries(ROLE_MODELS))('%s runs on the model the reference pins (%s)', (role, model) => {
-    expect(reference.get(REFERENCE_NAMES[role as JobRole] ?? role)).toBe(model);
+    expect(reference.get(REFERENCE_NAMES[role as RunnerRole] ?? role)).toBe(model);
   });
 
   it.each(TASK_ROLES)('has a model for the task role %s (ADR 0010 decision 4)', (role) => {
@@ -57,7 +57,7 @@ describe('roles.ts model table', () => {
   it.each(Object.entries(ROLE_MODELS))(
     '%s falls back to the recommended preset’s model (%s), the view of a project with no configuration',
     (role, model) => {
-      expect(TEAM_CONFIG_PRESET_ROLES.recommended[role as JobRole].model).toBe(model);
+      expect(TEAM_CONFIG_PRESET_ROLES.recommended[role as RunnerRole].model).toBe(model);
     },
   );
 

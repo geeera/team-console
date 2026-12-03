@@ -92,7 +92,8 @@ export function pullRequestUrlOf(fullName: string, number: number): string {
 
 /**
  * A pull request of `repoFullName` (REST `GET …/pulls/{n}`, a list item or a webhook's `pull_request`). `merged_at`
- * set means merged, whatever `state` says; `draft` absent (old payloads) means not a draft.
+ * set means merged, whatever `state` says; `draft` absent (old payloads) means not a draft. A missing or malformed
+ * `created_at` leaves `openedAt` null rather than dropping the pull request: it feeds analytics, never the gate.
  */
 export function pullRequestOf(raw: unknown, repoFullName: string): PullRequest | null {
   if (!isRecord(raw) || !isRepoFullName(repoFullName)) {
@@ -131,12 +132,12 @@ export function pullRequestOf(raw: unknown, repoFullName: string): PullRequest |
   const headRepository = headRepoValue === null ? null : stringAt(headRepoValue, 'full_name');
   const user = objectAt(raw, 'user');
   const login = user === null ? null : stringAt(user, 'login');
-  const isMerged = typeof mergedAt === 'string';
+  const mergedAtInstant = instantOf(mergedAt);
   return {
     externalId: String(id),
     number,
     title,
-    state: isMerged ? 'merged' : state,
+    state: mergedAtInstant === null ? state : 'merged',
     draft: draft === true,
     headRef,
     headSha,
@@ -145,6 +146,8 @@ export function pullRequestOf(raw: unknown, repoFullName: string): PullRequest |
     authorLogin: isAuthorLogin(login) ? login : null,
     url: pullRequestUrlOf(repoFullName, number),
     updatedAt,
+    openedAt: instantOf(raw['created_at']),
+    mergedAt: mergedAtInstant,
   };
 }
 

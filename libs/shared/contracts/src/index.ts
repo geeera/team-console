@@ -1002,6 +1002,8 @@ export type {
   TeamRoleSettings,
   TeamSprint,
 } from './lib/team-config';
+export { ROLE_MODELS, isRunnerRole, jobModelOf } from './lib/job-models';
+export type { RunnerRole } from './lib/job-models';
 export {
   GATE_SOURCES,
   GATE_SWITCH_BLOCKERS,
