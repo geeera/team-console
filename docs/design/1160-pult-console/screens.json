@@ -1,0 +1,86 @@
+[
+  {
+    "file": "01-mac-night-overview.png",
+    "title": "Mac · ночь · Все проекты"
+  },
+  {
+    "file": "02-mac-night-board.png",
+    "title": "Mac · ночь · Доска"
+  },
+  {
+    "file": "03-mac-night-task.png",
+    "title": "Mac · ночь · Задача"
+  },
+  {
+    "file": "04-mac-night-run.png",
+    "title": "Mac · ночь · Команда"
+  },
+  {
+    "file": "05-mac-night-pr.png",
+    "title": "Mac · ночь · Пулреквест"
+  },
+  {
+    "file": "06-mac-night-settings-team.png",
+    "title": "Mac · ночь · Настройки › Команда"
+  },
+  {
+    "file": "07-mac-night-runners.png",
+    "title": "Mac · ночь · Раннеры"
+  },
+  {
+    "file": "08-mac-night-needs-you.png",
+    "title": "Mac · ночь · Ждут вас"
+  },
+  {
+    "file": "09-mac-night-sign-in.png",
+    "title": "Mac · ночь · Вход"
+  },
+  {
+    "file": "10-mac-day-overview.png",
+    "title": "Mac · день · Все проекты"
+  },
+  {
+    "file": "11-mac-day-board.png",
+    "title": "Mac · день · Доска"
+  },
+  {
+    "file": "12-mac-day-pr.png",
+    "title": "Mac · день · Пулреквест"
+  },
+  {
+    "file": "13-mac-day-needs-you.png",
+    "title": "Mac · день · Ждут вас"
+  },
+  {
+    "file": "14-mac-day-sign-in.png",
+    "title": "Mac · день · Вход"
+  },
+  {
+    "file": "15-phone-night-overview.png",
+    "title": "iPhone · ночь · Все проекты"
+  },
+  {
+    "file": "16-phone-night-board.png",
+    "title": "iPhone · ночь · Доска"
+  },
+  {
+    "file": "17-phone-night-needs-you.png",
+    "title": "iPhone · ночь · Ждут вас"
+  },
+  {
+    "file": "18-phone-day-board.png",
+    "title": "iPhone · день · Доска"
+  },
+  {
+    "file": "19-phone-day-settings-team.png",
+    "title": "iPhone · день · Настройки › Команда"
+  },
+  {
+    "file": "20-paper-overview.png",
+    "title": "Сравнение: Paper Desk · Все проекты"
+  },
+  {
+    "file": "21-paper-board.png",
+    "title": "Сравнение: Paper Desk · Доска"
+  }
+]

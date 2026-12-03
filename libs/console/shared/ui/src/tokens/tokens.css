@@ -385,6 +385,224 @@
   }
 }
 
+/* 11c · «Пульт» skin (proposal, #1160; not approved) — the whole console in the #781 language, as a theme layer.
+ *       `data-skin="pult"` on <html> (or on any element, for a preview) remaps the semantic tokens above; components
+ *       change nothing. Day is the light scheme, night the dark one; `data-theme` picks between them as it does for
+ *       Paper Desk, and `data-scheme="day|night"` forces one (previews and stories only). Every text pair below is
+ *       ≥ 4.5:1 and every control edge ≥ 3:1 (table on #1160). */
+:root {
+  --pult-day-bg: #eef2f6;
+  --pult-day-bg-sunken: #e2e8ef;
+  --pult-day-surface: #ffffff;
+  --pult-day-surface-2: #f6f8fb;
+  --pult-day-text: #111821;
+  --pult-day-text-2: #424e5d;
+  --pult-day-text-3: #5a6576;
+  --pult-day-border: #d5dde6;
+  --pult-day-border-strong: #788596;
+  --pult-day-accent: #1f6f43;
+  --pult-day-accent-soft: #dbeee2;
+  --pult-day-accent-text: #1a6339;
+  --pult-day-warning-soft: #fbefd5;
+  --pult-day-warning-text: #7d5210;
+  --pult-day-danger: #a83a24;
+  --pult-day-danger-soft: #fae2dc;
+  --pult-day-danger-text: #9c3620;
+  --pult-day-focus: #2d5fa8;
+  --pult-day-owner-bubble: #e4ebf3;
+  --pult-day-grid: #dfe5ec;
+  --pult-day-shadow-1: 0 1px 2px rgba(17, 24, 33, 0.08), 0 0 0 0.5px rgba(17, 24, 33, 0.05);
+  --pult-day-shadow-2: 0 10px 28px -10px rgba(17, 24, 33, 0.22);
+  --pult-day-shadow-3: 0 -12px 40px -12px rgba(17, 24, 33, 0.26);
+  --pult-day-scrim: rgba(17, 24, 33, 0.4);
+
+  --pult-night-bg-sunken: #0b0e13;
+  --pult-night-surface-2: #141a22;
+  --pult-night-text-3: #8d9aab;
+  --pult-night-accent-contrast: #0b1a10;
+  --pult-night-accent-soft: #1c3324;
+  --pult-night-warning-soft: #3a2e17;
+  --pult-night-danger: #f0876b;
+  --pult-night-danger-contrast: #1c0b06;
+  --pult-night-danger-soft: #3b1f19;
+  --pult-night-owner-bubble: #1f2a36;
+  --pult-night-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(143, 179, 234, 0.06);
+  --pult-night-shadow-2: 0 12px 32px -10px rgba(0, 0, 0, 0.7);
+  --pult-night-shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.8);
+  --pult-night-scrim: rgba(4, 6, 10, 0.62);
+}
+
+[data-skin='pult'] {
+  --bg: var(--pult-day-bg);
+  --bg-sunken: var(--pult-day-bg-sunken);
+  --surface: var(--pult-day-surface);
+  --surface-2: var(--pult-day-surface-2);
+  --text: var(--pult-day-text);
+  --text-2: var(--pult-day-text-2);
+  --text-3: var(--pult-day-text-3);
+  --border: var(--pult-day-border);
+  --border-strong: var(--pult-day-border-strong);
+  --accent: var(--pult-day-accent);
+  --accent-contrast: #ffffff;
+  --accent-soft: var(--pult-day-accent-soft);
+  --accent-text: var(--pult-day-accent-text);
+  --success-soft: var(--pult-day-accent-soft);
+  --success-text: var(--pult-day-accent-text);
+  --warning-soft: var(--pult-day-warning-soft);
+  --warning-text: var(--pult-day-warning-text);
+  --danger: var(--pult-day-danger);
+  --danger-contrast: #ffffff;
+  --danger-soft: var(--pult-day-danger-soft);
+  --danger-text: var(--pult-day-danger-text);
+  --focus: var(--pult-day-focus);
+  --owner-bubble: var(--pult-day-owner-bubble);
+  --owner-text: var(--pult-day-text);
+  --scrim: var(--pult-day-scrim);
+  --shadow-1: var(--pult-day-shadow-1);
+  --shadow-2: var(--pult-day-shadow-2);
+  --shadow-3: var(--pult-day-shadow-3);
+  --pult-grid: var(--pult-day-grid);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'][data-skin='pult'],
+:root[data-theme='dark'] [data-skin='pult'],
+:root [data-skin='pult'][data-scheme='night'] {
+  --bg: var(--night-bg);
+  --bg-sunken: var(--pult-night-bg-sunken);
+  --surface: var(--night-surface);
+  --surface-2: var(--pult-night-surface-2);
+  --text: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--pult-night-text-3);
+  --border: var(--night-border);
+  --border-strong: var(--night-border-strong);
+  --accent: var(--night-build);
+  --accent-contrast: var(--pult-night-accent-contrast);
+  --accent-soft: var(--pult-night-accent-soft);
+  --accent-text: var(--night-build);
+  --success-soft: var(--pult-night-accent-soft);
+  --success-text: var(--night-build);
+  --warning-soft: var(--pult-night-warning-soft);
+  --warning-text: var(--night-plan);
+  --danger: var(--pult-night-danger);
+  --danger-contrast: var(--pult-night-danger-contrast);
+  --danger-soft: var(--pult-night-danger-soft);
+  --danger-text: var(--night-guard);
+  --focus: var(--night-intake);
+  --owner-bubble: var(--pult-night-owner-bubble);
+  --owner-text: var(--night-text);
+  --scrim: var(--pult-night-scrim);
+  --shadow-1: var(--pult-night-shadow-1);
+  --shadow-2: var(--pult-night-shadow-2);
+  --shadow-3: var(--pult-night-shadow-3);
+  --pult-grid: var(--night-border);
+  --role-intake: var(--night-intake);
+  --role-plan: var(--night-plan);
+  --role-build: var(--night-build);
+  --role-check: var(--night-check);
+  --role-guard: var(--night-guard);
+  --role-ship: var(--night-ship);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-skin='pult'],
+  :root:not([data-theme='light']) [data-skin='pult']:not([data-scheme='day']) {
+    --bg: var(--night-bg);
+    --bg-sunken: var(--pult-night-bg-sunken);
+    --surface: var(--night-surface);
+    --surface-2: var(--pult-night-surface-2);
+    --text: var(--night-text);
+    --text-2: var(--night-text-2);
+    --text-3: var(--pult-night-text-3);
+    --border: var(--night-border);
+    --border-strong: var(--night-border-strong);
+    --accent: var(--night-build);
+    --accent-contrast: var(--pult-night-accent-contrast);
+    --accent-soft: var(--pult-night-accent-soft);
+    --accent-text: var(--night-build);
+    --success-soft: var(--pult-night-accent-soft);
+    --success-text: var(--night-build);
+    --warning-soft: var(--pult-night-warning-soft);
+    --warning-text: var(--night-plan);
+    --danger: var(--pult-night-danger);
+    --danger-contrast: var(--pult-night-danger-contrast);
+    --danger-soft: var(--pult-night-danger-soft);
+    --danger-text: var(--night-guard);
+    --focus: var(--night-intake);
+    --owner-bubble: var(--pult-night-owner-bubble);
+    --owner-text: var(--night-text);
+    --scrim: var(--pult-night-scrim);
+    --shadow-1: var(--pult-night-shadow-1);
+    --shadow-2: var(--pult-night-shadow-2);
+    --shadow-3: var(--pult-night-shadow-3);
+    --pult-grid: var(--night-border);
+    --role-intake: var(--night-intake);
+    --role-plan: var(--night-plan);
+    --role-build: var(--night-build);
+    --role-check: var(--night-check);
+    --role-guard: var(--night-guard);
+    --role-ship: var(--night-ship);
+
+    color-scheme: dark;
+  }
+}
+
+/* A forced day beats a dark document (previews and stories only). */
+:root [data-skin='pult'][data-scheme='day'] {
+  --bg: var(--pult-day-bg);
+  --bg-sunken: var(--pult-day-bg-sunken);
+  --surface: var(--pult-day-surface);
+  --surface-2: var(--pult-day-surface-2);
+  --text: var(--pult-day-text);
+  --text-2: var(--pult-day-text-2);
+  --text-3: var(--pult-day-text-3);
+  --border: var(--pult-day-border);
+  --border-strong: var(--pult-day-border-strong);
+  --accent: var(--pult-day-accent);
+  --accent-contrast: #ffffff;
+  --accent-soft: var(--pult-day-accent-soft);
+  --accent-text: var(--pult-day-accent-text);
+  --success-soft: var(--pult-day-accent-soft);
+  --success-text: var(--pult-day-accent-text);
+  --warning-soft: var(--pult-day-warning-soft);
+  --warning-text: var(--pult-day-warning-text);
+  --danger: var(--pult-day-danger);
+  --danger-contrast: #ffffff;
+  --danger-soft: var(--pult-day-danger-soft);
+  --danger-text: var(--pult-day-danger-text);
+  --focus: var(--pult-day-focus);
+  --owner-bubble: var(--pult-day-owner-bubble);
+  --owner-text: var(--pult-day-text);
+  --scrim: var(--pult-day-scrim);
+  --shadow-1: var(--pult-day-shadow-1);
+  --shadow-2: var(--pult-day-shadow-2);
+  --shadow-3: var(--pult-day-shadow-3);
+  --pult-grid: var(--pult-day-grid);
+  --role-intake: #3a5a8c;
+  --role-plan: #8a5a12;
+  --role-build: #3e6a48;
+  --role-check: #1f6b6b;
+  --role-guard: #a0442c;
+  --role-ship: #6e4a86;
+
+  color-scheme: light;
+}
+
+/* Mixes of the skin's own colours: declared again on the skin's element, so they follow its scheme. */
+[data-skin='pult'] {
+  --hover: color-mix(in oklab, var(--text) 6%, transparent);
+  --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
+  --pressed: color-mix(in oklab, var(--text) 10%, transparent);
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, var(--text) 12%);
+  --danger-hover: color-mix(in oklab, var(--danger) 88%, var(--text) 12%);
+  --skeleton: color-mix(in oklab, var(--text) 9%, transparent);
+  --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
+}
+
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.
  *      --dur-fade stays at 120ms: the "Signature moment" direction keeps an instant swap with a
  *      120ms fade for the stamp even with reduced motion, it is not part of the collapse. */

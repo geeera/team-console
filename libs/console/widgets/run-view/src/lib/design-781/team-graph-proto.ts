@@ -87,7 +87,7 @@ interface NodeView {
   readonly loadText: string;
 }
 
-interface GlyphShape {
+export interface GlyphShape {
   readonly kind: 'path' | 'circle';
   readonly d?: string;
   readonly cx?: number;
@@ -175,7 +175,7 @@ const FAMILY: Readonly<Record<NodeId, RoleFamily>> = {
 const path = (d: string): GlyphShape => ({ kind: 'path', d });
 const dot = (cx: number, cy: number, r: number): GlyphShape => ({ kind: 'circle', cx, cy, r });
 /** 24-unit stroke glyphs, one per node; drawn inline so they take the role hue through `currentColor`. */
-const GLYPHS: Readonly<Record<NodeId, readonly GlyphShape[]>> = {
+export const GLYPHS: Readonly<Record<NodeId, readonly GlyphShape[]>> = {
   you: [dot(12, 8, 4), path('M4 21c0-4.4 3.6-6.5 8-6.5s8 2.1 8 6.5')],
   pm: [path('M4 5.5h16v10.5H10l-6 4.5z'), path('M8.5 10h7M8.5 13h4.5')],
   queue: [path('M5 6.5h14M5 12h14M5 17.5h9'), dot(18.5, 17.5, 1.2)],
