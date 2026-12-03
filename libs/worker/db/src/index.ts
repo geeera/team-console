@@ -256,6 +256,7 @@ export type {
   ChildrenFilter,
   JobCancelReason,
   OrchestrationChildTally,
+  RunChildrenCapped,
   StartOutcome,
   WakeOutcome,
 } from './lib/jobs/orchestration.repo';
