@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { ScheduleDto } from '@shared/contracts';
-import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
 import { ScheduleApi } from './schedule.api';
 import { scheduleLineOf } from './schedule.model';
@@ -20,18 +20,24 @@ import { scheduleLineOf } from './schedule.model';
  */
 @Component({
   selector: 'tc-schedule-line',
-  imports: [Icon, LocalTimePipe, TranslocoPipe],
+  imports: [Icon, LocalDayPipe, LocalTimePipe, TranslocoPipe],
   template: `
     @if (line(); as view) {
       <p class="schedule-line" data-testid="schedule-line" [attr.data-kind]="view.kind">
         <tc-icon [name]="view.kind === 'next' ? 'clock' : 'alert'" size="sm" />
         @if (view.kind === 'next') {
-          <span>{{ 'schedule.line.next' | transloco: { at: (view.at | localTime) } }}</span>
+          <span>{{
+            'schedule.line.next' | transloco: { day: (view.at | localDay), at: (view.at | localTime) }
+          }}</span>
         } @else {
           <span>{{
             'schedule.line.skipped'
               | transloco
-                : { at: (view.at | localTime), reason: ('schedule.outcome.' + view.outcome | transloco) }
+                : {
+                    day: (view.at | localDay),
+                    at: (view.at | localTime),
+                    reason: ('schedule.outcome.' + view.outcome | transloco),
+                  }
           }}</span>
         }
       </p>

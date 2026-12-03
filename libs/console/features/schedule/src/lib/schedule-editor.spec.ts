@@ -139,6 +139,32 @@ describe('ScheduleEditor', () => {
     expect(fake.sent).toEqual([]);
   });
 
+  it('names the day of the next start, not only its time, and of a skip', async () => {
+    const next = await render((api) => {
+      api.read = { ok: true, value: scheduleFixture({ nextFireAt: '2026-12-07T21:15:00.000Z' }) };
+    });
+    expect(next.byTestId('schedule-status')?.textContent).toMatch(/\d+ декабря, \d\d:\d\d/);
+    TestBed.resetTestingModule();
+    const skipped = await render((api) => {
+      const last = {
+        slotAt: '2026-12-02T21:15:00.000Z',
+        firedAt: '2026-12-02T21:16:00.000Z',
+        outcome: 'paused' as const,
+      };
+      api.read = { ok: true, value: scheduleFixture({ last }) };
+    });
+    expect(skipped.byTestId('schedule-status')?.textContent).toMatch(
+      /\d+ декабря в \d\d:\d\d пропущен: команда была на паузе/,
+    );
+  });
+
+  it('labels each weekday box with the full day name', async () => {
+    const { byTestId } = await render((api) => {
+      api.read = { ok: true, value: scheduleFixture() };
+    });
+    expect(byTestId('schedule-day-mon')?.getAttribute('aria-label')).toBe('понедельник');
+  });
+
   it('keeps a refusal on screen', async () => {
     const { byTestId, settle } = await render((api) => {
       api.read = { ok: true, value: scheduleFixture({ enabled: false }) };

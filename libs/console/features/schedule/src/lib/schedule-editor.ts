@@ -11,10 +11,19 @@ import {
 import { FormsModule } from '@angular/forms';
 import { SCHEDULE_ENTRIES_MAX, WEEKDAYS, type ScheduleDto, type Weekday } from '@shared/contracts';
 import { ScheduleApi, needsConsent, scheduleLineOf, type ScheduleFailure } from '@console/entities/schedule';
-import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Callout, Field, FieldControl, Icon, Sheet, Switch } from '@console/shared/ui';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import {
+  Button,
+  Callout,
+  Field,
+  FieldControl,
+  Icon,
+  Sheet,
+  Switch,
+  TickConfirmSheet,
+  type TickConfirmData,
+} from '@console/shared/ui';
 import { firstValueFrom } from 'rxjs';
-import { ScheduleConsentSheet } from './schedule-consent-sheet';
 import {
   draftOf,
   draftProblemOf,
@@ -45,7 +54,18 @@ type EditorState =
  */
 @Component({
   selector: 'tc-schedule-editor',
-  imports: [Button, Callout, Field, FieldControl, FormsModule, Icon, LocalTimePipe, Switch, TranslocoPipe],
+  imports: [
+    Button,
+    Callout,
+    Field,
+    FieldControl,
+    FormsModule,
+    Icon,
+    LocalDayPipe,
+    LocalTimePipe,
+    Switch,
+    TranslocoPipe,
+  ],
   templateUrl: './schedule-editor.html',
   styleUrl: './schedule-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -170,9 +190,20 @@ export class ScheduleEditor {
   }
 
   private async askConsent(): Promise<boolean> {
-    const ref = this.sheet.open<boolean>(ScheduleConsentSheet, {
-      title: this.transloco.translate('schedule.consent.title'),
+    const t = (key: string): string => this.transloco.translate(key);
+    const data: TickConfirmData = {
+      warning: t('teamConfig.access.risk'),
+      lines: [t('schedule.consent.body')],
+      tick: t('schedule.consent.tick'),
+      missing: t('schedule.consent.missing'),
+      confirm: t('schedule.consent.confirm'),
+      cancel: t('schedule.cancel'),
+      testIds: { tick: 'schedule-consent-tick', confirm: 'schedule-consent-ok' },
+    };
+    const ref = this.sheet.open<boolean, TickConfirmData>(TickConfirmSheet, {
+      title: t('schedule.consent.title'),
       role: 'alertdialog',
+      data,
     });
     return (await firstValueFrom(ref.closed)) === true;
   }
