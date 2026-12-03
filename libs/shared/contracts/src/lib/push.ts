@@ -1,3 +1,5 @@
+import { isLanguage, LANGUAGES, type Language } from './languages';
+
 /**
  * Web push (#11 server, #36 client). The browser subscribes through `SwPush`; the api Worker stores the
  * subscription and sends ngsw `notification` payloads whose tap target the Worker builds (threat model on #11).
@@ -9,12 +11,12 @@
  */
 export const PUSH_MAX_SUBSCRIPTIONS = 10;
 
-/** The two languages of notification copy (`owner.language`); the language of a device is stored with it (#793). */
-export const PUSH_LANGUAGES = ['ru', 'en'] as const;
-export type PushLanguage = (typeof PUSH_LANGUAGES)[number];
+/** The languages of notification copy: every product language (#782); a device's is stored with it (#793). */
+export const PUSH_LANGUAGES = LANGUAGES;
+export type PushLanguage = Language;
 
 export function isPushLanguage(value: unknown): value is PushLanguage {
-  return (PUSH_LANGUAGES as readonly unknown[]).includes(value);
+  return isLanguage(value);
 }
 
 /** `POST /api/v1/push/test` is accepted once per this many seconds (threat model on #11, row 7). */

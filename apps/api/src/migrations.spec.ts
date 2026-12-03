@@ -133,6 +133,7 @@ describe('migrations on a fresh D1', () => {
       '0055_verdicts.sql',
       '0056_orchestration_last_run.sql',
       '0057_schedules.sql',
+      '0058_push_language_unchecked.sql',
     ]);
   });
 
@@ -170,6 +171,45 @@ describe('migrations on a fresh D1', () => {
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
     ]);
+  });
+
+  // #782: a device's push language is any product language; the app judges it, no longer a CHECK on the column.
+  describe('0058 push language unchecked', () => {
+    const insert = (endpoint: string, language: string) =>
+      env.DB.prepare(
+        `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, user_id, language, created_at, failures)
+         VALUES (?1, 'p', 'a', NULL, NULL, ?2, '2026-12-03T10:00:00.000Z', 0)`,
+      )
+        .bind(endpoint, language)
+        .run();
+
+    it('stores a language the old CHECK refused, and still defaults to ru', async () => {
+      await insert('https://push.example/uk', 'uk');
+      await env.DB.prepare(
+        `INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at) VALUES ('https://push.example/d', 'p', 'a', '2026-12-03T10:00:00.000Z')`,
+      ).run();
+      const { results } = await env.DB.prepare(
+        `SELECT endpoint, language FROM push_subscriptions WHERE endpoint LIKE 'https://push.example/%' ORDER BY endpoint`,
+      ).all<{ endpoint: string; language: string }>();
+      expect(results.map((row) => row.language)).toEqual(['ru', 'uk']);
+    });
+
+    it('keeps the index, the guards and the language column without a CHECK', async () => {
+      const { results } = await env.DB.prepare(
+        `SELECT name FROM sqlite_master WHERE tbl_name = 'push_subscriptions' AND type IN ('index', 'trigger') AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+      ).all<{ name: string }>();
+      expect(results.map((row) => row.name)).toEqual(
+        expect.arrayContaining([
+          'push_subscriptions_never_replaced',
+          'push_subscriptions_user',
+          'push_subscriptions_user_kept',
+        ]),
+      );
+      const table = await env.DB.prepare(
+        `SELECT sql FROM sqlite_master WHERE name = 'push_subscriptions'`,
+      ).first<{ sql: string }>();
+      expect(table?.sql).not.toMatch(/CHECK \(language/);
+    });
   });
 
   // #1037: a schedule belongs to its project's account, keeps its project, is never replaced, and its slot only moves
@@ -757,7 +797,6 @@ describe('migrations on a fresh D1', () => {
     });
 
     it.each<[string, Record<string, string | number | null>, RegExp]>([
-      ['another language', { language: 'de' }, /CHECK/],
       ['a user that is not one', { user_id: '01M6YSNJ0000000000000M050D' }, /FOREIGN KEY/],
     ])('refuses %s', async (_case, columns, error) => {
       await expect(insert(columns)).rejects.toThrow(error);

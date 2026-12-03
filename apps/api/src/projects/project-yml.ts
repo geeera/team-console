@@ -1,6 +1,6 @@
-import { DEFAULT_FREEZE_DAYS, MAX_FREEZE_DAYS } from '@shared/contracts';
+import { DEFAULT_FREEZE_DAYS, languageOfTag, MAX_FREEZE_DAYS, type Language } from '@shared/contracts';
 
-export type OwnerLanguage = 'ru' | 'en';
+export type OwnerLanguage = Language;
 
 // The product brief's default: the owner writes Russian unless the project says otherwise.
 const DEFAULT_LANGUAGE: OwnerLanguage = 'ru';
@@ -55,7 +55,7 @@ function blockValueOf(text: string, block: string, key: string): string | undefi
 /** `owner.language`; anything it cannot read falls back to `ru`. */
 export function ownerLanguageOf(text: string): OwnerLanguage {
   const value = blockValueOf(text, 'owner', 'language');
-  return value !== undefined && unquoted(value).toLowerCase() === 'en' ? 'en' : DEFAULT_LANGUAGE;
+  return (value === undefined ? undefined : languageOfTag(unquoted(value))) ?? DEFAULT_LANGUAGE;
 }
 
 /**
