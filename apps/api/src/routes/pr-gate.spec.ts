@@ -19,6 +19,7 @@ import {
   seedPullRequest,
   seedTrackerProject,
   send,
+  slugOf,
   type ScriptedRead,
   type SeededProject,
 } from '../testing/tracker-kit';
@@ -445,55 +446,6 @@ describe('GET …/prs/:number/gate', () => {
   });
 });
 
-describe('PUT …/gate-source', () => {
-  async function auditRows(slug: string): Promise<{ details: string }[]> {
-    const { results } = await env.DB.prepare(
-      `SELECT details FROM audit_events WHERE kind = 'project.gate-source-changed' AND target = ?1`,
-    )
-      .bind(slug)
-      .all<{ details: string }>();
-    return results;
-  }
-
-  it('lets the owner switch it with one audit row of enums only; the gate then reports it', async () => {
-    const gate = await gateWorld();
-    const response = await send('PUT', `${P}/${gate.project.slug}/gate-source`, { gateSource: 'console' });
-    expect(response.status).toBe(200);
-    expect((await response.json()) as GateSourceDto).toEqual({ gateSource: 'console' });
-    expect((await auditRows(gate.project.slug)).map((row) => JSON.parse(row.details) as unknown)).toEqual([
-      { from: 'github', to: 'console' },
-    ]);
-    expect((await gateOf(gate)).gate_source).toBe('console');
-
-    const repeat = await send('PUT', `${P}/${gate.project.slug}/gate-source`, { gateSource: 'console' });
-    expect(repeat.status).toBe(200);
-    expect(await auditRows(gate.project.slug)).toHaveLength(1);
-  });
-
-  it('refuses another value with 422 naming the field, writing nothing', async () => {
-    const gate = await gateWorld();
-    const response = await send('PUT', `${P}/${gate.project.slug}/gate-source`, { gateSource: 'both' });
-    expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({
-      type: expect.stringMatching(/\/gate-source-invalid$/),
-      field: 'gateSource',
-    });
-    expect(await auditRows(gate.project.slug)).toHaveLength(0);
-  });
-
-  it('refuses a job (members: the matrix spec)', async () => {
-    const gate = await gateWorld();
-    const response = await send(
-      'PUT',
-      `${P}/${gate.project.slug}/gate-source`,
-      { gateSource: 'console' },
-      { job: jobActor('orchestrator') },
-    );
-    expect(response.status).toBe(403);
-    expect(await auditRows(gate.project.slug)).toHaveLength(0);
-  });
-});
-
 let jobCounter = 0;
 
 /** One `gate-shadow` notice on a job of `kind` (the plugin's `pr gate` posts it from an `orchestrate` step). */
@@ -517,6 +469,206 @@ async function shadowNotice(
     .bind(jobId, at, JSON.stringify(payload))
     .run();
 }
+
+let runnerCounter = 0;
+
+/** An enrolled runner serving every project of the account, with a live key for each role in `roles`. */
+async function seedRunner(
+  name: string,
+  roles: readonly ('qa' | 'reviewer' | 'security')[],
+): Promise<string> {
+  runnerCounter += 1;
+  const id = `01M6YSNJ0000000000RG${String(runnerCounter).padStart(6, '0')}`;
+  await env.DB.prepare(
+    `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at, project_scope)
+     VALUES (?1, ?2, ?3, ?4, 'user', '0.1.0', ?5, 'all')`,
+  )
+    .bind(id, OWNER_ACCOUNT_ID, name, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) }), AT)
+    .run();
+  for (const role of roles) {
+    const key = await new RoleKeysRepo(env.DB).register(
+      {
+        runnerId: id,
+        role,
+        publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: random(43) },
+        thumbprint: random(43),
+        at: AT,
+      },
+      audit('runner.role-key-registered', id),
+    );
+    if (key.kind !== 'created') {
+      throw new Error(`no role key: ${key.kind}`);
+    }
+  }
+  return id;
+}
+
+const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+
+
+/** Ten merged pull requests an `orchestrate` step compared alike, the first 9.5 days ago: the D1 window is met. */
+async function seedMetWindow(project: SeededProject): Promise<void> {
+  for (let pr = 101; pr <= 110; pr += 1) {
+    await seedPullRequest(project.slug, pr, { state: 'merged' });
+    await shadowNotice(project, { gate_shadow: 'agree', keys: [], pr }, daysAgo(9.5 - (pr - 101) * 0.5));
+  }
+}
+
+describe('PUT …/gate-source', () => {
+  async function auditRows(slug: string): Promise<{ details: string }[]> {
+    const { results } = await env.DB.prepare(
+      `SELECT details FROM audit_events WHERE kind = 'project.gate-source-changed' AND target = ?1`,
+    )
+      .bind(slug)
+      .all<{ details: string }>();
+    return results;
+  }
+
+  const put = (project: SeededProject, gateSource: unknown, options = {}): Promise<Response> =>
+    send('PUT', `${P}/${project.slug}/gate-source`, { gateSource }, options);
+
+  async function storedSource(project: SeededProject): Promise<string | undefined> {
+    const row = await env.DB.prepare(`SELECT gate_source FROM projects WHERE slug = ?1`)
+      .bind(project.slug)
+      .first<{ gate_source: string }>();
+    return row?.gate_source;
+  }
+
+  async function expectHeld(response: Response, blockers: readonly string[]): Promise<Record<string, unknown>> {
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ type: expect.stringMatching(/\/gate-source-held$/), blockers });
+    return body;
+  }
+
+  /** Every admitted runner keyed for every review role and the D1 window met. */
+  async function readyWorld(): Promise<Gate> {
+    const gate = await gateWorld();
+    await seedRunner('mac-mini', ['qa', 'reviewer', 'security']);
+    await seedMetWindow(gate.project);
+    return gate;
+  }
+
+  it('lets the owner switch to the console once ready, with one audit row of enums only; the gate reports it', async () => {
+    const gate = await readyWorld();
+    const response = await put(gate.project, 'console');
+    expect(response.status).toBe(200);
+    expect((await response.json()) as GateSourceDto).toEqual({ gateSource: 'console' });
+    expect((await auditRows(gate.project.slug)).map((row) => JSON.parse(row.details) as unknown)).toEqual([
+      { from: 'github', to: 'console' },
+    ]);
+    expect((await gateOf(gate)).gate_source).toBe('console');
+
+    const repeat = await put(gate.project, 'console');
+    expect(repeat.status).toBe(200);
+    expect(await auditRows(gate.project.slug)).toHaveLength(1);
+  });
+
+  it('holds the switch to the console with no runner and no window, writing and auditing nothing', async () => {
+    const gate = await gateWorld();
+    const body = await expectHeld(await put(gate.project, 'console'), ['no-runner', 'shadow-window']);
+    expect(body).toMatchObject({ status: 409, mergedPrs: 0, days: 0 });
+    expect(await storedSource(gate.project)).toBe('github');
+    expect(await auditRows(gate.project.slug)).toHaveLength(0);
+  });
+
+  it('holds it while an admitted runner lacks a review key, the window met', async () => {
+    const gate = await gateWorld();
+    await seedRunner('mac-mini', ['qa', 'reviewer', 'security']);
+    await seedRunner('linux-box', ['qa']);
+    await seedMetWindow(gate.project);
+    await expectHeld(await put(gate.project, 'console'), ['role-keys']);
+    expect(await storedSource(gate.project)).toBe('github');
+    expect(await auditRows(gate.project.slug)).toHaveLength(0);
+  });
+
+  it('holds it while the window is short of 10 merged pull requests, the runners ready', async () => {
+    const gate = await gateWorld();
+    await seedRunner('mac-mini', ['qa', 'reviewer', 'security']);
+    for (let pr = 101; pr <= 109; pr += 1) {
+      await seedPullRequest(gate.project.slug, pr, { state: 'merged' });
+      await shadowNotice(gate.project, { gate_shadow: 'agree', keys: [], pr }, daysAgo(9));
+    }
+    const body = await expectHeld(await put(gate.project, 'console'), ['shadow-window']);
+    expect(body).toMatchObject({ mergedPrs: 9, days: 9 });
+    expect(await auditRows(gate.project.slug)).toHaveLength(0);
+  });
+
+  it('holds it while the window is short of 7 days, the runners ready', async () => {
+    const gate = await gateWorld();
+    await seedRunner('mac-mini', ['qa', 'reviewer', 'security']);
+    for (let pr = 101; pr <= 112; pr += 1) {
+      await seedPullRequest(gate.project.slug, pr, { state: 'merged' });
+      await shadowNotice(gate.project, { gate_shadow: 'agree', keys: [], pr }, daysAgo(6.5));
+    }
+    const body = await expectHeld(await put(gate.project, 'console'), ['shadow-window']);
+    expect(body).toMatchObject({ mergedPrs: 12, days: 6 });
+  });
+
+  it('holds it after a mismatch restarted the window', async () => {
+    const gate = await readyWorld();
+    await shadowNotice(gate.project, { gate_shadow: 'mismatch', keys: ['verdicts'], pr: 110 }, daysAgo(0.5));
+    await expectHeld(await put(gate.project, 'console'), ['shadow-window']);
+  });
+
+  it('counts a GitHub Actions dispatch as ready, so only the window holds it', async () => {
+    const gate = await gateWorld();
+    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = ?1`).bind(gate.project.slug).run();
+    await expectHeld(await put(gate.project, 'console'), ['shadow-window']);
+    await seedMetWindow(gate.project);
+    expect((await put(gate.project, 'console')).status).toBe(200);
+  });
+
+  it('always lets the owner switch back to GitHub, audited, however unready the project is', async () => {
+    const gate = await readyWorld();
+    expect((await put(gate.project, 'console')).status).toBe(200);
+    await env.DB.prepare(`UPDATE role_keys SET revoked_at = ?1 WHERE revoked_at IS NULL`).bind(AT).run();
+    await shadowNotice(gate.project, { gate_shadow: 'mismatch', keys: ['verdicts'], pr: 110 }, daysAgo(0.5));
+
+    const back = await put(gate.project, 'github');
+    expect(back.status).toBe(200);
+    expect((await back.json()) as GateSourceDto).toEqual({ gateSource: 'github' });
+    expect((await auditRows(gate.project.slug)).map((row) => JSON.parse(row.details) as unknown)).toEqual([
+      { from: 'github', to: 'console' },
+      { from: 'console', to: 'github' },
+    ]);
+    // A project that has never been ready may say `github` again too: a no-op, nothing audited.
+    const fresh = await gateWorld();
+    expect((await put(fresh.project, 'github')).status).toBe(200);
+    expect(await auditRows(fresh.project.slug)).toHaveLength(0);
+  });
+
+  it('answers a repeat of `console` on a console project without judging it again', async () => {
+    const gate = await readyWorld();
+    expect((await put(gate.project, 'console')).status).toBe(200);
+    await env.DB.prepare(`UPDATE role_keys SET revoked_at = ?1 WHERE revoked_at IS NULL`).bind(AT).run();
+    expect((await put(gate.project, 'console')).status).toBe(200);
+    expect(await storedSource(gate.project)).toBe('console');
+    expect(await auditRows(gate.project.slug)).toHaveLength(1);
+  });
+
+  it('refuses another value with 422 naming the field, writing nothing', async () => {
+    const gate = await gateWorld();
+    const response = await put(gate.project, 'both');
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      type: expect.stringMatching(/\/gate-source-invalid$/),
+      field: 'gateSource',
+    });
+    expect(await auditRows(gate.project.slug)).toHaveLength(0);
+  });
+
+  it('refuses a job before judging anything, on a ready project too (members: the matrix spec)', async () => {
+    const gate = await readyWorld();
+    for (const gateSource of ['console', 'github']) {
+      const response = await put(gate.project, gateSource, { job: jobActor('orchestrator') });
+      expect(response.status).toBe(403);
+      expect(await slugOf(response)).toBe('owner-only');
+    }
+    expect(await storedSource(gate.project)).toBe('github');
+    expect(await auditRows(gate.project.slug)).toHaveLength(0);
+  });
+});
 
 describe('GET …/prs/:number/verdicts', () => {
   it('lists every verdict row newest first, with the pull request’s head now, for the owner', async () => {
@@ -595,41 +747,6 @@ describe('GET …/prs/:number/verdicts', () => {
 });
 
 describe('GET …/gate-source', () => {
-  let runnerCounter = 0;
-
-  /** An enrolled runner serving every project of the account, with a live key for each role in `roles`. */
-  async function seedRunner(
-    name: string,
-    roles: readonly ('qa' | 'reviewer' | 'security')[],
-  ): Promise<string> {
-    runnerCounter += 1;
-    const id = `01M6YSNJ0000000000RG${String(runnerCounter).padStart(6, '0')}`;
-    await env.DB.prepare(
-      `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at, project_scope)
-       VALUES (?1, ?2, ?3, ?4, 'user', '0.1.0', ?5, 'all')`,
-    )
-      .bind(id, OWNER_ACCOUNT_ID, name, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) }), AT)
-      .run();
-    for (const role of roles) {
-      const key = await new RoleKeysRepo(env.DB).register(
-        {
-          runnerId: id,
-          role,
-          publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: random(43) },
-          thumbprint: random(43),
-          at: AT,
-        },
-        audit('runner.role-key-registered', id),
-      );
-      if (key.kind !== 'created') {
-        throw new Error(`no role key: ${key.kind}`);
-      }
-    }
-    return id;
-  }
-
-  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
-
   async function statusOf(project: SeededProject): Promise<GateSourceStatusDto> {
     const response = await send('GET', `${P}/${project.slug}/gate-source`);
     expect(response.status).toBe(200);

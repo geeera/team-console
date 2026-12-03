@@ -1003,11 +1003,14 @@ export type {
 } from './lib/team-config';
 export {
   GATE_SOURCES,
+  GATE_SWITCH_BLOCKERS,
   SHADOW_WINDOW_MIN_DAYS,
   SHADOW_WINDOW_MIN_MERGED_PRS,
   checkGateSourceInput,
+  gateSwitchBlockersOf,
   isGateSource,
   isGateSourceDto,
+  isGateSwitchBlocker,
 } from './lib/gate';
 
 export type {
@@ -1023,6 +1026,7 @@ export type {
   GateSourceDto,
   GateSourceInput,
   GateSourceStatusDto,
+  GateSwitchBlocker,
   GateVerdictDto,
   GateVerdictRole,
 } from './lib/gate';
