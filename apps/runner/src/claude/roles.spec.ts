@@ -5,8 +5,8 @@ import { LaunchRefusal } from '../jobs/refusal';
 import { jobRoleOf } from './roles';
 
 /**
- * `ROLE_MODELS` (`@shared/contracts`) against the plugin's `reference/schedule-and-models.md` (the vendored copy in this repository): each
- * role's model is the pinned ID the reference lists that role under.
+ * `ROLE_MODELS` (`@shared/contracts`) against the plugin's `reference/schedule-and-models.md` (the vendored copy in
+ * this repository): each role's model is the pinned ID the reference lists that role under.
  */
 
 const REFERENCE = resolve(

@@ -192,7 +192,7 @@ describe('PullRequestsRepo', () => {
     await expect(repo().openNumbers('storify')).resolves.toEqual([3, 2, 1]);
   });
 
-  it('stores the opened and merged times, and no later write clears them (#783 S1)', async () => {
+  it('stores the opened and merged times; no later write clears a merge or moves the opening (#783 S1)', async () => {
     const merged = '2026-11-09T11:30:00.000Z';
     await repo().upsert('storify', pull(12, { openedAt: null }), write);
     expect(await repo().find('storify', 12)).toMatchObject({ openedAt: null, mergedAt: null });
@@ -206,6 +206,15 @@ describe('PullRequestsRepo', () => {
     await repo().upsert(
       'storify',
       pull(12, { state: 'merged', openedAt: null, mergedAt: null, updatedAt: '2026-11-09T12:00:00.000Z' }),
+      write,
+    );
+    await repo().upsert(
+      'storify',
+      pull(12, {
+        state: 'merged',
+        openedAt: '2026-11-09T00:00:00.000Z',
+        updatedAt: '2026-11-09T12:30:00.000Z',
+      }),
       write,
     );
     expect(await repo().find('storify', 12)).toMatchObject({

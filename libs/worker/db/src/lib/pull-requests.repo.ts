@@ -132,7 +132,8 @@ export class PullRequestsRepo {
    * deliveries racing, or a sync after a newer webhook): the older one is dropped. A moved head resets CI to
    * `unknown` + stale unless `write.ci` brings the new head's state. Nothing is written for an archived or
    * unknown project, or when `write.repositoryId` is not the project's recorded `repo_id`. A write without a time
-   * keeps the row's `opened_at` / `merged_at`, so no later delivery or sync clears a recorded merge. Returns whether
+   * keeps the row's `opened_at` / `merged_at`, and a stored `opened_at` never moves, so no later delivery or sync
+   * clears a recorded merge or rewrites when the pull request was opened. Returns whether
    * a row changed.
    *
    * Two changes within one second of GitHub's `updated_at` (it has no finer grain) tie, and the later write wins: an
@@ -170,7 +171,7 @@ export class PullRequestsRepo {
              ELSE 1 END,
            head_sha = excluded.head_sha,
            head_fork = COALESCE(?18, pull_requests.head_fork),
-           opened_at = COALESCE(excluded.opened_at, pull_requests.opened_at),
+           opened_at = COALESCE(pull_requests.opened_at, excluded.opened_at),
            merged_at = COALESCE(excluded.merged_at, pull_requests.merged_at),
            updated_at = excluded.updated_at,
            synced_at = excluded.synced_at

@@ -154,18 +154,23 @@ describe('model parity with the Worker', () => {
   const views: readonly [string, ResolvedTeamConfigDto][] = [
     ['no document (revision null)', resolveTeamConfig(null, { revision: 0, accessSource: 'subscription' })],
     ...TEAM_CONFIG_PRESETS.flatMap((preset) =>
-      (['api_key', 'subscription'] as const).map(
-        (source): [string, ResolvedTeamConfigDto] => [`${preset} on ${source}`, viewOf(source, {}, preset)],
-      ),
+      (['api_key', 'subscription'] as const).map((source): [string, ResolvedTeamConfigDto] => [
+        `${preset} on ${source}`,
+        viewOf(source, {}, preset),
+      ]),
     ),
     [
-      'a role override',
+      'a role override and a switched-off role',
       resolveTeamConfig(
         {
           schema: 'team-config/v1',
           preset: 'economy',
           access: { source: 'api_key' },
-          roles: { reviewer: { model: 'claude-opus-5-5' }, 'dev-heavy': { model: 'claude-sonnet-5' } },
+          roles: {
+            reviewer: { model: 'claude-opus-5-5' },
+            'dev-heavy': { model: 'claude-sonnet-5' },
+            'dev-light': { enabled: false },
+          },
         },
         { revision: 5, accessSource: 'api_key' },
       ),

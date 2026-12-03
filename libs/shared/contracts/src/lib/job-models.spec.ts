@@ -33,18 +33,15 @@ describe('jobModelOf', () => {
     expect(jobModelOf(role, view)).toBe(jobModelOf(role, null));
   });
 
-  it.each(TEAM_CONFIG_PRESETS)(
-    'takes each role’s model from a %s revision',
-    (preset) => {
-      const view = resolveTeamConfig(
-        { schema: TEAM_CONFIG_SCHEMA, preset, access: { source: 'api_key' } },
-        { revision: 2, accessSource: 'api_key' },
-      );
-      for (const role of RUNNER_ROLES) {
-        expect(jobModelOf(role, view)).toBe(view.roles[role].model);
-      }
-    },
-  );
+  it.each(TEAM_CONFIG_PRESETS)('takes each role’s model from a %s revision', (preset) => {
+    const view = resolveTeamConfig(
+      { schema: TEAM_CONFIG_SCHEMA, preset, access: { source: 'api_key' } },
+      { revision: 2, accessSource: 'api_key' },
+    );
+    for (const role of RUNNER_ROLES) {
+      expect(jobModelOf(role, view)).toBe(view.roles[role].model);
+    }
+  });
 
   it('takes a role override over the preset', () => {
     const view = resolveTeamConfig(

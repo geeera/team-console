@@ -135,8 +135,7 @@ describe('parseGitHubDelivery', () => {
 
   it.each([
     ['absent', undefined],
-    ['not a time', 'yesterday'],
-    ['not UTC', '2026-11-08T09:00:00+02:00'],
+    ['null', null],
   ])('keeps a pull request whose created_at is %s, with openedAt null', (_label, createdAt) => {
     const event = parseGitHubDelivery(pullRequestDelivery('opened', pull({ created_at: createdAt })));
     expect(event !== null && 'pullRequest' in event ? event.pullRequest.openedAt : 'dropped').toBeNull();
@@ -150,6 +149,9 @@ describe('parseGitHubDelivery', () => {
     ['opened', pull({ base: { ref: 'main lock' } })],
     ['opened', pull({ state: 'draft' })],
     ['opened', pull({ updated_at: 'yesterday' })],
+    ['opened', pull({ created_at: 'yesterday' })],
+    ['opened', pull({ created_at: '2026-11-08T09:00:00+02:00' })],
+    ['closed', pull({ state: 'closed', merged_at: 'soon' })],
     ['opened', pull({ id: -1 })],
     ['opened', pull({ title: 'x'.repeat(1025) })],
     ['opened', 'not an object'],
