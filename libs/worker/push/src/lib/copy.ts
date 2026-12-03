@@ -42,7 +42,9 @@ export function pluralOf(
   count: number,
   forms: Readonly<Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }>,
 ): string {
-  const category = new Intl.PluralRules(LANGUAGE_INFO[language].intlLocale).select(Math.abs(Math.trunc(count)));
+  const category = new Intl.PluralRules(LANGUAGE_INFO[language].intlLocale).select(
+    Math.abs(Math.trunc(count)),
+  );
   return forms[category] ?? forms.other;
 }
 

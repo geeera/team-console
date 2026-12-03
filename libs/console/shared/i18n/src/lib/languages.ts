@@ -1,4 +1,11 @@
-import { isLanguage, LANGUAGE_INFO, LANGUAGES, languageOfTag, REFERENCE_LANGUAGE, type Language } from '@shared/contracts';
+import {
+  isLanguage,
+  LANGUAGE_INFO,
+  LANGUAGES,
+  languageOfTag,
+  REFERENCE_LANGUAGE,
+  type Language,
+} from '@shared/contracts';
 
 /** Every language of the product (#782: one list in `@shared/contracts`); Russian is the reference copy (ADR 0002). */
 export const CONSOLE_LANGS = LANGUAGES;

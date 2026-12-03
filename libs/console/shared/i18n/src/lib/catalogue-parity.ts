@@ -27,7 +27,10 @@ export function flattenCatalogue(tree: unknown, prefix = ''): Map<string, unknow
 }
 
 function paramsOf(text: string): string {
-  return [...text.matchAll(PARAM)].map((match) => match[1]).sort().join(',');
+  return [...text.matchAll(PARAM)]
+    .map((match) => match[1])
+    .sort()
+    .join(',');
 }
 
 /**
@@ -51,7 +54,9 @@ function pluralGroupsOf(tree: unknown, prefix = ''): string[] {
   const isGroup = PLURAL_CATEGORIES.filter((category) => typeof tree[category] === 'string').length >= 3;
   return isGroup
     ? [prefix]
-    : Object.entries(tree).flatMap(([key, child]) => pluralGroupsOf(child, prefix ? `${prefix}.${key}` : key));
+    : Object.entries(tree).flatMap(([key, child]) =>
+        pluralGroupsOf(child, prefix ? `${prefix}.${key}` : key),
+      );
 }
 
 /**

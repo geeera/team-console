@@ -68,7 +68,9 @@ describe('environment copy files', () => {
     'is complete in %s next to the reference copy',
     async (lang) => {
       const chunks = await loadEnvironmentCopyChunks();
-      expect(catalogueProblemsOf(chunks[DEFAULT_LANG], chunks[lang], { allowIdentical: IDENTICAL_COPY_ALLOWED })).toEqual([]);
+      expect(
+        catalogueProblemsOf(chunks[DEFAULT_LANG], chunks[lang], { allowIdentical: IDENTICAL_COPY_ALLOWED }),
+      ).toEqual([]);
     },
   );
 });

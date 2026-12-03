@@ -16,8 +16,23 @@ import { connectOutcomeOf } from '@console/entities/github-connection';
 import { GitHubConnectionCard } from '@console/features/connect-github';
 import { InstallSettings } from '@console/features/install-app';
 import { FOCUS_APP_SETTINGS_STATE, PushSettingsCard } from '@console/features/push-subscribe';
-import { CONSOLE_LANGS, ConsoleLang, ConsoleLanguage, nativeNameOf, TranslocoPipe } from '@console/shared/i18n';
-import { Button, Chip, Icon, List, ListRow, Segment, SegmentedRadio, SrOnlyOnPhone } from '@console/shared/ui';
+import {
+  CONSOLE_LANGS,
+  ConsoleLang,
+  ConsoleLanguage,
+  nativeNameOf,
+  TranslocoPipe,
+} from '@console/shared/i18n';
+import {
+  Button,
+  Chip,
+  Icon,
+  List,
+  ListRow,
+  Segment,
+  SegmentedRadio,
+  SrOnlyOnPhone,
+} from '@console/shared/ui';
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
 

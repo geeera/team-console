@@ -1,13 +1,23 @@
-import { catalogueProblemsOf, IDENTICAL_COPY_ALLOWED, unsupportedPluralCategoriesOf } from './catalogue-parity';
+import {
+  catalogueProblemsOf,
+  IDENTICAL_COPY_ALLOWED,
+  unsupportedPluralCategoriesOf,
+} from './catalogue-parity';
 import { CONSOLE_LANGS, DEFAULT_LANG, intlLocaleOf } from './languages';
 import { loadCatalogue } from './lazy-translation-loader';
 import { firstValueFrom } from 'rxjs';
 
-const ref = { a: { title: 'Hello {{name}}', n: { one: '1', few: '2', many: '5', other: 'x' } }, z: 'A long sentence here' };
+const ref = {
+  a: { title: 'Hello {{name}}', n: { one: '1', few: '2', many: '5', other: 'x' } },
+  z: 'A long sentence here',
+};
 
 describe('catalogueProblemsOf', () => {
   it('accepts a complete copy', () => {
-    const copy = { a: { title: 'Привет {{ name }}', n: { one: 'a', few: 'b', many: 'c', other: 'd' } }, z: 'Длинное предложение' };
+    const copy = {
+      a: { title: 'Привет {{ name }}', n: { one: 'a', few: 'b', many: 'c', other: 'd' } },
+      z: 'Длинное предложение',
+    };
     expect(catalogueProblemsOf(ref, copy)).toEqual([]);
   });
 

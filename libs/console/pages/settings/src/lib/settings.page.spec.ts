@@ -138,9 +138,9 @@ describe('SettingsPage', () => {
     await open('/settings');
     const choice = (lang: string): HTMLLabelElement =>
       root().querySelector(`[data-testid="lang-${lang}"]`) as HTMLLabelElement;
-    expect(Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim())).toEqual(
-      ['Русский', 'English'],
-    );
+    expect(
+      Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim()),
+    ).toEqual(['Русский', 'English']);
     expect(choice('en').lang).toBe('en');
     expect((choice('ru').querySelector('input') as HTMLInputElement).checked).toBe(true);
 

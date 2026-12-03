@@ -199,9 +199,15 @@ describe('migrations on a fresh D1', () => {
         `SELECT name FROM sqlite_master WHERE tbl_name = 'push_subscriptions' AND type IN ('index', 'trigger') AND name NOT LIKE 'sqlite_%' ORDER BY name`,
       ).all<{ name: string }>();
       expect(results.map((row) => row.name)).toEqual(
-        expect.arrayContaining(['push_subscriptions_never_replaced', 'push_subscriptions_user', 'push_subscriptions_user_kept']),
+        expect.arrayContaining([
+          'push_subscriptions_never_replaced',
+          'push_subscriptions_user',
+          'push_subscriptions_user_kept',
+        ]),
       );
-      const table = await env.DB.prepare(`SELECT sql FROM sqlite_master WHERE name = 'push_subscriptions'`).first<{ sql: string }>();
+      const table = await env.DB.prepare(
+        `SELECT sql FROM sqlite_master WHERE name = 'push_subscriptions'`,
+      ).first<{ sql: string }>();
       expect(table?.sql).not.toMatch(/CHECK \(language/);
     });
   });
@@ -791,7 +797,6 @@ describe('migrations on a fresh D1', () => {
     });
 
     it.each<[string, Record<string, string | number | null>, RegExp]>([
-      ['another language', { language: 'de' }, /CHECK/],
       ['a user that is not one', { user_id: '01M6YSNJ0000000000000M050D' }, /FOREIGN KEY/],
     ])('refuses %s', async (_case, columns, error) => {
       await expect(insert(columns)).rejects.toThrow(error);

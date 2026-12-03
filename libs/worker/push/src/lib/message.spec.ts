@@ -311,7 +311,8 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
   });
 
   it('pluralOf follows the language: ru by the last two digits', () => {
-    const form = (n: number): string => pluralOf('ru', n, { one: 'one', few: 'few', many: 'many', other: 'other' });
+    const form = (n: number): string =>
+      pluralOf('ru', n, { one: 'one', few: 'few', many: 'many', other: 'other' });
     expect([1, 2, 5, 11, 12, 14, 15, 21, 22, 25, 101, 111, 112].map(form)).toEqual([
       'one',
       'few',

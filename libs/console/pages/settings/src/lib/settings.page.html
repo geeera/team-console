@@ -38,10 +38,16 @@
     <h2 id="settings-lang" class="settings__section-title">{{ 'settings.language' | transloco }}</h2>
     <fieldset tc-segmented stackOnPhone [legend]="'settings.languageChoose' | transloco">
       @for (lang of languages; track lang) {
-        <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
-          <input type="radio" name="interface-lang" [value]="lang" [checked]="lang === active()" (change)="choose(lang)" />
-          {{ nativeNameOf(lang) }}
-        </label>
+      <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
+        <input
+          type="radio"
+          name="interface-lang"
+          [value]="lang"
+          [checked]="lang === active()"
+          (change)="choose(lang)"
+        />
+        {{ nativeNameOf(lang) }}
+      </label>
       }
     </fieldset>
   </section>
