@@ -265,6 +265,14 @@ select {
   max-width: var(--cards-max);
 }
 
+/* #1145: from 900 px a page starts at the same edge as a project's title instead of floating between two margins. */
+@media (min-width: 900px) {
+  .tc-page {
+    margin-inline: var(--page-inset) auto;
+    padding-inline: var(--pad-x);
+  }
+}
+
 .tc-page__title {
   margin: 0;
   font-family: var(--font-display);
