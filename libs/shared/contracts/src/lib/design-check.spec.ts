@@ -1,12 +1,25 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkDesignDoc, parseDesignDoc, type DesignDocCheck, type DesignDocProblemCode } from './design-check';
-import { DESIGN_DOC_MAX_BYTES, DESIGN_DOC_MAX_DEPTH, DESIGN_DOC_MAX_NODES, designChildrenOf, type DesignNode } from './design-doc';
+import {
+  checkDesignDoc,
+  parseDesignDoc,
+  type DesignDocCheck,
+  type DesignDocProblemCode,
+} from './design-check';
+import {
+  DESIGN_DOC_MAX_BYTES,
+  DESIGN_DOC_MAX_DEPTH,
+  DESIGN_DOC_MAX_NODES,
+  designChildrenOf,
+  type DesignNode,
+} from './design-doc';
 
 const FIXTURES = join(import.meta.dirname, '../../fixtures/design');
 const fixtureNames = readdirSync(FIXTURES).filter((file) => file.endsWith('.design.json'));
 const fixtureText = (file: string): string => readFileSync(join(FIXTURES, file), 'utf8');
 
+// The specs break documents on purpose, member by member: an untyped tree is the honest type for that.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
 const sample = (): Json => JSON.parse(fixtureText('every-node.design.json')) as Json;
 
@@ -53,7 +66,7 @@ describe('checkDesignDoc', () => {
     const doc = sample();
     const result = checkDesignDoc(doc);
     expect(result.ok && result.doc).toBe(doc);
-    if (result.ok) expect(countNodes(result.doc.frames[0].root)).toBe(7);
+    if (result.ok) expect(result.doc.frames.map((frame) => countNodes(frame.root))).toEqual([7, 2]);
   });
 
   describe('the document', () => {
@@ -98,7 +111,11 @@ describe('checkDesignDoc', () => {
     });
 
     it('refuses a picked variant no frame has', () => {
-      expect(refused((doc) => (doc['picked'] = 'bold'))).toEqual({ code: 'unknown-variant', path: 'picked', value: 'bold' });
+      expect(refused((doc) => (doc['picked'] = 'bold'))).toEqual({
+        code: 'unknown-variant',
+        path: 'picked',
+        value: 'bold',
+      });
     });
   });
 
@@ -159,9 +176,17 @@ describe('checkDesignDoc', () => {
         path: 'frames[0].root.children[0].layout.gap',
         value: '12px',
       });
-      expect(refused((doc) => (textOf(doc)['color'] = '#ff0000'))).toMatchObject({ code: 'unknown-token', value: '#ff0000' });
-      expect(refused((doc) => (textOf(doc)['style'] = 'huge'))).toMatchObject({ code: 'unknown-token', value: 'huge' });
-      expect(refused((doc) => (rootOf(doc)['layout']['surface'] = 'red'))).toMatchObject({ code: 'unknown-token' });
+      expect(refused((doc) => (textOf(doc)['color'] = '#ff0000'))).toMatchObject({
+        code: 'unknown-token',
+        value: '#ff0000',
+      });
+      expect(refused((doc) => (textOf(doc)['style'] = 'huge'))).toMatchObject({
+        code: 'unknown-token',
+        value: 'huge',
+      });
+      expect(refused((doc) => (rootOf(doc)['layout']['surface'] = 'red'))).toMatchObject({
+        code: 'unknown-token',
+      });
     });
 
     it('refuses an incomplete or extended stack layout', () => {
@@ -169,7 +194,10 @@ describe('checkDesignDoc', () => {
         code: 'shape',
         path: 'frames[0].root.children[0].layout.wrap',
       });
-      expect(refused((doc) => (stackOf(doc)['layout']['width'] = 300))).toMatchObject({ code: 'shape', value: 'width' });
+      expect(refused((doc) => (stackOf(doc)['layout']['width'] = 300))).toMatchObject({
+        code: 'shape',
+        value: 'width',
+      });
     });
 
     it.each([[[]], [[0]], [[1.5]], [Array(13).fill(1)]])('refuses grid columns %j', (columns) => {
@@ -177,7 +205,9 @@ describe('checkDesignDoc', () => {
     });
 
     it('refuses an empty slot label', () => {
-      expect(refused((doc) => (stackOf(doc)['children'][2]['label'] = '  '))).toMatchObject({ code: 'shape' });
+      expect(refused((doc) => (stackOf(doc)['children'][2]['label'] = '  '))).toMatchObject({
+        code: 'shape',
+      });
     });
   });
 
@@ -201,7 +231,10 @@ describe('checkDesignDoc', () => {
     });
 
     it('refuses a __proto__ prop from parsed JSON', () => {
-      const text = fixtureText('every-node.design.json').replace('"stamp": "positive"', '"__proto__": {"x": 1}');
+      const text = fixtureText('every-node.design.json').replace(
+        '"stamp": "positive"',
+        '"__proto__": {"x": 1}',
+      );
       expect(problemOf(parseDesignDoc(text))).toMatchObject({ code: 'unknown-prop', value: '__proto__' });
     });
 
@@ -210,13 +243,18 @@ describe('checkDesignDoc', () => {
       ['a bool as a string', (doc: Json) => (cardOf(doc)['props']['flush'] = 'true')],
       ['text as a number', (doc: Json) => (cardOf(doc)['children'][0]['props']['label'] = 5)],
       ['a number out of range', (doc: Json) => (doc['frames'][1]['root']['children'][0]['props']['max'] = 0)],
-      ['a fraction for an integer', (doc: Json) => (doc['frames'][1]['root']['children'][0]['props']['value'] = 1.5)],
+      [
+        'a fraction for an integer',
+        (doc: Json) => (doc['frames'][1]['root']['children'][0]['props']['value'] = 1.5),
+      ],
     ])('refuses %s', (_, edit) => {
       expect(refused(edit)).toMatchObject({ code: 'bad-prop' });
     });
 
     it('refuses text props over the label limit', () => {
-      expect(refused((doc) => (cardOf(doc)['children'][0]['props']['label'] = 'x'.repeat(201)))).toMatchObject({
+      expect(
+        refused((doc) => (cardOf(doc)['children'][0]['props']['label'] = 'x'.repeat(201))),
+      ).toMatchObject({
         code: 'shape',
       });
     });
@@ -259,7 +297,10 @@ describe('checkDesignDoc', () => {
     });
 
     it('refuses a file over the byte limit before parsing it', () => {
-      const text = fixtureText('every-node.design.json').replace('"Каждый вид блока"', `"${'я'.repeat(DESIGN_DOC_MAX_BYTES / 2)}"`);
+      const text = fixtureText('every-node.design.json').replace(
+        '"Каждый вид блока"',
+        `"${'я'.repeat(DESIGN_DOC_MAX_BYTES / 2)}"`,
+      );
       expect(problemOf(parseDesignDoc(text))).toEqual({ code: 'too-large', path: '' });
     });
 

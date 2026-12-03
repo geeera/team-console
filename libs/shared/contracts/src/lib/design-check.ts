@@ -173,7 +173,9 @@ function checkGridLayout(value: unknown, path: string): void {
   const layout = objectAt(value, path);
   onlyKeys(layout, GRID_LAYOUT_KEYS, path);
   const columns = arrayAt(layout['columns'], at(path, 'columns'), 1, DESIGN_GRID_MAX_COLUMNS);
-  columns.forEach((share, index) => integerIn(share, 1, DESIGN_GRID_MAX_COLUMNS, at(at(path, 'columns'), index)));
+  columns.forEach((share, index) =>
+    integerIn(share, 1, DESIGN_GRID_MAX_COLUMNS, at(at(path, 'columns'), index)),
+  );
   checkSurfaceAndSpacing(layout, path);
 }
 
@@ -185,7 +187,8 @@ function checkProp(spec: DesignPropSpec, value: unknown, path: string, key: stri
       textAt(value, path, spec.maxLength ?? DESIGN_LABEL_MAX, true);
       return;
     case 'enum':
-      if (typeof value !== 'string' || !spec.options.includes(value)) bad(`one of ${spec.options.join(', ')}`);
+      if (typeof value !== 'string' || !spec.options.includes(value))
+        bad(`one of ${spec.options.join(', ')}`);
       return;
     case 'bool':
       if (typeof value !== 'boolean') bad('true or false');
@@ -212,7 +215,8 @@ function checkChildren(value: unknown, path: string, depth: number, walk: Walk):
 function checkNode(value: unknown, path: string, depth: number, walk: Walk): void {
   if (depth > DESIGN_DOC_MAX_DEPTH) fail('too-deep', path, `nested deeper than ${DESIGN_DOC_MAX_DEPTH}`);
   walk.nodes += 1;
-  if (walk.nodes > DESIGN_DOC_MAX_NODES) fail('too-many-nodes', path, `more than ${DESIGN_DOC_MAX_NODES} nodes`);
+  if (walk.nodes > DESIGN_DOC_MAX_NODES)
+    fail('too-many-nodes', path, `more than ${DESIGN_DOC_MAX_NODES} nodes`);
 
   const node = objectAt(value, path);
   claimId(node, path, walk);
@@ -243,7 +247,12 @@ function checkNode(value: unknown, path: string, depth: number, walk: Walk): voi
       checkComponent(node, path, depth, walk);
       return;
     default:
-      fail('shape', at(path, 'type'), 'expected stack, grid, text, component or slot', typeof type === 'string' ? type : undefined);
+      fail(
+        'shape',
+        at(path, 'type'),
+        'expected stack, grid, text, component or slot',
+        typeof type === 'string' ? type : undefined,
+      );
   }
 }
 
@@ -251,17 +260,24 @@ function checkComponent(node: Json, path: string, depth: number, walk: Walk): vo
   onlyKeys(node, [...BASE_KEYS, 'component', 'props', 'children'], path);
   const name = node['component'];
   if (!isDesignComponentName(name)) {
-    fail('unknown-component', at(path, 'component'), 'not in the component registry', typeof name === 'string' ? name : undefined);
+    fail(
+      'unknown-component',
+      at(path, 'component'),
+      'not in the component registry',
+      typeof name === 'string' ? name : undefined,
+    );
   }
   const spec = designComponentSpecOf(name);
   const propsPath = at(path, 'props');
   const props = objectAt(node['props'], propsPath);
   for (const [key, value] of Object.entries(props)) {
-    if (!Object.hasOwn(spec.props, key)) fail('unknown-prop', at(propsPath, key), `${name} has no prop ${key}`, key);
-    checkProp(spec.props[key], value, at(propsPath, key), key);
+    const propSpec = Object.hasOwn(spec.props, key) ? spec.props[key] : undefined;
+    if (propSpec === undefined) fail('unknown-prop', at(propsPath, key), `${name} has no prop ${key}`, key);
+    checkProp(propSpec, value, at(propsPath, key), key);
   }
   if (Object.hasOwn(node, 'children')) {
-    if (!spec.acceptsChildren) fail('children-not-allowed', at(path, 'children'), `${name} takes no children`, name);
+    if (!spec.acceptsChildren)
+      fail('children-not-allowed', at(path, 'children'), `${name} takes no children`, name);
     checkChildren(node['children'], at(path, 'children'), depth, walk);
   }
 }
@@ -291,10 +307,13 @@ function checkFrame(value: unknown, path: string, walk: Walk, frameIds: Set<stri
     themes.forEach((theme, index) => oneOf(theme, DESIGN_THEMES, at(at(path, 'themes'), index), 'shape'));
     if (new Set(themes).size !== themes.length) fail('shape', at(path, 'themes'), 'a theme is listed twice');
   }
-  const variant = Object.hasOwn(frame, 'variant') ? patternAt(frame['variant'], at(path, 'variant'), SLUG, 'a lowercase slug (≤ 40)') : null;
+  const variant = Object.hasOwn(frame, 'variant')
+    ? patternAt(frame['variant'], at(path, 'variant'), SLUG, 'a lowercase slug (≤ 40)')
+    : null;
   const rootPath = at(path, 'root');
   const root = objectAt(frame['root'], rootPath);
-  if (root['type'] !== 'stack' && root['type'] !== 'grid') fail('shape', at(rootPath, 'type'), 'a frame root is a stack or a grid');
+  if (root['type'] !== 'stack' && root['type'] !== 'grid')
+    fail('shape', at(rootPath, 'type'), 'a frame root is a stack or a grid');
   checkNode(root, rootPath, 1, walk);
   return variant;
 }
@@ -302,13 +321,20 @@ function checkFrame(value: unknown, path: string, walk: Walk, frameIds: Set<stri
 function checkDocument(value: unknown): DesignDocument {
   const doc = objectAt(value, '');
   if (doc['schema'] !== DESIGN_DOC_SCHEMA) {
-    fail('schema', 'schema', `expected "${DESIGN_DOC_SCHEMA}"`, typeof doc['schema'] === 'string' ? doc['schema'] : undefined);
+    fail(
+      'schema',
+      'schema',
+      `expected "${DESIGN_DOC_SCHEMA}"`,
+      typeof doc['schema'] === 'string' ? doc['schema'] : undefined,
+    );
   }
   onlyKeys(doc, DOC_KEYS, '');
   integerIn(doc['issue'], 1, Number.MAX_SAFE_INTEGER, 'issue');
   patternAt(doc['round'], 'round', ROUND, 'a round such as v1');
   textAt(doc['title'], 'title', DESIGN_LABEL_MAX, false);
-  const picked = Object.hasOwn(doc, 'picked') ? patternAt(doc['picked'], 'picked', SLUG, 'a lowercase slug (≤ 40)') : null;
+  const picked = Object.hasOwn(doc, 'picked')
+    ? patternAt(doc['picked'], 'picked', SLUG, 'a lowercase slug (≤ 40)')
+    : null;
 
   const walk: Walk = { nodes: 0, ids: new Set() };
   const frameIds = new Set<string>();
@@ -317,7 +343,8 @@ function checkDocument(value: unknown): DesignDocument {
     const variant = checkFrame(frame, at('frames', index), walk, frameIds);
     if (variant !== null) variants.add(variant);
   });
-  if (picked !== null && !variants.has(picked)) fail('unknown-variant', 'picked', 'no frame has this variant', picked);
+  if (picked !== null && !variants.has(picked))
+    fail('unknown-variant', 'picked', 'no frame has this variant', picked);
   // Every member was checked above, so the value is the document.
   return value as DesignDocument;
 }
@@ -336,7 +363,10 @@ export function checkDesignDoc(value: unknown): DesignDocCheck {
 export function parseDesignDoc(text: string): DesignDocCheck {
   const bytes = new TextEncoder().encode(text).length;
   if (bytes > DESIGN_DOC_MAX_BYTES) {
-    return { ok: false, problem: { code: 'too-large', path: '', detail: `${bytes} bytes, over ${DESIGN_DOC_MAX_BYTES}` } };
+    return {
+      ok: false,
+      problem: { code: 'too-large', path: '', detail: `${bytes} bytes, over ${DESIGN_DOC_MAX_BYTES}` },
+    };
   }
   let value: unknown;
   try {

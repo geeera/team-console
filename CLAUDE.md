@@ -529,6 +529,15 @@ a zoom toggle; the HTML wireframe is framed only through the embed-origins gate 
 — `sandbox="allow-scripts"` alone, never `srcdoc` — else the «нельзя показать» state). Artifacts' design rows
 (`ArtifactDto.number` / `awaitingApproval`) are button rows with the preview and summary projected by the page.
 
+Live design documents (#780 S1): `tc-design/v1` is a design round as a tree of live kit blocks
+(`docs/design/<N-slug>/<round>/design.json`, written by the designer agent): frames (device `mac|phone|{w,h}`, themes,
+`variant`, `picked`), layout blocks `stack`/`grid`, `text`, `slot` and `component` nodes naming `DESIGN_COMPONENTS`
+with typed props — token names only, never CSS, HTML or URLs. Types, registry and the one check (`checkDesignDoc`,
+`parseDesignDoc`: ≤ 512 KB, ≤ 4,000 nodes, depth ≤ 32, unknown members refused, one `DesignDocProblem`) live in
+`@shared/contracts` (`design-doc.ts`, `design-registry.ts`, `design-check.ts`); golden fixtures in
+`libs/shared/contracts/fixtures/design/`. `tools/tc-design` bundles `check <files|globs>` into one file for CI (its
+`lint` target) and the plugin; `tokens.spec.ts` there keeps the token names in step with `tokens.css`.
+
 All projects (#27, read-only): `GET /api/v1/overview` (`routes/overview.ts`) builds one row per active project from the
 same cached reads (`buildOverviewRow` in `@worker/read-models`; team state by `team/team-health.ts` from the run log's
 latest 200 comments, cached 30 s) under a per-request `SubrequestBudget` (44 GitHub subrequests; a project it cannot
