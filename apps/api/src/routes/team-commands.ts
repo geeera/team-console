@@ -64,7 +64,7 @@ import {
 import { routinesFetch } from '../team/routines';
 import { missingSlotsOf, slotTriggerOf } from '../team/slot-secrets';
 import { budgetMonthOf, consoleTeamStateOf, type ConsoleTeamState } from '../team/console-team-state';
-import { wakeAfter } from '../jobs/orchestration-wake';
+import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 

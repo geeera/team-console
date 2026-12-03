@@ -67,9 +67,10 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   never a verdict role. Never touch the claim code (`JobsRepo.claim`, `claim-admission.ts`, `access-source.ts`) for
   this: the one-orchestrator-per-project rule is the existing dedupe index, not a claim term. `ORCHESTRATE_MAX_STEPS`
   (20) ends a run that would loop; `ORCHESTRATE_RUN_CHILDREN_MAX` (100, #1127) caps the `task` children a run mints,
-  judged inside the children insert batch (409 `run-children-cap`). A run is woken only through `wakeAfter` (#1035: a finish, an owner answer, resume,
-  the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop), never failing the write that triggered
-  it; a waiting run's reason is `waitReasonOf`, shared by GET, Needs you and the wake. A graceful stop is
+  judged inside the children insert batch (409 `run-children-cap`). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
+  the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop; #1128: the hooks Worker on a new
+  GitHub comment whose author id is the connected owner's, on an owner-account project), never failing the write
+  that triggered it; a waiting run's reason is `waitReasonOf`, shared by GET, Needs you and the wake. A graceful stop is
   `team_state.orchestrate_stopping_at` (migration 0054): no step or child while it is set, cleared with the lock.
   The run view (#1036) reads `GET …/orchestration/run` (`OrchestrationRunDto`, the account only: no job needs it): the
   run, its steps newest first with their `task`/`review` children (`RUN_STEP_CHILDREN_MAX` each, one read for the run)

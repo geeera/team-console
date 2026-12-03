@@ -28,13 +28,15 @@ import {
   ProjectsRepo,
   RunnersRepo,
   effectivePolicyOf,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
 import { chatDedupeKeyOf } from '../chat/chat-wake';
 import { isJobRole } from '../auth/job-roles';
-import { orchestratorDedupeKeyOf } from '../jobs/orchestration-wake';
+import { orchestratorDedupeKeyOf } from '@worker/orchestration';
 import type { ApiGitHub } from '../github';
 import { actionsOnSubscription } from './dispatch-problems';
 import { auditActorOf } from '../auth/scope';
@@ -46,7 +48,6 @@ import {
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 

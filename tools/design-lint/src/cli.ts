@@ -19,7 +19,11 @@ import { extractInlineStyles, findRawValues } from './raw-values.ts';
 const root = resolve(process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? '.');
 
 /** Every stylesheet the console app, the design renderer (#780) and their libs ship; the tokens file is the one place raw values belong. */
-const STYLE_GLOBS = ['libs/console/**/*.css', 'apps/console/src/**/*.css', 'apps/design-renderer/src/**/*.css'];
+const STYLE_GLOBS = [
+  'libs/console/**/*.css',
+  'apps/console/src/**/*.css',
+  'apps/design-renderer/src/**/*.css',
+];
 /** Templates and components that may carry inline styles instead of a stylesheet (#78). */
 const INLINE_STYLE_GLOBS = [
   'libs/console/**/*.ts',

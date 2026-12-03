@@ -124,16 +124,12 @@ describe('DesignRendererFrame (#780 S3)', () => {
   });
 
   it.each([
-    ['another window', { source: null }],
-    ['a frame with an origin', { origin: 'http://localhost' }],
-  ])('ignores a message from %s', async (_case, from) => {
+    ['another window', 'null', 'window'],
+    ['the frame at a real origin', 'http://localhost', 'frame'],
+  ] as const)('ignores a message from %s', async (_case, origin, from) => {
     const { host, sent, fromFrame } = await render();
 
-    fromFrame(
-      { kind: 'tc-design:ready', v: 1 },
-      from.origin ?? 'null',
-      from.source === null ? window : undefined,
-    );
+    fromFrame({ kind: 'tc-design:ready', v: 1 }, origin, from === 'window' ? window : undefined);
 
     expect(sent).not.toHaveBeenCalled();
     expect(host.boxes).toEqual([]);

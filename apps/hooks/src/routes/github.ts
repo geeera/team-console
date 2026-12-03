@@ -29,6 +29,7 @@ import { sha256Hex, webhookSecretsOf } from '../github/signature';
 import type { PushLanguage, PushNotification } from '@worker/push';
 import { linkNotificationOf, mapEvent, settingsLinkOf, type MappedProject } from '../mapping/map-event';
 import { applySnooze } from '../mapping/snooze';
+import { wakeOnOwnerComment } from './owner-comment-wake';
 import type { NotificationSenderFactory } from '../push/push-sender';
 
 /** The answer GitHub gets; only its status code matters to GitHub, the body is for the delivery log. */
@@ -288,7 +289,8 @@ async function projectOf(
 }
 
 /**
- * `pull_requests` (#463, ADR 0006: the hooks Worker writes only `pull_requests`, `ci_state` and `cache_epoch`): a
+ * `pull_requests` (#463, ADR 0006: the hooks Worker writes `pull_requests`, `ci_state` and `cache_epoch`, and since #1128 a run's
+ * step through the shared wake): a
  * pull request delivery upserts its row — unless the row holds a later change or the delivery's repository id is not
  * the project's — and a finished workflow run marks its head's CI stale. The delivery is signed, its text still
  * untrusted: the adapter's parse keeps only validated fields and builds the URL itself.
@@ -323,6 +325,7 @@ async function syncPullRequests(
  */
 async function handleRepositoryEvent(
   db: D1Database,
+  environment: string,
   event: string,
   envelope: Envelope,
   payload: JsonObject,
@@ -359,6 +362,7 @@ async function handleRepositoryEvent(
     if (comment !== null && (await new OwnWritesRepo(db).isOwnComment(comment.id))) {
       return ignored('own-write');
     }
+    await wakeOnOwnerComment(db, environment, row, envelope, payload, new Date(nowMs), logger);
     if (await markRequestHandled(db, row.slug, envelope, payload)) {
       return { httpStatus: 200, ack: { status: 'request-handled' }, messages: [] };
     }
@@ -462,7 +466,15 @@ export function githubWebhookRoutes(deps: GitHubWebhookDeps): Hono<WorkerHonoEnv
       outcome =
         event === 'installation' || event === 'installation_repositories'
           ? await handleInstallation(c.env.DB, event, envelope, payload, receivedAt.toISOString())
-          : await handleRepositoryEvent(c.env.DB, event, envelope, payload, receivedAt.getTime(), logger);
+          : await handleRepositoryEvent(
+              c.env.DB,
+              c.env.ENVIRONMENT,
+              event,
+              envelope,
+              payload,
+              receivedAt.getTime(),
+              logger,
+            );
     } catch (error: unknown) {
       // Without its dedupe row, GitHub's redelivery of this delivery is processed instead of answered `duplicate`.
       try {

@@ -1,4 +1,5 @@
 import { isCount, isString } from './guards';
+import { LANGUAGES, type Language } from './languages';
 
 /**
  * The message protocol between the console and the design renderer (#780 S3, UX addendum §2). The renderer runs in
@@ -25,8 +26,9 @@ export const DESIGN_BOX_COORD_MAX = 100_000;
 
 export const DESIGN_THEMES = ['light', 'dark'] as const;
 export type DesignTheme = (typeof DESIGN_THEMES)[number];
-export const DESIGN_LANGS = ['ru', 'en'] as const;
-export type DesignLang = (typeof DESIGN_LANGS)[number];
+/** The kit's own copy follows the console's languages (#782); the design's text is the document's. */
+export const DESIGN_LANGS = LANGUAGES;
+export type DesignLang = Language;
 /** `view` is read-only (Обзор); `edit` lets the owner select, hover and edit text in place (Правка). */
 export const DESIGN_RENDER_MODES = ['view', 'edit'] as const;
 export type DesignRenderMode = (typeof DESIGN_RENDER_MODES)[number];

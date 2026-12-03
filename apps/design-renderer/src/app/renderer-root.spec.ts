@@ -41,8 +41,8 @@ describe('RendererRoot (#780 S3)', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        observe(): void {}
-        disconnect(): void {}
+        readonly observe = vi.fn();
+        readonly disconnect = vi.fn();
       },
     );
     const channel = new FakeChannel();

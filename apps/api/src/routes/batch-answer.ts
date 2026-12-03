@@ -31,7 +31,7 @@ import { ANSWER_IN_PROGRESS, postOwnerAnswer } from '../owner/post-owner-answer'
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
-import { wakeAfter } from '../jobs/orchestration-wake';
+import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 

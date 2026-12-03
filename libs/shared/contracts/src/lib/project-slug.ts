@@ -27,6 +27,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // Top-level paths the api Worker or the assets answer (`run_worker_first`, the icon sets).
   'brand',
   'icons',
+  // #780 S3: the design renderer's sandboxed page.
+  'design-renderer',
   // `/api/v1` segments, today's and the ones ADR 0008 plans.
   'auth',
   'environment',
