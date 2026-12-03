@@ -1,7 +1,15 @@
 // #780 prototype: the board's auto-layout (UX spec §2.2–2.3). Pure: the same board gives the same rectangles, so
 // nothing is stored and a new screen only adds a slot. Units are board pixels at 100 %.
 
-import type { BoardData, BoardDecision, BoardFeature, BoardRound, BoardScreen, Device, Theme } from './canvas.model';
+import type {
+  BoardData,
+  BoardDecision,
+  BoardFeature,
+  BoardRound,
+  BoardScreen,
+  Device,
+  Theme,
+} from './canvas.model';
 
 export type ThemeMode = Theme | 'both';
 export type FeatureFilter = 'all' | 'waiting' | 'inWork' | 'merged';
@@ -92,19 +100,19 @@ const COL_GAP = 28;
 const NARROW_COL = 132;
 const ROW_LABEL_W = 76;
 const PAD = 32;
-const HEADER_H = 132;
+const HEADER_H = 184;
 const STATE_HEAD_H = 34;
 const CAPTION_H = 26;
 const ROW_GAP = 30;
 const BAND_GAP = 40;
-const MAX_COLS = 7;
+const MAX_COLS = 9;
 const ROUND_GAP = 56;
 const DECISION_W = 248;
 const DECISION_H = 112;
 const DECISION_GAP = 18;
 const FRAME_GAP_X = 160;
 const FRAME_GAP_Y = 200;
-const EMPTY_FRAME = { w: 640, h: 300 };
+const EMPTY_FRAME = { w: 960, h: 420 };
 
 const STAMP_RANK: Readonly<Record<string, number>> = { awaiting: 0, approved: 2, merged: 3 };
 
@@ -128,7 +136,10 @@ export function boardOrderOf(features: readonly BoardFeature[]): BoardFeature[] 
   );
 }
 
-function pick(screens: readonly BoardScreen[], mode: ThemeMode): Pick<SlotLayout, 'front' | 'back' | 'isFallback'> {
+function pick(
+  screens: readonly BoardScreen[],
+  mode: ThemeMode,
+): Pick<SlotLayout, 'front' | 'back' | 'isFallback'> {
   const light = screens.find((screen) => screen.theme === 'light') ?? null;
   const dark = screens.find((screen) => screen.theme === 'dark') ?? null;
   if (mode === 'both') {
@@ -168,7 +179,15 @@ function roundLayoutOf(round: BoardRound, index: number, top: number, options: L
     const x = left + col * (colW + COL_GAP);
     const bandTop = top + band * (bandH + BAND_GAP);
     const isPicked = round.picked !== null && state.startsWith(round.picked.replace(/^\d+-/, ''));
-    columns.push({ x, y: bandTop, w: colW, h: STATE_HEAD_H, state, label: labels.get(state) ?? state, isPicked });
+    columns.push({
+      x,
+      y: bandTop,
+      w: colW,
+      h: STATE_HEAD_H,
+      state,
+      label: labels.get(state) ?? state,
+      isPicked,
+    });
     let y = bandTop + STATE_HEAD_H;
     for (const device of devices) {
       const size = SLOT[device];
@@ -182,7 +201,9 @@ function roundLayoutOf(round: BoardRound, index: number, top: number, options: L
         device,
         state,
         isPicked,
-        ...(screens.length === 0 ? { front: null, back: null, isFallback: false } : pick(screens, options.themeMode)),
+        ...(screens.length === 0
+          ? { front: null, back: null, isFallback: false }
+          : pick(screens, options.themeMode)),
       });
       y += rowH(device) + ROW_GAP;
     }
@@ -248,7 +269,8 @@ export function boardLayoutOf(board: BoardData, options: LayoutOptions): BoardLa
       }
     }
   }
-  const pinnedCount = (issue: number): number => [...pinnedTo.values()].filter((value) => value === issue).length;
+  const pinnedCount = (issue: number): number =>
+    [...pinnedTo.values()].filter((value) => value === issue).length;
 
   const frames: FrameLayout[] = [];
   const decisions: DecisionCardLayout[] = [];
@@ -282,7 +304,14 @@ export function boardLayoutOf(board: BoardData, options: LayoutOptions): BoardLa
     for (const [ref, issue] of pinnedTo) {
       const decision = board.decisions.find((item) => item.ref === ref);
       if (issue === feature.issue && decision !== undefined) {
-        decisions.push({ x: x + draft.w - DECISION_W - PAD, y: y + dy, w: DECISION_W, h: DECISION_H, decision, issue });
+        decisions.push({
+          x: x + draft.w - DECISION_W - PAD,
+          y: y + dy,
+          w: DECISION_W,
+          h: DECISION_H,
+          decision,
+          issue,
+        });
         dy += DECISION_H + DECISION_GAP;
       }
     }
@@ -329,10 +358,7 @@ export function boardLayoutOf(board: BoardData, options: LayoutOptions): BoardLa
     }
   }
 
-  const bottom = Math.max(
-    y + shelfH,
-    decisionsColumn === null ? 0 : decisionsColumn.y + decisionsColumn.h,
-  );
+  const bottom = Math.max(y + shelfH, decisionsColumn === null ? 0 : decisionsColumn.y + decisionsColumn.h);
   return { frames, decisions, threads, decisionsColumn, bounds: { x: 0, y: 0, w: maxRight, h: bottom } };
 }
 

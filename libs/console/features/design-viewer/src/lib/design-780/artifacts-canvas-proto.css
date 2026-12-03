@@ -22,8 +22,9 @@
 
 .cv__head {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
   padding: var(--space-4) var(--space-8) var(--space-4);
   border-bottom: var(--border-w) solid var(--border);
 }
@@ -33,7 +34,12 @@
   gap: var(--space-2);
 }
 
+:host(.cv--phone) .cv__titlebar {
+  flex: 1;
+}
+
 .cv__tabs {
+  flex-basis: 100%;
   display: flex;
   gap: var(--space-1);
 }
@@ -70,7 +76,34 @@
 }
 
 .cv__switch {
+  display: inline-flex;
   margin-left: var(--space-2);
+  padding: var(--space-1);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+}
+
+.cv__switch-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-8);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+
+.cv__switch-opt--on {
+  background: var(--text);
+  color: var(--bg);
 }
 
 :host(.cv--phone) .cv__switch {
@@ -78,12 +111,12 @@
 }
 
 .cv__updated {
-  margin-left: auto;
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
 
 .cv__toolbar {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -94,7 +127,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-width: calc(var(--space-16) * 3.5);
+  min-width: calc(var(--space-16) * 3);
   padding: var(--space-2) var(--space-3);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--r-md);
@@ -478,6 +511,7 @@
 .cv__map-label {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   display: none;
   flex-direction: column;
   align-items: flex-start;
@@ -526,14 +560,13 @@
 }
 
 :host([data-lod='map']) .cv__frame-body {
-  background:
-    repeating-linear-gradient(
-      135deg,
-      var(--night-surface) 0,
-      var(--night-surface) var(--space-10),
-      var(--night-bg) var(--space-10),
-      var(--night-bg) calc(var(--space-10) * 2)
-    );
+  background: repeating-linear-gradient(
+    135deg,
+    var(--night-surface) 0,
+    var(--night-surface) var(--space-10),
+    var(--night-bg) var(--space-10),
+    var(--night-bg) calc(var(--space-10) * 2)
+  );
 }
 
 :host([data-lod='map']) .cv__decision-title {
@@ -716,6 +749,10 @@
   pointer-events: none;
 }
 
+:host(:not([data-lod='detail'])) .cv__fallback {
+  display: none;
+}
+
 .cv__caption {
   position: absolute;
   top: calc(100% + var(--space-2));
@@ -737,7 +774,15 @@
   border-radius: var(--r-md);
   color: var(--night-text-2);
   font-size: var(--fs-sm);
-  opacity: 0.7;
+  opacity: 0.45;
+}
+
+.cv__slot--missing span {
+  visibility: hidden;
+}
+
+:host([data-lod='detail']) .cv__slot--missing span {
+  visibility: visible;
 }
 
 .cv__noscreens {

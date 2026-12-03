@@ -1,0 +1,94 @@
+[
+  {
+    "file": "mac-01-canvas-light.png",
+    "title": "Mac · холст: ждут вашего утверждения"
+  },
+  {
+    "file": "mac-02-canvas-dark.png",
+    "title": "Mac · холст, тёмная тема"
+  },
+  {
+    "file": "mac-03-feature-light.png",
+    "title": "Mac · функция крупно, подробности экрана"
+  },
+  {
+    "file": "mac-04-feature-dark.png",
+    "title": "Mac · функция крупно, тёмная тема"
+  },
+  {
+    "file": "mac-05-rounds-dark.png",
+    "title": "Mac · раунды #781 раскрыты, «Выбрано» на Пульте"
+  },
+  {
+    "file": "mac-06-both-themes-light.png",
+    "title": "Mac · светлые и тёмные экраны парой"
+  },
+  {
+    "file": "mac-07-map-dark.png",
+    "title": "Mac · вся карта"
+  },
+  {
+    "file": "mac-08-detail-light.png",
+    "title": "Mac · детали: подписи экранов"
+  },
+  {
+    "file": "mac-09-jump-light.png",
+    "title": "Mac · перейти к функции"
+  },
+  {
+    "file": "mac-10-viewer-light.png",
+    "title": "Mac · экран открыт"
+  },
+  {
+    "file": "mac-11-list-light.png",
+    "title": "Mac · списком"
+  },
+  {
+    "file": "mac-12-loading-dark.png",
+    "title": "Mac · загрузка"
+  },
+  {
+    "file": "mac-13-empty-light.png",
+    "title": "Mac · дизайнов нет"
+  },
+  {
+    "file": "mac-14-error-dark.png",
+    "title": "Mac · ошибка"
+  },
+  {
+    "file": "mac-15-partial-light.png",
+    "title": "Mac · прочитано частично"
+  },
+  {
+    "file": "phone-01-canvas-light.png",
+    "title": "iPhone · холст"
+  },
+  {
+    "file": "phone-02-canvas-dark.png",
+    "title": "iPhone · холст, тёмная тема"
+  },
+  {
+    "file": "phone-03-feature-light.png",
+    "title": "iPhone · функция"
+  },
+  {
+    "file": "phone-04-map-dark.png",
+    "title": "iPhone · вся карта"
+  },
+  {
+    "file": "phone-05-jump-dark.png",
+    "title": "iPhone · найти"
+  },
+  {
+    "file": "phone-06-viewer-dark.png",
+    "title": "iPhone · экран открыт"
+  },
+  {
+    "file": "phone-07-list-light.png",
+    "title": "iPhone · списком"
+  },
+  {
+    "file": "phone-08-loading-light.png",
+    "title": "iPhone · загрузка"
+  }
+]

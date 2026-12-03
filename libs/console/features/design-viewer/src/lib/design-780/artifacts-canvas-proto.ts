@@ -14,7 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { TranslocoService } from '@console/shared/i18n';
-import { Icon, Segment, SegmentedRadio } from '@console/shared/ui';
+import { Icon } from '@console/shared/ui';
 import { BOARD } from './canvas.board.generated';
 import {
   boardLayoutOf,
@@ -61,7 +61,7 @@ const EMPTY_BOARD: BoardData = { features: [], decisions: [] };
 
 @Component({
   selector: 'tc-artifacts-canvas-proto',
-  imports: [Icon, Segment, SegmentedRadio],
+  imports: [Icon],
   templateUrl: './artifacts-canvas-proto.html',
   styleUrl: './artifacts-canvas-proto.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -132,7 +132,7 @@ export class ArtifactsCanvasProto {
       expanded: this.expanded(),
       filter: this.filter(),
       lang: this.lang(),
-      shelfWidth: this.device() === 'phone' ? 3400 : 5600,
+      shelfWidth: this.device() === 'phone' ? 5200 : 9600,
     }),
   );
   protected readonly isBoardReady = computed(
@@ -177,7 +177,9 @@ export class ArtifactsCanvasProto {
     this.layout().frames.filter((frame) => frame.feature.stamp === 'awaiting'),
   );
 
-  protected readonly shownCount = computed(() => this.layout().frames.filter((frame) => !frame.isDimmed).length);
+  protected readonly shownCount = computed(
+    () => this.layout().frames.filter((frame) => !frame.isDimmed).length,
+  );
 
   protected readonly jumpResults = computed(() => {
     const query = this.jumpQuery().trim().toLowerCase().replace(/^#/, '');
@@ -195,7 +197,9 @@ export class ArtifactsCanvasProto {
 
   protected readonly selectedFrame = computed(() => {
     const issue = this.selectedIssue();
-    return issue === null ? null : (this.layout().frames.find((frame) => frame.feature.issue === issue) ?? null);
+    return issue === null
+      ? null
+      : (this.layout().frames.find((frame) => frame.feature.issue === issue) ?? null);
   });
 
   protected readonly selectedScreen = computed(() => {
@@ -376,7 +380,9 @@ export class ArtifactsCanvasProto {
       this.camera.set(this.cameraFor(this.layout().bounds, 48));
       this.flightTimer = setTimeout(() => this.fly(target), 900);
     } else {
-      this.camera.set(this.initialZoom() === 'map' ? this.cameraFor(this.layout().bounds, 48) : this.cameraFor(target));
+      this.camera.set(
+        this.initialZoom() === 'map' ? this.cameraFor(this.layout().bounds, 48) : this.cameraFor(target),
+      );
     }
     const select = this.selectOnStart();
     if (select !== null) {
@@ -388,7 +394,11 @@ export class ArtifactsCanvasProto {
     const open = this.openOnStart();
     if (open !== null) {
       const feature = this.board().features.find((item) => item.issue === open);
-      const screen = feature?.rounds[0]?.screens[0];
+      const screens = feature?.rounds[0]?.screens ?? [];
+      const mode = this.themeMode();
+      const onDevice = screens.filter((item) => item.device === this.device());
+      const screen =
+        onDevice.find((item) => mode === 'both' || item.theme === mode) ?? onDevice[0] ?? screens[0];
       if (feature !== undefined && screen !== undefined) {
         this.opened.set({ issue: open, screen });
       }
@@ -403,10 +413,14 @@ export class ArtifactsCanvasProto {
     const issue = this.focusIssue();
     const frame = issue === null ? null : layout.frames.find((item) => item.feature.issue === issue);
     if (frame !== null && frame !== undefined) {
+      const earlier = frame.isExpanded ? frame.rounds[1] : undefined;
+      if (earlier !== undefined) {
+        return this.roundFocus(frame, earlier);
+      }
       if (this.initialZoom() === 'screen') {
         const slot = frame.rounds[0]?.slots.find((item) => item.front !== null);
         if (slot !== undefined) {
-          return { x: slot.x - 40, y: slot.y - 60, w: slot.w * 3.2, h: slot.h + 120 };
+          return { x: slot.x - 40, y: frame.y - 90, w: slot.w * 3.2, h: slot.y - frame.y + slot.h + 150 };
         }
       }
       return this.device() === 'phone' ? { ...frame, h: Math.min(frame.h, frame.w * 1.4) } : frame;
@@ -420,6 +434,11 @@ export class ArtifactsCanvasProto {
       return { x: first.x, y: first.y, w: first.w * 0.42, h: first.h };
     }
     return layout.bounds;
+  }
+
+  /** Fanned-out rounds: the earlier round in full, with the end of the current one above it for comparison. */
+  private roundFocus(frame: FrameLayout, round: Rect): Rect {
+    return { x: frame.x, y: round.y - 420, w: Math.max(round.w, 1200), h: round.h + 460 };
   }
 
   private union(rects: readonly Rect[]): Rect {
@@ -488,7 +507,11 @@ export class ArtifactsCanvasProto {
       return;
     }
     this.selectFrame(issue);
-    this.fly(this.device() === 'phone' ? { ...frame, w: Math.min(frame.w, 1400), h: Math.min(frame.h, frame.w * 1.4) } : frame);
+    this.fly(
+      this.device() === 'phone'
+        ? { ...frame, w: Math.min(frame.w, 1400), h: Math.min(frame.h, frame.w * 1.4) }
+        : frame,
+    );
     this.jumpOpen.set(false);
     this.jumpQuery.set('');
     this.announce(this.t('jumped', { n: issue, count: frame.screenCount }));
@@ -561,7 +584,11 @@ export class ArtifactsCanvasProto {
       const start = this.pinchStart;
       const k = this.clampK(start.cam.k * (Math.hypot(a.x - b.x, a.y - b.y) / start.distance));
       const ratio = k / start.cam.k;
-      this.camera.set({ k, x: start.cx - (start.cx - start.cam.x) * ratio, y: start.cy - (start.cy - start.cam.y) * ratio });
+      this.camera.set({
+        k,
+        x: start.cx - (start.cx - start.cam.x) * ratio,
+        y: start.cy - (start.cy - start.cam.y) * ratio,
+      });
       return;
     }
     const drag = this.dragStart;
@@ -664,8 +691,9 @@ export class ArtifactsCanvasProto {
     }
     this.flightTimer = setTimeout(() => {
       const frame = this.layout().frames.find((item) => item.feature.issue === issue);
+      const earlier = frame?.isExpanded === true ? frame.rounds[1] : undefined;
       if (frame !== undefined) {
-        this.fly(frame);
+        this.fly(earlier !== undefined ? this.roundFocus(frame, earlier) : frame);
       }
     }, 60);
   }
@@ -812,7 +840,9 @@ export class ArtifactsCanvasProto {
     if (attr === 'dark' || attr === 'light') {
       return attr;
     }
-    return this.document.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches === true ? 'dark' : 'light';
+    return this.document.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches === true
+      ? 'dark'
+      : 'light';
   }
 
   protected readonly skeletons = Array.from({ length: 9 }, (_, i) => ({

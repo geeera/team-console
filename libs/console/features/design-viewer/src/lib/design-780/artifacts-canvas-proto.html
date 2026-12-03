@@ -1,586 +1,662 @@
 <div class="cv__page">
   <header class="cv__head">
     @if (device() === 'mac') {
-      <nav class="cv__tabs" [attr.aria-label]="t('title')">
-        <span class="cv__tab">{{ t('tabQuestions') }}</span>
-        <span class="cv__tab">{{ t('tabChat') }}</span>
-        <span class="cv__tab">{{ t('tabBoard') }}</span>
-        <span class="cv__tab cv__tab--on" aria-current="page">{{ t('tabArtifacts') }}</span>
-        <span class="cv__tab">{{ t('tabDemo') }}</span>
-      </nav>
+    <nav class="cv__tabs" [attr.aria-label]="t('title')">
+      <span class="cv__tab">{{ t('tabQuestions') }}</span>
+      <span class="cv__tab">{{ t('tabChat') }}</span>
+      <span class="cv__tab">{{ t('tabBoard') }}</span>
+      <span class="cv__tab cv__tab--on" aria-current="page">{{ t('tabArtifacts') }}</span>
+      <span class="cv__tab">{{ t('tabDemo') }}</span>
+    </nav>
     }
     <div class="cv__titlebar">
       <h2 class="cv__title">{{ t('title') }}</h2>
-      <fieldset tc-segmented class="cv__switch" [legend]="t('viewLegend')">
-        <label tc-segment>
-          <input type="radio" name="cv-view" value="canvas" [checked]="view() === 'canvas'" (change)="setView('canvas')" />
-          {{ t('viewCanvas') }}
-        </label>
-        <label tc-segment>
-          <input type="radio" name="cv-view" value="list" [checked]="view() === 'list'" (change)="setView('list')" />
-          {{ t('viewList') }}
-        </label>
-      </fieldset>
+      <div class="cv__switch" role="radiogroup" [attr.aria-label]="t('viewLegend')">
+        @for (v of ['canvas', 'list']; track v) {
+        <button
+          type="button"
+          role="radio"
+          class="cv__switch-opt"
+          [class.cv__switch-opt--on]="view() === v"
+          [attr.aria-checked]="view() === v"
+          (click)="setView($any(v))"
+        >
+          <tc-icon [name]="v === 'canvas' ? 'grid' : 'board'" size="sm" />
+          {{ v === 'canvas' ? t('viewCanvas') : t('viewList') }}
+        </button>
+        }
+      </div>
       @if (device() === 'mac') {
-        <span class="cv__updated">{{ t('updated') }}</span>
+      <span class="cv__updated">{{ t('updated') }}</span>
       }
     </div>
     @if (device() === 'mac' && view() === 'canvas') {
-      <div class="cv__toolbar">
-        <button type="button" class="cv__jump-btn" (click)="toggleJump()" [attr.aria-expanded]="jumpOpen()">
-          <tc-icon name="search" size="sm" />
-          <span>{{ t('jump') }}</span>
-          <kbd class="cv__kbd">J</kbd>
+    <div class="cv__toolbar">
+      <button type="button" class="cv__jump-btn" (click)="toggleJump()" [attr.aria-expanded]="jumpOpen()">
+        <tc-icon name="search" size="sm" />
+        <span>{{ t('jump') }}</span>
+        <kbd class="cv__kbd">J</kbd>
+      </button>
+      <div class="cv__filters" role="group" [attr.aria-label]="t('filterLegend')">
+        @for (f of ['all', 'waiting', 'inWork', 'merged']; track f) {
+        <button
+          type="button"
+          class="cv__filter"
+          [class.cv__filter--on]="filter() === f"
+          [attr.aria-pressed]="filter() === f"
+          (click)="setFilter($any(f))"
+        >
+          {{ t(f === 'all' ? 'filterAll' : f === 'waiting' ? 'filterWaiting' : f === 'inWork' ? 'filterInWork'
+          : 'filterMerged') }}
         </button>
-        <div class="cv__filters" role="group" [attr.aria-label]="t('filterLegend')">
-          @for (f of ['all', 'waiting', 'inWork', 'merged']; track f) {
-            <button
-              type="button"
-              class="cv__filter"
-              [class.cv__filter--on]="filter() === f"
-              [attr.aria-pressed]="filter() === f"
-              (click)="setFilter($any(f))"
-            >
-              {{ t(f === 'all' ? 'filterAll' : f === 'waiting' ? 'filterWaiting' : f === 'inWork' ? 'filterInWork' : 'filterMerged') }}
-            </button>
-          }
-          <span class="cv__shown">{{ t('shown', { n: shownCount(), total: layout().frames.length }) }}</span>
-        </div>
-        <div class="cv__themes" role="group" [attr.aria-label]="t('themeLegend')">
-          @for (m of ['light', 'dark', 'both']; track m) {
-            <button
-              type="button"
-              class="cv__theme"
-              [class.cv__theme--on]="themeMode() === m"
-              [attr.aria-pressed]="themeMode() === m"
-              (click)="setTheme($any(m))"
-            >
-              <span class="cv__theme-dot" [attr.data-theme-dot]="m" aria-hidden="true"></span>
-              {{ t(m === 'light' ? 'themeLight' : m === 'dark' ? 'themeDark' : 'themeBoth') }}
-            </button>
-          }
-        </div>
+        }
+        <span class="cv__shown">{{ t('shown', { n: shownCount(), total: layout().frames.length }) }}</span>
       </div>
+      <div class="cv__themes" role="group" [attr.aria-label]="t('themeLegend')">
+        @for (m of ['light', 'dark', 'both']; track m) {
+        <button
+          type="button"
+          class="cv__theme"
+          [class.cv__theme--on]="themeMode() === m"
+          [attr.aria-pressed]="themeMode() === m"
+          (click)="setTheme($any(m))"
+        >
+          <span class="cv__theme-dot" [attr.data-theme-dot]="m" aria-hidden="true"></span>
+          {{ t(m === 'light' ? 'themeLight' : m === 'dark' ? 'themeDark' : 'themeBoth') }}
+        </button>
+        }
+      </div>
+    </div>
     }
   </header>
 
   @if (view() === 'canvas') {
+  <div
+    #viewport
+    class="cv__viewport"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="t('viewCanvas') + '. ' + t('keys')"
+    [attr.aria-busy]="!isBoardReady() && scenario() === 'loading'"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+  >
+    <button type="button" class="cv__skip" (click)="setView('list')">{{ t('openList') }}</button>
     <div
-      #viewport
-      class="cv__viewport"
-      tabindex="0"
-      role="region"
-      [attr.aria-label]="t('viewCanvas') + '. ' + t('keys')"
-      [attr.aria-busy]="!isBoardReady() && scenario() === 'loading'"
-      (pointerdown)="onPointerDown($event)"
-      (pointermove)="onPointerMove($event)"
-      (pointerup)="onPointerUp($event)"
-      (pointercancel)="onPointerUp($event)"
+      class="cv__grid"
+      aria-hidden="true"
+      [style.background-size]="gridStyle().size"
+      [style.background-position]="gridStyle().position"
+    ></div>
+    <div class="cv__field" aria-hidden="true"></div>
+
+    @if (scenario() === 'loading' && !retried()) {
+    <div
+      class="cv__world"
+      [style.transform]="'translate(' + size().w / 2 + 'px,' + size().h / 2 + 'px) scale(0.12)'"
     >
-      <button type="button" class="cv__skip" (click)="setView('list')">{{ t('openList') }}</button>
+      @for (s of skeletons; track $index) {
       <div
-        class="cv__grid"
-        aria-hidden="true"
-        [style.background-size]="gridStyle().size"
-        [style.background-position]="gridStyle().position"
+        class="cv__skeleton"
+        [style.left.px]="s.x - 3200"
+        [style.top.px]="s.y - 1900"
+        [style.width.px]="s.w"
+        [style.height.px]="s.h"
+        [style.animation-delay]="$index * 90 + 'ms'"
       ></div>
-      <div class="cv__field" aria-hidden="true"></div>
-
-      @if (scenario() === 'loading' && !retried()) {
-        <div class="cv__world" [style.transform]="'translate(' + size().w / 2 + 'px,' + size().h / 2 + 'px) scale(0.12)'">
-          @for (s of skeletons; track $index) {
-            <div
-              class="cv__skeleton"
-              [style.left.px]="s.x - 3200"
-              [style.top.px]="s.y - 1900"
-              [style.width.px]="s.w"
-              [style.height.px]="s.h"
-              [style.animation-delay]="$index * 90 + 'ms'"
-            ></div>
-          }
-        </div>
-        <p class="cv__center-note">{{ t('loading') }}</p>
-      } @else if (scenario() === 'error' && !retried()) {
-        <div class="cv__state" role="alert">
-          <tc-icon name="alert" size="xl" />
-          <h3 class="cv__state-title">{{ t('errorTitle') }}</h3>
-          <p class="cv__state-text">{{ t('errorHint') }}</p>
-          <button type="button" class="cv__btn cv__btn--primary" (click)="retry()">
-            <tc-icon name="refresh" size="sm" /> {{ t('retry') }}
-          </button>
-        </div>
-      } @else if (scenario() === 'empty') {
-        <div class="cv__state">
-          <div class="cv__empty-art" aria-hidden="true">
-            <span class="cv__empty-frame"></span><span class="cv__empty-frame"></span><span class="cv__empty-frame"></span>
-          </div>
-          <h3 class="cv__state-title">{{ t('emptyTitle') }}</h3>
-          <p class="cv__state-text">{{ t('empty') }}</p>
-          <button type="button" class="cv__btn" (click)="setView('list')">{{ t('openList') }}</button>
-        </div>
-      } @else {
-        <div class="cv__world" [style.transform]="worldTransform()" [style.--inv-k]="1 / camera().k">
-          <svg
-            class="cv__threads"
-            aria-hidden="true"
-            [attr.width]="layout().bounds.w + 400"
-            [attr.height]="layout().bounds.h + 400"
-          >
-            @for (thread of layout().threads; track thread.key) {
-              <path
-                class="cv__thread"
-                [class.cv__thread--lit]="hoverRef() === thread.ref || selectedIssue() === thread.issue"
-                [attr.d]="thread.d"
-              />
-            }
-          </svg>
-
-          @if (layout().decisionsColumn; as col) {
-            <div class="cv__dcol" [style]="rectStyle(col)">
-              <h3 class="cv__dcol-title">{{ t('decisionsTitle') }} <span>· {{ t('decisionsLoose') }}</span></h3>
-            </div>
-          }
-
-          @for (frame of layout().frames; track frame.feature.issue) {
-            <section
-              class="cv__frame"
-              [class.cv__frame--awaiting]="frame.feature.stamp === 'awaiting'"
-              [class.cv__frame--merged]="frame.feature.stamp === 'merged'"
-              [class.cv__frame--selected]="selectedIssue() === frame.feature.issue"
-              [class.cv__frame--dimmed]="frame.isDimmed"
-              [class.cv__frame--stacked]="frame.hiddenRounds > 0"
-              [style]="rectStyle(frame)"
-              [style.--order]="frame.order"
-              [attr.aria-labelledby]="'cv-f-' + frame.feature.issue"
-            >
-              @if (frame.hiddenRounds > 0) {
-                <span class="cv__sheet cv__sheet--2" aria-hidden="true"></span>
-                <span class="cv__sheet cv__sheet--1" aria-hidden="true"></span>
-              }
-              <div class="cv__frame-body">
-                <div class="cv__frame-head">
-                  <div class="cv__frame-titles">
-                    <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
-                    <h3 class="cv__frame-title" [id]="'cv-f-' + frame.feature.issue">
-                      <button type="button" class="cv__frame-btn" [attr.aria-label]="frameA11y(frame)" (click)="onFrameHead(frame)" (dblclick)="jumpTo(frame.feature.issue)">
-                        {{ title(frame.feature) }}
-                      </button>
-                    </h3>
-                    @if (frame.feature.stamp) {
-                      <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp">
-                        @if (frame.feature.stamp === 'awaiting') {
-                          <tc-icon name="alert" size="sm" />
-                        } @else if (frame.feature.stamp === 'merged') {
-                          <tc-icon name="check" size="sm" />
-                        }
-                        {{ stampText(frame.feature.stamp) }}
-                      </span>
-                    }
-                  </div>
-                  <div class="cv__chips">
-                    <a class="cv__chip" [href]="'https://github.com/geeera/team-console/issues/' + frame.feature.issue" target="_blank" rel="noopener noreferrer">
-                      <tc-icon name="github" size="sm" /> {{ t('linkIssue', { n: frame.feature.issue }) }}
-                    </a>
-                    @if (frame.feature.links.designPr; as pr) {
-                      <a class="cv__chip" [href]="'https://github.com/geeera/team-console/pull/' + pr" target="_blank" rel="noopener noreferrer">
-                        <tc-icon name="pencil" size="sm" /> {{ t('linkDesignPr', { n: pr }) }}
-                      </a>
-                    }
-                    @for (pr of frame.feature.links.prs ?? []; track pr) {
-                      <a class="cv__chip cv__chip--merged" [href]="'https://github.com/geeera/team-console/pull/' + pr" target="_blank" rel="noopener noreferrer">
-                        <tc-icon name="check" size="sm" /> {{ t('linkMergedPr', { n: pr }) }}
-                      </a>
-                    }
-                    @if (frame.feature.decisions.length > 0) {
-                      <span class="cv__chip cv__chip--decision">
-                        <tc-icon name="archive" size="sm" /> {{ t('linkDecisions', { n: frame.feature.decisions.length }) }}
-                      </span>
-                    }
-                    @if (frame.feature.interactive) {
-                      <span class="cv__chip"><tc-icon name="play" size="sm" /> {{ t('linkInteractive') }} ↗</span>
-                    }
-                    <span class="cv__meta">
-                      {{ t('screensN', { n: frame.screenCount }) }} · {{ t('statesN', { n: stateCount(frame) }) }}
-                    </span>
-                  </div>
-                  @if (frame.feature.rounds.length > 1) {
-                    <button
-                      type="button"
-                      class="cv__rounds-btn"
-                      [attr.aria-expanded]="frame.isExpanded"
-                      (click)="$event.stopPropagation(); toggleRounds(frame.feature.issue)"
-                    >
-                      <tc-icon name="stack" size="sm" />
-                      {{ frame.isExpanded ? t('roundsFold') : t('roundsMore', { n: frame.hiddenRounds }) }}
-                    </button>
-                  }
-                </div>
-
-                <div class="cv__map-label" aria-hidden="true">
-                  <span class="cv__map-num">#{{ frame.feature.issue }}</span>
-                  <span class="cv__map-title">{{ title(frame.feature) }}</span>
-                  @if (frame.feature.stamp) {
-                    <span class="cv__map-stamp" [attr.data-stamp]="frame.feature.stamp">{{ stampText(frame.feature.stamp) }}</span>
-                  }
-                </div>
-
-                @if (frame.rounds.length === 0) {
-                  <div class="cv__noscreens">
-                    <div class="cv__noscreens-art" aria-hidden="true">
-                      <span></span><span></span><span></span>
-                    </div>
-                    <p>{{ t('noScreens') }}</p>
-                    <a class="cv__chip" [href]="'https://github.com/geeera/team-console/issues/' + frame.feature.issue" target="_blank" rel="noopener noreferrer">
-                      <tc-icon name="external" size="sm" /> {{ t('specOnIssue') }}
-                    </a>
-                  </div>
-                }
-              </div>
-            </section>
-
-            @if (visibleIssues().has(frame.feature.issue) && lod() !== 'map') {
-              @for (round of frame.rounds; track round.round.id) {
-                @if (frame.isExpanded) {
-                  <div class="cv__round-label" [style.left.px]="frame.x + 32" [style.top.px]="round.y - 40" [class.cv__round-label--now]="round.index === 0">
-                    <span class="cv__round-dot" aria-hidden="true"></span>
-                    {{ roundLabel(frame, round.index) }}
-                    @if (round.index === 0) {
-                      <span class="cv__round-now">{{ t('roundCurrent') }}</span>
-                    }
-                  </div>
-                }
-                @for (col of round.columns; track col.state + col.y) {
-                  <div class="cv__col" [class.cv__col--picked]="col.isPicked" [style]="rectStyle(col)">
-                    <span class="cv__col-label">{{ col.label }}</span>
-                    @if (col.isPicked) {
-                      <span class="cv__picked">{{ t('roundPicked') }}</span>
-                    }
-                  </div>
-                }
-                @for (row of round.rows; track row.device + row.y) {
-                  <div class="cv__row" [style]="rectStyle(row)">
-                    <tc-icon [name]="row.device === 'mac' ? 'grid' : 'board'" size="sm" />
-                    <span>{{ row.device === 'mac' ? t('deviceMac') : t('devicePhone') }}</span>
-                  </div>
-                }
-                @for (slot of round.slots; track slot.key) {
-                  @if (slot.front; as front) {
-                    <div
-                      class="cv__slot"
-                      [class.cv__slot--phone]="slot.device === 'phone'"
-                      [class.cv__slot--selected]="selectedSlot() === slot.key"
-                      [class.cv__slot--picked]="slot.isPicked"
-                      [class.cv__slot--both]="slot.back !== null"
-                      [style]="slotStyle(slot)"
-                    >
-                      @if (slot.back; as back) {
-                        <span class="cv__shot cv__shot--back" aria-hidden="true">
-                          <img [src]="back.src" alt="" loading="lazy" decoding="async" />
-                        </span>
-                      }
-                      <button
-                        type="button"
-                        class="cv__shot"
-                        [class.cv__shot--ready]="isLoaded(front.src)"
-                        [attr.aria-label]="screenA11y(slot)"
-                        (click)="onSlotClick(frame, slot)"
-                        (dblclick)="openScreen(frame.feature.issue, front)"
-                        (keydown.enter)="openScreen(frame.feature.issue, front)"
-                      >
-                        <img [src]="front.src" alt="" loading="lazy" decoding="async" (load)="markLoaded(front.src)" />
-                      </button>
-                      @if (slot.isFallback) {
-                        <span class="cv__fallback">{{ t('otherTheme', { theme: themeWord(front) }) }}</span>
-                      }
-                      @if (lod() === 'detail') {
-                        <span class="cv__caption">{{ front.caption ?? front.stateLabel[lang()] }}</span>
-                      }
-                    </div>
-                  } @else {
-                    <div class="cv__slot cv__slot--missing" [class.cv__slot--phone]="slot.device === 'phone'" [style]="slotStyle(slot)">
-                      <span>{{ t('slotMissing') }}</span>
-                    </div>
-                  }
-                }
-              }
-            }
-          }
-
-          @for (card of layout().decisions; track card.decision.ref) {
-            <a
-              class="cv__decision"
-              [class.cv__decision--lit]="hoverRef() === card.decision.ref"
-              [style]="rectStyle(card)"
-              href="https://github.com/geeera/team-console/tree/dev/docs/decisions"
-              target="_blank"
-              rel="noopener noreferrer"
-              (mouseenter)="hoverRef.set(card.decision.ref)"
-              (mouseleave)="hoverRef.set(null)"
-              (focus)="hoverRef.set(card.decision.ref)"
-              (blur)="hoverRef.set(null)"
-            >
-              <span class="cv__decision-kind"><tc-icon name="archive" size="sm" /> {{ t('decisionsTitle') }}</span>
-              <span class="cv__decision-title">{{ card.decision.title[lang()] }}</span>
-              <span class="cv__decision-date">{{ t('decisionAccepted', { date: decisionDate(card.decision.date) }) }}</span>
-            </a>
-          }
-        </div>
-
-        <div class="cv__chrome cv__chrome--top">
-          @if (waiting().length > 0) {
-            <button type="button" class="cv__waiting" (click)="showWaiting()">
-              <span class="cv__waiting-dot" aria-hidden="true"></span>
-              {{ t('waiting', { n: waiting().length }) }}
-              <span class="cv__waiting-go">{{ t('waitingShow') }} →</span>
-            </button>
-          }
-          @if (scenario() === 'partial') {
-            <p class="cv__partial"><tc-icon name="alert" size="sm" /> {{ t('partial') }}</p>
-          }
-        </div>
-
-        @if (device() === 'mac') {
-          <div class="cv__chrome cv__zoom" role="group" [attr.aria-label]="t('zoomLevel', { n: zoomPercent() })">
-            <button type="button" class="cv__icon-btn" [attr.aria-label]="t('zoomOut')" (click)="zoomBy(1 / 1.4)">
-              <tc-icon name="minus" size="sm" />
-            </button>
-            <span class="cv__zoom-level">{{ zoomPercent() }} %</span>
-            <button type="button" class="cv__icon-btn" [attr.aria-label]="t('zoomIn')" (click)="zoomBy(1.4)">
-              <tc-icon name="plus" size="sm" />
-            </button>
-            <span class="cv__zoom-sep" aria-hidden="true"></span>
-            <button type="button" class="cv__text-btn" (click)="fitAll()">{{ t('fitAll') }}</button>
-            <span class="cv__lod" aria-hidden="true">
-              {{ lod() === 'map' ? t('lodMap') : lod() === 'overview' ? t('lodOverview') : t('lodDetail') }}
-            </span>
-          </div>
-
-          @if (minimapOn()) {
-            <div class="cv__chrome cv__minimap">
-              <svg
-                [attr.width]="minimap().w"
-                [attr.height]="minimap().h"
-                role="img"
-                [attr.aria-label]="t('minimap')"
-                (pointerdown)="onMinimap($event)"
-                (pointermove)="onMinimap($event)"
-              >
-                @for (m of minimap().frames; track m.key) {
-                  <rect
-                    class="cv__mm-frame"
-                    [attr.data-stamp]="m.stamp"
-                    [class.cv__mm-frame--dim]="m.isDimmed"
-                    [attr.x]="m.x"
-                    [attr.y]="m.y"
-                    [attr.width]="m.w"
-                    [attr.height]="m.h"
-                    rx="1.5"
-                  />
-                }
-                <rect
-                  class="cv__mm-view"
-                  [attr.x]="minimap().view.x"
-                  [attr.y]="minimap().view.y"
-                  [attr.width]="minimap().view.w"
-                  [attr.height]="minimap().view.h"
-                  rx="2"
-                />
-              </svg>
-            </div>
-          }
-
-          @if (selectedFrame(); as frame) {
-            <aside class="cv__chrome cv__inspector" [attr.aria-label]="t('details')">
-              <div class="cv__ins-head">
-                <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
-                <button type="button" class="cv__icon-btn" [attr.aria-label]="t('close')" (click)="selectFrame(null)">
-                  <tc-icon name="x" size="sm" />
-                </button>
-              </div>
-              <h3 class="cv__ins-title">{{ title(frame.feature) }}</h3>
-              @if (frame.feature.stamp) {
-                <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp">{{ stampText(frame.feature.stamp) }}</span>
-              }
-              @if (selectedScreen(); as slot) {
-                @if (slot.front; as front) {
-                  <figure class="cv__ins-shot" [class.cv__ins-shot--phone]="front.device === 'phone'">
-                    <img [src]="front.src" alt="" />
-                    <figcaption>
-                      <strong>{{ front.stateLabel[lang()] }}</strong>
-                      <span>{{ front.device === 'mac' ? t('deviceMac') : t('devicePhone') }} · {{ themeWord(front) }}</span>
-                      <code>{{ front.file }}</code>
-                    </figcaption>
-                  </figure>
-                  <button type="button" class="cv__btn cv__btn--primary cv__btn--wide" (click)="openScreen(frame.feature.issue, front)">
-                    <tc-icon name="eye-off" size="sm" /> {{ t('open') }}
-                  </button>
-                }
-              } @else {
-                <dl class="cv__ins-facts">
-                  <div><dt>{{ t('screensN', { n: '' }) }}</dt><dd>{{ frame.screenCount }}</dd></div>
-                  <div><dt>{{ t('statesN', { n: '' }) }}</dt><dd>{{ stateCount(frame) }}</dd></div>
-                </dl>
-              }
-              @if (frame.feature.rounds.length > 1) {
-                <h4 class="cv__ins-sub">{{ t('rounds') }}</h4>
-                <ol class="cv__ins-rounds">
-                  @for (round of frame.feature.rounds; track round.id; let i = $index) {
-                    <li [class.cv__ins-round--now]="i === 0">
-                      <span class="cv__round-dot" aria-hidden="true"></span>
-                      {{ round.label?.[lang()] ?? t('roundN', { n: frame.feature.rounds.length - i }) }}
-                      @if (round.picked) {
-                        <span class="cv__picked">{{ t('roundPicked') }}</span>
-                      }
-                    </li>
-                  }
-                </ol>
-              }
-              <h4 class="cv__ins-sub">{{ t('inspectorLinks') }}</h4>
-              <ul class="cv__ins-links">
-                <li><a [href]="'https://github.com/geeera/team-console/issues/' + frame.feature.issue" target="_blank" rel="noopener noreferrer">{{ t('linkIssue', { n: frame.feature.issue }) }}</a></li>
-                @if (frame.feature.links.designPr; as pr) {
-                  <li><a [href]="'https://github.com/geeera/team-console/pull/' + pr" target="_blank" rel="noopener noreferrer">{{ t('linkDesignPr', { n: pr }) }}</a></li>
-                }
-                @for (pr of frame.feature.links.prs ?? []; track pr) {
-                  <li><a [href]="'https://github.com/geeera/team-console/pull/' + pr" target="_blank" rel="noopener noreferrer">{{ t('linkMergedPr', { n: pr }) }}</a></li>
-                }
-                @for (ref of frame.feature.decisions; track ref) {
-                  <li><span class="cv__ins-dec">{{ t('decisionRef', { ref: ref }) }}</span></li>
-                }
-              </ul>
-              @if (frame.feature.stamp === 'awaiting') {
-                <button type="button" class="cv__btn cv__btn--approve cv__btn--wide">
-                  <tc-icon name="check" size="sm" /> {{ t('approve') }}
-                </button>
-              }
-            </aside>
-          }
-        } @else {
-          <nav class="cv__chrome cv__bar" [attr.aria-label]="t('features')">
-            <div class="cv__bar-chips">
-              @for (frame of layout().frames; track frame.feature.issue) {
-                <button
-                  type="button"
-                  class="cv__bar-chip"
-                  [class.cv__bar-chip--on]="selectedIssue() === frame.feature.issue"
-                  [attr.data-stamp]="frame.feature.stamp"
-                  (click)="jumpTo(frame.feature.issue)"
-                >
-                  #{{ frame.feature.issue }}
-                </button>
-              }
-            </div>
-            <div class="cv__bar-actions">
-              <button type="button" class="cv__bar-act" (click)="toggleJump()"><tc-icon name="search" size="sm" /> {{ t('jump') }}</button>
-              <button type="button" class="cv__bar-act" (click)="fitAll()"><tc-icon name="grid" size="sm" /> {{ t('fit') }}</button>
-              <button type="button" class="cv__bar-act" (click)="setTheme(themeMode() === 'dark' ? 'light' : 'dark')">
-                <span class="cv__theme-dot" [attr.data-theme-dot]="themeMode()" aria-hidden="true"></span>
-                {{ themeMode() === 'dark' ? t('themeDark') : t('themeLight') }}
-              </button>
-            </div>
-          </nav>
-        }
-
-        @if (jumpOpen()) {
-          <div class="cv__chrome cv__jump" role="dialog" [attr.aria-label]="t('jumpLabel')">
-            <label class="cv__jump-field">
-              <tc-icon name="search" size="sm" />
-              <input
-                #jumpInput
-                type="search"
-                [attr.aria-label]="t('jumpLabel')"
-                [placeholder]="t('jump')"
-                [value]="jumpQuery()"
-                (input)="onJumpInput($any($event.target).value)"
-                aria-controls="cv-jump-list"
-              />
-              <kbd class="cv__kbd">Esc</kbd>
-            </label>
-            @if (jumpResults().length === 0) {
-              <p class="cv__jump-none">{{ t('jumpNone', { q: jumpQuery() }) }}</p>
-            } @else {
-              <ul class="cv__jump-list" id="cv-jump-list" role="listbox">
-                @for (frame of jumpResults(); track frame.feature.issue; let i = $index) {
-                  <li
-                    role="option"
-                    class="cv__jump-item"
-                    [class.cv__jump-item--on]="i === jumpIndex()"
-                    tabindex="-1"
-                    [attr.aria-selected]="i === jumpIndex()"
-                    (click)="jumpTo(frame.feature.issue)"
-                    (keydown.enter)="jumpTo(frame.feature.issue)"
-                  >
-                    <span class="cv__jump-num">#{{ frame.feature.issue }}</span>
-                    <span class="cv__jump-title">{{ title(frame.feature) }}</span>
-                    @if (frame.feature.stamp) {
-                      <span class="cv__jump-stamp" [attr.data-stamp]="frame.feature.stamp">{{ stampText(frame.feature.stamp) }}</span>
-                    }
-                    <span class="cv__jump-count">{{ frame.screenCount }}</span>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-        }
       }
     </div>
-  } @else {
-    <div class="cv__list">
-      <p class="cv__list-caption">{{ t('listCaption') }}</p>
-      <ol class="cv__list-items">
-        @for (frame of layout().frames; track frame.feature.issue) {
-          <li class="cv__list-item">
-            <div class="cv__list-head">
+    <p class="cv__center-note">{{ t('loading') }}</p>
+    } @else if (scenario() === 'error' && !retried()) {
+    <div class="cv__state" role="alert">
+      <tc-icon name="alert" size="xl" />
+      <h3 class="cv__state-title">{{ t('errorTitle') }}</h3>
+      <p class="cv__state-text">{{ t('errorHint') }}</p>
+      <button type="button" class="cv__btn cv__btn--primary" (click)="retry()">
+        <tc-icon name="refresh" size="sm" /> {{ t('retry') }}
+      </button>
+    </div>
+    } @else if (scenario() === 'empty') {
+    <div class="cv__state">
+      <div class="cv__empty-art" aria-hidden="true">
+        <span class="cv__empty-frame"></span><span class="cv__empty-frame"></span
+        ><span class="cv__empty-frame"></span>
+      </div>
+      <h3 class="cv__state-title">{{ t('emptyTitle') }}</h3>
+      <p class="cv__state-text">{{ t('empty') }}</p>
+      <button type="button" class="cv__btn" (click)="setView('list')">{{ t('openList') }}</button>
+    </div>
+    } @else {
+    <div class="cv__world" [style.transform]="worldTransform()" [style.--inv-k]="1 / camera().k">
+      <svg
+        class="cv__threads"
+        aria-hidden="true"
+        [attr.width]="layout().bounds.w + 400"
+        [attr.height]="layout().bounds.h + 400"
+      >
+        @for (thread of layout().threads; track thread.key) {
+        <path
+          class="cv__thread"
+          [class.cv__thread--lit]="hoverRef() === thread.ref || selectedIssue() === thread.issue"
+          [attr.d]="thread.d"
+        />
+        }
+      </svg>
+
+      @if (layout().decisionsColumn; as col) {
+      <div class="cv__dcol" [style]="rectStyle(col)">
+        <h3 class="cv__dcol-title">{{ t('decisionsTitle') }} <span>· {{ t('decisionsLoose') }}</span></h3>
+      </div>
+      } @for (frame of layout().frames; track frame.feature.issue) {
+      <section
+        class="cv__frame"
+        [class.cv__frame--awaiting]="frame.feature.stamp === 'awaiting'"
+        [class.cv__frame--merged]="frame.feature.stamp === 'merged'"
+        [class.cv__frame--selected]="selectedIssue() === frame.feature.issue"
+        [class.cv__frame--dimmed]="frame.isDimmed"
+        [class.cv__frame--stacked]="frame.hiddenRounds > 0"
+        [style]="rectStyle(frame)"
+        [style.--order]="frame.order"
+        [attr.aria-labelledby]="'cv-f-' + frame.feature.issue"
+      >
+        @if (frame.hiddenRounds > 0) {
+        <span class="cv__sheet cv__sheet--2" aria-hidden="true"></span>
+        <span class="cv__sheet cv__sheet--1" aria-hidden="true"></span>
+        }
+        <div class="cv__frame-body">
+          <div class="cv__frame-head">
+            <div class="cv__frame-titles">
               <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
-              <h3 class="cv__list-title">{{ title(frame.feature) }}</h3>
+              <h3 class="cv__frame-title" [id]="'cv-f-' + frame.feature.issue">
+                <button
+                  type="button"
+                  class="cv__frame-btn"
+                  [attr.aria-label]="frameA11y(frame)"
+                  (click)="onFrameHead(frame)"
+                  (dblclick)="jumpTo(frame.feature.issue)"
+                >
+                  {{ title(frame.feature) }}
+                </button>
+              </h3>
               @if (frame.feature.stamp) {
-                <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp">{{ stampText(frame.feature.stamp) }}</span>
+              <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp">
+                @if (frame.feature.stamp === 'awaiting') {
+                <tc-icon name="alert" size="sm" />
+                } @else if (frame.feature.stamp === 'merged') {
+                <tc-icon name="check" size="sm" />
+                } {{ stampText(frame.feature.stamp) }}
+              </span>
               }
-              <span class="cv__meta">{{ t('screensN', { n: frame.screenCount }) }}</span>
             </div>
-            <ul class="cv__strip">
-              @for (screen of (frame.feature.rounds[0]?.screens ?? []).slice(0, device() === 'phone' ? 6 : 12); track screen.file) {
-                <li>
-                  <button type="button" class="cv__strip-shot" [class.cv__strip-shot--phone]="screen.device === 'phone'" (click)="openScreen(frame.feature.issue, screen)">
-                    <img [src]="screen.src" alt="" loading="lazy" />
-                    <span>{{ screen.stateLabel[lang()] }}</span>
-                  </button>
-                </li>
+            <div class="cv__chips">
+              <a
+                class="cv__chip"
+                [href]="'https://github.com/geeera/team-console/issues/' + frame.feature.issue"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <tc-icon name="github" size="sm" /> {{ t('linkIssue', { n: frame.feature.issue }) }}
+              </a>
+              @if (frame.feature.links.designPr; as pr) {
+              <a
+                class="cv__chip"
+                [href]="'https://github.com/geeera/team-console/pull/' + pr"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <tc-icon name="pencil" size="sm" /> {{ t('linkDesignPr', { n: pr }) }}
+              </a>
+              } @for (pr of frame.feature.links.prs ?? []; track pr) {
+              <a
+                class="cv__chip cv__chip--merged"
+                [href]="'https://github.com/geeera/team-console/pull/' + pr"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <tc-icon name="check" size="sm" /> {{ t('linkMergedPr', { n: pr }) }}
+              </a>
+              } @if (frame.feature.decisions.length > 0) {
+              <span class="cv__chip cv__chip--decision">
+                <tc-icon name="archive" size="sm" /> {{ t('linkDecisions', { n: frame.feature.decisions.length
+                }) }}
+              </span>
+              } @if (frame.feature.interactive) {
+              <span class="cv__chip"><tc-icon name="play" size="sm" /> {{ t('linkInteractive') }} ↗</span>
               }
-            </ul>
-          </li>
+              <span class="cv__meta">
+                {{ t('screensN', { n: frame.screenCount }) }} · {{ t('statesN', { n: stateCount(frame) }) }}
+              </span>
+            </div>
+            @if (frame.feature.rounds.length > 1) {
+            <button
+              type="button"
+              class="cv__rounds-btn"
+              [attr.aria-expanded]="frame.isExpanded"
+              (click)="$event.stopPropagation(); toggleRounds(frame.feature.issue)"
+            >
+              <tc-icon name="stack" size="sm" />
+              {{ frame.isExpanded ? t('roundsFold') : t('roundsMore', { n: frame.hiddenRounds }) }}
+            </button>
+            }
+          </div>
+
+          <div class="cv__map-label" aria-hidden="true">
+            <span class="cv__map-num">#{{ frame.feature.issue }}</span>
+            <span class="cv__map-title">{{ title(frame.feature) }}</span>
+            @if (frame.feature.stamp) {
+            <span class="cv__map-stamp" [attr.data-stamp]="frame.feature.stamp"
+              >{{ stampText(frame.feature.stamp) }}</span
+            >
+            }
+          </div>
+
+          @if (frame.rounds.length === 0) {
+          <div class="cv__noscreens">
+            <div class="cv__noscreens-art" aria-hidden="true"><span></span><span></span><span></span></div>
+            <p>{{ t('noScreens') }}</p>
+            <a
+              class="cv__chip"
+              [href]="'https://github.com/geeera/team-console/issues/' + frame.feature.issue"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <tc-icon name="external" size="sm" /> {{ t('specOnIssue') }}
+            </a>
+          </div>
+          }
+        </div>
+      </section>
+
+      @if (visibleIssues().has(frame.feature.issue) && lod() !== 'map') { @for (round of frame.rounds; track
+      round.round.id) { @if (frame.isExpanded) {
+      <div
+        class="cv__round-label"
+        [style.left.px]="frame.x + 32"
+        [style.top.px]="round.y - 40"
+        [class.cv__round-label--now]="round.index === 0"
+      >
+        <span class="cv__round-dot" aria-hidden="true"></span>
+        {{ roundLabel(frame, round.index) }} @if (round.index === 0) {
+        <span class="cv__round-now">{{ t('roundCurrent') }}</span>
+        }
+      </div>
+      } @for (col of round.columns; track col.state + col.y) {
+      <div class="cv__col" [class.cv__col--picked]="col.isPicked" [style]="rectStyle(col)">
+        <span class="cv__col-label">{{ col.label }}</span>
+        @if (col.isPicked) {
+        <span class="cv__picked">{{ t('roundPicked') }}</span>
+        }
+      </div>
+      } @for (row of round.rows; track row.device + row.y) {
+      <div class="cv__row" [style]="rectStyle(row)">
+        <tc-icon [name]="row.device === 'mac' ? 'grid' : 'board'" size="sm" />
+        <span>{{ row.device === 'mac' ? t('deviceMac') : t('devicePhone') }}</span>
+      </div>
+      } @for (slot of round.slots; track slot.key) { @if (slot.front; as front) {
+      <div
+        class="cv__slot"
+        [class.cv__slot--phone]="slot.device === 'phone'"
+        [class.cv__slot--selected]="selectedSlot() === slot.key"
+        [class.cv__slot--picked]="slot.isPicked"
+        [class.cv__slot--both]="slot.back !== null"
+        [style]="slotStyle(slot)"
+      >
+        @if (slot.back; as back) {
+        <span class="cv__shot cv__shot--back" aria-hidden="true">
+          <img [src]="back.src" alt="" loading="lazy" decoding="async" />
+        </span>
+        }
+        <button
+          type="button"
+          class="cv__shot"
+          [class.cv__shot--ready]="isLoaded(front.src)"
+          [attr.aria-label]="screenA11y(slot)"
+          (click)="onSlotClick(frame, slot)"
+          (dblclick)="openScreen(frame.feature.issue, front)"
+          (keydown.enter)="openScreen(frame.feature.issue, front)"
+        >
+          <img [src]="front.src" alt="" loading="lazy" decoding="async" (load)="markLoaded(front.src)" />
+        </button>
+        @if (slot.isFallback) {
+        <span class="cv__fallback">{{ t('otherTheme', { theme: themeWord(front) }) }}</span>
+        } @if (lod() === 'detail') {
+        <span class="cv__caption">{{ front.caption ?? front.stateLabel[lang()] }}</span>
+        }
+      </div>
+      } @else {
+      <div
+        class="cv__slot cv__slot--missing"
+        [class.cv__slot--phone]="slot.device === 'phone'"
+        [style]="slotStyle(slot)"
+      >
+        <span>{{ t('slotMissing') }}</span>
+      </div>
+      } } } } } @for (card of layout().decisions; track card.decision.ref) {
+      <a
+        class="cv__decision"
+        [class.cv__decision--lit]="hoverRef() === card.decision.ref"
+        [style]="rectStyle(card)"
+        href="https://github.com/geeera/team-console/tree/dev/docs/decisions"
+        target="_blank"
+        rel="noopener noreferrer"
+        (mouseenter)="hoverRef.set(card.decision.ref)"
+        (mouseleave)="hoverRef.set(null)"
+        (focus)="hoverRef.set(card.decision.ref)"
+        (blur)="hoverRef.set(null)"
+      >
+        <span class="cv__decision-kind"><tc-icon name="archive" size="sm" /> {{ t('decisionsTitle') }}</span>
+        <span class="cv__decision-title">{{ card.decision.title[lang()] }}</span>
+        <span class="cv__decision-date"
+          >{{ t('decisionAccepted', { date: decisionDate(card.decision.date) }) }}</span
+        >
+      </a>
+      }
+    </div>
+
+    <div class="cv__chrome cv__chrome--top">
+      @if (waiting().length > 0) {
+      <button type="button" class="cv__waiting" (click)="showWaiting()">
+        <span class="cv__waiting-dot" aria-hidden="true"></span>
+        {{ t('waiting', { n: waiting().length }) }}
+        <span class="cv__waiting-go">{{ t('waitingShow') }} →</span>
+      </button>
+      } @if (scenario() === 'partial') {
+      <p class="cv__partial"><tc-icon name="alert" size="sm" /> {{ t('partial') }}</p>
+      }
+    </div>
+
+    @if (device() === 'mac') {
+    <div class="cv__chrome cv__zoom" role="group" [attr.aria-label]="t('zoomLevel', { n: zoomPercent() })">
+      <button type="button" class="cv__icon-btn" [attr.aria-label]="t('zoomOut')" (click)="zoomBy(1 / 1.4)">
+        <tc-icon name="minus" size="sm" />
+      </button>
+      <span class="cv__zoom-level">{{ zoomPercent() }} %</span>
+      <button type="button" class="cv__icon-btn" [attr.aria-label]="t('zoomIn')" (click)="zoomBy(1.4)">
+        <tc-icon name="plus" size="sm" />
+      </button>
+      <span class="cv__zoom-sep" aria-hidden="true"></span>
+      <button type="button" class="cv__text-btn" (click)="fitAll()">{{ t('fitAll') }}</button>
+      <span class="cv__lod" aria-hidden="true">
+        {{ lod() === 'map' ? t('lodMap') : lod() === 'overview' ? t('lodOverview') : t('lodDetail') }}
+      </span>
+    </div>
+
+    @if (minimapOn()) {
+    <div class="cv__chrome cv__minimap">
+      <svg
+        [attr.width]="minimap().w"
+        [attr.height]="minimap().h"
+        role="img"
+        [attr.aria-label]="t('minimap')"
+        (pointerdown)="onMinimap($event)"
+        (pointermove)="onMinimap($event)"
+      >
+        @for (m of minimap().frames; track m.key) {
+        <rect
+          class="cv__mm-frame"
+          [attr.data-stamp]="m.stamp"
+          [class.cv__mm-frame--dim]="m.isDimmed"
+          [attr.x]="m.x"
+          [attr.y]="m.y"
+          [attr.width]="m.w"
+          [attr.height]="m.h"
+          rx="1.5"
+        />
+        }
+        <rect
+          class="cv__mm-view"
+          [attr.x]="minimap().view.x"
+          [attr.y]="minimap().view.y"
+          [attr.width]="minimap().view.w"
+          [attr.height]="minimap().view.h"
+          rx="2"
+        />
+      </svg>
+    </div>
+    } @if (selectedFrame(); as frame) {
+    <aside class="cv__chrome cv__inspector" [attr.aria-label]="t('details')">
+      <div class="cv__ins-head">
+        <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
+        <button type="button" class="cv__icon-btn" [attr.aria-label]="t('close')" (click)="selectFrame(null)">
+          <tc-icon name="x" size="sm" />
+        </button>
+      </div>
+      <h3 class="cv__ins-title">{{ title(frame.feature) }}</h3>
+      @if (frame.feature.stamp) {
+      <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp"
+        >{{ stampText(frame.feature.stamp) }}</span
+      >
+      } @if (selectedScreen(); as slot) { @if (slot.front; as front) {
+      <figure class="cv__ins-shot" [class.cv__ins-shot--phone]="front.device === 'phone'">
+        <img [src]="front.src" alt="" />
+        <figcaption>
+          <strong>{{ front.stateLabel[lang()] }}</strong>
+          <span
+            >{{ front.device === 'mac' ? t('deviceMac') : t('devicePhone') }} · {{ themeWord(front) }}</span
+          >
+          <code>{{ front.file }}</code>
+        </figcaption>
+      </figure>
+      <button
+        type="button"
+        class="cv__btn cv__btn--primary cv__btn--wide"
+        (click)="openScreen(frame.feature.issue, front)"
+      >
+        <tc-icon name="eye-off" size="sm" /> {{ t('open') }}
+      </button>
+      } } @else {
+      <dl class="cv__ins-facts">
+        <div>
+          <dt>{{ t('screensN', { n: '' }) }}</dt>
+          <dd>{{ frame.screenCount }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('statesN', { n: '' }) }}</dt>
+          <dd>{{ stateCount(frame) }}</dd>
+        </div>
+      </dl>
+      } @if (frame.feature.rounds.length > 1) {
+      <h4 class="cv__ins-sub">{{ t('rounds') }}</h4>
+      <ol class="cv__ins-rounds">
+        @for (round of frame.feature.rounds; track round.id; let i = $index) {
+        <li [class.cv__ins-round--now]="i === 0">
+          <span class="cv__round-dot" aria-hidden="true"></span>
+          {{ round.label?.[lang()] ?? t('roundN', { n: frame.feature.rounds.length - i }) }} @if
+          (round.picked) {
+          <span class="cv__picked">{{ t('roundPicked') }}</span>
+          }
+        </li>
         }
       </ol>
+      }
+      <h4 class="cv__ins-sub">{{ t('inspectorLinks') }}</h4>
+      <ul class="cv__ins-links">
+        <li>
+          <a
+            [href]="'https://github.com/geeera/team-console/issues/' + frame.feature.issue"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ t('linkIssue', { n: frame.feature.issue }) }}</a
+          >
+        </li>
+        @if (frame.feature.links.designPr; as pr) {
+        <li>
+          <a
+            [href]="'https://github.com/geeera/team-console/pull/' + pr"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ t('linkDesignPr', { n: pr }) }}</a
+          >
+        </li>
+        } @for (pr of frame.feature.links.prs ?? []; track pr) {
+        <li>
+          <a
+            [href]="'https://github.com/geeera/team-console/pull/' + pr"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ t('linkMergedPr', { n: pr }) }}</a
+          >
+        </li>
+        } @for (ref of frame.feature.decisions; track ref) {
+        <li><span class="cv__ins-dec">{{ t('decisionRef', { ref: ref }) }}</span></li>
+        }
+      </ul>
+      @if (frame.feature.stamp === 'awaiting') {
+      <button type="button" class="cv__btn cv__btn--approve cv__btn--wide">
+        <tc-icon name="check" size="sm" /> {{ t('approve') }}
+      </button>
+      }
+    </aside>
+    } } @else {
+    <nav class="cv__chrome cv__bar" [attr.aria-label]="t('features')">
+      <div class="cv__bar-chips">
+        @for (frame of layout().frames; track frame.feature.issue) {
+        <button
+          type="button"
+          class="cv__bar-chip"
+          [class.cv__bar-chip--on]="selectedIssue() === frame.feature.issue"
+          [attr.data-stamp]="frame.feature.stamp"
+          (click)="jumpTo(frame.feature.issue)"
+        >
+          #{{ frame.feature.issue }}
+        </button>
+        }
+      </div>
+      <div class="cv__bar-actions">
+        <button type="button" class="cv__bar-act" (click)="toggleJump()">
+          <tc-icon name="search" size="sm" /> {{ t('jump') }}
+        </button>
+        <button type="button" class="cv__bar-act" (click)="fitAll()">
+          <tc-icon name="grid" size="sm" /> {{ t('fit') }}
+        </button>
+        <button
+          type="button"
+          class="cv__bar-act"
+          (click)="setTheme(themeMode() === 'dark' ? 'light' : 'dark')"
+        >
+          <span class="cv__theme-dot" [attr.data-theme-dot]="themeMode()" aria-hidden="true"></span>
+          {{ themeMode() === 'dark' ? t('themeDark') : t('themeLight') }}
+        </button>
+      </div>
+    </nav>
+    } @if (jumpOpen()) {
+    <div class="cv__chrome cv__jump" role="dialog" [attr.aria-label]="t('jumpLabel')">
+      <label class="cv__jump-field">
+        <tc-icon name="search" size="sm" />
+        <input
+          #jumpInput
+          type="search"
+          [attr.aria-label]="t('jumpLabel')"
+          [placeholder]="t('jump')"
+          [value]="jumpQuery()"
+          (input)="onJumpInput($any($event.target).value)"
+          aria-controls="cv-jump-list"
+        />
+        <kbd class="cv__kbd">Esc</kbd>
+      </label>
+      @if (jumpResults().length === 0) {
+      <p class="cv__jump-none">{{ t('jumpNone', { q: jumpQuery() }) }}</p>
+      } @else {
+      <ul class="cv__jump-list" id="cv-jump-list" role="listbox">
+        @for (frame of jumpResults(); track frame.feature.issue; let i = $index) {
+        <li
+          role="option"
+          class="cv__jump-item"
+          [class.cv__jump-item--on]="i === jumpIndex()"
+          tabindex="-1"
+          [attr.aria-selected]="i === jumpIndex()"
+          (click)="jumpTo(frame.feature.issue)"
+          (keydown.enter)="jumpTo(frame.feature.issue)"
+        >
+          <span class="cv__jump-num">#{{ frame.feature.issue }}</span>
+          <span class="cv__jump-title">{{ title(frame.feature) }}</span>
+          @if (frame.feature.stamp) {
+          <span class="cv__jump-stamp" [attr.data-stamp]="frame.feature.stamp"
+            >{{ stampText(frame.feature.stamp) }}</span
+          >
+          }
+          <span class="cv__jump-count">{{ frame.screenCount }}</span>
+        </li>
+        }
+      </ul>
+      }
     </div>
-  }
-
-  @if (opened(); as open) {
-    <div class="cv__viewer" role="dialog" aria-modal="true" [attr.aria-label]="open.screen.stateLabel[lang()]">
-      <div class="cv__viewer-head">
-        <span class="cv__frame-num">#{{ open.issue }}</span>
-        <h3 class="cv__viewer-title">{{ open.screen.stateLabel[lang()] }}</h3>
-        <span class="cv__viewer-meta">
-          {{ open.screen.device === 'mac' ? t('deviceMac') : t('devicePhone') }} · {{ themeWord(open.screen) }}
-        </span>
-        <button type="button" class="cv__icon-btn cv__viewer-close" [attr.aria-label]="t('close')" (click)="closeViewer()">
-          <tc-icon name="x" />
-        </button>
-      </div>
-      <div class="cv__viewer-stage" [class.cv__viewer-stage--phone]="open.screen.device === 'phone'">
-        <button type="button" class="cv__viewer-nav" [attr.aria-label]="t('prev')" (click)="step(-1)">
-          <tc-icon name="chevron-left" />
-        </button>
-        <img class="cv__viewer-img" [src]="open.screen.src" [alt]="open.screen.caption ?? open.screen.stateLabel[lang()]" />
-        <button type="button" class="cv__viewer-nav" [attr.aria-label]="t('next')" (click)="step(1)">
-          <tc-icon name="chevron-right" />
-        </button>
-      </div>
-      <div class="cv__viewer-foot">
-        <span>{{ t('of', { n: openedIndex() + 1, total: openedTotal() }) }}</span>
-        <code class="cv__viewer-file">{{ open.screen.file }}</code>
-        <span class="cv__viewer-hint">{{ t('viewerHint') }}</span>
-      </div>
+    } }
+  </div>
+  } @else {
+  <div class="cv__list">
+    <p class="cv__list-caption">{{ t('listCaption') }}</p>
+    <ol class="cv__list-items">
+      @for (frame of layout().frames; track frame.feature.issue) {
+      <li class="cv__list-item">
+        <div class="cv__list-head">
+          <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
+          <h3 class="cv__list-title">{{ title(frame.feature) }}</h3>
+          @if (frame.feature.stamp) {
+          <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp"
+            >{{ stampText(frame.feature.stamp) }}</span
+          >
+          }
+          <span class="cv__meta">{{ t('screensN', { n: frame.screenCount }) }}</span>
+        </div>
+        <ul class="cv__strip">
+          @for (screen of (frame.feature.rounds[0]?.screens ?? []).slice(0, device() === 'phone' ? 6 : 12);
+          track screen.file) {
+          <li>
+            <button
+              type="button"
+              class="cv__strip-shot"
+              [class.cv__strip-shot--phone]="screen.device === 'phone'"
+              (click)="openScreen(frame.feature.issue, screen)"
+            >
+              <img [src]="screen.src" alt="" loading="lazy" />
+              <span>{{ screen.stateLabel[lang()] }}</span>
+            </button>
+          </li>
+          }
+        </ul>
+      </li>
+      }
+    </ol>
+  </div>
+  } @if (opened(); as open) {
+  <div class="cv__viewer" role="dialog" aria-modal="true" [attr.aria-label]="open.screen.stateLabel[lang()]">
+    <div class="cv__viewer-head">
+      <span class="cv__frame-num">#{{ open.issue }}</span>
+      <h3 class="cv__viewer-title">{{ open.screen.stateLabel[lang()] }}</h3>
+      <span class="cv__viewer-meta">
+        {{ open.screen.device === 'mac' ? t('deviceMac') : t('devicePhone') }} · {{ themeWord(open.screen) }}
+      </span>
+      <button
+        type="button"
+        class="cv__icon-btn cv__viewer-close"
+        [attr.aria-label]="t('close')"
+        (click)="closeViewer()"
+      >
+        <tc-icon name="x" />
+      </button>
     </div>
+    <div class="cv__viewer-stage" [class.cv__viewer-stage--phone]="open.screen.device === 'phone'">
+      <button type="button" class="cv__viewer-nav" [attr.aria-label]="t('prev')" (click)="step(-1)">
+        <tc-icon name="chevron-left" />
+      </button>
+      <img
+        class="cv__viewer-img"
+        [src]="open.screen.src"
+        [alt]="open.screen.caption ?? open.screen.stateLabel[lang()]"
+      />
+      <button type="button" class="cv__viewer-nav" [attr.aria-label]="t('next')" (click)="step(1)">
+        <tc-icon name="chevron-right" />
+      </button>
+    </div>
+    <div class="cv__viewer-foot">
+      <span>{{ t('of', { n: openedIndex() + 1, total: openedTotal() }) }}</span>
+      <code class="cv__viewer-file">{{ open.screen.file }}</code>
+      <span class="cv__viewer-hint">{{ t('viewerHint') }}</span>
+    </div>
+  </div>
   }
 
   <p class="cv__sr" role="status" aria-live="polite">{{ announcement() }}</p>
