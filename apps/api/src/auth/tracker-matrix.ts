@@ -164,6 +164,8 @@ export const TRACKER_MATRIX = {
   [`GET ${P}/orchestration`]: READ,
   // #1036: the run view is the account's (the owner and members follow a run); no job needs the whole story.
   [`GET ${P}/orchestration/run`]: ACCOUNT_READ('The team run view is read by the account'),
+  // #1153: the team graph reads jobs, pull requests and verdicts across the project; the account's, like the run view.
+  [`GET ${P}/team/graph`]: ACCOUNT_READ('The team graph is read by the account'),
   [`GET ${P}/jobs/:id/children`]: READ,
   [`POST ${P}/jobs/:id/children`]: {
     owner: false,

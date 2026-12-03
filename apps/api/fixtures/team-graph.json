@@ -1,0 +1,149 @@
+{
+  "route": "GET /api/v1/projects/:slug/team/graph",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/projects/tc/team/graph?tz=UTC"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "generatedAt": "2026-12-03T10:00:00.000Z",
+      "window": "run",
+      "windowStart": "2026-12-03T10:00:00.000Z",
+      "roles": {
+        "pm": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "architect": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "orchestrator": {
+          "queued": 0,
+          "running": 1,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "dev": {
+          "queued": 4,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": [412, 418, 420]
+        },
+        "dev-light": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "dev-heavy": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "qa": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "reviewer": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "security": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "devops": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "analyst": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "scribe": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "ux-designer": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        },
+        "ui-designer": {
+          "queued": 0,
+          "running": 0,
+          "failed": 0,
+          "lost": 0,
+          "items": []
+        }
+      },
+      "queue": {
+        "approved": 1
+      },
+      "gates": {
+        "qa": {
+          "queued": 0,
+          "running": 0,
+          "lastVerdict": null,
+          "lastAt": null
+        },
+        "reviewer": {
+          "queued": 0,
+          "running": 0,
+          "lastVerdict": null,
+          "lastAt": null
+        },
+        "security": {
+          "queued": 0,
+          "running": 0,
+          "lastVerdict": null,
+          "lastAt": null
+        }
+      },
+      "merge": {
+        "open": 1,
+        "passed": 0,
+        "waitingVerdicts": 0,
+        "blockedCi": 1,
+        "merged": 1
+      },
+      "owner": {
+        "openQuestions": 1
+      },
+      "runnerAvailability": "ready"
+    }
+  }
+}

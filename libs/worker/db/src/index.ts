@@ -161,7 +161,9 @@ export { RoleKeysRepo } from './lib/runners/role-keys.repo';
 export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
 export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
 export type {
+  GraphPullRequestRecord,
   JobAncestorRecord,
+  LatestVerdictRecord,
   NewVerdict,
   VerdictRecord,
   VerdictTargetRecord,
@@ -198,6 +200,7 @@ export type {
   ActionsExchange,
   ActionsExchangeOutcome,
   ActionsTargetRecord,
+  RoleTallyRecord,
   ClaimRequest,
   ConcurrencyStopRecord,
   DispatchScope,
