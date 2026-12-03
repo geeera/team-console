@@ -61,6 +61,7 @@ describe('migrations on a fresh D1', () => {
       'runner_enrolments',
       'runner_nonces',
       'runners',
+      'schedules',
       'sessions',
       'slot_requests',
       'sprints',
@@ -131,6 +132,7 @@ describe('migrations on a fresh D1', () => {
       '0054_orchestration_stopping.sql',
       '0055_verdicts.sql',
       '0056_orchestration_last_run.sql',
+      '0057_schedules.sql',
     ]);
   });
 

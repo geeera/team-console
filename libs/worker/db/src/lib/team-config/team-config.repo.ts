@@ -207,7 +207,12 @@ export class TeamConfigRepo {
         write.config.access.source,
         write.at,
         { sql: 'EXISTS (SELECT 1 FROM team_config_revisions WHERE id = ?4)', params: [write.id] },
-        { ...write.audit, kind: 'schedule.disabled', target: write.projectSlug, details: { reason: 'access-source' } },
+        {
+          ...write.audit,
+          kind: 'schedule.disabled',
+          target: write.projectSlug,
+          details: { reason: 'access-source' },
+        },
       ),
     ]);
     if (results[2]?.meta.changes === 1) {

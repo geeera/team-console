@@ -15,9 +15,7 @@ describe('checkScheduleInput', () => {
   const body = { enabled: true, timezone: KYIV, entries: [WEEKDAYS_2315] };
 
   it('accepts a schedule and puts the days in week order', () => {
-    expect(
-      checkScheduleInput({ ...body, entries: [{ days: ['fri', 'mon'], time: '04:21' }] }),
-    ).toEqual({
+    expect(checkScheduleInput({ ...body, entries: [{ days: ['fri', 'mon'], time: '04:21' }] })).toEqual({
       ok: true,
       value: {
         enabled: true,
@@ -112,9 +110,9 @@ describe('dueSlotOf', () => {
   it('follows summer time (UTC+3) and the day of the week in the zone, not in UTC', () => {
     // Mon 2026-07-06 01:30 Kyiv = Sun 2026-07-05 22:30Z.
     const entry: ScheduleEntry = { days: ['mon'], time: '01:30' };
-    expect(
-      dueSlotOf([entry], KYIV, at('2026-07-01T00:00:00Z'), at('2026-07-05T22:31:00Z'))?.slotAt,
-    ).toEqual(at('2026-07-05T22:30:00Z'));
+    expect(dueSlotOf([entry], KYIV, at('2026-07-01T00:00:00Z'), at('2026-07-05T22:31:00Z'))?.slotAt).toEqual(
+      at('2026-07-05T22:30:00Z'),
+    );
   });
 
   it('moves a wall time the clock skips forward by the gap (Kyiv, 2026-03-29 03:00 → 04:00)', () => {

@@ -104,6 +104,7 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'PUT /api/v1/projects/:slug/dispatch': 'tracker-matrix',
   // #1103: which gate decides the project's merges, an owner-only row of the matrix.
   'PUT /api/v1/projects/:slug/gate-source': 'tracker-matrix',
+  'PUT /api/v1/projects/:slug/schedule': 'tracker-matrix',
   // #687 (ADR 0009 d.9, threat model C12 row 1): the team configuration's writes, owner-only rows of the matrix.
   'PUT /api/v1/projects/:slug/team-config': 'tracker-matrix',
   'POST /api/v1/projects/:slug/team-config/reset': 'tracker-matrix',

@@ -50,8 +50,11 @@ export async function startOrchestrationRun(input: StartRunInput): Promise<Start
     dedupeKey: orchestratorDedupeKeyOf(project.slug),
     needsLocal: false,
     // The orchestrator is never off (NEVER_OFF_ROLES); its `max_minutes` bounds every step.
-    maxMinutes: roleEnqueueLimitsOf(await currentResolvedViewOf(deps.env.DB, project.slug), 'orchestrator', null)
-      .maxMinutes,
+    maxMinutes: roleEnqueueLimitsOf(
+      await currentResolvedViewOf(deps.env.DB, project.slug),
+      'orchestrator',
+      null,
+    ).maxMinutes,
     at,
   };
   const outcome = await new OrchestrationRepo(deps.env.DB).start(

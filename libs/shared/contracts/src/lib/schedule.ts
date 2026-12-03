@@ -111,7 +111,12 @@ function entryOf(index: number, value: unknown): ScheduleEntry {
     }
   })();
   const days = fields['days'];
-  if (!Array.isArray(days) || days.length === 0 || !days.every(isWeekday) || new Set(days).size !== days.length) {
+  if (
+    !Array.isArray(days) ||
+    days.length === 0 ||
+    !days.every(isWeekday) ||
+    new Set(days).size !== days.length
+  ) {
     throw new InputError(`${field}.days`, `${field}.days must be 1 to 7 distinct weekdays (mon … sun)`);
   }
   if (!isScheduleTime(fields['time'])) {
@@ -150,7 +155,8 @@ export function checkScheduleInput(body: unknown): InputCheck<ScheduleInput> {
   });
 }
 
-const isNullableTime = (value: unknown): value is string | null => value === null || typeof value === 'string';
+const isNullableTime = (value: unknown): value is string | null =>
+  value === null || typeof value === 'string';
 
 function isScheduleEntry(value: unknown): value is ScheduleEntry {
   return (
@@ -241,7 +247,12 @@ function instantOfWall(wall: number, timezone: string): number {
 }
 
 /** Every slot of the entries whose local day lies within `days` of `instant`'s local day (both directions). */
-function slotsAround(entries: readonly ScheduleEntry[], timezone: string, instant: number, days: number): number[] {
+function slotsAround(
+  entries: readonly ScheduleEntry[],
+  timezone: string,
+  instant: number,
+  days: number,
+): number[] {
   const today = Math.floor(wallOf(instant, timezone) / DAY_MS) * DAY_MS;
   const slots: number[] = [];
   for (let offset = -days; offset <= days; offset += 1) {
