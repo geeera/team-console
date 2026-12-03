@@ -180,7 +180,7 @@ The root `package.json` declares `sideEffects: ["*.css"]`, so the bundler drops 
 used. This rules out bare side-effecting imports (`import './x'`) in any lib or app source, stylesheets aside: a
 polyfill, guard or interceptor registered that way would vanish from the build silently. Register it from an export
 the app calls (a provider, an initializer). The barrels the shell reaches eagerly (`@console/shared/ui`,
-`@console/entities/project`, `@console/entities/push`) are `export * from './…'` lines only, never
+`@console/entities/project`, `@console/entities/push`, `@shared/contracts` since #1037) are `export * from './…'` lines only, never
 `export { X } from`, because with code splitting esbuild puts a named re-export's whole file into the importer's
 chunk (#123). When a file holds private parts too, its public names go into a `*.public.ts` sibling, and the barrel
 re-exports that file. `tools/workspace-checks/src/initial-bundle.spec.ts` guards all of this (the `sideEffects`
