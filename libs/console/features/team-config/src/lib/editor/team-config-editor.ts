@@ -38,7 +38,9 @@ import {
   Sheet,
   StateBlock,
   Switch,
+  TickConfirmSheet,
   Toaster,
+  type TickConfirmData,
 } from '@console/shared/ui';
 import { debounce } from '@console/shared/utils';
 import {
@@ -69,7 +71,6 @@ import { ImportSheet, type ImportSheetData } from '../sheets/import-sheet';
 import { ModelPickerSheet, type ModelPick, type ModelPickerData } from '../sheets/model-picker-sheet';
 import { ReviewSheet, type ReviewOutcome, type ReviewSheetData } from '../sheets/review-sheet';
 import { RoleLimitsSheet, type RoleLimits } from '../sheets/role-limits-sheet';
-import { SubscriptionSheet } from '../sheets/subscription-sheet';
 import { TeamConfigStore, type FieldError } from '../team-config.store';
 import { TEAM_FOCUS_BUDGET } from '../team-config-url';
 import {
@@ -411,9 +412,19 @@ export class TeamConfigEditor {
       this.announce(this.t('teamConfig.access.blocked'));
       return;
     }
-    const ref = this.sheet.open<boolean>(SubscriptionSheet, {
+    const data: TickConfirmData = {
+      warning: this.t('teamConfig.access.risk'),
+      lines: [this.t('teamConfig.access.levers')],
+      tick: this.t('teamConfig.access.understand'),
+      missing: this.t('teamConfig.access.understandMissing'),
+      confirm: this.t('teamConfig.access.confirm'),
+      cancel: this.t('teamConfig.common.cancel'),
+      testIds: { tick: 'subscription-understand', confirm: 'subscription-ok' },
+    };
+    const ref = this.sheet.open<boolean, TickConfirmData>(TickConfirmSheet, {
       title: this.t('teamConfig.access.confirmTitle'),
       role: 'alertdialog',
+      data,
     });
     if ((await firstValueFrom(ref.closed)) === true) {
       this.store.edit('access.source', 'subscription');
