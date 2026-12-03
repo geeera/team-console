@@ -167,7 +167,8 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
   Done in #1035 (amendment below).
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
 - ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
-  `item-not-workable` check (beside gap 1 above); a run-wide child cap (gap 2 above); a wake on an owner's comment
+  `item-not-workable` status check in the children route (beside gap 1 above; #1126 added the wait reason a step
+  reports with `next: blocked`, not this check); a run-wide child cap (gap 2 above); a wake on an owner's comment
   made on GitHub itself (the hooks Worker; until then the owner's Continue).
 
 ## Amendment (#1035, #633 slice 2) — wake, waits and recovery

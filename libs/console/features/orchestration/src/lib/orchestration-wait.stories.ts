@@ -66,6 +66,7 @@ export const StepLost: Story = { args: { reason: 'step-lost', steps: 6 } };
 /** The owner cancelled the step themselves. */
 export const StepCancelled: Story = { args: { reason: 'step-cancelled' } };
 
+/** The step found an item it cannot work on (`next: blocked`, #1126). */
 export const ItemNotWorkable: Story = { args: { reason: 'item-not-workable' } };
 
 /** Continue pressed and not answered yet: the spinner, a second press does nothing. */

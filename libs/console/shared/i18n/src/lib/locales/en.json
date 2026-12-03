@@ -2886,6 +2886,7 @@
         "review": "Requested reviews",
         "owner": "Waiting for your decision",
         "done": "The queue is empty",
+        "blocked": "An item can't be worked on",
         "none": "No result"
       },
       "summaryMore": "Show all",
