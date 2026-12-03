@@ -44,7 +44,7 @@
           name="interface-lang"
           [value]="lang"
           [checked]="lang === active()"
-          (change)="choose(lang)"
+          (change)="choose(lang, $event)"
         />
         {{ nativeNameOf(lang) }}
       </label>

@@ -16,6 +16,7 @@ import { ENVIRONMENT_STATUS_URL, type EnvironmentStatusDto } from '@shared/envir
 import { NetworkStatus } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
 import {
+  ConsoleLanguage,
   LANGUAGE_STORAGE,
   memoryLanguageStorage,
   provideConsoleI18n,
@@ -141,7 +142,7 @@ describe('SettingsPage', () => {
       root().querySelector(`[data-testid="lang-${lang}"]`) as HTMLLabelElement;
     expect(
       Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim()),
-    ).toEqual(['Русский', 'English']);
+    ).toEqual(['Русский', 'English', 'Українська']);
     expect(choice('en').lang).toBe('en');
     expect((choice('ru').querySelector('input') as HTMLInputElement).checked).toBe(true);
 
@@ -168,6 +169,20 @@ describe('SettingsPage', () => {
     await settle();
     expect(text('h1')).toBe('Настройки');
     expect(languageStorage.value).toBe('ru');
+  });
+
+  it('puts the picker back on the active language when the chosen one could not load', async () => {
+    await open('/settings');
+    // `use` keeps the language as it is when its dictionary cannot load.
+    vi.spyOn(TestBed.inject(ConsoleLanguage), 'use').mockResolvedValue(undefined);
+    const radio = (lang: string): HTMLInputElement =>
+      root().querySelector(`[data-testid="lang-${lang}"] input`) as HTMLInputElement;
+
+    radio('uk').click();
+    await settle();
+
+    expect(radio('ru').checked).toBe(true);
+    expect(radio('uk').checked).toBe(false);
   });
 
   it("ends with the console operator's row, which opens /admin/environment with the missing count (#750)", async () => {

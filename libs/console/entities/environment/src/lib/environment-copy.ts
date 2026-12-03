@@ -8,6 +8,7 @@ export type EnvironmentCopyChunks = Readonly<Partial<Record<ConsoleLang, Record<
 const CHUNKS: Readonly<Record<ConsoleLang, () => Promise<{ default: Record<string, unknown> }>>> = {
   ru: () => import('./copy/ru.json'),
   en: () => import('./copy/en.json'),
+  uk: () => import('./copy/uk.json'),
 };
 
 /** The `env.*` copy from its own lazy chunks. */

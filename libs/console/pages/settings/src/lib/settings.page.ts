@@ -146,7 +146,14 @@ export class SettingsPage {
   }
 
   /** The whole interface follows at once, and the choice is remembered on this device (#4, #125). */
-  protected choose(lang: ConsoleLang): void {
-    void this.language.use(lang);
+  protected async choose(lang: ConsoleLang, event: Event): Promise<void> {
+    const group = (event.target as HTMLInputElement).closest('fieldset');
+    await this.language.use(lang);
+    const active = this.active();
+    // A native radio group keeps the clicked one checked; when the switch did not apply (its dictionary could not
+    // load) the group must show the language the interface is actually in, which a signal alone cannot force.
+    for (const input of group?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []) {
+      input.checked = input.value === active;
+    }
   }
 }

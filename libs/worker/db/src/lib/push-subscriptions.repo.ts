@@ -1,4 +1,4 @@
-import type { PushLanguage } from '@shared/contracts';
+import { isPushLanguage, REFERENCE_LANGUAGE, type PushLanguage } from '@shared/contracts';
 
 /**
  * A stored browser push subscription (`push_subscriptions`, migrations 0009 and 0050). `userId` is the user whose
@@ -80,7 +80,8 @@ function toPushSubscription(row: Row): PushSubscriptionRow {
     auth: row.auth,
     userAgent: row.user_agent,
     userId: row.user_id,
-    language: row.language,
+    // The column has no CHECK since 0058: a value this build does not speak reads as the reference language.
+    language: isPushLanguage(row.language) ? row.language : REFERENCE_LANGUAGE,
     createdAt: row.created_at,
     lastSuccessAt: row.last_success_at,
     failures: row.failures,

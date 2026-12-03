@@ -5,6 +5,7 @@ import {
   PUSH_TEST_INTERVAL_S,
   isEnvironment,
   isPushLanguage,
+  PUSH_LANGUAGES,
   type PushConfigDto,
   type PushDevicesDto,
   type PushLanguage,
@@ -100,7 +101,9 @@ function languageOf(c: Context, body: unknown): PushLanguage | Response {
   if (language === undefined) {
     return DEFAULT_LANGUAGE;
   }
-  return isPushLanguage(language) ? language : invalid(c, 'language must be "ru" or "en"');
+  return isPushLanguage(language)
+    ? language
+    : invalid(c, `language must be one of ${PUSH_LANGUAGES.map((l) => `"${l}"`).join(', ')}`);
 }
 
 function userAgentOf(c: Context): string | null {
