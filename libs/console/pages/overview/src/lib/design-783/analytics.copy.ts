@@ -125,14 +125,16 @@ const RU = {
   panelEmpty: 'В этом отрезке ничего нет.',
   panelShowAll: 'Ещё {n}',
   emptyTitle: 'Пока нечего считать',
-  emptyBody: 'Аналитика появится после первых задач команды: как только что-то будет влито, здесь появятся сроки, расходы и качество.',
+  emptyBody:
+    'Аналитика появится после первых задач команды: как только что-то будет влито, здесь появятся сроки, расходы и качество.',
   emptyCta: 'К доске',
   shortNote: 'Данных меньше двух недель — сравнения с прошлым периодом появятся позже.',
   sectionErrorTitle: 'Не удалось обновить',
   sectionErrorBody: 'Показаны данные на {time}.',
   retry: 'Повторить',
   unavailableTracker: 'Доступно для проектов на трекере консоли',
-  unavailableTrackerBody: '{project} ведёт задачи в GitHub: сроки и спринты считаются по задачам консоли. Расходы, качество PR и мощности — ниже.',
+  unavailableTrackerBody:
+    '{project} ведёт задачи в GitHub: сроки и спринты считаются по задачам консоли. Расходы, качество PR и мощности — ниже.',
   unavailableCta: 'Как перейти',
   memberCost: 'Расходы видны владельцу аккаунта',
   loading: 'Загружаем аналитику…',
@@ -285,14 +287,16 @@ const EN: Readonly<Record<CopyKey, string>> = {
   panelEmpty: 'Nothing in this slice.',
   panelShowAll: '{n} more',
   emptyTitle: 'Nothing to count yet',
-  emptyBody: 'Analytics appear after the team’s first items: once something merges, lead time, spend and quality show up here.',
+  emptyBody:
+    'Analytics appear after the team’s first items: once something merges, lead time, spend and quality show up here.',
   emptyCta: 'To the board',
   shortNote: 'Less than two weeks of data — comparisons with the previous period come later.',
   sectionErrorTitle: 'Couldn’t refresh',
   sectionErrorBody: 'Showing the data as of {time}.',
   retry: 'Retry',
   unavailableTracker: 'Available for projects on the console tracker',
-  unavailableTrackerBody: '{project} tracks items in GitHub: lead time and sprints are counted from console items. Spend, PR quality and capacity are below.',
+  unavailableTrackerBody:
+    '{project} tracks items in GitHub: lead time and sprints are counted from console items. Spend, PR quality and capacity are below.',
   unavailableCta: 'How to switch',
   memberCost: 'Spend is visible to the account owner',
   loading: 'Loading analytics…',
@@ -351,5 +355,7 @@ export const KIND_NAMES: Readonly<Record<ProtoLang, Readonly<Record<ItemKind, st
 };
 
 export function format(template: string, values: Readonly<Record<string, string | number>> = {}): string {
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
+    name in values ? String(values[name]) : whole,
+  );
 }

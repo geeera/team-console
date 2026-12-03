@@ -179,7 +179,9 @@ export class AnalyticsProto {
   private readonly doc = inject(DOCUMENT);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly transloco = inject(TranslocoService);
-  private readonly lang = toSignal(this.transloco.langChanges$, { initialValue: this.transloco.getActiveLang() });
+  private readonly lang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  });
   protected readonly langKey = computed<ProtoLang>(() => (this.lang() === 'en' ? 'en' : 'ru'));
 
   protected readonly scope = linkedSignal(() => this.initialScope());
@@ -191,7 +193,7 @@ export class AnalyticsProto {
   protected readonly progress = signal(1);
   protected readonly entered = signal(false);
   protected readonly stampShown = signal(false);
-  private panelOpener: HTMLElement | null = null;
+  private panelOpener: HTMLElement | SVGElement | null = null;
   private readonly panelClose = viewChild<ElementRef<HTMLButtonElement>>('panelClose');
 
   protected readonly projects = PROJECTS;
@@ -288,7 +290,9 @@ export class AnalyticsProto {
       const d = dateOfDay(day);
       return `${d.getUTCDate()} ${this.month(d)}`;
     };
-    return b.from === b.to ? dayMonth(b.from) : this.t('inWeek', { from: dayMonth(b.from), to: dayMonth(b.to) });
+    return b.from === b.to
+      ? dayMonth(b.from)
+      : this.t('inWeek', { from: dayMonth(b.from), to: dayMonth(b.to) });
   }
 
   protected rangeText(range: RangeKey): string {
@@ -314,7 +318,8 @@ export class AnalyticsProto {
   protected readonly scopeName = computed(() => this.project()?.name ?? this.t('scopeAll'));
 
   protected readonly monitorCaption = computed(() => {
-    const range = this.range() === 'sprint' ? this.t('sprintN', { n: CURRENT_SPRINT }) : this.rangeText(this.range());
+    const range =
+      this.range() === 'sprint' ? this.t('sprintN', { n: CURRENT_SPRINT }) : this.rangeText(this.range());
     return this.t('monitorCaption', { range: range.toLowerCase(), scope: this.scopeName() });
   });
 
@@ -329,7 +334,11 @@ export class AnalyticsProto {
 
   // Deltas: direction × whether up is good. Colour never says it alone: an arrow and a word go with it.
 
-  private delta(current: number, previous: number, opts: { upIsGood: boolean; kind: 'pct' | 'pp' | 'abs-days' }): DeltaView | null {
+  private delta(
+    current: number,
+    previous: number,
+    opts: { upIsGood: boolean; kind: 'pct' | 'pp' | 'abs-days' },
+  ): DeltaView | null {
     if (!this.canCompare() || previous === 0) return null;
     let text: string;
     let dir: Direction;
@@ -370,7 +379,10 @@ export class AnalyticsProto {
     const max = Math.max(...values, 0.0001);
     const min = Math.min(...values, 0);
     const n = Math.max(values.length - 1, 1);
-    const pts = values.map((value, i) => ({ x: (i / n) * w, y: h - 2 - ((value - min) / (max - min || 1)) * (h - 6) }));
+    const pts = values.map((value, i) => ({
+      x: (i / n) * w,
+      y: h - 2 - ((value - min) / (max - min || 1)) * (h - 6),
+    }));
     const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('');
     const last = pts[pts.length - 1] ?? { x: w, y: h };
     return { sparkPath: path, sparkArea: `${path}L${w},${h}L0,${h}Z`, sparkEnd: last };
@@ -405,7 +417,9 @@ export class AnalyticsProto {
       id: 'lead',
       label: this.t('kpiLead'),
       value: tracker ? this.t('kpiLeadValue', { n: this.num(v.leadMedianD.value * p, 1) }) : '—',
-      delta: tracker ? this.delta(v.leadMedianD.value, v.leadMedianD.previous, { upIsGood: false, kind: 'abs-days' }) : null,
+      delta: tracker
+        ? this.delta(v.leadMedianD.value, v.leadMedianD.previous, { upIsGood: false, kind: 'abs-days' })
+        : null,
       hue: 'build',
       locked: !tracker,
       ...this.spark(tracker ? v.leadMedianD.spark : [0, 0]),
@@ -454,7 +468,14 @@ export class AnalyticsProto {
         const fullW = (value / max) * plotW;
         // The 2px surface gap between touching segments comes out of the earlier segment.
         const w = idx < lastIndex ? Math.max(0, fullW - 2) : fullW;
-        const seg = { x, y, w, h: barH, d: barPath(x, y, w, barH, idx === lastIndex ? 'right' : 'none'), cls: STAGE_CLASSES[idx] ?? 'an-m--build' };
+        const seg = {
+          x,
+          y,
+          w,
+          h: barH,
+          d: barPath(x, y, w, barH, idx === lastIndex ? 'right' : 'none'),
+          cls: STAGE_CLASSES[idx] ?? 'an-m--build',
+        };
         x += fullW;
         return seg;
       });
@@ -477,13 +498,19 @@ export class AnalyticsProto {
     }));
     const height = 8 + rows.length * rowH + 18;
     const slowestIdx = (() => {
-      const sums = [0, 1, 2].map((idx) => v.stages.reduce((a, s) => a + ([s.waitD, s.buildD, s.reviewD][idx] ?? 0), 0));
+      const sums = [0, 1, 2].map((idx) =>
+        v.stages.reduce((a, s) => a + ([s.waitD, s.buildD, s.reviewD][idx] ?? 0), 0),
+      );
       return sums.indexOf(Math.max(...sums));
     })();
     return { rows, ticks, height, labelW, plotW, barH, slowestIdx, axisY: height - 14 };
   });
 
-  protected readonly stageNames = computed(() => [this.t('stageWait'), this.t('stageBuild'), this.t('stageReview')]);
+  protected readonly stageNames = computed(() => [
+    this.t('stageWait'),
+    this.t('stageBuild'),
+    this.t('stageReview'),
+  ]);
 
   protected readonly sprintsChart = computed(() => {
     const v = this.v();
@@ -505,7 +532,15 @@ export class AnalyticsProto {
         cx,
         x: cx - colW / 2,
         doneD: barPath(cx - colW / 2, yDone, colW, hDone, s.carried > 0 ? 'none' : 'top'),
-        carry: s.carried > 0 ? { x: cx - colW / 2 + 0.75, y: yDone - hCarry - 2 + 0.75, w: colW - 1.5, h: Math.max(0, hCarry - 1.5) } : null,
+        carry:
+          s.carried > 0
+            ? {
+                x: cx - colW / 2 + 0.75,
+                y: yDone - hCarry - 2 + 0.75,
+                w: colW - 1.5,
+                h: Math.max(0, hCarry - 1.5),
+              }
+            : null,
         capY: yDone - hCarry - (s.carried > 0 ? 2 : 0) - 6,
         label: this.t('sprintShort', { n: s.sprint }),
         hitX: cx - band / 2,
@@ -528,7 +563,10 @@ export class AnalyticsProto {
     const band = (W - left - 4) / Math.max(n, 1);
     const colW = Math.min(24, band * 0.62);
     const max = niceMax(Math.max(...v.spendBars.map((b) => b.total), 1));
-    const maxIdx = v.spendBars.reduce((best, b, i) => (b.total > (v.spendBars[best]?.total ?? 0) ? i : best), 0);
+    const maxIdx = v.spendBars.reduce(
+      (best, b, i) => (b.total > (v.spendBars[best]?.total ?? 0) ? i : best),
+      0,
+    );
     const cols = v.spendBars.map((b, i) => {
       const cx = left + band * i + band / 2;
       let y = base;
@@ -539,18 +577,37 @@ export class AnalyticsProto {
         const isTop = f === topFamily;
         const h = isTop ? fullH : Math.max(0, fullH - 2);
         const segY = y - fullH + (isTop ? 0 : 2);
-        const seg = { x: cx - colW / 2, y: segY, w: colW, h, d: barPath(cx - colW / 2, segY, colW, h, isTop ? 'top' : 'none'), cls: FAMILY_CLASS[f] };
+        const seg = {
+          x: cx - colW / 2,
+          y: segY,
+          w: colW,
+          h,
+          d: barPath(cx - colW / 2, segY, colW, h, isTop ? 'top' : 'none'),
+          cls: FAMILY_CLASS[f],
+        };
         y -= fullH;
         return seg;
       });
       const showLabel = i === maxIdx || i === n - 1;
-      return { b, cx, segs, capY: y - 6, showLabel, label: this.bucketLabel(b.bucket), hitX: cx - band / 2, hitW: band, showX: this.showAxisLabel(i, n) };
+      return {
+        b,
+        cx,
+        segs,
+        capY: y - 6,
+        showLabel,
+        label: this.bucketLabel(b.bucket),
+        hitX: cx - band / 2,
+        hitW: band,
+        showX: this.showAxisLabel(i, n),
+      };
     });
     const ticks = [0, 0.5, 1].map((f) => ({ y: base - f * (base - top), label: this.usd(f * max) }));
     return { cols, ticks, H, base, left };
   });
 
-  protected readonly modelRows = computed(() => this.rankRows(this.v().byModel, (k) => MODEL_NAMES[k as ModelKey]));
+  protected readonly modelRows = computed(() =>
+    this.rankRows(this.v().byModel, (k) => MODEL_NAMES[k as ModelKey]),
+  );
   protected readonly projectRows = computed(() =>
     this.rankRows(this.v().byProject, (k) => PROJECTS.find((p) => p.slug === k)?.name ?? k),
   );
@@ -587,7 +644,8 @@ export class AnalyticsProto {
     const path = drawn.map((q, i) => `${i === 0 ? 'M' : 'L'}${q.x.toFixed(1)},${q.y.toFixed(1)}`).join('');
     const first = drawn[0];
     const last = drawn[drawn.length - 1];
-    const area = first === undefined || last === undefined ? '' : `${path}L${last.x},${base}L${first.x},${base}Z`;
+    const area =
+      first === undefined || last === undefined ? '' : `${path}L${last.x},${base}L${first.x},${base}Z`;
     const ticks = [0, 0.25, 0.5].map((f) => ({ y: base - ((base - top) * f) / max, label: this.pct(f) }));
     const band = (W - left - right) / Math.max(pts.length, 1);
     return { path, area, last, ticks, H, base, left, right, points: drawn, band, xy };
@@ -595,13 +653,21 @@ export class AnalyticsProto {
 
   protected readonly roleRows = computed(() => {
     const r = this.v().reworkByRole;
-    const rows = (['qa', 'reviewer', 'security'] as const).map((role) => ({ role, rate: r[role], name: this.t(ROLE_KEYS[role]) }));
+    const rows = (['qa', 'reviewer', 'security'] as const).map((role) => ({
+      role,
+      rate: r[role],
+      name: this.t(ROLE_KEYS[role]),
+    }));
     const max = Math.max(...rows.map((x) => x.rate), 0.0001);
     return rows.map((x) => ({ ...x, width: (x.rate / max) * 100 }));
   });
 
   protected readonly firstPassRows = computed(() =>
-    this.v().firstPassByModel.map((r) => ({ ...r, name: MODEL_NAMES[r.key as ModelKey], width: r.value * 100 })),
+    this.v().firstPassByModel.map((r) => ({
+      ...r,
+      name: MODEL_NAMES[r.key as ModelKey],
+      width: r.value * 100,
+    })),
   );
 
   protected readonly roundsChart = computed(() => {
@@ -656,7 +722,9 @@ export class AnalyticsProto {
     const lastI = pts.length - 1;
     const lastP = pts[lastI];
     // The runner outage of days −16…−12 as a quiet band, where the range shows it.
-    const outIdx = pts.map((p, i) => (p.bucket.to >= -16 && p.bucket.from <= -12 ? i : -1)).filter((i) => i >= 0);
+    const outIdx = pts
+      .map((p, i) => (p.bucket.to >= -16 && p.bucket.from <= -12 ? i : -1))
+      .filter((i) => i >= 0);
     const firstOut = outIdx[0];
     const lastOut = outIdx[outIdx.length - 1];
     const outage =
@@ -667,7 +735,8 @@ export class AnalyticsProto {
     const p90End = lastP === undefined ? null : { x: x(lastI), y: y(lastP.p90), value: lastP.p90 };
     // End labels must not collide: push them apart by at least a line.
     const labelGap = 14;
-    const medianLabelY = medianEnd === null || p90End === null ? 0 : Math.max(medianEnd.y + 4, p90End.y + 4 + labelGap);
+    const medianLabelY =
+      medianEnd === null || p90End === null ? 0 : Math.max(medianEnd.y + 4, p90End.y + 4 + labelGap);
     return {
       H,
       base,
@@ -689,12 +758,16 @@ export class AnalyticsProto {
     RUNNERS.map((r, idx) => ({
       ...r,
       shown: this.isOwner() ? r.name : `${this.langKey() === 'ru' ? 'Раннер' : 'Runner'} ${idx + 1}`,
-      cells: r.heat.flatMap((row, d) => row.map((minutes, h) => ({ d, h, minutes, step: Math.min(4, Math.floor(minutes / 12.5)) }))),
+      cells: r.heat.flatMap((row, d) =>
+        row.map((minutes, h) => ({ d, h, minutes, step: Math.min(4, Math.floor(minutes / 12.5)) })),
+      ),
       busiest: r.heat.flat().reduce((a, b) => a + b, 0),
     })),
   );
 
-  protected readonly busiestRunner = computed(() => [...this.runners()].sort((a, b) => b.busiest - a.busiest)[0]?.shown ?? '');
+  protected readonly busiestRunner = computed(
+    () => [...this.runners()].sort((a, b) => b.busiest - a.busiest)[0]?.shown ?? '',
+  );
   protected readonly weekdays = computed(() => this.t('weekdays').split(','));
   protected readonly hourTicks = [0, 6, 12, 18, 23];
   protected readonly peakText = computed(() =>
@@ -708,10 +781,22 @@ export class AnalyticsProto {
     const o = this.v().outcomes;
     const total = o.finished + o.failed + o.lost + o.cancelled;
     const rows: { key: string; label: string; count: number; icon: IconName; cls: string }[] = [
-      { key: 'finished', label: this.t('outFinished'), count: o.finished, icon: 'check', cls: 'an-out--good' },
+      {
+        key: 'finished',
+        label: this.t('outFinished'),
+        count: o.finished,
+        icon: 'check',
+        cls: 'an-out--good',
+      },
       { key: 'failed', label: this.t('outFailed'), count: o.failed, icon: 'x', cls: 'an-out--bad' },
       { key: 'lost', label: this.t('outLost'), count: o.lost, icon: 'alert', cls: 'an-out--warn' },
-      { key: 'cancelled', label: this.t('outCancelled'), count: o.cancelled, icon: 'minus', cls: 'an-out--muted' },
+      {
+        key: 'cancelled',
+        label: this.t('outCancelled'),
+        count: o.cancelled,
+        icon: 'minus',
+        cls: 'an-out--muted',
+      },
     ];
     return { rows, rate: total === 0 ? 0 : o.finished / total };
   });
@@ -730,7 +815,11 @@ export class AnalyticsProto {
     const s = this.v().sprints;
     const cur = s[s.length - 1];
     const prev = s[s.length - 2];
-    return this.t('srThroughput', { n: cur?.sprint ?? CURRENT_SPRINT, done: cur?.done ?? 0, prev: prev?.done ?? 0 });
+    return this.t('srThroughput', {
+      n: cur?.sprint ?? CURRENT_SPRINT,
+      done: cur?.done ?? 0,
+      prev: prev?.done ?? 0,
+    });
   });
 
   protected readonly srSpend = computed(() => {
@@ -744,7 +833,11 @@ export class AnalyticsProto {
   });
 
   protected readonly srModels = computed(() =>
-    this.t('srModels', { list: this.modelRows().map((r) => `${r.name} ${this.usd(r.value)}`).join(', ') }),
+    this.t('srModels', {
+      list: this.modelRows()
+        .map((r) => `${r.name} ${this.usd(r.value)}`)
+        .join(', '),
+    }),
   );
 
   protected readonly srRework = computed(() =>
@@ -755,7 +848,11 @@ export class AnalyticsProto {
   );
 
   protected readonly srRounds = computed(() =>
-    this.t('srRounds', { list: this.roundsChart().cols.map((c) => `${c.label}: ${c.count}`).join(', ') }),
+    this.t('srRounds', {
+      list: this.roundsChart()
+        .cols.map((c) => `${c.label}: ${c.count}`)
+        .join(', '),
+    }),
   );
 
   protected readonly srQueue = computed(() =>
@@ -838,8 +935,16 @@ export class AnalyticsProto {
   protected leadTip(row: ReturnType<typeof this.lead>['rows'][number]): TipRow[] {
     const names = this.stageNames();
     return [
-      ...row.segs.map((s, i): TipRow => ({ swatch: s.cls, label: names[i] ?? '', value: this.daysText(this.stageValue(row.bucket, i)) })),
-      { swatch: null, label: this.t('tooltipTotal'), value: `${this.daysText(row.total)} · ${this.t('prsN', { n: row.count })}` },
+      ...row.segs.map((s, i): TipRow => ({
+        swatch: s.cls,
+        label: names[i] ?? '',
+        value: this.daysText(this.stageValue(row.bucket, i)),
+      })),
+      {
+        swatch: null,
+        label: this.t('tooltipTotal'),
+        value: `${this.daysText(row.total)} · ${this.t('prsN', { n: row.count })}`,
+      },
     ];
   }
 
@@ -850,7 +955,13 @@ export class AnalyticsProto {
 
   protected spendTip(col: ReturnType<typeof this.spendChart>['cols'][number]): TipRow[] {
     return [
-      ...[...FAMILIES].reverse().map((f) => ({ swatch: FAMILY_CLASS[f], label: this.t(FAMILY_KEYS[f]), value: this.usd(col.b.byFamily[f]) })),
+      ...[...FAMILIES]
+        .reverse()
+        .map((f) => ({
+          swatch: FAMILY_CLASS[f],
+          label: this.t(FAMILY_KEYS[f]),
+          value: this.usd(col.b.byFamily[f]),
+        })),
       { swatch: null, label: this.t('tooltipTotal'), value: this.usd(col.b.total) },
     ];
   }
@@ -858,7 +969,9 @@ export class AnalyticsProto {
   protected sprintTip(col: ReturnType<typeof this.sprintsChart>['cols'][number]): TipRow[] {
     return [
       { swatch: 'an-m--other', label: this.t('done'), value: this.num(col.s.done) },
-      ...(col.s.carried > 0 ? [{ swatch: 'an-m--carry', label: this.t('carried'), value: this.num(col.s.carried) }] : []),
+      ...(col.s.carried > 0
+        ? [{ swatch: 'an-m--carry', label: this.t('carried'), value: this.num(col.s.carried) }]
+        : []),
     ];
   }
 
@@ -872,12 +985,22 @@ export class AnalyticsProto {
   protected queueTip(q: ReturnType<typeof this.queueChart>['xs'][number]): TipRow[] {
     return [
       { swatch: 'an-m--plan', label: this.t('p90'), value: this.t('minutes', { n: this.num(q.p.p90) }) },
-      { swatch: 'an-m--check', label: this.t('median'), value: this.t('minutes', { n: this.num(q.p.median, 1) }) },
+      {
+        swatch: 'an-m--check',
+        label: this.t('median'),
+        value: this.t('minutes', { n: this.num(q.p.median, 1) }),
+      },
     ];
   }
 
   protected heatTip(runner: string, d: number, h: number, minutes: number): TipRow[] {
-    return [{ swatch: null, label: `${runner} · ${this.weekdays()[d]} ${h}:00`, value: this.t('minutes', { n: minutes }) }];
+    return [
+      {
+        swatch: null,
+        label: `${runner} · ${this.weekdays()[d]} ${h}:00`,
+        value: this.t('minutes', { n: minutes }),
+      },
+    ];
   }
 
   // Drill-down -------------------------------------------------------------------------------------------------------
@@ -911,7 +1034,9 @@ export class AnalyticsProto {
   }
 
   protected openPanel(event: Event, panel: Panel): void {
-    this.panelOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    const opener = event.currentTarget;
+    // Chart marks are SVG elements; both kinds take focus back when the panel closes.
+    this.panelOpener = opener instanceof HTMLElement || opener instanceof SVGElement ? opener : null;
     this.tip.set(null);
     this.panel.set(panel);
     this.focusPanel();
@@ -932,7 +1057,9 @@ export class AnalyticsProto {
     return {
       title: this.t('panelLead', { when: this.bucketWhen(bucket) }),
       subtitle: this.t('panelTotal', { n: items.length }),
-      rows: [...items].sort((a, b) => b.waitH + b.buildH + b.reviewH - (a.waitH + a.buildH + a.reviewH)).map((i) => this.itemRow(i)),
+      rows: [...items]
+        .sort((a, b) => b.waitH + b.buildH + b.reviewH - (a.waitH + a.buildH + a.reviewH))
+        .map((i) => this.itemRow(i)),
     };
   }
 
@@ -954,7 +1081,9 @@ export class AnalyticsProto {
   }
 
   protected reworkPanel(bucket: Bucket): Panel {
-    const prs = this.v().prs.filter((i) => i.mergedDay >= bucket.from && i.mergedDay <= bucket.to && i.rounds > 0);
+    const prs = this.v().prs.filter(
+      (i) => i.mergedDay >= bucket.from && i.mergedDay <= bucket.to && i.rounds > 0,
+    );
     return {
       title: this.t('panelRework', { when: this.bucketWhen(bucket) }),
       subtitle: this.t('panelTotal', { n: prs.length }),
@@ -1020,7 +1149,9 @@ export class AnalyticsProto {
   }
 
   protected readonly liveRun = computed(() =>
-    this.scope() === null || this.scope() === 'team-console' ? this.t('liveRun', { project: LIVE_PROJECT, n: 3, max: 20 }) : null,
+    this.scope() === null || this.scope() === 'team-console'
+      ? this.t('liveRun', { project: LIVE_PROJECT, n: 3, max: 20 })
+      : null,
   );
 
   protected readonly updatedText = computed(() => this.t('updated', { time: UPDATED_AT }));

@@ -130,7 +130,12 @@ const TITLES: Readonly<Record<ItemKind, readonly string[]>> = {
     'Неверный часовой пояс в демо',
     'Ошибка 412 при быстром сохранении',
   ],
-  chore: ['Обновить wrangler', 'Почистить старые миграции', 'Ускорить e2e на iPhone', 'Перенести копи в каталог'],
+  chore: [
+    'Обновить wrangler',
+    'Почистить старые миграции',
+    'Ускорить e2e на iPhone',
+    'Перенести копи в каталог',
+  ],
   finding: ['Секрет в логе раннера', 'Лишний scope у токена', 'CSP без frame-ancestors'],
 };
 
@@ -149,7 +154,11 @@ function generate(): {
   const items: ItemMock[] = [];
   const spend: SpendMock[] = [];
   const queue: QueueDayMock[] = [];
-  const rate: Readonly<Record<string, number>> = { 'team-console': 1.35, 'atlas-web': 0.6, 'ledger-api': 0.45 };
+  const rate: Readonly<Record<string, number>> = {
+    'team-console': 1.35,
+    'atlas-web': 0.6,
+    'ledger-api': 0.45,
+  };
   const prBase: Record<string, number> = { 'team-console': 980, 'atlas-web': 212, 'ledger-api': 340 };
   const numBase: Record<string, number> = { 'team-console': 880, 'atlas-web': 140, 'ledger-api': 0 };
   let sequence = 0.31;
@@ -159,7 +168,10 @@ function generate(): {
       const weekday = (((day + 3) % 7) + 7) % 7; // day 0 is a Thursday: 0 = Monday
       const isWeekend = weekday >= 5;
       // Throughput grows a little over time; weekends are quiet.
-      const lambda = (rate[project.slug] ?? 0.5) * (isWeekend ? 0.35 : 1.15) * (0.85 + ((day - HISTORY_START) / 180) * 0.3);
+      const lambda =
+        (rate[project.slug] ?? 0.5) *
+        (isWeekend ? 0.35 : 1.15) *
+        (0.85 + ((day - HISTORY_START) / 180) * 0.3);
       let merged = 0;
       let p = Math.exp(-lambda);
       let s = p;
@@ -176,7 +188,8 @@ function generate(): {
       const buildByModel: Partial<Record<ModelKey, number>> = {};
       for (let i = 0; i < merged; i += 1) {
         const kindRoll = rnd();
-        const kind: ItemKind = kindRoll < 0.55 ? 'feature' : kindRoll < 0.8 ? 'bug' : kindRoll < 0.93 ? 'chore' : 'finding';
+        const kind: ItemKind =
+          kindRoll < 0.55 ? 'feature' : kindRoll < 0.8 ? 'bug' : kindRoll < 0.93 ? 'chore' : 'finding';
         const tierRoll = rnd();
         const tier: Tier = tierRoll < 0.3 ? 'light' : tierRoll < 0.88 ? 'standard' : 'heavy';
         // A low-discrepancy draw keeps a week's rework rate close to the trend instead of swinging on 12 PRs.
@@ -194,7 +207,10 @@ function generate(): {
         const waitH = round2((queueSlow ? 9 : 3) + rnd() * (queueSlow ? 20 : 14));
         const buildH = round2((tier === 'light' ? 1.5 : tier === 'standard' ? 4 : 9) + rnd() * 6);
         const reviewH = round2(2 + rounds * (5 + rnd() * 6) + rnd() * 8);
-        const devCost = (tier === 'light' ? 1.6 : tier === 'standard' ? 5.2 : 13) * (1 + rounds * 0.45) * (0.8 + rnd() * 0.4);
+        const devCost =
+          (tier === 'light' ? 1.6 : tier === 'standard' ? 5.2 : 13) *
+          (1 + rounds * 0.45) *
+          (0.8 + rnd() * 0.4);
         const checkCost = (diffReviews ? 1.7 : 3.1) * (1 + rounds * 0.8) * (0.8 + rnd() * 0.4);
         const kindTitles = TITLES[kind];
         const number = (numBase[project.slug] ?? 0) + 1;
@@ -224,18 +240,55 @@ function generate(): {
       }
       for (const model of MODEL_KEYS) {
         const usd = buildByModel[model];
-        if (usd !== undefined) spend.push({ project: project.slug, day, family: 'build', model, usd: round2(usd), jobs: merged });
+        if (usd !== undefined)
+          spend.push({ project: project.slug, day, family: 'build', model, usd: round2(usd), jobs: merged });
       }
       if (dayCheck > 0) {
-        spend.push({ project: project.slug, day, family: 'check', model: 'sonnet', usd: round2(dayCheck * 0.42), jobs: merged * 2 });
-        spend.push({ project: project.slug, day, family: 'check', model: 'opus', usd: round2(dayCheck * 0.58), jobs: merged * 2 });
+        spend.push({
+          project: project.slug,
+          day,
+          family: 'check',
+          model: 'sonnet',
+          usd: round2(dayCheck * 0.42),
+          jobs: merged * 2,
+        });
+        spend.push({
+          project: project.slug,
+          day,
+          family: 'check',
+          model: 'opus',
+          usd: round2(dayCheck * 0.58),
+          jobs: merged * 2,
+        });
       }
-      const planUsd = (isWeekend ? 0.9 : 3.1) * (project.slug === 'team-console' ? 1 : 0.55) * (0.8 + rnd() * 0.4);
-      spend.push({ project: project.slug, day, family: 'plan', model: 'opus', usd: round2(planUsd), jobs: isWeekend ? 2 : 7 });
+      const planUsd =
+        (isWeekend ? 0.9 : 3.1) * (project.slug === 'team-console' ? 1 : 0.55) * (0.8 + rnd() * 0.4);
+      spend.push({
+        project: project.slug,
+        day,
+        family: 'plan',
+        model: 'opus',
+        usd: round2(planUsd),
+        jobs: isWeekend ? 2 : 7,
+      });
       const otherUsd = (isWeekend ? 0.3 : 1.1) * (0.6 + rnd() * 0.8);
-      spend.push({ project: project.slug, day, family: 'other', model: 'sonnet', usd: round2(otherUsd), jobs: isWeekend ? 1 : 3 });
+      spend.push({
+        project: project.slug,
+        day,
+        family: 'other',
+        model: 'sonnet',
+        usd: round2(otherUsd),
+        jobs: isWeekend ? 1 : 3,
+      });
       if (weekday === 1 && project.slug === 'team-console') {
-        spend.push({ project: project.slug, day, family: 'other', model: 'fable', usd: round2(2.4 + rnd() * 2), jobs: 1 });
+        spend.push({
+          project: project.slug,
+          day,
+          family: 'other',
+          model: 'fable',
+          usd: round2(2.4 + rnd() * 2),
+          jobs: 1,
+        });
       }
       const jobs = merged * 4 + (isWeekend ? 3 : 10);
       const slow = day >= -16 && day <= -12;

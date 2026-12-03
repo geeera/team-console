@@ -84,7 +84,10 @@ export const MacByProject: Story = { name: 'Mac · расходы по прое�
 export const Mac90Days: Story = { name: 'Mac · 90 дней', args: { initialRange: '90d' } };
 
 /** The current sprint, by day. */
-export const MacSprint: Story = { name: 'Mac · спринт', args: { initialScope: 'team-console', initialRange: 'sprint' } };
+export const MacSprint: Story = {
+  name: 'Mac · спринт',
+  args: { initialScope: 'team-console', initialRange: 'sprint' },
+};
 
 /** A bar clicked: the week's items with their stages, in the details panel. */
 export const MacDrillDown: Story = { name: 'Mac · разбор недели', args: { initialPanel: 'lead' } };
@@ -110,8 +113,17 @@ export const MacShortHistory: Story = { name: 'Mac · мало истории', 
 export const MacSectionError: Story = { name: 'Mac · ошибка раздела', args: { scenario: 'section-error' } };
 
 export const PhoneAccount: Story = { name: 'iPhone · все проекты', args: { device: 'phone' } };
-export const PhoneProject: Story = { name: 'iPhone · проект', args: { device: 'phone', initialScope: 'team-console' } };
-export const PhoneDrillDown: Story = { name: 'iPhone · разбор', args: { device: 'phone', initialPanel: 'spend' } };
+export const PhoneProject: Story = {
+  name: 'iPhone · проект',
+  args: { device: 'phone', initialScope: 'team-console' },
+};
+export const PhoneDrillDown: Story = {
+  name: 'iPhone · разбор',
+  args: { device: 'phone', initialPanel: 'spend' },
+};
 export const PhoneMember: Story = { name: 'iPhone · участник', args: { device: 'phone', viewer: 'member' } };
-export const PhoneLoading: Story = { name: 'iPhone · загрузка', args: { device: 'phone', scenario: 'loading' } };
+export const PhoneLoading: Story = {
+  name: 'iPhone · загрузка',
+  args: { device: 'phone', scenario: 'loading' },
+};
 export const PhoneEmpty: Story = { name: 'iPhone · пусто', args: { device: 'phone', scenario: 'empty' } };

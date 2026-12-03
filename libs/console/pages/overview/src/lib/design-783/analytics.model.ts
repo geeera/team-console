@@ -106,7 +106,11 @@ export interface AnalyticsView {
   readonly prs: readonly ItemMock[];
 }
 
-export const RANGE_DAYS: Readonly<Record<Exclude<RangeKey, 'sprint'>, number>> = { '7d': 7, '30d': 30, '90d': 90 };
+export const RANGE_DAYS: Readonly<Record<Exclude<RangeKey, 'sprint'>, number>> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
 
 export function weekdayOf(day: number): number {
   return (((day + 3) % 7) + 7) % 7;
@@ -165,7 +169,8 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
   const prev = (day: number): boolean => day >= prevStart && day < start;
 
   const spendRows = SPEND.filter((s) => inScope(s.project) && visible(s.day));
-  const spendOf = (pred: (day: number) => boolean): number => sum(spendRows.filter((s) => pred(s.day)).map((s) => s.usd));
+  const spendOf = (pred: (day: number) => boolean): number =>
+    sum(spendRows.filter((s) => pred(s.day)).map((s) => s.usd));
 
   const spendBars: SpendBar[] = buckets.map((bucket) => {
     const rows = spendRows.filter((s) => inside(s.day, bucket));
@@ -182,7 +187,12 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
       .map((key) => {
         const rows = curSpendRows.filter((r) => keyOf(r) === key);
         const value = sum(rows.map((r) => r.usd));
-        return { key, value, share: curSpend === 0 ? 0 : value / curSpend, jobs: sum(rows.map((r) => r.jobs)) };
+        return {
+          key,
+          value,
+          share: curSpend === 0 ? 0 : value / curSpend,
+          jobs: sum(rows.map((r) => r.jobs)),
+        };
       })
       .filter((r) => r.value > 0)
       .sort((a, b) => b.value - a.value);
@@ -196,7 +206,13 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
     const bucketItems = items.filter((i) => inside(i.mergedDay, bucket));
     const avg = (pick: (i: ItemMock) => number): number =>
       bucketItems.length === 0 ? 0 : sum(bucketItems.map(pick)) / bucketItems.length / 24;
-    return { bucket, waitD: avg((i) => i.waitH), buildD: avg((i) => i.buildH), reviewD: avg((i) => i.reviewH), items: bucketItems };
+    return {
+      bucket,
+      waitD: avg((i) => i.waitH),
+      buildD: avg((i) => i.buildH),
+      reviewD: avg((i) => i.reviewH),
+      items: bucketItems,
+    };
   });
 
   const sprints: SprintBar[] = [];
@@ -229,7 +245,9 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
   });
   const judgedCur = curPrs.filter((p) => p.mergedDay >= VERDICTS_START);
   const roleRate = (role: GateRole): number =>
-    judgedCur.length === 0 ? 0 : judgedCur.filter((p) => p.changesBy.includes(role)).length / judgedCur.length;
+    judgedCur.length === 0
+      ? 0
+      : judgedCur.filter((p) => p.changesBy.includes(role)).length / judgedCur.length;
   const fpq = (list: readonly ItemMock[]): number =>
     list.length === 0 ? 0 : list.filter((p) => p.firstQaApproved).length / list.length;
 
@@ -243,7 +261,14 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
   const queueRows = QUEUE.filter((q) => inScope(q.project) && visible(q.day));
   const queuePoints: QueuePoint[] = buckets.map((bucket) => {
     const rows = queueRows.filter((q) => inside(q.day, bucket));
-    return { bucket, median: median(rows.map((r) => r.medianMin)), p90: quantile(rows.map((r) => r.p90Min), 0.9) };
+    return {
+      bucket,
+      median: median(rows.map((r) => r.medianMin)),
+      p90: quantile(
+        rows.map((r) => r.p90Min),
+        0.9,
+      ),
+    };
   });
   const curQueue = queueRows.filter((q) => cur(q.day));
   const prevQueue = queueRows.filter((q) => prev(q.day));
@@ -282,12 +307,13 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
       (r) => r.project,
     ),
     byFamily: rankOf(FAMILIES, (r) => r.family),
+    // Per merged PR: on a console-tracker project that is the item's PR; a GitHub-tracker project has PRs only.
     costPerItem: {
-      value: costPerItemOf(curItems),
-      previous: costPerItemOf(prevItems),
-      spark: sparkOf((b) => costPerItemOf(items.filter((i) => inside(i.mergedDay, b)))),
+      value: costPerItemOf(curPrs),
+      previous: costPerItemOf(prevPrs),
+      spark: sparkOf((b) => costPerItemOf(prs.filter((i) => inside(i.mergedDay, b)))),
     },
-    topItems: [...curItems].sort((a, b) => b.costUsd - a.costUsd).slice(0, 5),
+    topItems: [...curPrs].sort((a, b) => b.costUsd - a.costUsd).slice(0, 5),
     reworkPoints,
     reworkByRole: { qa: roleRate('qa'), reviewer: roleRate('reviewer'), security: roleRate('security') },
     firstPassQa: {
@@ -296,14 +322,19 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
       spark: sparkOf((b) => fpq(prs.filter((p) => inside(p.mergedDay, b)))),
     },
     firstPassByModel,
-    roundsDistribution: [0, 1, 2, 3].map((r) => judgedCur.filter((p) => (r === 3 ? p.rounds >= 3 : p.rounds === r)).length),
+    roundsDistribution: [0, 1, 2, 3].map(
+      (r) => judgedCur.filter((p) => (r === 3 ? p.rounds >= 3 : p.rounds === r)).length,
+    ),
     queuePoints,
     queueMedian: {
       value: median(curQueue.map((q) => q.medianMin)),
       previous: median(prevQueue.map((q) => q.medianMin)),
       spark: queuePoints.map((p) => p.median),
     },
-    queueP90: quantile(curQueue.map((q) => q.p90Min), 0.9),
+    queueP90: quantile(
+      curQueue.map((q) => q.p90Min),
+      0.9,
+    ),
     outcomes: {
       finished: sum(curQueue.map((q) => q.finished)),
       failed: sum(curQueue.map((q) => q.failed)),
