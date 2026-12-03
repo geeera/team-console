@@ -48,7 +48,7 @@ import {
 
 export type ProtoDevice = 'mac' | 'phone';
 export type ProtoVariant = 'a' | 'b';
-export type ProtoView = 'graph' | 'steps' | 'list';
+export type ProtoView = 'graph' | 'steps';
 /** `v1` is the approved structure as first shown; the other three are the v2 visual directions (owner, 2026-12-03). */
 export type ProtoLook = 'v1' | 'studio' | 'night' | 'paper';
 type RoleFamily = 'intake' | 'plan' | 'build' | 'check' | 'guard' | 'ship';
@@ -451,6 +451,36 @@ export class TeamGraphProto {
   });
 
   protected readonly particles = [0, 1, 2] as const;
+  /** Roving tabindex (WAI-ARIA APG): the graph is one Tab stop; arrows move through the stages in flow order. */
+  protected readonly focusedNode = signal<NodeId>('you');
+  protected readonly rovingNode = computed<NodeId>(() => {
+    const ids = this.visibleNodes().map((node) => node.id);
+    return ids.includes(this.focusedNode()) ? this.focusedNode() : (ids[0] ?? 'pm');
+  });
+
+  protected onGraphKey(event: KeyboardEvent): void {
+    const ids = this.visibleNodes().map((node) => node.id);
+    const at = ids.indexOf(this.rovingNode());
+    const target: Readonly<Record<string, number>> = {
+      ArrowRight: at + 1,
+      ArrowDown: at + 1,
+      ArrowLeft: at - 1,
+      ArrowUp: at - 1,
+      Home: 0,
+      End: ids.length - 1,
+    };
+    const next = target[event.key];
+    if (next === undefined || ids.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const id = ids[Math.max(0, Math.min(ids.length - 1, next))];
+    if (id !== undefined) {
+      this.focusedNode.set(id);
+      this.focusNode(id);
+    }
+  }
+
   protected readonly hasHero = computed(() =>
     ['running', 'waiting', 'paused', 'stale'].includes(this.phase()),
   );
@@ -716,8 +746,27 @@ export class TeamGraphProto {
       configLines,
       chips,
       extras,
-      a11y: this.t('a11yNode', { name, state: stateText, next: nextNames === '' ? '—' : nextNames }),
+      a11y: this.t('a11yNode', {
+        name,
+        state: stateText,
+        config: this.configSpeech(
+          configLines,
+          hasRing ? this.t('loadText', { n: running, cap: capacity }) : '',
+        ),
+        next: nextNames === '' ? '—' : nextNames,
+      }),
     };
+  }
+
+  /** What the node shows about its settings, spoken: «Opus 5.5» or «обычные Sonnet 5, сложные выключена». */
+  private configSpeech(lines: readonly ConfigLine[], load: string): string {
+    const config = lines
+      .map((line) => `${line.label === '' ? '' : `${line.label} `}${line.isOff ? this.t('off') : line.model}`)
+      .join(', ');
+    return [config, load]
+      .filter((part) => part !== '')
+      .map((part) => `${part}. `)
+      .join('');
   }
 
   private nodeName(id: NodeId): string {

@@ -566,42 +566,6 @@
   color: var(--text-3);
 }
 
-/* The list alternative */
-
-.tg__list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: tg-step;
-}
-
-.tg__list-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: var(--border-w) solid var(--border);
-}
-
-.tg__list-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.tg__list-config {
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-}
-
-.tg__list-row[data-tone='off'] .tg__node-name {
-  color: var(--text-3);
-}
-
 /* Details: side panel on the Mac, sheet on the phone */
 
 .tg__panel {

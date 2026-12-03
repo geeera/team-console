@@ -44,10 +44,6 @@
     "title": "Mac · загрузка"
   },
   {
-    "file": "mac-12-list-light.png",
-    "title": "Mac · вид «Списком» (доступность)"
-  },
-  {
     "file": "mac-13-member-light.png",
     "title": "Mac · участник: только чтение"
   },
@@ -86,10 +82,6 @@
   {
     "file": "phone-06-paused-dark.png",
     "title": "iPhone · пауза, тёмная тема"
-  },
-  {
-    "file": "phone-07-list-light.png",
-    "title": "iPhone · вид «Списком»"
   },
   {
     "file": "phone-08-member-light.png",

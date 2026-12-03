@@ -112,44 +112,17 @@
   } @else {
   <div class="tg__body">
     <div class="tg__canvas">
-      @if (view() === 'list') {
-      <ol class="tg__list">
-        @for (node of visibleNodes(); track node.id) {
-        <li class="tg__list-row" [attr.data-tone]="node.tone">
-          <div class="tg__list-main">
-            <span class="tg__node-name">{{ node.name }}</span>
-            <span class="tg__node-state">
-              @if (node.isLive) { <tc-live-dot /> } @else if (toneIcons[node.tone]; as icon) {
-              <tc-icon [name]="icon" size="sm" /> } {{ node.stateText }}
-            </span>
-            @for (line of node.configLines; track line.role) {
-            <span class="tg__list-config">
-              {{ line.label ? line.label + ' · ' : '' }}{{ line.isOff ? t('off') : line.model }}
-            </span>
-            } @for (extra of node.extras; track $index) {
-            <span class="tg__list-config">{{ extra }}</span>
-            }
-          </div>
-          <button
-            tc-button
-            variant="quiet"
-            size="sm"
-            type="button"
-            [attr.data-select]="node.id"
-            (click)="select(node.id)"
-          >
-            {{ t('details') }}
-          </button>
-        </li>
-        }
-      </ol>
-      } @else {
       <div
         #graph
         class="tg__graph"
+        role="group"
+        [attr.aria-label]="t('graphLabel')"
+        aria-describedby="tg-graph-hint"
         [class.tg__graph--loading]="phase() === 'loading'"
         [attr.aria-busy]="phase() === 'loading' ? 'true' : null"
+        (keydown)="onGraphKey($event)"
       >
+        <p id="tg-graph-hint" class="tc-sr-only">{{ t('graphHint') }}</p>
         <svg class="tg__edges" aria-hidden="true" focusable="false">
           <defs>
             <marker
@@ -247,7 +220,9 @@
           [attr.data-select]="node.id"
           [attr.aria-label]="phase() === 'loading' ? node.name : node.a11y"
           [attr.aria-expanded]="selection() === node.id"
+          [attr.tabindex]="rovingNode() === node.id ? 0 : -1"
           [disabled]="phase() === 'loading'"
+          (focus)="focusedNode.set(node.id)"
           (click)="select(node.id)"
         >
           <span class="tg__node-head">
@@ -284,9 +259,7 @@
               }
             </span>
           </span>
-          @if (look() !== 'v1' && node.load !== null && phase() !== 'loading') {
-          <span class="tc-sr-only">{{ node.loadText }}</span>
-          } @if (node.id === 'merge' && look() !== 'v1') {
+          @if (node.id === 'merge' && look() !== 'v1') {
           <span class="tg__burst" aria-hidden="true">
             <span class="tg__burst-ring"></span>
             <span class="tg__burst-seal"><tc-icon name="check" size="sm" />{{ t('mergedMoment') }}</span>
@@ -322,7 +295,8 @@
         </button>
         }
       </div>
-      } @if (phase() !== 'loading') {
+
+      @if (phase() !== 'loading') {
       <div class="tg__helpers">
         <span class="tg__helpers-title">{{ t('helpers') }}</span>
         <ul class="tg__helper-list">
@@ -355,16 +329,6 @@
         </span>
         <span class="tg__foot-end">
           <span class="tg__updated">{{ t('updated', { time: scenario().updatedAt }) }}</span>
-          <button
-            tc-button
-            variant="quiet"
-            size="sm"
-            type="button"
-            (click)="view.set(view() === 'list' ? 'graph' : 'list')"
-          >
-            <tc-icon [name]="view() === 'list' ? 'grid' : 'stack'" size="sm" />
-            {{ view() === 'list' ? t('asGraph') : t('asList') }}
-          </button>
         </span>
       </footer>
       } @else {

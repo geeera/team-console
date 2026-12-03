@@ -72,7 +72,7 @@ const meta: Meta<ProtoArgs> = {
     scenario: { control: false },
     device: { control: 'inline-radio', options: ['mac', 'phone'] },
     variant: { control: 'inline-radio', options: ['a', 'b'] },
-    initialView: { control: 'inline-radio', options: ['graph', 'steps', 'list'] },
+    initialView: { control: 'inline-radio', options: ['graph', 'steps'] },
     look: { control: 'inline-radio', options: ['night', 'studio', 'paper', 'v1'] },
   },
 };
@@ -112,7 +112,6 @@ export const MacMember: Story = {
   name: 'Mac · Участник (только чтение)',
   args: { scenario: MEMBER, initialSelection: 'reviewer' },
 };
-export const MacList: Story = { name: 'Mac · Списком (доступность)', args: { initialView: 'list' } };
 export const MacSteps: Story = { name: 'Mac · Шаги', args: { initialView: 'steps' } };
 
 // Phone
@@ -129,7 +128,6 @@ export const PhoneProblem: Story = {
 export const PhonePaused: Story = { name: 'Phone · Пауза', args: { ...phone, scenario: PAUSED } };
 export const PhoneIdle: Story = { name: 'Phone · Не запущена', args: { ...phone, scenario: IDLE } };
 export const PhoneLoading: Story = { name: 'Phone · Загрузка', args: { ...phone, scenario: LOADING } };
-export const PhoneList: Story = { name: 'Phone · Списком', args: { ...phone, initialView: 'list' } };
 export const PhoneRunnerOffline: Story = {
   name: 'Phone · Раннер не в сети',
   args: { ...phone, scenario: OFFLINE_RUNNER },
