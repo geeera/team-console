@@ -227,7 +227,10 @@ function systemAudit(
 }
 
 export interface WakeOptions {
-  /** The audit row of the act that caused the wake (Continue, #1131), written in the step's batch only if it took one. */
+  /**
+   * The audit row of the act that caused the wake (Continue, #1131), written in the batch of what the wake did — the
+   * step it took, or the end of the run — and not at all when it did neither.
+   */
   readonly causeAudit?: NewAuditEvent;
 }
 
@@ -299,6 +302,7 @@ export async function wakeOrchestration(
         reason: decision === 'cap' ? 'cap' : run.stoppingAt !== null ? 'graceful' : 'done',
         steps: run.steps,
       }),
+      options.causeAudit,
     );
     return { decision, reason, stepId: null };
   }

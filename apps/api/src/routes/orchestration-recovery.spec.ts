@@ -200,6 +200,9 @@ describe('POST …/orchestration/continue', () => {
     expect((await continueRun(slug)).status).toBe(200);
     expect(await stepsOf(slug)).toHaveLength(1);
     expect((await orchestrationOf(slug)).state).toBe('idle');
+    // #1131: the owner's Continue that ended the run at the cap is audited with the end, not credited to the system.
+    expect(await auditCount('orchestration.continued', slug)).toBe(1);
+    expect(await auditCount('orchestration.stopped', slug)).toBe(1);
   });
 
   it('is the owner’s: a member gets 403 owner-only', async () => {

@@ -144,6 +144,18 @@ export function auditedWrite(
 }
 
 /**
+ * `auditedWrite` with several rows (#1131: an owner's act and the system's outcome of it): each row is written only
+ * when the one before it was, so all of them only when `write` changed a row. Spread as it is, like the pair.
+ */
+export function auditedWriteAll(
+  db: D1Database,
+  write: D1PreparedStatement,
+  audits: readonly [NewAuditEvent, ...NewAuditEvent[]],
+): readonly D1PreparedStatement[] {
+  return [write, ...audits.map((audit) => auditEventStatement(db, audit, WROTE_PREVIOUS_STATEMENT))];
+}
+
+/**
  * The audit row of an action, for the action's own batch, so both land in one transaction or neither does; with
  * `onlyIf`, only when the action took effect. There is deliberately no update or delete statement for `audit_events`
  * anywhere in @worker/db (tested); triggers refuse both.

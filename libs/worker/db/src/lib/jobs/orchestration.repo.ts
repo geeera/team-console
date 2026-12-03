@@ -8,6 +8,7 @@ import {
   AUDITED_WRITE_HAPPENED_SQL,
   auditEventStatement,
   auditedWrite,
+  auditedWriteAll,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
 import {
@@ -272,8 +273,10 @@ export class OrchestrationRepo {
     now: string,
     reason: OrchestrationEndReason,
     audit: NewAuditEvent,
-  ): readonly [D1PreparedStatement, D1PreparedStatement] {
-    return auditedWrite(
+    causeAudit?: NewAuditEvent,
+  ): readonly D1PreparedStatement[] {
+    // The owner's act that ended the run (Continue, #1131) is audited before the system's end, and only with it.
+    return auditedWriteAll(
       this.db,
       this.db
         .prepare(
@@ -283,7 +286,7 @@ export class OrchestrationRepo {
            WHERE project_slug = ?1 AND orchestrate_run_id = ?2`,
         )
         .bind(projectSlug, runId, now, reason),
-      audit,
+      causeAudit === undefined ? [audit] : [causeAudit, audit],
     );
   }
 
@@ -293,8 +296,11 @@ export class OrchestrationRepo {
     now: string,
     reason: OrchestrationEndReason,
     audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
   ): Promise<boolean> {
-    const [cleared] = await this.db.batch([...this.endStatements(projectSlug, runId, now, reason, audit)]);
+    const [cleared] = await this.db.batch([
+      ...this.endStatements(projectSlug, runId, now, reason, audit, causeAudit),
+    ]);
     return (cleared?.meta.changes ?? 0) === 1;
   }
 
