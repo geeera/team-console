@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, test } from './support/fixtures';
-import { en, ru } from './support/i18n';
+import type { Language } from '@shared/contracts';
+import { copyIn, en, ru } from './support/i18n';
 
 /**
  * The interface language (#4, finding #125): the first launch follows the device language, Settings switches the
@@ -19,8 +20,8 @@ function shellControl(page: Page, copy: Copy): Locator {
     : page.getByRole('navigation', { name: copy('shell.nav') });
 }
 
-async function expectSettingsIn(page: Page, lang: 'ru' | 'en'): Promise<void> {
-  const copy = lang === 'ru' ? ru : en;
+async function expectSettingsIn(page: Page, lang: Language): Promise<void> {
+  const copy = copyIn(lang);
   await expect(page.getByRole('heading', { level: 1, name: copy('settings.title') })).toBeVisible();
   // Settings holds settings only (#194): GitHub, notifications, language — projects live on All projects.
   await expect(page.getByRole('heading', { level: 2, name: copy('settings.gh.title') })).toBeVisible();
@@ -31,7 +32,7 @@ async function expectSettingsIn(page: Page, lang: 'ru' | 'en'): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
 
-const choice = (page: Page, lang: 'ru' | 'en'): Locator => page.getByTestId(`lang-${lang}`);
+const choice = (page: Page, lang: Language): Locator => page.getByTestId(`lang-${lang}`);
 
 test.describe('on a Russian device', () => {
   test('starts in Russian; Settings switches to English at once and the choice survives a reload', async ({
