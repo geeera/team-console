@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { controlPxFor } from './support/tap-target';
 import { en, ru } from './support/i18n';
 import { settled } from './support/motion';
 import {
@@ -258,7 +259,7 @@ for (const lang of ['ru', 'en'] as const) {
     const add = row.getByTestId('repo-add');
     await settled(page);
     const [rowBox, addBox] = [await row.boundingBox(), await add.boundingBox()];
-    expect(addBox?.height ?? 0).toBeLessThanOrEqual(isPhone(page) ? 44.5 : 34.5);
+    expect(addBox?.height ?? 0).toBeLessThanOrEqual(controlPxFor(isPhone(page)) + 0.5);
     const rowMiddle = (rowBox?.y ?? 0) + (rowBox?.height ?? 0) / 2;
     expect(Math.abs((addBox?.y ?? 0) + (addBox?.height ?? 0) / 2 - rowMiddle)).toBeLessThan(2);
   });

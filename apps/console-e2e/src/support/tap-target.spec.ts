@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_TAP_PX, meetsMinTap } from './tap-target';
+import { CONTROL_PX_FINE, MIN_TAP_PX, controlPxFor, meetsMinTap } from './tap-target';
 
 describe('meetsMinTap', () => {
   it('passes at exactly the minimum', () => {
@@ -20,5 +20,16 @@ describe('meetsMinTap', () => {
 
   it('fails when boundingBox() returned nothing', () => {
     expect(meetsMinTap(undefined)).toBe(false);
+  });
+});
+
+describe('controlPxFor (#1145)', () => {
+  it('is the 44px tap target on touch', () => {
+    expect(controlPxFor(true)).toBe(MIN_TAP_PX);
+  });
+
+  it('is the denser Mac height with a fine pointer', () => {
+    expect(controlPxFor(false)).toBe(CONTROL_PX_FINE);
+    expect(meetsMinTap(36, controlPxFor(false))).toBe(true);
   });
 });
