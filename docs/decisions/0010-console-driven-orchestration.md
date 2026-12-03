@@ -77,7 +77,7 @@ Six routes, behind the route-scope and tracker-matrix rows (`apps/api/src/auth/r
   cleared in the statement and its queued children cancelled with it; 409 `job-not-cancellable` once it has
   ended.
 
-**The wake is server code with no model input** (`apps/api/src/jobs/orchestration-wake.ts`): `wakeDecisionOf` is
+**The wake is server code with no model input** (`@worker/orchestration`, moved from `apps/api` by #1128): `wakeDecisionOf` is
 a pure function over `{runId, steps, liveStep, liveChildren, lastStepResult, paused}`; it reads `jobs` and
 `team_state` rows only, and an unknown or missing `result.metrics.next` reads as `children` rather than stalling
 the run. **Its only call site in slice 1a is the runner's `finish` route** (`routes/runner-jobs.ts`, after the
