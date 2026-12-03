@@ -282,7 +282,7 @@ describe('checkTeamConfig: document-wide rules', () => {
 });
 
 describe('the presets are data', () => {
-  it('makes recommended exactly today’s table (the runner’s ROLE_MODELS, the agent frontmatter)', () => {
+  it('makes recommended exactly today’s table (ROLE_MODELS, the agent frontmatter)', () => {
     const models = Object.fromEntries(
       TEAM_ROLES.map((role) => [role, TEAM_CONFIG_PRESET_ROLES.recommended[role].model]),
     );

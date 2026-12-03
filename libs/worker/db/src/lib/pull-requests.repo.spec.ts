@@ -19,6 +19,8 @@ function pull(number: number, extra: Partial<PullRequestSnapshot> = {}): PullReq
     authorLogin: 'geeera',
     url: `https://github.com/geeera/storify/pull/${String(number)}`,
     updatedAt: '2026-11-09T10:00:00.000Z',
+    openedAt: '2026-11-08T09:00:00.000Z',
+    mergedAt: null,
     ...extra,
   };
 }
@@ -188,6 +190,47 @@ describe('PullRequestsRepo', () => {
       [5],
     );
     await expect(repo().openNumbers('storify')).resolves.toEqual([3, 2, 1]);
+  });
+
+  it('stores the opened and merged times; no later write clears a merge or moves the opening (#783 S1)', async () => {
+    const merged = '2026-11-09T11:30:00.000Z';
+    await repo().upsert('storify', pull(12, { openedAt: null }), write);
+    expect(await repo().find('storify', 12)).toMatchObject({ openedAt: null, mergedAt: null });
+    await repo().upsert('storify', pull(12, { updatedAt: '2026-11-09T11:00:00.000Z' }), write);
+    expect(await repo().find('storify', 12)).toMatchObject({ openedAt: '2026-11-08T09:00:00.000Z' });
+    await repo().upsert(
+      'storify',
+      pull(12, { state: 'merged', mergedAt: merged, updatedAt: '2026-11-09T11:30:00.000Z' }),
+      write,
+    );
+    await repo().upsert(
+      'storify',
+      pull(12, { state: 'merged', openedAt: null, mergedAt: null, updatedAt: '2026-11-09T12:00:00.000Z' }),
+      write,
+    );
+    await repo().upsert(
+      'storify',
+      pull(12, {
+        state: 'merged',
+        openedAt: '2026-11-09T00:00:00.000Z',
+        updatedAt: '2026-11-09T12:30:00.000Z',
+      }),
+      write,
+    );
+    expect(await repo().find('storify', 12)).toMatchObject({
+      state: 'merged',
+      openedAt: '2026-11-08T09:00:00.000Z',
+      mergedAt: merged,
+    });
+  });
+
+  it('refuses a time that is not toISOString form', async () => {
+    await expect(
+      repo().upsert('storify', pull(13, { openedAt: '2026-11-08 09:00:00' }), write),
+    ).rejects.toThrow(/CHECK/);
+    await expect(
+      repo().upsert('storify', pull(13, { mergedAt: '2026-11-08T09:00:00Z' }), write),
+    ).rejects.toThrow(/CHECK/);
   });
 
   it('refuses a row the schema forbids (a short sha, a non-https url)', async () => {
