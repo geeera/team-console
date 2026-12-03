@@ -21,7 +21,10 @@
       <time [attr.datetime]="started">{{ started | localTime }}</time>
       @if (elapsedMs(); as ms) { · {{ 'run.child.elapsed' | transloco: { duration: (ms | localDuration) } }} }
     </p>
-    } @if (canManage()) {
+    }
+    <!-- #1037: the next scheduled start, or why the last one was skipped; nothing while the schedule is off. -->
+    <tc-schedule-line class="run-view__schedule" [slug]="slug()" />
+    @if (canManage()) {
     <tc-orchestration-controls
       class="run-view__controls"
       headless

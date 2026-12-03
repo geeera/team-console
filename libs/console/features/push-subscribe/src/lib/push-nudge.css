@@ -56,7 +56,7 @@
 
 @media (max-width: 519.98px) {
   .push-nudge__action {
-    min-height: var(--control-h-touch);
+    min-height: var(--control-h);
   }
 }
 

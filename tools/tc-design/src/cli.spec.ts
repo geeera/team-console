@@ -1,0 +1,88 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DESIGN_DOC_MAX_BYTES } from '@shared/contracts';
+import { runCli } from './cli';
+
+const FIXTURE = join(
+  import.meta.dirname,
+  '../../../libs/shared/contracts/fixtures/design/every-node.design.json',
+);
+const valid = readFileSync(FIXTURE, 'utf8');
+
+let cwd: string;
+let out: string[];
+let err: string[];
+const run = (...args: string[]): number =>
+  runCli(args, { cwd, out: (l) => out.push(l), err: (l) => err.push(l) });
+
+function put(path: string, text: string): void {
+  mkdirSync(join(cwd, path, '..'), { recursive: true });
+  writeFileSync(join(cwd, path), text);
+}
+
+beforeEach(() => {
+  cwd = mkdtempSync(join(tmpdir(), 'tc-design-'));
+  out = [];
+  err = [];
+});
+afterEach(() => rmSync(cwd, { recursive: true, force: true }));
+
+describe('tc-design check', () => {
+  it('passes valid documents found by a glob it expands itself', () => {
+    put('docs/design/781-team/v1/design.json', valid);
+    put('docs/design/688-settings/v2/design.json', valid);
+    expect(run('check', 'docs/design/**/design.json')).toBe(0);
+    expect(out).toEqual([
+      'ok    docs/design/688-settings/v2/design.json',
+      'ok    docs/design/781-team/v1/design.json',
+      'tc-design: 2 valid, 0 invalid',
+    ]);
+  });
+
+  it('fails with each invalid file and its one reason', () => {
+    put('a/design.json', valid);
+    put('b/design.json', valid.replace('"component": "Card"', '"component": "Foo"'));
+    expect(run('check', 'a/design.json', 'b/design.json')).toBe(1);
+    expect(out).toContain(
+      'FAIL  b/design.json: unknown-component at frames[0].root.children[1].component: not in the component registry',
+    );
+    expect(out.at(-1)).toBe('tc-design: 1 valid, 1 invalid');
+  });
+
+  it('reports a file that is not JSON', () => {
+    put('design.json', '{');
+    expect(run('check', 'design.json')).toBe(1);
+    expect(out[0]).toMatch(/^FAIL {2}design\.json: not-json: /);
+  });
+
+  it('refuses a file over the size limit without reading it', () => {
+    put('design.json', ' '.repeat(DESIGN_DOC_MAX_BYTES + 1));
+    expect(run('check', 'design.json')).toBe(1);
+    expect(out[0]).toBe(
+      `FAIL  design.json: too-large: ${DESIGN_DOC_MAX_BYTES + 1} bytes, over ${DESIGN_DOC_MAX_BYTES}`,
+    );
+  });
+
+  it('counts a file named twice once', () => {
+    put('design.json', valid);
+    expect(run('check', 'design.json', '*.json')).toBe(0);
+    expect(out.at(-1)).toBe('tc-design: 1 valid, 0 invalid');
+  });
+
+  it('passes when a glob matches nothing', () => {
+    expect(run('check', 'docs/design/**/design.json')).toBe(0);
+    expect(out).toEqual(['tc-design: no design documents matched']);
+  });
+
+  it('is a usage error for a named path that does not exist', () => {
+    expect(run('check', 'nope.json')).toBe(2);
+    expect(err).toEqual(['tc-design: no such file: nope.json']);
+    expect(out).toEqual([]);
+  });
+
+  it.each([[[]], [['check']], [['lint', 'design.json']]])('is a usage error for %j', (args) => {
+    expect(run(...args)).toBe(2);
+    expect(err[0]).toMatch(/^usage: tc-design check/);
+  });
+});

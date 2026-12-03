@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { contextDay } from './support/dates';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { controlPxFor, meetsMinTap } from './support/tap-target';
 import { en, ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
 import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -89,8 +90,10 @@ test('moves a row to the next sprint at once and Undo puts it back, focus follow
   const button = moveButton(current(page));
   await expect(button).toHaveAttribute('aria-haspopup', 'menu');
   const box = await button.boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(44);
-  expect(box?.height).toBeGreaterThanOrEqual(44);
+  // 44 on touch, the Mac's control height otherwise (#1145).
+  const target = controlPxFor(test.info().project.name !== 'desktop');
+  expect(meetsMinTap(box?.width, target)).toBe(true);
+  expect(meetsMinTap(box?.height, target)).toBe(true);
   await button.click();
   const menu = page.getByRole('menu', { name: ru('plan.menuAria', { key: key() }) });
   await expect(page.getByText(ru('plan.inProgressWarn'))).toBeVisible();

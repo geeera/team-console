@@ -6,7 +6,8 @@ import {
   resolveTeamConfig,
   type ResolvedTeamConfigDto,
 } from '@shared/contracts';
-import { TeamConfigRepo, type JobRecord } from '@worker/db';
+import type { JobRecord } from '../jobs/jobs.repo';
+import { TeamConfigRepo } from './team-config.repo';
 
 /**
  * The resolved view of one revision of a project (ADR 0009 d.7, d.9): the revision's document, or `recommended` with

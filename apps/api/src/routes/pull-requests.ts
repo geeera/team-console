@@ -14,6 +14,8 @@ import {
   ItemsRepo,
   JobsRepo,
   PullRequestsRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -41,7 +43,6 @@ import { invalid, keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
 import { itemSummaryDtoOf } from '../tracker/dto';
 import { SMALL_WRITE_MAX_BYTES, pageOf, writeLimit } from '../tracker/http';
 import { dispatchActionsJobs } from '../actions/dispatch';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf } from './jobs';
 

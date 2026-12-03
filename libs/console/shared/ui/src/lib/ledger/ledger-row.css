@@ -3,7 +3,7 @@
   grid-template-columns: var(--ledger-label) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  min-height: calc(var(--control-h-touch) + var(--space-2));
+  min-height: calc(var(--control-h) + var(--space-2));
   padding: var(--space-1) 0;
   border-bottom: var(--border-w) solid var(--border);
 }

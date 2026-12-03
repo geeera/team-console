@@ -18,7 +18,7 @@ import {
   type WorkerContext,
   type WorkerHonoEnv,
 } from '@worker/core';
-import { JobsRepo, type NewAuditEvent } from '@worker/db';
+import { JobsRepo, claimTeamConfigOf, type NewAuditEvent } from '@worker/db';
 import {
   actionsClaimRefusalOf,
   isTargetRepository,
@@ -30,7 +30,6 @@ import { sightingOf } from '../auth/runner-auth';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { claimTeamConfigOf } from '../team-config/resolved';
 import { jobDtoOf } from './jobs';
 
 type Context = WorkerContext<ApiEnv>;

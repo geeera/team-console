@@ -40,10 +40,10 @@ let nextId = 0;
       display: contents;
     }
 
-    /* #558: 44 px on every screen, not only the phone. */
+    /* #1145: one control tall — 44 px on touch (#558), the Mac's control height there. */
     .board-move {
-      width: var(--control-h-touch);
-      height: var(--control-h-touch);
+      width: var(--control-h);
+      height: var(--control-h);
     }
 
     .board-move[aria-disabled='true'] {

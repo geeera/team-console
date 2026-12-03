@@ -378,6 +378,7 @@ export {
   JOB_LEASE_SECONDS,
   JOB_MAX_ATTEMPTS,
   JOB_MAX_MINUTES_DEFAULT,
+  JOB_MAX_MINUTES_MAX,
   JOB_STATES,
   JOB_SUMMARY_MAX_LENGTH,
   RUNNER_AVAILABILITIES,
@@ -711,6 +712,74 @@ export type {
   DesignRefKind,
   DesignScreenDto,
 } from './lib/designs';
+export {
+  DESIGN_ALIGNS,
+  DESIGN_CUSTOM_SIZE_LIMITS,
+  DESIGN_DEVICES,
+  DESIGN_DEVICE_SIZE,
+  DESIGN_DOC_MAX_BYTES,
+  DESIGN_DOC_MAX_DEPTH,
+  DESIGN_DOC_MAX_FRAMES,
+  DESIGN_DOC_MAX_NODES,
+  DESIGN_DOC_SCHEMA,
+  DESIGN_GRID_MAX_COLUMNS,
+  DESIGN_JUSTIFIES,
+  DESIGN_LABEL_MAX,
+  DESIGN_RADIUS_TOKENS,
+  DESIGN_SPACE_TOKENS,
+  DESIGN_STACK_DIRS,
+  DESIGN_SURFACES,
+  DESIGN_TEXT_COLORS,
+  DESIGN_TEXT_MAX,
+  DESIGN_TEXT_STYLES,
+  DESIGN_THEMES,
+  DESIGN_TOKENS,
+  designChildrenOf,
+  designFrameSize,
+} from './lib/design-doc';
+export type {
+  DesignAlign,
+  DesignComponentNode,
+  DesignDeviceName,
+  DesignDocument,
+  DesignFrame,
+  DesignFrameDevice,
+  DesignGridLayout,
+  DesignGridNode,
+  DesignJustify,
+  DesignLayoutNode,
+  DesignNode,
+  DesignNodeType,
+  DesignRadiusToken,
+  DesignSize,
+  DesignSlotNode,
+  DesignSpaceToken,
+  DesignStackDir,
+  DesignStackLayout,
+  DesignStackNode,
+  DesignSurface,
+  DesignTextColor,
+  DesignTextNode,
+  DesignTextStyle,
+  DesignTheme,
+} from './lib/design-doc';
+export {
+  DESIGN_COMPONENTS,
+  DESIGN_ICONS,
+  DESIGN_PROP_KINDS,
+  designComponentSpecOf,
+  isDesignComponentName,
+} from './lib/design-registry';
+export type {
+  DesignComponentName,
+  DesignComponentSpec,
+  DesignIcon,
+  DesignPropKind,
+  DesignPropSpec,
+  DesignPropValue,
+} from './lib/design-registry';
+export { DESIGN_DOC_REASON_CODES, checkDesignDoc, parseDesignDoc } from './lib/design-check';
+export type { DesignDocCheck, DesignDocReason, DesignDocReasonCode } from './lib/design-check';
 export { LANGUAGES, LANGUAGE_INFO, REFERENCE_LANGUAGE, isLanguage, languageOfTag } from './lib/languages';
 export type { Language, LanguageInfo } from './lib/languages';
 export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
@@ -1050,6 +1119,7 @@ export {
   isTimezone,
   isWeekday,
   nextSlotOf,
+  startOfLocalDayOf,
 } from './lib/schedule';
 export type {
   ScheduleDto,
@@ -1059,3 +1129,18 @@ export type {
   ScheduleOutcome,
   Weekday,
 } from './lib/schedule';
+export {
+  TEAM_GRAPH_DEFAULT_TIMEZONE,
+  TEAM_GRAPH_LIVE_ITEMS_MAX,
+  TEAM_GRAPH_VERDICTS,
+  TEAM_GRAPH_WINDOWS,
+  isTeamGraphDto,
+} from './lib/team-graph';
+export type {
+  TeamGraphDto,
+  TeamGraphGateDto,
+  TeamGraphMergeDto,
+  TeamGraphRoleDto,
+  TeamGraphVerdict,
+  TeamGraphWindow,
+} from './lib/team-graph';

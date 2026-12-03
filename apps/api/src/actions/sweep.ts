@@ -10,7 +10,7 @@ import {
 import { pushNoticeDigests } from '@worker/notices';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { wakeAfter } from '../jobs/orchestration-wake';
+import { wakeAfter } from '@worker/orchestration';
 import { noticeSweepDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { dispatchAdmittedActionsJobs } from './dispatch';
 
