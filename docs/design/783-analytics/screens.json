@@ -1,0 +1,94 @@
+[
+  {
+    "file": "mac-01-account-light.png",
+    "title": "Mac · все проекты, 30 дней"
+  },
+  {
+    "file": "mac-02-account-dark.png",
+    "title": "Mac · все проекты, тёмная тема"
+  },
+  {
+    "file": "mac-03-project-light.png",
+    "title": "Mac · один проект (Team Console)"
+  },
+  {
+    "file": "mac-04-drill-down-light.png",
+    "title": "Mac · разбор: задачи отрезка с их стадиями"
+  },
+  {
+    "file": "mac-05-tables-dark.png",
+    "title": "Mac · все графики таблицами"
+  },
+  {
+    "file": "mac-06-by-project-light.png",
+    "title": "Mac · расходы по проектам"
+  },
+  {
+    "file": "mac-07-90-days-dark.png",
+    "title": "Mac · 90 дней, тёмная тема"
+  },
+  {
+    "file": "mac-08-subscription-light.png",
+    "title": "Mac · проект на подписке: «по ценам API»"
+  },
+  {
+    "file": "mac-09-github-tracker-light.png",
+    "title": "Mac · проект на трекере GitHub"
+  },
+  {
+    "file": "mac-10-member-dark.png",
+    "title": "Mac · участник аккаунта: без расходов"
+  },
+  {
+    "file": "mac-11-loading-light.png",
+    "title": "Mac · загрузка"
+  },
+  {
+    "file": "mac-12-empty-light.png",
+    "title": "Mac · пока нечего считать"
+  },
+  {
+    "file": "mac-13-short-light.png",
+    "title": "Mac · мало истории"
+  },
+  {
+    "file": "mac-14-error-light.png",
+    "title": "Mac · раздел не обновился"
+  },
+  {
+    "file": "mac-15-account-en.png",
+    "title": "Mac · English"
+  },
+  {
+    "file": "phone-01-account-light.png",
+    "title": "iPhone · все проекты"
+  },
+  {
+    "file": "phone-01b-account-light-full.png",
+    "title": "iPhone · вся страница"
+  },
+  {
+    "file": "phone-02-account-dark.png",
+    "title": "iPhone · тёмная тема"
+  },
+  {
+    "file": "phone-03-project-light.png",
+    "title": "iPhone · один проект"
+  },
+  {
+    "file": "phone-04-drill-down-dark.png",
+    "title": "iPhone · разбор в листе"
+  },
+  {
+    "file": "phone-05-member-light.png",
+    "title": "iPhone · участник"
+  },
+  {
+    "file": "phone-06-loading-dark.png",
+    "title": "iPhone · загрузка"
+  },
+  {
+    "file": "phone-07-empty-light.png",
+    "title": "iPhone · пусто"
+  }
+]
