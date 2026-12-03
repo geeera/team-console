@@ -324,6 +324,7 @@ describe('GET /api/v1/github/installation/repositories', () => {
     const response = await fetchApi(PATH, localEnv({ GITHUB_MOCK: 'true' }), { github: new ApiGitHub() });
     const body = await bodyOf(response);
     expect(body.repositories).toEqual([
+      { fullName: 'geeera/design-board', private: false, registration: { state: 'none' } },
       { fullName: 'geeera/no-yml', private: true, registration: { state: 'none' } },
       { fullName: 'geeera/private-product', private: true, registration: { state: 'none' } },
       {
