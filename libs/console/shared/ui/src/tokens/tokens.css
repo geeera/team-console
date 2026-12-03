@@ -84,6 +84,11 @@
   --control-h-sm: 28px;
   --control-h: 36px;
   --control-h-touch: 44px; /* iOS minimum tap target; read directly only by the touch chrome (top bar, tab bar) */
+  /* A text field's vertical padding: one line of 16px text (iOS-safe) fills exactly --control-h, either density. */
+  --input-pad-y: max(
+    var(--space-0),
+    calc((var(--control-h) - var(--fs-input) * var(--lh-snug)) / 2 - var(--border-w))
+  );
   /* #688: the role switch's pill; the clickable box is --control-h, see Switch's own CSS */
   --switch-w: 44px;
   --switch-h: 26px;

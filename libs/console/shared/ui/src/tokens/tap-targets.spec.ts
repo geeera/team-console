@@ -44,6 +44,15 @@ describe('tap targets — UX spec §5, 44px on the phone (#124 item 4)', () => {
     expect(read('..', 'lib', 'button', 'icon-button.css')).toMatch(/height: var\(--icon-button-size\);/);
   });
 
+  it('a text field pads one line of text to exactly the control height, either density (#1145)', () => {
+    expect(tokenValue(tokensCss, 'input-pad-y')).toContain(
+      '(var(--control-h) - var(--fs-input) * var(--lh-snug)) / 2',
+    );
+    expect(read('..', 'lib', 'field', 'field.css')).toMatch(
+      /padding: var\(--input-pad-y\) var\(--space-3\);/,
+    );
+  });
+
   it('the shared .tc-tap-target utility holds a plain link or button to 44px on the phone', () => {
     const css = read('..', 'styles', 'base.css');
     // `!important`: it must win over a page's own component-scoped rule regardless of specificity.
