@@ -482,7 +482,6 @@ export function createTeamCommandsRoutes(
         repo,
         registered: project.repo,
       });
-      isSent = true;
       // The plugin's order: the label first (what every run checks), then the record.
       if (kind === 'pause') {
         await writer.postJson(
@@ -500,6 +499,9 @@ export function createTeamCommandsRoutes(
           }
         }
       }
+      // Only the comment is held off for the replay window when GitHub may have written it; a label write is repeated
+      // safely, so a failure before this point releases the claims.
+      isSent = true;
       comment = await writer.postJson(
         githubPath`/repos/${repo}/issues/${issue.number}/comments`,
         { body },

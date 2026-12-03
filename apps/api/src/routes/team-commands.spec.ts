@@ -56,6 +56,8 @@ interface Harness {
   clock: number;
   /** Runs after GitHub answered each call, as if someone wrote to GitHub meanwhile (#143). */
   afterCall?: (call: GitHubCall) => void | Promise<void>;
+  /** GitHub's answer to a call instead of the fake's, when it returns one. */
+  replyTo?: ((call: GitHubCall) => Response | undefined) | undefined;
 }
 
 function toRequest(call: GitHubCall): Request {
@@ -93,7 +95,7 @@ function harness(labels: string[] = ['team:run-log'], author: string = OWNER.log
         content: base64(PROJECT_YML),
       });
     }
-    const response = await fake.handle(toRequest(call));
+    const response = h.replyTo?.(call) ?? (await fake.handle(toRequest(call)));
     await h.afterCall?.(call);
     return response;
   });
@@ -286,6 +288,20 @@ describe('POST /team/pause and /team/resume', () => {
     expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(500);
     vi.restoreAllMocks();
     expect(ownerWrites(h)).toEqual([]);
+    expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(201);
+  });
+
+  it('lets the claims go when the label write fails before the comment, so a retry is not held off', async () => {
+    const h = harness();
+    await seedConnection(h.fake, { nowMs: h.clock });
+    h.replyTo = (c) =>
+      c.method === 'POST' && c.url.pathname.endsWith('/labels')
+        ? new Response(JSON.stringify({ message: 'bad gateway' }), { status: 502 })
+        : undefined;
+    expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(502);
+    expect(ownerWrites(h).filter((w) => w.startsWith('POST /comments'))).toEqual([]);
+
+    h.replyTo = undefined;
     expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(201);
   });
 
