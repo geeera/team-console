@@ -73,7 +73,7 @@ const preview: Preview = {
       toolbar: {
         title: 'Language',
         icon: 'globe',
-        items: CONSOLE_LANGS.map((lang) => ({ value: lang, title: lang.toUpperCase() })),
+        items: CONSOLE_LANGS.map((lang) => ({ value: lang, title: nativeNameOf(lang) })),
         dynamicTitle: true,
       },
     },
