@@ -340,6 +340,65 @@
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
 }
 
+/* 11b · role hues (#781, approved by the owner on 2026-12-03 with the «Пульт» direction) — one hue per family of the team graph:
+ *       intake (you, PM), plan (queue, orchestrator), build (developers), check (QA, review), guard (security),
+ *       ship (merge). Each `--role-*` reads as text on `--surface` at 4.5:1 in its theme; fills are mixes below.
+ *       `--night-*` is the fixed control-room canvas of the «Пульт» direction, the same in both themes. */
+:root {
+  --role-intake: #3a5a8c;
+  --role-plan: #8a5a12;
+  --role-build: #3e6a48;
+  --role-check: #1f6b6b;
+  --role-guard: #a0442c;
+  --role-ship: #6e4a86;
+
+  --night-bg: #10141a;
+  --night-surface: #182029;
+  --night-border: #2a3542; /* dividers and the grid only: 1.3:1, never a control's edge */
+  --night-border-strong: #5b6b80; /* a node's or chip's edge: ≥ 3:1 on --night-bg and --night-surface */
+  --night-text: #e8edf3;
+  --night-text-2: #a9b6c5;
+  --night-intake: #8fb3ea;
+  --night-plan: #e8b96a;
+  --night-build: #8fd19e;
+  --night-check: #79d2cc;
+  --night-guard: #f29a7f;
+  --night-ship: #c9a6e6;
+}
+
+:root[data-theme='dark'] {
+  --role-intake: #8fb0e0;
+  --role-plan: #e0b265;
+  --role-build: #8fc59a;
+  --role-check: #7cc8c4;
+  --role-guard: #eb9a80;
+  --role-ship: #c4a2dc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --role-intake: #8fb0e0;
+    --role-plan: #e0b265;
+    --role-build: #8fc59a;
+    --role-check: #7cc8c4;
+    --role-guard: #eb9a80;
+    --role-ship: #c4a2dc;
+  }
+}
+
+/* 11c · chart series (#783, proposal) — the analytics charts' categorical slots on the «Пульт» canvas (fixed in both
+ *       themes, like `--night-*`), one per work family of the team graph: build = developers, check = QA/review/security,
+ *       plan = PM/orchestrator/queue, other = everything else (the ship family's violet). The `--night-*` role hues are
+ *       text hues and fail the chart checks side by side, so these are their chart-grade steps, validated as a set in
+ *       this order on `--night-surface` and `--night-bg` (dataviz six checks: lightness band, chroma ≥ 0.1, adjacent
+ *       CVD ΔE ≥ 17, normal-vision ΔE ≥ 19, ≥ 3:1 against the surface). */
+:root {
+  --night-chart-build: #5aa868;
+  --night-chart-check: #5b93d8;
+  --night-chart-plan: #bf841c;
+  --night-chart-other: #9270c6;
+}
+
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.
  *      --dur-fade stays at 120ms: the "Signature moment" direction keeps an instant swap with a
  *      120ms fade for the stamp even with reduced motion, it is not part of the collapse. */

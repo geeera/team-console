@@ -38,6 +38,8 @@ const config: StorybookConfig = {
     '../../../widgets/sprint-board/src/**/*.stories.ts',
     // The team run view's states S0–S15 (#1036).
     '../../../widgets/run-view/src/**/*.stories.ts',
+    // The #783 analytics design prototype (Design/783).
+    '../../../pages/overview/src/lib/design-783/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [
