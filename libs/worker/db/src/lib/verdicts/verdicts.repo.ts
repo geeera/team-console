@@ -1,4 +1,4 @@
-import type { ReviewJobRole, Verdict } from '@shared/contracts';
+import type { ReviewJobRole, SprintCiState, Verdict } from '@shared/contracts';
 import { auditEventStatement, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
@@ -49,6 +49,22 @@ export interface VerdictRecord extends Omit<NewVerdict, 'accountId' | 'projectSl
  * runner. Nothing is written on any but `recorded`, the audit row included.
  */
 export type VerdictWrite = 'recorded' | 'replay' | 'key' | 'stale' | 'binding';
+
+/** A role's newest verdict on one pull request, without its text or signer (#1153). */
+export interface LatestVerdictRecord {
+  readonly role: ReviewJobRole;
+  readonly verdict: Verdict;
+  /** Given on the pull request's head now. */
+  readonly current: boolean;
+  readonly createdAt: string;
+}
+
+/** A pull request of the team graph with its newest verdict per role. */
+export interface GraphPullRequestRecord {
+  readonly state: 'open' | 'closed' | 'merged';
+  readonly ciState: SprintCiState;
+  readonly verdicts: readonly LatestVerdictRecord[];
+}
 
 /** An ancestor of a job, nearest first. */
 export interface JobAncestorRecord {
@@ -249,6 +265,52 @@ export class VerdictsRepo {
       .bind(pullRequestId)
       .all<VerdictRow>();
     return results.map(toRecord);
+  }
+
+  /**
+   * The team graph's pull requests (#1153): every open one and those merged or closed since `since`, each with the
+   * newest verdict of each role (`latestPerRole`'s choice over `verdicts_latest`), in one read for the project, never
+   * one per pull request. Enums and instants only: no body, runner or key.
+   */
+  async latestPerRoleOfProject(slug: string, since: string): Promise<GraphPullRequestRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.id, p.state, p.ci_state, v.role, v.verdict, v.head_sha = p.head_sha AS current, v.created_at
+         FROM pull_requests p
+         LEFT JOIN verdicts v ON v.pull_request_id = p.id AND v.id = (
+           SELECT w.id FROM verdicts w WHERE w.pull_request_id = p.id AND w.role = v.role
+           ORDER BY w.created_at DESC, w.id DESC LIMIT 1)
+         WHERE p.project_slug = ?1
+           AND (p.state = 'open' OR (p.state IN ('merged', 'closed') AND p.updated_at >= ?2))
+         ORDER BY p.id, v.role`,
+      )
+      .bind(slug, since)
+      .all<{
+        id: number;
+        state: GraphPullRequestRecord['state'];
+        ci_state: SprintCiState;
+        role: ReviewJobRole | null;
+        verdict: Verdict | null;
+        current: number | null;
+        created_at: string | null;
+      }>();
+    const pulls = new Map<
+      number,
+      { state: GraphPullRequestRecord['state']; ciState: SprintCiState; verdicts: LatestVerdictRecord[] }
+    >();
+    for (const row of results) {
+      const pull = pulls.get(row.id) ?? { state: row.state, ciState: row.ci_state, verdicts: [] };
+      pulls.set(row.id, pull);
+      if (row.role !== null && row.verdict !== null && row.created_at !== null) {
+        pull.verdicts.push({
+          role: row.role,
+          verdict: row.verdict,
+          current: row.current === 1,
+          createdAt: row.created_at,
+        });
+      }
+    }
+    return [...pulls.values()];
   }
 
   /** Every verdict on one pull request, newest first: the audit's read. */
