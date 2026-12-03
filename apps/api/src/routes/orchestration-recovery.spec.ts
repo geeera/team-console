@@ -70,6 +70,25 @@ describe('a finished step without next', () => {
   });
 });
 
+describe('a step that found an item it cannot work on (next: blocked, #1126)', () => {
+  it('waits on item-not-workable, shown on Needs you, takes no step from the sweep, and an answer releases it', async () => {
+    const project = await seedTrackerProject();
+    const { path } = await seedItem(project, { kind: 'question' });
+    await finishedStep(project.slug, 'blocked');
+    expect(await orchestrationOf(project.slug)).toMatchObject({
+      state: 'waiting-owner',
+      waitReason: 'item-not-workable',
+    });
+    expect((await needsYouOf(project.slug))?.orchestrationWait?.reason).toBe('item-not-workable');
+    expect(await sweep()).toBe(0);
+    expect(await stepsOf(project.slug)).toHaveLength(1);
+
+    expect((await send('POST', `${path}/decisions`, { command: 'approve', via: 'web' })).status).toBe(201);
+    expect(await stepsOf(project.slug)).toHaveLength(2);
+    expect(await wakeCausesOf(project.slug)).toEqual(['answer']);
+  });
+});
+
 describe('an owner decision', () => {
   it('releases a run waiting on owner with exactly one step, cause answer', async () => {
     const project = await seedTrackerProject();

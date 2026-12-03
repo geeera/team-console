@@ -6,6 +6,7 @@ describe('stepNextLineOf', () => {
     ['review', 'next: review', 'review'],
     ['owner', 'Waiting for you.\nnext: owner', 'owner'],
     ['done', 'next: done', 'done'],
+    ['blocked (#1126)', 'Item 7 is out of scope.\nnext: blocked', 'blocked'],
     ['trailing blank lines and spaces', 'Summary\n  next: done  \n\n', 'done'],
     ['CRLF line ends', 'Summary\r\nnext: owner\r\n', 'owner'],
     ['an unknown value', 'next: merge-everything', null],
