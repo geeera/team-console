@@ -17,7 +17,7 @@ export {
   timingSafeEqualText,
 } from './lib/sealed';
 export type { MasterKey } from './lib/sealed';
-export { newUlid } from './lib/ulid';
+export { newUlid, ulidTimeOf } from './lib/ulid';
 export { base64urlOf, bytesOfBase64url } from './lib/base64url';
 export { sha256Hex } from './lib/digest';
 export { rateLimitAddressOf } from './lib/client-address';

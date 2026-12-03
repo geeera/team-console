@@ -1,0 +1,31 @@
+// The public names of `inputs.ts`, re-exported by the barrel (#1037): the rest of that file is internal to the lib.
+export {
+  checkCreateAskInput,
+  checkCreateDecisionInput,
+  checkCreateRequestInput,
+  checkHandleRequestInput,
+  checkCreatePrLinkInput,
+  isRecord,
+  checkCreateCommentInput,
+  checkCreateItemInput,
+  checkCreateLabelInput,
+  checkCreateSprintInput,
+  checkQueueMoveInput,
+  checkUpdateItemInput,
+  checkUpdateSprintInput,
+} from './inputs';
+export type {
+  CreateAskInput,
+  CreateDecisionInput,
+  CreateRequestInput,
+  HandleRequestInput,
+  CreatePrLinkInput,
+  CreateCommentInput,
+  CreateItemInput,
+  CreateLabelInput,
+  CreateSprintInput,
+  InputCheck,
+  QueueMoveInput,
+  UpdateItemInput,
+  UpdateSprintInput,
+} from './inputs';

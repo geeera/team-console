@@ -212,6 +212,17 @@ const PATCH_COLUMNS: readonly (readonly [keyof ItemColumnsPatch, string])[] = [
 export class ItemsRepo {
   constructor(private readonly db: D1Database) {}
 
+  /** Open items approved and not yet taken (#1153: the team graph's queue), over `items_status`. */
+  async countApprovedOpen(slug: string): Promise<number> {
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM items WHERE project_slug = ?1 AND status = 'approved' AND closed_at IS NULL`,
+      )
+      .bind(slug)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
   async findByNumber(slug: string, number: number): Promise<ItemRecord | null> {
     const row = await this.db
       .prepare(

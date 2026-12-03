@@ -12,7 +12,7 @@
 .sheet__link {
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   color: var(--accent-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);

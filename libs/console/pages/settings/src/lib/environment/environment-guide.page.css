@@ -14,7 +14,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   color: var(--accent-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
@@ -29,8 +29,8 @@
   right: 0;
   align-items: center;
   justify-content: center;
-  width: var(--control-h-touch);
-  height: var(--control-h-touch);
+  width: var(--control-h);
+  height: var(--control-h);
   border-radius: var(--r-md);
   color: var(--text-2);
 }
@@ -49,7 +49,7 @@
   }
 
   .guide__title {
-    padding-right: var(--control-h-touch);
+    padding-right: var(--control-h);
   }
 }
 

@@ -21,6 +21,8 @@ const STAR_ONLY_BARRELS = [
   'libs/console/shared/ui/src/index.ts',
   'libs/console/entities/project/src/index.ts',
   'libs/console/entities/push/src/index.ts',
+  // #1037: named re-exports here put ~30 kB of contracts only lazy pages use into the shell's chunk.
+  'libs/shared/contracts/src/index.ts',
 ];
 
 /** Shipped sources: every `src/` under apps/ and libs/, without specs, stories, e2e specs and test setup. */

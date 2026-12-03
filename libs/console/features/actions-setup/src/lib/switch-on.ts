@@ -86,7 +86,7 @@ import { ACTIONS_NOT_READY, type ActionsSetupDto, type ProjectDispatchDto } from
       display: inline-flex;
       align-items: center;
       gap: var(--space-1);
-      min-height: var(--control-h-touch);
+      min-height: var(--control-h);
       color: var(--accent-text);
       font-size: var(--fs-sm);
       font-weight: var(--fw-semibold);
