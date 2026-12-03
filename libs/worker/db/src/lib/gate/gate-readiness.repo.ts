@@ -2,6 +2,7 @@ import {
   REVIEW_JOB_ROLES,
   isReviewJobRole,
   runnerIdsOfPolicy,
+  type GateShadowWindowDto,
   type ReviewJobRole,
   type RunnerPolicy,
 } from '@shared/contracts';
@@ -72,7 +73,7 @@ export class GateReadinessRepo {
          ORDER BY r.name, r.id`,
       )
       .bind(slug)
-      .all<{ id: string; name: string; roles: string }>();
+      .all<{ id: string; name: string; roles: unknown }>();
     return {
       dispatch: project.dispatch === 'actions' ? 'actions' : 'pull',
       policy: project.policy,
@@ -155,13 +156,20 @@ export function missingRolesOf(runner: ReviewRunnerRecord): ReviewJobRole[] {
   return REVIEW_JOB_ROLES.filter((role) => !runner.liveRoles.includes(role));
 }
 
-function rolesOf(json: string): ReviewJobRole[] {
-  const parsed: unknown = JSON.parse(json);
-  return Array.isArray(parsed) ? parsed.filter(isReviewJobRole) : [];
+/** `json_group_array` always yields a JSON array; a malformed one reads as no live roles rather than failing the read. */
+function rolesOf(value: unknown): ReviewJobRole[] {
+  return jsonArrayOf(value).filter(isReviewJobRole);
 }
 
 /** `$.keys` arrives as JSON text from `json_extract`; only short lowercase key names survive, so text stays data. */
 function shadowKeysOf(value: unknown): string[] {
+  return jsonArrayOf(value)
+    .filter((key): key is string => typeof key === 'string' && SHADOW_KEY.test(key))
+    .slice(0, SHADOW_KEYS_MAX);
+}
+
+/** The elements of a JSON array SQLite returned as text; anything else (not text, not JSON, not an array) is empty. */
+function jsonArrayOf(value: unknown): unknown[] {
   if (typeof value !== 'string') {
     return [];
   }
@@ -174,24 +182,11 @@ function shadowKeysOf(value: unknown): string[] {
     }
     throw error;
   }
-  return Array.isArray(parsed)
-    ? parsed
-        .filter((key): key is string => typeof key === 'string' && SHADOW_KEY.test(key))
-        .slice(0, SHADOW_KEYS_MAX)
-    : [];
+  return Array.isArray(parsed) ? parsed : [];
 }
 
-export interface ShadowWindow {
-  readonly since: string | null;
-  readonly mergedPrs: number;
-  readonly days: number;
-  readonly lastMismatch: {
-    readonly pr: number;
-    readonly at: string;
-    readonly keys: readonly string[];
-  } | null;
-  readonly met: boolean;
-}
+/** The API answers the window as computed here, so the record is the contract's DTO. */
+export type ShadowWindow = GateShadowWindowDto;
 
 const DAY_MS = 86_400_000;
 
