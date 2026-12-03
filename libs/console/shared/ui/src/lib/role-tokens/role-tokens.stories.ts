@@ -13,7 +13,7 @@ const FAMILIES = [
 ] as const;
 
 const swatch = (token: string): string => `
-  <div style="display: grid; justify-items: center; gap: var(--space-1)">
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-1)">
     <span style="width: var(--space-8); height: var(--space-8); border-radius: var(--r-sm); background: var(${token}); border: 1px solid var(--border-strong)"></span>
     <code style="font-size: var(--fs-xs)">${token}</code>
   </div>
@@ -21,7 +21,7 @@ const swatch = (token: string): string => `
 
 /** The hues as text on the theme's three surfaces, with the glyph of each stage: how a node label reads. */
 const roles = `
-  <div style="display: grid; gap: var(--space-4)">
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4)">
     ${['--surface', '--surface-2', '--bg-sunken']
       .map(
         (surface) => `
@@ -41,7 +41,7 @@ const roles = `
 
 /** `tc-night`: the same markup as above, remapped; the canvas of the team graph, #780 and #783. */
 const night = `
-  <div class="tc-night" style="display: grid; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--night-border); border-radius: var(--r-md)">
+  <div class="tc-night" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--night-border); border-radius: var(--r-md)">
     <div style="display: flex; flex-wrap: wrap; gap: var(--space-4)">
       ${[
         '--night-bg',

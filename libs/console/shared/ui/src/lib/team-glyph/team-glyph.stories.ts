@@ -17,7 +17,7 @@ const HUE: Record<(typeof TEAM_GLYPH_NAMES)[number], string> = {
 };
 
 const cell = (name: (typeof TEAM_GLYPH_NAMES)[number], size: string): string => `
-  <figure style="margin: 0; display: grid; justify-items: center; gap: var(--space-2); color: var(--role-${HUE[name]})">
+  <figure style="margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-2); color: var(--role-${HUE[name]})">
     <tc-team-glyph name="${name}" size="${size}" label="${name}" />
     <figcaption style="color: var(--text-2); font-size: var(--fs-sm)">${name}</figcaption>
   </figure>
