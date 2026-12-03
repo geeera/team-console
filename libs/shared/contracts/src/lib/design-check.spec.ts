@@ -1,0 +1,270 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { checkDesignDoc, parseDesignDoc, type DesignDocCheck, type DesignDocProblemCode } from './design-check';
+import { DESIGN_DOC_MAX_BYTES, DESIGN_DOC_MAX_DEPTH, DESIGN_DOC_MAX_NODES, designChildrenOf, type DesignNode } from './design-doc';
+
+const FIXTURES = join(import.meta.dirname, '../../fixtures/design');
+const fixtureNames = readdirSync(FIXTURES).filter((file) => file.endsWith('.design.json'));
+const fixtureText = (file: string): string => readFileSync(join(FIXTURES, file), 'utf8');
+
+type Json = Record<string, any>;
+const sample = (): Json => JSON.parse(fixtureText('every-node.design.json')) as Json;
+
+/** The first frame's root, a grid of [stack, Card]. */
+const rootOf = (doc: Json): Json => doc['frames'][0]['root'];
+const stackOf = (doc: Json): Json => rootOf(doc)['children'][0];
+const cardOf = (doc: Json): Json => rootOf(doc)['children'][1];
+const textOf = (doc: Json): Json => stackOf(doc)['children'][0];
+
+function problemOf(result: DesignDocCheck): { code: DesignDocProblemCode; path: string; value?: string } {
+  if (result.ok) throw new Error('expected the document to be refused');
+  const { code, path, value } = result.problem;
+  return value === undefined ? { code, path } : { code, path, value };
+}
+
+function refused(edit: (doc: Json) => void): ReturnType<typeof problemOf> {
+  const doc = sample();
+  edit(doc);
+  return problemOf(checkDesignDoc(doc));
+}
+
+function countNodes(node: DesignNode): number {
+  return 1 + designChildrenOf(node).reduce((sum, child) => sum + countNodes(child), 0);
+}
+
+describe('checkDesignDoc', () => {
+  it('finds the golden fixtures', () => {
+    expect(fixtureNames).toEqual(
+      expect.arrayContaining([
+        '781-team-graph.design.json',
+        '688-settings-team.design.json',
+        '1042-start-stop.design.json',
+        'every-node.design.json',
+      ]),
+    );
+  });
+
+  it.each(fixtureNames)('accepts the golden fixture %s', (file) => {
+    const result = parseDesignDoc(fixtureText(file));
+    expect(result.ok ? 'ok' : result.problem).toBe('ok');
+  });
+
+  it('answers the document itself when it passes', () => {
+    const doc = sample();
+    const result = checkDesignDoc(doc);
+    expect(result.ok && result.doc).toBe(doc);
+    if (result.ok) expect(countNodes(result.doc.frames[0].root)).toBe(7);
+  });
+
+  describe('the document', () => {
+    it('refuses a value that is not an object', () => {
+      expect(problemOf(checkDesignDoc([]))).toEqual({ code: 'shape', path: '' });
+      expect(problemOf(checkDesignDoc(null))).toEqual({ code: 'shape', path: '' });
+    });
+
+    it('refuses another schema before anything else', () => {
+      expect(refused((doc) => ((doc['schema'] = 'tc-design/v2'), (doc['extra'] = 1)))).toEqual({
+        code: 'schema',
+        path: 'schema',
+        value: 'tc-design/v2',
+      });
+    });
+
+    it('refuses an unknown member', () => {
+      expect(refused((doc) => (doc['css'] = 'body{}'))).toEqual({ code: 'shape', path: 'css', value: 'css' });
+    });
+
+    it.each([
+      ['issue', 0],
+      ['issue', 1.5],
+      ['issue', '781'],
+      ['round', 'round-2'],
+      ['round', 'v0'],
+      ['title', ''],
+      ['title', 'x'.repeat(201)],
+      ['frames', []],
+    ])('refuses %s = %j', (key, value) => {
+      expect(refused((doc) => (doc[key] = value))).toEqual({ code: 'shape', path: key });
+    });
+
+    it('refuses control characters in text', () => {
+      expect(refused((doc) => (doc['title'] = 'a\u001b[31mb'))).toEqual({ code: 'shape', path: 'title' });
+    });
+
+    it('counts code points, not UTF-16 units', () => {
+      const doc = sample();
+      doc['title'] = '😀'.repeat(200);
+      expect(checkDesignDoc(doc).ok).toBe(true);
+    });
+
+    it('refuses a picked variant no frame has', () => {
+      expect(refused((doc) => (doc['picked'] = 'bold'))).toEqual({ code: 'unknown-variant', path: 'picked', value: 'bold' });
+    });
+  });
+
+  describe('frames', () => {
+    it('refuses a duplicate frame id', () => {
+      expect(refused((doc) => (doc['frames'][1]['id'] = 'f-quiet'))).toEqual({
+        code: 'duplicate-id',
+        path: 'frames[1].id',
+        value: 'f-quiet',
+      });
+    });
+
+    it.each([
+      ['device', 'tablet', 'frames[0].device'],
+      ['device', { w: 100, h: 768 }, 'frames[0].device.w'],
+      ['device', { w: 1024, h: 768, d: 2 }, 'frames[0].device.d'],
+      ['themes', ['light', 'light'], 'frames[0].themes'],
+      ['themes', ['sepia'], 'frames[0].themes[0]'],
+      ['state', 'Running', 'frames[0].state'],
+      ['variant', '', 'frames[0].variant'],
+    ])('refuses %s = %j', (key, value, path) => {
+      const problem = refused((doc) => (doc['frames'][0][key] = value));
+      expect(problem).toMatchObject({ code: 'shape', path });
+    });
+
+    it('refuses a root that is not a layout block', () => {
+      expect(refused((doc) => (doc['frames'][0]['root'] = textOf(doc)))).toEqual({
+        code: 'shape',
+        path: 'frames[0].root.type',
+      });
+    });
+  });
+
+  describe('nodes', () => {
+    it('refuses an id used twice across frames', () => {
+      expect(refused((doc) => (doc['frames'][1]['root']['id'] = 'g1'))).toEqual({
+        code: 'duplicate-id',
+        path: 'frames[1].root.id',
+        value: 'g1',
+      });
+    });
+
+    it('refuses an unknown node type', () => {
+      expect(refused((doc) => (textOf(doc)['type'] = 'html'))).toEqual({
+        code: 'shape',
+        path: 'frames[0].root.children[0].children[0].type',
+        value: 'html',
+      });
+    });
+
+    it('refuses a member another node type has', () => {
+      expect(refused((doc) => (textOf(doc)['props'] = {}))).toMatchObject({ code: 'shape', value: 'props' });
+    });
+
+    it('refuses a raw value where a token belongs', () => {
+      expect(refused((doc) => (stackOf(doc)['layout']['gap'] = '12px'))).toEqual({
+        code: 'unknown-token',
+        path: 'frames[0].root.children[0].layout.gap',
+        value: '12px',
+      });
+      expect(refused((doc) => (textOf(doc)['color'] = '#ff0000'))).toMatchObject({ code: 'unknown-token', value: '#ff0000' });
+      expect(refused((doc) => (textOf(doc)['style'] = 'huge'))).toMatchObject({ code: 'unknown-token', value: 'huge' });
+      expect(refused((doc) => (rootOf(doc)['layout']['surface'] = 'red'))).toMatchObject({ code: 'unknown-token' });
+    });
+
+    it('refuses an incomplete or extended stack layout', () => {
+      expect(refused((doc) => delete stackOf(doc)['layout']['wrap'])).toEqual({
+        code: 'shape',
+        path: 'frames[0].root.children[0].layout.wrap',
+      });
+      expect(refused((doc) => (stackOf(doc)['layout']['width'] = 300))).toMatchObject({ code: 'shape', value: 'width' });
+    });
+
+    it.each([[[]], [[0]], [[1.5]], [Array(13).fill(1)]])('refuses grid columns %j', (columns) => {
+      expect(refused((doc) => (rootOf(doc)['layout']['columns'] = columns))).toMatchObject({ code: 'shape' });
+    });
+
+    it('refuses an empty slot label', () => {
+      expect(refused((doc) => (stackOf(doc)['children'][2]['label'] = '  '))).toMatchObject({ code: 'shape' });
+    });
+  });
+
+  describe('components', () => {
+    it('refuses a component off the registry, prototype names included', () => {
+      for (const name of ['Foo', 'toString', '__proto__', 'constructor']) {
+        expect(refused((doc) => (cardOf(doc)['component'] = name))).toEqual({
+          code: 'unknown-component',
+          path: 'frames[0].root.children[1].component',
+          value: name,
+        });
+      }
+    });
+
+    it('refuses a prop the component does not declare', () => {
+      expect(refused((doc) => (cardOf(doc)['props']['onClick'] = 'alert(1)'))).toEqual({
+        code: 'unknown-prop',
+        path: 'frames[0].root.children[1].props.onClick',
+        value: 'onClick',
+      });
+    });
+
+    it('refuses a __proto__ prop from parsed JSON', () => {
+      const text = fixtureText('every-node.design.json').replace('"stamp": "positive"', '"__proto__": {"x": 1}');
+      expect(problemOf(parseDesignDoc(text))).toMatchObject({ code: 'unknown-prop', value: '__proto__' });
+    });
+
+    it.each([
+      ['an enum value off its options', (doc: Json) => (cardOf(doc)['props']['stamp'] = 'gold')],
+      ['a bool as a string', (doc: Json) => (cardOf(doc)['props']['flush'] = 'true')],
+      ['text as a number', (doc: Json) => (cardOf(doc)['children'][0]['props']['label'] = 5)],
+      ['a number out of range', (doc: Json) => (doc['frames'][1]['root']['children'][0]['props']['max'] = 0)],
+      ['a fraction for an integer', (doc: Json) => (doc['frames'][1]['root']['children'][0]['props']['value'] = 1.5)],
+    ])('refuses %s', (_, edit) => {
+      expect(refused(edit)).toMatchObject({ code: 'bad-prop' });
+    });
+
+    it('refuses text props over the label limit', () => {
+      expect(refused((doc) => (cardOf(doc)['children'][0]['props']['label'] = 'x'.repeat(201)))).toMatchObject({
+        code: 'shape',
+      });
+    });
+
+    it('refuses children on a component that takes none', () => {
+      expect(refused((doc) => (cardOf(doc)['children'][0]['children'] = []))).toEqual({
+        code: 'children-not-allowed',
+        path: 'frames[0].root.children[1].children[0].children',
+        value: 'Chip',
+      });
+    });
+
+    it('accepts a component with no props at all', () => {
+      const doc = sample();
+      cardOf(doc)['props'] = {};
+      expect(checkDesignDoc(doc).ok).toBe(true);
+    });
+  });
+
+  describe('limits', () => {
+    const leaf = (id: string): Json => ({ id, type: 'slot', label: 'x' });
+
+    it(`refuses more than ${DESIGN_DOC_MAX_NODES} nodes`, () => {
+      const problem = refused((doc) => {
+        stackOf(doc)['children'] = Array.from({ length: DESIGN_DOC_MAX_NODES }, (_, i) => leaf(`n${i}`));
+      });
+      expect(problem.code).toBe('too-many-nodes');
+    });
+
+    it(`refuses nesting deeper than ${DESIGN_DOC_MAX_DEPTH}`, () => {
+      const problem = refused((doc) => {
+        let parent = cardOf(doc);
+        for (let i = 0; i < DESIGN_DOC_MAX_DEPTH; i += 1) {
+          const next = { id: `d${i}`, type: 'component', component: 'Card', props: {}, children: [] };
+          parent['children'] = [next];
+          parent = next;
+        }
+      });
+      expect(problem.code).toBe('too-deep');
+    });
+
+    it('refuses a file over the byte limit before parsing it', () => {
+      const text = fixtureText('every-node.design.json').replace('"Каждый вид блока"', `"${'я'.repeat(DESIGN_DOC_MAX_BYTES / 2)}"`);
+      expect(problemOf(parseDesignDoc(text))).toEqual({ code: 'too-large', path: '' });
+    });
+
+    it('refuses text that is not JSON', () => {
+      expect(problemOf(parseDesignDoc('{"schema": '))).toEqual({ code: 'not-json', path: '' });
+    });
+  });
+});

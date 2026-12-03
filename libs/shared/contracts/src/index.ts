@@ -711,6 +711,69 @@ export type {
   DesignRefKind,
   DesignScreenDto,
 } from './lib/designs';
+export {
+  DESIGN_ALIGNS,
+  DESIGN_CUSTOM_SIZE_LIMITS,
+  DESIGN_DEVICES,
+  DESIGN_DEVICE_SIZE,
+  DESIGN_DOC_MAX_BYTES,
+  DESIGN_DOC_MAX_DEPTH,
+  DESIGN_DOC_MAX_FRAMES,
+  DESIGN_DOC_MAX_NODES,
+  DESIGN_DOC_SCHEMA,
+  DESIGN_GRID_MAX_COLUMNS,
+  DESIGN_JUSTIFIES,
+  DESIGN_LABEL_MAX,
+  DESIGN_SPACE_TOKENS,
+  DESIGN_STACK_DIRS,
+  DESIGN_SURFACES,
+  DESIGN_TEXT_COLORS,
+  DESIGN_TEXT_MAX,
+  DESIGN_TEXT_STYLES,
+  DESIGN_THEMES,
+  designChildrenOf,
+  designFrameSize,
+} from './lib/design-doc';
+export type {
+  DesignAlign,
+  DesignComponentNode,
+  DesignDeviceName,
+  DesignDocument,
+  DesignFrame,
+  DesignFrameDevice,
+  DesignGridLayout,
+  DesignGridNode,
+  DesignJustify,
+  DesignLayoutNode,
+  DesignNode,
+  DesignNodeType,
+  DesignSize,
+  DesignSlotNode,
+  DesignSpaceToken,
+  DesignStackDir,
+  DesignStackLayout,
+  DesignStackNode,
+  DesignSurface,
+  DesignTextColor,
+  DesignTextNode,
+  DesignTextStyle,
+  DesignTheme,
+} from './lib/design-doc';
+export {
+  DESIGN_COMPONENTS,
+  DESIGN_PROP_KINDS,
+  designComponentSpecOf,
+  isDesignComponentName,
+} from './lib/design-registry';
+export type {
+  DesignComponentName,
+  DesignComponentSpec,
+  DesignPropKind,
+  DesignPropSpec,
+  DesignPropValue,
+} from './lib/design-registry';
+export { DESIGN_DOC_PROBLEM_CODES, checkDesignDoc, parseDesignDoc } from './lib/design-check';
+export type { DesignDocCheck, DesignDocProblem, DesignDocProblemCode } from './lib/design-check';
 export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
 export { CHAT_TAB_ENABLED } from './lib/chat-feature';
 export {

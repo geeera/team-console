@@ -1,0 +1,58 @@
+{
+  "schema": "tc-design/v1",
+  "issue": 780,
+  "round": "v2",
+  "title": "Каждый вид блока",
+  "picked": "quiet",
+  "frames": [
+    {
+      "id": "f-quiet",
+      "name": "Тихий вариант",
+      "state": "default",
+      "device": { "w": 1024, "h": 768 },
+      "themes": ["light"],
+      "variant": "quiet",
+      "root": {
+        "id": "g1",
+        "type": "grid",
+        "name": "Сетка",
+        "layout": { "columns": [2, 1], "gap": "space-6", "pad": "space-8", "align": "start", "grow": false, "surface": "surface" },
+        "children": [
+          {
+            "id": "s1",
+            "type": "stack",
+            "layout": { "dir": "col", "gap": "space-3", "pad": "space-0", "align": "stretch", "justify": "start", "wrap": false, "grow": true, "surface": "none" },
+            "children": [
+              { "id": "t1", "type": "text", "text": "Заголовок", "style": "display-lg", "color": "text" },
+              { "id": "t2", "type": "text", "text": "Текст владельца", "style": "body", "color": "text-2", "draft": true },
+              { "id": "sl1", "type": "slot", "name": "Список", "label": "сюда — список задач" }
+            ]
+          },
+          {
+            "id": "c1",
+            "type": "component",
+            "component": "Card",
+            "props": { "stamp": "positive" },
+            "children": [
+              { "id": "c2", "type": "component", "component": "Chip", "props": { "label": "Скрыто", "tone": "warning", "dot": true }, "hidden": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "f-loud",
+      "name": "Громкий вариант",
+      "state": "default",
+      "device": "phone",
+      "themes": ["light", "dark"],
+      "variant": "loud",
+      "root": {
+        "id": "s2",
+        "type": "stack",
+        "layout": { "dir": "row", "gap": "space-2", "pad": "space-4", "align": "center", "justify": "between", "wrap": true, "grow": false, "surface": "night" },
+        "children": [{ "id": "c3", "type": "component", "component": "Meter", "props": { "value": 3, "max": 5 } }]
+      }
+    }
+  ]
+}
