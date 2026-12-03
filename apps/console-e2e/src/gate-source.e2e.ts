@@ -4,7 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
-import { localD1, switchToConsoleTracker } from './support/tracker-seed';
+import { localD1, sqlText, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * The console gate in the console (#1106) on the local stack: the owner's gate-source switch in Settings › Team with
@@ -19,7 +19,6 @@ const PR = 7;
 const HEAD = 'c'.repeat(40);
 const DAY_MS = 86_400_000;
 
-const sqlText = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 const iso = (daysAgo: number): string => new Date(Date.now() - daysAgo * DAY_MS).toISOString();
 const base64url = (bytes: number): string => randomBytes(bytes).toString('base64url');
 

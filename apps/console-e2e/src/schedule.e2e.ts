@@ -4,7 +4,7 @@ import { ru } from './support/i18n';
 import { claimStatus, enrolRunner } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, runCron, seed } from './support/stack';
-import { localD1 } from './support/tracker-seed';
+import { localD1, sqlText } from './support/tracker-seed';
 
 /**
  * The scheduled start (#1037, #633 slice 4) on the real local stack. The owner sets a schedule in Settings › Team
@@ -19,8 +19,6 @@ const TEAM = `/settings/projects/${SLUG}/team`;
 const SCHEDULE = `/api/v1/projects/${SLUG}/schedule`;
 const ORCHESTRATION = `/api/v1/projects/${SLUG}/orchestration`;
 const EVERY_DAY = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
-
-const sqlText = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 
 /** The whole UTC minute `minutesAgo` before `now`, as a slot and as its `HH:MM`. */
 function slotBefore(now: Date, minutesAgo: number): { readonly at: Date; readonly time: string } {
@@ -68,7 +66,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
         // Add the prefilled time (Mon–Fri 23:15), switch on, save: the consent comes first.
         await section.getByTestId('schedule-add').click();
         await expect(section.getByTestId('schedule-time')).toHaveValue('23:15');
-        await expect(section.getByTestId('schedule-day-mon').locator('..')).toBeVisible();
+        // AC 7: the prefilled entry is Mon–Fri.
+        for (const day of ['mon', 'tue', 'wed', 'thu', 'fri']) {
+          await expect(section.getByTestId(`schedule-day-${day}`)).toBeChecked();
+        }
+        for (const day of ['sat', 'sun']) {
+          await expect(section.getByTestId(`schedule-day-${day}`)).not.toBeChecked();
+        }
         await section.getByTestId('schedule-enabled').click();
         await section.getByTestId('schedule-save').click();
         const consent = page.getByRole('alertdialog', { name: ru('schedule.consent.title') });
@@ -160,6 +164,7 @@ test('a paused team’s slot is skipped, and the run view says why', async ({ pa
     const line = page.getByTestId('run-view').getByTestId('schedule-line');
     await expect(line).toHaveAttribute('data-kind', 'skipped');
     await expect(line).toContainText(ru('schedule.outcome.paused'));
+    await expectAccessible(page, 'Run view, a skipped scheduled start');
   } finally {
     await api.dispose();
   }
