@@ -13,7 +13,7 @@
 .tc-date-picker__input {
   display: block;
   width: 100%;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: var(--space-2) calc(var(--icon-button-size) + var(--space-2)) var(--space-2) var(--space-3);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--r-md);
@@ -54,7 +54,7 @@
 /* The phone's calendar button is a full touch target; the input grows to keep it inside. */
 @media (max-width: 519.98px) {
   .tc-date-picker__input {
-    padding-right: calc(var(--control-h-touch) + var(--space-1));
+    padding-right: calc(var(--control-h) + var(--space-1));
   }
 
   .tc-date-picker__toggle {

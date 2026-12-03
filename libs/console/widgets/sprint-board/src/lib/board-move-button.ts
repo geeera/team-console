@@ -42,8 +42,8 @@ let nextId = 0;
 
     /* #558: 44 px on every screen, not only the phone. */
     .board-move {
-      width: var(--control-h-touch);
-      height: var(--control-h-touch);
+      width: var(--control-h);
+      height: var(--control-h);
     }
 
     .board-move[aria-disabled='true'] {

@@ -9,7 +9,7 @@
 }
 
 :host(.tc-date-panel--sheet) {
-  --tc-date-cell: var(--control-h-touch);
+  --tc-date-cell: var(--control-h);
 }
 
 /* The popover frame; in a sheet the sheet is the frame. */
@@ -50,8 +50,8 @@
 }
 
 :host(.tc-date-panel--sheet) :is(.tc-date-panel__prev, .tc-date-panel__next) {
-  width: var(--control-h-touch);
-  height: var(--control-h-touch);
+  width: var(--control-h);
+  height: var(--control-h);
 }
 
 /* Separate borders give the gaps; the negative margin takes back the spacing the table adds around its edge. */

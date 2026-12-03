@@ -174,7 +174,7 @@ let nextCommandId = 0;
     }
 
     .command__what summary {
-      min-height: var(--control-h-touch);
+      min-height: var(--control-h);
       display: flex;
       align-items: center;
       cursor: pointer;
