@@ -146,9 +146,16 @@ export interface OrchestrationChildCounts {
 /**
  * Why a run waits for the owner (#1035): `owner` its newest step asked (`next: owner`); `next-missing` its newest step
  * finished without a valid `next`; `step-lost` its two newest steps were both lost (a lost step is retried once);
- * `step-cancelled` the owner cancelled its newest step. An answer releases `owner`; resume and Continue release all.
+ * `step-cancelled` the owner cancelled its newest step; `item-not-workable` its newest step found an item it cannot work
+ * on (`next: blocked`, #1126). An answer releases `owner` and `item-not-workable`; resume and Continue release all.
  */
-export const ORCHESTRATION_WAIT_REASONS = ['owner', 'next-missing', 'step-lost', 'step-cancelled'] as const;
+export const ORCHESTRATION_WAIT_REASONS = [
+  'owner',
+  'next-missing',
+  'step-lost',
+  'step-cancelled',
+  'item-not-workable',
+] as const;
 export type OrchestrationWaitReason = (typeof ORCHESTRATION_WAIT_REASONS)[number];
 export const isOrchestrationWaitReason = (value: unknown): value is OrchestrationWaitReason =>
   (ORCHESTRATION_WAIT_REASONS as readonly unknown[]).includes(value);
@@ -197,9 +204,10 @@ export function isOrchestrationDto(value: unknown): value is OrchestrationDto {
 
 /**
  * What a step tells the console it wants next, as `finish`'s `metrics.next` (ADR 0010 decision 2). A finished step
- * with an unknown or missing value waits for the owner (`next-missing`, #1035) rather than re-step to the cap.
+ * with an unknown or missing value waits for the owner (`next-missing`, #1035) rather than re-step to the cap;
+ * `blocked` is an item the step cannot work on (blocked, out of scope), and the run waits (`item-not-workable`, #1126).
  */
-export const STEP_NEXTS = ['children', 'review', 'owner', 'done'] as const;
+export const STEP_NEXTS = ['children', 'review', 'owner', 'done', 'blocked'] as const;
 export type StepNext = (typeof STEP_NEXTS)[number];
 export const isStepNext = (value: unknown): value is StepNext =>
   (STEP_NEXTS as readonly unknown[]).includes(value);

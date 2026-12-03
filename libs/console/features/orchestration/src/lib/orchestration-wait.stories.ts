@@ -44,7 +44,7 @@ const meta: Meta<Args> = {
   }),
   args: { reason: 'owner', steps: 3 },
   argTypes: {
-    reason: { control: 'select', options: ['owner', 'next-missing', 'step-lost', 'step-cancelled'] },
+    reason: { control: 'select', options: ['owner', 'next-missing', 'step-lost', 'step-cancelled', 'item-not-workable'] },
   },
 };
 
@@ -62,6 +62,8 @@ export const StepLost: Story = { args: { reason: 'step-lost', steps: 6 } };
 
 /** The owner cancelled the step themselves. */
 export const StepCancelled: Story = { args: { reason: 'step-cancelled' } };
+
+export const ItemNotWorkable: Story = { args: { reason: 'item-not-workable' } };
 
 /** Continue pressed and not answered yet: the spinner, a second press does nothing. */
 export const Pending: Story = {

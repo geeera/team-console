@@ -30,6 +30,7 @@ describe('controlsViewOf', () => {
         ['next-missing', 'orchestration.wait.nextMissing'],
         ['step-lost', 'orchestration.wait.stepLost'],
         ['step-cancelled', 'orchestration.wait.stepCancelled'],
+        ['item-not-workable', 'orchestration.wait.itemNotWorkable'],
       ] as const
     ).map(
       ([waitReason, key]) =>

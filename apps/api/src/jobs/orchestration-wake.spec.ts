@@ -42,6 +42,7 @@ describe('stepOutcomeOf', () => {
     ['next: review', finished('review'), 'review'],
     ['next: owner', finished('owner'), 'owner'],
     ['next: done', finished('done'), 'done'],
+    ['next: blocked', finished('blocked'), 'blocked'],
     ['a finish without next', { state: 'finished', result: { metrics: { exitCode: 0 } } }, 'next-missing'],
     ['a finish with an unknown next', finished('merge-everything'), 'next-missing'],
     ['a finish with a next that is no string', finished(7), 'next-missing'],
@@ -70,7 +71,7 @@ describe('stepOutcomeOf', () => {
 });
 
 describe('stepNextOf', () => {
-  it('reads metrics.next as one of the four values, anything else as null', () => {
+  it('reads metrics.next as one of the five values, anything else as null', () => {
     expect(stepNextOf(finished('review').result)).toBe('review');
     expect(stepNextOf(finished(null).result)).toBeNull();
     expect(stepNextOf({ metrics: 'done' })).toBeNull();
@@ -88,6 +89,9 @@ describe('waitReasonOf (newest step first)', () => {
     [['owner', 'lost'], 'owner'],
     [['next-missing'], 'next-missing'],
     [['cancelled'], 'step-cancelled'],
+    [['blocked'], 'item-not-workable'],
+    [['blocked', 'lost'], 'item-not-workable'],
+    [['children', 'blocked'], null],
     [['failed'], null],
     [['failed', 'failed'], null],
     // A lost step is retried once: one loss is due, two in a row wait.
@@ -107,9 +111,12 @@ describe('releases', () => {
     'next-missing',
     'step-lost',
     'step-cancelled',
+    'item-not-workable',
   ];
   const expected = (cause: WakeCause, reason: OrchestrationWaitReason): boolean =>
-    cause === 'resume' || cause === 'continue' || (cause === 'answer' && reason === 'owner');
+    cause === 'resume' ||
+    cause === 'continue' ||
+    (cause === 'answer' && (reason === 'owner' || reason === 'item-not-workable'));
 
   it.each(CAUSES.flatMap((cause) => REASONS.map((reason) => [cause, reason] as const)))(
     '%s releases %s only when the owner acted on that reason',
@@ -144,6 +151,9 @@ describe('wakeDecisionOf', () => {
     ['next: review', { tail: ['review'] }, 'enqueue-step'],
     ['next: owner', { tail: ['owner'] }, 'wait-owner'],
     ['next: done', { tail: ['done'] }, 'end-run'],
+    ['next: blocked (#1126)', { tail: ['blocked'] }, 'wait-owner'],
+    ['next: blocked woken by an answer', { tail: ['blocked'], cause: 'answer' }, 'enqueue-step'],
+    ['next: blocked at the cap', { tail: ['blocked'], steps: ORCHESTRATE_MAX_STEPS }, 'cap'],
     ['next: done at the cap', { tail: ['done'], steps: ORCHESTRATE_MAX_STEPS }, 'end-run'],
     ['a finish without next (was a re-step before #1035)', { tail: ['next-missing'] }, 'wait-owner'],
     ['a failed step goes on', { tail: ['failed'] }, 'enqueue-step'],
@@ -158,6 +168,7 @@ describe('wakeDecisionOf', () => {
     ['Continue at the cap', { tail: ['owner'], steps: ORCHESTRATE_MAX_STEPS, cause: 'continue' }, 'cap'],
     // An answer given while the step ran: its `next: owner` was asked of an answer already given.
     ['next: owner answered during the step', { tail: ['owner'], answeredSinceStep: true }, 'enqueue-step'],
+    ['next: blocked answered during the step', { tail: ['blocked'], answeredSinceStep: true }, 'enqueue-step'],
     [
       'next-missing answered during the step (an answer is about an item)',
       { tail: ['next-missing'], answeredSinceStep: true },
@@ -172,6 +183,7 @@ describe('wakeDecisionOf', () => {
     ['next-missing', ['next-missing']],
     ['step-lost', ['lost', 'lost']],
     ['step-cancelled', ['cancelled']],
+    ['item-not-workable', ['blocked']],
   ];
 
   it.each(CAUSES.flatMap((cause) => REASON_TAILS.map(([reason, tail]) => [cause, reason, tail] as const)))(

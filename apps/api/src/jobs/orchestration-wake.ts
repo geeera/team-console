@@ -68,6 +68,8 @@ export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitRea
   switch (newest) {
     case 'owner':
       return 'owner';
+    case 'blocked':
+      return 'item-not-workable';
     case 'next-missing':
       return 'next-missing';
     case 'cancelled':
@@ -85,14 +87,17 @@ export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitRea
  */
 export type WakeCause = 'finish' | 'answer' | 'resume' | 'continue' | 'cancel' | 'sweep' | 'stop';
 
-/** Whether a wake of this cause ends a wait of this reason: an answer is about an item, so it ends `owner` only. */
+/**
+ * Whether a wake of this cause ends a wait of this reason: an answer is about an item, so it ends `owner` and
+ * `item-not-workable` only, never a broken step.
+ */
 export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boolean {
   switch (cause) {
     case 'resume':
     case 'continue':
       return true;
     case 'answer':
-      return reason === 'owner';
+      return isItemWait(reason);
     case 'finish':
     case 'cancel':
     case 'sweep':
@@ -100,6 +105,9 @@ export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boo
       return false;
   }
 }
+
+/** The waits an owner's answer about an item can end. */
+const isItemWait = (reason: OrchestrationWaitReason): boolean => reason === 'owner' || reason === 'item-not-workable';
 
 export interface WakeInput {
   /** `null` while the project is idle: there is no run to wake, which reads as `end-run` and writes nothing. */
@@ -114,7 +122,10 @@ export interface WakeInput {
   /** The outcomes of the run's newest steps, newest first (two are enough). */
   readonly tail: readonly StepOutcome[];
   readonly cause: WakeCause;
-  /** The owner answered after the newest step was claimed: its `next: owner` was asked of an answer already given. */
+  /**
+   * The owner answered after the newest step was claimed: its `next: owner` (or `blocked`) was asked of an answer
+   * already given.
+   */
   readonly answeredSinceStep: boolean;
 }
 
@@ -151,7 +162,7 @@ export function wakeDecisionOf(input: WakeInput): WakeVerdict {
     return verdict('cap');
   }
   const reason = waitReasonOf(input.tail);
-  if (reason === null || releases(input.cause, reason) || (reason === 'owner' && input.answeredSinceStep)) {
+  if (reason === null || releases(input.cause, reason) || (isItemWait(reason) && input.answeredSinceStep)) {
     return verdict('enqueue-step');
   }
   return { decision: 'wait-owner', reason };
@@ -247,7 +258,7 @@ export async function wakeOrchestration(
   const claimedAt = lastStep?.claimedAt ?? null;
   const answeredSinceStep =
     cause === 'finish' &&
-    tail[0] === 'owner' &&
+    (tail[0] === 'owner' || tail[0] === 'blocked') &&
     project !== null &&
     claimedAt !== null &&
     (await repo.ownerAnsweredSince(slug, project.repo, claimedAt));
