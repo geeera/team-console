@@ -135,3 +135,29 @@ export interface GateSourceStatusDto {
   readonly readiness: GateReadinessDto;
   readonly shadow: GateShadowWindowDto;
 }
+
+/**
+ * Why the switch to the console gate is held back (#1106 Q3 (a), enforced by `PUT …/gate-source` since #1137), in the
+ * order the owner fixes them. The API's 409 `gate-source-held` names them in `blockers`; the console shows the same.
+ */
+export const GATE_SWITCH_BLOCKERS = ['no-runner', 'role-keys', 'shadow-window'] as const;
+export type GateSwitchBlocker = (typeof GATE_SWITCH_BLOCKERS)[number];
+
+export const isGateSwitchBlocker = (value: unknown): value is GateSwitchBlocker =>
+  (GATE_SWITCH_BLOCKERS as readonly unknown[]).includes(value);
+
+/** Empty when the switch to the console is open. Switching back to GitHub is never held. */
+export function gateSwitchBlockersOf(
+  status: Pick<GateSourceStatusDto, 'readiness' | 'shadow'>,
+): GateSwitchBlocker[] {
+  const blockers: GateSwitchBlocker[] = [];
+  if (status.readiness.runners.length === 0) {
+    blockers.push('no-runner');
+  } else if (!status.readiness.ready) {
+    blockers.push('role-keys');
+  }
+  if (!status.shadow.met) {
+    blockers.push('shadow-window');
+  }
+  return blockers;
+}

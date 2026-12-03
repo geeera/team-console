@@ -64,6 +64,25 @@ describe('GateApi', () => {
     http.verify();
   });
 
+  it('reads a held switch’s blockers and counts, dropping anything it does not know (#1137)', () => {
+    const held = (extensions: Record<string, unknown>) =>
+      new HttpErrorResponse({
+        status: 409,
+        error: { type: problemTypeOf('gate-source-held'), title: 'Conflict', status: 409, ...extensions },
+        headers: new HttpHeaders({ 'Content-Type': 'application/problem+json' }),
+      });
+    expect(gateFailureOf(held({ blockers: ['role-keys', 'shadow-window'], mergedPrs: 4, days: 2 }))).toEqual({
+      kind: 'held',
+      slug: 'gate-source-held',
+      held: { blockers: ['role-keys', 'shadow-window'], mergedPrs: 4, days: 2 },
+    });
+    expect(gateFailureOf(held({ blockers: ['<b>x</b>'], mergedPrs: -1, days: 'many' }))).toEqual({
+      kind: 'held',
+      slug: 'gate-source-held',
+      held: { blockers: ['shadow-window'], mergedPrs: 0, days: 0 },
+    });
+  });
+
   it.each([
     [problem(404, 'pull-request-not-found'), 'not-found'],
     [problem(409, 'tracker-not-cut-over'), 'not-cut-over'],

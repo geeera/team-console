@@ -171,6 +171,7 @@ describe('the small readings', () => {
     expect(jobOutcomeTextOf({ result: null })).toBeNull();
     expect(stepNextKeyOf(runStepFixture())).toBe('run.step.next.children');
     expect(stepNextKeyOf(runStepFixture({ next: null }))).toBe('run.step.next.none');
+    expect(stepNextKeyOf(runStepFixture({ next: 'blocked' }))).toBe('run.step.next.blocked');
     expect(stepNextKeyOf(runStepFixture({ job: runJobFixture({ state: 'running' }) }))).toBeNull();
   });
 });

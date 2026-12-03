@@ -182,8 +182,8 @@ describe('checkOrchestrationCommandInput', () => {
 });
 
 describe('isStepNext', () => {
-  it('knows the four values a step may finish with', () => {
-    for (const next of ['children', 'review', 'owner', 'done']) {
+  it('knows the five values a step may finish with', () => {
+    for (const next of ['children', 'review', 'owner', 'done', 'blocked']) {
       expect(isStepNext(next)).toBe(true);
     }
     expect(isStepNext('merge')).toBe(false);

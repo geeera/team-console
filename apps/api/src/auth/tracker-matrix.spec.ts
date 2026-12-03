@@ -307,13 +307,25 @@ const ROWS: readonly Row[] = [
   },
   // #1106: the switch's state and readiness are the owner's to read.
   accountReads(`GET ${P}/:slug/gate-source`, async (project) => `${P}/${project.slug}/gate-source`),
-  // #1103: which gate decides the project's merges is the owner's alone.
+  // #1103: which gate decides the project's merges is the owner's alone. `github`, because the switch to `console`
+  // is held on a fresh project (#1137, 409 `gate-source-held`: routes/pr-gate.spec.ts) after the matrix admits.
   {
     route: `PUT ${P}/:slug/gate-source`,
     setup: async (project) => ({
       method: 'PUT',
       path: `${P}/${project.slug}/gate-source`,
-      body: { gateSource: 'console' },
+      body: { gateSource: 'github' },
+    }),
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
+  // #1037: the account reads the schedule, the owner sets it (switched off here: no consent needed).
+  accountReads(`GET ${P}/:slug/schedule`, async (project) => `${P}/${project.slug}/schedule`),
+  {
+    route: `PUT ${P}/:slug/schedule`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/schedule`,
+      body: { enabled: false, timezone: 'Europe/Kyiv', entries: [] },
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },

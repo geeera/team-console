@@ -1,6 +1,5 @@
 import type { GateDto, GateSourceStatusDto, PullRequestDto } from '@shared/contracts';
 import {
-  gateSwitchBlockersOf,
   githubPullRequestUrlOf,
   isGateDto,
   isGateSourceStatusDto,
@@ -45,28 +44,6 @@ describe('the gate-source status (#1106)', () => {
     });
     expect(isGateSourceStatusDto({ ...status(), shadow: shadow(['verdicts']) })).toBe(true);
     expect(isGateSourceStatusDto({ ...status(), shadow: shadow(['<b>x</b>']) })).toBe(false);
-  });
-
-  it('holds the switch back for no runner, missing keys and an unmet window, in that order', () => {
-    expect(gateSwitchBlockersOf(status())).toEqual([]);
-    expect(
-      gateSwitchBlockersOf(
-        status({
-          readiness: { ready: false, runners: [] },
-          shadow: { since: null, mergedPrs: 0, days: 0, lastMismatch: null, met: false },
-        }),
-      ),
-    ).toEqual(['no-runner', 'shadow-window']);
-    expect(
-      gateSwitchBlockersOf(
-        status({
-          readiness: {
-            ready: false,
-            runners: [{ kind: 'runner', id: 'r1', name: 'a', missingRoles: ['security'] }],
-          },
-        }),
-      ),
-    ).toEqual(['role-keys']);
   });
 });
 
@@ -147,6 +124,8 @@ describe('githubPullRequestUrlOf', () => {
     expect(githubPullRequestUrlOf('evil.com/x?y', 4)).toBeNull();
     expect(githubPullRequestUrlOf('a/b/c', 4)).toBeNull();
     expect(githubPullRequestUrlOf('a/b', 0)).toBeNull();
+    expect(githubPullRequestUrlOf('../x', 4)).toBeNull();
+    expect(githubPullRequestUrlOf('a/.', 4)).toBeNull();
     expect(githubPullRequestUrlOf(null, 4)).toBeNull();
   });
 });

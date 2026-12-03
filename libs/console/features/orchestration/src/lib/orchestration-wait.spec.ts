@@ -62,6 +62,7 @@ describe('OrchestrationWait (#1035)', () => {
     ['next-missing', 'Шаг 3 завершился без плана — обновите раннер или продолжите'],
     ['step-lost', 'Шаг 3 потерян дважды — проверьте раннер и продолжите'],
     ['step-cancelled', 'Вы отменили шаг 3 — продолжить?'],
+    ['item-not-workable', 'Шаг 3: задачу нельзя взять в работу — проверьте её и продолжите'],
   ])('words the %s wait in the owner’s approved copy, under the project name', async (reason, copy) => {
     const { fixture, root, text } = await setup();
     fixture.componentInstance.wait.set({

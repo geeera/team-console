@@ -2811,6 +2811,7 @@
       "nextMissing": "Step {{step}} ended without a plan — update the runner or continue",
       "stepLost": "Step {{step}} was lost twice — check the runner and continue",
       "stepCancelled": "You cancelled step {{step}} — continue?",
+      "itemNotWorkable": "Step {{step}}: an item can't be worked on — check it, then continue",
       "continue": "Continue"
     },
     "reason": {
@@ -2885,6 +2886,7 @@
         "review": "Requested reviews",
         "owner": "Waiting for your decision",
         "done": "The queue is empty",
+        "blocked": "An item can't be worked on",
         "none": "No result"
       },
       "summaryMore": "Show all",

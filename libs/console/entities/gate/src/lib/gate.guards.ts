@@ -80,22 +80,6 @@ export function isGateSourceStatusDto(value: unknown): value is GateSourceStatus
   );
 }
 
-/** Why the switch to the console gate is held back, in the order the owner fixes them; empty when it is open. */
-export type GateSwitchBlocker = 'no-runner' | 'role-keys' | 'shadow-window';
-
-export function gateSwitchBlockersOf(status: GateSourceStatusDto): GateSwitchBlocker[] {
-  const blockers: GateSwitchBlocker[] = [];
-  if (status.readiness.runners.length === 0) {
-    blockers.push('no-runner');
-  } else if (!status.readiness.ready) {
-    blockers.push('role-keys');
-  }
-  if (!status.shadow.met) {
-    blockers.push('shadow-window');
-  }
-  return blockers;
-}
-
 const GATE_ROLES: readonly GateVerdictRole[] = ['QA', 'REVIEW', 'SECURITY'];
 const isGateRole = (value: unknown): value is GateVerdictRole =>
   (GATE_ROLES as readonly unknown[]).includes(value);
@@ -205,9 +189,15 @@ export function isVerdictListDto(value: unknown): value is VerdictListDto {
 /** `owner/name` as GitHub spells a repository. */
 const GITHUB_REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
+const isDotSegment = (repo: string): boolean => repo.split('/').some((part) => part === '.' || part === '..');
+
 /** A pull request's page on GitHub, built from the registry's repository and the number alone; `null` otherwise. */
 export function githubPullRequestUrlOf(repo: string | null, number: number): string | null {
-  return repo !== null && GITHUB_REPO.test(repo) && Number.isSafeInteger(number) && number >= 1
+  return repo !== null &&
+    GITHUB_REPO.test(repo) &&
+    !isDotSegment(repo) &&
+    Number.isSafeInteger(number) &&
+    number >= 1
     ? `https://github.com/${repo}/pull/${String(number)}`
     : null;
 }
