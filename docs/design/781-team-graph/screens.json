@@ -1,0 +1,70 @@
+[
+  {
+    "file": "mac-01-running-light.png",
+    "title": "Mac · идёт прогон"
+  },
+  {
+    "file": "mac-02-details-variant-a-light.png",
+    "title": "Mac · подробности роли, вариант А (настройки текстом)"
+  },
+  {
+    "file": "mac-03-details-variant-b-dark.png",
+    "title": "Mac · подробности роли, вариант Б (быстрые правки), тёмная тема"
+  },
+  {
+    "file": "mac-04-gate-variant-b-light.png",
+    "title": "Mac · проверка QA, вариант Б"
+  },
+  {
+    "file": "mac-05-waiting-light.png",
+    "title": "Mac · ждёт вашего решения"
+  },
+  {
+    "file": "mac-06-problem-dark.png",
+    "title": "Mac · сбой задачи и доработка, тёмная тема"
+  },
+  {
+    "file": "mac-07-paused-light.png",
+    "title": "Mac · пауза: месячный бюджет"
+  },
+  {
+    "file": "mac-08-idle-dark.png",
+    "title": "Mac · команда не запущена, тёмная тема"
+  },
+  {
+    "file": "mac-09-loading-light.png",
+    "title": "Mac · загрузка"
+  },
+  {
+    "file": "mac-10-list-light.png",
+    "title": "Mac · вид «Списком» (доступность)"
+  },
+  {
+    "file": "mac-11-member-light.png",
+    "title": "Mac · участник: только чтение"
+  },
+  {
+    "file": "phone-01-running-light.png",
+    "title": "iPhone · идёт прогон"
+  },
+  {
+    "file": "phone-02-running-dark.png",
+    "title": "iPhone · идёт прогон, тёмная тема"
+  },
+  {
+    "file": "phone-03-details-variant-a-light.png",
+    "title": "iPhone · подробности, вариант А"
+  },
+  {
+    "file": "phone-04-details-variant-b-dark.png",
+    "title": "iPhone · подробности, вариант Б, тёмная тема"
+  },
+  {
+    "file": "phone-05-waiting-light.png",
+    "title": "iPhone · ждёт вашего решения"
+  },
+  {
+    "file": "phone-06-problem-light.png",
+    "title": "iPhone · сбой и доработка"
+  }
+]
