@@ -13,6 +13,7 @@ import {
   type DesignManifestDto,
   type DesignRefKind,
 } from '@shared/contracts';
+import { withoutInvisibles } from '@shared/plain-text';
 import type { Logger } from '@worker/core';
 import { ItemEventsRepo, type ProjectRow } from '@worker/db';
 import { GitHubError, githubPath, readCacheKey, type RepoName } from '@worker/github';
@@ -358,7 +359,7 @@ export class DesignReads {
     const designPrNumber = context.designPr?.number;
     return {
       issue: feature.issue,
-      title: feature.title,
+      title: withoutInvisibles(feature.title),
       state: feature.state,
       stamp: designStampOf(feature, context.prs),
       sha: at.sha,

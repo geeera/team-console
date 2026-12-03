@@ -12,6 +12,7 @@ import {
   linkingPullRequestOf,
   pagesUrlOf,
   screenCaptionsOf,
+  screenEntriesOf,
   screensJsonOf,
   treeListingOf,
   type TreeEntry,
@@ -155,6 +156,38 @@ describe('file names', () => {
   });
 });
 
+describe('screenEntriesOf', () => {
+  it('reads the optional G1/G2 keys, ignoring each one of the wrong type on its own', () => {
+    const entries = screenEntriesOf(
+      JSON.stringify([
+        { file: 'a.png', device: 'phone', theme: 'dark', state: ' loaded ', variant: 'night', picked: true },
+        { file: 'b.png', device: 'tablet', theme: 'sepia', state: 3, variant: '', picked: 'yes' },
+        { file: 'dir/c.png', title: 'x' },
+        { title: 'no file' },
+      ]),
+    );
+    expect([...entries.keys()]).toEqual(['a.png', 'b.png']);
+    expect(entries.get('a.png')).toEqual({
+      title: null,
+      device: 'phone',
+      theme: 'dark',
+      state: 'loaded',
+      variant: 'night',
+      picked: true,
+    });
+    expect(entries.get('b.png')).toEqual({
+      title: null,
+      device: null,
+      theme: null,
+      state: null,
+      variant: null,
+      picked: false,
+    });
+    expect(screenEntriesOf('{"file": "a.png"}').size).toBe(0);
+    expect(screenEntriesOf('not json').size).toBe(0);
+  });
+});
+
 describe('screenCaptionsOf', () => {
   it('maps file names to trimmed titles and ignores bad entries', () => {
     const captions = screenCaptionsOf(
@@ -257,6 +290,8 @@ describe('designManifestOf', () => {
           url: `https://github.com/geeera/team-console/blob/${SHA}/docs/design/277-a/phone-02-grid.png`,
         },
       ],
+      doc: null,
+      docInvalid: null,
     });
     // An SVG is never a screen, whatever its name says.
     expect(manifest.screens.some((screen) => screen.file.endsWith('.svg'))).toBe(false);

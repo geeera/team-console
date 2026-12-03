@@ -80,7 +80,7 @@ export function boardFeaturesOf(
       if (folder !== null && !features.has(folder.issue)) {
         features.set(folder.issue, {
           issue: folder.issue,
-          title: folder.title,
+          title: withoutInvisibles(folder.title),
           state: null,
           labels: [],
           awaitingApproval: false,
@@ -336,7 +336,7 @@ export function boardDecisionsOf(
     const read = reads.get(file.path);
     return {
       ref,
-      title: read?.title ?? ref,
+      title: withoutInvisibles(read?.title ?? ref),
       url: file.htmlUrl ?? '',
       mentions: [...(read?.mentions ?? [])].filter((issue) => features.has(issue)).sort((a, b) => a - b),
     };
