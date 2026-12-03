@@ -242,6 +242,45 @@ a graceful Stop); the audit row stays the compliance record. A pause holds a run
 names it. While idle the steps shown are the last run's, so a stopped run's cancelled jobs stay listed until the next
 end replaces the record. Runs that ended before 0056 have no record.
 
+## Amendment (#1037, #633 slice 4) — scheduled start
+
+Owner decisions Q1–Q7 (2026-12-03, on #1037) narrow ADR 0006's per-kind `schedules` row:
+- **One row per project** (migration 0057, `SchedulesRepo` its only reader and writer). A schedule only ever starts a
+  console run, through `startOrchestrationRun` (`apps/api/src/jobs/orchestration-start.ts`). The owner's Start uses the
+  same function, so a fire takes the same lock, first step, admission and Actions dispatch. `requested_by` is
+  `schedule:<slug>`, and `orchestration.started` carries `via: 'schedule'`.
+- **Shape.** Up to `SCHEDULE_ENTRIES_MAX` (7) entries, each a set of weekdays and a local `HH:MM`, in one IANA
+  timezone (default `Europe/Kyiv`). The slot maths is `dueSlotOf`/`nextSlotOf` of `@shared/contracts`, on `Intl` only:
+  - an ambiguous wall time fires at its first occurrence;
+  - a skipped one fires shifted forward by the gap.
+- **When it fires.** The existing `*/5` Cron runs `sweepSchedules`. A slot is due once it is past, after the last slot
+  acted on, and after the schedule's last save, so a save never fires a past slot. The tick claims the slot by moving
+  `last_slot_at` forward (compare-and-set; a trigger keeps it forward-only). Then it starts the run or records a skip.
+  The tick is bounded: `SCHEDULE_SCAN_MAX` rows, `SCHEDULE_FIRES_PER_TICK` fires.
+- **Skip reasons.** A fire never queues, never catches up and never lifts a pause:
+  - `late`: more than `SCHEDULE_LATE_MINUTES` (30) after the slot;
+  - `paused`: the team is paused;
+  - `run-active`: a run or an orchestrator job is live;
+  - `no-runner`: `RunnersRepo.availabilityOf` is not `ready`;
+  - `access-source-hosted`: Start's own refusal.
+
+  Each skip is `last_outcome` plus a `schedule.fired` audit row. A tick that throws leaves the slot `error` and never
+  retries it.
+  - There is no `not-cut-over` skip because Start never refuses `orchestrate`: it is in `JOB_KINDS_BEFORE_CUTOVER`.
+    Whoever takes `orchestrate` out of that list adds the skip here.
+- **Bounds.** A tick reads at most `SCHEDULE_SCAN_MAX` (500) enabled schedules, the longest unacted first. It acts
+  on at most `SCHEDULE_SLOTS_PER_TICK` (25) slots and starts at most `SCHEDULE_FIRES_PER_TICK` (5) runs. Skips do not
+  count towards the starts, so a pile-up at a shared slot does not make another account's schedule late.
+- **Consent (Q4).** Switching a schedule on under `subscription` needs `acceptUnattendedRisk` in that save. The write
+  judges it against `projects.access_source` as it stands then, and `accepted_risk_at` records it. Editing a schedule
+  that is on and consented does not ask again.
+  - The slot claim judges the consent again, so a schedule on under `subscription` without consent claims nothing.
+  - A Team settings save that lands between the claim and the start batch (milliseconds) is the residual.
+  - A Team settings save that moves the project to `subscription` switches off a schedule on without consent, in its
+    own batch (audit `schedule.disabled {reason: access-source}`).
+  - A move to `api_key` drops the consent.
+- **Routes.** `GET …/schedule` is `ACCOUNT_READ`; `PUT …/schedule` is `OWNER_ONLY`. No job reaches either.
+
 ## References
 
 - Architect note on #633 (implementation note; §1 decisions 1–7, §3, §4, §5, §7, §9 questions 3 and 4).

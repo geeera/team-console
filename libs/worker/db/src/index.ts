@@ -289,3 +289,5 @@ export type {
   NewOwnerMessage,
   NewPmReply,
 } from './lib/chat/chat-messages.repo';
+export { SchedulesRepo } from './lib/schedules/schedules.repo';
+export type { ScheduleRecord, ScheduleSaveOutcome, ScheduleWrite } from './lib/schedules/schedules.repo';

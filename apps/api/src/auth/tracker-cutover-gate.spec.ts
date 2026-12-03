@@ -13,6 +13,8 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   'PUT /api/v1/projects/:slug/dispatch',
   // #1103: a project setting like the dispatch; the gate it selects refuses a GitHub-tracker project on its own.
   'PUT /api/v1/projects/:slug/gate-source',
+  // #1037: a project setting; what it fires is a console run, judged by `JOB_KINDS_BEFORE_CUTOVER` like Start.
+  'PUT /api/v1/projects/:slug/schedule',
   // #759 PR 4: a pull request in the project's repository; it writes nothing to the console tracker.
   'POST /api/v1/projects/:slug/actions-setup/workflow-pr',
   'PUT /api/v1/projects/:slug/team-config',
