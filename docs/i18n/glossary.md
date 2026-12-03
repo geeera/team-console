@@ -25,3 +25,11 @@ matching loanword too, in its own spelling. Register is formal address (see `REA
 | Ответ владельца | Owner's answer | Відповідь власника |
 | Окружение | Environment | Середовище |
 | Журнал прогонов | Run log | Журнал запусків |
+| Сессия (login session) | Session | Сесія |
+| Бэклог | Backlog | Беклог |
+| Демо (the sprint demo) | Demo | Демо |
+| Ревью | Review | Рев’ю |
+| Пул-реквест | Pull request (PR) | PR (the abbreviation; «пул-реквест» only where ru spells it out) |
+| Установить | Install | Встановити |
+| Отключить (a connection) | Disconnect | Від’єднати |
+| Гейт в режиме shadow | Gate, shadow mode | Гейт, тіньовий режим |
