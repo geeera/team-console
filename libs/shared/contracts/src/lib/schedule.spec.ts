@@ -160,9 +160,15 @@ describe('isScheduleDto', () => {
 
 describe('startOfLocalDayOf', () => {
   it('is local midnight as an instant, on either side of UTC midnight', () => {
-    expect(startOfLocalDayOf(KYIV, at('2026-12-03T10:00:00Z')).toISOString()).toBe('2026-12-02T22:00:00.000Z');
-    expect(startOfLocalDayOf(KYIV, at('2026-12-02T23:30:00Z')).toISOString()).toBe('2026-12-02T22:00:00.000Z');
-    expect(startOfLocalDayOf('UTC', at('2026-12-03T10:00:00Z')).toISOString()).toBe('2026-12-03T00:00:00.000Z');
+    expect(startOfLocalDayOf(KYIV, at('2026-12-03T10:00:00Z')).toISOString()).toBe(
+      '2026-12-02T22:00:00.000Z',
+    );
+    expect(startOfLocalDayOf(KYIV, at('2026-12-02T23:30:00Z')).toISOString()).toBe(
+      '2026-12-02T22:00:00.000Z',
+    );
+    expect(startOfLocalDayOf('UTC', at('2026-12-03T10:00:00Z')).toISOString()).toBe(
+      '2026-12-03T00:00:00.000Z',
+    );
     expect(startOfLocalDayOf('America/New_York', at('2026-12-03T03:00:00Z')).toISOString()).toBe(
       '2026-12-02T05:00:00.000Z',
     );

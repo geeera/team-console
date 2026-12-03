@@ -9,7 +9,10 @@ function graph(overrides: Partial<TeamGraphDto> = {}): TeamGraphDto {
     generatedAt: '2026-12-03T10:00:00.000Z',
     window: 'today',
     windowStart: '2026-12-03T00:00:00.000Z',
-    roles: Object.fromEntries(TEAM_ROLES.map((role) => [role, IDLE_ROLE])) as Record<TeamRole, TeamGraphRoleDto>,
+    roles: Object.fromEntries(TEAM_ROLES.map((role) => [role, IDLE_ROLE])) as Record<
+      TeamRole,
+      TeamGraphRoleDto
+    >,
     queue: { approved: 7 },
     gates: { qa: IDLE_GATE, reviewer: IDLE_GATE, security: IDLE_GATE },
     merge: { open: 3, passed: 1, waitingVerdicts: 1, blockedCi: 1, merged: 2 },
@@ -28,7 +31,12 @@ describe('isTeamGraphDto', () => {
         graph({
           window: 'run',
           gates: {
-            qa: { queued: 1, running: 0, lastVerdict: 'CHANGES REQUESTED', lastAt: '2026-12-03T09:00:00.000Z' },
+            qa: {
+              queued: 1,
+              running: 0,
+              lastVerdict: 'CHANGES REQUESTED',
+              lastAt: '2026-12-03T09:00:00.000Z',
+            },
             reviewer: IDLE_GATE,
             security: IDLE_GATE,
           },
@@ -51,7 +59,12 @@ describe('isTeamGraphDto', () => {
   });
 
   it('refuses a verdict text, a verdict without its instant, and merge parts above the open count', () => {
-    const texted = { queued: 0, running: 0, lastVerdict: 'Looks good to me', lastAt: '2026-12-03T09:00:00.000Z' };
+    const texted = {
+      queued: 0,
+      running: 0,
+      lastVerdict: 'Looks good to me',
+      lastAt: '2026-12-03T09:00:00.000Z',
+    };
     expect(isTeamGraphDto({ ...graph(), gates: { ...graph().gates, qa: texted } })).toBe(false);
     const undated = { queued: 0, running: 0, lastVerdict: 'APPROVED', lastAt: null };
     expect(isTeamGraphDto({ ...graph(), gates: { ...graph().gates, qa: undated } })).toBe(false);

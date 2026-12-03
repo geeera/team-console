@@ -571,7 +571,7 @@ export class JobsRepo {
            WHERE project_slug = ?2 AND created_at >= ?4 AND state IN ('failed', 'lost') AND finished_at >= ?3
          ), ranked AS (
            SELECT role, state, item, ROW_NUMBER() OVER (
-             PARTITION BY role, item IS NULL ORDER BY state = 'queued', created_at, id) AS place
+             PARTITION BY role, item IS NULL ORDER BY state = 'queued', created_at, item, id) AS place
            FROM scoped
          )
          SELECT role,
