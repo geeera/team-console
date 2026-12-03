@@ -193,14 +193,15 @@ rest is the architect addendum on #1035, a team decision.
    `owner` (the step said `next: owner`), `next-missing` (a finished step with no valid `metrics.next` — this
    **supersedes** decision 2's "an unknown value reads as `children`": such a step now waits for the owner instead
    of re-stepping to the cap), `step-cancelled` (the owner cancelled the step), `step-lost` (the two newest steps
-   were both lost). A lost step is **retried once**: one loss is simply "a step is due"; the second loss in a row
+   were both lost), `item-not-workable` (the step said `next: blocked`: an item it was asked to work on is blocked
+   or out of scope, #1126). A lost step is **retried once**: one loss is simply "a step is due"; the second loss in a row
    waits, and the run stays **locked** (its children and step count kept for the owner, Stop one tap away). A failed
    step goes on as before, bounded by the failure streak and the cap; a cancelled child is ordinary (the next step
    sees it).
 3. **Decision order** (`wakeDecisionOf`): no run → end; anything live → wait; paused → hold; newest step `done` →
    end; the step cap → end; a wait reason → wait unless the cause releases it; otherwise a step. An answer releases
-   `owner` only (it is about an item, not a broken step); resume and Continue release every reason. A `finish` whose
-   step said `owner` also steps once when the owner answered after that step was claimed (`ownerAnsweredSince`), so
+   `owner` and `item-not-workable` only (it is about an item, not a broken step); resume and Continue release every reason. A `finish` whose
+   step said `owner` or `blocked` also steps once when the owner answered after that step was claimed (`ownerAnsweredSince`), so
    an answer given while the step ran is not lost.
 4. **What the owner sees.** `OrchestrationDto.waitReason` (set exactly while `state = 'waiting-owner'`) and
    `NeedsYouProjectDto.orchestrationWait {runId, steps, reason, since}` — D1 only, absent while paused (the pause
@@ -220,7 +221,8 @@ rest is the architect addendum on #1035, a team decision.
    next wake; a runner with a free slot could claim it first, so at worst one child of the current step runs.
 
 The runner reads a step's final `next: <value>` line into `metrics.next` for `orchestrate` jobs only (#1107); an
-older runner reports none, so its steps wait as `next-missing` — visible, never a loop.
+older runner reports none, so its steps wait as `next-missing` — visible, never a loop. A runner older than #1126 drops
+`next: blocked` the same way, so such a step waits as `next-missing` until the runner is updated.
 
 ## Amendment (#1036, #633 slice 3) — the run view's read model
 

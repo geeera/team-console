@@ -44,7 +44,10 @@ const meta: Meta<Args> = {
   }),
   args: { reason: 'owner', steps: 3 },
   argTypes: {
-    reason: { control: 'select', options: ['owner', 'next-missing', 'step-lost', 'step-cancelled', 'item-not-workable'] },
+    reason: {
+      control: 'select',
+      options: ['owner', 'next-missing', 'step-lost', 'step-cancelled', 'item-not-workable'],
+    },
   },
 };
 

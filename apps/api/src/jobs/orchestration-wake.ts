@@ -87,6 +87,10 @@ export function waitReasonOf(tail: readonly StepOutcome[]): OrchestrationWaitRea
  */
 export type WakeCause = 'finish' | 'answer' | 'resume' | 'continue' | 'cancel' | 'sweep' | 'stop';
 
+/** The waits an owner's answer about an item can end. */
+const isItemWait = (reason: OrchestrationWaitReason): boolean =>
+  reason === 'owner' || reason === 'item-not-workable';
+
 /**
  * Whether a wake of this cause ends a wait of this reason: an answer is about an item, so it ends `owner` and
  * `item-not-workable` only, never a broken step.
@@ -105,9 +109,6 @@ export function releases(cause: WakeCause, reason: OrchestrationWaitReason): boo
       return false;
   }
 }
-
-/** The waits an owner's answer about an item can end. */
-const isItemWait = (reason: OrchestrationWaitReason): boolean => reason === 'owner' || reason === 'item-not-workable';
 
 export interface WakeInput {
   /** `null` while the project is idle: there is no run to wake, which reads as `end-run` and writes nothing. */

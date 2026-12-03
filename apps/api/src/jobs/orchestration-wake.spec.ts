@@ -168,7 +168,11 @@ describe('wakeDecisionOf', () => {
     ['Continue at the cap', { tail: ['owner'], steps: ORCHESTRATE_MAX_STEPS, cause: 'continue' }, 'cap'],
     // An answer given while the step ran: its `next: owner` was asked of an answer already given.
     ['next: owner answered during the step', { tail: ['owner'], answeredSinceStep: true }, 'enqueue-step'],
-    ['next: blocked answered during the step', { tail: ['blocked'], answeredSinceStep: true }, 'enqueue-step'],
+    [
+      'next: blocked answered during the step',
+      { tail: ['blocked'], answeredSinceStep: true },
+      'enqueue-step',
+    ],
     [
       'next-missing answered during the step (an answer is about an item)',
       { tail: ['next-missing'], answeredSinceStep: true },
