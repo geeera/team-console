@@ -80,22 +80,6 @@ export function isGateSourceStatusDto(value: unknown): value is GateSourceStatus
   );
 }
 
-/** Why the switch to the console gate is held back, in the order the owner fixes them; empty when it is open. */
-export type GateSwitchBlocker = 'no-runner' | 'role-keys' | 'shadow-window';
-
-export function gateSwitchBlockersOf(status: GateSourceStatusDto): GateSwitchBlocker[] {
-  const blockers: GateSwitchBlocker[] = [];
-  if (status.readiness.runners.length === 0) {
-    blockers.push('no-runner');
-  } else if (!status.readiness.ready) {
-    blockers.push('role-keys');
-  }
-  if (!status.shadow.met) {
-    blockers.push('shadow-window');
-  }
-  return blockers;
-}
-
 const GATE_ROLES: readonly GateVerdictRole[] = ['QA', 'REVIEW', 'SECURITY'];
 const isGateRole = (value: unknown): value is GateVerdictRole =>
   (GATE_ROLES as readonly unknown[]).includes(value);

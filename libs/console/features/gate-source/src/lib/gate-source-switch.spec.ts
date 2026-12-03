@@ -128,4 +128,35 @@ describe('GateSourceSwitch', () => {
     expect(sheet.refusal).toBe('Переключать источник гейта может только владелец проекта.');
     expect(byTestId('gate-switch-current')?.textContent).toContain('решает гейт консоли');
   });
+
+  it('shows the Worker’s hold in the confirm with the hold copy, and re-reads the status (#1137)', async () => {
+    const { fixture, byTestId, fake, sheet } = await render((api) => {
+      api.setResult = {
+        ok: false,
+        failure: {
+          kind: 'held',
+          slug: 'gate-source-held',
+          held: { blockers: ['role-keys', 'shadow-window'], mergedPrs: 4, days: 2 },
+        },
+      };
+    });
+    fake.status = {
+      ok: true,
+      value: gateSourceStatusFixture({
+        readiness: {
+          ready: false,
+          runners: [{ kind: 'runner', id: 'r1', name: 'linux-box', missingRoles: ['security'] }],
+        },
+      }),
+    };
+    byTestId('gate-switch-to-console')?.click();
+    await fixture.whenStable();
+    expect(fake.sets).toEqual(['console']);
+    expect(sheet.refusal).toBe(
+      'Нельзя переключить: не у всех раннеров есть ключи QA, REVIEW и SECURITY. ' +
+        'Нельзя переключить: окно наблюдения не пройдено (4 из 10 PR, 2 из 7 дней).',
+    );
+    expect(byTestId('gate-switch-to-console')?.getAttribute('aria-disabled')).toBe('true');
+    expect(byTestId('gate-switch-current')?.textContent).toContain('решает гейт GitHub');
+  });
 });

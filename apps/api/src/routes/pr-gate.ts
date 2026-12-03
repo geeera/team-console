@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   checkGateSourceInput,
+  gateSwitchBlockersOf,
   resolveTeamConfig,
   type GateCiDto,
   type GateDto,
@@ -326,7 +327,9 @@ async function readGate(c: Context, github: ApiGitHub, owners: OwnerConnectionSo
 
 /**
  * `PUT …/gate-source {gateSource}` (owner decision D5 (a)): which gate decides the project's merges. The matrix row
- * admits the project's owner alone; the audit row carries the two enums and is written only on a change.
+ * admits the project's owner alone; the audit row carries the two enums and is written only on a change. The switch
+ * to `console` is held (#1137, #1106 Q3 (a)) until the runners are ready and the D1 window is met; back to `github`
+ * is never held, and a repeat of `console` on a console project writes nothing, so it is not judged again.
  */
 async function setGateSource(c: Context): Promise<Response> {
   const project = trackerProjectOfContext(c);
@@ -344,6 +347,12 @@ async function setGateSource(c: Context): Promise<Response> {
   const { gateSource } = input.value;
   const repo = new GateSourceRepo(c.env.DB);
   const before = await repo.find(project.slug);
+  if (gateSource === 'console' && before !== 'console') {
+    const held = await heldSwitchOf(c, project.slug);
+    if (held !== null) {
+      return held;
+    }
+  }
   const at = new Date().toISOString();
   const changed = await repo.set({
     slug: project.slug,
@@ -359,6 +368,35 @@ async function setGateSource(c: Context): Promise<Response> {
   const body: GateSourceDto = { gateSource };
   c.header('Cache-Control', 'no-store');
   return c.json(body);
+}
+
+/**
+ * 409 `gate-source-held` with `blockers` (the contract's `GateSwitchBlocker`s, in fix order) and the window's counts,
+ * or `null` when the switch is open. Judged on the same read the owner's GET answers, so the two never disagree; a
+ * key revoked between this read and the write is not re-judged (the hold guards a premature switch, not a race).
+ */
+async function heldSwitchOf(c: Context, slug: string): Promise<Response | null> {
+  const status = await gateSourceStatusOf(c.env.DB, slug);
+  if (status === null) {
+    return projectNotFound(c);
+  }
+  const blockers = gateSwitchBlockersOf(status);
+  if (blockers.length === 0) {
+    return null;
+  }
+  c.get('logger').info('gate source switch held', { slug, blockers });
+  const extensions: Record<string, ProblemExtensionValue> = {
+    blockers,
+    mergedPrs: status.shadow.mergedPrs,
+    days: status.shadow.days,
+  };
+  return problem(c, {
+    type: 'gate-source-held',
+    title: 'Conflict',
+    status: 409,
+    detail: 'The console gate needs every review runner keyed and the shadow window met first',
+    extensions,
+  });
 }
 
 function verdictDtoOf(row: VerdictRecord): VerdictDto {
@@ -419,19 +457,33 @@ async function listVerdicts(c: Context): Promise<Response> {
  */
 async function readGateSource(c: Context): Promise<Response> {
   const project = trackerProjectOfContext(c);
-  const readinessRepo = new GateReadinessRepo(c.env.DB);
+  const body = await gateSourceStatusOf(c.env.DB, project.slug);
+  if (body === null) {
+    return projectNotFound(c);
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json(body);
+}
+
+function projectNotFound(c: Context): Response {
+  return problem(c, {
+    type: 'project-not-found',
+    title: 'Not found',
+    status: 404,
+    detail: 'No such project',
+  });
+}
+
+/** What the read answers and the switch judges; `null` for a project that is gone (archived since the lookup). */
+async function gateSourceStatusOf(db: D1Database, slug: string): Promise<GateSourceStatusDto | null> {
+  const readinessRepo = new GateReadinessRepo(db);
   const [gateSource, placement, notices] = await Promise.all([
-    new GateSourceRepo(c.env.DB).find(project.slug),
-    readinessRepo.placementOf(project.slug),
-    readinessRepo.shadowNoticesOf(project.slug),
+    new GateSourceRepo(db).find(slug),
+    readinessRepo.placementOf(slug),
+    readinessRepo.shadowNoticesOf(slug),
   ]);
   if (gateSource === null || placement === null) {
-    return problem(c, {
-      type: 'project-not-found',
-      title: 'Not found',
-      status: 404,
-      detail: 'No such project',
-    });
+    return null;
   }
   let readiness: GateReadinessDto;
   if (placement.dispatch === 'actions') {
@@ -456,7 +508,5 @@ async function readGateSource(c: Context): Promise<Response> {
     SHADOW_WINDOW_MIN_MERGED_PRS,
     SHADOW_WINDOW_MIN_DAYS,
   );
-  const body: GateSourceStatusDto = { gateSource, readiness, shadow };
-  c.header('Cache-Control', 'no-store');
-  return c.json(body);
+  return { gateSource, readiness, shadow };
 }

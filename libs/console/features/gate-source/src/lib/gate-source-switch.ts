@@ -12,10 +12,12 @@ import {
   SHADOW_WINDOW_MIN_DAYS,
   SHADOW_WINDOW_MIN_MERGED_PRS,
   type GateSource,
+  gateSwitchBlockersOf,
   type GateSourceStatusDto,
+  type GateSwitchBlocker,
   type ReviewJobRole,
 } from '@shared/contracts';
-import { GateApi, gateRoleOf, gateSwitchBlockersOf, type GateFailure } from '@console/entities/gate';
+import { GateApi, gateRoleOf, type GateFailure } from '@console/entities/gate';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Chip, ConfirmFailure, Sheet } from '@console/shared/ui';
 
@@ -79,18 +81,15 @@ export class GateSourceSwitch {
       return;
     }
     if (status !== null) {
-      const params = {
-        prs: status.shadow.mergedPrs,
-        minPrs: this.minPrs,
-        days: status.shadow.days,
-        minDays: this.minDays,
-      };
-      this.announcement.set(
-        blockers
-          .map((blocker) => this.transloco.translate(`gate.switch.blocked.${blocker}`, params))
-          .join(' '),
-      );
+      this.announcement.set(this.blockedText(blockers, status.shadow.mergedPrs, status.shadow.days));
     }
+  }
+
+  private blockedText(blockers: readonly GateSwitchBlocker[], prs: number, days: number): string {
+    const params = { prs, minPrs: this.minPrs, days, minDays: this.minDays };
+    return blockers
+      .map((blocker) => this.transloco.translate(`gate.switch.blocked.${blocker}`, params))
+      .join(' ');
   }
 
   protected async switchTo(target: GateSource): Promise<void> {
@@ -106,6 +105,12 @@ export class GateSourceSwitch {
       action: async () => {
         const result = await this.api.setSource(slug, target);
         if (!result.ok) {
+          const { held } = result.failure;
+          if (held !== undefined) {
+            // The Worker's hold outranks this page's last read (a key revoked since): show its reasons, re-read.
+            void this.load(slug);
+            throw new ConfirmFailure(this.blockedText(held.blockers, held.mergedPrs, held.days));
+          }
           throw new ConfirmFailure(t(refusalKeyOf(result.failure)));
         }
       },
