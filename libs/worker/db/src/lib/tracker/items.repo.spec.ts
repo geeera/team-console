@@ -531,8 +531,47 @@ describe('ItemsRepo', () => {
       (name) => name !== 'constructor',
     );
     // #445: `prLinkStatement` appends a `pr-linked` event and `findPrLink` reads one; #529: `linkPr` appends one too.
-    // None changes a row.
-    expect(methods.sort()).toEqual(['find', 'findPrLink', 'linkPr', 'list', 'prLinkStatement', 'scrub']);
+    // #780 S4: `linkedPullRequestsOf` reads the links of many items. None changes a row.
+    expect(methods.sort()).toEqual([
+      'find',
+      'findPrLink',
+      'linkPr',
+      'linkedPullRequestsOf',
+      'list',
+      'prLinkStatement',
+      'scrub',
+    ]);
+  });
+
+  it('reads the pull requests linked to many items in one query, each once, with the mirror state (#780 S4)', async () => {
+    const { slug } = await seedTrackerProject();
+    const first = await seedTrackerItem(slug, 1);
+    const second = await seedTrackerItem(slug, 2);
+    await seedTrackerItem(slug, 3);
+    const events = new ItemEventsRepo(env.DB);
+    const link = (number: number) => ({
+      number,
+      url: `https://github.com/acme/x/pull/${String(number)}`,
+      headRef: 'f/x',
+    });
+    await events.linkPr(first, link(57), JOB_ACTOR, AT);
+    await events.linkPr(first, link(58), JOB_ACTOR, AT);
+    await events.linkPr(second, link(57), JOB_ACTOR, AT);
+    await env.DB.prepare(
+      `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
+         updated_at, synced_at)
+       VALUES (?1, '57', 57, 'PR', 'f/x', ?2, 'dev', 'merged', 'https://github.com/acme/x/pull/57', ?3, ?3)`,
+    )
+      .bind(slug, 'a'.repeat(40), AT)
+      .run();
+
+    expect(await events.linkedPullRequestsOf(slug, [1, 2, 3, 99])).toEqual([
+      { item: 1, number: 57, state: 'merged' },
+      { item: 1, number: 58, state: null },
+      { item: 2, number: 57, state: 'merged' },
+    ]);
+    expect(await events.linkedPullRequestsOf(slug, [])).toEqual([]);
+    expect(await events.linkedPullRequestsOf('other-project', [1])).toEqual([]);
   });
 
   it('links a pull request once: a second link of the same number writes nothing of its batch (#529)', async () => {

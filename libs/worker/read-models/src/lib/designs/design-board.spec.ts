@@ -24,7 +24,7 @@ function blob(path: string, size = 100): TreeEntry {
 function issue(number: number, labels: readonly string[], state: 'open' | 'closed' = 'open'): IssueRecord {
   return {
     number,
-    title: `Feature ${number}​`,
+    title: `Feature ${number}\u200b`,
     body: '',
     htmlUrl: `https://github.com/geeera/team-console/issues/${number}`,
     state,

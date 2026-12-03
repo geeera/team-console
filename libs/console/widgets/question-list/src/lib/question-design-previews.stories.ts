@@ -47,6 +47,8 @@ const MANIFEST: DesignManifestDto = {
     url: 'https://geeera.github.io/team-console/277-design-viewer/wireframe.html',
   },
   partial: false,
+  doc: null,
+  docInvalid: null,
 };
 
 type Scenario = 'ready' | 'loading' | 'none' | 'htmlOnly' | 'failed';
