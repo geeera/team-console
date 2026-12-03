@@ -4,8 +4,8 @@ import type { Scenario, Viewer } from './analytics.mock';
 import type { RangeKey } from './analytics.model';
 
 // #783 design prototype: the analytics dashboard of the metrics and UX spec on the issue, with the owner's answers of
-// 2026-12-03 (Q1–Q9 as recommended). The «Пульт» monitor of #781 on top, Paper Desk cards below, every chart with a
-// table twin and a drill-down. Mock data only; theme, motion and language from the toolbar.
+// 2026-12-03 (Q1–Q9 as recommended; then «всё в одном стиле»: the whole page in the «Пульт» look of #781, in both
+// themes). Every chart has a table twin and a drill-down. Mock data only; motion and language from the toolbar.
 
 type Section = 'delivery' | 'spend' | 'quality' | 'capacity';
 
@@ -31,10 +31,10 @@ const meta: Meta<ProtoArgs> = {
       <div [style.box-sizing]="'border-box'"
            [style.width]="device === 'phone' ? '375px' : '1440px'"
            [style.min-height]="device === 'phone' ? '812px' : '900px'"
-           [style.padding]="device === 'phone' ? '16px' : '32px 40px 48px'"
+           [style.padding]="device === 'phone' ? '0' : '24px'"
            [style.position]="'relative'"
            [style.overflow]="'hidden'"
-           [style.background]="'var(--bg)'">
+           [style.background]="'var(--night-bg)'">
         <tc-analytics-proto
           [scenario]="scenario"
           [device]="device"

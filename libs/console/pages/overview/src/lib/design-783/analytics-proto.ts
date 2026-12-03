@@ -42,9 +42,9 @@ import {
 import { analyticsOf, weekdayOf, type Bucket, type RangeKey, type RankRow } from './analytics.model';
 
 // Design prototype for #783 (metrics and UX spec on the issue, owner's answers of 2026-12-03). Not wired to any API
-// and never exported from the lib: the «Design/783» stories are its only consumer. Charts are hand-drawn SVG over the
-// chart tokens of #783 (`--chart-*`), the hero is the «Пульт» monitor of #781 (`--night-*`), and every chart has a
-// table twin, a one-sentence summary for screen readers, a hover/focus tooltip and a drill-down.
+// and never exported from the lib: the «Design/783» stories are its only consumer. The whole page is the «Пульт» night
+// canvas of #781; charts are hand-drawn SVG over the night chart series of #783 (`--night-chart-*`), and every chart has
+// a table twin, a one-sentence summary for screen readers, a hover/focus tooltip and a drill-down.
 
 export type ProtoDevice = 'mac' | 'phone';
 type Section = 'delivery' | 'spend' | 'quality' | 'capacity';
