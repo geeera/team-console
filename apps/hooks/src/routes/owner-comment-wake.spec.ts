@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { OrchestrationRepo, type NewAuditEvent } from '@worker/db';
+import { wakeOrchestration } from '@worker/orchestration';
 import { issueCommentEvent } from '../testing/payloads';
 import { deliver, resetDatabase, seedAccount, seedProject } from '../testing/webhook-kit';
 
@@ -11,6 +12,7 @@ const SLUG = 'storify';
 const OWNER_GITHUB_ID = 1001; // the id `payloads.ts` gives every comment author
 const RUN = '01M6YSNJ00000000000000HKR1';
 const T0 = '2026-12-03T10:00:00.000Z';
+const STEP_ID = '01M6YSNJ00000000000000HKS1';
 
 const audit = (kind: NewAuditEvent['kind'], target: string, accountId: string): NewAuditEvent => ({
   accountId,
@@ -31,14 +33,13 @@ async function connectOwner(userId = OWNER_GITHUB_ID): Promise<void> {
     .run();
 }
 
-/** A run whose one step finished with `next` and took no step since. */
-async function waitingRun(slug: string, next: string | null, accountId = OWNER_ACCOUNT_ID): Promise<void> {
-  const stepId = '01M6YSNJ00000000000000HKS1';
+/** A run whose step 1 is still queued. */
+async function startedRun(slug: string, accountId = OWNER_ACCOUNT_ID): Promise<void> {
   const outcome = await new OrchestrationRepo(env.DB).start(
     slug,
     RUN,
     {
-      id: stepId,
+      id: STEP_ID,
       accountId,
       projectSlug: slug,
       kind: 'orchestrate',
@@ -52,12 +53,30 @@ async function waitingRun(slug: string, next: string | null, accountId = OWNER_A
       at: T0,
     },
     audit('orchestration.started', slug, accountId),
-    audit('job.dispatched', stepId, accountId),
+    audit('job.dispatched', STEP_ID, accountId),
   );
   expect(outcome).toBe('started');
+}
+
+/** A run whose one step finished with `next` and took no step since. */
+async function waitingRun(slug: string, next: string | null, accountId = OWNER_ACCOUNT_ID): Promise<void> {
+  await startedRun(slug, accountId);
   await env.DB.prepare(`UPDATE jobs SET state = 'finished', finished_at = ?2, result = ?3 WHERE id = ?1`)
-    .bind(stepId, T0, JSON.stringify({ summary: 'step', metrics: next === null ? {} : { next } }))
+    .bind(STEP_ID, T0, JSON.stringify({ summary: 'step', metrics: next === null ? {} : { next } }))
     .run();
+}
+
+/**
+ * Ends the run's live step (claimed at T0) with `next`, and wakes the run as the finish route does. A runner-less step
+ * goes from queued to finished here: what matters to the wake is that it was live, and since when.
+ */
+async function finishStep(next: string): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE jobs SET state = 'finished', claimed_at = ?2, finished_at = ?3, result = ?4 WHERE id = ?1`,
+  )
+    .bind(STEP_ID, T0, new Date().toISOString(), JSON.stringify({ summary: 'step', metrics: { next } }))
+    .run();
+  await wakeOrchestration(env.DB, SLUG, 'finish', new Date());
 }
 
 async function stepCount(slug: string): Promise<number> {
@@ -139,6 +158,32 @@ describe('an owner comment on GitHub (#1128)', () => {
     const { response } = await comment({ installationId: 4712 });
     // Routed to the project (not refused as another installation), and still no step.
     await expect(response.json()).resolves.not.toMatchObject({ reason: 'installation-mismatch' });
+    expect(await stepCount(SLUG)).toBe(1);
+  });
+
+  // #1131: a comment while the step runs wakes nothing then; it is recorded, and counts when the step asks the owner.
+  it('counts a comment written while the step ran as the answer that step then asks for', async () => {
+    await connectOwner();
+    await startedRun(SLUG);
+    expect((await comment()).response.ok).toBe(true);
+    expect(await stepCount(SLUG), 'a live step: nothing to wake yet').toBe(1);
+
+    await finishStep('owner');
+    expect(await stepCount(SLUG)).toBe(2);
+  });
+
+  it('leaves the run waiting when nobody answered while the step ran', async () => {
+    await connectOwner();
+    await startedRun(SLUG);
+    await finishStep('owner');
+    expect(await stepCount(SLUG)).toBe(1);
+  });
+
+  it("records nothing for a comment that is not the owner's", async () => {
+    await connectOwner(4242);
+    await startedRun(SLUG);
+    await comment();
+    await finishStep('owner');
     expect(await stepCount(SLUG)).toBe(1);
   });
 
