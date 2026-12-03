@@ -147,7 +147,7 @@ describe('GET …/team/graph', () => {
     expect(graph.merge).toMatchObject({ open: 1, waitingVerdicts: 1, passed: 0 });
     const text = JSON.stringify(graph);
     expect(text).not.toContain(body);
-    expect(text).not.toContain(world.reviewer.runnerId);
+    expect(text).not.toContain(world.reviewer.id);
   });
 
   it('refuses a tz that is not an IANA zone before reading anything', async () => {
