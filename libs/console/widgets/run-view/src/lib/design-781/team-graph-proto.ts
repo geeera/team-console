@@ -49,6 +49,9 @@ import {
 export type ProtoDevice = 'mac' | 'phone';
 export type ProtoVariant = 'a' | 'b';
 export type ProtoView = 'graph' | 'steps' | 'list';
+/** `v1` is the approved structure as first shown; the other three are the v2 visual directions (owner, 2026-12-03). */
+export type ProtoLook = 'v1' | 'studio' | 'night' | 'paper';
+type RoleFamily = 'intake' | 'plan' | 'build' | 'check' | 'guard' | 'ship';
 type Selection = NodeId | `helper:${ProtoRole}`;
 type NodeTone = 'idle' | 'queued' | 'working' | 'waiting' | 'problem' | 'off';
 type EdgeLook = 'idle' | 'active' | 'warning' | 'off';
@@ -77,6 +80,19 @@ interface NodeView {
   readonly chips: readonly ChipView[];
   readonly extras: readonly string[];
   readonly a11y: string;
+  readonly family: RoleFamily;
+  readonly order: number;
+  /** Running work against the node's capacity (`max_parallel`), 0–1; `null` where a ring would mean nothing. */
+  readonly load: number | null;
+  readonly loadText: string;
+}
+
+interface GlyphShape {
+  readonly kind: 'path' | 'circle';
+  readonly d?: string;
+  readonly cx?: number;
+  readonly cy?: number;
+  readonly r?: number;
 }
 
 interface EdgeSpec {
@@ -145,6 +161,36 @@ const TONE_ICONS: Readonly<Record<NodeTone, IconName | null>> = {
   problem: 'alert',
   off: 'minus',
 };
+const FAMILY: Readonly<Record<NodeId, RoleFamily>> = {
+  you: 'intake',
+  pm: 'intake',
+  queue: 'plan',
+  orch: 'plan',
+  devs: 'build',
+  qa: 'check',
+  reviewer: 'check',
+  security: 'guard',
+  merge: 'ship',
+};
+const path = (d: string): GlyphShape => ({ kind: 'path', d });
+const dot = (cx: number, cy: number, r: number): GlyphShape => ({ kind: 'circle', cx, cy, r });
+/** 24-unit stroke glyphs, one per node; drawn inline so they take the role hue through `currentColor`. */
+const GLYPHS: Readonly<Record<NodeId, readonly GlyphShape[]>> = {
+  you: [dot(12, 8, 4), path('M4 21c0-4.4 3.6-6.5 8-6.5s8 2.1 8 6.5')],
+  pm: [path('M4 5.5h16v10.5H10l-6 4.5z'), path('M8.5 10h7M8.5 13h4.5')],
+  queue: [path('M5 6.5h14M5 12h14M5 17.5h9'), dot(18.5, 17.5, 1.2)],
+  orch: [dot(6, 12, 2.2), dot(18, 6, 2.2), dot(18, 18, 2.2), path('M8.1 11 15.9 7M8.1 13l7.8 4')],
+  devs: [path('M9 7 4 12l5 5M15 7l5 5-5 5'), path('M13.2 5.5 10.8 18.5')],
+  qa: [dot(12, 12, 8.5), path('M8.3 12.3l2.6 2.6 4.8-5.2')],
+  reviewer: [path('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'), dot(12, 12, 3)],
+  security: [path('M12 3 19 6v5.5c0 4.6-3 8-7 9.5-4-1.5-7-4.9-7-9.5V6z'), path('M9.2 12l2 2 3.6-3.8')],
+  merge: [dot(6, 5, 2.2), dot(6, 19, 2.2), dot(18, 12, 2.2), path('M6 7.2v9.6M6 7.2c0 3.6 3.4 4.8 9.8 4.8')],
+};
+/** One full turn of the load ring, in the ring's own units (r = 21 in a 48-unit box). */
+const RING_LENGTH = 2 * Math.PI * 21;
+const MERGE_EVERY_MS = 7000;
+const CELEBRATE_MS = 1800;
+
 /** How far a rework curve swings outside the boxes it joins. */
 const SWING = 28;
 
@@ -165,10 +211,13 @@ const SWING = 28;
     Switch,
   ],
   templateUrl: './team-graph-proto.html',
-  styleUrl: './team-graph-proto.css',
+  styleUrls: ['./team-graph-proto.css', './team-graph-v2.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'tg',
+    '[attr.data-look]': 'look()',
+    '[class.tg--v2]': 'look() !== "v1"',
+    '[class.tg--celebrate]': 'celebrating()',
     '[attr.lang]': 'langKey()',
     '[class.tg--phone]': 'device() === "phone"',
     '[class.tg--mac]': 'device() === "mac"',
@@ -181,6 +230,9 @@ export class TeamGraphProto {
   readonly variant = input<ProtoVariant>('a');
   readonly initialSelection = input<Selection | null>(null);
   readonly initialView = input<ProtoView>('graph');
+  readonly look = input<ProtoLook>('v1');
+  /** Story-only heartbeat: a merge lands every few seconds so the merge moment and the counters can be seen. */
+  readonly live = input(false);
 
   protected readonly selection = linkedSignal<Selection | null>(() => this.initialSelection());
   protected readonly view = linkedSignal<ProtoView>(() => this.initialView());
@@ -188,6 +240,10 @@ export class TeamGraphProto {
   protected readonly savedRevision = signal<number | null>(null);
   protected readonly edges = signal<readonly EdgePath[]>([]);
   private readonly layoutTick = signal(0);
+  protected readonly mergedExtra = signal(0);
+  protected readonly celebrating = signal(false);
+  protected readonly glyphs = GLYPHS;
+  protected readonly ringLength = RING_LENGTH;
 
   private readonly graph = viewChild<ElementRef<HTMLElement>>('graph');
   private readonly transloco = inject(TranslocoService);
@@ -362,6 +418,47 @@ export class TeamGraphProto {
     observer.observe(host);
     inject(DestroyRef).onDestroy(() => observer.disconnect());
     afterEveryRender({ read: () => this.measureEdges() });
+    let celebrateTimer: ReturnType<typeof setTimeout> | null = null;
+    const heartbeat = setInterval(() => {
+      if (!this.live() || !this.isMoving()) {
+        return;
+      }
+      this.mergedExtra.update((n) => n + 1);
+      this.celebrating.set(true);
+      celebrateTimer = setTimeout(() => this.celebrating.set(false), CELEBRATE_MS);
+    }, MERGE_EVERY_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(heartbeat);
+      if (celebrateTimer !== null) {
+        clearTimeout(celebrateTimer);
+      }
+    });
+  }
+
+  protected readonly hero = computed(() => {
+    const s = this.scenario();
+    const minutes = s.elapsedMinutes ?? 72;
+    const tasks = this.jobsOf(['dev', 'dev-light', 'dev-heavy']);
+    return {
+      step: this.t('heroStep', { n: s.step, max: s.maxSteps }),
+      progress: s.maxSteps === 0 ? 0 : Math.min(1, s.step / s.maxSteps),
+      elapsed: this.t('heroElapsed', { h: Math.floor(minutes / 60), m: minutes % 60 }),
+      working: tasks.filter((job) => job.look === 'running').length,
+      queued: tasks.filter((job) => job.look === 'queued').length,
+      merged: s.merge.merged + this.mergedExtra(),
+      waiting: s.merge.waiting,
+    };
+  });
+
+  protected readonly particles = [0, 1, 2] as const;
+  protected readonly activeEdges = computed(() => this.edges().filter((edge) => edge.look === 'active'));
+
+  protected pathCss(d: string): string {
+    return `path("${d}")`;
+  }
+
+  protected ringOffset(load: number): number {
+    return RING_LENGTH * (1 - load);
   }
 
   protected t(key: CopyKey, values?: Readonly<Record<string, string | number>>): string {
@@ -576,7 +673,9 @@ export class TeamGraphProto {
         if (m.blockedCi > 0) {
           extras.push(this.t('mergeBlocked', { n: m.blockedCi }));
         }
-        extras.push(this.t(m.window === 'run' ? 'mergedRun' : 'mergedToday', { n: m.merged }));
+        extras.push(
+          this.t(m.window === 'run' ? 'mergedRun' : 'mergedToday', { n: m.merged + this.mergedExtra() }),
+        );
         chips.push({
           text: this.t(s.gates.source === 'console' ? 'gateConsole' : 'gateGithub'),
           tone: 'neutral',
@@ -597,10 +696,18 @@ export class TeamGraphProto {
     }));
     const name = this.nodeName(id);
     const nextNames = NEXT[id].map((next) => this.nodeName(next)).join(', ');
+    const capacity = configs
+      .filter((config) => config.enabled)
+      .reduce((sum, config) => sum + config.maxParallel, 0);
+    const hasRing = capacity > 0 && id !== 'pm';
     return {
       id,
       name,
       tone,
+      family: FAMILY[id],
+      order: FLOW.indexOf(id),
+      load: hasRing ? Math.min(1, running / capacity) : null,
+      loadText: hasRing ? this.t('loadText', { n: running, cap: capacity }) : '',
       isLive: tone === 'working' && this.isMoving(),
       stateText,
       configLines,

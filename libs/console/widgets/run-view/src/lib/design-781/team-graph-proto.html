@@ -53,7 +53,36 @@
     }
   </header>
 
-  @if (phase() === 'waiting' || (scenario().questions > 0 && device() === 'phone')) {
+  @if (look() !== 'v1' && (phase() === 'running' || phase() === 'waiting')) {
+  <section class="tg__hero" [attr.aria-label]="runChip().text">
+    <div class="tg__hero-status">
+      <span class="tg__pulse" aria-hidden="true"></span>
+      <span class="tg__hero-step">{{ hero().step }}</span>
+      <span class="tg__hero-bar" aria-hidden="true"
+        ><span [style.inline-size.%]="hero().progress * 100"></span
+      ></span>
+      <span class="tg__hero-elapsed">{{ hero().elapsed }}</span>
+    </div>
+    <dl class="tg__hero-stats">
+      <div class="tg__stat">
+        <dt>{{ t('heroWorking') }}</dt>
+        <dd>{{ hero().working }}</dd>
+      </div>
+      <div class="tg__stat">
+        <dt>{{ t('heroQueued') }}</dt>
+        <dd>{{ hero().queued }}</dd>
+      </div>
+      <div class="tg__stat">
+        <dt>{{ t('heroWaiting') }}</dt>
+        <dd>{{ hero().waiting }}</dd>
+      </div>
+      <div class="tg__stat tg__stat--merged">
+        <dt>{{ t('heroMerged') }}</dt>
+        <dd>{{ hero().merged }}</dd>
+      </div>
+    </dl>
+  </section>
+  } @if (phase() === 'waiting' || (scenario().questions > 0 && device() === 'phone')) {
   <section tc-callout tone="warning" class="tg__waiting" role="alert">
     <h2 class="tg__block-title"><tc-icon name="alert" size="sm" />{{ t('waitingTitle') }}</h2>
     <p>{{ t('questionsN', { n: scenario().questions }) }}</p>
@@ -184,9 +213,19 @@
             [attr.d]="edge.d"
             [attr.marker-end]="'url(#tg-arrow-' + edge.look + ')'"
           />
-          } }
+          } @if (look() !== 'v1') { @for (edge of activeEdges(); track edge.key) {
+          <path class="tg__flow" pathLength="100" [attr.d]="edge.d" />
+          } } }
         </svg>
-        @if (phase() !== 'loading') { @for (edge of edges(); track edge.key) { @if (edge.label) {
+        @if (look() !== 'v1' && phase() !== 'loading' && isMoving()) { @for (edge of activeEdges(); track
+        edge.key) { @for (p of particles; track p) {
+        <span
+          class="tg__particle"
+          aria-hidden="true"
+          [style.offset-path]="pathCss(edge.d)"
+          [style.--p]="p"
+        ></span>
+        } } } @if (phase() !== 'loading') { @for (edge of edges(); track edge.key) { @if (edge.label) {
         <span
           class="tg__edge-label"
           [class.tg__edge-label--active]="edge.look === 'active'"
@@ -203,6 +242,8 @@
           [class.tg__node--selected]="selection() === node.id"
           [class.tg__node--skeleton]="phase() === 'loading'"
           [attr.data-node]="node.id"
+          [attr.data-family]="node.family"
+          [style.--i]="node.order"
           [attr.data-select]="node.id"
           [attr.aria-label]="phase() === 'loading' ? node.name : node.a11y"
           [attr.aria-expanded]="selection() === node.id"
@@ -210,14 +251,47 @@
           (click)="select(node.id)"
         >
           <span class="tg__node-head">
-            <span class="tg__node-name">{{ node.name }}</span>
-            @if (phase() !== 'loading' && node.configLines.length === 1) {
-            <span class="tg__model" [class.tg__model--off]="node.configLines[0].isOff">
-              {{ node.configLines[0].isOff ? t('off') : node.configLines[0].model }}
+            @if (look() !== 'v1') {
+            <span class="tg__glyph" aria-hidden="true">
+              <svg class="tg__ring" viewBox="0 0 48 48">
+                <circle class="tg__ring-track" cx="24" cy="24" r="21" />
+                @if (node.load !== null) {
+                <circle
+                  class="tg__ring-value"
+                  cx="24"
+                  cy="24"
+                  r="21"
+                  [attr.stroke-dasharray]="ringLength"
+                  [attr.stroke-dashoffset]="ringOffset(node.load)"
+                />
+                }
+              </svg>
+              <svg class="tg__glyph-icon" viewBox="0 0 24 24">
+                @for (shape of glyphs[node.id]; track $index) { @if (shape.kind === 'path') {
+                <path [attr.d]="shape.d" />
+                } @else {
+                <circle [attr.cx]="shape.cx" [attr.cy]="shape.cy" [attr.r]="shape.r" />
+                } }
+              </svg>
             </span>
             }
+            <span class="tg__node-title">
+              <span class="tg__node-name">{{ node.name }}</span>
+              @if (phase() !== 'loading' && node.configLines.length === 1) {
+              <span class="tg__model" [class.tg__model--off]="node.configLines[0].isOff">
+                {{ node.configLines[0].isOff ? t('off') : node.configLines[0].model }}
+              </span>
+              }
+            </span>
           </span>
-          @if (phase() !== 'loading') {
+          @if (look() !== 'v1' && node.load !== null && phase() !== 'loading') {
+          <span class="tc-sr-only">{{ node.loadText }}</span>
+          } @if (node.id === 'merge' && look() !== 'v1') {
+          <span class="tg__burst" aria-hidden="true">
+            <span class="tg__burst-ring"></span>
+            <span class="tg__burst-seal"><tc-icon name="check" size="sm" />{{ t('mergedMoment') }}</span>
+          </span>
+          } @if (phase() !== 'loading') {
           <span class="tg__node-state">
             @if (node.isLive) { <tc-live-dot /> } @else if (toneIcons[node.tone]; as icon) {
             <tc-icon [name]="icon" size="sm" /> }

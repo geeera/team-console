@@ -96,6 +96,7 @@ export interface Scenario {
   };
   readonly reworkActive: boolean;
   readonly lastRun: { readonly reason: 'done' | 'cap' | 'stopped'; readonly steps: number } | null;
+  readonly elapsedMinutes?: number;
 }
 
 const role = (

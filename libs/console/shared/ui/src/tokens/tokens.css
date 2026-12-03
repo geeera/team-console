@@ -339,6 +339,51 @@
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
 }
 
+/* 11b · role hues (proposal, #781 v2 design; not approved yet) — one hue per family of the team graph:
+ *       intake (you, PM), plan (queue, orchestrator), build (developers), check (QA, review), guard (security),
+ *       ship (merge). Each `--role-*` reads as text on `--surface` at 4.5:1 in its theme; fills are mixes below.
+ *       `--night-*` is the fixed control-room canvas of the «Пульт» direction, the same in both themes. */
+:root {
+  --role-intake: #3a5a8c;
+  --role-plan: #8a5a12;
+  --role-build: #3e6a48;
+  --role-check: #1f6b6b;
+  --role-guard: #a0442c;
+  --role-ship: #6e4a86;
+
+  --night-bg: #10141a;
+  --night-surface: #182029;
+  --night-border: #2a3542;
+  --night-text: #e8edf3;
+  --night-text-2: #a9b6c5;
+  --night-intake: #8fb3ea;
+  --night-plan: #e8b96a;
+  --night-build: #8fd19e;
+  --night-check: #79d2cc;
+  --night-guard: #f29a7f;
+  --night-ship: #c9a6e6;
+}
+
+:root[data-theme='dark'] {
+  --role-intake: #8fb0e0;
+  --role-plan: #e0b265;
+  --role-build: #8fc59a;
+  --role-check: #7cc8c4;
+  --role-guard: #eb9a80;
+  --role-ship: #c4a2dc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --role-intake: #8fb0e0;
+    --role-plan: #e0b265;
+    --role-build: #8fc59a;
+    --role-check: #7cc8c4;
+    --role-guard: #eb9a80;
+    --role-ship: #c4a2dc;
+  }
+}
+
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.
  *      --dur-fade stays at 120ms: the "Signature moment" direction keeps an instant swap with a
  *      120ms fade for the stamp even with reduced motion, it is not part of the collapse. */

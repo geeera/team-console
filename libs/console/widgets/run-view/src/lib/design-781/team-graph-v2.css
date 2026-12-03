@@ -1,0 +1,802 @@
+/* #781 v2 visual directions over the same structure. `data-look` picks one: studio (depth and light),
+   night (the control-room monitor), paper (Paper Desk ink and stamps). Tokens only; motion stops under
+   reduced motion. */
+
+/* Shared: role family hue, title block, glyph and load ring */
+
+.tg__node-title {
+  display: contents;
+}
+
+:host(.tg--v2) {
+  --tg-node-min-h: calc(var(--space-16) + var(--space-8));
+  --tg-glyph: var(--space-10);
+  --tg-flow-dur: calc(var(--dur-pulse) * 1.6);
+}
+
+:host(.tg--v2) [data-family='intake'] {
+  --fam: var(--role-intake);
+}
+:host(.tg--v2) [data-family='plan'] {
+  --fam: var(--role-plan);
+}
+:host(.tg--v2) [data-family='build'] {
+  --fam: var(--role-build);
+}
+:host(.tg--v2) [data-family='check'] {
+  --fam: var(--role-check);
+}
+:host(.tg--v2) [data-family='guard'] {
+  --fam: var(--role-guard);
+}
+:host(.tg--v2) [data-family='ship'] {
+  --fam: var(--role-ship);
+}
+
+:host(.tg--v2) .tg__node {
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--r-lg);
+  animation: tg-rise var(--dur-slow) var(--ease-enter) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger) * 2.5);
+  transition:
+    transform var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard);
+}
+
+:host(.tg--v2) .tg__node:hover {
+  transform: translateY(var(--lift));
+}
+
+:host(.tg--v2) .tg__node-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+
+:host(.tg--v2) .tg__node-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+:host(.tg--v2) .tg__node-name {
+  font-size: var(--fs-md);
+}
+
+.tg__glyph {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  place-items: center;
+  width: var(--tg-glyph);
+  height: var(--tg-glyph);
+  color: var(--fam);
+}
+
+.tg__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.tg__ring-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 3;
+}
+
+.tg__ring-value {
+  fill: none;
+  stroke: var(--fam);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-standard);
+}
+
+.tg__glyph-icon {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:host(.tg--v2) .tg__node--off .tg__glyph {
+  color: var(--text-3);
+}
+
+:host(.tg--v2) .tg__model {
+  gap: var(--space-1);
+  padding: var(--space-px) var(--space-2);
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+:host(.tg--v2) .tg__model::before {
+  content: '';
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--r-round);
+  background: var(--fam, var(--text-3));
+}
+
+:host(.tg--v2) .tg__model--off {
+  border: var(--border-w) dashed var(--border-strong);
+  background: transparent;
+}
+
+:host(.tg--v2) .tg__model--off::before {
+  background: transparent;
+}
+
+/* Breathing halo on a working node */
+
+:host(.tg--v2) .tg__node--working::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-2) * -1);
+  z-index: calc(var(--z-raised) * -1);
+  border-radius: var(--r-lg);
+  background: var(--fam);
+  filter: blur(var(--space-4));
+  opacity: 0.18;
+  animation: tg-breathe calc(var(--dur-pulse) * 2) var(--ease-standard) infinite;
+  pointer-events: none;
+}
+
+:host(.tg--v2) .tg__node--working {
+  border-color: var(--fam);
+  box-shadow: var(--shadow-2);
+}
+
+:host(.tg--v2) .tg__graph {
+  isolation: isolate;
+}
+
+/* Flow along active edges: a glint (studio), particles (night), an ink drop (paper) */
+
+.tg__flow {
+  display: none;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 10 90;
+  animation: tg-glint var(--tg-flow-dur) linear infinite;
+}
+
+.tg__particle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--r-round);
+  background: var(--accent);
+  offset-rotate: 0deg;
+  pointer-events: none;
+  animation: tg-travel calc(var(--tg-flow-dur) * 1.2) linear infinite;
+  animation-delay: calc(var(--p) * var(--tg-flow-dur) * -0.4);
+}
+
+/* Merge moment */
+
+.tg__burst {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  pointer-events: none;
+}
+
+:host(.tg--celebrate) .tg__burst {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tg__burst-ring {
+  grid-area: 1 / 1;
+  width: var(--space-16);
+  height: var(--space-16);
+  border: var(--border-w-strong) solid var(--role-ship);
+  border-radius: var(--r-round);
+  opacity: 0;
+  animation: tg-ripple var(--dur-sig) var(--ease-exit) both;
+}
+
+.tg__burst-seal {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-w-strong) solid var(--role-ship);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--role-ship);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+  box-shadow: var(--shadow-2);
+  animation: tg-stamp var(--dur-sig) var(--ease-emph) both;
+}
+
+:host(.tg--celebrate) .tg__node--merge {
+  border-color: var(--role-ship);
+}
+
+:host(.tg--celebrate) .tg__stat--merged dd {
+  color: var(--role-ship);
+  animation: tg-bump var(--dur-slow) var(--ease-emph);
+}
+
+/* Hero strip */
+
+.tg__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+:host(.tg--phone) .tg__hero {
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--space-4);
+}
+
+.tg__hero-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.tg__pulse {
+  position: relative;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--r-round);
+  background: var(--accent);
+}
+
+.tg__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-round);
+  background: var(--accent);
+  animation: tg-ping calc(var(--dur-pulse) * 1.25) var(--ease-exit) infinite;
+}
+
+.tg__hero-step {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+}
+
+.tg__hero-bar {
+  display: block;
+  width: calc(var(--space-16) * 2);
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--border);
+}
+
+.tg__hero-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: inline-size var(--dur-slow) var(--ease-standard);
+}
+
+.tg__hero-elapsed {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.tg__hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, auto));
+  gap: var(--space-6);
+  margin: 0;
+}
+
+:host(.tg--phone) .tg__hero-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tg__stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-px);
+}
+
+.tg__stat dt {
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.tg__stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-none);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Details: slide in, blurred backdrop on the phone */
+
+:host(.tg--v2) .tg__panel {
+  animation: tg-slide-in var(--dur-base) var(--ease-enter) both;
+}
+
+:host(.tg--v2) .tg__scrim {
+  backdrop-filter: blur(var(--space-1));
+  animation: tg-fade var(--dur-base) var(--ease-standard) both;
+}
+
+:host(.tg--v2) .tg__sheet {
+  animation: tg-sheet-up var(--dur-slow) var(--ease-enter) both;
+}
+
+/* ───────────── Studio: depth and light ───────────── */
+
+:host([data-look='studio']) .tg__canvas {
+  border-color: var(--border);
+  background-color: var(--surface-2);
+  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1px);
+  background-size: var(--space-5) var(--space-5);
+  box-shadow: inset 0 1px 0 var(--surface);
+}
+
+:host([data-look='studio']) .tg__node {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+:host([data-look='studio']) .tg__node::after {
+  content: '';
+  position: absolute;
+  top: var(--space-4);
+  bottom: var(--space-4);
+  left: 0;
+  width: var(--space-1);
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  background: var(--fam);
+}
+
+:host([data-look='studio']) .tg__node--off::after {
+  background: var(--border);
+}
+
+:host([data-look='studio']) .tg__flow {
+  display: block;
+  stroke: var(--surface);
+  filter: drop-shadow(0 0 var(--space-1) var(--accent));
+}
+
+:host([data-look='studio']) .tg__edge--active {
+  stroke-dasharray: none;
+  animation: none;
+  stroke-width: 2.5;
+}
+
+:host([data-look='studio']) .tg__hero {
+  box-shadow: var(--shadow-2);
+}
+
+/* ───────────── Night: the control-room monitor ───────────── */
+
+:host([data-look='night']) .tg__canvas {
+  --text: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--night-text-2);
+  --surface: var(--night-surface);
+  --surface-2: var(--night-bg);
+  --border: var(--night-border);
+  --border-strong: var(--night-border);
+  --bg-sunken: var(--night-bg);
+  --accent: var(--night-build);
+  --accent-text: var(--night-build);
+  --accent-soft: var(--night-border);
+  --success-soft: var(--night-border);
+  --success-text: var(--night-build);
+  --warning-soft: var(--night-border);
+  --warning-text: var(--night-plan);
+  --danger-soft: var(--night-border);
+  --danger-text: var(--night-guard);
+  --role-intake: var(--night-intake);
+  --role-plan: var(--night-plan);
+  --role-build: var(--night-build);
+  --role-check: var(--night-check);
+  --role-guard: var(--night-guard);
+  --role-ship: var(--night-ship);
+  --focus: var(--night-text);
+
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: var(--night-border);
+  background-color: var(--night-bg);
+  background-image:
+    linear-gradient(var(--night-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
+  background-size: var(--space-10) var(--space-10);
+  color: var(--text);
+}
+
+:host([data-look='night']) .tg__canvas::before {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  z-index: calc(var(--z-raised) * -1);
+  background:
+    radial-gradient(circle at 20% 30%, var(--night-intake), transparent 35%),
+    radial-gradient(circle at 70% 60%, var(--night-build), transparent 30%),
+    radial-gradient(circle at 85% 20%, var(--night-ship), transparent 30%);
+  opacity: 0.12;
+  animation: tg-drift calc(var(--dur-pulse) * 14) var(--ease-standard) infinite alternate;
+}
+
+:host([data-look='night']) .tg__node {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+  box-shadow: inset 0 1px 0 var(--night-border);
+}
+
+:host([data-look='night']) .tg__node--working {
+  border-color: var(--fam);
+  box-shadow:
+    0 0 0 var(--border-w) var(--fam),
+    0 0 var(--space-6) calc(var(--space-1) * -1) var(--fam);
+}
+
+:host([data-look='night']) .tg__node--working::before {
+  opacity: 0.28;
+}
+
+:host([data-look='night']) .tg__edge {
+  stroke: var(--night-border);
+}
+
+:host([data-look='night']) .tg__edge--active {
+  stroke: var(--night-build);
+  stroke-dasharray: none;
+  animation: none;
+  opacity: 0.45;
+}
+
+:host([data-look='night']) .tg__particle {
+  display: block;
+  background: var(--night-build);
+  box-shadow: 0 0 var(--space-3) var(--night-build);
+}
+
+:host([data-look='night']) .tg__arrow--idle path,
+:host([data-look='night']) .tg__arrow--off path {
+  fill: var(--night-border);
+}
+
+:host([data-look='night']) .tg__arrow--active path {
+  fill: var(--night-build);
+}
+
+:host([data-look='night']) .tg__edge-label {
+  background: var(--night-bg);
+}
+
+:host([data-look='night']) .tg__helper {
+  border-color: var(--night-border);
+  background: var(--night-surface);
+}
+
+:host([data-look='night']) .tg__hero {
+  border-color: var(--night-border);
+  background: var(--night-bg);
+  color: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--night-text-2);
+  --border: var(--night-border);
+  --accent: var(--night-build);
+  --role-ship: var(--night-ship);
+}
+
+/* ───────────── Paper: ink and stamps (Paper Desk, ADR 0002) ───────────── */
+
+:host([data-look='paper']) .tg__canvas {
+  border-color: var(--border-strong);
+  background-color: var(--surface-2);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--space-6) - 1px),
+    var(--border) calc(var(--space-6) - 1px),
+    var(--border) var(--space-6)
+  );
+}
+
+:host([data-look='paper']) .tg__node {
+  border-color: var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-1), var(--shadow-2);
+}
+
+:host([data-look='paper']) .tg__node:nth-of-type(odd) {
+  rotate: calc(var(--card-tilt) * -0.5);
+}
+
+:host([data-look='paper']) .tg__node:nth-of-type(even) {
+  rotate: calc(var(--card-tilt) * 0.5);
+}
+
+:host([data-look='paper']) .tg__node-name {
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-display);
+}
+
+:host([data-look='paper']) .tg__glyph::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-1);
+  border: var(--border-w) dashed var(--fam);
+  border-radius: var(--r-round);
+  opacity: 0.6;
+}
+
+:host([data-look='paper']) .tg__ring-track {
+  stroke: var(--fam);
+  opacity: 0.25;
+}
+
+:host([data-look='paper']) .tg__edge {
+  stroke: var(--text-3);
+  stroke-linecap: round;
+}
+
+:host([data-look='paper']) .tg__edge--active {
+  stroke: var(--text);
+  stroke-dasharray: none;
+  animation: none;
+}
+
+:host([data-look='paper']) .tg__arrow--active path {
+  fill: var(--text);
+}
+
+:host([data-look='paper']) .tg__particle:first-of-type {
+  display: block;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--accent);
+  box-shadow: 0 0 0 var(--space-1) var(--accent-soft);
+}
+
+:host([data-look='paper']) .tg__burst-seal {
+  padding: var(--space-3) var(--space-4);
+  border-width: var(--border-w-strong);
+  border-style: double;
+  border-radius: var(--r-md);
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  rotate: calc(var(--card-tilt) * -3);
+  box-shadow: none;
+}
+
+:host([data-look='paper']) .tg__hero {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+/* Keyframes */
+
+@keyframes tg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+
+@keyframes tg-breathe {
+  50% {
+    opacity: 0.34;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes tg-glint {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tg-travel {
+  from {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes tg-ping {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes tg-ripple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes tg-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  70% {
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tg-bump {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes tg-drift {
+  to {
+    transform: translate(8%, -6%) rotate(8deg);
+  }
+}
+
+@keyframes tg-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@keyframes tg-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes tg-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: no entrance, no breathing, no flow; the merge seal appears without movement. */
+@media (prefers-reduced-motion: reduce) {
+  :host(.tg--v2) *,
+  :host(.tg--v2) *::before,
+  :host(.tg--v2) *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .tg__flow,
+  .tg__particle {
+    display: none !important;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) *,
+:host-context(:root[data-motion='reduce']) *::before,
+:host-context(:root[data-motion='reduce']) *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:host-context(:root[data-motion='reduce']) :is(.tg__flow, .tg__particle) {
+  display: none !important;
+}
+
+/* Paper keeps its ink: no glow behind a tilted card; a working card is marked by a heavier ink border instead. */
+:host([data-look='paper']) .tg__node--working::before {
+  content: none;
+}
+
+:host([data-look='paper']) .tg__node--working {
+  border-width: var(--border-w-strong);
+  border-color: var(--fam);
+}
+
+/* Tight spots (the Mac graph beside the open panel, the phone's gate row): the glyph sits above the title, and
+   long Russian names hyphenate instead of breaking anywhere. */
+:host(.tg--v2) .tg__node-name {
+  overflow-wrap: normal;
+  hyphens: auto;
+}
+
+:host(.tg--v2.tg--panel) .tg__node-head,
+:host(.tg--v2.tg--phone) :is(.tg__node--qa, .tg__node--reviewer, .tg__node--security) .tg__node-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+:host(.tg--v2.tg--panel) .tg__node {
+  padding: var(--space-3);
+}
+
+:host(.tg--v2.tg--phone) :is(.tg__node--qa, .tg__node--reviewer, .tg__node--security) {
+  --tg-glyph: var(--space-8);
+
+  padding: var(--space-2);
+}
+
+:host(.tg--v2.tg--phone) :is(.tg__node--qa, .tg__node--reviewer, .tg__node--security) .tg__node-name {
+  font-size: var(--fs-xs);
+}
+
+:host(.tg--v2.tg--phone) :is(.tg__node--qa, .tg__node--reviewer, .tg__node--security) .tg__model {
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
