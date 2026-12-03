@@ -68,11 +68,13 @@ const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
 
 // Text is drawn by interpolation, so markup could not run; a document carrying it is still refused (#1166), because
 // the same text reaches the agent, the screenshots and the code a design becomes.
-const UNSAFE_TEXT: readonly { readonly pattern: RegExp; readonly what: string }[] = [
+// Every pattern is linear in the text (no two unbounded runs can split the same characters): a 2,000-character text
+// is checked in microseconds, and the spec times each one on its worst inputs.
+export const UNSAFE_TEXT: readonly { readonly pattern: RegExp; readonly what: string }[] = [
   { pattern: /<\/?[A-Za-z!?][^<>]*>/, what: 'HTML or a script' },
   { pattern: /\b(?:javascript|vbscript):|\bdata:[a-z]+\/[a-z0-9.+-]+/i, what: 'a script URL' },
   { pattern: /\b(?!https:\/\/)[a-z][a-z0-9+.-]*:\/\//i, what: 'a URL that is not https:' },
-  { pattern: /\burl\s*\(|\bexpression\s*\(|@import\b|\{[^{}]*:[^{}]*;[^{}]*\}/i, what: 'CSS' },
+  { pattern: /\burl\s*\(|\bexpression\s*\(|@import\b|\{[^{}:]*:[^{};]*;[^{}]*\}/i, what: 'CSS' },
 ];
 
 const DOC_KEYS = ['schema', 'issue', 'round', 'title', 'picked', 'frames'];
@@ -372,8 +374,19 @@ function checkDocument(value: unknown): DesignDocument {
 
 /** Checks an already parsed value (the console's answer, a fixture). */
 export function checkDesignDoc(value: unknown): DesignDocCheck {
+  // The check runs on a plain-data copy and answers that copy, so getters, proxies or a later mutation of the
+  // caller's value can never make what was checked differ from what is drawn.
+  let data: unknown;
   try {
-    return { ok: true, doc: checkDocument(value) };
+    data = structuredClone(value);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'DataCloneError') {
+      return { ok: false, reason: { code: 'shape', path: '', detail: 'not plain JSON data' } };
+    }
+    throw error;
+  }
+  try {
+    return { ok: true, doc: checkDocument(data) };
   } catch (error) {
     if (error instanceof Refusal) return { ok: false, reason: error.reason };
     throw error;

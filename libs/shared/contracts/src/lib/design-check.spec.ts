@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  UNSAFE_TEXT,
   checkDesignDoc,
   parseDesignDoc,
   type DesignDocCheck,
@@ -62,10 +63,11 @@ describe('checkDesignDoc', () => {
     expect(result.ok ? 'ok' : result.reason).toBe('ok');
   });
 
-  it('answers the document itself when it passes', () => {
+  it("answers a checked copy, never the caller's object", () => {
     const doc = sample();
     const result = checkDesignDoc(doc);
-    expect(result.ok && result.doc).toBe(doc);
+    expect(result.ok && result.doc).toEqual(doc);
+    expect(result.ok && result.doc).not.toBe(doc);
     if (result.ok) expect(result.doc.frames.map((frame) => countNodes(frame.root))).toEqual([8, 2]);
   });
 
@@ -335,6 +337,34 @@ describe('checkDesignDoc', () => {
       expect(refused((doc) => (cardOf(doc)['children'][0]['props']['label'] = '<i>'))).toMatchObject({
         code: 'unsafe-text',
       });
+    });
+
+    // A text of the longest allowed length, shaped against each pattern's runs (the #1188 ReDoS case first).
+    const worst = [
+      '{' + ':'.repeat(1000) + ';'.repeat(999),
+      '{' + ':;'.repeat(999),
+      '{' + 'a'.repeat(1999),
+      '<a' + ' '.repeat(1998),
+      'a:'.repeat(1000),
+      'a'.repeat(1999) + ':',
+      'url'.repeat(666),
+      'data:a'.repeat(333),
+    ];
+
+    it.each(UNSAFE_TEXT.map(({ what }, index) => [what, index] as const))(
+      'checks for %s in linear time',
+      (_, index) => {
+        const { pattern } = UNSAFE_TEXT[index] ?? { pattern: /$^/ };
+        const started = performance.now();
+        for (const text of worst) pattern.test(text);
+        expect(performance.now() - started).toBeLessThan(50);
+      },
+    );
+
+    it('refuses a value that is not plain data', () => {
+      const doc = sample();
+      doc['frames'][0]['root']['children'][0]['children'][0]['toJSON'] = () => 'x';
+      expect(reasonOf(checkDesignDoc(doc))).toEqual({ code: 'shape', path: '' });
     });
 
     it.each([
