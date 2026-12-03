@@ -1,0 +1,464 @@
+<ng-template #glyph let-family let-node="node">
+  <span class="pc-glyph" [attr.data-family]="family" aria-hidden="true">
+    <svg viewBox="0 0 24 24">
+      @for (shape of glyphs[node ?? glyphOf(family)]; track $index) { @if (shape.kind === 'path') {
+      <path [attr.d]="shape.d" />
+      } @else {
+      <circle [attr.cx]="shape.cx" [attr.cy]="shape.cy" [attr.r]="shape.r" />
+      } }
+    </svg>
+  </span>
+</ng-template>
+
+@if (screen() === 'sign-in') {
+<div class="pc-signin">
+  <section class="pc-monitor pc-signin__panel" aria-labelledby="pc-signin-title">
+    <div class="pc-signin__mark" aria-hidden="true">
+      <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'plan' }" />
+    </div>
+    <h1 id="pc-signin-title" class="pc-signin__title">{{ c.signInTitle }}</h1>
+    <tc-chip>{{ c.env }}</tc-chip>
+    <p class="pc-signin__line">{{ c.signInLine }}</p>
+    <button tc-button variant="primary" type="button" [block]="true">{{ c.signInButton }}</button>
+    <p class="pc-signin__foot">{{ c.signInFoot }}</p>
+  </section>
+</div>
+} @else {
+<div class="pc-app">
+  @if (device() === 'mac') {
+  <aside class="pc-side" [attr.aria-label]="c.projects">
+    <div class="pc-side__brand">
+      <span class="pc-side__logo" aria-hidden="true"></span>
+      <span class="pc-side__name">{{ c.product }}</span>
+      <tc-chip>{{ c.env }}</tc-chip>
+    </div>
+    <nav class="pc-side__nav">
+      <a
+        class="pc-side__row"
+        href="#needs-you"
+        [attr.aria-current]="screen() === 'needs-you' ? 'page' : null"
+      >
+        <tc-icon name="inbox" size="sm" /><span>{{ c.needsYou }}</span><span class="pc-badge">3</span>
+      </a>
+      <a class="pc-side__row" href="#overview" [attr.aria-current]="screen() === 'overview' ? 'page' : null">
+        <tc-icon name="grid" size="sm" /><span>{{ c.allProjects }}</span>
+      </a>
+      <a class="pc-side__row" href="#notices"
+        ><tc-icon name="bell" size="sm" /><span>{{ c.notices }}</span></a
+      >
+      <span class="pc-side__kicker">{{ c.projects }}</span>
+      @for (project of projects; track project.name) {
+      <a
+        class="pc-side__row pc-side__row--project"
+        href="#board"
+        [attr.data-family]="project.family"
+        [attr.aria-current]="inProject() && project.name === 'team-console' ? 'page' : null"
+      >
+        <span class="pc-side__swatch" aria-hidden="true"></span>
+        <span>{{ project.name }}</span>
+        @if (project.state === 'running') { <tc-live-dot /> } @if (project.needsYou > 0) {
+        <span class="pc-badge">{{ project.needsYou }}</span>
+        }
+      </a>
+      }
+    </nav>
+    <div class="pc-side__foot">
+      <a class="pc-side__row" href="#settings" [attr.aria-current]="isSettings() ? 'page' : null">
+        <tc-icon name="settings" size="sm" /><span>{{ c.settings }}</span>
+      </a>
+      <span class="pc-side__account">{{ c.account }}</span>
+    </div>
+  </aside>
+  }
+
+  <div class="pc-main">
+    <header class="pc-head">
+      <div class="pc-head__row">
+        @if (device() === 'phone' && (screen() === 'task' || screen() === 'pr' || screen() === 'run')) {
+        <button tc-icon-button type="button" [attr.aria-label]="c.back">
+          <tc-icon name="chevron-left" />
+        </button>
+        }
+        <h1 class="pc-head__title">{{ pageTitle() }}</h1>
+        @if (inProject()) {
+        <span class="pc-head__state"><tc-live-dot />{{ c.teamRunning }}</span>
+        } @if (device() === 'phone') {
+        <button tc-icon-button type="button" class="pc-head__bell" [attr.aria-label]="c.needsYou">
+          <tc-icon name="bell" />
+        </button>
+        } @else if (inProject()) {
+        <button tc-button size="sm" type="button" class="pc-head__action">
+          <tc-icon name="sliders" size="sm" />{{ c.commands }}
+        </button>
+        }
+      </div>
+      @if (inProject() && device() === 'mac') {
+      <nav class="pc-tabs" [attr.aria-label]="pageTitle()">
+        @for (tab of c.tabs; track tab; let i = $index) {
+        <a class="pc-tabs__tab" href="#tab" [attr.aria-current]="i === 2 ? 'page' : null">{{ tab }}</a>
+        }
+      </nav>
+      }
+    </header>
+
+    <main class="pc-content">
+      @switch (screen()) { @case ('overview') {
+      <section class="pc-monitor pc-hero" [attr.aria-label]="c.overviewLine">
+        <div class="pc-hero__status">
+          <span class="pc-pulse" aria-hidden="true"></span>
+          <span class="pc-hero__title">{{ c.overviewLine }}</span>
+        </div>
+        <dl class="pc-hero__stats">
+          <div class="pc-hero__stat">
+            <dt>{{ c.statWorking }}</dt>
+            <dd>4</dd>
+          </div>
+          <div class="pc-hero__stat">
+            <dt>{{ c.statNeedsYou }}</dt>
+            <dd>3</dd>
+          </div>
+          <div class="pc-hero__stat">
+            <dt>{{ c.statMergedToday }}</dt>
+            <dd>7</dd>
+          </div>
+          <div class="pc-hero__stat">
+            <dt>{{ c.statSpend }}</dt>
+            <dd>$412</dd>
+          </div>
+        </dl>
+      </section>
+      <div class="pc-grid">
+        @for (project of projects; track project.name) {
+        <a class="pc-card pc-card--link pc-tile" href="#board" [attr.data-family]="project.family">
+          <span class="pc-tile__head">
+            <ng-container *ngTemplateOutlet="glyph; context: { $implicit: project.family }" />
+            <span class="pc-tile__name">
+              <span class="pc-tile__title">{{ project.name }}</span>
+              <span class="pc-meta">{{ project.repo }}</span>
+            </span>
+            @if (project.needsYou > 0) {
+            <span class="pc-badge">{{ project.needsYou }}</span>
+            }
+          </span>
+          <span class="pc-line">
+            @switch (project.state) { @case ('running') { <tc-live-dot />{{ c.teamRunning }} } @case
+            ('paused') { <tc-icon name="pause" size="sm" />{{ c.teamPaused }} } @default {
+            <tc-icon name="minus" size="sm" />{{ c.teamIdle }} } }
+          </span>
+          <span class="pc-tile__sprint">
+            <span class="pc-meta">{{ c.sprint }} · {{ project.done }} / {{ project.total }}</span>
+            <tc-meter [value]="project.done" [max]="project.total" />
+          </span>
+          <span class="pc-meta">{{ c.lastMerge }}{{ project.lastMerge }}</span>
+        </a>
+        }
+      </div>
+      } @case ('board') {
+      <div class="pc-pagehead">
+        <h2 class="pc-pagehead__title">{{ c.boardTitle }}</h2>
+        <span class="pc-meta">{{ c.boardDue }}</span>
+        <button tc-button variant="primary" size="sm" type="button" class="pc-pagehead__action">
+          <tc-icon name="plus" size="sm" />{{ c.newTask }}
+        </button>
+      </div>
+      <a class="pc-monitor pc-teamline" href="#run">
+        <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'build' }" />
+        <span class="pc-teamline__text">
+          <span class="pc-teamline__title"><tc-live-dot />{{ c.teamRunning }}</span>
+          <span class="pc-meta">{{ c.teamCardLine }}</span>
+        </span>
+        <span class="pc-teamline__open">{{ c.openRun }}<tc-icon name="chevron-right" size="sm" /></span>
+      </a>
+      <div class="pc-lanes">
+        @for (lane of lanes; track $index; let i = $index) {
+        <section class="pc-lane" [attr.aria-label]="c.lanes[i]">
+          <h3 class="pc-lane__title">
+            {{ c.lanes[i] }} <span class="pc-lane__count">{{ lane.length }}</span>
+          </h3>
+          @for (item of lane; track item.n) {
+          <a class="pc-card pc-card--link pc-item" href="#task" [class.pc-item--live]="item.live">
+            <span class="pc-item__top">
+              <span class="pc-item__n">#{{ item.n }}</span>
+              @if (item.live) { <tc-live-dot /> }
+              <span class="pc-meta">{{ tierWord[item.tier] }}</span>
+            </span>
+            <span class="pc-item__title">{{ item.title }}</span>
+            @if (item.pr !== null) {
+            <span class="pc-item__chips">
+              <tc-chip>{{ c.prShort }}{{ item.pr }}</tc-chip>
+              @if (item.ci === 'pass') {
+              <tc-chip tone="success"><tc-icon name="check" size="sm" />{{ c.ci }}</tc-chip>
+              } @else if (item.ci === 'pending') {
+              <tc-chip tone="warning"><tc-icon name="clock" size="sm" />{{ c.ci }}</tc-chip>
+              }
+            </span>
+            }
+          </a>
+          }
+        </section>
+        }
+      </div>
+      } @case ('task') {
+      <article class="pc-card pc-doc">
+        <div class="pc-doc__head">
+          <span class="pc-item__n">#412</span>
+          <tc-chip tone="accent"><tc-live-dot />{{ c.taskStatus }}</tc-chip>
+        </div>
+        <h2 class="pc-doc__title">{{ c.taskTitle }}</h2>
+        <dl class="pc-ledger">
+          <div>
+            <dt>{{ c.fSprint }}</dt>
+            <dd>{{ c.boardTitle }}</dd>
+          </div>
+          <div>
+            <dt>{{ c.fKind }}</dt>
+            <dd>{{ c.kindFeature }}</dd>
+          </div>
+          <div>
+            <dt>{{ c.fTier }}</dt>
+            <dd>{{ c.tierStandard }}</dd>
+          </div>
+          <div>
+            <dt>{{ c.fWho }}</dt>
+            <dd class="pc-who">
+              <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'build' }" />{{ c.whoDev }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ c.fPr }}</dt>
+            <dd>
+              <a href="#pr">{{ c.prShort }}455</a> ·
+              <tc-chip tone="success"><tc-icon name="check" size="sm" />{{ c.ci }}</tc-chip>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ c.fChecks }}</dt>
+            <dd class="pc-checks">
+              <tc-chip tone="success"><tc-icon name="check" size="sm" />{{ verdicts[0].role }}</tc-chip>
+              <tc-chip><tc-icon name="clock" size="sm" />{{ verdicts[1].role }}</tc-chip>
+            </dd>
+          </div>
+        </dl>
+        <div class="pc-actions">
+          <button tc-button type="button">{{ c.comment }}</button>
+          <button tc-button variant="quiet" type="button">{{ c.requestChange }}</button>
+        </div>
+      </article>
+      <section class="pc-card pc-timeline" [attr.aria-label]="c.history">
+        <h3 class="pc-kicker">{{ c.history }}</h3>
+        <ol class="pc-timeline__list">
+          @for (event of events; track $index) {
+          <li class="pc-timeline__row" [attr.data-family]="event.family">
+            <span class="pc-timeline__dot" aria-hidden="true"></span>
+            <span class="pc-timeline__at">{{ event.at }}</span>
+            <span><strong>{{ event.who }}</strong> · {{ event.text }}</span>
+          </li>
+          }
+        </ol>
+      </section>
+      } @case ('run') {
+      <tc-team-graph-proto
+        [scenario]="graphScenario"
+        [device]="device()"
+        variant="b"
+        look="night"
+        [live]="true"
+      />
+      } @case ('pr') {
+      <article class="pc-card pc-doc">
+        <div class="pc-doc__head">
+          <span class="pc-item__n">{{ c.prShort }}455</span>
+          <tc-chip tone="accent">{{ c.prOpen }}</tc-chip>
+        </div>
+        <h2 class="pc-doc__title">{{ c.prTitle }}</h2>
+        <span class="pc-meta pc-mono">{{ c.prBranch }}</span>
+      </article>
+      <section class="pc-card pc-gate" [attr.aria-label]="c.gateTitle">
+        <div class="pc-gate__head">
+          <h3 class="pc-kicker">{{ c.gateTitle }}</h3>
+          <tc-chip tone="warning"><tc-icon name="clock" size="sm" />{{ c.gateWaiting }}</tc-chip>
+        </div>
+        <ul class="pc-gate__list">
+          <li class="pc-gate__row" data-family="ship">
+            <tc-icon name="check" size="sm" class="pc-ok" />
+            <span class="pc-gate__role">{{ c.ci }}</span>
+            <span class="pc-meta">{{ c.ciPass }}</span>
+          </li>
+          @for (verdict of verdicts; track verdict.role) {
+          <li class="pc-gate__row" [attr.data-family]="verdict.family" [attr.data-state]="verdict.state">
+            <ng-container
+              *ngTemplateOutlet="glyph; context: { $implicit: verdict.family, node: verdict.node }"
+            />
+            <span class="pc-gate__role">{{ verdict.role }}</span>
+            @switch (verdict.state) { @case ('approved') {
+            <span class="pc-stamp">{{ c.approved }}</span>
+            <span class="pc-meta">{{ verdict.line }}</span>
+            } @case ('pending') {
+            <tc-chip><tc-icon name="clock" size="sm" />{{ c.pending }}</tc-chip>
+            <span class="pc-meta">{{ verdict.line }}</span>
+            } @default {
+            <span class="pc-meta">{{ c.notRequired }}</span>
+            } }
+          </li>
+          }
+        </ul>
+        <div class="pc-actions">
+          <a tc-button href="#github"><tc-icon name="github" size="sm" />{{ c.openOnGithub }}</a>
+          <button tc-button variant="quiet" type="button">{{ c.gateWhy }}</button>
+        </div>
+      </section>
+      } @case ('settings-team') {
+      <div class="pc-pagehead">
+        <h2 class="pc-pagehead__title">{{ c.teamSettings }}</h2>
+        <span class="pc-meta">{{ projects[0].name }}</span>
+        <button tc-button size="sm" type="button" class="pc-pagehead__action">
+          <tc-icon name="clock" size="sm" />{{ c.history2 }}
+        </button>
+      </div>
+      <section class="pc-card">
+        <fieldset tc-segmented [legend]="c.preset">
+          @for (preset of c.presets; track preset; let i = $index) {
+          <label tc-segment><input type="radio" name="pc-preset" [checked]="i === 1" />{{ preset }}</label>
+          }
+        </fieldset>
+      </section>
+      <section class="pc-card pc-roles" [attr.aria-label]="c.rolesTitle">
+        <h3 class="pc-kicker">{{ c.rolesTitle }}</h3>
+        @for (role of roles; track role.name) {
+        <div class="pc-role" [class.pc-role--off]="!role.on" [attr.data-family]="role.family">
+          <ng-container *ngTemplateOutlet="glyph; context: { $implicit: role.family }" />
+          <span class="pc-role__name">
+            <span class="pc-role__title">{{ role.name }}</span>
+            <span class="pc-meta">{{ role.limits }}</span>
+          </span>
+          <span class="pc-model" [class.pc-model--off]="!role.on">{{ role.model }}</span>
+          <button
+            tc-switch
+            type="button"
+            [locked]="role.locked"
+            [attr.aria-label]="role.name"
+            [ngModel]="role.on"
+          ></button>
+        </div>
+        }
+      </section>
+      <section class="pc-card" [attr.aria-label]="c.gatesTitle">
+        <h3 class="pc-kicker">{{ c.gatesTitle }}</h3>
+        <dl class="pc-ledger">
+          <div>
+            <dt>{{ c.qaRule }}</dt>
+            <dd>{{ c.always }}</dd>
+          </div>
+          <div>
+            <dt>{{ c.reviewRule }}</dt>
+            <dd>{{ c.codeOnly }}</dd>
+          </div>
+          <div>
+            <dt>{{ c.rework }}</dt>
+            <dd>2</dd>
+          </div>
+        </dl>
+      </section>
+      } @case ('runners') {
+      <div class="pc-pagehead">
+        <h2 class="pc-pagehead__title">{{ c.runnersTitle }}</h2>
+        <span class="pc-meta">{{ c.runnersLine }}</span>
+        <button tc-button variant="primary" size="sm" type="button" class="pc-pagehead__action">
+          <tc-icon name="plus" size="sm" />{{ c.addRunner }}
+        </button>
+      </div>
+      <div class="pc-grid">
+        @for (runner of runners; track runner.name) {
+        <article class="pc-card pc-runner" [attr.data-state]="runner.state">
+          <div class="pc-runner__head">
+            <span class="pc-runner__icon" aria-hidden="true"><tc-icon name="stack" /></span>
+            <span class="pc-tile__name">
+              <span class="pc-tile__title">{{ runner.name }}</span>
+              <span class="pc-meta">{{ runner.kind }}</span>
+            </span>
+          </div>
+          <span class="pc-line">
+            @switch (runner.state) { @case ('online') { <tc-live-dot />{{ c.online }} } @case ('offline') {
+            <tc-icon name="offline" size="sm" />{{ c.offline }} } @default {
+            <tc-icon name="clock" size="sm" />{{ c.onDemand }} } }
+          </span>
+          <dl class="pc-ledger pc-ledger--tight">
+            <div>
+              <dt>{{ c.version }}</dt>
+              <dd class="pc-mono">{{ runner.version }}</dd>
+            </div>
+            <div>
+              <dt>{{ c.projects }}</dt>
+              <dd>{{ c.projectsAll }}</dd>
+            </div>
+            @if (runner.keys.length > 0) {
+            <div>
+              <dt>{{ c.roleKeys }}</dt>
+              <dd class="pc-checks">
+                @for (key of runner.keys; track key) {
+                <tc-chip><tc-icon name="key" size="sm" />{{ key }}</tc-chip>
+                }
+              </dd>
+            </div>
+            } @if (runner.now) {
+            <div>
+              <dt>{{ c.jobsNow }}</dt>
+              <dd>{{ runner.now }}</dd>
+            </div>
+            }
+          </dl>
+        </article>
+        }
+      </div>
+      } @case ('needs-you') {
+      <section class="pc-monitor pc-hero" [attr.aria-label]="c.needsYouLine">
+        <div class="pc-hero__status">
+          <span class="pc-pulse pc-pulse--warning" aria-hidden="true"></span>
+          <span class="pc-hero__title">{{ c.needsYouLine }}</span>
+        </div>
+      </section>
+      <section class="pc-card pc-budget" role="alert">
+        <tc-icon name="pause" />
+        <div class="pc-budget__text">
+          <h3 class="pc-budget__title">{{ c.budgetTitle }}</h3>
+          <p class="pc-meta">{{ c.budgetLine }}</p>
+        </div>
+        <div class="pc-actions">
+          <button tc-button variant="primary" size="sm" type="button">{{ c.budgetResume }}</button>
+          <button tc-button size="sm" type="button">{{ c.budgetRaise }}</button>
+        </div>
+      </section>
+      @for (question of questions; track question.n) {
+      <article class="pc-card pc-question" [class.pc-question--answered]="question.answered">
+        <div class="pc-doc__head">
+          <span class="pc-item__n">{{ question.project }} · #{{ question.n }}</span>
+          @if (question.answered) {
+          <span class="pc-stamp pc-stamp--big">{{ c.answered }}</span>
+          }
+        </div>
+        <h3 class="pc-question__title">{{ question.title }}</h3>
+        <p class="pc-question__ask">{{ question.question }}</p>
+        <tc-recommendation [label]="c.recommended">{{ question.recommendation }}</tc-recommendation>
+        @if (!question.answered) {
+        <div class="pc-actions">
+          <button tc-button variant="primary" type="button">{{ c.approve }}</button>
+          <button tc-button type="button">{{ c.reject }}</button>
+        </div>
+        }
+      </article>
+      } } @default {}}
+    </main>
+
+    @if (device() === 'phone') {
+    <nav class="pc-tabbar" [attr.aria-label]="pageTitle()">
+      @for (tab of c.tabs; track tab; let i = $index) {
+      <a class="pc-tabbar__tab" href="#tab" [attr.aria-current]="inProject() && i === 2 ? 'page' : null">
+        <tc-icon [name]="tabIcons[i]" />
+        <span>{{ tab }}</span>
+      </a>
+      }
+    </nav>
+    }
+  </div>
+</div>
+}
