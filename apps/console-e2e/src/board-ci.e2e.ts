@@ -72,7 +72,7 @@ test('each open pull request shows its CI with an icon and words, and the CI til
 
 test('the CI copy follows the language', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByTestId('switch-lang').click();
+  await page.getByTestId('lang-en').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // A full load: the choice is persisted, as after a PWA restart.
   await page.goto('/p/team-console/board?tab=pr');

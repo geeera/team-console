@@ -1,4 +1,5 @@
 import { JOB_MAX_MINUTES_MAX } from './job';
+import { LANGUAGES, type Language } from './languages';
 
 /**
  * Team configuration as a versioned contract per project (ADR 0009, #630, #687). One schema, `team-config/v1`, owned
@@ -71,8 +72,9 @@ export const isTeamConfigPreset = (value: unknown): value is TeamConfigPreset =>
 export const GATE_POLICIES = ['always', 'code'] as const;
 export type GatePolicy = (typeof GATE_POLICIES)[number];
 
-export const TEAM_LANGUAGES = ['ru', 'en'] as const;
-export type TeamLanguage = (typeof TEAM_LANGUAGES)[number];
+/** The language of the team's owner summaries (#782): any product language, set per project, not by the UI. */
+export const TEAM_LANGUAGES = LANGUAGES;
+export type TeamLanguage = Language;
 
 export const REVIEWER_CONTEXTS = ['diff', 'repo'] as const;
 export type ReviewerContext = (typeof REVIEWER_CONTEXTS)[number];

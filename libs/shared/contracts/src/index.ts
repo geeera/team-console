@@ -779,6 +779,8 @@ export type {
 } from './lib/design-registry';
 export { DESIGN_DOC_REASON_CODES, checkDesignDoc, parseDesignDoc } from './lib/design-check';
 export type { DesignDocCheck, DesignDocReason, DesignDocReasonCode } from './lib/design-check';
+export { LANGUAGES, LANGUAGE_INFO, REFERENCE_LANGUAGE, isLanguage, languageOfTag } from './lib/languages';
+export type { Language, LanguageInfo } from './lib/languages';
 export { PUSH_LANGUAGES, PUSH_MAX_SUBSCRIPTIONS, PUSH_TEST_INTERVAL_S, isPushLanguage } from './lib/push';
 export { CHAT_TAB_ENABLED } from './lib/chat-feature';
 export {
