@@ -11,6 +11,7 @@ import {
   CONSOLE_LANGS,
   DEFAULT_LANG,
   isConsoleLang,
+  nativeNameOf,
   provideConsoleI18n,
   TranslocoService,
 } from '@console/shared/i18n';
