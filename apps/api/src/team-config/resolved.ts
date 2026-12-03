@@ -80,8 +80,8 @@ export async function claimTeamConfigOf(
 
 /**
  * The model a job ran on (#783 S1), read back the way the runner picked it: the view of the revision its claim
- * stamped (`claimTeamConfigOf`'s view) through `jobModelOf`, the runner's own function. `null` for a role the runner has
- * no model for, which no runner ever launched.
+ * stamped (`claimTeamConfigOf`'s view) through `jobModelOf`, the runner's own function. `null` for a role the
+ * runner has no model for, which no runner ever launched.
  */
 export async function jobModelOfRecord(
   db: D1Database,
