@@ -274,6 +274,15 @@ export function jobTokenHoldsSql(first: number): string {
     AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ${at} AND ${RUNNER_STILL_ALLOWS_SQL}`;
 }
 
+/** Whether the job a write is made under still holds now (#580): read on a failure path only, never per write. */
+export async function jobTokenStillHolds(db: D1Database, hold: JobTokenHold): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT EXISTS (${jobTokenHoldsSql(1)}) AS holds`)
+    .bind(hold.tokenHash, hold.jobId, hold.at)
+    .first<{ holds: number }>();
+  return row?.holds === 1;
+}
+
 /** One condition of a guarded job insert: SQL over its own placeholders, numbered from `first`, bound from `extra`. */
 export interface JobInsertCondition {
   readonly sql: (first: number) => string;

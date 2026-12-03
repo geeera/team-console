@@ -441,6 +441,7 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   const jobs = new JobsRepo(c.env.DB);
   // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. A run's children
   // are also judged against the run-wide cap there (#1127), so racing calls of one step cannot pass it together.
+  // Start and the wake give every step its run, so the uncapped branch is a step seeded without one (specs only).
   const enqueued = await withJobTokenHold(c, now, (hold) =>
     run === null
       ? jobs.enqueueAll(entries, hold)

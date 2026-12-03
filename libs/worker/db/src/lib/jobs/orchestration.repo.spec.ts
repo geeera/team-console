@@ -515,6 +515,24 @@ describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
     ).rejects.toThrow();
     expect(await repo.taskChildrenOf(slug, runId)).toBe(1);
   });
+
+  it('rethrows a lost token hold even when the run is also full, so the caller answers the hold', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    await claimed(stepId, runnerId);
+    const { token_hash: tokenHash } = await rowOf(stepId);
+    const hold = { tokenHash: tokenHash ?? '', jobId: stepId, at: T1 };
+    const run = { runId, max: 1 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run, hold)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, hold)).toEqual({
+      kind: 'run-children-cap',
+      used: 1,
+    });
+    await expect(
+      repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, { ...hold, tokenHash: 'f'.repeat(64) }),
+    ).rejects.toThrow();
+  });
 });
 
 describe('the run reads', () => {
