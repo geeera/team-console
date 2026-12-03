@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { githubPullRequestUrlOf } from '@console/entities/gate';
 import { JOB_STATE_ICONS, JobEventTail } from '@console/entities/job';
 import { elapsedMsOf, isLeaseLapsed, jobOutcomeTextOf } from '@console/entities/orchestration';
 import { TranslocoPipe } from '@console/shared/i18n';
@@ -16,21 +17,6 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
   lost: 'danger',
   cancelled: 'neutral',
 };
-
-/** `owner/name` as GitHub spells a repository: the only repository a PR link is built for. */
-const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const isDotSegment = (repo: string): boolean => repo.split('/').some((part) => part === '.' || part === '..');
-
-/** A PR link built from numbers alone (UX spec #1036 §6): never from a step's text. */
-export function pullRequestUrlOf(repo: string | null, number: number): string | null {
-  return repo !== null &&
-    REPO.test(repo) &&
-    !isDotSegment(repo) &&
-    Number.isSafeInteger(number) &&
-    number >= 1
-    ? `https://github.com/${repo}/pull/${String(number)}`
-    : null;
-}
 
 /**
  * One child of a step (UX spec #1036 §3.5): «Задача #412 · Разработчик · Выполняется · идёт 18 мин · PR #455», or
@@ -175,6 +161,6 @@ export class RunChild {
   protected readonly outcome = computed(() => (this.isHeld() ? null : jobOutcomeTextOf(this.job())));
   protected readonly prUrl = computed(() => {
     const pr = this.child().prNumber;
-    return pr === null ? null : pullRequestUrlOf(this.repo(), pr);
+    return pr === null ? null : githubPullRequestUrlOf(this.repo(), pr);
   });
 }
