@@ -3767,5 +3767,78 @@
         "offline": "No connection. The gate source did not change."
       }
     }
+  },
+  "schedule": {
+    "title": "Schedule",
+    "lead": "The team starts a run by itself on the days and times you choose. If a run is already on, the team is paused or no runner is ready, that start is skipped.",
+    "loading": "Reading the schedule",
+    "failed": "Couldn’t read the schedule",
+    "retry": "Try again",
+    "off": "The schedule is off.",
+    "enabled": "Start on a schedule",
+    "subscriptionNote": "This project runs on a Claude subscription: switching the schedule on needs your consent to unattended runs.",
+    "timezone": "Time zone",
+    "timezoneText": "Time zone: {{zone}}",
+    "days": "Time {{n}}: days of the week",
+    "time": "Time",
+    "timeHint": "HH:MM, e.g. 23:15",
+    "entryText": "{{days}} at {{time}}",
+    "add": "Add a time",
+    "remove": "Remove",
+    "removeLabel": "Remove time {{n}}",
+    "save": "Save schedule",
+    "saving": "Saving…",
+    "saved": "Schedule saved.",
+    "discard": "Discard changes",
+    "cancel": "Cancel",
+    "error": {
+      "entries": "Add at least one time to switch the schedule on.",
+      "days": "Choose at least one day.",
+      "time": "Enter the time as HH:MM, 00:00 to 23:59."
+    },
+    "refused": {
+      "forbidden": "Only the project’s owner changes the schedule.",
+      "consent": "A schedule on a subscription can’t be switched on without your consent.",
+      "invalid": "The schedule wasn’t saved: check the days and times.",
+      "offline": "No connection. The schedule wasn’t saved; try again.",
+      "error": "Couldn’t save the schedule. Try again."
+    },
+    "consent": {
+      "title": "Allow unattended runs?",
+      "body": "The team will start on schedule by itself while you’re away. You can stop it at any time on the run page.",
+      "tick": "I understand the risk and allow scheduled runs on my own subscription.",
+      "missing": "Tick that you understand the risk to switch the schedule on.",
+      "confirm": "Switch the schedule on"
+    },
+    "line": {
+      "next": "Next scheduled start: {{at}}",
+      "skipped": "The scheduled start at {{at}} was skipped: {{reason}}"
+    },
+    "outcome": {
+      "run-active": "a run was already on",
+      "paused": "the team was paused",
+      "no-runner": "no runner was ready",
+      "late": "the start time had passed by more than 30 minutes",
+      "access-source-hosted": "the subscription can’t be used on this runner",
+      "error": "the start failed"
+    },
+    "day": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "dayShort": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    }
   }
 }

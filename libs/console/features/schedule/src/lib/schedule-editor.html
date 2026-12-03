@@ -1,0 +1,160 @@
+<p class="tc-sr-only" role="status" data-testid="schedule-announcement">{{ announcement() }}</p>
+@switch (state().kind) { @case ('loading') {
+<section class="schedule" aria-busy="true" data-testid="schedule-loading">
+  <h2 class="schedule__title">{{ 'schedule.title' | transloco }}</h2>
+  <p class="schedule__lead">{{ 'schedule.loading' | transloco }}</p>
+</section>
+} @case ('failed') {
+<section class="schedule" data-testid="schedule-failed">
+  <h2 class="schedule__title">{{ 'schedule.title' | transloco }}</h2>
+  <p class="schedule__lead">{{ 'schedule.failed' | transloco }}</p>
+  <div class="schedule__actions">
+    <button tc-button type="button" (click)="load(slug())">{{ 'schedule.retry' | transloco }}</button>
+  </div>
+</section>
+} @case ('ready') { @if (schedule(); as current) { @if (draft(); as d) {
+<section class="schedule" aria-labelledby="tc-schedule-title" data-testid="schedule">
+  <h2 id="tc-schedule-title" class="schedule__title">{{ 'schedule.title' | transloco }}</h2>
+  <p class="schedule__lead">{{ 'schedule.lead' | transloco }}</p>
+
+  @if (!canManage()) {
+  <div class="schedule__readonly" data-testid="schedule-readonly">
+    @if (!current.enabled) {
+    <p class="schedule__line">{{ 'schedule.off' | transloco }}</p>
+    } @else {
+    <ul class="schedule__list">
+      @for (entry of current.entries; track $index) {
+      <li class="schedule__line">
+        {{ 'schedule.entryText' | transloco: { days: daysText(entry), time: entry.time } }}
+      </li>
+      }
+    </ul>
+    <p class="schedule__line schedule__muted">
+      {{ 'schedule.timezoneText' | transloco: { zone: current.timezone } }}
+    </p>
+    }
+  </div>
+  } @else {
+  <div class="schedule__toggle">
+    <span class="schedule__toggle-label" id="tc-schedule-enabled">{{ 'schedule.enabled' | transloco }}</span>
+    <button
+      tc-switch
+      type="button"
+      data-testid="schedule-enabled"
+      aria-labelledby="tc-schedule-enabled"
+      [ngModel]="d.enabled"
+      (ngModelChange)="setEnabled($event)"
+    ></button>
+  </div>
+  @if (current.accessSource === 'subscription') {
+  <p tc-callout tone="warning" class="schedule__risk" data-testid="schedule-risk">
+    {{ 'schedule.subscriptionNote' | transloco }}
+  </p>
+  }
+
+  <tc-field class="schedule__zone" [label]="'schedule.timezone' | transloco" required>
+    <select
+      tcInput
+      data-testid="schedule-timezone"
+      [ngModel]="d.timezone"
+      (ngModelChange)="setTimezone($event)"
+    >
+      @for (zone of timezones(); track zone) {
+      <option [value]="zone">{{ zone }}</option>
+      }
+    </select>
+  </tc-field>
+
+  <ol class="schedule__entries" data-testid="schedule-entries">
+    @for (entry of d.entries; track $index; let i = $index) {
+    <li class="schedule__entry" data-testid="schedule-entry">
+      <fieldset class="schedule__days">
+        <legend class="schedule__legend">{{ 'schedule.days' | transloco: { n: i + 1 } }}</legend>
+        @for (day of weekdays; track day) {
+        <label class="schedule__day">
+          <input
+            type="checkbox"
+            class="schedule__day-input"
+            [attr.data-testid]="'schedule-day-' + day"
+            [checked]="entry.days.includes(day)"
+            (change)="toggleDay(i, day)"
+          />
+          <span class="schedule__day-chip">{{ 'schedule.dayShort.' + day | transloco }}</span>
+        </label>
+        }
+      </fieldset>
+      <tc-field
+        class="schedule__time"
+        [label]="'schedule.time' | transloco"
+        [hint]="'schedule.timeHint' | transloco"
+        [error]="entryError(entry) ?? ''"
+        required
+      >
+        <input
+          tcInput
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="5"
+          data-testid="schedule-time"
+          [ngModel]="entry.time"
+          (ngModelChange)="setTime(i, $event)"
+        />
+      </tc-field>
+      <button
+        tc-button
+        variant="quiet"
+        size="sm"
+        type="button"
+        data-testid="schedule-remove"
+        [attr.aria-label]="'schedule.removeLabel' | transloco: { n: i + 1 }"
+        (click)="removeEntry(i)"
+      >
+        <tc-icon name="x" size="sm" />{{ 'schedule.remove' | transloco }}
+      </button>
+    </li>
+    }
+  </ol>
+  @if (d.entries.length < entriesMax) {
+  <div class="schedule__actions">
+    <button tc-button type="button" data-testid="schedule-add" (click)="addEntry()">
+      <tc-icon name="plus" size="sm" />{{ 'schedule.add' | transloco }}
+    </button>
+  </div>
+  } @if (problem() === 'entries') {
+  <p class="schedule__error" role="alert" data-testid="schedule-problem">
+    {{ 'schedule.error.entries' | transloco }}
+  </p>
+  } @if (saveError(); as error) {
+  <p class="schedule__error" role="alert" data-testid="schedule-save-error">
+    <tc-icon name="alert" size="sm" />{{ error }}
+  </p>
+  }
+  <div class="schedule__actions">
+    <button
+      tc-button
+      variant="primary"
+      type="button"
+      data-testid="schedule-save"
+      [off]="!changed() || problem() !== null || saving()"
+      [attr.aria-disabled]="!changed() || problem() !== null || saving() ? 'true' : null"
+      (click)="save()"
+    >
+      {{ (saving() ? 'schedule.saving' : 'schedule.save') | transloco }}
+    </button>
+    @if (changed()) {
+    <button tc-button variant="quiet" type="button" data-testid="schedule-discard" (click)="discard()">
+      {{ 'schedule.discard' | transloco }}
+    </button>
+    }
+  </div>
+  } @if (line(); as view) {
+  <p class="schedule__line schedule__muted" data-testid="schedule-status">
+    <tc-icon [name]="view.kind === 'next' ? 'clock' : 'alert'" size="sm" />
+    @if (view.kind === 'next') { {{ 'schedule.line.next' | transloco: { at: (view.at | localTime) } }} } @else
+    { {{ 'schedule.line.skipped' | transloco: { at: (view.at | localTime), reason: ('schedule.outcome.' +
+    view.outcome | transloco) } }} }
+  </p>
+  }
+</section>
+} } } }
