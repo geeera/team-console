@@ -1066,6 +1066,7 @@ export {
   DESIGN_RENDER_FAILURES,
   DESIGN_RENDER_MODES,
   DESIGN_THEMES,
+  designNodeIdsOf,
   isDesignId,
   isFromConsole,
   isFromRenderer,

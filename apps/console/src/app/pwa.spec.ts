@@ -94,6 +94,11 @@ describe('ngsw-config.json', () => {
     expect(config.navigationUrls).toContain('!/api/**');
   });
 
+  // The design renderer (#780) is its own page in a sandboxed frame: the app shell must never answer for it.
+  it('keeps the design renderer out of the navigation fallback', () => {
+    expect(config.navigationUrls).toContain('!/design-renderer/**');
+  });
+
   // Cloudflare's edge owns /cdn-cgi/: Access sets its cookie on /cdn-cgi/access/authorized, so a worker that answers
   // it with the app shell makes re-login impossible (#284).
   it('leaves /cdn-cgi/ to the network: out of the navigation fallback and of every group', () => {

@@ -3,6 +3,7 @@ import {
   DESIGN_BOX_COORD_MAX,
   DESIGN_EDIT_TEXT_MAX,
   DESIGN_FAILURE_DETAIL_MAX,
+  designNodeIdsOf,
   isDesignId,
   isFromConsole,
   isFromRenderer,
@@ -40,7 +41,10 @@ describe('parseHostMessage (what the renderer accepts)', () => {
     ['an unknown kind', { ...render, kind: 'tc-design:eval' }],
     ['another protocol version', { ...render, v: 2 }],
     ['an extra key', { ...render, script: 'alert(1)' }],
-    ['a missing key', { kind: 'tc-design:render', v: 1, seq: 1, doc: {}, frameId: 'f', theme: 'dark', lang: 'ru' }],
+    [
+      'a missing key',
+      { kind: 'tc-design:render', v: 1, seq: 1, doc: {}, frameId: 'f', theme: 'dark', lang: 'ru' },
+    ],
     ['a theme off the list', { ...render, theme: 'night' }],
     ['a language off the list', { ...render, lang: 'de' }],
     ['a mode off the list', { ...render, mode: 'admin' }],
@@ -95,7 +99,13 @@ describe('parseRendererMessage (what the console accepts)', () => {
   });
 
   it('accepts a failure with a bounded plain-text detail', () => {
-    const failed = { kind: 'tc-design:failed', v: 1, seq: 2, reason: 'doc-invalid', detail: 'unknown component' };
+    const failed = {
+      kind: 'tc-design:failed',
+      v: 1,
+      seq: 2,
+      reason: 'doc-invalid',
+      detail: 'unknown component',
+    };
 
     expect(parseRendererMessage(failed, known)).toEqual(failed);
     expect(
@@ -145,12 +155,52 @@ describe('origin checks', () => {
 
     expect(isFromConsole({ origin: own, fromParent: true, ownUrlOrigin: own })).toBe(true);
     expect(isFromConsole({ origin: own, fromParent: false, ownUrlOrigin: own })).toBe(false);
-    expect(isFromConsole({ origin: 'https://evil.example', fromParent: true, ownUrlOrigin: own })).toBe(false);
+    expect(isFromConsole({ origin: 'https://evil.example', fromParent: true, ownUrlOrigin: own })).toBe(
+      false,
+    );
     expect(isFromConsole({ origin: 'null', fromParent: true, ownUrlOrigin: 'null' })).toBe(false);
   });
 });
 
 describe('isDesignId', () => {
   it.each(['n1', 'f-mac-running', 'a.b:c_d'])('accepts %s', (id) => expect(isDesignId(id)).toBe(true));
-  it.each(['', '-n', 'a b', '<x>', 'x'.repeat(65), 5])('refuses %s', (id) => expect(isDesignId(id)).toBe(false));
+  it.each(['', '-n', 'a b', '<x>', 'x'.repeat(65), 5])('refuses %s', (id) =>
+    expect(isDesignId(id)).toBe(false),
+  );
+});
+
+describe('designNodeIdsOf', () => {
+  const doc = {
+    frames: [
+      { id: 'f-other', root: { id: 'x1', children: [] } },
+      {
+        id: 'f-phone',
+        root: {
+          id: 'n1',
+          children: [
+            { id: 'n2', slots: { title: [{ id: 'n3' }] } },
+            { id: '<bad>', children: [{ id: 'n4' }] },
+            'not a node',
+          ],
+        },
+      },
+    ],
+  };
+
+  it('collects the frame’s ids through children and slots, and no other frame’s', () => {
+    expect([...designNodeIdsOf(doc, 'f-phone')].sort()).toEqual(['n1', 'n2', 'n3', 'n4']);
+  });
+
+  it('is empty for an unknown frame or a document of another shape', () => {
+    expect(designNodeIdsOf(doc, 'f-none').size).toBe(0);
+    expect(designNodeIdsOf(null, 'f-phone').size).toBe(0);
+    expect(designNodeIdsOf({ frames: 'x' }, 'f-phone').size).toBe(0);
+  });
+
+  it('stops at the node cap', () => {
+    const children = Array.from({ length: DESIGN_BOXES_MAX + 10 }, (_, i) => ({ id: `n${i}` }));
+    const ids = designNodeIdsOf({ frames: [{ id: 'f', root: { id: 'root', children } }] }, 'f');
+
+    expect(ids.size).toBe(DESIGN_BOXES_MAX);
+  });
 });

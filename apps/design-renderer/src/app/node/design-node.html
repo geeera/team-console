@@ -1,0 +1,77 @@
+@switch (node().type) { @case ('text') { @if (node(); as t) { @if (t.type === 'text') {
+<span
+  class="dn__text"
+  [class]="'dn__text--' + t.style + ' dn__c--' + (t.color ?? 'text')"
+  [class.dn__text--editing]="editingId() === t.id"
+  [attr.contenteditable]="editingId() === t.id ? 'plaintext-only' : null"
+  [attr.data-text-node]="t.id"
+  dir="auto"
+  >{{ t.text }}</span
+>
+} } } @case ('slot') { @if (node(); as s) { @if (s.type === 'slot') {
+<span class="dn__slot">{{ s.label }}</span>
+} } } @case ('component') { @if (comp(); as c) { @switch (c.component) { @case ('Button') {
+<button
+  tc-button
+  type="button"
+  tabindex="-1"
+  [variant]="pick(c, 'variant', 'secondary')"
+  [size]="pick(c, 'size', 'md')"
+>
+  {{ str(c, 'label') }}
+</button>
+} @case ('Chip') {
+<tc-chip [tone]="pick(c, 'tone', 'neutral')" [dot]="bool(c, 'dot')">{{ str(c, 'label') }}</tc-chip>
+} @case ('Card') {
+<tc-card [stamp]="stampOf(c)" [flush]="bool(c, 'flush')">
+  @for (child of children(c); track child.id) {
+  <tc-design-node [node]="child" [editingId]="editingId()" />
+  }
+</tc-card>
+} @case ('Callout') {
+<div tc-callout [tone]="pick(c, 'tone', 'neutral')">
+  @for (child of children(c); track child.id) {
+  <tc-design-node [node]="child" [editingId]="editingId()" />
+  }
+</div>
+} @case ('Banner') {
+<div tc-banner [tone]="pick(c, 'tone', 'warning')">
+  @for (child of children(c); track child.id) {
+  <tc-design-node [node]="child" [editingId]="editingId()" />
+  }
+</div>
+} @case ('StateBlock') {
+<tc-state-block
+  [kind]="pick(c, 'kind', 'empty')"
+  [title]="str(c, 'title')"
+  [description]="str(c, 'description')"
+  [compact]="bool(c, 'compact')"
+/>
+} @case ('Stats') {
+<dl tc-stats [columns]="num(c, 'columns', 4)">
+  @for (child of children(c); track child.id) { @if (child.type === 'component' && child.component === 'Stat'
+  && !child.hidden) {
+  <div
+    tc-stat
+    [attr.data-node]="child.id"
+    [label]="str(child, 'label')"
+    [tone]="pick(child, 'tone', 'neutral')"
+    [sub]="str(child, 'sub') || null"
+  >
+    {{ str(child, 'value') }}
+  </div>
+  } }
+</dl>
+} @case ('Stat') {
+<dl tc-stats [columns]="1">
+  <div tc-stat [label]="str(c, 'label')" [tone]="pick(c, 'tone', 'neutral')" [sub]="str(c, 'sub') || null">
+    {{ str(c, 'value') }}
+  </div>
+</dl>
+} @case ('LiveDot') {
+<tc-live-dot [tone]="pick(c, 'tone', 'accent')" />
+} @case ('Meter') {
+<tc-meter [value]="num(c, 'value', 0)" [max]="num(c, 'max', 1)" />
+} } } } @default { @for (child of children(node()); track child.id) {
+<tc-design-node [node]="child" [editingId]="editingId()" />
+} } }

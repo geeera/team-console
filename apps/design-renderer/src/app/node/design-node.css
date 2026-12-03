@@ -1,0 +1,131 @@
+/* A block of the design document. The host is the layout item, so its box is the node's box for the canvas. */
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host(.dn--stack) {
+  display: flex;
+  flex-direction: column;
+}
+
+:host(.dn--row) {
+  flex-direction: row;
+}
+
+:host(.dn--grid) {
+  display: grid;
+  /* grid-columns-ok: the template is bound from the node's fr counts on the host */
+}
+
+:host(.dn--fill) {
+  flex: 1 1 0;
+}
+
+:host(.dn--bg) {
+  background: var(--bg);
+}
+
+:host(.dn--surface) {
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+:host(.dn--sunken) {
+  border-radius: var(--r-lg);
+  background: var(--bg-sunken);
+}
+
+:host(.dn--hidden) {
+  display: none;
+}
+
+.dn__text {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.dn__text--editing {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+.dn__text--display-xl {
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.dn__text--display-lg {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.dn__text--title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+}
+
+.dn__text--body {
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.dn__text--body-sm {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+.dn__text--caption {
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.dn__text--mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.dn__c--text {
+  color: var(--text);
+}
+
+.dn__c--text-2 {
+  color: var(--text-2);
+}
+
+.dn__c--text-3 {
+  color: var(--text-3);
+}
+
+.dn__c--accent-text {
+  color: var(--accent-text);
+}
+
+.dn__c--warning-text {
+  color: var(--warning-text);
+}
+
+.dn__c--danger-text {
+  color: var(--danger-text);
+}
+
+.dn__slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: var(--control-h-touch-sm);
+  padding: var(--space-3);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}

@@ -282,3 +282,35 @@ export function isFromConsole(event: {
 }): boolean {
   return event.fromParent && event.ownUrlOrigin !== 'null' && event.origin === event.ownUrlOrigin;
 }
+
+/**
+ * The node ids of one frame of a document the console is about to send, read structurally (`root`, then each
+ * node's `children` and `slots` lists). The console accepts the renderer's answers about these ids only; it does not
+ * judge the document, which the renderer checks in full. Stops at `DESIGN_BOXES_MAX` ids.
+ */
+export function designNodeIdsOf(doc: unknown, frameId: string): ReadonlySet<string> {
+  const ids = new Set<string>();
+  const frames = typeof doc === 'object' && doc !== null ? (doc as Fields)['frames'] : undefined;
+  if (!Array.isArray(frames)) {
+    return ids;
+  }
+  const frame: unknown = frames.find(
+    (candidate: unknown) =>
+      typeof candidate === 'object' && candidate !== null && (candidate as Fields)['id'] === frameId,
+  );
+  const pending: unknown[] = frame === undefined ? [] : [(frame as Fields)['root']];
+  while (pending.length > 0 && ids.size < DESIGN_BOXES_MAX) {
+    const node = pending.pop();
+    if (typeof node !== 'object' || node === null) continue;
+    const fields = node as Fields;
+    if (isDesignId(fields['id'])) ids.add(fields['id']);
+    if (Array.isArray(fields['children'])) pending.push(...(fields['children'] as unknown[]));
+    const slots = fields['slots'];
+    if (typeof slots === 'object' && slots !== null) {
+      for (const slot of Object.values(slots as Fields)) {
+        if (Array.isArray(slot)) pending.push(...(slot as unknown[]));
+      }
+    }
+  }
+  return ids;
+}
