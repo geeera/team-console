@@ -552,6 +552,21 @@ members refused, one `DesignDocReason`) live in `@shared/contracts` (`design-doc
 names or `DESIGN_ICONS` and the kit (`tokens.css`, `icon.ts`) disagree. A new kit component joins the registry and
 the renderer's map in one change.
 
+Design board and live documents, reads (#780 S4, #1169): `GET …/designs/:issue` gains `doc`/`docInvalid` — the
+newest round's `docs/design/<N-slug>/vN/design.json` at the manifest's commit, refused over 512 KB by the tree's size
+before a byte is read, then `parseDesignDoc` and the folder's issue and round (`designDocReadOf`), cached by blob sha.
+`GET …/designs/board` (`DesignBoardDto`, route-scope `project`; a job is refused by `jobScopeMiddleware` as on every
+design read) answers every feature from one `git/trees` read at the default branch plus the design PR heads of the
+features awaiting approval (≤ `DESIGN_BOARD_PR_HEADS`): features from the design labels (the Artifacts list's
+`artifacts-designs` cache) and `N-slug` folders, rounds (`vN/`, the rest the unnamed round `null`) with screens whose
+device/theme/state/variant/picked come from `screens.json` keys or the file name, the live rounds' frames, the stamp,
+links (the console tracker's `pr-linked` pull requests in one D1 query, `ItemEventsRepo.linkedPullRequestsOf`) and the
+ADRs with the features their `#N` mentions name. `screens.json`/`design.json` are read for ≤ 20 features, ADR bodies
+≤ 20, all under `DESIGN_BOARD_GITHUB_BUDGET` (44) and cached by object name; whatever is not read falls back and is
+named in `partial`. The file route accepts the board's default-branch commit as well as the manifest's. Pure parts in
+`@worker/read-models` `lib/designs/design-board.ts` and `design-doc-read.ts`. Mock: `geeera/design-board`
+(`fixtures/design-board.mjs` splices it into `mock-github.json`).
+
 All projects (#27, read-only): `GET /api/v1/overview` (`routes/overview.ts`) builds one row per active project from the
 same cached reads (`buildOverviewRow` in `@worker/read-models`; team state by `team/team-health.ts` from the run log's
 latest 200 comments, cached 30 s) under a per-request `SubrequestBudget` (44 GitHub subrequests; a project it cannot

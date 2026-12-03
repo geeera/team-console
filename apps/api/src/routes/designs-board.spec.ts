@@ -465,3 +465,57 @@ describe('GET /api/v1/projects/:slug/designs/:issue with a live document', () =>
     expect(blobReads(stub)).toHaveLength(0);
   });
 });
+
+// The mock GitHub's design-board repository (GITHUB_MOCK=true, the real app flow over the fixture world): the fixture
+// the canvas (S5) and its e2e are built on.
+describe('the mock GitHub’s design-board repository', () => {
+  it('answers two live rounds over an older screenshot round, picked variants and a decision thread', async () => {
+    await seedProject('board-mock', 'geeera/design-board');
+    const response = await fetchApi(
+      '/api/v1/projects/board-mock/designs/board',
+      localEnv({ GITHUB_MOCK: 'true' }),
+      {
+        github: new ApiGitHub(),
+      },
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as DesignBoardDto;
+
+    expect(body.partial).toEqual([]);
+    expect(body.features.map((feature) => [feature.issue, feature.stamp])).toEqual([
+      [766, 'awaiting'],
+      [790, null],
+      [781, 'merged'],
+    ]);
+    const graph = body.features.find((feature) => feature.issue === 781);
+    expect(graph?.rounds.map((round) => [round.id, round.live, round.docInvalid])).toEqual([
+      [null, false, null],
+      ['v1', false, null],
+      ['v3', true, null],
+      ['v4', true, null],
+    ]);
+    expect(graph?.rounds[3]?.frames?.length).toBeGreaterThan(0);
+    expect(graph?.decisions).toEqual(['0010-team-graph']);
+    const wizard = body.features.find((feature) => feature.issue === 766);
+    expect(wizard?.rounds[0]?.picked).toBe('night');
+    expect(wizard?.rounds[0]?.screens.map((screen) => [screen.device, screen.variant])).toEqual([
+      ['phone', null],
+      ['mac', 'day'],
+      ['mac', 'night'],
+    ]);
+    expect(body.decisions.map((decision) => [decision.ref, decision.mentions])).toEqual([
+      ['0010-team-graph', [766, 781]],
+      ['0001-stack', []],
+    ]);
+
+    const manifest = await fetchApi(
+      '/api/v1/projects/board-mock/designs/781',
+      localEnv({ GITHUB_MOCK: 'true' }),
+      {
+        github: new ApiGitHub(),
+      },
+    );
+    const doc = (await manifest.json()) as DesignManifestDto;
+    expect(doc.doc).toMatchObject({ round: 'v4', document: { issue: 781, round: 'v4' } });
+  });
+});
