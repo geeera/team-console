@@ -98,6 +98,7 @@ Severity: **H** is visible on most screens, **M** on several, **L** on one.
 | F-G4 | M | Board with a task or the run pane open | The board keeps two columns in about 680 px. Cards shrink to 233 px, titles wrap, and the tier legend wraps. | [task pane](mac-task-light.png) |
 | F-G5 | M | Phone lane switcher | Six equal cells across 358 px truncate the lane names («Предло…», «Одобре…»). | [phone board](phone-board-console-light.png) |
 | F-G6 | M | PR page gate card | The role list is a wrapping flex row. «QA» and its reason sit on one line, while «REVIEW» and «SECURITY» push their reasons onto the next line. The «Не хватает» items are prose paragraphs, each with its own margin. | [PR](mac-pr-dark.png) |
+| F-G7 | M | Kit `SegmentedRadio` (Settings › Team presets), phone | Reported by the #1160 design session: on an iPhone the preset labels truncate («Рекомендуемо…») in both skins. Equal-width segments cannot hold a long label at 390 px. | Reported by #1160; fixed in B5 |
 
 ### F. Density and empty space
 
@@ -192,7 +193,7 @@ Also: [Needs you before](pair-mac-needs-you-light-before.png) · [after](pair-ma
 | **B2 Frame: sidebar, header, page edge** | S2 (b, c), S6, X1, X2, X4. | M | The shell and project-space layout. Wide-screen rules from #766 are kept. Screenshots at 390, 768, 1440 and 1920. |
 | **B3 Rows, ledgers, stats** | S2 (a), S3, S4, S5 (the kicker class and the 22 call sites), X6, X7. | M | Many files, mechanical. The `.tc-kicker` sweep is a pure CSS refactor. |
 | **B4 Type roles and headings** | T3 (adopted by the kit and the headings of the board side column, Settings › Team and Runners), X8, X9 (headings and spacing part). | M | Visual only. Copy unchanged. |
-| **B5 Selection and icon badges** | T5 and S7, S8 (after question 2), X3, X5, the rest of X9. | S–M | T5 changes how every selected tab looks, so it waits for the owner's answer. |
+| **B5 Selection and icon badges** | T5 and S7, S8 (after question 2), X3, X5, the rest of X9. F-G7: a segment's label never truncates. On the phone the segments size to their labels, and the group stacks when they do not fit. | S–M | T5 changes how every selected tab looks, so it waits for the owner's answer. |
 
 Order: B1, then B2, then B3 and B4 in parallel (different files), then B5. Every batch takes its "before" from `dev`
 and its "after" from the PR head with the same seed. The capture spec used here becomes a QA helper, kept out of the
