@@ -41,7 +41,7 @@
       tc-switch
       type="button"
       data-testid="schedule-enabled"
-      aria-labelledby="tc-schedule-enabled"
+      [attr.aria-label]="'schedule.enabled' | transloco"
       [ngModel]="d.enabled"
       (ngModelChange)="setEnabled($event)"
     ></button>
