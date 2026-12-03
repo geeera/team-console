@@ -205,9 +205,15 @@ export function isVerdictListDto(value: unknown): value is VerdictListDto {
 /** `owner/name` as GitHub spells a repository. */
 const GITHUB_REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
+const isDotSegment = (repo: string): boolean => repo.split('/').some((part) => part === '.' || part === '..');
+
 /** A pull request's page on GitHub, built from the registry's repository and the number alone; `null` otherwise. */
 export function githubPullRequestUrlOf(repo: string | null, number: number): string | null {
-  return repo !== null && GITHUB_REPO.test(repo) && Number.isSafeInteger(number) && number >= 1
+  return repo !== null &&
+    GITHUB_REPO.test(repo) &&
+    !isDotSegment(repo) &&
+    Number.isSafeInteger(number) &&
+    number >= 1
     ? `https://github.com/${repo}/pull/${String(number)}`
     : null;
 }

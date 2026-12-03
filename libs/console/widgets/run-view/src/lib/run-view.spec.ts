@@ -15,7 +15,6 @@ import {
 import { TeamStatusStore } from '@console/entities/team-run';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { JobEventDto, OrchestrationRunDto, RunnerAvailability, TeamState } from '@shared/contracts';
-import { pullRequestUrlOf } from './run-child';
 import { isLongSummary } from './run-summary';
 import { RunView } from './run-view';
 
@@ -359,15 +358,6 @@ describe('RunView (#1036)', () => {
 });
 
 describe('the small parts', () => {
-  it('builds a PR link only for a GitHub repository name and a positive number', () => {
-    expect(pullRequestUrlOf('geeera/team-console', 4)).toBe('https://github.com/geeera/team-console/pull/4');
-    expect(pullRequestUrlOf('evil.com/x?y', 4)).toBeNull();
-    expect(pullRequestUrlOf('a/b', 0)).toBeNull();
-    expect(pullRequestUrlOf('../x', 4)).toBeNull();
-    expect(pullRequestUrlOf('a/.', 4)).toBeNull();
-    expect(pullRequestUrlOf(null, 4)).toBeNull();
-  });
-
   it('clamps a long summary', () => {
     expect(isLongSummary('short')).toBe(false);
     expect(isLongSummary('x'.repeat(241))).toBe(true);

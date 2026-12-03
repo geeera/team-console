@@ -147,6 +147,8 @@ describe('githubPullRequestUrlOf', () => {
     expect(githubPullRequestUrlOf('evil.com/x?y', 4)).toBeNull();
     expect(githubPullRequestUrlOf('a/b/c', 4)).toBeNull();
     expect(githubPullRequestUrlOf('a/b', 0)).toBeNull();
+    expect(githubPullRequestUrlOf('../x', 4)).toBeNull();
+    expect(githubPullRequestUrlOf('a/.', 4)).toBeNull();
     expect(githubPullRequestUrlOf(null, 4)).toBeNull();
   });
 });
