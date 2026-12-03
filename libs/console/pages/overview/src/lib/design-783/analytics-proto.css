@@ -8,6 +8,8 @@
   --an-fig: calc(var(--fs-2xl) * 1.25);
   --an-kpi-fig: calc(var(--fs-2xl) * 1.3);
   --an-panel-w: calc(var(--space-16) * 6.5);
+  /* The phone frame of the stories (375 px): the sheet and its scrim pin to the viewport, as on a device. */
+  --an-phone-w: calc(var(--space-16) * 5.86);
 
   position: relative;
   display: flex;
@@ -341,6 +343,11 @@
   animation: an-stamp var(--dur-sig) var(--ease-emph) both;
 }
 
+:host(.an--phone) .an-stamp {
+  inset-block-start: var(--space-10);
+  inset-inline-end: var(--space-2);
+}
+
 /* Notes */
 
 .an-note,
@@ -367,16 +374,24 @@
 
 /* Cards */
 
+/* Two flowing columns on a Mac: cards of different heights stack without gaps, and the reading order stays the DOM's
+   (down the first column, then the second). One column on the phone. */
 .an-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-  align-items: start;
+  columns: 2;
+  column-gap: var(--space-6);
+}
+
+.an-grid > .an-card {
+  break-inside: avoid;
+  margin-block-end: var(--space-6);
 }
 
 :host(.an--phone) .an-grid {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  columns: 1;
+}
+
+:host(.an--phone) .an-grid > .an-card {
+  margin-block-end: var(--space-4);
 }
 
 .an-card {
@@ -698,7 +713,7 @@
 
 .an-rank__row {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) auto;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 8fr) calc(var(--space-16) * 1.6);
   align-items: center;
   gap: var(--space-3);
   inline-size: 100%;
@@ -728,7 +743,7 @@ button.an-rank__row:focus-visible,
 }
 
 .an-rank--compact .an-rank__row {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) auto;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) var(--space-10);
   padding-inline: 0;
   font-size: var(--fs-xs);
 }
@@ -1207,8 +1222,11 @@ button.an-rank__row:focus-visible,
 }
 
 :host(.an--phone) .an-scrim {
+  position: fixed;
+  inset-inline-end: auto;
+  inline-size: min(100vw, var(--an-phone-w));
   background: var(--scrim);
-  backdrop-filter: blur(var(--space-1));
+  backdrop-filter: blur(var(--border-w-strong));
   animation: an-fade var(--dur-base) var(--ease-enter) both;
 }
 
@@ -1231,9 +1249,10 @@ button.an-rank__row:focus-visible,
 }
 
 :host(.an--phone) .an-panel {
+  position: fixed;
   inset-block: auto 0;
-  inset-inline: 0;
-  inline-size: auto;
+  inset-inline: 0 auto;
+  inline-size: min(100vw, var(--an-phone-w));
   max-block-size: 75%;
   border-inline-start: 0;
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;

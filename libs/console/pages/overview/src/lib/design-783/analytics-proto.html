@@ -506,7 +506,7 @@
               }
               @for (q of reworkChart().points; track q.p.bucket.from) {
                 <text class="an-axis" [attr.x]="q.x" [attr.y]="reworkChart().base + 16" text-anchor="middle">
-                  @if (reworkChart().points.length <= 8 || $index % 2 === (reworkChart().points.length - 1) % 2) {
+                  @if (showAxisLabel($index, reworkChart().points.length)) {
                     {{ bucketLabel(q.p.bucket) }}
                   }
                 </text>
@@ -661,7 +661,7 @@
                 <text class="an-value" [attr.x]="e.x + 8" [attr.y]="queueChart().medianLabelY">{{ t('median') }} {{ num(e.value, 1) }}</text>
               }
               @for (q of queueChart().xs; track q.p.bucket.from) {
-                @if (queueChart().xs.length <= 8 || $index % 2 === (queueChart().xs.length - 1) % 2) {
+                @if (showAxisLabel($index, queueChart().xs.length)) {
                   <text class="an-axis" [attr.x]="q.x" [attr.y]="queueChart().base + 16" text-anchor="middle">{{ bucketLabel(q.p.bucket) }}</text>
                 }
                 <rect class="an-hit" [attr.x]="q.x - queueChart().band / 2" y="0" [attr.width]="queueChart().band" [attr.height]="queueChart().base"

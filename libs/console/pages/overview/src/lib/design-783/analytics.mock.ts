@@ -152,6 +152,7 @@ function generate(): {
   const rate: Readonly<Record<string, number>> = { 'team-console': 1.35, 'atlas-web': 0.6, 'ledger-api': 0.45 };
   const prBase: Record<string, number> = { 'team-console': 980, 'atlas-web': 212, 'ledger-api': 340 };
   const numBase: Record<string, number> = { 'team-console': 880, 'atlas-web': 140, 'ledger-api': 0 };
+  let sequence = 0.31;
 
   for (const project of PROJECTS) {
     for (let day = HISTORY_START; day <= 0; day += 1) {
@@ -178,7 +179,10 @@ function generate(): {
         const kind: ItemKind = kindRoll < 0.55 ? 'feature' : kindRoll < 0.8 ? 'bug' : kindRoll < 0.93 ? 'chore' : 'finding';
         const tierRoll = rnd();
         const tier: Tier = tierRoll < 0.3 ? 'light' : tierRoll < 0.88 ? 'standard' : 'heavy';
-        const rounds = rnd() < 0.79 - (tier === 'heavy' ? 0.15 : 0) ? 0 : rnd() < 0.7 ? 1 : rnd() < 0.7 ? 2 : 3;
+        // A low-discrepancy draw keeps a week's rework rate close to the trend instead of swinging on 12 PRs.
+        sequence = (sequence + 0.6180339887) % 1;
+        const reworkChance = 0.18 + (day > -14 ? 0.05 : 0) + (tier === 'heavy' ? 0.12 : 0);
+        const rounds = sequence >= reworkChance ? 0 : rnd() < 0.7 ? 1 : rnd() < 0.7 ? 2 : 3;
         const firstQaApproved = rounds === 0 ? rnd() < 0.93 : rnd() < 0.35;
         const changesBy: GateRole[] = [];
         if (rounds > 0) {

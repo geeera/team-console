@@ -140,7 +140,7 @@ function niceMax(value: number): number {
   if (value <= 0) return 1;
   const exp = Math.pow(10, Math.floor(Math.log10(value)));
   const f = value / exp;
-  const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  const nice = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((step) => f <= step) ?? 10;
   return nice * exp;
 }
 
@@ -275,6 +275,8 @@ export class AnalyticsProto {
       return this.isPhone() ? String(from.getUTCDate()) : `${wd} ${from.getUTCDate()}`;
     }
     const to = dateOfDay(b.to);
+    // A phone axis has room for the span's last day only; the tooltip and the table carry the full span.
+    if (this.isPhone()) return `${to.getUTCDate()} ${this.month(to)}`;
     return from.getUTCMonth() === to.getUTCMonth()
       ? `${from.getUTCDate()}–${to.getUTCDate()} ${this.month(to)}`
       : `${from.getUTCDate()} ${this.month(from)}–${to.getUTCDate()} ${this.month(to)}`;
@@ -468,7 +470,11 @@ export class AnalyticsProto {
         hitW: plotW + valueW,
       };
     });
-    const ticks = [0, 0.5, 1].map((f) => ({ x: labelW + f * plotW, label: this.num(f * max, max < 2 ? 1 : 0) }));
+    const step = max <= 2 ? 0.5 : max <= 5 ? 1 : max / 4;
+    const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((value) => ({
+      x: labelW + (value / max) * plotW,
+      label: this.num(value, step < 1 ? 1 : 0),
+    }));
     const height = 8 + rows.length * rowH + 18;
     const slowestIdx = (() => {
       const sums = [0, 1, 2].map((idx) => v.stages.reduce((a, s) => a + ([s.waitD, s.buildD, s.reviewD][idx] ?? 0), 0));
@@ -538,7 +544,7 @@ export class AnalyticsProto {
         return seg;
       });
       const showLabel = i === maxIdx || i === n - 1;
-      return { b, cx, segs, capY: y - 6, showLabel, label: this.bucketLabel(b.bucket), hitX: cx - band / 2, hitW: band, showX: n <= 8 || i % 2 === (n - 1) % 2 };
+      return { b, cx, segs, capY: y - 6, showLabel, label: this.bucketLabel(b.bucket), hitX: cx - band / 2, hitW: band, showX: this.showAxisLabel(i, n) };
     });
     const ticks = [0, 0.5, 1].map((f) => ({ y: base - f * (base - top), label: this.usd(f * max) }));
     return { cols, ticks, H, base, left };
@@ -760,6 +766,12 @@ export class AnalyticsProto {
 
   protected onScopeChange(event: Event): void {
     if (event.target instanceof HTMLSelectElement) this.setScope(event.target.value);
+  }
+
+  /** Every label on a Mac up to 8 buckets; otherwise every other one, always keeping the latest. */
+  protected showAxisLabel(index: number, count: number): boolean {
+    const max = this.isPhone() ? 4 : 8;
+    return count <= max || index % 2 === (count - 1) % 2;
   }
 
   protected sumOf(values: readonly number[]): number {

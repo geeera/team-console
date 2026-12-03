@@ -116,17 +116,11 @@ function daysOf(range: RangeKey): number {
   return range === 'sprint' ? -CURRENT_SPRINT_START + 1 : RANGE_DAYS[range];
 }
 
-function bucketsOf(start: number, end: number, byWeek: boolean): Bucket[] {
+/** Equal buckets ending today: days for 7 days and a sprint, six-day spans for 30 and 90 days (no partial weeks). */
+function bucketsOf(start: number, end: number, span: number): Bucket[] {
   const buckets: Bucket[] = [];
-  if (!byWeek) {
-    for (let d = start; d <= end; d += 1) buckets.push({ from: d, to: d });
-    return buckets;
-  }
-  let from = start;
-  while (from <= end) {
-    const to = Math.min(end, from + (6 - weekdayOf(from)));
-    buckets.push({ from, to });
-    from = to + 1;
+  for (let to = end; to >= start; to -= span) {
+    buckets.unshift({ from: Math.max(start, to - span + 1), to });
   }
   return buckets;
 }
@@ -160,7 +154,7 @@ export function analyticsOf(scope: string | null, range: RangeKey, historyFrom =
   const start = range === 'sprint' ? CURRENT_SPRINT_START : -(days - 1);
   const prevStart = start - days;
   const byWeek = range === '30d' || range === '90d';
-  const buckets = bucketsOf(start, 0, byWeek);
+  const buckets = bucketsOf(start, 0, byWeek ? 6 : 1);
   const inScope = (slug: string): boolean => scope === null || slug === scope;
   const onTracker = (slug: string): boolean => PROJECTS.find((p) => p.slug === slug)?.tracker === 'console';
 
