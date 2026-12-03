@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test';
+import { sha256Hex } from '@worker/core';
 import { OwnWritesRepo, ownWriteContentHash, type OwnWrite } from './own-writes.repo';
 
 function write(overrides: Partial<OwnWrite> = {}): OwnWrite {
@@ -80,6 +81,17 @@ describe('OwnWritesRepo', () => {
     await expect(repo.isOwnComment(delivered(1, 'Approved.'), 2_000)).resolves.toBe(false);
     await expect(repo.isOwnComment(delivered(1, 'Approved.\n\nGo', 8), 2_000)).resolves.toBe(false);
     await expect(repo.isOwnComment(delivered(1, 'Approved.\n\nGo'), 61_000)).resolves.toBe(false);
+  });
+
+  it('keeps the content key apart from a team command replay key of the same text', async () => {
+    // A team command's replay key hashes `repo, issue, kind, reason`; a comment reading `pause\n<reason>` is not it.
+    await repo.claim(await sha256Hex('geeera/team-console\n7\npause\naway'), 1_000, 60_000);
+    await expect(repo.isOwnComment(delivered(1, 'pause\naway'), 2_000)).resolves.toBe(false);
+  });
+
+  it('matches a body GitHub hands back trimmed of trailing whitespace', async () => {
+    await repo.claim(await ownWriteContentHash('geeera/team-console', 7, 'Approved.\n'), 1_000, 60_000);
+    await expect(repo.isOwnComment(delivered(1, 'Approved.'), 2_000)).resolves.toBe(true);
   });
 
   it('marks a write in flight without taking a claim from its holder, keeping the later expiry', async () => {

@@ -16,10 +16,13 @@ export interface OwnWrite {
 
 /**
  * The key of a comment body on an issue: an answer's claim holds it, and so does a team command's in-flight mark
- * (#1131), so the hooks Worker can tell the console's comment before its comment id is recorded.
+ * (#1131), so the hooks Worker can tell the console's comment before its comment id is recorded. Its own `content`
+ * namespace keeps it apart from a team command's replay key in the same table. Line ends and trailing whitespace are
+ * normalised: GitHub may hand a body back with CRLF or trimmed, and the match must survive either.
  */
 export async function ownWriteContentHash(repo: string, issueNumber: number, body: string): Promise<string> {
-  return sha256Hex(`${repo}\n${String(issueNumber)}\n${body}`);
+  const normalised = body.replaceAll('\r\n', '\n').trimEnd();
+  return sha256Hex(`content\n${repo}\n${String(issueNumber)}\n${normalised}`);
 }
 
 /** A delivered comment, as the hooks Worker matches it against the console's own writes. */
@@ -100,21 +103,16 @@ export class OwnWritesRepo {
    * Whether the console wrote this comment (#12's own-write filter; GitHub comment ids are global), or is writing it
    * right now (#1131): the record lands only after GitHub answered the POST, so a delivery can come first, and an
    * unexpired claim on the comment's issue and body says it is ours. One statement, so a claim released for its
-   * record in between is never missed. A body GitHub hands back with CRLF line ends matches the LF one posted.
+   * record in between is never missed.
    */
   async isOwnComment(comment: DeliveredComment, nowMs: number): Promise<boolean> {
-    const asDelivered = await ownWriteContentHash(comment.repo, comment.issueNumber, comment.body);
-    const asPosted = await ownWriteContentHash(
-      comment.repo,
-      comment.issueNumber,
-      comment.body.replaceAll('\r\n', '\n'),
-    );
+    const contentHash = await ownWriteContentHash(comment.repo, comment.issueNumber, comment.body);
     const row = await this.db
       .prepare(
         `SELECT EXISTS (SELECT 1 FROM own_writes WHERE comment_id = ?1)
-           OR EXISTS (SELECT 1 FROM own_write_claims WHERE body_hash IN (?2, ?3) AND expires_at > ?4) AS own`,
+           OR EXISTS (SELECT 1 FROM own_write_claims WHERE body_hash = ?2 AND expires_at > ?3) AS own`,
       )
-      .bind(comment.commentId, asDelivered, asPosted, nowMs)
+      .bind(comment.commentId, contentHash, nowMs)
       .first<{ own: number }>();
     return row?.own === 1;
   }

@@ -279,6 +279,16 @@ describe('POST /team/pause and /team/resume', () => {
     expect(results).toEqual([]);
   });
 
+  it('lets the command claim go when the in-flight mark cannot be written, so a retry is not held off', async () => {
+    const h = harness();
+    await seedConnection(h.fake, { nowMs: h.clock });
+    vi.spyOn(OwnWritesRepo.prototype, 'markInFlight').mockRejectedValueOnce(new Error('D1 is down'));
+    expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(500);
+    vi.restoreAllMocks();
+    expect(ownerWrites(h)).toEqual([]);
+    expect((await call(h, 'POST', '/team/pause', { reason: 'x' })).status).toBe(201);
+  });
+
   it('a repeat within 60 s is replayed; after it, pausing a paused team changes nothing (409)', async () => {
     const h = harness();
     await seedConnection(h.fake, { nowMs: h.clock });

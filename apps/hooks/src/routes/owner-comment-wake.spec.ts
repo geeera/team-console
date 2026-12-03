@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
-import { sha256Hex } from '@worker/core';
-import { OrchestrationRepo, type NewAuditEvent } from '@worker/db';
+import { OrchestrationRepo, ownWriteContentHash, type NewAuditEvent } from '@worker/db';
 import { issueCommentEvent } from '../testing/payloads';
 import { deliver, resetDatabase, seedAccount, seedProject } from '../testing/webhook-kit';
 
@@ -166,13 +165,14 @@ describe('an owner comment on GitHub (#1128)', () => {
       'Owner request: ship the onboarding first.',
     ],
     ['with the line ends GitHub may hand back', 'Paused.\n\nReason: travel', 'Paused.\r\n\r\nReason: travel'],
+    ['with the trailing newline trimmed', 'Approved.\n\nGo ahead.\n', 'Approved.\n\nGo ahead.'],
   ])(
     'takes no step for a console comment whose delivery beats the record (%s)',
     async (_, posted, delivered) => {
       await connectOwner();
       await waitingRun(SLUG, 'owner');
       await env.DB.prepare('INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)')
-        .bind(await sha256Hex(`geeera/storify\n42\n${posted}`), Date.now() + 60_000)
+        .bind(await ownWriteContentHash('geeera/storify', 42, posted), Date.now() + 60_000)
         .run();
 
       const { response } = await comment({ body: delivered });
@@ -186,11 +186,11 @@ describe('an owner comment on GitHub (#1128)', () => {
     await waitingRun(SLUG, 'owner');
     await env.DB.batch([
       env.DB.prepare('INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)').bind(
-        await sha256Hex('geeera/storify\n42\nLooks good.'),
+        await ownWriteContentHash('geeera/storify', 42, 'Looks good.'),
         Date.now() - 1,
       ),
       env.DB.prepare('INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)').bind(
-        await sha256Hex('geeera/storify\n43\nLooks good.'),
+        await ownWriteContentHash('geeera/storify', 43, 'Looks good.'),
         Date.now() + 60_000,
       ),
     ]);

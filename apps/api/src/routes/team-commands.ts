@@ -474,10 +474,10 @@ export function createTeamCommandsRoutes(
       await writes.release(bodyHash);
       await writes.release(contentHash);
     };
-    await writes.markInFlight(contentHash, now, COMMAND_REPLAY_WINDOW_MS);
     let isSent = false;
     let comment: GitHubComment;
     try {
+      await writes.markInFlight(contentHash, now, COMMAND_REPLAY_WINDOW_MS);
       const writer = await ownerWriter(c.env, logger, github, installation, {
         repo,
         registered: project.repo,
