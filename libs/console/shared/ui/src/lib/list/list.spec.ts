@@ -207,3 +207,43 @@ describe('List grid (#766)', () => {
     expect(second?.querySelector('.tc-list-row__kicker')?.textContent?.trim()).toBe('');
   });
 });
+
+@Component({
+  imports: [List, ListRow],
+  template: `
+    <tc-list plain aria-label="Projects">
+      <tc-list-row button inset overlayAction>
+        <span tc-row-title>Team Console</span>
+        <button tc-row-action type="button" aria-label="Pin Team Console">P</button>
+      </tc-list-row>
+      <tc-list-row button>
+        <span tc-row-title>Needs you</span>
+      </tc-list-row>
+    </tc-list>
+  `,
+})
+class SidebarRows {}
+
+describe('ListRow inset and overlayAction (#1145)', () => {
+  async function render(): Promise<HTMLElement[]> {
+    await TestBed.configureTestingModule({ imports: [SidebarRows] }).compileComponents();
+    const fixture = TestBed.createComponent(SidebarRows);
+    await fixture.whenStable();
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tc-list-row'));
+  }
+
+  it('marks an inset row, and only that one, so its empty leading slot keeps its width', async () => {
+    const [inset, plain] = await render();
+    expect(inset?.classList).toContain('tc-list-row--inset');
+    expect(plain?.classList).not.toContain('tc-list-row--inset');
+    expect(inset?.querySelector('.tc-list-row__leading')?.childElementCount).toBe(0);
+  });
+
+  it('keeps an overlaid action a sibling of the surface, never inside it', async () => {
+    const [row] = await render();
+    expect(row?.classList).toContain('tc-list-row--overlay-action');
+    const action = row?.querySelector('[tc-row-action]');
+    expect(action?.closest('.tc-list-row__surface')).toBeNull();
+    expect(action?.parentElement).toBe(row);
+  });
+});
