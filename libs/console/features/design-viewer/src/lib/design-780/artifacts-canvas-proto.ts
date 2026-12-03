@@ -15,6 +15,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { TranslocoService } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
+import { DEVICE_SIZE, LIVE_DOCS, type DesignDoc, type DesignFrame } from './live/design-doc';
+import { LiveEditor, type EditorStart } from './live/live-editor';
+import { LiveFrame } from './live/live-frame';
+import { liveText, type LiveCopyKey } from './live/live.copy';
 import { BOARD } from './canvas.board.generated';
 import {
   boardLayoutOf,
@@ -61,7 +65,7 @@ const EMPTY_BOARD: BoardData = { features: [], decisions: [] };
 
 @Component({
   selector: 'tc-artifacts-canvas-proto',
-  imports: [Icon],
+  imports: [Icon, LiveEditor, LiveFrame],
   templateUrl: './artifacts-canvas-proto.html',
   styleUrl: './artifacts-canvas-proto.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +94,11 @@ export class ArtifactsCanvasProto {
   readonly intro = input(false);
   readonly showJump = input(false);
   readonly selectOnStart = input<number | null>(null);
+  /** Opens Правка of that feature's live frame on start (#780 «Живые блоки»). */
+  readonly editIssue = input<number | null>(null);
+  readonly editStart = input<EditorStart>('editing');
+  readonly editSample = input(false);
+  readonly editSelect = input<string | null>(null);
 
   private readonly transloco = inject(TranslocoService);
   private readonly document = inject(DOCUMENT);
@@ -125,7 +134,49 @@ export class ArtifactsCanvasProto {
   protected readonly retried = signal(false);
   protected readonly loaded = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly board = computed<BoardData>(() => (this.scenario() === 'empty' ? EMPTY_BOARD : BOARD));
+  protected readonly editing = linkedSignal(() => this.editIssue());
+  protected readonly editDoc = computed<DesignDoc | null>(() => {
+    const issue = this.editing();
+    return issue === null ? null : (LIVE_DOCS[issue] ?? null);
+  });
+
+  /** The live round goes on top of a feature's rounds; its older screenshot rounds stay in the stack (spec Q9). */
+  protected readonly board = computed<BoardData>(() => {
+    if (this.scenario() === 'empty') {
+      return EMPTY_BOARD;
+    }
+    const theme = this.appTheme();
+    return {
+      ...BOARD,
+      features: BOARD.features.map((feature) => {
+        const doc = LIVE_DOCS[feature.issue];
+        if (doc === undefined) {
+          return feature;
+        }
+        const screens: BoardScreen[] = doc.frames.map((frame) => ({
+          file: `${frame.id}.design`,
+          src: '',
+          w: DEVICE_SIZE[frame.device].w,
+          h: DEVICE_SIZE[frame.device].h,
+          device: frame.device,
+          theme,
+          state: frame.state,
+          stateLabel: { ru: frame.name, en: frame.name },
+          caption: frame.name,
+          variant: null,
+          live: { issue: feature.issue, frameId: frame.id },
+        }));
+        const round = {
+          id: `live-${doc.round}`,
+          label: { ru: `Раунд ${doc.round} · живые блоки`, en: `Round ${doc.round} · live blocks` },
+          picked: null,
+          path: `docs/design/${feature.issue}/${doc.round}/design.json`,
+          screens,
+        };
+        return { ...feature, rounds: [round, ...feature.rounds] };
+      }),
+    };
+  });
   protected readonly layout = computed(() =>
     boardLayoutOf(this.board(), {
       themeMode: this.themeMode(),
@@ -423,7 +474,9 @@ export class ArtifactsCanvasProto {
           return { x: slot.x - 40, y: frame.y - 90, w: slot.w * 3.2, h: slot.y - frame.y + slot.h + 150 };
         }
       }
-      return this.device() === 'phone' ? { ...frame, h: Math.min(frame.h, frame.w * 1.4) } : frame;
+      return this.device() === 'phone'
+        ? { ...frame, w: Math.min(frame.w, 760), h: Math.min(frame.h, 1500) }
+        : frame;
     }
     const waiting = layout.frames.filter((item) => item.feature.stamp === 'awaiting');
     if (waiting.length > 0 && this.device() === 'mac') {
@@ -648,11 +701,45 @@ export class ArtifactsCanvasProto {
         return;
       }
       this.lastTap = now;
-      this.openScreen(frame.feature.issue, slot.front);
+      this.openSlot(frame.feature.issue, slot.front);
       return;
     }
     this.selectedIssue.set(frame.feature.issue);
     this.selectedSlot.set(slot.key);
+  }
+
+  protected isLive(issue: number): boolean {
+    return LIVE_DOCS[issue] !== undefined;
+  }
+
+  protected liveWord(key: LiveCopyKey): string {
+    return liveText(this.lang(), key);
+  }
+
+  protected liveFrameOf(screen: BoardScreen): DesignFrame | null {
+    const live = screen.live;
+    return live === undefined
+      ? null
+      : (LIVE_DOCS[live.issue]?.frames.find((frame) => frame.id === live.frameId) ?? null);
+  }
+
+  protected deviceWidth(screen: BoardScreen): number {
+    return DEVICE_SIZE[screen.device].w;
+  }
+
+  protected openEditor(issue: number): void {
+    if (this.isLive(issue)) {
+      this.editing.set(issue);
+    }
+  }
+
+  /** A live frame opens Правка; a screenshot opens the viewer. */
+  protected openSlot(issue: number, screen: BoardScreen): void {
+    if (screen.live !== undefined) {
+      this.openEditor(issue);
+    } else {
+      this.openScreen(issue, screen);
+    }
   }
 
   protected openScreen(issue: number, screen: BoardScreen): void {

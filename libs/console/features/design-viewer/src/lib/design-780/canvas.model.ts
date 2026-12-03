@@ -20,6 +20,8 @@ export interface BoardScreen {
   readonly caption: string | null;
   /** A round of directions (`2-night`), else `null`. */
   readonly variant: string | null;
+  /** A frame of a live design document (#780 «Живые блоки»): drawn by the renderer, not from `src`. */
+  readonly live?: { readonly issue: number; readonly frameId: string };
 }
 
 export interface BoardRound {

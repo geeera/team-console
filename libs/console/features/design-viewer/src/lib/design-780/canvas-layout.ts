@@ -107,6 +107,7 @@ const ROW_GAP = 30;
 const BAND_GAP = 40;
 const MAX_COLS = 9;
 const ROUND_GAP = 56;
+const MIN_ROUND_W = 1240;
 const DECISION_W = 248;
 const DECISION_H = 112;
 const DECISION_GAP = 18;
@@ -215,7 +216,8 @@ function roundLayoutOf(round: BoardRound, index: number, top: number, options: L
       y += rowH(device) + ROW_GAP;
     }
   }
-  const w = left + perBand * colW + Math.max(0, perBand - 1) * COL_GAP + PAD;
+  // A one-state round still needs room for the frame header (title, stamp, link chips).
+  const w = Math.max(MIN_ROUND_W, left + perBand * colW + Math.max(0, perBand - 1) * COL_GAP + PAD);
   const h = bands * bandH + (bands - 1) * BAND_GAP;
   return { x: 0, y: top, w, h, round, index, columns, rows, slots };
 }

@@ -11,21 +11,6 @@
     }
     <div class="cv__titlebar">
       <h2 class="cv__title">{{ t('title') }}</h2>
-      <div class="cv__switch" role="radiogroup" [attr.aria-label]="t('viewLegend')">
-        @for (v of ['canvas', 'list']; track v) {
-        <button
-          type="button"
-          role="radio"
-          class="cv__switch-opt"
-          [class.cv__switch-opt--on]="view() === v"
-          [attr.aria-checked]="view() === v"
-          (click)="setView($any(v))"
-        >
-          <tc-icon [name]="v === 'canvas' ? 'grid' : 'board'" size="sm" />
-          {{ v === 'canvas' ? t('viewCanvas') : t('viewList') }}
-        </button>
-        }
-      </div>
       @if (device() === 'mac') {
       <span class="cv__updated">{{ t('updated') }}</span>
       }
@@ -83,7 +68,6 @@
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerUp($event)"
   >
-    <button type="button" class="cv__skip" (click)="setView('list')">{{ t('openList') }}</button>
     <div
       class="cv__grid"
       aria-hidden="true"
@@ -169,6 +153,9 @@
           <div class="cv__frame-head">
             <div class="cv__frame-titles">
               <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
+              <span class="cv__mark" [class.cv__mark--live]="isLive(frame.feature.issue)"
+                >{{ isLive(frame.feature.issue) ? liveWord('liveMark') : liveWord('shotsMark') }}</span
+              >
               <h3 class="cv__frame-title" [id]="'cv-f-' + frame.feature.issue">
                 <button
                   type="button"
@@ -314,10 +301,19 @@
           [class.cv__shot--ready]="isLoaded(front.src)"
           [attr.aria-label]="screenA11y(slot)"
           (click)="onSlotClick(frame, slot)"
-          (dblclick)="openScreen(frame.feature.issue, front)"
-          (keydown.enter)="openScreen(frame.feature.issue, front)"
+          (dblclick)="openSlot(frame.feature.issue, front)"
+          (keydown.enter)="openSlot(frame.feature.issue, front)"
         >
+          @if (front.live && liveFrameOf(front); as lf) {
+          <tc-live-frame
+            class="cv__live"
+            [frame]="lf"
+            [scale]="slot.w / deviceWidth(front)"
+            [lang]="lang()"
+          />
+          } @else {
           <img [src]="front.src" alt="" loading="lazy" decoding="async" (load)="markLoaded(front.src)" />
+          }
         </button>
         @if (slot.isFallback) {
         <span class="cv__fallback">{{ t('otherTheme', { theme: themeWord(front) }) }}</span>
@@ -424,13 +420,29 @@
         </button>
       </div>
       <h3 class="cv__ins-title">{{ title(frame.feature) }}</h3>
-      @if (frame.feature.stamp) {
+      @if (isLive(frame.feature.issue)) {
+      <button
+        type="button"
+        class="cv__btn cv__btn--live cv__btn--wide"
+        (click)="openEditor(frame.feature.issue)"
+      >
+        <tc-icon name="pencil" size="sm" /> {{ liveWord('edit') }}
+      </button>
+      } @if (frame.feature.stamp) {
       <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp"
         >{{ stampText(frame.feature.stamp) }}</span
       >
       } @if (selectedScreen(); as slot) { @if (slot.front; as front) {
       <figure class="cv__ins-shot" [class.cv__ins-shot--phone]="front.device === 'phone'">
+        @if (front.live && liveFrameOf(front); as lf) {
+        <tc-live-frame
+          [frame]="lf"
+          [scale]="(front.device === 'phone' ? 156 : 286) / deviceWidth(front)"
+          [lang]="lang()"
+        />
+        } @else {
         <img [src]="front.src" alt="" />
+        }
         <figcaption>
           <strong>{{ front.stateLabel[lang()] }}</strong>
           <span
@@ -442,9 +454,10 @@
       <button
         type="button"
         class="cv__btn cv__btn--primary cv__btn--wide"
-        (click)="openScreen(frame.feature.issue, front)"
+        (click)="openSlot(frame.feature.issue, front)"
       >
-        <tc-icon name="eye-off" size="sm" /> {{ t('open') }}
+        <tc-icon [name]="front.live ? 'pencil' : 'eye-off'" size="sm" /> {{ front.live ? liveWord('edit') :
+        t('open') }}
       </button>
       } } @else {
       <dl class="cv__ins-facts">
@@ -585,42 +598,6 @@
     </div>
     } }
   </div>
-  } @else {
-  <div class="cv__list">
-    <p class="cv__list-caption">{{ t('listCaption') }}</p>
-    <ol class="cv__list-items">
-      @for (frame of layout().frames; track frame.feature.issue) {
-      <li class="cv__list-item">
-        <div class="cv__list-head">
-          <span class="cv__frame-num">#{{ frame.feature.issue }}</span>
-          <h3 class="cv__list-title">{{ title(frame.feature) }}</h3>
-          @if (frame.feature.stamp) {
-          <span class="cv__stamp" [attr.data-stamp]="frame.feature.stamp"
-            >{{ stampText(frame.feature.stamp) }}</span
-          >
-          }
-          <span class="cv__meta">{{ t('screensN', { n: frame.screenCount }) }}</span>
-        </div>
-        <ul class="cv__strip">
-          @for (screen of (frame.feature.rounds[0]?.screens ?? []).slice(0, device() === 'phone' ? 6 : 12);
-          track screen.file) {
-          <li>
-            <button
-              type="button"
-              class="cv__strip-shot"
-              [class.cv__strip-shot--phone]="screen.device === 'phone'"
-              (click)="openScreen(frame.feature.issue, screen)"
-            >
-              <img [src]="screen.src" alt="" loading="lazy" />
-              <span>{{ screen.stateLabel[lang()] }}</span>
-            </button>
-          </li>
-          }
-        </ul>
-      </li>
-      }
-    </ol>
-  </div>
   } @if (opened(); as open) {
   <div class="cv__viewer" role="dialog" aria-modal="true" [attr.aria-label]="open.screen.stateLabel[lang()]">
     <div class="cv__viewer-head">
@@ -657,7 +634,16 @@
       <span class="cv__viewer-hint">{{ t('viewerHint') }}</span>
     </div>
   </div>
+  } @if (editDoc(); as doc) {
+  <tc-live-editor
+    [doc]="doc"
+    [device]="device()"
+    [lang]="lang()"
+    [start]="editStart()"
+    [withSampleEdits]="editSample()"
+    [initialSelect]="editSelect()"
+    (closed)="editing.set(null)"
+  />
   }
-
   <p class="cv__sr" role="status" aria-live="polite">{{ announcement() }}</p>
 </div>

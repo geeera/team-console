@@ -1,0 +1,46 @@
+[
+  {
+    "file": "mac-01-live-board-light.png",
+    "title": "Mac · холст: #781 вживую, старые раунды стопкой"
+  },
+  {
+    "file": "mac-02-live-board-dark.png",
+    "title": "Mac · холст, тёмная тема: #688 вживую"
+  },
+  {
+    "file": "mac-03-edit-light.png",
+    "title": "Mac · Правка #781: слои, кадр, инспектор"
+  },
+  {
+    "file": "mac-04-edit-dark.png",
+    "title": "Mac · Правка #781, тёмная тема"
+  },
+  {
+    "file": "mac-05-edit-settings-light.png",
+    "title": "Mac · Правка #688 (Настройки › Команда)"
+  },
+  {
+    "file": "mac-06-save-revision-light.png",
+    "title": "Mac · сохранить как правку: изменения словами"
+  },
+  {
+    "file": "mac-07-applied-dark.png",
+    "title": "Mac · агент применил правку"
+  },
+  {
+    "file": "mac-08-board-map-light.png",
+    "title": "Mac · весь холст: живые и скриншоты"
+  },
+  {
+    "file": "phone-01-live-board-light.png",
+    "title": "iPhone · холст"
+  },
+  {
+    "file": "phone-02-live-board-dark.png",
+    "title": "iPhone · холст, тёмная тема"
+  },
+  {
+    "file": "phone-03-look-comment-dark.png",
+    "title": "iPhone · смотреть и комментировать"
+  }
+]

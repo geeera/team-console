@@ -1,0 +1,133 @@
+@switch (node().type) { @case ('stack') { @for (child of children(node()); track child.id) {
+<tc-live-node [node]="child" [parentDir]="childDir()" [hasParent]="true" />
+} } @case ('text') { @if (node(); as t) { @if (t.type === 'text') { @if (isEditingText()) {
+<span
+  #editor
+  class="ln__text ln__text--editing"
+  [class]="'ln__text--' + t.style + ' ln__c--' + t.color"
+  contenteditable="plaintext-only"
+  role="textbox"
+  tabindex="0"
+  [attr.aria-label]="session.t('textAria')"
+  (blur)="commitText($event)"
+  (keydown)="onTextKey($event)"
+  >{{ t.text }}</span
+>
+} @else {
+<span class="ln__text" [class]="'ln__text--' + t.style + ' ln__c--' + t.color" dir="auto">{{ t.text }}</span>
+@if (t.draft) {
+<span class="ln__draft">{{ session.t('draft') }}</span>
+} } } } } @case ('component') { @if (comp(); as c) {
+<div class="ln__kit">
+  @switch (c.component) { @case ('Button') {
+  <button
+    tc-button
+    type="button"
+    tabindex="-1"
+    [variant]="asAny(c.props['variant'])"
+    [size]="asAny(c.props['size'])"
+  >
+    @if (icon(c); as i) {
+    <tc-icon [name]="i" size="sm" />
+    } {{ str(c, 'label') }}
+  </button>
+  } @case ('Chip') {
+  <tc-chip [tone]="asAny(c.props['tone'])" [dot]="bool(c, 'dot')">{{ str(c, 'label') }}</tc-chip>
+  } @case ('Card') {
+  <tc-card [stamp]="str(c, 'stamp') === '' ? null : asAny(c.props['stamp'])" [flush]="bool(c, 'flush')">
+    @for (child of children(c); track child.id) {
+    <tc-live-node [node]="child" parentDir="col" [hasParent]="true" />
+    }
+  </tc-card>
+  } @case ('Callout') {
+  <div tc-callout [tone]="asAny(c.props['tone'])">
+    @for (child of children(c); track child.id) {
+    <tc-live-node [node]="child" parentDir="col" [hasParent]="true" />
+    }
+  </div>
+  } @case ('Banner') {
+  <div tc-banner [tone]="asAny(c.props['tone'])">
+    @for (child of children(c); track child.id) {
+    <tc-live-node [node]="child" parentDir="col" [hasParent]="true" />
+    }
+  </div>
+  } @case ('StateBlock') {
+  <tc-state-block
+    [kind]="asAny(c.props['kind'])"
+    [title]="str(c, 'title')"
+    [description]="str(c, 'description')"
+    [compact]="bool(c, 'compact')"
+  />
+  } @case ('Switch') {
+  <button
+    tc-switch
+    type="button"
+    tabindex="-1"
+    [ngModel]="bool(c, 'on')"
+    [ngModelOptions]="{ standalone: true }"
+    [attr.aria-label]="str(c, 'label')"
+  ></button>
+  } @case ('Stats') {
+  <dl tc-stats [columns]="num(c, 'columns')">
+    @for (child of children(c); track child.id) { @if (child.type === 'component' && !child.hidden) {
+    <div
+      tc-stat
+      class="ln__stat"
+      [class.ln--selected]="statSelected(child.id)"
+      [class.ln--hover]="session.hoverId() === child.id && !statSelected(child.id)"
+      [attr.data-node]="child.id"
+      [label]="str(child, 'label')"
+      [tone]="asAny(child.props['tone'])"
+      [sub]="str(child, 'sub') || null"
+      tabindex="-1"
+      (click)="selectChild($event, child)"
+      (keydown.enter)="selectChild($event, child)"
+    >
+      {{ str(child, 'value') }}
+    </div>
+    } }
+  </dl>
+  } @case ('LiveDot') {
+  <tc-live-dot [tone]="asAny(c.props['tone'])" />
+  } @case ('Meter') {
+  <tc-meter [value]="num(c, 'value')" [max]="num(c, 'max')" />
+  } @case ('TeamNode') {
+  <div class="ln-team" [attr.data-family]="str(c, 'family')" [attr.data-state]="str(c, 'state')">
+    <div class="ln-team__head">
+      <span class="ln-team__glyph" aria-hidden="true"></span>
+      <span class="ln-team__name">{{ str(c, 'name') }}</span>
+    </div>
+    @if (str(c, 'model')) {
+    <span class="ln-team__model">{{ str(c, 'model') }}</span>
+    }
+    <span class="ln-team__line">
+      @if (str(c, 'state') === 'working') {
+      <tc-live-dot tone="success" />
+      } {{ str(c, 'line') }}
+    </span>
+    @if (chips(c).length > 0) {
+    <span class="ln-team__chips">
+      @for (chip of chips(c); track chip) {
+      <span class="ln-team__chip">{{ chip }}</span>
+      }
+    </span>
+    }
+  </div>
+  } @case ('FlowArrow') {
+  <span
+    class="ln-arrow"
+    [class.ln-arrow--col]="str(c, 'dir') === 'col'"
+    [class.ln-arrow--active]="bool(c, 'active')"
+    aria-hidden="true"
+  >
+    <span class="ln-arrow__line"></span>
+  </span>
+  } }
+</div>
+} } } @if (comments() > 0) {
+<span class="ln__pin" [attr.aria-label]="session.t('commentsAria', { n: comments() })"
+  ><tc-icon name="chat" size="sm" />{{ comments() }}</span
+>
+} @if (session.selectedId() === node().id && session.editable()) {
+<span class="ln__tag" aria-hidden="true">{{ label(node()) }}</span>
+}

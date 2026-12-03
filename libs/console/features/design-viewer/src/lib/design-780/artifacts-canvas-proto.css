@@ -1781,3 +1781,62 @@
 :host-context([data-motion='reduce']) .cv__skeleton {
   animation: none;
 }
+
+/* ───────────── #780 «Живые блоки» on the board ───────────── */
+
+.cv__page {
+  position: relative;
+}
+
+.cv__live {
+  position: absolute;
+  inset: 0;
+}
+
+.cv__mark {
+  padding: 0 var(--space-3);
+  border: calc(var(--border-w) * 2) dashed var(--night-text-2);
+  border-radius: var(--r-pill);
+  color: var(--night-text-2);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cv__mark--live {
+  border-style: solid;
+  border-color: var(--night-build);
+  background: var(--night-bg);
+  color: var(--night-build);
+  box-shadow: 0 0 var(--space-6) calc(var(--space-2) * -1) var(--night-build);
+}
+
+.cv__mark--live::before {
+  content: '';
+  display: inline-block;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-right: var(--space-2);
+  border-radius: var(--r-round);
+  background: var(--night-build);
+  vertical-align: middle;
+  animation: cv-breathe var(--dur-pulse) var(--ease-standard) infinite alternate;
+}
+
+.cv__btn--live {
+  border-color: var(--night-build);
+  background: var(--night-build);
+  color: var(--night-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv__mark--live::before {
+    animation: none;
+  }
+}
+
+.cv__ins-shot tc-live-frame {
+  align-self: center;
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-md);
+}
