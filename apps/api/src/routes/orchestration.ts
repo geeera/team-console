@@ -23,6 +23,8 @@ import {
   JobsRepo,
   OrchestrationRepo,
   TeamStateRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -37,11 +39,10 @@ import {
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { startOrchestrationRun } from '../jobs/orchestration-start';
-import { ORCHESTRATION_REQUESTER, wakeAfter } from '../jobs/orchestration-wake';
+import { ORCHESTRATION_REQUESTER, wakeAfter } from '@worker/orchestration';
 import { liveOrchestratorParentOf } from '../jobs/parent-job';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { actionsOnSubscription } from './dispatch-problems';

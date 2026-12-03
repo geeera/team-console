@@ -170,8 +170,8 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
 - ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
   `item-not-workable` status check in the children route (beside gap 1 above; #1126 added the wait reason a step
-  reports with `next: blocked`, not this check); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); a wake on an owner's comment
-  made on GitHub itself (the hooks Worker; until then the owner's Continue).
+  reports with `next: blocked`, not this check); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); ~~a wake on an owner's comment
+  made on GitHub itself~~ (done in #1128).
 
 ## Amendment (#1035, #633 slice 2) — wake, waits and recovery
 
@@ -185,6 +185,13 @@ rest is the architect addendum on #1035, a team decision.
    the error's name, and the next sweep judges the same rows again.
    - `answer`: an owner answer written by `routes/answer.ts` or `routes/batch-answer.ts` (never a replay), and every
      console-tracker owner decision (`/approve` included). A request to the PM, a snooze or a pause is not an answer.
+     **#1128:** also a new comment the owner writes on GitHub itself — `issue_comment.created` whose author's numeric
+     id is the environment's connected owner (`owner_connections.user_id`, never a login or `author_association`), on
+     any issue or pull request of a project of the owner account, and not the console's own write. The hooks Worker
+     calls `wakeAfter(…, 'answer')` (`apps/hooks/src/routes/owner-comment-wake.ts`); the wake lives in
+     `@worker/orchestration` and the resolved team-config view in `@worker/db` so both Workers run the same code.
+     Residual: such a comment is not recorded, so one written while a step runs does not count as `answeredSinceStep`
+     for that step's `next: owner`; the run then waits, and the owner's next comment, answer or Continue releases it.
    - `resume`: `POST …/team/resume` on either tracker.
    - `continue`: `POST …/orchestration/continue` (owner only, no members): one `orchestration.continued` audit row,
      then the wake; 409 `orchestration-idle` without a run, 409 `run-paused` while paused; a second tap is a no-op.

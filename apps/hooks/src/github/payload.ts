@@ -127,6 +127,13 @@ export function commentOf(payload: JsonObject): CommentRef | null {
   };
 }
 
+/** The numeric GitHub id of a comment's author (`null` for a deleted account): who wrote it, never the login. */
+export function commentAuthorIdOf(payload: JsonObject): number | null {
+  const comment = objectAt(payload, 'comment');
+  const user = comment === null ? null : objectAt(comment, 'user');
+  return user === null ? null : positiveIntAt(user, 'id');
+}
+
 export interface PullRequestRef {
   readonly number: number;
   readonly title: string;

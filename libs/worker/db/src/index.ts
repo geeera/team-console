@@ -268,6 +268,13 @@ export type {
   IdempotentResultKind,
 } from './lib/tracker/idempotency-keys.repo';
 export { TeamConfigRepo } from './lib/team-config/team-config.repo';
+export {
+  claimTeamConfigOf,
+  currentResolvedViewOf,
+  resolvedViewOf,
+  roleEnqueueLimitsOf,
+} from './lib/team-config/resolved-view';
+export type { RoleEnqueueLimits } from './lib/team-config/resolved-view';
 export type {
   TeamConfigRecord,
   TeamConfigRevisionRecord,

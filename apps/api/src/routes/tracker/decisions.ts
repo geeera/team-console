@@ -31,7 +31,7 @@ import { idempotent, type CompleteKey } from '../../tracker/idempotency';
 import { planItemUpdate, type ItemUpdatePlan } from '../../tracker/item-change';
 import { itemReadOf } from '../../tracker/item-reads';
 import { trackerWriteContextOf } from '../../tracker/write-context';
-import { wakeAfter } from '../../jobs/orchestration-wake';
+import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 

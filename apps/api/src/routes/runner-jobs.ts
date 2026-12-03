@@ -31,6 +31,7 @@ import {
   RunnerChecksRepo,
   RunnersRepo,
   TeamStateRepo,
+  claimTeamConfigOf,
   type HeldJobRecord,
   type JobRecord,
   type NewAuditEvent,
@@ -43,8 +44,7 @@ import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, TEXT_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { claimTeamConfigOf } from '../team-config/resolved';
-import { wakeAfter } from '../jobs/orchestration-wake';
+import { wakeAfter } from '@worker/orchestration';
 import { wakeChatAfterFinish } from '../chat/chat-wake';
 import { jobDtoOf } from './jobs';
 

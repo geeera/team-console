@@ -29,6 +29,13 @@ describe('OwnerConnectionsRepo', () => {
     await expect(repo.find(ENV)).resolves.toBeNull();
   });
 
+  it('reads the connected user id alone, per environment (#1128)', async () => {
+    await expect(repo.userIdOf(ENV)).resolves.toBeNull();
+    await repo.connect(connection());
+    await expect(repo.userIdOf(ENV)).resolves.toBe(1001);
+    await expect(repo.userIdOf('stage')).resolves.toBeNull();
+  });
+
   it('stores a connection at version 1 without a lease', async () => {
     await repo.connect(connection());
 
