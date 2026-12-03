@@ -116,8 +116,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--control-h-touch);
-  min-height: var(--control-h-touch);
+  min-width: var(--control-h);
+  min-height: var(--control-h);
   border: var(--border-w) solid var(--border);
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
