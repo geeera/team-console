@@ -6,7 +6,7 @@ import {
   type OrchestrationRunStepDto,
 } from '@shared/contracts';
 import { OrchestrationRepo, TeamStateRepo, type JobRecord } from '@worker/db';
-import { stepNextOf, stepOutcomeOf, waitReasonOf } from '../jobs/orchestration-wake';
+import { stepNextOf, stepOutcomeOf, waitReasonOf } from '@worker/orchestration';
 import { jobDtoOf } from './jobs';
 
 const IDLE: OrchestrationDto = {

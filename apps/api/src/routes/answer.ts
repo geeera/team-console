@@ -35,7 +35,7 @@ import { ownerWriter } from '../owner/owner-writer';
 import { ANSWER_IN_PROGRESS, answerBodyHash, postOwnerAnswer } from '../owner/post-owner-answer';
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
-import { wakeAfter } from '../jobs/orchestration-wake';
+import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 

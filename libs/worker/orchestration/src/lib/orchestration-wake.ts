@@ -10,11 +10,12 @@ import {
   OrchestrationRepo,
   ProjectsRepo,
   TeamStateRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
 } from '@worker/db';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 
 /**
  * The wake of a console run (#1039, #1035, ADR 0010 decision 1 and its amendment): server code with no model input.

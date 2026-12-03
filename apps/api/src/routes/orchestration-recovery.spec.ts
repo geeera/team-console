@@ -24,7 +24,7 @@ import { seedItem, seedTrackerProject, send, slugOf } from '../testing/tracker-k
 
 // #1035 (#633 slice 2, ADR 0010 amendment): what wakes a console run besides a finish — an owner decision, resume,
 // Continue, a cancel and the recovery sweep — and the waits a run holds for the owner, on local D1 through the whole app.
-// The decision table itself is unit-tested in jobs/orchestration-wake.spec.ts.
+// The decision table itself is unit-tested in @worker/orchestration (orchestration-wake.spec.ts).
 
 const P = '/api/v1/projects';
 const continueRun = (slug: string, body: unknown = {}): Promise<Response> =>

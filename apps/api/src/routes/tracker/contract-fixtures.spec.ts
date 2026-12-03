@@ -14,6 +14,7 @@ import childrenParentKind from '../../../fixtures/tracker/children.parent-kind.j
 import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not-live.json';
 import childrenRole from '../../../fixtures/tracker/children.role.json';
 import childrenRoleDisabled from '../../../fixtures/tracker/children.role-disabled.json';
+import childrenRunCap from '../../../fixtures/tracker/children.run-cap.json';
 import gateNotCutOver from '../../../fixtures/tracker/gate.not-cut-over.json';
 import gateNotFound from '../../../fixtures/tracker/gate.not-found.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
@@ -64,7 +65,12 @@ import sprintsCreated from '../../../fixtures/tracker/sprints.created.json';
 import sprintsGet from '../../../fixtures/tracker/sprints.get.json';
 import sprintsList from '../../../fixtures/tracker/sprints.list.json';
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, TEAM_CONFIG_SCHEMA, type ClaimResponse } from '@shared/contracts';
+import {
+  ORCHESTRATE_RUN_CHILDREN_MAX,
+  OWNER_ACCOUNT_ID,
+  TEAM_CONFIG_SCHEMA,
+  type ClaimResponse,
+} from '@shared/contracts';
 import {
   cancelJobsInFlight,
   enqueueJob,
@@ -413,6 +419,22 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     async (project) => ({ jobId: await finishedJob(project) }),
   ],
   'children.invalid': [childrenInvalid, seedParent],
+  // #1127: a run's step whose run already holds `ORCHESTRATE_RUN_CHILDREN_MAX` task jobs.
+  'children.run-cap': [
+    childrenRunCap,
+    async (project) => {
+      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
+      await env.DB.prepare(`UPDATE jobs SET payload = json_set(payload, '$.run', ?2) WHERE id = ?1`)
+        .bind(jobId, '01M6YSNJ00000000000000RC01')
+        .run();
+      await createChildren(
+        project,
+        jobId,
+        Array.from({ length: ORCHESTRATE_RUN_CHILDREN_MAX }, (_, i) => 1 + i),
+      );
+      return { jobId };
+    },
+  ],
   'children.exists': [
     childrenExists,
     async (project) => {

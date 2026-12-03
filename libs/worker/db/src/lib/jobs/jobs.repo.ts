@@ -274,6 +274,49 @@ export function jobTokenHoldsSql(first: number): string {
     AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ${at} AND ${RUNNER_STILL_ALLOWS_SQL}`;
 }
 
+/** Whether the job a write is made under still holds now (#580): read on a failure path only, never per write. */
+export async function jobTokenStillHolds(db: D1Database, hold: JobTokenHold): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT EXISTS (${jobTokenHoldsSql(1)}) AS holds`)
+    .bind(hold.tokenHash, hold.jobId, hold.at)
+    .first<{ holds: number }>();
+  return row?.holds === 1;
+}
+
+/** One condition of a guarded job insert: SQL over its own placeholders, numbered from `first`, bound from `extra`. */
+export interface JobInsertCondition {
+  readonly sql: (first: number) => string;
+  readonly extra: readonly (string | number)[];
+}
+
+/** The condition that the job a write is made under still holds (#580). */
+export function jobTokenHoldCondition(hold: JobTokenHold): JobInsertCondition {
+  return {
+    sql: (first) => `EXISTS (${jobTokenHoldsSql(first)})`,
+    extra: [hold.tokenHash, hold.jobId, hold.at],
+  };
+}
+
+/**
+ * The `account`/`extra` options of `jobInsertStatement` that admit the insert only while every condition holds: a false
+ * one makes the account NULL, which fails the insert (the account trigger, else NOT NULL), so its batch rolls back.
+ */
+export function jobInsertGuardOf(conditions: readonly JobInsertCondition[]): {
+  readonly account?: string;
+  readonly extra?: readonly (string | number)[];
+} {
+  if (conditions.length === 0) {
+    return {};
+  }
+  const parts: string[] = [];
+  const extra: (string | number)[] = [];
+  for (const condition of conditions) {
+    parts.push(condition.sql(JOB_INSERT_EXTRA_FIRST + extra.length));
+    extra.push(...condition.extra);
+  }
+  return { account: `CASE WHEN ${parts.join(' AND ')} THEN ?2 ELSE NULL END`, extra };
+}
+
 /** The policy the claim applies: the project's, else the account's default (ADR 0008 decision 12). */
 const POLICY = `COALESCE(p.runner_policy, a.default_runner_policy)`;
 
@@ -451,14 +494,7 @@ export class JobsRepo {
     if (entries.length === 0) {
       return 'ok';
     }
-    // A NULL account fails the insert (the account trigger, else NOT NULL), so the whole batch rolls back.
-    const guard =
-      hold === undefined
-        ? {}
-        : {
-            account: `CASE WHEN EXISTS (${jobTokenHoldsSql(JOB_INSERT_EXTRA_FIRST)}) THEN ?2 ELSE NULL END`,
-            extra: [hold.tokenHash, hold.jobId, hold.at],
-          };
+    const guard = jobInsertGuardOf(hold === undefined ? [] : [jobTokenHoldCondition(hold)]);
     return enqueueOutcomeOf(() =>
       this.db.batch(
         entries.flatMap(({ job, audit }) => [

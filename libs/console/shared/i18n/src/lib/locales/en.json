@@ -1157,7 +1157,7 @@
   "settings": {
     "title": "Settings",
     "language": "Interface language",
-    "switchLang": "Русский",
+    "languageChoose": "Choose a language",
     "breadcrumb": "Breadcrumb",
     "gh": {
       "title": "GitHub",

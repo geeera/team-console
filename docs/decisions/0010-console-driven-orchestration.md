@@ -77,7 +77,7 @@ Six routes, behind the route-scope and tracker-matrix rows (`apps/api/src/auth/r
   cleared in the statement and its queued children cancelled with it; 409 `job-not-cancellable` once it has
   ended.
 
-**The wake is server code with no model input** (`apps/api/src/jobs/orchestration-wake.ts`): `wakeDecisionOf` is
+**The wake is server code with no model input** (`@worker/orchestration`, moved from `apps/api` by #1128): `wakeDecisionOf` is
 a pure function over `{runId, steps, liveStep, liveChildren, lastStepResult, paused}`; it reads `jobs` and
 `team_state` rows only, and an unknown or missing `result.metrics.next` reads as `children` rather than stalling
 the run. **Its only call site in slice 1a is the runner's `finish` route** (`routes/runner-jobs.ts`, after the
@@ -115,15 +115,17 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
     projects (ADR 0009); it is **not implemented here on any tracker**, so a step can mint a child for an item
     nobody approved whether the project is on the GitHub tracker or the console tracker. A follow-up, not a
     residual specific to one tracker.
-  2. **No cap on total children per run.** The per-item dedupe (`<slug>:task:<item>`) refuses a duplicate only
+  2. **Closed by #1127:** a run mints at most `ORCHESTRATE_RUN_CHILDREN_MAX` (100, owner decision 2026-12-03)
+     `task` children across all its steps, every state counted; the children route judges the count inside the
+     insert batch and answers 409 `run-children-cap` (`cap`, `used`) for a request that would pass it, writing none
+     of it. As shipped in slice 1a: **no cap on total children per run.** The per-item dedupe (`<slug>:task:<item>`) refuses a duplicate only
      while that item's `task` job is still live (queued, claimed or running); once it finishes, the next step is
      free to mint it again, and `wakeDecisionOf` enqueues the next step as soon as `liveChildren === 0`, with
      nothing re-checking what the previous step already asked for. The run-wide bound is therefore
      `ORCHESTRATE_MAX_STEPS` (20) steps, each able to call `…/children` more than once with up to `JOB_ITEMS_MAX`
      (100) distinct items — a large ceiling on `task` jobs per run, not a cap. What actually stops a run that
      keeps minting work is the failed-streak pause, the monthly budget stop (ADR 0009 decision 6) and the
-     owner's Stop — cost and operator attention, not a structural cap. A run-wide child cap is an open
-     follow-up.
+     owner's Stop — cost and operator attention, not a structural cap.
 - **Stage A credential residual, more visible.** Every job of a GitHub-tracker project — a `task` child
   included — still receives its runner's configured `env.passthrough` `PT_*` keys (needed for `pr
   push|merge|review`), so a `task` child could in principle call `pr merge`. This is unchanged in *kind* from
@@ -168,8 +170,8 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
 - ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
   `item-not-workable` status check in the children route (beside gap 1 above; #1126 added the wait reason a step
-  reports with `next: blocked`, not this check); a run-wide child cap (gap 2 above); a wake on an owner's comment
-  made on GitHub itself (the hooks Worker; until then the owner's Continue).
+  reports with `next: blocked`, not this check); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); ~~a wake on an owner's comment
+  made on GitHub itself~~ (done in #1128).
 
 ## Amendment (#1035, #633 slice 2) — wake, waits and recovery
 
@@ -183,6 +185,13 @@ rest is the architect addendum on #1035, a team decision.
    the error's name, and the next sweep judges the same rows again.
    - `answer`: an owner answer written by `routes/answer.ts` or `routes/batch-answer.ts` (never a replay), and every
      console-tracker owner decision (`/approve` included). A request to the PM, a snooze or a pause is not an answer.
+     **#1128:** also a new comment the owner writes on GitHub itself — `issue_comment.created` whose author's numeric
+     id is the environment's connected owner (`owner_connections.user_id`, never a login or `author_association`), on
+     any issue or pull request of a project of the owner account, and not the console's own write. The hooks Worker
+     calls `wakeAfter(…, 'answer')` (`apps/hooks/src/routes/owner-comment-wake.ts`); the wake lives in
+     `@worker/orchestration` and the resolved team-config view in `@worker/db` so both Workers run the same code.
+     Residual: such a comment is not recorded, so one written while a step runs does not count as `answeredSinceStep`
+     for that step's `next: owner`; the run then waits, and the owner's next comment, answer or Continue releases it.
    - `resume`: `POST …/team/resume` on either tracker.
    - `continue`: `POST …/orchestration/continue` (owner only, no members): one `orchestration.continued` audit row,
      then the wake; 409 `orchestration-idle` without a run, 409 `run-paused` while paused; a second tap is a no-op.
