@@ -378,6 +378,7 @@ export {
   JOB_LEASE_SECONDS,
   JOB_MAX_ATTEMPTS,
   JOB_MAX_MINUTES_DEFAULT,
+  JOB_MAX_MINUTES_MAX,
   JOB_STATES,
   JOB_SUMMARY_MAX_LENGTH,
   RUNNER_AVAILABILITIES,
@@ -1116,6 +1117,7 @@ export {
   isTimezone,
   isWeekday,
   nextSlotOf,
+  startOfLocalDayOf,
 } from './lib/schedule';
 export type {
   ScheduleDto,
@@ -1125,3 +1127,18 @@ export type {
   ScheduleOutcome,
   Weekday,
 } from './lib/schedule';
+export {
+  TEAM_GRAPH_DEFAULT_TIMEZONE,
+  TEAM_GRAPH_LIVE_ITEMS_MAX,
+  TEAM_GRAPH_VERDICTS,
+  TEAM_GRAPH_WINDOWS,
+  isTeamGraphDto,
+} from './lib/team-graph';
+export type {
+  TeamGraphDto,
+  TeamGraphGateDto,
+  TeamGraphMergeDto,
+  TeamGraphRoleDto,
+  TeamGraphVerdict,
+  TeamGraphWindow,
+} from './lib/team-graph';

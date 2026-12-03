@@ -30,3 +30,16 @@ export function newUlid(now: number = Date.now()): string {
   }
   return timePart.join('') + randomPart;
 }
+
+/** The milliseconds a ULID was minted at (its first ten characters); `null` for text that is not one. */
+export function ulidTimeOf(ulid: string): number | null {
+  if (!/^[0-9A-HJKMNP-TV-Z]{26}$/u.test(ulid)) {
+    return null;
+  }
+  let time = 0;
+  for (const char of ulid.slice(0, TIME_CHARS)) {
+    time = time * 32 + ALPHABET.indexOf(char);
+  }
+  // 48 bits: a first character above 7 overflows the timestamp, so it is no ULID.
+  return time > 2 ** 48 - 1 ? null : time;
+}

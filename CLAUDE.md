@@ -84,6 +84,16 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   says phase changes only; runner names are never shown, PR links are built from numbers only). Start/Stop there are
   `OrchestrationControls` `headless` with `startKey`; the board card links to the page (`RunBoardLine`), a member's
   board shows the link alone and never reads the run.
+- Team graph read model (#781 S1, #1153): `GET …/team/graph[?tz=<IANA>]` (`routes/team-graph.ts`, matrix
+  `ACCOUNT_READ`: the owner and members get the same body, no job reads it) answers `TeamGraphDto` from D1 alone in at
+  most `TEAM_GRAPH_QUERY_BUDGET` (6) queries: the run (`window` `run` from the run id's ULID time while one is on, else
+  `today` from `startOfLocalDayOf(tz)`, default UTC; `tz` shape-checked by `isTimezone`, 400 `query-invalid`), the
+  per-role job tally (`JobsRepo.roleTallyOf`: live jobs whenever enqueued, `failed`/`lost` ended in the window, up to 3
+  live item numbers), the pull requests open or changed in the window with each role's newest verdict in one read
+  (`VerdictsRepo.latestPerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
+  open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
+  Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
+  authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims

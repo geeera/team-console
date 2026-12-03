@@ -224,6 +224,7 @@ const ROWS: readonly Row[] = [
     `GET ${P}/:slug/orchestration/run`,
     async (project) => `${P}/${project.slug}/orchestration/run`,
   ),
+  accountReads(`GET ${P}/:slug/team/graph`, async (project) => `${P}/${project.slug}/team/graph`),
   {
     route: `POST ${P}/:slug/jobs/:id/cancel`,
     setup: async (project) => ({
@@ -633,7 +634,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph)\b/.test(
               route.path,
             ),
         )
@@ -717,6 +718,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `POST ${P}/:slug/jobs/:id/cancel`,
   // #1036: the run view is the account's to read.
   `GET ${P}/:slug/orchestration/run`,
+  // #1153: the team graph is the account's to read.
+  `GET ${P}/:slug/team/graph`,
   // #17: the chat's status is the account's to read; a message and a wake are the owner's.
   `GET ${P}/:slug/chat/status`,
   `POST ${P}/:slug/chat`,
