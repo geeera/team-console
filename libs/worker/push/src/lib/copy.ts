@@ -1,4 +1,4 @@
-import { isPushLanguage, type PushLanguage } from '@shared/contracts';
+import { isPushLanguage, LANGUAGE_INFO, type PushLanguage } from '@shared/contracts';
 
 /**
  * Notification copy. The Worker has no Transloco, so the two languages of `owner.language` live here (architect note
@@ -33,23 +33,19 @@ interface PushCopy {
 }
 
 /**
- * The Russian plural of a counted noun: 1 проект, 2–4 проекта, 5–20 проектов, then by the last two digits. The
- * console's Transloco does this client-side; the Worker has no i18n runtime, so the one rule it needs lives here.
+ * The counted form of a noun in `language`, by CLDR's rules (`Intl.PluralRules`, available in Workers): the console's
+ * Transloco does this client-side, the Worker has no i18n runtime. A category the copy gives no form for reads as
+ * `other`, so every language states at least that one.
  */
-export function ruPlural(count: number, one: string, few: string, many: string): string {
-  const n = Math.abs(Math.trunc(count));
-  const lastTwo = n % 100;
-  const last = n % 10;
-  if (lastTwo >= 11 && lastTwo <= 19) {
-    return many;
-  }
-  if (last === 1) {
-    return one;
-  }
-  if (last >= 2 && last <= 4) {
-    return few;
-  }
-  return many;
+export function pluralOf(
+  language: PushLanguage,
+  count: number,
+  forms: Readonly<Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }>,
+): string {
+  const category = new Intl.PluralRules(LANGUAGE_INFO[language].intlLocale).select(
+    Math.abs(Math.trunc(count)),
+  );
+  return forms[category] ?? forms.other;
 }
 
 export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
@@ -65,7 +61,12 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
         ? `Проект «${project}»: подробности в консоли.`
         : `Проект «${project}» и ещё ${String(more)}: подробности в консоли.`,
     noticeDigestTitle: (count) =>
-      `${String(count)} ${ruPlural(count, 'уведомление', 'уведомления', 'уведомлений')} о раннерах`,
+      `${String(count)} ${pluralOf('ru', count, {
+        one: 'уведомление',
+        few: 'уведомления',
+        many: 'уведомлений',
+        other: 'уведомления',
+      })} о раннерах`,
     noticeDigestBody: 'Подробности в консоли.',
     chatReplyTitle: (project) => `PM ответил · ${project}`,
   },

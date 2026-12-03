@@ -1,16 +1,21 @@
 import { ErrorHandler, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
-import { TranslocoService } from '@console/shared/i18n';
+import { CONSOLE_LANGS, type ConsoleLang, TranslocoService } from '@console/shared/i18n';
 
-export interface EnvironmentCopyChunks {
-  readonly ru: Record<string, unknown>;
-  readonly en: Record<string, unknown>;
-}
+export type EnvironmentCopyChunks = Readonly<Partial<Record<ConsoleLang, Record<string, unknown>>>>;
+
+/** One lazy chunk per language; the `Record` makes a new language add its file here (#782). */
+const CHUNKS: Readonly<Record<ConsoleLang, () => Promise<{ default: Record<string, unknown> }>>> = {
+  ru: () => import('./copy/ru.json'),
+  en: () => import('./copy/en.json'),
+};
 
 /** The `env.*` copy from its own lazy chunks. */
 export async function loadEnvironmentCopyChunks(): Promise<EnvironmentCopyChunks> {
-  const [ru, en] = await Promise.all([import('./copy/ru.json'), import('./copy/en.json')]);
-  return { ru: ru.default, en: en.default };
+  const entries = await Promise.all(
+    CONSOLE_LANGS.map(async (lang) => [lang, (await CHUNKS[lang]()).default] as const),
+  );
+  return Object.fromEntries(entries);
 }
 
 /** Where the `env.*` copy comes from; a seam for specs, which make it fail. */
@@ -44,9 +49,13 @@ export class EnvironmentCopy {
 
   private async load(): Promise<boolean> {
     try {
-      const { ru, en } = await this.loader();
-      this.transloco.setTranslation({ env: ru }, 'ru', { merge: true, emitChange: true });
-      this.transloco.setTranslation({ env: en }, 'en', { merge: true, emitChange: true });
+      const chunks = await this.loader();
+      for (const lang of CONSOLE_LANGS) {
+        const env = chunks[lang];
+        if (env !== undefined) {
+          this.transloco.setTranslation({ env }, lang, { merge: true, emitChange: true });
+        }
+      }
       this.failed.set(false);
       this.loaded.set(true);
       return true;

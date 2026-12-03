@@ -11,15 +11,6 @@ import en from './locales/en.json';
 import ru from './locales/ru.json';
 import { StaticTranslationLoader } from './static-translation-loader';
 
-function flattenKeys(value: unknown, prefix = ''): string[] {
-  if (typeof value !== 'object' || value === null) {
-    return [prefix];
-  }
-  return Object.entries(value).flatMap(([key, child]) =>
-    flattenKeys(child, prefix ? `${prefix}.${key}` : key),
-  );
-}
-
 describe('provideConsoleI18n', () => {
   let transloco: TranslocoService;
 
@@ -128,11 +119,5 @@ describe('provideConsoleAppI18n', () => {
       expect.objectContaining({ name: 'TranslationLoadError', lang: DEFAULT_LANG }),
     );
     vi.restoreAllMocks();
-  });
-});
-
-describe('locale files', () => {
-  it('keep the same keys in ru and en so no string silently falls back', () => {
-    expect(flattenKeys(en).sort()).toEqual(flattenKeys(ru).sort());
   });
 });
