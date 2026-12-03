@@ -71,7 +71,7 @@ import { ReviewSheet, type ReviewOutcome, type ReviewSheetData } from '../sheets
 import { RoleLimitsSheet, type RoleLimits } from '../sheets/role-limits-sheet';
 import { SubscriptionSheet } from '../sheets/subscription-sheet';
 import { TeamConfigStore, type FieldError } from '../team-config.store';
-import { TEAM_FOCUS_BUDGET } from '../team-config-url';
+import { TEAM_FOCUS_BUDGET, teamAnchorOf } from '../team-config-url';
 import {
   changesOf,
   draftOfDocument,
@@ -145,6 +145,8 @@ export class TeamConfigEditor {
   readonly projectName = input<string | null>(null);
   /** `?focus=budget` (Needs-you "Open limits"): unfold Limits and focus the monthly budget once the form is there. */
   readonly focus = input<string | null>(null);
+  /** `#role-<role>` or `#gates`: scroll to that row and focus its first control once the form is there. */
+  readonly fragment = input<string | null>(null);
 
   protected readonly online = inject(NetworkStatus).online;
   protected readonly isPhone = isPhoneSignal();
@@ -244,6 +246,7 @@ export class TeamConfigEditor {
       : { usd: draft.monthlyUsd };
   });
   private focusHandled = false;
+  private handledFragment: string | null = null;
 
   constructor() {
     effect(() => {
@@ -256,6 +259,13 @@ export class TeamConfigEditor {
       if (this.store.status() === 'ready' && this.focus() === TEAM_FOCUS_BUDGET && !this.focusHandled) {
         this.focusHandled = true;
         untracked(() => this.raiseBudget());
+      }
+    });
+    effect(() => {
+      const fragment = this.fragment();
+      if (this.store.status() === 'ready' && fragment !== this.handledFragment) {
+        this.handledFragment = fragment;
+        untracked(() => this.goToAnchor(fragment));
       }
     });
   }
@@ -713,6 +723,27 @@ export class TeamConfigEditor {
     const control = controlPathOf(path);
     this.open[sectionOf(control)].set(true);
     this.focusControl(control);
+  }
+
+  private goToAnchor(fragment: string | null): void {
+    const anchor = teamAnchorOf(fragment);
+    if (anchor === null) {
+      return;
+    }
+    this.open[anchor.section].set(true);
+    afterNextRender(
+      () => {
+        const row = this.host.nativeElement.querySelector<HTMLElement>(`#${anchor.id}`);
+        // jsdom has no scrollIntoView; a member's row has no control, so it only scrolls.
+        row?.scrollIntoView?.({ block: 'start' });
+        if (!this.sheet.hasOpen()) {
+          this.host.nativeElement
+            .querySelector<HTMLElement>(`[data-control="${anchor.control}"]`)
+            ?.focus({ preventScroll: true });
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   private focusControl(control: string): void {
