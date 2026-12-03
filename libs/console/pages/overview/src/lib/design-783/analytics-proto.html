@@ -1,0 +1,803 @@
+<p class="tc-sr-only" aria-live="polite">{{ liveRegion() }}</p>
+
+<header class="an-head">
+  <div class="an-head__title">
+    <h1 class="an-title">{{ t('title') }}</h1>
+    <p class="an-head__meta">
+      <span>{{ compareText() }}</span>
+      <span aria-hidden="true">·</span>
+      <span>{{ updatedText() }}</span>
+    </p>
+  </div>
+  <div class="an-head__controls">
+    <label class="an-scope">
+      <span class="an-scope__label">{{ t('scopeLabel') }}</span>
+      <span class="an-scope__control">
+        <select class="an-scope__select" (change)="onScopeChange($event)">
+          <option value="" [selected]="scope() === null">{{ t('scopeAll') }}</option>
+          @for (p of projects; track p.slug) {
+            <option [value]="p.slug" [selected]="scope() === p.slug">{{ p.name }}</option>
+          }
+        </select>
+        <tc-icon class="an-scope__chevron" name="chevron-down" size="sm" />
+      </span>
+    </label>
+    <fieldset tc-segmented class="an-range" [legend]="t('rangeLabel')">
+      @for (r of ranges; track r) {
+        <label tc-segment>
+          <input type="radio" name="an-range" [value]="r" [checked]="range() === r" (change)="setRange(r)" />
+          {{ rangeText(r) }}
+        </label>
+      }
+    </fieldset>
+  </div>
+</header>
+
+@switch (scenario()) {
+  @case ('loading') {
+    <div class="an-skeleton" role="status" [attr.aria-label]="t('loading')">
+      <div class="an-monitor an-monitor--skeleton" aria-hidden="true">
+        <div class="an-monitor__scan"></div>
+        <div class="an-kpis">
+          @for (i of [0, 1, 2, 3]; track i) {
+            <div class="an-kpi an-kpi--ghost">
+              <span class="an-ghost an-ghost--label"></span>
+              <span class="an-ghost an-ghost--value"></span>
+              <span class="an-ghost an-ghost--spark"></span>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="an-grid" aria-hidden="true">
+        @for (i of [0, 1, 2, 3]; track i) {
+          <div class="an-card an-card--ghost">
+            <span class="an-ghost an-ghost--title"></span>
+            <span class="an-ghost an-ghost--chart"></span>
+            <span class="an-ghost an-ghost--line"></span>
+          </div>
+        }
+      </div>
+    </div>
+  }
+  @case ('empty') {
+    <section class="an-empty" aria-labelledby="an-empty-title">
+      <div class="an-empty__art" aria-hidden="true">
+        @for (h of [28, 44, 36, 60, 52, 72]; track $index) {
+          <span class="an-empty__bar" [style.block-size.%]="h"></span>
+        }
+      </div>
+      <h2 id="an-empty-title" class="an-card__title">{{ t('emptyTitle') }}</h2>
+      <p class="an-empty__body">{{ t('emptyBody') }}</p>
+      <a tc-button variant="primary" href="#board">{{ t('emptyCta') }}<tc-icon name="chevron-right" size="sm" /></a>
+    </section>
+  }
+  @default {
+    <!-- «Пульт» monitor: the four numbers the owner reads first. -->
+    <section class="an-monitor" [attr.aria-label]="monitorCaption()">
+      <div class="an-monitor__field" aria-hidden="true"></div>
+      <div class="an-monitor__top">
+        @if (liveRun(); as live) {
+          <span class="an-monitor__live"><tc-live-dot />{{ live }}</span>
+        }
+        <span class="an-monitor__caption">{{ monitorCaption() }}</span>
+      </div>
+      <dl class="an-kpis">
+        @for (k of kpis(); track k.id) {
+          <div class="an-kpi" [class]="'an-kpi--' + k.hue" [style.--an-i]="$index">
+            <dt class="an-kpi__label">{{ k.label }}</dt>
+            <dd class="an-kpi__value">{{ k.value }}</dd>
+            <dd class="an-kpi__delta">
+              @if (k.delta; as d) {
+                <span class="an-delta" [class]="'an-delta--' + d.tone">
+                  <span aria-hidden="true">{{ d.arrow }} {{ d.text }} · {{ d.word }}</span>
+                  <span class="tc-sr-only">{{ d.sr }}</span>
+                </span>
+              } @else if (k.locked) {
+                <span class="an-delta an-delta--neutral">{{ t('unavailableTracker') }}</span>
+              } @else {
+                <span class="an-delta an-delta--neutral">{{ t('noCompare') }}</span>
+              }
+            </dd>
+            <dd class="an-kpi__spark" aria-hidden="true">
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" class="an-spark">
+                <path class="an-spark__area" [attr.d]="k.sparkArea" />
+                <path class="an-spark__line" [attr.d]="k.sparkPath" pathLength="1" />
+              </svg>
+              <span class="an-spark__dot" [style.inset-inline-start.%]="(k.sparkEnd.x / 120) * 100" [style.inset-block-start.%]="(k.sparkEnd.y / 32) * 100"></span>
+            </dd>
+            @if (k.id === 'merged' && stampShown()) {
+              <span class="an-stamp" aria-hidden="true">{{ t('stamp') }}</span>
+            }
+          </div>
+        }
+      </dl>
+    </section>
+
+    @if (scenario() === 'short') {
+      <p class="an-note"><tc-icon name="clock" size="sm" />{{ t('shortNote') }}</p>
+    }
+
+    <div class="an-grid">
+      <!-- Delivery -->
+      <section class="an-card an-card--delivery" aria-labelledby="an-h-delivery" [style.--an-i]="0">
+        <header class="an-card__head">
+          <h2 id="an-h-delivery" class="an-card__title">{{ t('sectionDelivery') }}</h2>
+          @if (onTracker()) {
+            <ng-container *ngTemplateOutlet="tableToggle; context: { $implicit: 'delivery' }" />
+          }
+        </header>
+
+        @if (!onTracker()) {
+          <div class="an-unavailable">
+            <tc-icon name="board" size="md" />
+            <div>
+              <h3 class="an-block__title">{{ t('unavailableTracker') }}</h3>
+              <p class="an-block__sub">{{ t('unavailableTrackerBody', { project: project()?.name ?? '' }) }}</p>
+              <a tc-button variant="quiet" size="sm" href="#tracker">{{ t('unavailableCta') }}<tc-icon name="chevron-right" size="sm" /></a>
+            </div>
+          </div>
+        } @else if (isTable('delivery')) {
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <caption>{{ t('leadTitle') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('tableBucket') }}</th>
+                  @for (name of stageNames(); track name) {
+                    <th scope="col" class="an-num">{{ name }}</th>
+                  }
+                  <th scope="col" class="an-num">{{ t('tableTotal') }}</th>
+                  <th scope="col" class="an-num">{{ t('panelPrs') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of v().stages; track s.bucket.from) {
+                  <tr>
+                    <th scope="row">{{ bucketLabel(s.bucket) }}</th>
+                    <td class="an-num">{{ daysText(s.waitD) }}</td>
+                    <td class="an-num">{{ daysText(s.buildD) }}</td>
+                    <td class="an-num">{{ daysText(s.reviewD) }}</td>
+                    <td class="an-num">{{ daysText(s.waitD + s.buildD + s.reviewD) }}</td>
+                    <td class="an-num">{{ num(s.items.length) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <table class="an-table">
+              <caption>{{ t('throughputTitle') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('tableBucket') }}</th>
+                  <th scope="col" class="an-num">{{ t('done') }}</th>
+                  <th scope="col" class="an-num">{{ t('carried') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of v().sprints; track s.sprint) {
+                  <tr>
+                    <th scope="row">{{ t('sprintN', { n: s.sprint }) }}@if (s.isCurrent) { · {{ t('current') }} }</th>
+                    <td class="an-num">{{ num(s.done) }}</td>
+                    <td class="an-num">{{ num(s.carried) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <figure class="an-block">
+            <figcaption>
+              <h3 class="an-block__title">{{ t('leadTitle') }}</h3>
+              <p class="an-block__sub">
+                {{ t('leadSub', { median: num(v().leadMedianD.value, 1), p85: num(v().leadP85D, 1) }) }}
+              </p>
+              <p class="tc-sr-only">{{ srLead() }}</p>
+            </figcaption>
+            <ul class="an-legend" aria-hidden="true">
+              @for (name of stageNames(); track name; let i = $index) {
+                <li><span class="an-swatch" [class]="['an-m--plan', 'an-m--build', 'an-m--check'][i]"></span>{{ name }}</li>
+              }
+            </ul>
+            <svg class="an-svg" [attr.viewBox]="'0 0 ' + W() + ' ' + lead().height" [attr.height]="lead().height" role="group" [attr.aria-label]="t('leadTitle')">
+              @for (tick of lead().ticks; track $index) {
+                <line class="an-grid-line" [attr.x1]="tick.x" [attr.x2]="tick.x" y1="4" [attr.y2]="lead().axisY - 2" />
+                <text class="an-axis" [attr.x]="tick.x" [attr.y]="lead().axisY + 10" text-anchor="middle">{{ tick.label }}</text>
+              }
+              @for (row of lead().rows; track row.bucket.from; let i = $index) {
+                <g class="an-row" [style.--an-i]="i">
+                  <text class="an-axis an-axis--row" [attr.x]="lead().labelW - 8" [attr.y]="row.midY + 4" text-anchor="end">{{ row.label }}</text>
+                  @for (seg of row.segs; track $index) {
+                    <path class="an-m an-grow-x" [class]="seg.cls" [attr.d]="seg.d" />
+                  }
+                  @if (row.total > 0) {
+                    <text class="an-value" [attr.x]="row.endX + 6" [attr.y]="row.midY + 4">{{ num(row.total, 1) }}</text>
+                  }
+                  <rect class="an-hit" [attr.x]="lead().labelW - 4" [attr.y]="row.y - 5" [attr.width]="row.hitW" [attr.height]="lead().barH + 10"
+                    tabindex="0" role="button"
+                    [attr.aria-label]="row.label + ': ' + daysText(row.total) + ', ' + t('prsN', { n: row.count })"
+                    (mousemove)="showTip($event, 'delivery', row.label, leadTip(row))"
+                    (focus)="showTip($event, 'delivery', row.label, leadTip(row))"
+                    (mouseleave)="hideTip()" (blur)="hideTip()"
+                    (click)="openPanel($event, leadPanel(row.bucket, v().stages[i].items))"
+                    (keydown.enter)="openPanel($event, leadPanel(row.bucket, v().stages[i].items))" />
+                </g>
+              }
+            </svg>
+          </figure>
+
+          <figure class="an-block">
+            <figcaption>
+              <h3 class="an-block__title">{{ t('throughputTitle') }}</h3>
+              <p class="an-block__sub">{{ t('throughputSub') }}</p>
+              <p class="tc-sr-only">{{ srThroughput() }}</p>
+            </figcaption>
+            <svg class="an-svg" [attr.viewBox]="'0 0 ' + W() + ' ' + sprintsChart().H" [attr.height]="sprintsChart().H" role="group" [attr.aria-label]="t('throughputTitle')">
+              @for (gy of sprintsChart().gridY; track $index) {
+                <line class="an-grid-line" x1="0" [attr.x2]="W()" [attr.y1]="gy" [attr.y2]="gy" />
+              }
+              <line class="an-baseline" x1="0" [attr.x2]="W()" [attr.y1]="sprintsChart().base" [attr.y2]="sprintsChart().base" />
+              @for (c of sprintsChart().cols; track c.s.sprint; let i = $index) {
+                <g [style.--an-i]="i">
+                  <path class="an-m an-m--other an-grow-y" [attr.d]="c.doneD" />
+                  @if (c.carry; as cr) {
+                    <rect class="an-m--carry an-grow-y" [attr.x]="cr.x" [attr.y]="cr.y" [attr.width]="cr.w" [attr.height]="cr.h" rx="3" />
+                  }
+                  <text class="an-value" [attr.x]="c.cx" [attr.y]="c.capY" text-anchor="middle">{{ num(c.s.done) }}</text>
+                  <text class="an-axis" [class.an-axis--strong]="c.s.isCurrent" [attr.x]="c.cx" [attr.y]="sprintsChart().base + 16" text-anchor="middle">
+                    {{ c.label }}@if (c.s.isCurrent) { · {{ t('current') }} }
+                  </text>
+                  <rect class="an-hit" [attr.x]="c.hitX" y="0" [attr.width]="c.hitW" [attr.height]="sprintsChart().base"
+                    tabindex="0" role="button"
+                    [attr.aria-label]="t('sprintN', { n: c.s.sprint }) + ': ' + c.s.done + ' ' + t('done') + ', ' + c.s.carried + ' ' + t('carried')"
+                    (mousemove)="showTip($event, 'delivery', t('sprintN', { n: c.s.sprint }), sprintTip(c))"
+                    (focus)="showTip($event, 'delivery', t('sprintN', { n: c.s.sprint }), sprintTip(c))"
+                    (mouseleave)="hideTip()" (blur)="hideTip()"
+                    (click)="openPanel($event, sprintPanel(c.s.sprint, c.s.items))"
+                    (keydown.enter)="openPanel($event, sprintPanel(c.s.sprint, c.s.items))" />
+                </g>
+              }
+            </svg>
+          </figure>
+        }
+        <ng-container *ngTemplateOutlet="tipTpl; context: { $implicit: 'delivery' }" />
+      </section>
+
+      <!-- Spend -->
+      <section class="an-card an-card--spend" aria-labelledby="an-h-spend" [style.--an-i]="1">
+        <header class="an-card__head">
+          <h2 id="an-h-spend" class="an-card__title">{{ t('sectionSpend') }}</h2>
+          @if (isOwner()) {
+            <div class="an-card__tools">
+              @if (scope() === null) {
+                <button tc-button variant="quiet" size="sm" type="button" [attr.aria-pressed]="byProject()" (click)="byProject.set(!byProject())">
+                  <tc-icon name="stack" size="sm" />{{ t('byProject') }}
+                </button>
+              }
+              <ng-container *ngTemplateOutlet="tableToggle; context: { $implicit: 'spend' }" />
+            </div>
+          }
+        </header>
+
+        @if (!isOwner()) {
+          <p class="an-locked"><tc-icon name="lock" size="sm" />{{ t('memberCost') }}</p>
+        } @else {
+          @if (moneyNote(); as note) {
+            <p class="an-money-note">{{ note }}</p>
+          }
+          @if (isTable('spend')) {
+            <div class="an-table-wrap">
+              <table class="an-table">
+                <caption>{{ t('spendTitle') }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t('tableBucket') }}</th>
+                    @for (f of families; track f) {
+                      <th scope="col" class="an-num">{{ familyName(f) }}</th>
+                    }
+                    <th scope="col" class="an-num">{{ t('tableTotal') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (b of v().spendBars; track b.bucket.from) {
+                    <tr>
+                      <th scope="row">{{ bucketLabel(b.bucket) }}</th>
+                      @for (f of families; track f) {
+                        <td class="an-num">{{ usd(b.byFamily[f]) }}</td>
+                      }
+                      <td class="an-num">{{ usd(b.total) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <table class="an-table">
+                <caption>{{ t('byModelTitle') }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t('byModelTitle') }}</th>
+                    <th scope="col" class="an-num">{{ t('tableValue') }}</th>
+                    <th scope="col" class="an-num">{{ t('tableShare') }}</th>
+                    <th scope="col" class="an-num">{{ t('tableJobs') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of modelRows(); track r.key) {
+                    <tr>
+                      <th scope="row">{{ r.name }}</th>
+                      <td class="an-num">{{ usd(r.value) }}</td>
+                      <td class="an-num">{{ pct(r.share) }}</td>
+                      <td class="an-num">{{ num(r.jobs) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            @if (byProject() && scope() === null) {
+              <figure class="an-block">
+                <figcaption>
+                  <h3 class="an-block__title">{{ t('byProjectTitle') }}</h3>
+                  <p class="an-block__sub">{{ t('spendSub', { total: usd(v().spend.value) }) }}</p>
+                </figcaption>
+                <ul class="an-rank">
+                  @for (r of projectRows(); track r.key) {
+                    <li>
+                      <button type="button" class="an-rank__row" (click)="setScope(r.key)">
+                        <span class="an-rank__name">{{ r.name }}</span>
+                        <span class="an-rank__track"><span class="an-rank__bar an-rank__bar--ink" [style.inline-size.%]="r.width"></span></span>
+                        <span class="an-rank__value">{{ usd(r.value) }} <span class="an-rank__share">{{ pct(r.share) }}</span></span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </figure>
+            } @else {
+              <figure class="an-block">
+                <figcaption>
+                  <h3 class="an-block__title">{{ t('spendTitle') }}</h3>
+                  <p class="an-block__sub">{{ t('spendSub', { total: usd(v().spend.value) }) }}</p>
+                  <p class="tc-sr-only">{{ srSpend() }}</p>
+                </figcaption>
+                <ul class="an-legend an-legend--rich" aria-hidden="true">
+                  @for (fs of familyShares(); track fs.f) {
+                    <li [title]="familyHint(fs.f)">
+                      <span class="an-swatch" [class]="familyClass(fs.f)"></span>{{ familyName(fs.f) }}
+                      <span class="an-legend__share">{{ pct(fs.share) }}</span>
+                    </li>
+                  }
+                </ul>
+                <svg class="an-svg" [attr.viewBox]="'0 0 ' + W() + ' ' + spendChart().H" [attr.height]="spendChart().H" role="group" [attr.aria-label]="t('spendTitle')">
+                  @for (tick of spendChart().ticks; track $index) {
+                    <line class="an-grid-line" [attr.x1]="spendChart().left" [attr.x2]="W()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+                    <text class="an-axis" [attr.x]="spendChart().left - 6" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+                  }
+                  @for (c of spendChart().cols; track c.b.bucket.from; let i = $index) {
+                    <g [style.--an-i]="i">
+                      @for (seg of c.segs; track $index) {
+                        <path class="an-m an-grow-y" [class]="seg.cls" [attr.d]="seg.d" />
+                      }
+                      @if (c.showLabel) {
+                        <text class="an-value" [attr.x]="c.cx" [attr.y]="c.capY" text-anchor="middle">{{ usd(c.b.total) }}</text>
+                      }
+                      @if (c.showX) {
+                        <text class="an-axis" [attr.x]="c.cx" [attr.y]="spendChart().base + 16" text-anchor="middle">{{ c.label }}</text>
+                      }
+                      <rect class="an-hit" [attr.x]="c.hitX" y="0" [attr.width]="c.hitW" [attr.height]="spendChart().base"
+                        tabindex="0" role="button"
+                        [attr.aria-label]="c.label + ': ' + usd(c.b.total)"
+                        (mousemove)="showTip($event, 'spend', c.label, spendTip(c))"
+                        (focus)="showTip($event, 'spend', c.label, spendTip(c))"
+                        (mouseleave)="hideTip()" (blur)="hideTip()"
+                        (click)="openPanel($event, spendPanel(c.b.bucket))"
+                        (keydown.enter)="openPanel($event, spendPanel(c.b.bucket))" />
+                    </g>
+                  }
+                </svg>
+              </figure>
+            }
+
+            <div class="an-split">
+              <figure class="an-block">
+                <figcaption>
+                  <h3 class="an-block__title">{{ t('byModelTitle') }}</h3>
+                  <p class="tc-sr-only">{{ srModels() }}</p>
+                </figcaption>
+                <ul class="an-rank">
+                  @for (r of modelRows(); track r.key) {
+                    <li>
+                      <button type="button" class="an-rank__row" (click)="openPanel($event, modelPanel(r.key))">
+                        <span class="an-rank__name">{{ r.name }}</span>
+                        <span class="an-rank__track"><span class="an-rank__bar an-rank__bar--ink an-grow-x" [style.inline-size.%]="r.width"></span></span>
+                        <span class="an-rank__value">{{ usd(r.value) }} <span class="an-rank__share">{{ pct(r.share) }}</span></span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </figure>
+              <figure class="an-block">
+                <figcaption>
+                  <h3 class="an-block__title">{{ t('costPerItemTitle') }}</h3>
+                  <p class="an-block__sub">{{ t('costPerItemSub') }}</p>
+                </figcaption>
+                <p class="an-figure">{{ usd(v().costPerItem.value, 2) }}</p>
+                <h4 class="an-mini-title">{{ t('topItems') }}</h4>
+                <ol class="an-top">
+                  @for (i of v().topItems; track i.number) {
+                    <li>
+                      <button type="button" class="an-top__row" (click)="openPanel($event, itemPanel(i))">
+                        <span class="an-top__key">{{ itemKey(i) }}</span>
+                        <span class="an-top__title">{{ i.title }}</span>
+                        <span class="an-top__value">{{ usd(i.costUsd, 2) }}</span>
+                      </button>
+                    </li>
+                  }
+                </ol>
+              </figure>
+            </div>
+          }
+        }
+        <ng-container *ngTemplateOutlet="tipTpl; context: { $implicit: 'spend' }" />
+      </section>
+
+      <!-- Quality -->
+      <section class="an-card an-card--quality" aria-labelledby="an-h-quality" [style.--an-i]="2">
+        <header class="an-card__head">
+          <h2 id="an-h-quality" class="an-card__title">{{ t('sectionQuality') }}</h2>
+          <ng-container *ngTemplateOutlet="tableToggle; context: { $implicit: 'quality' }" />
+        </header>
+        @if (scenario() === 'section-error') {
+          <div class="an-error" role="alert">
+            <tc-icon name="offline" size="sm" />
+            <p><strong>{{ t('sectionErrorTitle') }}.</strong> {{ errorText() }}</p>
+            <button tc-button variant="quiet" size="sm" type="button"><tc-icon name="refresh" size="sm" />{{ t('retry') }}</button>
+          </div>
+        }
+        @if (isTable('quality')) {
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <caption>{{ t('reworkTitle') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('tableBucket') }}</th>
+                  <th scope="col" class="an-num">{{ t('tableRate') }}</th>
+                  <th scope="col" class="an-num">{{ t('panelPrs') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of v().reworkPoints; track p.bucket.from) {
+                  <tr>
+                    <th scope="row">{{ bucketLabel(p.bucket) }}</th>
+                    <td class="an-num">{{ p.rate === null ? '—' : pct(p.rate) }}</td>
+                    <td class="an-num">{{ num(p.prs) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <table class="an-table">
+              <caption>{{ t('whoReturned') }} · {{ t('firstPassTitle') }} · {{ t('roundsTitle') }}</caption>
+              <tbody>
+                @for (r of roleRows(); track r.role) {
+                  <tr><th scope="row">{{ t('whoReturned') }}: {{ r.name }}</th><td class="an-num">{{ pct(r.rate) }}</td></tr>
+                }
+                @for (r of firstPassRows(); track r.key) {
+                  <tr><th scope="row">{{ t('firstPassTitle') }}: {{ r.name }}</th><td class="an-num">{{ pct(r.value) }}</td></tr>
+                }
+                @for (c of roundsChart().cols; track c.i) {
+                  <tr><th scope="row">{{ t('roundsTitle') }}: {{ c.label }}</th><td class="an-num">{{ num(c.count) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <figure class="an-block">
+            <figcaption>
+              <h3 class="an-block__title">{{ t('reworkTitle') }}</h3>
+              <p class="an-block__sub">{{ t('reworkSub') }}</p>
+              <p class="tc-sr-only">{{ srRework() }}</p>
+            </figcaption>
+            <svg class="an-svg" [attr.viewBox]="'0 0 ' + W() + ' ' + reworkChart().H" [attr.height]="reworkChart().H" role="group" [attr.aria-label]="t('reworkTitle')">
+              @for (tick of reworkChart().ticks; track $index) {
+                <line class="an-grid-line" [attr.x1]="reworkChart().left" [attr.x2]="W() - reworkChart().right + 8" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+                <text class="an-axis" [attr.x]="reworkChart().left - 6" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+              }
+              <path class="an-area an-area--check" [attr.d]="reworkChart().area" />
+              <path class="an-line an-line--check an-draw" [attr.d]="reworkChart().path" pathLength="1" />
+              @if (reworkChart().last; as last) {
+                <circle class="an-dot an-dot--check" [attr.cx]="last.x" [attr.cy]="last.y" r="4" />
+                <text class="an-value" [attr.x]="last.x + 8" [attr.y]="last.y + 4">{{ pct(last.p.rate ?? 0) }}</text>
+              }
+              @for (q of reworkChart().points; track q.p.bucket.from) {
+                <text class="an-axis" [attr.x]="q.x" [attr.y]="reworkChart().base + 16" text-anchor="middle">
+                  @if (reworkChart().points.length <= 8 || $index % 2 === (reworkChart().points.length - 1) % 2) {
+                    {{ bucketLabel(q.p.bucket) }}
+                  }
+                </text>
+                <rect class="an-hit" [attr.x]="q.x - reworkChart().band / 2" y="0" [attr.width]="reworkChart().band" [attr.height]="reworkChart().base"
+                  tabindex="0" role="button"
+                  [attr.aria-label]="bucketLabel(q.p.bucket) + ': ' + pct(q.p.rate ?? 0)"
+                  (mousemove)="showTip($event, 'quality', bucketLabel(q.p.bucket), reworkTip(q))"
+                  (focus)="showTip($event, 'quality', bucketLabel(q.p.bucket), reworkTip(q))"
+                  (mouseleave)="hideTip()" (blur)="hideTip()"
+                  (click)="openPanel($event, reworkPanel(q.p.bucket))"
+                  (keydown.enter)="openPanel($event, reworkPanel(q.p.bucket))" />
+              }
+            </svg>
+          </figure>
+
+          <div class="an-split an-split--three">
+            <figure class="an-block">
+              <figcaption><h3 class="an-block__title">{{ t('whoReturned') }}</h3></figcaption>
+              <ul class="an-rank an-rank--compact">
+                @for (r of roleRows(); track r.role) {
+                  <li class="an-rank__row an-rank__row--static">
+                    <span class="an-rank__name">{{ r.name }}</span>
+                    <span class="an-rank__track"><span class="an-rank__bar an-rank__bar--check an-grow-x" [style.inline-size.%]="r.width"></span></span>
+                    <span class="an-rank__value">{{ pct(r.rate) }}</span>
+                  </li>
+                }
+              </ul>
+            </figure>
+            <figure class="an-block">
+              <figcaption>
+                <h3 class="an-block__title">{{ t('firstPassTitle') }}</h3>
+                <p class="an-block__sub">{{ t('firstPassSub') }}</p>
+              </figcaption>
+              <p class="an-figure an-figure--sm">{{ pct(v().firstPassQa.value) }}</p>
+              <ul class="an-rank an-rank--compact">
+                @for (r of firstPassRows(); track r.key) {
+                  <li class="an-rank__row an-rank__row--static">
+                    <span class="an-rank__name">{{ r.name }}</span>
+                    <span class="an-rank__track"><span class="an-rank__bar an-rank__bar--check an-grow-x" [style.inline-size.%]="r.width"></span></span>
+                    <span class="an-rank__value">{{ pct(r.value) }}</span>
+                  </li>
+                }
+              </ul>
+            </figure>
+            <figure class="an-block">
+              <figcaption>
+                <h3 class="an-block__title">{{ t('roundsTitle') }}</h3>
+                <p class="an-block__sub">{{ t('roundsSub') }}</p>
+                <p class="tc-sr-only">{{ srRounds() }}</p>
+              </figcaption>
+              <svg class="an-svg" [attr.viewBox]="'0 0 ' + roundsChart().W + ' ' + roundsChart().H" [attr.height]="roundsChart().H" role="group" [attr.aria-label]="t('roundsTitle')">
+                <line class="an-baseline" x1="0" [attr.x2]="roundsChart().W" [attr.y1]="roundsChart().base" [attr.y2]="roundsChart().base" />
+                @for (c of roundsChart().cols; track c.i) {
+                  <g [style.--an-i]="c.i">
+                    <path class="an-m an-m--check an-grow-y" [attr.d]="c.d" />
+                    <text class="an-value" [attr.x]="c.cx" [attr.y]="c.capY" text-anchor="middle">{{ num(c.count) }}</text>
+                    <text class="an-axis" [attr.x]="c.cx" [attr.y]="roundsChart().base + 16" text-anchor="middle">{{ c.label }}</text>
+                    <rect class="an-hit" [attr.x]="c.hitX" y="0" [attr.width]="c.hitW" [attr.height]="roundsChart().base"
+                      tabindex="0" role="button"
+                      [attr.aria-label]="t('roundsTitle') + ' ' + c.label + ': ' + c.count"
+                      (mousemove)="showTip($event, 'quality', t('roundsTitle') + ': ' + c.label, [{ swatch: 'an-m--check', label: t('panelPrs'), value: num(c.count) + ' · ' + pct(c.share) }])"
+                      (focus)="showTip($event, 'quality', t('roundsTitle') + ': ' + c.label, [{ swatch: 'an-m--check', label: t('panelPrs'), value: num(c.count) + ' · ' + pct(c.share) }])"
+                      (mouseleave)="hideTip()" (blur)="hideTip()" />
+                  </g>
+                }
+              </svg>
+            </figure>
+          </div>
+        }
+        <ng-container *ngTemplateOutlet="tipTpl; context: { $implicit: 'quality' }" />
+      </section>
+
+      <!-- Capacity -->
+      <section class="an-card an-card--capacity" aria-labelledby="an-h-capacity" [style.--an-i]="3">
+        <header class="an-card__head">
+          <h2 id="an-h-capacity" class="an-card__title">{{ t('sectionCapacity') }}</h2>
+          <ng-container *ngTemplateOutlet="tableToggle; context: { $implicit: 'capacity' }" />
+        </header>
+        @if (isTable('capacity')) {
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <caption>{{ t('queueTitle') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('tableBucket') }}</th>
+                  <th scope="col" class="an-num">{{ t('median') }}</th>
+                  <th scope="col" class="an-num">{{ t('p90') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (q of v().queuePoints; track q.bucket.from) {
+                  <tr>
+                    <th scope="row">{{ bucketLabel(q.bucket) }}</th>
+                    <td class="an-num">{{ t('minutes', { n: num(q.median, 1) }) }}</td>
+                    <td class="an-num">{{ t('minutes', { n: num(q.p90) }) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <table class="an-table">
+              <caption>{{ t('loadTitle') }} · {{ t('loadSub') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('tableBucket') }}</th>
+                  @for (wd of weekdays(); track wd) {
+                    <th scope="col" class="an-num">{{ wd }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of runners(); track r.id) {
+                  <tr>
+                    <th scope="row">{{ r.shown }}</th>
+                    @for (row of r.heat; track $index) {
+                      <td class="an-num">{{ t('minutes', { n: num(sumOf(row) / 24) }) }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <figure class="an-block">
+            <figcaption>
+              <h3 class="an-block__title">{{ t('queueTitle') }}</h3>
+              <p class="an-block__sub">{{ t('queueSub') }}</p>
+              <p class="tc-sr-only">{{ srQueue() }}</p>
+            </figcaption>
+            <ul class="an-legend" aria-hidden="true">
+              <li><span class="an-swatch an-swatch--line an-m--check"></span>{{ t('median') }}</li>
+              <li><span class="an-swatch an-swatch--line an-m--plan"></span>{{ t('p90') }}</li>
+            </ul>
+            <svg class="an-svg" [attr.viewBox]="'0 0 ' + W() + ' ' + queueChart().H" [attr.height]="queueChart().H" role="group" [attr.aria-label]="t('queueTitle')">
+              @if (queueChart().outage; as o) {
+                <rect class="an-band" [attr.x]="o.x" y="6" [attr.width]="o.w" [attr.height]="queueChart().base - 6" />
+                <text class="an-axis an-axis--band" [attr.x]="o.x + o.w / 2" y="4" text-anchor="middle">
+                  {{ t('offlineBand', { runner: runners()[1].shown }) }}
+                </text>
+              }
+              @for (tick of queueChart().ticks; track $index) {
+                <line class="an-grid-line" [attr.x1]="queueChart().left" [attr.x2]="W() - queueChart().right + 8" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+                <text class="an-axis" [attr.x]="queueChart().left - 6" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+              }
+              <path class="an-line an-line--plan an-draw" [attr.d]="queueChart().p90" pathLength="1" />
+              <path class="an-line an-line--check an-draw" [attr.d]="queueChart().median" pathLength="1" />
+              @if (queueChart().p90End; as e) {
+                <circle class="an-dot an-dot--plan" [attr.cx]="e.x" [attr.cy]="e.y" r="4" />
+                <text class="an-value" [attr.x]="e.x + 8" [attr.y]="e.y + 4">{{ t('p90') }} {{ num(e.value) }}</text>
+              }
+              @if (queueChart().medianEnd; as e) {
+                <circle class="an-dot an-dot--check" [attr.cx]="e.x" [attr.cy]="e.y" r="4" />
+                <text class="an-value" [attr.x]="e.x + 8" [attr.y]="queueChart().medianLabelY">{{ t('median') }} {{ num(e.value, 1) }}</text>
+              }
+              @for (q of queueChart().xs; track q.p.bucket.from) {
+                @if (queueChart().xs.length <= 8 || $index % 2 === (queueChart().xs.length - 1) % 2) {
+                  <text class="an-axis" [attr.x]="q.x" [attr.y]="queueChart().base + 16" text-anchor="middle">{{ bucketLabel(q.p.bucket) }}</text>
+                }
+                <rect class="an-hit" [attr.x]="q.x - queueChart().band / 2" y="0" [attr.width]="queueChart().band" [attr.height]="queueChart().base"
+                  tabindex="0" role="button"
+                  [attr.aria-label]="bucketLabel(q.p.bucket) + ': ' + t('median') + ' ' + num(q.p.median, 1) + ', ' + t('p90') + ' ' + num(q.p.p90)"
+                  (mousemove)="showTip($event, 'capacity', bucketLabel(q.p.bucket), queueTip(q))"
+                  (focus)="showTip($event, 'capacity', bucketLabel(q.p.bucket), queueTip(q))"
+                  (mouseleave)="hideTip()" (blur)="hideTip()" />
+              }
+            </svg>
+          </figure>
+
+          <figure class="an-block">
+            <figcaption>
+              <h3 class="an-block__title">{{ t('loadTitle') }}</h3>
+              <p class="an-block__sub">{{ t('loadSub') }}</p>
+              <p class="tc-sr-only">{{ t('srLoad', { runner: busiestRunner() }) }}</p>
+            </figcaption>
+            <div class="an-heat-scale" aria-hidden="true">
+              <span>{{ t('loadScale') }}</span>
+              <span class="an-heat-scale__ramp">
+                @for (s of [0, 1, 2, 3, 4]; track s) {
+                  <span class="an-heat__cell" [class]="'an-heat--' + s"></span>
+                }
+              </span>
+            </div>
+            <div class="an-heats">
+              @for (r of runners(); track r.id) {
+                <div class="an-heat-block">
+                  <p class="an-heat-block__name">{{ r.shown }}</p>
+                  <div class="an-heat" aria-hidden="true">
+                    @for (wd of weekdays(); track wd; let d = $index) {
+                      <span class="an-heat__day" [style.grid-row]="d + 1">{{ wd }}</span>
+                    }
+                    @for (c of r.cells; track $index) {
+                      <span class="an-heat__cell" [class]="'an-heat--' + c.step" [style.grid-row]="c.d + 1" [style.grid-column]="c.h + 2"
+                        (mousemove)="showTip($event, 'capacity', r.shown, heatTip(r.shown, c.d, c.h, c.minutes))"
+                        (mouseleave)="hideTip()"></span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </figure>
+
+          <div class="an-split">
+            <div class="an-block">
+              <h3 class="an-block__title">{{ peakText() }}</h3>
+              <div class="an-meter" aria-hidden="true">
+                @for (r of runners(); track r.id) {
+                  @for (slot of slotsOf(r.limit); track $index) {
+                    <span class="an-meter__slot" [class.an-meter__slot--on]="slot < r.peak"></span>
+                  }
+                  <span class="an-meter__gap"></span>
+                }
+              </div>
+            </div>
+            <div class="an-block">
+              <h3 class="an-block__title">{{ t('outcomesTitle') }}</h3>
+              <p class="an-block__sub">{{ t('successRate', { n: num(outcomes().rate * 100, 1) }) }}</p>
+              <ul class="an-outcomes">
+                @for (o of outcomes().rows; track o.key) {
+                  <li [class]="o.cls"><tc-icon [name]="o.icon" size="sm" /><span>{{ o.label }}</span><strong>{{ num(o.count) }}</strong></li>
+                }
+              </ul>
+            </div>
+          </div>
+        }
+        <ng-container *ngTemplateOutlet="tipTpl; context: { $implicit: 'capacity' }" />
+      </section>
+    </div>
+  }
+}
+
+@if (panel(); as p) {
+  <div class="an-scrim" (click)="closePanel()" aria-hidden="true"></div>
+  <aside class="an-panel" role="dialog" aria-modal="true" aria-labelledby="an-panel-title">
+    <header class="an-panel__head">
+      <div>
+        <h2 id="an-panel-title" class="an-panel__title">{{ p.title }}</h2>
+        <p class="an-panel__sub">{{ p.subtitle }}</p>
+      </div>
+      <button #panelClose type="button" class="an-panel__close" (click)="closePanel()" [attr.aria-label]="t('panelClose')">
+        <tc-icon name="x" size="md" />
+      </button>
+    </header>
+    @if (p.rows.length === 0) {
+      <p class="an-panel__empty">{{ t('panelEmpty') }}</p>
+    } @else {
+      <ul class="an-panel__list">
+        @for (row of panelRows(p); track row.key + row.title) {
+          <li>
+            <a class="an-prow" href="#item">
+              <span class="an-prow__key">{{ row.key }}</span>
+              <span class="an-prow__title">{{ row.title }}</span>
+              <span class="an-prow__value">{{ row.value }}</span>
+              <span class="an-prow__meta">{{ row.meta }}</span>
+              @if (row.stages; as stages) {
+                <span class="an-prow__stages" aria-hidden="true">
+                  @for (s of stages; track $index) {
+                    <span class="an-prow__stage" [class]="s.cls" [style.flex-grow]="s.share"></span>
+                  }
+                </span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+      @if (panelMore(p) > 0) {
+        <button tc-button variant="quiet" size="sm" type="button" class="an-panel__more">{{ t('panelShowAll', { n: panelMore(p) }) }}</button>
+      }
+    }
+  </aside>
+}
+
+<ng-template #tableToggle let-section>
+  <button tc-button variant="quiet" size="sm" type="button" [attr.aria-pressed]="isTable(section)" (click)="toggleTable(section)">
+    <tc-icon name="grid" size="sm" />{{ t('asTable') }}
+  </button>
+</ng-template>
+
+<ng-template #tipTpl let-section>
+  @if (tip(); as tp) {
+    @if (tp.section === section) {
+      <div class="an-tip" [class.an-tip--flip]="tipFlip(tp)" [style.inset-inline-start.px]="tp.x" [style.inset-block-start.px]="tp.y" aria-hidden="true">
+        <p class="an-tip__title">{{ tp.title }}</p>
+        @for (r of tp.rows; track $index) {
+          <p class="an-tip__row">
+            @if (r.swatch; as sw) {
+              <span class="an-swatch" [class]="sw"></span>
+            }
+            <span class="an-tip__label">{{ r.label }}</span>
+            <span class="an-tip__value">{{ r.value }}</span>
+          </p>
+        }
+      </div>
+    }
+  }
+</ng-template>

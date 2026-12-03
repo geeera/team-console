@@ -158,7 +158,7 @@ function generate(): {
       const weekday = (((day + 3) % 7) + 7) % 7; // day 0 is a Thursday: 0 = Monday
       const isWeekend = weekday >= 5;
       // Throughput grows a little over time; weekends are quiet.
-      const lambda = rate[project.slug] * (isWeekend ? 0.35 : 1.15) * (0.85 + ((day - HISTORY_START) / 180) * 0.3);
+      const lambda = (rate[project.slug] ?? 0.5) * (isWeekend ? 0.35 : 1.15) * (0.85 + ((day - HISTORY_START) / 180) * 0.3);
       let merged = 0;
       let p = Math.exp(-lambda);
       let s = p;
@@ -193,19 +193,21 @@ function generate(): {
         const devCost = (tier === 'light' ? 1.6 : tier === 'standard' ? 5.2 : 13) * (1 + rounds * 0.45) * (0.8 + rnd() * 0.4);
         const checkCost = (diffReviews ? 1.7 : 3.1) * (1 + rounds * 0.8) * (0.8 + rnd() * 0.4);
         const kindTitles = TITLES[kind];
-        numBase[project.slug] += 1;
-        prBase[project.slug] += 1 + Math.floor(rnd() * 2);
+        const number = (numBase[project.slug] ?? 0) + 1;
+        const pr = (prBase[project.slug] ?? 0) + 1 + Math.floor(rnd() * 2);
+        numBase[project.slug] = number;
+        prBase[project.slug] = pr;
         items.push({
           project: project.slug,
-          number: numBase[project.slug],
-          title: kindTitles[Math.floor(rnd() * kindTitles.length)],
+          number,
+          title: kindTitles[Math.floor(rnd() * kindTitles.length)] ?? kind,
           kind,
           tier,
           mergedDay: day,
           waitH,
           buildH,
           reviewH,
-          pr: prBase[project.slug],
+          pr,
           rounds,
           firstQaApproved,
           changesBy,

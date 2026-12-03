@@ -21,7 +21,8 @@
     "../../../features/orchestration/src/**/*.ts",
     "../../../widgets/sprint-board/src/**/*.ts",
     "../../../widgets/run-view/src/**/*.ts",
-    "../../../entities/orchestration/src/**/*.ts"
+    "../../../entities/orchestration/src/**/*.ts",
+    "../../../pages/overview/src/lib/design-783/*.ts"
   ],
   "exclude": [
     "../../../widgets/run-view/src/**/*.spec.ts",
