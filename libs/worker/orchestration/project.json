@@ -1,0 +1,7 @@
+{
+  "name": "worker-orchestration",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/worker/orchestration/src",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:worker"]
+}
