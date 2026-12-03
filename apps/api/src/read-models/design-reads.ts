@@ -446,7 +446,7 @@ export class DesignReads {
         throw error;
       }
       partial.add(missing);
-      this.logger.warn('design board read skipped', { slug: this.project.slug, problem: error.problem.type });
+      this.logger.warn('design read skipped', { slug: this.project.slug, problem: error.problem.type });
       return null;
     }
   }
@@ -536,6 +536,9 @@ export class DesignReads {
   }
 
   private decisionAt(entry: TreeEntry): Promise<DecisionRead | null> {
+    if (entry.size > DECISION_MAX_BYTES) {
+      return Promise.resolve(null);
+    }
     return this.cached(`decision-${entry.sha}`, BLOB_TTL_SECONDS, async () => {
       const text = await this.blobText(entry, DECISION_MAX_BYTES);
       return text === null ? null : { title: firstHeadingOf(text), mentions: issueMentionsOf(text) };

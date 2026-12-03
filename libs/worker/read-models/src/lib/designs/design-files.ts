@@ -10,6 +10,7 @@ import {
   type DesignTheme,
   isDesignDevice,
 } from '@shared/contracts';
+import { withoutInvisibles } from '@shared/plain-text';
 import type { PullRequestRecord } from '../github-records';
 import { manifestDocOf, type DesignDocRead } from './design-doc-read';
 import { repoUrlOf } from '../repo-url';
@@ -179,7 +180,7 @@ function wordOf(value: unknown, max: number): string | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const word = value.trim().slice(0, max);
+  const word = withoutInvisibles(value).trim().slice(0, max);
   return word === '' ? null : word;
 }
 

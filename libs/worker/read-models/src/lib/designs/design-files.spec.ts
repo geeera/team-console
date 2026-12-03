@@ -183,6 +183,13 @@ describe('screenEntriesOf', () => {
       variant: null,
       picked: false,
     });
+    // Bidi and zero-width characters never reach a caption, a state or a variant.
+    const spoofed = screenEntriesOf(
+      JSON.stringify([
+        { file: 'c.png', title: 'Ok\u202eevil', state: 'run\u200bning', variant: '\u2066night' },
+      ]),
+    ).get('c.png');
+    expect(spoofed).toMatchObject({ title: 'Okevil', state: 'running', variant: 'night' });
     expect(screenEntriesOf('{"file": "a.png"}').size).toBe(0);
     expect(screenEntriesOf('not json').size).toBe(0);
   });

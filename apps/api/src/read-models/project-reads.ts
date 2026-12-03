@@ -14,6 +14,7 @@ import { withoutInvisibles } from '@shared/plain-text';
 import type { ProjectRow } from '@worker/db';
 import { GitHubClient, GitHubError, githubPath, readCacheKey, type RepoName } from '@worker/github';
 import {
+  DESIGN_LABELS,
   PROJECT_CONFIG_MAX_BYTES,
   ProjectConfigError,
   buildInbox,
@@ -23,7 +24,6 @@ import {
   ciStateOf,
   embedOriginsOf,
   isGitHubCheckRunsPage,
-  DESIGN_LABELS,
   isGitHubIssue,
   isGitHubMilestone,
   isGitHubPullRequest,
@@ -41,18 +41,18 @@ import {
 } from '@worker/read-models';
 import type { ApiEnv } from '../env';
 
-export interface LabelledIssues {
-  readonly issues: IssueRecord[];
-  /** GitHub had a next page of some label that was not read. */
-  readonly truncated: boolean;
-}
-
 import type { ApiGitHub, GitHubConnection } from '../github';
 import { freezeDaysOf } from '../projects/project-yml';
 import { readProjectYmlFile, type ProjectYmlFile } from '../projects/repository-checks';
 import { calendarOf, sprintPlanOf, teamSprintOf } from '../team/sprint-plan';
 import { RunLogIncompleteError, RunLogUnavailableError, readRunLog } from '../team/run-log-reader';
 import { UNKNOWN_TEAM_RUN, teamRunOf } from '../team/team-health';
+
+export interface LabelledIssues {
+  readonly issues: IssueRecord[];
+  /** GitHub had a next page of some label that was not read. */
+  readonly truncated: boolean;
+}
 
 /** Issues, pull requests and milestones change with every team run: 60 s (ADR 0001 decision 22). */
 const LIST_TTL_SECONDS = 60;

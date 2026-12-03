@@ -224,11 +224,11 @@ function framesOf(doc: DesignDocRead | undefined): readonly DesignBoardFrameDto[
   }
   return doc.document.frames.map((frame) => ({
     id: frame.id,
-    name: frame.name,
-    state: frame.state,
+    name: withoutInvisibles(frame.name),
+    state: withoutInvisibles(frame.state),
     device: frame.device,
     themes: frame.themes ?? ['light', 'dark'],
-    variant: frame.variant ?? null,
+    variant: frame.variant === undefined ? null : withoutInvisibles(frame.variant),
   }));
 }
 
@@ -269,7 +269,7 @@ export function boardRoundsOf(input: BoardRoundsInput): DesignBoardRoundDto[] {
       const docPicked = doc?.kind === 'valid' ? (doc.document.picked ?? null) : null;
       return {
         id: round,
-        picked: docPicked ?? pickedScreen?.variant ?? null,
+        picked: (docPicked === null ? null : withoutInvisibles(docPicked)) ?? pickedScreen?.variant ?? null,
         live: round !== null && input.liveRounds.has(round),
         frames: framesOf(doc),
         docInvalid: doc?.kind === 'invalid' ? doc.reason : null,
