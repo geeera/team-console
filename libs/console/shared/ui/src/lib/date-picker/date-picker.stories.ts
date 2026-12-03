@@ -182,6 +182,18 @@ export const DemoMarks: Story = { args: { minIn: 0, valueIn: 8, demoMarks: true,
 export const DemoMarksMovedAway: Story = {
   args: { minIn: 0, valueIn: 12, markedIn: 8, demoMarks: true, open: true },
 };
+/** A freeze day under the pointer: the digit patch takes the hover tint and the hatching stays (#1132). */
+export const DemoMarksFreezeDayHover: Story = {
+  args: { minIn: 0, valueIn: 12, markedIn: 8, demoMarks: true, open: true },
+  play: async () => {
+    const day = (): HTMLElement =>
+      document.querySelector(
+        '.tc-date-panel__day--hatched:not([aria-selected="true"], .tc-date-panel__day--marked)',
+      ) as HTMLElement;
+    await waitFor(() => expect(day()).toBeTruthy());
+    await userEvent.hover(day());
+  },
+};
 export const DemoMarksReducedMotion: Story = {
   ...reducedMotion,
   args: { minIn: 0, valueIn: 8, demoMarks: true, open: true },

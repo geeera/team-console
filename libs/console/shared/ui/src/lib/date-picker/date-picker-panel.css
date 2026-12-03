@@ -92,11 +92,11 @@
 }
 
 .tc-date-panel__day:hover {
-  background: var(--hover);
+  background-color: var(--hover);
 }
 
 .tc-date-panel__day:active {
-  background: var(--pressed);
+  background-color: var(--pressed);
 }
 
 .tc-date-panel__day:focus {
