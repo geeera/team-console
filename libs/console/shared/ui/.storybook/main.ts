@@ -44,6 +44,8 @@ const config: StorybookConfig = {
     { from: './public', to: '/' },
     // The app's own font files, so stories and screenshots render the faces that ship (#375).
     { from: '../../../../../apps/console/public/fonts', to: '/fonts' },
+    // #780 design prototype: downsized copies of real docs/design screens (design-780/src/build-board.mjs).
+    { from: '../../../features/design-viewer/src/lib/design-780/shots', to: '/design-780' },
   ],
   addons: ['@storybook/addon-a11y'],
   framework: {

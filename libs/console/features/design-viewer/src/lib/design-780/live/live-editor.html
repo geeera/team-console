@@ -1,0 +1,423 @@
+<header class="le__bar">
+  <button type="button" class="le__icon" [attr.aria-label]="session.t('close')" (click)="closed.emit()">
+    <tc-icon name="x" />
+  </button>
+  <div class="le__title">
+    <span class="le__kicker">{{ session.t('editingFrame') }}</span>
+    <strong>#{{ doc().issue }} {{ doc().title }}</strong>
+    <span class="le__meta">{{ doc().round }} · {{ frame().name }}</span>
+  </div>
+  @if (device() === 'mac') {
+  <div class="le__group">
+    <button
+      type="button"
+      class="le__icon"
+      [attr.aria-label]="session.t('undo')"
+      [disabled]="!session.canUndo()"
+      (click)="session.undo()"
+    >
+      ↶
+    </button>
+    <button
+      type="button"
+      class="le__icon"
+      [attr.aria-label]="session.t('redo')"
+      [disabled]="!session.canRedo()"
+      (click)="session.redo()"
+    >
+      ↷
+    </button>
+  </div>
+  <div class="le__group" role="group" [attr.aria-label]="session.t('device')">
+    @for (d of ['mac', 'phone']; track d) {
+    <button
+      type="button"
+      class="le__seg"
+      [class.le__seg--on]="frame().device === d"
+      [attr.aria-pressed]="frame().device === d"
+      (click)="switchDevice($any(d))"
+    >
+      {{ d === 'mac' ? session.t('deviceMac') : session.t('devicePhone') }}
+    </button>
+    }
+  </div>
+  <div class="le__group">
+    <button
+      type="button"
+      class="le__seg"
+      [class.le__seg--on]="zoomMode() === 'fit'"
+      (click)="zoomMode.set('fit')"
+    >
+      {{ session.t('zoomFit') }}
+    </button>
+    <button
+      type="button"
+      class="le__seg"
+      [class.le__seg--on]="zoomMode() === 'full'"
+      (click)="zoomMode.set('full')"
+    >
+      {{ session.t('zoom100') }}
+    </button>
+  </div>
+  <span class="le__spacer"></span>
+  @switch (session.revision().kind) { @case ('sent') {
+  <span class="le__status le__status--sent"
+    ><span class="le__pulse" aria-hidden="true"></span>{{ session.t('sent') }}</span
+  >
+  } @case ('applied') { @if (session.revision(); as r) { @if (r.kind === 'applied') {
+  <span class="le__status le__status--applied"
+    ><tc-icon name="check" size="sm" /> {{ session.t('applied', { commit: r.commit }) }}</span
+  >
+  } } } @default {
+  <button type="button" class="le__save" [disabled]="session.changeCount() === 0" (click)="openSave()">
+    {{ session.t('save') }} @if (session.changeCount() > 0) {
+    <span class="le__count">{{ session.changeCount() }}</span>
+    }
+  </button>
+  } } }
+</header>
+
+<div class="le__body">
+  @if (device() === 'mac') {
+  <nav class="le__layers" [attr.aria-label]="session.t('layers')">
+    <h3 class="le__h">{{ session.t('layers') }}</h3>
+    <ul class="le__tree" role="tree" [attr.aria-label]="session.t('layers')">
+      @for (item of session.flat(); track item.node.id) {
+      <li
+        role="treeitem"
+        class="le__layer"
+        tabindex="-1"
+        [class.le__layer--on]="session.selectedId() === item.node.id"
+        [class.le__layer--hover]="session.hoverId() === item.node.id"
+        [class.le__layer--hidden]="item.node.hidden === true"
+        [attr.aria-level]="item.depth + 1"
+        [attr.aria-selected]="session.selectedId() === item.node.id"
+        [style.padding-inline-start]="'calc(var(--space-3) * ' + (item.depth + 1) + ')'"
+        (click)="selectLayer(item.node.id)"
+        (keydown.enter)="selectLayer(item.node.id)"
+        (mouseenter)="session.hoverId.set(item.node.id)"
+      >
+        <span class="le__layer-kind" [attr.data-type]="item.node.type">{{ kindOf(item.node) }}</span>
+        <span class="le__layer-name"
+          >{{ item.node.type === 'stack' ? (item.node.name ?? '') : labelOf(item.node) }}</span
+        >
+        @if (session.commentsFor(item.node.id) > 0) {
+        <span class="le__layer-pin"
+          ><tc-icon name="chat" size="sm" />{{ session.commentsFor(item.node.id) }}</span
+        >
+        } @if (item.node.hidden) {
+        <span class="le__layer-off">{{ session.t('layerHidden') }}</span>
+        }
+      </li>
+      }
+    </ul>
+    <p class="le__keys">{{ session.t('keysHint') }}</p>
+  </nav>
+  }
+
+  <div
+    #stage
+    class="le__stage"
+    (click)="onStageClick($event)"
+    (keydown.escape)="session.selectedId.set(null)"
+    tabindex="-1"
+  >
+    @if (live(); as f) {
+    <div class="le__frame-label">
+      <span class="le__live-dot" aria-hidden="true"></span>
+      {{ size().w }} × {{ size().h }} · {{ f.device === 'mac' ? session.t('deviceMac') :
+      session.t('devicePhone') }} · {{ session.t('theme') }}
+    </div>
+    <div class="le__frame-box" [style.width.px]="size().w * scale()" [style.height.px]="size().h * scale()">
+      <div
+        class="le__frame"
+        [class.le__frame--locked]="session.revision().kind === 'sent'"
+        [style.width.px]="size().w"
+        [style.height.px]="size().h"
+        [style.transform]="'scale(' + scale() + ')'"
+        (mouseleave)="session.hoverId.set(null)"
+      >
+        <tc-live-node [node]="f.root" />
+      </div>
+    </div>
+    }
+  </div>
+
+  @if (device() === 'mac') {
+  <aside class="le__inspector" [attr.aria-label]="session.t('inspector')">
+    @if (selected(); as sel) {
+    <div class="le__ins-head">
+      <span class="le__kind" [attr.data-type]="sel.node.type">{{ kindOf(sel.node) }}</span>
+      <h3 class="le__ins-title">{{ labelOf(sel.node) }}</h3>
+    </div>
+    <div class="le__actions">
+      <button
+        type="button"
+        class="le__mini"
+        [disabled]="sel.parent === null"
+        (click)="session.selectParent()"
+      >
+        ↰ {{ session.t('parent') }}
+      </button>
+      <button
+        type="button"
+        class="le__mini"
+        [disabled]="sel.parent === null || sel.index === 0"
+        (click)="session.move(sel.node.id, -1)"
+      >
+        ↑ {{ session.t('up') }}
+      </button>
+      <button
+        type="button"
+        class="le__mini"
+        [disabled]="sel.parent === null"
+        (click)="session.move(sel.node.id, 1)"
+      >
+        ↓ {{ session.t('down') }}
+      </button>
+      <button
+        type="button"
+        class="le__mini"
+        [disabled]="sel.parent === null"
+        (click)="session.toggleHidden(sel.node.id)"
+      >
+        {{ sel.node.hidden ? session.t('show') : session.t('hide') }}
+      </button>
+      <button
+        type="button"
+        class="le__mini le__mini--danger"
+        [disabled]="sel.parent === null"
+        (click)="session.remove(sel.node.id)"
+      >
+        {{ session.t('remove') }}
+      </button>
+    </div>
+
+    @if (sel.node.type === 'component') {
+    <section class="le__sec">
+      <h4 class="le__h">{{ session.t('component') }}</h4>
+      <p class="le__fact">
+        <code>{{ sel.node.component }}</code> · {{ sel.node.component === 'TeamNode' || sel.node.component ===
+        'FlowArrow' ? session.t('sourceDomain') : session.t('sourceKit') }}
+      </p>
+    </section>
+    <section class="le__sec">
+      <h4 class="le__h">{{ session.t('props') }}</h4>
+      @for (spec of propSpecs(); track spec.key) {
+      <div class="le__field">
+        <span>{{ spec.label[lang()] }}</span>
+        @switch (spec.kind) { @case ('enum') {
+        <select
+          [attr.aria-label]="spec.label[lang()]"
+          [value]="propValue(spec.key)"
+          (change)="setProp(spec, inputValue($event))"
+        >
+          @for (o of spec.options; track o) {
+          <option [value]="o" [selected]="propValue(spec.key) === o">{{ o === '' ? '—' : o }}</option>
+          }
+        </select>
+        } @case ('bool') {
+        <input
+          type="checkbox"
+          [attr.aria-label]="spec.label[lang()]"
+          [checked]="propValue(spec.key) === true"
+          (change)="setProp(spec, checked($event))"
+        />
+        } @default {
+        <input
+          [attr.aria-label]="spec.label[lang()]"
+          [type]="spec.kind === 'number' ? 'number' : 'text'"
+          [value]="propValue(spec.key)"
+          (change)="setProp(spec, inputValue($event))"
+        />
+        } }
+      </div>
+      }
+    </section>
+    } @else if (sel.node.type === 'stack') {
+    <section class="le__sec">
+      <h4 class="le__h">{{ session.t('layout') }}</h4>
+      <label class="le__field">
+        <span>{{ session.t('layoutDir') }}</span>
+        <select (change)="setLayout('dir', inputValue($event))">
+          <option value="row" [selected]="layoutValue('dir') === 'row'">{{ session.t('dirRow') }}</option>
+          <option value="col" [selected]="layoutValue('dir') === 'col'">{{ session.t('dirCol') }}</option>
+        </select>
+      </label>
+      <label class="le__field">
+        <span>{{ session.t('layoutGap') }}</span>
+        <select (change)="setLayout('gap', inputValue($event))">
+          @for (s of spaces; track s) {
+          <option [value]="s" [selected]="layoutValue('gap') === s">{{ s }}</option>
+          }
+        </select>
+      </label>
+      <label class="le__field">
+        <span>{{ session.t('layoutPad') }}</span>
+        <select (change)="setLayout('pad', inputValue($event))">
+          @for (s of spaces; track s) {
+          <option [value]="s" [selected]="layoutValue('pad') === s">{{ s }}</option>
+          }
+        </select>
+      </label>
+      <label class="le__field">
+        <span>{{ session.t('layoutAlign') }}</span>
+        <select (change)="setLayout('align', inputValue($event))">
+          @for (a of ['start', 'center', 'end', 'stretch']; track a) {
+          <option [value]="a" [selected]="layoutValue('align') === a">{{ a }}</option>
+          }
+        </select>
+      </label>
+      <label class="le__field">
+        <span>{{ session.t('layoutJustify') }}</span>
+        <select (change)="setLayout('justify', inputValue($event))">
+          @for (j of ['start', 'center', 'end', 'between']; track j) {
+          <option [value]="j" [selected]="layoutValue('justify') === j">{{ j }}</option>
+          }
+        </select>
+      </label>
+      <label class="le__field">
+        <span>{{ session.t('layoutSurface') }}</span>
+        <select (change)="setLayout('surface', inputValue($event))">
+          @for (b of ['none', 'surface', 'sunken', 'night']; track b) {
+          <option [value]="b" [selected]="layoutValue('surface') === b">
+            {{ b === 'night' ? session.t('surfaceNight') : b }}
+          </option>
+          }
+        </select>
+      </label>
+    </section>
+    } @else {
+    <section class="le__sec">
+      <h4 class="le__h">{{ session.t('text') }}</h4>
+      <p class="le__fact le__fact--quote" dir="auto">{{ sel.node.text }}</p>
+      <p class="le__fact">
+        {{ session.t('textStyle') }}: <code>{{ sel.node.style }}</code> · <code>{{ sel.node.color }}</code>
+      </p>
+    </section>
+    }
+
+    <section class="le__sec">
+      <h4 class="le__h">{{ session.t('tokens') }}</h4>
+      <ul class="le__tokens">
+        @for (token of tokens(); track token) {
+        <li><code>{{ token }}</code></li>
+        }
+      </ul>
+    </section>
+
+    <section class="le__sec">
+      <h4 class="le__h">{{ session.t('comments') }}</h4>
+      @for (c of selectedComments(); track c.id) {
+      <p class="le__comment" dir="auto">{{ c.text }}</p>
+      } @empty {
+      <p class="le__fact">{{ session.t('commentNone') }}</p>
+      }
+      <textarea
+        #commentBox
+        class="le__textarea"
+        rows="2"
+        [attr.aria-label]="session.t('comments')"
+        [placeholder]="session.t('commentPlaceholder')"
+        [value]="commentDraft()"
+        (input)="commentDraft.set(inputValue($event))"
+      ></textarea>
+      <button type="button" class="le__mini" [disabled]="commentDraft().trim() === ''" (click)="addComment()">
+        {{ session.t('commentAdd') }}
+      </button>
+    </section>
+    } @else {
+    <p class="le__empty">{{ session.t('nothingSelected') }}</p>
+    @if (session.revision(); as r) { @if (r.kind === 'applied') {
+    <div class="le__applied">
+      <span class="le__applied-stamp">{{ session.t('applied', { commit: r.commit }) }}</span>
+      <p>{{ session.t('appliedLead', { n: r.count }) }}</p>
+    </div>
+    } } }
+  </aside>
+  } @else {
+  <section class="le__sheet" [attr.aria-label]="session.t('inspector')">
+    <p class="le__ro">{{ session.t('readOnly') }}</p>
+    @if (selected(); as sel) {
+    <div class="le__ins-head">
+      <span class="le__kind" [attr.data-type]="sel.node.type">{{ kindOf(sel.node) }}</span>
+      <h3 class="le__ins-title">{{ labelOf(sel.node) }}</h3>
+    </div>
+    @if (sel.node.type === 'component') {
+    <dl class="le__props">
+      @for (spec of propSpecs(); track spec.key) {
+      <div>
+        <dt>{{ spec.label[lang()] }}</dt>
+        <dd>{{ propValue(spec.key) === '' ? '—' : propValue(spec.key) }}</dd>
+      </div>
+      }
+    </dl>
+    }
+    <textarea
+      class="le__textarea"
+      rows="2"
+      [attr.aria-label]="session.t('comments')"
+      [placeholder]="session.t('commentPlaceholder')"
+      [value]="commentDraft()"
+      (input)="commentDraft.set(inputValue($event))"
+    ></textarea>
+    <button
+      type="button"
+      class="le__save le__save--wide"
+      [disabled]="commentDraft().trim() === ''"
+      (click)="addComment()"
+    >
+      <tc-icon name="chat" size="sm" /> {{ session.t('commentAdd') }}
+    </button>
+    } @else {
+    <p class="le__empty">{{ session.t('nothingSelectedPhone') }}</p>
+    }
+  </section>
+  }
+</div>
+
+@if (session.revision().kind === 'composing') {
+<div class="le__scrim">
+  <section
+    class="le__dialog"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="session.t('saveTitle', { issue: doc().issue, round: doc().round })"
+  >
+    <h3 class="le__dialog-title">{{ session.t('saveTitle', { issue: doc().issue, round: doc().round }) }}</h3>
+    <p class="le__fact">{{ session.t('saveLead') }}</p>
+    <h4 class="le__h">{{ session.t('changes') }} · {{ session.ops().length }}</h4>
+    <ol class="le__diff">
+      @for (op of session.ops(); track $index) {
+      <li [attr.data-op]="op.op.kind">{{ op.words }}</li>
+      } @empty {
+      <li>{{ session.t('saveNothing') }}</li>
+      }
+    </ol>
+    @if (frameComments().length > 0) {
+    <h4 class="le__h">{{ session.t('comments') }} · {{ frameComments().length }}</h4>
+    <ul class="le__diff le__diff--comments">
+      @for (c of frameComments(); track c.id) {
+      <li><strong>{{ c.target }}</strong> — {{ c.text }}</li>
+      }
+    </ul>
+    }
+    <label class="le__field le__field--stack">
+      <span>{{ session.t('saveNote') }}</span>
+      <textarea
+        class="le__textarea"
+        rows="2"
+        maxlength="1000"
+        [value]="note()"
+        (input)="note.set(inputValue($event))"
+      ></textarea>
+    </label>
+    <div class="le__dialog-actions">
+      <button type="button" class="le__mini" (click)="cancelSave()">{{ session.t('saveCancel') }}</button>
+      <button type="button" class="le__save" (click)="send()">{{ session.t('saveSend') }}</button>
+    </div>
+  </section>
+</div>
+}
+
+<p class="le__sr" role="status" aria-live="polite">{{ session.announcement() }}</p>
