@@ -261,9 +261,16 @@ Owner decisions Q1–Q7 (2026-12-03, on #1037) narrow ADR 0006's per-kind `sched
 
   Each skip is `last_outcome` plus a `schedule.fired` audit row. A tick that throws leaves the slot `error` and never
   retries it.
+  - There is no `not-cut-over` skip because Start never refuses `orchestrate`: it is in `JOB_KINDS_BEFORE_CUTOVER`.
+    Whoever takes `orchestrate` out of that list adds the skip here.
+- **Bounds.** A tick reads at most `SCHEDULE_SCAN_MAX` (500) enabled schedules, the longest unacted first. It acts
+  on at most `SCHEDULE_SLOTS_PER_TICK` (25) slots and starts at most `SCHEDULE_FIRES_PER_TICK` (5) runs. Skips do not
+  count towards the starts, so a pile-up at a shared slot does not make another account's schedule late.
 - **Consent (Q4).** Switching a schedule on under `subscription` needs `acceptUnattendedRisk` in that save. The write
   judges it against `projects.access_source` as it stands then, and `accepted_risk_at` records it. Editing a schedule
   that is on and consented does not ask again.
+  - The slot claim judges the consent again, so a schedule on under `subscription` without consent claims nothing.
+  - A Team settings save that lands between the claim and the start batch (milliseconds) is the residual.
   - A Team settings save that moves the project to `subscription` switches off a schedule on without consent, in its
     own batch (audit `schedule.disabled {reason: access-source}`).
   - A move to `api_key` drops the consent.

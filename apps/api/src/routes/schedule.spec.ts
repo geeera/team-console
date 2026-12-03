@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID, isScheduleDto, type ScheduleDto, type ScheduleEntry } from '@shared/contracts';
 import { createLogger } from '@worker/core';
+import { SchedulesRepo } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { ApiGitHub } from '../github';
 import { sweepSchedules } from '../jobs/schedule-sweep';
@@ -142,8 +143,15 @@ describe('PUT …/schedule', () => {
       entries: [{ days: ['mon', 'fri'], time: '23:15' }],
     });
     expect(body.nextFireAt).not.toBeNull();
-    expect(await auditsOf('schedule.changed', slug)).toEqual([
-      { enabled: true, was: false, entries: 1, timezone: 'Europe/Kyiv', consent: false },
+    expect(await auditsOf('schedule.enabled', slug)).toEqual([
+      {
+        enabled: true,
+        was: false,
+        entries: 1,
+        timezone: 'Europe/Kyiv',
+        accessSource: 'api_key',
+        consent: false,
+      },
     ]);
   });
 
@@ -154,12 +162,18 @@ describe('PUT …/schedule', () => {
     expect(refused.status).toBe(422);
     expect(await slugOf(refused)).toBe('schedule-consent-required');
     expect((await scheduleOf(slug)).enabled).toBe(false);
-    expect(await auditsOf('schedule.changed', slug)).toEqual([]);
+    expect(await auditsOf('schedule.enabled', slug)).toEqual([]);
 
     const consented = await put(slug, { ...on, acceptUnattendedRisk: true });
     expect(consented.status).toBe(200);
     expect(((await consented.json()) as ScheduleDto).acceptedRiskAt).not.toBeNull();
+    expect(await auditsOf('schedule.enabled', slug)).toEqual([
+      expect.objectContaining({ accessSource: 'subscription', consent: true }),
+    ]);
     expect((await put(slug, { ...on, entries: [{ days: ['tue'], time: '05:00' }] })).status).toBe(200);
+    expect(await auditsOf('schedule.changed', slug)).toEqual([
+      expect.objectContaining({ enabled: true, was: true, consent: false }),
+    ]);
 
     // Off, then on again: switching it on asks every time.
     expect((await put(slug, { ...on, enabled: false })).status).toBe(200);
@@ -257,6 +271,55 @@ describe('the Cron’s scheduled starts', () => {
     await sweep(now);
     expect((await scheduleOf(slug)).last?.outcome).toBe('no-runner');
     expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
+  });
+
+  it('records Start’s own refusal: an Actions project on a subscription is never dispatched', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await env.DB.prepare(`UPDATE projects SET dispatch = 'actions' WHERE slug = ?1`).bind(slug).run();
+    await sweep(now);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('access-source-hosted');
+    expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
+  });
+
+  it('claims a slot once, even for two entries at the same minute or two ticks at once', async () => {
+    const now = new Date();
+    const { slug } = await seedTrackerProject();
+    await readyRunner(slug);
+    const entry = entryAt(now, 1);
+    expect(
+      (
+        await put(slug, {
+          enabled: true,
+          timezone: 'UTC',
+          entries: [entry, entry],
+          acceptUnattendedRisk: true,
+        })
+      ).status,
+    ).toBe(200);
+    await env.DB.prepare(`UPDATE schedules SET updated_at = ?2 WHERE project_slug = ?1`)
+      .bind(slug, new Date(now.getTime() - 3_600_000).toISOString())
+      .run();
+    const repo = new SchedulesRepo(env.DB);
+    const slot = entrySlotIso(now, 1);
+    expect(
+      await Promise.all([
+        repo.claimSlot(slug, slot, now.toISOString()),
+        repo.claimSlot(slug, slot, now.toISOString()),
+      ]),
+    ).toEqual(expect.arrayContaining([true, false]));
+    expect(await sweep(now)).toBe(0);
+  });
+
+  it('claims nothing for a schedule on under a subscription without consent', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    await readyRunner(slug);
+    await env.DB.prepare(`UPDATE schedules SET accepted_risk_at = NULL WHERE project_slug = ?1`)
+      .bind(slug)
+      .run();
+    expect(await sweep(now)).toBe(0);
+    expect((await scheduleOf(slug)).last).toBeNull();
   });
 
   it('skips a slot reached more than 30 minutes late, never catching it up', async () => {

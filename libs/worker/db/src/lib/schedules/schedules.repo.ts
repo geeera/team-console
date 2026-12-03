@@ -164,8 +164,9 @@ export class SchedulesRepo {
   }
 
   /**
-   * Enabled schedules of active projects of unsuspended accounts, least recently fired first, so a bounded tick reaches
-   * every one in turn. Which of them is due is the caller's (`dueSlotOf`).
+   * Enabled schedules of active projects of unsuspended accounts, the longest unacted first (the last slot acted on,
+   * else the last save), so a bounded tick reaches every one in turn and a schedule just acted on goes to the back.
+   * Which of them is due is the caller's (`dueSlotOf`).
    */
   async enabled(limit: number): Promise<ScheduleRecord[]> {
     const { results } = await this.db
@@ -174,7 +175,7 @@ export class SchedulesRepo {
          JOIN projects p ON p.slug = s.project_slug
          JOIN accounts a ON a.id = s.account_id
          WHERE s.enabled = 1 AND p.archived_at IS NULL AND a.suspended_at IS NULL
-         ORDER BY coalesce(s.last_fired_at, '') LIMIT ?1`,
+         ORDER BY coalesce(s.last_slot_at, s.updated_at) LIMIT ?1`,
       )
       .bind(limit)
       .all<ScheduleRow>();
@@ -184,12 +185,16 @@ export class SchedulesRepo {
   /**
    * Claims `slotAt` for this tick: true for exactly one caller per slot, since `last_slot_at` only moves forward. The
    * outcome reads `error` until `recordOutcome` replaces it, so a tick that dies in between is not taken for a start.
+   * The consent rule is judged again here (SECURITY follow-up on #1147): a schedule that is on under `subscription`
+   * without consent claims nothing, whatever a Team settings save has not switched off yet.
    */
   async claimSlot(projectSlug: string, slotAt: string, now: string): Promise<boolean> {
     const result = await this.db
       .prepare(
         `UPDATE schedules SET last_slot_at = ?2, last_fired_at = ?3, last_outcome = 'error'
-         WHERE project_slug = ?1 AND enabled = 1 AND (last_slot_at IS NULL OR last_slot_at < ?2)`,
+         WHERE project_slug = ?1 AND enabled = 1 AND (last_slot_at IS NULL OR last_slot_at < ?2)
+           AND (accepted_risk_at IS NOT NULL
+             OR (SELECT access_source FROM projects WHERE slug = ?1) = 'api_key')`,
       )
       .bind(projectSlug, slotAt, now)
       .run();
