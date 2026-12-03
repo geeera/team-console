@@ -1,0 +1,91 @@
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { ru } from './support/i18n';
+import { seed } from './support/stack';
+import { switchToConsoleTracker } from './support/tracker-seed';
+
+/**
+ * The «Вид» setting (#1179, #1160 M2): «Пульт» is chosen per device in Settings › App, lands on <html> as `data-skin`
+ * before the first paint, survives a reload, and reaches portalled sheets. Nothing is sent to the Worker.
+ */
+
+const SLUG = 'team-console';
+const html = (page: Page) => page.locator('html');
+const choice = (page: Page, skin: 'classic' | 'pult') => page.getByTestId(`skin-${skin}`).getByRole('radio');
+
+test.beforeAll(async ({ stack }, testInfo) => {
+  requireLocalStack(stack);
+  await seed(stack, ['geeera/team-console']);
+  await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
+});
+
+test('switches on and off in Settings, survives a reload, and is applied before the first paint', async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && request.url().includes('/api/')) {
+      writes.push(`${request.method()} ${request.url()}`);
+    }
+  });
+
+  await page.goto('/settings');
+  await expect(page.getByRole('group', { name: ru('settings.skin.title') })).toBeVisible();
+  await expect(choice(page, 'classic')).toBeChecked();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expectAccessible(page, 'Settings with «Пульт»');
+
+  // Records whether the attribute was set while the parser was still in <head>, before <body> existed.
+  await page.addInitScript(() => {
+    const original = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name: string, value: string): void {
+      if (name === 'data-skin' && this === document.documentElement) {
+        const state = window as unknown as { skinSetInHead?: boolean };
+        // Only the first write counts: the app's own applier writes again later, with <body> in place.
+        state.skinSetInHead ??= document.body === null;
+      }
+      original.call(this, name, value);
+    };
+  });
+  await page.reload();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  expect(await page.evaluate(() => (window as unknown as { skinSetInHead?: boolean }).skinSetInHead)).toBe(
+    true,
+  );
+  await expect(choice(page, 'pult')).toBeChecked();
+
+  await choice(page, 'classic').check();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  await page.reload();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  await expect(choice(page, 'classic')).toBeChecked();
+
+  expect(writes, 'the skin is device-local and never sent to the Worker').toEqual([]);
+});
+
+test('a sheet portalled under <body> follows the skin', async ({ page }, testInfo) => {
+  await page.goto('/settings');
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+
+  // The choice is in storage, so the new page starts in «Пульт».
+  await page.goto(`/p/${SLUG}/board`);
+  // The token layer is #1178; a probe remaps one token on the same selector it will use, so the sheet's colour proves
+  // the attribute reaches the overlay.
+  await page.addStyleTag({ content: `html[data-skin='pult'] { --surface: rgb(1, 2, 3); }` });
+
+  const entry = page.getByTestId('new-task-open');
+  await expect(entry).toBeVisible();
+  if (testInfo.project.name !== 'desktop') {
+    await entry.click();
+  } else {
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('t');
+  }
+  const sheet = page.getByRole('dialog', { name: new RegExp(ru('quickTask.title')) });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveCSS('background-color', 'rgb(1, 2, 3)');
+});
