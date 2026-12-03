@@ -3813,8 +3813,8 @@
       "confirm": "Switch the schedule on"
     },
     "line": {
-      "next": "Next scheduled start: {{at}}",
-      "skipped": "The scheduled start at {{at}} was skipped: {{reason}}"
+      "next": "Next scheduled start: {{day}}, {{at}}",
+      "skipped": "The scheduled start on {{day}} at {{at}} was skipped: {{reason}}"
     },
     "outcome": {
       "run-active": "a run was already on",
@@ -3841,6 +3841,15 @@
       "fri": "Fri",
       "sat": "Sat",
       "sun": "Sun"
+    },
+    "dayFull": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
     }
   }
 }

@@ -76,6 +76,7 @@
             type="checkbox"
             class="schedule__day-input"
             [attr.data-testid]="'schedule-day-' + day"
+            [attr.aria-label]="'schedule.dayFull.' + day | transloco"
             [checked]="entry.days.includes(day)"
             (change)="toggleDay(i, day)"
           />
@@ -151,9 +152,9 @@
   } @if (line(); as view) {
   <p class="schedule__line schedule__muted" data-testid="schedule-status">
     <tc-icon [name]="view.kind === 'next' ? 'clock' : 'alert'" size="sm" />
-    @if (view.kind === 'next') { {{ 'schedule.line.next' | transloco: { at: (view.at | localTime) } }} } @else
-    { {{ 'schedule.line.skipped' | transloco: { at: (view.at | localTime), reason: ('schedule.outcome.' +
-    view.outcome | transloco) } }} }
+    @if (view.kind === 'next') { {{ 'schedule.line.next' | transloco: { day: (view.at | localDay), at:
+    (view.at | localTime) } }} } @else { {{ 'schedule.line.skipped' | transloco: { day: (view.at | localDay),
+    at: (view.at | localTime), reason: ('schedule.outcome.' + view.outcome | transloco) } }} }
   </p>
   }
 </section>

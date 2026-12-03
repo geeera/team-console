@@ -11,7 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { SCHEDULE_ENTRIES_MAX, WEEKDAYS, type ScheduleDto, type Weekday } from '@shared/contracts';
 import { ScheduleApi, needsConsent, scheduleLineOf, type ScheduleFailure } from '@console/entities/schedule';
-import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Field, FieldControl, Icon, Sheet, Switch } from '@console/shared/ui';
 import { firstValueFrom } from 'rxjs';
 import { ScheduleConsentSheet } from './schedule-consent-sheet';
@@ -45,7 +45,18 @@ type EditorState =
  */
 @Component({
   selector: 'tc-schedule-editor',
-  imports: [Button, Callout, Field, FieldControl, FormsModule, Icon, LocalTimePipe, Switch, TranslocoPipe],
+  imports: [
+    Button,
+    Callout,
+    Field,
+    FieldControl,
+    FormsModule,
+    Icon,
+    LocalDayPipe,
+    LocalTimePipe,
+    Switch,
+    TranslocoPipe,
+  ],
   templateUrl: './schedule-editor.html',
   styleUrl: './schedule-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
