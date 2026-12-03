@@ -148,7 +148,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding-inline: var(--space-3) var(--space-1);
   border: var(--border-w) solid var(--border);
   border-radius: var(--r-pill);

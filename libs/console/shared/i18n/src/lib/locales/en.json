@@ -2208,6 +2208,10 @@
       "securityReason": "Always on: needed to check access.",
       "triage": "Bug triage",
       "triageReason": "Needs the Pro plan."
+    },
+    "density": {
+      "search": "Find a task",
+      "more": "More actions"
     }
   },
   "review": {

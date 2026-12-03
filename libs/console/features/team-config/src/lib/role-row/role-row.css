@@ -50,7 +50,7 @@
 .role-row__picker,
 .role-row__limits-button {
   width: 100%;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   justify-content: space-between;
 }
 
