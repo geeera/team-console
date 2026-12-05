@@ -3,7 +3,7 @@
  * owner-request comment all derive from it, so adding a language is one entry here plus the copy each typed table
  * then demands — the compiler and the parity specs name what is missing. Russian is the reference copy.
  */
-export const LANGUAGES = ['ru', 'en', 'uk', 'de', 'es'] as const;
+export const LANGUAGES = ['ru', 'en', 'uk', 'de', 'es', 'pl'] as const;
 
 export type Language = (typeof LANGUAGES)[number];
 
@@ -23,6 +23,7 @@ export const LANGUAGE_INFO: Readonly<Record<Language, LanguageInfo>> = {
   uk: { nativeName: 'Українська', intlLocale: 'uk-UA' },
   de: { nativeName: 'Deutsch', intlLocale: 'de-DE' },
   es: { nativeName: 'Español', intlLocale: 'es-ES' },
+  pl: { nativeName: 'Polski', intlLocale: 'pl-PL' },
 };
 
 export function isLanguage(value: unknown): value is Language {

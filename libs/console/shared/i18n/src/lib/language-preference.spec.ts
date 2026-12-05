@@ -27,6 +27,8 @@ describe('deviceLangOf', () => {
     [['de-AT', 'ru-RU'], 'de'],
     [['ja-JP'], 'en'],
     [['es-MX'], 'es'],
+    [['pl-PL'], 'pl'],
+    [['pl'], 'pl'],
     [['es'], 'es'],
     [['zh-Hans-CN'], 'en'],
     [[], 'en'],
