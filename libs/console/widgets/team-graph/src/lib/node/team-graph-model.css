@@ -1,0 +1,35 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  overflow: hidden;
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-snug);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host::before {
+  content: '';
+  flex: none;
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--r-round);
+  background: var(--fam, var(--text-2));
+}
+
+:host(.tg-model--off) {
+  border: var(--border-w) dashed var(--border-strong);
+  background: transparent;
+  font-family: var(--font-body);
+}
+
+:host(.tg-model--off)::before {
+  content: none;
+}

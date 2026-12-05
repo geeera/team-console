@@ -2,7 +2,7 @@
   <header class="run-view__header">
     <div class="run-view__heading-row">
       <h1 #heading id="tc-run-view-title" class="run-view__title" tabindex="-1">
-        {{ 'run.title' | transloco }}
+        {{ 'teamGraph.title' | transloco }}
       </h1>
       @if (run(); as story) { @if (phase() === 'waiting') {
       <span class="run-view__chip run-view__chip--warning" data-testid="run-chip">
@@ -38,6 +38,33 @@
       <tc-icon name="lock" size="sm" /><span>{{ 'run.member' | transloco }}</span>
     </p>
     }
+    <fieldset
+      tc-segmented
+      class="run-view__switch"
+      data-testid="run-view-switch"
+      [legend]="'teamGraph.view.legend' | transloco"
+    >
+      <label tc-segment>
+        <input
+          type="radio"
+          name="tc-run-view"
+          value="graph"
+          [checked]="view() === 'graph'"
+          (change)="setView('graph')"
+        />
+        {{ 'teamGraph.view.graph' | transloco }}
+      </label>
+      <label tc-segment>
+        <input
+          type="radio"
+          name="tc-run-view"
+          value="steps"
+          [checked]="view() === 'steps'"
+          (change)="setView('steps')"
+        />
+        {{ 'teamGraph.view.steps' | transloco }}
+      </label>
+    </fieldset>
   </header>
 
   <p class="tc-sr-only" role="status" data-testid="run-announcement">{{ announcement() }}</p>
@@ -105,7 +132,7 @@
     <tc-icon tc-banner-icon [name]="key === 'run.staleOffline' ? 'offline' : 'alert'" />
     <p tc-banner-text>{{ key | transloco: { time: (store.readAt() | localTime) } }}</p>
   </div>
-  } @if (tally(); as counts) {
+  } @if (view() === 'steps' && tally(); as counts) {
   <section class="run-view__tally" data-testid="run-tally" aria-labelledby="tc-run-tally">
     <h2 id="tc-run-tally" class="run-view__block-title">{{ 'run.tally.label' | transloco }}</h2>
     <tc-meter [value]="counts.finished" [max]="counts.total" />
@@ -116,7 +143,7 @@
   </section>
   } @if (phase() === 'ended' && story.lastRun; as last) {
   <tc-run-last-card [last]="last" />
-  } @if (story.steps.length > 0) {
+  } @if (view() === 'steps' && story.steps.length > 0) {
   <section class="run-view__steps" aria-labelledby="tc-run-steps">
     <h2 id="tc-run-steps" class="run-view__block-title">{{ 'run.steps.title' | transloco }}</h2>
     <ol class="run-view__step-list" reversed data-testid="run-steps">
@@ -134,8 +161,7 @@
       }
     </ol>
   </section>
-  }
-
+  } @if (view() === 'steps') {
   <footer class="run-view__footer">
     <p class="run-view__note">
       {{ 'run.cap' | transloco: { max: max } }} @if (store.readAt(); as readAt) { {{ 'run.updatedAt' |
@@ -153,12 +179,14 @@
       <tc-icon name="refresh" size="sm" />{{ 'run.refresh' | transloco }}
     </button>
   </footer>
-  } } @default {
+  } } } @default { @if (view() === 'steps') {
   <tc-state-block
     kind="loading"
     compact
     data-testid="run-loading"
     [title]="'jobs.view.loading' | transloco"
   />
-  } }
+  } } }
+  <!-- «Схема» (#1155): the team graph the page projects, lazy; its own skeleton stands for the loading state. -->
+  <ng-content />
 </section>

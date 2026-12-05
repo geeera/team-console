@@ -1,0 +1,34 @@
+:host {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  place-items: center;
+  width: var(--tg-glyph, var(--space-10));
+  height: var(--tg-glyph, var(--space-10));
+  color: var(--fam);
+}
+
+:host(.tg-glyph--off) {
+  color: var(--text-2);
+}
+
+.tg-glyph__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 3;
+}
+
+.tg-glyph__track {
+  stroke: var(--border);
+}
+
+.tg-glyph__value {
+  stroke: var(--fam);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-standard);
+}

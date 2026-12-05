@@ -23,12 +23,24 @@ import {
 } from '@console/entities/orchestration';
 import { projectQuestionsRouteOf } from '@console/entities/project';
 import { ScheduleLine } from '@console/entities/schedule';
+import type { TeamGraphPhase, TeamGraphRunState } from '@console/entities/team-graph';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { OrchestrationControls, OrchestrationWait, WAIT_KEYS } from '@console/features/orchestration';
 import { NetworkStatus } from '@console/shared/api';
+import { PersistedStateStore, type TeamView } from '@console/shared/persisted-state';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
-import { Banner, Button, Callout, Icon, LiveDot, Meter, StateBlock } from '@console/shared/ui';
+import {
+  Banner,
+  Button,
+  Callout,
+  Icon,
+  LiveDot,
+  Meter,
+  Segment,
+  SegmentedRadio,
+  StateBlock,
+} from '@console/shared/ui';
 import { ORCHESTRATE_MAX_STEPS, type JobEventDto, type OrchestrationRunStepDto } from '@shared/contracts';
 import { RunLastCard } from './run-last-card';
 import { RunStep } from './run-step';
@@ -57,6 +69,8 @@ import { RunStep } from './run-step';
     RunLastCard,
     RunStep,
     ScheduleLine,
+    Segment,
+    SegmentedRadio,
     StateBlock,
     TranslocoPipe,
   ],
@@ -64,7 +78,7 @@ import { RunStep } from './run-step';
   templateUrl: './run-view.html',
   styleUrl: './run-view.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'run-view', '[attr.data-phase]': 'phase()' },
+  host: { class: 'run-view', '[attr.data-phase]': 'phase()', '[attr.data-view]': 'view()' },
 })
 export class RunView {
   protected readonly store = inject(OrchestrationRunStore);
@@ -72,6 +86,7 @@ export class RunView {
   private readonly teamStatus = inject(TeamStatusStore);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
+  private readonly persisted = inject(PersistedStateStore);
 
   readonly slug = input.required<string>();
   readonly projectName = input('');
@@ -97,7 +112,9 @@ export class RunView {
     const phase = this.phase();
     return phase === null ? null : startingOfflineKeyOf(phase, this.jobs.availability());
   });
-  protected readonly canManage = computed(() => this.jobs.canRunNow());
+  /** «Схема · Шаги» (#1155): the graph is projected by the page that hosts this view; «Шаги» is the #1036 story. */
+  readonly view = this.persisted.teamView;
+  readonly canManage = computed(() => this.jobs.canRunNow());
   protected readonly isMember = computed(() => this.jobs.status() === 'ready' && !this.jobs.canRunNow());
   protected readonly isActive = computed(() => {
     const phase = this.phase();
@@ -139,7 +156,7 @@ export class RunView {
   });
 
   /** S10: the story is older than the last attempt to read it. */
-  protected readonly staleKey = computed(() => {
+  readonly staleKey = computed(() => {
     if (this.store.status() !== 'ready') {
       return null;
     }
@@ -150,11 +167,29 @@ export class RunView {
     return this.store.failure() === null ? null : 'run.stale';
   });
 
-  protected readonly startedAt = computed(() => (this.isActive() ? (this.run()?.startedAt ?? null) : null));
+  readonly startedAt = computed(() => (this.isActive() ? (this.run()?.startedAt ?? null) : null));
   protected readonly elapsedMs = computed(() => {
     const started = this.startedAt();
     const since = started === null ? Number.NaN : Date.parse(started);
     return Number.isFinite(since) ? Math.max(0, this.nowMs() - since) : null;
+  });
+
+  /** Whether the run could be read at all; the page shows the graph unless it could not. */
+  readonly status = this.store.status;
+
+  /** The run as the team graph needs it (#1155); `null` until the story is read. */
+  readonly graphRun = computed((): TeamGraphRunState | null => {
+    const run = this.run();
+    const phase = this.phase();
+    if (run === null || phase === null) {
+      return null;
+    }
+    return {
+      phase: this.graphPhaseOf(phase),
+      step: run.orchestration.steps,
+      maxSteps: this.max,
+      waitsForOwner: phase === 'waiting' && this.waitReason() === 'owner',
+    };
   });
 
   /** Which steps the owner opened or closed; the newest is open until they say otherwise. */
@@ -218,6 +253,10 @@ export class RunView {
     this.toggledSteps.set(next);
   }
 
+  protected setView(view: TeamView): void {
+    this.persisted.setTeamView(view);
+  }
+
   protected readonly eventsOf = (jobId: string): readonly JobEventDto[] => this.jobs.eventsOf(jobId);
 
   protected failureKey(): string {
@@ -231,6 +270,17 @@ export class RunView {
   /** Start or Stop changed the run: read the story now, not at the next poll. */
   protected onChanged(): void {
     void this.refresh();
+  }
+
+  /** Only a run that moves animates the graph: a paused, stalled or stale one holds still with its counts. */
+  private graphPhaseOf(phase: RunPhase): TeamGraphPhase {
+    if (phase === 'never' || phase === 'ended' || phase === 'waiting') {
+      return phase;
+    }
+    if (this.staleKey() !== null) {
+      return 'stale';
+    }
+    return this.pauseReasonKey() !== null || phase === 'stalled' ? 'paused' : 'running';
   }
 
   private announcementOf(phase: RunPhase): string {

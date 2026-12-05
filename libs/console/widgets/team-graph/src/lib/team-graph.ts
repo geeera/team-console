@@ -35,12 +35,12 @@ import {
   Callout,
   Icon,
   isPhoneSignal,
-  LiveDot,
   Sheet,
   StateBlock,
   type DialogRef,
 } from '@console/shared/ui';
-import type { ResolvedTeamConfigDto, TeamRole } from '@shared/contracts';
+import type { ResolvedTeamConfigDto } from '@shared/contracts';
+import { TeamGraphCanvas } from './canvas/team-graph-canvas';
 import { edgePathOf, type Box, type EdgePath } from './edge-path';
 import {
   TeamGraphDetailsSheet,
@@ -49,9 +49,10 @@ import {
 } from './details/team-graph-details-sheet';
 import { selectionKeyOf, TeamGraphDetails, type TeamGraphSelection } from './details/team-graph-details';
 import { TeamGraphEdges } from './edges/team-graph-edges';
+import { TeamGraphHelpers } from './helpers/team-graph-helpers';
 import { TeamGraphHero } from './hero/team-graph-hero';
 import { TeamGraphNode } from './node/team-graph-node';
-import { modelNameKeyOf, nodeLabelOf, nodeNameKeyOf, roleNameKeyOf } from './team-graph-words';
+import { nodeLabelOf, nodeNameKeyOf, roleNameKeyOf } from './team-graph-words';
 
 /** How long the «Влито» stamp stays on «Слияние» after a merge is seen. */
 export const STAMP_MS = 1800;
@@ -81,12 +82,13 @@ const SKELETON: TeamGraphView = teamGraphViewOf({
     Button,
     Callout,
     Icon,
-    LiveDot,
     LocalTimePipe,
     RouterLink,
     StateBlock,
+    TeamGraphCanvas,
     TeamGraphDetails,
     TeamGraphEdges,
+    TeamGraphHelpers,
     TeamGraphHero,
     TeamGraphNode,
     TranslocoPipe,
@@ -193,6 +195,10 @@ export class TeamGraph {
     const selection = this.selection();
     return selection === null ? null : selectionKeyOf(selection);
   });
+  protected readonly selectedHelper = computed(() => {
+    const selection = this.selection();
+    return selection?.kind === 'helper' ? selection.role : null;
+  });
   protected readonly isPanelOpen = computed(
     () => !this.isPhone() && this.selection() !== null && !this.isLoading(),
   );
@@ -204,9 +210,6 @@ export class TeamGraph {
       : null,
   );
   protected readonly nowMs = computed(() => this.store.readAt()?.getTime() ?? 0);
-
-  protected readonly modelKey = modelNameKeyOf;
-  protected readonly roleKey = roleNameKeyOf;
 
   private readonly detailsState = computed((): TeamGraphDetailsState | null => {
     const selection = this.selection();

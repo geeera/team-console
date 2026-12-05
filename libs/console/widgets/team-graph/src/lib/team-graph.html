@@ -43,7 +43,7 @@
 </tc-state-block>
 } } @else {
 <div class="tg__body">
-  <div class="tg__canvas tc-night" data-testid="team-graph">
+  <tc-team-graph-canvas data-testid="team-graph">
     <div
       #graph
       class="tg__graph"
@@ -75,35 +75,12 @@
     </div>
 
     @if (!isLoading()) {
-    <div class="tg__helpers" role="group" [attr.aria-labelledby]="'tc-team-graph-helpers'">
-      <span id="tc-team-graph-helpers" class="tg__helpers-title">{{ 'teamGraph.helpers' | transloco }}</span>
-      <ul class="tg__helper-list">
-        @for (helper of view().helpers; track helper.role) {
-        <li>
-          <button
-            type="button"
-            class="tg__helper"
-            [class.tg__helper--off]="helper.isOff"
-            [class.tg__helper--live]="helper.running > 0"
-            [class.tg__helper--selected]="selectedKey() === 'helper:' + helper.role"
-            [attr.data-select]="'helper:' + helper.role"
-            [attr.aria-expanded]="selectedKey() === 'helper:' + helper.role"
-            (click)="open({ kind: 'helper', role: helper.role })"
-          >
-            @if (helper.running > 0) { <tc-live-dot [paused]="!isMoving()" /> }
-            <span>{{ roleKey(helper.role) | transloco }}</span>
-            @if (helper.running > 0) {
-            <span class="tc-sr-only">{{ 'teamGraph.state.working' | transloco: { n: helper.running } }}</span>
-            } @if (helper.isOff) {
-            <span class="tg__chip tg__chip--off">{{ 'teamGraph.state.off' | transloco }}</span>
-            } @else if (helper.model; as model) {
-            <span class="tg__chip" dir="auto">{{ modelKey(model) | transloco }}</span>
-            }
-          </button>
-        </li>
-        }
-      </ul>
-    </div>
+    <tc-team-graph-helpers
+      [helpers]="view().helpers"
+      [selectedRole]="selectedHelper()"
+      [isMoving]="isMoving()"
+      (opened)="open({ kind: 'helper', role: $event })"
+    />
 
     <footer class="tg__foot">
       @if (store.graph(); as graph) {
@@ -119,7 +96,7 @@
     @if (phase() === 'never') {
     <p class="tg__hint" data-testid="team-graph-hint">{{ 'teamGraph.hintIdle' | transloco }}</p>
     } }
-  </div>
+  </tc-team-graph-canvas>
 
   @if (panel(); as state) {
   <aside class="tg__panel" role="dialog" [attr.aria-labelledby]="'tc-team-graph-details-title'">
