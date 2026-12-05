@@ -300,3 +300,6 @@ export function startOfLocalDayOf(timezone: string, now: Date): Date {
   const today = Math.floor(wallOf(now.getTime(), timezone) / DAY_MS) * DAY_MS;
   return new Date(instantOfWall(today, timezone));
 }
+
+/** Shared with the analytics buckets (#1162): one wall-clock conversion for schedules and local days. */
+export { wallOf as wallClockOf, instantOfWall as instantOfWallClock };
