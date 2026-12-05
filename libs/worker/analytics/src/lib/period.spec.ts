@@ -6,7 +6,11 @@ const hoursOf = (bucket: { from: number; to: number }): number => (bucket.to - b
 
 describe('analyticsPeriodOf', () => {
   it('reads 7 days as seven local days ending today, compared with the seven before', () => {
-    const period = analyticsPeriodOf({ range: '7d', timezone: 'UTC', now: new Date('2026-12-03T15:30:00.000Z') });
+    const period = analyticsPeriodOf({
+      range: '7d',
+      timezone: 'UTC',
+      now: new Date('2026-12-03T15:30:00.000Z'),
+    });
     expect(iso(period.from)).toBe('2026-11-27T00:00:00.000Z');
     expect(iso(period.end)).toBe('2026-12-04T00:00:00.000Z');
     expect(iso(period.previousFrom)).toBe('2026-11-20T00:00:00.000Z');
@@ -98,12 +102,18 @@ describe('analyticsPeriodOf', () => {
   });
 
   it('refuses a sprint range without a sprint', () => {
-    expect(() => analyticsPeriodOf({ range: 'sprint', timezone: 'UTC', now: new Date() })).toThrow(RangeError);
+    expect(() => analyticsPeriodOf({ range: 'sprint', timezone: 'UTC', now: new Date() })).toThrow(
+      RangeError,
+    );
   });
 });
 
 describe('bucketIndexOf', () => {
-  const period = analyticsPeriodOf({ range: '7d', timezone: 'UTC', now: new Date('2026-12-03T15:30:00.000Z') });
+  const period = analyticsPeriodOf({
+    range: '7d',
+    timezone: 'UTC',
+    now: new Date('2026-12-03T15:30:00.000Z'),
+  });
 
   it('finds the bucket of an instant and -1 outside the period', () => {
     expect(bucketIndexOf(period, Date.parse('2026-11-27T00:00:00.000Z'))).toBe(0);
@@ -115,7 +125,11 @@ describe('bucketIndexOf', () => {
 
 describe('ZoneClock', () => {
   it('starts weeks on Monday', () => {
-    const clock = new ZoneClock('UTC', Date.parse('2026-11-30T00:00:00Z'), Date.parse('2026-12-07T00:00:00Z'));
+    const clock = new ZoneClock(
+      'UTC',
+      Date.parse('2026-11-30T00:00:00Z'),
+      Date.parse('2026-12-07T00:00:00Z'),
+    );
     expect(clock.slotOf(Date.parse('2026-11-30T09:15:00Z'))).toEqual({ weekday: 0, hour: 9 });
     expect(clock.slotOf(Date.parse('2026-12-06T23:59:00Z'))).toEqual({ weekday: 6, hour: 23 });
   });
@@ -134,7 +148,11 @@ describe('ZoneClock', () => {
   });
 
   it('handles a quarter-hour zone', () => {
-    const clock = new ZoneClock('Asia/Kathmandu', Date.parse('2026-12-01T00:00:00Z'), Date.parse('2026-12-02T00:00:00Z'));
+    const clock = new ZoneClock(
+      'Asia/Kathmandu',
+      Date.parse('2026-12-01T00:00:00Z'),
+      Date.parse('2026-12-02T00:00:00Z'),
+    );
     // 18:14 UTC is 23:59 in Kathmandu (+05:45); 18:15 is Tuesday's midnight.
     expect(clock.slotOf(Date.parse('2026-12-01T18:14:00Z'))).toEqual({ weekday: 1, hour: 23 });
     expect(clock.slotOf(Date.parse('2026-12-01T18:15:00Z'))).toEqual({ weekday: 2, hour: 0 });

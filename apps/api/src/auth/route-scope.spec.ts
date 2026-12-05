@@ -176,28 +176,25 @@ describe('account scope on every route (threat model C9, RR12)', () => {
       'GET /api/v1/needs-you',
       'GET /api/v1/overview',
       'GET /api/v1/analytics',
-    ] as const)(
-      '%s',
-      async (route) => {
-        const theirs = await seedTrackerProject();
-        // A repository name that does not carry the slug, so the check is on names as well as slugs (#482 QA).
-        const hiddenRepo = `hidden-org/${crypto.randomUUID().slice(0, 8)}`;
-        await env.DB.prepare('UPDATE projects SET repo = ?2 WHERE slug = ?1')
-          .bind(theirs.slug, hiddenRepo)
-          .run();
-        const mine = await seedAccountProject(other.account, { tracker: 'console' });
-        const { method, path } = concrete(route, '');
+    ] as const)('%s', async (route) => {
+      const theirs = await seedTrackerProject();
+      // A repository name that does not carry the slug, so the check is on names as well as slugs (#482 QA).
+      const hiddenRepo = `hidden-org/${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare('UPDATE projects SET repo = ?2 WHERE slug = ?1')
+        .bind(theirs.slug, hiddenRepo)
+        .run();
+      const mine = await seedAccountProject(other.account, { tracker: 'console' });
+      const { method, path } = concrete(route, '');
 
-        const response = await sendAsSession(other, method, path, undefined, { github: github() });
-        const text = await response.text();
+      const response = await sendAsSession(other, method, path, undefined, { github: github() });
+      const text = await response.text();
 
-        expect(response.status).toBe(200);
-        expect(text).toContain(mine.slug);
-        expect(text).not.toContain(theirs.slug);
-        expect(text).not.toContain(hiddenRepo);
-        expect(text).not.toContain('hidden-org');
-      },
-    );
+      expect(response.status).toBe(200);
+      expect(text).toContain(mine.slug);
+      expect(text).not.toContain(theirs.slug);
+      expect(text).not.toContain(hiddenRepo);
+      expect(text).not.toContain('hidden-org');
+    });
 
     it('GET /api/v1/projects?include=archived', async () => {
       const theirs = await seedTrackerProject();

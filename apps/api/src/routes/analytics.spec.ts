@@ -79,7 +79,12 @@ function jobStatement(accountId: string, slug: string, job: SeedJob): D1Prepared
   );
 }
 
-function mergedPullStatement(slug: string, number: number, mergedAt: string, openedAt: string): D1PreparedStatement {
+function mergedPullStatement(
+  slug: string,
+  number: number,
+  mergedAt: string,
+  openedAt: string,
+): D1PreparedStatement {
   return env.DB.prepare(
     `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
        updated_at, synced_at, opened_at, merged_at)
@@ -190,9 +195,15 @@ describe('GET /api/v1/analytics', () => {
     const { instance: _foreign, ...foreignBody } = (await foreign.json()) as Record<string, unknown>;
     const { instance: _missing, ...missingBody } = (await missing.json()) as Record<string, unknown>;
     expect(foreignBody).toEqual(missingBody);
-    const items = await sendAsSession(stranger, 'GET', `/api/v1/analytics/items?project=${slug}&metric=merged`, undefined, {
-      github: clock(),
-    });
+    const items = await sendAsSession(
+      stranger,
+      'GET',
+      `/api/v1/analytics/items?project=${slug}&metric=merged`,
+      undefined,
+      {
+        github: clock(),
+      },
+    );
     expect(items.status).toBe(404);
   });
 
@@ -272,10 +283,13 @@ describe('GET /api/v1/analytics', () => {
 
   it('reads verdicts: rework and first-pass QA of a merged PR', async () => {
     const world = await seedReviewWorld({ role: 'qa' });
-    const submitted = await submitVerdict(world, await signedSubmission(world, {
+    const submitted = await submitVerdict(
+      world,
+      await signedSubmission(world, {
         verdict: 'changes-requested',
         body: 'QA: CHANGES REQUESTED\n\nOne criterion fails.',
-      }));
+      }),
+    );
     expect(submitted.status).toBe(201);
     await env.DB.prepare(
       `UPDATE pull_requests SET state = 'merged', merged_at = ?3, updated_at = ?3 WHERE project_slug = ?1 AND number = ?2`,
@@ -346,7 +360,9 @@ describe('the read budget', () => {
   it('reads a busy 90-day account within the budget', async () => {
     const owner = await seedSessionUser('owner');
     const runnerId = await seedRunner(owner.account.id, 'busy');
-    const slugs = await Promise.all([0, 1, 2].map(async () => (await seedAccountProject(owner.account, { tracker: 'console' })).slug));
+    const slugs = await Promise.all(
+      [0, 1, 2].map(async () => (await seedAccountProject(owner.account, { tracker: 'console' })).slug),
+    );
     const roles = ['dev', 'qa', 'reviewer', 'orchestrator', 'pm'] as const;
     const statements: D1PreparedStatement[] = [];
     for (let n = 0; n < 3000; n += 1) {
@@ -360,14 +376,26 @@ describe('the read budget', () => {
           createdAt,
           minutes: 5 + (n % 60),
           cost: (n % 17) / 10,
-          payload: role === 'dev' ? { items: [1 + (n % 250)] } : role === 'orchestrator' || role === 'pm' ? {} : { pr: 1 + (n % 250) },
+          payload:
+            role === 'dev'
+              ? { items: [1 + (n % 250)] }
+              : role === 'orchestrator' || role === 'pm'
+                ? {}
+                : { pr: 1 + (n % 250) },
           runnerId,
         }),
       );
     }
     for (let n = 1; n <= 250; n += 1) {
       const mergedAt = new Date(NOW - ((n * 523) % (90 * 24 * 60)) * 60_000 - 7_200_000).toISOString();
-      statements.push(mergedPullStatement(slugs[n % 3] ?? '', n, mergedAt, new Date(Date.parse(mergedAt) - 86_400_000).toISOString()));
+      statements.push(
+        mergedPullStatement(
+          slugs[n % 3] ?? '',
+          n,
+          mergedAt,
+          new Date(Date.parse(mergedAt) - 86_400_000).toISOString(),
+        ),
+      );
     }
     for (let start = 0; start < statements.length; start += 500) {
       await env.DB.batch(statements.slice(start, start + 500));
@@ -375,7 +403,9 @@ describe('the read budget', () => {
 
     const github = clock();
     const started = performance.now();
-    const cold = await sendAsSession(owner, 'GET', '/api/v1/analytics?range=90d&tz=Europe/Kyiv', undefined, { github });
+    const cold = await sendAsSession(owner, 'GET', '/api/v1/analytics?range=90d&tz=Europe/Kyiv', undefined, {
+      github,
+    });
     const coldMs = performance.now() - started;
     expect(cold.status).toBe(200);
     const dto = (await cold.json()) as AnalyticsDto;
@@ -385,9 +415,15 @@ describe('the read budget', () => {
     expect(coldMs).toBeLessThan(COLD_READ_MS);
 
     const warmStarted = performance.now();
-    const warm = await sendAsSession(owner, 'GET', '/api/v1/analytics/items?range=90d&tz=Europe/Kyiv&metric=cost', undefined, {
-      github,
-    });
+    const warm = await sendAsSession(
+      owner,
+      'GET',
+      '/api/v1/analytics/items?range=90d&tz=Europe/Kyiv&metric=cost',
+      undefined,
+      {
+        github,
+      },
+    );
     expect(warm.status).toBe(200);
     expect(performance.now() - warmStarted).toBeLessThan(coldMs);
     expect(ANALYTICS_QUERY_BUDGET).toBe(9);

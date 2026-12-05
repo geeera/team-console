@@ -59,13 +59,21 @@ async function scopeOf(c: Context, query: AnalyticsQuery): Promise<ProjectRow[] 
 }
 
 /** The cache key of a read: every slug with its epoch, the period's first instant, the range, the zone. */
-async function cacheTypeOf(rows: readonly ProjectRow[], query: AnalyticsQuery, from: number): Promise<string> {
+async function cacheTypeOf(
+  rows: readonly ProjectRow[],
+  query: AnalyticsQuery,
+  from: number,
+): Promise<string> {
   const scope = rows.map((row) => `${row.slug}@${String(row.cache_epoch)}`).sort();
   const digest = await sha256Hex(JSON.stringify([scope, query.range, query.timezone, from]));
   return `analytics-${digest.slice(0, 32)}`;
 }
 
-async function readOf(c: Context, github: ApiGitHub, query: AnalyticsQuery): Promise<ResolvedRead | Response> {
+async function readOf(
+  c: Context,
+  github: ApiGitHub,
+  query: AnalyticsQuery,
+): Promise<ResolvedRead | Response> {
   const rows = await scopeOf(c, query);
   if (rows instanceof Response) {
     return rows;
@@ -98,15 +106,13 @@ async function readOf(c: Context, github: ApiGitHub, query: AnalyticsQuery): Pro
       now.toISOString(),
     ),
   );
-  const projects = rows.map(
-    (row): AnalyticsScopeProject => ({
-      slug: row.slug,
-      name: row.display_name,
-      tracker: row.tracker === 'console' ? 'console' : 'github',
-      accessSource: facts.accessSources[row.slug] ?? 'subscription',
-      keyPrefix: row.key_prefix,
-    }),
-  );
+  const projects = rows.map((row): AnalyticsScopeProject => ({
+    slug: row.slug,
+    name: row.display_name,
+    tracker: row.tracker === 'console' ? 'console' : 'github',
+    accessSource: facts.accessSources[row.slug] ?? 'subscription',
+    keyPrefix: row.key_prefix,
+  }));
   return {
     derived: deriveAnalytics({ facts, period, projects, scopeProject: query.project }),
     costVisible: rows.every((row) => canManageProject(c, row)),
@@ -126,7 +132,10 @@ function checkedOr<T>(c: Context, check: InputCheck<T>): T | Response {
 export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .get('/', async (c) => {
-      const query = checkedOr(c, checkAnalyticsQuery((name) => c.req.query(name)));
+      const query = checkedOr(
+        c,
+        checkAnalyticsQuery((name) => c.req.query(name)),
+      );
       if (query instanceof Response) {
         return query;
       }
@@ -140,7 +149,10 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       return c.json(body);
     })
     .get('/items', async (c) => {
-      const query = checkedOr(c, checkAnalyticsItemsQuery((name) => c.req.query(name)));
+      const query = checkedOr(
+        c,
+        checkAnalyticsItemsQuery((name) => c.req.query(name)),
+      );
       if (query instanceof Response) {
         return query;
       }
@@ -153,7 +165,10 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       }
       // Ordering PRs by cost tells what they cost: the list itself is the owner's.
       if (query.metric === 'cost' && !read.costVisible) {
-        c.get('logger').warn('analytics read refused', { reason: 'account-owner-only', metric: query.metric });
+        c.get('logger').warn('analytics read refused', {
+          reason: 'account-owner-only',
+          metric: query.metric,
+        });
         return problem(c, {
           type: 'account-owner-only',
           title: 'Forbidden',

@@ -317,7 +317,8 @@ export function checkAnalyticsItemsQuery(
   });
 }
 
-const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 const isNumberOrNull = (value: unknown): value is number | null => isNullable(value, isFiniteNumber);
 const listOf =
   <T>(is: (value: unknown) => value is T) =>

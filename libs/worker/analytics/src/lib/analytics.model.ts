@@ -169,7 +169,9 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
       rounds: verdicts.length === 0 ? null : new Set(changes.map((verdict) => verdict.headSha)).size,
       changesBy: new Set(changes.map((verdict) => verdict.role).filter(isGateRole)),
       firstQaApproved: firstQa === undefined ? null : firstQa.verdict === 'approved',
-      cost: (reviewCost.get(prKey(pull.project, pull.number)) ?? 0) + (item === null ? 0 : (taskCost.get(item) ?? 0)),
+      cost:
+        (reviewCost.get(prKey(pull.project, pull.number)) ?? 0) +
+        (item === null ? 0 : (taskCost.get(item) ?? 0)),
       model: item === null ? null : (devModel.get(item)?.model ?? null),
     };
   });
@@ -221,10 +223,15 @@ function reworkRateOf(prs: readonly PrFact[]): number | null {
 
 function firstPassOf(prs: readonly PrFact[]): number | null {
   const judged = prs.filter((pr) => pr.firstQaApproved !== null);
-  return judged.length === 0 ? null : judged.filter((pr) => pr.firstQaApproved === true).length / judged.length;
+  return judged.length === 0
+    ? null
+    : judged.filter((pr) => pr.firstQaApproved === true).length / judged.length;
 }
 
-function rankOf(entries: ReadonlyMap<string, { value: number; count: number }>, digits: number): AnalyticsRankDto[] {
+function rankOf(
+  entries: ReadonlyMap<string, { value: number; count: number }>,
+  digits: number,
+): AnalyticsRankDto[] {
   const total = sum([...entries.values()].map((entry) => entry.value));
   return [...entries.entries()]
     .filter(([, entry]) => entry.value > 0)
@@ -268,9 +275,12 @@ export function analyticsOf(derived: AnalyticsDerived): AnalyticsDto {
       spark: spark.map((point) => roundOrNull(point, digits)),
     };
   };
-  const perBucket = <T>(valueOf: (index: number) => T): T[] => period.buckets.map((_, index) => valueOf(index));
+  const perBucket = <T>(valueOf: (index: number) => T): T[] =>
+    period.buckets.map((_, index) => valueOf(index));
 
-  const consoleSlugs = new Set(projects.filter((project) => project.tracker === 'console').map((p) => p.slug));
+  const consoleSlugs = new Set(
+    projects.filter((project) => project.tracker === 'console').map((p) => p.slug),
+  );
   const hasConsole = consoleSlugs.size > 0;
   const curPrs = prs.filter((pr) => isCurrent(pr.mergedAt));
   const prevPrs = prs.filter((pr) => isPrevious(pr.mergedAt));
@@ -302,7 +312,12 @@ export function analyticsOf(derived: AnalyticsDerived): AnalyticsDto {
       from: new Date(bucket.from).toISOString(),
       to: new Date(bucket.to).toISOString(),
     })),
-    projects: projects.map(({ slug, name, tracker, accessSource }) => ({ slug, name, tracker, accessSource })),
+    projects: projects.map(({ slug, name, tracker, accessSource }) => ({
+      slug,
+      name,
+      tracker,
+      accessSource,
+    })),
     accessSources: sources.size === 0 ? null : sources.size > 1 ? 'mixed' : (onlySource ?? null),
     historyFrom: facts.historyFrom,
     shortHistory,
@@ -324,7 +339,9 @@ export function analyticsOf(derived: AnalyticsDerived): AnalyticsDto {
         ? kpi(
             median(curItems.map(leadHoursOf)),
             median(prevItems.map(leadHoursOf)),
-            perBucket((index) => median(items.filter((item) => inBucket(item.doneAt, index)).map(leadHoursOf))),
+            perBucket((index) =>
+              median(items.filter((item) => inBucket(item.doneAt, index)).map(leadHoursOf)),
+            ),
             1,
           )
         : null,
@@ -384,7 +401,8 @@ function deliveryOf(
     sprints: sprints.map((sprint): AnalyticsSprintDto => {
       const byKind = { feature: 0, bug: 0, chore: 0, finding: 0, other: 0 };
       for (const kind of sprint.doneKinds) {
-        const bin = kind === 'feature' || kind === 'bug' || kind === 'chore' || kind === 'finding' ? kind : 'other';
+        const bin =
+          kind === 'feature' || kind === 'bug' || kind === 'chore' || kind === 'finding' ? kind : 'other';
         byKind[bin] += 1;
       }
       return {
@@ -499,7 +517,9 @@ function qualityOf(
     reworkByRole: Object.fromEntries(
       ANALYTICS_GATE_ROLES.map((role) => [
         role,
-        judged.length === 0 ? null : round(judged.filter((pr) => pr.changesBy.has(role)).length / judged.length, 3),
+        judged.length === 0
+          ? null
+          : round(judged.filter((pr) => pr.changesBy.has(role)).length / judged.length, 3),
       ]),
     ) as Record<AnalyticsGateRole, number | null>,
     firstPassQa: kpi(
@@ -612,7 +632,8 @@ function runnerLoadOf(
     if (job.runnerId === null || job.startedAt === null) {
       continue;
     }
-    const stop = job.finishedAt === null ? (LIVE_STATES.has(job.state) ? loadedAt : null) : Date.parse(job.finishedAt);
+    const stop =
+      job.finishedAt === null ? (LIVE_STATES.has(job.state) ? loadedAt : null) : Date.parse(job.finishedAt);
     if (stop === null) {
       continue;
     }
@@ -626,7 +647,7 @@ function runnerLoadOf(
       total: 0,
       intervals: [],
     };
-    for (let at = start; at < end; ) {
+    for (let at = start; at < end;) {
       const next = Math.min(end, (Math.floor(at / QUARTER_MS) + 1) * QUARTER_MS);
       const slot = clock.slotOf(at);
       const row = runner.busy[slot.weekday];
@@ -731,7 +752,10 @@ export function analyticsRowsOf(
       case 'first-pass-qa':
         return prs
           .filter((pr) => pr.firstQaApproved !== null)
-          .sort((a, b) => Number(a.firstQaApproved) - Number(b.firstQaApproved) || newestFirst(a, b) || byKey(a, b))
+          .sort(
+            (a, b) =>
+              Number(a.firstQaApproved) - Number(b.firstQaApproved) || newestFirst(a, b) || byKey(a, b),
+          )
           .map(rowOfPr);
       case 'cost':
         return prs

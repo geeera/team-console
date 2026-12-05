@@ -316,9 +316,7 @@ export class AnalyticsRepo {
               AND id IN (SELECT DISTINCT runner_id FROM jobs WHERE ${jobsWindow} AND runner_id IS NOT NULL)`,
         )
         .bind(slugs, jobsFrom, window.to),
-      this.db
-        .prepare(`SELECT slug, access_source FROM projects WHERE slug IN (${SCOPED})`)
-        .bind(slugs),
+      this.db.prepare(`SELECT slug, access_source FROM projects WHERE slug IN (${SCOPED})`).bind(slugs),
       this.db
         .prepare(`SELECT MIN(created_at) AS first FROM jobs WHERE project_slug IN (${SCOPED})`)
         .bind(slugs),
@@ -361,7 +359,10 @@ export class AnalyticsRepo {
         carried: row.carried,
       })),
       runnerNames: Object.fromEntries(
-        ((runners?.results ?? []) as unknown as { id: string; name: string }[]).map((row) => [row.id, row.name]),
+        ((runners?.results ?? []) as unknown as { id: string; name: string }[]).map((row) => [
+          row.id,
+          row.name,
+        ]),
       ),
       accessSources,
       historyFrom: firstJob,
@@ -380,7 +381,9 @@ function modelResolver(
   revisions: readonly { project_slug: string; revision: number; config: string }[],
   accessSources: Readonly<Record<string, AccessSource>>,
 ): ModelResolver {
-  const configs = new Map(revisions.map((row) => [`${row.project_slug}:${String(row.revision)}`, row.config]));
+  const configs = new Map(
+    revisions.map((row) => [`${row.project_slug}:${String(row.revision)}`, row.config]),
+  );
   const views = new Map<string, ResolvedTeamConfigDto | null>();
   const viewOf = (project: string, revision: number | null): ResolvedTeamConfigDto | null => {
     const key = `${project}:${String(revision)}`;
@@ -454,4 +457,3 @@ function itemOf(row: ItemRow, kind: ItemKind): AnalyticsItemRecord {
     linkedAt: row.linked_at,
   };
 }
-

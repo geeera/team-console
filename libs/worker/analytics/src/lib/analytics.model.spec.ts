@@ -31,7 +31,9 @@ const GH: AnalyticsScopeProject = {
   keyPrefix: null,
 };
 
-function job(partial: Partial<AnalyticsJobRecord> & Pick<AnalyticsJobRecord, 'project' | 'kind' | 'role'>): AnalyticsJobRecord {
+function job(
+  partial: Partial<AnalyticsJobRecord> & Pick<AnalyticsJobRecord, 'project' | 'kind' | 'role'>,
+): AnalyticsJobRecord {
   return {
     state: 'finished',
     createdAt: '2026-12-01T09:00:00.000Z',
@@ -140,11 +142,46 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
       },
     ],
     verdicts: [
-      { project: 'tc', prNumber: 31, role: 'qa', verdict: 'changes-requested', headSha: 'a', createdAt: '2026-12-01T12:00:00.000Z' },
-      { project: 'tc', prNumber: 31, role: 'qa', verdict: 'approved', headSha: 'b', createdAt: '2026-12-01T14:00:00.000Z' },
-      { project: 'tc', prNumber: 31, role: 'reviewer', verdict: 'approved', headSha: 'b', createdAt: '2026-12-01T14:10:00.000Z' },
-      { project: 'gh', prNumber: 7, role: 'reviewer', verdict: 'approved', headSha: 'c', createdAt: '2026-12-02T09:00:00.000Z' },
-      { project: 'tc', prNumber: 30, role: 'qa', verdict: 'approved', headSha: 'd', createdAt: '2026-11-22T14:00:00.000Z' },
+      {
+        project: 'tc',
+        prNumber: 31,
+        role: 'qa',
+        verdict: 'changes-requested',
+        headSha: 'a',
+        createdAt: '2026-12-01T12:00:00.000Z',
+      },
+      {
+        project: 'tc',
+        prNumber: 31,
+        role: 'qa',
+        verdict: 'approved',
+        headSha: 'b',
+        createdAt: '2026-12-01T14:00:00.000Z',
+      },
+      {
+        project: 'tc',
+        prNumber: 31,
+        role: 'reviewer',
+        verdict: 'approved',
+        headSha: 'b',
+        createdAt: '2026-12-01T14:10:00.000Z',
+      },
+      {
+        project: 'gh',
+        prNumber: 7,
+        role: 'reviewer',
+        verdict: 'approved',
+        headSha: 'c',
+        createdAt: '2026-12-02T09:00:00.000Z',
+      },
+      {
+        project: 'tc',
+        prNumber: 30,
+        role: 'qa',
+        verdict: 'approved',
+        headSha: 'd',
+        createdAt: '2026-11-22T14:00:00.000Z',
+      },
     ],
     items: [
       {
@@ -175,8 +212,24 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
       },
     ],
     sprints: [
-      { project: 'tc', number: 4, title: 'Sprint 4', createdAt: '2026-11-10T09:00:00.000Z', closedAt: '2026-11-23T18:00:00.000Z', doneKinds: ['bug'], carried: 2 },
-      { project: 'tc', number: 5, title: 'Sprint 5', createdAt: '2026-11-24T09:00:00.000Z', closedAt: null, doneKinds: ['feature', 'question'], carried: 0 },
+      {
+        project: 'tc',
+        number: 4,
+        title: 'Sprint 4',
+        createdAt: '2026-11-10T09:00:00.000Z',
+        closedAt: '2026-11-23T18:00:00.000Z',
+        doneKinds: ['bug'],
+        carried: 2,
+      },
+      {
+        project: 'tc',
+        number: 5,
+        title: 'Sprint 5',
+        createdAt: '2026-11-24T09:00:00.000Z',
+        closedAt: null,
+        doneKinds: ['feature', 'question'],
+        carried: 0,
+      },
     ],
     runnerNames: { R1: 'mac-mini', R2: 'linux-box' },
     accessSources: { tc: 'api_key', gh: 'subscription' },
@@ -360,7 +413,7 @@ describe('analyticsRowsOf', () => {
     expect(second.next).toBeNull();
   });
 
-  it('lists one bucket\'s items with their stages', () => {
+  it("lists one bucket's items with their stages", () => {
     const { derived } = dtoOf();
     const rows = analyticsRowsOf(derived, { metric: 'lead-time', bucket: 4, offset: 0, limit: 50 });
     expect(rows.rows).toEqual([
@@ -374,7 +427,9 @@ describe('analyticsRowsOf', () => {
         cost: 5,
       }),
     ]);
-    expect(analyticsRowsOf(derived, { metric: 'lead-time', bucket: 3, offset: 0, limit: 50 }).rows).toEqual([]);
+    expect(analyticsRowsOf(derived, { metric: 'lead-time', bucket: 3, offset: 0, limit: 50 }).rows).toEqual(
+      [],
+    );
   });
 
   it('orders rework by rounds and cost by money', () => {
@@ -386,13 +441,20 @@ describe('analyticsRowsOf', () => {
     ]);
     const cost = analyticsRowsOf(derived, { metric: 'cost', bucket: null, offset: 0, limit: 50 });
     expect(cost.rows.map((row) => row.cost)).toEqual([5, 0.5]);
-    const firstPass = analyticsRowsOf(derived, { metric: 'first-pass-qa', bucket: null, offset: 0, limit: 50 });
+    const firstPass = analyticsRowsOf(derived, {
+      metric: 'first-pass-qa',
+      bucket: null,
+      offset: 0,
+      limit: 50,
+    });
     expect(firstPass.rows.map((row) => row.key)).toEqual(['TC-12']);
   });
 
-  it('a member\'s rows carry no cost', () => {
+  it("a member's rows carry no cost", () => {
     const { derived } = dtoOf();
-    const rows = memberRowsOf(analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 }));
+    const rows = memberRowsOf(
+      analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 }),
+    );
     expect(rows.costVisible).toBe(false);
     expect(rows.rows.every((row) => row.cost === null)).toBe(true);
   });
