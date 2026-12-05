@@ -1,0 +1,4 @@
+{
+  "html": "<!doctype html><html><body><tc-renderer-root></tc-renderer-root><script type=\"module\">document.body.dataset.ok=\"1\"</script></body></html>",
+  "scriptHash": "'sha256-yG/Cj0igjyBYbE1ER5rEe+gQ8p5VlG62GNvYyVRRDBc='"
+}

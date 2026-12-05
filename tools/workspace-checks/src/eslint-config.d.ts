@@ -8,4 +8,5 @@ declare module '*/eslint.config.mjs' {
   }
   export const layerConstraints: readonly TagConstraint[];
   export const scopeConstraints: readonly TagConstraint[];
+  export const sandboxConstraints: readonly TagConstraint[];
 }

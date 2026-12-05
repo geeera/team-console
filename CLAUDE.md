@@ -179,6 +179,19 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
   the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
   501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
+- Design renderer (#780 S3, threat model `docs/security/780-design-renderer.md`): live design frames render only in
+  `apps/design-renderer`, framed by `DesignRendererFrame` (`@console/entities/design`) with static isolation — the
+  constant `src` `/design-renderer/`, `sandbox="allow-scripts"` alone, `allow=""`, no referrer; never another iframe
+  to that path, never `allow-same-origin`. The page is one self-contained document (`scripts/inline-page.mjs`:
+  script, styles and fonts inline, because an opaque origin sends no Access cookie), answered by the api Worker
+  (`routes/design-renderer.ts`, `run_worker_first`) with its own CSP: the script by its build hash, `connect-src
+  'none'`, `frame-ancestors 'self'`, `sandbox allow-scripts`. Messages only through `@shared/contracts`
+  `design-renderer-protocol.ts` (`parseHostMessage`/`parseRendererMessage`, `isFromConsole`/`isFromRenderer`): the
+  document, frame, theme, motion, language and mode in; ready, boxes, a failure (with `checkDesignDoc`'s reason code)
+  and edit-mode gestures out, about ids of the document sent only; a dropped message is logged once by name; never app
+  data or credentials. The renderer re-checks every document with `checkDesignDoc` and maps every `DESIGN_COMPONENTS`
+  entry (its fixture uses each one, and every golden document must draw). Blocks map to presentational kit components through a static
+  switch, text by interpolation only; the kit's copy comes from `KIT_COPY` (`scripts/generate-kit-copy.mjs`).
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not

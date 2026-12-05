@@ -27,12 +27,16 @@ function expectSecurityHeaders(response: Response): void {
   expect(csp.get('connect-src')).toEqual(["'self'"]);
   expect(csp.get('frame-ancestors')).toEqual(["'none'"]);
   // #20: the console may frame only these families; the app narrows it to each project's exact origins.
-  // No 'self': a same-origin frame with allow-scripts + allow-same-origin could lift its own sandbox.
+  // No 'self': a same-origin frame with allow-scripts + allow-same-origin could lift its own sandbox. The local
+  // sources name the design renderer's path only (#780 S3), never a whole local origin.
   expect(csp.get('frame-src')).toEqual([
     'https://*.pages.dev',
     'https://*.workers.dev',
     'https://*.github.io',
+    'http://localhost:*/design-renderer/',
+    'http://127.0.0.1:*/design-renderer/',
   ]);
+  expect(csp.get('frame-src')).not.toContain("'self'");
   expect(csp.get('base-uri')).toEqual(["'self'"]);
   expect(csp.get('form-action')).toEqual(["'self'"]);
   expect(csp.get('object-src')).toEqual(["'none'"]);
