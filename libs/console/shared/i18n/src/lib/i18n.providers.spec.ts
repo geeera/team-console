@@ -60,8 +60,8 @@ describe('StaticTranslationLoader', () => {
   it('rejects a language the console does not ship', async () => {
     const loader = new StaticTranslationLoader();
 
-    await expect(firstValueFrom(loader.getTranslation('de'))).rejects.toThrowError(
-      'Unsupported language "de"',
+    await expect(firstValueFrom(loader.getTranslation('ja'))).rejects.toThrowError(
+      'Unsupported language "ja"',
     );
   });
 });
@@ -76,8 +76,8 @@ describe('LazyTranslationLoader (the app, #433)', () => {
   });
 
   it('rejects a language the console does not ship', async () => {
-    await expect(firstValueFrom(new LazyTranslationLoader().getTranslation('de'))).rejects.toThrowError(
-      'Unsupported language "de"',
+    await expect(firstValueFrom(new LazyTranslationLoader().getTranslation('ja'))).rejects.toThrowError(
+      'Unsupported language "ja"',
     );
   });
 });

@@ -20,7 +20,7 @@ describe('languages', () => {
   });
 
   it('rejects what is not a shipped language', () => {
-    expect(isLanguage('de')).toBe(false);
+    expect(isLanguage('ja')).toBe(false);
     expect(isLanguage(42)).toBe(false);
   });
 });

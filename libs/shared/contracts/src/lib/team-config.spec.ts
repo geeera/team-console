@@ -181,7 +181,7 @@ describe('checkTeamConfig: enums', () => {
     ['roles.dev.effort', doc({ roles: { dev: { effort: 'max' } } })],
     ['gates.qa', doc({ gates: { qa: 'never' } })],
     ['gates.reviewer', doc({ gates: { reviewer: 'sometimes' } })],
-    ['language', doc({ language: 'de' })],
+    ['language', doc({ language: 'ja' })],
     ['cost.reviewer_context', doc({ cost: { reviewer_context: 'tree' } })],
     ['cost.prompt_caching', doc({ cost: { prompt_caching: 'yes' } })],
   ])('refuses a value outside %s', (field, value) => {

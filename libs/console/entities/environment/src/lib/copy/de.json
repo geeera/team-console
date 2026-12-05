@@ -1,0 +1,185 @@
+{
+  "entry": {
+    "checking": "Wird geprüft …",
+    "missing": "Fehlt: {{n}}",
+    "ok": "Alles gesetzt",
+    "unknown": "Nicht geprüft"
+  },
+  "console": {
+    "title": "Umgebung der Konsole",
+    "lead": "Secrets und Variablen der Konsole selbst: Worker, GitHub, lokaler Start. Werte zeigt und speichert die Konsole nicht.",
+    "section": "Konsolen-Betreiber",
+    "sub": "{{env}} · Worker, GitHub, lokaler Start",
+    "forbidden": "Die Umgebung der Konsole sieht nur ihr Betreiber"
+  },
+  "project": {
+    "title": "Projektumgebung",
+    "lead": "Secrets von {{project}}: was gesetzt ist und wie Sie Fehlendes setzen. Werte zeigt und speichert die Konsole nicht.",
+    "this": "diese Konsole",
+    "required": "Erforderlich",
+    "optional": "Optional – für „Jetzt starten“",
+    "sum": {
+      "missing": {
+        "one": "Für {{project}} fehlt in {{env}} {{n}} erforderliche Einstellung",
+        "few": "Für {{project}} fehlen in {{env}} {{n}} erforderliche Einstellungen",
+        "many": "Für {{project}} fehlen in {{env}} {{n}} erforderliche Einstellungen",
+        "other": "Für {{project}} fehlen in {{env}} {{n}} erforderliche Einstellungen"
+      },
+      "missingBody": "Setzen Sie sie mit einem Befehl auf Ihrem Computer, im Ordner des Konsolen-Repositorys – er fragt nur ab, was fehlt:",
+      "ok": "Für {{project}} ist in {{env}} alles Erforderliche gesetzt",
+      "optionalLeft": "Optional nicht gesetzt: {{n}}"
+    },
+    "none": "In {{list}} muss für das Projekt nichts gesetzt werden.",
+    "list": {
+      "local": "auf Ihrem Computer",
+      "and": " und "
+    },
+    "empty": "Für dieses Projekt muss nichts gesetzt werden.",
+    "checkingSr": "Projektumgebung wird geprüft …",
+    "err": {
+      "load": "Projektumgebung konnte nicht geprüft werden",
+      "forbidden": {
+        "title": "Die Secrets des Projekts setzt der Konsolen-Betreiber",
+        "body": "Mit Ihrer Anmeldung sind sie nicht sichtbar, daher wird nichts angezeigt.",
+        "back": "Zur Projekteinrichtung"
+      }
+    },
+    "g": {
+      "back": "Umgebung von {{project}}",
+      "notFound": "Das Projekt {{project}} hat in {{env}} keine solche Einstellung"
+    },
+    "entry": {
+      "row": "Projektumgebung",
+      "sub": "{{env}} · Projekt-Secrets"
+    }
+  },
+  "crumb": "Einstellungen",
+  "tabs": "Umgebungen",
+  "tab": {
+    "this": "diese Konsole"
+  },
+  "checkingSr": "Umgebung wird geprüft …",
+  "sum": {
+    "missing": {
+      "one": "In {{env}} fehlt {{n}} Einstellung",
+      "few": "In {{env}} fehlen {{n}} Einstellungen",
+      "many": "In {{env}} fehlen {{n}} Einstellungen",
+      "other": "In {{env}} fehlen {{n}} Einstellungen"
+    },
+    "missingBody": "Setzen Sie sie mit einem Befehl auf Ihrem Computer, im Repository-Ordner – er fragt nur ab, was fehlt:",
+    "ok": "In {{env}} ist alles gesetzt, was von hier sichtbar ist",
+    "unseen": {
+      "one": "{{n}} weitere Einstellung kann die Konsole von hier nicht sehen – setup prüft sie:",
+      "few": "{{n}} weitere Einstellungen kann die Konsole von hier nicht sehen – setup prüft sie:",
+      "many": "{{n}} weitere Einstellungen kann die Konsole von hier nicht sehen – setup prüft sie:",
+      "other": "{{n}} weitere Einstellungen kann die Konsole von hier nicht sehen – setup prüft sie:"
+    },
+    "other": "Das ist die Konsole {{this}}. Was in {{env}} gesetzt ist, sehen Sie in der Konsole {{env}} oder per Befehl auf Ihrem Computer:",
+    "otherUnknown": "Diese Konsole sieht {{env}} nicht. Was dort gesetzt ist, zeigt ein Befehl auf Ihrem Computer:",
+    "local": "Diese Werte liegen nur auf Ihrem Computer – die Konsole sieht sie nicht. Prüfen:",
+    "checkedAt": "Geprüft um {{time}}",
+    "recheck": "Erneut prüfen",
+    "rechecking": "Wird geprüft …",
+    "jump": "Zur ersten fehlenden Einstellung",
+    "copySetAria": "setup-Befehl für {{env}} kopieren",
+    "copyCheckAria": "Prüfbefehl für {{env}} kopieren"
+  },
+  "group": {
+    "api": {
+      "title": "Worker der Konsole (api)",
+      "hint": "Die Konsole prüft sie selbst."
+    },
+    "github-vars": {
+      "title": "GitHub-Umgebungsvariablen",
+      "hint": "Am Worker geprüft: Der Wert hat ihn mit dem letzten Deploy erreicht."
+    },
+    "hooks": {
+      "title": "Webhook-Worker (hooks)",
+      "hint": "Die Konsole sieht sie nicht – setup prüft sie."
+    },
+    "github-secrets": {
+      "title": "GitHub-Umgebungs-Secrets",
+      "hint": "Die Konsole sieht sie nicht – setup prüft sie."
+    },
+    "repo": {
+      "title": "Repository-Secrets",
+      "hint": "Gelten für alle Umgebungen. Die Konsole sieht sie nicht – setup prüft sie."
+    },
+    "local": {
+      "title": "Auf Ihrem Computer",
+      "hint": "Die --var-Flags des lokalen Starts: nx serve api und Docker."
+    }
+  },
+  "st": {
+    "set": "Gesetzt",
+    "missing": "Fehlt",
+    "unseen": "Hier nicht sichtbar",
+    "unknown": "Status unbekannt",
+    "optional": "optional"
+  },
+  "row": {
+    "fix": "Setzen:",
+    "check": "Prüfen:",
+    "copyAria": "Befehl für {{name}} kopieren",
+    "aria": "{{name}}, {{status}}"
+  },
+  "err": {
+    "load": {
+      "title": "Umgebung konnte nicht geprüft werden",
+      "body": "Die Konsole hat nicht geantwortet. Die Anleitungen lassen sich auch ohne Prüfung öffnen."
+    },
+    "retry": "Erneut versuchen",
+    "offline": "Keine Verbindung. Angezeigt ist der Stand von {{time}}.",
+    "offline0": "Keine Verbindung – wir prüfen, sobald sie wieder besteht. Die Anleitungen sind auch offline verfügbar.",
+    "offlineWhy": "Keine Verbindung – jetzt kann nicht geprüft werden.",
+    "forbidden": {
+      "body": "Diese Anmeldung wurde nicht in Ihrem Namen vorgenommen, daher wird nichts angezeigt."
+    },
+    "rate": "Zu viele Prüfungen hintereinander. Prüfen Sie nach {{time}} erneut."
+  },
+  "g": {
+    "back": "Umgebung {{env}}",
+    "close": "Anleitung schließen",
+    "never": "Den Wert zeigt und speichert die Konsole nicht – nur, ob er gesetzt ist.",
+    "purpose": "Wofür",
+    "impact": "Was ohne sie nicht funktioniert",
+    "where": "Woher",
+    "scopes": "Welche Berechtigungen wählen",
+    "rotation": "Laufzeit und Austausch",
+    "gotchas": "Stolperfallen",
+    "how": "So wird sie gesetzt",
+    "metaAria": "Angaben zur Einstellung",
+    "kind": {
+      "secret": "Secret",
+      "variable": "Variable"
+    },
+    "src": {
+      "owner": "Eingabe durch Sie",
+      "generated": "Von setup erzeugt",
+      "app": "Von setup mit der GitHub App erstellt",
+      "fixed": "Im Repository festgelegt"
+    },
+    "place": {
+      "api": "Worker der Konsole (api)",
+      "github-vars": "GitHub-Umgebungsvariable {{env}}",
+      "projects": "Worker der Konsole (api), Projekt {{project}}",
+      "hooks": "Webhook-Worker (hooks)",
+      "github-secrets": "GitHub-Umgebungs-Secret {{env}}",
+      "repo": "Repository-Secret",
+      "local": "Auf Ihrem Computer"
+    },
+    "neededBy": "Benötigt von: {{list}}",
+    "whereGen": "Sie müssen nichts besorgen: setup erzeugt den Wert selbst.",
+    "whereApp": "Sie müssen nichts von Hand besorgen: setup erstellt die GitHub App dieser Umgebung und legt den Wert selbst ab. Sie bestätigen nur die Erstellung der App auf GitHub.",
+    "howBody": "Auf Ihrem Computer, im Repository-Ordner. setup fragt den Wert mit verdeckter Eingabe ab und prüft selbst, dass er abgelegt wurde:",
+    "howRotate": "Einen bereits gesetzten Wert ersetzen – der Befehl fragt nach Bestätigung:",
+    "howCheck": "Die Konsole sieht diesen Wert nicht. So prüfen Sie, ob er gesetzt ist:",
+    "howThen": "Falls er fehlt, setzen Sie ihn:",
+    "checkedAt": "Geprüft um {{time}}",
+    "ruOnly": "Die Anleitung gibt es derzeit nur auf Russisch.",
+    "notFound": {
+      "title": "In {{env}} gibt es diese Einstellung nicht",
+      "body": "Möglicherweise wurde sie aus der Liste entfernt oder wird in einer anderen Umgebung benötigt."
+    }
+  }
+}

@@ -54,6 +54,13 @@ const HUMAN_LINES: Readonly<Record<RequestLanguage, Readonly<Record<string, stri
     'priority:up': 'Прохання до PM: підняти завдання в черзі.',
     'priority:down': 'Прохання до PM: опустити завдання в черзі.',
   },
+  de: {
+    'sprint:current': 'Bitte an den PM: diese Aufgabe in den aktuellen Sprint verschieben.',
+    'sprint:next': 'Bitte an den PM: diese Aufgabe in den nächsten Sprint verschieben.',
+    'sprint:backlog': 'Bitte an den PM: diese Aufgabe ins Backlog verschieben, außerhalb eines Sprints.',
+    'priority:up': 'Bitte an den PM: diese Aufgabe in der Warteschlange nach oben setzen.',
+    'priority:down': 'Bitte an den PM: diese Aufgabe in der Warteschlange nach unten setzen.',
+  },
 };
 
 function keyOf(request: OwnerRequest): string {
