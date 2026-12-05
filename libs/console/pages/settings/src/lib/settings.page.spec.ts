@@ -142,7 +142,7 @@ describe('SettingsPage', () => {
       root().querySelector(`[data-testid="lang-${lang}"]`) as HTMLLabelElement;
     expect(
       Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim()),
-    ).toEqual(['Русский', 'English', 'Українська', 'Deutsch']);
+    ).toEqual(['Русский', 'English', 'Українська', 'Deutsch', 'Español']);
     expect(choice('en').lang).toBe('en');
     expect((choice('ru').querySelector('input') as HTMLInputElement).checked).toBe(true);
 

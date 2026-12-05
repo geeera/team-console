@@ -10,6 +10,7 @@ const CHUNKS: Readonly<Record<ConsoleLang, () => Promise<{ default: Record<strin
   en: () => import('./copy/en.json'),
   uk: () => import('./copy/uk.json'),
   de: () => import('./copy/de.json'),
+  es: () => import('./copy/es.json'),
 };
 
 /** The `env.*` copy from its own lazy chunks. */

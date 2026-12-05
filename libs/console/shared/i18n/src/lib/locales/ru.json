@@ -3232,7 +3232,8 @@
         "ru": "Русский",
         "en": "English",
         "uk": "Украинский",
-        "de": "Deutsch"
+        "de": "Deutsch",
+        "es": "Español"
       },
       "cost": {
         "title": "Расходы",
