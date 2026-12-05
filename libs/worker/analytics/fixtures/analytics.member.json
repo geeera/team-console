@@ -1,0 +1,305 @@
+{
+  "generatedAt": "2026-12-03T12:00:00.000Z",
+  "range": "7d",
+  "timezone": "UTC",
+  "scope": {
+    "project": null
+  },
+  "period": {
+    "from": "2026-11-27T00:00:00.000Z",
+    "to": "2026-12-03T12:00:00.000Z",
+    "previousFrom": "2026-11-20T00:00:00.000Z",
+    "bucketDays": 1,
+    "sprint": null
+  },
+  "buckets": [
+    {
+      "from": "2026-11-27T00:00:00.000Z",
+      "to": "2026-11-28T00:00:00.000Z"
+    },
+    {
+      "from": "2026-11-28T00:00:00.000Z",
+      "to": "2026-11-29T00:00:00.000Z"
+    },
+    {
+      "from": "2026-11-29T00:00:00.000Z",
+      "to": "2026-11-30T00:00:00.000Z"
+    },
+    {
+      "from": "2026-11-30T00:00:00.000Z",
+      "to": "2026-12-01T00:00:00.000Z"
+    },
+    {
+      "from": "2026-12-01T00:00:00.000Z",
+      "to": "2026-12-02T00:00:00.000Z"
+    },
+    {
+      "from": "2026-12-02T00:00:00.000Z",
+      "to": "2026-12-03T00:00:00.000Z"
+    },
+    {
+      "from": "2026-12-03T00:00:00.000Z",
+      "to": "2026-12-04T00:00:00.000Z"
+    }
+  ],
+  "projects": [
+    {
+      "slug": "tc",
+      "name": "Team Console",
+      "tracker": "console",
+      "accessSource": "api_key"
+    },
+    {
+      "slug": "gh",
+      "name": "Ledger",
+      "tracker": "github",
+      "accessSource": "subscription"
+    }
+  ],
+  "accessSources": "mixed",
+  "historyFrom": "2026-09-01T00:00:00.000Z",
+  "shortHistory": false,
+  "costVisible": false,
+  "kpis": {
+    "spend": null,
+    "merged": {
+      "value": 2,
+      "previous": 1,
+      "delta": 1,
+      "spark": [0, 0, 0, 0, 1, 1, 0]
+    },
+    "leadTimeHours": {
+      "value": 51,
+      "previous": 27,
+      "delta": 24,
+      "spark": [null, null, null, null, 51, null, null]
+    },
+    "rework": {
+      "value": 0.5,
+      "previous": 0,
+      "delta": 0.5,
+      "spark": [null, null, null, null, 1, 0, null]
+    }
+  },
+  "delivery": {
+    "leadTime": [
+      {
+        "waitHours": null,
+        "buildHours": null,
+        "reviewHours": null,
+        "items": 0
+      },
+      {
+        "waitHours": null,
+        "buildHours": null,
+        "reviewHours": null,
+        "items": 0
+      },
+      {
+        "waitHours": null,
+        "buildHours": null,
+        "reviewHours": null,
+        "items": 0
+      },
+      {
+        "waitHours": null,
+        "buildHours": null,
+        "reviewHours": null,
+        "items": 0
+      },
+      {
+        "waitHours": 21,
+        "buildHours": 11,
+        "reviewHours": 19,
+        "items": 1
+      },
+      {
+        "waitHours": null,
+        "buildHours": null,
+        "reviewHours": null,
+        "items": 0
+      },
+      {
+        "waitHours": null,
+        "buildHours": null,
+        "reviewHours": null,
+        "items": 0
+      }
+    ],
+    "medianHours": 51,
+    "p85Hours": 51,
+    "sprints": [
+      {
+        "project": "tc",
+        "number": 4,
+        "title": "Sprint 4",
+        "from": "2026-11-10T09:00:00.000Z",
+        "to": "2026-11-23T18:00:00.000Z",
+        "isCurrent": false,
+        "done": 1,
+        "carried": 2,
+        "byKind": {
+          "feature": 0,
+          "bug": 1,
+          "chore": 0,
+          "finding": 0,
+          "other": 0
+        }
+      },
+      {
+        "project": "tc",
+        "number": 5,
+        "title": "Sprint 5",
+        "from": "2026-11-24T09:00:00.000Z",
+        "to": null,
+        "isCurrent": true,
+        "done": 2,
+        "carried": 0,
+        "byKind": {
+          "feature": 1,
+          "bug": 0,
+          "chore": 0,
+          "finding": 0,
+          "other": 1
+        }
+      }
+    ]
+  },
+  "cost": null,
+  "quality": {
+    "since": "2026-11-22T14:00:00.000Z",
+    "rework": [
+      {
+        "rate": null,
+        "prs": 0
+      },
+      {
+        "rate": null,
+        "prs": 0
+      },
+      {
+        "rate": null,
+        "prs": 0
+      },
+      {
+        "rate": null,
+        "prs": 0
+      },
+      {
+        "rate": 1,
+        "prs": 1
+      },
+      {
+        "rate": 0,
+        "prs": 1
+      },
+      {
+        "rate": null,
+        "prs": 0
+      }
+    ],
+    "reworkByRole": {
+      "qa": 0.5,
+      "reviewer": 0,
+      "security": 0
+    },
+    "firstPassQa": {
+      "value": 0,
+      "previous": 1,
+      "delta": -1,
+      "spark": [null, null, null, null, 0, null, null]
+    },
+    "firstPassByModel": [
+      {
+        "key": "claude-opus-5-5",
+        "value": 0,
+        "share": 1,
+        "count": 1
+      }
+    ],
+    "rounds": [1, 1, 0, 0]
+  },
+  "capacity": {
+    "queue": [
+      {
+        "medianMinutes": null,
+        "p90Minutes": null,
+        "jobs": 0
+      },
+      {
+        "medianMinutes": null,
+        "p90Minutes": null,
+        "jobs": 0
+      },
+      {
+        "medianMinutes": null,
+        "p90Minutes": null,
+        "jobs": 0
+      },
+      {
+        "medianMinutes": 10,
+        "p90Minutes": 10,
+        "jobs": 1
+      },
+      {
+        "medianMinutes": 17.5,
+        "p90Minutes": 30,
+        "jobs": 2
+      },
+      {
+        "medianMinutes": 0,
+        "p90Minutes": 0,
+        "jobs": 1
+      },
+      {
+        "medianMinutes": null,
+        "p90Minutes": null,
+        "jobs": 0
+      }
+    ],
+    "queueMedianMinutes": {
+      "value": 7.5,
+      "previous": 20,
+      "delta": -12.5,
+      "spark": [null, null, null, 10, 17.5, 0, null]
+    },
+    "queueP90Minutes": 30,
+    "outcomes": {
+      "finished": 3,
+      "failed": 1,
+      "lost": 0,
+      "cancelled": 0
+    },
+    "runners": [
+      {
+        "key": "r1",
+        "name": null,
+        "busyMinutes": [
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 50, 60, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "peak": 1
+      },
+      {
+        "key": "r2",
+        "name": null,
+        "busyMinutes": [
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "peak": 1
+      }
+    ],
+    "peak": 1
+  }
+}
