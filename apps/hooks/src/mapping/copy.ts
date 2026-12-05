@@ -104,4 +104,20 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, Readonly<Record<LinkPushKi
       body: () => 'Vuelva a instalar la app en el repositorio.',
     },
   },
+  pl: {
+    'pm-reply': { title: (i) => `${i.project} · odpowiedź od PM`, body: itemLine },
+    'team-paused': {
+      title: (i) => `${i.project} · zespół wstrzymany`,
+      body: () => 'Otwórz tablicę, aby wznowić.',
+    },
+    'release-ready': { title: (i) => `${i.project} · wydanie gotowe do go/no-go`, body: itemLine },
+    'deploy-failed': {
+      title: (i) => `${i.project} · wdrożenie nie powiodło się: ${i.environment ?? ''}`,
+      body: () => 'Otwórz tablicę.',
+    },
+    'access-lost': {
+      title: (i) => `${i.project} · konsola utraciła dostęp do ${i.repo ?? ''}`,
+      body: () => 'Zainstaluj aplikację w repozytorium ponownie.',
+    },
+  },
 };
