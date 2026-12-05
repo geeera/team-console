@@ -190,6 +190,8 @@ describe('teamGraphViewOf', () => {
     const developers = node(viewOf({ graph }), 'developers');
     expect(developers.items.map((item) => item.n)).toEqual([1, 2, 3]);
     expect(developers.more).toBe(6 - 3);
+    const orchestrator = viewOf({ graph: teamGraphFixture({ roles: { orchestrator: { running: 1 } } }) });
+    expect(node(orchestrator, 'orchestrator')).toMatchObject({ items: [], more: 0 });
   });
 
   it('reads the gates’ last verdicts and the merge parts', () => {

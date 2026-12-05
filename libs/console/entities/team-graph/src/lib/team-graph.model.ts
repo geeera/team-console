@@ -408,7 +408,8 @@ function nodeOf(id: TeamGraphNodeId, input: TeamGraphInput): TeamGraphNodeView {
     failed: tally.failed,
     lost: tally.lost,
     items: tally.items,
-    more: Math.max(0, live - tally.items.length),
+    // «+N» follows three chips only: a step or a chat reply has no item number to chip, so it is never «+1».
+    more: tally.items.length === TEAM_GRAPH_CHIPS_MAX ? Math.max(0, live - tally.items.length) : 0,
     tiers,
     load: hasLoad ? { running: tally.running, capacity } : null,
     state,
