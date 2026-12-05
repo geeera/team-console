@@ -1,0 +1,89 @@
+<button
+  type="button"
+  class="tg-node"
+  [attr.data-select]="node().id"
+  [attr.tabindex]="isFocusable() ? 0 : -1"
+  [attr.aria-label]="label()"
+  [attr.aria-expanded]="isSkeleton() ? null : isSelected()"
+  [disabled]="isSkeleton()"
+  (click)="opened.emit()"
+>
+  <span class="tg-node__head">
+    @if (!isSkeleton()) {
+    <span class="tg-node__glyph" aria-hidden="true">
+      <svg class="tg-node__ring" viewBox="0 0 48 48" focusable="false">
+        <circle class="tg-node__track" cx="24" cy="24" r="21" />
+        @if (node().load !== null) {
+        <circle
+          class="tg-node__value"
+          cx="24"
+          cy="24"
+          r="21"
+          [attr.stroke-dasharray]="ringLength"
+          [attr.stroke-dashoffset]="ringOffset()"
+        />
+        }
+      </svg>
+      <tc-team-glyph [name]="node().id" size="lg" />
+    </span>
+    }
+    <span class="tg-node__title">
+      <span class="tg-node__name">{{ nameKey() | transloco }}</span>
+      @if (!isSkeleton() && singleTier(); as tier) {
+      <span class="tg-node__model" [class.tg-node__model--off]="tier.isOff" dir="auto">
+        {{ (tier.isOff ? 'teamGraph.state.off' : modelKey(tier.model)) | transloco }}
+      </span>
+      }
+    </span>
+  </span>
+
+  @if (node().id === 'merge' && isStamping()) {
+  <span class="tg-node__stamp" aria-hidden="true">
+    <span class="tg-node__stamp-ring"></span>
+    <span class="tg-node__stamp-seal">{{ 'teamGraph.merge.stamp' | transloco }}</span>
+  </span>
+  } @if (!isSkeleton()) {
+  <span class="tg-node__state">
+    @if (node().isLive) { <tc-live-dot /> } @else if (toneIcon(); as icon) {
+    <tc-icon [name]="icon" size="sm" /> }
+    <span>{{ node().state.key | transloco: node().state.params }}</span>
+  </span>
+  @if (node().tiers.length > 1) {
+  <span class="tg-node__tiers">
+    @for (tier of node().tiers; track tier.role) {
+    <span class="tg-node__tier" [class.tg-node__tier--off]="tier.isOff">
+      <span>{{ tierKey(tier.role) | transloco }}</span>
+      <span class="tg-node__model" [class.tg-node__model--off]="tier.isOff" dir="auto">
+        {{ (tier.isOff ? 'teamGraph.state.off' : modelKey(tier.model)) | transloco }}
+      </span>
+    </span>
+    }
+  </span>
+  } @for (note of node().notes; track note.key) {
+  <span class="tg-node__note">{{ note.key | transloco: note.params }}</span>
+  }
+  <span class="tg-node__chips">
+    @for (item of node().items; track item.n) {
+    <tc-chip [tone]="item.isRunning ? 'accent' : 'neutral'">
+      @if (!item.isRunning) { <tc-icon name="clock" size="sm" /> }#{{ item.n }}
+    </tc-chip>
+    } @if (node().more > 0) {
+    <tc-chip>{{ 'teamGraph.more' | transloco: { n: node().more } }}</tc-chip>
+    } @if (node().failed > 0) {
+    <tc-chip tone="danger"
+      ><tc-icon name="alert" size="sm" />{{ 'teamGraph.state.failed' | transloco: { n: node().failed }
+      }}</tc-chip
+    >
+    } @if (node().lost > 0) {
+    <tc-chip tone="danger"
+      ><tc-icon name="alert" size="sm" />{{ 'teamGraph.state.lost' | transloco: { n: node().lost } }}</tc-chip
+    >
+    } @if (node().verdict; as verdict) {
+    <tc-chip [tone]="verdict === 'APPROVED' ? 'success' : 'warning'">
+      <tc-icon [name]="verdict === 'APPROVED' ? 'check' : 'pencil'" size="sm" />{{ (verdict === 'APPROVED' ?
+      'teamGraph.gate.approved' : 'teamGraph.gate.changes') | transloco }}
+    </tc-chip>
+    }
+  </span>
+  }
+</button>

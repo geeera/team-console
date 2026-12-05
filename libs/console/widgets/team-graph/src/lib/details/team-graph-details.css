@@ -1,0 +1,120 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tg-details__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tg-details__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+}
+
+.tg-details__title:focus {
+  outline: none;
+}
+
+.tg-details__state,
+.tg-details__text,
+.tg-details__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.tg-details__note {
+  align-items: flex-start;
+  color: var(--text-2);
+}
+
+.tg-details__muted {
+  color: var(--text-3);
+}
+
+.tg-details__section {
+  margin: var(--space-2) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.tg-details__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-sm);
+  list-style: none;
+}
+
+.tg-details__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tg-details__list [data-look='running'] tc-icon {
+  color: var(--accent-text);
+}
+
+.tg-details__list [data-look='problem'] {
+  color: var(--danger-text);
+}
+
+.tg-details__role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.tg-details__role-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.tg-details__ledger {
+  display: grid;
+  grid-template-columns: minmax(0, var(--ledger-label)) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.tg-details__ledger dt {
+  color: var(--text-2);
+}
+
+.tg-details__ledger dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tg-details__paths {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.tg-details__configure {
+  margin-top: var(--space-2);
+}

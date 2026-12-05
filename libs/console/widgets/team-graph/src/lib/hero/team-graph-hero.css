@@ -1,0 +1,152 @@
+:host {
+  display: block;
+}
+
+.tg-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+:host-context(.tg--phone) .tg-hero {
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--space-4);
+}
+
+.tg-hero__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.tg-hero__pulse {
+  position: relative;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--r-round);
+  background: var(--accent);
+}
+
+.tg-hero__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-round);
+  background: var(--accent);
+  animation: tg-ping calc(var(--dur-pulse) * 1.25) var(--ease-exit) infinite;
+}
+
+:host(.tg-hero--still) .tg-hero__pulse {
+  background: var(--text-2);
+}
+
+:host(.tg-hero--still) .tg-hero__pulse::after {
+  content: none;
+}
+
+.tg-hero__step {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+}
+
+.tg-hero__bar {
+  display: block;
+  width: calc(var(--space-16) * 2);
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--border);
+}
+
+.tg-hero__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: inline-size var(--dur-slow) var(--ease-standard);
+}
+
+.tg-hero__elapsed {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.tg-hero__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, auto));
+  gap: var(--space-6);
+  margin: 0;
+}
+
+:host-context(.tg--phone) .tg-hero__stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tg-hero__stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-px);
+  min-width: 0;
+}
+
+.tg-hero__stat dt {
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.tg-hero__stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-none);
+  font-variant-numeric: tabular-nums;
+}
+
+:host(.tg-hero--stamp) .tg-hero__stat--merged dd {
+  color: var(--role-ship);
+  animation: tg-bump var(--dur-slow) var(--ease-emph);
+}
+
+@keyframes tg-ping {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes tg-bump {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .tg-hero__pulse::after,
+  :host-context(:root:not([data-motion='full'])) :is(.tg-hero__bar span, dd) {
+    animation: none;
+    transition: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .tg-hero__pulse::after,
+:host-context(:root[data-motion='reduce']) :is(.tg-hero__bar span, dd) {
+  animation: none;
+  transition: none;
+}

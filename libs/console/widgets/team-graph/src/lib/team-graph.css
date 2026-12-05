@@ -1,0 +1,268 @@
+/* The team graph's screen (#781, «Пульт»): the night canvas with its faint grid and slow colour field, the stages on
+   a CSS grid in flow order (left to right when wide, top to bottom when narrow), the helpers and the runners. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tg__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.tg__questions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.tg__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+:host(.tg--panel) .tg__body {
+  grid-template-columns: minmax(0, 1fr) var(--pane-w);
+}
+
+.tg__canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  padding: var(--space-5);
+  border: var(--border-w) solid var(--night-border);
+  border-radius: var(--r-lg);
+  background-image:
+    linear-gradient(var(--night-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
+  background-size: var(--space-10) var(--space-10);
+  container: tg-canvas / inline-size;
+}
+
+.tg__canvas::before {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  z-index: calc(var(--z-raised) * -1);
+  background:
+    radial-gradient(circle at 20% 30%, var(--night-intake), transparent 35%),
+    radial-gradient(circle at 70% 60%, var(--night-build), transparent 30%),
+    radial-gradient(circle at 85% 20%, var(--night-ship), transparent 30%);
+  opacity: 0.12;
+  animation: tg-drift calc(var(--dur-pulse) * 14) var(--ease-standard) infinite alternate;
+  pointer-events: none;
+}
+
+:host(.tg--phone) .tg__canvas {
+  padding: var(--space-4) var(--space-3);
+}
+
+.tg__graph {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.95fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.35fr)
+    minmax(0, 1.05fr) minmax(0, 1.1fr);
+  grid-template-areas:
+    'you . . . qa .'
+    'pm queue orchestrator developers review merge'
+    '. . . . security .';
+  gap: var(--space-6) var(--space-8);
+  align-items: center;
+  isolation: isolate;
+  padding-bottom: var(--space-10);
+}
+
+:host(.tg--panel) .tg__graph {
+  column-gap: var(--space-4);
+}
+
+/* Narrow (the iPhone, a narrow window, 200 % zoom): top to bottom, the gates side by side. */
+@container tg-canvas (max-width: 559.98px) {
+  .tg__graph {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'you you you'
+      'pm pm pm'
+      'queue queue queue'
+      'orchestrator orchestrator orchestrator'
+      'developers developers developers'
+      'qa review security'
+      'merge merge merge';
+    gap: var(--space-8) var(--space-2);
+    padding-bottom: 0;
+    padding-left: var(--space-5);
+  }
+
+  :host(.tg--phone) .tg__graph {
+    grid-template-areas:
+      'pm pm pm'
+      'queue queue queue'
+      'orchestrator orchestrator orchestrator'
+      'developers developers developers'
+      'qa review security'
+      'merge merge merge';
+  }
+}
+
+/* 320 px: the gates wrap to two and one. */
+@container tg-canvas (max-width: 299.98px) {
+  .tg__graph,
+  :host(.tg--phone) .tg__graph {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'pm pm'
+      'queue queue'
+      'orchestrator orchestrator'
+      'developers developers'
+      'qa review'
+      'security security'
+      'merge merge';
+  }
+}
+
+.tg__helpers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-w) dashed var(--border);
+}
+
+.tg__helpers-title {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.tg__helper-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg__helper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.tg__helper:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.tg__helper--live {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.tg__helper--off {
+  border-style: dashed;
+  background: transparent;
+}
+
+.tg__helper--selected {
+  outline: var(--border-w-strong) solid var(--accent);
+}
+
+.tg__chip {
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.tg__chip--off {
+  border: var(--border-w) dashed var(--border-strong);
+  background: transparent;
+  font-family: var(--font-body);
+}
+
+.tg__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.tg__runners {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tg__runners--warning {
+  color: var(--warning-text);
+}
+
+.tg__hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.tg__panel {
+  position: sticky;
+  top: var(--space-4);
+  padding: var(--space-5);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  animation: tg-slide-in var(--dur-base) var(--ease-enter) both;
+}
+
+@keyframes tg-drift {
+  to {
+    transform: translate(8%, -6%) rotate(8deg);
+  }
+}
+
+@keyframes tg-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .tg__canvas::before,
+  :host-context(:root:not([data-motion='full'])) .tg__panel {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .tg__canvas::before,
+:host-context(:root[data-motion='reduce']) .tg__panel {
+  animation: none;
+}
