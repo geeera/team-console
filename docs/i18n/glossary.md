@@ -232,3 +232,4 @@ Language names are shown by their own name in every catalogue («Polski»).
 | Imperatives in UI text | the standard action verb for buttons and short steps («Zapisz», «Stuknij»); sentences stay impersonal |
 | Quoted UI labels | a label quoted inside another string must equal the label in its own key („Do odpowiedzi”, „Uruchom teraz”, „Wznów na ten miesiąc”, „Wszystkie projekty konta”, „Polecenia”, …) |
 | Customer's computer | komputer |
+| Board lane names (narrow cells on the phone) | «Przyjęte» (approved), «Blokady» (blocked): «Zatwierdzone»/«Zablokowane» are clipped at 390 px; the verb «Zatwierdź» stays for the approve action |

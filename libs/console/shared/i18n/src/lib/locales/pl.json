@@ -423,10 +423,10 @@
     "lanes": "Zadania sprintu według statusu",
     "status": {
       "proposed": "Proponowane",
-      "approved": "Zatwierdzone",
+      "approved": "Przyjęte",
       "in-progress": "W toku",
       "qa": "QA",
-      "blocked": "Zablokowane",
+      "blocked": "Blokady",
       "done": "Gotowe",
       "none": "Bez statusu",
       "closed": "Zbędne"
@@ -2060,7 +2060,7 @@
       "light": "lekki",
       "standard": "średni",
       "heavy": "ciężki",
-      "approved": "Zatwierdzone",
+      "approved": "Przyjęte",
       "blocked": "Blokady",
       "show": "Pokaż"
     },
