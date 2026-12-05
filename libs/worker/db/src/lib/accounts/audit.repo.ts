@@ -118,7 +118,10 @@ export interface AuditCondition {
  * the statement's own rows, never a trigger's. Module-private (#522): `auditedWrite` is the only way to use it, so the
  * audit row always sits directly after its write.
  */
-const WROTE_PREVIOUS_STATEMENT: AuditCondition = { exists: 'SELECT 1 WHERE changes() > 0', params: [] };
+const WROTE_PREVIOUS_STATEMENT: AuditCondition = {
+  exists: 'SELECT 1 WHERE changes() > 0',
+  params: [],
+};
 
 /**
  * A WHERE term for a statement placed directly after an `auditedWrite` pair (#533): true only when the audit row was
@@ -138,6 +141,18 @@ export function auditedWrite(
   audit: NewAuditEvent,
 ): readonly [D1PreparedStatement, D1PreparedStatement] {
   return [write, auditEventStatement(db, audit, WROTE_PREVIOUS_STATEMENT)];
+}
+
+/**
+ * `auditedWrite` with several rows (#1131: an owner's act and the system's outcome of it): each row is written only
+ * when the one before it was, so all of them only when `write` changed a row. Spread as it is, like the pair.
+ */
+export function auditedWriteAll(
+  db: D1Database,
+  write: D1PreparedStatement,
+  audits: readonly [NewAuditEvent, ...NewAuditEvent[]],
+): readonly D1PreparedStatement[] {
+  return [write, ...audits.map((audit) => auditEventStatement(db, audit, WROTE_PREVIOUS_STATEMENT))];
 }
 
 /**

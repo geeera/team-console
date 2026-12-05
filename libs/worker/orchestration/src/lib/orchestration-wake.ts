@@ -226,6 +226,14 @@ function systemAudit(
   };
 }
 
+export interface WakeOptions {
+  /**
+   * The audit row of the act that caused the wake (Continue, #1131), written in the batch of what the wake did — the
+   * step it took, or the end of the run — and not at all when it did neither.
+   */
+  readonly causeAudit?: NewAuditEvent;
+}
+
 /**
  * Applies `wakeDecisionOf` to the project's run as D1 holds it now. Two wakes racing (two children finishing at once)
  * meet at the dedupe index: one enqueues the step, the other's batch fails whole and is answered here as no step.
@@ -235,6 +243,7 @@ export async function wakeOrchestration(
   slug: string,
   cause: WakeCause,
   now: Date,
+  options: WakeOptions = {},
 ): Promise<WakeResult> {
   const teamState = new TeamStateRepo(db);
   const run = await teamState.orchestrationOf(slug);
@@ -293,6 +302,7 @@ export async function wakeOrchestration(
         reason: decision === 'cap' ? 'cap' : run.stoppingAt !== null ? 'graceful' : 'done',
         steps: run.steps,
       }),
+      options.causeAudit,
     );
     return { decision, reason, stepId: null };
   }
@@ -323,6 +333,7 @@ export async function wakeOrchestration(
       cause,
       slug,
     }),
+    options.causeAudit,
   );
   return { decision, reason, stepId: outcome === 'enqueued' ? step.id : null };
 }
@@ -338,9 +349,10 @@ export async function wakeAfter(
   slug: string,
   cause: WakeCause,
   now: Date,
+  options: WakeOptions = {},
 ): Promise<WakeResult | null> {
   try {
-    const result = await wakeOrchestration(db, slug, cause, now);
+    const result = await wakeOrchestration(db, slug, cause, now, options);
     if (result.stepId !== null) {
       logger.info('orchestration step enqueued', { slug, jobId: result.stepId, cause });
     }

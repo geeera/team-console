@@ -261,6 +261,7 @@ export type {
   JobCancelReason,
   OrchestrationChildTally,
   RunChildrenCapped,
+  RunStopping,
   StartOutcome,
   WakeOutcome,
 } from './lib/jobs/orchestration.repo';

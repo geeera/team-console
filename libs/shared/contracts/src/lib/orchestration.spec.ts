@@ -5,6 +5,7 @@ import {
   TASK_ROLES,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
+  checkOrchestrationStopInput,
   isChildJobListDto,
   isOrchestrationDto,
   isOrchestrationRunDto,
@@ -179,6 +180,24 @@ describe('checkOrchestrationCommandInput', () => {
   ])('refuses %s on the body', (_, body) => {
     expect(checkOrchestrationCommandInput(body)).toMatchObject({ ok: false, field: 'body' });
   });
+});
+
+describe('checkOrchestrationStopInput (#1035, #1131)', () => {
+  it('reads no body and an absent mode as the hard cancel, and takes graceful', () => {
+    expect(checkOrchestrationStopInput(undefined)).toEqual({ ok: true, value: { mode: 'now' } });
+    expect(checkOrchestrationStopInput({})).toEqual({ ok: true, value: { mode: 'now' } });
+    expect(checkOrchestrationStopInput({ mode: 'graceful' })).toEqual({
+      ok: true,
+      value: { mode: 'graceful' },
+    });
+  });
+
+  it.each([[null], [{ mode: null }], [{ mode: 'later' }], [{ mode: 'now', why: 'x' }]])(
+    'refuses %j',
+    (body) => {
+      expect(checkOrchestrationStopInput(body).ok).toBe(false);
+    },
+  );
 });
 
 describe('isStepNext', () => {

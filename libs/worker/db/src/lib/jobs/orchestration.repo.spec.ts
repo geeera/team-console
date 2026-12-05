@@ -491,6 +491,29 @@ describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
     expect(await repo.taskChildrenOf(slug, runId)).toBe(3);
   });
 
+  // #1131: the route refuses a stopping run's children; one that raced a graceful stop past it is refused here.
+  it('refuses a batch whole once the run is stopping or no longer the project run, even under the cap', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    const run = { runId, max: 10 };
+    await env.DB.prepare('UPDATE team_state SET orchestrate_stopping_at = ?2 WHERE project_slug = ?1')
+      .bind(slug, T0)
+      .run();
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1, 2]), run)).toEqual({
+      kind: 'run-stopping',
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+    await env.DB.prepare(
+      'UPDATE team_state SET orchestrate_stopping_at = NULL, orchestrate_run_id = ?2 WHERE project_slug = ?1',
+    )
+      .bind(slug, ulid('RX'))
+      .run();
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run)).toEqual({
+      kind: 'run-stopping',
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+  });
+
   it('still answers job-exists for a live item, and writes nothing for an empty request', async () => {
     const slug = await project();
     const { runId, stepId } = await started(slug);
