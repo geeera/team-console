@@ -96,3 +96,12 @@ test.describe('on a German device', () => {
     await expectSettingsIn(page, 'de');
   });
 });
+
+test.describe('on a Spanish device', () => {
+  test.use({ locale: 'es-ES' });
+
+  test('the first launch starts in Spanish', async ({ page }) => {
+    await page.goto('/settings');
+    await expectSettingsIn(page, 'es');
+  });
+});

@@ -3232,7 +3232,8 @@
         "ru": "Русский",
         "en": "English",
         "uk": "Ukrainian",
-        "de": "Deutsch"
+        "de": "Deutsch",
+        "es": "Español"
       },
       "cost": {
         "title": "Cost",

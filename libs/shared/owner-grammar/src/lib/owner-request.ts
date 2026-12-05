@@ -61,6 +61,13 @@ const HUMAN_LINES: Readonly<Record<RequestLanguage, Readonly<Record<string, stri
     'priority:up': 'Bitte an den PM: diese Aufgabe in der Warteschlange nach oben setzen.',
     'priority:down': 'Bitte an den PM: diese Aufgabe in der Warteschlange nach unten setzen.',
   },
+  es: {
+    'sprint:current': 'Petición al PM: mover esta tarea al sprint actual.',
+    'sprint:next': 'Petición al PM: mover esta tarea al sprint siguiente.',
+    'sprint:backlog': 'Petición al PM: pasar esta tarea al backlog, fuera de cualquier sprint.',
+    'priority:up': 'Petición al PM: subir esta tarea en la cola.',
+    'priority:down': 'Petición al PM: bajar esta tarea en la cola.',
+  },
 };
 
 function keyOf(request: OwnerRequest): string {

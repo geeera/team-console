@@ -88,4 +88,20 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, Readonly<Record<LinkPushKi
       body: () => 'Installieren Sie die App erneut im Repository.',
     },
   },
+  es: {
+    'pm-reply': { title: (i) => `${i.project} · el PM respondió`, body: itemLine },
+    'team-paused': {
+      title: (i) => `${i.project} · equipo en pausa`,
+      body: () => 'Abra el tablero para continuar.',
+    },
+    'release-ready': { title: (i) => `${i.project} · lanzamiento listo para go/no-go`, body: itemLine },
+    'deploy-failed': {
+      title: (i) => `${i.project} · falló el despliegue: ${i.environment ?? ''}`,
+      body: () => 'Abra el tablero.',
+    },
+    'access-lost': {
+      title: (i) => `${i.project} · la consola perdió el acceso a ${i.repo ?? ''}`,
+      body: () => 'Vuelva a instalar la app en el repositorio.',
+    },
+  },
 };
