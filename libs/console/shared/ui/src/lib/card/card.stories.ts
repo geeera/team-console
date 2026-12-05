@@ -6,11 +6,11 @@ import { Button } from '../button/button';
 import { Chip } from '../chip/chip';
 import { Card } from './card';
 
-const decision = (stamp: string, seal = 'null') => `
-  <tc-card [stamp]="${stamp}" [seal]="${seal}" tabindex="0" aria-labelledby="card-title">
+const decision = (stamp: string, seal = 'null', id = 'card-title') => `
+  <tc-card [stamp]="${stamp}" [seal]="${seal}" tabindex="0" aria-labelledby="${id}">
     <span tc-card-kind>{{ 'stories.card.kind' | transloco }}</span>
     <span tc-card-number>#13</span>
-    <h3 tc-card-title id="card-title">{{ 'stories.card.title' | transloco }}</h3>
+    <h3 tc-card-title id="${id}">{{ 'stories.card.title' | transloco }}</h3>
     <p>{{ 'stories.card.body' | transloco }}</p>
     <button tc-button tc-card-action variant="primary" type="button">{{ 'stories.button.approveClose' | transloco }}</button>
     <button tc-button tc-card-action type="button">{{ 'stories.button.reject' | transloco }}</button>
@@ -52,6 +52,21 @@ export const Stamped: Story = {
         ${decision("'positive'")}
         ${decision("'negative'")}
         ${decision("'neutral'")}
+      </div>
+    `,
+  }),
+};
+
+/** #1167: `data-theme` on any element scopes the kit tokens — a dark frame inside a light page, and the reverse. */
+export const ScopedTheme: Story = {
+  globals: { theme: 'light' },
+  render: () => ({
+    template: `
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); background: var(--bg); color: var(--text)">
+        ${decision("'positive'")}
+        <div data-theme="dark" style="padding: var(--space-4); border-radius: var(--r-md); background: var(--bg); color: var(--text)">
+          ${decision("'neutral'", 'null', 'card-title-dark')}
+        </div>
       </div>
     `,
   }),
