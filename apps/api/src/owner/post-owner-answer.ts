@@ -66,8 +66,9 @@ function isComment(value: unknown): value is GitHubComment {
 }
 
 /**
- * The key of an answer in `own_writes`: the registered repository, the issue and the comment, byte for byte. Its
- * claim is also what the hooks Worker matches the comment's delivery against before the record lands (#1131).
+ * The key of an answer in `own_writes`: `ownWriteContentHash` of the registered repository, the issue and the comment
+ * (namespaced, line ends and trailing whitespace normalised). Its claim is also what the hooks Worker matches the
+ * comment's delivery against before the record lands (#1131).
  */
 export async function answerBodyHash(target: Omit<OwnerAnswerTarget, 'repo'>): Promise<string> {
   return ownWriteContentHash(target.registered, target.number, target.body);
