@@ -51,6 +51,9 @@ describe('the deny-by-default route inventory', () => {
       expect.arrayContaining([
         'GET /api/v1/needs-you',
         'GET /api/v1/overview',
+        // #1162: analytics over the scope's projects and its drill-down.
+        'GET /api/v1/analytics',
+        'GET /api/v1/analytics/items',
         'GET /api/v1/github/installation/repositories',
         'PUT /api/v1/push/subscriptions',
         'GET /api/v1/environment/status',
@@ -168,7 +171,12 @@ describe('account scope on every route (threat model C9, RR12)', () => {
   });
 
   describe('listings show the scope’s projects only', () => {
-    it.each(['GET /api/v1/projects', 'GET /api/v1/needs-you', 'GET /api/v1/overview'] as const)(
+    it.each([
+      'GET /api/v1/projects',
+      'GET /api/v1/needs-you',
+      'GET /api/v1/overview',
+      'GET /api/v1/analytics',
+    ] as const)(
       '%s',
       async (route) => {
         const theirs = await seedTrackerProject();
@@ -218,7 +226,13 @@ describe('account scope on every route (threat model C9, RR12)', () => {
     it('a job lists its own project only', async () => {
       const theirs = await seedTrackerProject();
       const own = await seedTrackerProject();
-      for (const path of ['/api/v1/projects', '/api/v1/needs-you', '/api/v1/overview']) {
+      for (const path of [
+        '/api/v1/projects',
+        '/api/v1/needs-you',
+        '/api/v1/overview',
+        '/api/v1/analytics',
+        '/api/v1/analytics/items?metric=merged',
+      ]) {
         const response = await send('GET', path, undefined, {
           job: { ...jobActor('pm'), projectSlug: own.slug },
         });
