@@ -1,7 +1,7 @@
 import { isPushLanguage, LANGUAGE_INFO, type PushLanguage } from '@shared/contracts';
 
 /**
- * Notification copy. The Worker has no Transloco, so the two languages of `owner.language` live here (architect note
+ * Notification copy. The Worker has no Transloco, so every product language lives here (architect note
  * on #11); the wording follows the approved #36 design, with the polite «вы» (owner decision 2026-10-01).
  */
 

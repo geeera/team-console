@@ -303,3 +303,18 @@ export type {
 } from './lib/chat/chat-messages.repo';
 export { SchedulesRepo } from './lib/schedules/schedules.repo';
 export type { ScheduleRecord, ScheduleSaveOutcome, ScheduleWrite } from './lib/schedules/schedules.repo';
+export {
+  ANALYTICS_JOB_LOOKBACK_DAYS,
+  ANALYTICS_QUERY_BUDGET,
+  AnalyticsRepo,
+} from './lib/analytics/analytics.repo';
+export type {
+  AnalyticsFacts,
+  AnalyticsItemRecord,
+  AnalyticsJobRecord,
+  AnalyticsPullRecord,
+  AnalyticsSprintChoice,
+  AnalyticsSprintRecord,
+  AnalyticsVerdictRecord,
+  AnalyticsWindow,
+} from './lib/analytics/analytics.repo';

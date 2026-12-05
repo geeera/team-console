@@ -20,7 +20,7 @@ interface Line {
 const itemLine = (input: CopyInput): string => `#${String(input.number ?? '')} ${input.title ?? ''}`.trim();
 
 /**
- * Push copy per `owner.language`. The Worker has no i18n runtime, so both languages live in this table (architect
+ * Push copy per language. The Worker has no i18n runtime, so every language lives in this table (architect
  * note on #12); polite «вы» as decided for #11/#36 on 2026-10-01. `@worker/push` cleans and truncates every text.
  */
 export const PUSH_COPY: Readonly<Record<PushLanguage, Readonly<Record<LinkPushKind, Line>>>> = {

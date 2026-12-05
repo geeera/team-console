@@ -53,7 +53,8 @@ interface Row {
   auth: string;
   user_agent: string | null;
   user_id: string | null;
-  language: PushLanguage;
+  /** Any stored string: the column has no CHECK since 0058; `toPushSubscription` narrows it. */
+  language: string;
   created_at: string;
   last_success_at: string | null;
   failures: number;

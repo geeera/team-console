@@ -1,5 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
-import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, PUSH_LANGUAGES } from '@shared/contracts';
 import {
   installationEvent,
   installationRepositoriesEvent,
@@ -193,7 +193,8 @@ describe('POST /hooks/github — replays (threat model row 3)', () => {
     const replay = await deliver(raw, { pushSender: sender });
 
     await expect(replay.response.json()).resolves.toEqual({ status: 'duplicate' });
-    expect(sender.messages).toHaveLength(1);
+    expect(sender.inLanguage('ru')).toHaveLength(1);
+    expect(sender.messages).toHaveLength(PUSH_LANGUAGES.length);
     expect(await cacheEpochOf('storify')).toBe(1);
   });
 
@@ -494,7 +495,7 @@ describe('POST /hooks/github — own writes and pushes', () => {
       pushSender: sender,
     });
     expect(release.response.status).toBe(202);
-    expect(sender.messages.map(linkOf)).toEqual(['/p/storify/demo']);
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/p/storify/demo']);
   });
 
   it('mutes urgent ones too when the owner said so, and an expired snooze mutes nothing', async () => {
@@ -513,7 +514,7 @@ describe('POST /hooks/github — own writes and pushes', () => {
     const later = () => new Date('2026-10-05T13:00:00.000Z');
     const back = await deliver(question(), { pushSender: sender, now: later });
     expect(back.response.status).toBe(202);
-    expect(sender.messages.map(linkOf)).toEqual(['/p/storify/questions#42']);
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/p/storify/questions#42']);
   });
 
   it('queues a mapped push with 202 and the deep link', async () => {
@@ -522,8 +523,10 @@ describe('POST /hooks/github — own writes and pushes', () => {
 
     expect(response.status).toBe(202);
     await expect(response.json()).resolves.toEqual({ status: 'queued' });
-    expect(sender.messages.map(linkOf)).toEqual(['/p/storify/questions#42']);
-    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 1, pruned: 0 }));
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/p/storify/questions#42']);
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: PUSH_LANGUAGES.length, pruned: 0 }),
+    );
   });
 
   it('delivers a trusted question to the owner’s device through web push (fake push service)', async () => {
@@ -573,7 +576,30 @@ describe('POST /hooks/github — own writes and pushes', () => {
     expect(logs).toContainEqual(
       expect.objectContaining({ message: 'push misconfigured', invalid: ['privateKey'] }),
     );
-    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: 1 }));
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: PUSH_LANGUAGES.length }),
+    );
+  });
+
+  it('sends each event in the language its device stored: one copy per language, none to another language’s device (#782)', async () => {
+    const service = new FakePushService();
+    const ru = await subscribeFakeDevice(service, 'ru');
+    const en = await subscribeFakeDevice(service, 'en');
+    const uk = await subscribeFakeDevice(service, 'uk');
+
+    const { response, logs } = await deliver(question(), { pushFetch: service.fetch });
+
+    expect(response.status).toBe(202);
+    const titleOf = (endpoint: string): string[] =>
+      service
+        .deliveriesTo(endpoint)
+        .map((delivery) =>
+          String((delivery.payload as { notification: { title: string } }).notification.title),
+        );
+    expect(titleOf(ru)).toEqual(['[Dev] Storify · нужен ваш ответ']);
+    expect(titleOf(en)).toEqual(['[Dev] Storify · your answer is needed']);
+    expect(titleOf(uk)).toEqual(['[Dev] Storify · потрібна ваша відповідь']);
+    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 3, failed: 0 }));
   });
 
   it('sends nothing on an unknown ENVIRONMENT rather than an unmarked push (#237)', async () => {
@@ -607,7 +633,13 @@ describe('POST /hooks/github — own writes and pushes', () => {
 
     expect(response.status).toBe(202);
     expect(logs).toContainEqual(
-      expect.objectContaining({ message: 'webhook fan-out', sent: 0, pruned: 0, failed: 1, deliveryId }),
+      expect.objectContaining({
+        message: 'webhook fan-out',
+        sent: 0,
+        pruned: 0,
+        failed: PUSH_LANGUAGES.length,
+        deliveryId,
+      }),
     );
   });
 
@@ -786,8 +818,10 @@ describe('POST /hooks/github — installation events', () => {
 
     expect(removed.response.status).toBe(202);
     expect(await accessLostAt('storify')).toBe('2026-10-02T08:00:00.000Z');
-    expect(sender.messages.map(linkOf)).toEqual(['/settings/projects/storify']);
-    expect(sender.messages[0]?.notification.title).toBe('Storify · консоль потеряла доступ к geeera/storify');
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/settings/projects/storify']);
+    expect(sender.inLanguage('ru')[0]?.notification.title).toBe(
+      'Storify · консоль потеряла доступ к geeera/storify',
+    );
 
     const added = await deliver(installationRepositoriesEvent('added', ['geeera/storify']), {
       event: 'installation_repositories',
