@@ -1,4 +1,5 @@
 import { isCount, isNullable, isString, isTimestamp } from './guards';
+import { isValidSlug } from './project-slug';
 import { isTimezone } from './schedule';
 import { ACCESS_SOURCES, type AccessSource } from './team-config';
 import { InputError, checked, isRecord, type InputCheck } from './tracker/inputs';
@@ -257,12 +258,11 @@ export interface AnalyticsItemsQuery extends AnalyticsQuery {
   readonly limit: number;
 }
 
-const SLUG = /^[a-z0-9-]{1,40}$/;
 const DECIMAL = /^(0|[1-9][0-9]{0,5})$/;
 
 function analyticsQueryOf(query: (name: string) => string | undefined): AnalyticsQuery {
   const project = query('project') ?? null;
-  if (project !== null && !SLUG.test(project)) {
+  if (project !== null && !isValidSlug(project)) {
     throw new InputError('project', 'project must be a project slug');
   }
   const range = query('range') ?? '30d';

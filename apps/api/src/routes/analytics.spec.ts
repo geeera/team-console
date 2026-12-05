@@ -218,6 +218,16 @@ describe('GET /api/v1/analytics', () => {
     expect(dto.projects.find((project) => project.slug === second.slug)?.tracker).toBe('github');
   });
 
+  it('keeps a one-project read and the all-projects read of the same scope apart in the cache', async () => {
+    const owner = await seedSessionUser('owner');
+    const { slug } = await seedAccountProject(owner.account, { tracker: 'console' });
+    const github = clock();
+    const one = await sendAsSession(owner, 'GET', `/api/v1/analytics?project=${slug}`, undefined, { github });
+    const all = await sendAsSession(owner, 'GET', '/api/v1/analytics', undefined, { github });
+    expect(((await one.json()) as AnalyticsDto).scope.project).toBe(slug);
+    expect(((await all.json()) as AnalyticsDto).scope.project).toBeNull();
+  });
+
   it('withholds money from a caller who is only a member of one project of the scope', async () => {
     const { owner } = await world();
     const elsewhere: SeededAccount = await seedAccount();
