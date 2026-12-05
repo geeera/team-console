@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 type Tokens = Record<string, string>;
-const LIGHT = ':root';
-const DARK = ":root[data-theme='dark']";
+const LIGHT = ":root,\n[data-theme='light']";
+const DARK = "[data-theme='dark']";
 const DARK_AUTO = ":root:not([data-theme='light'])";
+const ROOT = ':root';
 
 /** The custom properties each theme selector declares, merged across the file (hex values only matter here). */
 function declarations(): Record<string, Tokens> {
@@ -15,7 +16,7 @@ function declarations(): Record<string, Tokens> {
   const bySelector: Record<string, Tokens> = {};
   for (const [, selector = '', body = ''] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const key = selector.trim();
-    if (![LIGHT, DARK, DARK_AUTO].includes(key)) {
+    if (![LIGHT, DARK, DARK_AUTO, ROOT].includes(key)) {
       continue;
     }
     for (const [, name = '', value = ''] of body.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
@@ -75,7 +76,7 @@ describe('role and night tokens — contrast', () => {
   });
 
   describe('--night-*, the same in both themes', () => {
-    const night = decl[LIGHT] ?? {};
+    const night = decl[ROOT] ?? {};
 
     it.each(
       [...ROLES, 'text', 'text-2'].flatMap((name) => ['surface', 'bg'].map((on) => [name, on] as const)),
