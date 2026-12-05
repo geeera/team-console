@@ -1,4 +1,4 @@
-import { ApplicationInitStatus, Component, signal } from '@angular/core';
+import { ApplicationInitStatus, Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { JobsStore } from '@console/entities/job';
@@ -14,6 +14,14 @@ import {
 } from '@console/entities/orchestration';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import {
+  emptyPersistedState,
+  memoryPersistedStateStorage,
+  PERSISTED_STATE_STORAGE,
+  PERSISTED_STATE_WRITE_DELAY_MS,
+  type PersistedStateStorage,
+  type TeamView,
+} from '@console/shared/persisted-state';
 import type { JobEventDto, OrchestrationRunDto, RunnerAvailability, TeamState } from '@shared/contracts';
 import { isLongSummary } from './run-summary';
 import { RunView } from './run-view';
@@ -22,9 +30,13 @@ type Answer = OrchestrationResult<OrchestrationRunDto>;
 
 @Component({
   imports: [RunView],
-  template: `<tc-run-view slug="team-console" projectName="team-console" repo="geeera/team-console" />`,
+  template: `<tc-run-view #view slug="team-console" projectName="team-console" repo="geeera/team-console"
+    ><p data-testid="projected-graph">graph</p></tc-run-view
+  >`,
 })
-class Host {}
+class Host {
+  readonly view = viewChild.required(RunView);
+}
 
 const ULID = (n: number): string => `01M6YSNJ0000000000000C${String(n).padStart(4, '0')}`;
 const NOW = new Date('2026-12-02T15:00:00.000Z');
@@ -35,13 +47,15 @@ interface Setup {
   readonly availability?: RunnerAvailability | null;
   readonly teamState?: TeamState;
   readonly events?: ReadonlyMap<string, readonly JobEventDto[]>;
+  /** The #1036 cases read the steps; «Схема» is the default (#1155). */
+  readonly view?: TeamView;
 }
 
 async function render(options: Setup) {
   const reads = [...options.reads];
   const last = reads.at(-1);
   const api = {
-    getRun: vi.fn(async () => reads.shift() ?? last),
+    getRun: vi.fn(async () => reads.shift() ?? last ?? new Promise<Answer>(() => undefined)),
     get: vi.fn(async () => ({
       ok: true,
       value: (last?.ok === true ? last.value.orchestration : null) ?? idleOrchestrationFixture(),
@@ -57,9 +71,13 @@ async function render(options: Setup) {
     availability: signal(options.availability ?? 'ready'),
     eventsOf: (id: string) => options.events?.get(id) ?? [],
   };
+  const storage: PersistedStateStorage = memoryPersistedStateStorage(
+    JSON.stringify({ ...emptyPersistedState(), teamView: options.view ?? 'steps' }),
+  );
   TestBed.configureTestingModule({
     imports: [Host],
     providers: [
+      { provide: PERSISTED_STATE_STORAGE, useValue: storage },
       provideConsoleI18n(),
       provideRouter([]),
       { provide: OrchestrationApi, useValue: api },
@@ -91,7 +109,7 @@ async function render(options: Setup) {
     root.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const has = (testId: string): boolean => root.querySelector(`[data-testid="${testId}"]`) !== null;
   const store = fixture.debugElement.children[0]?.injector.get(OrchestrationRunStore);
-  return { fixture, root, api, text, has, settle, store };
+  return { fixture, root, api, text, has, settle, store, storage };
 }
 
 const ok = (value: OrchestrationRunDto): Answer => ({ ok: true, value });
@@ -126,7 +144,7 @@ describe('RunView (#1036)', () => {
     expect(view.text('run-now')).toContain('Команда сейчас не работает');
     expect(view.has('run-steps')).toBe(false);
     expect(view.has('run-last')).toBe(false);
-    expect(view.root.querySelector('h1')?.textContent).toContain('Прогон команды');
+    expect(view.root.querySelector('h1')?.textContent).toContain('Команда');
     expect(view.text('orchestration-action')).toContain('Запустить команду');
   });
 
@@ -438,5 +456,92 @@ describe('RunView keeps the reader’s place', () => {
     await view.settle();
     const toggles = view.root.querySelectorAll('[data-testid="run-step-toggle"]');
     expect([...toggles].map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
+  });
+});
+
+describe('RunView «Схема · Шаги» (#1155)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(NOW);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('shows the projected graph instead of the steps, and remembers a switch to the steps on the device', async () => {
+    const view = await render({ reads: [ok(orchestrationRunFixture())], view: 'graph' });
+    expect(view.has('projected-graph')).toBe(true);
+    expect(view.has('run-steps')).toBe(false);
+    expect(view.has('run-tally')).toBe(false);
+    const steps = view.root.querySelector<HTMLInputElement>(
+      '[data-testid="run-view-switch"] input[value="steps"]',
+    );
+    expect(view.root.querySelector<HTMLInputElement>('input[value="graph"]')?.checked).toBe(true);
+    steps?.click();
+    await view.settle();
+    expect(view.has('run-steps')).toBe(true);
+    await vi.advanceTimersByTimeAsync(PERSISTED_STATE_WRITE_DELAY_MS);
+    expect(JSON.parse(view.storage.read() ?? '{}').teamView).toBe('steps');
+  });
+
+  it('hands the graph the run: moving, waiting for the owner, paused, never run', async () => {
+    const running = await render({ reads: [ok(orchestrationRunFixture())], view: 'graph' });
+    expect(running.fixture.componentInstance.view().graphRun()).toMatchObject({
+      phase: 'running',
+      maxSteps: 20,
+    });
+    TestBed.resetTestingModule();
+    const waiting = await render({
+      view: 'graph',
+      reads: [
+        ok(
+          orchestrationRunFixture({
+            orchestration: runningOrchestrationFixture({
+              state: 'waiting-owner',
+              waitReason: 'owner',
+              liveStepId: null,
+            }),
+          }),
+        ),
+      ],
+    });
+    expect(waiting.fixture.componentInstance.view().graphRun()).toMatchObject({
+      phase: 'waiting',
+      waitsForOwner: true,
+    });
+    TestBed.resetTestingModule();
+    const paused = await render({
+      view: 'graph',
+      reads: [ok(orchestrationRunFixture())],
+      teamState: 'paused-by-team',
+    });
+    expect(paused.fixture.componentInstance.view().graphRun()?.phase).toBe('paused');
+    TestBed.resetTestingModule();
+    const never = await render({
+      view: 'graph',
+      reads: [
+        ok(
+          orchestrationRunFixture({
+            orchestration: idleOrchestrationFixture(),
+            steps: [],
+            startedAt: null,
+            updatedAt: null,
+          }),
+        ),
+      ],
+    });
+    expect(never.fixture.componentInstance.view().graphRun()).toMatchObject({
+      phase: 'never',
+      waitsForOwner: false,
+    });
+  });
+
+  it('leaves the loading state to the graph’s own skeleton', async () => {
+    const view = await render({ reads: [], view: 'graph' });
+    expect(view.has('run-loading')).toBe(false);
+    expect(view.has('projected-graph')).toBe(true);
   });
 });

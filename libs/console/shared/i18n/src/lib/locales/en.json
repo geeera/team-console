@@ -3863,5 +3863,143 @@
       "sat": "Saturday",
       "sun": "Sunday"
     }
+  },
+  "teamGraph": {
+    "title": "Team",
+    "view": {
+      "legend": "View",
+      "graph": "Graph",
+      "steps": "Steps"
+    },
+    "node": {
+      "you": "You",
+      "pm": "PM",
+      "queue": "Queue",
+      "orchestrator": "Orchestrator",
+      "developers": "Developers",
+      "qa": "QA",
+      "review": "Review",
+      "security": "Security",
+      "merge": "Merge"
+    },
+    "tier": {
+      "dev": "standard",
+      "dev-light": "light",
+      "dev-heavy": "heavy"
+    },
+    "state": {
+      "idle": "idle",
+      "idlePlural": "idle",
+      "working": "{{n}} working",
+      "queued": "{{n}} queued",
+      "workingQueued": "{{running}} working · {{queued}} queued",
+      "waitingYou": "waiting for you",
+      "off": "switched off",
+      "failed": "{{n}} failed",
+      "lost": "{{n}} lost"
+    },
+    "you": {
+      "idle": "nothing waiting",
+      "questions": "questions: {{n}}"
+    },
+    "queue": {
+      "items": "items: {{n}}",
+      "github": "in GitHub Issues",
+      "caps": "up to {{n}} per sprint · {{p}} at once"
+    },
+    "orch": {
+      "step": "step {{n}} of {{max}}",
+      "notStarted": "not started"
+    },
+    "gate": {
+      "codeOnly": "code only",
+      "always": "always",
+      "whenNeeded": "when needed",
+      "approved": "approved",
+      "changes": "changes requested"
+    },
+    "merge": {
+      "open": "PRs waiting: {{n}}",
+      "passed": "ready to merge: {{n}}",
+      "waitingVerdicts": "waiting for checks: {{n}}",
+      "blockedCi": "CI failed: {{n}}",
+      "mergedRun": "merged this run: {{n}}",
+      "mergedToday": "merged today: {{n}}",
+      "stamp": "Merged"
+    },
+    "edge": {
+      "rework": "rework ≤ {{n}}"
+    },
+    "load": "load {{n}} of {{cap}}",
+    "more": "{{n}} more",
+    "item": "task #{{n}}",
+    "hero": {
+      "label": "Run progress",
+      "step": "Step {{n}} of {{max}}",
+      "elapsedHours": "running {{h}} h {{m}} min",
+      "elapsedMinutes": "running {{m}} min",
+      "working": "working",
+      "queued": "queued",
+      "waiting": "awaiting merge",
+      "merged": "merged"
+    },
+    "runners": {
+      "label": "Runners: {{state}}",
+      "ready": "ready to work",
+      "team-paused": "the team is paused",
+      "paused": "paused, tasks wait",
+      "offline": "offline, tasks wait",
+      "none": "no runner"
+    },
+    "helpers": "Supporting roles",
+    "hintIdle": "Start the team: the graph comes alive once there is work.",
+    "loading": "Loading the team…",
+    "error": {
+      "title": "Could not load the team graph",
+      "body": "Check the network and try again."
+    },
+    "details": {
+      "now": "Now",
+      "nothing": "Nothing going on right now.",
+      "running": "working",
+      "queued": "queued",
+      "waitsRunner": "waiting for a runner",
+      "more": "And {{n}} more tasks.",
+      "settings": "Settings",
+      "enabled": "Switched on",
+      "yes": "yes",
+      "model": "Model",
+      "effort": "Effort",
+      "limits": "Limits",
+      "rule": "Rule",
+      "lastVerdict": "Last verdict",
+      "reviewerContext": "What the reviewer sees",
+      "contextDiff": "the changes only",
+      "contextRepo": "the whole repository",
+      "reworkRounds": "Rework rounds at most",
+      "codePaths": "Code paths",
+      "stepCap": "Step limit",
+      "stepCapValue": "{{max}} per run",
+      "devTasks": "Tasks per sprint",
+      "parallelDevs": "Developers at once",
+      "configure": "Configure the role",
+      "configureGates": "Configure the checks",
+      "configureSprint": "Configure the sprint",
+      "openQuestions": "Open the questions",
+      "close": "Close",
+      "offNote": "No tasks are created for this role.",
+      "codeOnlyNote": "Checks only pull requests that change code.",
+      "securityNote": "Joins on its own when a pull request touches security. It cannot be switched off.",
+      "mergeNote": "The console's estimate from CI and verdicts; each pull request's gate decides.",
+      "githubQueue": "This project's queue lives in GitHub Issues: the console does not count it.",
+      "noConfig": "The team settings did not load."
+    },
+    "a11y": {
+      "graph": "Team graph",
+      "hint": "Arrow keys move between the stages in flow order, Home and End go to the first and last, Enter opens a stage's details.",
+      "node": "{{name}}: {{state}}. {{config}}Next: {{next}}.",
+      "nodeLast": "{{name}}: {{state}}. {{config}}",
+      "tier": "{{tier}} {{model}}"
+    }
   }
 }

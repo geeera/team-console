@@ -1,0 +1,170 @@
+/* A stage on Пульт's screen (#781, approved 2026-12-03): family hue, glyph, model and state; a working
+   stage glows and breathes. Colours come from `tc-night` on the canvas; motion stops under reduced motion. */
+:host {
+  --tg-glyph: var(--space-10);
+
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.tg-node {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: calc(var(--space-16) + var(--space-8));
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: inset 0 var(--space-px) 0 var(--border);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  animation: tg-rise var(--dur-slow) var(--ease-enter) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger) * 2.5);
+  transition:
+    transform var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard);
+}
+
+.tg-node:hover {
+  transform: translateY(var(--lift));
+}
+
+.tg-node:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+:host(.tg-node--selected) .tg-node {
+  outline: var(--border-w-strong) solid var(--fam);
+  outline-offset: var(--space-px);
+}
+
+:host([data-tone='working']) .tg-node {
+  border-color: var(--fam);
+  box-shadow:
+    0 0 0 var(--border-w) var(--fam),
+    0 0 var(--space-6) calc(var(--space-1) * -1) var(--fam);
+}
+
+/* The breathing halo; only while the run moves. */
+:host(.tg-node--live) .tg-node::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-2) * -1);
+  z-index: calc(var(--z-raised) * -1);
+  border-radius: var(--r-lg);
+  background: var(--fam);
+  filter: blur(var(--space-4));
+  opacity: 0.28;
+  animation: tg-breathe calc(var(--dur-pulse) * 2) var(--ease-standard) infinite;
+  pointer-events: none;
+}
+
+:host([data-tone='waiting']) .tg-node {
+  border-color: var(--warning-text);
+}
+
+:host([data-tone='problem']) .tg-node {
+  border-color: var(--danger-text);
+}
+
+:host([data-tone='off']) .tg-node {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+
+:host(.tg-node--skeleton) .tg-node {
+  border-color: transparent;
+  background: var(--skeleton);
+  box-shadow: none;
+  transform: none;
+  cursor: progress;
+}
+
+.tg-node__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tg-node__title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tg-node__name {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  hyphens: auto;
+}
+
+:host(.tg-node--stamp) .tg-node {
+  border-color: var(--role-ship);
+}
+
+/* Tight spots (the Mac graph beside the details, the phone's gate row): the glyph sits above the title. */
+:host(.tg-node--tight) .tg-node {
+  padding: var(--space-3);
+}
+
+:host(.tg-node--compact) {
+  --tg-glyph: var(--space-8);
+}
+
+:host(.tg-node--compact) .tg-node {
+  min-height: var(--control-h);
+  padding: var(--space-2);
+}
+
+:host(.tg-node--compact) .tg-node__name {
+  font-size: var(--fs-xs);
+}
+
+:host(.tg-node--tight) .tg-node__head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+@keyframes tg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+
+@keyframes tg-breathe {
+  50% {
+    opacity: 0.4;
+    transform: scale(1.03);
+  }
+}
+
+/* Reduced motion (the system's or the app's «Motion: reduced»): no entrance, no breathing, the stamp just appears. */
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) :is(.tg-node, .tg-node *),
+  :host-context(:root:not([data-motion='full'])) .tg-node::before {
+    animation: none;
+    transition: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) :is(.tg-node, .tg-node *),
+:host-context(:root[data-motion='reduce']) .tg-node::before {
+  animation: none;
+  transition: none;
+}

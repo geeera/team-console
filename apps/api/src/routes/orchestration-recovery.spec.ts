@@ -162,7 +162,7 @@ describe('resume', () => {
 });
 
 describe('POST …/orchestration/continue', () => {
-  it('ends a wait with one step, audited, and a second tap enqueues nothing', async () => {
+  it('ends a wait with one step, audited, and a second tap enqueues and audits nothing', async () => {
     const { slug } = await seedTrackerProject();
     await finishedStep(slug, 'owner');
     const first = await continueRun(slug);
@@ -172,7 +172,7 @@ describe('POST …/orchestration/continue', () => {
     expect(second.status).toBe(200);
     expect(await stepsOf(slug)).toHaveLength(2);
     expect(await wakeCausesOf(slug)).toEqual(['continue']);
-    expect(await auditCount('orchestration.continued', slug)).toBe(2);
+    expect(await auditCount('orchestration.continued', slug)).toBe(1);
   });
 
   it('answers 409 orchestration-idle without a run and 409 run-paused while paused', async () => {
@@ -200,6 +200,9 @@ describe('POST …/orchestration/continue', () => {
     expect((await continueRun(slug)).status).toBe(200);
     expect(await stepsOf(slug)).toHaveLength(1);
     expect((await orchestrationOf(slug)).state).toBe('idle');
+    // #1131: the owner's Continue that ended the run at the cap is audited with the end, not credited to the system.
+    expect(await auditCount('orchestration.continued', slug)).toBe(1);
+    expect(await auditCount('orchestration.stopped', slug)).toBe(1);
   });
 
   it('is the owner’s: a member gets 403 owner-only', async () => {
@@ -324,6 +327,20 @@ describe('the Needs-you row', () => {
     expect((await send('POST', `${P}/${slug}/team/pause`, {})).status).toBe(201);
     expect((await needsYouOf(slug))?.orchestrationWait).toBeUndefined();
   });
+
+  // #1131: Continue is the owner's; a member who cannot manage the project is not shown a wait they cannot end.
+  it('is absent for a viewer without canManage, while the owner sees it', async () => {
+    const { slug } = await seedTrackerProject();
+    await finishedStep(slug, 'owner');
+    expect((await needsYouOf(slug))?.orchestrationWait?.reason).toBe('owner');
+    const member = await seedSessionUser('member');
+    await seedMembership(OWNER_ACCOUNT_ID, member.userId, 'member');
+    const response = await sendAsSession(member, 'GET', '/api/v1/needs-you');
+    expect(response.status).toBe(200);
+    const row = ((await response.json()) as NeedsYouDto).projects.find((project) => project.slug === slug);
+    expect(row).toMatchObject({ canManage: false });
+    expect(row?.orchestrationWait).toBeUndefined();
+  });
 });
 
 describe('POST …/jobs/:id/children from an orchestrator job of another kind', () => {
@@ -431,11 +448,17 @@ describe('the graceful stop (#1035)', () => {
     expect(row?.orchestrate_stopping_at).toBeNull();
   });
 
-  it('refuses an unknown mode with 422 and keeps the run', async () => {
+  // #1131: `null` is not "no mode", and a body that is not JSON is never read as the empty body of the hard cancel.
+  it.each<[string, unknown]>([
+    ['an unknown mode', { mode: 'later' }],
+    ['a null mode', { mode: null }],
+    ['a body that is not JSON', '{"mode": "graceful"'],
+  ])('refuses %s with 422 and keeps the run', async (_, body) => {
     const { slug } = await seedTrackerProject();
     await runningStep(slug);
-    const refused = await send('POST', `${P}/${slug}/orchestration/stop`, { mode: 'later' });
+    const refused = await send('POST', `${P}/${slug}/orchestration/stop`, body);
     expect(refused.status).toBe(422);
+    expect(await slugOf(refused)).toBe('orchestration-invalid');
     expect((await orchestrationOf(slug)).state).toBe('running');
   });
 

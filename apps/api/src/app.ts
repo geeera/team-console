@@ -46,6 +46,7 @@ import { createArtifactRoutes } from './routes/artifacts';
 import { createDesignRoutes } from './routes/designs';
 import { createNeedsYouRoutes } from './routes/needs-you';
 import { createOverviewRoutes } from './routes/overview';
+import { createAnalyticsRoutes } from './routes/analytics';
 import { createSprintCommandsRoutes } from './routes/sprint-commands';
 import { createTeamCommandsRoutes } from './routes/team-commands';
 import { createPushRoutes } from './routes/push';
@@ -134,6 +135,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createDesignRoutes(github));
   v1.route('/needs-you', createNeedsYouRoutes(github));
   v1.route('/overview', createOverviewRoutes(github));
+  v1.route('/analytics', createAnalyticsRoutes(github));
   v1.route('/projects', createAnswerRoutes(github));
   v1.route('/projects', createBatchAnswerRoutes(github));
   v1.route(

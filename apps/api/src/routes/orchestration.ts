@@ -19,7 +19,6 @@ import {
   type WorkerHonoEnv,
 } from '@worker/core';
 import {
-  AuditRepo,
   JobsRepo,
   OrchestrationRepo,
   TeamStateRepo,
@@ -63,25 +62,38 @@ function invalid(c: Context, type: string, field: string, detail: string): Respo
 const jobNotFound = (c: Context): Response =>
   problem(c, { type: 'job-not-found', title: 'Job not found', status: 404 });
 
+const runStopping = (c: Context): Response =>
+  problem(c, {
+    type: 'orchestration-stopping',
+    title: 'Conflict',
+    status: 409,
+    detail: 'The team run is stopping: it finishes its current jobs and starts nothing new',
+  });
+
 const jobExists = (c: Context, detail: string): Response =>
   problem(c, { type: 'job-exists', title: 'Conflict', status: 409, detail });
 
 /**
- * The member-less body of Start and Stop: none at all, or JSON that `checkOrchestrationCommandInput` judges. Text that
- * is not JSON reads as `null`, which it refuses.
+ * The body of a run command (Start, Stop, Continue): `undefined` when there is none, `null` when it is not JSON, which
+ * every command's check refuses as a validation problem. Not `jsonBody`: there "no body" and "not JSON" are one, and
+ * an empty Stop is the hard cancel, so a broken body must never read as one.
  */
-async function commandRefusal(c: Context): Promise<Response | null> {
+async function commandBodyOf(c: Context): Promise<unknown> {
   const text = await c.req.text();
-  let body: unknown;
-  if (text.trim() !== '') {
-    try {
-      body = JSON.parse(text) as unknown;
-    } catch {
-      // Malformed JSON is the client's input, answered as a validation problem; the parser's message is dropped.
-      body = null;
-    }
+  if (text.trim() === '') {
+    return undefined;
   }
-  const input = checkOrchestrationCommandInput(body);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    // Malformed JSON is the client's input; the parser's message is dropped.
+    return null;
+  }
+}
+
+/** The member-less body of Start and Continue: none at all, or JSON that `checkOrchestrationCommandInput` judges. */
+async function commandRefusal(c: Context): Promise<Response | null> {
+  const input = checkOrchestrationCommandInput(await commandBodyOf(c));
   return input.ok ? null : invalid(c, 'orchestration-invalid', input.field, input.detail);
 }
 
@@ -237,8 +249,9 @@ async function stopRun(c: Context): Promise<Response> {
 
 /**
  * Continue (#1035): the owner's hand on a run that waits — for an answer given where no wake reaches (on GitHub
- * itself), a step lost twice, a step the owner cancelled or one that ended without a plan. The audit row comes first
- * and the wake judges the run as D1 holds it, so a second tap finds the new step live and enqueues nothing.
+ * itself), a step lost twice, a step the owner cancelled or one that ended without a plan. The wake judges the run as
+ * D1 holds it, so a second tap finds the new step live and enqueues nothing; the `orchestration.continued` row is
+ * written in the step's batch, only when Continue took one (#1131).
  */
 async function continueRun(c: Context): Promise<Response> {
   const row = trackerProjectOfContext(c);
@@ -261,29 +274,18 @@ async function continueRun(c: Context): Promise<Response> {
   }
   const now = new Date();
   const at = now.toISOString();
-  await new AuditRepo(c.env.DB).append(
-    jobAuditOf(c, row.account_id, at, 'orchestration.continued', row.slug, {
+  await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'continue', now, {
+    causeAudit: jobAuditOf(c, row.account_id, at, 'orchestration.continued', row.slug, {
       run: run.runId,
       steps: run.steps,
     }),
-  );
-  await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'continue', now);
+  });
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
 }
 
 /** Stop's body: none or `{}` is the hard cancel, `{mode: 'graceful'}` the graceful stop (#1035). */
 async function stopModeOf(c: Context): Promise<StopMode | Response> {
-  const text = await c.req.text();
-  let body: unknown;
-  if (text.trim() !== '') {
-    try {
-      body = JSON.parse(text) as unknown;
-    } catch {
-      // Malformed JSON is the client's input, answered as a validation problem; the parser's message is dropped.
-      body = null;
-    }
-  }
-  const input = checkOrchestrationStopInput(body);
+  const input = checkOrchestrationStopInput(await commandBodyOf(c));
   return input.ok ? input.value.mode : invalid(c, 'orchestration-invalid', input.field, input.detail);
 }
 
@@ -346,13 +348,8 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
     });
   }
   if (parent !== null && (await new TeamStateRepo(c.env.DB).orchestrationOf(row.slug)).stoppingAt !== null) {
-    // A graceful stop starts nothing new; a child that races past this check is cancelled by the next wake.
-    return problem(c, {
-      type: 'orchestration-stopping',
-      title: 'Conflict',
-      status: 409,
-      detail: 'The team run is stopping: it finishes its current jobs and starts nothing new',
-    });
+    // A graceful stop starts nothing new; a child that races past this check is refused in its insert (#1131).
+    return runStopping(c);
   }
   if (parent === null) {
     c.get('logger').warn('child jobs refused', { type: 'child-parent-not-live' });
@@ -374,8 +371,18 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
       extensions: { role },
     });
   }
-  const runValue = parent.payload['run'];
-  const run = isUlid(runValue) ? runValue : null;
+  const run = parent.payload['run'];
+  if (!isUlid(run)) {
+    // Start and the wake give every step its run; a step without one would mint children past the run-wide cap and
+    // out of Stop's reach (#1127, #1131).
+    c.get('logger').warn('child jobs refused', { type: 'child-parent-no-run' });
+    return problem(c, {
+      type: 'child-parent-no-run',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Children are minted by a step of a console run; this step carries no run',
+    });
+  }
   const now = new Date();
   const at = now.toISOString();
   const entries = items.map((item, index): { readonly job: NewJob; readonly audit: NewAuditEvent } => {
@@ -410,20 +417,20 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
     };
   });
   const jobs = new JobsRepo(c.env.DB);
-  // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. A run's children
-  // are also judged against the run-wide cap there (#1127), so racing calls of one step cannot pass it together.
-  // Start and the wake give every step its run, so the uncapped branch is a step seeded without one (specs only).
+  // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. So are the run
+  // (not stopping, #1131) and its run-wide cap (#1127), so racing calls of one step cannot pass either together.
   const enqueued = await withJobTokenHold(c, now, (hold) =>
-    run === null
-      ? jobs.enqueueAll(entries, hold)
-      : new OrchestrationRepo(c.env.DB).enqueueChildren(
-          entries,
-          { runId: run, max: ORCHESTRATE_RUN_CHILDREN_MAX },
-          hold,
-        ),
+    new OrchestrationRepo(c.env.DB).enqueueChildren(
+      entries,
+      { runId: run, max: ORCHESTRATE_RUN_CHILDREN_MAX },
+      hold,
+    ),
   );
   if (enqueued instanceof Response) {
     return enqueued;
+  }
+  if (typeof enqueued === 'object' && enqueued.kind === 'run-stopping') {
+    return runStopping(c);
   }
   if (typeof enqueued === 'object') {
     c.get('logger').warn('child jobs refused', { type: 'run-children-cap', used: enqueued.used });

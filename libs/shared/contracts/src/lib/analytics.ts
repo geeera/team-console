@@ -1,0 +1,532 @@
+import { isCount, isNullable, isString, isTimestamp } from './guards';
+import { isValidSlug } from './project-slug';
+import { isTimezone } from './schedule';
+import { ACCESS_SOURCES, type AccessSource } from './team-config';
+import { InputError, checked, isRecord, type InputCheck } from './tracker/inputs';
+import { ITEM_KINDS, ITEM_TIERS, type ItemKind, type ItemTier } from './tracker/vocabulary';
+
+/**
+ * The analytics read model (#783 S2, #1162): metrics M1–M7 of the #783 spec over one project or every project the
+ * caller sees. Instants are ISO UTC; a bucket is `[from, to)` between two local midnights of the request's `tz`.
+ * Money and runner names are the account owner's alone: the Worker leaves them `null` for anyone else
+ * (`costVisible: false`), never the console.
+ */
+
+export const ANALYTICS_RANGES = ['7d', '30d', '90d', 'sprint'] as const;
+export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
+export const isAnalyticsRange = (value: unknown): value is AnalyticsRange =>
+  (ANALYTICS_RANGES as readonly unknown[]).includes(value);
+
+/** What a drill-down lists: merged PRs, done items with their stages, judged PRs, QA-judged PRs, PRs by cost. */
+export const ANALYTICS_METRICS = ['merged', 'lead-time', 'rework', 'first-pass-qa', 'cost'] as const;
+export type AnalyticsMetric = (typeof ANALYTICS_METRICS)[number];
+export const isAnalyticsMetric = (value: unknown): value is AnalyticsMetric =>
+  (ANALYTICS_METRICS as readonly unknown[]).includes(value);
+
+/** The chart families of the team graph: building, checks, planning and the queue, everything else. */
+export const ANALYTICS_FAMILIES = ['build', 'check', 'plan', 'other'] as const;
+export type AnalyticsFamily = (typeof ANALYTICS_FAMILIES)[number];
+
+export const ANALYTICS_GATE_ROLES = ['qa', 'reviewer', 'security'] as const;
+export type AnalyticsGateRole = (typeof ANALYTICS_GATE_ROLES)[number];
+
+export const ANALYTICS_OUTCOMES = ['finished', 'failed', 'lost', 'cancelled'] as const;
+export type AnalyticsOutcome = (typeof ANALYTICS_OUTCOMES)[number];
+
+/** Days per bucket: one for `7d` and a sprint, six for `30d` and `90d` (equal spans, no partial week). */
+export const ANALYTICS_RANGE_DAYS: Readonly<Record<Exclude<AnalyticsRange, 'sprint'>, number>> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
+/** A sprint longer than this is read over its last 90 days. */
+export const ANALYTICS_SPRINT_DAYS_MAX = 90;
+/** Under two weeks of history no delta is shown («мало данных для сравнения»). */
+export const ANALYTICS_SHORT_HISTORY_DAYS = 14;
+export const ANALYTICS_TOP_ITEMS = 5;
+export const ANALYTICS_ROWS_LIMIT_MAX = 50;
+/** The drill-down's cursor is an offset into at most this many rows. */
+export const ANALYTICS_ROWS_OFFSET_MAX = 10_000;
+/** Rounds of `changes-requested` before the merge: 0, 1, 2, 3 or more. */
+export const ANALYTICS_ROUNDS_BUCKETS = 4;
+
+export interface AnalyticsBucketDto {
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * A headline number with the same number over the previous period of equal length. `previous` and `delta`
+ * (`value − previous`) are `null` when the history does not cover the previous period, or either side is unknown.
+ */
+export interface AnalyticsKpiDto {
+  readonly value: number | null;
+  readonly previous: number | null;
+  readonly delta: number | null;
+  /** One value per bucket, `null` where the bucket has nothing to measure. */
+  readonly spark: readonly (number | null)[];
+}
+
+export interface AnalyticsProjectDto {
+  readonly slug: string;
+  readonly name: string;
+  readonly tracker: 'console' | 'github';
+  /** `subscription`: its money is the CLI's API-equivalent, not a bill («по ценам API · подписка»). */
+  readonly accessSource: AccessSource;
+}
+
+export interface AnalyticsRankDto {
+  readonly key: string;
+  readonly value: number;
+  /** Of the ranked total, 0–1. */
+  readonly share: number;
+  /** Jobs behind a money row; PRs behind a rate row. */
+  readonly count: number;
+}
+
+export interface AnalyticsStageHoursDto {
+  /** Approved → in progress. */
+  readonly wait: number;
+  /** In progress → PR opened. */
+  readonly build: number;
+  /** PR opened → merged (review and rework). */
+  readonly review: number;
+}
+
+/** One row behind a number: a done item with its stages, or a merged PR with its rounds and cost. */
+export interface AnalyticsRowDto {
+  readonly project: string;
+  readonly kind: 'item' | 'pr';
+  /** `TC-12` for an item of the console tracker, else `#<pr>`. */
+  readonly key: string;
+  readonly itemNumber: number | null;
+  readonly prNumber: number | null;
+  readonly title: string;
+  readonly itemKind: ItemKind | null;
+  readonly tier: ItemTier | null;
+  /** The developer's model (the item's last `task` job), `null` when no console job built it. */
+  readonly model: string | null;
+  /** Review rounds that ended `changes-requested`; `null` before any verdict. */
+  readonly rounds: number | null;
+  readonly firstQaApproved: boolean | null;
+  /** Every job tied to it, in USD; `null` for a caller who may not see money. */
+  readonly cost: number | null;
+  readonly stageHours: AnalyticsStageHoursDto | null;
+  readonly mergedAt: string;
+}
+
+export interface AnalyticsLeadBucketDto {
+  readonly waitHours: number | null;
+  readonly buildHours: number | null;
+  readonly reviewHours: number | null;
+  readonly items: number;
+}
+
+export interface AnalyticsSprintDto {
+  readonly project: string;
+  readonly number: number;
+  readonly title: string;
+  readonly from: string;
+  readonly to: string | null;
+  readonly isCurrent: boolean;
+  readonly done: number;
+  /** Items moved on to a later sprint, plus the ones a closed sprint left open. */
+  readonly carried: number;
+  readonly byKind: Readonly<Record<'feature' | 'bug' | 'chore' | 'finding' | 'other', number>>;
+}
+
+export interface AnalyticsDeliveryDto {
+  readonly leadTime: readonly AnalyticsLeadBucketDto[];
+  readonly medianHours: number | null;
+  readonly p85Hours: number | null;
+  readonly sprints: readonly AnalyticsSprintDto[];
+}
+
+export interface AnalyticsCostDto {
+  /** USD per family, one entry per bucket. */
+  readonly byFamily: readonly Readonly<Record<AnalyticsFamily, number>>[];
+  readonly families: readonly AnalyticsRankDto[];
+  readonly byModel: readonly AnalyticsRankDto[];
+  readonly byProject: readonly AnalyticsRankDto[];
+  /** Jobs tied to no item or PR («общие расходы»): slots, chat, audits, orchestrate steps. */
+  readonly sharedUsd: number;
+  /** Median cost per merged PR. */
+  readonly costPerItem: AnalyticsKpiDto;
+  readonly topItems: readonly AnalyticsRowDto[];
+}
+
+export interface AnalyticsRatePointDto {
+  readonly rate: number | null;
+  readonly prs: number;
+}
+
+export interface AnalyticsQualityDto {
+  /** The first verdict in scope (#1102); `null` without any, and every rate is then `null`. */
+  readonly since: string | null;
+  readonly rework: readonly AnalyticsRatePointDto[];
+  /** Share of the period's judged PRs each gate sent back at least once. */
+  readonly reworkByRole: Readonly<Record<AnalyticsGateRole, number | null>>;
+  readonly firstPassQa: AnalyticsKpiDto;
+  readonly firstPassByModel: readonly AnalyticsRankDto[];
+  /** Judged PRs by rounds of `changes-requested`: 0, 1, 2, 3+. */
+  readonly rounds: readonly number[];
+}
+
+export interface AnalyticsQueuePointDto {
+  readonly medianMinutes: number | null;
+  readonly p90Minutes: number | null;
+  readonly jobs: number;
+}
+
+export interface AnalyticsRunnerLoadDto {
+  /** Positional (`r1`, `r2`, … busiest first): never the runner's id. */
+  readonly key: string;
+  /** The owner's alone; `null` for anyone else. */
+  readonly name: string | null;
+  /** Busy minutes per local hour, averaged over the period: 7 rows Monday first × 24 hours. */
+  readonly busyMinutes: readonly (readonly number[])[];
+  readonly peak: number;
+}
+
+export interface AnalyticsCapacityDto {
+  readonly queue: readonly AnalyticsQueuePointDto[];
+  readonly queueMedianMinutes: AnalyticsKpiDto;
+  readonly queueP90Minutes: number | null;
+  readonly outcomes: Readonly<Record<AnalyticsOutcome, number>>;
+  readonly runners: readonly AnalyticsRunnerLoadDto[];
+  /** Most jobs running at once across the scope. */
+  readonly peak: number;
+}
+
+export interface AnalyticsPeriodDto {
+  readonly from: string;
+  readonly to: string;
+  readonly previousFrom: string;
+  readonly bucketDays: number;
+  readonly sprint: { readonly number: number; readonly title: string } | null;
+}
+
+export interface AnalyticsDto {
+  readonly generatedAt: string;
+  readonly range: AnalyticsRange;
+  readonly timezone: string;
+  readonly scope: { readonly project: string | null };
+  readonly period: AnalyticsPeriodDto;
+  readonly buckets: readonly AnalyticsBucketDto[];
+  readonly projects: readonly AnalyticsProjectDto[];
+  /** Whose money the totals add up: one source, `mixed` («включая эквивалент подписки»), or `null` with no project. */
+  readonly accessSources: AccessSource | 'mixed' | null;
+  /** The scope's first job; `null` with none. */
+  readonly historyFrom: string | null;
+  readonly shortHistory: boolean;
+  readonly costVisible: boolean;
+  readonly kpis: {
+    readonly spend: AnalyticsKpiDto | null;
+    readonly merged: AnalyticsKpiDto;
+    /** `null` without a project on the console tracker. */
+    readonly leadTimeHours: AnalyticsKpiDto | null;
+    readonly rework: AnalyticsKpiDto;
+  };
+  /** `null` without a project on the console tracker («Доступно для проектов на трекере консоли»). */
+  readonly delivery: AnalyticsDeliveryDto | null;
+  /** `null` for a caller who may not see money. */
+  readonly cost: AnalyticsCostDto | null;
+  readonly quality: AnalyticsQualityDto;
+  readonly capacity: AnalyticsCapacityDto;
+}
+
+export interface AnalyticsItemsDto {
+  readonly metric: AnalyticsMetric;
+  readonly bucket: number | null;
+  readonly costVisible: boolean;
+  readonly rows: readonly AnalyticsRowDto[];
+  /** The `after` of the next page, or `null` on the last. */
+  readonly next: string | null;
+}
+
+/** The query both routes share; `project` is `null` for every project the caller sees. */
+export interface AnalyticsQuery {
+  readonly project: string | null;
+  readonly range: AnalyticsRange;
+  readonly timezone: string;
+}
+
+export interface AnalyticsItemsQuery extends AnalyticsQuery {
+  readonly metric: AnalyticsMetric;
+  readonly bucket: number | null;
+  readonly offset: number;
+  readonly limit: number;
+}
+
+const DECIMAL = /^(0|[1-9][0-9]{0,5})$/;
+
+function analyticsQueryOf(query: (name: string) => string | undefined): AnalyticsQuery {
+  const project = query('project') ?? null;
+  if (project !== null && !isValidSlug(project)) {
+    throw new InputError('project', 'project must be a project slug');
+  }
+  const range = query('range') ?? '30d';
+  if (!isAnalyticsRange(range)) {
+    throw new InputError('range', `range must be one of ${ANALYTICS_RANGES.join(', ')}`);
+  }
+  if (range === 'sprint' && project === null) {
+    throw new InputError('range', 'range=sprint needs a project');
+  }
+  // Never defaulted silently past a bad value: an absent `tz` is UTC, an unknown one is refused.
+  const timezone = query('tz') ?? 'UTC';
+  if (!isTimezone(timezone)) {
+    throw new InputError('tz', 'tz must be an IANA time zone such as Europe/Kyiv');
+  }
+  return { project, range, timezone };
+}
+
+function boundedInteger(field: string, raw: string | undefined, fallback: number, max: number): number {
+  if (raw === undefined) {
+    return fallback;
+  }
+  const value = DECIMAL.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isSafeInteger(value) || value > max) {
+    throw new InputError(field, `${field} must be an integer from 0 to ${String(max)}`);
+  }
+  return value;
+}
+
+/** `GET /api/v1/analytics`'s query (422 `analytics-invalid` with `field`). */
+export function checkAnalyticsQuery(query: (name: string) => string | undefined): InputCheck<AnalyticsQuery> {
+  return checked(() => analyticsQueryOf(query));
+}
+
+/** `GET /api/v1/analytics/items`'s query; whether `bucket` names an existing bucket is the route's to judge. */
+export function checkAnalyticsItemsQuery(
+  query: (name: string) => string | undefined,
+): InputCheck<AnalyticsItemsQuery> {
+  return checked(() => {
+    const base = analyticsQueryOf(query);
+    const metric = query('metric');
+    if (!isAnalyticsMetric(metric)) {
+      throw new InputError('metric', `metric must be one of ${ANALYTICS_METRICS.join(', ')}`);
+    }
+    const rawBucket = query('bucket');
+    const bucket = rawBucket === undefined ? null : boundedInteger('bucket', rawBucket, 0, 999);
+    const offset = boundedInteger('after', query('after'), 0, ANALYTICS_ROWS_OFFSET_MAX);
+    const limit = boundedInteger('limit', query('limit'), ANALYTICS_ROWS_LIMIT_MAX, ANALYTICS_ROWS_LIMIT_MAX);
+    if (limit < 1) {
+      throw new InputError('limit', `limit must be from 1 to ${String(ANALYTICS_ROWS_LIMIT_MAX)}`);
+    }
+    return { ...base, metric, bucket, offset, limit };
+  });
+}
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+const isNumberOrNull = (value: unknown): value is number | null => isNullable(value, isFiniteNumber);
+const listOf =
+  <T>(is: (value: unknown) => value is T) =>
+  (value: unknown): value is T[] =>
+    Array.isArray(value) && value.every(is);
+
+function isKpi(value: unknown): value is AnalyticsKpiDto {
+  return (
+    isRecord(value) &&
+    isNumberOrNull(value['value']) &&
+    isNumberOrNull(value['previous']) &&
+    isNumberOrNull(value['delta']) &&
+    listOf(isNumberOrNull)(value['spark'])
+  );
+}
+
+function isBucket(value: unknown): value is AnalyticsBucketDto {
+  return isRecord(value) && isTimestamp(value['from']) && isTimestamp(value['to']);
+}
+
+function isRank(value: unknown): value is AnalyticsRankDto {
+  return (
+    isRecord(value) &&
+    isString(value['key']) &&
+    isFiniteNumber(value['value']) &&
+    isFiniteNumber(value['share']) &&
+    isCount(value['count'])
+  );
+}
+
+function isStageHours(value: unknown): value is AnalyticsStageHoursDto {
+  return (
+    isRecord(value) &&
+    isFiniteNumber(value['wait']) &&
+    isFiniteNumber(value['build']) &&
+    isFiniteNumber(value['review'])
+  );
+}
+
+export function isAnalyticsRowDto(value: unknown): value is AnalyticsRowDto {
+  return (
+    isRecord(value) &&
+    isString(value['project']) &&
+    (value['kind'] === 'item' || value['kind'] === 'pr') &&
+    isString(value['key']) &&
+    isNullable(value['itemNumber'], isCount) &&
+    isNullable(value['prNumber'], isCount) &&
+    isString(value['title']) &&
+    (value['itemKind'] === null || (ITEM_KINDS as readonly unknown[]).includes(value['itemKind'])) &&
+    (value['tier'] === null || (ITEM_TIERS as readonly unknown[]).includes(value['tier'])) &&
+    isNullable(value['model'], isString) &&
+    isNullable(value['rounds'], isCount) &&
+    (value['firstQaApproved'] === null || typeof value['firstQaApproved'] === 'boolean') &&
+    isNumberOrNull(value['cost']) &&
+    isNullable(value['stageHours'], isStageHours) &&
+    isTimestamp(value['mergedAt'])
+  );
+}
+
+function isProject(value: unknown): value is AnalyticsProjectDto {
+  return (
+    isRecord(value) &&
+    isString(value['slug']) &&
+    isString(value['name']) &&
+    (value['tracker'] === 'console' || value['tracker'] === 'github') &&
+    (ACCESS_SOURCES as readonly unknown[]).includes(value['accessSource'])
+  );
+}
+
+function isSprint(value: unknown): value is AnalyticsSprintDto {
+  const byKind = isRecord(value) ? value['byKind'] : undefined;
+  return (
+    isRecord(value) &&
+    isString(value['project']) &&
+    isCount(value['number']) &&
+    isString(value['title']) &&
+    isTimestamp(value['from']) &&
+    isNullable(value['to'], isTimestamp) &&
+    typeof value['isCurrent'] === 'boolean' &&
+    isCount(value['done']) &&
+    isCount(value['carried']) &&
+    isRecord(byKind) &&
+    ['feature', 'bug', 'chore', 'finding', 'other'].every((kind) => isCount(byKind[kind]))
+  );
+}
+
+function isDelivery(value: unknown): value is AnalyticsDeliveryDto {
+  return (
+    isRecord(value) &&
+    listOf(
+      (point: unknown): point is AnalyticsLeadBucketDto =>
+        isRecord(point) &&
+        isNumberOrNull(point['waitHours']) &&
+        isNumberOrNull(point['buildHours']) &&
+        isNumberOrNull(point['reviewHours']) &&
+        isCount(point['items']),
+    )(value['leadTime']) &&
+    isNumberOrNull(value['medianHours']) &&
+    isNumberOrNull(value['p85Hours']) &&
+    listOf(isSprint)(value['sprints'])
+  );
+}
+
+function isCost(value: unknown): value is AnalyticsCostDto {
+  return (
+    isRecord(value) &&
+    listOf(
+      (bucket: unknown): bucket is Record<AnalyticsFamily, number> =>
+        isRecord(bucket) && ANALYTICS_FAMILIES.every((family) => isFiniteNumber(bucket[family])),
+    )(value['byFamily']) &&
+    listOf(isRank)(value['families']) &&
+    listOf(isRank)(value['byModel']) &&
+    listOf(isRank)(value['byProject']) &&
+    isFiniteNumber(value['sharedUsd']) &&
+    isKpi(value['costPerItem']) &&
+    listOf(isAnalyticsRowDto)(value['topItems'])
+  );
+}
+
+function isQuality(value: unknown): value is AnalyticsQualityDto {
+  const byRole = isRecord(value) ? value['reworkByRole'] : undefined;
+  return (
+    isRecord(value) &&
+    isNullable(value['since'], isTimestamp) &&
+    listOf(
+      (point: unknown): point is AnalyticsRatePointDto =>
+        isRecord(point) && isNumberOrNull(point['rate']) && isCount(point['prs']),
+    )(value['rework']) &&
+    isRecord(byRole) &&
+    ANALYTICS_GATE_ROLES.every((role) => isNumberOrNull(byRole[role])) &&
+    isKpi(value['firstPassQa']) &&
+    listOf(isRank)(value['firstPassByModel']) &&
+    listOf(isCount)(value['rounds'])
+  );
+}
+
+function isCapacity(value: unknown): value is AnalyticsCapacityDto {
+  const outcomes = isRecord(value) ? value['outcomes'] : undefined;
+  return (
+    isRecord(value) &&
+    listOf(
+      (point: unknown): point is AnalyticsQueuePointDto =>
+        isRecord(point) &&
+        isNumberOrNull(point['medianMinutes']) &&
+        isNumberOrNull(point['p90Minutes']) &&
+        isCount(point['jobs']),
+    )(value['queue']) &&
+    isKpi(value['queueMedianMinutes']) &&
+    isNumberOrNull(value['queueP90Minutes']) &&
+    isRecord(outcomes) &&
+    ANALYTICS_OUTCOMES.every((outcome) => isCount(outcomes[outcome])) &&
+    listOf(
+      (runner: unknown): runner is AnalyticsRunnerLoadDto =>
+        isRecord(runner) &&
+        isString(runner['key']) &&
+        isNullable(runner['name'], isString) &&
+        listOf(listOf(isFiniteNumber))(runner['busyMinutes']) &&
+        isCount(runner['peak']),
+    )(value['runners']) &&
+    isCount(value['peak'])
+  );
+}
+
+export function isAnalyticsDto(value: unknown): value is AnalyticsDto {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { scope, period, kpis } = value;
+  const sprint = isRecord(period) ? period['sprint'] : undefined;
+  return (
+    isTimestamp(value['generatedAt']) &&
+    isAnalyticsRange(value['range']) &&
+    isString(value['timezone']) &&
+    isRecord(scope) &&
+    isNullable(scope['project'], isString) &&
+    isRecord(period) &&
+    isTimestamp(period['from']) &&
+    isTimestamp(period['to']) &&
+    isTimestamp(period['previousFrom']) &&
+    isCount(period['bucketDays']) &&
+    (sprint === null || (isRecord(sprint) && isCount(sprint['number']) && isString(sprint['title']))) &&
+    listOf(isBucket)(value['buckets']) &&
+    listOf(isProject)(value['projects']) &&
+    (value['accessSources'] === null ||
+      value['accessSources'] === 'mixed' ||
+      (ACCESS_SOURCES as readonly unknown[]).includes(value['accessSources'])) &&
+    isNullable(value['historyFrom'], isTimestamp) &&
+    typeof value['shortHistory'] === 'boolean' &&
+    typeof value['costVisible'] === 'boolean' &&
+    isRecord(kpis) &&
+    isNullable(kpis['spend'], isKpi) &&
+    isKpi(kpis['merged']) &&
+    isNullable(kpis['leadTimeHours'], isKpi) &&
+    isKpi(kpis['rework']) &&
+    isNullable(value['delivery'], isDelivery) &&
+    isNullable(value['cost'], isCost) &&
+    isQuality(value['quality']) &&
+    isCapacity(value['capacity'])
+  );
+}
+
+export function isAnalyticsItemsDto(value: unknown): value is AnalyticsItemsDto {
+  return (
+    isRecord(value) &&
+    isAnalyticsMetric(value['metric']) &&
+    isNullable(value['bucket'], isCount) &&
+    typeof value['costVisible'] === 'boolean' &&
+    listOf(isAnalyticsRowDto)(value['rows']) &&
+    isNullable(value['next'], isString)
+  );
+}

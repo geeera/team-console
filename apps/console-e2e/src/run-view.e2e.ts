@@ -6,7 +6,8 @@ import { apiClient, seed } from './support/stack';
 
 /**
  * The team run view (#1036, UX spec on the issue) on the real local stack: the board's «Открыть прогон» opens
- * `/p/:slug/run` (a pane beside the board on a Mac, its own page on the iPhone); the owner starts the team there; a
+ * `/p/:slug/run`, «Команда», on the team graph (#1155); «Шаги» shows the run's story (a pane beside the board on a Mac,
+ * its own page on the iPhone), and the choice is kept for the device. The owner starts the team there; a
  * runner claims the step, mints two developer tasks with the step's own token and finishes asking for them; the page
  * shows the step with its children, the running task's event tail and the tally; Stop from the page ends the run and
  * «Прошлый прогон» says so, with «Запустить команду снова». A second case: a step that asks the owner puts the
@@ -41,12 +42,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.getByTestId('runs').getByTestId('run-open').click();
         await expect(page).toHaveURL(new RegExp(`${RUN}$`));
         const view = page.getByTestId('run-view');
-        await expect(view.getByRole('heading', { level: 1 })).toHaveText(ru('run.title'));
+        await expect(view.getByRole('heading', { level: 1 })).toHaveText(ru('teamGraph.title'));
+        if (testInfo.project.name !== 'desktop') {
+          await expect(view.getByRole('heading', { level: 1 })).toBeFocused();
+        }
+        // «Схема» is the default: the team graph, then «Шаги» for the run's story.
+        await expect(page.getByTestId('team-graph')).toBeVisible();
+        await expect(page.getByRole('group', { name: ru('teamGraph.a11y.graph') })).toBeVisible();
+        await expectAccessible(page, `Team graph, never ran (${colorScheme})`);
+        await view
+          .getByTestId('run-view-switch')
+          .getByRole('radio', { name: ru('teamGraph.view.steps') })
+          .click();
+        await expect(page.getByTestId('team-graph')).toHaveCount(0);
         if (testInfo.project.name === 'desktop') {
           // A pane beside the board, like a task.
           await expect(page.locator('tc-run-section-page tc-board-section-page')).toHaveCount(1);
-        } else {
-          await expect(view.getByRole('heading', { level: 1 })).toBeFocused();
         }
         await expect(view.getByTestId('run-now')).toHaveText(ru('orchestration.state.idle'));
         await expectAccessible(page, `Run view, never ran (${colorScheme})`);

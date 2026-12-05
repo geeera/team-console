@@ -2,8 +2,10 @@ import {
   emptyPersistedState,
   isPersistedStateV1,
   DEFAULT_SKIN,
+  DEFAULT_TEAM_VIEW,
   isQuickTaskDraft,
   isSkin,
+  isTeamView,
   parsePersistedState,
   PersistedStateV1,
   QuickTaskDraft,
@@ -145,5 +147,21 @@ describe('skin (#1179)', () => {
 
   it('starts fresh when the stored skin is not one of the two', () => {
     expect(parsePersistedState(JSON.stringify({ ...valid, skin: 'neon' }))).toEqual(emptyPersistedState());
+  });
+});
+
+describe('team view (#1155)', () => {
+  it('defaults to the graph and knows exactly the two views', () => {
+    expect(DEFAULT_TEAM_VIEW).toBe('graph');
+    expect(emptyPersistedState().teamView).toBeUndefined();
+    expect(isTeamView('graph')).toBe(true);
+    expect(isTeamView('steps')).toBe(true);
+    expect(isTeamView('list')).toBe(false);
+  });
+
+  it('accepts a state with a view or without one, and refuses an unknown view', () => {
+    expect(isPersistedStateV1({ ...valid, teamView: 'steps' })).toBe(true);
+    expect(isPersistedStateV1(valid)).toBe(true);
+    expect(isPersistedStateV1({ ...valid, teamView: 'list' })).toBe(false);
   });
 });

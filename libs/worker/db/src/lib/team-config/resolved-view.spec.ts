@@ -1,53 +1,10 @@
 import { env } from 'cloudflare:test';
-import {
-  OWNER_ACCOUNT_ID,
-  ROLE_MODELS,
-  TEAM_CONFIG_SCHEMA,
-  jobModelOf,
-  resolveTeamConfig,
-  type RunnerRole,
-  type TeamConfig,
-} from '@shared/contracts';
-import { newUlid } from '@worker/core';
+import { ROLE_MODELS, jobModelOf, resolveTeamConfig, type RunnerRole } from '@shared/contracts';
+import { CONFIG, projectWithRevision } from '../../testing/team-config-kit';
 import { seedGitHubProject } from '../../testing/tracker-kit';
 import { jobModelOfRecord } from './resolved-view';
-import { TeamConfigRepo } from './team-config.repo';
 
 const ROLES = Object.keys(ROLE_MODELS) as RunnerRole[];
-
-/** Economy, the reviewer moved to Opus, `dev-heavy` switched off: every way a revision can change a role's model. */
-const CONFIG = {
-  schema: TEAM_CONFIG_SCHEMA,
-  preset: 'economy',
-  access: { source: 'subscription' },
-  roles: { reviewer: { model: 'claude-opus-5-5' }, 'dev-heavy': { enabled: false } },
-} as const satisfies TeamConfig;
-
-async function projectWithRevision(): Promise<string> {
-  const slug = await seedGitHubProject();
-  const at = new Date().toISOString();
-  const outcome = await new TeamConfigRepo(env.DB).save({
-    projectSlug: slug,
-    expectedRevision: 0,
-    config: CONFIG,
-    diff: [{ path: 'preset', to: 'economy' }],
-    reason: null,
-    id: newUlid(),
-    at,
-    by: 'owner',
-    audit: {
-      accountId: OWNER_ACCOUNT_ID,
-      at,
-      actorKind: 'user',
-      actor: 'owner',
-      kind: 'team-config.changed',
-      target: slug,
-      details: { revision_from: 0, revision_to: 1, paths: ['preset'] },
-    },
-  });
-  expect(outcome).toEqual({ kind: 'saved', revision: 1 });
-  return slug;
-}
 
 describe('jobModelOfRecord (#783 S1)', () => {
   it.each(ROLES)(

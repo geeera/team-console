@@ -296,4 +296,21 @@ describe('PersistedStateStore', () => {
       expect(parsePersistedState(storage.read())).toMatchObject({ activeSlug: 'a', skin: 'pult' });
     });
   });
+  describe('team view (#1155)', () => {
+    it('is the graph until the owner switches to the steps', () => {
+      expect(setup().store.teamView()).toBe('graph');
+    });
+
+    it('keeps the choice for the device and writes nothing when it does not change', () => {
+      const { store, storage } = setup();
+      const write = vi.spyOn(storage, 'write');
+      store.setTeamView('graph');
+      vi.runAllTimers();
+      expect(write).not.toHaveBeenCalled();
+      store.setTeamView('steps');
+      vi.runAllTimers();
+      expect(store.teamView()).toBe('steps');
+      expect(parsePersistedState(storage.read()).teamView).toBe('steps');
+    });
+  });
 });

@@ -84,6 +84,18 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   says phase changes only; runner names are never shown, PR links are built from numbers only). Start/Stop there are
   `OrchestrationControls` `headless` with `startKey`; the board card links to the page (`RunBoardLine`), a member's
   board shows the link alone and never reads the run.
+- Analytics read model (#783 S2, #1162): `GET /api/v1/analytics?project=&range=7d|30d|90d|sprint&tz=` and
+  `GET /api/v1/analytics/items?…&metric=merged|lead-time|rework|first-pass-qa|cost&bucket=&after=&limit≤50`
+  (`routes/analytics.ts`, route-scope rule `projects`: every project of `scopedProjectsOf`, or one through
+  `findProject`, so another account's slug is 404 `project-not-found`; 422 `analytics-invalid` with `field`, an unknown
+  `tz` refused). Facts come from D1 in one batch of `ANALYTICS_QUERY_BUDGET` (9) parameterised statements
+  (`AnalyticsRepo.factsOf` in `@worker/db`: jobs with cost and the model `jobModelOf` gives their revision, merged PRs
+  with their `pr-linked` item, verdicts, done items, sprints, runner names); the finished DTO (never the facts) is cached 5 min in `ReadCache` under a hash
+  of every slug@epoch, range, tz and the period's start, and the drill-down reads fresh. `@worker/analytics` is pure: `analyticsPeriodOf` (local-midnight
+  buckets, days for 7d/sprint, six days for 30d/90d), `deriveAnalytics`, `analyticsOf`, `analyticsRowsOf`; fixtures
+  `libs/worker/analytics/fixtures/analytics.*.json` for the console (`UPDATE_FIXTURES=1` rewrites them). Money and
+  runner names only when the caller manages every project of the scope (`canManageProject`); otherwise
+  `memberViewOf`/`memberRowsOf` null them after the cache and `metric=cost` is 403 `account-owner-only`.
 - Team graph read model (#781 S1, #1153): `GET …/team/graph[?tz=<IANA>]` (`routes/team-graph.ts`, matrix
   `ACCOUNT_READ`: the owner and members get the same body, no job reads it) answers `TeamGraphDto` from D1 alone in at
   most `TEAM_GRAPH_QUERY_BUDGET` (6) queries: the run (`window` `run` from the run id's ULID time while one is on, else
