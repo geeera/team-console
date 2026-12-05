@@ -10,6 +10,7 @@ import {
   type PushNotification,
   type PushSendResult,
 } from '@worker/push';
+import type { PushLanguage } from '@worker/push';
 import type { FakePushService } from '@worker/push/testing';
 import type { NotificationSender, NotificationSenderFactory } from '../push/push-sender';
 
@@ -39,6 +40,11 @@ export class RecordingPushSender implements NotificationSender {
   readonly senders: NotificationSenderFactory = () => this;
 
   constructor(private readonly failWith?: Error) {}
+
+  /** What was sent in one language (every event is sent once per language, #782). */
+  inLanguage(language: PushLanguage): PushNotification[] {
+    return this.messages.filter((message) => message.notification.lang === language);
+  }
 
   sendToAll(notification: PushNotification): Promise<PushSendResult> {
     this.messages.push(notification);
@@ -76,7 +82,10 @@ export function testVapidBindings(): Promise<{ VAPID_PUBLIC_KEY: string; VAPID_P
 }
 
 /** Registers a device of the fake push service as the owner's subscription, like `PUT /api/v1/push/subscriptions`. */
-export async function subscribeFakeDevice(service: FakePushService): Promise<string> {
+export async function subscribeFakeDevice(
+  service: FakePushService,
+  language: PushLanguage = 'ru',
+): Promise<string> {
   const subscription = await service.subscribe();
   await new PushSubscriptionsRepo(env.DB).upsert(
     {
@@ -86,7 +95,7 @@ export async function subscribeFakeDevice(service: FakePushService): Promise<str
       userAgent: null,
       // The environment owner's device before they have a user row (0050); `sendToAll` reads every row regardless.
       owner: { userId: null, adoptsUserless: true },
-      language: 'ru',
+      language,
     },
     new Date().toISOString(),
     PUSH_MAX_SUBSCRIPTIONS,

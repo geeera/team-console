@@ -6,6 +6,7 @@ import {
   auditDetailsJson,
   auditEventStatement,
   auditedWrite,
+  auditedWriteAll,
   type NewAuditEvent,
 } from './audit.repo';
 import * as auditModule from './audit.repo';
@@ -287,6 +288,24 @@ describe('AuditRepo', () => {
       ]);
       expect(await auditedRows('aw-earlier')).toBe(0);
       await rename('A3', 'A').run();
+    });
+
+    it('writes every row of auditedWriteAll when its write changed a row, and none when it changed nothing', async () => {
+      await env.DB.batch([
+        ...auditedWriteAll(env.DB, rename('A', 'A4'), [
+          event({ kind: 'team.paused', target: 'awa-changed' }),
+          event({ kind: 'team.resumed', target: 'awa-changed' }),
+        ]),
+      ]);
+      expect(await auditedRows('awa-changed')).toBe(2);
+      await rename('A4', 'A').run();
+      await env.DB.batch([
+        ...auditedWriteAll(env.DB, rename('no such name', 'X'), [
+          event({ kind: 'team.paused', target: 'awa-unchanged' }),
+          event({ kind: 'team.resumed', target: 'awa-unchanged' }),
+        ]),
+      ]);
+      expect(await auditedRows('awa-unchanged')).toBe(0);
     });
 
     // #531: judged on the module's runtime exports, not its source text.

@@ -3,12 +3,14 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import {
   ArtifactFilter,
   DEFAULT_SKIN,
+  DEFAULT_TEAM_VIEW,
   emptyProjectUiState,
   parsePersistedState,
   PersistedStateV1,
   ProjectUiState,
   QuickTaskDraft,
   Skin,
+  TeamView,
   TASK_DRAFTS_MAX,
   TaskDraft,
 } from './persisted-state.model';
@@ -40,6 +42,7 @@ export class PersistedStateStore {
   readonly projects = computed(() => this.state().projects);
   readonly quickTaskDraft = computed(() => this.state().quickTaskDraft);
   readonly skin = computed<Skin>(() => this.state().skin ?? DEFAULT_SKIN);
+  readonly teamView = computed<TeamView>(() => this.state().teamView ?? DEFAULT_TEAM_VIEW);
 
   constructor() {
     const flushWhenHidden = (): void => {
@@ -207,6 +210,13 @@ export class PersistedStateStore {
         return { ...state, skin };
       },
       { immediate: true },
+    );
+  }
+
+  /** The run page's «Схема · Шаги» choice (#1155), for every project on this device. */
+  setTeamView(teamView: TeamView): void {
+    this.update((state) =>
+      (state.teamView ?? DEFAULT_TEAM_VIEW) === teamView ? state : { ...state, teamView },
     );
   }
 

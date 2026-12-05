@@ -8,6 +8,7 @@ import {
   AUDITED_WRITE_HAPPENED_SQL,
   auditEventStatement,
   auditedWrite,
+  auditedWriteAll,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
 import {
@@ -71,6 +72,21 @@ export interface RunChildrenCapped {
   readonly kind: 'run-children-cap';
   readonly used: number;
 }
+
+/** A run's children request after the run stopped taking new jobs (a graceful stop, #1131): nothing written. */
+export interface RunStopping {
+  readonly kind: 'run-stopping';
+}
+
+/**
+ * The run is still `runId` and not stopping (#1131): the route refuses a stopping run's children first, and a request
+ * that races a graceful stop past that check is refused here, in its own insert. Placeholder: run id.
+ */
+const runTakesChildren = (runId: string): JobInsertCondition => ({
+  sql: (first) => `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
+    AND orchestrate_run_id = ?${String(first)} AND orchestrate_stopping_at IS NULL)`,
+  extra: [runId],
+});
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason = 'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled';
@@ -258,8 +274,10 @@ export class OrchestrationRepo {
     now: string,
     reason: OrchestrationEndReason,
     audit: NewAuditEvent,
-  ): readonly [D1PreparedStatement, D1PreparedStatement] {
-    return auditedWrite(
+    causeAudit?: NewAuditEvent,
+  ): readonly D1PreparedStatement[] {
+    // The owner's act that ended the run (Continue, #1131) is audited before the system's end, and only with it.
+    return auditedWriteAll(
       this.db,
       this.db
         .prepare(
@@ -269,7 +287,7 @@ export class OrchestrationRepo {
            WHERE project_slug = ?1 AND orchestrate_run_id = ?2`,
         )
         .bind(projectSlug, runId, now, reason),
-      audit,
+      causeAudit === undefined ? [audit] : [causeAudit, audit],
     );
   }
 
@@ -279,8 +297,11 @@ export class OrchestrationRepo {
     now: string,
     reason: OrchestrationEndReason,
     audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
   ): Promise<boolean> {
-    const [cleared] = await this.db.batch([...this.endStatements(projectSlug, runId, now, reason, audit)]);
+    const [cleared] = await this.db.batch([
+      ...this.endStatements(projectSlug, runId, now, reason, audit, causeAudit),
+    ]);
     return (cleared?.meta.changes ?? 0) === 1;
   }
 
@@ -294,7 +315,14 @@ export class OrchestrationRepo {
     runId: string,
     step: NewJob,
     audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
   ): D1PreparedStatement[] {
+    const countStep = this.db
+      .prepare(
+        `UPDATE team_state SET orchestrate_steps = orchestrate_steps + 1, updated_at = ?3
+         WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND ${AUDITED_WRITE_HAPPENED_SQL}`,
+      )
+      .bind(projectSlug, runId, step.at);
     return [
       ...auditedWrite(
         this.db,
@@ -304,19 +332,22 @@ export class OrchestrationRepo {
         }),
         audit,
       ),
-      this.db
-        .prepare(
-          `UPDATE team_state SET orchestrate_steps = orchestrate_steps + 1, updated_at = ?3
-           WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND ${AUDITED_WRITE_HAPPENED_SQL}`,
-        )
-        .bind(projectSlug, runId, step.at),
+      // The owner's act that caused the wake (Continue, #1131) is audited only when it took a step: the count moves
+      // only then.
+      ...(causeAudit === undefined ? [countStep] : auditedWrite(this.db, countStep, causeAudit)),
     ];
   }
 
-  async wake(projectSlug: string, runId: string, step: NewJob, audit: NewAuditEvent): Promise<WakeOutcome> {
+  async wake(
+    projectSlug: string,
+    runId: string,
+    step: NewJob,
+    audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
+  ): Promise<WakeOutcome> {
     let inserted = false;
     const outcome = await enqueueOutcomeOf(async () => {
-      const [insert] = await this.db.batch(this.wakeStatements(projectSlug, runId, step, audit));
+      const [insert] = await this.db.batch(this.wakeStatements(projectSlug, runId, step, audit, causeAudit));
       inserted = (insert?.meta.changes ?? 0) === 1;
     });
     if (outcome !== 'ok') {
@@ -483,13 +514,17 @@ export class OrchestrationRepo {
     entries: readonly { readonly job: NewJob; readonly audit: NewAuditEvent }[],
     run: { readonly runId: string; readonly max: number },
     hold?: JobTokenHold,
-  ): Promise<EnqueueOutcome | RunChildrenCapped> {
+  ): Promise<EnqueueOutcome | RunChildrenCapped | RunStopping> {
     const first = entries[0];
     if (first === undefined) {
       return 'ok';
     }
     const holds = hold === undefined ? [] : [jobTokenHoldCondition(hold)];
-    const firstGuard = jobInsertGuardOf([...holds, runChildrenFit(run.runId, entries.length, run.max)]);
+    const firstGuard = jobInsertGuardOf([
+      ...holds,
+      runTakesChildren(run.runId),
+      runChildrenFit(run.runId, entries.length, run.max),
+    ]);
     const guard = jobInsertGuardOf(holds);
     try {
       return await enqueueOutcomeOf(() =>
@@ -504,12 +539,27 @@ export class OrchestrationRepo {
       if (hold !== undefined && !(await jobTokenStillHolds(this.db, hold))) {
         throw error;
       }
+      if (!(await this.takesChildren(first.job.projectSlug, run.runId))) {
+        return { kind: 'run-stopping' };
+      }
       const used = await this.taskChildrenOf(first.job.projectSlug, run.runId);
       if (used + entries.length > run.max) {
         return { kind: 'run-children-cap', used };
       }
       throw error;
     }
+  }
+
+  /** Whether run `runId` is the project's run and not stopping: what `runTakesChildren` judged in the insert. */
+  private async takesChildren(projectSlug: string, runId: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT 1 AS open FROM team_state
+         WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND orchestrate_stopping_at IS NULL`,
+      )
+      .bind(projectSlug, runId)
+      .first<{ open: number }>();
+    return row !== null;
   }
 
   /** How many `task` children run `runId` has minted, in every state (#1127's run-wide cap counts them all). */

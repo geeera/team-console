@@ -368,7 +368,18 @@ describe('POST …/jobs/:id/children', () => {
 
   it('inherits needsLocal from the parent row', async () => {
     const { slug } = await seedTrackerProject();
-    const parentId = await enqueueJob(slug, { kind: 'orchestrate', needsLocal: true });
+    const { stepId, children } = await runningStep(slug);
+    await env.DB.prepare('UPDATE jobs SET needs_local = 1 WHERE id = ?1').bind(stepId).run();
+    const response = await children({ role: 'dev-heavy', items: [5] });
+    expect(response.status).toBe(201);
+    const [child] = await rowsOf(slug, 'task');
+    expect(child).toMatchObject({ needs_local: 1, role: 'dev-heavy', max_minutes: 120 });
+  });
+
+  // #1131: a step outside any console run would mint children past the run-wide cap and out of Stop's reach.
+  it('refuses a step that carries no run with 403 child-parent-no-run, writing nothing', async () => {
+    const { slug } = await seedTrackerProject();
+    const parentId = await enqueueJob(slug, { kind: 'orchestrate' });
     const runner = await runnerOf(slug);
     const claimed = await claim(runner);
     expect(claimed.job.id).toBe(parentId);
@@ -378,15 +389,13 @@ describe('POST …/jobs/:id/children', () => {
       'POST',
       `${P}/${slug}/jobs/${parentId}/children`,
       {
-        role: 'dev-heavy',
+        role: 'dev',
         items: [5],
       },
     );
-    expect(response.status).toBe(201);
-    const [child] = await rowsOf(slug, 'task');
-    expect(child).toMatchObject({ needs_local: 1, role: 'dev-heavy', max_minutes: 120 });
-    // A parent outside any console run gives its children no run.
-    expect(JSON.parse(child?.payload ?? '{}')).toMatchObject({ run: null });
+    expect(response.status).toBe(403);
+    expect(await slugOf(response)).toBe('child-parent-no-run');
+    expect(await rowsOf(slug, 'task')).toEqual([]);
   });
 
   it('refuses a developer job with 403 child-role, writing nothing', async () => {

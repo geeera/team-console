@@ -112,7 +112,10 @@ export function checkOrchestrationStopInput(body: unknown): InputCheck<{ readonl
       return { mode: 'now' as const };
     }
     const fields = record(body, ['mode']);
-    return { mode: oneOf('mode', fields['mode'] ?? 'now', isStopMode) };
+    // An absent mode is the hard cancel; `null` is refused like any other value that is not a mode (#1131).
+    return {
+      mode: fields['mode'] === undefined ? ('now' as const) : oneOf('mode', fields['mode'], isStopMode),
+    };
   });
 }
 

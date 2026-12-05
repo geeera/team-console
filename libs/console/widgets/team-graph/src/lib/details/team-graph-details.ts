@@ -1,0 +1,129 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  NODE_ROLES,
+  type TeamGraphNodeId,
+  type TeamGraphNodeView,
+  type TeamGraphView,
+} from '@console/entities/team-graph';
+import { projectQuestionsRouteOf } from '@console/entities/project';
+import { TEAM_ANCHOR_GATES, teamRoleAnchorOf, teamSettingsUrlOf } from '@console/features/team-config';
+import { TranslocoPipe } from '@console/shared/i18n';
+import { Button, Icon, IconButton, LiveDot } from '@console/shared/ui';
+import {
+  NEVER_OFF_ROLES,
+  ORCHESTRATE_MAX_STEPS,
+  type ResolvedTeamConfigDto,
+  type TeamGraphDto,
+  type TeamRole,
+} from '@shared/contracts';
+import { modelNameKeyOf, nodeNameKeyOf, roleNameKeyOf } from '../team-graph-words';
+
+/** What the details show: a stage of the flow, or one of the supporting roles. */
+export type TeamGraphSelection =
+  | { readonly kind: 'node'; readonly id: TeamGraphNodeId }
+  | { readonly kind: 'helper'; readonly role: TeamRole };
+
+export const selectionKeyOf = (selection: TeamGraphSelection): string =>
+  selection.kind === 'node' ? selection.id : `helper:${selection.role}`;
+
+interface ConfigureLink {
+  readonly key: string;
+  readonly fragment: string;
+}
+
+/** «Настроить роль / проверки / спринт»: Settings › Team scrolled to the row (#1154's anchors). */
+function configureLinkOf(selection: TeamGraphSelection): ConfigureLink | null {
+  if (selection.kind === 'helper') {
+    return { key: 'teamGraph.details.configure', fragment: teamRoleAnchorOf(selection.role) };
+  }
+  switch (selection.id) {
+    case 'you':
+      return null;
+    case 'qa':
+    case 'review':
+    case 'merge':
+      return { key: 'teamGraph.details.configureGates', fragment: TEAM_ANCHOR_GATES };
+    case 'queue':
+      // The sprint caps sit in the Rules group beside the gates.
+      return { key: 'teamGraph.details.configureSprint', fragment: TEAM_ANCHOR_GATES };
+    default: {
+      const role = NODE_ROLES[selection.id][0];
+      return role === undefined
+        ? null
+        : { key: 'teamGraph.details.configure', fragment: teamRoleAnchorOf(role) };
+    }
+  }
+}
+
+/**
+ * A stage's details (#781 S3, UX spec §2.1): the text equivalent of a node — what it does now, every setting in
+ * words, its gate rule — and «Настроить» for the owner. A side panel beside the graph on a Mac (with its own head),
+ * the body of a `Sheet` on the iPhone (whose head is the sheet's).
+ */
+@Component({
+  selector: 'tc-team-graph-details',
+  imports: [Button, Icon, IconButton, LiveDot, RouterLink, TranslocoPipe],
+  templateUrl: './team-graph-details.html',
+  styleUrl: './team-graph-details.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TeamGraphDetails {
+  readonly selection = input.required<TeamGraphSelection>();
+  readonly view = input.required<TeamGraphView>();
+  readonly graph = input.required<TeamGraphDto>();
+  readonly config = input<ResolvedTeamConfigDto | null>(null);
+  readonly slug = input.required<string>();
+  readonly canManage = input(false);
+  /** The panel draws its own title and Close; inside a sheet the sheet does. */
+  readonly hasHead = input(false);
+  readonly closed = output<void>();
+
+  protected readonly titleId = 'tc-team-graph-details-title';
+  protected readonly maxSteps = ORCHESTRATE_MAX_STEPS;
+  protected readonly modelKey = modelNameKeyOf;
+  protected readonly roleKey = roleNameKeyOf;
+
+  protected readonly node = computed((): TeamGraphNodeView | null => {
+    const selection = this.selection();
+    return selection.kind === 'node'
+      ? (this.view().nodes.find((node) => node.id === selection.id) ?? null)
+      : null;
+  });
+  protected readonly titleKey = computed(() => {
+    const selection = this.selection();
+    return selection.kind === 'node' ? nodeNameKeyOf(selection.id) : roleNameKeyOf(selection.role);
+  });
+  protected readonly roles = computed((): readonly TeamRole[] => {
+    const selection = this.selection();
+    return selection.kind === 'node' ? NODE_ROLES[selection.id] : [selection.role];
+  });
+  protected readonly helperRunning = computed(() => {
+    const selection = this.selection();
+    return selection.kind === 'helper' ? this.graph().roles[selection.role].running : 0;
+  });
+  /** A queued job waits for a runner while none is ready (G6). */
+  protected readonly isRunnerAway = computed(() => this.graph().runnerAvailability !== 'ready');
+  protected readonly configure = computed(() =>
+    this.canManage() ? configureLinkOf(this.selection()) : null,
+  );
+  protected readonly settingsUrl = computed(() => teamSettingsUrlOf(this.slug()));
+  protected readonly questionsLink = computed(() => projectQuestionsRouteOf(this.slug()));
+
+  protected readonly gatePolicy = computed(() => {
+    const config = this.config();
+    const node = this.node();
+    if (config === null || node === null) {
+      return null;
+    }
+    return node.id === 'qa' ? config.gates.qa : node.id === 'review' ? config.gates.reviewer : null;
+  });
+
+  protected isLocked(role: TeamRole): boolean {
+    return NEVER_OFF_ROLES.includes(role) || role === 'security';
+  }
+
+  protected settingsOf(role: TeamRole) {
+    return this.config()?.roles[role] ?? null;
+  }
+}

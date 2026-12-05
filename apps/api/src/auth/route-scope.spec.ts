@@ -51,6 +51,9 @@ describe('the deny-by-default route inventory', () => {
       expect.arrayContaining([
         'GET /api/v1/needs-you',
         'GET /api/v1/overview',
+        // #1162: analytics over the scope's projects and its drill-down.
+        'GET /api/v1/analytics',
+        'GET /api/v1/analytics/items',
         'GET /api/v1/github/installation/repositories',
         'PUT /api/v1/push/subscriptions',
         'GET /api/v1/environment/status',
@@ -168,28 +171,30 @@ describe('account scope on every route (threat model C9, RR12)', () => {
   });
 
   describe('listings show the scope’s projects only', () => {
-    it.each(['GET /api/v1/projects', 'GET /api/v1/needs-you', 'GET /api/v1/overview'] as const)(
-      '%s',
-      async (route) => {
-        const theirs = await seedTrackerProject();
-        // A repository name that does not carry the slug, so the check is on names as well as slugs (#482 QA).
-        const hiddenRepo = `hidden-org/${crypto.randomUUID().slice(0, 8)}`;
-        await env.DB.prepare('UPDATE projects SET repo = ?2 WHERE slug = ?1')
-          .bind(theirs.slug, hiddenRepo)
-          .run();
-        const mine = await seedAccountProject(other.account, { tracker: 'console' });
-        const { method, path } = concrete(route, '');
+    it.each([
+      'GET /api/v1/projects',
+      'GET /api/v1/needs-you',
+      'GET /api/v1/overview',
+      'GET /api/v1/analytics',
+    ] as const)('%s', async (route) => {
+      const theirs = await seedTrackerProject();
+      // A repository name that does not carry the slug, so the check is on names as well as slugs (#482 QA).
+      const hiddenRepo = `hidden-org/${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare('UPDATE projects SET repo = ?2 WHERE slug = ?1')
+        .bind(theirs.slug, hiddenRepo)
+        .run();
+      const mine = await seedAccountProject(other.account, { tracker: 'console' });
+      const { method, path } = concrete(route, '');
 
-        const response = await sendAsSession(other, method, path, undefined, { github: github() });
-        const text = await response.text();
+      const response = await sendAsSession(other, method, path, undefined, { github: github() });
+      const text = await response.text();
 
-        expect(response.status).toBe(200);
-        expect(text).toContain(mine.slug);
-        expect(text).not.toContain(theirs.slug);
-        expect(text).not.toContain(hiddenRepo);
-        expect(text).not.toContain('hidden-org');
-      },
-    );
+      expect(response.status).toBe(200);
+      expect(text).toContain(mine.slug);
+      expect(text).not.toContain(theirs.slug);
+      expect(text).not.toContain(hiddenRepo);
+      expect(text).not.toContain('hidden-org');
+    });
 
     it('GET /api/v1/projects?include=archived', async () => {
       const theirs = await seedTrackerProject();
@@ -218,7 +223,13 @@ describe('account scope on every route (threat model C9, RR12)', () => {
     it('a job lists its own project only', async () => {
       const theirs = await seedTrackerProject();
       const own = await seedTrackerProject();
-      for (const path of ['/api/v1/projects', '/api/v1/needs-you', '/api/v1/overview']) {
+      for (const path of [
+        '/api/v1/projects',
+        '/api/v1/needs-you',
+        '/api/v1/overview',
+        '/api/v1/analytics',
+        '/api/v1/analytics/items?metric=merged',
+      ]) {
         const response = await send('GET', path, undefined, {
           job: { ...jobActor('pm'), projectSlug: own.slug },
         });

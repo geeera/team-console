@@ -24,7 +24,7 @@ import {
   type SeededProject,
 } from '../testing/tracker-kit';
 import type { TestJob } from '../testing/local-job-kit';
-import { cancelJobsInFlight, seedClaimedJob } from '../testing/runner-kit';
+import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { JOB_ROLES, type JobRole } from './job-roles';
 import {
@@ -241,8 +241,9 @@ const ROWS: readonly Row[] = [
   {
     route: `POST ${P}/:slug/jobs/:id/children`,
     setup: async (project) => {
-      // #1035: a console run's step; any other orchestrator kind is refused past the matrix (child-parent-kind).
-      const { jobId } = await seedClaimedJob(project.slug, 'orchestrate');
+      // #1035: a console run's step; any other orchestrator kind is refused past the matrix (child-parent-kind), and
+      // so is a step without a run (#1131).
+      const { jobId } = await seedClaimedRunStep(project.slug);
       return {
         method: 'POST',
         path: `${P}/${project.slug}/jobs/${jobId}/children`,
