@@ -21,6 +21,8 @@
     "../../../features/orchestration/src/**/*.ts",
     "../../../widgets/sprint-board/src/**/*.ts",
     "../../../widgets/run-view/src/**/*.ts",
+    "../../../widgets/team-graph/src/**/*.ts",
+    "../../../entities/team-graph/src/**/*.ts",
     "../../../entities/orchestration/src/**/*.ts",
     "../../../features/schedule/src/**/*.ts",
     "../../../entities/schedule/src/**/*.ts"
@@ -28,6 +30,10 @@
   "exclude": [
     "../../../widgets/run-view/src/**/*.spec.ts",
     "../../../widgets/run-view/src/test-setup.ts",
+    "../../../widgets/team-graph/src/**/*.spec.ts",
+    "../../../widgets/team-graph/src/test-setup.ts",
+    "../../../entities/team-graph/src/**/*.spec.ts",
+    "../../../entities/team-graph/src/test-setup.ts",
     "../../../entities/orchestration/src/**/*.spec.ts",
     "../../../entities/orchestration/src/test-setup.ts",
     "../src/**/*.spec.ts",
