@@ -15,18 +15,19 @@ import {
   memberRowsOf,
   memberViewOf,
   type AnalyticsDerived,
+  type AnalyticsPeriod,
   type AnalyticsScopeProject,
 } from '@worker/analytics';
 import { problem, sha256Hex, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { AnalyticsRepo, type AnalyticsFacts, type ProjectRow } from '@worker/db';
-import { readCacheKey } from '@worker/github';
+import { AnalyticsRepo, type ProjectRow } from '@worker/db';
+import { readCacheKey, type ReadCacheKey } from '@worker/github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { canManageProject, findProject, projectNotFound, scopedProjectsOf } from '../projects/lookup';
 
 type Context = WorkerContext<ApiEnv>;
 
-/** The facts of one scope × range × zone are read once per 5 minutes; a webhook's epoch bump starts a new key. */
+/** One scope × range × zone is computed once per 5 minutes; a webhook's epoch bump or a new day starts a new key. */
 export const ANALYTICS_TTL_SECONDS = 300;
 
 function invalid(c: Context, field: string, detail: string): Response {
@@ -41,7 +42,10 @@ function invalid(c: Context, field: string, detail: string): Response {
 }
 
 interface ResolvedRead {
-  readonly derived: AnalyticsDerived;
+  readonly key: ReadCacheKey;
+  readonly period: AnalyticsPeriod;
+  /** Reads the facts (one D1 batch) and joins them. */
+  readonly derive: () => Promise<AnalyticsDerived>;
   /** Money and runner names (#783 Q4): only for a caller who manages every project of the scope. */
   readonly costVisible: boolean;
 }
@@ -96,27 +100,25 @@ async function readOf(
     epoch: 0,
     type: await cacheTypeOf(rows, query, period.from),
   });
-  const facts = await github.readCache.getOrFill<AnalyticsFacts>(key, ANALYTICS_TTL_SECONDS, () =>
-    repo.factsOf(
+  const derive = async (): Promise<AnalyticsDerived> => {
+    const facts = await repo.factsOf(
       {
         slugs: rows.map((row) => row.slug),
         from: new Date(period.previousFrom).toISOString(),
         to: new Date(period.end).toISOString(),
       },
       now.toISOString(),
-    ),
-  );
-  const projects = rows.map((row): AnalyticsScopeProject => ({
-    slug: row.slug,
-    name: row.display_name,
-    tracker: row.tracker === 'console' ? 'console' : 'github',
-    accessSource: facts.accessSources[row.slug] ?? 'subscription',
-    keyPrefix: row.key_prefix,
-  }));
-  return {
-    derived: deriveAnalytics({ facts, period, projects, scopeProject: query.project }),
-    costVisible: rows.every((row) => canManageProject(c, row)),
+    );
+    const projects = rows.map((row): AnalyticsScopeProject => ({
+      slug: row.slug,
+      name: row.display_name,
+      tracker: row.tracker === 'console' ? 'console' : 'github',
+      accessSource: facts.accessSources[row.slug] ?? 'subscription',
+      keyPrefix: row.key_prefix,
+    }));
+    return deriveAnalytics({ facts, period, projects, scopeProject: query.project });
   };
+  return { key, period, derive, costVisible: rows.every((row) => canManageProject(c, row)) };
 }
 
 function checkedOr<T>(c: Context, check: InputCheck<T>): T | Response {
@@ -143,7 +145,10 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       if (read instanceof Response) {
         return read;
       }
-      const full = analyticsOf(read.derived);
+      // Only the finished DTO is cached (tens of KB): the facts behind it hold thousands of job rows per key.
+      const full = await github.readCache.getOrFill<AnalyticsDto>(read.key, ANALYTICS_TTL_SECONDS, async () =>
+        analyticsOf(await read.derive()),
+      );
       const body: AnalyticsDto = read.costVisible ? full : memberViewOf(full);
       c.header('Cache-Control', 'no-store');
       return c.json(body);
@@ -160,7 +165,7 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       if (read instanceof Response) {
         return read;
       }
-      if (query.bucket !== null && query.bucket >= read.derived.inputs.period.buckets.length) {
+      if (query.bucket !== null && query.bucket >= read.period.buckets.length) {
         return invalid(c, 'bucket', 'bucket must name a bucket of the range');
       }
       // Ordering PRs by cost tells what they cost: the list itself is the owner's.
@@ -176,7 +181,8 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
           detail: 'Only an owner of the account sees what work cost',
         });
       }
-      const rows = analyticsRowsOf(read.derived, query);
+      // A drill-down is one click on one number: read fresh rather than hold every row in the isolate.
+      const rows = analyticsRowsOf(await read.derive(), query);
       const body: AnalyticsItemsDto = read.costVisible ? rows : memberRowsOf(rows);
       c.header('Cache-Control', 'no-store');
       return c.json(body);

@@ -353,8 +353,8 @@ describe('GET /api/v1/analytics/items', () => {
 
 describe('the read budget', () => {
   // #1162 acceptance: a seeded 90-day account (3 projects, ~250 PRs, ~3000 jobs). The budget named in the PR: one D1
-  // batch of ANALYTICS_QUERY_BUDGET statements and a cold read under 1.5 s on local workerd; a warm one comes from the
-  // cache.
+  // batch of ANALYTICS_QUERY_BUDGET statements and a cold read under 1.5 s on local workerd; a warm one is the cached
+  // DTO.
   const COLD_READ_MS = 1500;
 
   it('reads a busy 90-day account within the budget', async () => {
@@ -415,17 +415,24 @@ describe('the read budget', () => {
     expect(coldMs).toBeLessThan(COLD_READ_MS);
 
     const warmStarted = performance.now();
-    const warm = await sendAsSession(
+    const warm = await sendAsSession(owner, 'GET', '/api/v1/analytics?range=90d&tz=Europe/Kyiv', undefined, {
+      github,
+    });
+    expect(warm.status).toBe(200);
+    expect(performance.now() - warmStarted).toBeLessThan(coldMs);
+    expect(await warm.json()).toEqual(dto);
+
+    // The drill-down reads its rows fresh (one batch) rather than keeping every row in the isolate.
+    const drillStarted = performance.now();
+    const drill = await sendAsSession(
       owner,
       'GET',
       '/api/v1/analytics/items?range=90d&tz=Europe/Kyiv&metric=cost',
       undefined,
-      {
-        github,
-      },
+      { github },
     );
-    expect(warm.status).toBe(200);
-    expect(performance.now() - warmStarted).toBeLessThan(coldMs);
+    expect(drill.status).toBe(200);
+    expect(performance.now() - drillStarted).toBeLessThan(COLD_READ_MS);
     expect(ANALYTICS_QUERY_BUDGET).toBe(9);
   });
 });
