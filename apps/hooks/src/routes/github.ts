@@ -359,7 +359,15 @@ async function handleRepositoryEvent(
   }
   if (event === 'issue_comment') {
     const comment = commentOf(payload);
-    if (comment !== null && (await new OwnWritesRepo(db).isOwnComment(comment.id))) {
+    const issue = issueOf(payload);
+    if (
+      comment !== null &&
+      (await new OwnWritesRepo(db).isOwnComment(
+        // No issue in the payload: no claim can match, the comment id still does.
+        { commentId: comment.id, repo: row.repo, issueNumber: issue?.number ?? 0, body: comment.body },
+        nowMs,
+      ))
+    ) {
       return ignored('own-write');
     }
     await wakeOnOwnerComment(db, environment, row, envelope, payload, new Date(nowMs), logger);
