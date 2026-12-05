@@ -132,7 +132,7 @@ Formal «usted» (never «tú»/«vos»), neutral Latin-American/European Spanis
 | Запустить сейчас | Run now | Ejecutar ahora |
 | Заморозка | Freeze | Freeze (loanword) |
 | Chore (kind) | Chore | Mantenimiento |
-| Сложность (tier) | Tier | Esfuerzo |
+| Сложность (tier) | Tier | Complejidad (model effort is «Esfuerzo») |
 | Слит (PR state) | Merged | Fusionado |
 | Рутина (Claude Code) | Routine | Rutina |
 | Операторские настройки | Operator | Operador |
@@ -156,4 +156,5 @@ Plurals: Spanish has `one` and `other`; the catalogue keeps four keys: singular 
 | Graph nodes (`teamGraph.node.*`) | Cola, Seguridad, Revisión, Merge, QA, PM (short words that fit the narrow nodes) |
 | Quoted UI labels | a label quoted inside another string must equal the label in its own key («Ejecutar ahora», «Esperan su respuesta», «Reanudar este mes», «Todos los proyectos de la cuenta», …) |
 | Time of day | write the clock time with `{{time}}` as «a las {{time}}» only where it is a time; for 1:xx the app's format is 24 h, so «a las» is fine |
+| Loanwords in running text (Runner, Job, Sprint, Backlog, Demo, Gate, Freeze) | lower-case mid-sentence (Spanish orthography), capital only at the start of a sentence/label and in proper names («Sprint 01») |
 | Customer's computer / machine | máquina («su máquina», «este Mac», «su servidor»); «equipo» only for Team |

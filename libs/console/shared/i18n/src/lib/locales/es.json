@@ -85,7 +85,7 @@
     "attention": {
       "label": "Proyectos que esperan su respuesta",
       "setup": "{{name}}: requiere configuración",
-      "noConcurrency": "{{name}}: los Jobs no se inician, porque el plan de la cuenta no permite ningún Job simultáneo. En cola: {{n}}. Este límite lo cambia el operador de la consola.",
+      "noConcurrency": "{{name}}: los jobs no se inician, porque el plan de la cuenta no permite ningún job simultáneo. En cola: {{n}}. Este límite lo cambia el operador de la consola.",
       "actionsDrift": {
         "broken": "{{name}}: la ejecución en GitHub Actions ha dejado de funcionar; revise la configuración",
         "update": "{{name}}: hay una versión nueva del workflow de GitHub Actions; revise la configuración",
@@ -425,7 +425,7 @@
       "proposed": "Propuestas",
       "approved": "Aprobadas",
       "in-progress": "En curso",
-      "qa": "Verificación",
+      "qa": "QA",
       "blocked": "Bloqueos",
       "done": "Hecho",
       "none": "Sin estado",
@@ -489,7 +489,7 @@
       "unavailable": "Registro no disponible",
       "unavailableHint": "No se pudo leer el registro o lo abrió alguien ajeno al equipo. Actualice el tablero más tarde o revise el registro en el panel «Comandos».",
       "githubLog": "Registro de GitHub",
-      "githubLogHint": "Ejecuciones programadas de rutinas, tal como las registró el plugin. Los Jobs iniciados desde la consola están más arriba."
+      "githubLogHint": "Ejecuciones programadas de rutinas, tal como las registró el plugin. Los jobs iniciados desde la consola están más arriba."
     },
     "opensGitHub": "(se abre en GitHub)",
     "pulls": "PR abiertos",
@@ -555,7 +555,7 @@
       "question": "Pregunta"
     },
     "sections": {
-      "label": "Próximos sprints y Backlog",
+      "label": "Próximos sprints y backlog",
       "next": "Próximo sprint",
       "later": "Más adelante",
       "backlog": "Backlog",
@@ -574,15 +574,15 @@
       "loaded": "{{section}}: {{open}}",
       "lanes": "{{section}} por estado",
       "emptyNext": "Aún no hay nada en {{sprint}}",
-      "emptyNextHint": "Traiga tareas del Backlog con el botón ⋯ de la tarea.",
-      "emptyBacklog": "El Backlog está vacío",
+      "emptyNextHint": "Traiga tareas del backlog con el botón ⋯ de la tarea.",
+      "emptyBacklog": "El backlog está vacío",
       "emptyBacklogHint": "Todas las tareas abiertas ya están en sprints.",
       "noNext": "Aún no hay próximo sprint.",
       "emptyProject": "Aún no hay tareas",
-      "emptyProjectHint": "Añada la primera: aparecerá en el Backlog o en el sprint que elija.",
+      "emptyProjectHint": "Añada la primera: aparecerá en el backlog o en el sprint que elija.",
       "error": "No se pudo cargar: {{section}}",
       "errorHint": "La consola no respondió. El resto del tablero funciona.",
-      "listError": "No se pudieron cargar los próximos sprints y el Backlog",
+      "listError": "No se pudieron cargar los próximos sprints y el backlog",
       "tryAgain": "Reintentar",
       "offline": "Sin conexión",
       "offlineHint": "La sección se cargará cuando vuelva la red.",
@@ -633,7 +633,7 @@
     "sprints": "Sprints",
     "to": "A {{sprint}}",
     "toCurrent": "A {{sprint}} — actual",
-    "toBacklog": "Al Backlog",
+    "toBacklog": "Al backlog",
     "backlog": "Backlog",
     "here": "Está aquí ahora",
     "count": {
@@ -654,8 +654,8 @@
       "many": "Ya hay {{n}} tareas: el equipo suele completar {{cap}}",
       "other": "Ya hay {{n}} tareas: el equipo suele completar {{cap}}"
     },
-    "freeze": "Freeze hasta la demo del {{date}}: este Sprint no admite tareas nuevas",
-    "inProgressWarn": "La tarea ya está en curso: el equipo terminará el paso actual y la continuará en el nuevo Sprint.",
+    "freeze": "Freeze hasta la demo del {{date}}: este sprint no admite tareas nuevas",
+    "inProgressWarn": "La tarea ya está en curso: el equipo terminará el paso actual y la continuará en el nuevo sprint.",
     "moved": "{{key}} → {{where}}",
     "undo": "Deshacer",
     "undone": "Revertido: {{key}} vuelve a {{where}}",
@@ -745,7 +745,7 @@
       "in-progress": "Normalmente la marca el equipo al empezar la tarea.",
       "qa": "Normalmente la marca el equipo cuando hay un PR abierto.",
       "blocked": "Espera su respuesta o algo externo. El motivo está en el historial.",
-      "done": "Terminada. Permanece en «Hecho» hasta el final del Sprint.",
+      "done": "Terminada. Permanece en «Hecho» hasta el final del sprint.",
       "closed": "No se hará. La tarea sale del tablero."
     },
     "kindHint": {
@@ -807,8 +807,8 @@
         "message": "La consola no aceptó este cambio. Revise el campo y guarde de nuevo."
       },
       "frozen": {
-        "title": "El Sprint está en Freeze hasta su demo",
-        "message": "Ahora no admite tareas nuevas. La tarea sigue donde estaba: elija un Sprint posterior o el Backlog."
+        "title": "El sprint está en freeze hasta su demo",
+        "message": "Ahora no admite tareas nuevas. La tarea sigue donde estaba: elija un sprint posterior o el backlog."
       },
       "gone": {
         "title": "La decisión ya no espera su respuesta",
@@ -1028,7 +1028,7 @@
       "other": "Faltan {{n}} días para la demo"
     },
     "countdownToday": "Hoy es la demo",
-    "listLabel": "Proyectos y sus Sprints",
+    "listLabel": "Proyectos y sus sprints",
     "quiet": "Nada para usted",
     "quietLabel": "Proyectos sin nada para usted",
     "loading": "Cargando el resumen…",
@@ -1039,7 +1039,7 @@
       "unknown": "Estado desconocido"
     },
     "demo": "demo {{date}}",
-    "noSprint": "Sin Sprint actual",
+    "noSprint": "Sin sprint actual",
     "pending": "Aún sin cargar: no cupo en una sola solicitud",
     "done": "{{done}} de {{total}} hechas",
     "setup": "Sin configurar",
@@ -1433,13 +1433,13 @@
       "errB": "GitHub no respondió. Mientras se desconozca el estado, los comandos están desactivados: no se sabe, por ejemplo, si el proyecto está en pausa.",
       "noLog": "El equipo aún no ha creado el registro de ejecuciones, así que no hay nada que pausar ni ejecutar. Aparecerá tras la primera ejecución programada.",
       "offline": "Sin conexión. Estado a las {{time}}. Los comandos solo funcionan con conexión.",
-      "noperm": "GitHub no está conectado: pausa, reanudación, comandos del Sprint, aprobación por lotes y peticiones al PM están desactivados. «Ejecutar ahora» funciona.",
+      "noperm": "GitHub no está conectado: pausa, reanudación, comandos del sprint, aprobación por lotes y peticiones al PM están desactivados. «Ejecutar ahora» funciona.",
       "sprint": "Sprint",
       "sprintVal": "{{sprint}} · demo {{date}}",
       "freeze": "freeze {{range}}",
       "freezeNow": "freeze en curso, hasta la demo",
-      "noSprint": "No hay Sprint actual",
-      "sprintUnknown": "GitHub no devolvió el Sprint: actualice el estado",
+      "noSprint": "No hay sprint actual",
+      "sprintUnknown": "GitHub no devolvió el sprint: actualice el estado",
       "progress": "Listo",
       "progressVal": "{{done}} de {{total}}",
       "lifts": "En pausa, pero la próxima ejecución la quitará: el equipo no tiene en cuenta esta pausa"
@@ -1527,7 +1527,7 @@
       "resumeOk": "Reanudar",
       "runTitle": "¿Ejecutar {{slot}} ahora?",
       "run_pm": "El equipo leerá sus respuestas, planificará el trabajo y preparará el diseño.",
-      "run_dev": "El equipo tomará hasta dos tareas del Sprint.",
+      "run_dev": "El equipo tomará hasta dos tareas del sprint.",
       "run_qa": "El equipo revisará los PR abiertos y corregirá lo que encuentre.",
       "quota": "La ejecución consume la cuota de su suscripción, igual que una programada, y empezará en un par de minutos.",
       "runOk": "Ejecutar"
@@ -1617,14 +1617,14 @@
       "demoHint": "{{sprint}}: demo {{date}}, freeze {{range}}",
       "demoAria": "Mover la demo de {{sprint}}",
       "demoBtn": "Mover",
-      "next": "Iniciar el siguiente Sprint",
+      "next": "Iniciar el siguiente sprint",
       "nextHint": "{{sprint}} empezará tras la demo del {{date}}",
       "nextHintNow": "{{sprint}} empezará hoy",
       "nextExists": "{{sprint}} ya existe: demo {{date}}",
       "nextAria": "Iniciar {{sprint}}",
       "nextBtn": "Iniciar",
-      "unknown": "GitHub no devolvió los Sprints, así que estos comandos están desactivados. Actualice el estado para volver a intentarlo.",
-      "unavailable": "No se pudo leer el Sprint desde GitHub. No se ha cambiado nada; inténtelo de nuevo en un momento.",
+      "unknown": "GitHub no devolvió los sprints, así que estos comandos están desactivados. Actualice el estado para volver a intentarlo.",
+      "unavailable": "No se pudo leer el sprint desde GitHub. No se ha cambiado nada; inténtelo de nuevo en un momento.",
       "noperm": "GitHub no está conectado: conéctelo en Configuración y reintente. No se ha cambiado nada."
     },
     "demo": {
@@ -1638,7 +1638,7 @@
       "empty": "Elija una fecha.",
       "past": "Esa fecha ya pasó (hora de Kiev). Elija hoy o una posterior.",
       "afterNext": "Esa fecha no es anterior a la demo de {{next}} ({{date}}). Elija una fecha anterior o mueva antes la demo de {{next}}.",
-      "freezeNow": "El freeze empezará de inmediato: ya no se tomarán tareas nuevas en este Sprint.",
+      "freezeNow": "El freeze empezará de inmediato: ya no se tomarán tareas nuevas en este sprint.",
       "ok": "Mover al {{date}}",
       "btn": "Mover",
       "done": "La demo de {{sprint}} se movió al {{date}}",
@@ -1647,7 +1647,7 @@
       "already": "La demo ya está fijada para el {{date}}. No se ha cambiado nada.",
       "changedUnknown": "La fecha de la demo cambió mientras el diálogo estaba abierto. Ciérrelo y ábralo de nuevo.",
       "conflict": "La fecha de la demo cambió mientras el diálogo estaba abierto (ahora {{date}}). Revísela y vuelva a moverla.",
-      "none": "Ya no hay Sprint actual. No se ha cambiado nada."
+      "none": "Ya no hay sprint actual. No se ha cambiado nada."
     },
     "next": {
       "title": "¿Iniciar {{sprint}}?",
@@ -1663,8 +1663,8 @@
       "doneNow": "Ya es el actual; demo {{date}}.",
       "exists": "{{sprint}} ya existe (demo {{date}}). No se ha cambiado nada.",
       "existsRace": "{{sprint}} ya existe: el PM se adelantó. No se ha cambiado nada.",
-      "changed": "El Sprint actual cambió mientras el diálogo estaba abierto (ahora {{cur}}, demo {{date}}). Revise la fecha y cree de nuevo.",
-      "changedNone": "El Sprint actual terminó mientras el diálogo estaba abierto. Revise la fecha y cree de nuevo."
+      "changed": "El sprint actual cambió mientras el diálogo estaba abierto (ahora {{cur}}, demo {{date}}). Revise la fecha y cree de nuevo.",
+      "changedNone": "El sprint actual terminó mientras el diálogo estaba abierto. Revise la fecha y cree de nuevo."
     },
     "snooze": {
       "title": "Silenciar avisos",
@@ -1719,7 +1719,7 @@
     },
     "ask": {
       "title": "Pedir algo al PM sobre una tarea",
-      "hint": "Otro Sprint o un puesto en la cola. El PM leerá la petición en la próxima planificación.",
+      "hint": "Otro sprint o un puesto en la cola. El PM leerá la petición en la próxima planificación.",
       "pending": "Esperan al PM: {{n}}",
       "btn": "Elegir",
       "aria": "Pedir algo al PM sobre una tarea: elegir tarea"
@@ -1740,7 +1740,7 @@
       "loading": "Leyendo la tarea desde GitHub…",
       "loadError": "No se pudo leer la tarea desde GitHub. No se ha registrado nada; inténtelo de nuevo.",
       "now": "Ahora: {{where}}",
-      "backlogWhere": "sin Sprint (Backlog)",
+      "backlogWhere": "sin sprint (Backlog)",
       "pending": "Ya espera al PM: {{what}} ({{when}}). Una petición nueva la reemplazará.",
       "applied": "El PM cumplió su última petición: {{what}}.",
       "declined": "El PM rechazó su última petición: {{what}}. El motivo está en la tarea.",
@@ -1748,25 +1748,25 @@
       "cur": "Actual: {{sprint}}",
       "next": "Siguiente: {{sprint}}",
       "nextNone": "Siguiente: aún no creado",
-      "none": "Backlog, sin Sprint",
+      "none": "Backlog, sin sprint",
       "here": "(está aquí ahora)",
-      "sprintHint": "El PM la moverá dentro de los límites del Sprint. Si no hay espacio, indicará qué habría que quitar.",
-      "freeze": "Hay un freeze: hasta la demo, el PM no añade nada al Sprint actual y responderá en la tarea.",
+      "sprintHint": "El PM la moverá dentro de los límites del sprint. Si no hay espacio, indicará qué habría que quitar.",
+      "freeze": "Hay un freeze: hasta la demo, el PM no añade nada al sprint actual y responderá en la tarea.",
       "prio": "Cola",
       "up": "Subir",
       "keep": "Igual",
       "down": "Bajar",
-      "prioHint": "Las tareas no tienen etiqueta de prioridad: el orden dentro del Sprint lo lleva el PM, que moverá esta en la próxima planificación.",
-      "one": "Una petición cada vez: otro Sprint o un puesto en la cola. Al elegir una se descarta la otra. El nivel de complejidad y la gravedad del error los fija el equipo; si no son correctos, escriba al PM.",
+      "prioHint": "Las tareas no tienen etiqueta de prioridad: el orden dentro del sprint lo lleva el PM, que moverá esta en la próxima planificación.",
+      "one": "Una petición cada vez: otro sprint o un puesto en la cola. Al elegir una se descarta la otra. El nivel de complejidad y la gravedad del error los fija el equipo; si no son correctos, escriba al PM.",
       "diffNone": "Elija qué pedir.",
       "diff": "Petición: {{what}}.",
       "dSprint": "mover a {{sprint}}",
-      "dCurrent": "mover al Sprint actual",
-      "dNext": "mover al siguiente Sprint",
-      "dBacklog": "devolver al Backlog",
+      "dCurrent": "mover al sprint actual",
+      "dNext": "mover al siguiente sprint",
+      "dBacklog": "devolver al backlog",
       "dUp": "subir en la cola",
       "dDown": "bajar en la cola",
-      "owner": "Se registrará en la tarea como un comentario suyo. Solo el PM cambia el Sprint y el orden.",
+      "owner": "Se registrará en la tarea como un comentario suyo. Solo el PM cambia el sprint y el orden.",
       "ok": "Enviar petición",
       "okNone": "Aún no hay nada elegido",
       "done": "Petición sobre #{{n}} registrada",
@@ -1775,8 +1775,8 @@
       "replayed": "Esta petición ya se registró hace menos de un minuto y no se ha enviado por segunda vez.",
       "conflict": "La tarea cambió mientras el formulario estaba abierto: ahora está en {{where}}. Los valores se han actualizado; revíselos y envíe de nuevo.",
       "closed": "La tarea ya se cerró, no hay nada que pedir. No se ha registrado nada.",
-      "nextMissing": "Aún no existe el siguiente Sprint: inícielo o elija otra opción. No se ha registrado nada.",
-      "noCurrent": "No hay Sprint actual: elija otra opción. No se ha registrado nada.",
+      "nextMissing": "Aún no existe el siguiente sprint: inícielo o elija otra opción. No se ha registrado nada.",
+      "noCurrent": "No hay sprint actual: elija otra opción. No se ha registrado nada.",
       "notIssue": "Esto es un PR, no una tarea. No se ha registrado nada.",
       "inProgress": "Esta petición ya se está enviando. Espere un par de segundos y reintente.",
       "timeout": "GitHub no respondió, así que no se sabe si la petición se registró. Un reintento en menos de un minuto no la registrará dos veces; más tarde se registrará una nueva y el PM leerá la última.",
@@ -1849,7 +1849,7 @@
       "offReason": "Sin configurar: esta rutina no tiene token de ejecución",
       "newTask": "Nueva tarea",
       "newTaskDraft": "Nueva tarea, hay un borrador",
-      "longLabel": "Abrir la configuración de los Runners de esta cuenta"
+      "longLabel": "Abrir la configuración de los runners de esta cuenta"
     },
     "card": {
       "seal": "Al lanzamiento · 16.10",
@@ -1945,9 +1945,9 @@
       "dateLabel": "Fecha de la demo",
       "datePast": "Esa fecha ya pasó. Elija hoy o una posterior.",
       "dateSame": "La fecha no ha cambiado",
-      "dateHint": "El Freeze termina el {{date}}",
+      "dateHint": "El freeze termina el {{date}}",
       "dateOk": "Aplazar al {{date}}",
-      "dateWarning": "El Freeze empezará de inmediato: ya no se tomarán tareas nuevas.",
+      "dateWarning": "El freeze empezará de inmediato: ya no se tomarán tareas nuevas.",
       "dateConflict": "La fecha de la demo cambió mientras el diálogo estaba abierto (ahora es {{date}}). Revísela y aplace de nuevo.",
       "dateDone": "Demo aplazada",
       "runOpen": "Ejecutar ahora…",
@@ -2045,7 +2045,7 @@
       "detail": "Plan para la demo del 16 de octubre",
       "meta": "#72 · 14:05 · en su nombre",
       "unknown": "No se sabe si la ejecución empezó",
-      "longDetail": "La ejecución se inició en el Runner del equipo, pero el servicio respondió con una explicación inusualmente larga, que debe pasar a varias líneas sin romper el diseño\nSegunda línea de la explicación",
+      "longDetail": "La ejecución se inició en el runner del equipo, pero el servicio respondió con una explicación inusualmente larga, que debe pasar a varias líneas sin romper el diseño\nSegunda línea de la explicación",
       "longMeta": "14:05 · en su nombre · https://example.com/runs/1234567890/very/long/run/log/path/that/should/wrap"
     },
     "lane": {
@@ -2142,7 +2142,7 @@
       "currentOff": "Freeze hasta la demo del 16 de octubre: ya no se toman tareas nuevas en este sprint.",
       "next": "En el siguiente",
       "nextHint": "Sprint 03, demo el 30 de octubre.",
-      "backlog": "Al Backlog",
+      "backlog": "Al backlog",
       "backlogHint": "Sin sprint: podrá incluirla en el plan más tarde."
     },
     "tabs": {
@@ -2186,7 +2186,7 @@
       "open": "Mover",
       "label": "Mover TC-408",
       "title": "TC-408 · adónde mover",
-      "subtitle": "Modelo de amenazas: tracker, claves de roles, Runner",
+      "subtitle": "Modelo de amenazas: tracker, claves de roles, runner",
       "warning": "La tarea ya está en curso: el equipo terminará el paso actual y la continuará en el nuevo sprint.",
       "sprints": "Sprints",
       "current": "A Sprint 03 — actual",
@@ -2195,7 +2195,7 @@
       "nextHint": "5 tareas · demo 27 nov",
       "later": "A Sprint 05",
       "full": "Ya hay 9 tareas: el equipo suele completar 8",
-      "backlog": "Al Backlog",
+      "backlog": "Al backlog",
       "moved": "TC-408 → Sprint 04"
     },
     "segmented": {
@@ -2230,25 +2230,25 @@
   },
   "runners": {
     "title": "Runners",
-    "lead": "Los Runners son las máquinas en las que el equipo ejecuta sus Jobs: su Mac, un servidor o un contenedor. Cada Runner toma los Jobs de todos los proyectos de la cuenta o solo de los que usted le asigne.",
-    "loading": "Cargando Runners…",
-    "loadFailed": "No se pudieron cargar los Runners",
+    "lead": "Los runners son las máquinas en las que el equipo ejecuta sus jobs: su Mac, un servidor o un contenedor. Cada runner toma los jobs de todos los proyectos de la cuenta o solo de los que usted le asigne.",
+    "loading": "Cargando runners…",
+    "loadFailed": "No se pudieron cargar los runners",
     "machines": "Máquinas",
     "refresh": "Actualizar",
-    "release": "Lanzamiento actual del Runner: {{version}} · versión mínima: {{minimum}}",
+    "release": "Lanzamiento actual del runner: {{version}} · versión mínima: {{minimum}}",
     "entry": {
       "section": "Runners",
       "row": "Runners y asignación",
-      "sub": "Conectar máquinas, proyectos permitidos, qué Runner ejecuta los Jobs"
+      "sub": "Conectar máquinas, proyectos permitidos, qué runner ejecuta los jobs"
     },
     "empty": {
-      "title": "Aún no hay Runners",
+      "title": "Aún no hay runners",
       "body": "Conecte su primera máquina: la consola le da un código de un solo uso y el comando que debe ejecutar en esa máquina."
     },
     "forbidden": {
-      "title": "Los Runners los gestiona el propietario de la cuenta",
-      "member": "Usted es miembro de esta cuenta, pero no su propietario. Pida al propietario que conecte un Runner o cambie la asignación.",
-      "none": "Usted no pertenece a ninguna cuenta, así que aquí no hay Runners."
+      "title": "Los runners los gestiona el propietario de la cuenta",
+      "member": "Usted es miembro de esta cuenta, pero no su propietario. Pida al propietario que conecte un runner o cambie la asignación.",
+      "none": "Usted no pertenece a ninguna cuenta, así que aquí no hay runners."
     },
     "presence": {
       "online": "En línea",
@@ -2270,71 +2270,71 @@
       "hosted": "alojado por nosotros",
       "version": "Versión",
       "behind": "Por debajo de la versión mínima",
-      "minimum": "mínima {{version}}: actualice el Runner",
+      "minimum": "mínima {{version}}: actualice el runner",
       "pinned": "fijada en {{version}}",
       "lastSeen": "Última conexión",
       "neverSeen": "aún sin conexión",
       "host": "Máquina",
-      "local": "puede ejecutar Jobs needs:local",
+      "local": "puede ejecutar jobs needs:local",
       "projects": "Proyectos",
-      "noProjects": "ninguno: no toma Jobs",
+      "noProjects": "ninguno: no toma jobs",
       "revokedAt": "Revocado",
       "suspect": {
-        "new-country": "El {{day}} a las {{time}} el Runner se conectó desde un país nuevo. Si no fue usted, revóquelo.",
-        "two-pollers": "El {{day}} a las {{time}} dos direcciones usaron a la vez la clave de este Runner. Si no fue usted, revóquelo."
+        "new-country": "El {{day}} a las {{time}} el runner se conectó desde un país nuevo. Si no fue usted, revóquelo.",
+        "two-pollers": "El {{day}} a las {{time}} dos direcciones usaron a la vez la clave de este runner. Si no fue usted, revóquelo."
       },
       "pause": {
-        "usage-limit": "Alcanzó el límite de uso de Claude y no toma Jobs mientras tanto.",
-        "rate-limit": "Claude está limitando sus solicitudes; el Runner no toma Jobs mientras tanto.",
-        "manual": "Pausado en su máquina; no toma Jobs mientras tanto."
+        "usage-limit": "Alcanzó el límite de uso de Claude y no toma jobs mientras tanto.",
+        "rate-limit": "Claude está limitando sus solicitudes; el runner no toma jobs mientras tanto.",
+        "manual": "Pausado en su máquina; no toma jobs mientras tanto."
       },
       "pauseUntil": "Se reanuda el {{day}} a las {{time}}.",
       "scopeAll": "todos los proyectos de la cuenta",
       "scopeAllNow": "ahora: {{projects}}",
       "scopeAllNone": "ninguno por ahora",
       "unfit": {
-        "api_key": "{{project}} no encaja: el proyecto funciona con clave de API y el Runner tiene una suscripción",
-        "subscription": "{{project}} no encaja: el proyecto funciona con suscripción y el Runner tiene una clave de API"
+        "api_key": "{{project}} no encaja: el proyecto funciona con clave de API y el runner tiene una suscripción",
+        "subscription": "{{project}} no encaja: el proyecto funciona con suscripción y el runner tiene una clave de API"
       },
       "enroller": {
-        "unrecorded": "No consta quién conectó este Runner: es anterior a ese registro. Mientras la cuenta tenga más de un propietario, nadie puede añadirle proyectos: conéctelo de nuevo.",
-        "claimable": "No consta quién conectó este Runner: es anterior a ese registro. Mientras usted sea el único propietario de la cuenta, puede reclamarlo como suyo."
+        "unrecorded": "No consta quién conectó este runner: es anterior a ese registro. Mientras la cuenta tenga más de un propietario, nadie puede añadirle proyectos: conéctelo de nuevo.",
+        "claimable": "No consta quién conectó este runner: es anterior a ese registro. Mientras usted sea el único propietario de la cuenta, puede reclamarlo como suyo."
       },
       "unattributed": {
         "projects": {
-          "one": "El Runner no toma {{n}} proyecto de la cuenta: se añadió antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el Runner lo tome, ese propietario puede elegirlo en los Proyectos del Runner.",
-          "few": "El Runner no toma {{n}} proyectos de la cuenta: se añadieron antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el Runner los tome, ese propietario puede elegirlos en los Proyectos del Runner.",
-          "many": "El Runner no toma {{n}} proyectos de la cuenta: se añadieron antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el Runner los tome, ese propietario puede elegirlos en los Proyectos del Runner.",
-          "other": "El Runner no toma {{n}} proyectos de la cuenta: se añadieron antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el Runner los tome, ese propietario puede elegirlos en los Proyectos del Runner."
+          "one": "El runner no toma {{n}} proyecto de la cuenta: se añadió antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el runner lo tome, ese propietario puede elegirlo en los Proyectos del runner.",
+          "few": "El runner no toma {{n}} proyectos de la cuenta: se añadieron antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el runner los tome, ese propietario puede elegirlos en los Proyectos del runner.",
+          "many": "El runner no toma {{n}} proyectos de la cuenta: se añadieron antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el runner los tome, ese propietario puede elegirlos en los Proyectos del runner.",
+          "other": "El runner no toma {{n}} proyectos de la cuenta: se añadieron antes de que la consola registrara quién crea los proyectos y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Para que el runner los tome, ese propietario puede elegirlos en los Proyectos del runner."
         },
         "runner": {
-          "one": "El Runner no toma {{n}} proyecto de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el Runner de nuevo.",
-          "few": "El Runner no toma {{n}} proyectos de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el Runner de nuevo.",
-          "many": "El Runner no toma {{n}} proyectos de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el Runner de nuevo.",
-          "other": "El Runner no toma {{n}} proyectos de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un Runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el Runner de nuevo."
+          "one": "El runner no toma {{n}} proyecto de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el runner de nuevo.",
+          "few": "El runner no toma {{n}} proyectos de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el runner de nuevo.",
+          "many": "El runner no toma {{n}} proyectos de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el runner de nuevo.",
+          "other": "El runner no toma {{n}} proyectos de la cuenta: no consta quién lo conectó y, en una cuenta con más de un propietario, un runner con suscripción de Claude solo toma los proyectos del propietario que lo conectó. Conecte el runner de nuevo."
         }
       }
     },
     "projects": {
-      "legend": "Proyectos cuyos Jobs puede tomar el Runner",
+      "legend": "Proyectos cuyos jobs puede tomar el runner",
       "editLegend": "Proyectos de «{{name}}»",
       "none": "La cuenta no tiene proyectos activos.",
-      "hint": "El Runner nunca ve los Jobs de otros proyectos, aunque la asignación lo nombre.",
-      "title": "Proyectos del Runner",
+      "hint": "El runner nunca ve los jobs de otros proyectos, aunque la asignación lo nombre.",
+      "title": "Proyectos del runner",
       "edit": "Proyectos",
       "editAria": "Cambiar los proyectos del Runner {{name}}",
-      "narrowing": "Se cancelarán los Jobs actuales del Runner en {{projects}}.",
+      "narrowing": "Se cancelarán los jobs actuales del runner en {{projects}}.",
       "save": "Guardar",
       "busy": "Guardando…",
-      "saved": "Proyectos del Runner {{name}} guardados. Se aplican desde el siguiente Job; no hace falta reiniciar."
+      "saved": "Proyectos del Runner {{name}} guardados. Se aplican desde el siguiente job; no hace falta reiniciar."
     },
     "enrol": {
-      "open": "Conectar Runner",
-      "title": "Nuevo Runner",
+      "open": "Conectar runner",
+      "title": "Nuevo runner",
       "lead": "Ponga nombre a la máquina y elija los proyectos que atenderá. La consola emite un código de un solo uso para el comando de conexión.",
       "name": "Nombre",
-      "nameHint": "Por ejemplo, «Mac» o «Hetzner VPS»: la lista muestra el Runner con este nombre.",
-      "nameEmpty": "Escriba un nombre para el Runner",
+      "nameHint": "Por ejemplo, «Mac» o «Hetzner VPS»: la lista muestra el runner con este nombre.",
+      "nameEmpty": "Escriba un nombre para el runner",
       "submit": "Obtener código",
       "busy": "Obteniendo código…",
       "issued": "El código de conexión está listo. Se muestra una sola vez.",
@@ -2343,24 +2343,24 @@
       "paste": "Ejecute este comando en «{{name}}»:",
       "copy": "Copiar",
       "copied": "Copiado",
-      "copyAria": "Copiar el comando de conexión del Runner",
+      "copyAria": "Copiar el comando de conexión del runner",
       "copyFailed": "No se pudo copiar: seleccione el comando y cópielo manualmente.",
       "codeOnly": "Si el comando pide el código (por ejemplo, con --code -), pegue solo el código:",
-      "copyCodeAria": "Copiar solo el código de conexión del Runner",
+      "copyCodeAria": "Copiar solo el código de conexión del runner",
       "copyCodeFailed": "No se pudo copiar: seleccione el código y cópielo manualmente.",
       "expires": "El código es válido hasta las {{time}} ({{minutes}} minutos) y para una sola máquina.",
       "projects": "Proyectos: {{projects}}",
-      "noProjects": "No hay proyectos elegidos: el Runner no toma Jobs hasta que añada alguno.",
+      "noProjects": "No hay proyectos elegidos: el runner no toma jobs hasta que añada alguno.",
       "done": "Listo",
       "scopeAll": "Proyectos: todos los de la cuenta, incluidos los que se añadan después."
     },
     "revoke": {
       "open": "Revocar",
       "aria": "Revocar el Runner {{name}}",
-      "title": "¿Revocar el Runner «{{name}}»?",
+      "title": "¿Revocar el runner «{{name}}»?",
       "message": "Esta acción no se puede deshacer.",
-      "itemKey": "La consola deja de aceptar la clave de este Runner.",
-      "itemJobs": "Se cancelan los Jobs que está ejecutando ahora.",
+      "itemKey": "La consola deja de aceptar la clave de este runner.",
+      "itemJobs": "Se cancelan los jobs que está ejecutando ahora.",
       "itemAgain": "Para volver a usar esta máquina, conéctela de nuevo con un código nuevo.",
       "confirm": "Revocar",
       "busy": "Revocando…",
@@ -2368,57 +2368,57 @@
     },
     "policy": {
       "title": "Asignación",
-      "lead": "Qué Runner ejecuta los Jobs: para toda la cuenta y por proyecto. Un proyecto sin regla propia sigue la de la cuenta.",
+      "lead": "Qué runner ejecuta los jobs: para toda la cuenta y por proyecto. Un proyecto sin regla propia sigue la de la cuenta.",
       "account": "Regla de la cuenta",
       "project": "Para un proyecto",
       "pickProject": "Proyecto",
       "noProjects": "La cuenta no tiene proyectos activos.",
       "loading": "Cargando la asignación…",
-      "mode": "Quién toma los Jobs",
+      "mode": "Quién toma los jobs",
       "inherit": "Igual que la cuenta",
       "inheritHint": "El proyecto sigue la asignación predeterminada de la cuenta.",
-      "any": "Cualquier Runner",
-      "anyHint": "Cualquier Runner de la cuenta con permiso para este proyecto.",
-      "pinned": "Un Runner",
-      "pinnedHint": "Solo el Runner elegido.",
+      "any": "Cualquier runner",
+      "anyHint": "Cualquier runner de la cuenta con permiso para este proyecto.",
+      "pinned": "Un runner",
+      "pinnedHint": "Solo el runner elegido.",
       "failover": "Preferido y de reserva",
       "failoverHint": "El preferido mientras esté en línea; si guarda silencio más allá del umbral, los de reserva en orden.",
-      "needsRunner": "Primero conecte un Runner.",
-      "needsTwo": "Requiere al menos dos Runners.",
+      "needsRunner": "Primero conecte un runner.",
+      "needsTwo": "Requiere al menos dos runners.",
       "pinnedRunner": "Runner",
       "preferred": "Runner preferido",
       "fallback": "Reservas, en orden",
       "addFallback": "Añadir reserva",
-      "choose": "Elija un Runner",
+      "choose": "Elija un runner",
       "up": "Subir {{name}}",
       "down": "Bajar {{name}}",
       "remove": "Quitar {{name}} de las reservas",
       "offlineAfter": "Considerar sin conexión al preferido tras (segundos)",
       "offlineHint": "De {{min}} a {{max}}.",
-      "note": "El cambio se aplica desde el siguiente Job que tome un Runner. No hace falta volver a conectar ningún Runner. Si el proyecto ejecuta sus Jobs en GitHub Actions, la asignación solo afecta a los Jobs marcados «solo en su máquina».",
+      "note": "El cambio se aplica desde el siguiente job que tome un runner. No hace falta volver a conectar ningún runner. Si el proyecto ejecuta sus jobs en GitHub Actions, la asignación solo afecta a los jobs marcados «solo en su máquina».",
       "save": "Guardar asignación",
       "busy": "Guardando…",
-      "saved": "Guardado. Se aplica desde el siguiente Job.",
+      "saved": "Guardado. Se aplica desde el siguiente job.",
       "effective": "Ahora: {{summary}}.",
       "effectiveInherited": "Ahora, como la cuenta: {{summary}}.",
       "unknownRunner": "Runner desconocido",
       "revokedRunner": "{{name}} (revocado)",
       "summary": {
-        "any": "cualquier Runner permitido",
+        "any": "cualquier runner permitido",
         "pinned": "solo {{runner}}",
         "failover": "{{runner}} y, si guarda silencio {{seconds}} s, {{fallback}}"
       },
       "err": {
-        "pinned": "Elija un Runner.",
-        "preferred": "Elija el Runner preferido.",
-        "fallback": "Añada al menos un Runner de reserva.",
+        "pinned": "Elija un runner.",
+        "preferred": "Elija el runner preferido.",
+        "fallback": "Añada al menos un runner de reserva.",
         "offlineAfter": "Escriba un número entero de segundos entre 30 y 86400."
       }
     },
     "err": {
       "forbidden": "Solo el propietario de la cuenta puede hacerlo. No se cambió nada.",
-      "notFound": "El Runner o el proyecto ya no existe. Actualice la lista.",
-      "revoked": "El Runner ya está revocado. Actualice la lista.",
+      "notFound": "El runner o el proyecto ya no existe. Actualice la lista.",
+      "revoked": "El runner ya está revocado. Actualice la lista.",
       "rateLimited": "Demasiadas solicitudes. Espere un minuto e inténtelo de nuevo.",
       "offline": "Sin conexión. No se cambió nada: inténtelo de nuevo cuando vuelva a tenerla.",
       "timeout": "La consola no respondió a tiempo. Inténtelo de nuevo.",
@@ -2427,34 +2427,34 @@
       "invalid": "La consola no aceptó el cambio. Revise los campos.",
       "allowedProjects": "Uno de los proyectos está archivado o no pertenece a esta cuenta. Actualice la página y elija los proyectos de nuevo.",
       "policy": "La consola no aceptó la regla de asignación. Revise los campos.",
-      "policyRunner": "La regla nombra un Runner revocado o ajeno a esta cuenta. Elija otro.",
-      "notSuspect": "El Runner ya no está marcado. Actualice la lista.",
+      "policyRunner": "La regla nombra un runner revocado o ajeno a esta cuenta. Elija otro.",
+      "notSuspect": "El runner ya no está marcado. Actualice la lista.",
       "enrolmentGone": "Este código ya se usó, caducó o fue retirado. Actualice la lista.",
-      "accessSourceHosted": "Este proyecto funciona con suscripción, y una suscripción nunca se envía a GitHub Actions ni a un Runner alojado. Antes cambie su fuente de acceso a una clave de API.",
+      "accessSourceHosted": "Este proyecto funciona con suscripción, y una suscripción nunca se envía a GitHub Actions ni a un runner alojado. Antes cambie su fuente de acceso a una clave de API.",
       "repositoryUnverified": "La consola no pudo confirmar el repositorio del proyecto en GitHub. Compruebe que la aplicación esté instalada en él.",
-      "scopeFixed": "Un Runner alojado por nosotros o de GitHub Actions atiende lo que le asigna la consola. Sus proyectos no se pueden cambiar.",
-      "enrollerOnly": "Solo el propietario que conectó este Runner puede añadirle proyectos: puede funcionar con su suscripción de Claude. Usted sí puede quitarle proyectos.",
+      "scopeFixed": "Un runner alojado por nosotros o de GitHub Actions atiende lo que le asigna la consola. Sus proyectos no se pueden cambiar.",
+      "enrollerOnly": "Solo el propietario que conectó este runner puede añadirle proyectos: puede funcionar con su suscripción de Claude. Usted sí puede quitarle proyectos.",
       "openTeam": "Abrir configuración del equipo",
-      "enrollerNotSoleOwner": "Solo el único propietario de la cuenta puede reclamar un Runner. Conecte el Runner de nuevo.",
-      "enrollerUnlinked": "Solo puede reclamar un Runner cuando su acceso a la consola esté vinculado a su cuenta de GitHub. Mientras tanto, conecte el Runner de nuevo.",
-      "enrollerSet": "La consola ya sabe quién conectó este Runner. Actualice la lista.",
+      "enrollerNotSoleOwner": "Solo el único propietario de la cuenta puede reclamar un runner. Conecte el runner de nuevo.",
+      "enrollerUnlinked": "Solo puede reclamar un runner cuando su acceso a la consola esté vinculado a su cuenta de GitHub. Mientras tanto, conecte el runner de nuevo.",
+      "enrollerSet": "La consola ya sabe quién conectó este runner. Actualice la lista.",
       "actionsNotReady": "GitHub Actions aún no está listo para {{project}}: {{items}}. No se cambió nada.",
       "actionsNotReadyBare": "GitHub Actions aún no está listo para {{project}}. No se cambió nada."
     },
     "dispatch": {
-      "title": "Dónde se ejecutan los Jobs",
-      "lead": "Su Runner toma los Jobs del proyecto o GitHub Actions los ejecuta en el repositorio del proyecto; así no hace falta mantener ninguna máquina encendida.",
-      "loading": "Cargando cómo se ejecutan los Jobs…",
-      "mode": "Cómo se inician los Jobs",
-      "pull": "En sus Runners",
-      "pullHint": "Un Job espera en la cola hasta que lo toma un Runner con permiso para el proyecto.",
+      "title": "Dónde se ejecutan los jobs",
+      "lead": "Su runner toma los jobs del proyecto o GitHub Actions los ejecuta en el repositorio del proyecto; así no hace falta mantener ninguna máquina encendida.",
+      "loading": "Cargando cómo se ejecutan los jobs…",
+      "mode": "Cómo se inician los jobs",
+      "pull": "En sus runners",
+      "pullHint": "Un job espera en la cola hasta que lo toma un runner con permiso para el proyecto.",
       "actions": "En GitHub Actions",
-      "actionsHint": "La consola inicia el workflow team-console-runner.yml en el repositorio para cada Job. Los Jobs marcados «solo en su máquina» siguen esperando a su Runner: el que elija la asignación del proyecto.",
+      "actionsHint": "La consola inicia el workflow team-console-runner.yml en el repositorio para cada job. Los jobs marcados «solo en su máquina» siguen esperando a su runner: el que elija la asignación del proyecto.",
       "minutes": "Los minutos de GitHub Actions corren por su cuenta: se facturan a su cuenta de GitHub según su plan, y el modelo se paga con su clave de API del entorno team-console.",
       "branch": "Rama predeterminada en GitHub: {{ branch }}",
       "save": "Guardar",
       "busy": "Guardando…",
-      "saved": "Se guardó cómo se ejecutan los Jobs",
+      "saved": "Se guardó cómo se ejecutan los jobs",
       "ready": {
         "checking": "Comprobando el repositorio…",
         "ok": "El repositorio está listo para GitHub Actions.",
@@ -2471,11 +2471,11 @@
     "suspect": {
       "open": "Quitar marca",
       "aria": "Quitar la marca de sospecha del Runner {{name}}",
-      "title": "¿Quitar la marca del Runner «{{name}}»?",
+      "title": "¿Quitar la marca del runner «{{name}}»?",
       "message": "Quítela solo si sabe de dónde procedían esas conexiones.",
-      "itemYours": "Por ejemplo, si se mudó, cambió de red o ejecutó el Runner un momento en una segunda máquina.",
-      "itemAgain": "Si vuelve a ocurrir, la consola marcará de nuevo el Runner.",
-      "itemRevoke": "Si las conexiones no eran suyas, revoque el Runner en lugar de quitar la marca.",
+      "itemYours": "Por ejemplo, si se mudó, cambió de red o ejecutó el runner un momento en una segunda máquina.",
+      "itemAgain": "Si vuelve a ocurrir, la consola marcará de nuevo el runner.",
+      "itemRevoke": "Si las conexiones no eran suyas, revoque el runner en lugar de quitar la marca.",
       "confirm": "Quitar marca",
       "busy": "Quitando…",
       "done": "Se quitó la marca del Runner {{name}}"
@@ -2496,23 +2496,23 @@
       "scopeAll": "todos los proyectos de la cuenta"
     },
     "scope": {
-      "legend": "Qué proyectos atiende el Runner",
+      "legend": "Qué proyectos atiende el runner",
       "editLegend": "Proyectos de «{{name}}»",
       "all": "Todos los proyectos de la cuenta",
       "allHint": "Todos los proyectos actuales y futuros de la cuenta, incluidos los que se añadan después. Cambie a «Solo los elegidos» si quiere seleccionar proyectos concretos.",
       "selected": "Solo los elegidos",
-      "selectedHint": "El Runner toma Jobs únicamente de los proyectos marcados. Un proyecto nuevo hay que añadirlo manualmente.",
-      "title": "Proyectos del Runner",
+      "selectedHint": "El runner toma jobs únicamente de los proyectos marcados. Un proyecto nuevo hay que añadirlo manualmente.",
+      "title": "Proyectos del runner",
       "edit": "Proyectos",
       "editAria": "Cambiar los proyectos del Runner {{name}}",
-      "allOwners": "Esta cuenta tiene varios propietarios. Con esta regla, un Runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos».",
-      "allOwnersUnknown": "Si la cuenta tiene otros propietarios, con esta regla un Runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos»."
+      "allOwners": "Esta cuenta tiene varios propietarios. Con esta regla, un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos».",
+      "allOwnersUnknown": "Si la cuenta tiene otros propietarios, con esta regla un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos»."
     },
     "enroller": {
       "open": "Reclamar como mío",
       "aria": "Reclamar el Runner {{name}} como mío",
-      "title": "¿Reclamar el Runner «{{name}}» como suyo?",
-      "message": "La consola registra que usted conectó este Runner. Después no se puede cambiar.",
+      "title": "¿Reclamar el runner «{{name}}» como suyo?",
+      "message": "La consola registra que usted conectó este runner. Después no se puede cambiar.",
       "itemOnlyYou": "Solo usted podrá añadirle proyectos, incluso cuando se unan otros propietarios a la cuenta.",
       "itemAudit": "La acción queda en el registro de auditoría de la cuenta.",
       "confirm": "Reclamar",
@@ -2529,9 +2529,9 @@
       },
       "lead": "Ponga nombre a la máquina y elija sus proyectos y su plataforma. La consola muestra un solo comando para Terminal; no hay que teclear códigos.",
       "platform": {
-        "legend": "Dónde funcionará el Runner",
+        "legend": "Dónde funcionará el runner",
         "mac": "Mac",
-        "macHint": "Un usuario de macOS independiente: los Jobs no pueden ver sus archivos. Necesitará la contraseña de un administrador.",
+        "macHint": "Un usuario de macOS independiente: los jobs no pueden ver sus archivos. Necesitará la contraseña de un administrador.",
         "isolation": "Aislamiento: {{backend}}",
         "linux": "Linux o Docker",
         "linuxHint": "Un contenedor en podman sin root de un usuario tcrunner independiente, sin root ni docker.sock. Requiere systemd y podman 4 o posterior.",
@@ -2542,9 +2542,9 @@
       "err": {
         "limit": "Ya hay tres solicitudes de conexión abiertas en otras pestañas o ventanas. Ciérrelas o espere: cada una caduca a los 10 minutos.",
         "hourly": "Demasiadas solicitudes de conexión en esta hora. Inténtelo más tarde.",
-        "noCommand": "La consola no puede generar el comando ahora: es un fallo de nuestra parte. Conecte el Runner con un código de un solo uso.",
+        "noCommand": "La consola no puede generar el comando ahora: es un fallo de nuestra parte. Conecte el runner con un código de un solo uso.",
         "toCode": "Conectar con código",
-        "suspended": "La cuenta está suspendida: ahora no se pueden conectar Runners.",
+        "suspended": "La cuenta está suspendida: ahora no se pueden conectar runners.",
         "changed": "La solicitud cambió mientras confirmaba: ahora tiene otra máquina y otro código. No se conectó nada. Compare el código nuevo con Terminal."
       },
       "command": {
@@ -2555,28 +2555,28 @@
         "archIntel": "Intel",
         "archHint": "¿No sabe cuál es? Menú Apple → «Acerca de este Mac»: si aparece una línea «Chip», es Apple silicon; si aparece «Procesador», es Intel.",
         "what": "Qué hace el comando",
-        "whatBody": "Descarga el lanzamiento {{version}} de GitHub en una carpeta temporal, comprueba su suma de verificación con la que muestra la consola y solo entonces la descomprime e inicia la instalación. La instalación crea usuarios de macOS independientes para el Runner, le pide iniciar sesión en Claude en el navegador e inicia el servicio.",
-        "leadRunbook": "Este lanzamiento del Runner aún no se puede instalar con un solo comando. Instálelo primero con la guía y después ejecute el comando de abajo.",
+        "whatBody": "Descarga el lanzamiento {{version}} de GitHub en una carpeta temporal, comprueba su suma de verificación con la que muestra la consola y solo entonces la descomprime e inicia la instalación. La instalación crea usuarios de macOS independientes para el runner, le pide iniciar sesión en Claude en el navegador e inicia el servicio.",
+        "leadRunbook": "Este lanzamiento del runner aún no se puede instalar con un solo comando. Instálelo primero con la guía y después ejecute el comando de abajo.",
         "runbookStep1": "Descargue y verifique el lanzamiento {{version}}.",
-        "runbookLink": "Guía: instalar el Runner",
+        "runbookLink": "Guía: instalar el runner",
         "runbookStep2": "Ejecute en Terminal:",
-        "copyAria": "Copiar el comando de instalación del Runner",
-        "region": "Comando de instalación del Runner",
+        "copyAria": "Copiar el comando de instalación del runner",
+        "region": "Comando de instalación del runner",
         "noSecrets": "El comando no contiene secretos: solo la dirección de la consola y el número de solicitud. Sirve para una sola máquina.",
         "phone": "El comando se ejecuta en Terminal en un Mac. Es más fácil empezar allí: abra Configuración › Runners en ese Mac. O copie el comando y envíeselo a usted mismo. También puede confirmar la solicitud desde aquí.",
         "linux": {
           "title": "Ejecute dos comandos en «{{name}}»",
           "lead": "Abra una terminal en la máquina Linux y ejecute los comandos en orden. Necesita permisos de administrador (sudo).",
           "prepareTitle": "1. Preparar la máquina (una vez)",
-          "prepareBody": "Crea un usuario de sistema tcrunner sin inicio de sesión y dos servicios de systemd: podman sin root de ese usuario y el propio Runner. Ambos se ejecutan sin root, con ProtectSystem=strict y ProtectHome=yes. El servicio del Runner además se ejecuta con NoNewPrivileges y sin ningún privilegio.",
+          "prepareBody": "Crea un usuario de sistema tcrunner sin inicio de sesión y dos servicios de systemd: podman sin root de ese usuario y el propio runner. Ambos se ejecutan sin root, con ProtectSystem=strict y ProtectHome=yes. El servicio del runner además se ejecuta con NoNewPrivileges y sin ningún privilegio.",
           "prepareRegion": "Comando de preparación de la máquina",
           "prepareCopyAria": "Copiar el comando de preparación de la máquina",
-          "enrolTitle": "2. Conectar el Runner",
-          "enrolBody": "Ejecuta la imagen del Runner como tcrunner. Muestra el código de la máquina para compararlo y, tras su confirmación, pide la clave de API de Anthropic: la clave no se muestra al escribirla y no forma parte del comando. Después se inicia el servicio.",
-          "enrolRegion": "Comando de conexión del Runner",
-          "enrolCopyAria": "Copiar el comando de conexión del Runner",
-          "socket": "No se necesita ni se usa docker.sock. El contenedor del Runner inicia los Jobs mediante el socket de podman sin root del usuario {{user}}: {{socket}}.",
-          "whatBody": "La imagen {{image}} se descarga solo por digest. La consola comprobó su atestación: el proceso de lanzamiento la construyó a partir del lanzamiento {{version}}. Los Jobs se ejecutan en contenedores propios de la misma imagen, sin acceso a la clave del Runner.",
+          "enrolTitle": "2. Conectar el runner",
+          "enrolBody": "Ejecuta la imagen del runner como tcrunner. Muestra el código de la máquina para compararlo y, tras su confirmación, pide la clave de API de Anthropic: la clave no se muestra al escribirla y no forma parte del comando. Después se inicia el servicio.",
+          "enrolRegion": "Comando de conexión del runner",
+          "enrolCopyAria": "Copiar el comando de conexión del runner",
+          "socket": "No se necesita ni se usa docker.sock. El contenedor del runner inicia los jobs mediante el socket de podman sin root del usuario {{user}}: {{socket}}.",
+          "whatBody": "La imagen {{image}} se descarga solo por digest. La consola comprobó su atestación: el proceso de lanzamiento la construyó a partir del lanzamiento {{version}}. Los jobs se ejecutan en contenedores propios de la misma imagen, sin acceso a la clave del runner.",
           "phone": "Los comandos se ejecutan en una terminal de la máquina Linux. Cópielos y envíeselos a usted mismo. Puede confirmar la solicitud desde aquí."
         }
       },
@@ -2597,7 +2597,7 @@
         "fingerprint": "Código de la máquina",
         "host": "Máquina",
         "system": "Sistema",
-        "version": "Versión del Runner",
+        "version": "Versión del runner",
         "isolation": "Aislamiento",
         "country": "Solicitud desde",
         "countryUnknown": "país desconocido",
@@ -2611,27 +2611,27 @@
       },
       "approved": {
         "title": "Confirmado: esperando la primera señal",
-        "body": "Terminal continúa con la instalación. Ahora le pedirá iniciar sesión en Claude, en el navegador. Después inicia el servicio y el Runner se conecta.",
-        "waiting": "Esperando a que el Runner se conecte…",
-        "bodyLinux": "La terminal continúa. Ahora pide la clave de API de Anthropic (no se muestra nada al escribirla), luego inicia el servicio y el Runner se conecta."
+        "body": "Terminal continúa con la instalación. Ahora le pedirá iniciar sesión en Claude, en el navegador. Después inicia el servicio y el runner se conecta.",
+        "waiting": "Esperando a que el runner se conecte…",
+        "bodyLinux": "La terminal continúa. Ahora pide la clave de API de Anthropic (no se muestra nada al escribirla), luego inicia el servicio y el runner se conecta."
       },
       "slow": {
-        "title": "El Runner aún no está en línea",
+        "title": "El runner aún no está en línea",
         "body": "Mire Terminal: setup indica el paso que falló y cómo corregirlo. Para comprobar todo de nuevo:",
         "log": "Registro del servicio: {{path}}",
-        "keepWaiting": "La consola sigue esperando. Puede cerrar esta ventana: el Runner ya figura en la lista y pasa a «En línea» por sí solo.",
-        "stopped": "La consola dejó de comprobar por su cuenta. Cuando el Runner arranque, pulse «Comprobar de nuevo». Puede cerrar esta ventana: el Runner ya figura en la lista.",
+        "keepWaiting": "La consola sigue esperando. Puede cerrar esta ventana: el runner ya figura en la lista y pasa a «En línea» por sí solo.",
+        "stopped": "La consola dejó de comprobar por su cuenta. Cuando el runner arranque, pulse «Comprobar de nuevo». Puede cerrar esta ventana: el runner ya figura en la lista.",
         "recheck": "Comprobar de nuevo",
         "rechecking": "Comprobando…",
-        "stillOffline": "El Runner sigue sin estar en línea.",
-        "copyAria": "Copiar el comando de comprobación del Runner",
-        "region": "Comando de comprobación del Runner"
+        "stillOffline": "El runner sigue sin estar en línea.",
+        "copyAria": "Copiar el comando de comprobación del runner",
+        "region": "Comando de comprobación del runner"
       },
       "online": {
-        "title": "El Runner está en línea",
-        "body": "El Runner «{{name}}» está conectado y espera Jobs.",
+        "title": "El runner está en línea",
+        "body": "El runner «{{name}}» está conectado y espera jobs.",
         "selfCheck": "La comprobación en la propia máquina: vea la salida de setup. La última línea debe ser «Listo».",
-        "behind": "La versión {{version}} está por debajo de la mínima {{minimum}}: el Runner no toma Jobs hasta que lo actualice.",
+        "behind": "La versión {{version}} está por debajo de la mínima {{minimum}}: el runner no toma jobs hasta que lo actualice.",
         "update": "Cómo actualizar",
         "pickProjects": "Elegir proyectos"
       },
@@ -2660,7 +2660,7 @@
       "live": {
         "command": "El comando está listo. Cópielo en Terminal.",
         "bound": "La máquina {{host}} solicita conectarse. Compare el código {{fingerprint}} con Terminal.",
-        "approved": "Confirmado. Esperando a que el Runner se conecte.",
+        "approved": "Confirmado. Esperando a que el runner se conecte.",
         "online": "El Runner {{name}} está en línea."
       },
       "fingerprintDash": "guion",
@@ -2708,15 +2708,15 @@
     },
     "card": {
       "runner": "Runner",
-      "waitingForRunner": "Esperando un Runner libre",
+      "waitingForRunner": "Esperando un runner libre",
       "noRunner": "—",
       "queuedAt": "En cola desde",
       "startedAt": "Iniciado",
       "finishedAt": "Finalizado",
       "attempt": "Intento",
       "summary": "Resumen",
-      "events": "Eventos del Job",
-      "noEvents": "El Runner aún no ha enviado eventos.",
+      "events": "Eventos del job",
+      "noEvents": "El runner aún no ha enviado eventos.",
       "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
       "checkActionsSetup": "Revisar la configuración de GitHub Actions"
     },
@@ -2724,16 +2724,16 @@
       "title": "Jobs del equipo",
       "current": "Ahora y en cola",
       "recent": "Jobs recientes",
-      "loading": "Cargando Jobs…",
+      "loading": "Cargando jobs…",
       "empty": "No hay nada en ejecución",
-      "emptyHint": "Inicie un Job con el botón «Ejecutar»; un Runner lo tomará en su próxima consulta.",
-      "recentEmpty": "Aún no hay Jobs finalizados",
-      "errorTitle": "No se pudieron cargar los Jobs",
-      "forbiddenTitle": "No tiene acceso a los Jobs del proyecto",
+      "emptyHint": "Inicie un job con el botón «Ejecutar»; un runner lo tomará en su próxima consulta.",
+      "recentEmpty": "Aún no hay jobs finalizados",
+      "errorTitle": "No se pudieron cargar los jobs",
+      "forbiddenTitle": "No tiene acceso a los jobs del proyecto",
       "forbiddenHint": "Solo los ven el propietario y los miembros de la cuenta del proyecto.",
       "refresh": "Actualizar",
       "staleNote": "No se pudo actualizar la lista; se muestra la última recibida.",
-      "emptyHintMember": "Aquí aparecerán los Jobs que inicie el propietario de la cuenta."
+      "emptyHintMember": "Aquí aparecerán los jobs que inicie el propietario de la cuenta."
     },
     "runNow": {
       "title": "Ejecutar ahora",
@@ -2741,7 +2741,7 @@
       "submit": "Ejecutar",
       "queued": "{{kind}}: en cola.",
       "hint": "La revisión y el chat con PM se inician desde su propio lugar: un PR y la sección «Chat».",
-      "queuedWaiting": "{{kind}}: en cola. Comenzará cuando el Runner vuelva.",
+      "queuedWaiting": "{{kind}}: en cola. Comenzará cuando el runner vuelva.",
       "queuedTeamPaused": "{{kind}}: en cola. Comenzará cuando se reanude el equipo."
     },
     "tile": {
@@ -2758,51 +2758,51 @@
       }
     },
     "err": {
-      "forbidden": "Solo el propietario de la cuenta puede iniciar Jobs. No se inició nada.",
+      "forbidden": "Solo el propietario de la cuenta puede iniciar jobs. No se inició nada.",
       "notFound": "No se encontró el proyecto. Actualice la página.",
-      "exists": "Ya hay un Job de este tipo en cola o en ejecución. Espere a que termine.",
+      "exists": "Ya hay un job de este tipo en cola o en ejecución. Espere a que termine.",
       "invalid": "La consola no aceptó la solicitud. Actualice la página e inténtelo de nuevo.",
       "rateLimited": "Demasiadas solicitudes. Espere un minuto e inténtelo de nuevo.",
       "offline": "Sin conexión. No se inició nada; inténtelo de nuevo cuando vuelva la conexión.",
-      "timeout": "La consola no respondió a tiempo. Actualice la lista: el Job pudo quedar en cola.",
+      "timeout": "La consola no respondió a tiempo. Actualice la lista: el job pudo quedar en cola.",
       "sessionExpired": "Su sesión ha caducado. Inicie sesión de nuevo.",
       "error": "Algo salió mal. Inténtelo de nuevo.",
-      "kindNotAllowed": "No se puede iniciar aquí un Job de este tipo mientras el proyecto gestione sus tareas en GitHub Issues. No se inició nada."
+      "kindNotAllowed": "No se puede iniciar aquí un job de este tipo mientras el proyecto gestione sus tareas en GitHub Issues. No se inició nada."
     },
     "availability": {
       "runners": "Runners",
-      "offlineLead": "El Runner no está conectado.",
-      "offlineOwner": "El Job quedará en cola y comenzará cuando el Runner se conecte de nuevo.",
-      "offlineMember": "Los Jobs comenzarán cuando se conecte de nuevo.",
+      "offlineLead": "El runner no está conectado.",
+      "offlineOwner": "El job quedará en cola y comenzará cuando el runner se conecte de nuevo.",
+      "offlineMember": "Los jobs comenzarán cuando se conecte de nuevo.",
       "pausedUntil": {
-        "usage-limit": "El Runner está en pausa hasta {{time}} por el límite de uso.",
-        "rate-limit": "El Runner está en pausa hasta {{time}} por el límite de frecuencia.",
-        "manual": "El Runner está en pausa hasta {{time}}."
+        "usage-limit": "El runner está en pausa hasta {{time}} por el límite de uso.",
+        "rate-limit": "El runner está en pausa hasta {{time}} por el límite de frecuencia.",
+        "manual": "El runner está en pausa hasta {{time}}."
       },
-      "pausedOwner": "Hasta entonces, el Job esperará en la cola.",
-      "pausedLead": "El Runner está en pausa.",
-      "pausedMember": "Los Jobs comenzarán cuando termine la pausa."
+      "pausedOwner": "Hasta entonces, el job esperará en la cola.",
+      "pausedLead": "El runner está en pausa.",
+      "pausedMember": "Los jobs comenzarán cuando termine la pausa."
     },
     "none": {
-      "title": "No hay Runner para este proyecto",
-      "owner": "Ningún Runner de la cuenta atiende {{project}}, por lo que aún no se puede iniciar el Job. Añada el proyecto a la lista de un Runner o conecte un Runner nuevo.",
-      "member": "Ningún Runner de la cuenta atiende aún este proyecto. El propietario de la cuenta puede conectar uno.",
+      "title": "No hay runner para este proyecto",
+      "owner": "Ningún runner de la cuenta atiende {{project}}, por lo que aún no se puede iniciar el job. Añada el proyecto a la lista de un runner o conecte un runner nuevo.",
+      "member": "Ningún runner de la cuenta atiende aún este proyecto. El propietario de la cuenta puede conectar uno.",
       "open": "Abrir Configuración › Runners",
-      "d3Title": "Este Runner no atiende sus proyectos",
-      "d3": "El Runner «{{runner}}» funciona con la suscripción de Claude de otro propietario de la cuenta. En el modo «Todos los proyectos de la cuenta», un Runner así atiende solo los proyectos de su propietario, y este proyecto lo creó usted. Conecte su propio Runner o pida al propietario del Runner que añada {{project}} a su lista manualmente.",
-      "d3Connect": "Conectar Runner",
-      "d3MineTitle": "Su Runner no atiende este proyecto",
-      "d3Mine": "Su Runner «{{runner}}» funciona con su suscripción de Claude. En el modo «Todos los proyectos de la cuenta» atiende solo sus proyectos, y {{project}} lo creó otro propietario de la cuenta. Para que el Runner también lo atienda, añada el proyecto a la lista del Runner manualmente.",
-      "d3MineOpen": "Abrir el Runner «{{runner}}»",
+      "d3Title": "Este runner no atiende sus proyectos",
+      "d3": "El runner «{{runner}}» funciona con la suscripción de Claude de otro propietario de la cuenta. En el modo «Todos los proyectos de la cuenta», un runner así atiende solo los proyectos de su propietario, y este proyecto lo creó usted. Conecte su propio runner o pida al propietario del runner que añada {{project}} a su lista manualmente.",
+      "d3Connect": "Conectar runner",
+      "d3MineTitle": "Su runner no atiende este proyecto",
+      "d3Mine": "Su runner «{{runner}}» funciona con su suscripción de Claude. En el modo «Todos los proyectos de la cuenta» atiende solo sus proyectos, y {{project}} lo creó otro propietario de la cuenta. Para que el runner también lo atienda, añada el proyecto a la lista del runner manualmente.",
+      "d3MineOpen": "Abrir el runner «{{runner}}»",
       "why": "Por qué",
-      "whyBody": "La suscripción de Claude es personal: su titular responde del trabajo que realiza. Por eso, un Runner con suscripción solo toma proyectos de otro propietario si su titular los ha añadido a propósito.",
-      "memberNamed": "Ningún Runner de la cuenta atiende aún este proyecto. El propietario de la cuenta puede conectar uno: {{owners}}.",
-      "d3Named": "El Runner «{{runner}}» funciona con una suscripción de Claude cuyo titular es {{owner}}. En el modo «Todos los proyectos de la cuenta», un Runner así atiende solo los proyectos de su propietario, y este proyecto lo creó usted. Conecte su propio Runner o pida al propietario del Runner que añada {{project}} a su lista manualmente.",
-      "d3MineNamed": "Su Runner «{{runner}}» funciona con su suscripción de Claude. En el modo «Todos los proyectos de la cuenta» atiende solo sus proyectos, y {{project}} lo creó otro propietario: {{owner}}. Para que el Runner también lo atienda, añada el proyecto a la lista del Runner manualmente."
+      "whyBody": "La suscripción de Claude es personal: su titular responde del trabajo que realiza. Por eso, un runner con suscripción solo toma proyectos de otro propietario si su titular los ha añadido a propósito.",
+      "memberNamed": "Ningún runner de la cuenta atiende aún este proyecto. El propietario de la cuenta puede conectar uno: {{owners}}.",
+      "d3Named": "El runner «{{runner}}» funciona con una suscripción de Claude cuyo titular es {{owner}}. En el modo «Todos los proyectos de la cuenta», un runner así atiende solo los proyectos de su propietario, y este proyecto lo creó usted. Conecte su propio runner o pida al propietario del runner que añada {{project}} a su lista manualmente.",
+      "d3MineNamed": "Su runner «{{runner}}» funciona con su suscripción de Claude. En el modo «Todos los proyectos de la cuenta» atiende solo sus proyectos, y {{project}} lo creó otro propietario: {{owner}}. Para que el runner también lo atienda, añada el proyecto a la lista del runner manualmente."
     },
     "member": {
-      "line": "Solo el propietario de la cuenta puede iniciar Jobs.",
-      "lineNamed": "Solo el propietario de la cuenta puede iniciar Jobs: {{owners}}."
+      "line": "Solo el propietario de la cuenta puede iniciar jobs.",
+      "lineNamed": "Solo el propietario de la cuenta puede iniciar jobs: {{owners}}."
     }
   },
   "orchestration": {
@@ -2814,42 +2814,42 @@
       "idle": "El equipo no está trabajando. Al iniciarlo, toma las tareas aprobadas paso a paso.",
       "running": "El equipo está trabajando: paso {{steps}} de {{max}}.",
       "waitingOwner": "El equipo espera su decisión: paso {{steps}} de {{max}}.",
-      "stopping": "El equipo se detendrá tras el Job actual",
+      "stopping": "El equipo se detendrá tras el job actual",
       "unknown": "No se pudo saber si el equipo está trabajando."
     },
     "wait": {
       "owner": "El equipo espera su respuesta (paso {{step}})",
-      "nextMissing": "El paso {{step}} terminó sin un plan: actualice el Runner o continúe",
-      "stepLost": "El paso {{step}} se perdió dos veces: revise el Runner y continúe",
+      "nextMissing": "El paso {{step}} terminó sin un plan: actualice el runner o continúe",
+      "stepLost": "El paso {{step}} se perdió dos veces: revise el runner y continúe",
       "stepCancelled": "Usted canceló el paso {{step}}. ¿Continuar?",
       "itemNotWorkable": "Paso {{step}}: no se puede empezar a trabajar en una tarea; revísela y continúe",
       "continue": "Continuar"
     },
     "reason": {
-      "noRunner": "Aún no se puede iniciar el equipo: ningún Runner atiende este proyecto."
+      "noRunner": "Aún no se puede iniciar el equipo: ningún runner atiende este proyecto."
     },
     "outcome": {
       "started": "Equipo iniciado: el primer paso está en cola.",
-      "startedWaiting": "Equipo iniciado: el primer paso comenzará cuando el Runner vuelva.",
-      "stopped": "Equipo detenido; sus Jobs se han cancelado."
+      "startedWaiting": "Equipo iniciado: el primer paso comenzará cuando el runner vuelva.",
+      "stopped": "Equipo detenido; sus jobs se han cancelado."
     },
     "confirm": {
       "title": "¿Detener el equipo?",
-      "message": "El paso actual y todos los Jobs de esta ejecución se cancelarán, normalmente en un minuto.",
+      "message": "El paso actual y todos los jobs de esta ejecución se cancelarán, normalmente en un minuto.",
       "note": "Puede quedar una rama sin terminar en el repositorio. Puede volver a iniciar el equipo en cualquier momento.",
       "ok": "Detener",
       "cancel": "No detener",
       "busy": "Deteniendo…",
       "retry": "Reintentar",
-      "graceful": "Terminar el Job actual",
+      "graceful": "Terminar el job actual",
       "now": "Detener ahora",
-      "gracefulNote": "Terminar el Job actual: no empezará nada nuevo y el Job actual se completará."
+      "gracefulNote": "Terminar el job actual: no empezará nada nuevo y el job actual se completará."
     },
     "err": {
       "active": "El equipo ya está trabajando. Para empezar de nuevo, deténgalo primero.",
       "idle": "El equipo ya está detenido; no hay nada que detener.",
       "paused": "El desarrollo está en pausa. Reanúdelo y luego inicie el equipo.",
-      "exists": "Se está ejecutando otro Job del orquestador, por ejemplo un slot iniciado con «Ejecutar». Espere a que termine.",
+      "exists": "Se está ejecutando otro job del orquestador, por ejemplo un slot iniciado con «Ejecutar». Espere a que termine.",
       "forbidden": "Solo el propietario de la cuenta puede iniciar y detener el equipo. No se cambió nada.",
       "notFound": "No se encontró el proyecto. Actualice la página.",
       "invalid": "La consola no aceptó la solicitud. Actualice la página e inténtelo de nuevo.",
@@ -2866,7 +2866,7 @@
     "boardLine": "En curso · paso {{n}} de {{max}}",
     "state": {
       "starting": "La ejecución está comenzando: el primer paso está en cola.",
-      "startingOffline": "El primer paso comenzará cuando el Runner vuelva.",
+      "startingOffline": "El primer paso comenzará cuando el runner vuelva.",
       "step": "Paso {{n}} de {{max}}: el equipo revisa la cola y decide qué hacer a continuación.",
       "children": "Los desarrolladores están trabajando: {{running}} en curso, {{queued}} en cola, {{finished}} listas.",
       "between": "Las tareas han terminado. Preparando el siguiente paso…",
@@ -2875,7 +2875,7 @@
     "waiting": {
       "title": "Espera su decisión",
       "cta": "Ir a las preguntas",
-      "stepLost": "Un paso del equipo se interrumpió dos veces. Revise el Runner, detenga la ejecución e iníciela de nuevo."
+      "stepLost": "Un paso del equipo se interrumpió dos veces. Revise el runner, detenga la ejecución e iníciela de nuevo."
     },
     "paused": "El desarrollo está en pausa: {{reason}}. La ejecución continuará al reanudarse.",
     "pauseReason": {
@@ -2915,7 +2915,7 @@
     "events": {
       "toggle": "Últimos eventos"
     },
-    "leaseLapsed": "El Runner lleva tiempo sin responder a este Job. Si continúa así, la consola lo marcará como perdido y lo reintentará.",
+    "leaseLapsed": "El runner lleva tiempo sin responder a este job. Si continúa así, la consola lo marcará como perdido y lo reintentará.",
     "stalled": "La ejecución lleva tiempo sin avanzar: nada se está ejecutando y no hay un siguiente paso en cola. Detenga la ejecución e iníciela de nuevo.",
     "stale": "No se pudo actualizar; se muestran los datos de las {{time}}.",
     "staleOffline": "Sin conexión. Se muestran los datos de las {{time}}; se actualizarán cuando vuelva la conexión.",
@@ -2948,20 +2948,20 @@
       "chore": "Mantenimiento: dependencias, compilación, limpieza."
     },
     "sprint": {
-      "legend": "En qué Sprint",
+      "legend": "En qué sprint",
       "current": "En el actual",
       "next": "En el siguiente",
-      "backlog": "En el Backlog",
+      "backlog": "En el backlog",
       "hint": "{{sprint}}, Demo {{date}}.",
-      "noDate": "{{sprint}}, sin fecha de Demo.",
-      "frozen": "Freeze hasta la Demo del {{date}}: {{sprint}} ya no admite tareas nuevas.",
-      "frozenNoDate": "{{sprint}} está en Freeze: ya no admite tareas nuevas.",
+      "noDate": "{{sprint}}, sin fecha de demo.",
+      "frozen": "Freeze hasta la demo del {{date}}: {{sprint}} ya no admite tareas nuevas.",
+      "frozenNoDate": "{{sprint}} está en freeze: ya no admite tareas nuevas.",
       "freezeChip": "Freeze",
-      "noCurrent": "No hay un Sprint actual.",
-      "noNext": "Aún no hay un Sprint siguiente.",
-      "backlogHint": "Sin Sprint: quedará como propuesta y en la Demo decidirá si la incluye.",
-      "loading": "Cargando Sprints…",
-      "error": "No se pudieron cargar los Sprints: por ahora solo puede enviarse al Backlog."
+      "noCurrent": "No hay un sprint actual.",
+      "noNext": "Aún no hay un sprint siguiente.",
+      "backlogHint": "Sin sprint: quedará como propuesta y en la demo decidirá si la incluye.",
+      "loading": "Cargando sprints…",
+      "error": "No se pudieron cargar los sprints: por ahora solo puede enviarse al backlog."
     },
     "draft": {
       "from": "Borrador del {{time}}.",
@@ -2993,7 +2993,7 @@
       "title": "Tarea {{key}} creada",
       "meta": "{{name}} · {{time}} · en su nombre",
       "sprint": "Añadida a {{sprint}}.",
-      "backlog": "En el Backlog: en la Demo decidirá si la incluye.",
+      "backlog": "En el backlog: en la demo decidirá si la incluye.",
       "open": "Abrir {{key}}",
       "another": "Otra tarea",
       "close": "Listo",
@@ -3001,14 +3001,14 @@
     },
     "err": {
       "frozen": {
-        "title": "{{sprint}} no admite tareas nuevas hasta su Demo",
-        "message": "La tarea no se creó y su texto se conserva. Elija otro Sprint y se enviará de inmediato.",
+        "title": "{{sprint}} no admite tareas nuevas hasta su demo",
+        "message": "La tarea no se creó y su texto se conserva. Elija otro sprint y se enviará de inmediato.",
         "toNext": "A {{sprint}}",
-        "toBacklog": "Al Backlog"
+        "toBacklog": "Al backlog"
       },
       "sprintGone": {
-        "title": "Ese Sprint se cerró o ya no existe",
-        "message": "La tarea no se creó y su texto se conserva. La lista de Sprints se ha actualizado; elija de nuevo."
+        "title": "Ese sprint se cerró o ya no existe",
+        "message": "La tarea no se creó y su texto se conserva. La lista de sprints se ha actualizado; elija de nuevo."
       },
       "invalid": {
         "title": "Revise los campos",
@@ -3040,7 +3040,7 @@
   "budget": {
     "stop": {
       "title": "Presupuesto agotado: {{project}}",
-      "body": "El equipo se detuvo: se gastaron {{spent}} de {{budget}} en {{month}} (estimación de Claude Code). Los Jobs en curso terminaron; no empezará ninguno nuevo.",
+      "body": "El equipo se detuvo: se gastaron {{spent}} de {{budget}} en {{month}} (estimación de Claude Code). Los jobs en curso terminaron; no empezará ninguno nuevo.",
       "resume": "Reanudar este mes",
       "raise": "Aumentar presupuesto",
       "readonly": "Solo el propietario del proyecto decide sobre el presupuesto.",
@@ -3062,7 +3062,7 @@
       "tooLow": "El presupuesto debe superar lo ya gastado ({{spent}}); de lo contrario, el equipo seguirá en pausa.",
       "savedStillPaused": "Presupuesto guardado. El equipo sigue en la pausa que usted activó."
     },
-    "overshoot": "El exceso está acotado por los Jobs que ya están en curso: cada uno puede trabajar hasta su límite de minutos. La cifra mostrada es un mínimo; el límite estricto es el del espacio de trabajo de Anthropic.",
+    "overshoot": "El exceso está acotado por los jobs que ya están en curso: cada uno puede trabajar hasta su límite de minutos. La cifra mostrada es un mínimo; el límite estricto es el del espacio de trabajo de Anthropic.",
     "cancel": "Cancelar",
     "retry": "Reintentar",
     "sending": "Guardando…",
@@ -3145,12 +3145,12 @@
       },
       "locked": "Siempre activo: el equipo no puede trabajar sin él.",
       "security": "Lo decide la comprobación de seguridad; no es configurable.",
-      "off": "Desactivado: no se crean Jobs para este rol.",
+      "off": "Desactivado: no se crean jobs para este rol.",
       "override": "Excepción",
       "reset": "Restablecer",
       "resetAria": "Restablecer {{role}} al preajuste",
       "limits": "{{minutes}} min · {{turns}} turnos · {{parallel}} a la vez",
-      "limitsAria": "{{role}}: límites por Job",
+      "limitsAria": "{{role}}: límites por job",
       "summary": "{{on}} de {{total}} activos"
     },
     "model": {
@@ -3180,8 +3180,8 @@
     },
     "limits": {
       "title": "Límites: {{role}}",
-      "minutes": "Minutos por Job",
-      "turns": "Turnos por Job",
+      "minutes": "Minutos por job",
+      "turns": "Turnos por job",
       "parallel": "Jobs en paralelo",
       "range": "Valores permitidos: de {{min}} a {{max}}.",
       "budget": "Presupuesto mensual, USD (vacío = sin límite)",
@@ -3189,19 +3189,19 @@
       "budgetRange": "Escriba dólares enteros de {{min}} a {{max}}, o déjelo vacío.",
       "suggest": "Para el preajuste {{preset}} sugerimos {{usd}} al mes.",
       "perMonth": "{{usd}} al mes",
-      "overshoot": "Los Jobs ya en curso pueden superar el presupuesto: cada uno puede durar hasta su propio límite de minutos."
+      "overshoot": "Los jobs ya en curso pueden superar el presupuesto: cada uno puede durar hasta su propio límite de minutos."
     },
     "access": {
-      "apiKey": "Clave de API: funciona con Runners alojados y propios",
-      "apiKeyHint": "El Runner usa su clave de API de Anthropic. La consola nunca la ve.",
-      "subscription": "Suscripción de Claude: solo con Runner propio",
+      "apiKey": "Clave de API: funciona con runners alojados y propios",
+      "apiKeyHint": "El runner usa su clave de API de Anthropic. La consola nunca la ve.",
+      "subscription": "Suscripción de Claude: solo con runner propio",
       "risk": "Las ejecuciones automáticas sin supervisión con una suscripción de consumo corren por su cuenta y riesgo, según las condiciones de Anthropic. La consola nunca ve ni guarda su inicio de sesión.",
-      "blocked": "Un Runner alojado puede acceder a este proyecto. Cambie primero los Runners.",
-      "runners": "Abrir Runners",
-      "hostedError": "No se puede elegir la suscripción mientras haya un Runner alojado disponible.",
+      "blocked": "Un runner alojado puede acceder a este proyecto. Cambie primero los runners.",
+      "runners": "Abrir runners",
+      "hostedError": "No se puede elegir la suscripción mientras haya un runner alojado disponible.",
       "confirmTitle": "¿Pasar el equipo a una suscripción de Claude?",
       "levers": "Con una suscripción se desactivan las palancas de coste: el caché de prompts y lo que lee el revisor solo funcionan con una clave de API.",
-      "understand": "Entiendo el riesgo y que el equipo funcionará solo en mi propio Runner.",
+      "understand": "Entiendo el riesgo y que el equipo funcionará solo en mi propio runner.",
       "understandMissing": "Marque que entiende el riesgo para elegir la suscripción.",
       "confirm": "Elegir suscripción"
     },
@@ -3239,7 +3239,7 @@
         "title": "Coste",
         "subOnly": "Solo con clave de API: con una suscripción las palancas de coste están desactivadas.",
         "cacheHint": "Reutiliza el inicio sin cambios de cada prompt.",
-        "batchReason": "La Batch API sirve para trabajos de una sola petición; cada Job del equipo es un bucle de agente. No se aplica.",
+        "batchReason": "La Batch API sirve para trabajos de una sola petición; cada job del equipo es un bucle de agente. No se aplica.",
         "batchStatus": "no compatible",
         "context": {
           "diff": "Diff y criterios",
@@ -3257,8 +3257,8 @@
       "role": {
         "model": "modelo",
         "effort": "esfuerzo",
-        "max_minutes": "minutos por Job",
-        "max_turns": "turnos por Job",
+        "max_minutes": "minutos por job",
+        "max_turns": "turnos por job",
         "max_parallel": "Jobs en paralelo"
       },
       "gates": {
@@ -3272,8 +3272,8 @@
         "parallel_devs": "desarrolladores a la vez"
       },
       "sprint": {
-        "length_days": "Duración del Sprint, días",
-        "freeze_days": "Freeze antes de la Demo, días"
+        "length_days": "Duración del sprint, días",
+        "freeze_days": "Freeze antes de la demo, días"
       },
       "budget": {
         "monthly_usd": "Presupuesto mensual"
@@ -3322,7 +3322,7 @@
       "field": "Ajuste",
       "old": "Antes",
       "new": "Ahora",
-      "applies": "Se aplica al siguiente Job; los Jobs en curso conservan la configuración anterior.",
+      "applies": "Se aplica al siguiente job; los jobs en curso conservan la configuración anterior.",
       "reason": "Motivo (opcional, hasta 500 caracteres)",
       "counter": "{{n}} / {{max}}",
       "save": "Guardar",
@@ -3447,7 +3447,7 @@
   "actions": {
     "title": "Ejecutar en GitHub Actions",
     "crumb": "GitHub Actions",
-    "lead": "Los Jobs de {{project}} se ejecutarán en su repositorio {{repo}} con GitHub Actions, así que no hace falta que ninguna máquina suya esté encendida. Son hasta tres pasos en GitHub; el resto lo comprueba la consola.",
+    "lead": "Los jobs de {{project}} se ejecutarán en su repositorio {{repo}} con GitHub Actions, así que no hace falta que ninguna máquina suya esté encendida. Son hasta tres pasos en GitHub; el resto lo comprueba la consola.",
     "checkingSr": "Comprobando {{repo}}…",
     "checkingSlow": "La comprobación tarda hasta 10 segundos",
     "stepsAria": "Pasos de configuración de GitHub Actions",
@@ -3460,24 +3460,24 @@
         "other": "Faltan {{n}} pasos"
       },
       "ready": "Todo listo: solo falta activarlo",
-      "on": "Los Jobs se ejecutan en GitHub Actions",
+      "on": "Los jobs se ejecutan en GitHub Actions",
       "drift": {
-        "one": "Los Jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: falta {{n}} paso. Los Jobs nuevos fallarán hasta que se corrija.",
-        "few": "Los Jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: faltan {{n}} pasos. Los Jobs nuevos fallarán hasta que se corrija.",
-        "many": "Los Jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: faltan {{n}} pasos. Los Jobs nuevos fallarán hasta que se corrija.",
-        "other": "Los Jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: faltan {{n}} pasos. Los Jobs nuevos fallarán hasta que se corrija."
+        "one": "Los jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: falta {{n}} paso. Los jobs nuevos fallarán hasta que se corrija.",
+        "few": "Los jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: faltan {{n}} pasos. Los jobs nuevos fallarán hasta que se corrija.",
+        "many": "Los jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: faltan {{n}} pasos. Los jobs nuevos fallarán hasta que se corrija.",
+        "other": "Los jobs se ejecutan en GitHub Actions, pero el repositorio ya no está listo: faltan {{n}} pasos. Los jobs nuevos fallarán hasta que se corrija."
       },
-      "driftLink": "Devolver los Jobs a sus Runners"
+      "driftLink": "Devolver los jobs a sus runners"
     },
     "run": {
-      "title": "Primer Job en GitHub Actions",
-      "waiting": "Esperando el primer Job. Inicie uno en el proyecto o espere al siguiente.",
-      "done": "El primer Job terminó a las {{time}}.",
-      "failed": "El primer Job falló: {{reason}}.",
+      "title": "Primer job en GitHub Actions",
+      "waiting": "Esperando el primer job. Inicie uno en el proyecto o espere al siguiente.",
+      "done": "El primer job terminó a las {{time}}.",
+      "failed": "El primer job falló: {{reason}}.",
       "reason": {
         "dispatch-failed": "GitHub no aceptó la ejecución",
         "actions-no-show": "la ejecución no se inició en GitHub en 15 minutos",
-        "other": "el Job terminó con un error"
+        "other": "el job terminó con un error"
       },
       "openProject": "Abrir el proyecto",
       "state": {
@@ -3536,7 +3536,7 @@
       },
       "rules": {
         "ok": "Sin revisores ni temporizador de espera",
-        "warning": "Cada Job esperará su aprobación o un temporizador en GitHub. Si no se inicia en 15 minutos, la consola lo cancela.",
+        "warning": "Cada job esperará su aprobación o un temporizador en GitHub. Si no se inicia en 15 minutos, la consola lo cancela.",
         "unknown": "No se pudieron comprobar los revisores ni el temporizador de espera"
       },
       "secret": {
@@ -3562,8 +3562,8 @@
       "title": "El archivo del workflow en la rama {{branch}}",
       "missing": "{{branch}} no tiene team-console-runner.yml.",
       "ok": "El archivo coincide con la versión de la consola.",
-      "outdated": "Hay una nueva versión del Runner: {{old}} → {{new}}. Los Jobs siguen usando la anterior.",
-      "unsupported": "El Runner {{old}} ya no es compatible. Actualice el archivo o los Jobs no se iniciarán.",
+      "outdated": "Hay una nueva versión del runner: {{old}} → {{new}}. Los jobs siguen usando la anterior.",
+      "unsupported": "El Runner {{old}} ya no es compatible. Actualice el archivo o los jobs no se iniciarán.",
       "modified": "El archivo de {{branch}} difiere de la versión de la consola. La consola no puede responder por un archivo modificado.",
       "unknown": "No se pudo comprobar el archivo de {{branch}}.",
       "noPermission": "La consola podrá abrir el PR cuando la aplicación tenga sus permisos (paso 2). O añada el archivo usted mismo.",
@@ -3612,7 +3612,7 @@
       "misconfigured": "La consola no puede generar el archivo ahora. El problema es nuestro; su repositorio está bien. Inténtelo más tarde."
     },
     "switch": {
-      "title": "Ejecutar Jobs en GitHub Actions",
+      "title": "Ejecutar jobs en GitHub Actions",
       "ready": "Todo listo.",
       "on": "Activar",
       "busy": "Activando…",
@@ -3622,11 +3622,11 @@
         "many": "Complete antes los pasos anteriores: faltan {{n}} pasos.",
         "other": "Complete antes los pasos anteriores: faltan {{n}} pasos."
       },
-      "done": "Los Jobs del proyecto se ejecutan en GitHub Actions.",
+      "done": "Los jobs del proyecto se ejecutan en GitHub Actions.",
       "doneLive": "GitHub Actions activado",
-      "change": "Cambiar en Runners"
+      "change": "Cambiar en runners"
     },
-    "backRunners": "Volver a Runners",
+    "backRunners": "Volver a runners",
     "err": {
       "github": "GitHub no respondió, así que no se pudo comprobar el repositorio",
       "load": "No se pudo comprobar el repositorio",
@@ -3656,7 +3656,7 @@
       "title": "Ejecutar en GitHub Actions",
       "sub": {
         "off": "Jobs en su repositorio, sin ninguna máquina suya encendida",
-        "drift": "Los Jobs nuevos en GitHub Actions fallarán"
+        "drift": "Los jobs nuevos en GitHub Actions fallarán"
       },
       "chip": {
         "off": "Desactivado",
@@ -3680,15 +3680,15 @@
       "unjudged": "Sin evaluar"
     },
     "source": {
-      "github": "El Gate de GitHub decide las fusiones; el Gate de la consola funciona como su sombra.",
-      "console": "El Gate de la consola decide las fusiones."
+      "github": "El gate de GitHub decide las fusiones; el gate de la consola funciona como su sombra.",
+      "console": "El gate de la consola decide las fusiones."
     },
     "shadow": {
       "agree": "Sombra: los Gates de GitHub y de la consola coincidieron.",
       "mismatch": "Sombra: los Gates discreparon ({{keys}}).",
       "none": "Sombra: los Gates aún no se han comparado."
     },
-    "unjudged": "El Gate no pudo evaluar este PR: no se pudo leer su política. Un PR así no pasa.",
+    "unjudged": "El gate no pudo evaluar este PR: no se pudo leer su política. Un PR así no pasa.",
     "requirements": "Veredictos necesarios",
     "required": "Necesarios:",
     "notRequired": "No necesarios:",
@@ -3700,8 +3700,8 @@
       "pending": "CI en curso",
       "unknown": "Estado de CI desconocido"
     },
-    "notCutOver": "El Gate de la consola no está disponible: el proyecto aún gestiona sus tareas en GitHub Issues.",
-    "failed": "No se pudo leer el Gate",
+    "notCutOver": "El gate de la consola no está disponible: el proyecto aún gestiona sus tareas en GitHub Issues.",
+    "failed": "No se pudo leer el gate",
     "retry": "Reintentar",
     "verdicts": {
       "title": "Veredictos",
@@ -3732,22 +3732,22 @@
       }
     },
     "switch": {
-      "title": "Origen del Gate",
-      "lead": "Qué Gate decide si los PR de este proyecto pueden fusionarse.",
+      "title": "Origen del gate",
+      "lead": "Qué gate decide si los PR de este proyecto pueden fusionarse.",
       "current": {
-        "github": "Ahora decide el Gate de GitHub; el Gate de la consola funciona como su sombra.",
-        "console": "Ahora decide el Gate de la consola."
+        "github": "Ahora decide el gate de GitHub; el gate de la consola funciona como su sombra.",
+        "console": "Ahora decide el gate de la consola."
       },
-      "loading": "Leyendo el estado del Gate",
-      "failed": "No se pudo leer el estado del Gate",
+      "loading": "Leyendo el estado del gate",
+      "failed": "No se pudo leer el estado del gate",
       "readiness": {
-        "title": "Disponibilidad de Runners",
+        "title": "Disponibilidad de runners",
         "ready": "Listo",
         "notReady": "No listo",
         "actions": "GitHub Actions: se crea una clave para cada ejecución",
         "runnerReady": "tiene claves de QA, REVIEW y SECURITY",
         "runnerMissing": "sin clave para: {{roles}}",
-        "none": "Ningún Runner atiende este proyecto."
+        "none": "Ningún runner atiende este proyecto."
       },
       "window": {
         "title": "Ventana de sombra",
@@ -3760,33 +3760,33 @@
       "toConsole": "Cambiar a la consola",
       "toGithub": "Volver a GitHub",
       "blocked": {
-        "no-runner": "No se puede cambiar: ningún Runner atiende este proyecto.",
-        "role-keys": "No se puede cambiar: no todos los Runners tienen claves de QA, REVIEW y SECURITY.",
+        "no-runner": "No se puede cambiar: ningún runner atiende este proyecto.",
+        "role-keys": "No se puede cambiar: no todos los runners tienen claves de QA, REVIEW y SECURITY.",
         "shadow-window": "No se puede cambiar: la ventana de sombra no se ha cumplido ({{prs}} de {{minPrs}} PR, {{days}} de {{minDays}} días)."
       },
-      "readinessWarning": "No todos los Runners tienen claves de revisión: sus veredictos no se aceptarán.",
+      "readinessWarning": "No todos los runners tienen claves de revisión: sus veredictos no se aceptarán.",
       "confirm": {
-        "consoleTitle": "¿Cambiar el Gate a la consola?",
-        "consoleBody": "El Gate de la consola decidirá las fusiones a partir de veredictos firmados. Las revisiones se seguirán publicando en GitHub junto a ellos. Puede volver a GitHub en cualquier momento.",
+        "consoleTitle": "¿Cambiar el gate a la consola?",
+        "consoleBody": "El gate de la consola decidirá las fusiones a partir de veredictos firmados. Las revisiones se seguirán publicando en GitHub junto a ellos. Puede volver a GitHub en cualquier momento.",
         "consoleAction": "Cambiar",
-        "githubTitle": "¿Volver al Gate de GitHub?",
-        "githubBody": "El Gate de GitHub volverá a decidir las fusiones, y el Gate de la consola seguirá funcionando como su sombra.",
+        "githubTitle": "¿Volver al gate de GitHub?",
+        "githubBody": "El gate de GitHub volverá a decidir las fusiones, y el gate de la consola seguirá funcionando como su sombra.",
         "githubAction": "Volver a GitHub"
       },
       "saved": {
-        "console": "Origen del Gate: la consola",
-        "github": "Origen del Gate: GitHub"
+        "console": "Origen del gate: la consola",
+        "github": "Origen del gate: GitHub"
       },
       "refused": {
-        "forbidden": "Solo el propietario del proyecto puede cambiar el origen del Gate.",
-        "error": "No se pudo cambiar el origen del Gate. Inténtelo de nuevo.",
-        "offline": "Sin conexión. El origen del Gate no cambió."
+        "forbidden": "Solo el propietario del proyecto puede cambiar el origen del gate.",
+        "error": "No se pudo cambiar el origen del gate. Inténtelo de nuevo.",
+        "offline": "Sin conexión. El origen del gate no cambió."
       }
     }
   },
   "schedule": {
     "title": "Programación",
-    "lead": "El equipo inicia una ejecución por sí solo en los días y horas que usted elija. Si ya hay una ejecución en curso, el equipo está en pausa o no hay ningún Runner listo, ese inicio se omite.",
+    "lead": "El equipo inicia una ejecución por sí solo en los días y horas que usted elija. Si ya hay una ejecución en curso, el equipo está en pausa o no hay ningún runner listo, ese inicio se omite.",
     "loading": "Leyendo la programación",
     "failed": "No se pudo leer la programación",
     "retry": "Reintentar",
@@ -3833,9 +3833,9 @@
     "outcome": {
       "run-active": "ya había una ejecución en curso",
       "paused": "el equipo estaba en pausa",
-      "no-runner": "no había ningún Runner listo",
+      "no-runner": "no había ningún runner listo",
       "late": "ya habían pasado más de 30 minutos desde la hora de inicio",
-      "access-source-hosted": "la suscripción no se puede usar en este Runner",
+      "access-source-hosted": "la suscripción no se puede usar en este runner",
       "error": "el inicio falló"
     },
     "day": {
@@ -3887,7 +3887,7 @@
     "tier": {
       "dev": "estándar",
       "dev-light": "ligero",
-      "dev-heavy": "pesado"
+      "dev-heavy": "alto"
     },
     "state": {
       "idle": "libre",
@@ -3907,7 +3907,7 @@
     "queue": {
       "items": "elementos: {{n}}",
       "github": "en GitHub Issues",
-      "caps": "hasta {{n}} por Sprint · {{p}} a la vez"
+      "caps": "hasta {{n}} por sprint · {{p}} a la vez"
     },
     "orch": {
       "step": "paso {{n}} de {{max}}",
@@ -3951,7 +3951,7 @@
       "team-paused": "el equipo está en pausa",
       "paused": "en pausa, tareas en espera",
       "offline": "sin conexión, tareas en espera",
-      "none": "sin Runner"
+      "none": "sin runner"
     },
     "helpers": "Roles de apoyo",
     "hintIdle": "Inicie el equipo: el grafo cobra vida cuando hay trabajo.",
@@ -3965,7 +3965,7 @@
       "nothing": "No hay nada en curso.",
       "running": "en curso",
       "queued": "en cola",
-      "waitsRunner": "espera un Runner",
+      "waitsRunner": "espera un runner",
       "more": "Y {{n}} tareas más.",
       "settings": "Configuración",
       "enabled": "Activado",
@@ -3982,17 +3982,17 @@
       "codePaths": "Rutas de código",
       "stepCap": "Límite de pasos",
       "stepCapValue": "{{max}} por ejecución",
-      "devTasks": "Tareas por Sprint",
+      "devTasks": "Tareas por sprint",
       "parallelDevs": "Desarrolladores a la vez",
       "configure": "Configurar el rol",
       "configureGates": "Configurar las comprobaciones",
-      "configureSprint": "Configurar el Sprint",
+      "configureSprint": "Configurar el sprint",
       "openQuestions": "Abrir las preguntas",
       "close": "Cerrar",
       "offNote": "No se crean tareas para este rol.",
       "codeOnlyNote": "Solo revisa los PR que cambian código.",
       "securityNote": "Se suma por sí solo cuando un PR toca la seguridad. No se puede desactivar.",
-      "mergeNote": "Estimación de la consola a partir de CI y veredictos; decide el Gate de cada PR.",
+      "mergeNote": "Estimación de la consola a partir de CI y veredictos; decide el gate de cada PR.",
       "githubQueue": "La cola de este proyecto está en GitHub Issues: la consola no la cuenta.",
       "noConfig": "No se cargó la configuración del equipo."
     },
