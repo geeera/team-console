@@ -3875,12 +3875,12 @@
     "node": {
       "you": "Sie",
       "pm": "PM",
-      "queue": "Warteschlange",
+      "queue": "Queue",
       "orchestrator": "Orchestrator",
       "developers": "Entwickler",
       "qa": "QA",
       "review": "Review",
-      "security": "Sicherheit",
+      "security": "Security",
       "merge": "Merge"
     },
     "tier": {
