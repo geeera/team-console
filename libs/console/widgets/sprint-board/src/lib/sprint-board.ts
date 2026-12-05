@@ -16,6 +16,7 @@ import {
   signal,
   untracked,
   viewChild,
+  TemplateRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -294,6 +295,8 @@ export class SprintBoard {
    * (#766: no duplicated buttons on one screen).
    */
   readonly sprintActions = input(true);
+  /** #1145: the page's plan action (Create sprint) — in the sprint's own action row, or under the no-sprint state. */
+  readonly planAction = input<TemplateRef<unknown> | null>(null);
 
   protected readonly titleId = `tc-sprint-board-title-${nextBoardId++}`;
   protected readonly state = signal<BoardState>({ kind: 'loading' });

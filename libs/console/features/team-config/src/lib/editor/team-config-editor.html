@@ -285,7 +285,7 @@
   [summary]="rulesSummary()"
   [(open)]="open.rules"
 >
-  <div class="team__group">
+  <div class="team__group" id="gates">
     @for (gate of gates; track gate) { @if (readOnly()) {
     <p class="team__pair">
       <span class="team__muted">{{ 'teamConfig.rules.gate.' + gate | transloco }}</span>

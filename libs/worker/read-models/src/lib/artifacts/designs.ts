@@ -5,7 +5,8 @@ import { byRecentIssue, issueArtifactOf, type ContentsEntry } from './common';
 /** The plugin's design stages (`reference/workflow.md`): an issue carrying any of them is a design artifact. */
 export const DESIGN_LABELS = ['ux-spec', 'design:awaiting-approval', 'design:approved'] as const;
 
-const AWAITING_APPROVAL_LABEL: (typeof DESIGN_LABELS)[number] = 'design:awaiting-approval';
+export const AWAITING_APPROVAL_LABEL: (typeof DESIGN_LABELS)[number] = 'design:awaiting-approval';
+export const APPROVED_LABEL: (typeof DESIGN_LABELS)[number] = 'design:approved';
 
 export const DESIGN_DIR = 'docs/design';
 
@@ -31,6 +32,16 @@ function isYearLike(number: number): boolean {
 }
 
 /**
+ * The issue a design folder name stands for (#771): `781-team-graph` → `{issue: 781, title: 'team graph'}`; `null`
+ * for a name that is no issue's (`01-paper-desk`, `20240101-export`, `2024-roadmap`).
+ */
+export function designFolderOf(segment: string): { readonly issue: number; readonly title: string } | null {
+  const match = DESIGN_SEGMENT.exec(segment);
+  const issue = match === null ? NaN : Number(match[1]);
+  return match === null || isYearLike(issue) ? null : { issue, title: (match[2] ?? '').replace(/-/g, ' ') };
+}
+
+/**
  * #771: an issue with a design folder but no design label still counts, from the tree that is already read (no
  * per-issue call), so it has no title or state: the folder's slug stands in and the row links to the issue.
  */
@@ -52,10 +63,9 @@ function folderDesignsOf(
     }
     // Directories only: the last segment is the file, so `directions/3-col-layout.html` names no issue.
     for (const segment of entry.path.slice(prefix.length).split('/').slice(0, -1)) {
-      const match = DESIGN_SEGMENT.exec(segment);
-      const number = match === null ? NaN : Number(match[1]);
-      if (match !== null && !isYearLike(number) && !labelled.has(number) && !slugs.has(number)) {
-        slugs.set(number, (match[2] ?? '').replace(/-/g, ' '));
+      const folder = designFolderOf(segment);
+      if (folder !== null && !labelled.has(folder.issue) && !slugs.has(folder.issue)) {
+        slugs.set(folder.issue, folder.title);
       }
     }
   }

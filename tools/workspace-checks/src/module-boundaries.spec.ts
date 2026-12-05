@@ -39,7 +39,7 @@ describe('module boundaries (real ESLint run against the real project graph)', (
 
   it('fails when shared imports a page (upward)', async () => {
     // A shared lib the settings page does not depend on, so the upward rule fires rather than the cycle check.
-    const messages = await lintImport('libs/console/shared/persisted-state', '@console/pages/settings');
+    const messages = await lintImport('libs/console/shared/markdown', '@console/pages/settings');
 
     expect(messages).toHaveLength(1);
     expect(messages[0]?.severity).toBe(2);

@@ -40,6 +40,8 @@ const config: StorybookConfig = {
     '../../../widgets/run-view/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.
     '../../../features/schedule/src/**/*.stories.ts',
+    // Settings › App › Вид (#1179).
+    '../../../features/skin-setting/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

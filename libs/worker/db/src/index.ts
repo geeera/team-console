@@ -99,6 +99,7 @@ export { ItemEventsRepo, SCRUBBED_TEXT, scrubIdsMissing } from './lib/tracker/it
 export type {
   ItemEventRecord,
   ItemScrubScope,
+  LinkedPullRequestRecord,
   NewItemEvent,
   ScrubRowKind,
   TrackerActor,
@@ -274,6 +275,7 @@ export { TeamConfigRepo } from './lib/team-config/team-config.repo';
 export {
   claimTeamConfigOf,
   currentResolvedViewOf,
+  jobModelOfRecord,
   resolvedViewOf,
   roleEnqueueLimitsOf,
 } from './lib/team-config/resolved-view';

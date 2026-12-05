@@ -697,6 +697,32 @@ describe('POST /hooks/github — pull_requests sync (#463)', () => {
     expect(await pullRow('storify', 12)).toMatchObject({ state: 'merged' });
   });
 
+  // #783 S1: analytics reads lead time and throughput from these, so a merge once seen stays.
+  it('writes the opened and merged times, and keeps the merge through a later delivery', async () => {
+    const times = async () =>
+      env.DB.prepare('SELECT opened_at, merged_at FROM pull_requests WHERE project_slug = ?1 AND number = ?2')
+        .bind('storify', 14)
+        .first<{ opened_at: string | null; merged_at: string | null }>();
+    await deliver(pullRequestEvent('opened', { number: 14 }), { event: 'pull_request' });
+    await expect(times()).resolves.toEqual({ opened_at: '2026-10-06T11:00:00.000Z', merged_at: null });
+    await deliver(
+      pullRequestEvent('closed', {
+        number: 14,
+        updatedAt: '2026-10-06T14:00:00Z',
+        mergedAt: '2026-10-06T13:59:58Z',
+      }),
+      { event: 'pull_request' },
+    );
+    await expect(times()).resolves.toEqual({
+      opened_at: '2026-10-06T11:00:00.000Z',
+      merged_at: '2026-10-06T13:59:58.000Z',
+    });
+    await deliver(pullRequestEvent('edited', { number: 14, updatedAt: '2026-10-06T15:00:00Z' }), {
+      event: 'pull_request',
+    });
+    await expect(times()).resolves.toMatchObject({ merged_at: '2026-10-06T13:59:58.000Z' });
+  });
+
   it('records whether the head lives in a fork: another repository or a deleted one (#1103)', async () => {
     const forkOf = async (number: number): Promise<number | null | undefined> =>
       (

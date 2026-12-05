@@ -310,6 +310,24 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
     expect(() => noticeDigestNotification('ru', 1.5)).toThrow(RangeError);
   });
 
+  it('pluralOf follows the language: uk and en by CLDR', () => {
+    const uk = (n: number): string =>
+      pluralOf('uk', n, { one: 'one', few: 'few', many: 'many', other: 'other' });
+    expect([1, 2, 4, 5, 11, 12, 21, 22, 25, 101].map(uk)).toEqual([
+      'one',
+      'few',
+      'few',
+      'many',
+      'many',
+      'many',
+      'one',
+      'few',
+      'many',
+      'one',
+    ]);
+    expect([1, 2].map((n) => pluralOf('en', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
+  });
+
   it('pluralOf follows the language: ru by the last two digits', () => {
     const form = (n: number): string =>
       pluralOf('ru', n, { one: 'one', few: 'few', many: 'many', other: 'other' });

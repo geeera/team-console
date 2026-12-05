@@ -1,6 +1,7 @@
 import {
   catalogueProblemsOf,
   IDENTICAL_COPY_ALLOWED,
+  IDENTICAL_COPY_ALLOWED_IN,
   unsupportedPluralCategoriesOf,
 } from './catalogue-parity';
 import { CONSOLE_LANGS, DEFAULT_LANG, intlLocaleOf } from './languages';
@@ -48,7 +49,11 @@ describe('every console language', () => {
     async (lang) => {
       const reference = await firstValueFrom(loadCatalogue(DEFAULT_LANG));
       const copy = await firstValueFrom(loadCatalogue(lang));
-      expect(catalogueProblemsOf(reference, copy, { allowIdentical: IDENTICAL_COPY_ALLOWED })).toEqual([]);
+      expect(
+        catalogueProblemsOf(reference, copy, {
+          allowIdentical: [...IDENTICAL_COPY_ALLOWED, ...(IDENTICAL_COPY_ALLOWED_IN[lang] ?? [])],
+        }),
+      ).toEqual([]);
     },
   );
 
