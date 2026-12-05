@@ -1,0 +1,116 @@
+@if (hasHero()) {
+<tc-team-graph-hero
+  [hero]="view().hero"
+  [startedAt]="startedAt()"
+  [nowMs]="nowMs()"
+  [isMoving]="isMoving()"
+  [isStamping]="isStamping()"
+/>
+} @if (isPhone() && openQuestions() > 0 && phase() !== 'waiting') {
+<section tc-callout tone="warning" class="tg__questions" data-testid="team-graph-questions">
+  <p class="tg__line">
+    <tc-icon name="alert" size="sm" />{{ 'teamGraph.you.questions' | transloco: { n: openQuestions() } }}
+  </p>
+  <a tc-button variant="primary" [routerLink]="questionsLink()">
+    {{ 'teamGraph.details.openQuestions' | transloco }}<tc-icon name="chevron-right" size="sm" />
+  </a>
+</section>
+} @if (ownStaleTime(); as time) {
+<div tc-banner note role="status" data-testid="team-graph-stale">
+  <tc-icon tc-banner-icon name="alert" />
+  <p tc-banner-text>{{ 'run.stale' | transloco: { time: (time | localTime) } }}</p>
+</div>
+} @if (store.status() === 'error') { @if (store.failure() === 'forbidden') {
+<tc-state-block
+  kind="empty"
+  compact
+  icon="lock"
+  data-testid="team-graph-forbidden"
+  [title]="'jobs.view.forbiddenTitle' | transloco"
+  [description]="'jobs.view.forbiddenHint' | transloco"
+/>
+} @else {
+<tc-state-block
+  kind="error"
+  compact
+  data-testid="team-graph-error"
+  [title]="'teamGraph.error.title' | transloco"
+  [description]="'teamGraph.error.body' | transloco"
+>
+  <button tc-button tc-state-action type="button" (click)="retry()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</tc-state-block>
+} } @else {
+<div class="tg__body">
+  <tc-team-graph-canvas data-testid="team-graph">
+    <div
+      #graph
+      class="tg__graph"
+      role="group"
+      [attr.aria-label]="'teamGraph.a11y.graph' | transloco"
+      aria-describedby="tc-team-graph-hint"
+      [attr.aria-busy]="isLoading() ? 'true' : null"
+      (keydown)="onGraphKey($event)"
+    >
+      <p id="tc-team-graph-hint" class="tc-sr-only">{{ 'teamGraph.a11y.hint' | transloco }}</p>
+      @if (isLoading()) {
+      <p class="tc-sr-only">{{ 'teamGraph.loading' | transloco }}</p>
+      }
+      <tc-team-graph-edges [paths]="edgePaths()" [isMoving]="isMoving()" />
+      @for (node of nodes(); track node.id) {
+      <tc-team-graph-node
+        [node]="node"
+        [label]="labels().get(node.id) ?? ''"
+        [isSkeleton]="isLoading()"
+        [isSelected]="selectedKey() === node.id"
+        [isFocusable]="rovingNode() === node.id"
+        [isTight]="isPanelOpen() || (isPhone() && isGate(node.id))"
+        [isCompact]="isPhone() && isGate(node.id)"
+        [isStamping]="isStamping()"
+        (focusin)="onNodeFocus(node.id)"
+        (opened)="open({ kind: 'node', id: node.id })"
+      />
+      }
+    </div>
+
+    @if (!isLoading()) {
+    <tc-team-graph-helpers
+      [helpers]="view().helpers"
+      [selectedRole]="selectedHelper()"
+      [isMoving]="isMoving()"
+      (opened)="open({ kind: 'helper', role: $event })"
+    />
+
+    <footer class="tg__foot">
+      @if (store.graph(); as graph) {
+      <span class="tg__runners" [class.tg__runners--warning]="graph.runnerAvailability !== 'ready'">
+        <tc-icon [name]="graph.runnerAvailability === 'ready' ? 'check' : 'offline'" size="sm" />
+        {{ 'teamGraph.runners.label' | transloco: { state: ('teamGraph.runners.' + graph.runnerAvailability |
+        transloco) } }}
+      </span>
+      } @if (store.readAt(); as readAt) {
+      <span class="tg__updated">{{ 'run.updatedAt' | transloco: { time: (readAt | localTime) } }}</span>
+      }
+    </footer>
+    @if (phase() === 'never') {
+    <p class="tg__hint" data-testid="team-graph-hint">{{ 'teamGraph.hintIdle' | transloco }}</p>
+    } }
+  </tc-team-graph-canvas>
+
+  @if (panel(); as state) {
+  <aside class="tg__panel" role="dialog" [attr.aria-labelledby]="'tc-team-graph-details-title'">
+    <tc-team-graph-details
+      [selection]="state.selection"
+      [view]="state.view"
+      [graph]="state.graph"
+      [config]="state.config"
+      [slug]="state.slug"
+      [canManage]="state.canManage"
+      [hasHead]="true"
+      (closed)="close()"
+    />
+  </aside>
+  }
+</div>
+}

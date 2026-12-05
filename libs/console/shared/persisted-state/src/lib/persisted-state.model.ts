@@ -22,6 +22,15 @@ export function isSkin(value: unknown): value is Skin {
   return (SKINS as readonly unknown[]).includes(value);
 }
 
+/** The run page's view (#781 S3): the team graph («Схема») or the run's steps («Шаги»), chosen per device. */
+export const TEAM_VIEWS = ['graph', 'steps'] as const;
+export type TeamView = (typeof TEAM_VIEWS)[number];
+export const DEFAULT_TEAM_VIEW: TeamView = 'graph';
+
+export function isTeamView(value: unknown): value is TeamView {
+  return (TEAM_VIEWS as readonly unknown[]).includes(value);
+}
+
 export interface ArtifactFilter {
   readonly type?: string;
   readonly q?: string;
@@ -81,6 +90,8 @@ export interface PersistedStateV1 {
   readonly quickTaskDraft?: QuickTaskDraft;
   /** Absent means the default (`classic`): a state written before #1179 stays valid. */
   readonly skin?: Skin;
+  /** Absent means the default (`graph`): a state written before #1155 stays valid. */
+  readonly teamView?: TeamView;
 }
 
 export function emptyProjectUiState(): ProjectUiState {
@@ -191,7 +202,8 @@ export function isPersistedStateV1(value: unknown): value is PersistedStateV1 {
     isRecord(projects) &&
     Object.values(projects).every(isProjectUiState) &&
     (value['quickTaskDraft'] === undefined || isQuickTaskDraft(value['quickTaskDraft'])) &&
-    (value['skin'] === undefined || isSkin(value['skin']))
+    (value['skin'] === undefined || isSkin(value['skin'])) &&
+    (value['teamView'] === undefined || isTeamView(value['teamView']))
   );
 }
 

@@ -1,0 +1,150 @@
+@if (hasHead()) {
+<div class="tg-details__head">
+  <h2 [id]="titleId" class="tg-details__title" tabindex="-1">{{ titleKey() | transloco }}</h2>
+  <button
+    tc-icon-button
+    type="button"
+    data-testid="team-graph-details-close"
+    [attr.aria-label]="'teamGraph.details.close' | transloco"
+    (click)="closed.emit()"
+  >
+    <tc-icon name="x" />
+  </button>
+</div>
+} @if (node(); as node) {
+<p class="tg-details__state">
+  @if (node.isLive) { <tc-live-dot /> } {{ node.state.key | transloco: node.state.params }}
+</p>
+} @if (node()?.id === 'you') {
+<p class="tg-details__text">
+  {{ 'teamGraph.you.questions' | transloco: { n: graph().owner.openQuestions ?? 0 } }}
+</p>
+<a tc-button variant="primary" [block]="true" [routerLink]="questionsLink()">
+  {{ 'teamGraph.details.openQuestions' | transloco }}<tc-icon name="chevron-right" size="sm" />
+</a>
+} @else {
+<h3 class="tg-details__section">{{ 'teamGraph.details.now' | transloco }}</h3>
+@if (node(); as node) { @switch (node.id) { @case ('merge') {
+<ul class="tg-details__list">
+  <li>{{ node.state.key | transloco: node.state.params }}</li>
+  @for (note of node.notes; track note.key) {
+  <li>{{ note.key | transloco: note.params }}</li>
+  }
+</ul>
+<p class="tg-details__note">{{ 'teamGraph.details.mergeNote' | transloco }}</p>
+} @case ('queue') {
+<p class="tg-details__text">{{ node.state.key | transloco: node.state.params }}</p>
+@if (graph().queue.approved === null) {
+<p class="tg-details__note">{{ 'teamGraph.details.githubQueue' | transloco }}</p>
+} } @default { @if (node.running + node.queued + node.failed + node.lost === 0) {
+<p class="tg-details__text tg-details__muted">{{ 'teamGraph.details.nothing' | transloco }}</p>
+} @else {
+<ul class="tg-details__list" data-testid="team-graph-details-jobs">
+  @for (item of node.items; track item.n) {
+  <li [attr.data-look]="item.isRunning ? 'running' : 'queued'">
+    <tc-icon [name]="item.isRunning ? 'play' : 'clock'" size="sm" />
+    {{ 'teamGraph.item' | transloco: { n: item.n } }} · {{ (item.isRunning ? 'teamGraph.details.running' :
+    isRunnerAway() ? 'teamGraph.details.waitsRunner' : 'teamGraph.details.queued') | transloco }}
+  </li>
+  } @if (node.items.length === 0) {
+  <li>{{ node.state.key | transloco: node.state.params }}</li>
+  } @if (node.failed > 0) {
+  <li data-look="problem">
+    <tc-icon name="alert" size="sm" />{{ 'teamGraph.state.failed' | transloco: { n: node.failed } }}
+  </li>
+  } @if (node.lost > 0) {
+  <li data-look="problem">
+    <tc-icon name="alert" size="sm" />{{ 'teamGraph.state.lost' | transloco: { n: node.lost } }}
+  </li>
+  }
+</ul>
+@if (node.more > 0) {
+<p class="tg-details__note">{{ 'teamGraph.details.more' | transloco: { n: node.more } }}</p>
+} } } } } @else { @if (helperRunning() > 0) {
+<p class="tg-details__text">
+  <tc-live-dot />{{ 'teamGraph.state.working' | transloco: { n: helperRunning() } }}
+</p>
+} @else {
+<p class="tg-details__text tg-details__muted">{{ 'teamGraph.details.nothing' | transloco }}</p>
+} }
+
+<h3 class="tg-details__section">{{ 'teamGraph.details.settings' | transloco }}</h3>
+@if (roles().length > 0 && config() === null) {
+<p class="tg-details__note">{{ 'teamGraph.details.noConfig' | transloco }}</p>
+} @for (role of roles(); track role) { @if (settingsOf(role); as settings) {
+<div class="tg-details__role">
+  @if (roles().length > 1) {
+  <h4 class="tg-details__role-title">{{ roleKey(role) | transloco }}</h4>
+  }
+  <dl class="tg-details__ledger">
+    <dt>{{ 'teamGraph.details.enabled' | transloco }}</dt>
+    <dd>
+      @if (isLocked(role)) { <tc-icon name="lock" size="sm" /> } {{ (settings.enabled ?
+      'teamGraph.details.yes' : 'teamGraph.state.off') | transloco }}
+    </dd>
+    <dt>{{ 'teamGraph.details.model' | transloco }}</dt>
+    <dd dir="auto">{{ modelKey(settings.model) | transloco }}</dd>
+    <dt>{{ 'teamGraph.details.effort' | transloco }}</dt>
+    <dd>{{ 'teamConfig.effort.' + settings.effort | transloco }}</dd>
+    <dt>{{ 'teamGraph.details.limits' | transloco }}</dt>
+    <dd>
+      {{ 'teamConfig.role.limits' | transloco: { minutes: settings.max_minutes, turns: settings.max_turns,
+      parallel: settings.max_parallel } }}
+    </dd>
+  </dl>
+  @if (!settings.enabled) {
+  <p class="tg-details__note">
+    <tc-icon name="minus" size="sm" />{{ 'teamGraph.details.offNote' | transloco }}
+  </p>
+  } @else if (role === 'security') {
+  <p class="tg-details__note">
+    <tc-icon name="lock" size="sm" />{{ 'teamGraph.details.securityNote' | transloco }}
+  </p>
+  }
+</div>
+} } @if (node(); as node) { @if (config(); as config) {
+<dl class="tg-details__ledger" data-testid="team-graph-details-rules">
+  @switch (node.id) { @case ('orchestrator') {
+  <dt>{{ 'teamGraph.details.stepCap' | transloco }}</dt>
+  <dd>{{ 'teamGraph.details.stepCapValue' | transloco: { max: maxSteps } }}</dd>
+  } @case ('queue') {
+  <dt>{{ 'teamGraph.details.devTasks' | transloco }}</dt>
+  <dd>{{ config.caps.normal.dev_tasks }}</dd>
+  <dt>{{ 'teamGraph.details.parallelDevs' | transloco }}</dt>
+  <dd>{{ config.caps.normal.parallel_devs }}</dd>
+  } @case ('merge') {
+  <dt>{{ 'teamGraph.details.reworkRounds' | transloco }}</dt>
+  <dd>{{ config.gates.max_rework_rounds }}</dd>
+  <dt>{{ 'teamGraph.details.codePaths' | transloco }}</dt>
+  <dd class="tg-details__paths" dir="ltr">{{ config.gates.code_paths.join(', ') }}</dd>
+  } @case ('review') {
+  <dt>{{ 'teamGraph.details.reviewerContext' | transloco }}</dt>
+  <dd>
+    {{ (config.cost.reviewer_context === 'diff' ? 'teamGraph.details.contextDiff' :
+    'teamGraph.details.contextRepo') | transloco }}
+  </dd>
+  } } @if (gatePolicy(); as policy) {
+  <dt>{{ 'teamGraph.details.rule' | transloco }}</dt>
+  <dd>{{ (policy === 'code' ? 'teamGraph.gate.codeOnly' : 'teamGraph.gate.always') | transloco }}</dd>
+  } @if (node.verdict; as verdict) {
+  <dt>{{ 'teamGraph.details.lastVerdict' | transloco }}</dt>
+  <dd>
+    <tc-icon [name]="verdict === 'APPROVED' ? 'check' : 'pencil'" size="sm" />{{ (verdict === 'APPROVED' ?
+    'teamGraph.gate.approved' : 'teamGraph.gate.changes') | transloco }}
+  </dd>
+  }
+</dl>
+@if (gatePolicy() === 'code') {
+<p class="tg-details__note">{{ 'teamGraph.details.codeOnlyNote' | transloco }}</p>
+} } } @if (configure(); as link) {
+<a
+  tc-button
+  class="tg-details__configure"
+  data-testid="team-graph-configure"
+  [block]="true"
+  [routerLink]="settingsUrl()"
+  [fragment]="link.fragment"
+>
+  {{ link.key | transloco }}<tc-icon name="chevron-right" size="sm" />
+</a>
+} }

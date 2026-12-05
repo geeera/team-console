@@ -9,38 +9,62 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
+import { PersistedStateStore } from '@console/shared/persisted-state';
 import { isPhoneSignal, PinnedColumn } from '@console/shared/ui';
 import { RunView } from '@console/widgets/run-view';
+import { TeamGraph } from '@console/widgets/team-graph';
 import { map } from 'rxjs';
 import { BoardSectionPage } from './board-section.page';
 
 /**
- * `/p/:slug/run` (#1036, UX spec D1): the team run. On a Mac the board stays on the left and the run is a pane beside
- * it, like a task (`t/:n`); on the iPhone it is its own page, whose heading takes focus on arrival. Lazy: reached only
- * through the route's `loadComponent`, so the run view never weighs on the board.
+ * `/p/:slug/run` (#1036, UX spec D1): «Команда», the team run. With «Шаги» on a Mac the board stays on the left and the
+ * run is a pane beside it, like a task (`t/:n`); with «Схема» (#1155, the default) the team graph takes the whole
+ * content area and the board steps aside. On the iPhone it is its own page, whose heading takes focus on arrival.
+ * Lazy: reached only through the route's `loadComponent`, and the graph is a deferred chunk of its own.
  */
 @Component({
   selector: 'tc-run-section-page',
-  imports: [BoardSectionPage, PinnedColumn, RunView],
+  imports: [BoardSectionPage, PinnedColumn, RunView, TeamGraph],
   template: `
-    @if (!isPhone()) {
+    @if (!isPhone() && !isGraph()) {
       <div class="task-section__board"><tc-board-section-page /></div>
     }
     @if (project(); as project) {
       <tc-run-view
+        #runView
         class="task-section__task run-section__run"
+        [class.run-section__run--graph]="isGraph()"
         tcPinnedColumn
         [slug]="project.slug"
         [projectName]="project.displayName"
         [repo]="project.repo"
         (keydown.escape)="onEscape($event)"
-      />
+      >
+        @if (isGraph() && runView.status() !== 'error') {
+          @defer (on immediate) {
+            <tc-team-graph
+              [slug]="project.slug"
+              [run]="runView.graphRun()"
+              [startedAt]="runView.startedAt()"
+              [canManage]="runView.canManage()"
+              [isRunStale]="runView.staleKey() !== null"
+            />
+          }
+        }
+      </tc-run-view>
     }
   `,
   styleUrl: './task-section.page.css',
   styles: `
     .run-section__run {
       overflow-y: auto;
+    }
+
+    .run-section__run--graph {
+      position: static;
+      flex: 1;
+      min-width: 0;
+      max-height: none;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +89,8 @@ export class RunSectionPage {
     return slug === null ? undefined : this.projects.bySlug(slug);
   });
   protected readonly isPhone = isPhoneSignal();
+  private readonly persisted = inject(PersistedStateStore);
+  protected readonly isGraph = computed(() => this.persisted.teamView() === 'graph');
 
   /** Escape closes the pane on a Mac (not modal, like a task); the phone page has Back. */
   protected onEscape(event: Event): void {

@@ -1,0 +1,28 @@
+<button
+  type="button"
+  class="tg-node"
+  [attr.data-select]="node().id"
+  [attr.tabindex]="isFocusable() ? 0 : -1"
+  [attr.aria-label]="label()"
+  [attr.aria-expanded]="isSkeleton() ? null : isSelected()"
+  [disabled]="isSkeleton()"
+  (click)="opened.emit()"
+>
+  <span class="tg-node__head">
+    @if (!isSkeleton()) {
+    <tc-team-graph-glyph [name]="node().id" [load]="node().load" [isOff]="node().tone === 'off'" />
+    }
+    <span class="tg-node__title">
+      <span class="tg-node__name">{{ nameKey() | transloco }}</span>
+      @if (!isSkeleton() && singleTier(); as tier) {
+      <tc-team-graph-model [model]="tier.model" [isOff]="tier.isOff" />
+      }
+    </span>
+  </span>
+
+  @if (node().id === 'merge' && isStamping()) {
+  <tc-team-graph-stamp />
+  } @if (!isSkeleton()) {
+  <tc-team-graph-node-facts [node]="node()" [isCompact]="isCompact()" />
+  }
+</button>

@@ -1,0 +1,75 @@
+:host {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  pointer-events: none;
+}
+
+.tg-stamp__ring,
+.tg-stamp__seal {
+  grid-area: 1 / 1;
+}
+
+.tg-stamp__ring {
+  width: var(--space-16);
+  height: var(--space-16);
+  border: var(--border-w-strong) solid var(--role-ship);
+  border-radius: var(--r-round);
+  box-shadow: 0 0 var(--space-4) var(--role-ship);
+  opacity: 0;
+  animation: tg-ripple var(--dur-sig) var(--ease-exit) both;
+}
+
+.tg-stamp__seal {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-w-strong) double var(--role-ship);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--role-ship);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+  text-shadow: 0 0 var(--space-2) var(--role-ship);
+  rotate: calc(var(--card-tilt) * -3);
+  box-shadow: 0 0 var(--space-4) calc(var(--space-1) * -1) var(--role-ship);
+  animation: tg-stamp var(--dur-sig) var(--ease-emph) both;
+}
+
+@keyframes tg-ripple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes tg-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) :is(.tg-stamp__ring, .tg-stamp__seal) {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) :is(.tg-stamp__ring, .tg-stamp__seal) {
+  animation: none;
+}
