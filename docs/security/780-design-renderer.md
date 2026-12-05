@@ -7,7 +7,9 @@ its controls. Severity and STRIDE letters are the ones used in [309-threat-model
 
 ## What it is
 
-- `apps/design-renderer` is an Angular entry with the kit (`@console/shared/ui`), `@shared/contracts` and the kit's
+- `apps/design-renderer` is an Angular entry with the kit. Its tag `boundary:sandboxed-renderer` lets it import shared
+  code alone (`eslint.config.mjs` `sandboxConstraints`, proven by `module-boundaries.spec.ts`), so no entity, feature,
+  widget or page — and none of their stores or API clients — can reach the frame. It has the kit (`@console/shared/ui`), `@shared/contracts` and the kit's
   own copy. It has no router, no API client, no store, no storage and no service worker. Its `HttpClient` backend
   refuses every request (`provideRefusingHttp`).
 - The renderer draws one frame of a `tc-design/v1` document (#780 S1: `checkDesignDoc`, `DESIGN_COMPONENTS`). Every
@@ -66,11 +68,23 @@ browser's request log.
   raw, ~120 kB over the wire, revalidated by ETag. No route is registered, so the router never navigates; a lighter
   `ListRow` is a kit follow-up, not a security one.
 
+- **R5 (Low), a navigated frame.** Script inside the renderer could navigate its own frame to another sandboxed page
+  on an allowed host, and the console would still take that page's messages, since it too has the opaque origin
+  `null`. It gains nothing beyond what that script already had: the console sends only the design document and view
+  settings, and accepts answers only about ids it sent. Rule: no message ever carries more.
+- **R6 (Low), the local `frame-src` sources in production.** The two path-scoped localhost sources ship in every
+  environment's `_headers`; they matter only to an attacker who can already inject markup into the console. A
+  build-time split of `_headers` per environment is a follow-up.
+
 ## Rules for later slices
 
 - S5 and S6 host the frame only through `DesignRendererFrame`. They never build an iframe to `/design-renderer/`
   themselves, and never add `allow-same-origin`.
 - A new message kind goes into `design-renderer-protocol.ts`, with a parser case and specs on both sides. App data,
   tokens and identity never go into a message.
+- S5 clips the boxes it draws to the frame: the protocol bounds coordinates (±100,000 px), not to the frame, because
+  content may run past it, so a misbehaving renderer must not be able to draw over the console.
+- S6 re-checks an edited document with `checkDesignDoc` before it is saved, and shows edited text as plain text only;
+  `edit-text` carries up to 2,000 characters of anything.
 - A new block in the renderer maps through the static switch to a presentational kit component, with mock data only:
   no store, no API, no `[innerHTML]`.

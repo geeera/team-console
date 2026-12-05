@@ -43,18 +43,22 @@ class Host {
 describe('DesignRendererFrame (#780 S3)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('logs a dropped message from its own frame once, by name and never its data', async () => {
+  it('logs each kind of dropped message from its own frame once, by name and never its data', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { fromFrame } = await render();
 
     fromFrame({ kind: 'tc-design:ready', v: 1, secret: 'tc-secret-data' });
+    fromFrame({ kind: 'tc-design:ready', v: 1, secret: 'tc-secret-data' });
+    fromFrame({ kind: 'tc-design:ready', v: 1 }, 'http://localhost');
     fromFrame({ kind: 'tc-design:ready', v: 1 }, 'http://localhost');
     window.dispatchEvent(
       new MessageEvent('message', { data: { other: true }, origin: 'null', source: window }),
     );
 
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith('design renderer: dropped a message (renderer-message-invalid)');
+    expect(warn.mock.calls).toEqual([
+      ['design renderer: dropped a message (renderer-message-invalid)'],
+      ['design renderer: dropped a message (renderer-origin)'],
+    ]);
   });
 
   async function render() {

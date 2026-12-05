@@ -130,7 +130,7 @@ export class DesignRendererFrame {
   });
   private readonly knownIds = computed(() => designNodeIdsOf(this.doc(), this.frameId()));
   private ready = false;
-  private hasLoggedDrop = false;
+  private readonly loggedDrops = new Set<string>();
   private seq = 0;
   private sentTheme: DesignTheme | null = null;
 
@@ -193,10 +193,10 @@ export class DesignRendererFrame {
     this.view().nativeElement.contentWindow?.postMessage(message, '*');
   }
 
-  /** Once per frame, by name only: a misbehaving renderer must not flood the log, and its data is never logged. */
+  /** Once per kind and frame, by name only: a misbehaving renderer must not flood the log, and its data is never logged. */
   private dropped(name: 'renderer-origin' | 'renderer-message-invalid'): void {
-    if (this.hasLoggedDrop) return;
-    this.hasLoggedDrop = true;
+    if (this.loggedDrops.has(name)) return;
+    this.loggedDrops.add(name);
     console.warn(`design renderer: dropped a message (${name})`);
   }
 

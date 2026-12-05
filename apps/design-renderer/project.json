@@ -4,7 +4,7 @@
   "projectType": "application",
   "prefix": "tc",
   "sourceRoot": "apps/design-renderer/src",
-  "tags": ["type:app", "scope:console", "layer:app"],
+  "tags": ["type:app", "scope:console", "layer:app", "boundary:sandboxed-renderer"],
   "targets": {
     "build": {
       "executor": "@angular/build:application",
