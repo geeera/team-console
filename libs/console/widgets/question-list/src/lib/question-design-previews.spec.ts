@@ -52,6 +52,8 @@ const MANIFEST: DesignManifestDto = {
   ],
   interactive: null,
   partial: false,
+  doc: null,
+  docInvalid: null,
 };
 
 function item(number: number, overrides: Partial<NeedsYouItemDto> = {}): NeedsYouItemDto {

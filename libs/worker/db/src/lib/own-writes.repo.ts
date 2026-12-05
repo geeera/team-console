@@ -1,3 +1,5 @@
+import { sha256Hex } from '@worker/core';
+
 export type OwnWriteKind = 'answer' | 'chat' | 'pause' | 'resume' | 'request';
 
 /** A comment the console wrote with the owner's token (`own_writes`, migration 0007). */
@@ -10,6 +12,26 @@ export interface OwnWrite {
   readonly url: string;
   /** ISO 8601 UTC on the Worker's clock: the replay window compares it with that clock, never with GitHub's. */
   readonly createdAt: string;
+}
+
+/**
+ * The key of a comment body on an issue: an answer's claim holds it, and so does a team command's in-flight mark
+ * (#1131), so the hooks Worker can tell the console's comment before its comment id is recorded. Its own `content`
+ * namespace keeps it apart from a team command's replay key in the same table. Line ends and trailing whitespace are
+ * normalised: GitHub may hand a body back with CRLF or trimmed, and the match must survive either.
+ */
+export async function ownWriteContentHash(repo: string, issueNumber: number, body: string): Promise<string> {
+  const normalised = body.replaceAll('\r\n', '\n').trimEnd();
+  return sha256Hex(`content\n${repo}\n${String(issueNumber)}\n${normalised}`);
+}
+
+/** A delivered comment, as the hooks Worker matches it against the console's own writes. */
+export interface DeliveredComment {
+  readonly commentId: number;
+  /** `owner/name` as registered. */
+  readonly repo: string;
+  readonly issueNumber: number;
+  readonly body: string;
 }
 
 interface OwnWriteRow {
@@ -77,13 +99,36 @@ export class OwnWritesRepo {
     return row === null ? null : toOwnWrite(row);
   }
 
-  /** Whether the console wrote this comment (#12's own-write filter); GitHub comment ids are global. */
-  async isOwnComment(commentId: number): Promise<boolean> {
+  /**
+   * Whether the console wrote this comment (#12's own-write filter; GitHub comment ids are global), or is writing it
+   * right now (#1131): the record lands only after GitHub answered the POST, so a delivery can come first, and an
+   * unexpired claim on the comment's issue and body says it is ours. One statement, so a claim released for its
+   * record in between is never missed.
+   */
+  async isOwnComment(comment: DeliveredComment, nowMs: number): Promise<boolean> {
+    const contentHash = await ownWriteContentHash(comment.repo, comment.issueNumber, comment.body);
     const row = await this.db
-      .prepare('SELECT 1 AS found FROM own_writes WHERE comment_id = ?1')
-      .bind(commentId)
-      .first<{ found: number }>();
-    return row !== null;
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM own_writes WHERE comment_id = ?1)
+           OR EXISTS (SELECT 1 FROM own_write_claims WHERE body_hash = ?2 AND expires_at > ?3) AS own`,
+      )
+      .bind(comment.commentId, contentHash, nowMs)
+      .first<{ own: number }>();
+    return row?.own === 1;
+  }
+
+  /**
+   * Marks a comment about to be posted whose replay key is not its body (a team command): what `isOwnComment` matches
+   * until `release(contentHash)`, or until `holdMs` passes when GitHub may have written it.
+   */
+  async markInFlight(contentHash: string, nowMs: number, holdMs: number): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)
+         ON CONFLICT (body_hash) DO UPDATE SET expires_at = max(expires_at, excluded.expires_at)`,
+      )
+      .bind(contentHash, nowMs + holdMs)
+      .run();
   }
 
   /** Takes the in-flight claim on `bodyHash` unless another request holds one that has not expired. */

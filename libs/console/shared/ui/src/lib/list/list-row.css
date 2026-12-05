@@ -14,6 +14,33 @@
   min-width: 0;
 }
 
+/*
+ * #1145 `overlayAction`: an icon-sized action sits over the surface's end instead (still a sibling, never nested), so
+ * the surface keeps the full width — a selected row is as wide as its neighbours — and reserves the action's room.
+ */
+:host(.tc-list-row--overlay-action:has([tc-row-action])) {
+  position: relative;
+  display: block;
+}
+
+:host(.tc-list-row--overlay-action:has([tc-row-action])) .tc-list-row__surface {
+  padding-inline-end: calc(var(--icon-button-size) + var(--space-1));
+}
+
+:host(.tc-list-row--overlay-action) ::ng-deep [tc-row-action] {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  top: 50%;
+  z-index: var(--z-raised);
+  translate: 0 -50%;
+}
+
+/* #1145: a row without an icon keeps the leading slot's width, so its text starts where its iconed neighbours' does. */
+:host(.tc-list-row--inset) .tc-list-row__leading:empty {
+  display: inline-flex;
+  width: var(--icon-size);
+}
+
 :host + :host {
   border-top: var(--border-w) solid var(--border);
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import { GateSourceSwitch } from '@console/features/gate-source';
 import { ScheduleEditor } from '@console/features/schedule';
@@ -22,7 +23,12 @@ import { Icon } from '@console/shared/ui';
           <tc-icon name="chevron-left" size="sm" />{{ projectName() }}
         </a>
       </nav>
-      <tc-team-config-editor [slug]="slug()" [projectName]="projectName()" [focus]="focus() ?? null" />
+      <tc-team-config-editor
+        [slug]="slug()"
+        [projectName]="projectName()"
+        [focus]="focus() ?? null"
+        [fragment]="fragment()"
+      />
       <!-- #1037: the scheduled start; its own draft and explicit save, outside the editor's save bar. -->
       <tc-schedule-editor class="team-page__schedule" [slug]="slug()" />
       <!-- #1106: an immediate, audited action of its own, outside the editor's draft and save bar. -->
@@ -45,6 +51,8 @@ import { Icon } from '@console/shared/ui';
 export class TeamPage {
   private readonly projects = inject(ProjectsStore);
   private readonly editor = viewChild(TeamConfigEditor);
+  /** `#role-<role>` / `#gates` (the graph's «Настроить»): the editor scrolls to that row. */
+  protected readonly fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
 
   /** The route's `:slug`, bound by the router (`withComponentInputBinding`). */
   readonly slug = input.required<string>();

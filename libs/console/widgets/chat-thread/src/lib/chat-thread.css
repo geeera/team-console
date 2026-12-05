@@ -8,7 +8,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   max-width: var(--log-max);
-  margin: 0 auto;
+  /* #1145: the thread starts at the page's edge, like every other reading column. */
+  margin: 0;
 }
 
 .thread__log {

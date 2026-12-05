@@ -7,15 +7,6 @@
   <h1 class="space__title m-enter" tabindex="-1" [class.tc-sr-only]="isPhone()">
     {{ project()?.displayName ?? slug() }}
   </h1>
-  } @if (!isPhone()) {
-  <nav tc-tab-bar [attr.aria-label]="'space.sections' | transloco">
-    @for (item of sections; track item.section) {
-    <a tc-tab [routerLink]="['/p', slug(), item.section]" [current]="currentSection() === item.section">
-      <tc-icon [name]="item.icon" size="sm" />
-      {{ 'space.' + item.section | transloco }}
-    </a>
-    }
-  </nav>
   } @if (!isPhone() && canFind()) {
   <button
     tc-button
@@ -46,6 +37,17 @@
     <kbd class="tc-kbd" aria-hidden="true">K</kbd>
   </button>
   <tc-new-task-button [slug]="slug()" />
+  <!-- #1145: the section tabs on a row of their own under the title and its actions, so nothing wraps alone. -->
+  <div class="space__tabs">
+    <nav tc-tab-bar [attr.aria-label]="'space.sections' | transloco">
+      @for (item of sections; track item.section) {
+      <a tc-tab [routerLink]="['/p', slug(), item.section]" [current]="currentSection() === item.section">
+        <tc-icon [name]="item.icon" size="sm" />
+        {{ 'space.' + item.section | transloco }}
+      </a>
+      }
+    </nav>
+  </div>
   } @else {
   <!-- The phone: in the shell's top bar, as the design places it. -->
   <ng-template tcTopBarAction>
@@ -61,9 +63,9 @@
       <tc-icon name="search" />
     </button>
     }
+    <!-- #1145: an icon button like its neighbours in the top bar; the aria-label names it. -->
     <button
-      tc-button
-      size="sm"
+      tc-icon-button
       type="button"
       class="space__commands-phone"
       data-testid="commands-open"
@@ -71,10 +73,7 @@
       [attr.aria-label]="'commands.openAria' | transloco: { name: commandsProject().name }"
       (click)="toggleCommands()"
     >
-      <tc-icon name="sliders" size="sm" />
-      <!-- At 390 px the top bar has no room for the label too (#470); the aria-label above still names the
-           button, so hiding this visually loses nothing for assistive tech. -->
-      <span class="space__commands-phone-label">{{ 'commands.open' | transloco }}</span>
+      <tc-icon name="sliders" />
     </button>
   </ng-template>
   }

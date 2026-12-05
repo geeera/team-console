@@ -24,6 +24,8 @@ import { modelKeyOf } from '../team-words';
     role: 'listitem',
     '[class.role-row--off]': '!settings().enabled',
     '[attr.data-testid]': '"role-" + teamRole()',
+    // The target of `#role-<role>` (team-config-url).
+    '[id]': '"role-" + teamRole()',
   },
 })
 export class RoleRow {

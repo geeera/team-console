@@ -180,7 +180,7 @@ The root `package.json` declares `sideEffects: ["*.css"]`, so the bundler drops 
 used. This rules out bare side-effecting imports (`import './x'`) in any lib or app source, stylesheets aside: a
 polyfill, guard or interceptor registered that way would vanish from the build silently. Register it from an export
 the app calls (a provider, an initializer). The barrels the shell reaches eagerly (`@console/shared/ui`,
-`@console/entities/project`, `@console/entities/push`) are `export * from './…'` lines only, never
+`@console/entities/project`, `@console/entities/push`, `@shared/contracts` since #1037) are `export * from './…'` lines only, never
 `export { X } from`, because with code splitting esbuild puts a named re-export's whole file into the importer's
 chunk (#123). When a file holds private parts too, its public names go into a `*.public.ts` sibling, and the barrel
 re-exports that file. `tools/workspace-checks/src/initial-bundle.spec.ts` guards all of this (the `sideEffects`
@@ -552,6 +552,21 @@ members refused, one `DesignDocReason`) live in `@shared/contracts` (`design-doc
 names or `DESIGN_ICONS` and the kit (`tokens.css`, `icon.ts`) disagree. A new kit component joins the registry and
 the renderer's map in one change.
 
+Design board and live documents, reads (#780 S4, #1169): `GET …/designs/:issue` gains `doc`/`docInvalid` — the
+newest round's `docs/design/<N-slug>/vN/design.json` at the manifest's commit, refused over 512 KB by the tree's size
+before a byte is read, then `parseDesignDoc` and the folder's issue and round (`designDocReadOf`), cached by blob sha.
+`GET …/designs/board` (`DesignBoardDto`, route-scope `project`; a job is refused by `jobScopeMiddleware` as on every
+design read) answers every feature from one `git/trees` read at the default branch plus the design PR heads of the
+features awaiting approval (≤ `DESIGN_BOARD_PR_HEADS`): features from the design labels (the Artifacts list's
+`artifacts-designs` cache) and `N-slug` folders, rounds (`vN/`, the rest the unnamed round `null`) with screens whose
+device/theme/state/variant/picked come from `screens.json` keys or the file name, the live rounds' frames, the stamp,
+links (the console tracker's `pr-linked` pull requests in one D1 query, `ItemEventsRepo.linkedPullRequestsOf`) and the
+ADRs with the features their `#N` mentions name. `screens.json`/`design.json` are read for ≤ 20 features, ADR bodies
+≤ 20, all under `DESIGN_BOARD_GITHUB_BUDGET` (44) and cached by object name; whatever is not read falls back and is
+named in `partial`. The file route accepts the board's default-branch commit as well as the manifest's. Pure parts in
+`@worker/read-models` `lib/designs/design-board.ts` and `design-doc-read.ts`. Mock: `geeera/design-board`
+(`fixtures/design-board.mjs` splices it into `mock-github.json`).
+
 All projects (#27, read-only): `GET /api/v1/overview` (`routes/overview.ts`) builds one row per active project from the
 same cached reads (`buildOverviewRow` in `@worker/read-models`; team state by `team/team-health.ts` from the run log's
 latest 200 comments, cached 30 s) under a per-request `SubrequestBudget` (44 GitHub subrequests; a project it cannot
@@ -636,7 +651,7 @@ each refresh and clears it at 0; result `set|cleared|unsupported|refused`; a pus
 `deviceStorageOf` (device-local `localStorage` with an in-memory fallback); the install pieces are under "Install prompt".
 Webhooks (#12): `apps/hooks` `POST /hooks/github` — 405 → 503 `webhook-misconfigured` (empty `WEBHOOK_SECRET`) → 413 (1 MB read) →
 401 (strict `sha256=` HMAC, `WEBHOOK_SECRET` + `WEBHOOK_SECRET_PREVIOUS`) → dedupe (`WebhookDeliveriesRepo`, delivery id and body
-SHA-256) → registry row + `installation_id` → `cache_epoch` bump → `own_writes` → author gate (`isTrustedAuthor`) → pure `mapEvent`
+SHA-256) → registry row + `installation_id` → `cache_epoch` bump → `own_writes` (by comment id, or while the write is in flight by an unexpired `own_write_claims` row on the comment's issue and body, #1131) → author gate (`isTrustedAuthor`) → pure `mapEvent`
 (`questionNotification` / `linkNotification`) sent in `waitUntil` by `webPushSenders` (the same `PushSender`, VAPID vars and
 `PUSH_FAKE_ORIGIN` as the api; `pushFetch` in `@worker/push`, `localFakeOriginOf` in `@worker/core`). Logs carry `{deliveryId, event,
 repo, status}` only. Locally `nx serve hooks -- --var WEBHOOK_SECRET:<throwaway>` plus the push `--var`s above.

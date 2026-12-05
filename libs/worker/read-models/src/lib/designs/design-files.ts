@@ -7,8 +7,12 @@ import {
   type DesignManifestDto,
   type DesignRefKind,
   type DesignScreenDto,
+  type DesignTheme,
+  isDesignDevice,
 } from '@shared/contracts';
+import { withoutInvisibles } from '@shared/plain-text';
 import type { PullRequestRecord } from '../github-records';
+import { manifestDocOf, type DesignDocRead } from './design-doc-read';
 import { repoUrlOf } from '../repo-url';
 import { isTrustedAuthor } from '../untrusted-text';
 
@@ -88,13 +92,13 @@ function isPlainSegment(segment: string): boolean {
 }
 
 /**
- * The files of issue `issue`: a path under `docs/design/` with every segment plain, one segment (not the last one
- * alone: `docs/design/277-foo.png` counts too) starting with `N-`, and no `src` folder after it (generator sources,
- * as the artifacts reader skips them). Sorted by path; at most `DESIGN_FILE_LIMIT`.
+ * Every file of issue `issue`, uncapped: a path under `docs/design/` with every segment plain, one segment (not the
+ * last one alone: `docs/design/277-foo.png` counts too) starting with `N-`, and no `src` folder after it (generator
+ * sources, as the artifacts reader skips them). Sorted by path.
  */
-export function designFilesOf(listing: TreeListing, issue: number): DesignFiles {
+export function matchedDesignFilesOf(listing: TreeListing, issue: number): TreeEntry[] {
   const marker = `${issue}-`;
-  const matched = listing.entries
+  return listing.entries
     .filter((entry) => {
       if (!entry.path.startsWith(DESIGN_ROOT)) {
         return false;
@@ -107,6 +111,11 @@ export function designFilesOf(listing: TreeListing, issue: number): DesignFiles 
       return at !== -1 && !segments.slice(at + 1).includes('src');
     })
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+/** `matchedDesignFilesOf`, at most `DESIGN_FILE_LIMIT`. */
+export function designFilesOf(listing: TreeListing, issue: number): DesignFiles {
+  const matched = matchedDesignFilesOf(listing, issue);
   return { files: matched.slice(0, DESIGN_FILE_LIMIT), partial: matched.length > DESIGN_FILE_LIMIT };
 }
 
@@ -155,29 +164,68 @@ export function captionOf(file: string): string {
   return words === '' ? stem : words;
 }
 
+/** What one `screens.json` entry says about its file (G1, G2); every key but `file` is optional. */
+export interface ScreenEntry {
+  readonly title: string | null;
+  readonly device: DesignDevice | null;
+  readonly theme: DesignTheme | null;
+  readonly state: string | null;
+  readonly variant: string | null;
+  readonly picked: boolean;
+}
+
+const SCREEN_WORD_MAX_LENGTH = 60;
+
+function wordOf(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const word = withoutInvisibles(value).trim().slice(0, max);
+  return word === '' ? null : word;
+}
+
 /**
- * Captions from an optional `screens.json` beside the screens: `[{ "file": "phone-01-loaded.png", "title": "…" }]`.
- * Anything that is not that shape is ignored entry by entry; a body that is not a JSON array gives no captions.
+ * The entries of an optional `screens.json` beside the screens:
+ * `[{ "file": "phone-01-loaded.png", "title": "…", "device"?, "theme"?, "state"?, "variant"?, "picked"? }]`.
+ * An entry whose `file` is not a bare file name is skipped, a key of the wrong type is ignored on its own, and a body
+ * that is not a JSON array gives no entries.
  */
-export function screenCaptionsOf(text: string): ReadonlyMap<string, string> {
-  const captions = new Map<string, string>();
+export function screenEntriesOf(text: string): ReadonlyMap<string, ScreenEntry> {
+  const entries = new Map<string, ScreenEntry>();
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     // Not JSON: the file names stand in, as when there is no screens.json at all.
-    return captions;
+    return entries;
   }
   if (!Array.isArray(parsed)) {
-    return captions;
+    return entries;
   }
   for (const item of parsed.slice(0, DESIGN_FILE_LIMIT)) {
-    if (!isRecord(item) || typeof item['file'] !== 'string' || typeof item['title'] !== 'string') {
+    if (!isRecord(item) || typeof item['file'] !== 'string' || item['file'].includes('/')) {
       continue;
     }
-    const title = item['title'].trim().slice(0, CAPTION_MAX_LENGTH);
-    if (title !== '' && !item['file'].includes('/')) {
-      captions.set(item['file'], title);
+    const device = item['device'];
+    const theme = item['theme'];
+    entries.set(item['file'], {
+      title: wordOf(item['title'], CAPTION_MAX_LENGTH),
+      device: isDesignDevice(device) ? device : null,
+      theme: theme === 'light' || theme === 'dark' ? theme : null,
+      state: wordOf(item['state'], SCREEN_WORD_MAX_LENGTH),
+      variant: wordOf(item['variant'], SCREEN_WORD_MAX_LENGTH),
+      picked: item['picked'] === true,
+    });
+  }
+  return entries;
+}
+
+/** The captions of `screenEntriesOf`: the entries that carry a title. */
+export function screenCaptionsOf(text: string): ReadonlyMap<string, string> {
+  const captions = new Map<string, string>();
+  for (const [file, entry] of screenEntriesOf(text)) {
+    if (entry.title !== null) {
+      captions.set(file, entry.title);
     }
   }
   return captions;
@@ -201,6 +249,8 @@ export interface DesignManifestInput {
   readonly captions: ReadonlyMap<string, string>;
   /** `owner/name`, already validated as a repository name. */
   readonly repo: { readonly owner: string; readonly name: string };
+  /** The newest round's live document, checked (`designDocReadOf`); absent means none. */
+  readonly doc?: DesignDocRead | null;
 }
 
 export function encodedPath(path: string): string {
@@ -253,6 +303,7 @@ export function designManifestOf(input: DesignManifestInput): DesignManifestDto 
     screens,
     interactive,
     partial: input.files.partial || input.truncated,
+    ...manifestDocOf(input.doc ?? null),
   };
 }
 

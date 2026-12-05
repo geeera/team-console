@@ -58,6 +58,7 @@ export * from './lib/status-card/status-card';
 export * from './lib/switch/switch';
 export * from './lib/tab-bar/tab-bar';
 export * from './lib/tabs/tabs';
+export * from './lib/team-glyph/team-glyph';
 export * from './lib/tooltip/tooltip';
 export * from './lib/top-bar/top-bar';
 export * from './lib/top-bar/top-bar-action';

@@ -37,9 +37,11 @@
     <span class="board__open" data-testid="open-count"
       >{{ 'board.sections.open' | translocoPlural: openCount() }}</span
     >
-    } @if (sprintActions() || jobs.canRunNow()) {
+    } @if (sprintActions() || jobs.canRunNow() || planAction()) {
     <div class="board__actions">
-      @if (jobs.canRunNow()) {
+      @if (planAction(); as plan) {
+      <ng-container *ngTemplateOutlet="plan" />
+      } @if (jobs.canRunNow()) {
       <!-- #775: the owner's way to Run now from the top; it opens the runs and lands on the form. -->
       <button tc-button size="sm" type="button" data-testid="board-run-now" (click)="goToRunNow()">
         <tc-icon name="play" size="sm" />
@@ -291,6 +293,9 @@
     [title]="'board.noSprintTitle' | transloco"
     [description]="'board.noSprintHint' | transloco"
   />
+  @if (planAction(); as plan) {
+  <div class="board__plan"><ng-container *ngTemplateOutlet="plan" /></div>
+  }
 </ng-template>
 
 <!-- «Show N more» under a list: the new rows land before it in DOM order and focus stays on it, now «Show less». -->

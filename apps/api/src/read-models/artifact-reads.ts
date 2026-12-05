@@ -7,7 +7,6 @@ import {
   DEFAULT_DECISIONS_DIR,
   DEMO_LABEL,
   DESIGN_DIR,
-  DESIGN_LABELS,
   ProjectConfigError,
   blobBaseUrlOf,
   contentsEntriesOf,
@@ -20,13 +19,10 @@ import {
   fileNameOf,
   firstHeadingOf,
   isGitHubContentsListing,
-  isGitHubIssue,
   isGitHubTree,
   issuesBaseUrlOf,
-  issueRecordOf,
   treeListingOf,
   type ContentsEntry,
-  type IssueRecord,
 } from '@worker/read-models';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -47,11 +43,6 @@ interface Decisions {
 interface DesignFiles {
   readonly entries: readonly ContentsEntry[];
   /** GitHub's own tree truncation (#770: over 100,000 entries), never a sub-folder cap of ours. */
-  readonly truncated: boolean;
-}
-
-interface LabelledIssues {
-  readonly issues: IssueRecord[];
   readonly truncated: boolean;
 }
 
@@ -161,13 +152,7 @@ export class ArtifactReads {
 
   private async designs(): Promise<Outcome> {
     const [labelled, files, storybookUrl] = await Promise.all([
-      this.cached('artifacts-designs', ISSUE_TTL_SECONDS, async () => {
-        const lists = await Promise.all(DESIGN_LABELS.map((label) => this.labelledIssues(label)));
-        return {
-          issues: lists.flatMap((list) => list.issues),
-          truncated: lists.some((list) => list.truncated),
-        };
-      }),
+      this.cached('artifacts-designs', ISSUE_TTL_SECONDS, () => this.reads.designIssues()),
       this.cached<DesignFiles>('artifacts-design-files', CONTENTS_TTL_SECONDS, () => this.designTree()),
       this.storybookUrl(),
     ]);
@@ -213,7 +198,7 @@ export class ArtifactReads {
 
   private async demo(): Promise<Outcome> {
     const labelled = await this.cached('artifacts-demo', ISSUE_TTL_SECONDS, () =>
-      this.labelledIssues(DEMO_LABEL),
+      this.reads.labelledIssues(DEMO_LABEL),
     );
     return { items: demoArtifactsOf(labelled.issues), partial: labelled.truncated ? ['demo-issues'] : [] };
   }
@@ -228,17 +213,6 @@ export class ArtifactReads {
       }
       throw error;
     }
-  }
-
-  /** One page of 100 per label (subrequest budget); `truncated` says GitHub had a next page we did not read. */
-  private async labelledIssues(label: string): Promise<LabelledIssues> {
-    const client = await this.reads.connect();
-    const raw = await client.paginateBounded(
-      githubPath`/repos/${this.repo}/issues?state=all&labels=${label}&per_page=${100}`,
-      isGitHubIssue,
-      { maxPages: 1 },
-    );
-    return { issues: raw.items.map(issueRecordOf), truncated: !raw.complete };
   }
 
   /** A directory's entries; a missing directory (404) is an empty one, as the Contents API answers it. */

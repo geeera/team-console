@@ -7,6 +7,7 @@ import { ConsoleLang, isConsoleLang } from './languages';
 const CATALOGUES: Readonly<Record<ConsoleLang, () => Promise<{ default: Translation }>>> = {
   ru: () => import('./locales/ru.json'),
   en: () => import('./locales/en.json'),
+  uk: () => import('./locales/uk.json'),
 };
 
 export function loadCatalogue(lang: string): Observable<Translation> {
