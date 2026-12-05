@@ -26,6 +26,8 @@ describe('deviceLangOf', () => {
     [['de-DE'], 'de'],
     [['de-AT', 'ru-RU'], 'de'],
     [['ja-JP'], 'en'],
+    [['es-MX'], 'es'],
+    [['es'], 'es'],
     [['zh-Hans-CN'], 'en'],
     [[], 'en'],
   ] as const)('%j → %s', (languages, lang) => {

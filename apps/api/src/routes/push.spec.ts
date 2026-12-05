@@ -473,7 +473,7 @@ describe('account owners (#793)', () => {
     const refused = await callAs(h, owner, 'PUT', '/subscriptions', { ...other, language: 'xx' });
     expect(refused.status).toBe(422);
     await expect(refused.clone().json()).resolves.toMatchObject({
-      detail: 'language must be one of "ru", "en", "uk", "de"',
+      detail: 'language must be one of "ru", "en", "uk", "de", "es"',
     });
     await expect(slugOf(refused)).resolves.toBe('validation');
     expect(await rowOf(other.endpoint)).toBeNull();

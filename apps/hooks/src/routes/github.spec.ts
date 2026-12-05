@@ -29,6 +29,7 @@ import {
   seedProject,
   signatureOf,
 } from '../testing/webhook-kit';
+import { PUSH_COPY } from '@worker/push';
 import { FakePushService } from '@worker/push/testing';
 import { createHooksApp } from '../app';
 import { WEBHOOK_BODY_MAX_BYTES } from '../github/body';
@@ -583,23 +584,31 @@ describe('POST /hooks/github — own writes and pushes', () => {
 
   it('sends each event in the language its device stored: one copy per language, none to another language’s device (#782)', async () => {
     const service = new FakePushService();
-    const ru = await subscribeFakeDevice(service, 'ru');
-    const en = await subscribeFakeDevice(service, 'en');
-    const uk = await subscribeFakeDevice(service, 'uk');
+    const devices = await Promise.all(
+      PUSH_LANGUAGES.map(async (language) => ({
+        language,
+        endpoint: await subscribeFakeDevice(service, language),
+      })),
+    );
 
     const { response, logs } = await deliver(question(), { pushFetch: service.fetch });
 
     expect(response.status).toBe(202);
-    const titleOf = (endpoint: string): string[] =>
-      service
+    for (const { language, endpoint } of devices) {
+      const received = service
         .deliveriesTo(endpoint)
-        .map((delivery) =>
-          String((delivery.payload as { notification: { title: string } }).notification.title),
+        .map(
+          (delivery) => (delivery.payload as { notification: { title: string; lang: string } }).notification,
         );
-    expect(titleOf(ru)).toEqual(['[Dev] Storify · нужен ваш ответ']);
-    expect(titleOf(en)).toEqual(['[Dev] Storify · your answer is needed']);
-    expect(titleOf(uk)).toEqual(['[Dev] Storify · потрібна ваша відповідь']);
-    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 3, failed: 0 }));
+      // The hooks specs run as env dev (#237): its pushes carry the prefix.
+      expect(received.map((notification) => notification.title)).toEqual([
+        `[Dev] ${PUSH_COPY[language].questionTitle('Storify')}`,
+      ]);
+      expect(received.map((notification) => notification.lang)).toEqual([language]);
+    }
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: PUSH_LANGUAGES.length, failed: 0 }),
+    );
   });
 
   it('sends nothing on an unknown ENVIRONMENT rather than an unmarked push (#237)', async () => {

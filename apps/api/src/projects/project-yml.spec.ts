@@ -6,6 +6,7 @@ describe('ownerLanguageOf', () => {
     expect(ownerLanguageOf('owner:\n  timezone: UTC\n  language: ru\n')).toBe('ru');
     expect(ownerLanguageOf('owner:\n  language: uk\n')).toBe('uk');
     expect(ownerLanguageOf('owner:\n  language: de-AT\n')).toBe('de');
+    expect(ownerLanguageOf('owner:\n  language: es-MX\n')).toBe('es');
   });
 
   it.each([
