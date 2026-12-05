@@ -45,6 +45,61 @@ export const IDENTICAL_COPY_ALLOWED: readonly string[] = [
   'actions.file.path',
 ];
 
+/**
+ * Keys a language shares with the reference because the two languages really spell them alike (Ukrainian and Russian
+ * overlap in short UI words: «Не прочитано», «Модель: {{role}}», «Пауза до {{time}}»). Each was checked by the
+ * independent review pass of that language's PR.
+ */
+export const IDENTICAL_COPY_ALLOWED_IN: Readonly<Record<string, readonly string[]>> = {
+  uk: [
+    'entry.missing',
+    'notices.unread',
+    'board.demo',
+    'board.demoIn.one',
+    'board.demoIn.other',
+    'board.moveDemo',
+    'item.pickerStatus',
+    'item.ev.status',
+    'item.ev.kind',
+    'item.ev.sprint',
+    'overview.countdown.one',
+    'overview.countdown.other',
+    'overview.demo',
+    'settings.app.chipOff',
+    'settings.setup.repoLink',
+    'commands.status.sprintVal',
+    'commands.sprint.demo',
+    'commands.sprint.demoAria',
+    'commands.demo.title',
+    'commands.demo.ok',
+    'commands.demo.done',
+    'commands.next.field',
+    'commands.snooze.when.tomorrow',
+    'commands.request.dSprint',
+    'stories.field.offlineLabel',
+    'stories.list.offline',
+    'stories.list.external',
+    'stories.sheet.dateEllipsis',
+    'stories.sheet.dateTitle',
+    'stories.sheet.dateOk',
+    'stories.sheet.dateDone',
+    'runners.card.actionsRun',
+    'runners.dispatch.pull',
+    'runners.dispatch.actions',
+    'jobs.tile.paused.manual',
+    'quickTask.sprint.hint',
+    'teamConfig.picker.title',
+    'actions.title',
+    'actions.perm.why.rulesetLink',
+    'actions.env.how.5',
+    'actions.file.region',
+    'actions.item.secret',
+    'actions.item.workflow',
+    'actions.row.title',
+    'actions.row.chip.notReady',
+  ],
+};
+
 /** The plural groups of a catalogue: objects that carry any counted category. */
 function pluralGroupsOf(tree: unknown, prefix = ''): string[] {
   if (!isTree(tree)) {

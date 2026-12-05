@@ -16,6 +16,10 @@ export interface PullRequestSnapshot {
   readonly url: string;
   /** The provider's last change, `toISOString` form. */
   readonly updatedAt: string;
+  /** When it was opened, `toISOString` form; `null` when the provider gave none (migration 0059). */
+  readonly openedAt: string | null;
+  /** When it was merged, `toISOString` form; a later write never clears it (migration 0059). */
+  readonly mergedAt: string | null;
 }
 
 /** One row of `pull_requests` (migration 0020). */
@@ -83,11 +87,13 @@ interface PullRequestRow {
   ci_stale: number;
   updated_at: string;
   synced_at: string;
+  opened_at: string | null;
+  merged_at: string | null;
 }
 
 const COLUMNS =
   'project_slug, provider, external_id, number, item_id, title, author_login, head_ref, head_sha, base_ref, state, ' +
-  'draft, url, ci_state, ci_stale, updated_at, synced_at';
+  'draft, url, ci_state, ci_stale, updated_at, synced_at, opened_at, merged_at';
 
 function toRecord(row: PullRequestRow): PullRequestRecord {
   return {
@@ -108,6 +114,8 @@ function toRecord(row: PullRequestRow): PullRequestRecord {
     ciStale: row.ci_stale === 1,
     updatedAt: row.updated_at,
     syncedAt: row.synced_at,
+    openedAt: row.opened_at,
+    mergedAt: row.merged_at,
   };
 }
 
@@ -123,8 +131,10 @@ export class PullRequestsRepo {
    * Inserts or updates the row of `pull.number`, unless the row already holds a later provider change (two
    * deliveries racing, or a sync after a newer webhook): the older one is dropped. A moved head resets CI to
    * `unknown` + stale unless `write.ci` brings the new head's state. Nothing is written for an archived or
-   * unknown project, or when `write.repositoryId` is not the project's recorded `repo_id`. Returns whether a row
-   * changed.
+   * unknown project, or when `write.repositoryId` is not the project's recorded `repo_id`. A write without a time
+   * keeps the row's `opened_at` / `merged_at`, and a stored `opened_at` never moves, so no later delivery or sync
+   * clears a recorded merge or rewrites when the pull request was opened. Returns whether
+   * a row changed.
    *
    * Two changes within one second of GitHub's `updated_at` (it has no finer grain) tie, and the later write wins: an
    * accepted limit (#481), not a bug. A tiebreak would need an order GitHub does not give — delivery ids are random
@@ -138,8 +148,8 @@ export class PullRequestsRepo {
       .prepare(
         `INSERT INTO pull_requests (
            project_slug, provider, external_id, number, title, author_login, head_ref, head_sha, base_ref, state,
-           draft, url, ci_state, ci_stale, updated_at, synced_at, head_fork)
-         SELECT p.slug, p.provider, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?18
+           draft, url, ci_state, ci_stale, updated_at, synced_at, head_fork, opened_at, merged_at)
+         SELECT p.slug, p.provider, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?18, ?19, ?20
          FROM projects p
          WHERE p.slug = ?1 AND p.archived_at IS NULL AND p.repo_id = ?16
          ON CONFLICT (project_slug, number) DO UPDATE SET
@@ -161,6 +171,8 @@ export class PullRequestsRepo {
              ELSE 1 END,
            head_sha = excluded.head_sha,
            head_fork = COALESCE(?18, pull_requests.head_fork),
+           opened_at = COALESCE(pull_requests.opened_at, excluded.opened_at),
+           merged_at = COALESCE(excluded.merged_at, pull_requests.merged_at),
            updated_at = excluded.updated_at,
            synced_at = excluded.synced_at
          -- >= on purpose: a same-second tie goes to the later write (see above).
@@ -185,6 +197,8 @@ export class PullRequestsRepo {
         write.repositoryId,
         hasCi ? 1 : 0,
         write.headFork === undefined ? null : write.headFork ? 1 : 0,
+        pull.openedAt,
+        pull.mergedAt,
       )
       .run();
     return result.meta.changes > 0;

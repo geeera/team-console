@@ -2,12 +2,14 @@ import {
   MODEL_ALLOW_LIST,
   TEAM_CONFIG_BOUNDS,
   isResolvedTeamConfig,
+  jobModelOf,
   type AccessSource,
   type ResolvedTeamConfigDto,
+  type RunnerRole,
 } from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
 import { DEFAULT_JOB_SETTINGS, type JobSettings } from './managed-settings';
-import { ROLE_MODELS, jobRoleOf, type JobRole } from './roles';
+import { jobRoleOf } from './roles';
 
 /**
  * How one job runs, from the claim's resolved team configuration (ADR 0009 d.5, d.6, "Where each field is enforced";
@@ -30,7 +32,7 @@ export type CostLeverStatus = 'applied' | 'off' | 'unsupported' | 'not-applied' 
 export type CostLever = 'prompt_caching' | 'batch_api' | 'reviewer_context';
 
 export interface JobLaunchPlan {
-  readonly role: JobRole;
+  readonly role: RunnerRole;
   readonly model: string;
   /** `--max-turns`; `null` without a view (the CLI's own default). */
   readonly maxTurns: number | null;
@@ -48,7 +50,7 @@ const NOT_APPLIED: Readonly<Record<CostLever, CostLeverStatus>> = {
   reviewer_context: 'not-applied',
 };
 
-function costOf(view: ResolvedTeamConfigDto, role: JobRole): Readonly<Record<CostLever, CostLeverStatus>> {
+function costOf(view: ResolvedTeamConfigDto, role: RunnerRole): Readonly<Record<CostLever, CostLeverStatus>> {
   if (view.access.source !== 'api_key') {
     return NOT_APPLIED;
   }
@@ -86,7 +88,7 @@ export function launchPlanOf(role: string, teamConfig: unknown): JobLaunchPlan {
   if (teamConfig === undefined) {
     return {
       role: jobRole,
-      model: ROLE_MODELS[jobRole],
+      model: jobModelOf(jobRole, null),
       maxTurns: null,
       settings: DEFAULT_JOB_SETTINGS,
       accessSource: null,
@@ -102,11 +104,12 @@ export function launchPlanOf(role: string, teamConfig: unknown): JobLaunchPlan {
     );
   }
   const entry = teamConfig.roles[jobRole];
-  assertLaunchValues(entry.model, entry.max_turns);
+  const model = jobModelOf(jobRole, teamConfig);
+  assertLaunchValues(model, entry.max_turns);
   const cost = costOf(teamConfig, jobRole);
   return {
     role: jobRole,
-    model: entry.model,
+    model,
     maxTurns: entry.max_turns,
     settings: { effort: entry.effort, promptCaching: cost.prompt_caching !== 'off' },
     accessSource: teamConfig.access.source,

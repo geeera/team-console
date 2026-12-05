@@ -47,6 +47,13 @@ const HUMAN_LINES: Readonly<Record<RequestLanguage, Readonly<Record<string, stri
     'priority:up': 'Request to the PM: move this issue up the queue.',
     'priority:down': 'Request to the PM: move this issue down the queue.',
   },
+  uk: {
+    'sprint:current': 'Прохання до PM: перенести завдання в поточний спринт.',
+    'sprint:next': 'Прохання до PM: перенести завдання в наступний спринт.',
+    'sprint:backlog': 'Прохання до PM: прибрати завдання в беклог, поза спринтом.',
+    'priority:up': 'Прохання до PM: підняти завдання в черзі.',
+    'priority:down': 'Прохання до PM: опустити завдання в черзі.',
+  },
 };
 
 function keyOf(request: OwnerRequest): string {

@@ -81,8 +81,30 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       more === 0
         ? `Project “${project}”: details in the console.`
         : `Project “${project}” and ${String(more)} more: details in the console.`,
-    noticeDigestTitle: (count) => `${String(count)} runner ${count === 1 ? 'notice' : 'notices'}`,
+    noticeDigestTitle: (count) =>
+      `${String(count)} runner ${pluralOf('en', count, { one: 'notice', other: 'notices' })}`,
     noticeDigestBody: 'Details in the console.',
     chatReplyTitle: (project) => `PM replied · ${project}`,
+  },
+  uk: {
+    questionTitle: (project) => `${project} · потрібна ваша відповідь`,
+    testTitle: 'Тестове сповіщення',
+    testBody: 'Працює. Натисніть, щоб відкрити «Чекають на вас».',
+    runnerScopeTitle: 'Новий проєкт на спільних раннерах',
+    runnerScopeBody: (project) => `Проєкт «${project}»: подробиці в консолі.`,
+    runnerWidenedTitle: 'Раннер отримав доступ до всіх проєктів',
+    runnerWidenedBody: (project, more) =>
+      more === 0
+        ? `Проєкт «${project}»: подробиці в консолі.`
+        : `Проєкт «${project}» і ще ${String(more)}: подробиці в консолі.`,
+    noticeDigestTitle: (count) =>
+      `${String(count)} ${pluralOf('uk', count, {
+        one: 'сповіщення',
+        few: 'сповіщення',
+        many: 'сповіщень',
+        other: 'сповіщення',
+      })} про раннери`,
+    noticeDigestBody: 'Подробиці в консолі.',
+    chatReplyTitle: (project) => `PM відповів · ${project}`,
   },
 };

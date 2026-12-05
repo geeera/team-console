@@ -16,6 +16,7 @@ import { connectOutcomeOf } from '@console/entities/github-connection';
 import { GitHubConnectionCard } from '@console/features/connect-github';
 import { InstallSettings } from '@console/features/install-app';
 import { FOCUS_APP_SETTINGS_STATE, PushSettingsCard } from '@console/features/push-subscribe';
+import { SkinSetting } from '@console/features/skin-setting';
 import {
   CONSOLE_LANGS,
   ConsoleLang,
@@ -37,7 +38,7 @@ import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
 
 /**
- * `/settings` (#24): the GitHub connection, installing the app (#761), notifications, Runners, the language switch,
+ * `/settings` (#24): the GitHub connection, installing the app (#761) and the look (#1179), notifications, Runners, the language switch,
  * the console operator's environment row (#750, operator only) and the build facts. Settings holds settings only
  * (owner decision on #194): projects are listed and added on All projects, and a project's environment lives on its
  * setup page.
@@ -55,6 +56,7 @@ import { readNavigationState } from './settings-navigation';
     PushSettingsCard,
     Segment,
     SegmentedRadio,
+    SkinSetting,
     SrOnlyOnPhone,
     TranslocoPipe,
   ],
@@ -144,7 +146,14 @@ export class SettingsPage {
   }
 
   /** The whole interface follows at once, and the choice is remembered on this device (#4, #125). */
-  protected choose(lang: ConsoleLang): void {
-    void this.language.use(lang);
+  protected async choose(lang: ConsoleLang, event: Event): Promise<void> {
+    const group = (event.target as HTMLInputElement).closest('fieldset');
+    await this.language.use(lang);
+    const active = this.active();
+    // A native radio group keeps the clicked one checked; when the switch did not apply (its dictionary could not
+    // load) the group must show the language the interface is actually in, which a signal alone cannot force.
+    for (const input of group?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []) {
+      input.checked = input.value === active;
+    }
   }
 }

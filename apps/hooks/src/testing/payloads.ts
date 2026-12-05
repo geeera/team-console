@@ -125,6 +125,7 @@ export function pullRequestEvent(
       state: action === 'closed' ? 'closed' : 'open',
       draft: false,
       merged_at: options.mergedAt ?? null,
+      created_at: '2026-10-06T11:00:00Z',
       updated_at: options.updatedAt ?? '2026-10-06T12:00:00Z',
       html_url: `https://github.com/${repo}/pull/${String(options.number ?? 77)}`,
       base: { ref: options.base ?? 'main' },

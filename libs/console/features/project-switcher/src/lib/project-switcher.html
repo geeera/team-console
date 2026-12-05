@@ -5,7 +5,13 @@
 </p>
 <tc-list plain class="switcher__list" [attr.aria-labelledby]="pinnedLabelId">
   @for (project of pinnedProjects(); track project.slug) {
-  <tc-list-row button [current]="project.slug === currentSlug()" (click)="switchTo(project.slug)">
+  <tc-list-row
+    button
+    inset
+    overlayAction
+    [current]="project.slug === currentSlug()"
+    (click)="switchTo(project.slug)"
+  >
     <span tc-row-title>{{ project.displayName }}</span>
     @if (snoozedSlugs().has(project.slug)) {
     <span tc-row-subtitle class="switcher__snoozed" data-testid="switcher-snoozed">
@@ -60,7 +66,13 @@
   [attr.aria-label]="hasDisclosure() ? ('shell.projects' | transloco) : null"
 >
   @for (project of otherProjects(); track project.slug) {
-  <tc-list-row button [current]="project.slug === currentSlug()" (click)="switchTo(project.slug)">
+  <tc-list-row
+    button
+    inset
+    overlayAction
+    [current]="project.slug === currentSlug()"
+    (click)="switchTo(project.slug)"
+  >
     <span tc-row-title>{{ project.displayName }}</span>
     @if (snoozedSlugs().has(project.slug)) {
     <span tc-row-subtitle class="switcher__snoozed" data-testid="switcher-snoozed">

@@ -60,6 +60,8 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/embed-origins`]: PROJECT,
   [`GET ${P}/sprint-freeze`]: PROJECT,
   [`GET ${P}/artifacts`]: PROJECT,
+  // #780 S4: the whole design board; a job is refused before it (`jobScopeMiddleware`), like every design read.
+  [`GET ${P}/designs/board`]: PROJECT,
   [`GET ${P}/designs/:issue`]: PROJECT,
   [`GET ${P}/designs/:issue/:sha/file`]: PROJECT,
   'GET /api/v1/needs-you': 'projects',

@@ -80,6 +80,34 @@ const withActions = `
   </div>
 `;
 
+/**
+ * #1145: the sidebar's two kinds of row in one column. The project rows are `inset`, so their names start where the
+ * iconed row's label does, and `overlayAction`, so the pin sits over the row's end and the selected row keeps the
+ * full width.
+ */
+const sidebarAligned = `
+  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-lg)">
+    <tc-list plain [attr.aria-label]="'stories.list.ariaProjects' | transloco">
+      <tc-list-row button>
+        <tc-icon tc-row-leading name="archive" />
+        <span tc-row-title>{{ 'stories.list.archive' | transloco }}</span>
+      </tc-list-row>
+      <tc-list-row button inset overlayAction current>
+        <span tc-row-title>Team Console</span>
+        <button tc-icon-button tc-row-action type="button" aria-pressed="true" [attr.aria-label]="'stories.list.unpin' | transloco">
+          <tc-icon name="pin" />
+        </button>
+      </tc-list-row>
+      <tc-list-row button inset overlayAction>
+        <span tc-row-title>Sheltrix</span>
+        <button tc-icon-button tc-row-action type="button" aria-pressed="false" [attr.aria-label]="'stories.list.pin' | transloco">
+          <tc-icon name="pin" />
+        </button>
+      </tc-list-row>
+    </tc-list>
+  </div>
+`;
+
 /** #194: a router-link row with trailing text, a muted row with no control, and a detail line beside a row action. */
 const trailingText = `
   <tc-list [attr.aria-label]="'stories.list.ariaRepos' | transloco">
@@ -196,6 +224,8 @@ type Story = StoryObj<List>;
 export const Rows: Story = {};
 export const Sidebar: Story = { render: () => ({ template: sidebar }) };
 export const WithRowActions: Story = { render: () => ({ template: withActions }) };
+export const SidebarAligned: Story = { render: () => ({ template: sidebarAligned }) };
+export const SidebarAlignedDark: Story = { ...darkTheme, render: () => ({ template: sidebarAligned }) };
 export const TrailingTextAndDetail: Story = { render: () => ({ template: trailingText }) };
 export const TrailingTextDark: Story = { ...darkTheme, render: () => ({ template: trailingText }) };
 export const Dark: Story = { ...darkTheme };

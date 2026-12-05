@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
-import { OrchestrationRepo, type NewAuditEvent } from '@worker/db';
+import { OrchestrationRepo, ownWriteContentHash, type NewAuditEvent } from '@worker/db';
 import { wakeOrchestration } from '@worker/orchestration';
 import { issueCommentEvent } from '../testing/payloads';
 import { deliver, resetDatabase, seedAccount, seedProject } from '../testing/webhook-kit';
@@ -185,6 +185,62 @@ describe('an owner comment on GitHub (#1128)', () => {
     await comment();
     await finishStep('owner');
     expect(await stepCount(SLUG)).toBe(1);
+  });
+
+  it('takes no step for a comment the console wrote and recorded with the owner token', async () => {
+    await connectOwner();
+    await waitingRun(SLUG, 'owner');
+    await env.DB.prepare(
+      `INSERT INTO own_writes (comment_id, repo, issue_number, kind, body_hash, url, created_at)
+       VALUES (9000001, 'geeera/storify', 42, 'request', NULL, 'https://github.com/geeera/storify/issues/42#c', ?1)`,
+    )
+      .bind(T0)
+      .run();
+    const { response } = await comment();
+    await expect(response.json()).resolves.toEqual({ status: 'ignored', reason: 'own-write' });
+    expect(await stepCount(SLUG)).toBe(1);
+  });
+
+  // #1131: the console records its comment only after GitHub answered the POST, and the delivery can come first.
+  // What the console holds before the POST (the claim on the comment's issue and body) already marks it as its own.
+  it.each([
+    [
+      'exactly as posted',
+      'Owner request: ship the onboarding first.',
+      'Owner request: ship the onboarding first.',
+    ],
+    ['with the line ends GitHub may hand back', 'Paused.\n\nReason: travel', 'Paused.\r\n\r\nReason: travel'],
+    ['with the trailing newline trimmed', 'Approved.\n\nGo ahead.\n', 'Approved.\n\nGo ahead.'],
+  ])(
+    'takes no step for a console comment whose delivery beats the record (%s)',
+    async (_, posted, delivered) => {
+      await connectOwner();
+      await waitingRun(SLUG, 'owner');
+      await env.DB.prepare('INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)')
+        .bind(await ownWriteContentHash('geeera/storify', 42, posted), Date.now() + 60_000)
+        .run();
+
+      const { response } = await comment({ body: delivered });
+      await expect(response.json()).resolves.toEqual({ status: 'ignored', reason: 'own-write' });
+      expect(await stepCount(SLUG)).toBe(1);
+    },
+  );
+
+  it('still wakes on the owner comment when the console claim on it has expired, or is for another issue', async () => {
+    await connectOwner();
+    await waitingRun(SLUG, 'owner');
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)').bind(
+        await ownWriteContentHash('geeera/storify', 42, 'Looks good.'),
+        Date.now() - 1,
+      ),
+      env.DB.prepare('INSERT INTO own_write_claims (body_hash, expires_at) VALUES (?1, ?2)').bind(
+        await ownWriteContentHash('geeera/storify', 43, 'Looks good.'),
+        Date.now() + 60_000,
+      ),
+    ]);
+    await comment();
+    expect(await stepCount(SLUG)).toBe(2);
   });
 
   it('answers the delivery as before when no run is on', async () => {

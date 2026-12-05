@@ -44,7 +44,7 @@ export {
   decisionFilesOf,
   firstHeadingOf,
 } from './lib/artifacts/decisions';
-export { DESIGN_DIR, DESIGN_LABELS, designArtifactsOf } from './lib/artifacts/designs';
+export { DESIGN_DIR, DESIGN_LABELS, designArtifactsOf, designFolderOf } from './lib/artifacts/designs';
 export type { DesignInput } from './lib/artifacts/designs';
 export { DEMO_LABEL, demoArtifactsOf } from './lib/artifacts/demo';
 export {
@@ -62,12 +62,48 @@ export {
   isGitHubTree,
   isHtmlFile,
   linkingPullRequestOf,
+  matchedDesignFilesOf,
   pagesUrlOf,
   screenCaptionsOf,
+  screenEntriesOf,
   screensJsonOf,
   treeListingOf,
 } from './lib/designs/design-files';
-export type { DesignFiles, DesignManifestInput, TreeEntry, TreeListing } from './lib/designs/design-files';
+export type {
+  DesignFiles,
+  DesignManifestInput,
+  ScreenEntry,
+  TreeEntry,
+  TreeListing,
+} from './lib/designs/design-files';
+export {
+  DESIGN_DOC_FILE,
+  designDocReadOf,
+  docTooLarge,
+  liveDocEntriesOf,
+  manifestDocOf,
+  roundNumberOf,
+  roundOfPath,
+  tooLargeDocRead,
+} from './lib/designs/design-doc-read';
+export type { DesignDocRead, LiveDocEntry } from './lib/designs/design-doc-read';
+export {
+  boardDecisionsOf,
+  boardFeaturesOf,
+  boardInteractiveOf,
+  boardRoundsOf,
+  boardScreenOf,
+  decisionTreeFilesOf,
+  designStampOf,
+  inferredDeviceOf,
+  inferredStateOf,
+  inferredThemeOf,
+  issueMentionsOf,
+  roundIdsOf,
+  roundKeyOf,
+  roundScreensJsonOf,
+} from './lib/designs/design-board';
+export type { BoardFeatureSource, BoardRoundsInput, DecisionRead } from './lib/designs/design-board';
 export { IMAGE_MAGIC_LENGTH, imageMediaTypeOf, imageTypeOfBytes } from './lib/designs/image-magic';
 export type { ProjectConfig, ProjectConfigFailure } from './lib/project-config';
 export {

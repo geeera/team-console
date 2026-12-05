@@ -134,6 +134,7 @@ describe('migrations on a fresh D1', () => {
       '0056_orchestration_last_run.sql',
       '0057_schedules.sql',
       '0058_push_language_unchecked.sql',
+      '0059_pull_request_times.sql',
       '0061_run_index_owner_comment.sql',
     ]);
   });
@@ -292,6 +293,49 @@ describe('migrations on a fresh D1', () => {
       await expect(
         env.DB.prepare('UPDATE schedules SET enabled = 1 WHERE project_slug = ?1').bind(slug).run(),
       ).rejects.toThrow();
+    });
+  });
+
+  // #783 S1: a pull request's opened and merged times are `toISOString` UTC or nothing.
+  describe('0059 pull request times', () => {
+    const T0 = '2026-12-03T10:00:00.000Z';
+    async function insert(openedAt: string | null, mergedAt: string | null): Promise<unknown> {
+      const slug = `p59-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare(
+        'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+      )
+        .bind(slug, `acme/${slug}`, T0)
+        .run();
+      return env.DB.prepare(
+        `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
+           updated_at, synced_at, opened_at, merged_at)
+         VALUES (?1, '1', 1, 't', 'f', ?2, 'dev', 'merged', 'https://github.com/acme/x/pull/1', ?3, ?3, ?4, ?5)`,
+      )
+        .bind(slug, 'a'.repeat(40), T0, openedAt, mergedAt)
+        .run();
+    }
+
+    it('admits toISOString times and nulls', async () => {
+      await insert(T0, '2026-12-03T11:00:00.000Z');
+      await insert(null, null);
+    });
+
+    it.each([
+      ['no milliseconds', '2026-12-03T10:00:00Z'],
+      ['a space', '2026-12-03 10:00:00.000Z'],
+      ['an offset', '2026-12-03T10:00:00.000+02'],
+      ['an impossible day', '2026-02-30T10:00:00.000Z'],
+      ['text', 'yesterday'],
+    ])('refuses a time with %s', async (_label, value) => {
+      await expect(insert(value, null)).rejects.toThrow(/CHECK/);
+      await expect(insert(null, value)).rejects.toThrow(/CHECK/);
+    });
+
+    it('indexes the merged rows of a project for range reads', async () => {
+      const row = await env.DB.prepare(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'pull_requests_merged'",
+      ).first<{ sql: string }>();
+      expect(row?.sql).toContain('WHERE merged_at IS NOT NULL');
     });
   });
 

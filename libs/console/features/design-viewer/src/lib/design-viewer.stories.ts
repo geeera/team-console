@@ -53,6 +53,8 @@ const MANIFEST: DesignManifestDto = {
     url: `${PAGES}/team-console/277-design-viewer/wireframe.html`,
   },
   partial: false,
+  doc: null,
+  docInvalid: null,
 };
 
 type Scenario = 'images' | 'noImages' | 'noAccess' | 'offline' | 'interactiveAllowed';

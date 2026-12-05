@@ -56,4 +56,20 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, Readonly<Record<LinkPushKi
       body: () => 'Install the app on the repository again.',
     },
   },
+  uk: {
+    'pm-reply': { title: (i) => `${i.project} · PM відповів`, body: itemLine },
+    'team-paused': {
+      title: (i) => `${i.project} · команду призупинено`,
+      body: () => 'Відкрийте дошку, щоб продовжити.',
+    },
+    'release-ready': { title: (i) => `${i.project} · реліз готовий до go/no-go`, body: itemLine },
+    'deploy-failed': {
+      title: (i) => `${i.project} · деплой не вдався: ${i.environment ?? ''}`,
+      body: () => 'Відкрийте дошку.',
+    },
+    'access-lost': {
+      title: (i) => `${i.project} · консоль втратила доступ до ${i.repo ?? ''}`,
+      body: () => 'Встановіть застосунок на репозиторій знову.',
+    },
+  },
 };

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { apiClient, connectOwner, type Stack } from './stack';
-import { localD1 } from './tracker-seed';
+import { localD1, sqlText as quoted } from './tracker-seed';
 
 /**
  * Owners of the owner account who sign in with the console's own session (#793 slice 6): the local stack's bypass
@@ -22,10 +22,6 @@ const SESSION_COOKIE = '__Host-tc_session';
 /** A ULID-shaped id (26 Crockford base32 characters), as the `users` CHECK wants; `n` keeps them apart. */
 function userIdOf(n: number): string {
   return `01E2E${String(n).padStart(21, '0')}`;
-}
-
-function quoted(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
 }
 
 function ownerRowsOf(owner: SessionOwner, n: number, now: Date, role: 'owner' | 'member' = 'owner'): string {
