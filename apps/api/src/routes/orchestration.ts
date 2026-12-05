@@ -250,8 +250,9 @@ async function stopRun(c: Context): Promise<Response> {
 /**
  * Continue (#1035): the owner's hand on a run that waits — for an answer given where no wake reaches (on GitHub
  * itself), a step lost twice, a step the owner cancelled or one that ended without a plan. The wake judges the run as
- * D1 holds it, so a second tap finds the new step live and enqueues nothing; the `orchestration.continued` row is
- * written in the step's batch, only when Continue took one (#1131).
+ * D1 holds it, so a second tap finds the new step live and enqueues nothing. The `orchestration.continued` row is
+ * written in the batch of what the wake did — the step it took, or the end of the run (the cap, a graceful stop) —
+ * and not at all when it did neither (#1131).
  */
 async function continueRun(c: Context): Promise<Response> {
   const row = trackerProjectOfContext(c);
