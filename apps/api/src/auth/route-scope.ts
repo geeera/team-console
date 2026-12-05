@@ -66,6 +66,9 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/designs/:issue/:sha/file`]: PROJECT,
   'GET /api/v1/needs-you': 'projects',
   'GET /api/v1/overview': 'projects',
+  // #1162 (#783 S2): analytics over the scope's projects, or one `?project=` reached through `findProject`.
+  'GET /api/v1/analytics': 'projects',
+  'GET /api/v1/analytics/items': 'projects',
   [`POST ${P}/issues/:number/answer`]: PROJECT,
   [`POST ${P}/issues/:number/answer/lookup`]: PROJECT,
   [`POST ${P}/answers/batch`]: PROJECT,

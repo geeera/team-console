@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { isAnalyticsDto, isAnalyticsItemsDto } from '@shared/contracts';
 import type { AnalyticsFacts, AnalyticsJobRecord } from '@worker/db';
 import {
@@ -406,5 +407,25 @@ describe('familyOfRole', () => {
       'other',
       'other',
     ]);
+  });
+});
+
+// The console's specs (#783 S3/S4) read these: the seeded week as the owner, a member and the drill-down see it.
+// A failure prints the actual body; `UPDATE_FIXTURES=1` rewrites them after a deliberate contract change.
+describe('fixtures', () => {
+  const fixtures = {
+    'analytics.owner.json': () => dtoOf().dto,
+    'analytics.member.json': () => memberViewOf(dtoOf().dto),
+    'analytics.items.json': () =>
+      analyticsRowsOf(dtoOf().derived, { metric: 'lead-time', bucket: null, offset: 0, limit: 50 }),
+  } as const;
+
+  it.each(Object.keys(fixtures) as (keyof typeof fixtures)[])('%s matches the model', (name) => {
+    const path = new URL(`../../fixtures/${name}`, import.meta.url);
+    const actual = JSON.parse(JSON.stringify(fixtures[name]())) as unknown;
+    if (process.env['UPDATE_FIXTURES'] === '1') {
+      writeFileSync(path, `${JSON.stringify(actual, null, 2)}\n`);
+    }
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(actual);
   });
 });
