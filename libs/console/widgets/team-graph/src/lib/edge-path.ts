@@ -40,11 +40,11 @@ const curve = (
 ) => `M${r(x1)},${r(y1)} C${r(c1x)},${r(c1y)} ${r(c2x)},${r(c2y)} ${r(x2)},${r(y2)}`;
 
 /**
- * One edge between two measured boxes: forward edges leave the side facing the next box (right on a Mac, bottom on
- * the phone), the rework edge swings under the gates on a Mac and along the left side on the phone, and the run's
+ * One edge between two measured boxes: forward edges leave the side facing the next box (right when the graph runs across, bottom
+ * when it runs down), the rework edge swings under the gates or along the left side, and the run's
  * edge to the owner climbs from the orchestrator into the side of «Вы».
  */
-export function edgePathOf(edge: TeamGraphEdge, from: Box, to: Box, isPhone: boolean): EdgePath {
+export function edgePathOf(edge: TeamGraphEdge, from: Box, to: Box, isVertical: boolean): EdgePath {
   const base = {
     key: `${edge.from}-${edge.to}-${edge.kind}`,
     look: edge.look,
@@ -57,7 +57,7 @@ export function edgePathOf(edge: TeamGraphEdge, from: Box, to: Box, isPhone: boo
     return { ...base, d: curve(x1, from.top, x1, y2, x1, y2, right(to), y2), labelX: 0, labelY: 0 };
   }
   if (edge.kind === 'back') {
-    if (isPhone) {
+    if (isVertical) {
       const xs = Math.min(from.left, to.left) - SWING;
       const y1 = midY(from);
       const y2 = midY(to);

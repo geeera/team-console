@@ -22,12 +22,16 @@ function tierSpeech(t: Translate, tier: TeamGraphTier, isGroup: boolean): string
 }
 
 /**
- * A node's accessible name: the stage, what it does now, its model (or «выключена») per tier, its load and the stages
+ * A node's accessible name: the stage, what it does now (failures included), its notes and last verdict, its model (or «выключена») per tier, its load and the stages
  * after it, so the edges are spoken without being seen. «Разработчики: в работе 2 · в очереди 1. обычные Sonnet 5,
  * простые Haiku 4.5, сложные выключена. загрузка 2 из 3. Дальше: QA, Ревью, Безопасность.»
  */
 export function nodeLabelOf(t: Translate, node: TeamGraphNodeView): string {
-  const parts: string[] = [];
+  // Everything the node shows in words, so nothing it says is lost behind its accessible name.
+  const parts: string[] = node.notes.map((note) => t(note.key, note.params));
+  if (node.verdict !== null) {
+    parts.push(t(node.verdict === 'APPROVED' ? 'teamGraph.gate.approved' : 'teamGraph.gate.changes'));
+  }
   if (node.tiers.length > 0) {
     parts.push(node.tiers.map((tier) => tierSpeech(t, tier, node.tiers.length > 1)).join(', '));
   }
@@ -36,7 +40,11 @@ export function nodeLabelOf(t: Translate, node: TeamGraphNodeView): string {
   }
   const config = parts.map((part) => `${part}. `).join('');
   const name = t(nodeNameKeyOf(node.id));
-  const state = t(node.state.key, node.state.params);
+  const problems = [
+    node.failed > 0 ? t('teamGraph.state.failed', { n: node.failed }) : null,
+    node.lost > 0 ? t('teamGraph.state.lost', { n: node.lost }) : null,
+  ].filter((part): part is string => part !== null);
+  const state = [t(node.state.key, node.state.params), ...problems].join(', ');
   if (node.next.length === 0) {
     return t('teamGraph.a11y.nodeLast', { name, state, config }).trim();
   }

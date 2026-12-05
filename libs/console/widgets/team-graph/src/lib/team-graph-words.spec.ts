@@ -42,7 +42,23 @@ describe('team graph words', () => {
         'загрузка 2 из 3. Дальше: QA, Ревью, Безопасность.',
     );
     const merge = view.nodes.find((node) => node.id === 'merge');
-    expect(merge === undefined ? '' : nodeLabelOf(t, merge)).toBe('Слияние: свободна.');
+    expect(merge === undefined ? '' : nodeLabelOf(t, merge)).toBe('Слияние: свободна. влито сегодня: 0.');
+  });
+
+  it('says a stage’s failures, notes and last verdict in its name', () => {
+    const graph = teamGraphFixture({
+      roles: { qa: { running: 1, failed: 1, lost: 2 } },
+      gates: { qa: { lastVerdict: 'CHANGES REQUESTED', lastAt: '2026-12-03T09:00:00.000Z' } },
+    });
+    const view = teamGraphViewOf({
+      graph,
+      config: null,
+      run: { phase: 'running', step: 3, maxSteps: 20, waitsForOwner: false },
+    });
+    const qa = view.nodes.find((node) => node.id === 'qa');
+    expect(qa === undefined ? '' : nodeLabelOf(t, qa)).toBe(
+      'QA: в работе 1, сбой 1, потеряно 2. нужны правки. Дальше: Слияние.',
+    );
   });
 
   it('says how long the run has gone, or nothing before it started', () => {

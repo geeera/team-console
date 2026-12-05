@@ -4,6 +4,7 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  container: tg-screen / inline-size;
 }
 
 .tg__line {
@@ -29,6 +30,13 @@
 
 :host(.tg--panel) .tg__body {
   grid-template-columns: minmax(0, 1fr) var(--pane-w);
+}
+
+/* Too narrow for both (a small window, 200 % zoom): the details go under the graph instead of squeezing it. */
+@container tg-screen (max-width: 879.98px) {
+  :host(.tg--panel) .tg__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .tg__graph {
@@ -81,9 +89,20 @@
 
 /* 320 px: the gates wrap to two and one. */
 @container tg-canvas (max-width: 299.98px) {
-  .tg__graph,
-  :host(.tg--phone) .tg__graph {
+  .tg__graph {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'you you'
+      'pm pm'
+      'queue queue'
+      'orchestrator orchestrator'
+      'developers developers'
+      'qa review'
+      'security security'
+      'merge merge';
+  }
+
+  :host(.tg--phone) .tg__graph {
     grid-template-areas:
       'pm pm'
       'queue queue'
