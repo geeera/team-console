@@ -58,9 +58,10 @@ const RUN_HOLDS_UNDER_CAP = `EXISTS (SELECT 1 FROM team_state WHERE project_slug
 /**
  * The run's `task` children so far, every state counted, plus the `adding` of this batch stay within `max` (#1127):
  * placeholders run id, adding, max. Judged once, on the batch's first insert: D1 runs one batch at a time, so no other
- * write lands between that count and the batch's last insert.
+ * write lands between that count and the batch's last insert. The count seeks `jobs_project_payload_run` (0061); the
+ * module exports it, outside the barrel, for the spec that asks the planner so.
  */
-const runChildrenFit = (runId: string, adding: number, max: number): JobInsertCondition => ({
+export const runChildrenFit = (runId: string, adding: number, max: number): JobInsertCondition => ({
   sql: (first) => `(SELECT COUNT(*) FROM jobs WHERE project_slug = ?3 AND kind = 'task'
     AND json_extract(payload, '$.run') = ?${String(first)}) + ?${String(first + 1)} <= ?${String(first + 2)}`,
   extra: [runId, adding, max],
@@ -469,9 +470,24 @@ export class OrchestrationRepo {
   }
 
   /**
-   * Whether the owner answered anything in the project after `since` (#1035): a console-tracker decision, or an answer
-   * the console posted to the project's GitHub repository. A run whose step finished `next: owner` after such an answer
-   * would otherwise wait for an answer already given.
+   * The owner commented on GitHub on the project at `at` (#1131): kept as the latest such time, so a comment written
+   * while a step runs still counts as an answer when that step finishes waiting for the owner. Only a project with a
+   * `team_state` row, which every project with a run has.
+   */
+  async recordOwnerComment(projectSlug: string, at: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE team_state SET owner_commented_at = ?2
+         WHERE project_slug = ?1 AND (owner_commented_at IS NULL OR julianday(owner_commented_at) < julianday(?2))`,
+      )
+      .bind(projectSlug, at)
+      .run();
+  }
+
+  /**
+   * Whether the owner answered anything in the project after `since` (#1035): a console-tracker decision, an answer
+   * the console posted to the project's GitHub repository, or the owner's own comment on GitHub (#1131, migration 0061).
+   * A run whose step finished `next: owner` after such an answer would otherwise wait for an answer already given.
    */
   async ownerAnsweredSince(projectSlug: string, repo: string, since: string): Promise<boolean> {
     const row = await this.db
@@ -479,7 +495,9 @@ export class OrchestrationRepo {
         `SELECT EXISTS (SELECT 1 FROM owner_decisions WHERE project_slug = ?1 AND via != 'import'
              AND julianday(decided_at) > julianday(?3))
            OR EXISTS (SELECT 1 FROM own_writes WHERE repo = ?2 AND kind = 'answer'
-             AND julianday(created_at) > julianday(?3)) AS answered`,
+             AND julianday(created_at) > julianday(?3))
+           OR EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1
+             AND julianday(owner_commented_at) > julianday(?3)) AS answered`,
       )
       .bind(projectSlug, repo, since)
       .first<{ answered: number }>();

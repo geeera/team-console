@@ -135,6 +135,7 @@ describe('migrations on a fresh D1', () => {
       '0057_schedules.sql',
       '0058_push_language_unchecked.sql',
       '0059_pull_request_times.sql',
+      '0061_run_index_owner_comment.sql',
     ]);
   });
 
@@ -172,6 +173,36 @@ describe('migrations on a fresh D1', () => {
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
     ]);
+  });
+
+  // #1131: a run's jobs are sought by the run id, and the owner's latest GitHub comment is kept on the team state.
+  describe('0061 run index and owner comment', () => {
+    it('indexes jobs by project and payload run, on exactly the expression the queries use', async () => {
+      const index = await env.DB.prepare(
+        `SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'jobs_project_payload_run'`,
+      ).first<{ sql: string }>();
+      expect(index?.sql).toContain(`(project_slug, json_extract(payload, '$.run'))`);
+    });
+
+    it('takes an ISO 8601 UTC owner comment time and refuses anything else', async () => {
+      const slug = `s61-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.batch([
+        env.DB.prepare(
+          'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+        ).bind(slug, `acme/${slug}`, '2026-12-03T10:00:00.000Z'),
+        env.DB.prepare(
+          `INSERT INTO team_state (project_slug, failed_streak, updated_at) VALUES (?1, 0, '2026-12-03T10:00:00.000Z')`,
+        ).bind(slug),
+      ]);
+      const set = (value: string | null) =>
+        env.DB.prepare('UPDATE team_state SET owner_commented_at = ?2 WHERE project_slug = ?1')
+          .bind(slug, value)
+          .run();
+      await set('2026-12-03T10:05:00.000Z');
+      await set(null);
+      await expect(set('2026-12-03 10:05:00')).rejects.toThrow(/CHECK/);
+      await expect(set('yesterday')).rejects.toThrow(/CHECK/);
+    });
   });
 
   // #782: a device's push language is any product language; the app judges it, no longer a CHECK on the column.
@@ -1773,6 +1804,8 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     'index.jobs_actions_run',
     'index.jobs_dedupe_live',
     'index.jobs_project',
+    // 0061 (#1131): the run's jobs by `payload.run`.
+    'index.jobs_project_payload_run',
     'index.jobs_queue',
     'index.jobs_runner',
     'index.jobs_token',
@@ -1801,7 +1834,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       .bind(id, OWNER_ACCOUNT_ID, kind, T0, parent)
       .run();
 
-  it('leaves the seven indexes and six triggers of jobs on a fresh database, and the kinds as one lookup', async () => {
+  it("leaves the indexes (0045's seven, 0061's run index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
     expect(await schemaOf(env.DB)).toEqual(JOB_SCHEMA);
     const { results } = await env.DB.prepare('SELECT kind FROM job_kinds ORDER BY kind').all<{
       kind: string;
@@ -1885,7 +1918,8 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     expect((await db.prepare('SELECT * FROM job_events ORDER BY id').all()).results).toEqual(
       eventsBefore.results,
     );
-    expect(await schemaOf(db)).toEqual(before);
+    // The rebuild keeps every index and trigger it found; 0061 (applied here too) adds the run index after it.
+    expect(await schemaOf(db)).toEqual([...before, 'index.jobs_project_payload_run'].sort());
     expect(await schemaOf(db)).toEqual(JOB_SCHEMA);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
     // `job_events` still points at `jobs`, not at a name the rebuild used on the way.

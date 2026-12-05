@@ -1,6 +1,6 @@
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
-import type { Logger } from '@worker/core';
-import { OwnerConnectionsRepo, type ProjectRow } from '@worker/db';
+import { errorFieldsOf, type Logger } from '@worker/core';
+import { OrchestrationRepo, OwnerConnectionsRepo, type ProjectRow } from '@worker/db';
 import { wakeAfter } from '@worker/orchestration';
 import { commentAuthorIdOf, type Envelope, type JsonObject } from '../github/payload';
 
@@ -10,7 +10,9 @@ import { commentAuthorIdOf, type Envelope, type JsonObject } from '../github/pay
  * `item-not-workable` only). The owner is the environment's connected GitHub user, matched by numeric id, never by
  * login or `author_association`; only on a project of the owner account, the account that connection belongs to
  * until T-4 binds connections per user. A comment the console posted itself is an own write and never reaches here.
- * `wakeAfter` never throws, so the delivery is acknowledged whatever the wake does.
+ * The comment is recorded first (#1131): one written while a step runs wakes nothing, and the wake that follows that
+ * step's finish counts it as an answer. Neither the record nor `wakeAfter` throws, so the delivery is acknowledged
+ * whatever they do; a failed record is logged, and the owner's next comment or Continue makes up for it.
  */
 export async function wakeOnOwnerComment(
   db: D1Database,
@@ -20,14 +22,18 @@ export async function wakeOnOwnerComment(
   payload: JsonObject,
   now: Date,
   logger: Logger,
-): Promise<boolean> {
+): Promise<void> {
   if (envelope.action !== 'created' || project.account_id !== OWNER_ACCOUNT_ID) {
-    return false;
+    return;
   }
   const authorId = commentAuthorIdOf(payload);
   if (authorId === null || authorId !== (await new OwnerConnectionsRepo(db).userIdOf(environment))) {
-    return false;
+    return;
+  }
+  try {
+    await new OrchestrationRepo(db).recordOwnerComment(project.slug, now.toISOString());
+  } catch (error: unknown) {
+    logger.error('owner comment not recorded', { slug: project.slug, error: errorFieldsOf(error) });
   }
   await wakeAfter(db, logger, project.slug, 'answer', now);
-  return true;
 }

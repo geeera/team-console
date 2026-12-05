@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { ORCHESTRATE_MAX_STEPS } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobsRepo, type NewJob } from './jobs.repo';
-import { OrchestrationRepo } from './orchestration.repo';
+import { OrchestrationRepo, runChildrenFit } from './orchestration.repo';
 import { TeamStateRepo } from './team-state.repo';
 
 // #1039 (ADR 0010 decisions 1–3): the run lock and the job writes that move with it, directly against D1.
@@ -451,6 +451,20 @@ describe('OrchestrationRepo.cancel', () => {
     expect((await rowOf(child)).state).toBe('queued');
     expect((await rowOf(theirs)).state).toBe('queued');
     expect(await auditCount('job.cancelled', done)).toBe(0);
+  });
+});
+
+// #1131: the cap count runs inside every children insert; the 0061 expression index keeps it a seek, not a scan of
+// the project's jobs. The planner matches the index only on the exact expression, so this asks it about the real SQL.
+describe('the run-wide cap count (#1127, #1131)', () => {
+  it('seeks the run through jobs_project_payload_run', async () => {
+    const condition = runChildrenFit(ulid('RP'), 1, 100);
+    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN SELECT ${condition.sql(4)} AS fits`)
+      .bind(null, null, 'plan-slug', ...condition.extra)
+      .all<{ detail: string }>();
+    const plan = results.map((row) => row.detail).join('\n');
+    expect(plan).toMatch(/USING (COVERING )?INDEX jobs_project_payload_run/);
+    expect(plan).not.toMatch(/SCAN jobs\b/);
   });
 });
 
