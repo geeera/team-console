@@ -651,7 +651,7 @@ each refresh and clears it at 0; result `set|cleared|unsupported|refused`; a pus
 `deviceStorageOf` (device-local `localStorage` with an in-memory fallback); the install pieces are under "Install prompt".
 Webhooks (#12): `apps/hooks` `POST /hooks/github` — 405 → 503 `webhook-misconfigured` (empty `WEBHOOK_SECRET`) → 413 (1 MB read) →
 401 (strict `sha256=` HMAC, `WEBHOOK_SECRET` + `WEBHOOK_SECRET_PREVIOUS`) → dedupe (`WebhookDeliveriesRepo`, delivery id and body
-SHA-256) → registry row + `installation_id` → `cache_epoch` bump → `own_writes` → author gate (`isTrustedAuthor`) → pure `mapEvent`
+SHA-256) → registry row + `installation_id` → `cache_epoch` bump → `own_writes` (by comment id, or while the write is in flight by an unexpired `own_write_claims` row on the comment's issue and body, #1131) → author gate (`isTrustedAuthor`) → pure `mapEvent`
 (`questionNotification` / `linkNotification`) sent in `waitUntil` by `webPushSenders` (the same `PushSender`, VAPID vars and
 `PUSH_FAKE_ORIGIN` as the api; `pushFetch` in `@worker/push`, `localFakeOriginOf` in `@worker/core`). Logs carry `{deliveryId, event,
 repo, status}` only. Locally `nx serve hooks -- --var WEBHOOK_SECRET:<throwaway>` plus the push `--var`s above.
