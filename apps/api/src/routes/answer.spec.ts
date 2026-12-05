@@ -2,6 +2,7 @@ import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:
 import { ANSWER_REPLAY_WINDOW_MS, isProblemDetails, problemSlugOf } from '@shared/contracts';
 import { answerComment } from '@shared/owner-grammar';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
+import { OwnWritesRepo } from '@worker/db';
 import { ApiGitHub } from '../github';
 import {
   OWNER as OWNER_EMAIL,
@@ -119,7 +120,7 @@ interface Harness {
   clock: number;
   repoOwner: { login: string; id: number };
   /** Replaces the fake's answer to the comment POST (5xx, repeated 401). */
-  commentReply: ((call: GitHubCall) => Response) | undefined;
+  commentReply: ((call: GitHubCall) => Response | Promise<Response>) | undefined;
   /** Replaces the answer to the issue events read (#193: a failed read). */
   eventsReply: (() => Response) | undefined;
   /** Labels the issue shows from its second read on (#193: a label change between the gate and the POST). */
@@ -490,6 +491,33 @@ describe('a refused owner token, a timeout, a 5xx', () => {
     h.clock += ANSWER_REPLAY_WINDOW_MS + 1_000;
     expect((await answer(h, 7, { command: 'approve', ownerSaid: 'да' })).status).toBe(201);
     expect(posts(h)).toHaveLength(2);
+  });
+});
+
+// #1131: GitHub can deliver the answer's webhook before the console records it; the hooks Worker matches the comment by
+// issue and body against the claim the answer holds while it posts.
+describe('an answer in flight, as the hooks Worker sees it (#1131)', () => {
+  it('is the console comment while it is posted, and by its id once recorded', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    const writes = new OwnWritesRepo(env.DB);
+    const seen: boolean[] = [];
+    h.commentReply = async (call) => {
+      const { body } = JSON.parse(String(call.body)) as { body: string };
+      seen.push(await writes.isOwnComment({ commentId: 1, repo: REPO, issueNumber: 7, body }, h.clock));
+      return h.fake.handle(toRequest(call));
+    };
+
+    expect((await answer(h, 7, { command: 'approve', ownerSaid: 'да' })).status).toBe(201);
+    expect(seen).toEqual([true]);
+    const comment = h.fake.comments[0];
+    expect(comment).toBeDefined();
+    await expect(
+      writes.isOwnComment(
+        { commentId: comment?.id ?? 0, repo: REPO, issueNumber: 7, body: 'other' },
+        h.clock,
+      ),
+    ).resolves.toBe(true);
   });
 });
 

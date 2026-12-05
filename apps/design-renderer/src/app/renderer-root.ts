@@ -11,10 +11,14 @@ import {
 } from '@angular/core';
 import { TranslocoService } from '@console/shared/i18n';
 import {
+  checkDesignDoc,
   DESIGN_EDIT_TEXT_MAX,
   DESIGN_FAILURE_DETAIL_MAX,
   DESIGN_PROTOCOL_VERSION,
   parseHostMessage,
+  type DesignDocReason,
+  type DesignFrame,
+  type DesignMotion,
   type DesignNodeBox,
   type DesignRenderFailure,
   type DesignRenderMessage,
@@ -22,7 +26,6 @@ import {
   type DesignTheme,
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
-import { checkDesignDoc, type DesignFrame } from './doc/design-doc';
 import { DesignNodeView } from './node/design-node';
 import { RendererChannel } from './renderer-channel';
 
@@ -102,6 +105,7 @@ export class RendererRoot {
       window.removeEventListener('message', onMessage);
       resize.disconnect();
     });
+    // Still until the console says otherwise: a canvas of live frames must not animate behind the owner's back.
     this.document.documentElement.dataset['motion'] = 'reduce';
     this.channel.post({ kind: 'tc-design:ready', v });
   }
@@ -120,12 +124,15 @@ export class RendererRoot {
   private async render(message: DesignRenderMessage): Promise<void> {
     this.seq = message.seq;
     this.applyTheme(message.theme);
+    this.applyMotion(message.motion);
     this.mode.set(message.mode);
     this.editingId.set(null);
     this.hoverId = null;
     await this.applyLang(message.lang);
     if (message.seq !== this.seq) return;
 
+    // The console sent it, and the renderer still checks it whole: this is the only check between the document and
+    // the kit, and a refusal draws nothing at all.
     const checked = checkDesignDoc(message.doc);
     if (!checked.ok) {
       this.fail(message.seq, 'doc-invalid', checked.reason);
@@ -133,7 +140,7 @@ export class RendererRoot {
     }
     const frame = checked.doc.frames.find((candidate) => candidate.id === message.frameId);
     if (frame === undefined) {
-      this.fail(message.seq, 'frame-not-found', message.frameId);
+      this.fail(message.seq, 'frame-not-found', null);
       return;
     }
     this.key += 1;
@@ -141,19 +148,30 @@ export class RendererRoot {
     this.postBoxesAfterRender();
   }
 
-  private fail(seq: number, reason: DesignRenderFailure, detail: string): void {
+  private fail(seq: number, reason: DesignRenderFailure, why: DesignDocReason | null): void {
     this.frames.set([]);
     this.channel.post({
       kind: 'tc-design:failed',
       v,
       seq,
       reason,
-      detail: detail.slice(0, DESIGN_FAILURE_DETAIL_MAX),
+      code: why?.code ?? null,
+      value: (why?.value ?? '').slice(0, DESIGN_FAILURE_DETAIL_MAX),
+      detail: (why?.detail ?? '').slice(0, DESIGN_FAILURE_DETAIL_MAX),
     });
   }
 
+  /**
+   * On the frame's own root element (#1167: the kit's theme blocks answer `[data-theme]` on any element), and on
+   * `<html>` so the page behind the frame and the OS-dark block of `:root` agree with it.
+   */
   private applyTheme(theme: DesignTheme): void {
     this.document.documentElement.dataset['theme'] = theme;
+    this.host.nativeElement.dataset['theme'] = theme;
+  }
+
+  private applyMotion(motion: DesignMotion): void {
+    this.document.documentElement.dataset['motion'] = motion;
   }
 
   private async applyLang(lang: string): Promise<void> {

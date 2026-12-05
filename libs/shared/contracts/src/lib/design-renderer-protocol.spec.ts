@@ -18,6 +18,7 @@ const render = {
   doc: { schema: 'tc-design/v1' },
   frameId: 'f-phone',
   theme: 'dark',
+  motion: 'reduce',
   lang: 'ru',
   mode: 'view',
 };
@@ -46,6 +47,7 @@ describe('parseHostMessage (what the renderer accepts)', () => {
       { kind: 'tc-design:render', v: 1, seq: 1, doc: {}, frameId: 'f', theme: 'dark', lang: 'ru' },
     ],
     ['a theme off the list', { ...render, theme: 'night' }],
+    ['a motion off the list', { ...render, motion: 'fast' }],
     ['a language off the list', { ...render, lang: 'de' }],
     ['a mode off the list', { ...render, mode: 'admin' }],
     ['a negative seq', { ...render, seq: -1 }],
@@ -98,20 +100,27 @@ describe('parseRendererMessage (what the console accepts)', () => {
     expect(parseRendererMessage({ kind: 'tc-design:rendered', v: 1, seq: 1, boxes }, ids)).toBeNull();
   });
 
-  it('accepts a failure with a bounded plain-text detail', () => {
+  it('accepts a failure with the check’s reason code, and bounded plain text', () => {
     const failed = {
       kind: 'tc-design:failed',
       v: 1,
       seq: 2,
       reason: 'doc-invalid',
+      code: 'unknown-component',
+      value: 'Foo',
       detail: 'unknown component',
     };
 
     expect(parseRendererMessage(failed, known)).toEqual(failed);
     expect(
+      parseRendererMessage({ ...failed, reason: 'frame-not-found', code: null, value: '' }, known),
+    ).toEqual({ ...failed, reason: 'frame-not-found', code: null, value: '' });
+    expect(
       parseRendererMessage({ ...failed, detail: 'x'.repeat(DESIGN_FAILURE_DETAIL_MAX + 1) }, known),
     ).toBeNull();
+    expect(parseRendererMessage({ ...failed, value: 'x'.repeat(201) }, known)).toBeNull();
     expect(parseRendererMessage({ ...failed, reason: 'pwned' }, known)).toBeNull();
+    expect(parseRendererMessage({ ...failed, code: 'pwned' }, known)).toBeNull();
   });
 
   it('accepts select and hover of known nodes only', () => {

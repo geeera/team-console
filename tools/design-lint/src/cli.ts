@@ -5,6 +5,7 @@ import { globSync } from 'node:fs';
 import { findGridsWithoutColumns, gridBaselineRaises, gridFilesOverBaseline } from './grid-columns.ts';
 import { findNativePickers } from './native-pickers.ts';
 import { extractInlineStyles, findRawValues } from './raw-values.ts';
+import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
 
 /**
  * Fails when a console stylesheet — or an inline `style="…"`/`styles: [...]` — uses a raw
@@ -66,6 +67,19 @@ for (const file of styleFiles) {
     failures += 1;
     console.error(
       `${relative(root, resolve(root, file))}:${finding.line}  raw ${finding.kind} ${finding.value}  in "${finding.declaration}"`,
+    );
+  }
+}
+
+let touchHeights = 0;
+for (const file of [...styleFiles, ...inlineStyleFiles]) {
+  if (isTouchHeightAllowed(file)) {
+    continue;
+  }
+  for (const use of findTouchHeightUses(readFileSync(resolve(root, file), 'utf8'))) {
+    touchHeights += 1;
+    console.error(
+      `${relative(root, resolve(root, file))}:${use.line}  --control-h-touch in a control  "${use.snippet}"; use --control-h (#1145)`,
     );
   }
 }
@@ -167,7 +181,12 @@ if (gridFixed.length > 0) {
     `design-lint: ${gridFixed.length} file(s) are below their grid baseline; lower it with --write-grid-baseline.`,
   );
 }
-if (failures > 0 || nativePickers > 0 || gridOver.length > 0 || gridRaised.length > 0) {
+if (touchHeights > 0) {
+  console.error(
+    `\ndesign-lint: ${touchHeights} control(s) read --control-h-touch; controls read --control-h, which is 44px on touch already.`,
+  );
+}
+if (failures > 0 || nativePickers > 0 || touchHeights > 0 || gridOver.length > 0 || gridRaised.length > 0) {
   process.exit(1);
 }
 console.log(

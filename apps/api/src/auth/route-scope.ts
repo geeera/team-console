@@ -60,6 +60,8 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/embed-origins`]: PROJECT,
   [`GET ${P}/sprint-freeze`]: PROJECT,
   [`GET ${P}/artifacts`]: PROJECT,
+  // #780 S4: the whole design board; a job is refused before it (`jobScopeMiddleware`), like every design read.
+  [`GET ${P}/designs/board`]: PROJECT,
   [`GET ${P}/designs/:issue`]: PROJECT,
   [`GET ${P}/designs/:issue/:sha/file`]: PROJECT,
   'GET /api/v1/needs-you': 'projects',
@@ -187,6 +189,8 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/orchestration/continue`]: PROJECT,
   [`GET ${P}/orchestration`]: PROJECT,
   [`GET ${P}/orchestration/run`]: PROJECT,
+  // #1153: the team graph's read model, within the project (the matrix keeps it the account's).
+  [`GET ${P}/team/graph`]: PROJECT,
   [`POST ${P}/jobs/:id/children`]: PROJECT,
   [`GET ${P}/jobs/:id/children`]: PROJECT,
   [`POST ${P}/jobs/:id/cancel`]: PROJECT,

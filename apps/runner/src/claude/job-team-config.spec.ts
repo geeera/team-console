@@ -1,7 +1,14 @@
-import { resolveTeamConfig, type ResolvedTeamConfigDto, type TeamCost } from '@shared/contracts';
+import {
+  ROLE_MODELS,
+  TEAM_CONFIG_PRESETS,
+  jobModelOf,
+  resolveTeamConfig,
+  type ResolvedTeamConfigDto,
+  type RunnerRole,
+  type TeamCost,
+} from '@shared/contracts';
 import { LaunchRefusal } from '../jobs/refusal';
 import { launchPlanOf, teamConfigNoticeOf } from './job-team-config';
-import { ROLE_MODELS } from './roles';
 
 /** ADR 0009 d.5, d.6, T5, T7, T11: the launch plan of one job from the claim's resolved view. */
 
@@ -135,5 +142,48 @@ describe('launchPlanOf', () => {
       },
       cost: { prompt_caching: 'applied', batch_api: 'off', reviewer_context: 'applied' },
     });
+  });
+});
+
+/**
+ * #783 S1: analytics reads a past job's model on the Worker as `jobModelOf(role, view of jobs.team_config_revision)`;
+ * the view is what the claim sent (`resolvedViewOf`). The runner must launch on exactly that model.
+ */
+describe('model parity with the Worker', () => {
+  const roles = Object.keys(ROLE_MODELS) as RunnerRole[];
+  const views: readonly [string, ResolvedTeamConfigDto][] = [
+    ['no document (revision null)', resolveTeamConfig(null, { revision: 0, accessSource: 'subscription' })],
+    ...TEAM_CONFIG_PRESETS.flatMap((preset) =>
+      (['api_key', 'subscription'] as const).map((source): [string, ResolvedTeamConfigDto] => [
+        `${preset} on ${source}`,
+        viewOf(source, {}, preset),
+      ]),
+    ),
+    [
+      'a role override and a switched-off role',
+      resolveTeamConfig(
+        {
+          schema: 'team-config/v1',
+          preset: 'economy',
+          access: { source: 'api_key' },
+          roles: {
+            reviewer: { model: 'claude-opus-5-5' },
+            'dev-heavy': { model: 'claude-sonnet-5' },
+            'dev-light': { enabled: false },
+          },
+        },
+        { revision: 5, accessSource: 'api_key' },
+      ),
+    ],
+  ];
+
+  it.each(views)('launches every role on the Worker’s model with %s', (_label, view) => {
+    for (const role of roles) {
+      expect(launchPlanOf(role, view).model).toBe(jobModelOf(role, view));
+    }
+  });
+
+  it.each(roles)('launches %s on the Worker’s fallback model without a view (an older console)', (role) => {
+    expect(launchPlanOf(role, undefined).model).toBe(jobModelOf(role, null));
   });
 });

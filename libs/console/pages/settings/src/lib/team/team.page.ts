@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import { GateSourceSwitch } from '@console/features/gate-source';
+import { ScheduleEditor } from '@console/features/schedule';
 import { TeamConfigEditor } from '@console/features/team-config';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Icon } from '@console/shared/ui';
@@ -9,11 +11,11 @@ import { Icon } from '@console/shared/ui';
 /**
  * `/settings/projects/:slug/team` (#688): Settings › project › Team, in the sub-page frame of Settings › Runners and
  * its own lazy chunk. The page is the frame and the way back; the editor owns the form, its states and its save. The
- * gate-source switch (#1106) sits below it, drawn only for the owner.
+ * schedule (#1037) and the gate-source switch (#1106, drawn only for the owner) sit below it.
  */
 @Component({
   selector: 'tc-team-page',
-  imports: [GateSourceSwitch, Icon, RouterLink, TeamConfigEditor, TranslocoPipe],
+  imports: [GateSourceSwitch, Icon, RouterLink, ScheduleEditor, TeamConfigEditor, TranslocoPipe],
   template: `
     <div class="tc-page subpage team-page">
       <nav class="subpage__crumbs" [attr.aria-label]="'settings.breadcrumb' | transloco">
@@ -21,7 +23,14 @@ import { Icon } from '@console/shared/ui';
           <tc-icon name="chevron-left" size="sm" />{{ projectName() }}
         </a>
       </nav>
-      <tc-team-config-editor [slug]="slug()" [projectName]="projectName()" [focus]="focus() ?? null" />
+      <tc-team-config-editor
+        [slug]="slug()"
+        [projectName]="projectName()"
+        [focus]="focus() ?? null"
+        [fragment]="fragment()"
+      />
+      <!-- #1037: the scheduled start; its own draft and explicit save, outside the editor's save bar. -->
+      <tc-schedule-editor class="team-page__schedule" [slug]="slug()" />
       <!-- #1106: an immediate, audited action of its own, outside the editor's draft and save bar. -->
       <tc-gate-source-switch class="team-page__gate" [slug]="slug()" />
     </div>
@@ -32,6 +41,7 @@ import { Icon } from '@console/shared/ui';
       padding-bottom: var(--space-8);
     }
 
+    .team-page__schedule,
     .team-page__gate {
       margin-top: var(--space-6);
     }
@@ -41,6 +51,8 @@ import { Icon } from '@console/shared/ui';
 export class TeamPage {
   private readonly projects = inject(ProjectsStore);
   private readonly editor = viewChild(TeamConfigEditor);
+  /** `#role-<role>` / `#gates` (the graph's «Настроить»): the editor scrolls to that row. */
+  protected readonly fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
 
   /** The route's `:slug`, bound by the router (`withComponentInputBinding`). */
   readonly slug = input.required<string>();

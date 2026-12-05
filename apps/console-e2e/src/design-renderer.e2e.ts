@@ -7,8 +7,8 @@ import { expect, test } from './support/fixtures';
 /**
  * The design renderer (#780 S3): the console frames `/design-renderer/` in `<iframe sandbox="allow-scripts">` at a
  * device size and talks to it by `postMessage` only. The frame draws the fixture with the real kit at phone and Mac
- * size (the kit's phone media queries see a phone), answers with node boxes, and in edit mode sends the selected
- * node. Isolation: its origin is opaque, it has no cookies and no storage, it cannot read the console, and it cannot
+ * size (the kit's phone media queries see a phone), in dark and light, answers with node boxes, and in edit mode
+ * sends the selected node. Isolation: its origin is opaque, it has no cookies and no storage, it cannot read the console, and it cannot
  * reach the API — not from the frame, and not when the page is opened by itself. The page loads nothing after its
  * document (script, styles and fonts are inline), so Access in front of a deployed console never meets it.
  *
@@ -92,6 +92,7 @@ const render = (seq: number, frameId: string, mode = 'view', theme = 'dark') => 
   doc: DOC,
   frameId,
   theme,
+  motion: 'reduce',
   lang: 'ru',
   mode,
 });
@@ -117,11 +118,27 @@ for (const device of [
       device.isPhone,
     );
     expect(await frame.evaluate(() => document.documentElement.dataset['theme'])).toBe('dark');
-    await expect(frame.getByText('Команда')).toBeVisible();
-    await expect(frame.locator('[tc-button]')).toHaveText('Открыть');
-    await expect(frame.locator('tc-chip')).toContainText('Идёт');
+    await expect(frame.locator(`[data-text-node="${device.title}"]`)).toHaveText('Команда');
+    const suffix = device.title.slice('n-title'.length);
+    await expect(frame.locator(`[data-node="n-button${suffix}"] [tc-button]`)).toHaveText('Открыть');
+    await expect(frame.locator(`[data-node="n-chip${suffix}"] tc-chip`)).toContainText('Идёт');
     // The app's theme does not leak in: the frame is dark whatever the console shows.
     expect(await page.evaluate(() => document.documentElement.dataset['theme'] ?? 'system')).not.toBe('dark');
+    const darkBackground = await frame.evaluate(
+      () => getComputedStyle(document.querySelector('tc-renderer-root') as Element).backgroundColor,
+    );
+
+    // Light, by a theme switch alone: the kit's tokens follow the frame's own `data-theme`.
+    await page.evaluate(() => {
+      document
+        .querySelector<HTMLIFrameElement>('[data-testid="renderer-under-test"]')
+        ?.contentWindow?.postMessage({ kind: 'tc-design:theme', v: 1, theme: 'light' }, '*');
+    });
+    await expect.poll(() => frame.evaluate(() => document.documentElement.dataset['theme'])).toBe('light');
+    const lightBackground = await frame.evaluate(
+      () => getComputedStyle(document.querySelector('tc-renderer-root') as Element).backgroundColor,
+    );
+    expect(lightBackground).not.toBe(darkBackground);
 
     const shot = testInfo.outputPath(`renderer-${device.name}.png`);
     await page.locator('[data-testid="renderer-under-test"]').screenshot({ path: shot });
@@ -145,45 +162,57 @@ test('sends the selected node in edit mode, and nothing in view mode', async ({ 
   expect((await waitForMessage(page, 'tc-design:select')).data.id).toBe('n-chip');
 });
 
-test('the frame is isolated: opaque origin, no cookies, no storage, no console, no API', async ({ page }) => {
-  const fromFrame: Request[] = [];
-  page.on('request', (request) => {
-    // The shell itself calls /api; anything a child frame asks for is the renderer's (its navigation included).
-    if (request.frame() !== page.mainFrame()) fromFrame.push(request);
-  });
-  const frame = await mountRenderer(page, { w: 375, h: 812 });
-  await sendRender(page, render(1, 'f-phone'));
-  await waitForMessage(page, 'tc-design:rendered', 1);
+test.describe('isolation', () => {
+  // WebKit reports the refused top navigation the probe below makes as a page error; that refusal is what it proves.
+  test.use({ allowedPageErrors: [/frame attempting navigation of the top-level window is sandboxed/] });
 
-  const probe = await frame.evaluate(async () => {
-    const attempt = async (run: () => unknown): Promise<string> => {
-      try {
-        await run();
-        return 'allowed';
-      } catch (error) {
-        return error instanceof Error ? error.name : 'refused';
-      }
-    };
-    return {
-      origin: self.origin,
-      cookie: await attempt(() => document.cookie),
-      storage: await attempt(() => localStorage.getItem('tc.state.v1')),
-      parentDocument: await attempt(() => window.parent.document.title),
-      api: await attempt(() => fetch('/api/v1/projects', { credentials: 'include' })),
-      apiAbsolute: await attempt(() => fetch(`${location.origin}/api/v1/projects`)),
-      // Queued or not, a beacon never leaves under `connect-src 'none'`: the request list below proves it.
-      beacon: await attempt(() => navigator.sendBeacon(`${location.origin}/api/v1/projects`, '{}')),
-    };
-  });
+  test('the frame is isolated: opaque origin, no cookies, no storage, no console, no API', async ({
+    page,
+  }) => {
+    const fromFrame: Request[] = [];
+    page.on('request', (request) => {
+      // The shell itself calls /api; anything a child frame asks for is the renderer's (its navigation included).
+      if (request.frame() !== page.mainFrame()) fromFrame.push(request);
+    });
+    const frame = await mountRenderer(page, { w: 375, h: 812 });
+    await sendRender(page, render(1, 'f-phone'));
+    await waitForMessage(page, 'tc-design:rendered', 1);
 
-  expect(probe.origin).toBe('null');
-  expect(probe.cookie).toBe('SecurityError');
-  expect(probe.storage).toBe('SecurityError');
-  expect(probe.parentDocument).toBe('SecurityError');
-  expect(probe.api).not.toBe('allowed');
-  expect(probe.apiAbsolute).not.toBe('allowed');
-  // Its document is the only thing the frame ever fetched: script, styles and fonts are inline, nothing reached /api.
-  expect(fromFrame.map((request) => new URL(request.url()).pathname)).toEqual(['/design-renderer/']);
+    const probe = await frame.evaluate(async () => {
+      const attempt = async (run: () => unknown): Promise<string> => {
+        try {
+          await run();
+          return 'allowed';
+        } catch (error) {
+          return error instanceof Error ? error.name : 'refused';
+        }
+      };
+      return {
+        origin: self.origin,
+        cookie: await attempt(() => document.cookie),
+        storage: await attempt(() => localStorage.getItem('tc.state.v1')),
+        parentDocument: await attempt(() => window.parent.document.title),
+        api: await attempt(() => fetch('/api/v1/projects', { credentials: 'include' })),
+        apiAbsolute: await attempt(() => fetch(`${location.origin}/api/v1/projects`)),
+        topNavigation: await attempt(() => {
+          // Same origin on purpose: were it allowed, the test would see the console move, not a request leave.
+          (window.top as Window).location.href = `${location.origin}/needs-you`;
+        }),
+        // Queued or not, a beacon never leaves under `connect-src 'none'`: the request list below proves it.
+        beacon: await attempt(() => navigator.sendBeacon(`${location.origin}/api/v1/projects`, '{}')),
+      };
+    });
+
+    expect(probe.origin).toBe('null');
+    expect(probe.cookie).toBe('SecurityError');
+    expect(probe.storage).toBe('SecurityError');
+    expect(probe.parentDocument).toBe('SecurityError');
+    expect(probe.api).not.toBe('allowed');
+    expect(probe.apiAbsolute).not.toBe('allowed');
+    expect(new URL(page.url()).pathname).toBe('/settings');
+    // Its document is the only thing the frame ever fetched: script, styles and fonts are inline, nothing reached /api.
+    expect(fromFrame.map((request) => new URL(request.url()).pathname)).toEqual(['/design-renderer/']);
+  });
 });
 
 test('opened by itself, the page is still sandboxed and cannot use the session', async ({ page }) => {

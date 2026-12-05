@@ -1,0 +1,334 @@
+{
+  "schema": "tc-design/v1",
+  "issue": 1042,
+  "round": "v2",
+  "title": "Старт и стоп команды",
+  "frames": [
+    {
+      "id": "f1042-mac",
+      "name": "Не запущена",
+      "state": "idle",
+      "device": "mac",
+      "root": {
+        "id": "s164",
+        "type": "stack",
+        "name": "Страница",
+        "layout": {
+          "dir": "row",
+          "gap": "space-8",
+          "pad": "space-10",
+          "align": "start",
+          "justify": "start",
+          "wrap": false,
+          "grow": false,
+          "surface": "none"
+        },
+        "children": [
+          {
+            "id": "s153",
+            "type": "stack",
+            "name": "Доска",
+            "layout": {
+              "dir": "col",
+              "gap": "space-4",
+              "pad": "space-0",
+              "align": "stretch",
+              "justify": "start",
+              "wrap": false,
+              "grow": true,
+              "surface": "none"
+            },
+            "children": [
+              {
+                "id": "t148",
+                "type": "text",
+                "text": "Спринт 12",
+                "style": "display-xl",
+                "color": "text"
+              },
+              {
+                "id": "c152",
+                "type": "component",
+                "component": "Stats",
+                "props": {
+                  "columns": 3
+                },
+                "children": [
+                  {
+                    "id": "c149",
+                    "type": "component",
+                    "component": "Stat",
+                    "props": {
+                      "label": "Задачи",
+                      "value": "7",
+                      "sub": "в спринте",
+                      "tone": "neutral"
+                    }
+                  },
+                  {
+                    "id": "c150",
+                    "type": "component",
+                    "component": "Stat",
+                    "props": {
+                      "label": "Готово",
+                      "value": "3",
+                      "sub": "из 7",
+                      "tone": "success"
+                    }
+                  },
+                  {
+                    "id": "c151",
+                    "type": "component",
+                    "component": "Stat",
+                    "props": {
+                      "label": "CI",
+                      "value": "1",
+                      "sub": "PR упал",
+                      "tone": "danger"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "s163",
+            "type": "stack",
+            "name": "Панель",
+            "layout": {
+              "dir": "col",
+              "gap": "space-4",
+              "pad": "space-0",
+              "align": "stretch",
+              "justify": "start",
+              "wrap": false,
+              "grow": false,
+              "surface": "none"
+            },
+            "children": [
+              {
+                "id": "c162",
+                "type": "component",
+                "component": "Card",
+                "props": {
+                  "flush": false
+                },
+                "children": [
+                  {
+                    "id": "s161",
+                    "type": "stack",
+                    "name": "Задачи команды",
+                    "layout": {
+                      "dir": "col",
+                      "gap": "space-4",
+                      "pad": "space-0",
+                      "align": "stretch",
+                      "justify": "start",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "t154",
+                        "type": "text",
+                        "text": "Задачи команды",
+                        "style": "display-lg",
+                        "color": "text"
+                      },
+                      {
+                        "id": "s158",
+                        "type": "stack",
+                        "name": "Запустить сейчас",
+                        "layout": {
+                          "dir": "col",
+                          "gap": "space-2",
+                          "pad": "space-0",
+                          "align": "stretch",
+                          "justify": "start",
+                          "wrap": false,
+                          "grow": false,
+                          "surface": "none"
+                        },
+                        "children": [
+                          {
+                            "id": "t155",
+                            "type": "text",
+                            "text": "Запустить сейчас",
+                            "style": "title",
+                            "color": "text"
+                          },
+                          {
+                            "id": "t156",
+                            "type": "text",
+                            "text": "Ревью и чат с PM запускаются со своих мест: из pull request и из чата команды.",
+                            "style": "body-sm",
+                            "color": "text-2"
+                          },
+                          {
+                            "id": "c157",
+                            "type": "component",
+                            "component": "Button",
+                            "props": {
+                              "label": "Запустить",
+                              "variant": "primary",
+                              "size": "sm",
+                              "icon": "play"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "c159",
+                        "type": "component",
+                        "component": "StateBlock",
+                        "props": {
+                          "kind": "empty",
+                          "title": "Сейчас ничего не выполняется",
+                          "description": "Запустите команду: она по шагам возьмёт одобренные задачи.",
+                          "compact": true
+                        }
+                      },
+                      {
+                        "id": "c160",
+                        "type": "component",
+                        "component": "Button",
+                        "props": {
+                          "label": "Запустить команду",
+                          "variant": "secondary",
+                          "size": "md",
+                          "icon": "play"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "f1042-phone",
+      "name": "Не запущена",
+      "state": "idle",
+      "device": "phone",
+      "root": {
+        "id": "s174",
+        "type": "stack",
+        "name": "Страница",
+        "layout": {
+          "dir": "col",
+          "gap": "space-4",
+          "pad": "space-4",
+          "align": "stretch",
+          "justify": "start",
+          "wrap": false,
+          "grow": false,
+          "surface": "none"
+        },
+        "children": [
+          {
+            "id": "c173",
+            "type": "component",
+            "component": "Card",
+            "props": {
+              "flush": false
+            },
+            "children": [
+              {
+                "id": "s172",
+                "type": "stack",
+                "name": "Задачи команды",
+                "layout": {
+                  "dir": "col",
+                  "gap": "space-4",
+                  "pad": "space-0",
+                  "align": "stretch",
+                  "justify": "start",
+                  "wrap": false,
+                  "grow": false,
+                  "surface": "none"
+                },
+                "children": [
+                  {
+                    "id": "t165",
+                    "type": "text",
+                    "text": "Задачи команды",
+                    "style": "display-lg",
+                    "color": "text"
+                  },
+                  {
+                    "id": "s169",
+                    "type": "stack",
+                    "name": "Запустить сейчас",
+                    "layout": {
+                      "dir": "col",
+                      "gap": "space-2",
+                      "pad": "space-0",
+                      "align": "stretch",
+                      "justify": "start",
+                      "wrap": false,
+                      "grow": false,
+                      "surface": "none"
+                    },
+                    "children": [
+                      {
+                        "id": "t166",
+                        "type": "text",
+                        "text": "Запустить сейчас",
+                        "style": "title",
+                        "color": "text"
+                      },
+                      {
+                        "id": "t167",
+                        "type": "text",
+                        "text": "Ревью и чат с PM запускаются со своих мест: из pull request и из чата команды.",
+                        "style": "body-sm",
+                        "color": "text-2"
+                      },
+                      {
+                        "id": "c168",
+                        "type": "component",
+                        "component": "Button",
+                        "props": {
+                          "label": "Запустить",
+                          "variant": "primary",
+                          "size": "md",
+                          "icon": "play"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "c170",
+                    "type": "component",
+                    "component": "StateBlock",
+                    "props": {
+                      "kind": "empty",
+                      "title": "Сейчас ничего не выполняется",
+                      "description": "Запустите команду: она по шагам возьмёт одобренные задачи.",
+                      "compact": true
+                    }
+                  },
+                  {
+                    "id": "c171",
+                    "type": "component",
+                    "component": "Button",
+                    "props": {
+                      "label": "Запустить команду",
+                      "variant": "secondary",
+                      "size": "md",
+                      "icon": "play"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

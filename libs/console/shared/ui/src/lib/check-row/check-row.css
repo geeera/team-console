@@ -10,7 +10,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: var(--space-3);
   cursor: pointer;
 }

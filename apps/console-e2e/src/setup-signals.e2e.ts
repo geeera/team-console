@@ -2,7 +2,7 @@ import type { NeedsYouDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
-import { meetsMinTap } from './support/tap-target';
+import { controlPxFor, meetsMinTap } from './support/tap-target';
 
 /**
  * Setup signals (#205). On the stack, team-console is set up except for webhook events (only a deployed hooks Worker
@@ -39,10 +39,10 @@ test('a project that needs setup appears in Needs you with a working GitHub link
   await expect(page.locator('[data-testid="project-setup"][data-project="team-console"]')).toHaveCount(0);
   await expect(page.getByTestId('project-setup')).toHaveCount(1);
 
-  // Above the cards, at least 44 px tall, and counted in the summary line.
+  // Above the cards, a full control tall (44 px on touch, #1145), and counted in the summary line.
   const rowBox = await row.boundingBox();
   const firstCard = await page.locator('.questions__list').boundingBox();
-  expect(meetsMinTap(rowBox?.height)).toBe(true);
+  expect(meetsMinTap(rowBox?.height, controlPxFor(test.info().project.name !== 'desktop'))).toBe(true);
   expect((rowBox?.y ?? Infinity) < (firstCard?.y ?? 0)).toBe(true);
   const projectsNeedingYou = new Set([
     ...needsYou.items.map((item) => item.project.slug),

@@ -41,6 +41,22 @@ class Host {
 }
 
 describe('DesignRendererFrame (#780 S3)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('logs a dropped message from its own frame once, by name and never its data', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { fromFrame } = await render();
+
+    fromFrame({ kind: 'tc-design:ready', v: 1, secret: 'tc-secret-data' });
+    fromFrame({ kind: 'tc-design:ready', v: 1 }, 'http://localhost');
+    window.dispatchEvent(
+      new MessageEvent('message', { data: { other: true }, origin: 'null', source: window }),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('design renderer: dropped a message (renderer-message-invalid)');
+  });
+
   async function render() {
     await TestBed.configureTestingModule({
       imports: [Host],
@@ -89,6 +105,7 @@ describe('DesignRendererFrame (#780 S3)', () => {
         doc: DOC,
         frameId: 'f-phone',
         theme: 'dark',
+        motion: 'reduce',
         lang: 'ru',
         mode: 'edit',
       },
@@ -171,9 +188,11 @@ describe('DesignRendererFrame (#780 S3)', () => {
       v: 1,
       seq: 1,
       reason: 'doc-invalid',
-      detail: 'unknown component "Foo"',
+      code: 'unknown-component',
+      value: 'Foo',
+      detail: 'unknown component',
     });
 
-    expect(host.failures).toEqual([{ reason: 'doc-invalid', detail: 'unknown component "Foo"' }]);
+    expect(host.failures).toEqual([{ reason: 'doc-invalid', code: 'unknown-component', value: 'Foo' }]);
   });
 });

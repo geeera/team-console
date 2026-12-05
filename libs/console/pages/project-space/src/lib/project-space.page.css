@@ -24,6 +24,13 @@
   margin-left: auto;
 }
 
+/* #1145: the section tabs take a row of their own under the title and its actions. */
+.space__tabs {
+  display: flex;
+  flex-basis: 100%;
+  min-width: 0;
+}
+
 .space__find + .space__commands {
   margin-left: 0;
 }
@@ -71,6 +78,12 @@
   max-width: none;
 }
 
+/* A section that is a .tc-page (the PR page) already sits in this body's padding: no second inset. */
+.space__body ::ng-deep .tc-page {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
 :host(.tc-space--cards) .space__body {
   max-width: var(--cards-max);
 }
@@ -97,13 +110,7 @@
 
   .space__body {
     container: space-body / inline-size;
-  }
-}
-
-/* #470 item 1: the 390 px top bar (project name, the Local badge, search, Commands, settings) has no room for the
-   Commands label too — the icon alone, with the button's aria-label, stays reachable and named. */
-@media (max-width: 400px) {
-  .space__commands-phone-label {
-    display: none;
+    /* #1145: a reading-width section starts at the title's edge; the wide board keeps the centred frame. */
+    margin-inline: var(--page-inset) auto;
   }
 }

@@ -28,15 +28,28 @@ describe('tap targets — UX spec §5, 44px on the phone (#124 item 4)', () => {
     expect(BREAKPOINTS.phone).toBe(`(max-width: ${tokenValue(tokensCss, 'bp-phone-max')})`);
   });
 
-  it('the small touch control height token is a real 44px target, not a narrower one', () => {
-    expect(tokenValue(tokensCss, 'control-h-touch-sm')).toBe('44px');
+  it('on touch every control height is the 44px target, the sm size included (#1145)', () => {
     expect(tokenValue(tokensCss, 'control-h-touch')).toBe('44px');
+    const touch = /@media \(pointer: coarse\), \(max-width: 519\.98px\) \{\s*:root \{([^}]*)\}/.exec(
+      tokensCss,
+    );
+    expect(touch?.[1]).toMatch(/--control-h: var\(--control-h-touch\);/);
+    expect(touch?.[1]).toMatch(/--control-h-sm: var\(--control-h-touch\);/);
   });
 
-  it('tc-icon-button grows to the 44px touch size on the phone, so the switcher’s pin qualifies', () => {
-    const css = read('..', 'lib', 'button', 'icon-button.css');
-    expect(css).toMatch(
-      /@media \(max-width: 519\.98px\) \{\s*:host \{\s*width: var\(--control-h-touch\);\s*height: var\(--control-h-touch\);/,
+  it('a Mac keeps one denser height for every control, icon buttons included (#1145)', () => {
+    expect(tokenValue(tokensCss, 'control-h')).toBe('36px');
+    expect(tokenValue(tokensCss, 'control-h-sm')).toBe('28px');
+    expect(tokenValue(tokensCss, 'icon-button-size')).toBe('var(--control-h)');
+    expect(read('..', 'lib', 'button', 'icon-button.css')).toMatch(/height: var\(--icon-button-size\);/);
+  });
+
+  it('a text field pads one line of text to exactly the control height, either density (#1145)', () => {
+    expect(tokenValue(tokensCss, 'input-pad-y')).toContain(
+      '(var(--control-h) - var(--fs-input) * var(--lh-snug)) / 2',
+    );
+    expect(read('..', 'lib', 'field', 'field.css')).toMatch(
+      /padding: var\(--input-pad-y\) var\(--space-3\);/,
     );
   });
 

@@ -49,7 +49,7 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
       display: inline-flex;
       align-items: center;
       gap: var(--space-1);
-      min-height: var(--control-h-touch);
+      min-height: var(--control-h);
       color: var(--accent-text);
       font-weight: var(--fw-semibold);
     }

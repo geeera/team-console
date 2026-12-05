@@ -1,3 +1,5 @@
+import { DESIGN_DOC_REASON_CODES, type DesignDocReasonCode } from './design-check';
+import { DESIGN_LABEL_MAX, DESIGN_THEMES, type DesignTheme } from './design-doc';
 import { isCount, isString } from './guards';
 import { LANGUAGES, type Language } from './languages';
 
@@ -24,8 +26,9 @@ export const DESIGN_FAILURE_DETAIL_MAX = 200;
 /** Any box coordinate beyond this is not a layout of a 1440 × 900 or 375 × 812 frame but a bug or an attack. */
 export const DESIGN_BOX_COORD_MAX = 100_000;
 
-export const DESIGN_THEMES = ['light', 'dark'] as const;
-export type DesignTheme = (typeof DESIGN_THEMES)[number];
+/** `data-motion` inside the frame: the owner's motion setting, never inherited from the app's document. */
+export const DESIGN_MOTIONS = ['full', 'reduce'] as const;
+export type DesignMotion = (typeof DESIGN_MOTIONS)[number];
 /** The kit's own copy follows the console's languages (#782); the design's text is the document's. */
 export const DESIGN_LANGS = LANGUAGES;
 export type DesignLang = Language;
@@ -46,6 +49,7 @@ export interface DesignRenderMessage {
   readonly doc: unknown;
   readonly frameId: string;
   readonly theme: DesignTheme;
+  readonly motion: DesignMotion;
   readonly lang: DesignLang;
   readonly mode: DesignRenderMode;
 }
@@ -85,7 +89,11 @@ export interface DesignFailedMessage {
   readonly v: typeof DESIGN_PROTOCOL_VERSION;
   readonly seq: number;
   readonly reason: DesignRenderFailure;
-  /** One plain-text reason («неизвестный компонент “Foo”»); never markup. */
+  /** The `tc-design/v1` check's reason for `doc-invalid`, which the console words in its own copy; else `null`. */
+  readonly code: DesignDocReasonCode | null;
+  /** The offending name (a component, prop or token), plain text; `''` when there is none. */
+  readonly value: string;
+  /** English, for logs only; never shown as markup. */
   readonly detail: string;
 }
 
@@ -141,6 +149,8 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
 /** A document id (frame or node) as the protocol carries it; membership in the document is the caller's check. */
 export const isDesignId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
 
+const isBoundedText = (value: unknown, max: number): value is string =>
+  isString(value) && value.length <= max;
 const isSeq = (value: unknown): value is number => isCount(value) && value <= Number.MAX_SAFE_INTEGER;
 const isCoord = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= DESIGN_BOX_COORD_MAX;
@@ -164,11 +174,12 @@ export function parseHostMessage(data: unknown): DesignHostMessage | null {
   switch (kindOf(data)) {
     case 'tc-design:render':
       if (
-        exactly(data, ['kind', 'v', 'seq', 'doc', 'frameId', 'theme', 'lang', 'mode']) &&
+        exactly(data, ['kind', 'v', 'seq', 'doc', 'frameId', 'theme', 'motion', 'lang', 'mode']) &&
         isVersioned(data) &&
         isSeq(data['seq']) &&
         isDesignId(data['frameId']) &&
         oneOf(DESIGN_THEMES, data['theme']) &&
+        oneOf(DESIGN_MOTIONS, data['motion']) &&
         oneOf(DESIGN_LANGS, data['lang']) &&
         oneOf(DESIGN_RENDER_MODES, data['mode'])
       ) {
@@ -233,13 +244,22 @@ export function parseRendererMessage(
       return boxes === null ? null : { kind: 'tc-design:rendered', v, seq: data['seq'], boxes };
     }
     case 'tc-design:failed':
-      return exactly(data, ['kind', 'v', 'seq', 'reason', 'detail']) &&
+      return exactly(data, ['kind', 'v', 'seq', 'reason', 'code', 'value', 'detail']) &&
         isVersioned(data) &&
         isSeq(data['seq']) &&
         oneOf(DESIGN_RENDER_FAILURES, data['reason']) &&
-        isString(data['detail']) &&
-        data['detail'].length <= DESIGN_FAILURE_DETAIL_MAX
-        ? { kind: 'tc-design:failed', v, seq: data['seq'], reason: data['reason'], detail: data['detail'] }
+        (data['code'] === null || oneOf(DESIGN_DOC_REASON_CODES, data['code'])) &&
+        isBoundedText(data['value'], DESIGN_LABEL_MAX) &&
+        isBoundedText(data['detail'], DESIGN_FAILURE_DETAIL_MAX)
+        ? {
+            kind: 'tc-design:failed',
+            v,
+            seq: data['seq'],
+            reason: data['reason'],
+            code: data['code'],
+            value: data['value'],
+            detail: data['detail'],
+          }
         : null;
     case 'tc-design:select':
       return exactly(data, ['kind', 'v', 'id']) && isVersioned(data) && isKnownId(data['id'], knownIds)

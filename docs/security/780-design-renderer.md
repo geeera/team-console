@@ -10,8 +10,9 @@ its controls. Severity and STRIDE letters are the ones used in [309-threat-model
 - `apps/design-renderer` is an Angular entry with the kit (`@console/shared/ui`), `@shared/contracts` and the kit's
   own copy. It has no router, no API client, no store, no storage and no service worker. Its `HttpClient` backend
   refuses every request (`provideRefusingHttp`).
-- The renderer draws one frame of a `tc-design/v1` document. Nodes map to kit components through a static switch
-  (`design-node.html`). There is no dynamic component, no `innerHTML` and no URL binding, and text is rendered by
+- The renderer draws one frame of a `tc-design/v1` document (#780 S1: `checkDesignDoc`, `DESIGN_COMPONENTS`). Every
+  registry component maps to its kit component through a static switch (`design-node.html`); slots project into the
+  kit's named places. There is no dynamic component, no `innerHTML` and no URL binding, and text is rendered by
   interpolation only. Every style value comes from a fixed token map, never from the document.
 - `scripts/inline-page.mjs` makes it one self-contained document: one ES module re-bundled with esbuild, the
   stylesheet inline and the fonts as `data:` URIs. The build fails if any import, `url()` other than `data:`,
@@ -23,6 +24,8 @@ its controls. Severity and STRIDE letters are the ones used in [309-threat-model
   - `src` is the constant `/design-renderer/`, never an input;
   - `sandbox="allow-scripts"`, `allow=""` and `referrerpolicy="no-referrer"`;
   - the iframe has exactly the frame's device size;
+  - the frame's theme (`data-theme` on its own root element, #1167) and motion (`data-motion`) come from the
+    console's message, never from the app's document;
   - `aria-hidden`, because the layers panel is the accessible model.
 
 ## Why one inline document
@@ -38,7 +41,7 @@ browser's request log.
 | # | Threat | STRIDE | Control | Proof |
 | - | ------ | ------ | ------- | ----- |
 | 1 | A document field runs code in the console. | E | The console never renders the document. Only the renderer does, in a frame at an opaque origin. | `design-renderer-frame.spec.ts`, e2e «isolated» |
-| 2 | A document field runs code in the renderer: markup in text, a URL, a style string. | T, E | Static type → kit switch, interpolation only, no `[innerHTML]`, `[href]` or `[src]`, a token map for styles. The renderer re-checks the whole document and refuses it whole on any unknown type, key, component, prop, token, duplicate id, depth > 32 or > 4,000 nodes. | `design-doc.spec.ts`, `renderer-root.spec.ts` «interpolation only» |
+| 2 | A document field runs code in the renderer: markup in text, a URL, a style string. | T, E | Static type → kit switch, interpolation only, no `[innerHTML]`, `[href]` or `[src]`, a token map for styles. The renderer re-checks the whole document with S1's `checkDesignDoc` and refuses it whole on any unknown type, key, component, prop, token or slot, unsafe text (tags, script or non-https URLs, CSS), a duplicate id, depth > 32, > 4,000 nodes or > 512 KB. | `design-check.spec.ts` (S1), `renderer-root.spec.ts` «interpolation only», «refuses it whole», every golden document |
 | 3 | Script in the renderer, through an Angular or kit bug, reaches the session or the API. | I, E | `sandbox="allow-scripts"` without `allow-same-origin` gives an opaque origin: no cookies, no storage, no service worker, no access to the parent's DOM. CSP `connect-src 'none'` (fetch, XHR, beacon, WebSocket) and `default-src 'none'`. The `HttpClient` backend refuses. | e2e «isolated»: `self.origin === 'null'`; `document.cookie`, `localStorage` and `parent.document` throw `SecurityError`; `fetch('/api/…')` is refused; the frame's request log holds only its document |
 | 4 | The page opened by itself (a link, a new tab) runs with the console's origin and the session. | E | The page's own CSP carries `sandbox allow-scripts`, so it is opaque even top-level and has `connect-src 'none'`. With no parent it draws nothing (`RendererChannel.isFramed`). | e2e «opened by itself» |
 | 5 | Another site frames the renderer and drives it. | S, T | CSP `frame-ancestors 'self'`. The renderer accepts a message only from `window.parent`, only on its own URL origin (`isFromConsole`), and posts only to that origin. | `design-renderer-protocol.spec.ts`, `renderer-root.spec.ts` |
@@ -59,9 +62,9 @@ browser's request log.
 - **R3 (Low), a custom domain for the console.** The `frame-src` family covers `*.workers.dev` only. A custom domain
   needs its path-scoped `https://<domain>/design-renderer/` source in `_headers`. Without it the frame is blocked by
   CSP, which fails closed.
-- **R4 (Info), the provisional document check.** `apps/design-renderer/src/app/doc/design-doc.ts` stands in for S1's
-  `checkDesignDoc` and registry. The rebase onto S1 must keep refusing as a whole, and keep the renderer re-checking
-  what the console sends.
+- **R4 (Low), the bundle carries the whole kit and Angular's router** (`ListRow` imports `RouterLink`): about 470 kB
+  raw, ~120 kB over the wire, revalidated by ETag. No route is registered, so the router never navigates; a lighter
+  `ListRow` is a kit follow-up, not a security one.
 
 ## Rules for later slices
 

@@ -183,8 +183,13 @@ describe('GitHubVcsAdapter reads', () => {
       authorLogin: 'geeera',
       url: 'https://github.com/geeera/team-console/pull/92',
       updatedAt: '2026-10-03T12:00:00.000Z',
+      openedAt: null,
+      mergedAt: null,
     });
-    await expect(h.adapter.pullRequests.get(TC, 38)).resolves.toMatchObject({ state: 'merged' });
+    await expect(h.adapter.pullRequests.get(TC, 38)).resolves.toMatchObject({
+      state: 'merged',
+      mergedAt: '2026-09-20T11:00:00.000Z',
+    });
     await expect(h.adapter.pullRequests.get(TC, 9999)).resolves.toBeNull();
     await expect(h.adapter.pullRequests.get(TC, 0)).rejects.toThrow(RangeError);
   });

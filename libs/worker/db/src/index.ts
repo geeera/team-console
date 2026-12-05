@@ -12,8 +12,8 @@ export type {
 } from './lib/projects.repo';
 export { ProjectSignalsRepo } from './lib/project-signals.repo';
 export type { EventsSignal } from './lib/project-signals.repo';
-export { OwnWritesRepo } from './lib/own-writes.repo';
-export type { OwnWrite, OwnWriteKind } from './lib/own-writes.repo';
+export { OwnWritesRepo, ownWriteContentHash } from './lib/own-writes.repo';
+export type { DeliveredComment, OwnWrite, OwnWriteKind } from './lib/own-writes.repo';
 export { SlotRequestsRepo } from './lib/slot-requests.repo';
 export type { SlotRequest, SlotRequestState } from './lib/slot-requests.repo';
 export {
@@ -99,6 +99,7 @@ export { ItemEventsRepo, SCRUBBED_TEXT, scrubIdsMissing } from './lib/tracker/it
 export type {
   ItemEventRecord,
   ItemScrubScope,
+  LinkedPullRequestRecord,
   NewItemEvent,
   ScrubRowKind,
   TrackerActor,
@@ -161,7 +162,9 @@ export { RoleKeysRepo } from './lib/runners/role-keys.repo';
 export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
 export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
 export type {
+  GraphPullRequestRecord,
   JobAncestorRecord,
+  LatestVerdictRecord,
   NewVerdict,
   VerdictRecord,
   VerdictTargetRecord,
@@ -198,6 +201,7 @@ export type {
   ActionsExchange,
   ActionsExchangeOutcome,
   ActionsTargetRecord,
+  RoleTallyRecord,
   ClaimRequest,
   ConcurrencyStopRecord,
   DispatchScope,
@@ -271,6 +275,7 @@ export { TeamConfigRepo } from './lib/team-config/team-config.repo';
 export {
   claimTeamConfigOf,
   currentResolvedViewOf,
+  jobModelOfRecord,
   resolvedViewOf,
   roleEnqueueLimitsOf,
 } from './lib/team-config/resolved-view';

@@ -60,7 +60,8 @@
   --space-16: 64px;
 }
 
-/* 3 · radii — 6 / 10 / 16; pills only for counts and chips */
+/* 3 · radii — 6 / 10 / 16. #1145: a surface you put content on (card, tile, list, panel) is --r-lg; a thing inside it
+ *     (row highlight, control, picker) --r-md; chips and counts --r-pill; --r-sheet for sheets only */
 :root {
   --r-xs: 4px;
   --r-sm: 6px;
@@ -78,11 +79,17 @@
   --focus-w: 2px;
   --focus-offset: 2px;
 
-  --control-h-sm: 30px;
-  --control-h: 34px;
-  --control-h-touch: 44px; /* iOS minimum tap target */
-  --control-h-touch-sm: 44px; /* UX spec §5: every tap target is 44px, the "sm" button is narrower, not shorter */
-  /* #688: the role switch's pill; the clickable box stays --control-h-touch, see Switch's own CSS */
+  /* #1145: one control height per input. Every control reads --control-h (36px with a fine pointer); on touch both
+     become the 44px tap target (§4b below), so a row of controls on a Mac shares one height. */
+  --control-h-sm: 28px;
+  --control-h: 36px;
+  --control-h-touch: 44px; /* iOS minimum tap target; read directly only by the touch chrome (top bar, tab bar) */
+  /* A text field's vertical padding: one line of 16px text (iOS-safe) fills exactly --control-h, either density. */
+  --input-pad-y: max(
+    var(--space-0),
+    calc((var(--control-h) - var(--fs-input) * var(--lh-snug)) / 2 - var(--border-w))
+  );
+  /* #688: the role switch's pill; the clickable box is --control-h, see Switch's own CSS */
   --switch-w: 44px;
   --switch-h: 26px;
   --switch-thumb: 20px;
@@ -91,7 +98,7 @@
   --icon-size: 18px;
   --icon-size-lg: 24px;
   --icon-size-xl: 32px;
-  --icon-button-size: 40px;
+  --icon-button-size: var(--control-h);
   --avatar-size: 28px;
   --app-tile: 40px; /* #761: the app icon as the Home Screen shows it; the small tile is --avatar-size */
   --chip-h: 22px;
@@ -126,6 +133,8 @@
   /* #766: the one cap of every project page and Needs you from 900 px, padding included. 1920 less the sidebar was
      the approved 1664; the owner asked for less empty space on the largest screens, so it ends at 2048. */
   --page-max: 2048px;
+  /* #1145: where a page's column starts from 900 px — the project header's edge, the --page-max frame centred. */
+  --page-inset: max(var(--space-0), calc((100% - var(--page-max)) / 2));
   --measure: 72ch; /* #766: a paragraph of prose (lead, banner, callout) from 900 px */
   --board-side-w: 320px; /* #275: the board's PR and runs column between 900 and 1279 px */
   --stat-min-w: 9rem; /* a status tile; rem, so 200% text drops a column instead of clipping */
@@ -148,9 +157,19 @@
   --sheet-max-h: min(88dvh, calc(100dvh - var(--safe-top) - var(--space-8)));
   --dialog-max-h: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2 * var(--space-8));
   --pad-x: 32px;
-  --pad-card: 18px 20px;
+  --inset-card: var(--space-4) var(--space-5); /* #1145: the one inset of a card-like surface */
+  --pad-card: var(--inset-card);
   --card-indent: 40px;
-  --gap-log: 20px;
+  --gap-log: var(--space-5);
+}
+
+/* 4b · touch density (#1145) — UX spec §5: on the phone or any coarse pointer every control is the 44px tap target;
+ *      the "sm" size is narrower there, not shorter */
+@media (pointer: coarse), (max-width: 519.98px) {
+  :root {
+    --control-h: var(--control-h-touch);
+    --control-h-sm: var(--control-h-touch);
+  }
 }
 
 /* 5 · z-index — sheets and dialogs live in the CDK overlay container; these order what is inside */
@@ -211,8 +230,11 @@
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
-/* 9 · colour · light — warm paper, ink, one moss-green accent, ochre and clay for states */
-:root {
+/* 9 · colour · light — warm paper, ink, one moss-green accent, ochre and clay for states.
+ *     Theme blocks (9, 10, 11, 11b) also apply to `[data-theme]` on any element (#1167): a frame is dark inside a light
+ *     app and the reverse. The OS-dark media block stays root-only; a scope without the attribute inherits its parent. */
+:root,
+[data-theme='light'] {
   --bg: #f7f3ec;
   --bg-sunken: #efe9df;
   --surface: #fffdf9;
@@ -250,7 +272,7 @@
 }
 
 /* 10 · colour · dark */
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   --bg: #1c1a17;
   --bg-sunken: #161412;
   --surface: #25221e;
@@ -326,8 +348,10 @@
   }
 }
 
-/* 11 · derived colour — mixes of the theme above, so they follow it automatically */
-:root {
+/* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
+ *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope. */
+:root,
+[data-theme] {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
@@ -338,6 +362,88 @@
   --skeleton: color-mix(in oklab, var(--text) 8%, transparent);
   /* #688: a locked switch's track — on, but dimmer than an interactive one so the lock reads as the reason. */
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
+}
+
+/* 11b · role hues (#781, approved by the owner on 2026-12-03 with the «Пульт» direction) — one hue per family of the team graph:
+ *       intake (you, PM), plan (queue, orchestrator), build (developers), check (QA, review), guard (security),
+ *       ship (merge). Each `--role-*` reads as text on `--surface` at 4.5:1 in its theme; fills are mixes below.
+ *       `--night-*` is the fixed control-room canvas of the «Пульт» direction, the same in both themes. */
+:root,
+[data-theme='light'] {
+  --role-intake: #3a5a8c;
+  --role-plan: #8a5a12;
+  --role-build: #3e6a48;
+  --role-check: #1f6b6b;
+  --role-guard: #a0442c;
+  --role-ship: #6e4a86;
+}
+
+:root {
+  --night-bg: #10141a;
+  --night-surface: #182029;
+  --night-border: #2a3542; /* dividers and the grid only: 1.3:1, never a control's edge */
+  --night-border-strong: #5b6b80; /* a node's or chip's edge: ≥ 3:1 on --night-bg and --night-surface */
+  --night-text: #e8edf3;
+  --night-text-2: #a9b6c5;
+  --night-intake: #8fb3ea;
+  --night-plan: #e8b96a;
+  --night-build: #8fd19e;
+  --night-check: #79d2cc;
+  --night-guard: #f29a7f;
+  --night-ship: #c9a6e6;
+}
+
+[data-theme='dark'] {
+  --role-intake: #8fb0e0;
+  --role-plan: #e0b265;
+  --role-build: #8fc59a;
+  --role-check: #7cc8c4;
+  --role-guard: #eb9a80;
+  --role-ship: #c4a2dc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --role-intake: #8fb0e0;
+    --role-plan: #e0b265;
+    --role-build: #8fc59a;
+    --role-check: #7cc8c4;
+    --role-guard: #eb9a80;
+    --role-ship: #c4a2dc;
+  }
+}
+
+/* 11c · the «Пульт» remap (#781) — put `tc-night` on a screen and everything inside reads the control-room palette in
+ *       either theme: the neutrals, the state tones and the role hues all resolve to `--night-*`. Shared by the team
+ *       graph, the canvas (#780) and analytics (#783); a component adds only its own layout, never its own colours. */
+.tc-night {
+  --text: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--night-text-2);
+  --surface: var(--night-surface);
+  --surface-2: var(--night-bg);
+  --border: var(--night-border);
+  --border-strong: var(--night-border-strong);
+  --bg-sunken: var(--night-bg);
+  --accent: var(--night-build);
+  --accent-text: var(--night-build);
+  --accent-soft: var(--night-border);
+  --success-soft: var(--night-border);
+  --success-text: var(--night-build);
+  --warning-soft: var(--night-border);
+  --warning-text: var(--night-plan);
+  --danger-soft: var(--night-border);
+  --danger-text: var(--night-guard);
+  --role-intake: var(--night-intake);
+  --role-plan: var(--night-plan);
+  --role-build: var(--night-build);
+  --role-check: var(--night-check);
+  --role-guard: var(--night-guard);
+  --role-ship: var(--night-ship);
+  --focus: var(--night-text);
+
+  background-color: var(--night-bg);
+  color: var(--night-text);
 }
 
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.

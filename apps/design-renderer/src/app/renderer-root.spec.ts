@@ -4,7 +4,16 @@ import { provideConsoleI18n } from '@console/shared/i18n';
 import type { DesignRendererMessage } from '@shared/contracts';
 import { RendererChannel } from './renderer-channel';
 import { RendererRoot } from './renderer-root';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FIXTURE_DOC } from './testing/fixture-doc';
+
+// S1's golden documents, read from disk: a spec may not import another project's files.
+const GOLDEN_DIR = join(import.meta.dirname, '../../../../libs/shared/contracts/fixtures/design');
+const golden = (name: string): { readonly frames: readonly { readonly id: string }[] } =>
+  JSON.parse(readFileSync(join(GOLDEN_DIR, `${name}.design.json`), 'utf8')) as {
+    readonly frames: readonly { readonly id: string }[];
+  };
 
 class FakeChannel {
   readonly posted: DesignRendererMessage[] = [];
@@ -25,6 +34,7 @@ const render = (overrides: Record<string, unknown> = {}) => ({
   doc: FIXTURE_DOC,
   frameId: 'f-phone',
   theme: 'dark',
+  motion: 'reduce',
   lang: 'ru',
   mode: 'view',
   ...overrides,
@@ -65,6 +75,7 @@ describe('RendererRoot (#780 S3)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete document.documentElement.dataset['theme'];
+    delete document.documentElement.dataset['motion'];
   });
 
   it('says it is ready and draws nothing before the console speaks', async () => {
@@ -80,6 +91,8 @@ describe('RendererRoot (#780 S3)', () => {
     await send(render());
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(root.dataset['theme']).toBe('dark');
+    expect(document.documentElement.dataset['motion']).toBe('reduce');
     expect(root.textContent).toContain('Команда');
     expect(root.querySelector('[tc-button]')?.textContent).toContain('Открыть');
     expect(root.querySelector('tc-chip')?.textContent).toContain('Идёт');
@@ -87,39 +100,70 @@ describe('RendererRoot (#780 S3)', () => {
     expect(rendered).toMatchObject({ kind: 'tc-design:rendered', seq: 1 });
   });
 
-  it('renders text by interpolation only, never as markup', async () => {
+  it('renders text by interpolation only: markup-like characters stay text', async () => {
     const { root, send } = await start();
     const doc = structuredClone(FIXTURE_DOC);
-    (doc.frames[0]!.root.children[0] as { text: string }).text = '<img src=x onerror="alert(1)">';
+    const title = doc.frames[0]?.root.children.find((node) => node.id === 'n-title') as
+      { text: string } | undefined;
+    if (title === undefined) throw new Error('fixture has no title');
+    // The check refuses tags and script URLs outright; what it lets through is drawn as the characters it is.
+    title.text = 'a < b & c > "d" \'e\'';
+
+    await send(render({ doc }));
+
+    expect(root.querySelector('[data-text-node="n-title"]')?.textContent).toBe('a < b & c > "d" \'e\'');
+  });
+
+  it('never draws a document whose text carries markup: the check refuses it whole', async () => {
+    const { root, channel, send } = await start();
+    const doc = structuredClone(FIXTURE_DOC);
+    const title = doc.frames[0]?.root.children.find((node) => node.id === 'n-title') as
+      { text: string } | undefined;
+    if (title === undefined) throw new Error('fixture has no title');
+    title.text = '<img src=x onerror="alert(1)">';
 
     await send(render({ doc }));
 
     expect(root.querySelector('img')).toBeNull();
-    expect(root.textContent).toContain('<img src=x onerror="alert(1)">');
+    expect(root.querySelector('[data-node]')).toBeNull();
+    expect(channel.posted).toContainEqual(
+      expect.objectContaining({ kind: 'tc-design:failed', code: 'unsafe-text' }),
+    );
   });
 
-  it('answers an invalid document with one reason and draws nothing', async () => {
+  it('answers an invalid document with the check’s one reason and draws nothing', async () => {
     const { root, channel, send } = await start();
+    const doc = structuredClone(FIXTURE_DOC) as unknown as { frames: { root: { children: unknown[] } }[] };
+    doc.frames[0]?.root.children.push({ id: 'x-1', type: 'component', component: 'Foo', props: {} });
 
-    await send(
-      render({
-        doc: {
-          schema: 'tc-design/v1',
-          frames: [{ id: 'f', name: 'x', device: 'phone', root: { id: 'a', type: 'script' } }],
-        },
-        frameId: 'f',
+    await send(render({ doc }));
+
+    expect(channel.posted).toContainEqual(
+      expect.objectContaining({
+        kind: 'tc-design:failed',
+        seq: 1,
+        reason: 'doc-invalid',
+        code: 'unknown-component',
+        value: 'Foo',
       }),
     );
-
-    expect(channel.posted).toContainEqual({
-      kind: 'tc-design:failed',
-      v: 1,
-      seq: 1,
-      reason: 'doc-invalid',
-      detail: 'unknown node type "script"',
-    });
     expect(root.querySelector('[data-node]')).toBeNull();
   });
+
+  it.each(['1042-start-stop', '688-settings-team', '781-team-graph', 'every-node'])(
+    'draws every frame of the golden document %s',
+    async (name) => {
+      const doc = golden(name);
+      const { channel, send } = await start();
+      let seq = 0;
+      for (const frame of doc.frames) {
+        seq += 1;
+        await send(render({ seq, doc, frameId: frame.id }));
+        expect(channel.posted.filter((m) => m.kind === 'tc-design:failed')).toEqual([]);
+        expect(channel.posted).toContainEqual(expect.objectContaining({ kind: 'tc-design:rendered', seq }));
+      }
+    },
+  );
 
   it('answers an unknown frame', async () => {
     const { channel, send } = await start();

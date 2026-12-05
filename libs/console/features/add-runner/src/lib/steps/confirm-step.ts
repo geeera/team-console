@@ -75,7 +75,7 @@ import { countryLabelOf, fingerprintSpokenOf, minutesLeftOf } from '../add-runne
     }
 
     .confirm__summary {
-      min-height: var(--control-h-touch);
+      min-height: var(--control-h);
       display: flex;
       align-items: center;
       cursor: pointer;

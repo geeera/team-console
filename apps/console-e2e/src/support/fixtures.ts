@@ -26,6 +26,11 @@ interface TestFixtures {
   installPromptMemory: void;
   accessHeaders: void;
   outsideRequests: OutsideRequests;
+  /**
+   * Page errors a spec provokes on purpose and expects, by exact pattern (a refusal it is proving). Empty for every
+   * other spec, so an unexpected error still fails the test.
+   */
+  allowedPageErrors: readonly RegExp[];
   pageErrors: void;
   stackHealth: void;
 }
@@ -82,6 +87,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   installPrompt: ['never', { option: true }],
+
+  allowedPageErrors: [[], { option: true }],
 
   installPromptMemory: [
     async ({ context, installPrompt }, use) => {
@@ -157,11 +164,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   pageErrors: [
-    async ({ context }, use) => {
+    async ({ context, allowedPageErrors }, use) => {
       const errors: string[] = [];
+      const expected = [PLAYWRIGHT_SANDBOXED_WORKER_BLOCK, ...allowedPageErrors];
       context.on('weberror', (error) => {
         const message = error.error().message;
-        if (!PLAYWRIGHT_SANDBOXED_WORKER_BLOCK.test(message)) errors.push(message);
+        if (!expected.some((pattern) => pattern.test(message))) errors.push(message);
       });
       await use();
       expect(errors, 'uncaught errors in the page').toEqual([]);

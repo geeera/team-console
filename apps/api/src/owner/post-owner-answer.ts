@@ -1,10 +1,10 @@
 import { ANSWER_REPLAY_WINDOW_MS } from '@shared/contracts';
 import { errorFieldsOf, type LogFields, type ProblemInit, type WorkerContext } from '@worker/core';
-import { OwnWritesRepo, type OwnWrite, type OwnWriteKind } from '@worker/db';
+import { OwnWritesRepo, ownWriteContentHash, type OwnWrite, type OwnWriteKind } from '@worker/db';
 import { githubPath, type GitHubClient, type RepoName } from '@worker/github';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { isNotWritten, sha256Hex } from './owner-writer';
+import { isNotWritten } from './owner-writer';
 
 /**
  * Posting one owner answer on an issue, shared by the answer route (#10) and the batch route (#220): the 60 s replay
@@ -65,9 +65,12 @@ function isComment(value: unknown): value is GitHubComment {
   return isRecord(value) && Number.isSafeInteger(value['id']) && typeof value['html_url'] === 'string';
 }
 
-/** The key of an answer in `own_writes`: the registered repository, the issue and the comment, byte for byte. */
+/**
+ * The key of an answer in `own_writes`: the registered repository, the issue and the comment, byte for byte. Its
+ * claim is also what the hooks Worker matches the comment's delivery against before the record lands (#1131).
+ */
 export async function answerBodyHash(target: Omit<OwnerAnswerTarget, 'repo'>): Promise<string> {
-  return sha256Hex(`${target.registered}\n${target.number}\n${target.body}`);
+  return ownWriteContentHash(target.registered, target.number, target.body);
 }
 
 /**

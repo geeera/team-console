@@ -1,0 +1,36 @@
+{
+  "name": "tc-design",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "tools/tc-design/src",
+  "tags": ["type:tool", "scope:tooling"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/tools/tc-design"],
+      "options": {
+        "commands": ["node tools/tc-design/build.mjs"]
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/docs/design/**/design.json",
+        "{workspaceRoot}/libs/shared/contracts/fixtures/design/*.json"
+      ],
+      "options": {
+        "commands": [
+          "eslint tools/tc-design",
+          "node dist/tools/tc-design/tc-design.mjs check 'docs/design/**/design.json' 'libs/shared/contracts/fixtures/design/*.design.json'"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

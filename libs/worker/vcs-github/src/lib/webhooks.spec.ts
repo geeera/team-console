@@ -65,6 +65,7 @@ function pull(extra: Record<string, unknown> = {}): Record<string, unknown> {
     state: 'open',
     draft: false,
     merged_at: null,
+    created_at: '2026-11-08T09:00:00Z',
     updated_at: '2026-11-09T10:00:00Z',
     html_url: 'javascript:alert(1)',
     head: { ref: 'stage', sha: HEAD, repo: { full_name: 'geeera/storify' } },
@@ -103,6 +104,8 @@ describe('parseGitHubDelivery', () => {
         authorLogin: 'geeera',
         url: 'https://github.com/geeera/storify/pull/77',
         updatedAt: '2026-11-09T10:00:00.000Z',
+        openedAt: '2026-11-08T09:00:00.000Z',
+        mergedAt: null,
       },
     });
   });
@@ -123,7 +126,19 @@ describe('parseGitHubDelivery', () => {
       pullRequestDelivery('closed', pull({ state: 'closed', merged_at: '2026-11-09T11:00:00Z' })),
     );
     expect(event?.kind).toBe('pr.merged');
-    expect(event !== null && 'pullRequest' in event ? event.pullRequest.state : null).toBe('merged');
+    expect(event !== null && 'pullRequest' in event ? event.pullRequest : null).toMatchObject({
+      state: 'merged',
+      openedAt: '2026-11-08T09:00:00.000Z',
+      mergedAt: '2026-11-09T11:00:00.000Z',
+    });
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+  ])('keeps a pull request whose created_at is %s, with openedAt null', (_label, createdAt) => {
+    const event = parseGitHubDelivery(pullRequestDelivery('opened', pull({ created_at: createdAt })));
+    expect(event !== null && 'pullRequest' in event ? event.pullRequest.openedAt : 'dropped').toBeNull();
   });
 
   it.each([
@@ -134,6 +149,9 @@ describe('parseGitHubDelivery', () => {
     ['opened', pull({ base: { ref: 'main lock' } })],
     ['opened', pull({ state: 'draft' })],
     ['opened', pull({ updated_at: 'yesterday' })],
+    ['opened', pull({ created_at: 'yesterday' })],
+    ['opened', pull({ created_at: '2026-11-08T09:00:00+02:00' })],
+    ['closed', pull({ state: 'closed', merged_at: 'soon' })],
     ['opened', pull({ id: -1 })],
     ['opened', pull({ title: 'x'.repeat(1025) })],
     ['opened', 'not an object'],

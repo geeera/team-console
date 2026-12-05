@@ -38,6 +38,7 @@ export { TranslocoDirective, TranslocoPipe, TranslocoService, translateSignal } 
 export {
   catalogueProblemsOf,
   IDENTICAL_COPY_ALLOWED,
+  IDENTICAL_COPY_ALLOWED_IN,
   flattenCatalogue,
   unsupportedPluralCategoriesOf,
 } from './lib/catalogue-parity';

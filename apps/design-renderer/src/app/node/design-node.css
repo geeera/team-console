@@ -19,12 +19,8 @@
   /* grid-columns-ok: the template is bound from the node's fr counts on the host */
 }
 
-:host(.dn--fill) {
+:host(.dn--grow) {
   flex: 1 1 0;
-}
-
-:host(.dn--bg) {
-  background: var(--bg);
 }
 
 :host(.dn--surface) {
@@ -128,4 +124,95 @@
   border-radius: var(--r-md);
   color: var(--text-2);
   font-size: var(--fs-sm);
+}
+
+/* «Пульт» (#1154): the kit's own remap; the canvas behind it is the one colour it adds. */
+:host(.dn--night) {
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-lg);
+  background: var(--night-bg);
+  color: var(--night-text);
+}
+
+/* #781's graph node, drawn from props alone (registry `source: 'domain'`). */
+.dn-team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  min-width: var(--stat-min-w);
+  padding: var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dn-team[data-family='intake'] {
+  border-color: var(--role-intake);
+}
+
+.dn-team[data-family='plan'] {
+  border-color: var(--role-plan);
+}
+
+.dn-team[data-family='build'] {
+  border-color: var(--role-build);
+}
+
+.dn-team[data-family='check'] {
+  border-color: var(--role-check);
+}
+
+.dn-team[data-family='guard'] {
+  border-color: var(--role-guard);
+}
+
+.dn-team[data-family='ship'] {
+  border-color: var(--role-ship);
+}
+
+.dn-team__name {
+  font-weight: var(--fw-semibold);
+}
+
+.dn-team__model,
+.dn-team__line {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.dn-team__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dn-team__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.dn-team__chip {
+  padding: 0 var(--space-1);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.dn-arrow {
+  display: block;
+  inline-size: var(--space-6);
+  block-size: var(--border-w-strong);
+  background: var(--border-strong);
+}
+
+.dn-arrow--col {
+  inline-size: var(--border-w-strong);
+  block-size: var(--space-6);
+}
+
+.dn-arrow--active {
+  background: var(--accent);
 }

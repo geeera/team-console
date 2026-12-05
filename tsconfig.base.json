@@ -83,6 +83,7 @@
       "@console/entities/push": ["./libs/console/entities/push/src/index.ts"],
       "@console/entities/notice": ["./libs/console/entities/notice/src/index.ts"],
       "@console/features/install-app": ["./libs/console/features/install-app/src/index.ts"],
+      "@console/features/skin-setting": ["./libs/console/features/skin-setting/src/index.ts"],
       "@console/features/push-subscribe": ["./libs/console/features/push-subscribe/src/index.ts"],
       "@console/shared/markdown": ["./libs/console/shared/markdown/src/index.ts"],
       "@console/features/batch-approve": ["./libs/console/features/batch-approve/src/index.ts"],
@@ -122,7 +123,9 @@
       "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"],
       "@console/widgets/run-view": ["./libs/console/widgets/run-view/src/index.ts"],
       "@console/entities/gate": ["./libs/console/entities/gate/src/index.ts"],
-      "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"]
+      "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"],
+      "@console/entities/schedule": ["./libs/console/entities/schedule/src/index.ts"],
+      "@console/features/schedule": ["./libs/console/features/schedule/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

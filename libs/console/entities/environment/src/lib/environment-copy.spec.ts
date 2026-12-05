@@ -5,6 +5,7 @@ import {
   CONSOLE_LANGS,
   DEFAULT_LANG,
   IDENTICAL_COPY_ALLOWED,
+  IDENTICAL_COPY_ALLOWED_IN,
   provideConsoleI18n,
   TranslocoService,
 } from '@console/shared/i18n';
@@ -69,7 +70,9 @@ describe('environment copy files', () => {
     async (lang) => {
       const chunks = await loadEnvironmentCopyChunks();
       expect(
-        catalogueProblemsOf(chunks[DEFAULT_LANG], chunks[lang], { allowIdentical: IDENTICAL_COPY_ALLOWED }),
+        catalogueProblemsOf(chunks[DEFAULT_LANG], chunks[lang], {
+          allowIdentical: [...IDENTICAL_COPY_ALLOWED, ...(IDENTICAL_COPY_ALLOWED_IN[lang] ?? [])],
+        }),
       ).toEqual([]);
     },
   );

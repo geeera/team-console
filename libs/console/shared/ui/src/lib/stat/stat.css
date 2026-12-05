@@ -7,7 +7,7 @@
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--surface);
   /* The value's size follows the tile's own width, not the screen's (see the query below). */
   container-type: inline-size;

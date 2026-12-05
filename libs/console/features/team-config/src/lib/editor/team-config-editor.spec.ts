@@ -35,6 +35,7 @@ async function open(
   view: TeamConfigDto,
   status: TeamStatusDto | null = null,
   focus: string | null = null,
+  fragment: string | null = null,
 ): Promise<{
   fixture: ComponentFixture<TeamConfigEditor>;
   http: HttpTestingController;
@@ -48,6 +49,7 @@ async function open(
   fixture.componentRef.setInput('slug', 'acme');
   fixture.componentRef.setInput('projectName', 'Acme');
   fixture.componentRef.setInput('focus', focus);
+  fixture.componentRef.setInput('fragment', fragment);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
   const statusRequest = http.expectOne(teamStatusUrl('acme'));
@@ -245,6 +247,40 @@ describe('TeamConfigEditor', () => {
     const { fixture } = await open(teamConfigViewOf(stored), null, 'budget');
     await settle(fixture);
     expect(document.activeElement?.getAttribute('data-testid')).toBe('input-budget.monthly_usd');
+  });
+
+  it('scrolls to a role row and focuses its switch for #role-<role>', async () => {
+    const { fixture, el } = await open(teamConfigViewOf(stored), null, null, 'role-dev');
+    await settle(fixture);
+    const row = el.querySelector('#role-dev') as HTMLElement;
+    expect(row).toBe(testId(el, 'role-dev'));
+    expect(document.activeElement).toBe(row.querySelector('[data-control="roles.dev.enabled"]'));
+  });
+
+  it('focuses the model button of security, which has no switch', async () => {
+    const { fixture, el } = await open(teamConfigViewOf(stored), null, null, 'role-security');
+    await settle(fixture);
+    expect(document.activeElement).toBe(el.querySelector('[data-control="roles.security.model"]'));
+  });
+
+  it('focuses the first gate control for #gates', async () => {
+    const { fixture, el } = await open(teamConfigViewOf(stored), null, null, 'gates');
+    await settle(fixture);
+    expect(el.querySelector('#gates')).not.toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('[data-control="gates.qa"]'));
+  });
+
+  it('does nothing for a fragment it does not know', async () => {
+    const { fixture } = await open(teamConfigViewOf(stored), null, null, 'role-nobody');
+    await settle(fixture);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('only scrolls to a row for a member, who has no controls', async () => {
+    const { fixture, el } = await open(teamConfigViewOf(stored, { canManage: false }), null, null, 'role-qa');
+    await settle(fixture);
+    expect(el.querySelector('#role-qa')).not.toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('while the budget is changed in a waived month, the note says it is capped again and the review row ends the waiver', async () => {

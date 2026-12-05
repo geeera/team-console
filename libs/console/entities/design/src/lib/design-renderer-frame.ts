@@ -22,7 +22,9 @@ import {
   isFromRenderer,
   parseRendererMessage,
   type DesignHostMessage,
+  type DesignDocReasonCode,
   type DesignLang,
+  type DesignMotion,
   type DesignNodeBox,
   type DesignRenderFailure,
   type DesignRenderMode,
@@ -41,7 +43,10 @@ export interface DesignTextEdit {
 
 export interface DesignRenderFailureEvent {
   readonly reason: DesignRenderFailure;
-  readonly detail: string;
+  /** The `tc-design/v1` check's code for `doc-invalid`, to word in the console's copy; else `null`. */
+  readonly code: DesignDocReasonCode | null;
+  /** The offending name, plain text, for interpolation only. */
+  readonly value: string;
 }
 
 /**
@@ -102,6 +107,8 @@ export class DesignRendererFrame {
   /** The frame's device size in CSS pixels; the iframe is exactly this big. */
   readonly size = input.required<DesignFrameSize>();
   readonly theme = input<DesignTheme>('light');
+  /** The owner's motion setting for the frame; still by default, so a board of live frames does not move. */
+  readonly motion = input<DesignMotion>('reduce');
   readonly mode = input<DesignRenderMode>('view');
   /** The frame's name, already translated; the iframe's accessible title. */
   readonly title = input.required<string>();
@@ -123,6 +130,7 @@ export class DesignRendererFrame {
   });
   private readonly knownIds = computed(() => designNodeIdsOf(this.doc(), this.frameId()));
   private ready = false;
+  private hasLoggedDrop = false;
   private seq = 0;
   private sentTheme: DesignTheme | null = null;
 
@@ -134,7 +142,13 @@ export class DesignRendererFrame {
 
     // A new document, frame, mode or language is a new render; a theme alone is a cheap switch.
     effect(() => {
-      const render = { doc: this.doc(), frameId: this.frameId(), mode: this.mode(), lang: this.lang() };
+      const render = {
+        doc: this.doc(),
+        frameId: this.frameId(),
+        mode: this.mode(),
+        motion: this.motion(),
+        lang: this.lang(),
+      };
       untracked(() => this.render(render.doc, render.frameId, render.mode));
     });
     effect(() => {
@@ -160,6 +174,7 @@ export class DesignRendererFrame {
       doc,
       frameId,
       theme,
+      motion: this.motion(),
       lang: this.designLang(),
       mode,
     });
@@ -178,18 +193,26 @@ export class DesignRendererFrame {
     this.view().nativeElement.contentWindow?.postMessage(message, '*');
   }
 
+  /** Once per frame, by name only: a misbehaving renderer must not flood the log, and its data is never logged. */
+  private dropped(name: 'renderer-origin' | 'renderer-message-invalid'): void {
+    if (this.hasLoggedDrop) return;
+    this.hasLoggedDrop = true;
+    console.warn(`design renderer: dropped a message (${name})`);
+  }
+
   private receive(event: MessageEvent): void {
     const frameWindow = this.view().nativeElement.contentWindow;
-    if (
-      !isFromRenderer({
-        origin: event.origin,
-        fromFrame: frameWindow !== null && event.source === frameWindow,
-      })
-    ) {
+    const fromFrame = frameWindow !== null && event.source === frameWindow;
+    if (!fromFrame) return; // Another window's traffic (an extension, another frame) is not ours to judge.
+    if (!isFromRenderer({ origin: event.origin, fromFrame })) {
+      this.dropped('renderer-origin');
       return;
     }
     const message = parseRendererMessage(event.data, this.knownIds());
-    if (message === null) return;
+    if (message === null) {
+      this.dropped('renderer-message-invalid');
+      return;
+    }
     switch (message.kind) {
       case 'tc-design:ready':
         // Also after the frame reloaded itself: it starts empty, so it gets the current render again.
@@ -200,7 +223,9 @@ export class DesignRendererFrame {
         if (message.seq === this.seq) this.boxes.emit(message.boxes);
         return;
       case 'tc-design:failed':
-        if (message.seq === this.seq) this.failed.emit({ reason: message.reason, detail: message.detail });
+        if (message.seq === this.seq) {
+          this.failed.emit({ reason: message.reason, code: message.code, value: message.value });
+        }
         return;
       case 'tc-design:select':
         if (this.mode() === 'edit') this.selected.emit(message.id);
