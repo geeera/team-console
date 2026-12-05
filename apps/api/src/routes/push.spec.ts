@@ -315,9 +315,19 @@ describe('POST /api/v1/push/test', () => {
     const h = harness();
     await call(h, 'PUT', '/subscriptions', await h.service.subscribe());
 
-    const response = await call(h, 'POST', '/test', { language: 'de' });
+    const response = await call(h, 'POST', '/test', { language: 'xx' });
     expect(response.status).toBe(422);
     expect(h.service.deliveries).toEqual([]);
+  });
+
+  it('sends the test notification in Ukrainian to a device that asks for it (#782)', async () => {
+    const h = harness();
+    await call(h, 'PUT', '/subscriptions', { ...(await h.service.subscribe()), language: 'uk' });
+
+    expect((await call(h, 'POST', '/test', { language: 'uk' })).status).toBe(200);
+    expect(h.service.deliveries[0]?.payload).toMatchObject({
+      notification: { title: expect.stringContaining('Тестове сповіщення'), lang: 'uk' },
+    });
   });
 
   it('accepts one test per 30 s: a second answers 429 with Retry-After (row 7)', async () => {
@@ -460,10 +470,21 @@ describe('account owners (#793)', () => {
     expect(await rowOf(device.endpoint)).toMatchObject({ user_id: owner.userId, language: 'ru' });
 
     const other = await h.service.subscribe('fcm.googleapis.com');
-    const refused = await callAs(h, owner, 'PUT', '/subscriptions', { ...other, language: 'de' });
+    const refused = await callAs(h, owner, 'PUT', '/subscriptions', { ...other, language: 'xx' });
     expect(refused.status).toBe(422);
+    await expect(refused.clone().json()).resolves.toMatchObject({
+      detail: 'language must be one of "ru", "en", "uk"',
+    });
     await expect(slugOf(refused)).resolves.toBe('validation');
     expect(await rowOf(other.endpoint)).toBeNull();
+  });
+
+  it('stores uk when the body names it (#782)', async () => {
+    const h = harness();
+    const owner = await seedSessionUser('owner');
+    const device = await h.service.subscribe();
+    expect((await callAs(h, owner, 'PUT', '/subscriptions', { ...device, language: 'uk' })).status).toBe(204);
+    expect(await rowOf(device.endpoint)).toMatchObject({ user_id: owner.userId, language: 'uk' });
   });
 
   it.each([

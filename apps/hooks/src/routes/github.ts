@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { PUSH_LANGUAGES } from '@shared/contracts';
 import { problem, type Logger, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   InstallationsRepo,
@@ -83,9 +84,6 @@ const EPOCH_EVENTS: ReadonlySet<string> = new Set([
 const DELIVERY_ID = /^[A-Za-z0-9-]{1,64}$/;
 const EVENT_NAME = /^[a-z_]{1,64}$/;
 
-/** No owner language reaches this Worker yet (it reads no `project.yml`), so pushes use the reference copy. */
-const DEFAULT_LANGUAGE: PushLanguage = 'ru';
-
 interface Outcome {
   readonly httpStatus: 200 | 202;
   readonly ack: WebhookAck;
@@ -98,8 +96,8 @@ const ignored = (reason: IgnoredReason): Outcome => ({
   messages: [],
 });
 
-function mappedProjectOf(row: ProjectRow): MappedProject {
-  return { slug: row.slug, displayName: row.display_name, language: DEFAULT_LANGUAGE };
+function mappedProjectOf(row: ProjectRow, language: PushLanguage): MappedProject {
+  return { slug: row.slug, displayName: row.display_name, language };
 }
 
 function statusLabelOf(ack: WebhookAck): string {
@@ -216,8 +214,13 @@ async function handleInstallation(
   if (lost.length === 0) {
     return ignored('unregistered');
   }
-  const messages = lost.map((row) =>
-    linkNotificationOf(mappedProjectOf(row), 'access-lost', settingsLinkOf(row.slug), { repo: row.repo }),
+  // One copy per language: each device is sent the one in its own language (`webPushSenders`).
+  const messages = lost.flatMap((row) =>
+    PUSH_LANGUAGES.map((language) =>
+      linkNotificationOf(mappedProjectOf(row, language), 'access-lost', settingsLinkOf(row.slug), {
+        repo: row.repo,
+      }),
+    ),
   );
   return { httpStatus: 202, ack: { status: 'queued' }, messages };
 }
@@ -367,14 +370,20 @@ async function handleRepositoryEvent(
       return { httpStatus: 200, ack: { status: 'request-handled' }, messages: [] };
     }
   }
-  const mapped = applySnooze(mapEvent(mappedProjectOf(row), event, envelope, payload), {
-    isSnoozed: isSnoozedAt(row, nowMs),
-    allowsUrgent: row.snooze_allows_urgent !== 0,
-  });
-  if (mapped.kind === 'ignored') {
-    return ignored(mapped.reason);
+  const snooze = { isSnoozed: isSnoozedAt(row, nowMs), allowsUrgent: row.snooze_allows_urgent !== 0 };
+  // The mapping and the snooze never depend on the language, only the copy does: one result per language, each
+  // delivered to the devices that stored that language.
+  const mappedIn = PUSH_LANGUAGES.map((language) =>
+    applySnooze(mapEvent(mappedProjectOf(row, language), event, envelope, payload), snooze),
+  );
+  const messages: PushNotification[] = [];
+  for (const mapped of mappedIn) {
+    if (mapped.kind === 'ignored') {
+      return ignored(mapped.reason);
+    }
+    messages.push(mapped.notification);
   }
-  return { httpStatus: 202, ack: { status: 'queued' }, messages: [mapped.notification] };
+  return { httpStatus: 202, ack: { status: 'queued' }, messages };
 }
 
 function reject(c: WorkerContext<HooksEnv>, status: string, init: Parameters<typeof problem>[1]): Response {
