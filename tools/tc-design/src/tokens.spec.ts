@@ -11,8 +11,8 @@ const declaredOf = (prefix: string): string[] =>
 
 // `--space-px` is a hairline for the kit's own borders, not a layout step.
 const SPACE_NOT_OFFERED = ['space-px'];
-// `--owner-text` is the chat bubble's own colour, not a text role.
-// `night-text` is Пульт's palette (#1154): it reaches a component through `tc-night`, never as a kit colour.
+// `--owner-text` is the chat bubble's own colour, not a text role. `--night-text` is the «Пульт» palette that `--text`
+// already resolves to on the `night` surface (#1174, #1202); offered alone it would paint night text on a light page.
 const TEXT_COLOR_NOT_OFFERED = ['owner-text', 'night-text'];
 
 describe('DESIGN_TOKENS and tokens.css', () => {
