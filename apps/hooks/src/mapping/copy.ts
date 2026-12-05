@@ -72,4 +72,20 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, Readonly<Record<LinkPushKi
       body: () => 'Встановіть застосунок на репозиторій знову.',
     },
   },
+  de: {
+    'pm-reply': { title: (i) => `${i.project} · PM hat geantwortet`, body: itemLine },
+    'team-paused': {
+      title: (i) => `${i.project} · Team pausiert`,
+      body: () => 'Öffnen Sie das Board, um fortzufahren.',
+    },
+    'release-ready': { title: (i) => `${i.project} · Release bereit für Go/No-go`, body: itemLine },
+    'deploy-failed': {
+      title: (i) => `${i.project} · Deployment fehlgeschlagen: ${i.environment ?? ''}`,
+      body: () => 'Öffnen Sie das Board.',
+    },
+    'access-lost': {
+      title: (i) => `${i.project} · Die Konsole hat den Zugriff auf ${i.repo ?? ''} verloren`,
+      body: () => 'Installieren Sie die App erneut im Repository.',
+    },
+  },
 };

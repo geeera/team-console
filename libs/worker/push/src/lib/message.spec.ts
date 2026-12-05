@@ -326,6 +326,7 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
       'one',
     ]);
     expect([1, 2].map((n) => pluralOf('en', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
+    expect([1, 2].map((n) => pluralOf('de', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
   });
 
   it('pluralOf follows the language: ru by the last two digits', () => {

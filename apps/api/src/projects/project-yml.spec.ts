@@ -4,6 +4,8 @@ describe('ownerLanguageOf', () => {
   it('reads owner.language from the block form the plugin writes', () => {
     expect(ownerLanguageOf('name: X\nowner:\n  language: en\n  timezone: Europe/Kyiv\n')).toBe('en');
     expect(ownerLanguageOf('owner:\n  timezone: UTC\n  language: ru\n')).toBe('ru');
+    expect(ownerLanguageOf('owner:\n  language: uk\n')).toBe('uk');
+    expect(ownerLanguageOf('owner:\n  language: de-AT\n')).toBe('de');
   });
 
   it.each([
@@ -21,7 +23,7 @@ describe('ownerLanguageOf', () => {
     ['an empty file', ''],
     ['no owner block', 'name: X\nlanguage: en\n'],
     ['language of another block', 'review:\n  language: en\nowner:\n  timezone: UTC\n'],
-    ['a language the console does not have', 'owner:\n  language: de\n'],
+    ['a language the console does not have', 'owner:\n  language: ja\n'],
     ['a commented-out language', 'owner:\n  # language: en\n'],
     ['a top-level key after the block', 'owner:\n  timezone: UTC\nlanguage: en\n'],
   ])('falls back to ru for %s', (_label, text) => {

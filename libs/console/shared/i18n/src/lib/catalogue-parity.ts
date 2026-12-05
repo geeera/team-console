@@ -1,3 +1,5 @@
+import type { Language } from '@shared/contracts';
+
 import { PLURAL_CATEGORIES } from './plural';
 
 type Tree = { readonly [key: string]: unknown };
@@ -50,7 +52,7 @@ export const IDENTICAL_COPY_ALLOWED: readonly string[] = [
  * overlap in short UI words: «Не прочитано», «Модель: {{role}}», «Пауза до {{time}}»). Each was checked by the
  * independent review pass of that language's PR.
  */
-export const IDENTICAL_COPY_ALLOWED_IN: Readonly<Record<string, readonly string[]>> = {
+export const IDENTICAL_COPY_ALLOWED_IN: Readonly<Partial<Record<Language, readonly string[]>>> = {
   uk: [
     'entry.missing',
     'notices.unread',

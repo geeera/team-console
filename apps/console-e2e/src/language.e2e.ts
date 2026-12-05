@@ -80,10 +80,19 @@ test.describe('on an English device', () => {
 });
 
 test.describe('on a device in another language', () => {
-  test.use({ locale: 'de-DE' });
+  test.use({ locale: 'ja-JP' });
 
   test('the first launch falls back to English', async ({ page }) => {
     await page.goto('/settings');
     await expectSettingsIn(page, 'en');
+  });
+});
+
+test.describe('on a German device', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('the first launch starts in German', async ({ page }) => {
+    await page.goto('/settings');
+    await expectSettingsIn(page, 'de');
   });
 });
