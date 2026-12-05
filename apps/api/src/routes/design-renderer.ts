@@ -66,24 +66,35 @@ async function etagOf(html: string): Promise<string> {
   return cachedTag.etag;
 }
 
-async function pageOf(c: WorkerContext<ApiEnv>): Promise<RendererPage | null> {
+type PageRead =
+  | { readonly page: RendererPage }
+  | { readonly missing: 'asset' | 'shape'; readonly status: number; readonly contentType: string };
+
+async function pageOf(c: WorkerContext<ApiEnv>): Promise<PageRead> {
   const asset = await c.env.ASSETS.fetch(new Request(new URL(DESIGN_RENDERER_PAGE_ASSET, c.req.url)));
+  const contentType = asset.headers.get('Content-Type') ?? '';
   // The assets layer answers a missing file with the SPA shell (200, text/html): only the JSON counts.
-  if (!asset.ok || asset.headers.get('Content-Type')?.includes('json') !== true) {
-    return null;
+  if (!asset.ok || !contentType.includes('json')) {
+    return { missing: 'asset', status: asset.status, contentType };
   }
   const page: unknown = await asset.json();
-  return isRendererPage(page) ? page : null;
+  return isRendererPage(page) ? { page } : { missing: 'shape', status: asset.status, contentType };
 }
 
 export const designRendererRoutes = new Hono<WorkerHonoEnv<ApiEnv>>();
 
 async function servePage(c: WorkerContext<ApiEnv>): Promise<Response> {
-  const page = await pageOf(c);
-  if (page === null) {
-    c.get('logger').error('design renderer page missing or malformed in the build');
+  const read = await pageOf(c);
+  if (!('page' in read)) {
+    // What the assets layer answered, so a broken deploy is told apart from a malformed build; never the body.
+    c.get('logger').error('design renderer page missing or malformed in the build', {
+      missing: read.missing,
+      status: read.status,
+      contentType: read.contentType,
+    });
     return problem(c, { type: 'not-found', title: 'Not Found', status: 404 });
   }
+  const page = read.page;
   const etag = await etagOf(page.html);
   const headers = {
     'Content-Security-Policy': rendererPolicyOf(page.scriptHash),
