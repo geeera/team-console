@@ -448,8 +448,8 @@
 
 /* 11d · «Пульт» skin (#1160 M1, ADR 0012) — the whole console in the #781 control-room language, as a token layer.
  *       `data-skin="pult"` on <html> (or on any element, for a preview) remaps the semantic tokens of 9–11; components
- *       change nothing. Day is the light scheme, night the dark one, and the scheme follows `data-theme` or the OS
- *       exactly as it does for Paper Desk. There is deliberately no way to force a scheme here: Storybook sets
+ *       change nothing. Day is the light scheme, night the dark one, and the scheme follows `data-theme` (on <html> or,
+ *       as in #1167, on any element) or the OS exactly as it does for Paper Desk. There is deliberately no way to force a scheme here: Storybook sets
  *       `data-theme` instead. Without `data-skin` nothing below applies. Every text pair is ≥ 4.5:1 and every control
  *       edge ≥ 3:1 (`pult-contrast.spec.ts`). Night reuses `--night-*` from 11b. */
 :root {
@@ -534,8 +534,8 @@
   color-scheme: light;
 }
 
-:root[data-theme='dark'][data-skin='pult'],
-:root[data-theme='dark'] [data-skin='pult'] {
+[data-theme='dark'][data-skin='pult'],
+[data-theme='dark'] [data-skin='pult'] {
   --bg: var(--night-bg);
   --bg-sunken: var(--pult-night-bg-sunken);
   --surface: var(--night-surface);

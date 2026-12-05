@@ -9,12 +9,12 @@ type Tokens = Record<string, string>;
 
 const ROOT = ':root';
 const PULT_DAY = "[data-skin='pult']";
-const PULT_NIGHT = [":root[data-theme='dark'][data-skin='pult']", ":root[data-theme='dark'] [data-skin='pult']"];
+const PULT_NIGHT = ["[data-theme='dark'][data-skin='pult']", "[data-theme='dark'] [data-skin='pult']"];
 const PULT_NIGHT_AUTO = [
   ":root:not([data-theme='light'])[data-skin='pult']",
   ":root:not([data-theme='light']) [data-skin='pult']",
 ];
-const PAPER_DARK = ":root[data-theme='dark']";
+const PAPER_DARK = "[data-theme='dark']";
 
 interface Rule {
   selectors: string[];
@@ -37,7 +37,10 @@ const ALL_RULES = rules();
 
 /** Declarations of every rule whose selector list contains `selector`, merged in source order. */
 function declared(selector: string): Tokens {
-  return Object.assign({}, ...ALL_RULES.filter((rule) => rule.selectors.includes(selector)).map((r) => r.tokens));
+  return Object.assign(
+    {},
+    ...ALL_RULES.filter((rule) => rule.selectors.includes(selector)).map((r) => r.tokens),
+  );
 }
 
 /** Follows `var(--x)` chains until a literal is left. */
@@ -139,7 +142,9 @@ describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, token
 
 describe('«Пульт» skin — structure', () => {
   it('declares the two night selectors identically', () => {
-    const [dark = {}, auto = {}] = [PULT_NIGHT, PULT_NIGHT_AUTO].map((selectors) => declared(selectors[0] ?? ''));
+    const [dark = {}, auto = {}] = [PULT_NIGHT, PULT_NIGHT_AUTO].map((selectors) =>
+      declared(selectors[0] ?? ''),
+    );
     expect(auto).toEqual(dark);
     for (const selectors of [PULT_NIGHT, PULT_NIGHT_AUTO]) {
       expect(declared(selectors[1] ?? '')).toEqual(declared(selectors[0] ?? ''));
@@ -202,7 +207,9 @@ describe('Paper Desk — untouched by the skin', () => {
   };
 
   it('keeps the light values on :root', () => {
-    expect(Object.fromEntries(Object.keys(PAPER_LIGHT).map((name) => [name, root[name]]))).toEqual(PAPER_LIGHT);
+    expect(Object.fromEntries(Object.keys(PAPER_LIGHT).map((name) => [name, root[name]]))).toEqual(
+      PAPER_LIGHT,
+    );
   });
 
   it('keeps the dark values under data-theme=dark and under the OS preference', () => {
