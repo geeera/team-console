@@ -338,6 +338,25 @@ describe('TeamGraph (#1155)', () => {
       );
     });
 
+    it('says a 422 under the role it names, and in the status line for any other field', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+      view.config.save.mockResolvedValueOnce({ kind: 'invalid', field: 'roles.dev-heavy.enabled' });
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+      expect(view.root.querySelector('[data-role="dev-heavy"] [data-testid="quick-error"]')).not.toBeNull();
+      expect(view.root.querySelector('[data-testid="quick-status"] [data-look="invalid"]')).toBeNull();
+
+      view.config.save.mockResolvedValueOnce({ kind: 'invalid', field: 'roles.pm.model' });
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+      expect(view.root.querySelector('[data-testid="quick-error"]')).toBeNull();
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain(
+        'Консоль не приняла это значение.',
+      );
+    });
+
     it('disables the model of a role that is off', async () => {
       const view = await render({
         config: { schema: 'team-config/v1', roles: { 'dev-heavy': { enabled: false } } },

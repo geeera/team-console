@@ -1,6 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Icon } from '@console/shared/ui';
+import type { TeamRole } from '@shared/contracts';
+import { isFieldOfRole } from '../quick-edit';
 import { TeamQuickEditStore } from '../team-quick-edit.store';
 
 /**
@@ -16,15 +30,40 @@ import { TeamQuickEditStore } from '../team-quick-edit.store';
 })
 export class QuickEditStatus {
   readonly store = input.required<TeamQuickEditStore>();
+  /** The roles whose controls are on screen: each says its own refused field; any other is said here. */
+  readonly roles = input<readonly TeamRole[]>([]);
 
   private readonly transloco = inject(TranslocoService);
+  private readonly injector = inject(Injector);
+  private readonly live = viewChild.required<ElementRef<HTMLElement>>('live');
 
   protected readonly notice = computed(() => this.store().notice());
   /** A 422 that no role's control can show: the roles mark their own fields. */
-  protected readonly isOtherInvalid = computed(() => {
+  protected readonly invalidKey = computed(() => {
     const notice = this.notice();
-    return notice?.kind === 'invalid' && !notice.field.startsWith('roles.');
+    if (notice?.kind !== 'invalid' || this.roles().some((role) => isFieldOfRole(notice.field, role))) {
+      return null;
+    }
+    return notice.field === 'access.source' ? 'teamConfig.access.hostedError' : 'teamConfig.error.invalid';
   });
+
+  constructor() {
+    // Undo and a 403 take away the control that had focus: it lands on the line that says what happened.
+    effect(() => {
+      this.store().saved();
+      this.notice();
+      untracked(() =>
+        afterNextRender(
+          () => {
+            if (document.activeElement === document.body) {
+              this.live().nativeElement.focus();
+            }
+          },
+          { injector: this.injector },
+        ),
+      );
+    });
+  }
 
   protected undo(): void {
     void this.store().undo(this.transloco.translate('teamQuickEdit.reasonUndo'));

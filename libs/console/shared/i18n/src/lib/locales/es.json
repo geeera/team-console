@@ -4012,7 +4012,7 @@
     "undone": "Deshecho · versión {{n}}",
     "undo": "Deshacer",
     "stale": "La configuración se cambió en otro lugar. Se muestra la más reciente; su cambio no se guardó.",
-    "failed": "No se pudo guardar: sin conexión. El grafo no ha cambiado.",
+    "failed": "No se pudo guardar. El grafo no ha cambiado.",
     "reason": "Cambio rápido en el grafo del equipo",
     "reasonUndo": "Se deshizo un cambio rápido en el grafo del equipo"
   }

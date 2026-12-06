@@ -114,7 +114,7 @@
   } }
 </div>
 } } @if (statusStore(); as store) {
-<tc-quick-edit-status [store]="store" />
+<tc-quick-edit-status [store]="store" [roles]="roles()" />
 } @if (node(); as node) { @if (config(); as config) {
 <dl class="tg-details__ledger" data-testid="team-graph-details-rules">
   @switch (node.id) { @case ('orchestrator') {

@@ -7,12 +7,17 @@ import {
   type TeamGraphView,
 } from '@console/entities/team-graph';
 import { projectQuestionsRouteOf } from '@console/entities/project';
-import { TEAM_ANCHOR_GATES, teamRoleAnchorOf, teamSettingsUrlOf } from '@console/entities/team-config';
+import {
+  hasNoSwitch,
+  isNeverOff,
+  TEAM_ANCHOR_GATES,
+  teamRoleAnchorOf,
+  teamSettingsUrlOf,
+} from '@console/entities/team-config';
 import { QuickEditRole, QuickEditStatus, type TeamQuickEditStore } from '@console/features/team-quick-edit';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Icon, IconButton, LiveDot } from '@console/shared/ui';
 import {
-  NEVER_OFF_ROLES,
   ORCHESTRATE_MAX_STEPS,
   type ResolvedTeamConfigDto,
   type TeamGraphDto,
@@ -138,7 +143,7 @@ export class TeamGraphDetails {
   });
 
   protected isLocked(role: TeamRole): boolean {
-    return NEVER_OFF_ROLES.includes(role) || role === 'security';
+    return isNeverOff(role) || hasNoSwitch(role);
   }
 
   protected settingsOf(role: TeamRole) {

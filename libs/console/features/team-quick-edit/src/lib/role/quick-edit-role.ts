@@ -13,7 +13,7 @@ import { modelKeyOf } from '@console/entities/team-config';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Icon, Segment, SegmentedRadio, Switch } from '@console/shared/ui';
 import type { TeamModel, TeamRole } from '@shared/contracts';
-import { quickModelsOf, quickSwitchKindOf } from '../quick-edit';
+import { isFieldOfRole, quickModelsOf, quickSwitchKindOf } from '../quick-edit';
 import { TeamQuickEditStore } from '../team-quick-edit.store';
 
 /**
@@ -47,7 +47,7 @@ export class QuickEditRole {
   /** A 422 that names this role's switch or model is said under it. */
   protected readonly hasError = computed(() => {
     const notice = this.store().notice();
-    return notice?.kind === 'invalid' && notice.field.startsWith(`roles.${this.role()}.`);
+    return notice?.kind === 'invalid' && isFieldOfRole(notice.field, this.role());
   });
   protected readonly modelKey = modelKeyOf;
 

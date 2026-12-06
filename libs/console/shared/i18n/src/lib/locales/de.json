@@ -4012,7 +4012,7 @@
     "undone": "Rückgängig gemacht · Revision {{n}}",
     "undo": "Rückgängig",
     "stale": "Die Einstellungen wurden an anderer Stelle geändert. Der neueste Stand wird angezeigt; Ihre Änderung wurde nicht gespeichert.",
-    "failed": "Speichern fehlgeschlagen: keine Verbindung. Das Schema ist unverändert.",
+    "failed": "Speichern fehlgeschlagen. Das Schema ist unverändert.",
     "reason": "Schnelle Änderung im Team-Schema",
     "reasonUndo": "Schnelle Änderung im Team-Schema rückgängig gemacht"
   }

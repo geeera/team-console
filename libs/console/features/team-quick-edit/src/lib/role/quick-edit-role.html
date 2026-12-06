@@ -30,6 +30,7 @@
   class="qe-role__models"
   data-testid="quick-model"
   [legend]="'teamGraph.details.model' | transloco"
+  [attr.aria-label]="('teamGraph.details.model' | transloco) + ' · ' + ('teamConfig.role.name.' + role() | transloco)"
   [attr.aria-busy]="isSaving() ? 'true' : null"
 >
   @for (option of models(); track option) {

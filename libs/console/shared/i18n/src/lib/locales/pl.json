@@ -4012,7 +4012,7 @@
     "undone": "Cofnięto · wersja {{n}}",
     "undo": "Cofnij",
     "stale": "Ustawienia zmieniono w innym miejscu. Pokazano najnowsze, zmiana nie została zapisana.",
-    "failed": "Nie udało się zapisać: brak połączenia. Schemat się nie zmienił.",
+    "failed": "Nie udało się zapisać. Schemat się nie zmienił.",
     "reason": "Szybka zmiana na schemacie zespołu",
     "reasonUndo": "Cofnięcie szybkiej zmiany na schemacie zespołu"
   }

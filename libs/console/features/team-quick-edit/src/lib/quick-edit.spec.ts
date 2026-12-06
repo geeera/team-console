@@ -10,6 +10,7 @@ import {
   type TeamModel,
 } from '@shared/contracts';
 import {
+  isFieldOfRole,
   isQuickChangeAllowed,
   isQuickNoop,
   quickDocumentOf,
@@ -149,5 +150,14 @@ describe('quickPreviousOf and isQuickNoop', () => {
     );
     expect(isQuickNoop(OWNER, { role: 'scribe', key: 'model', value: 'claude-sonnet-5' })).toBe(true);
     expect(isQuickNoop(OWNER, { role: 'scribe', key: 'model', value: 'claude-opus-5-5' })).toBe(false);
+  });
+});
+
+describe('isFieldOfRole', () => {
+  it('owns the role itself and its settings, never another role whose name starts the same', () => {
+    expect(isFieldOfRole('roles.dev', 'dev')).toBe(true);
+    expect(isFieldOfRole('roles.dev.model', 'dev')).toBe(true);
+    expect(isFieldOfRole('roles.dev-heavy.model', 'dev')).toBe(false);
+    expect(isFieldOfRole('access.source', 'dev')).toBe(false);
   });
 });

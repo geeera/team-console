@@ -64,3 +64,8 @@ export function quickDocumentOf(view: TeamConfigDto, change: QuickChange): TeamC
   const draft = withLeaf(draftOf(view), `roles.${change.role}.${change.key}`, change.value);
   return documentOf(draft, view.config);
 }
+
+/** Whether a document path a 422 named is this role's (`roles.dev` or `roles.dev.model`). */
+export function isFieldOfRole(field: string, role: TeamRole): boolean {
+  return field === `roles.${role}` || field.startsWith(`roles.${role}.`);
+}

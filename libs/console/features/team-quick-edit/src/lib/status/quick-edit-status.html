@@ -1,7 +1,7 @@
 @if (store().canEdit()) {
 <p class="qe-status__note">{{ 'teamQuickEdit.note' | transloco }}</p>
 }
-<div class="qe-status__live" role="status" data-testid="quick-status">
+<div #live class="qe-status__live" role="status" tabindex="-1" data-testid="quick-status">
   @if (store().isSaving()) {
   <p class="qe-status__line">{{ 'teamQuickEdit.saving' | transloco }}</p>
   } @else if (notice(); as notice) { @switch (notice.kind) { @case ('stale') {
@@ -16,9 +16,9 @@
   <p class="qe-status__line qe-status__line--danger" data-look="failed">
     <tc-icon name="offline" size="sm" />{{ 'teamQuickEdit.failed' | transloco }}
   </p>
-  } @default { @if (isOtherInvalid()) {
+  } @default { @if (invalidKey(); as key) {
   <p class="qe-status__line qe-status__line--danger" data-look="invalid">
-    <tc-icon name="alert" size="sm" />{{ 'teamConfig.error.invalid' | transloco }}
+    <tc-icon name="alert" size="sm" />{{ key | transloco }}
   </p>
   } } } } @else if (store().saved(); as saved) {
   <p class="qe-status__line qe-status__line--success" data-look="saved">
