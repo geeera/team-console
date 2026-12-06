@@ -8,10 +8,10 @@ import {
   type TeamGraphResult,
   type TeamGraphRunState,
 } from '@console/entities/team-graph';
-import { TeamConfigClient } from '@console/features/team-config';
+import { TeamConfigClient, type TeamConfigSaveResult } from '@console/entities/team-config';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Sheet } from '@console/shared/ui';
-import { resolveTeamConfig, type TeamConfigDto } from '@shared/contracts';
+import { resolveTeamConfig, type TeamConfig, type TeamConfigDto } from '@shared/contracts';
 import { of } from 'rxjs';
 import { STAMP_MS, TeamGraph } from './team-graph';
 
@@ -26,14 +26,14 @@ class Host {
   readonly canManage = signal(true);
 }
 
-function configView(): TeamConfigDto {
-  const resolved = resolveTeamConfig(
-    { schema: 'team-config/v1' },
-    { revision: 3, accessSource: 'subscription' },
-  );
+function configView(canManage = true, config: TeamConfig | null = null, revision = 3): TeamConfigDto {
+  const resolved = resolveTeamConfig(config ?? { schema: 'team-config/v1' }, {
+    revision,
+    accessSource: 'subscription',
+  });
   return {
-    config: null,
-    revision: 3,
+    config,
+    revision,
     preset: 'recommended',
     budget: { monthly_usd: null },
     resolved,
@@ -41,7 +41,7 @@ function configView(): TeamConfigDto {
     updatedBy: null,
     updatedByName: null,
     reason: null,
-    canManage: true,
+    canManage,
     subscriptionBlocked: false,
   };
 }
@@ -51,6 +51,9 @@ interface Setup {
   readonly isPhone?: boolean;
   readonly canManage?: boolean;
   readonly run?: TeamGraphRunState | null;
+  /** The Worker's owner signal on the team-config read; the quick edit follows it. */
+  readonly configCanManage?: boolean;
+  readonly config?: TeamConfig;
 }
 
 async function render(options: Setup = {}) {
@@ -58,13 +61,20 @@ async function render(options: Setup = {}) {
   const last = reads.at(-1);
   const api = { get: vi.fn(async () => reads.shift() ?? last) };
   const sheet = { open: vi.fn(() => ({ closed: of(undefined), close: vi.fn() })) };
+  const config = {
+    load: vi.fn(async () => ({
+      ok: true,
+      view: configView(options.configCanManage ?? true, options.config ?? null),
+    })),
+    save: vi.fn(async (): Promise<TeamConfigSaveResult> => ({ kind: 'failed' })),
+  };
   TestBed.configureTestingModule({
     imports: [Host],
     providers: [
       provideConsoleI18n(),
       provideRouter([]),
       { provide: TeamGraphApi, useValue: api },
-      { provide: TeamConfigClient, useValue: { load: async () => ({ ok: true, view: configView() }) } },
+      { provide: TeamConfigClient, useValue: config },
       { provide: Sheet, useValue: sheet },
       {
         provide: BreakpointObserver,
@@ -99,7 +109,7 @@ async function render(options: Setup = {}) {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, bubbles: true, cancelable: true }));
     await settle();
   };
-  return { fixture, root, api, sheet, button, has, key, settle };
+  return { fixture, root, api, sheet, config, button, has, key, settle };
 }
 
 describe('TeamGraph (#1155)', () => {
@@ -186,11 +196,162 @@ describe('TeamGraph (#1155)', () => {
   });
 
   it('shows a member the same graph and details, without «Настроить»', async () => {
-    const view = await render({ canManage: false });
-    view.button('pm')?.click();
+    const view = await render({ canManage: false, configCanManage: false });
+    view.button('developers')?.click();
     await view.settle();
     expect(view.root.querySelector('aside[role="dialog"]')).not.toBeNull();
     expect(view.has('team-graph-configure')).toBe(false);
+    expect(view.has('quick-switch')).toBe(false);
+    expect(view.has('quick-model')).toBe(false);
+    expect(view.has('quick-status')).toBe(false);
+  });
+
+  describe('quick edit (#1156, variant Б)', () => {
+    const switchOf = (root: HTMLElement, role: string): HTMLButtonElement | null =>
+      root.querySelector<HTMLButtonElement>(`[data-role="${role}"] [data-testid="quick-switch"]`);
+
+    it('gives the owner a switch for the tiers that may be off, a lock with its reason for the developer', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+      const panel = view.root.querySelector('aside[role="dialog"]') as HTMLElement;
+      expect(switchOf(panel, 'dev')).toBeNull();
+      expect(panel.querySelector('[data-role="dev"] [data-testid="quick-locked"]')).not.toBeNull();
+      expect(panel.querySelector('[data-role="dev"]')?.textContent).toContain(
+        'Всегда включена: без неё команда не работает.',
+      );
+      expect(switchOf(panel, 'dev-light')?.getAttribute('aria-checked')).toBe('true');
+      expect(switchOf(panel, 'dev-heavy')).not.toBeNull();
+      const models = [
+        ...panel.querySelectorAll<HTMLInputElement>('[data-role="dev"] [data-testid="quick-model"] input'),
+      ];
+      expect(models.map((input) => input.dataset['model'])).toEqual([
+        'claude-fable-5-1',
+        'claude-opus-5-5',
+        'claude-sonnet-5',
+      ]);
+      expect(panel.textContent).toContain('Сохраняется сразу новой ревизией настроек.');
+    });
+
+    it('gives security no switch at all, only its reason', async () => {
+      const view = await render();
+      view.button('security')?.click();
+      await view.settle();
+      const panel = view.root.querySelector('aside[role="dialog"]') as HTMLElement;
+      expect(panel.querySelector('[data-testid="quick-switch"]')).toBeNull();
+      expect(panel.textContent).toContain('Включается сама, когда PR затрагивает безопасность.');
+      const models = [...panel.querySelectorAll<HTMLInputElement>('[data-testid="quick-model"] input')];
+      expect(models.map((input) => input.dataset['model'])).not.toContain('claude-fable-5-1');
+    });
+
+    it('saves over the held revision, changes the node only from the answer, and offers Undo', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+      const offConfig: TeamConfig = { schema: 'team-config/v1', roles: { 'dev-heavy': { enabled: false } } };
+      let answer!: (result: TeamConfigSaveResult) => void;
+      view.config.save.mockReturnValueOnce(new Promise((done) => (answer = done)));
+
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+
+      expect(view.config.save).toHaveBeenCalledWith(
+        'team-console',
+        3,
+        expect.objectContaining({ roles: { 'dev-heavy': { enabled: false } } }),
+        'Быстрая правка на схеме команды',
+      );
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain('Сохраняем…');
+      expect(view.root.querySelector('[data-node="developers"]')?.textContent).not.toContain('выключена');
+
+      answer({ kind: 'saved', view: configView(true, offConfig, 4) });
+      await view.settle();
+
+      expect(view.root.querySelector('[data-node="developers"]')?.textContent).toContain('выключена');
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain(
+        'Сохранено · ревизия 4',
+      );
+      view.config.save.mockResolvedValueOnce({ kind: 'saved', view: configView(true, null, 5) });
+      view.root.querySelector<HTMLButtonElement>('[data-testid="quick-undo"]')?.click();
+      await view.settle();
+
+      expect(view.config.save).toHaveBeenLastCalledWith(
+        'team-console',
+        4,
+        expect.not.objectContaining({ roles: expect.anything() }),
+        'Отмена быстрой правки на схеме команды',
+      );
+      expect(view.root.querySelector('[data-node="developers"]')?.textContent).not.toContain('выключена');
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain(
+        'Отменено · ревизия 5',
+      );
+      expect(view.has('quick-undo')).toBe(false);
+    });
+
+    it('puts the switch back when the save does not land, and offers Retry', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+
+      expect(switchOf(view.root, 'dev-heavy')?.getAttribute('aria-checked')).toBe('true');
+      expect(view.root.querySelector('[data-node="developers"]')?.textContent).not.toContain('выключена');
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain(
+        'Не удалось сохранить',
+      );
+      expect(view.has('quick-retry')).toBe(true);
+    });
+
+    it('on a 412 says it was changed elsewhere and shows the revision that won', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+      const theirs: TeamConfig = { schema: 'team-config/v1', roles: { 'dev-light': { enabled: false } } };
+      view.config.save.mockResolvedValueOnce({ kind: 'stale' });
+      view.config.load.mockResolvedValueOnce({ ok: true, view: configView(true, theirs, 6) });
+
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+
+      expect(view.config.save).toHaveBeenCalledTimes(1);
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain(
+        'изменили в другом месте',
+      );
+      expect(switchOf(view.root, 'dev-heavy')?.getAttribute('aria-checked')).toBe('true');
+      expect(switchOf(view.root, 'dev-light')?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('on a 403 turns the details read-only', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+      view.config.save.mockResolvedValueOnce({ kind: 'forbidden' });
+
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+
+      expect(view.has('quick-switch')).toBe(false);
+      expect(view.root.querySelector('[data-testid="quick-status"]')?.textContent).toContain(
+        'Вы больше не владелец проекта.',
+      );
+    });
+
+    it('disables the model of a role that is off', async () => {
+      const view = await render({
+        config: { schema: 'team-config/v1', roles: { 'dev-heavy': { enabled: false } } },
+      });
+      view.button('developers')?.click();
+      await view.settle();
+      const inputs = [
+        ...view.root.querySelectorAll<HTMLInputElement>(
+          '[data-role="dev-heavy"] [data-testid="quick-model"] input',
+        ),
+      ];
+      expect(inputs.length).toBeGreaterThan(0);
+      expect(inputs.every((input) => input.disabled)).toBe(true);
+    });
   });
 
   it('opens a supporting role from the helpers row, a group apart from the graph', async () => {

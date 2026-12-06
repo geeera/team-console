@@ -7,7 +7,8 @@ import {
   type TeamGraphView,
 } from '@console/entities/team-graph';
 import { projectQuestionsRouteOf } from '@console/entities/project';
-import { TEAM_ANCHOR_GATES, teamRoleAnchorOf, teamSettingsUrlOf } from '@console/features/team-config';
+import { TEAM_ANCHOR_GATES, teamRoleAnchorOf, teamSettingsUrlOf } from '@console/entities/team-config';
+import { QuickEditRole, QuickEditStatus, type TeamQuickEditStore } from '@console/features/team-quick-edit';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Icon, IconButton, LiveDot } from '@console/shared/ui';
 import {
@@ -63,7 +64,7 @@ function configureLinkOf(selection: TeamGraphSelection): ConfigureLink | null {
  */
 @Component({
   selector: 'tc-team-graph-details',
-  imports: [Button, Icon, IconButton, LiveDot, RouterLink, TranslocoPipe],
+  imports: [Button, Icon, IconButton, LiveDot, QuickEditRole, QuickEditStatus, RouterLink, TranslocoPipe],
   templateUrl: './team-graph-details.html',
   styleUrl: './team-graph-details.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,6 +76,8 @@ export class TeamGraphDetails {
   readonly config = input<ResolvedTeamConfigDto | null>(null);
   readonly slug = input.required<string>();
   readonly canManage = input(false);
+  /** Variant Б (#1156): the switch and model of each role, shown when the Worker's team-config read allows it. */
+  readonly quickEdit = input<TeamQuickEditStore | null>(null);
   /** The panel draws its own title and Close; inside a sheet the sheet does. */
   readonly hasHead = input(false);
   readonly closed = output<void>();
@@ -117,6 +120,21 @@ export class TeamGraphDetails {
       return null;
     }
     return node.id === 'qa' ? config.gates.qa : node.id === 'review' ? config.gates.reviewer : null;
+  });
+
+  /** The quick controls replace the text of the switch and the model; the Worker's `canManage` decides, not the page. */
+  protected readonly quickStore = computed(() => {
+    const store = this.quickEdit();
+    return store?.canEdit() ? store : null;
+  });
+  /** The note and the last save's outcome, under the roles; after a 403 it says why the controls went. */
+  protected readonly statusStore = computed(() => {
+    const store = this.quickEdit();
+    return store !== null &&
+      this.roles().length > 0 &&
+      (store.canEdit() || store.notice()?.kind === 'forbidden')
+      ? store
+      : null;
   });
 
   protected isLocked(role: TeamRole): boolean {

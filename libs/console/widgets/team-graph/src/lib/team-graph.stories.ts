@@ -6,7 +6,7 @@ import {
   type TeamGraphResult,
   type TeamGraphRunState,
 } from '@console/entities/team-graph';
-import { TeamConfigClient, type TeamConfigLoadResult } from '@console/features/team-config';
+import { TeamConfigClient, type TeamConfigLoadResult } from '@console/entities/team-config';
 import { resolveTeamConfig, type TeamConfig, type TeamGraphDto } from '@shared/contracts';
 import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { TeamGraph } from './team-graph';

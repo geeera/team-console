@@ -72,10 +72,21 @@
 @if (roles().length > 0 && config() === null) {
 <p class="tg-details__note">{{ 'teamGraph.details.noConfig' | transloco }}</p>
 } @for (role of roles(); track role) { @if (settingsOf(role); as settings) {
-<div class="tg-details__role">
+<div class="tg-details__role" [attr.data-role]="role">
   @if (roles().length > 1) {
   <h4 class="tg-details__role-title">{{ roleKey(role) | transloco }}</h4>
-  }
+  } @if (quickStore(); as store) {
+  <tc-quick-edit-role [store]="store" [role]="role" />
+  <dl class="tg-details__ledger">
+    <dt>{{ 'teamGraph.details.effort' | transloco }}</dt>
+    <dd>{{ 'teamConfig.effort.' + settings.effort | transloco }}</dd>
+    <dt>{{ 'teamGraph.details.limits' | transloco }}</dt>
+    <dd>
+      {{ 'teamConfig.role.limits' | transloco: { minutes: settings.max_minutes, turns: settings.max_turns,
+      parallel: settings.max_parallel } }}
+    </dd>
+  </dl>
+  } @else {
   <dl class="tg-details__ledger">
     <dt>{{ 'teamGraph.details.enabled' | transloco }}</dt>
     <dd>
@@ -100,9 +111,11 @@
   <p class="tg-details__note">
     <tc-icon name="lock" size="sm" />{{ 'teamGraph.details.securityNote' | transloco }}
   </p>
-  }
+  } }
 </div>
-} } @if (node(); as node) { @if (config(); as config) {
+} } @if (statusStore(); as store) {
+<tc-quick-edit-status [store]="store" />
+} @if (node(); as node) { @if (config(); as config) {
 <dl class="tg-details__ledger" data-testid="team-graph-details-rules">
   @switch (node.id) { @case ('orchestrator') {
   <dt>{{ 'teamGraph.details.stepCap' | transloco }}</dt>

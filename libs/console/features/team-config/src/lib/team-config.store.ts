@@ -1,7 +1,8 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { TeamConfigDto, TeamStatusDto } from '@shared/contracts';
-import { TeamConfigClient, type TeamConfigSaveResult } from './team-config.client';
 import {
+  TeamConfigClient,
+  type TeamConfigSaveResult,
   changesOf,
   documentOf,
   draftOf,
@@ -9,7 +10,8 @@ import {
   withLeaf,
   type DraftChange,
   type TeamDraft,
-} from './team-draft';
+} from '@console/entities/team-config';
+import { TeamStatusRead } from './team-status.read';
 
 export type TeamConfigStatus = 'loading' | 'ready' | 'error' | 'not-found';
 
@@ -39,6 +41,7 @@ export const SLOW_LOAD_MS = 3000;
 @Injectable()
 export class TeamConfigStore {
   private readonly client = inject(TeamConfigClient);
+  private readonly statusRead = inject(TeamStatusRead);
   private slowTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly slug = signal('');
@@ -83,7 +86,7 @@ export class TeamConfigStore {
   /** Reads the team status again: after a resume, and after a save, which may end a waiver or lift a stop. */
   async loadStatus(): Promise<void> {
     const slug = this.slug();
-    const status = await this.client.teamStatus(slug);
+    const status = await this.statusRead.load(slug);
     if (this.slug() === slug) {
       this.teamStatus.set(status);
     }

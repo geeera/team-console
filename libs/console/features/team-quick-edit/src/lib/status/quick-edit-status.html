@@ -1,0 +1,38 @@
+@if (store().canEdit()) {
+<p class="qe-status__note">{{ 'teamQuickEdit.note' | transloco }}</p>
+}
+<div class="qe-status__live" role="status" data-testid="quick-status">
+  @if (store().isSaving()) {
+  <p class="qe-status__line">{{ 'teamQuickEdit.saving' | transloco }}</p>
+  } @else if (notice(); as notice) { @switch (notice.kind) { @case ('stale') {
+  <p class="qe-status__line qe-status__line--warning" data-look="stale">
+    <tc-icon name="alert" size="sm" />{{ 'teamQuickEdit.stale' | transloco }}
+  </p>
+  } @case ('forbidden') {
+  <p class="qe-status__line qe-status__line--warning" data-look="forbidden">
+    <tc-icon name="lock" size="sm" />{{ 'teamConfig.notOwnerNow' | transloco }}
+  </p>
+  } @case ('failed') {
+  <p class="qe-status__line qe-status__line--danger" data-look="failed">
+    <tc-icon name="offline" size="sm" />{{ 'teamQuickEdit.failed' | transloco }}
+  </p>
+  } @default { @if (isOtherInvalid()) {
+  <p class="qe-status__line qe-status__line--danger" data-look="invalid">
+    <tc-icon name="alert" size="sm" />{{ 'teamConfig.error.invalid' | transloco }}
+  </p>
+  } } } } @else if (store().saved(); as saved) {
+  <p class="qe-status__line qe-status__line--success" data-look="saved">
+    <tc-icon name="check" size="sm" />{{ (saved.undo === null ? 'teamQuickEdit.undone' :
+    'teamQuickEdit.saved') | transloco: { n: saved.revision } }}
+  </p>
+  }
+</div>
+@if (!store().isSaving()) { @if (notice()?.kind === 'failed') {
+<button tc-button variant="quiet" size="sm" type="button" data-testid="quick-retry" (click)="retry()">
+  {{ 'ui.error.retry' | transloco }}
+</button>
+} @else if (notice() === null && store().saved()?.undo) {
+<button tc-button variant="quiet" size="sm" type="button" data-testid="quick-undo" (click)="undo()">
+  {{ 'teamQuickEdit.undo' | transloco }}
+</button>
+} }

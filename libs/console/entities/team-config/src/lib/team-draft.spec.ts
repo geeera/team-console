@@ -19,7 +19,7 @@ import {
   withLeaf,
   withPreset,
 } from './team-draft';
-import { teamConfigViewOf } from './testing';
+import { teamConfigViewOf } from '../testing';
 
 const stored: TeamConfig = {
   schema: TEAM_CONFIG_SCHEMA,

@@ -1,35 +1,6 @@
-import {
-  TEAM_SLOTS,
-  budgetOf,
-  presetViewOf,
-  resolveTeamConfig,
-  type TeamConfig,
-  type TeamConfigDto,
-  type TeamStatusDto,
-} from '@shared/contracts';
+import { TEAM_SLOTS, type TeamStatusDto } from '@shared/contracts';
 
-/** A `GET …/team-config` view as the Worker builds it, for specs and stories (never shipped through the barrel). */
-export function teamConfigViewOf(
-  config: TeamConfig | null,
-  extras: Partial<
-    Pick<TeamConfigDto, 'revision' | 'canManage' | 'subscriptionBlocked' | 'updatedByName' | 'reason'>
-  > = {},
-): TeamConfigDto {
-  const revision = extras.revision ?? (config === null ? 0 : 1);
-  return {
-    config,
-    revision,
-    preset: presetViewOf(config),
-    budget: budgetOf(config),
-    resolved: resolveTeamConfig(config, { revision, accessSource: config?.access?.source ?? 'api_key' }),
-    updatedAt: config === null ? null : '2026-11-14T09:00:00.000Z',
-    updatedBy: config === null ? null : 'local-owner',
-    updatedByName: extras.updatedByName ?? null,
-    reason: extras.reason ?? null,
-    canManage: extras.canManage ?? true,
-    subscriptionBlocked: extras.subscriptionBlocked ?? false,
-  };
-}
+export { teamConfigViewOf } from '@console/entities/team-config/testing';
 
 /** A `GET …/team/status` answer the guard accepts, for the budget callout and the waived month. */
 export function teamStatusOf(overrides: Partial<TeamStatusDto> = {}): TeamStatusDto {

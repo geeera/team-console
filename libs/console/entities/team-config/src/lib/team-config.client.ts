@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { isTeamStatusDto, teamStatusUrl } from '@console/entities/team-run';
 import { httpProblemOf } from '@console/shared/api';
 import {
   TEAM_CONFIG_IMPORT_NOTES,
@@ -14,7 +13,6 @@ import {
   type TeamConfigImportNote,
   type TeamConfigRevisionDto,
   type TeamConfigRevisionSummaryDto,
-  type TeamStatusDto,
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 
@@ -253,17 +251,6 @@ export class TeamConfigClient {
               ? 'forbidden'
               : 'failed';
       return { ok: false, failure };
-    }
-  }
-
-  /** The team's state and the month's budget (#737); `null` when it cannot be read — the page works without it. */
-  async teamStatus(slug: string): Promise<TeamStatusDto | null> {
-    try {
-      const body: unknown = await firstValueFrom(this.http.get<unknown>(teamStatusUrl(slug)));
-      return isTeamStatusDto(body) ? body : null;
-    } catch {
-      // The callout and the waiver line are extras: the form still works without the month's figures.
-      return null;
     }
   }
 

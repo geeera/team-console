@@ -4,8 +4,7 @@ import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Chip, Icon, PickerButton, Switch } from '@console/shared/ui';
 import type { TeamRole, TeamRoleSettings } from '@shared/contracts';
 import { controlIdOf } from '../team-fields';
-import { hasNoSwitch, isNeverOff } from '../team-draft';
-import { modelKeyOf } from '../team-words';
+import { hasNoSwitch, isNeverOff, modelKeyOf } from '@console/entities/team-config';
 
 /**
  * One role of the Roles ledger (#688, UX spec §3): name, switch, model button ("Opus 5.5 · high"), limits button
