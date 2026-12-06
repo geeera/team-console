@@ -41,7 +41,8 @@
     "noProjects": "Noch keine Projekte",
     "noProjectsHint": "Fügen Sie auf dem Bildschirm „Alle Projekte“ ein Repository hinzu — sein Bereich erscheint dann hier.",
     "skip": "Zum Inhalt springen",
-    "snoozed": "Mitteilungen stummgeschaltet"
+    "snoozed": "Mitteilungen stummgeschaltet",
+    "analytics": "Analysen"
   },
   "space": {
     "sections": "Bereiche",
@@ -4004,5 +4005,142 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "analytics": {
+    "title": "Analysen",
+    "projectLink": "Projektanalysen",
+    "scopeLabel": "Anzeigen",
+    "scopeAll": "Alle Projekte",
+    "rangeLabel": "Zeitraum",
+    "range": {
+      "7d": "7 Tage",
+      "30d": "30 Tage",
+      "90d": "90 Tage",
+      "sprint": "Sprint"
+    },
+    "caption": {
+      "7d": "Letzte 7 Tage",
+      "30d": "Letzte 30 Tage",
+      "90d": "Letzte 90 Tage",
+      "sprint": "Sprint {{n}}",
+      "sprintNone": "Aktueller Sprint"
+    },
+    "compare": {
+      "7d": "ggü. den vorigen 7 Tagen",
+      "30d": "ggü. den vorigen 30 Tagen",
+      "90d": "ggü. den vorigen 90 Tagen",
+      "sprint": "ggü. dem vorigen Sprint"
+    },
+    "updated": "Aktualisiert um {{time}}",
+    "shown": "Angezeigt: {{scope}}, {{range}}.",
+    "monitor": "Kennzahlen: {{caption}}",
+    "noValue": "keine Daten",
+    "kpi": {
+      "spend": "Ausgegeben",
+      "merged": "Aufgaben gemergt",
+      "mergedPrs": "PRs gemergt",
+      "lead": "Bis zum Merge",
+      "rework": "Nach Review zurück",
+      "firstPass": "QA beim ersten Mal"
+    },
+    "stamp": "Gemergt",
+    "delta": {
+      "more": "mehr",
+      "less": "weniger",
+      "faster": "schneller",
+      "slower": "langsamer",
+      "better": "besser",
+      "worse": "schlechter",
+      "same": "unverändert",
+      "none": "zu wenig Daten für einen Vergleich",
+      "sr": "{{word}}: {{delta}} {{compare}}"
+    },
+    "unit": {
+      "days": "{{n}} T.",
+      "points": "{{n}} Pp."
+    },
+    "asTable": "Als Tabelle",
+    "total": "Gesamt",
+    "table": {
+      "bucket": "Zeitraum",
+      "total": "Summe",
+      "rate": "Anteil",
+      "prs": "PRs",
+      "sprint": "Sprint",
+      "value": "Wert"
+    },
+    "delivery": {
+      "title": "Lieferung",
+      "leadTitle": "Zeit von der Freigabe bis zum Merge",
+      "leadSub": "Nach Phase · Median {{median}} · p85 {{p85}}",
+      "stage": {
+        "wait": "Warten",
+        "build": "Entwicklung",
+        "review": "Prüfung und Nacharbeit"
+      },
+      "throughputTitle": "Gemergt pro Sprint",
+      "throughputSub": "Erledigte Aufgaben; umrandet — in den nächsten Sprint verschoben",
+      "done": "erledigt",
+      "carried": "verschoben",
+      "current": "läuft",
+      "sprint": "Sprint {{n}}",
+      "sprintShort": "S{{n}}",
+      "items": {
+        "one": "{{n}} Aufgabe",
+        "few": "{{n}} Aufgaben",
+        "many": "{{n}} Aufgaben",
+        "other": "{{n}} Aufgaben"
+      },
+      "noItems": "In diesem Zeitraum wurde nichts gemergt.",
+      "noSprints": "In diesem Zeitraum gab es keine Sprints.",
+      "srLead": "Zeit bis zum Merge: Median {{median}}, {{compare}}. Am längsten bleiben Aufgaben in der Phase «{{stage}}».",
+      "srThroughput": "Gemergt pro Sprint: {{done}} in Sprint {{n}}, {{previous}} im vorigen.",
+      "srThroughputOne": "Gemergt in Sprint {{n}}: {{done}}.",
+      "unavailableTitle": "Verfügbar für Projekte im Tracker der Konsole",
+      "unavailableBody": "{{project}} führt seine Aufgaben in GitHub, Durchlaufzeiten und Sprints werden aber aus Aufgaben der Konsole berechnet. Die PR-Qualität steht unten.",
+      "unavailableBodyAll": "Kein Projekt führt seine Aufgaben im Tracker der Konsole, Durchlaufzeiten und Sprints werden aber daraus berechnet. Die PR-Qualität steht unten."
+    },
+    "quality": {
+      "title": "Qualität",
+      "reworkTitle": "Nach Review zurück",
+      "reworkSub": "Anteil der gemergten PRs, die mindestens einmal zur Nacharbeit zurückgingen",
+      "whoReturned": "Wer zurückgab",
+      "role": {
+        "qa": "QA",
+        "reviewer": "Review",
+        "security": "Sicherheit"
+      },
+      "firstPassTitle": "QA beim ersten Mal",
+      "firstPassSub": "Nach Modell der Entwicklung",
+      "roundsTitle": "Runden bis zum Merge",
+      "roundsSub": "Wie oft ein PR geprüft wurde, bevor er gemergt wurde",
+      "roundsMore": "4+",
+      "prs": {
+        "one": "{{n}} PR",
+        "few": "{{n}} PRs",
+        "many": "{{n}} PRs",
+        "other": "{{n}} PRs"
+      },
+      "srRework": "Nach Review zurück: {{rate}}, {{compare}}.",
+      "srRounds": "Runden bis zum Merge: {{list}}.",
+      "noVerdictsTitle": "Noch keine Urteile",
+      "noVerdicts": "Die Qualität wird aus Review-Urteilen berechnet. Sie erscheinen nach den ersten geprüften PRs."
+    },
+    "empty": {
+      "title": "Noch nichts zu zählen",
+      "body": "Analysen erscheinen nach den ersten Aufgaben des Teams: Sobald etwas gemergt ist, sehen Sie hier Durchlaufzeiten und Qualität.",
+      "cta": "Zu den Projekten"
+    },
+    "short": "Weniger als zwei Wochen Daten — Vergleiche mit dem vorigen Zeitraum folgen später.",
+    "error": {
+      "title": "Aktualisierung fehlgeschlagen",
+      "body": "Angezeigt werden die Daten von {{time}}.",
+      "retry": "Erneut versuchen",
+      "pageTitle": "Analysen konnten nicht geladen werden",
+      "offline": "Keine Verbindung. Prüfen Sie das Internet und versuchen Sie es erneut.",
+      "notFound": "Dieses Projekt gibt es nicht oder es ist für Sie nicht verfügbar.",
+      "forbidden": "Die Analysen dieses Projekts sind für Sie nicht verfügbar."
+    },
+    "loading": "Analysen werden geladen…"
   }
 }

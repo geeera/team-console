@@ -1,0 +1,88 @@
+@switch (status()) { @case ('error') {
+<tc-state-block
+  kind="error"
+  data-testid="analytics-error"
+  [title]="format().translate('analytics.error.pageTitle')"
+  [description]="failureText()"
+>
+  <button tc-button tc-state-action type="button" (click)="retried.emit()">
+    {{ format().translate('analytics.error.retry') }}
+  </button>
+</tc-state-block>
+} @case ('ready') { @if (data(); as data) { @if (isEmpty()) {
+<section class="empty" aria-labelledby="tc-analytics-empty" data-testid="analytics-empty">
+  <div class="empty__art" aria-hidden="true">
+    @for (h of [28, 44, 36, 60, 52, 72]; track $index) {
+    <span class="empty__bar" [style.block-size.%]="h"></span>
+    }
+  </div>
+  <h2 id="tc-analytics-empty" class="empty__title">{{ format().translate('analytics.empty.title') }}</h2>
+  <p class="empty__body">{{ format().translate('analytics.empty.body') }}</p>
+  <a tc-button variant="primary" routerLink="/overview">
+    {{ format().translate('analytics.empty.cta') }}<tc-icon name="chevron-right" size="sm" />
+  </a>
+</section>
+} @else {
+<tc-analytics-monitor
+  [tiles]="tiles()"
+  [format]="format()"
+  [range]="data.range"
+  [caption]="caption()"
+  [hasTracker]="hasTracker()"
+  [isStamping]="isStamping()"
+/>
+@if (failure() !== null) {
+<div class="stale" role="alert" data-testid="analytics-stale">
+  <tc-icon name="offline" size="sm" />
+  <p><strong>{{ format().translate('analytics.error.title') }}.</strong> {{ staleText() }}</p>
+  <button tc-button variant="quiet" size="sm" type="button" (click)="retried.emit()">
+    <tc-icon name="refresh" size="sm" />{{ format().translate('analytics.error.retry') }}
+  </button>
+</div>
+} @if (data.shortHistory) {
+<p class="short" data-testid="analytics-short">
+  <tc-icon name="clock" size="sm" />{{ format().translate('analytics.short') }}
+</p>
+}
+<div class="grid">
+  <tc-delivery-card
+    [data]="data"
+    [format]="format()"
+    [isTable]="isTable('delivery')"
+    [isCompact]="isPhone()"
+    (tableToggled)="tableToggled.emit('delivery')"
+  />
+  <tc-quality-card
+    [data]="data"
+    [format]="format()"
+    [isTable]="isTable('quality')"
+    [isCompact]="isPhone()"
+    (tableToggled)="tableToggled.emit('quality')"
+  />
+</div>
+} } } @default {
+<div
+  class="skeleton"
+  role="status"
+  data-testid="analytics-loading"
+  [attr.aria-label]="format().translate('analytics.loading')"
+>
+  <div class="skeleton__monitor" aria-hidden="true">
+    <div class="skeleton__scan"></div>
+    <div class="skeleton__tiles">
+      @for (i of [0, 1, 2, 3]; track i) {
+      <div class="skeleton__tile">
+        <span class="ghost ghost--label"></span><span class="ghost ghost--value"></span>
+      </div>
+      }
+    </div>
+  </div>
+  <div class="grid" aria-hidden="true">
+    @for (i of [0, 1]; track i) {
+    <div class="skeleton__card">
+      <span class="ghost ghost--title"></span><span class="ghost ghost--chart"></span>
+    </div>
+    }
+  </div>
+</div>
+} }

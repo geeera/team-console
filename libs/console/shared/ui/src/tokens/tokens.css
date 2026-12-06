@@ -631,6 +631,19 @@
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
 }
 
+/* 11e · chart series (#783, approved with the «Пульт» direction on 2026-12-03) — the analytics charts' categorical slots
+ *       on the «Пульт» canvas (fixed in both themes, like `--night-*`), one per work family of the team graph: build =
+ *       developers, check = QA/review/security, plan = PM/orchestrator/queue, other = everything else (the ship family's
+ *       violet). The `--night-*` role hues are text hues and fail the chart checks side by side, so these are their
+ *       chart-grade steps, validated as a set in this order on `--night-surface` and `--night-bg` (dataviz checks:
+ *       lightness band, chroma ≥ 0.1, adjacent CVD ΔE ≥ 17, normal-vision ΔE ≥ 19, ≥ 3:1 against the surface). */
+:root {
+  --night-chart-build: #5aa868;
+  --night-chart-check: #5b93d8;
+  --night-chart-plan: #bf841c;
+  --night-chart-other: #9270c6;
+}
+
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.
  *      --dur-fade stays at 120ms: the "Signature moment" direction keeps an instant swap with a
  *      120ms fade for the stamp even with reduced motion, it is not part of the collapse. */

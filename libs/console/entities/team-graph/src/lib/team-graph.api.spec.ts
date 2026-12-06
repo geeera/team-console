@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TimeoutError } from 'rxjs';
-import { deviceTimezoneOf, TeamGraphApi, teamGraphFailureOf, teamGraphUrlOf } from './team-graph.api';
+import { TeamGraphApi, teamGraphFailureOf, teamGraphUrlOf } from './team-graph.api';
 import { teamGraphFixture } from './team-graph.fixture';
 
 describe('TeamGraphApi', () => {
@@ -54,18 +54,5 @@ describe('teamGraphFailureOf', () => {
     expect(teamGraphFailureOf(http(500))).toBe('error');
     expect(teamGraphFailureOf(new TimeoutError())).toBe('timeout');
     expect(teamGraphFailureOf(new Error('boom'))).toBe('error');
-  });
-});
-
-describe('deviceTimezoneOf', () => {
-  const intlWith = (timeZone: string): Pick<typeof Intl, 'DateTimeFormat'> =>
-    ({
-      DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone }) }),
-    }) as unknown as Pick<typeof Intl, 'DateTimeFormat'>;
-
-  it('gives the zone the Worker accepts, or none', () => {
-    expect(deviceTimezoneOf(intlWith('Europe/Moscow'))).toBe('Europe/Moscow');
-    expect(deviceTimezoneOf(intlWith(''))).toBeNull();
-    expect(deviceTimezoneOf(intlWith('../etc'))).toBeNull();
   });
 });

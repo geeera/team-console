@@ -7,6 +7,18 @@
   <h1 class="space__title m-enter" tabindex="-1" [class.tc-sr-only]="isPhone()">
     {{ project()?.displayName ?? slug() }}
   </h1>
+  } @if (!isPhone()) {
+  <a
+    tc-button
+    variant="quiet"
+    class="space__analytics"
+    data-testid="project-analytics"
+    [routerLink]="analyticsLink().path"
+    [queryParams]="analyticsLink().queryParams"
+  >
+    <tc-icon name="chart" size="sm" />
+    {{ 'analytics.projectLink' | transloco }}
+  </a>
   } @if (!isPhone() && canFind()) {
   <button
     tc-button
@@ -52,6 +64,15 @@
   <!-- The phone: in the shell's top bar, as the design places it. -->
   <ng-template tcTopBarAction>
     <tc-new-task-button compact [slug]="slug()" />
+    <a
+      tc-icon-button
+      data-testid="project-analytics"
+      [attr.aria-label]="'analytics.projectLink' | transloco"
+      [routerLink]="analyticsLink().path"
+      [queryParams]="analyticsLink().queryParams"
+    >
+      <tc-icon name="chart" />
+    </a>
     @if (canFind()) {
     <button
       tc-icon-button

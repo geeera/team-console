@@ -119,3 +119,8 @@
 .run-view__switch {
   align-self: flex-start;
 }
+
+/* «Аналитика проекта» (#783): a quiet link under the title, never stretched across the header. */
+.run-view__analytics {
+  align-self: flex-start;
+}

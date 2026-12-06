@@ -24,6 +24,8 @@ export const appRoutes: Route[] = [
   // The account owner's notices (#793 slice 5): where a notice push leads.
   { path: 'notices', loadComponent: () => import('@console/pages/notices').then((m) => m.NoticesPage) },
   { path: 'overview', loadComponent: () => import('@console/pages/overview').then((m) => m.OverviewPage) },
+  // Delivery and quality of one project or of all (#783); `?project=&range=` carries the choice.
+  { path: 'analytics', loadComponent: () => import('@console/pages/analytics').then((m) => m.AnalyticsPage) },
   { path: 'settings', loadChildren: () => import('@console/pages/settings').then((m) => m.settingsRoutes) },
   // The operator area (#750): the console's own environment, moved out of Settings.
   { path: 'admin', loadChildren: () => import('@console/pages/settings').then((m) => m.adminRoutes) },

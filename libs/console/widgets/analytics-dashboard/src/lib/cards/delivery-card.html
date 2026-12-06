@@ -1,0 +1,72 @@
+<tc-analytics-card
+  hue="ship"
+  headingId="tc-analytics-delivery"
+  [heading]="format().translate('analytics.delivery.title')"
+  [tableLabel]="delivery() === null ? null : format().translate('analytics.asTable')"
+  [isTable]="isTable()"
+  (tableToggled)="tableToggled.emit()"
+>
+  @if (delivery() === null) {
+  <div class="note" data-testid="analytics-delivery-unavailable">
+    <tc-icon name="board" />
+    <div>
+      <h3 class="note__title">{{ format().translate('analytics.delivery.unavailableTitle') }}</h3>
+      <p class="note__body">{{ unavailableBody() }}</p>
+    </div>
+  </div>
+  } @else if (isTable()) {
+  <div class="tables">
+    <tc-analytics-table
+      [caption]="format().translate('analytics.delivery.leadTitle')"
+      [columns]="leadColumns()"
+      [rows]="leadTable()"
+    />
+    <tc-analytics-table
+      [caption]="format().translate('analytics.delivery.throughputTitle')"
+      [columns]="sprintTableColumns()"
+      [rows]="sprintTable()"
+    />
+  </div>
+  } @else {
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.delivery.leadTitle') }}</h3>
+      <p class="block__sub">{{ leadSub() }}</p>
+      <p class="tc-sr-only">{{ srLead() }}</p>
+    </figcaption>
+    @if (hasItems()) {
+    <ul class="legend" aria-hidden="true">
+      @for (name of stageNames(); track name; let i = $index) {
+      <li><span class="swatch" [class]="'swatch--' + stageTones[i]"></span>{{ name }}</li>
+      }
+    </ul>
+    <tc-stage-bars
+      [label]="format().translate('analytics.delivery.leadTitle')"
+      [rows]="leadRows()"
+      [tones]="stageTones"
+      [formatTick]="formatTick()"
+      [isCompact]="isCompact()"
+    />
+    } @else {
+    <p class="quiet">{{ format().translate('analytics.delivery.noItems') }}</p>
+    }
+  </figure>
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.delivery.throughputTitle') }}</h3>
+      <p class="block__sub">{{ format().translate('analytics.delivery.throughputSub') }}</p>
+      <p class="tc-sr-only">{{ srThroughput() }}</p>
+    </figcaption>
+    @if (sprintColumns().length > 0) {
+    <tc-column-chart
+      tone="other"
+      [label]="format().translate('analytics.delivery.throughputTitle')"
+      [columns]="sprintColumns()"
+      [isCompact]="isCompact()"
+    />
+    } @else {
+    <p class="quiet">{{ format().translate('analytics.delivery.noSprints') }}</p>
+    }
+  </figure>
+  }
+</tc-analytics-card>

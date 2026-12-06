@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { projectAnalyticsLinkOf } from '@console/entities/analytics';
 import {
   isOnConsoleTracker,
   isSpaceSection,
@@ -129,6 +130,9 @@ export class ProjectSpacePage {
     icon: SECTION_ICONS[section],
   }));
   protected readonly project = computed(() => this.projects.bySlug(this.slug()));
+  /** «Аналитика проекта» (#783): the analytics page scoped to this project. */
+  protected readonly analyticsLink = computed(() => projectAnalyticsLinkOf(this.slug()));
+
   protected readonly commandsProject = computed<CommandsProject>(() => {
     const project = this.project();
     return { slug: this.slug(), name: project?.displayName ?? this.slug(), repo: project?.repo ?? '' };

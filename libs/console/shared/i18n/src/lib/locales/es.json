@@ -41,7 +41,8 @@
     "noProjects": "Aún no hay proyectos",
     "noProjectsHint": "Añada un repositorio en «Todos los proyectos» y su espacio aparecerá aquí.",
     "skip": "Ir al contenido",
-    "snoozed": "avisos silenciados"
+    "snoozed": "avisos silenciados",
+    "analytics": "Analítica"
   },
   "space": {
     "sections": "Secciones",
@@ -4004,5 +4005,142 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "analytics": {
+    "title": "Analítica",
+    "projectLink": "Analítica del proyecto",
+    "scopeLabel": "Mostrar",
+    "scopeAll": "Todos los proyectos",
+    "rangeLabel": "Periodo",
+    "range": {
+      "7d": "7 días",
+      "30d": "30 días",
+      "90d": "90 días",
+      "sprint": "Sprint"
+    },
+    "caption": {
+      "7d": "Últimos 7 días",
+      "30d": "Últimos 30 días",
+      "90d": "Últimos 90 días",
+      "sprint": "Sprint {{n}}",
+      "sprintNone": "Sprint actual"
+    },
+    "compare": {
+      "7d": "frente a los 7 días anteriores",
+      "30d": "frente a los 30 días anteriores",
+      "90d": "frente a los 90 días anteriores",
+      "sprint": "frente al sprint anterior"
+    },
+    "updated": "Actualizado a las {{time}}",
+    "shown": "Se muestra: {{scope}}, {{range}}.",
+    "monitor": "Cifras clave: {{caption}}",
+    "noValue": "sin datos",
+    "kpi": {
+      "spend": "Gastado",
+      "merged": "Tareas fusionadas",
+      "mergedPrs": "PR fusionados",
+      "lead": "Hasta la fusión",
+      "rework": "Devueltos tras revisión",
+      "firstPass": "QA a la primera"
+    },
+    "stamp": "Fusionado",
+    "delta": {
+      "more": "más",
+      "less": "menos",
+      "faster": "más rápido",
+      "slower": "más lento",
+      "better": "mejor",
+      "worse": "peor",
+      "same": "sin cambios",
+      "none": "pocos datos para comparar",
+      "sr": "{{word}}: {{delta}} {{compare}}"
+    },
+    "unit": {
+      "days": "{{n}} d",
+      "points": "{{n}} p. p."
+    },
+    "asTable": "Como tabla",
+    "total": "Total",
+    "table": {
+      "bucket": "Periodo",
+      "total": "Total",
+      "rate": "Proporción",
+      "prs": "PR",
+      "sprint": "Sprint",
+      "value": "Valor"
+    },
+    "delivery": {
+      "title": "Entrega",
+      "leadTitle": "Tiempo de la aprobación a la fusión",
+      "leadSub": "Por etapa · mediana {{median}} · p85 {{p85}}",
+      "stage": {
+        "wait": "Espera",
+        "build": "Desarrollo",
+        "review": "Revisión y retrabajo"
+      },
+      "throughputTitle": "Fusionado por sprint",
+      "throughputSub": "Tareas terminadas; con contorno, las pasadas al sprint siguiente",
+      "done": "terminadas",
+      "carried": "pasadas",
+      "current": "en curso",
+      "sprint": "Sprint {{n}}",
+      "sprintShort": "S{{n}}",
+      "items": {
+        "one": "{{n}} tarea",
+        "few": "{{n}} tareas",
+        "many": "{{n}} tareas",
+        "other": "{{n}} tareas"
+      },
+      "noItems": "No se fusionó nada en este periodo.",
+      "noSprints": "No hubo sprints en este periodo.",
+      "srLead": "Tiempo hasta la fusión: mediana {{median}}, {{compare}}. Las tareas pasan más tiempo en «{{stage}}».",
+      "srThroughput": "Fusionado por sprint: {{done}} en el sprint {{n}}, {{previous}} en el anterior.",
+      "srThroughputOne": "Fusionado en el sprint {{n}}: {{done}}.",
+      "unavailableTitle": "Disponible para proyectos en el tracker de la consola",
+      "unavailableBody": "{{project}} lleva sus tareas en GitHub, y los plazos y sprints se calculan con las tareas de la consola. La calidad de los PR está abajo.",
+      "unavailableBodyAll": "Ningún proyecto lleva sus tareas en el tracker de la consola, y los plazos y sprints se calculan con ellas. La calidad de los PR está abajo."
+    },
+    "quality": {
+      "title": "Calidad",
+      "reworkTitle": "Devueltos tras revisión",
+      "reworkSub": "Proporción de PR fusionados que se devolvieron a retrabajo al menos una vez",
+      "whoReturned": "Quién los devolvió",
+      "role": {
+        "qa": "QA",
+        "reviewer": "Revisión",
+        "security": "Seguridad"
+      },
+      "firstPassTitle": "QA a la primera",
+      "firstPassSub": "Por modelo del desarrollador",
+      "roundsTitle": "Rondas hasta la fusión",
+      "roundsSub": "Cuántas veces se revisó un PR antes de fusionarlo",
+      "roundsMore": "4+",
+      "prs": {
+        "one": "{{n}} PR",
+        "few": "{{n}} PR",
+        "many": "{{n}} PR",
+        "other": "{{n}} PR"
+      },
+      "srRework": "Devueltos tras revisión: {{rate}}, {{compare}}.",
+      "srRounds": "Rondas hasta la fusión: {{list}}.",
+      "noVerdictsTitle": "Aún no hay veredictos",
+      "noVerdicts": "La calidad se calcula con los veredictos de revisión. Aparecerán tras los primeros PR revisados."
+    },
+    "empty": {
+      "title": "Aún no hay nada que contar",
+      "body": "La analítica aparecerá tras las primeras tareas del equipo: en cuanto se fusione algo, verá aquí plazos y calidad.",
+      "cta": "A los proyectos"
+    },
+    "short": "Hay menos de dos semanas de datos: las comparaciones con el periodo anterior aparecerán más adelante.",
+    "error": {
+      "title": "No se pudo actualizar",
+      "body": "Se muestran los datos de las {{time}}.",
+      "retry": "Reintentar",
+      "pageTitle": "No se pudo cargar la analítica",
+      "offline": "Sin conexión. Compruebe internet y vuelva a intentarlo.",
+      "notFound": "Este proyecto no existe o no está disponible para usted.",
+      "forbidden": "La analítica de este proyecto no está disponible para usted."
+    },
+    "loading": "Cargando la analítica…"
   }
 }

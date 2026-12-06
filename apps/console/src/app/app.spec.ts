@@ -46,7 +46,9 @@ describe('appRoutes', () => {
       .map((route) => route.path?.split('/')[0] ?? '')
       .filter((segment) => segment !== '' && segment !== '**');
 
-    expect(segments).toEqual(expect.arrayContaining(['p', 'needs-you', 'notices', 'overview', 'settings']));
+    expect(segments).toEqual(
+      expect.arrayContaining(['p', 'needs-you', 'notices', 'overview', 'analytics', 'settings']),
+    );
     expect(segments.filter((segment) => !isReservedSlug(segment))).toEqual([]);
   });
 });
