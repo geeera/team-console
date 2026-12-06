@@ -160,4 +160,23 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
     noticeDigestBody: 'Szczegóły w konsoli.',
     chatReplyTitle: (project) => `Odpowiedź od PM · ${project}`,
   },
+  'pt-BR': {
+    questionTitle: (project) => `${project} · precisa da sua resposta`,
+    testTitle: 'Notificação de teste',
+    testBody: 'Funcionou. Toque para abrir “Aguardando você”.',
+    runnerScopeTitle: 'Novo projeto nos runners da conta',
+    runnerScopeBody: (project) => `Projeto “${project}”: detalhes no console.`,
+    runnerWidenedTitle: 'O runner agora tem acesso a todos os projetos',
+    runnerWidenedBody: (project, more) =>
+      more === 0
+        ? `Projeto “${project}”: detalhes no console.`
+        : `Projeto “${project}” e mais ${String(more)}: detalhes no console.`,
+    noticeDigestTitle: (count) =>
+      `${String(count)} ${pluralOf('pt-BR', count, {
+        one: 'aviso',
+        other: 'avisos',
+      })} sobre runners`,
+    noticeDigestBody: 'Detalhes no console.',
+    chatReplyTitle: (project) => `Resposta do PM · ${project}`,
+  },
 };

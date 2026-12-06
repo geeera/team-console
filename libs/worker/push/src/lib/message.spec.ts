@@ -334,6 +334,13 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
         pluralOf('pl', n, { one: 'one', few: 'few', many: 'many', other: 'other' }),
       ),
     ).toEqual(['one', 'few', 'few', 'many', 'many', 'few', 'many']);
+    // Portuguese counts 0 and 1 as one; the console copy keeps the four keys for parity.
+    expect([0, 1, 2, 5].map((n) => pluralOf('pt-BR', n, { one: 'one', other: 'other' }))).toEqual([
+      'one',
+      'one',
+      'other',
+      'other',
+    ]);
   });
 
   it('pluralOf follows the language: ru by the last two digits', () => {

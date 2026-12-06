@@ -151,6 +151,12 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
         `${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» on ${lines} lines`,
       );
     }
+    // A narrow cell (a lane name) clips with an ellipsis instead of wrapping, so the line count alone misses it.
+    const style = getComputedStyle(element);
+    const clips = style.textOverflow === 'ellipsis' || style.overflowX === 'hidden';
+    if (clips && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1) {
+      found.push(`${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» is cut`);
+    }
   }
   return found;
 }

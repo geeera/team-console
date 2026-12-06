@@ -3234,7 +3234,8 @@
         "uk": "Українська",
         "de": "Deutsch",
         "es": "Español",
-        "pl": "Polski"
+        "pl": "Polski",
+        "pt-BR": "Português"
       },
       "cost": {
         "title": "Kosten",

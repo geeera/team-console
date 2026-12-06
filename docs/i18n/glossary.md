@@ -287,3 +287,23 @@ Register: «você» (neutral, the usual B2B software register); never «tu», ne
 Loanwords (runner, job, sprint, backlog, demo, gate, freeze, merge) are lower-case and used mid-sentence like common nouns; capital only at the start of a sentence/label and in proper names («Sprint 01»). A label quoted inside another string must equal the label in its own key.
 
 Plurals: Portuguese (CLDR pt) has `one` for 0 and 1 (and 0–2 exclusive fractions) and `other` for the rest (`many` is for millions: «1 milhão de projetos»). The catalogue keeps four keys: singular in `one` (it is also shown for 0: «0 tarefa» is correct Brazilian Portuguese), the same plural text in `few`, `many` and `other`. Language names are shown by their own name in every catalogue («Português (Brasil)» — short form «Português»).
+
+### Brazilian Portuguese: decided after the first pass (one term per concept across all chunks)
+
+| Concept | Decision |
+|---|---|
+| GitHub issue | «issue» (loanword, lower-case), never «tarefa»; «tarefa» is the team's task/job-level work item |
+| Pull request | «PR» |
+| Bug kind | «Bug» (not «Erro»); feature kind «Funcionalidade»; chore «Manutenção» |
+| Settings “App” section | «Aplicativo» |
+| Gate outcome | «Passou» / «Não passou» (verdict «Aprovado»); unjudged «Não avaliado» |
+| Enrol a runner / revoke | «conectar» / «revogar» (a runner that merely connects to the console says «acessou o console») |
+| Release | «lançamento» (lower-case mid-sentence) |
+| Resume this month | «Retomar neste mês» (budget action; quoted in commands, team config) |
+| Demo reschedule | «Reagendar» (tasks and issues keep «Mover») |
+| Steps | «etapa» (not «passo») |
+| Rótulos | GitHub labels («Rótulos», not «Etiquetas») |
+| Tap | avoid «Toque em» for actions that also exist on desktop: «Escolha», «Use», «selecione» |
+| Graph idle node | «livre» / «livres»; in progress «em curso» |
+| Run log / audit log | «Registro de execuções» / «registro», never «log» |
+| Secrets | «segredo(s)» in env copy |

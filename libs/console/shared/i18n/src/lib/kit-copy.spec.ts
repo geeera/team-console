@@ -22,8 +22,8 @@ describe('KIT_COPY (the design renderer’s catalogue, #780)', () => {
     const loader = new KitCopyLoader();
 
     expect(await firstValueFrom(loader.getTranslation('ru'))).toEqual(KIT_COPY.ru);
-    await expect(firstValueFrom(loader.getTranslation('de'))).rejects.toThrowError(
-      'Unsupported language "de"',
+    await expect(firstValueFrom(loader.getTranslation('ja'))).rejects.toThrowError(
+      'Unsupported language "ja"',
     );
   });
 });
