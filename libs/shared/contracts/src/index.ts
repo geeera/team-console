@@ -36,6 +36,7 @@ export * from './lib/design-doc';
 export * from './lib/design-registry';
 export * from './lib/design-check.public';
 export * from './lib/design-board';
+export * from './lib/design-renderer-protocol';
 export * from './lib/languages';
 export * from './lib/push';
 export * from './lib/chat-feature';

@@ -1,0 +1,74 @@
+{
+  "name": "design-renderer",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "tc",
+  "sourceRoot": "apps/design-renderer/src",
+  "tags": ["type:app", "scope:console", "layer:app", "boundary:sandboxed-renderer"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/design-renderer",
+        "browser": "apps/design-renderer/src/main.ts",
+        "tsConfig": "apps/design-renderer/tsconfig.app.json",
+        "index": "apps/design-renderer/src/index.html",
+        "baseHref": "/design-renderer/",
+        "styles": [
+          "libs/console/shared/ui/src/tokens/tokens.css",
+          "libs/console/shared/ui/src/styles/base.css",
+          "libs/console/shared/ui/src/styles/motion.css"
+        ]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "560kb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "optimization": {
+            "scripts": true,
+            "styles": {
+              "minify": true,
+              "inlineCritical": false
+            },
+            "fonts": true
+          }
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "page": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": [
+        "{projectRoot}/scripts/inline-page.mjs",
+        "{workspaceRoot}/apps/console/public/fonts/*.woff2",
+        {
+          "dependentTasksOutputFiles": "**/*",
+          "transitive": false
+        }
+      ],
+      "outputs": ["{workspaceRoot}/dist/apps/design-renderer/page"],
+      "options": {
+        "command": "node apps/design-renderer/scripts/inline-page.mjs dist/apps/design-renderer/browser apps/console/public/fonts dist/apps/design-renderer/page"
+      }
+    }
+  }
+}

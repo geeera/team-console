@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, throwError } from 'rxjs';
 import { provideConsoleAppI18n, provideConsoleI18n } from './i18n.providers';
+import { provideConsoleRendererI18n } from './renderer-i18n.providers';
 import { DEVICE_LANGUAGES, LANGUAGE_STORAGE, memoryLanguageStorage } from './language-preference';
 import { DEFAULT_LANG } from './languages';
 import { LazyTranslationLoader } from './lazy-translation-loader';
@@ -119,5 +120,26 @@ describe('provideConsoleAppI18n', () => {
       expect.objectContaining({ name: 'TranslationLoadError', lang: DEFAULT_LANG }),
     );
     vi.restoreAllMocks();
+  });
+});
+
+describe('provideConsoleRendererI18n (the design renderer, #780)', () => {
+  it('starts in the reference copy and never reads the device storage, which an opaque origin does not have', async () => {
+    const read = vi.fn(() => {
+      throw new DOMException('The document is sandboxed', 'SecurityError');
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideConsoleRendererI18n(),
+        { provide: LANGUAGE_STORAGE, useValue: { read, write: read } },
+        { provide: DEVICE_LANGUAGES, useValue: ['en-US'] },
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const transloco = TestBed.inject(TranslocoService);
+
+    expect(transloco.getActiveLang()).toBe(DEFAULT_LANG);
+    expect(transloco.translate('ui.loading')).toBe(ru.ui.loading);
+    expect(read).not.toHaveBeenCalled();
   });
 });

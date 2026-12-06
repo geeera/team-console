@@ -40,12 +40,21 @@ export const scopeConstraints = [
   { sourceTag: 'scope:tooling', onlyDependOnLibsWithTags: ['scope:tooling', 'scope:shared'] },
 ];
 
+/**
+ * The design renderer (#780 S3) runs in a sandboxed frame with the kit alone: it may import shared code and nothing
+ * of the console's entities, features, widgets or pages, so app data and stores can never reach the frame. On top of
+ * its `layer:app` row: a project must satisfy every constraint whose tag it carries.
+ */
+export const sandboxConstraints = [
+  { sourceTag: 'boundary:sandboxed-renderer', onlyDependOnLibsWithTags: ['layer:shared'] },
+];
+
 export const moduleBoundaries = {
   enforceBuildableLibDependency: true,
   // Only workspace-root files, which the rule would otherwise treat as an external package:
   // per-project ESLint configs extend the root one, and the app reads its version from package.json.
   allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$', '^.*/package\\.json$'],
-  depConstraints: [...layerConstraints, ...scopeConstraints],
+  depConstraints: [...layerConstraints, ...scopeConstraints, ...sandboxConstraints],
 };
 
 export default [
