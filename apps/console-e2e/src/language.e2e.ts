@@ -105,3 +105,12 @@ test.describe('on a Spanish device', () => {
     await expectSettingsIn(page, 'es');
   });
 });
+
+test.describe('on a Polish device', () => {
+  test.use({ locale: 'pl-PL' });
+
+  test('the first launch starts in Polish', async ({ page }) => {
+    await page.goto('/settings');
+    await expectSettingsIn(page, 'pl');
+  });
+});
