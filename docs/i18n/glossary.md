@@ -158,3 +158,57 @@ Plurals: Spanish has `one` and `other`; the catalogue keeps four keys: singular 
 | Time of day | write the clock time with `{{time}}` as «a las {{time}}» only where it is a time; for 1:xx the app's format is 24 h, so «a las» is fine |
 | Loanwords in running text (Runner, Job, Sprint, Backlog, Demo, Gate, Freeze) | lower-case mid-sentence (Spanish orthography), capital only at the start of a sentence/label and in proper names («Sprint 01») |
 | Customer's computer / machine | máquina («su máquina», «este Mac», «su servidor»); «equipo» only for Team |
+
+## Brazilian Portuguese (pt-BR)
+
+Register: «você» (neutral, the usual B2B software register); never «tu», never «o senhor/a senhora». Buttons and menu items are infinitives («Salvar», «Adicionar», «Instalar»); sentences address «você» or are impersonal («Não foi possível iniciar a equipe», «Adicione…»). Brazilian spelling (post-1990 orthography: «ação», «equipe», «projeto», no «facto»/«equipa»/«ecrã»); Brazilian vocabulary («arquivo», «tela», «aplicativo», «registro», «compartilhar»). Sentence case; typographic quotes “…” for quoted UI labels; lower-case month and weekday names; dates/numbers come from `Intl` (never hard-code). Portuguese runs ~15–20 % longer than English: prefer the short synonym, no stacked prepositions in buttons/tabs/chips. Board lane names and stat labels are in NARROW cells (about 80 px at 390 px): keep them ≤ 10 characters («Aprovado», «Bloqueios», «Em curso», «QA», «Concluído»).
+
+| ru | en | pt-BR |
+|---|---|---|
+| Ждут вас | Needs you | Aguardando você |
+| Прогон | Run | Execução (pl. execuções) |
+| Прогон команды | Team run | Execução da equipe |
+| Раннер | Runner | Runner |
+| Проект | Project | Projeto |
+| Спринт | Sprint | Sprint |
+| Доска | Board | Quadro |
+| Артефакты | Artifacts | Artefatos |
+| Уведомления (the list) | Notices | Avisos |
+| Пуши | Push notifications | Notificações push |
+| Настройки | Settings | Ajustes (Apple's iOS/macOS word; «Configurações» is not used) |
+| Команда | Team | Equipe |
+| Задача | Task | Tarefa |
+| Задание (job) | Job | job (loanword) |
+| Гейт | Gate | Gate |
+| Вердикт | Verdict | Veredito |
+| Бюджет | Budget | Orçamento |
+| Пауза | Paused | Em pausa |
+| Утвердить / одобрить | Approve | Aprovar / aprovado; reject = Rejeitar |
+| Владелец | Owner | Proprietário |
+| Окружение | Environment | Ambiente |
+| Журнал прогонов | Run log | Registro de execuções |
+| Сессия | Session | Sessão |
+| Бэклог | Backlog | Backlog |
+| Демо | Demo | Demo |
+| Ревью | Review | Revisão |
+| Пул-реквест | Pull request | PR |
+| Установить | Install | Instalar |
+| Отключить | Disconnect | Desconectar |
+| Гейт в режиме shadow | Gate, shadow mode | Gate, modo sombra |
+| Отложить (snooze) | Snooze | Silenciar |
+| Запустить сейчас | Run now | Executar agora |
+| Заморозка | Freeze | Freeze (loanword) |
+| Chore (kind) | Chore | Manutenção |
+| Сложность (tier) | Tier / complexity | Complexidade (leve / médio / pesado); model effort = Esforço |
+| Слит (PR state) | Merged | Mesclado |
+| Рутина (Claude Code) | Routine | Rotina |
+| Оператор | Operator | Operador |
+| Компьютер клиента | Customer's computer | computador |
+| Revision (config) | Revision | Versão |
+| Preset / override | Preset / override | Predefinição / exceção |
+| Burn cap mode (`teamConfig.rules.caps.burn`) | Burn | «Consumir backlog» (canonical; quote it exactly) |
+| Graph nodes (`teamGraph.node.*`) | | Fila, Segurança, Revisão, Merge, QA, PM (short; use «Queue»/«Security» if a node wraps to 3 lines, as in de) |
+
+Loanwords (runner, job, sprint, backlog, demo, gate, freeze, merge) are lower-case and used mid-sentence like common nouns; capital only at the start of a sentence/label and in proper names («Sprint 01»). A label quoted inside another string must equal the label in its own key.
+
+Plurals: Portuguese (CLDR pt) has `one` for 0 and 1 (and 0–2 exclusive fractions) and `other` for the rest (`many` is for millions: «1 milhão de projetos»). The catalogue keeps four keys: singular in `one` (it is also shown for 0: «0 tarefa» is correct Brazilian Portuguese), the same plural text in `few`, `many` and `other`. Language names are shown by their own name in every catalogue («Português (Brasil)» — short form «Português»).
