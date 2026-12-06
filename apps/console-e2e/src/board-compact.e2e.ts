@@ -12,6 +12,7 @@ import {
   seedFakeRunLog,
   type Stack,
 } from './support/stack';
+import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * The compact board (#275) at 390×844 (iphone) and 1440×900 (desktop), on the mock repository (20 sprint issues,
@@ -240,13 +241,6 @@ for (const lang of LANGUAGES) {
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
-    // The top bar's title shares its row with the project switcher and the environment mark: a long name is cut.
-    await page.goto('/needs-you');
-    expect(
-      await page.evaluate(wrappedLabelsOf, { root: 'header.shell__bar', skip: '' }),
-      'the top bar',
-    ).toEqual([]);
-    await openBoard(page);
     if (isPhone(page)) {
       for (const tab of ['board.tabs.pulls', 'board.tabs.runs']) {
         const copy = copyIn(lang);
@@ -276,6 +270,29 @@ for (const lang of LANGUAGES) {
     expect(addBox?.height ?? 0).toBeLessThanOrEqual(controlPxFor(isPhone(page)) + 0.5);
     const rowMiddle = (rowBox?.y ?? 0) + (rowBox?.height ?? 0) / 2;
     expect(Math.abs((addBox?.y ?? 0) + (addBox?.height ?? 0) / 2 - rowMiddle)).toBeLessThan(2);
+  });
+}
+
+// The top bar's title shares one row with the project switcher, the environment mark and, on the console tracker,
+// the «+» button: the narrowest case a title meets (it was cut in pt-BR and es). Phone only, like the bar itself.
+for (const lang of LANGUAGES) {
+  test(`the top bar title fits beside the «+» and the environment mark (${lang})`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(page), 'the top bar is the phone layout');
+    await switchToConsoleTracker(testInfo.workerIndex, 'team-console', 'TC');
+    if (lang !== 'ru') {
+      await page.goto('/settings');
+      await page.getByTestId(`lang-${lang}`).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    }
+    await page.goto('/needs-you');
+    await expect(page.getByTestId('new-task-open')).toBeVisible();
+    await expect(page.getByTestId('environment-mark')).toBeVisible();
+    expect(
+      await page.evaluate(wrappedLabelsOf, { root: 'header.shell__bar', skip: '' }),
+      'the top bar',
+    ).toEqual([]);
   });
 }
 
