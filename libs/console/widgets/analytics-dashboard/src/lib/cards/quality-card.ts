@@ -3,15 +3,14 @@ import { kpiDeltaOf } from '@console/entities/analytics';
 import { Icon } from '@console/shared/ui';
 import { ANALYTICS_GATE_ROLES, type AnalyticsDto } from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
-import { niceMax } from '../charts/chart-geometry';
 import { ColumnChart, type ColumnChartColumn } from '../charts/column-chart';
 import { LineChart, type LineChartPoint } from '../charts/line-chart';
 import { RankedBars, type RankedBarRow } from '../charts/ranked-bars';
 import { AnalyticsCard } from './analytics-card';
 import { AnalyticsTable, type AnalyticsTableRow } from './analytics-table';
 
-/** The rework axis never shows less than a quarter, so a quiet period does not look like a wall. */
-const REWORK_AXIS_MIN = 0.25;
+/** The rework axis ends at 50 % (ticks 0 · 25 · 50, as designed) unless a bucket goes above it, then at 100 %. */
+const REWORK_AXIS_HALF = 0.5;
 /** The rounds chart sits in a third of the card on a Mac. */
 const ROUNDS_WIDTH = 260;
 
@@ -42,7 +41,9 @@ export class QualityCard {
   }
 
   protected readonly reworkMax = computed(() =>
-    Math.min(1, niceMax(Math.max(...this.quality().rework.map((point) => point.rate ?? 0), REWORK_AXIS_MIN))),
+    Math.max(...this.quality().rework.map((point) => point.rate ?? 0)) <= REWORK_AXIS_HALF
+      ? REWORK_AXIS_HALF
+      : 1,
   );
 
   protected readonly reworkTicks = computed(() => {

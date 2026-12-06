@@ -202,7 +202,8 @@ export function stageBarsOf(rows: readonly (readonly number[])[], box: StageBars
     const total = totals[i] ?? 0;
     return { y, midY: y + box.barH / 2, segments, total, endX: box.labelW + scale(total) };
   });
-  const step = max <= 2 ? 0.5 : max <= 5 ? 1 : max / 4;
+  // A step that divides the «nice» max, so the last tick is the plot's end and never past it (2.5 → halves).
+  const step = max <= 2.5 ? 0.5 : max <= 5 ? 1 : max / 4;
   const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((value) => ({
     x: box.labelW + scale(value),
     value,

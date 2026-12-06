@@ -113,6 +113,12 @@ describe('stageBarsOf', () => {
     expect(stageBarsOf([[1.2, 0.3, 0]], box).ticks.map((tick) => tick.value)).toEqual([0, 0.5, 1, 1.5]);
   });
 
+  it('never puts a tick past the end of the plot', () => {
+    const geometry = stageBarsOf([[1, 0.6, 0.6]], box);
+    expect(geometry.ticks.map((tick) => tick.value)).toEqual([0, 0.5, 1, 1.5, 2, 2.5]);
+    expect(Math.max(...geometry.ticks.map((tick) => tick.x))).toBe(box.width - box.valueW);
+  });
+
   it('makes room below the last row for the axis', () => {
     const geometry = stageBarsOf([[1], [1], [1]], box);
     expect(geometry.axisY).toBe(8 + 3 * 26 + 4);
