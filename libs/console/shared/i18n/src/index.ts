@@ -1,4 +1,5 @@
 export { provideConsoleAppI18n, provideConsoleI18n } from './lib/i18n.providers';
+export { provideConsoleRendererI18n } from './lib/renderer-i18n.providers';
 export {
   CONSOLE_LANGS,
   DEFAULT_LANG,

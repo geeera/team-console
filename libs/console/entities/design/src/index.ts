@@ -13,3 +13,5 @@ export { DESIGN_MANIFEST_TTL_MS, DesignManifests } from './lib/design-manifests.
 export type { DesignFailure, DesignManifestState } from './lib/design-manifests.store';
 export { DesignPreview } from './lib/design-preview';
 export { DesignSummary } from './lib/design-summary';
+export { DesignRendererFrame } from './lib/design-renderer-frame';
+export type { DesignFrameSize, DesignRenderFailureEvent, DesignTextEdit } from './lib/design-renderer-frame';

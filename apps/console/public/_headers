@@ -11,11 +11,14 @@
 #   form-action 'self' only covers form submissions, and the app's forms never navigate.
 # - frame-src: the outer bound for the Designs and Demo frames (#20), the free-tier homes of Storybook and
 #   design pages. The exact gate is GET /api/v1/projects/:slug/embed-origins, which the app checks before it
-#   renders a frame. No 'self': the console never frames itself, and a same-origin frame with allow-scripts +
-#   allow-same-origin could lift its own sandbox.
+#   renders a frame. No 'self': a same-origin frame with allow-scripts + allow-same-origin could lift its own
+#   sandbox. The one own-origin frame is the design renderer (#780 S3), at /design-renderer/ only and always
+#   `sandbox="allow-scripts"` (opaque origin); its page carries its own CSP from the api Worker. A deployed console
+#   is itself on *.workers.dev, so the family above already covers that path; the two path-scoped local sources let
+#   `nx serve api`, the Docker image and the e2e stack frame it without admitting the rest of their origin.
 # - frame-ancestors 'none' + X-Frame-Options: DENY: nobody may frame the console (clickjacking on one-tap answers).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://*.pages.dev https://*.workers.dev https://*.github.io; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://*.pages.dev https://*.workers.dev https://*.github.io http://localhost:*/design-renderer/ http://127.0.0.1:*/design-renderer/; frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin

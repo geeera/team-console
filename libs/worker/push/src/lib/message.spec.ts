@@ -328,6 +328,12 @@ describe('noticeDigestNotification (#793, decision 6a)', () => {
     expect([1, 2].map((n) => pluralOf('en', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
     expect([1, 2].map((n) => pluralOf('de', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
     expect([1, 2].map((n) => pluralOf('es', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
+    // Polish keeps four forms: 1 one, 2–4 and 22–24 few, 0 and 5–21 many.
+    expect(
+      [1, 2, 4, 5, 12, 22, 25].map((n) =>
+        pluralOf('pl', n, { one: 'one', few: 'few', many: 'many', other: 'other' }),
+      ),
+    ).toEqual(['one', 'few', 'few', 'many', 'many', 'few', 'many']);
   });
 
   it('pluralOf follows the language: ru by the last two digits', () => {

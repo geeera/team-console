@@ -68,6 +68,13 @@ const HUMAN_LINES: Readonly<Record<RequestLanguage, Readonly<Record<string, stri
     'priority:up': 'Petición al PM: subir esta tarea en la cola.',
     'priority:down': 'Petición al PM: bajar esta tarea en la cola.',
   },
+  pl: {
+    'sprint:current': 'Prośba do PM: przenieść to zadanie do bieżącego sprintu.',
+    'sprint:next': 'Prośba do PM: przenieść to zadanie do następnego sprintu.',
+    'sprint:backlog': 'Prośba do PM: przenieść to zadanie do backlogu, poza sprint.',
+    'priority:up': 'Prośba do PM: podnieść to zadanie w kolejce.',
+    'priority:down': 'Prośba do PM: obniżyć to zadanie w kolejce.',
+  },
 };
 
 function keyOf(request: OwnerRequest): string {

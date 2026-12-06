@@ -19,14 +19,20 @@ import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
  */
 const root = resolve(process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? '.');
 
-/** Every stylesheet the console app and its libs ship; the tokens file is the one place raw values belong. */
-const STYLE_GLOBS = ['libs/console/**/*.css', 'apps/console/src/**/*.css'];
+/** Every stylesheet the console app, the design renderer (#780) and their libs ship; the tokens file is the one place raw values belong. */
+const STYLE_GLOBS = [
+  'libs/console/**/*.css',
+  'apps/console/src/**/*.css',
+  'apps/design-renderer/src/**/*.css',
+];
 /** Templates and components that may carry inline styles instead of a stylesheet (#78). */
 const INLINE_STYLE_GLOBS = [
   'libs/console/**/*.ts',
   'libs/console/**/*.html',
   'apps/console/src/**/*.ts',
   'apps/console/src/**/*.html',
+  'apps/design-renderer/src/**/*.ts',
+  'apps/design-renderer/src/**/*.html',
 ];
 const EXCLUDED = ['node_modules', '/dist/'];
 const TOKENS_FILE = 'libs/console/shared/ui/src/tokens/tokens.css';

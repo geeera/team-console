@@ -1,0 +1,285 @@
+@switch (node().type) { @case ('text') { @if (textNode(); as t) {
+<span
+  class="dn__text"
+  [class]="'dn__text--' + t.style + ' dn__c--' + t.color"
+  [class.dn__text--editing]="editingId() === t.id"
+  [attr.contenteditable]="editingId() === t.id ? 'plaintext-only' : null"
+  [attr.data-text-node]="t.id"
+  dir="auto"
+  >{{ t.text }}</span
+>
+} } @case ('slot') { @if (slotNode(); as s) {
+<span class="dn__slot">{{ s.label }}</span>
+} } @case ('component') { @if (comp(); as c) { @switch (c.component) { @case ('Button') {
+<button
+  tc-button
+  type="button"
+  tabindex="-1"
+  [variant]="pick(c, 'variant', 'secondary')"
+  [size]="pick(c, 'size', 'md')"
+  [block]="bool(c, 'block')"
+  [loading]="bool(c, 'loading')"
+  [off]="bool(c, 'off')"
+  [dot]="bool(c, 'dot')"
+>
+  @if (icon(c, 'icon'); as name) {
+  <tc-icon [name]="name" size="sm" />
+  } {{ str(c, 'label') }}
+</button>
+} @case ('IconButton') {
+<button tc-icon-button type="button" tabindex="-1" [dot]="bool(c, 'dot')" [attr.aria-label]="str(c, 'label')">
+  <tc-icon [name]="icon(c, 'icon') ?? 'more'" />
+</button>
+} @case ('Icon') {
+<tc-icon [name]="icon(c, 'name') ?? 'more'" [size]="pick(c, 'size', 'md')" [label]="str(c, 'label')" />
+} @case ('Chip') {
+<tc-chip [tone]="pick(c, 'tone', 'neutral')" [dot]="bool(c, 'dot')">{{ str(c, 'label') }}</tc-chip>
+} @case ('CountBadge') {
+<tc-count-badge [count]="num(c, 'count', 0)" [text]="countText(c)" [label]="str(c, 'label')" />
+} @case ('Card') {
+<tc-card [stamp]="stampOf(c)" [seal]="str(c, 'seal') || null" [flush]="bool(c, 'flush')">
+  @if (slot(c, 'kind').length > 0) {
+  <span tc-card-kind
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'kind') }"
+  /></span>
+  } @if (slot(c, 'number').length > 0) {
+  <span tc-card-number
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'number') }"
+  /></span>
+  } @if (slot(c, 'title').length > 0) {
+  <div tc-card-title>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'title') }" />
+  </div>
+  }
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+  @if (slot(c, 'action').length > 0) {
+  <div tc-card-action>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'action') }" />
+  </div>
+  } @if (slot(c, 'meta').length > 0) {
+  <span tc-card-meta
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'meta') }"
+  /></span>
+  }
+</tc-card>
+} @case ('Callout') {
+<div tc-callout [tone]="pick(c, 'tone', 'neutral')">
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+</div>
+} @case ('Banner') {
+<div tc-banner [tone]="pick(c, 'tone', 'warning')" [note]="bool(c, 'note')">
+  @if (slot(c, 'icon').length > 0) {
+  <span tc-banner-icon
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'icon') }"
+  /></span>
+  } @if (slot(c, 'text').length > 0) {
+  <div tc-banner-text>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'text') }" />
+  </div>
+  } @if (slot(c, 'actions').length > 0) {
+  <div tc-banner-actions>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'actions') }" />
+  </div>
+  }
+</div>
+} @case ('StatusCard') {
+<div
+  tc-status-card
+  [tone]="pick(c, 'tone', 'neutral')"
+  [loading]="bool(c, 'loading')"
+  [loadingLabel]="str(c, 'loadingLabel')"
+>
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+</div>
+} @case ('StateBlock') {
+<tc-state-block
+  [kind]="pick(c, 'kind', 'empty')"
+  [title]="str(c, 'title')"
+  [description]="str(c, 'description')"
+  [compact]="bool(c, 'compact')"
+  [icon]="icon(c, 'icon')"
+  [stamp]="str(c, 'stamp')"
+>
+  @if (slot(c, 'action').length > 0) {
+  <div tc-state-action>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'action') }" />
+  </div>
+  }
+</tc-state-block>
+} @case ('Receipt') {
+<tc-receipt [tone]="pick(c, 'tone', 'positive')" [flush]="bool(c, 'flush')">
+  @if (slot(c, 'verb').length > 0) {
+  <span tc-receipt-verb
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'verb') }"
+  /></span>
+  } @if (slot(c, 'detail').length > 0) {
+  <span tc-receipt-detail
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'detail') }"
+  /></span>
+  } @if (slot(c, 'meta').length > 0) {
+  <span tc-receipt-meta
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'meta') }"
+  /></span>
+  }
+</tc-receipt>
+} @case ('Recommendation') {
+<tc-recommendation [label]="str(c, 'label')">
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+</tc-recommendation>
+} @case ('PaperNote') {
+<tc-paper-note><ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" /></tc-paper-note>
+} @case ('Seal') {
+<tc-seal [icon]="icon(c, 'icon') ?? 'check'" [label]="str(c, 'label')" />
+} @case ('TopBar') {
+<div tc-top-bar [sticky]="false">
+  @if (slot(c, 'leading').length > 0) {
+  <div tc-top-bar-leading>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'leading') }" />
+  </div>
+  } @if (slot(c, 'title').length > 0) {
+  <div tc-top-bar-title>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'title') }" />
+  </div>
+  } @if (slot(c, 'trailing').length > 0) {
+  <div tc-top-bar-trailing>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'trailing') }" />
+  </div>
+  }
+</div>
+} @case ('List') {
+<tc-list [plain]="bool(c, 'plain')" [grid]="bool(c, 'grid')">
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+</tc-list>
+} @case ('ListHeading') {
+<tc-list-heading
+  ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }"
+/></tc-list-heading>
+} @case ('ListRow') {
+<!-- Never a link or a button inside the sandbox: a static row; `external` only draws its glyph. -->
+<tc-list-row [current]="bool(c, 'current')" [disabled]="bool(c, 'disabled')" [muted]="bool(c, 'muted')">
+  <span tc-row-title>{{ str(c, 'label') }}</span>
+  @if (bool(c, 'external')) {
+  <tc-icon tc-row-trailing name="external" size="sm" />
+  }
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+</tc-list-row>
+} @case ('CheckRow') {
+<tc-check-row [checked]="bool(c, 'checked')" [disabled]="true">
+  @if (slot(c, 'title').length > 0) {
+  <span tc-check-title
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'title') }"
+  /></span>
+  } @if (slot(c, 'detail').length > 0) {
+  <span tc-check-detail
+    ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'detail') }"
+  /></span>
+  }
+</tc-check-row>
+} @case ('Ledger') {
+<dl tc-ledger>
+  @for (row of children(c); track row.id) { @if (row.type === 'component' && row.component === 'LedgerRow' &&
+  !row.hidden) {
+  <div tc-ledger-row [attr.data-node]="row.id" [label]="str(row, 'label')">
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(row) }" />
+  </div>
+  } }
+</dl>
+} @case ('LedgerRow') {
+<dl tc-ledger>
+  <div tc-ledger-row [label]="str(c, 'label')">
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+  </div>
+</dl>
+} @case ('Lane') {
+<tc-lane [heading]="str(c, 'heading')" [count]="num(c, 'count', 0)">
+  @if (slot(c, 'action').length > 0) {
+  <div tc-lane-action>
+    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'action') }" />
+  </div>
+  }
+  <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
+</tc-lane>
+} @case ('Switch') {
+<button
+  tc-switch
+  type="button"
+  tabindex="-1"
+  [ngModel]="bool(c, 'on')"
+  [ngModelOptions]="{ standalone: true }"
+  [attr.aria-label]="str(c, 'label')"
+  [off]="bool(c, 'off')"
+  [locked]="bool(c, 'locked')"
+></button>
+} @case ('Stats') {
+<dl tc-stats [columns]="num(c, 'columns', 4)">
+  @for (stat of children(c); track stat.id) { @if (stat.type === 'component' && stat.component === 'Stat' &&
+  !stat.hidden) {
+  <div
+    tc-stat
+    [attr.data-node]="stat.id"
+    [label]="str(stat, 'label')"
+    [tone]="pick(stat, 'tone', 'neutral')"
+    [icon]="icon(stat, 'icon')"
+    [sub]="str(stat, 'sub') || null"
+  >
+    {{ str(stat, 'value') }}
+  </div>
+  } }
+</dl>
+} @case ('Stat') {
+<dl tc-stats [columns]="1">
+  <div
+    tc-stat
+    [label]="str(c, 'label')"
+    [tone]="pick(c, 'tone', 'neutral')"
+    [icon]="icon(c, 'icon')"
+    [sub]="str(c, 'sub') || null"
+  >
+    {{ str(c, 'value') }}
+  </div>
+</dl>
+} @case ('Meter') {
+<tc-meter [value]="num(c, 'value', 0)" [max]="num(c, 'max', 1)" />
+} @case ('LiveDot') {
+<tc-live-dot
+  [tone]="pick(c, 'tone', 'accent')"
+  [depth]="pick(c, 'depth', 'soft')"
+  [paused]="bool(c, 'paused')"
+/>
+} @case ('Spinner') {
+<tc-spinner [size]="pick(c, 'size', 'sm')" />
+} @case ('TeamGraphNode') {
+<div class="dn-team" [attr.data-family]="str(c, 'family')" [attr.data-state]="str(c, 'state')">
+  <span class="dn-team__name">{{ str(c, 'name') }}</span>
+  @if (str(c, 'model')) {
+  <span class="dn-team__model">{{ str(c, 'model') }}</span>
+  }
+  <span class="dn-team__line">
+    @if (str(c, 'state') === 'working') {
+    <tc-live-dot tone="success" />
+    } {{ str(c, 'line') }}
+  </span>
+  @if (chips(c).length > 0) {
+  <span class="dn-team__chips">
+    @for (chip of chips(c); track $index) {
+    <span class="dn-team__chip">{{ chip }}</span>
+    }
+  </span>
+  }
+</div>
+} @case ('FlowArrow') {
+<span
+  class="dn-arrow"
+  [class.dn-arrow--col]="str(c, 'dir') === 'col'"
+  [class.dn-arrow--active]="bool(c, 'active')"
+  aria-hidden="true"
+></span>
+} } } } @default {
+<ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(node()) }" />
+} }
+
+<ng-template #nodes let-list>
+  @for (child of asNodes(list); track child.id) {
+  <tc-design-node [node]="child" [editingId]="editingId()" />
+  }
+</ng-template>

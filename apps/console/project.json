@@ -5,9 +5,11 @@
   "prefix": "tc",
   "sourceRoot": "apps/console/src",
   "tags": ["type:app", "scope:console", "layer:app"],
+  "implicitDependencies": ["design-renderer"],
   "targets": {
     "build": {
       "executor": "@angular/build:application",
+      "dependsOn": ["^build", { "projects": ["design-renderer"], "target": "page" }],
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
       "options": {
@@ -18,6 +20,11 @@
           {
             "glob": "**/*",
             "input": "apps/console/public"
+          },
+          {
+            "glob": "**/*",
+            "input": "dist/apps/design-renderer/page",
+            "output": "design-renderer"
           }
         ],
         "styles": [

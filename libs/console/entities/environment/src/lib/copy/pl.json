@@ -1,0 +1,185 @@
+{
+  "entry": {
+    "checking": "Sprawdzanie…",
+    "missing": "Brakuje: {{n}}",
+    "ok": "Wszystko ustawione",
+    "unknown": "Nie sprawdzono"
+  },
+  "console": {
+    "title": "Środowisko konsoli",
+    "lead": "Sekrety i zmienne samej konsoli: workery, GitHub, uruchomienie lokalne. Konsola nie pokazuje ani nie przechowuje wartości.",
+    "section": "Operator konsoli",
+    "sub": "{{env}} · workery, GitHub, uruchomienie lokalne",
+    "forbidden": "Środowisko konsoli widzi tylko jej operator"
+  },
+  "project": {
+    "title": "Środowisko projektu",
+    "lead": "Sekrety projektu {{project}}: co jest ustawione i jak ustawić brakujące. Konsola nie pokazuje ani nie przechowuje wartości.",
+    "this": "ta konsola",
+    "required": "Wymagane",
+    "optional": "Opcjonalne — dla „Uruchom teraz”",
+    "sum": {
+      "missing": {
+        "one": "Dla projektu {{project}} w {{env}} brakuje {{n}} wymaganego ustawienia",
+        "few": "Dla projektu {{project}} w {{env}} brakuje {{n}} wymaganych ustawień",
+        "many": "Dla projektu {{project}} w {{env}} brakuje {{n}} wymaganych ustawień",
+        "other": "Dla projektu {{project}} w {{env}} brakuje {{n}} wymaganego ustawienia"
+      },
+      "missingBody": "Można je ustawić jednym poleceniem na komputerze, w folderze repozytorium konsoli — zapyta tylko o to, czego brakuje:",
+      "ok": "Dla projektu {{project}} w {{env}} ustawiono wszystko, co wymagane",
+      "optionalLeft": "Opcjonalnych bez ustawienia: {{n}}"
+    },
+    "none": "Ten projekt nie wymaga ustawień: {{list}}.",
+    "list": {
+      "local": "na komputerze",
+      "and": " i "
+    },
+    "empty": "Ten projekt nie wymaga żadnych ustawień.",
+    "checkingSr": "Sprawdzanie środowiska projektu…",
+    "err": {
+      "load": "Nie udało się sprawdzić środowiska projektu",
+      "forbidden": {
+        "title": "Sekrety projektu ustawia operator konsoli",
+        "body": "To logowanie ich nie widzi, dlatego nic nie jest pokazane.",
+        "back": "Do konfiguracji projektu"
+      }
+    },
+    "g": {
+      "back": "Środowisko projektu {{project}}",
+      "notFound": "Projekt {{project}} nie ma takiego ustawienia w {{env}}"
+    },
+    "entry": {
+      "row": "Środowisko projektu",
+      "sub": "{{env}} · sekrety projektu"
+    }
+  },
+  "crumb": "Ustawienia",
+  "tabs": "Środowiska",
+  "tab": {
+    "this": "ta konsola"
+  },
+  "checkingSr": "Sprawdzanie środowiska…",
+  "sum": {
+    "missing": {
+      "one": "W {{env}} brakuje {{n}} ustawienia",
+      "few": "W {{env}} brakuje {{n}} ustawień",
+      "many": "W {{env}} brakuje {{n}} ustawień",
+      "other": "W {{env}} brakuje {{n}} ustawienia"
+    },
+    "missingBody": "Można je ustawić jednym poleceniem na komputerze, w folderze repozytorium — zapyta tylko o to, czego brakuje:",
+    "ok": "W {{env}} ustawiono wszystko, co stąd widać",
+    "unseen": {
+      "one": "Konsola nie widzi stąd {{n}} kolejnego ustawienia — sprawdza je setup:",
+      "few": "Konsola nie widzi stąd {{n}} kolejnych ustawień — sprawdza je setup:",
+      "many": "Konsola nie widzi stąd {{n}} kolejnych ustawień — sprawdza je setup:",
+      "other": "Konsola nie widzi stąd {{n}} kolejnego ustawienia — sprawdza je setup:"
+    },
+    "other": "To konsola {{this}}. To, co ustawiono w {{env}}, widać w konsoli {{env}} albo za pomocą polecenia na komputerze:",
+    "otherUnknown": "Ta konsola nie widzi {{env}}. Co tam ustawiono, pokaże polecenie na komputerze:",
+    "local": "Te wartości istnieją tylko na komputerze — konsola ich nie widzi. Sprawdzenie:",
+    "checkedAt": "Sprawdzono o {{time}}",
+    "recheck": "Sprawdź ponownie",
+    "rechecking": "Sprawdzanie…",
+    "jump": "Do pierwszego brakującego",
+    "copySetAria": "Kopiuj polecenie setup dla {{env}}",
+    "copyCheckAria": "Kopiuj polecenie sprawdzenia dla {{env}}"
+  },
+  "group": {
+    "api": {
+      "title": "Worker konsoli (api)",
+      "hint": "Konsola sprawdza je sama."
+    },
+    "github-vars": {
+      "title": "Zmienne środowiska GitHub",
+      "hint": "Sprawdzono na workerze: wartość dotarła do niego z ostatnim wdrożeniem."
+    },
+    "hooks": {
+      "title": "Worker webhooków (hooks)",
+      "hint": "Konsola ich nie widzi — sprawdza je setup."
+    },
+    "github-secrets": {
+      "title": "Sekrety środowiska GitHub",
+      "hint": "Konsola ich nie widzi — sprawdza je setup."
+    },
+    "repo": {
+      "title": "Sekrety repozytorium",
+      "hint": "Wspólne dla wszystkich środowisk. Konsola ich nie widzi — sprawdza je setup."
+    },
+    "local": {
+      "title": "Na komputerze",
+      "hint": "Flagi --var uruchomienia lokalnego: nx serve api i Docker."
+    }
+  },
+  "st": {
+    "set": "Ustawione",
+    "missing": "Brak",
+    "unseen": "Stąd niewidoczne",
+    "unknown": "Status nieznany",
+    "optional": "opcjonalne"
+  },
+  "row": {
+    "fix": "Ustaw:",
+    "check": "Sprawdź:",
+    "copyAria": "Kopiuj polecenie dla {{name}}",
+    "aria": "{{name}}, {{status}}"
+  },
+  "err": {
+    "load": {
+      "title": "Nie udało się sprawdzić środowiska",
+      "body": "Konsola nie odpowiedziała. Instrukcje otwierają się także bez sprawdzenia."
+    },
+    "retry": "Spróbuj ponownie",
+    "offline": "Brak sieci. Pokazano stan z {{time}}.",
+    "offline0": "Brak sieci — sprawdzenie nastąpi po przywróceniu połączenia. Instrukcje są dostępne także offline.",
+    "offlineWhy": "Brak sieci — teraz nie można sprawdzić.",
+    "forbidden": {
+      "body": "To logowanie nie jest wykonane na własne konto, dlatego nic nie jest pokazane."
+    },
+    "rate": "Zbyt wiele sprawdzeń z rzędu. Sprawdzenie będzie możliwe po {{time}}."
+  },
+  "g": {
+    "back": "Środowisko {{env}}",
+    "close": "Zamknij instrukcję",
+    "never": "Konsola nie pokazuje ani nie przechowuje wartości — tylko to, czy jest ustawiona.",
+    "purpose": "Do czego służy",
+    "impact": "Co przestanie działać bez niego",
+    "where": "Skąd je wziąć",
+    "scopes": "Jakie uprawnienia wybrać",
+    "rotation": "Ważność i wymiana",
+    "gotchas": "Pułapki",
+    "how": "Jak ustawić",
+    "metaAria": "Informacje o ustawieniu",
+    "kind": {
+      "secret": "Sekret",
+      "variable": "Zmienna"
+    },
+    "src": {
+      "owner": "Wpisywane ręcznie",
+      "generated": "Generuje setup",
+      "app": "Tworzy setup razem z GitHub App",
+      "fixed": "Ustalone w repozytorium"
+    },
+    "place": {
+      "api": "Worker konsoli (api)",
+      "github-vars": "Zmienna środowiska GitHub {{env}}",
+      "projects": "Worker konsoli (api), projekt {{project}}",
+      "hooks": "Worker webhooków (hooks)",
+      "github-secrets": "Sekret środowiska GitHub {{env}}",
+      "repo": "Sekret repozytorium",
+      "local": "Na komputerze"
+    },
+    "neededBy": "Potrzebne dla: {{list}}",
+    "whereGen": "Nic nie trzeba pobierać: setup sam wygeneruje wartość.",
+    "whereApp": "Nic nie trzeba pobierać ręcznie: setup tworzy GitHub App tego środowiska i sam umieszcza wartość na miejscu. Wymagane jest tylko potwierdzenie utworzenia aplikacji na GitHubie.",
+    "howBody": "Na komputerze, w folderze repozytorium. setup poprosi o wartość w polu z ukrytym wpisem i sam sprawdzi, czy została zapisana:",
+    "howRotate": "Aby zastąpić już ustawioną wartość — polecenie poprosi o potwierdzenie:",
+    "howCheck": "Konsola nie widzi tej wartości. Aby sprawdzić, czy jest ustawiona:",
+    "howThen": "Jeśli nie jest ustawiona — ustaw:",
+    "checkedAt": "Sprawdzono o {{time}}",
+    "ruOnly": "Tekst instrukcji na razie tylko po rosyjsku.",
+    "notFound": {
+      "title": "W {{env}} nie ma takiego ustawienia",
+      "body": "Możliwe, że usunięto je z listy albo należy do innego środowiska."
+    }
+  }
+}

@@ -60,9 +60,10 @@ export default defineConfig({
       use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } },
     },
     {
-      // Safari's engine on the demo path only: the flow the owner runs on the phone.
+      // Safari's engine on the demo path, the flow the owner runs on the phone, and on the design renderer's
+      // isolation (#780 S3: the sandbox, the hashed script and frame-ancestors are judged by each engine).
       name: 'iphone-webkit',
-      testMatch: '**/demo-path.e2e.ts',
+      testMatch: ['**/demo-path.e2e.ts', '**/design-renderer.e2e.ts'],
       use: { ...iphone, viewport: iphoneViewport },
     },
   ],
