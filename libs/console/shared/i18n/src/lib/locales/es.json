@@ -15,7 +15,7 @@
   },
   "shell": {
     "nav": "Navegación",
-    "needsYou": "Esperan su respuesta",
+    "needsYou": "Pendientes",
     "notices": "Avisos",
     "noticesBadge": {
       "one": "{{n}} aviso sin leer",
@@ -33,7 +33,7 @@
     "less": "Contraer",
     "pin": "Fijar {{name}}",
     "unpin": "Desfijar {{name}}",
-    "badge": "Esperan su respuesta: {{n}}",
+    "badge": "Pendientes: {{n}}",
     "openSwitcher": "Elegir proyecto",
     "loading": "Cargando proyectos…",
     "loadFailed": "No se pudieron cargar los proyectos",
@@ -73,7 +73,7 @@
     "back": "Volver a proyectos"
   },
   "needsYou": {
-    "title": "Esperan su respuesta",
+    "title": "Pendientes",
     "clear": {
       "stamp": "Todo resuelto",
       "title": "Sin pendientes. El equipo está trabajando"
@@ -222,7 +222,7 @@
       "goneLink": "Abrir #{{n}} en GitHub",
       "external": "(se abre en GitHub)",
       "projectHint": "Se archivó o nunca se añadió. Sus notificaciones llevan aquí hasta que se vuelva a añadir.",
-      "back": "Ir a «Esperan su respuesta»"
+      "back": "Ir a «Pendientes»"
     }
   },
   "install": {
@@ -410,7 +410,7 @@
       "ci": "CI",
       "runs": "Ejecuciones",
       "doneSub": "{{n}} aún abiertas",
-      "waiting": "Esperan su respuesta",
+      "waiting": "Pendientes",
       "waitingValue": {
         "one": "{{n}} pregunta",
         "few": "{{n}} preguntas",
@@ -1393,7 +1393,7 @@
     },
     "archive": {
       "title": "¿Archivar {{name}}?",
-      "body": "Sale de la lista de proyectos y de «Esperan su respuesta», y no recibirá notificaciones de él. Sus issues, el chat y los archivos en GitHub se quedan como están.",
+      "body": "Sale de la lista de proyectos y de «Pendientes», y no recibirá notificaciones de él. Sus issues, el chat y los archivos en GitHub se quedan como están.",
       "note": "La instalación de la app y la rutina se mantienen. Para que la consola deje de ver el repositorio por completo, quítelo de la instalación de la app en GitHub.",
       "confirm": "Archivar",
       "busy": "Archivando…",
@@ -1412,7 +1412,7 @@
       "teamLead": "{{name}}: el equipo se detuvo por sí solo.",
       "teamRest": "Fallaron tres ejecuciones seguidas.",
       "budgetLead": "{{name}}: el presupuesto del mes está agotado.",
-      "budgetRest": "No se iniciará ninguna tarea nueva. Para continuar este mes, elija «Reanudar este mes» en «Esperan su respuesta» o aumente el presupuesto.",
+      "budgetRest": "No se iniciará ninguna tarea nueva. Para continuar este mes, elija «Reanudar este mes» en «Pendientes» o aumente el presupuesto.",
       "resume": "Reanudar",
       "log": "Registro de ejecuciones",
       "liftsRest": "La próxima ejecución programada quitará la pausa: el equipo no la tiene en cuenta. Para detener el trabajo, ponga la pausa desde el chat del equipo (skill pause)."
@@ -1516,14 +1516,14 @@
       "pauseTitle": "¿Pausar el desarrollo en {{name}}?",
       "pause1": "La ejecución en curso terminará su trabajo.",
       "pause2": "Las siguientes ejecuciones programadas se iniciarán y terminarán de inmediato, igual que tras una pausa desde el chat del equipo.",
-      "pause3": "Las preguntas para usted seguirán en «Esperan su respuesta».",
+      "pause3": "Las preguntas para usted seguirán en «Pendientes».",
       "reason": "Motivo (opcional)",
       "reasonHint": "Irá al registro de ejecuciones, que es un comentario público en GitHub.",
       "pauseOk": "Pausar",
       "resumeTitle": "¿Reanudar el desarrollo en {{name}}?",
       "resumeBody": "Las ejecuciones programadas volverán a trabajar desde la siguiente. Para adelantarla, use «Ejecutar ahora».",
       "resumeTeam": "El equipo se detuvo solo: fallaron las últimas tres ejecuciones. Revise el registro de ejecuciones antes de reanudar; de lo contrario, podrían seguir fallando.",
-      "resumeBudget": "La pausa se quitará, pero mientras el gasto del mes alcance el presupuesto, no se iniciará nada nuevo. Para continuar este mes, elija «Reanudar este mes» en «Esperan su respuesta».",
+      "resumeBudget": "La pausa se quitará, pero mientras el gasto del mes alcance el presupuesto, no se iniciará nada nuevo. Para continuar este mes, elija «Reanudar este mes» en «Pendientes».",
       "resumeOk": "Reanudar",
       "runTitle": "¿Ejecutar {{slot}} ahora?",
       "run_pm": "El equipo leerá sus respuestas, planificará el trabajo y preparará el diseño.",
@@ -2073,8 +2073,8 @@
       "toggle": "Alternar: en curso / superado"
     },
     "countBadge": {
-      "row": "Esperan su respuesta",
-      "label": "Esperan su respuesta:",
+      "row": "Pendientes",
+      "label": "Pendientes:",
       "answer": "Responder a una"
     },
     "roll": {
@@ -2094,8 +2094,8 @@
       "ciFailed": "1 PR no ha pasado",
       "runsAction": "Ejecuciones: en curso. Abrir ejecuciones",
       "running": "En curso",
-      "waiting": "Esperan su respuesta",
-      "waitingAction": "Esperan su respuesta: 9 preguntas. Abrir preguntas",
+      "waiting": "Pendientes",
+      "waitingAction": "Pendientes: 9 preguntas. Abrir preguntas",
       "waitingValue": "9 preguntas",
       "long": "Valor largo",
       "longValue": "Un valor que no cabe en el mosaico"
@@ -2113,7 +2113,7 @@
       "title": "Vista previa"
     },
     "srOnlyOnPhone": {
-      "title": "Esperan su respuesta",
+      "title": "Pendientes",
       "body": "En el teléfono este título ya aparece en la barra superior, por eso aquí queda solo para el lector de pantalla."
     },
     "pinnedColumn": {
@@ -3234,7 +3234,8 @@
         "uk": "Українська",
         "es": "Español",
         "de": "Deutsch",
-        "pl": "Polski"
+        "pl": "Polski",
+        "pt-BR": "Português"
       },
       "cost": {
         "title": "Coste",

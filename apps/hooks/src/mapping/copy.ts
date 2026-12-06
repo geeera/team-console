@@ -120,4 +120,20 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, Readonly<Record<LinkPushKi
       body: () => 'Zainstaluj aplikację w repozytorium ponownie.',
     },
   },
+  'pt-BR': {
+    'pm-reply': { title: (i) => `${i.project} · resposta do PM`, body: itemLine },
+    'team-paused': {
+      title: (i) => `${i.project} · equipe pausada`,
+      body: () => 'Abra o quadro para retomar.',
+    },
+    'release-ready': { title: (i) => `${i.project} · lançamento pronto para go/no-go`, body: itemLine },
+    'deploy-failed': {
+      title: (i) => `${i.project} · falha no deploy: ${i.environment ?? ''}`,
+      body: () => 'Abra o quadro.',
+    },
+    'access-lost': {
+      title: (i) => `${i.project} · o console perdeu o acesso a ${i.repo ?? ''}`,
+      body: () => 'Instale o aplicativo no repositório novamente.',
+    },
+  },
 };

@@ -15,6 +15,7 @@ import { Segment, SegmentedRadio } from './segmented';
       style="max-width: var(--dialog-max-w)"
       [legend]="'stories.segmented.kind' | transloco"
       [stackOnPhone]="stackOnPhone()"
+      [wrap]="wrap()"
     >
       @for (kind of kinds; track kind) {
         <label tc-segment>
@@ -35,6 +36,7 @@ import { Segment, SegmentedRadio } from './segmented';
 })
 class SegmentedStory {
   readonly stackOnPhone = input(false);
+  readonly wrap = input(false);
   protected readonly kinds = ['feature', 'bug', 'chore'] as const;
   protected readonly chosen = signal<(typeof this.kinds)[number]>('feature');
   protected readonly hintKey = computed(() => `stories.segmented.${this.chosen()}Hint`);
@@ -85,5 +87,9 @@ export const Phone: Story = { ...phoneViewport };
 export const StackedOnPhone: Story = {
   ...phoneViewport,
   render: () => ({ template: '<tc-story-segmented [stackOnPhone]="true" />' }),
+};
+/** #782: a long list (one value per language) breaks into rows of equal cells beyond the phone. */
+export const Wrapped: Story = {
+  render: () => ({ template: '<tc-story-segmented [wrap]="true" />' }),
 };
 export const Disabled: Story = { render: () => ({ template: '<tc-story-segmented-disabled />' }) };

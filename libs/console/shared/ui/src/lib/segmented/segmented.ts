@@ -23,7 +23,11 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
   `,
   styleUrl: './segmented.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-segmented', '[class.tc-segmented--stack-phone]': 'stackOnPhone()' },
+  host: {
+    class: 'tc-segmented',
+    '[class.tc-segmented--stack-phone]': 'stackOnPhone()',
+    '[class.tc-segmented--wrap]': 'wrap()',
+  },
 })
 export class SegmentedRadio {
   readonly legend = input.required<string>();
@@ -32,6 +36,11 @@ export class SegmentedRadio {
    * and a truncated name is not an answer). Same radio group, same keys; only the layout changes.
    */
   readonly stackOnPhone = input(false, { transform: booleanAttribute });
+  /**
+   * Beyond the phone, a long list of values (one per language) breaks into rows of equal cells instead of squeezing
+   * every name into one line, where the longest would be cut.
+   */
+  readonly wrap = input(false, { transform: booleanAttribute });
 }
 
 /** One segment: a native radio, visually hidden but focusable, and its words; the whole segment is the tap target. */

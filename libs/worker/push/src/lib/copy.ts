@@ -126,7 +126,7 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   es: {
     questionTitle: (project) => `${project} · se necesita su respuesta`,
     testTitle: 'Notificación de prueba',
-    testBody: 'Funciona. Toque para abrir «Esperan su respuesta».',
+    testBody: 'Funciona. Toque para abrir «Pendientes».',
     runnerScopeTitle: 'Proyecto nuevo en runners de la cuenta',
     runnerScopeBody: (project) => `Proyecto «${project}»: detalles en la consola.`,
     runnerWidenedTitle: 'Un runner ahora tiene acceso a todos los proyectos',
@@ -159,5 +159,24 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
       })} o runnerach`,
     noticeDigestBody: 'Szczegóły w konsoli.',
     chatReplyTitle: (project) => `Odpowiedź od PM · ${project}`,
+  },
+  'pt-BR': {
+    questionTitle: (project) => `${project} · precisa da sua resposta`,
+    testTitle: 'Notificação de teste',
+    testBody: 'Funcionou. Toque para abrir “Pendências”.',
+    runnerScopeTitle: 'Novo projeto nos runners da conta',
+    runnerScopeBody: (project) => `Projeto “${project}”: detalhes no console.`,
+    runnerWidenedTitle: 'O runner agora tem acesso a todos os projetos',
+    runnerWidenedBody: (project, more) =>
+      more === 0
+        ? `Projeto “${project}”: detalhes no console.`
+        : `Projeto “${project}” e mais ${String(more)}: detalhes no console.`,
+    noticeDigestTitle: (count) =>
+      `${String(count)} ${pluralOf('pt-BR', count, {
+        one: 'aviso',
+        other: 'avisos',
+      })} sobre runners`,
+    noticeDigestBody: 'Detalhes no console.',
+    chatReplyTitle: (project) => `Resposta do PM · ${project}`,
   },
 };

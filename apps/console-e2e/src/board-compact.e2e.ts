@@ -114,6 +114,7 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     '.tc-stat__text',
     '.tc-stat__sub',
     '.tc-lanes__cell-name',
+    '.shell__switch-name',
     '.tc-lane__head',
     '.board__section-title',
     '.repos__title',
@@ -150,6 +151,12 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
       found.push(
         `${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» on ${lines} lines`,
       );
+    }
+    // A narrow cell (a lane name) clips with an ellipsis instead of wrapping, so the line count alone misses it.
+    const style = getComputedStyle(element);
+    const clips = style.textOverflow === 'ellipsis' || style.overflowX === 'hidden';
+    if (clips && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1) {
+      found.push(`${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» is cut`);
     }
   }
   return found;
@@ -233,6 +240,13 @@ for (const lang of LANGUAGES) {
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
+    // The top bar's title shares its row with the project switcher and the environment mark: a long name is cut.
+    await page.goto('/needs-you');
+    expect(
+      await page.evaluate(wrappedLabelsOf, { root: 'header.shell__bar', skip: '' }),
+      'the top bar',
+    ).toEqual([]);
+    await openBoard(page);
     if (isPhone(page)) {
       for (const tab of ['board.tabs.pulls', 'board.tabs.runs']) {
         const copy = copyIn(lang);

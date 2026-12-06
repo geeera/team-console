@@ -8,6 +8,8 @@ describe('ownerLanguageOf', () => {
     expect(ownerLanguageOf('owner:\n  language: de-AT\n')).toBe('de');
     expect(ownerLanguageOf('owner:\n  language: es-MX\n')).toBe('es');
     expect(ownerLanguageOf('owner:\n  language: pl-PL\n')).toBe('pl');
+    expect(ownerLanguageOf('owner:\n  language: pt-BR\n')).toBe('pt-BR');
+    expect(ownerLanguageOf('owner:\n  language: pt-PT\n')).toBe('pt-BR');
   });
 
   it.each([
