@@ -53,7 +53,7 @@ export const StageBarsCompact: StoryObj<StageBars> = {
   render: (args) => ({
     props: args,
     template: night(
-      `<div style="max-width: 343px"><tc-stage-bars [label]="label" [rows]="rows" [tones]="tones" [isCompact]="true" /></div>`,
+      `<div style="max-width: calc(var(--space-16) * 5.36)"><tc-stage-bars [label]="label" [rows]="rows" [tones]="tones" [isCompact]="true" /></div>`,
     ),
   }),
   args: StageBarsFull.args,
@@ -145,7 +145,7 @@ export const RankedRows: StoryObj<RankedBars> = {
   render: (args) => ({
     props: args,
     template: night(
-      `<div style="max-width: 280px"><tc-ranked-bars [label]="label" [rows]="rows" tone="check" /></div>`,
+      `<div style="max-width: calc(var(--space-16) * 4.4)"><tc-ranked-bars [label]="label" [rows]="rows" tone="check" /></div>`,
     ),
   }),
   args: {
