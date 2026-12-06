@@ -15,7 +15,7 @@
   },
   "shell": {
     "nav": "Navegação",
-    "needsYou": "Aguardando você",
+    "needsYou": "Pendências",
     "notices": "Avisos",
     "noticesBadge": {
       "one": "{{n}} aviso não lido",
@@ -33,7 +33,7 @@
     "less": "Recolher",
     "pin": "Fixar {{name}}",
     "unpin": "Desafixar {{name}}",
-    "badge": "Aguardando você: {{n}}",
+    "badge": "Pendências: {{n}}",
     "openSwitcher": "Escolher projeto",
     "loading": "Carregando projetos…",
     "loadFailed": "Não foi possível carregar os projetos",
@@ -73,7 +73,7 @@
     "back": "Voltar aos projetos"
   },
   "needsYou": {
-    "title": "Aguardando você",
+    "title": "Pendências",
     "clear": {
       "stamp": "Tudo decidido",
       "title": "Nada pendente com você. A equipe está trabalhando"
@@ -222,7 +222,7 @@
       "goneLink": "Abrir #{{n}} no GitHub",
       "external": "(abre o GitHub)",
       "projectHint": "Ele foi arquivado ou nunca foi adicionado. As notificações dele levam para cá até que seja adicionado de novo.",
-      "back": "Ir para Aguardando você"
+      "back": "Ir para Pendências"
     }
   },
   "install": {
@@ -1393,7 +1393,7 @@
     },
     "archive": {
       "title": "Arquivar {{name}}?",
-      "body": "O projeto sai da lista de projetos e de “Aguardando você”, e você deixa de receber notificações dele. As issues, o chat e os arquivos no GitHub permanecem como estão.",
+      "body": "O projeto sai da lista de projetos e de “Pendências”, e você deixa de receber notificações dele. As issues, o chat e os arquivos no GitHub permanecem como estão.",
       "note": "A instalação do aplicativo e a rotina permanecem. Para o console deixar de ver o repositório por completo, remova-o da instalação do aplicativo no GitHub.",
       "confirm": "Arquivar",
       "busy": "Arquivando…",
@@ -1412,7 +1412,7 @@
       "teamLead": "{{name}}: a equipe pausou sozinha.",
       "teamRest": "Três execuções seguidas falharam.",
       "budgetLead": "{{name}}: o orçamento do mês acabou.",
-      "budgetRest": "Nada de novo será iniciado. Para continuar neste mês, escolha “Retomar neste mês” em “Aguardando você” ou aumente o orçamento.",
+      "budgetRest": "Nada de novo será iniciado. Para continuar neste mês, escolha “Retomar neste mês” em “Pendências” ou aumente o orçamento.",
       "resume": "Retomar",
       "log": "Registro de execuções",
       "liftsRest": "A próxima execução agendada vai encerrar a pausa: a equipe não a considera. Para interromper o trabalho, pause pelo chat da equipe (skill pause)."
@@ -1516,14 +1516,14 @@
       "pauseTitle": "Pausar o desenvolvimento em {{name}}?",
       "pause1": "A execução em andamento termina o que está fazendo.",
       "pause2": "As próximas execuções agendadas vão iniciar e terminar na hora — como após uma pausa pelo chat da equipe.",
-      "pause3": "As perguntas para você continuam em “Aguardando você”.",
+      "pause3": "As perguntas para você continuam em “Pendências”.",
       "reason": "Motivo (opcional)",
       "reasonHint": "Vai para o registro de execuções, que é um comentário público no GitHub.",
       "pauseOk": "Pausar",
       "resumeTitle": "Retomar o desenvolvimento em {{name}}?",
       "resumeBody": "As execuções agendadas voltam a trabalhar a partir da próxima. Para começar antes, use “Executar agora”.",
       "resumeTeam": "A equipe pausou sozinha: as três últimas execuções falharam. Veja o registro de execuções antes de retomar — senão elas podem continuar falhando.",
-      "resumeBudget": "A pausa será encerrada, mas enquanto o gasto do mês estiver no limite do orçamento, nada de novo será iniciado. Para continuar neste mês, escolha “Retomar neste mês” em “Aguardando você”.",
+      "resumeBudget": "A pausa será encerrada, mas enquanto o gasto do mês estiver no limite do orçamento, nada de novo será iniciado. Para continuar neste mês, escolha “Retomar neste mês” em “Pendências”.",
       "resumeOk": "Retomar",
       "runTitle": "Executar {{slot}} agora?",
       "run_pm": "A equipe lê suas respostas, planeja o trabalho e prepara os designs.",
@@ -2073,8 +2073,8 @@
       "toggle": "Alternar: em andamento / passou"
     },
     "countBadge": {
-      "row": "Aguardando você",
-      "label": "Aguardando você:",
+      "row": "Pendências",
+      "label": "Pendências:",
       "answer": "Responder a uma pergunta"
     },
     "roll": {
@@ -2094,8 +2094,8 @@
       "ciFailed": "1 PR falhou",
       "runsAction": "Execuções: em andamento. Abrir execuções",
       "running": "Em andamento",
-      "waiting": "Aguardando você",
-      "waitingAction": "Aguardando você: 9 perguntas. Abrir perguntas",
+      "waiting": "Pendências",
+      "waitingAction": "Pendências: 9 perguntas. Abrir perguntas",
       "waitingValue": "9 perguntas",
       "long": "Valor longo",
       "longValue": "Um valor que não cabe no bloco"
@@ -2113,7 +2113,7 @@
       "title": "Pré-visualização"
     },
     "srOnlyOnPhone": {
-      "title": "Aguardando você",
+      "title": "Pendências",
       "body": "No celular, este título já aparece na barra superior, por isso aqui ele fica só para o leitor de tela."
     },
     "pinnedColumn": {
