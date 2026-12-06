@@ -6,8 +6,18 @@ import {
   type TeamGraphResult,
   type TeamGraphRunState,
 } from '@console/entities/team-graph';
-import { TeamConfigClient, type TeamConfigLoadResult } from '@console/entities/team-config';
-import { resolveTeamConfig, type TeamConfig, type TeamGraphDto } from '@shared/contracts';
+import {
+  TeamConfigClient,
+  type TeamConfigLoadResult,
+  type TeamConfigSaveResult,
+} from '@console/entities/team-config';
+import {
+  presetViewOf,
+  resolveTeamConfig,
+  type TeamConfig,
+  type TeamConfigDto,
+  type TeamGraphDto,
+} from '@shared/contracts';
 import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { TeamGraph } from './team-graph';
 
@@ -32,6 +42,10 @@ interface Fakes {
   readonly mergesLive?: boolean;
   /** Later reads fail: the stale note over the first graph. */
   readonly thenFail?: boolean;
+  /** The Worker's owner signal on the team-config read (#1156); the quick edit follows it. */
+  readonly canManage?: boolean;
+  /** How every quick save ends; by default it lands as the next revision. */
+  readonly saveAs?: Exclude<TeamConfigSaveResult['kind'], 'saved'>;
 }
 
 function withFakes(fakes: Fakes) {
@@ -56,33 +70,45 @@ function withFakes(fakes: Fakes) {
     }
     return { ok: true, value: graph };
   };
-  const config = async (): Promise<TeamConfigLoadResult> => {
-    const resolved = resolveTeamConfig(
-      { schema: 'team-config/v1', ...fakes.config },
-      { revision: 12, accessSource: 'subscription' },
-    );
-    return {
-      ok: true,
-      view: {
-        config: null,
-        revision: 12,
-        preset: 'recommended',
-        budget: { monthly_usd: null },
-        resolved,
-        updatedAt: null,
-        updatedBy: null,
-        updatedByName: null,
-        reason: null,
-        canManage: true,
-        subscriptionBlocked: false,
-      },
-    };
+  let stored: TeamConfig = { schema: 'team-config/v1', ...fakes.config };
+  let revision = 12;
+  const viewOf = (): TeamConfigDto => ({
+    config: stored,
+    revision,
+    preset: presetViewOf(stored),
+    budget: { monthly_usd: null },
+    resolved: resolveTeamConfig(stored, { revision, accessSource: 'subscription' }),
+    updatedAt: null,
+    updatedBy: null,
+    updatedByName: null,
+    reason: null,
+    canManage: fakes.canManage ?? true,
+    subscriptionBlocked: false,
+  });
+  const config = {
+    load: async (): Promise<TeamConfigLoadResult> => ({ ok: true, view: viewOf() }),
+    save: async (_slug: string, _revision: number, next: TeamConfig): Promise<TeamConfigSaveResult> => {
+      await new Promise((done) => setTimeout(done, 400));
+      if (fakes.saveAs === 'stale') {
+        // Someone else saved a revision meanwhile; the reload shows it.
+        revision += 1;
+        return { kind: 'stale' };
+      }
+      if (fakes.saveAs !== undefined) {
+        return fakes.saveAs === 'invalid'
+          ? { kind: 'invalid', field: 'roles.dev-heavy.model' }
+          : { kind: fakes.saveAs };
+      }
+      stored = next;
+      revision += 1;
+      return { kind: 'saved', view: viewOf() };
+    },
   };
   return applicationConfig({
     providers: [
       provideRouter([]),
       { provide: TeamGraphApi, useValue: { get: read } },
-      { provide: TeamConfigClient, useValue: { load: config } },
+      { provide: TeamConfigClient, useValue: config },
     ],
   });
 }
@@ -154,6 +180,40 @@ export const GateDetails: Story = {
   },
 };
 
+/** Variant Б (#1156): the owner switches «сложные» off; the node changes from the answer, with Undo. */
+const switchHeavyOff: NonNullable<Story['play']> = async (context) => {
+  await openDevelopers(context);
+  const panel = context.canvasElement.querySelector<HTMLElement>('[data-role="dev-heavy"]');
+  const toggle = panel?.querySelector<HTMLButtonElement>('[data-testid="quick-switch"]');
+  if (toggle !== null && toggle !== undefined) {
+    await context.userEvent.click(toggle);
+  }
+};
+export const QuickEditSaved: Story = { decorators: [withFakes({ graph: busy() })], play: switchHeavyOff };
+export const QuickEditSavedPhone: Story = { ...QuickEditSaved, ...phone };
+/** 412: changed elsewhere — the panel reloads, nothing is overwritten. */
+export const QuickEditConflict: Story = {
+  decorators: [withFakes({ graph: busy(), saveAs: 'stale' })],
+  play: switchHeavyOff,
+};
+/** No answer: an error with Retry, the switch back where it was. */
+export const QuickEditOffline: Story = {
+  decorators: [withFakes({ graph: busy(), saveAs: 'failed' })],
+  play: switchHeavyOff,
+};
+/** 403: no longer the owner — the details turn read-only. */
+export const QuickEditForbidden: Story = {
+  decorators: [withFakes({ graph: busy(), saveAs: 'forbidden' })],
+  play: switchHeavyOff,
+};
+/** Security: no switch, only its reason; the model list has no Fable. */
+export const SecurityDetails: Story = {
+  decorators: [withFakes({ graph: busy() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Безопасность|^Security/ }));
+  },
+};
+
 /** G3: the run waits for the owner — «Вы» in warning, the dashed edge from the orchestrator. */
 export const WaitingForYou: Story = {
   args: { run: { ...RUNNING, phase: 'waiting', waitsForOwner: true } },
@@ -212,7 +272,7 @@ export const Forbidden: Story = { decorators: [withFakes({ graph: 'forbidden' })
 /** G10: a member — the same graph and details, no «Настроить». */
 export const Member: Story = {
   args: { canManage: false },
-  decorators: [withFakes({ graph: busy() })],
+  decorators: [withFakes({ graph: busy(), canManage: false })],
   play: openDevelopers,
 };
 export const MemberPhone: Story = { ...Member, ...phone };
