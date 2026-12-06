@@ -48,7 +48,7 @@ describe('parseHostMessage (what the renderer accepts)', () => {
     ],
     ['a theme off the list', { ...render, theme: 'night' }],
     ['a motion off the list', { ...render, motion: 'fast' }],
-    ['a language off the list', { ...render, lang: 'de' }],
+    ['a language off the list', { ...render, lang: 'ja' }],
     ['a mode off the list', { ...render, mode: 'admin' }],
     ['a negative seq', { ...render, seq: -1 }],
     ['a fractional seq', { ...render, seq: 1.5 }],
