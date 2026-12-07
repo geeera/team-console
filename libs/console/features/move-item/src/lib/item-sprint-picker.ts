@@ -25,6 +25,9 @@ import { ItemMover } from './item-mover';
   selector: 'tc-item-sprint-picker',
   imports: [PickerButton],
   template: `
+    <!-- The picker names itself (field: value); a placeholder child would take a flex slot and push the value off the
+         ledger's edge (#1145 S3). -->
+    <!-- eslint-disable-next-line @angular-eslint/template/elements-content -->
     <button
       #button
       tc-picker

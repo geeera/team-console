@@ -247,3 +247,32 @@ describe('ListRow inset and overlayAction (#1145)', () => {
     expect(action?.parentElement).toBe(row);
   });
 });
+
+@Component({
+  imports: [List, ListRow],
+  template: `
+    <tc-list aria-label="Tasks">
+      <tc-list-row align="start">
+        <span tc-row-leading>#40</span>
+        <span tc-row-title>A title long enough to wrap onto a second line</span>
+        <button tc-row-action type="button" aria-label="Move #40">M</button>
+      </tc-list-row>
+      <tc-list-row>
+        <span tc-row-title>Centred</span>
+      </tc-list-row>
+    </tc-list>
+  `,
+})
+class WrappingRows {}
+
+describe('ListRow align (#1145)', () => {
+  it('marks a start-aligned row, and only that one, keeping its action beside the surface', async () => {
+    await TestBed.configureTestingModule({ imports: [WrappingRows] }).compileComponents();
+    const fixture = TestBed.createComponent(WrappingRows);
+    await fixture.whenStable();
+    const [start, centred] = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tc-list-row'));
+    expect(start?.classList).toContain('tc-list-row--start');
+    expect(centred?.classList).not.toContain('tc-list-row--start');
+    expect(start?.querySelector('[tc-row-action]')?.parentElement).toBe(start);
+  });
+});
