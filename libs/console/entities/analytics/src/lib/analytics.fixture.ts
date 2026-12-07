@@ -1,4 +1,10 @@
-import type { AnalyticsDto, AnalyticsKpiDto, AnalyticsProjectDto } from '@shared/contracts';
+import type {
+  AnalyticsDto,
+  AnalyticsKpiDto,
+  AnalyticsProjectDto,
+  AnalyticsRowDto,
+  AnalyticsRunnerLoadDto,
+} from '@shared/contracts';
 
 /**
  * A realistic `GET /api/v1/analytics` answer for specs and stories (#783 S3): an owner's account over 30 days, five
@@ -23,6 +29,57 @@ const GITHUB_PROJECT: AnalyticsProjectDto = {
   tracker: 'github',
   accessSource: 'subscription',
 };
+
+/** A busy week: work hours on weekdays, a quiet weekend; `scale` of the busiest hour, in minutes. */
+function weekOf(scale: number): number[][] {
+  return Array.from({ length: 7 }, (_, day) =>
+    Array.from({ length: 24 }, (_, hour) => {
+      const isWork = day < 5 && hour >= 9 && hour < 19;
+      const minutes = isWork ? scale * (0.5 + ((day + hour) % 4) / 6) : hour % 6 === 0 ? scale / 8 : 0;
+      return Math.round(Math.min(60, minutes) * 10) / 10;
+    }),
+  );
+}
+
+const RUNNERS: readonly AnalyticsRunnerLoadDto[] = [
+  { key: 'r1', name: 'mac-mini', busyMinutes: weekOf(52), peak: 3 },
+  { key: 'r2', name: 'build-box', busyMinutes: weekOf(30), peak: 2 },
+];
+
+function row(
+  key: string,
+  title: string,
+  cost: number,
+  partial: Partial<AnalyticsRowDto> = {},
+): AnalyticsRowDto {
+  const itemNumber = key.startsWith('TC-') ? Number(key.slice(3)) : null;
+  return {
+    project: CONSOLE_PROJECT.slug,
+    kind: itemNumber === null ? 'pr' : 'item',
+    key,
+    itemNumber,
+    prNumber: itemNumber === null ? Number(key.slice(1)) : 1300 + (itemNumber % 100),
+    title,
+    itemKind: itemNumber === null ? null : 'feature',
+    tier: itemNumber === null ? null : 'standard',
+    model: 'claude-sonnet-5',
+    rounds: 1,
+    firstQaApproved: true,
+    cost,
+    stageHours: itemNumber === null ? null : { wait: 6, build: 14, review: 9 },
+    mergedAt: '2026-12-02T15:00:00.000Z',
+    ...partial,
+  };
+}
+
+/** The five dearest merged PRs of the period. */
+export const ANALYTICS_TOP_ROWS: readonly AnalyticsRowDto[] = [
+  row('TC-1092', 'Перенести копи в каталог', 26.36, { rounds: 2, firstQaApproved: false }),
+  row('TC-1077', 'Фильтр доски по исполнителю', 21.02),
+  row('#455', 'Обновить wrangler', 12.45, { model: 'claude-opus-5-5' }),
+  row('TC-1101', 'Пустая карточка после архивации', 4.51, { itemKind: 'bug' }),
+  row('TC-1099', 'Ошибка 412 при быстром сохранении', 3.99, { itemKind: 'bug' }),
+];
 
 function iso(ms: number): string {
   return new Date(ms).toISOString();
@@ -123,7 +180,7 @@ function base(count: number, days: number): AnalyticsDto {
       ],
       sharedUsd: 31.4,
       costPerItem: kpi(9.4, 10.1, walk(count, 10, 9)),
-      topItems: [],
+      topItems: ANALYTICS_TOP_ROWS,
     },
     quality: {
       since: '2026-08-14T10:00:00.000Z',
@@ -144,7 +201,7 @@ function base(count: number, days: number): AnalyticsDto {
       queueMedianMinutes: kpi(3, 4, walk(count, 4, 3)),
       queueP90Minutes: 14,
       outcomes: { finished: 196, failed: 7, lost: 2, cancelled: 3 },
-      runners: [],
+      runners: RUNNERS,
       peak: 4,
     },
   };
@@ -195,7 +252,17 @@ export function analyticsFixture(variant: AnalyticsFixtureVariant = 'owner'): An
       return base(15, 6);
     case 'member': {
       const dto = base(5, 6);
-      return { ...dto, costVisible: false, kpis: { ...dto.kpis, spend: null }, cost: null };
+      // As the Worker's member view: no money, no runner names.
+      return {
+        ...dto,
+        costVisible: false,
+        kpis: { ...dto.kpis, spend: null },
+        cost: null,
+        capacity: {
+          ...dto.capacity,
+          runners: dto.capacity.runners.map((runner) => ({ ...runner, name: null })),
+        },
+      };
     }
     case 'project': {
       const dto = base(5, 6);

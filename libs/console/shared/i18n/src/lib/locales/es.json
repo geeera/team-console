@@ -4069,7 +4069,8 @@
     },
     "unit": {
       "days": "{{n}} d",
-      "points": "{{n}} p. p."
+      "points": "{{n}} p. p.",
+      "minutes": "{{n}} min"
     },
     "asTable": "Como tabla",
     "total": "Total",
@@ -4079,7 +4080,9 @@
       "rate": "Proporción",
       "prs": "PR",
       "sprint": "Sprint",
-      "value": "Valor"
+      "value": "Valor",
+      "share": "Proporción",
+      "jobs": "Ejecuciones"
     },
     "delivery": {
       "title": "Entrega",
@@ -4136,7 +4139,66 @@
       "srRework": "Devueltos tras revisión: {{rate}}, {{compare}}.",
       "srRounds": "Rondas hasta la fusión: {{list}}.",
       "noVerdictsTitle": "Aún no hay veredictos",
-      "noVerdicts": "La calidad se calcula con los veredictos de revisión. Aparecerán tras los primeros PR revisados."
+      "noVerdicts": "La calidad se calcula con los veredictos de revisión. Aparecerán tras los primeros PR revisados.",
+      "returnedShare": "Proporción devuelta"
+    },
+    "spend": {
+      "title": "Gasto",
+      "byProject": "Por proyecto",
+      "subscription": "a precios de la API · suscripción",
+      "mixed": "incluido el equivalente de la suscripción: {{projects}}",
+      "chartTitle": "Gasto por el trabajo del equipo",
+      "chartSub": "{{total}} en el periodo",
+      "family": {
+        "build": "Desarrollo",
+        "check": "Revisiones",
+        "plan": "Planificación",
+        "other": "Otros"
+      },
+      "srSpend": "Gasto del periodo: {{total}}, {{compare}}; la mayor parte en {{family}}, {{share}}.",
+      "byModel": "Por modelo",
+      "costPerItem": "Coste por tarea",
+      "costPerItemSub": "Mediana por PR fusionado: desarrollo, revisiones y retrabajo",
+      "topItems": "Tareas más caras",
+      "locked": "El gasto lo ve el titular de la cuenta"
+    },
+    "capacity": {
+      "title": "Capacidad",
+      "runner": "Runner",
+      "runnerN": "Runner {{n}}",
+      "median": "mediana",
+      "p90": "p90",
+      "jobs": {
+        "one": "{{n}} ejecución",
+        "few": "{{n}} ejecuciones",
+        "many": "{{n}} ejecuciones",
+        "other": "{{n}} ejecuciones"
+      },
+      "queueTitle": "Espera en la cola",
+      "queueSub": "De la puesta en cola al inicio · mediana {{median}} · p90 {{p90}}",
+      "srQueue": "Espera en la cola: mediana {{median}}, p90 {{p90}}.",
+      "noQueue": "Ningún trabajo esperó en la cola en el periodo.",
+      "loadTitle": "Carga de los runners",
+      "loadSub": "Minutos ocupados por hora, por día de la semana",
+      "loadTableSub": "minutos por hora de media",
+      "loadScale": "0 — 60 min por hora",
+      "busy": "Ocupado",
+      "srStrip": "{{runner}}: más ocupado el {{day}} hacia las {{hour}}, {{minutes}} por hora.",
+      "srIdle": "{{runner}}: sin trabajo en el periodo.",
+      "srLoad": "Carga de los runners por hora de la semana; el más ocupado es {{runner}}.",
+      "noRunners": "Ningún runner tomó trabajos en el periodo.",
+      "peak": "Pico simultáneo: {{n}}",
+      "peakShort": "Pico",
+      "peakSub": "Más trabajos a la vez; debajo, por runner",
+      "outcomesTitle": "Cómo terminaron las ejecuciones",
+      "success": "{{rate}} sin fallos",
+      "noRuns": "No hubo ejecuciones en el periodo.",
+      "outcome": {
+        "finished": "Hecho",
+        "failed": "Error",
+        "lost": "Perdido",
+        "cancelled": "Cancelado"
+      }
     },
     "empty": {
       "title": "Aún no hay nada que contar",

@@ -59,6 +59,21 @@
     [isCompact]="isPhone()"
     (tableToggled)="tableToggled.emit('quality')"
   />
+  <tc-spend-card
+    [data]="data"
+    [format]="format()"
+    [isTable]="isTable('spend')"
+    [isCompact]="isPhone()"
+    (tableToggled)="tableToggled.emit('spend')"
+    (projectPicked)="projectPicked.emit($event)"
+  />
+  <tc-capacity-card
+    [data]="data"
+    [format]="format()"
+    [isTable]="isTable('capacity')"
+    [isCompact]="isPhone()"
+    (tableToggled)="tableToggled.emit('capacity')"
+  />
 </div>
 } } } @default {
 <div
@@ -78,7 +93,7 @@
     </div>
   </div>
   <div class="grid" aria-hidden="true">
-    @for (i of [0, 1]; track i) {
+    @for (i of [0, 1, 2, 3]; track i) {
     <div class="skeleton__card">
       <span class="ghost ghost--title"></span><span class="ghost ghost--chart"></span>
     </div>

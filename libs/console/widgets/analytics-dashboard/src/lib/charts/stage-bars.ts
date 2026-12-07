@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { stageBarsOf } from './chart-geometry';
+import { stageBarsOf, tickDigitsOf } from './chart-geometry';
 import { ChartTip, tipAt, type ChartTipView, type ChartTone, type TipRow } from './chart-tip';
 
 export interface StageBarRow {
@@ -47,7 +47,7 @@ const BOX = { mac: { width: 600, labelW: 96 }, phone: { width: 300, labelW: 48 }
           [attr.y2]="geometry().axisY - 6"
         />
         <text class="chart-axis" [attr.x]="tick.x" [attr.y]="geometry().axisY + 8" text-anchor="middle">
-          {{ formatTick()(tick.value) }}
+          {{ formatTick()(tick.value, tickDigits()) }}
         </text>
       }
       @for (row of rows(); track $index; let i = $index) {
@@ -93,7 +93,8 @@ export class StageBars {
   readonly label = input.required<string>();
   readonly rows = input.required<readonly StageBarRow[]>();
   readonly tones = input.required<readonly ChartTone[]>();
-  readonly formatTick = input<(value: number) => string>(String);
+  /** A tick's label, given the digits every tick needs to stay distinct (#1221). */
+  readonly formatTick = input<(value: number, digits: number) => string>((value) => String(value));
   readonly isCompact = input(false);
 
   protected readonly barH = 14;
@@ -105,6 +106,8 @@ export class StageBars {
       { ...this.box(), valueW: 52, rowH: this.rows().length > 10 ? 20 : 26, barH: this.barH, top: 8 },
     ),
   );
+
+  protected readonly tickDigits = computed(() => tickDigitsOf(this.geometry().ticks.map((tick) => tick.value)));
 
   protected toneClassOf(series: number): string {
     return `chart-m--${this.tones()[series] ?? 'other'}`;

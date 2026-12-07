@@ -4069,7 +4069,8 @@
     },
     "unit": {
       "days": "{{n}} d",
-      "points": "{{n}} pp"
+      "points": "{{n}} pp",
+      "minutes": "{{n}} min"
     },
     "asTable": "As a table",
     "total": "Total",
@@ -4079,7 +4080,9 @@
       "rate": "Share",
       "prs": "PRs",
       "sprint": "Sprint",
-      "value": "Value"
+      "value": "Value",
+      "share": "Share",
+      "jobs": "Runs"
     },
     "delivery": {
       "title": "Delivery",
@@ -4136,7 +4139,66 @@
       "srRework": "Sent back after review: {{rate}}, {{compare}}.",
       "srRounds": "Rounds to merge: {{list}}.",
       "noVerdictsTitle": "No verdicts yet",
-      "noVerdicts": "Quality is counted from review verdicts. They will appear after the first reviewed PRs."
+      "noVerdicts": "Quality is counted from review verdicts. They will appear after the first reviewed PRs.",
+      "returnedShare": "Share sent back"
+    },
+    "spend": {
+      "title": "Spend",
+      "byProject": "By project",
+      "subscription": "at API prices · subscription",
+      "mixed": "including the subscription equivalent: {{projects}}",
+      "chartTitle": "Spend by the team’s work",
+      "chartSub": "{{total}} in the period",
+      "family": {
+        "build": "Building",
+        "check": "Checks",
+        "plan": "Planning",
+        "other": "Other"
+      },
+      "srSpend": "Spend in the period: {{total}}, {{compare}}; most of it on {{family}}, {{share}}.",
+      "byModel": "By model",
+      "costPerItem": "Cost per item",
+      "costPerItemSub": "Median per merged PR: building, checks and rework",
+      "topItems": "Most expensive items",
+      "locked": "Spend is visible to the account owner"
+    },
+    "capacity": {
+      "title": "Capacity",
+      "runner": "Runner",
+      "runnerN": "Runner {{n}}",
+      "median": "median",
+      "p90": "p90",
+      "jobs": {
+        "one": "{{n}} run",
+        "few": "{{n}} runs",
+        "many": "{{n}} runs",
+        "other": "{{n}} runs"
+      },
+      "queueTitle": "Time in the queue",
+      "queueSub": "From enqueue to start · median {{median}} · p90 {{p90}}",
+      "srQueue": "Time in the queue: median {{median}}, p90 {{p90}}.",
+      "noQueue": "No jobs waited in the queue in the period.",
+      "loadTitle": "Runner load",
+      "loadSub": "Busy minutes per hour, by weekday",
+      "loadTableSub": "average minutes per hour",
+      "loadScale": "0 — 60 min per hour",
+      "busy": "Busy",
+      "srStrip": "{{runner}}: busiest on {{day}} around {{hour}}, {{minutes}} per hour.",
+      "srIdle": "{{runner}}: idle in the period.",
+      "srLoad": "Runner load by hour of the week; the busiest is {{runner}}.",
+      "noRunners": "No runner took a job in the period.",
+      "peak": "Peak at once: {{n}}",
+      "peakShort": "Peak",
+      "peakSub": "Most jobs at the same time; by runner below",
+      "outcomesTitle": "How runs ended",
+      "success": "{{rate}} without a hitch",
+      "noRuns": "No runs in the period.",
+      "outcome": {
+        "finished": "Done",
+        "failed": "Failed",
+        "lost": "Lost",
+        "cancelled": "Cancelled"
+      }
     },
     "empty": {
       "title": "Nothing to count yet",

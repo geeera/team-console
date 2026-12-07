@@ -80,4 +80,24 @@ describe('AnalyticsFormat', () => {
     expect(en.model('claude-opus-5-5')).toBe('teamConfig.model.opus');
     expect(en.model('claude-next')).toBe('claude-next');
   });
+
+  it('writes money with cents and minutes', () => {
+    expect(en.usdCents(9.4)).toBe('$9.40');
+    expect(en.usdCents(31.356)).toBe('$31.36');
+    expect(en.minutes(3.5, 1)).toBe('analytics.unit.minutes(n=3.5)');
+  });
+
+  it('names weekdays Monday first and hours in the reader’s language, whatever the zone', () => {
+    expect(en.weekdays()).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(ru.weekdays()[0]).toBe('пн');
+    expect(ru.hour(14)).toBe('14:00');
+    expect(en.hour(0)).toBe('00:00');
+  });
+
+  it('names a runner for the owner and numbers it for anyone else', () => {
+    const runner = { key: 'r2', busyMinutes: [], peak: 1 };
+    expect(en.runner({ ...runner, name: 'mac-mini' })).toBe('mac-mini');
+    expect(en.runner({ ...runner, name: null })).toBe('analytics.capacity.runnerN(n=2)');
+    expect(en.runner({ ...runner, key: 'odd', name: null })).toBe('analytics.capacity.runnerN(n=odd)');
+  });
 });

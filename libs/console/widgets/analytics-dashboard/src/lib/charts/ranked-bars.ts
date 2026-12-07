@@ -1,38 +1,84 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import type { ChartTone } from './chart-tip';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { ChartTip, tipAt, type ChartTipView, type ChartTone, type TipRow } from './chart-tip';
 
 export interface RankedBarRow {
   readonly name: string;
   /** The bar's length, 0–1 of the track. */
   readonly share: number;
   readonly valueText: string;
+  /** What the hover and focus tooltip adds to the row (jobs behind it, its share); none for a bare row. */
+  readonly tip?: readonly TipRow[];
 }
 
 /**
- * A ranked list with a bar per row (who sent work back, QA first time by model; #783). Plain text rows: the name and
- * the value are read as written, the bar only repeats the value.
+ * A ranked list with a bar per row (who sent work back, QA first time by model, spend by model; #783). The name and
+ * the value are read as written and the bar only repeats the value. Every row is a keyboard stop with its tooltip
+ * (#1221); `isPickable` makes the rows buttons that emit `picked` with their index (a project of «По проектам»).
  */
 @Component({
   selector: 'tc-ranked-bars',
+  imports: [ChartTip, NgTemplateOutlet],
   template: `
     <ul class="rank" [attr.aria-label]="label()">
       @for (row of rows(); track row.name; let i = $index) {
-        <li class="rank__row">
-          <span class="rank__name">{{ row.name }}</span>
-          <span class="rank__track" aria-hidden="true">
+        <li class="rank__item">
+          @if (isPickable()) {
+            <button
+              type="button"
+              class="rank__row rank__row--pick"
+              (click)="picked.emit(i)"
+              (mousemove)="showTip($event, row)"
+              (focus)="showTip($event, row)"
+              (mouseleave)="tip.set(null)"
+              (blur)="tip.set(null)"
+            >
+              <ng-container *ngTemplateOutlet="cells; context: { $implicit: row, i }" />
+            </button>
+          } @else {
             <span
-              class="rank__bar"
-              [class]="'rank__bar--' + tone()"
-              [style.inline-size.%]="row.share * 100"
-              [style.--chart-i]="i"
-            ></span>
-          </span>
-          <span class="rank__value">{{ row.valueText }}</span>
+              class="rank__row"
+              tabindex="0"
+              (mousemove)="showTip($event, row)"
+              (focus)="showTip($event, row)"
+              (mouseleave)="tip.set(null)"
+              (blur)="tip.set(null)"
+            >
+              <ng-container *ngTemplateOutlet="cells; context: { $implicit: row, i }" />
+            </span>
+          }
         </li>
       }
     </ul>
+    <ng-template #cells let-row let-i="i">
+      <span class="rank__name" dir="auto">{{ row.name }}</span>
+      <span class="rank__track" aria-hidden="true">
+        <span
+          class="rank__bar"
+          [class]="'rank__bar--' + tone()"
+          [style.inline-size.%]="row.share * 100"
+          [style.--chart-i]="i"
+        ></span>
+      </span>
+      <span class="rank__value">{{ row.valueText }}</span>
+    </ng-template>
+    <tc-chart-tip [tip]="tip()" />
   `,
   styles: `
+    :host {
+      position: relative;
+      display: block;
+      min-inline-size: 0;
+    }
+
     .rank {
       display: flex;
       flex-direction: column;
@@ -44,10 +90,36 @@ export interface RankedBarRow {
 
     .rank__row {
       display: grid;
-      grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) var(--space-10);
+      grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) minmax(var(--space-10), auto);
       align-items: center;
       gap: var(--space-3);
+      inline-size: 100%;
+      padding: var(--space-1) var(--space-1);
+      border: 0;
+      border-radius: var(--r-xs);
+      background: none;
+      color: inherit;
+      font: inherit;
       font-size: var(--fs-xs);
+      text-align: start;
+      outline: none;
+    }
+
+    .rank__row:hover,
+    .rank__row:focus-visible {
+      background: var(--night-bg);
+    }
+
+    .rank__row:focus-visible {
+      box-shadow: 0 0 0 var(--focus-w) var(--focus);
+    }
+
+    .rank__row--pick {
+      cursor: pointer;
+    }
+
+    .rank__row--pick:hover .rank__name {
+      text-decoration: underline;
     }
 
     .rank__name {
@@ -104,7 +176,21 @@ export interface RankedBarRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankedBars {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly label = input.required<string>();
   readonly rows = input.required<readonly RankedBarRow[]>();
   readonly tone = input<ChartTone>('check');
+  readonly isPickable = input(false);
+  readonly picked = output<number>();
+
+  protected readonly tip = signal<ChartTipView | null>(null);
+
+  protected showTip(event: Event, row: RankedBarRow): void {
+    this.tip.set(
+      row.tip === undefined || row.tip.length === 0
+        ? null
+        : tipAt(event, this.host.nativeElement, row.name, row.tip),
+    );
+  }
 }

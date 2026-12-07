@@ -287,3 +287,118 @@ export function columnsOf(inputs: readonly ColumnInput[], box: ColumnBox): Colum
   });
   return { columns, base, max };
 }
+
+const MAX_TICK_DIGITS = 3;
+
+function decimalsOf(value: number): number {
+  const text = String(Number(value.toPrecision(12)));
+  if (text.includes('e')) {
+    return MAX_TICK_DIGITS;
+  }
+  const dot = text.indexOf('.');
+  return dot === -1 ? 0 : text.length - dot - 1;
+}
+
+/**
+ * The fraction digits that keep every tick label distinct (#1221): the step's own precision, so a 0.05 step reads
+ * «0,05 · 0,1 · 0,15», never «0,1 · 0,1 · 0,2». Capped at three.
+ */
+export function tickDigitsOf(ticks: readonly number[]): number {
+  return Math.min(MAX_TICK_DIGITS, Math.max(0, ...ticks.map(decimalsOf)));
+}
+
+/**
+ * Where two end labels go when their points are closer than `gap`: pushed apart around their middle, so «p90 14» and
+ * «медиана 3» never overlap. Labels already apart stay at their points.
+ */
+export function spreadPair(a: number, b: number, gap: number): readonly [number, number] {
+  const distance = Math.abs(a - b);
+  if (distance >= gap) {
+    return [a, b];
+  }
+  const middle = (a + b) / 2;
+  const half = gap / 2;
+  return a <= b ? [middle - half, middle + half] : [middle + half, middle - half];
+}
+
+export interface StackSegment {
+  readonly d: string;
+  /** The series this segment belongs to (its position in the column's values). */
+  readonly series: number;
+}
+
+export interface StackedColumn {
+  readonly cx: number;
+  readonly segments: readonly StackSegment[];
+  readonly total: number;
+  /** Where the total sits, above the column. */
+  readonly capY: number;
+  readonly hitX: number;
+  readonly hitW: number;
+}
+
+export interface StackedColumnsBox {
+  readonly width: number;
+  readonly height: number;
+  readonly top: number;
+  readonly bottom: number;
+  /** Room for the value axis on the left. */
+  readonly left: number;
+  readonly maxColW: number;
+}
+
+export interface StackedColumnsGeometry {
+  readonly columns: readonly StackedColumn[];
+  readonly base: number;
+  readonly ticks: readonly { readonly y: number; readonly value: number }[];
+}
+
+/**
+ * Columns stacked by series from the baseline up (spend by family per bucket, #783 Расходы), on a shared «nice»
+ * scale with value ticks. Only the top segment is rounded; each lower one gives up a gap to the one above it.
+ */
+export function stackedColumnsOf(
+  stacks: readonly (readonly number[])[],
+  box: StackedColumnsBox,
+): StackedColumnsGeometry {
+  const base = box.height - box.bottom;
+  const plotW = box.width - box.left;
+  const band = plotW / Math.max(stacks.length, 1);
+  const colW = Math.min(box.maxColW, band * 0.5);
+  const totals = stacks.map((values) => values.reduce((sum, value) => sum + Math.max(0, value), 0));
+  const max = niceMax(Math.max(...totals, 0));
+  const scale = (value: number): number => ((base - box.top) * value) / max;
+  const columns = stacks.map((values, i): StackedColumn => {
+    const cx = box.left + band * i + band / 2;
+    const x = cx - colW / 2;
+    const topShown = values.reduce((last, value, idx) => (value > 0 ? idx : last), -1);
+    let bottom = base;
+    const segments: StackSegment[] = [];
+    values.forEach((value, series) => {
+      if (value <= 0) {
+        return;
+      }
+      const full = scale(value);
+      const isTop = series === topShown;
+      const h = isTop ? full : Math.max(0, full - SEGMENT_GAP);
+      segments.push({ d: barPath(x, bottom - full + (full - h), colW, h, isTop ? 'top' : 'none'), series });
+      bottom -= full;
+    });
+    const total = totals[i] ?? 0;
+    return { cx, segments, total, capY: base - scale(total) - 6, hitX: cx - band / 2, hitW: band };
+  });
+  const ticks = axisTicksOf(max).map((value) => ({ value, y: base - scale(value) }));
+  return { columns, base, ticks };
+}
+
+/** Steps of the load strip above «none»: each a quarter of the hour. */
+export const HEAT_STEPS = 4;
+const MINUTES_PER_HOUR = 60;
+
+/** Busy minutes in one hour (0–60) as a step of the load strip: 0 for none, then 1–4 by quarter of the hour. */
+export function heatStepOf(minutes: number): number {
+  if (!(minutes > 0)) {
+    return 0;
+  }
+  return Math.min(HEAT_STEPS, Math.ceil((minutes / MINUTES_PER_HOUR) * HEAT_STEPS));
+}

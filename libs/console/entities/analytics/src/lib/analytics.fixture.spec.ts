@@ -23,4 +23,12 @@ describe('analyticsFixture', () => {
     expect(dto.delivery?.leadTime).toHaveLength(count);
     expect(dto.quality.rework).toHaveLength(count);
   });
+
+  it('gives a member what the Worker gives one: no money and no runner names', () => {
+    const dto = analyticsFixture('member');
+    expect(dto.cost).toBeNull();
+    expect(dto.kpis.spend).toBeNull();
+    expect(dto.capacity.runners.length).toBeGreaterThan(0);
+    expect(dto.capacity.runners.every((runner) => runner.name === null)).toBe(true);
+  });
 });

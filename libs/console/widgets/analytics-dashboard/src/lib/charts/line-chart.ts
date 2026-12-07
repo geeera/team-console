@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { isAxisLabelShown, linePathOf } from './chart-geometry';
+import { isAxisLabelShown, linePathOf, spreadPair } from './chart-geometry';
 import { ChartTip, tipAt, type ChartTipView, type ChartTone, type TipRow } from './chart-tip';
 
 export interface LineChartPoint {
@@ -16,6 +16,13 @@ export interface LineChartPoint {
   readonly value: number | null;
   readonly aria: string;
   readonly tip: readonly TipRow[];
+}
+
+/** A second line over the same buckets and scale (p90 over the median), drawn without an area. */
+export interface LineChartSeries {
+  readonly values: readonly (number | null)[];
+  readonly tone: ChartTone;
+  readonly endText: string;
 }
 
 export interface LineChartTick {
@@ -28,9 +35,14 @@ const BOX = {
   phone: { width: 300, labels: 4 },
 } as const;
 const HEIGHT = 150;
+/** End labels closer than this are pushed apart. */
+const LABEL_GAP = 14;
 const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
 
-/** A line with its area over equally spaced buckets, the last value at its end (the rework rate, #783 Качество). */
+/**
+ * A line with its area over equally spaced buckets, the last value at its end (the rework rate, #783 Качество), and
+ * optionally a second line on the same scale (the queue's p90 over its median, #783 Мощности).
+ */
 @Component({
   selector: 'tc-line-chart',
   imports: [ChartTip],
@@ -55,9 +67,16 @@ const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
       }
       <path class="line__area" [class]="'chart-m--' + tone()" [attr.d]="path().area" />
       <path class="line__line" [class]="'chart-m--' + tone()" [attr.d]="path().line" />
+      @if (overlayPath(); as second) {
+        <path class="line__line" [class]="'chart-m--' + second.tone" [attr.d]="second.path.line" />
+        @if (second.path.end; as end) {
+          <circle class="line__dot" [class]="'chart-m--' + second.tone" [attr.cx]="end.x" [attr.cy]="end.y" r="4" />
+          <text class="chart-value" [attr.x]="end.x + 8" [attr.y]="labelYs()[1] + 4">{{ second.endText }}</text>
+        }
+      }
       @if (path().end; as end) {
         <circle class="line__dot" [class]="'chart-m--' + tone()" [attr.cx]="end.x" [attr.cy]="end.y" r="4" />
-        <text class="chart-value" [attr.x]="end.x + 8" [attr.y]="end.y + 4">{{ endText() }}</text>
+        <text class="chart-value" [attr.x]="end.x + 8" [attr.y]="labelYs()[0] + 4">{{ endText() }}</text>
       }
       @for (point of points(); track $index; let i = $index) {
         @if (isAxisLabelShown(i, points().length, box().labels)) {
@@ -116,6 +135,7 @@ export class LineChart {
   readonly max = input.required<number>();
   readonly ticks = input.required<readonly LineChartTick[]>();
   readonly endText = input('');
+  readonly overlay = input<LineChartSeries | null>(null);
   readonly isCompact = input(false);
 
   protected readonly height = HEIGHT;
@@ -135,6 +155,18 @@ export class LineChart {
       this.plot(),
     ),
   );
+  protected readonly overlayPath = computed(() => {
+    const overlay = this.overlay();
+    return overlay === null
+      ? null
+      : { tone: overlay.tone, endText: overlay.endText, path: linePathOf(overlay.values, this.plot()) };
+  });
+  /** The two end labels' heights, apart even when the lines end close together. */
+  protected readonly labelYs = computed((): readonly [number, number] => {
+    const first = this.path().end?.y ?? 0;
+    const second = this.overlayPath()?.path.end?.y ?? null;
+    return second === null ? [first, 0] : spreadPair(first, second, LABEL_GAP);
+  });
   protected readonly band = computed(
     () => (this.box().width - PAD.left - PAD.right) / Math.max(this.points().length, 1),
   );
