@@ -446,7 +446,7 @@
     <span class="team__strong">{{ valueText('language', draft.language) }}</span>
   </p>
   } @else {
-  <fieldset tc-segmented [legend]="'teamConfig.field.language' | transloco">
+  <fieldset tc-segmented stackOnPhone wrap [legend]="'teamConfig.field.language' | transloco">
     @for (language of languages; track language) {
     <label tc-segment>
       <input

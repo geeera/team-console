@@ -39,6 +39,17 @@ class DisabledHost {}
 })
 class StackedHost {}
 
+@Component({
+  imports: [Segment, SegmentedRadio],
+  template: `
+    <fieldset tc-segmented legend="Language" wrap>
+      <label tc-segment><input type="radio" name="language" value="en" checked /> English</label>
+      <label tc-segment><input type="radio" name="language" value="uk" /> Українська</label>
+    </fieldset>
+  `,
+})
+class WrapHost {}
+
 describe('SegmentedRadio', () => {
   it('marks a group that stacks on the phone, and only that one', async () => {
     const stacked = TestBed.createComponent(StackedHost);
@@ -50,6 +61,19 @@ describe('SegmentedRadio', () => {
     await plain.whenStable();
     expect((plain.nativeElement as HTMLElement).querySelector('fieldset')?.classList).not.toContain(
       'tc-segmented--stack-phone',
+    );
+  });
+
+  it('breaks a long list into rows only when asked to', async () => {
+    const wrapped = TestBed.createComponent(WrapHost);
+    await wrapped.whenStable();
+    expect((wrapped.nativeElement as HTMLElement).querySelector('fieldset')?.classList).toContain(
+      'tc-segmented--wrap',
+    );
+    const plain = TestBed.createComponent(Host);
+    await plain.whenStable();
+    expect((plain.nativeElement as HTMLElement).querySelector('fieldset')?.classList).not.toContain(
+      'tc-segmented--wrap',
     );
   });
 
