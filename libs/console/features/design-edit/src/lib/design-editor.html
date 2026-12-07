@@ -1,0 +1,344 @@
+@let frame = session.frame();
+<header class="de__bar">
+  <h2 class="de__title" dir="auto">{{ t('designEdit.title', { frame: frame?.name ?? '' }) }}</h2>
+  @if (canEdit()) {
+  <button tc-button variant="quiet" size="sm" type="button" [disabled]="!session.canUndo()" (click)="undo()">
+    {{ t('designEdit.undo') }}
+  </button>
+  <button tc-button variant="quiet" size="sm" type="button" [disabled]="!session.canRedo()" (click)="redo()">
+    {{ t('designEdit.redo') }}
+  </button>
+  }
+  <button
+    tc-button
+    variant="primary"
+    size="sm"
+    type="button"
+    data-testid="design-edit-save"
+    [disabled]="session.changeCount() === 0 || isWaiting() || revisions.isBusy()"
+    (click)="save()"
+  >
+    {{ t('designEdit.save', { n: session.changeCount() }) }}
+  </button>
+  <button type="button" class="de__close" [attr.aria-label]="t('designEdit.close')" (click)="close()">
+    <tc-icon name="x" size="sm" />
+  </button>
+</header>
+
+@if (latest(); as revision) { @if (revision.state === 'open') {
+<section class="de__banner" data-state="sent" data-testid="design-edit-state">
+  <p class="de__banner-head">
+    <strong>{{ t('designEdit.sent') }}</strong>
+    <button
+      tc-button
+      variant="quiet"
+      size="sm"
+      type="button"
+      [disabled]="revisions.isBusy()"
+      (click)="withdraw()"
+    >
+      {{ t('designEdit.withdraw') }}
+    </button>
+  </p>
+  @if (latestNotApplied() > 0) {
+  <p data-state="moved">{{ t('designEdit.moved', { n: latestNotApplied() }) }}</p>
+  }
+  <ul class="de__words">
+    @for (line of latestWords(); track $index) {
+    <li dir="auto">{{ line }}</li>
+    }
+  </ul>
+</section>
+} @else if (revision.state === 'applied') {
+<p class="de__banner" data-state="applied" data-testid="design-edit-state">
+  {{ t('designEdit.applied', { commit: shortCommit() }) }}
+</p>
+} @else if (revision.state === 'question') {
+<section class="de__banner" data-state="question" data-testid="design-edit-state">
+  <p class="de__banner-head"><strong>{{ t('designEdit.question') }}</strong></p>
+  <!-- The agent's text: plain, interpolated only. -->
+  <p class="de__question" dir="auto">{{ revision.outcomeText }}</p>
+  @if (revision.requestUrl; as url) {
+  <a class="de__reply" target="_blank" rel="noopener noreferrer" [href]="url">{{ t('designEdit.reply') }}</a>
+  }
+</section>
+} } @if (session.notApplied().length > 0) {
+<section class="de__banner" data-state="moved" data-testid="design-edit-moved">
+  <p class="de__banner-head">
+    <strong>{{ t('designEdit.moved', { n: session.notApplied().length }) }}</strong>
+  </p>
+  <p>{{ t('designEdit.notApplied') }}</p>
+  <ul class="de__words">
+    @for (line of notAppliedWords(); track $index) {
+    <li dir="auto">{{ line }}</li>
+    }
+  </ul>
+</section>
+} @if (isPhone()) {
+<p class="de__note">{{ t('designEdit.phoneOnly') }}</p>
+} @else if (isWaiting()) {
+<p class="de__note">{{ t('designEdit.readOnly') }}</p>
+}
+
+<div class="de__body">
+  <nav class="de__layers" [attr.aria-label]="t('designEdit.layersLabel')">
+    <h3 class="de__heading">{{ t('designEdit.layers') }}</h3>
+    <ul role="tree" class="de__tree" [attr.aria-label]="t('designEdit.layersLabel')">
+      @for (row of session.layers(); track row.node.id) {
+      <li
+        role="treeitem"
+        class="de__layer"
+        [attr.data-layer-id]="row.node.id"
+        [attr.aria-level]="row.level"
+        [attr.aria-selected]="session.selectedId() === row.node.id"
+        [attr.aria-label]="layerLabel(row)"
+        [attr.tabindex]="(session.selectedId() ?? session.layers()[0]?.node?.id) === row.node.id ? 0 : -1"
+        [class.de__layer--hidden]="isRowHidden(row)"
+        [class.de__layer--drop-before]="dropTarget()?.id === row.node.id && !dropTarget()?.after"
+        [class.de__layer--drop-after]="dropTarget()?.id === row.node.id && dropTarget()?.after"
+        [style.padding-inline-start.px]="(row.level - 1) * 14 + 8"
+        [draggable]="canEdit() && row.position !== null"
+        (click)="select(row.node.id)"
+        (keydown)="onLayerKey($event, row)"
+        (mouseenter)="session.hoverId.set(row.node.id)"
+        (mouseleave)="session.hoverId.set(null)"
+        (dragstart)="onDragStart($event, row)"
+        (dragover)="onDragOver($event, row)"
+        (drop)="onDrop($event)"
+        (dragend)="endDrag()"
+      >
+        <span dir="auto">{{ nameOf(row.node) }}</span>
+        @if (row.node.type === 'text' && row.node.draft) {
+        <span class="de__draft">{{ t('designEdit.draft') }}</span>
+        }
+      </li>
+      }
+    </ul>
+  </nav>
+
+  <section class="de__stage" #stage>
+    @if (frame !== null) {
+    <div
+      class="de__canvas"
+      [style.width.px]="size().w"
+      [style.height.px]="size().h"
+      [style.transform]="'scale(' + scale() + ')'"
+    >
+      <tc-design-renderer-frame
+        [doc]="session.doc()"
+        [frameId]="frame.id"
+        [size]="size()"
+        [theme]="theme()"
+        [title]="frame.name"
+        [mode]="canEdit() ? 'edit' : 'view'"
+        (boxes)="boxes.set($event)"
+        (selected)="select($event)"
+        (hovered)="session.hoverId.set($event)"
+        (textEdited)="onTextEdited($event)"
+      />
+      <div class="de__overlay" aria-hidden="true">
+        @if (session.hoverId(); as id) { @if (boxOf().get(id); as box) {
+        <span
+          class="de__outline de__outline--hover"
+          [style.left.px]="box.x"
+          [style.top.px]="box.y"
+          [style.width.px]="box.w"
+          [style.height.px]="box.h"
+        ></span>
+        } } @if (session.selectedId(); as id) { @if (boxOf().get(id); as box) {
+        <span
+          class="de__outline de__outline--selected"
+          data-testid="design-edit-selection"
+          [style.left.px]="box.x"
+          [style.top.px]="box.y"
+          [style.width.px]="box.w"
+          [style.height.px]="box.h"
+        ></span>
+        } } @if (dropLine(); as line) {
+        <span
+          class="de__drop"
+          [style.left.px]="line.x"
+          [style.top.px]="line.y"
+          [style.width.px]="line.w"
+        ></span>
+        }
+      </div>
+    </div>
+    }
+  </section>
+
+  <aside class="de__inspector" [attr.aria-label]="t('designEdit.inspector')">
+    @if (selectedNode(); as node) {
+    <h3 class="de__heading" dir="auto">{{ nameOf(node) }}</h3>
+    <form class="de__form" (submit)="$event.preventDefault()">
+      @if (node.type === 'text') {
+      <label class="de__field">
+        <span
+          >{{ t('designEdit.text') }} @if (node.draft) {<span class="de__draft"
+            >{{ t('designEdit.draft') }}</span
+          >}</span
+        >
+        <textarea
+          rows="3"
+          dir="auto"
+          [value]="node.text"
+          [disabled]="!canEdit()"
+          (change)="setText(node.id, $any($event.target).value)"
+        ></textarea>
+      </label>
+      } @if (propsOf(node).length > 0) {
+      <fieldset class="de__group">
+        <legend>{{ t('designEdit.props') }}</legend>
+        @for (entry of propsOf(node); track entry[0]) { @let key = entry[0]; @let spec = entry[1];
+        <div class="de__field" [class.de__field--inline]="spec.kind === 'bool'">
+          <label [for]="'de-prop-' + key">{{ key }}</label>
+          @switch (spec.kind) { @case ('enum') {
+          <select
+            [id]="'de-prop-' + key"
+            [disabled]="!canEdit()"
+            (change)="setProp(node, key, spec, $any($event.target).value)"
+          >
+            <option value="" [selected]="propValue(node, key) === ''">{{ t('designEdit.default') }}</option>
+            @for (option of spec.options; track option) {
+            <option [value]="option" [selected]="propValue(node, key) === option">{{ option }}</option>
+            }
+          </select>
+          } @case ('bool') {
+          <input
+            [id]="'de-prop-' + key"
+            type="checkbox"
+            [checked]="propValue(node, key) === 'true'"
+            [disabled]="!canEdit()"
+            (change)="setProp(node, key, spec, $any($event.target).checked)"
+          />
+          } @case ('number') {
+          <input
+            [id]="'de-prop-' + key"
+            type="number"
+            [min]="spec.min"
+            [max]="spec.max"
+            [step]="spec.integer ? 1 : 'any'"
+            [value]="propValue(node, key)"
+            [disabled]="!canEdit()"
+            (change)="setProp(node, key, spec, $any($event.target).value)"
+          />
+          } @default {
+          <input
+            [id]="'de-prop-' + key"
+            type="text"
+            dir="auto"
+            [maxLength]="spec.maxLength ?? 200"
+            [value]="propValue(node, key)"
+            [disabled]="!canEdit()"
+            (change)="setProp(node, key, spec, $any($event.target).value)"
+          />
+          } }
+        </div>
+        }
+      </fieldset>
+      } @if (layoutControls(node).length > 0) {
+      <fieldset class="de__group">
+        <legend>{{ t('designEdit.layoutTitle') }}</legend>
+        @for (control of layoutControls(node); track control.key) {
+        <div class="de__field" [class.de__field--inline]="control.options === null">
+          <label [for]="'de-layout-' + control.key">{{ t('designEdit.layout.' + control.key) }}</label>
+          @if (control.options; as options) {
+          <select
+            [id]="'de-layout-' + control.key"
+            [disabled]="!canEdit()"
+            (change)="setLayout(node, control, $any($event.target).value)"
+          >
+            @for (option of options; track option) {
+            <option [value]="option" [selected]="layoutValue(node, control.key) === option">
+              {{ option }}
+            </option>
+            }
+          </select>
+          } @else {
+          <input
+            [id]="'de-layout-' + control.key"
+            type="checkbox"
+            [checked]="layoutValue(node, control.key) === 'true'"
+            [disabled]="!canEdit()"
+            (change)="setLayout(node, control, $any($event.target).checked)"
+          />
+          }
+        </div>
+        }
+      </fieldset>
+      } @if (tokensOf(node).length > 0) {
+      <div class="de__group">
+        <h4>{{ t('designEdit.tokens') }}</h4>
+        <ul class="de__tokens">
+          @for (token of tokensOf(node); track token) {
+          <li><code>{{ token }}</code></li>
+          }
+        </ul>
+      </div>
+      } @if (canEdit() && session.selected()?.parentId !== null) {
+      <div class="de__actions">
+        <button tc-button size="sm" type="button" (click)="toggleHidden(node)">
+          {{ t(node.hidden ? 'designEdit.show' : 'designEdit.hide') }}
+        </button>
+        <button tc-button size="sm" type="button" (click)="move(node.id, -1)">
+          {{ t('designEdit.up') }}
+        </button>
+        <button tc-button size="sm" type="button" (click)="move(node.id, 1)">
+          {{ t('designEdit.down') }}
+        </button>
+        <button tc-button variant="danger" size="sm" type="button" (click)="remove(node)">
+          {{ t('designEdit.delete') }}
+        </button>
+      </div>
+      }
+    </form>
+    } @else {
+    <p class="de__note">{{ t('designEdit.noSelection') }}</p>
+    }
+
+    <section class="de__group" [attr.aria-label]="t('designEdit.comments', { n: frameComments().length })">
+      <h4>{{ t('designEdit.comments', { n: frameComments().length }) }}</h4>
+      <ul class="de__comments">
+        @for (comment of frameComments(); track comment.id) {
+        <li>
+          <span dir="auto">{{ comment.text }}</span>
+          <button
+            type="button"
+            class="de__close"
+            [attr.aria-label]="t('designEdit.removeComment')"
+            (click)="session.removeComment(comment.id)"
+          >
+            <tc-icon name="x" size="sm" />
+          </button>
+        </li>
+        }
+      </ul>
+      @if (canComment()) {
+      <label class="de__field">
+        <span
+          >{{ selectedNode() === null ? t('designEdit.frameComment') : t('designEdit.commentLabel') }}</span
+        >
+        <textarea
+          rows="2"
+          dir="auto"
+          data-testid="design-edit-comment"
+          [maxLength]="commentMax"
+          [value]="commentDraft()"
+          (input)="commentDraft.set($any($event.target).value)"
+        ></textarea>
+      </label>
+      <button
+        tc-button
+        size="sm"
+        type="button"
+        [disabled]="commentDraft().trim() === ''"
+        (click)="addComment()"
+      >
+        {{ t('designEdit.addComment') }}
+      </button>
+      }
+    </section>
+  </aside>
+</div>
+
+<p class="de__sr" role="status" aria-live="polite">{{ announcement() }}</p>

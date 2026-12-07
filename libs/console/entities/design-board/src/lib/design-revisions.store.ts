@@ -1,6 +1,10 @@
 import { computed, inject, Injectable, signal, type Signal } from '@angular/core';
 import type { DesignRevisionDto, DesignRevisionInput } from '@shared/contracts';
-import { DesignRevisionsApi, type DesignRevisionFailure, type DesignRevisionResult } from './design-revisions.api';
+import {
+  DesignRevisionsApi,
+  type DesignRevisionFailure,
+  type DesignRevisionResult,
+} from './design-revisions.api';
 
 export type DesignRevisionsState =
   | { readonly kind: 'loading' }
@@ -33,10 +37,16 @@ export class DesignRevisionsStore {
     }
     const read = await this.api.list(slug, issue);
     if (this.key !== key) return; // Another issue took over meanwhile.
-    this.current.set(read.ok ? { kind: 'ready', revisions: read.value } : { kind: 'failed', failure: read.failure });
+    this.current.set(
+      read.ok ? { kind: 'ready', revisions: read.value } : { kind: 'failed', failure: read.failure },
+    );
   }
 
-  async send(slug: string, issue: number, input: DesignRevisionInput): Promise<DesignRevisionResult<DesignRevisionDto>> {
+  async send(
+    slug: string,
+    issue: number,
+    input: DesignRevisionInput,
+  ): Promise<DesignRevisionResult<DesignRevisionDto>> {
     return this.write(slug, issue, () => this.api.send(slug, issue, input));
   }
 
@@ -55,7 +65,8 @@ export class DesignRevisionsStore {
       const result = await call();
       if (result.ok && this.key === key) {
         const state = this.current();
-        const others = state.kind === 'ready' ? state.revisions.filter((item) => item.id !== result.value.id) : [];
+        const others =
+          state.kind === 'ready' ? state.revisions.filter((item) => item.id !== result.value.id) : [];
         this.current.set({ kind: 'ready', revisions: [result.value, ...others] });
       } else if (!result.ok && (result.failure.kind === 'open' || result.failure.kind === 'closed')) {
         // The list on screen is behind what the Worker knows: read it again.

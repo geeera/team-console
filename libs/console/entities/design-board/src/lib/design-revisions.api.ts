@@ -10,7 +10,11 @@ import {
   type DesignRevisionInput,
 } from '@shared/contracts';
 import { firstValueFrom, timeout } from 'rxjs';
-import { DESIGN_BOARD_CALL_TIMEOUT_MS, designBoardFailureOf, type DesignBoardFailure } from './design-board.api';
+import {
+  DESIGN_BOARD_CALL_TIMEOUT_MS,
+  designBoardFailureOf,
+  type DesignBoardFailure,
+} from './design-board.api';
 
 /**
  * Why a revision write did not land (#1171), each worded by the editor:
@@ -99,12 +103,19 @@ export class DesignRevisionsApi {
     });
   }
 
-  async send(slug: string, issue: number, input: DesignRevisionInput): Promise<DesignRevisionResult<DesignRevisionDto>> {
+  async send(
+    slug: string,
+    issue: number,
+    input: DesignRevisionInput,
+  ): Promise<DesignRevisionResult<DesignRevisionDto>> {
     return this.call(this.http.post<unknown>(designRevisionsUrlOf(slug, issue), input), designRevisionOf);
   }
 
   async withdraw(slug: string, issue: number, id: string): Promise<DesignRevisionResult<DesignRevisionDto>> {
-    return this.call(this.http.post<unknown>(`${designRevisionUrlOf(slug, issue, id)}/withdraw`, {}), designRevisionOf);
+    return this.call(
+      this.http.post<unknown>(`${designRevisionUrlOf(slug, issue, id)}/withdraw`, {}),
+      designRevisionOf,
+    );
   }
 
   private async call<T>(

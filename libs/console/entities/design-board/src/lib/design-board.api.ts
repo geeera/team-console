@@ -51,7 +51,9 @@ function liveDocOf(body: unknown): DesignLiveDoc | null {
   if (typeof body !== 'object' || body === null || !('doc' in body) || !('sha' in body)) return null;
   const { doc, sha } = body;
   if (typeof doc !== 'object' || doc === null || !('round' in doc) || !('document' in doc)) return null;
-  return typeof doc.round === 'string' && isCommitSha(sha) ? { round: doc.round, document: doc.document, sha } : null;
+  return typeof doc.round === 'string' && isCommitSha(sha)
+    ? { round: doc.round, document: doc.document, sha }
+    : null;
 }
 
 /**

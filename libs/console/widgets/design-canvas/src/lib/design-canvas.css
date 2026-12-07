@@ -412,3 +412,10 @@
     box-shadow: var(--shadow-3);
   }
 }
+
+/* Правка (#1171) covers the board; the board stays behind it, so closing returns to the same view. */
+.dc__editor {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+}
