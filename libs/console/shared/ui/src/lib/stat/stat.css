@@ -8,7 +8,7 @@
   /* #1145 S4: one step inside the 16/20 card inset; the tiles sit inside a surface. */
   padding: var(--space-3) var(--space-4);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   /* The value's size follows the tile's own width, not the screen's (see the query below). */
   container-type: inline-size;

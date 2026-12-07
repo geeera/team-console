@@ -1962,7 +1962,8 @@
       "body": "Tokens, Primitive und Storybook sind fertig. Das Team empfiehlt, freizugeben und die Aufgabe zu schließen.",
       "meta": "vor 2 Stunden · Team Console",
       "minimalTitle": "Nur Titel und Text",
-      "minimalBody": "Ohne Kopfzeile, Aktionen und Beschriftung blenden sich die Bereiche selbst aus."
+      "minimalBody": "Ohne Kopfzeile, Aktionen und Beschriftung blenden sich die Bereiche selbst aus.",
+      "running": "Das Team arbeitet · Schritt 3 von 20"
     },
     "chip": {
       "draft": "Entwurf",
@@ -2131,7 +2132,9 @@
       "receiptVerb": "Sie: freigegeben"
     },
     "seal": {
-      "label": "Privat"
+      "label": "Privat",
+      "approved": "Freigegeben",
+      "accepted": "Angenommen"
     },
     "paperNote": {
       "text": "Auf v1.2 aktualisiert"
