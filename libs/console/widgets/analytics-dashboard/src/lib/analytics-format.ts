@@ -1,5 +1,5 @@
 import { daysOfHours, type KpiDelta, type KpiId } from '@console/entities/analytics';
-import { modelKeyOf } from '@console/features/team-config';
+import { modelKeyOf } from '@console/entities/team-config';
 import { intlLocaleOf, localUsdOf, pluralKeyOf } from '@console/shared/i18n';
 import {
   MODEL_ALLOW_LIST,
