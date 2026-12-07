@@ -7,10 +7,6 @@
 }
 
 .tc-recommendation__label {
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
   color: var(--accent-text);
 }
 

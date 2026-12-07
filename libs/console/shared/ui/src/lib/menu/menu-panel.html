@@ -20,7 +20,7 @@
   }
   <div role="group" [attr.aria-label]="group.label || null">
     @if (group.label) {
-    <div class="tc-menu__group" aria-hidden="true">{{ group.label }}</div>
+    <div class="tc-menu__group tc-kicker" aria-hidden="true">{{ group.label }}</div>
     } @for (item of group.items; track item.id; let i = $index) {
     <button
       type="button"

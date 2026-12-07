@@ -149,7 +149,7 @@ export class Lanes {
   template: `
     <div class="tc-lane__bar">
       <div
-        class="tc-lane__head"
+        class="tc-lane__head tc-kicker"
         role="heading"
         [class.tc-sr-only]="tabbed()"
         [attr.aria-level]="level()"

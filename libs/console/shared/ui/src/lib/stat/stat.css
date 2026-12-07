@@ -5,7 +5,8 @@
   align-content: start;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
+  /* #1145 S4: one step inside the 16/20 card inset; the tiles sit inside a surface. */
+  padding: var(--space-3) var(--space-4);
   border: var(--border-w) solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -29,6 +30,7 @@
   gap: var(--space-1);
   min-width: 0;
   font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
   color: var(--text-3);
 }
 
@@ -48,17 +50,17 @@
   gap: var(--space-px);
   min-width: 0;
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
   font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--lh-tight);
   color: var(--text);
 }
 
-/* Two or four tiles side by side (a phone, a Mac with the Commands pane): the value one step down the type scale. */
+/* Two or four tiles side by side (a phone, a Mac with the Commands pane): the value one step down, still above body text. */
 @container (max-width: 12rem) {
   .tc-stat__value {
-    font-size: var(--fs-sm);
+    font-size: var(--fs-md);
   }
 }
 
@@ -69,6 +71,7 @@
 .tc-stat__sub {
   font-size: var(--fs-xs);
   font-weight: var(--fw-regular);
+  line-height: var(--lh-snug);
   color: var(--text-2);
 }
 

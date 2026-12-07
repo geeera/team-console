@@ -357,6 +357,22 @@ select {
 }
 
 /*
+ * #1145 S5: the one kicker, the small uppercase label over a group, a lane, a ledger value or a column. A component
+ * adds the class and keeps only its layout locally; a local colour (an accent label) still wins on specificity.
+ * The numbered ledger's state word is the same role, so it shares the rule.
+ */
+.tc-kicker,
+.tc-steps .step__state {
+  font-family: var(--font-body);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/*
  * #107: the ochre ink dot in the corner of a `tc-button` or `tc-icon-button` with `dot` — an unsent draft waits
  * behind it. Global because both buttons draw the same mark; the button's accessible name says it in words.
  */
@@ -471,14 +487,6 @@ select {
   font-weight: var(--fw-semibold);
   line-height: var(--lh-snug);
   overflow-wrap: anywhere;
-}
-
-.tc-steps .step__state {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  color: var(--text-3);
 }
 
 .tc-steps .step--done .step__state {

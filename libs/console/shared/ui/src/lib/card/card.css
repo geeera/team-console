@@ -40,10 +40,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-variant: small-caps;
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  font-size: var(--fs-sm);
 }
 
 .tc-card__number {

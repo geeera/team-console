@@ -82,11 +82,6 @@
 
 .tc-menu__group {
   padding: var(--space-2) var(--space-4) var(--space-1);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  color: var(--text-2);
 }
 
 .tc-menu__sep {

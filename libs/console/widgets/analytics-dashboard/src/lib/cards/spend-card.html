@@ -105,7 +105,7 @@
       </figcaption>
       <p class="figure" data-testid="analytics-cost-per-item">{{ costPerItem() }}</p>
       @if (topItems().length > 0) {
-      <h4 class="mini-title">{{ format().translate('analytics.spend.topItems') }}</h4>
+      <h4 class="mini-title tc-kicker">{{ format().translate('analytics.spend.topItems') }}</h4>
       <ol class="top">
         @for (row of topItems(); track row.key) {
         <li>
