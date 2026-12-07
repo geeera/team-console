@@ -5,7 +5,7 @@ import {
   computed,
   DestroyRef,
   effect,
-  type ElementRef,
+  ElementRef,
   inject,
   Injector,
   input,
@@ -109,7 +109,7 @@ export class AnalyticsDashboard {
   private readonly drill = inject(AnalyticsDrillStore);
   private readonly sheet = inject(Sheet);
   private readonly injector = inject(Injector);
-  private readonly drillClose = viewChild<ElementRef<HTMLButtonElement>>('drillClose');
+  private readonly drillClose = viewChild('drillClose', { read: ElementRef<HTMLButtonElement> });
   private sheetRef: DialogRef<unknown> | null = null;
   /** The mark that opened the drill-down, to give focus back to. */
   private trigger: HTMLElement | SVGElement | null = null;
