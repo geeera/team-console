@@ -240,7 +240,7 @@ describe('DesignCanvas', () => {
     input.value = 'нет такого';
     input.dispatchEvent(new Event('input'));
     await settle();
-    expect(textOf(one('.dc__jump-none'))).toBe('Ничего не нашли по «нет такого»');
+    expect(textOf(one('[data-testid="canvas-jump"] [role="status"]'))).toBe('Ничего не нашли по «нет такого»');
   });
 
   it('fits everything with 1 and announces it; M hides the minimap', async () => {
@@ -260,19 +260,21 @@ describe('DesignCanvas', () => {
     const { answer, one } = await setup('/p/tc/artifacts?f=688&s=mac-empty-light.png');
     await answer();
     expect(one('[data-stop="688:v1:empty:mac"]')?.getAttribute('tabindex')).toBe('0');
-    expect(one('.dc__slot--selected [data-stop="688:v1:empty:mac"]')).not.toBeNull();
+    expect(one('tc-canvas-slot.cs--selected [data-stop="688:v1:empty:mac"]')).not.toBeNull();
   });
 
   it('dims the frames a filter leaves out without moving any', async () => {
     const { answer, all, one, settle } = await setup();
     await answer();
-    const before = all('[data-testid="canvas-frame"]').map((frame) => frame.style.left);
+    const before = all('tc-canvas-frame').map((frame) => frame.style.left);
     one('[data-filter="merged"]')?.click();
     await settle();
-    const frames = all('[data-testid="canvas-frame"]');
+    const frames = all('tc-canvas-frame');
     expect(
-      frames.filter((frame) => !frame.classList.contains('dc__frame--dimmed')).map((f) => f.dataset['issue']),
-    ).toEqual(['277']);
+      frames
+        .filter((frame) => !frame.classList.contains('cf--dimmed'))
+        .map((f) => f.getAttribute('data-stamp')),
+    ).toEqual(['merged']);
     expect(frames.map((frame) => frame.style.left)).toEqual(before);
   });
 
@@ -291,7 +293,7 @@ describe('DesignCanvas', () => {
       ...BOARD_FIXTURE,
       features: [boardFeatureOf(5, 'Пусто', [])],
     });
-    expect(textOf(root.querySelector('.dc__no-screens'))).toBe('Экранов пока нет · спецификация в задаче');
+    expect(textOf(root.querySelector('.cf__none'))).toBe('Экранов пока нет · спецификация в задаче');
   });
 
   it('shows the empty card and still the decisions when no feature has a design', async () => {

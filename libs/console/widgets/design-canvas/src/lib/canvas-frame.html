@@ -1,0 +1,95 @@
+@let feature = frame().feature;
+<section
+  class="cf"
+  data-testid="canvas-frame"
+  [attr.data-issue]="feature.issue"
+  [attr.aria-labelledby]="'dc-f-' + feature.issue"
+>
+  @if (frame().hiddenRounds > 0) {
+  <span class="cf__sheet cf__sheet--2" aria-hidden="true"></span>
+  <span class="cf__sheet cf__sheet--1" aria-hidden="true"></span>
+  }
+  <div class="cf__body">
+    <div class="cf__head">
+      <span class="cf__num">#{{ feature.issue }}</span>
+      <span class="cf__pill" [class.cf__pill--live]="frame().isLive" data-testid="canvas-mark">
+        {{ (frame().isLive ? 'canvas.mark.live' : 'canvas.mark.shots') | transloco }}
+      </span>
+      <h3 class="cf__title" [id]="'dc-f-' + feature.issue">
+        <button
+          type="button"
+          class="cf__title-button"
+          data-testid="canvas-frame-button"
+          [attr.data-stop]="'f:' + feature.issue"
+          [attr.tabindex]="isTabStop() ? 0 : -1"
+          [attr.aria-label]="name()"
+          (focus)="focused.emit()"
+          (click)="selectFrame.emit()"
+          (dblclick)="fitFrame.emit()"
+        >
+          {{ feature.title }}
+        </button>
+      </h3>
+      @if (feature.stamp; as stamp) {
+      <span class="cf__pill cf__stamp" [attr.data-stamp]="stamp">
+        <tc-icon [name]="stamp === 'awaiting' ? 'alert' : 'check'" size="sm" />
+        {{ 'canvas.stamp.' + stamp | transloco }}
+      </span>
+      }
+    </div>
+    <!-- The chips are for the pointer; the keyboard reaches the same links in the details panel. -->
+    <div class="cf__chips">
+      <a
+        class="cf__pill"
+        tabindex="-1"
+        target="_blank"
+        rel="noopener noreferrer"
+        [href]="feature.links.issueUrl"
+      >
+        <tc-icon name="github" size="sm" /> {{ 'canvas.link.issue' | transloco: { n: feature.issue } }}
+      </a>
+      @if (feature.links.designPr; as pr) {
+      <a class="cf__pill" tabindex="-1" target="_blank" rel="noopener noreferrer" [href]="pr.url">
+        <tc-icon name="pencil" size="sm" /> {{ 'canvas.link.designPr' | transloco: { n: pr.number } }}
+      </a>
+      } @for (pr of feature.links.prs ?? []; track pr.number) {
+      <span class="cf__pill" [class.cf__pill--live]="pr.state === 'merged'">
+        {{ (pr.state === 'merged' ? 'canvas.link.mergedPr' : 'canvas.link.pr') | transloco: { n: pr.number }
+        }}
+      </span>
+      } @if (feature.decisions.length > 0) {
+      <span class="cf__pill">
+        <tc-icon name="archive" size="sm" />
+        {{ 'canvas.link.decisions' | transloco: { n: feature.decisions.length } }}
+      </span>
+      } @if (feature.interactive) {
+      <button type="button" class="cf__pill" tabindex="-1" (click)="openInteractive.emit()">
+        <tc-icon name="play" size="sm" /> {{ 'canvas.link.interactive' | transloco }}
+      </button>
+      } @if (frame().hiddenRounds > 0 || frame().isExpanded) {
+      <button
+        type="button"
+        class="cf__pill"
+        tabindex="-1"
+        data-testid="canvas-rounds"
+        [attr.aria-expanded]="frame().isExpanded"
+        (click)="toggleRounds.emit()"
+      >
+        <tc-icon name="stack" size="sm" />
+        {{ frame().isExpanded ? ('canvas.round.fold' | transloco) : ('canvas.round.more' | transloco: { n:
+        frame().hiddenRounds }) }}
+      </button>
+      }
+    </div>
+    @if (frame().rounds.length === 0) {
+    <p class="cf__none">{{ 'canvas.noScreens' | transloco }}</p>
+    }
+  </div>
+  <div class="cf__map" aria-hidden="true">
+    <span class="cf__map-num">#{{ feature.issue }}</span>
+    <span class="cf__map-title">{{ feature.title }}</span>
+    @if (feature.stamp; as stamp) {
+    <span class="cf__map-stamp" [attr.data-stamp]="stamp">{{ 'canvas.stamp.' + stamp | transloco }}</span>
+    }
+  </div>
+</section>

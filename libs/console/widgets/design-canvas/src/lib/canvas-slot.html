@@ -1,0 +1,72 @@
+@if (front(); as front) { @if (slot().back; as back) {
+<span class="cs__shot cs__shot--back" aria-hidden="true">
+  @if (imageOf(back); as image) {
+  <img alt="" loading="lazy" decoding="async" [src]="srcOf(image)" />
+  }
+</span>
+}
+<button
+  type="button"
+  class="cs__shot"
+  data-testid="canvas-shot"
+  [attr.data-kind]="front.kind"
+  [attr.data-stop]="slot().key"
+  [attr.tabindex]="isTabStop() ? 0 : -1"
+  [attr.aria-label]="name()"
+  (focus)="focused.emit()"
+  (click)="activate.emit()"
+  (dblclick)="openShot.emit()"
+>
+  @if (front.kind === 'screen') { @if (front.screen.tooLarge) {
+  <span class="cs__note">{{ 'canvas.image.tooLarge' | transloco }}</span>
+  } @else if (isFailed(front.screen)) {
+  <span class="cs__note">{{ 'canvas.image.failed' | transloco }}</span>
+  } @else {
+  <img
+    alt=""
+    loading="lazy"
+    decoding="async"
+    [src]="srcOf(front.screen)"
+    (error)="markFailed(front.screen)"
+  />
+  } } @else { @if (drawsLive() && liveSize(); as size) {
+  <span
+    class="cs__live"
+    [style.width.px]="size.w"
+    [style.height.px]="size.h"
+    [style.transform]="'scale(' + liveScale() + ')'"
+  >
+    <tc-design-renderer-frame
+      [doc]="liveDocument()"
+      [frameId]="front.frame.id"
+      [size]="size"
+      [theme]="front.theme"
+      [title]="front.frame.name"
+      (failed)="liveFailed.set(true)"
+    />
+  </span>
+  } @else if (front.snapshot; as snapshot) {
+  <img alt="" loading="lazy" decoding="async" [src]="srcOf(snapshot)" />
+  } @else {
+  <span class="cs__skeleton" aria-hidden="true"></span>
+  } @if (liveFailed()) {
+  <span class="cs__note cs__note--foot">{{ 'canvas.live.failed' | transloco }}</span>
+  } }
+</button>
+@if (front.kind === 'screen' && front.screen.tooLarge) {
+<a class="cs__action" target="_blank" rel="noopener noreferrer" [href]="blobUrlOf(front.screen)">
+  {{ 'canvas.image.openOnGitHub' | transloco }}
+</a>
+} @else if (front.kind === 'screen' && isFailed(front.screen)) {
+<button type="button" class="cs__action" (click)="retry(front.screen)">
+  {{ 'ui.error.retry' | transloco }}
+</button>
+} @if (slot().isFallback && front.theme) {
+<span class="cs__fallback">{{ 'canvas.fallback.' + front.theme | transloco }}</span>
+} @if (showCaption()) {
+<span class="cs__caption" dir="auto"
+  >{{ front.kind === 'screen' ? front.screen.caption : front.frame.name }}</span
+>
+} } @else {
+<span>{{ 'canvas.slot.missing' | transloco }}</span>
+}

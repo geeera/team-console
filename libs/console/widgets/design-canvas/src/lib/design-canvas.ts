@@ -30,19 +30,14 @@ import {
   type Rect,
   type SlotLayout,
 } from '@console/entities/design-board';
-import { DesignRendererFrame } from '@console/entities/design';
 import { ProjectSetupLink } from '@console/entities/project';
 import { DesignViewer } from '@console/features/design-viewer';
 import { localTimeOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Icon, isPhoneSignal, StateBlock } from '@console/shared/ui';
-import {
-  DESIGN_DEVICE_SIZE,
-  designFileUrlOf,
-  type DesignBoardFeatureDto,
-  type DesignBoardScreenDto,
-  type DesignSize,
-  type DesignStamp,
-} from '@shared/contracts';
+import { type DesignBoardDecisionDto, type DesignStamp } from '@shared/contracts';
+import { CanvasDetails } from './canvas-details';
+import { CanvasFrame } from './canvas-frame';
+import { CanvasSlot } from './canvas-slot';
 import {
   cameraFor,
   cameraShowing,
@@ -93,17 +88,6 @@ function shotIdOf(shot: BoardShot): string {
   return shot.kind === 'screen' ? shot.screen.file : shot.frame.id;
 }
 
-function frameSizeOf(shot: Extract<BoardShot, { kind: 'live' }>): DesignSize {
-  const device = shot.frame.device;
-  return typeof device === 'string' ? DESIGN_DEVICE_SIZE[device] : device;
-}
-
-/** The repository's page for a file at a commit, from the issue page's owner and name. */
-function blobUrlOf(feature: DesignBoardFeatureDto, path: string): string {
-  const repo = feature.links.issueUrl.replace(/\/issues\/\d+$/, '');
-  return `${repo}/blob/${feature.sha}/${path.split('/').map(encodeURIComponent).join('/')}`;
-}
-
 /**
  * «Артефакты» as a zoomable board of every design (#780 S5, UX spec + «Живые блоки» addendum): one frame per feature
  * laid out by `boardLayoutOf`, on the «Пульт» canvas (`tc-night`) in both themes. The board is HTML in one layer moved
@@ -115,7 +99,17 @@ function blobUrlOf(feature: DesignBoardFeatureDto, path: string): string {
  */
 @Component({
   selector: 'tc-design-canvas',
-  imports: [Button, Callout, DesignRendererFrame, Icon, ProjectSetupLink, StateBlock, TranslocoPipe],
+  imports: [
+    Button,
+    Callout,
+    CanvasDetails,
+    CanvasFrame,
+    CanvasSlot,
+    Icon,
+    ProjectSetupLink,
+    StateBlock,
+    TranslocoPipe,
+  ],
   templateUrl: './design-canvas.html',
   styleUrl: './design-canvas.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -242,8 +236,6 @@ export class DesignCanvas {
     },
     { equal: sameSet },
   );
-  protected readonly liveFailed = signal<ReadonlySet<string>>(new Set());
-  protected readonly failedImages = signal<ReadonlySet<string>>(new Set());
 
   // ───────────── selection, jump, minimap ─────────────
 
@@ -371,7 +363,8 @@ export class DesignCanvas {
   }
 
   /** «#781 Команда, Ждёт утверждения: Идёт прогон, Mac, светлая» (addendum §7). */
-  protected slotName(frame: FrameLayout, slot: SlotLayout, label: string): string {
+  protected slotName(frame: FrameLayout, slot: SlotLayout): string {
+    const label = this.columnLabel(frame, slot);
     const theme = slot.front?.theme;
     const head = [`#${frame.feature.issue} ${frame.feature.title}`, this.stampWord(frame.feature.stamp)]
       .filter((part) => part !== '')
@@ -385,7 +378,7 @@ export class DesignCanvas {
     return `${head}: ${tail.join(', ')}`;
   }
 
-  protected columnLabel(frame: FrameLayout, slot: SlotLayout): string {
+  private columnLabel(frame: FrameLayout, slot: SlotLayout): string {
     for (const round of frame.rounds) {
       const column = round.columns.find((item) => item.key === slot.column);
       if (column !== undefined) return column.label;
@@ -393,71 +386,30 @@ export class DesignCanvas {
     return slot.column;
   }
 
-  protected linkedPrWord(state: 'open' | 'merged' | 'closed' | null, number: number): string {
-    return this.t(state === 'merged' ? 'link.mergedPr' : 'link.pr', { n: number });
-  }
-
   // ───────────── shots ─────────────
-
-  protected screenSrc(frame: FrameLayout, screen: DesignBoardScreenDto): string {
-    return designFileUrlOf(this.slug(), frame.feature.issue, frame.feature.sha, screen.path);
-  }
-
-  protected blobUrl(frame: FrameLayout, screen: DesignBoardScreenDto): string {
-    return blobUrlOf(frame.feature, screen.path);
-  }
-
-  protected liveSize(shot: Extract<BoardShot, { kind: 'live' }>): DesignSize {
-    return frameSizeOf(shot);
-  }
-
-  protected liveScale(slot: SlotLayout, shot: Extract<BoardShot, { kind: 'live' }>): number {
-    return slot.w / frameSizeOf(shot).w;
-  }
 
   /** The live document to render, when it is the round this slot shows; else `null` (the snapshot stays). */
   protected liveDocument(frame: FrameLayout, slot: SlotLayout): unknown {
-    if (!this.liveKeys().has(slot.key) || this.liveFailed().has(slot.key)) return null;
+    if (!this.liveKeys().has(slot.key)) return null;
     const state: LiveDocState = this.store.liveDocOf(this.slug(), frame.feature.issue)();
     if (state.kind !== 'ready' || state.doc === null) return null;
     const round = frame.rounds.find((item) => item.slots.includes(slot))?.round;
     return round !== undefined && round.id === state.doc.round ? state.doc.document : null;
   }
 
-  protected markLiveFailed(key: string): void {
-    this.liveFailed.update((keys) => new Set(keys).add(key));
-  }
-
-  protected markImageFailed(src: string): void {
-    this.failedImages.update((failed) => new Set(failed).add(src));
-  }
-
-  protected retryImage(src: string): void {
-    this.failedImages.update((failed) => {
-      const next = new Set(failed);
-      next.delete(src);
-      return next;
-    });
+  protected decisionsOf(frame: FrameLayout): DesignBoardDecisionDto[] {
+    const refs = new Set(frame.feature.decisions);
+    return this.board()?.decisions.filter((decision) => refs.has(decision.ref)) ?? [];
   }
 
   // ───────────── actions ─────────────
 
   protected checkAgain(): void {
-    this.liveFailed.set(new Set());
-    this.failedImages.set(new Set());
     void this.store.checkAgain();
   }
 
   protected reload(): void {
     void this.store.load(this.slug());
-  }
-
-  protected setFilter(filter: BoardFilter): void {
-    this.filter.set(filter);
-  }
-
-  protected setTheme(mode: BoardThemeMode): void {
-    this.themeMode.set(mode);
   }
 
   protected toggleRounds(issue: number): void {
@@ -505,6 +457,11 @@ export class DesignCanvas {
       title: frame.feature.title,
       ...(path === undefined ? {} : { screen: path }),
     });
+  }
+
+  protected openSelected(frame: FrameLayout): void {
+    const slot = this.selectedShot();
+    if (slot !== null) this.open(frame, slot);
   }
 
   protected openInteractive(frame: FrameLayout): void {
@@ -610,7 +567,7 @@ export class DesignCanvas {
   protected onKey(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target as HTMLElement;
-    if (target.closest('input, textarea, select, .dc__inspector, .dc__chrome') !== null) return;
+    if (target.closest('input, textarea, select, tc-canvas-details, .dc__chrome') !== null) return;
     const stop = target.closest<HTMLElement>('[data-stop]')?.dataset['stop'] ?? null;
     if (stop !== null && this.onStopKey(event, stop)) {
       event.preventDefault();
@@ -724,7 +681,7 @@ export class DesignCanvas {
   protected onPointerDown(event: PointerEvent): void {
     if (this.board() === null) return;
     const target = event.target as HTMLElement;
-    if (target.closest('a, input, .dc__chrome, .dc__inspector, .dc__minimap') !== null) return;
+    if (target.closest('a, input, .dc__chrome') !== null) return;
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     if (this.pointers.size === 1) {
