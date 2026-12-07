@@ -84,7 +84,7 @@ export class DeliveryCard {
 
   protected readonly formatTick = computed(() => {
     const format = this.format();
-    return (days: number): string => format.number(days, Number.isInteger(days) ? 0 : 1);
+    return (days: number, digits: number): string => format.number(days, digits);
   });
 
   protected readonly leadSub = computed(() => {

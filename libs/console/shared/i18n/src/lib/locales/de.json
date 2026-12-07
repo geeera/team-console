@@ -4069,7 +4069,8 @@
     },
     "unit": {
       "days": "{{n}} T.",
-      "points": "{{n}} Pp."
+      "points": "{{n}} Pp.",
+      "minutes": "{{n}} Min."
     },
     "asTable": "Als Tabelle",
     "total": "Gesamt",
@@ -4079,7 +4080,9 @@
       "rate": "Anteil",
       "prs": "PRs",
       "sprint": "Sprint",
-      "value": "Wert"
+      "value": "Wert",
+      "share": "Anteil",
+      "jobs": "Läufe"
     },
     "delivery": {
       "title": "Lieferung",
@@ -4136,7 +4139,66 @@
       "srRework": "Nach Review zurück: {{rate}}, {{compare}}.",
       "srRounds": "Runden bis zum Merge: {{list}}.",
       "noVerdictsTitle": "Noch keine Urteile",
-      "noVerdicts": "Die Qualität wird aus Review-Urteilen berechnet. Sie erscheinen nach den ersten geprüften PRs."
+      "noVerdicts": "Die Qualität wird aus Review-Urteilen berechnet. Sie erscheinen nach den ersten geprüften PRs.",
+      "returnedShare": "Anteil zurückgegeben"
+    },
+    "spend": {
+      "title": "Ausgaben",
+      "byProject": "Nach Projekt",
+      "subscription": "zu API-Preisen · Abo",
+      "mixed": "einschließlich des Abo-Gegenwerts: {{projects}}",
+      "chartTitle": "Ausgaben nach Arbeit des Teams",
+      "chartSub": "{{total}} im Zeitraum",
+      "family": {
+        "build": "Entwicklung",
+        "check": "Prüfungen",
+        "plan": "Planung",
+        "other": "Sonstiges"
+      },
+      "srSpend": "Ausgaben im Zeitraum: {{total}}, {{compare}}; am meisten für {{family}}, {{share}}.",
+      "byModel": "Nach Modell",
+      "costPerItem": "Kosten pro Aufgabe",
+      "costPerItemSub": "Median pro gemergtem PR: Entwicklung, Prüfungen und Nacharbeit",
+      "topItems": "Teuerste Aufgaben",
+      "locked": "Ausgaben sieht der Kontoinhaber"
+    },
+    "capacity": {
+      "title": "Kapazität",
+      "runner": "Runner",
+      "runnerN": "Runner {{n}}",
+      "median": "Median",
+      "p90": "p90",
+      "jobs": {
+        "one": "{{n}} Lauf",
+        "few": "{{n}} Läufe",
+        "many": "{{n}} Läufe",
+        "other": "{{n}} Läufe"
+      },
+      "queueTitle": "Wartezeit in der Warteschlange",
+      "queueSub": "Vom Einreihen bis zum Start · Median {{median}} · p90 {{p90}}",
+      "srQueue": "Wartezeit in der Warteschlange: Median {{median}}, p90 {{p90}}.",
+      "noQueue": "Im Zeitraum hat kein Auftrag gewartet.",
+      "loadTitle": "Runner-Auslastung",
+      "loadSub": "Belegte Minuten pro Stunde, nach Wochentag",
+      "loadTableSub": "durchschnittliche Minuten pro Stunde",
+      "loadScale": "0 — 60 Min. pro Stunde",
+      "busy": "Belegt",
+      "srStrip": "{{runner}}: am stärksten belegt am {{day}} gegen {{hour}}, {{minutes}} pro Stunde.",
+      "srIdle": "{{runner}}: im Zeitraum ohne Arbeit.",
+      "srLoad": "Runner-Auslastung nach Stunde der Woche; am stärksten belegt ist {{runner}}.",
+      "noRunners": "Im Zeitraum hat kein Runner einen Auftrag übernommen.",
+      "peak": "Spitze gleichzeitig: {{n}}",
+      "peakShort": "Spitze",
+      "peakSub": "Die meisten Aufträge zugleich; darunter nach Runner",
+      "outcomesTitle": "Wie die Läufe endeten",
+      "success": "{{rate}} ohne Störung",
+      "noRuns": "Im Zeitraum gab es keine Läufe.",
+      "outcome": {
+        "finished": "Fertig",
+        "failed": "Fehler",
+        "lost": "Verloren",
+        "cancelled": "Abgebrochen"
+      }
     },
     "empty": {
       "title": "Noch nichts zu zählen",

@@ -1,0 +1,134 @@
+<tc-analytics-card
+  hue="plan"
+  headingId="tc-analytics-spend"
+  [heading]="format().translate('analytics.spend.title')"
+  [tableLabel]="cost() === null ? null : format().translate('analytics.asTable')"
+  [isTable]="isTable()"
+  (tableToggled)="tableToggled.emit()"
+>
+  @if (canSplitByProject() && !isTable()) {
+  <button
+    tc-button
+    data-card-tool
+    variant="quiet"
+    size="sm"
+    type="button"
+    data-testid="analytics-by-project"
+    [attr.aria-pressed]="isByProject()"
+    (click)="toggleByProject()"
+  >
+    <tc-icon name="stack" size="sm" />{{ format().translate('analytics.spend.byProject') }}
+  </button>
+  } @if (cost(); as cost) { @if (moneyNote(); as note) {
+  <p class="money-note" data-testid="analytics-money-note">{{ note }}</p>
+  } @if (isTable()) {
+  <div class="tables">
+    <tc-analytics-table
+      [caption]="format().translate('analytics.spend.chartTitle')"
+      [columns]="tableColumns().spend"
+      [rows]="spendTable()"
+    />
+    <tc-analytics-table
+      [caption]="format().translate('analytics.spend.byModel')"
+      [columns]="tableColumns().model"
+      [rows]="modelTable()"
+    />
+    @if (canSplitByProject()) {
+    <tc-analytics-table
+      [caption]="format().translate('analytics.spend.byProject')"
+      [columns]="tableColumns().project"
+      [rows]="projectTable()"
+    />
+    }
+    <tc-analytics-table
+      [caption]="format().translate('analytics.spend.costPerItem') + ': ' + costPerItem()"
+      [columns]="tableColumns().top"
+      [rows]="topTable()"
+    />
+  </div>
+  } @else { @if (showsByProject()) {
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.spend.byProject') }}</h3>
+      <p class="block__sub">{{ format().translate('analytics.spend.chartSub', { total: total() }) }}</p>
+    </figcaption>
+    <tc-ranked-bars
+      tone="plan"
+      data-testid="analytics-spend-projects"
+      [label]="format().translate('analytics.spend.byProject')"
+      [rows]="projectRows()"
+      [isPickable]="true"
+      (picked)="pickProject($event)"
+    />
+  </figure>
+  } @else {
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.spend.chartTitle') }}</h3>
+      <p class="block__sub">{{ format().translate('analytics.spend.chartSub', { total: total() }) }}</p>
+      <p class="tc-sr-only">{{ srSpend() }}</p>
+    </figcaption>
+    <ul class="legend" aria-hidden="true">
+      @for (entry of legend(); track entry.family) {
+      <li>
+        <span class="swatch" [class]="'swatch--' + entry.family"></span>{{ entry.name }}
+        <span class="legend__share">{{ entry.share }}</span>
+      </li>
+      }
+    </ul>
+    <tc-stacked-columns
+      [label]="format().translate('analytics.spend.chartTitle')"
+      [columns]="columns()"
+      [tones]="families"
+      [formatTick]="formatTick()"
+      [isCompact]="isCompact()"
+    />
+  </figure>
+  }
+  <div class="split split--two">
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.spend.byModel') }}</h3>
+      </figcaption>
+      <tc-ranked-bars
+        tone="other"
+        [label]="format().translate('analytics.spend.byModel')"
+        [rows]="modelRows()"
+      />
+    </figure>
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.spend.costPerItem') }}</h3>
+        <p class="block__sub">{{ format().translate('analytics.spend.costPerItemSub') }}</p>
+      </figcaption>
+      <p class="figure" data-testid="analytics-cost-per-item">{{ costPerItem() }}</p>
+      @if (topItems().length > 0) {
+      <h4 class="mini-title">{{ format().translate('analytics.spend.topItems') }}</h4>
+      <ol class="top">
+        @for (row of topItems(); track row.key) {
+        <li>
+          @if (row.link; as link) {
+          <a class="top__row" [routerLink]="link">
+            <span class="top__key">{{ row.key }}</span>
+            <span class="top__title" dir="auto">{{ row.title }}</span>
+            <span class="top__value">{{ row.value }}</span>
+          </a>
+          } @else {
+          <span class="top__row">
+            <span class="top__key">{{ row.key }}</span>
+            <span class="top__title" dir="auto">{{ row.title }}</span>
+            <span class="top__value">{{ row.value }}</span>
+          </span>
+          }
+        </li>
+        }
+      </ol>
+      }
+    </figure>
+  </div>
+  } } @else {
+  <p class="locked" data-testid="analytics-spend-locked">
+    <tc-icon name="lock" size="sm" />{{ format().translate('analytics.spend.locked') }}
+  </p>
+  }
+</tc-analytics-card>

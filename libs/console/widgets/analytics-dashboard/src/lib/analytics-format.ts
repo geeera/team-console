@@ -5,6 +5,7 @@ import {
   MODEL_ALLOW_LIST,
   type AnalyticsBucketDto,
   type AnalyticsRange,
+  type AnalyticsRunnerLoadDto,
   type TeamModel,
 } from '@shared/contracts';
 
@@ -20,6 +21,13 @@ export interface DeltaWords {
 
 const ARROWS = { up: '↑', down: '↓', flat: '→' } as const;
 const LAST_MS = 1;
+/** A Monday at midnight UTC: the weekday and hour names are read off it, in UTC, so no zone shifts them. */
+const MONDAY_UTC = Date.UTC(2024, 0, 1);
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DAYS_PER_WEEK = 7;
+/** The Worker keys runners by rank (`r1`, `r2`, …), never by id. */
+const RUNNER_RANK = /^r([1-9][0-9]*)$/;
 
 const isTeamModel = (value: string): value is TeamModel =>
   (MODEL_ALLOW_LIST as readonly string[]).includes(value);
@@ -62,6 +70,43 @@ export class AnalyticsFormat {
 
   percent(rate: number): string {
     return new Intl.NumberFormat(this.locale, { style: 'percent', maximumFractionDigits: 0 }).format(rate);
+  }
+
+  /** Money with cents, for one item or a median («9,40 $»). */
+  usdCents(value: number): string {
+    return localUsdOf(Math.round(value * 100) / 100, this.lang);
+  }
+
+  /** «14 мин». */
+  minutes(value: number, digits = 0): string {
+    return this.t('analytics.unit.minutes', { n: this.number(value, digits) });
+  }
+
+  /** Short weekday names, Monday first («пн», «вт», …). */
+  weekdays(): readonly string[] {
+    const format = new Intl.DateTimeFormat(this.locale, { weekday: 'short', timeZone: 'UTC' });
+    return Array.from({ length: DAYS_PER_WEEK }, (_, day) => format.format(MONDAY_UTC + day * DAY_MS));
+  }
+
+  /** The start of a local hour («14:00»). */
+  hour(hour: number): string {
+    return new Intl.DateTimeFormat(this.locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    }).format(MONDAY_UTC + hour * HOUR_MS);
+  }
+
+  /**
+   * A runner as the run view names it: the owner reads its name, anyone else «Раннер N» by its rank in the answer.
+   * The Worker has already left the name out for a member.
+   */
+  runner(runner: AnalyticsRunnerLoadDto): string {
+    if (runner.name !== null) {
+      return runner.name;
+    }
+    const rank = RUNNER_RANK.exec(runner.key)?.[1];
+    return this.t('analytics.capacity.runnerN', { n: rank ?? runner.key });
   }
 
   /** «1,8 дн.» from hours. */

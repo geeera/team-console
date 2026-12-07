@@ -4069,7 +4069,8 @@
     },
     "unit": {
       "days": "{{n}} dn.",
-      "points": "{{n}} pp"
+      "points": "{{n}} pp",
+      "minutes": "{{n}} min"
     },
     "asTable": "Jako tabela",
     "total": "Razem",
@@ -4079,7 +4080,9 @@
       "rate": "Udział",
       "prs": "PR",
       "sprint": "Sprint",
-      "value": "Wartość"
+      "value": "Wartość",
+      "share": "Udział",
+      "jobs": "Uruchomienia"
     },
     "delivery": {
       "title": "Dostarczanie",
@@ -4136,7 +4139,66 @@
       "srRework": "Zwroty po przeglądzie: {{rate}}, {{compare}}.",
       "srRounds": "Rundy do scalenia: {{list}}.",
       "noVerdictsTitle": "Brak werdyktów",
-      "noVerdicts": "Jakość liczona jest z werdyktów przeglądu. Pojawią się po pierwszych sprawdzonych PR."
+      "noVerdicts": "Jakość liczona jest z werdyktów przeglądu. Pojawią się po pierwszych sprawdzonych PR.",
+      "returnedShare": "Udział zwróconych"
+    },
+    "spend": {
+      "title": "Wydatki",
+      "byProject": "Według projektów",
+      "subscription": "w cenach API · subskrypcja",
+      "mixed": "łącznie z ekwiwalentem subskrypcji: {{projects}}",
+      "chartTitle": "Wydatki na pracę zespołu",
+      "chartSub": "{{total}} w okresie",
+      "family": {
+        "build": "Programowanie",
+        "check": "Kontrole",
+        "plan": "Planowanie",
+        "other": "Inne"
+      },
+      "srSpend": "Wydatki w okresie: {{total}}, {{compare}}; najwięcej na {{family}}, {{share}}.",
+      "byModel": "Według modeli",
+      "costPerItem": "Koszt zadania",
+      "costPerItemSub": "Mediana na scalony PR: programowanie, kontrole i poprawki",
+      "topItems": "Najdroższe zadania",
+      "locked": "Wydatki widzi właściciel konta"
+    },
+    "capacity": {
+      "title": "Moc przerobowa",
+      "runner": "Runner",
+      "runnerN": "Runner {{n}}",
+      "median": "mediana",
+      "p90": "p90",
+      "jobs": {
+        "one": "{{n}} uruchomienie",
+        "few": "{{n}} uruchomienia",
+        "many": "{{n}} uruchomień",
+        "other": "{{n}} uruchomienia"
+      },
+      "queueTitle": "Oczekiwanie w kolejce",
+      "queueSub": "Od dodania do startu · mediana {{median}} · p90 {{p90}}",
+      "srQueue": "Oczekiwanie w kolejce: mediana {{median}}, p90 {{p90}}.",
+      "noQueue": "W okresie żadne zadanie nie czekało w kolejce.",
+      "loadTitle": "Obciążenie runnerów",
+      "loadSub": "Zajęte minuty na godzinę, według dni tygodnia",
+      "loadTableSub": "średnio minut na godzinę",
+      "loadScale": "0 — 60 min na godzinę",
+      "busy": "Zajęte",
+      "srStrip": "{{runner}}: najbardziej zajęty w {{day}} około {{hour}}, {{minutes}} na godzinę.",
+      "srIdle": "{{runner}}: w okresie bez pracy.",
+      "srLoad": "Obciążenie runnerów według godzin tygodnia; najbardziej zajęty jest {{runner}}.",
+      "noRunners": "W okresie żaden runner nie wziął zadania.",
+      "peak": "Szczyt jednocześnie: {{n}}",
+      "peakShort": "Szczyt",
+      "peakSub": "Najwięcej zadań naraz; niżej według runnerów",
+      "outcomesTitle": "Jak zakończyły się uruchomienia",
+      "success": "{{rate}} bez awarii",
+      "noRuns": "W okresie nie było uruchomień.",
+      "outcome": {
+        "finished": "Gotowe",
+        "failed": "Błąd",
+        "lost": "Utracone",
+        "cancelled": "Anulowane"
+      }
     },
     "empty": {
       "title": "Na razie nie ma czego liczyć",

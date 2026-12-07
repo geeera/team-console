@@ -82,6 +82,13 @@ export class QualityCard {
       name: this.format().translate(`analytics.quality.role.${role}`),
       share: (byRole[role] ?? 0) / max,
       valueText: this.rate(byRole[role]),
+      tip: [
+        {
+          tone: 'check' as const,
+          label: this.format().translate('analytics.quality.returnedShare'),
+          value: this.rate(byRole[role]),
+        },
+      ],
     }));
   });
 
@@ -90,6 +97,18 @@ export class QualityCard {
       name: this.format().model(row.key),
       share: row.value,
       valueText: this.format().percent(row.value),
+      tip: [
+        {
+          tone: 'check' as const,
+          label: this.format().translate('analytics.quality.firstPassTitle'),
+          value: this.format().percent(row.value),
+        },
+        {
+          tone: null,
+          label: this.format().translate('analytics.table.prs'),
+          value: this.format().number(row.count),
+        },
+      ],
     })),
   );
 

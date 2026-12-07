@@ -3,7 +3,7 @@ import { analyticsFixture, type AnalyticsFixtureVariant } from '@console/entitie
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { AnalyticsDashboard, type AnalyticsSection } from './analytics-dashboard';
 
-// The analytics dashboard's states (#783 S3, UX spec §3 «States») over the fixture answers: no request leaves
+// The analytics dashboard's states (#783 S3, S4, UX spec §3 «States») over the fixture answers: no request leaves
 // Storybook. The page's header (scope and range) is the page's; these show what sits under it.
 
 // The kit Storybook's toolbar globals (`.storybook/stories.ts`); repeated here rather than imported across projects.
@@ -46,7 +46,14 @@ export const Empty: Story = ready('empty');
 export const Loading: Story = { args: { status: 'loading', data: null } };
 export const SectionError: Story = { args: { failure: 'offline' } };
 export const PageError: Story = { args: { status: 'error', data: null, failure: 'offline' } };
-export const Tables: Story = { args: { tables: new Set<AnalyticsSection>(['delivery', 'quality']) } };
+export const Tables: Story = {
+  args: { tables: new Set<AnalyticsSection>(['delivery', 'quality', 'spend', 'capacity']) },
+};
+export const MemberDark: Story = { ...ready('member'), ...dark };
 export const Phone: Story = { ...phone };
 export const PhoneDark: Story = { ...phone, ...dark };
-export const PhoneTables: Story = { ...phone, args: { tables: new Set<AnalyticsSection>(['delivery']) } };
+export const PhoneTables: Story = {
+  ...phone,
+  args: { tables: new Set<AnalyticsSection>(['delivery', 'capacity']) },
+};
+export const PhoneMember: Story = { ...phone, ...ready('member') };

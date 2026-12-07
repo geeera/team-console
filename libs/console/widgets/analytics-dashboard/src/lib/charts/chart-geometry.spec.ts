@@ -2,12 +2,16 @@ import {
   axisTicksOf,
   barPath,
   columnsOf,
+  heatStepOf,
   isAxisLabelShown,
   linePathOf,
   niceMax,
   SEGMENT_GAP,
   sparkOf,
+  spreadPair,
+  stackedColumnsOf,
   stageBarsOf,
+  tickDigitsOf,
 } from './chart-geometry';
 
 describe('barPath', () => {
@@ -167,5 +171,83 @@ describe('columnsOf', () => {
     const [column] = columnsOf([{ value: 6, outline: 2 }], box).columns;
     expect(column?.outline).not.toBeNull();
     expect((column?.outline?.y ?? 0) + (column?.outline?.h ?? 0)).toBeLessThan(100 - 60);
+  });
+});
+
+describe('tickDigitsOf', () => {
+  it('follows the step, so labels never repeat (#1221)', () => {
+    expect(tickDigitsOf(axisTicksOf(0.2))).toBe(2);
+    expect(tickDigitsOf(axisTicksOf(0.3))).toBe(1);
+    expect(tickDigitsOf(axisTicksOf(15))).toBe(0);
+    expect(tickDigitsOf([0, 0.25, 0.5])).toBe(2);
+  });
+
+  it('never asks for more than three digits', () => {
+    expect(tickDigitsOf([0, 0.00001])).toBe(3);
+    expect(tickDigitsOf([])).toBe(0);
+  });
+});
+
+describe('spreadPair', () => {
+  it('keeps labels that are already apart', () => {
+    expect(spreadPair(10, 40, 14)).toEqual([10, 40]);
+  });
+
+  it('pushes close labels apart around their middle, keeping their order', () => {
+    expect(spreadPair(50, 54, 14)).toEqual([45, 59]);
+    expect(spreadPair(54, 50, 14)).toEqual([59, 45]);
+  });
+});
+
+describe('stackedColumnsOf', () => {
+  const box = { width: 340, height: 140, top: 20, bottom: 20, left: 40, maxColW: 24 };
+
+  it('stacks each column from the baseline up on one scale, rounding only the top', () => {
+    const geometry = stackedColumnsOf(
+      [
+        [30, 10],
+        [0, 40],
+        [0, 0],
+      ],
+      box,
+    );
+    expect(geometry.base).toBe(120);
+    expect(geometry.ticks.at(-1)?.value).toBe(40);
+    expect(geometry.ticks.at(-1)?.y).toBe(20);
+    const [first, second, third] = geometry.columns;
+    expect(first?.segments.map((s) => s.series)).toEqual([0, 1]);
+    expect(first?.segments[0]?.d.startsWith('M')).toBe(true);
+    expect(first?.segments[1]?.d).toContain('a');
+    expect(first?.capY).toBe(14);
+    expect(second?.segments.map((s) => s.series)).toEqual([1]);
+    expect(third?.segments).toEqual([]);
+    expect(third?.total).toBe(0);
+  });
+
+  it('leaves a gap between the segments of one column', () => {
+    const [column] = stackedColumnsOf([[20, 20]], box).columns;
+    // 100 px of plot for 40: the lower 20 is 50 px tall less the gap, from the baseline.
+    expect(column?.segments[0]?.d).toContain(`v${String(50 - SEGMENT_GAP)}`);
+  });
+
+  it('centres columns in equal bands after the axis', () => {
+    const geometry = stackedColumnsOf([[1], [1]], box);
+    expect(geometry.columns.map((c) => c.cx)).toEqual([115, 265]);
+    expect(geometry.columns[1]?.hitX).toBe(190);
+    expect(geometry.columns[1]?.hitW).toBe(150);
+  });
+});
+
+describe('heatStepOf', () => {
+  it('reads busy minutes by quarter of the hour', () => {
+    expect(heatStepOf(0)).toBe(0);
+    expect(heatStepOf(-1)).toBe(0);
+    expect(heatStepOf(Number.NaN)).toBe(0);
+    expect(heatStepOf(1)).toBe(1);
+    expect(heatStepOf(15)).toBe(1);
+    expect(heatStepOf(16)).toBe(2);
+    expect(heatStepOf(45)).toBe(3);
+    expect(heatStepOf(60)).toBe(4);
+    expect(heatStepOf(90)).toBe(4);
   });
 });

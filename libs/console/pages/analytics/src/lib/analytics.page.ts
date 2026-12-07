@@ -18,17 +18,17 @@ import {
 import { ProjectsStore } from '@console/entities/project';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Field, FieldControl, Segment, SegmentedRadio } from '@console/shared/ui';
-import { AnalyticsDashboard, type AnalyticsSection } from '@console/widgets/analytics-dashboard';
+import {
+  AnalyticsDashboard,
+  isAnalyticsSection,
+  type AnalyticsSection,
+} from '@console/widgets/analytics-dashboard';
 import { ANALYTICS_RANGES, type AnalyticsRange } from '@shared/contracts';
 import { map } from 'rxjs';
 import { analyticsQueryParamsOf, analyticsRequestOf, analyticsSeenKeyOf } from './analytics-query';
 
-const SECTIONS: readonly AnalyticsSection[] = ['delivery', 'quality'];
-const isSection = (value: string): value is AnalyticsSection =>
-  (SECTIONS as readonly string[]).includes(value);
-
 /**
- * `/analytics` (#783 S3): delivery and quality of one project or of every project the owner sees, on the «Пульт»
+ * `/analytics` (#783 S3, S4): delivery, quality, spend and capacity of one project or of every project the owner sees, on the «Пульт»
  * canvas in both themes. The scope and range live in the URL (`?project=&range=`, shareable, the back button works);
  * the last choice and the «Таблицей» sections are remembered on the device and used when the URL says nothing.
  * Lazy: reached only through the route's `loadComponent`.
@@ -109,7 +109,7 @@ export class AnalyticsPage {
   });
 
   protected readonly tables = computed(
-    () => new Set<AnalyticsSection>(this.memory.state().tables.filter(isSection)),
+    () => new Set<AnalyticsSection>(this.memory.state().tables.filter(isAnalyticsSection)),
   );
 
   /** «Влито» lands when the merged count is new for this scope and range since it was last shown here. */
@@ -152,6 +152,11 @@ export class AnalyticsPage {
     const project = event.target.value === '' ? null : event.target.value;
     const range = this.request()?.range ?? '30d';
     this.go(analyticsRequestOf(project, range));
+  }
+
+  /** «По проектам» picked a project: the same range, narrowed to it. */
+  protected onProjectPicked(project: string): void {
+    this.go(analyticsRequestOf(project, this.request()?.range ?? '30d'));
   }
 
   protected onRangeChange(range: AnalyticsRange): void {

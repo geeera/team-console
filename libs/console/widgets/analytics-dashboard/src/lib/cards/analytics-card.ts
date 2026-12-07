@@ -5,7 +5,8 @@ export type CardHue = 'ship' | 'plan' | 'check' | 'build';
 
 /**
  * A section of the analytics page (#783): a night panel with its title, its family hue on the top edge and the
- * «Таблицей» toggle that swaps every chart inside for its table twin.
+ * «Таблицей» toggle that swaps every chart inside for its table twin. A section's own tools («По проектам») go in
+ * the head beside it, marked `data-card-tool`.
  */
 @Component({
   selector: 'tc-analytics-card',
@@ -14,18 +15,21 @@ export type CardHue = 'ship' | 'plan' | 'check' | 'build';
     <section class="card" [class]="'card--' + hue()" [attr.aria-labelledby]="headingId()">
       <header class="card__head">
         <h2 class="card__title" [id]="headingId()">{{ heading() }}</h2>
-        @if (tableLabel(); as label) {
-          <button
-            tc-button
-            variant="quiet"
-            size="sm"
-            type="button"
-            [attr.aria-pressed]="isTable()"
-            (click)="tableToggled.emit()"
-          >
-            <tc-icon name="grid" size="sm" />{{ label }}
-          </button>
-        }
+        <div class="card__tools">
+          <ng-content select="[data-card-tool]" />
+          @if (tableLabel(); as label) {
+            <button
+              tc-button
+              variant="quiet"
+              size="sm"
+              type="button"
+              [attr.aria-pressed]="isTable()"
+              (click)="tableToggled.emit()"
+            >
+              <tc-icon name="grid" size="sm" />{{ label }}
+            </button>
+          }
+        </div>
       </header>
       <ng-content />
     </section>
@@ -83,6 +87,13 @@ export type CardHue = 'ship' | 'plan' | 'check' | 'build';
       align-items: center;
       justify-content: space-between;
       gap: var(--space-2);
+    }
+
+    .card__tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1);
     }
 
     .card__title {

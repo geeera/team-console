@@ -1,5 +1,5 @@
-/* What both analytics cards hold (#783 S3): a figure per chart with its title and one-line sub, a legend, a note for a
-   section that cannot be counted, and the three-up split of the smaller charts. */
+/* What the analytics cards hold (#783 S3, S4): a figure per chart with its title and one-line sub, a legend, a note for a
+   section that cannot be counted, the locked line of money a member may not see, and the split of the smaller charts. */
 :host {
   display: contents;
 }
@@ -115,6 +115,94 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+[data-card-tool][aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.legend__share {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.money-note {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.locked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.split--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mini-title {
+  margin: var(--space-2) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.top__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1);
+  border-block-end: var(--border-w) solid var(--border);
+  border-radius: var(--r-xs);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+a.top__row:hover .top__title {
+  text-decoration: underline;
+}
+
+a.top__row:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.top__key {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.top__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-medium);
 }
 
 @media (max-width: 899.98px) {
