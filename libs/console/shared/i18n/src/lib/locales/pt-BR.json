@@ -4005,5 +4005,16 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "teamQuickEdit": {
+    "note": "Salvo na hora como uma nova versão das configurações. O resto fica em «Configurar a função».",
+    "saving": "Salvando…",
+    "saved": "Salvo · versão {{n}}",
+    "undone": "Desfeito · versão {{n}}",
+    "undo": "Desfazer",
+    "stale": "As configurações foram alteradas em outro lugar. As mais recentes estão na tela; sua alteração não foi salva.",
+    "failed": "Não foi possível salvar. O grafo não mudou.",
+    "reason": "Edição rápida no grafo da equipe",
+    "reasonUndo": "Edição rápida no grafo da equipe desfeita"
   }
 }

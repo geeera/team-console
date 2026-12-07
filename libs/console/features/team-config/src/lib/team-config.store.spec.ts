@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TEAM_CONFIG_SCHEMA, problemTypeOf, type TeamConfig } from '@shared/contracts';
-import { isTeamConfigView, teamConfigUrlOf } from './team-config.client';
+import { isTeamConfigView, teamConfigUrlOf } from '@console/entities/team-config';
 import { SLOW_LOAD_MS, TeamConfigStore } from './team-config.store';
 import { teamConfigViewOf } from './testing';
 

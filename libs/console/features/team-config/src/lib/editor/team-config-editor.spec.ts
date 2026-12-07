@@ -11,7 +11,7 @@ import {
   type TeamStatusDto,
 } from '@shared/contracts';
 import { teamStatusUrl, teamResumeUrl } from '@console/entities/team-run';
-import { teamConfigUrlOf } from '../team-config.client';
+import { teamConfigUrlOf } from '@console/entities/team-config';
 import { teamConfigViewOf, teamStatusOf } from '../testing';
 import { TeamConfigEditor } from './team-config-editor';
 

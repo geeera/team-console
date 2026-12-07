@@ -1,0 +1,48 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.qe-status__note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.qe-status__live {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.qe-status__live:focus {
+  outline: none;
+}
+
+.qe-status__live:empty {
+  display: none;
+}
+
+.qe-status__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.qe-status__line--success {
+  color: var(--success-text);
+}
+
+.qe-status__line--warning {
+  color: var(--warning-text);
+}
+
+.qe-status__line--danger {
+  color: var(--danger-text);
+}

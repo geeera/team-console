@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, type Signal } from '@angula
 import { DIALOG_DATA, DialogRef } from '@console/shared/ui';
 import { TeamGraphDetails, type TeamGraphSelection } from './team-graph-details';
 import type { TeamGraphView } from '@console/entities/team-graph';
+import type { TeamQuickEditStore } from '@console/features/team-quick-edit';
 import type { ResolvedTeamConfigDto, TeamGraphDto } from '@shared/contracts';
 
 /** What the iPhone's details sheet shows; a signal, so the sheet follows the graph's next reads while it is open. */
@@ -12,6 +13,8 @@ export interface TeamGraphDetailsState {
   readonly config: ResolvedTeamConfigDto | null;
   readonly slug: string;
   readonly canManage: boolean;
+  /** The graph's own store: the sheet opens outside the graph's injector, so it is handed over. */
+  readonly quickEdit: TeamQuickEditStore | null;
 }
 
 export interface TeamGraphDetailsSheetData {
@@ -31,6 +34,7 @@ export interface TeamGraphDetailsSheetData {
         [config]="state.config"
         [slug]="state.slug"
         [canManage]="state.canManage"
+        [quickEdit]="state.quickEdit"
         (closed)="dialog.close()"
       />
     }

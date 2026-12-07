@@ -4005,5 +4005,16 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "teamQuickEdit": {
+    "note": "Wird sofort als neue Revision der Einstellungen gespeichert. Alles Weitere unter „Rolle einrichten“.",
+    "saving": "Wird gespeichert …",
+    "saved": "Gespeichert · Revision {{n}}",
+    "undone": "Rückgängig gemacht · Revision {{n}}",
+    "undo": "Rückgängig",
+    "stale": "Die Einstellungen wurden an anderer Stelle geändert. Der neueste Stand wird angezeigt; Ihre Änderung wurde nicht gespeichert.",
+    "failed": "Speichern fehlgeschlagen. Das Schema ist unverändert.",
+    "reason": "Schnelle Änderung im Team-Schema",
+    "reasonUndo": "Schnelle Änderung im Team-Schema rückgängig gemacht"
   }
 }

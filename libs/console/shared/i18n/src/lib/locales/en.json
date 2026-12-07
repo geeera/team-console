@@ -4005,5 +4005,16 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "teamQuickEdit": {
+    "note": "Saved at once as a new settings revision. Everything else is in «Configure the role».",
+    "saving": "Saving…",
+    "saved": "Saved · revision {{n}}",
+    "undone": "Undone · revision {{n}}",
+    "undo": "Undo",
+    "stale": "Settings were changed elsewhere. The latest are shown; your change was not saved.",
+    "failed": "Couldn't save. The graph hasn't changed.",
+    "reason": "Quick edit on the team graph",
+    "reasonUndo": "Undo of a quick edit on the team graph"
   }
 }

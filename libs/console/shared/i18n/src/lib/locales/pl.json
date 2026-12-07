@@ -4005,5 +4005,16 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "teamQuickEdit": {
+    "note": "Zapisuje się od razu jako nowa wersja ustawień. Pozostałe ustawienia: „Skonfiguruj rolę”.",
+    "saving": "Zapisywanie…",
+    "saved": "Zapisano · wersja {{n}}",
+    "undone": "Cofnięto · wersja {{n}}",
+    "undo": "Cofnij",
+    "stale": "Ustawienia zmieniono w innym miejscu. Pokazano najnowsze, zmiana nie została zapisana.",
+    "failed": "Nie udało się zapisać. Schemat się nie zmienił.",
+    "reason": "Szybka zmiana na schemacie zespołu",
+    "reasonUndo": "Cofnięcie szybkiej zmiany na schemacie zespołu"
   }
 }

@@ -1,0 +1,39 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.qe-role__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.qe-role__label {
+  color: var(--text-2);
+}
+
+.qe-role__value,
+.qe-role__note,
+.qe-role__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.qe-role__note {
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--text-2);
+  line-height: var(--lh-snug);
+}
+
+.qe-role__error {
+  color: var(--danger-text);
+}
