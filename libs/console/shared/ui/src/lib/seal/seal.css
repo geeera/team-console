@@ -41,7 +41,7 @@
   text-transform: uppercase;
   white-space: nowrap;
   rotate: calc(var(--card-tilt) * 2);
-  text-shadow: 0 0 var(--space-2) color-mix(in oklab, currentColor var(--ink-glow), transparent);
+  text-shadow: var(--ink-glow);
   animation: tc-seal-press var(--dur-base) var(--ease-emph) both;
 }
 
