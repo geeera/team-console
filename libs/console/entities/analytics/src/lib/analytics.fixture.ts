@@ -68,15 +68,42 @@ function row(
     cost,
     stageHours: itemNumber === null ? null : { wait: 6, build: 14, review: 9 },
     mergedAt: '2026-12-02T15:00:00.000Z',
+    run: { id: ANALYTICS_LATEST_RUN, isLatest: true },
+    job: null,
     ...partial,
   };
 }
+
+/** A job of the queue's drill-down (#1228): a QA review that waited 12 minutes. */
+export function analyticsJobRow(partial: Partial<AnalyticsRowDto> = {}): AnalyticsRowDto {
+  return {
+    ...row('TC-1092', 'Перенести копи в каталог', 1.84),
+    kind: 'job',
+    rounds: null,
+    firstQaApproved: null,
+    stageHours: null,
+    job: {
+      id: '01JB0000000000000000000001',
+      role: 'qa',
+      state: 'finished',
+      queueMinutes: 12,
+      runMinutes: 31,
+    },
+    ...partial,
+  };
+}
+
+/** The project's run its run view shows today. */
+export const ANALYTICS_LATEST_RUN = '01JR0000000000000000000002';
 
 /** The five dearest merged PRs of the period. */
 export const ANALYTICS_TOP_ROWS: readonly AnalyticsRowDto[] = [
   row('TC-1092', 'Перенести копи в каталог', 26.36, { rounds: 2, firstQaApproved: false }),
   row('TC-1077', 'Фильтр доски по исполнителю', 21.02),
-  row('#455', 'Обновить wrangler', 12.45, { model: 'claude-opus-5-5' }),
+  row('#455', 'Обновить wrangler', 12.45, {
+    model: 'claude-opus-5-5',
+    run: { id: '01JR0000000000000000000001', isLatest: false },
+  }),
   row('TC-1101', 'Пустая карточка после архивации', 4.51, { itemKind: 'bug' }),
   row('TC-1099', 'Ошибка 412 при быстром сохранении', 3.99, { itemKind: 'bug' }),
 ];
@@ -203,6 +230,7 @@ function base(count: number, days: number): AnalyticsDto {
       outcomes: { finished: 196, failed: 7, lost: 2, cancelled: 3 },
       runners: RUNNERS,
       peak: 4,
+      limit: 5,
     },
   };
 }

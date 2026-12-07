@@ -92,6 +92,28 @@
   white-space: nowrap;
 }
 
+.mon__pick {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted var(--border-strong);
+  text-underline-offset: var(--space-1);
+}
+
+.mon__pick:hover {
+  text-decoration-color: currentColor;
+}
+
+.mon__pick:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
 .mon__delta {
   min-block-size: var(--space-5);
 }

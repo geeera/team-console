@@ -19,7 +19,9 @@ import {
   AnalyticsDrillStore,
   hasConsoleTracker,
   isAnalyticsEmpty,
+  kpiSliceOf,
   kpiTilesOf,
+  type KpiId,
   type AnalyticsFailure,
   type AnalyticsSlice,
   type AnalyticsStatus,
@@ -202,6 +204,10 @@ export class AnalyticsDashboard {
       return;
     }
     afterNextRender(() => this.drillClose()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected openKpi(id: KpiId): void {
+    this.openDrill(kpiSliceOf(id));
   }
 
   protected closeDrill(restoreFocus = true): void {

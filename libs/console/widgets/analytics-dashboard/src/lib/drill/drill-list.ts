@@ -31,7 +31,7 @@ import type { DrillRow } from './drill-rows';
         } @else {
           <ul class="drill__list" data-testid="analytics-drill-rows">
             @for (row of rows(); track row.id) {
-              <li>
+              <li class="drill__item">
                 @if (row.link; as link) {
                   <a class="drow" [routerLink]="link">
                     <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }" />
@@ -40,6 +40,16 @@ import type { DrillRow } from './drill-rows';
                   <span class="drow">
                     <ng-container *ngTemplateOutlet="cells; context: { $implicit: row }" />
                   </span>
+                }
+                @if (row.runLink; as runLink) {
+                  <a
+                    class="drill__run"
+                    data-testid="analytics-drill-run"
+                    [routerLink]="runLink"
+                    [attr.aria-label]="row.runLabel"
+                  >
+                    {{ format().translate('analytics.drill.run') }}
+                  </a>
                 }
               </li>
             }
@@ -108,7 +118,35 @@ import type { DrillRow } from './drill-rows';
       list-style: none;
     }
 
+    .drill__item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      border-block-end: var(--border-w) solid var(--border);
+    }
+
+    .drill__run {
+      flex: none;
+      margin-block-start: var(--space-3);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--r-sm);
+      color: var(--text-2);
+      font-size: var(--fs-xs);
+      text-decoration: none;
+    }
+
+    .drill__run:hover {
+      background: var(--bg-sunken);
+      color: var(--text);
+    }
+
+    .drill__run:focus-visible {
+      outline: var(--focus-w) solid var(--focus);
+    }
+
     .drow {
+      flex: 1;
+      min-inline-size: 0;
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       grid-template-areas:
@@ -117,7 +155,6 @@ import type { DrillRow } from './drill-rows';
         'stages stages stages';
       gap: var(--space-1) var(--space-2);
       padding: var(--space-3) var(--space-2);
-      border-block-end: var(--border-w) solid var(--border);
       border-radius: var(--r-sm);
       color: var(--text);
       text-decoration: none;

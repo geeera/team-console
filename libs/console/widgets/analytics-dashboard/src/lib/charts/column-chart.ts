@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { columnsOf } from './chart-geometry';
@@ -75,8 +76,11 @@ const WIDTH = { mac: 600, phone: 300 } as const;
               [attr.width]="col.hitW"
               [attr.height]="geometry().base"
               tabindex="0"
-              role="img"
+              [attr.role]="isPickable() ? 'button' : 'img'"
               [attr.aria-label]="column.aria"
+              (click)="pick(i)"
+              (keydown.enter)="pick(i, $event)"
+              (keydown.space)="pick(i, $event)"
               (mousemove)="showTip($event, column)"
               (focus)="showTip($event, column)"
               (mouseleave)="tip.set(null)"
@@ -117,6 +121,20 @@ export class ColumnChart {
       { width: this.widthOf(), height: this.height(), top: 22, bottom: 26, maxColW: 24 },
     ),
   );
+
+  /** Pick a column to see what is behind it: the columns become buttons that emit their index. */
+  readonly isPickable = input(false);
+  readonly picked = output<number>();
+
+  protected pick(index: number, event?: Event): void {
+    if (!this.isPickable()) {
+      return;
+    }
+    // Space would scroll the page; Enter on an SVG mark would do nothing else either.
+    event?.preventDefault();
+    this.tip.set(null);
+    this.picked.emit(index);
+  }
 
   protected showTip(event: Event, column: ColumnChartColumn): void {
     this.tip.set(tipAt(event, this.host.nativeElement, column.label, column.tip));

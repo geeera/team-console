@@ -1,6 +1,6 @@
 import type { AnalyticsKpiDto } from '@shared/contracts';
 import { analyticsFixture } from './analytics.fixture';
-import { isAnalyticsEmpty, isMergedNews, kpiDeltaOf, kpiTilesOf } from './analytics.model';
+import { isAnalyticsEmpty, isMergedNews, kpiDeltaOf, kpiSliceOf, kpiTilesOf } from './analytics.model';
 
 const kpi = (value: number | null, previous: number | null): AnalyticsKpiDto => ({
   value,
@@ -108,5 +108,17 @@ describe('isAnalyticsEmpty', () => {
   it('is empty before the first job of the scope', () => {
     expect(isAnalyticsEmpty(analyticsFixture('empty'))).toBe(true);
     expect(isAnalyticsEmpty(analyticsFixture())).toBe(false);
+  });
+});
+
+describe('kpiSliceOf (#1228)', () => {
+  it('opens each tile on the rows its number is made of, over the whole range', () => {
+    expect((['spend', 'merged', 'lead', 'rework', 'firstPass'] as const).map(kpiSliceOf)).toEqual([
+      { metric: 'cost', bucket: null },
+      { metric: 'merged', bucket: null },
+      { metric: 'lead-time', bucket: null },
+      { metric: 'rework', bucket: null },
+      { metric: 'first-pass-qa', bucket: null },
+    ]);
   });
 });

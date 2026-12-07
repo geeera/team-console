@@ -65,6 +65,8 @@
       [label]="format().translate('analytics.delivery.throughputTitle')"
       [columns]="sprintColumns()"
       [isCompact]="isCompact()"
+      [isPickable]="true"
+      (picked)="drillSprint($event)"
     />
     } @else {
     <p class="quiet">{{ format().translate('analytics.delivery.noSprints') }}</p>

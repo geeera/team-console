@@ -1,4 +1,5 @@
-import type { AnalyticsDto, AnalyticsKpiDto } from '@shared/contracts';
+import type { AnalyticsDto, AnalyticsKpiDto, AnalyticsMetric } from '@shared/contracts';
+import type { AnalyticsSlice } from './analytics-drill.store';
 
 export type KpiId = 'spend' | 'merged' | 'lead' | 'rework' | 'firstPass';
 
@@ -119,6 +120,20 @@ export function kpiTilesOf(dto: AnalyticsDto): readonly KpiTile[] {
     tiles.push(tileOf('firstPass', dto.quality.firstPassQa, canCompare));
   }
   return tiles;
+}
+
+/** The rows behind each tile (#1228): «Потрачено» opens the merged PRs by what they cost, the owner's alone. */
+const KPI_METRICS: Readonly<Record<KpiId, AnalyticsMetric>> = {
+  spend: 'cost',
+  merged: 'merged',
+  lead: 'lead-time',
+  rework: 'rework',
+  firstPass: 'first-pass-qa',
+};
+
+/** A tile opened for its rows: its metric over the whole range. */
+export function kpiSliceOf(id: KpiId): AnalyticsSlice {
+  return { metric: KPI_METRICS[id], bucket: null };
 }
 
 /** «Влито» plays when the merged count differs from the one the owner last saw for this scope and range. */

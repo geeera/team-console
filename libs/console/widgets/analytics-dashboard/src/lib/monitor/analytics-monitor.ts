@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -53,6 +54,9 @@ export class AnalyticsMonitor {
   /** A scope with a console-tracker project counts merged items; otherwise merged PRs. */
   readonly hasTracker = input(true);
   readonly isStamping = input(false);
+  /** A number with rows behind it is a button that emits its tile (#1228); a locked or empty tile never is. */
+  readonly isPickable = input(false);
+  readonly picked = output<KpiId>();
 
   protected readonly progress = signal(1);
   private readonly isReduced = signal(prefersReducedMotion(this.document));

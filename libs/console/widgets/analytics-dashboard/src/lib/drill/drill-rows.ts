@@ -1,5 +1,11 @@
 import { analyticsRowLinkOf, type AnalyticsSlice } from '@console/entities/analytics';
-import type { AnalyticsDto, AnalyticsRowDto } from '@shared/contracts';
+import { projectRunRouteOf } from '@console/entities/project';
+import {
+  isTeamRole,
+  type AnalyticsDto,
+  type AnalyticsJobRowDto,
+  type AnalyticsRowDto,
+} from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
 import type { ChartTone } from '../charts/chart-tip';
 
@@ -19,6 +25,9 @@ export interface DrillRow {
   readonly meta: string;
   readonly stages: readonly DrillStage[] | null;
   readonly link: readonly string[] | null;
+  /** The run view, when the run that built the row is the one it shows today (#1228). */
+  readonly runLink: readonly string[] | null;
+  readonly runLabel: string;
 }
 
 const STAGE_TONES: readonly ChartTone[] = ['plan', 'build', 'check'];
@@ -36,6 +45,27 @@ function stagesOf(row: AnalyticsRowDto): readonly DrillStage[] | null {
   return values.map((value, i) => ({ tone: STAGE_TONES[i] ?? 'other', share: Math.max(0, value) / total }));
 }
 
+function roleOf(role: string, format: AnalyticsFormat): string {
+  return isTeamRole(role) ? format.translate(`teamConfig.role.name.${role}`) : role;
+}
+
+/** Tenths only where they matter: a wait of seconds, not one of hours. */
+function waitOf(job: AnalyticsJobRowDto, format: AnalyticsFormat): string {
+  return format.minutes(job.queueMinutes, job.queueMinutes < 10 ? 1 : 0);
+}
+
+/** A job's own facts in words: its state, how long it waited for a runner and how long it ran. */
+function jobMetaOf(job: AnalyticsJobRowDto, format: AnalyticsFormat): string[] {
+  const meta = [
+    format.translate(`jobs.state.${job.state}`),
+    format.translate('analytics.drill.waited', { time: waitOf(job, format) }),
+  ];
+  if (job.runMinutes !== null) {
+    meta.push(format.translate('analytics.drill.ran', { time: format.minutes(job.runMinutes) }));
+  }
+  return meta;
+}
+
 /**
  * A row behind a number in words (#783 S4): «PR #374 · Функция · Sonnet 5 · раундов: 2 · Team Console». The
  * project is named only on the account scope; money appears only when the Worker sent it (the owner's rows).
@@ -45,8 +75,15 @@ export function drillRowOf(
   format: AnalyticsFormat,
   projectName: string | null,
 ): DrillRow {
+  const job = row.job;
+  const role = job === null ? '' : roleOf(job.role, format);
   const meta: string[] = [];
-  if (row.kind === 'item' && row.prNumber !== null) {
+  // A job is named by what it worked on; its role leads the line, or the title when it worked on nothing named.
+  if (job !== null && row.title !== '') {
+    meta.push(role);
+  }
+  // A PR named by its item says which PR; a row keyed `#<pr>` already does.
+  if (row.kind !== 'pr' && row.itemNumber !== null && row.prNumber !== null) {
     meta.push(format.translate('analytics.drill.pr', { n: row.prNumber }));
   }
   if (row.itemKind !== null) {
@@ -54,6 +91,9 @@ export function drillRowOf(
   }
   if (row.model !== null) {
     meta.push(format.model(row.model));
+  }
+  if (job !== null) {
+    meta.push(...jobMetaOf(job, format));
   }
   if (row.rounds === 0) {
     meta.push(format.translate('analytics.drill.firstTime'));
@@ -69,15 +109,20 @@ export function drillRowOf(
       ? format.usdCents(row.cost)
       : hours !== null
         ? format.days(hours.wait + hours.build + hours.review)
-        : '';
+        : job !== null
+          ? waitOf(job, format)
+          : '';
+  const title = row.title === '' ? role : row.title;
   return {
-    id: `${row.project}/${row.key}`,
+    id: job === null ? `${row.project}/${row.key}` : `${row.project}/job/${job.id}`,
     key: row.key,
-    title: row.title,
+    title,
     value,
     meta: meta.join(' · '),
     stages: stagesOf(row),
     link: analyticsRowLinkOf(row),
+    runLink: row.run?.isLatest === true ? projectRunRouteOf(row.project) : null,
+    runLabel: format.translate('analytics.drill.openRun', { name: row.key === '' ? title : row.key }),
   };
 }
 
@@ -94,8 +139,17 @@ export function drillRowsOf(
   );
 }
 
-/** The filter in words: «Задачи, влитые 24–29 нояб.» or «Во что обошлись PR, влитые за 30 дней». */
+/**
+ * The filter in words: «Задачи, влитые 24–29 нояб.», «Во что обошлись PR, влитые за 30 дней», or «Сделано в спринте 14»
+ * (with the project's name on the account scope).
+ */
 export function drillTitleOf(slice: AnalyticsSlice, data: AnalyticsDto, format: AnalyticsFormat): string {
+  const sprint = slice.sprint ?? null;
+  if (sprint !== null) {
+    const title = format.translate('analytics.drill.title.sprint', { n: sprint.number });
+    const project = data.projects.find((candidate) => candidate.slug === sprint.project);
+    return data.scope.project === null ? `${title} · ${project?.name ?? sprint.project}` : title;
+  }
   const bucket = slice.bucket === null ? undefined : data.buckets[slice.bucket];
   const when =
     bucket === undefined

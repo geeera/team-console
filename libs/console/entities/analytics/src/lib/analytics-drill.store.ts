@@ -2,10 +2,20 @@ import { Injectable, inject, signal } from '@angular/core';
 import type { AnalyticsMetric, AnalyticsRowDto } from '@shared/contracts';
 import { AnalyticsApi, type AnalyticsFailure, type AnalyticsRequest } from './analytics.api';
 
-/** One number opened for its rows: a metric over a bucket of the range (`null`: the whole range). */
+/** A column of «Влито по спринтам»: a sprint of one project, also on the account scope. */
+export interface AnalyticsSprintRef {
+  readonly project: string;
+  readonly number: number;
+}
+
+/**
+ * One number opened for its rows: a metric over a bucket of the range (`null`: the whole range), or a sprint's done
+ * items (#1228).
+ */
 export interface AnalyticsSlice {
   readonly metric: AnalyticsMetric;
   readonly bucket: number | null;
+  readonly sprint?: AnalyticsSprintRef | null;
 }
 
 export type AnalyticsDrillStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -76,7 +86,16 @@ export class AnalyticsDrillStore {
       return;
     }
     const ticket = ++this.ticket;
-    const read = await this.api.items({ ...request, ...slice, after });
+    const sprint = slice.sprint ?? null;
+    // A sprint number names a sprint of one project: its rows are read in that project's scope.
+    const read = await this.api.items({
+      ...request,
+      project: sprint?.project ?? request.project,
+      metric: slice.metric,
+      bucket: slice.bucket,
+      sprint: sprint?.number ?? null,
+      after,
+    });
     if (ticket !== this.ticket) {
       return;
     }

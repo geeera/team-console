@@ -13,7 +13,7 @@ const ALL: AnalyticsRequest = { project: null, range: '30d' };
 const [FIRST, SECOND, THIRD] = ANALYTICS_TOP_ROWS;
 
 function page(rows: AnalyticsItemsDto['rows'], next: string | null): AnalyticsItemsResult {
-  return { ok: true, value: { metric: 'cost', bucket: 1, costVisible: true, rows, next } };
+  return { ok: true, value: { metric: 'cost', bucket: 1, sprint: null, costVisible: true, rows, next } };
 }
 
 describe('AnalyticsDrillStore', () => {
@@ -51,10 +51,29 @@ describe('AnalyticsDrillStore', () => {
     expect(store.status()).toBe('loading');
     const request = answer(page(FIRST && SECOND ? [FIRST, SECOND] : [], '2'));
     await open;
-    expect(request).toEqual({ project: null, range: '30d', metric: 'cost', bucket: 1, after: null });
+    expect(request).toEqual({
+      project: null,
+      range: '30d',
+      metric: 'cost',
+      bucket: 1,
+      sprint: null,
+      after: null,
+    });
     expect(store.status()).toBe('ready');
     expect(store.rows()).toHaveLength(2);
     expect(store.next()).toBe('2');
+  });
+
+  it("reads a sprint column in its own project's scope, also from every project (#1228)", async () => {
+    const store = setup();
+    const open = store.open(ALL, {
+      metric: 'lead-time',
+      bucket: null,
+      sprint: { project: 'team-console', number: 14 },
+    });
+    const request = answer(page([], null));
+    await open;
+    expect(request).toMatchObject({ project: 'team-console', range: '30d', sprint: 14, bucket: null });
   });
 
   it('appends the next page by its cursor and stops on the last one', async () => {

@@ -4168,7 +4168,8 @@
       "mergedPrs": "Scalone PR",
       "lead": "Do scalenia",
       "rework": "Zwroty po przeglądzie",
-      "firstPass": "QA za pierwszym razem"
+      "firstPass": "QA za pierwszym razem",
+      "open": "{{label}}: pokaż, z czego składa się liczba"
     },
     "stamp": "Scalono",
     "delta": {
@@ -4303,6 +4304,7 @@
       "srLoad": "Obciążenie runnerów według godzin tygodnia; najbardziej zajęty jest {{runner}}.",
       "noRunners": "W okresie żaden runner nie wziął zadania.",
       "peak": "Szczyt jednocześnie: {{n}}",
+      "peakOf": "Szczyt jednocześnie: {{n}} z {{limit}}",
       "peakShort": "Szczyt",
       "peakSub": "Najwięcej zadań naraz; niżej według runnerów",
       "outcomesTitle": "Jak zakończyły się uruchomienia",
@@ -4321,7 +4323,9 @@
         "lead-time": "Zadania scalone {{when}}",
         "rework": "Sprawdzone PR scalone {{when}}",
         "first-pass-qa": "PR z werdyktem QA scalone {{when}}",
-        "cost": "Ile kosztowały PR scalone {{when}}"
+        "cost": "Ile kosztowały PR scalone {{when}}",
+        "jobs": "Zadania dodane do kolejki {{when}}",
+        "sprint": "Zrobione w sprincie {{n}}"
       },
       "whenRange": {
         "7d": "w ostatnich 7 dniach",
@@ -4345,6 +4349,10 @@
         "other": "{{n}} rundy"
       },
       "pr": "PR #{{n}}",
+      "waited": "czekało {{time}}",
+      "ran": "trwało {{time}}",
+      "run": "Przebieg",
+      "openRun": "Otwórz przebieg: {{name}}",
       "allByCost": "Wszystkie PR według kosztu"
     },
     "empty": {

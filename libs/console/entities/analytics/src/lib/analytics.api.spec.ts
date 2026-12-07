@@ -56,6 +56,7 @@ describe('AnalyticsApi.items', () => {
   const page = {
     metric: 'cost',
     bucket: 2,
+    sprint: null,
     costVisible: true,
     rows: ANALYTICS_TOP_ROWS,
     next: '50',
@@ -64,7 +65,7 @@ describe('AnalyticsApi.items', () => {
   it('asks for one bucket of a metric, then the next page by its cursor', async () => {
     const { api, http } = setup();
     const read = api.items(
-      { project: null, range: '30d', metric: 'cost', bucket: 2, after: '50' },
+      { project: null, range: '30d', metric: 'cost', bucket: 2, sprint: null, after: '50' },
       'Europe/Moscow',
     );
     const request = http.expectOne((req) => req.url === ANALYTICS_ITEMS_URL);
@@ -80,7 +81,7 @@ describe('AnalyticsApi.items', () => {
   it('leaves out the bucket for the whole range and the cursor for the first page', async () => {
     const { api, http } = setup();
     const read = api.items(
-      { project: 'team-console', range: '7d', metric: 'merged', bucket: null, after: null },
+      { project: 'team-console', range: '7d', metric: 'merged', bucket: null, sprint: null, after: null },
       null,
     );
     const request = http.expectOne((req) => req.url === ANALYTICS_ITEMS_URL);
@@ -90,13 +91,30 @@ describe('AnalyticsApi.items', () => {
     expect((await read).ok).toBe(true);
   });
 
+  it("asks for a sprint's done items by its number (#1228)", async () => {
+    const { api, http } = setup();
+    const read = api.items(
+      { project: 'team-console', range: '30d', metric: 'lead-time', bucket: null, sprint: 14, after: null },
+      null,
+    );
+    const request = http.expectOne((req) => req.url === ANALYTICS_ITEMS_URL);
+    expect(request.request.params.get('sprint')).toBe('14');
+    expect(request.request.params.get('project')).toBe('team-console');
+    expect(request.request.params.has('bucket')).toBe(false);
+    request.flush({ ...page, metric: 'lead-time', bucket: null, sprint: 14, next: null });
+    expect((await read).ok).toBe(true);
+  });
+
   it('refuses rows of the wrong shape and says why a read failed', async () => {
     const { api, http } = setup();
-    const bad = api.items({ project: null, range: '30d', metric: 'cost', bucket: null, after: null }, null);
+    const bad = api.items(
+      { project: null, range: '30d', metric: 'cost', bucket: null, sprint: null, after: null },
+      null,
+    );
     http.expectOne(() => true).flush({ ...page, rows: [{ key: 'TC-1' }] });
     expect(await bad).toEqual({ ok: false, failure: 'error' });
     const refused = api.items(
-      { project: null, range: '30d', metric: 'cost', bucket: null, after: null },
+      { project: null, range: '30d', metric: 'cost', bucket: null, sprint: null, after: null },
       null,
     );
     http

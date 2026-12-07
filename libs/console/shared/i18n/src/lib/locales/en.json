@@ -4168,7 +4168,8 @@
       "mergedPrs": "PRs merged",
       "lead": "To merge",
       "rework": "Sent back after review",
-      "firstPass": "QA first time"
+      "firstPass": "QA first time",
+      "open": "{{label}}: show what makes up this number"
     },
     "stamp": "Merged",
     "delta": {
@@ -4303,6 +4304,7 @@
       "srLoad": "Runner load by hour of the week; the busiest is {{runner}}.",
       "noRunners": "No runner took a job in the period.",
       "peak": "Peak at once: {{n}}",
+      "peakOf": "Peak at once: {{n}} of {{limit}}",
       "peakShort": "Peak",
       "peakSub": "Most jobs at the same time; by runner below",
       "outcomesTitle": "How runs ended",
@@ -4321,7 +4323,9 @@
         "lead-time": "Items merged {{when}}",
         "rework": "Reviewed PRs merged {{when}}",
         "first-pass-qa": "PRs with a QA verdict merged {{when}}",
-        "cost": "What PRs merged {{when}} cost"
+        "cost": "What PRs merged {{when}} cost",
+        "jobs": "Jobs queued {{when}}",
+        "sprint": "Done in sprint {{n}}"
       },
       "whenRange": {
         "7d": "in the last 7 days",
@@ -4345,6 +4349,10 @@
         "other": "{{n}} rounds"
       },
       "pr": "PR #{{n}}",
+      "waited": "waited {{time}}",
+      "ran": "ran {{time}}",
+      "run": "Run",
+      "openRun": "Open the run: {{name}}",
       "allByCost": "All PRs by cost"
     },
     "empty": {
