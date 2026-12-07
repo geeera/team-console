@@ -1,7 +1,8 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
-import { isTeamGraphDto, isTimezone, type TeamGraphDto } from '@shared/contracts';
+import { deviceTimezoneOf } from '@console/shared/utils';
+import { isTeamGraphDto, type TeamGraphDto } from '@shared/contracts';
 import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
 
 /**
@@ -21,19 +22,6 @@ export const TEAM_GRAPH_CALL_TIMEOUT_MS = 20_000;
 
 export function teamGraphUrlOf(slug: string): string {
   return `/api/v1/projects/${encodeURIComponent(slug)}/team/graph`;
-}
-
-/**
- * The device's IANA zone, so «today» starts at the owner's midnight. `null` when the browser names none the Worker
- * would accept: the parameter is then omitted (the Worker counts in UTC), never sent empty, which is a 400.
- */
-export function deviceTimezoneOf(intl: Pick<typeof Intl, 'DateTimeFormat'> = Intl): string | null {
-  try {
-    const zone = intl.DateTimeFormat().resolvedOptions().timeZone;
-    return isTimezone(zone) ? zone : null;
-  } catch {
-    return null;
-  }
 }
 
 export function teamGraphFailureOf(error: unknown): TeamGraphFailure {

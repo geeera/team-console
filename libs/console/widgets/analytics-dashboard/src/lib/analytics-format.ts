@@ -1,0 +1,172 @@
+import { daysOfHours, type KpiDelta, type KpiId } from '@console/entities/analytics';
+import { modelKeyOf } from '@console/entities/team-config';
+import { intlLocaleOf, localUsdOf, pluralKeyOf } from '@console/shared/i18n';
+import {
+  MODEL_ALLOW_LIST,
+  type AnalyticsBucketDto,
+  type AnalyticsRange,
+  type TeamModel,
+} from '@shared/contracts';
+
+/** A translate function as `TranslocoService.translate` is one: the seam that keeps the wording pure and testable. */
+export type Translate = (key: string, params?: Readonly<Record<string, unknown>>) => string;
+
+export interface DeltaWords {
+  /** What the tile shows: «↓ 12 % · меньше». */
+  readonly text: string;
+  /** What a screen reader hears: «меньше: 12 % к прошлым 30 дням». */
+  readonly sr: string;
+}
+
+const ARROWS = { up: '↑', down: '↓', flat: '→' } as const;
+const LAST_MS = 1;
+
+const isTeamModel = (value: string): value is TeamModel =>
+  (MODEL_ALLOW_LIST as readonly string[]).includes(value);
+
+/**
+ * Numbers, dates and deltas of the analytics page in the reader's language (#783 S3). Bucket edges are local
+ * midnights of the answer's time zone (`tz`), so dates are formatted in that zone, never the browser's.
+ */
+export class AnalyticsFormat {
+  private readonly locale: string;
+
+  constructor(
+    private readonly t: Translate,
+    private readonly lang: string,
+    private readonly timezone: string,
+  ) {
+    this.locale = intlLocaleOf(lang);
+  }
+
+  translate(key: string, params?: Readonly<Record<string, unknown>>): string {
+    return this.t(key, params);
+  }
+
+  /** `analytics.delivery.items` + 3 → «3 задачи». */
+  plural(key: string, n: number): string {
+    return this.t(pluralKeyOf(key, this.lang, n), { n: this.number(n) });
+  }
+
+  number(value: number, digits = 0): string {
+    return new Intl.NumberFormat(this.locale, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
+  }
+
+  /** Whole dollars on a tile: «412 $» / «$412». */
+  usd(value: number): string {
+    return localUsdOf(Math.round(value), this.lang);
+  }
+
+  percent(rate: number): string {
+    return new Intl.NumberFormat(this.locale, { style: 'percent', maximumFractionDigits: 0 }).format(rate);
+  }
+
+  /** «1,8 дн.» from hours. */
+  days(hours: number): string {
+    return this.t('analytics.unit.days', { n: this.number(daysOfHours(hours), 1) });
+  }
+
+  time(date: Date): string {
+    return new Intl.DateTimeFormat(this.locale, { hour: '2-digit', minute: '2-digit' }).format(date);
+  }
+
+  /**
+   * A bucket on an axis: «пн, 30» for a day, «24–29 нояб.» for a span; the phone has room for the last day only.
+   * `to` is exclusive (the next local midnight), so the last day is the instant before it.
+   */
+  bucketLabel(bucket: AnalyticsBucketDto, bucketDays: number, isCompact: boolean): string {
+    const from = new Date(bucket.from);
+    const last = new Date(Date.parse(bucket.to) - LAST_MS);
+    if (bucketDays <= 1) {
+      return this.dateFormat(isCompact ? { day: 'numeric' } : { weekday: 'short', day: 'numeric' }).format(
+        from,
+      );
+    }
+    if (isCompact) {
+      return this.dateFormat({ day: 'numeric', month: 'short' }).format(last);
+    }
+    return this.dateFormat({ day: 'numeric', month: 'short' }).formatRange(from, last);
+  }
+
+  /** A bucket in full, for tooltips and tables: «30 нояб.» or «24–29 нояб.». */
+  bucketSpan(bucket: AnalyticsBucketDto, bucketDays: number): string {
+    const from = new Date(bucket.from);
+    const last = new Date(Date.parse(bucket.to) - LAST_MS);
+    const format = this.dateFormat({ day: 'numeric', month: 'short' });
+    return bucketDays <= 1 ? format.format(from) : format.formatRange(from, last);
+  }
+
+  compare(range: AnalyticsRange): string {
+    return this.t(`analytics.compare.${range}`);
+  }
+
+  /** The tile's number; `null` (nothing measured) is a dash, and `progress` < 1 is the count-up on arrival. */
+  kpiValue(id: KpiId, value: number | null, progress = 1): string {
+    if (value === null) {
+      return '—';
+    }
+    const shown = value * progress;
+    switch (id) {
+      case 'spend':
+        return this.usd(shown);
+      case 'merged':
+        return this.number(Math.round(shown));
+      case 'lead':
+        return this.days(shown);
+      case 'rework':
+      case 'firstPass':
+        return this.percent(shown);
+    }
+  }
+
+  /** «↓ 12 % · меньше» and its spoken form; the arrow and the word carry the meaning, the tone only repeats it. */
+  delta(id: KpiId, delta: KpiDelta, range: AnalyticsRange): DeltaWords {
+    const word = this.t(`analytics.delta.${this.wordOf(delta)}`);
+    if (delta.direction === 'flat') {
+      return { text: `${ARROWS.flat} ${word}`, sr: `${word} ${this.compare(range)}` };
+    }
+    const amount = this.amountOf(id, delta);
+    return {
+      text: `${ARROWS[delta.direction]} ${amount} · ${word}`,
+      sr: this.t('analytics.delta.sr', { word, delta: amount, compare: this.compare(range) }),
+    };
+  }
+
+  /** A model id as the team settings name it («Opus 5.5»); an id outside the allow-list as it is. */
+  model(id: string): string {
+    return isTeamModel(id) ? this.t(`teamConfig.model.${modelKeyOf(id)}`) : id;
+  }
+
+  private amountOf(id: KpiId, delta: KpiDelta): string {
+    switch (delta.kind) {
+      case 'relative':
+        return this.percent(delta.magnitude);
+      case 'points':
+        return this.t('analytics.unit.points', { n: this.number(delta.magnitude) });
+      case 'days':
+        return this.t('analytics.unit.days', { n: this.number(delta.magnitude, 1) });
+      case 'absolute':
+        return id === 'spend' ? this.usd(delta.magnitude) : this.number(delta.magnitude);
+    }
+  }
+
+  private wordOf(delta: KpiDelta): string {
+    if (delta.direction === 'flat') {
+      return 'same';
+    }
+    if (delta.kind === 'days') {
+      return delta.direction === 'up' ? 'slower' : 'faster';
+    }
+    if (delta.kind === 'points') {
+      return delta.tone === 'good' ? 'better' : 'worse';
+    }
+    return delta.direction === 'up' ? 'more' : 'less';
+  }
+
+  private dateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    return new Intl.DateTimeFormat(this.locale, { ...options, timeZone: this.timezone });
+  }
+}

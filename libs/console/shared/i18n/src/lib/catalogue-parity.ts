@@ -99,6 +99,10 @@ export const IDENTICAL_COPY_ALLOWED_IN: Readonly<Partial<Record<Language, readon
     'actions.item.workflow',
     'actions.row.title',
     'actions.row.chip.notReady',
+    'analytics.shown',
+    'analytics.caption.sprint',
+    'analytics.delivery.sprint',
+    'analytics.delivery.items.one',
   ],
 };
 

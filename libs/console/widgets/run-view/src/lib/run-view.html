@@ -22,6 +22,17 @@
       @if (elapsedMs(); as ms) { · {{ 'run.child.elapsed' | transloco: { duration: (ms | localDuration) } }} }
     </p>
     }
+    <a
+      tc-button
+      variant="quiet"
+      size="sm"
+      class="run-view__analytics"
+      data-testid="run-analytics"
+      [routerLink]="analyticsLink().path"
+      [queryParams]="analyticsLink().queryParams"
+    >
+      <tc-icon name="chart" size="sm" />{{ 'analytics.projectLink' | transloco }}
+    </a>
     <!-- #1037: the next scheduled start, or why the last one was skipped; nothing while the schedule is off. -->
     <tc-schedule-line class="run-view__schedule" [slug]="slug()" />
     @if (canManage()) {

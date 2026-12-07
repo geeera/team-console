@@ -41,7 +41,8 @@
     "noProjects": "No projects yet",
     "noProjectsHint": "Add a repository on All projects and its space appears here.",
     "skip": "Skip to content",
-    "snoozed": "notifications snoozed"
+    "snoozed": "notifications snoozed",
+    "analytics": "Analytics"
   },
   "space": {
     "sections": "Sections",
@@ -4016,5 +4017,142 @@
     "failed": "Couldn't save. The graph hasn't changed.",
     "reason": "Quick edit on the team graph",
     "reasonUndo": "Undo of a quick edit on the team graph"
+  },
+  "analytics": {
+    "title": "Analytics",
+    "projectLink": "Project analytics",
+    "scopeLabel": "Show",
+    "scopeAll": "All projects",
+    "rangeLabel": "Period",
+    "range": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days",
+      "sprint": "Sprint"
+    },
+    "caption": {
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "sprint": "Sprint {{n}}",
+      "sprintNone": "Current sprint"
+    },
+    "compare": {
+      "7d": "vs the previous 7 days",
+      "30d": "vs the previous 30 days",
+      "90d": "vs the previous 90 days",
+      "sprint": "vs the previous sprint"
+    },
+    "updated": "Updated at {{time}}",
+    "shown": "Showing {{scope}}, {{range}}.",
+    "monitor": "Key numbers: {{caption}}",
+    "noValue": "no data",
+    "kpi": {
+      "spend": "Spent",
+      "merged": "Items merged",
+      "mergedPrs": "PRs merged",
+      "lead": "To merge",
+      "rework": "Sent back after review",
+      "firstPass": "QA first time"
+    },
+    "stamp": "Merged",
+    "delta": {
+      "more": "more",
+      "less": "less",
+      "faster": "faster",
+      "slower": "slower",
+      "better": "better",
+      "worse": "worse",
+      "same": "no change",
+      "none": "not enough data to compare",
+      "sr": "{{word}}: {{delta}} {{compare}}"
+    },
+    "unit": {
+      "days": "{{n}} d",
+      "points": "{{n}} pp"
+    },
+    "asTable": "As a table",
+    "total": "Total",
+    "table": {
+      "bucket": "Period",
+      "total": "Total",
+      "rate": "Share",
+      "prs": "PRs",
+      "sprint": "Sprint",
+      "value": "Value"
+    },
+    "delivery": {
+      "title": "Delivery",
+      "leadTitle": "Time from approval to merge",
+      "leadSub": "By stage · median {{median}} · p85 {{p85}}",
+      "stage": {
+        "wait": "Waiting",
+        "build": "Building",
+        "review": "Review and rework"
+      },
+      "throughputTitle": "Merged per sprint",
+      "throughputSub": "Items done; outlined — carried over to the next sprint",
+      "done": "done",
+      "carried": "carried over",
+      "current": "current",
+      "sprint": "Sprint {{n}}",
+      "sprintShort": "S{{n}}",
+      "items": {
+        "one": "{{n}} item",
+        "few": "{{n}} items",
+        "many": "{{n}} items",
+        "other": "{{n}} items"
+      },
+      "noItems": "Nothing was merged in this period.",
+      "noSprints": "No sprints in this period.",
+      "srLead": "Time to merge: median {{median}}, {{compare}}. Items spend the longest in «{{stage}}».",
+      "srThroughput": "Merged per sprint: {{done}} in sprint {{n}}, {{previous}} in the one before.",
+      "srThroughputOne": "Merged in sprint {{n}}: {{done}}.",
+      "unavailableTitle": "Available for projects on the console tracker",
+      "unavailableBody": "{{project}} keeps its tasks in GitHub, and lead times and sprints are counted from console tasks. PR quality is below.",
+      "unavailableBodyAll": "No project keeps its tasks on the console tracker, and lead times and sprints are counted from them. PR quality is below."
+    },
+    "quality": {
+      "title": "Quality",
+      "reworkTitle": "Sent back after review",
+      "reworkSub": "Share of merged PRs that were sent back for rework at least once",
+      "whoReturned": "Who sent it back",
+      "role": {
+        "qa": "QA",
+        "reviewer": "Review",
+        "security": "Security"
+      },
+      "firstPassTitle": "QA first time",
+      "firstPassSub": "By the developer's model",
+      "roundsTitle": "Rounds to merge",
+      "roundsSub": "How many times a PR was checked before it was merged",
+      "roundsMore": "4+",
+      "prs": {
+        "one": "{{n}} PR",
+        "few": "{{n}} PRs",
+        "many": "{{n}} PRs",
+        "other": "{{n}} PRs"
+      },
+      "srRework": "Sent back after review: {{rate}}, {{compare}}.",
+      "srRounds": "Rounds to merge: {{list}}.",
+      "noVerdictsTitle": "No verdicts yet",
+      "noVerdicts": "Quality is counted from review verdicts. They will appear after the first reviewed PRs."
+    },
+    "empty": {
+      "title": "Nothing to count yet",
+      "body": "Analytics appear after the team's first tasks: once something is merged, lead times and quality show up here.",
+      "cta": "To projects"
+    },
+    "short": "Less than two weeks of data — comparisons with the previous period will appear later.",
+    "error": {
+      "title": "Couldn't refresh",
+      "body": "Showing data from {{time}}.",
+      "retry": "Retry",
+      "pageTitle": "Couldn't load analytics",
+      "offline": "No connection. Check the internet and retry.",
+      "notFound": "This project doesn't exist or isn't available to you.",
+      "forbidden": "This project's analytics aren't available to you."
+    },
+    "loading": "Loading analytics…"
   }
 }

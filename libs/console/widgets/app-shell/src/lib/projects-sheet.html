@@ -13,6 +13,10 @@
     <tc-icon tc-row-leading name="grid" />
     <span tc-row-title>{{ 'shell.overview' | transloco }}</span>
   </tc-list-row>
+  <tc-list-row button (click)="go('/analytics')">
+    <tc-icon tc-row-leading name="chart" />
+    <span tc-row-title>{{ 'shell.analytics' | transloco }}</span>
+  </tc-list-row>
 </tc-list>
 
 <div class="sheet__projects">

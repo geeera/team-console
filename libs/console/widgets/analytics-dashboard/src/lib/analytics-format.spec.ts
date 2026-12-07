@@ -1,0 +1,83 @@
+import type { KpiDelta } from '@console/entities/analytics';
+import { AnalyticsFormat, type Translate } from './analytics-format';
+
+/** Echoes the key and its params, so the spec reads which copy was asked for. */
+const t: Translate = (key, params) =>
+  params === undefined
+    ? key
+    : `${key}(${Object.entries(params)
+        .map(([name, value]) => `${name}=${String(value)}`)
+        .join(',')})`;
+
+const ru = new AnalyticsFormat(t, 'ru', 'Europe/Moscow');
+const en = new AnalyticsFormat(t, 'en', 'UTC');
+
+const delta = (partial: Partial<KpiDelta>): KpiDelta => ({
+  kind: 'relative',
+  direction: 'down',
+  tone: 'good',
+  magnitude: 0.12,
+  ...partial,
+});
+
+describe('AnalyticsFormat', () => {
+  it('formats numbers, money and rates in the reader’s language', () => {
+    expect(ru.number(1234)).toBe('1 234');
+    expect(en.usd(412.4)).toBe('$412');
+    expect(ru.percent(0.21)).toBe('21 %');
+    expect(en.percent(0.21)).toBe('21%');
+  });
+
+  it('turns hours into days', () => {
+    expect(en.days(43.2)).toBe('analytics.unit.days(n=1.8)');
+  });
+
+  it('labels a day bucket with its weekday in the answer’s zone, not the browser’s', () => {
+    // 21:00 UTC on 29 Nov is already Monday 30 Nov in Moscow.
+    const bucket = { from: '2026-11-29T21:00:00.000Z', to: '2026-11-30T21:00:00.000Z' };
+    expect(ru.bucketLabel(bucket, 1, false)).toBe('пн, 30');
+    expect(ru.bucketLabel(bucket, 1, true)).toBe('30');
+  });
+
+  it('labels a span by its first and last day, the end being exclusive', () => {
+    const bucket = { from: '2026-11-24T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' };
+    // ICU puts thin spaces around the range dash; compare the words, not the spacing.
+    const words = (value: string): string => value.replace(/\s+/gu, ' ');
+    expect(words(en.bucketLabel(bucket, 6, false))).toBe('24 – 29 Nov');
+    expect(words(en.bucketLabel(bucket, 6, true))).toBe('29 Nov');
+    expect(words(en.bucketSpan(bucket, 6))).toBe('24 – 29 Nov');
+  });
+
+  it('counts a tile up from zero and shows a dash for nothing measured', () => {
+    expect(en.kpiValue('merged', 38, 0.5)).toBe('19');
+    expect(en.kpiValue('rework', 0.2)).toBe('20%');
+    expect(en.kpiValue('lead', null)).toBe('—');
+  });
+
+  it('words a delta with an arrow and a word, never by tone alone', () => {
+    expect(en.delta('spend', delta({}), '30d')).toEqual({
+      text: '↓ 12% · analytics.delta.less',
+      sr: 'analytics.delta.sr(word=analytics.delta.less,delta=12%,compare=analytics.compare.30d)',
+    });
+    expect(
+      en.delta('rework', delta({ kind: 'points', direction: 'up', tone: 'bad', magnitude: 3 }), '7d').text,
+    ).toBe('↑ analytics.unit.points(n=3) · analytics.delta.worse');
+    expect(en.delta('lead', delta({ kind: 'days', magnitude: 0.4 }), '30d').text).toBe(
+      '↓ analytics.unit.days(n=0.4) · analytics.delta.faster',
+    );
+    expect(
+      en.delta('spend', delta({ kind: 'absolute', direction: 'up', tone: 'bad', magnitude: 5 }), '7d').text,
+    ).toBe('↑ $5 · analytics.delta.more');
+  });
+
+  it('says «no change» for a flat delta', () => {
+    expect(en.delta('merged', delta({ direction: 'flat', tone: 'neutral', magnitude: 0 }), '90d').text).toBe(
+      '→ analytics.delta.same',
+    );
+  });
+
+  it('names a known model as the team settings do and leaves any other id as it is', () => {
+    expect(en.model('claude-opus-5-5')).toBe('teamConfig.model.opus');
+    expect(en.model('claude-next')).toBe('claude-next');
+  });
+});

@@ -1,0 +1,125 @@
+/* What both analytics cards hold (#783 S3): a figure per chart with its title and one-line sub, a legend, a note for a
+   section that cannot be counted, and the three-up split of the smaller charts. */
+:host {
+  display: contents;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.block__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.block__sub {
+  margin: var(--space-1) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--r-xs);
+}
+
+.swatch--build {
+  background: var(--night-chart-build);
+}
+
+.swatch--check {
+  background: var(--night-chart-check);
+}
+
+.swatch--plan {
+  background: var(--night-chart-plan);
+}
+
+.swatch--other {
+  background: var(--night-chart-other);
+}
+
+.swatch--carry {
+  box-shadow: inset 0 0 0 var(--border-w-strong) var(--night-chart-other);
+}
+
+.note {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.note__title {
+  margin: 0 0 var(--space-1);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.note__body {
+  margin: 0;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+.figure {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+}
+
+.tables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+@media (max-width: 899.98px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}

@@ -35,6 +35,15 @@
   margin-left: 0;
 }
 
+.space__analytics {
+  margin-left: auto;
+}
+
+.space__analytics ~ .space__find,
+.space__analytics ~ .space__commands {
+  margin-left: 0;
+}
+
 .space__banner {
   display: block;
   max-width: var(--log-max);

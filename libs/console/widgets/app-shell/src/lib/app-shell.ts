@@ -153,6 +153,8 @@ export class AppShell {
         return 'shell.notices';
       case 'overview':
         return 'shell.overview';
+      case 'analytics':
+        return 'shell.analytics';
       case 'settings':
         return 'shell.settings';
       default:

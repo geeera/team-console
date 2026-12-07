@@ -1,0 +1,55 @@
+<div class="page__field" aria-hidden="true"></div>
+<p class="tc-sr-only" aria-live="polite">{{ shown() }}</p>
+
+<header class="page__head">
+  <div>
+    <h1 class="page__title" tabindex="-1">{{ 'analytics.title' | transloco }}</h1>
+    @if (request(); as request) {
+    <p class="page__meta">
+      <span>{{ 'analytics.compare.' + request.range | transloco }}</span>
+      @if (store.readAt(); as readAt) {
+      <span aria-hidden="true">·</span>
+      <span>{{ 'analytics.updated' | transloco: { time: (readAt | localTime) } }}</span>
+      }
+    </p>
+    }
+  </div>
+  <div class="page__controls">
+    <tc-field class="page__scope" [label]="'analytics.scopeLabel' | transloco">
+      <select tcInput data-testid="analytics-scope" (change)="onScopeChange($event)">
+        <option value="" [selected]="(request()?.project ?? null) === null">
+          {{ 'analytics.scopeAll' | transloco }}
+        </option>
+        @for (scope of scopes(); track scope.slug) {
+        <option [value]="scope.slug" [selected]="request()?.project === scope.slug">{{ scope.name }}</option>
+        }
+      </select>
+    </tc-field>
+    <fieldset tc-segmented data-testid="analytics-range" [legend]="'analytics.rangeLabel' | transloco">
+      @for (range of ranges(); track range) {
+      <label tc-segment>
+        <input
+          type="radio"
+          name="tc-analytics-range"
+          [value]="range"
+          [checked]="request()?.range === range"
+          (change)="onRangeChange(range)"
+        />
+        {{ 'analytics.range.' + range | transloco }}
+      </label>
+      }
+    </fieldset>
+  </div>
+</header>
+
+<tc-analytics-dashboard
+  [status]="store.status()"
+  [data]="store.data()"
+  [failure]="store.failure()"
+  [readAt]="store.readAt()"
+  [caption]="caption()"
+  [tables]="tables()"
+  [isStamping]="isStamping()"
+  (retried)="retry()"
+  (tableToggled)="toggleTable($event)"
+/>

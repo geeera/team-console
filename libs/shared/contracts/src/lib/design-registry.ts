@@ -50,6 +50,7 @@ export const DESIGN_ICONS = [
   'grid',
   'chat',
   'board',
+  'chart',
   'stack',
   'play',
   'archive',

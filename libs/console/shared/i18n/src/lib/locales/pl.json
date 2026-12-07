@@ -41,7 +41,8 @@
     "noProjects": "Brak projektów",
     "noProjectsHint": "Przestrzeń projektu pojawi się tu po dodaniu repozytorium na ekranie „Wszystkie projekty”.",
     "skip": "Przejdź do treści",
-    "snoozed": "powiadomienia wyciszone"
+    "snoozed": "powiadomienia wyciszone",
+    "analytics": "Analityka"
   },
   "space": {
     "sections": "Sekcje",
@@ -4016,5 +4017,142 @@
     "failed": "Nie udało się zapisać. Schemat się nie zmienił.",
     "reason": "Szybka zmiana na schemacie zespołu",
     "reasonUndo": "Cofnięcie szybkiej zmiany na schemacie zespołu"
+  },
+  "analytics": {
+    "title": "Analityka",
+    "projectLink": "Analityka projektu",
+    "scopeLabel": "Zakres",
+    "scopeAll": "Wszystkie projekty",
+    "rangeLabel": "Okres",
+    "range": {
+      "7d": "7 dni",
+      "30d": "30 dni",
+      "90d": "90 dni",
+      "sprint": "Sprint"
+    },
+    "caption": {
+      "7d": "Ostatnie 7 dni",
+      "30d": "Ostatnie 30 dni",
+      "90d": "Ostatnie 90 dni",
+      "sprint": "Sprint {{n}}",
+      "sprintNone": "Bieżący sprint"
+    },
+    "compare": {
+      "7d": "wobec poprzednich 7 dni",
+      "30d": "wobec poprzednich 30 dni",
+      "90d": "wobec poprzednich 90 dni",
+      "sprint": "wobec poprzedniego sprintu"
+    },
+    "updated": "Zaktualizowano o {{time}}",
+    "shown": "Widoczne: {{scope}}, {{range}}.",
+    "monitor": "Kluczowe liczby: {{caption}}",
+    "noValue": "brak danych",
+    "kpi": {
+      "spend": "Wydano",
+      "merged": "Scalone zadania",
+      "mergedPrs": "Scalone PR",
+      "lead": "Do scalenia",
+      "rework": "Zwroty po przeglądzie",
+      "firstPass": "QA za pierwszym razem"
+    },
+    "stamp": "Scalono",
+    "delta": {
+      "more": "więcej",
+      "less": "mniej",
+      "faster": "szybciej",
+      "slower": "wolniej",
+      "better": "lepiej",
+      "worse": "gorzej",
+      "same": "bez zmian",
+      "none": "za mało danych do porównania",
+      "sr": "{{word}}: {{delta}} {{compare}}"
+    },
+    "unit": {
+      "days": "{{n}} dn.",
+      "points": "{{n}} pp"
+    },
+    "asTable": "Jako tabela",
+    "total": "Razem",
+    "table": {
+      "bucket": "Okres",
+      "total": "Suma",
+      "rate": "Udział",
+      "prs": "PR",
+      "sprint": "Sprint",
+      "value": "Wartość"
+    },
+    "delivery": {
+      "title": "Dostarczanie",
+      "leadTitle": "Czas od zatwierdzenia do scalenia",
+      "leadSub": "Według etapów · mediana {{median}} · p85 {{p85}}",
+      "stage": {
+        "wait": "Oczekiwanie",
+        "build": "Rozwój",
+        "review": "Sprawdzanie i poprawki"
+      },
+      "throughputTitle": "Scalone w sprintach",
+      "throughputSub": "Gotowe zadania; konturem — przeniesione do następnego sprintu",
+      "done": "gotowe",
+      "carried": "przeniesione",
+      "current": "trwa",
+      "sprint": "Sprint {{n}}",
+      "sprintShort": "S{{n}}",
+      "items": {
+        "one": "{{n}} zadanie",
+        "few": "{{n}} zadania",
+        "many": "{{n}} zadań",
+        "other": "{{n}} zadania"
+      },
+      "noItems": "W tym okresie nic nie scalono.",
+      "noSprints": "W tym okresie nie było sprintów.",
+      "srLead": "Czas do scalenia: mediana {{median}}, {{compare}}. Najdłużej zadania czekają na etapie «{{stage}}».",
+      "srThroughput": "Scalone w sprintach: {{done}} w sprincie {{n}}, {{previous}} w poprzednim.",
+      "srThroughputOne": "Scalone w sprincie {{n}}: {{done}}.",
+      "unavailableTitle": "Dostępne dla projektów w trackerze konsoli",
+      "unavailableBody": "{{project}} prowadzi zadania w GitHub, a czasy i sprinty liczone są z zadań konsoli. Jakość PR — poniżej.",
+      "unavailableBodyAll": "Żaden projekt nie prowadzi zadań w trackerze konsoli, a czasy i sprinty liczone są z nich. Jakość PR — poniżej."
+    },
+    "quality": {
+      "title": "Jakość",
+      "reworkTitle": "Zwroty po przeglądzie",
+      "reworkSub": "Udział scalonych PR, które choć raz wróciły do poprawek",
+      "whoReturned": "Kto zwrócił",
+      "role": {
+        "qa": "QA",
+        "reviewer": "Przegląd",
+        "security": "Bezpieczeństwo"
+      },
+      "firstPassTitle": "QA za pierwszym razem",
+      "firstPassSub": "Według modelu programisty",
+      "roundsTitle": "Rundy do scalenia",
+      "roundsSub": "Ile razy PR sprawdzano przed scaleniem",
+      "roundsMore": "4+",
+      "prs": {
+        "one": "{{n}} PR",
+        "few": "{{n}} PR",
+        "many": "{{n}} PR",
+        "other": "{{n}} PR"
+      },
+      "srRework": "Zwroty po przeglądzie: {{rate}}, {{compare}}.",
+      "srRounds": "Rundy do scalenia: {{list}}.",
+      "noVerdictsTitle": "Brak werdyktów",
+      "noVerdicts": "Jakość liczona jest z werdyktów przeglądu. Pojawią się po pierwszych sprawdzonych PR."
+    },
+    "empty": {
+      "title": "Na razie nie ma czego liczyć",
+      "body": "Analityka pojawi się po pierwszych zadaniach zespołu: gdy coś zostanie scalone, będą tu czasy i jakość.",
+      "cta": "Do projektów"
+    },
+    "short": "Dane z mniej niż dwóch tygodni — porównania z poprzednim okresem pojawią się później.",
+    "error": {
+      "title": "Nie udało się odświeżyć",
+      "body": "Widoczne są dane z {{time}}.",
+      "retry": "Ponów",
+      "pageTitle": "Nie udało się wczytać analityki",
+      "offline": "Brak połączenia. Należy sprawdzić internet i ponowić.",
+      "notFound": "Ten projekt nie istnieje lub jest niedostępny.",
+      "forbidden": "Analityka tego projektu jest niedostępna."
+    },
+    "loading": "Wczytywanie analityki…"
   }
 }

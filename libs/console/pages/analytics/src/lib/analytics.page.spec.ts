@@ -1,0 +1,161 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { ApplicationInitStatus, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  ANALYTICS_MEMORY_STORAGE,
+  AnalyticsApi,
+  analyticsFixture,
+  type AnalyticsRequest,
+  type AnalyticsResult,
+} from '@console/entities/analytics';
+import { ProjectsStore } from '@console/entities/project';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import { of } from 'rxjs';
+import { AnalyticsPage } from './analytics.page';
+
+interface Setup {
+  readonly memory?: string | null;
+  readonly answer?: AnalyticsResult;
+}
+
+async function open(url: string, setup: Setup = {}) {
+  const requests: AnalyticsRequest[] = [];
+  let stored = setup.memory ?? null;
+  TestBed.configureTestingModule({
+    providers: [
+      provideConsoleI18n(),
+      provideRouter([{ path: 'analytics', component: AnalyticsPage }]),
+      {
+        provide: AnalyticsApi,
+        useValue: {
+          get: async (request: AnalyticsRequest): Promise<AnalyticsResult> => {
+            requests.push(request);
+            return (
+              setup.answer ?? {
+                ok: true,
+                value: analyticsFixture(request.project === null ? 'owner' : 'project'),
+              }
+            );
+          },
+        },
+      },
+      {
+        provide: ANALYTICS_MEMORY_STORAGE,
+        useValue: {
+          read: () => stored,
+          write: (value: string) => {
+            stored = value;
+          },
+        },
+      },
+      {
+        provide: ProjectsStore,
+        useValue: {
+          active: signal([
+            { slug: 'team-console', displayName: 'Team Console' },
+            { slug: 'ledger', displayName: 'Ledger' },
+          ]),
+        },
+      },
+      {
+        provide: BreakpointObserver,
+        useValue: { observe: () => of({ matches: false }), isMatched: () => false },
+      },
+    ],
+  });
+  await TestBed.inject(ApplicationInitStatus).donePromise;
+  const harness = await RouterTestingHarness.create();
+  await harness.navigateByUrl(url);
+  await harness.fixture.whenStable();
+  harness.detectChanges();
+  const router = TestBed.inject(Router);
+  return {
+    harness,
+    router,
+    requests,
+    root: harness.routeNativeElement as HTMLElement,
+    stored: () => stored,
+  };
+}
+
+const settle = async (harness: RouterTestingHarness): Promise<void> => {
+  await harness.fixture.whenStable();
+  harness.detectChanges();
+};
+
+describe('AnalyticsPage', () => {
+  it('reads what the URL asks for and remembers it on the device', async () => {
+    const { requests, root, stored } = await open('/analytics?project=team-console&range=90d');
+    expect(requests).toEqual([{ project: 'team-console', range: '90d' }]);
+    expect(root.querySelector('h1')?.textContent).toContain('Аналитика');
+    expect(JSON.parse(stored() ?? '{}')).toMatchObject({ project: 'team-console', range: '90d' });
+  });
+
+  it('opens with the last choice when the URL says nothing, in place', async () => {
+    const memory = JSON.stringify({ project: 'ledger', range: '7d', tables: [], mergedSeen: {} });
+    const { router, requests } = await open('/analytics', { memory });
+    expect(router.url).toBe('/analytics?project=ledger&range=7d');
+    expect(requests).toEqual([{ project: 'ledger', range: '7d' }]);
+  });
+
+  it('opens every project over 30 days the first time', async () => {
+    const { router } = await open('/analytics');
+    expect(router.url).toBe('/analytics?range=30d');
+  });
+
+  it('switches the scope through the URL, leaving a sprint for every project', async () => {
+    const { harness, router, root } = await open('/analytics?project=team-console&range=sprint');
+    const select = root.querySelector<HTMLSelectElement>('[data-testid="analytics-scope"]');
+    expect(select?.value).toBe('team-console');
+    if (select !== null) {
+      select.value = '';
+      select.dispatchEvent(new Event('change'));
+    }
+    await settle(harness);
+    expect(router.url).toBe('/analytics?range=30d');
+  });
+
+  it('offers «Спринт» only for one project', async () => {
+    const all = await open('/analytics?range=30d');
+    const labels = (root: HTMLElement): string[] =>
+      [...root.querySelectorAll('[data-testid="analytics-range"] label')].map(
+        (l) => l.textContent?.trim() ?? '',
+      );
+    expect(labels(all.root)).toEqual(['7 дней', '30 дней', '90 дней']);
+    TestBed.resetTestingModule();
+    const one = await open('/analytics?project=team-console&range=30d');
+    expect(labels(one.root)).toEqual(['7 дней', '30 дней', '90 дней', 'Спринт']);
+  });
+
+  it('changes the range through the URL', async () => {
+    const { harness, router, root, requests } = await open('/analytics?range=30d');
+    const seven = root.querySelector<HTMLInputElement>('[data-testid="analytics-range"] input[value="7d"]');
+    seven?.click();
+    await settle(harness);
+    expect(router.url).toBe('/analytics?range=7d');
+    expect(requests.at(-1)).toEqual({ project: null, range: '7d' });
+  });
+
+  it('stamps «Влито» once for a merged count it has not shown, and remembers the count', async () => {
+    document.documentElement.setAttribute('data-motion', 'full');
+    const first = await open('/analytics?range=30d');
+    expect(first.root.querySelector('[data-testid="analytics-stamp"]')).not.toBeNull();
+    expect(JSON.parse(first.stored() ?? '{}').mergedSeen).toEqual({ '*|30d': 38 });
+    const memory = first.stored();
+    TestBed.resetTestingModule();
+
+    const again = await open('/analytics?range=30d', { memory });
+    expect(again.root.querySelector('[data-testid="analytics-stamp"]')).toBeNull();
+    document.documentElement.removeAttribute('data-motion');
+  });
+
+  it('remembers the «Таблицей» sections', async () => {
+    const { harness, root, stored } = await open('/analytics?range=30d');
+    root.querySelector<HTMLButtonElement>('tc-quality-card button[aria-pressed]')?.click();
+    await settle(harness);
+    expect(JSON.parse(stored() ?? '{}').tables).toEqual(['quality']);
+    expect(root.querySelector('tc-quality-card table')).not.toBeNull();
+  });
+});

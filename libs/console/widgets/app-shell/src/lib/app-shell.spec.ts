@@ -31,6 +31,7 @@ describe('shellAreaOf', () => {
     expect(shellAreaOf('/needs-you?x=1')).toBe('needs-you');
     expect(shellAreaOf('/notices')).toBe('notices');
     expect(shellAreaOf('/overview')).toBe('overview');
+    expect(shellAreaOf('/analytics?project=tc&range=7d')).toBe('analytics');
     expect(shellAreaOf('/settings/projects/new')).toBe('settings');
     expect(shellAreaOf('/admin/environment/production')).toBe('settings');
     expect(shellAreaOf('/nowhere')).toBe('other');
