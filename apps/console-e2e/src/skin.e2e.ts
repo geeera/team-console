@@ -89,3 +89,15 @@ test('a sheet portalled under <body> follows the skin', async ({ page }, testInf
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveCSS('background-color', 'rgb(1, 2, 3)');
 });
+
+test('the page sits on the instrument grid under «Пульт» only (#1180)', async ({ page }) => {
+  const main = page.locator('#tc-main');
+  await page.goto('/settings');
+  await choice(page, 'classic').check();
+  await expect(main).toHaveCSS('background-image', 'none');
+
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expect(main).toHaveCSS('background-image', /linear-gradient/);
+  await expectAccessible(page, 'Settings on the «Пульт» grid');
+});

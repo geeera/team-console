@@ -7,7 +7,7 @@ import { Monitor } from './monitor';
 
 /* Story-only layout: a screen owns what goes inside the monitor, so the hero strip and the line live here. */
 const styles = `
-  .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-6);
+  .page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); padding: var(--space-6);
     min-block-size: 100dvh; box-sizing: border-box; }
   .page__title { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-display); }
   .page__note { margin: 0; max-inline-size: var(--log-max); color: var(--text-2); }
@@ -15,7 +15,7 @@ const styles = `
   .hero__title { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-family: var(--font-display);
     font-size: var(--fs-lg); font-weight: var(--fw-display); }
   .hero__stats { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); gap: var(--space-6); margin: 0; }
-  .hero__stat { display: flex; flex-direction: column-reverse; }
+  .hero__stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .hero__stat dt { color: var(--text-2); font-size: var(--fs-2xs); letter-spacing: var(--ls-caps); text-transform: uppercase; }
   .hero__stat dd { margin: 0; font-family: var(--font-mono); font-size: var(--fs-2xl); font-variant-numeric: tabular-nums;
     line-height: var(--lh-tight); }
