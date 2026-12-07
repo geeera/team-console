@@ -5,8 +5,8 @@ import { ru } from './support/i18n';
 import { tabTo } from './support/keyboard';
 import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
-import { apiClient, seed, type Stack } from './support/stack';
-import { switchToConsoleTracker } from './support/tracker-seed';
+import { seedConsoleProjects } from './support/console-project';
+import { apiClient, type Stack } from './support/stack';
 
 /**
  * The team graph (#781 S5) on the real local stack, a console-tracker project at 390 px (iphone) and 1440 px
@@ -56,8 +56,7 @@ function details(page: Page, stage: Stage, testInfo: TestInfo): Locator {
 }
 
 async function prepared(stack: Stack, testInfo: TestInfo): Promise<APIRequestContext> {
-  await seed(stack, ['geeera/team-console']);
-  await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
+  await seedConsoleProjects(stack, testInfo.workerIndex);
   return apiClient(stack);
 }
 
