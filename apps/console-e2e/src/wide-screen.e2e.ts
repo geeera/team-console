@@ -1,12 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { ru } from './support/i18n';
 import { settled } from './support/motion';
 import { seed } from './support/stack';
 
 /**
- * Wide screens (#766) on the desktop project, resized per check: one page cap, the Artifacts card grid from an 880 px
- * body, more decision cards per row, the board in three columns from a 1360 px body, layouts that follow the body
+ * Wide screens (#766) on the desktop project, resized per check: one page cap (the Artifacts card grid went with the
+ * list, #780 S5), more decision cards per row, the board in three columns from a 1360 px body, layouts that follow the body
  * (the Commands pane narrows it), focus that stays put when the layout switches, no duplicated sprint buttons beside
  * the pane, and axe at 1920 in both themes. 375 and 768 px are unchanged (proved by screenshot diffs in the PR).
  */
@@ -29,14 +28,6 @@ async function cardsPerRow(items: Locator): Promise<number> {
   });
 }
 
-async function openArtifacts(page: Page, width: number): Promise<Locator> {
-  await page.setViewportSize({ width, height: HEIGHT });
-  await page.goto(ARTIFACTS);
-  const cards = page.getByTestId('artifact');
-  await expect(cards.first()).toBeVisible();
-  return cards;
-}
-
 async function openCommands(page: Page): Promise<void> {
   await page.getByTestId('commands-open').click();
   await expect(page.locator('.cp__title')).toBeFocused();
@@ -50,79 +41,6 @@ test.describe('wide screens (#766)', () => {
 
   test.beforeEach(async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 0) < 900, 'wide screens: the desktop project');
-  });
-
-  test('Artifacts is a grid of 4, 3, 3 and 2 cards from an 880 px body, and the row list below it', async ({
-    page,
-  }) => {
-    for (const [width, columns] of [
-      [1920, 4],
-      [1440, 3],
-      [1280, 3],
-      [1200, 2],
-      [1199, 1],
-    ] as const) {
-      const cards = await openArtifacts(page, width);
-      expect(await cardsPerRow(cards), `cards per row at ${width}`).toBe(columns);
-    }
-    // The row list keeps no group headings on screen.
-    await expect(page.getByTestId('artifact-group').first()).toBeHidden();
-  });
-
-  test('the Commands pane narrows the body: the list at 1440 and 1591, cards from 1592', async ({ page }) => {
-    for (const [width, columns] of [
-      [1440, 1],
-      [1591, 1],
-      [1592, 2],
-      [1920, 3],
-    ] as const) {
-      const cards = await openArtifacts(page, width);
-      await openCommands(page);
-      expect(await cardsPerRow(cards), `cards per row at ${width} with Commands`).toBe(columns);
-    }
-  });
-
-  test('group headings show under «Все» only, and the list still counts only the artifacts', async ({
-    page,
-  }) => {
-    const cards = await openArtifacts(page, 1440);
-    const groups = page.getByTestId('artifact-group');
-    await expect(groups.first()).toBeVisible();
-    await expect(groups.first()).toContainText(ru('artifacts.type.decision'));
-    const list = page.getByRole('list', { name: ru('artifacts.listLabel') });
-    await expect(list.getByRole('listitem')).toHaveCount(await cards.count());
-
-    await page.locator('[data-testid="artifact-type"][data-type="design"]').click();
-    await expect(groups).toHaveCount(0);
-    // A design card: the wide preview, never the 56 px row thumbnail.
-    const design = page.locator('[data-testid="artifact"][data-issue]').first();
-    await expect(design.locator('.artifacts__card-thumb')).toBeVisible();
-    await expect(design.locator('.artifacts__thumb')).toBeHidden();
-    await expect(page.getByText(ru('designs.tile.none')).first()).toBeVisible();
-  });
-
-  test('Tab reads the cards row by row, and focus stays on the card when the body turns into a list', async ({
-    page,
-  }) => {
-    const cards = await openArtifacts(page, 1440);
-    const links = cards.locator('a, button');
-    await links.nth(0).focus();
-    for (const next of [1, 2, 3]) {
-      await page.keyboard.press('Tab');
-      await expect(links.nth(next)).toBeFocused();
-    }
-    await settled(page);
-    const [first, third, fourth] = await Promise.all(
-      [0, 2, 3].map((index) => links.nth(index).boundingBox()),
-    );
-    expect(third?.y).toBe(first?.y);
-    expect(fourth?.y ?? 0).toBeGreaterThan(third?.y ?? 0);
-
-    // A narrower window (or zoom) takes the body under 880 px: CSS alone switches, the focused card is the same.
-    await page.setViewportSize({ width: 1100, height: HEIGHT });
-    expect(await cardsPerRow(cards)).toBe(1);
-    await expect(links.nth(3)).toBeFocused();
-    await expect(links.nth(3)).toBeInViewport();
   });
 
   test('Вопросы and «Ждут вас»: 3 cards per row at 1920, 2 at 1440 and 1280; Commands takes one off', async ({
@@ -222,8 +140,7 @@ test.describe('wide screens (#766)', () => {
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width: 1920, height: HEIGHT });
       for (const [path, ready] of [
-        [ARTIFACTS, '[data-testid="artifact"]'],
-        [`${ARTIFACTS}?type=design`, '[data-testid="artifact"]'],
+        [ARTIFACTS, '[data-testid="canvas-frame"]'],
         [QUESTIONS, '.questions__list > li'],
         ['/p/team-console/demo', 'li[data-number]'],
         [BOARD, '.board__runs'],

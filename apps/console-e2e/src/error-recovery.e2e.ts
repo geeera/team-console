@@ -84,8 +84,8 @@ test.describe('error recovery (#366)', () => {
     {
       name: 'Artifacts',
       path: `/p/${SLUG}/artifacts`,
-      api: new RegExp(`/api/v1/projects/${SLUG}/artifacts(\\?.*)?$`),
-      testId: 'artifacts-error',
+      api: `**/api/v1/projects/${SLUG}/designs/board`,
+      testId: 'canvas-error',
     },
   ]) {
     test(`the ${surface.name}'s not-installed state opens the project setup in one tap, before Retry`, async ({

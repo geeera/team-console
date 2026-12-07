@@ -142,7 +142,7 @@ const SCREENS: readonly Screen[] = [
     name: 'Project artifacts',
     open: (page) =>
       visit(page, '/p/team-console/artifacts', (p) =>
-        expect(p.getByTestId('artifact').first()).toBeVisible(),
+        expect(p.getByTestId('canvas-frame').first()).toBeVisible(),
       ),
   },
   {
