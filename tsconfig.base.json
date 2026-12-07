@@ -97,6 +97,7 @@
       "@console/features/sprint-controls": ["./libs/console/features/sprint-controls/src/index.ts"],
       "@console/features/request-change": ["./libs/console/features/request-change/src/index.ts"],
       "@console/entities/design": ["./libs/console/entities/design/src/index.ts"],
+      "@console/entities/design-board": ["./libs/console/entities/design-board/src/index.ts"],
       "@console/features/design-viewer": ["./libs/console/features/design-viewer/src/index.ts"],
       "@console/entities/item": ["./libs/console/entities/item/src/index.ts"],
       "@console/features/edit-item": ["./libs/console/features/edit-item/src/index.ts"],
