@@ -932,7 +932,7 @@
     "fit": "Вписати",
     "zoomIn": "Більше",
     "zoomOut": "Менше",
-    "zoomLevel": "Масштаб {{n}} %",
+    "zoomLevel": "Масштаб: {{n}} %",
     "lod": {
       "map": "Карта",
       "overview": "Огляд",
@@ -987,7 +987,7 @@
     },
     "link": {
       "issue": "Завдання #{{n}}",
-      "designPr": "PR #{{n}} · дизайн",
+      "designPr": "Дизайн-PR #{{n}}",
       "pr": "PR #{{n}}",
       "mergedPr": "PR #{{n}} · злито",
       "decisions": "Рішення: {{n}}",
