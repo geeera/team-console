@@ -535,3 +535,29 @@ select {
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
 }
+
+/*
+ * The instrument grid (#1160 M3, ADR 0012): the shell's <main> sits on it under the «Пульт» skin (`tc-page-grid`), and
+ * every Monitor draws it in ink. `--pult-grid` is the line colour where the grid is drawn: the skin sets it, the
+ * Monitor remaps it. Paper Desk has no page grid. One rule, so the page and the monitor never drift apart.
+ * It is a layer behind the content, never the background of an element that holds text: text stays on a solid token
+ * colour that axe can measure (#146), and every text token is pinned at 4.5:1 on the line colour too
+ * (pult-contrast.spec.ts).
+ */
+[data-skin='pult'] .tc-page-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-skin='pult'] .tc-page-grid::before,
+.tc-monitor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-raised) * -1);
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--pult-grid) var(--border-w), transparent var(--border-w)),
+    linear-gradient(90deg, var(--pult-grid) var(--border-w), transparent var(--border-w));
+  background-size: var(--grid-cell) var(--grid-cell);
+}

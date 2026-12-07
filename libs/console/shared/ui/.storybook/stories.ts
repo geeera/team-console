@@ -10,3 +10,6 @@ export const reducedMotion = { globals: { motion: 'reduce' } } satisfies Partial
 export const phoneViewport = {
   globals: { viewport: { value: 'iphone', isRotated: false } },
 } satisfies Partial<StoryObj>;
+/** The «Пульт» skin (#1160) in its day and night schemes; the scheme follows the theme toolbar. */
+export const pultDay = { globals: { skin: 'pult', theme: 'light' } } satisfies Partial<StoryObj>;
+export const pultNight = { globals: { skin: 'pult', theme: 'dark' } } satisfies Partial<StoryObj>;
