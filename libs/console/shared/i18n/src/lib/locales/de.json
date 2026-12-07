@@ -4200,6 +4200,38 @@
         "cancelled": "Abgebrochen"
       }
     },
+    "drill": {
+      "title": {
+        "merged": "PRs, gemergt {{when}}",
+        "lead-time": "Aufgaben, gemergt {{when}}",
+        "rework": "Geprüfte PRs, gemergt {{when}}",
+        "first-pass-qa": "PRs mit QA-Urteil, gemergt {{when}}",
+        "cost": "Was die PRs gekostet haben, gemergt {{when}}"
+      },
+      "whenRange": {
+        "7d": "in den letzten 7 Tagen",
+        "30d": "in den letzten 30 Tagen",
+        "90d": "in den letzten 90 Tagen",
+        "sprint": "im Sprint"
+      },
+      "shown": "Angezeigt: {{n}}",
+      "shownMore": "Angezeigt: {{n}} · weitere vorhanden",
+      "more": "Mehr",
+      "moreError": "Der Rest konnte nicht geladen werden. Versuchen Sie es erneut.",
+      "empty": "In diesem Abschnitt ist nichts.",
+      "error": "Die Liste konnte nicht geladen werden.",
+      "loading": "Liste wird geladen…",
+      "close": "Schließen",
+      "firstTime": "beim ersten Mal",
+      "rounds": {
+        "one": "{{n}} Runde",
+        "few": "{{n}} Runden",
+        "many": "{{n}} Runden",
+        "other": "{{n}} Runden"
+      },
+      "pr": "PR #{{n}}",
+      "allByCost": "Alle PRs nach Kosten"
+    },
     "empty": {
       "title": "Noch nichts zu zählen",
       "body": "Analysen erscheinen nach den ersten Aufgaben des Teams: Sobald etwas gemergt ist, sehen Sie hier Durchlaufzeiten und Qualität.",

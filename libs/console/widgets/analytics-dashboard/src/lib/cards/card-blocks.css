@@ -179,6 +179,10 @@
   text-decoration: none;
 }
 
+.all-rows {
+  align-self: flex-start;
+}
+
 a.top__row:hover .top__title {
   text-decoration: underline;
 }

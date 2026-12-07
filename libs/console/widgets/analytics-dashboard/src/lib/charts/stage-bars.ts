@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { stageBarsOf, tickDigitsOf } from './chart-geometry';
@@ -71,8 +72,11 @@ const BOX = { mac: { width: 600, labelW: 96 }, phone: { width: 300, labelW: 48 }
               [attr.width]="geometry().plotW + 56"
               [attr.height]="barH + 10"
               tabindex="0"
-              role="img"
+              [attr.role]="isPickable() ? 'button' : 'img'"
               [attr.aria-label]="row.aria"
+              (click)="pick(i)"
+              (keydown.enter)="pick(i, $event)"
+              (keydown.space)="pick(i, $event)"
               (mousemove)="showTip($event, row)"
               (focus)="showTip($event, row)"
               (mouseleave)="tip.set(null)"
@@ -113,6 +117,20 @@ export class StageBars {
 
   protected toneClassOf(series: number): string {
     return `chart-m--${this.tones()[series] ?? 'other'}`;
+  }
+
+  /** Pick a mark to see what is behind it: the marks become buttons that emit their index. */
+  readonly isPickable = input(false);
+  readonly picked = output<number>();
+
+  protected pick(index: number, event?: Event): void {
+    if (!this.isPickable()) {
+      return;
+    }
+    // Space would scroll the page; Enter on an SVG mark would do nothing else either.
+    event?.preventDefault();
+    this.tip.set(null);
+    this.picked.emit(index);
   }
 
   protected showTip(event: Event, row: StageBarRow): void {

@@ -4200,6 +4200,38 @@
         "cancelled": "Cancelado"
       }
     },
+    "drill": {
+      "title": {
+        "merged": "PRs mesclados {{when}}",
+        "lead-time": "Tarefas mescladas {{when}}",
+        "rework": "PRs revisados mesclados {{when}}",
+        "first-pass-qa": "PRs com veredito de QA mesclados {{when}}",
+        "cost": "Quanto custaram os PRs mesclados {{when}}"
+      },
+      "whenRange": {
+        "7d": "nos últimos 7 dias",
+        "30d": "nos últimos 30 dias",
+        "90d": "nos últimos 90 dias",
+        "sprint": "no sprint"
+      },
+      "shown": "Mostrando {{n}}",
+      "shownMore": "Mostrando {{n}} · há mais",
+      "more": "Mais",
+      "moreError": "Não foi possível carregar o restante. Tente de novo.",
+      "empty": "Não há nada neste trecho.",
+      "error": "Não foi possível carregar a lista.",
+      "loading": "Carregando a lista…",
+      "close": "Fechar",
+      "firstTime": "de primeira",
+      "rounds": {
+        "one": "{{n}} rodada",
+        "few": "{{n}} rodadas",
+        "many": "{{n}} rodadas",
+        "other": "{{n}} rodadas"
+      },
+      "pr": "PR #{{n}}",
+      "allByCost": "Todos os PRs por custo"
+    },
     "empty": {
       "title": "Ainda não há o que contar",
       "body": "As análises aparecem após as primeiras tarefas da equipe: assim que algo for mesclado, você verá aqui prazos e qualidade.",

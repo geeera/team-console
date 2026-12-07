@@ -4200,6 +4200,38 @@
         "cancelled": "Cancelado"
       }
     },
+    "drill": {
+      "title": {
+        "merged": "PR fusionados {{when}}",
+        "lead-time": "Tareas fusionadas {{when}}",
+        "rework": "PR revisados fusionados {{when}}",
+        "first-pass-qa": "PR con veredicto de QA fusionados {{when}}",
+        "cost": "Lo que costaron los PR fusionados {{when}}"
+      },
+      "whenRange": {
+        "7d": "en los últimos 7 días",
+        "30d": "en los últimos 30 días",
+        "90d": "en los últimos 90 días",
+        "sprint": "en el sprint"
+      },
+      "shown": "Mostrando {{n}}",
+      "shownMore": "Mostrando {{n}} · hay más",
+      "more": "Más",
+      "moreError": "No se pudo cargar el resto. Inténtelo de nuevo.",
+      "empty": "No hay nada en este tramo.",
+      "error": "No se pudo cargar la lista.",
+      "loading": "Cargando la lista…",
+      "close": "Cerrar",
+      "firstTime": "a la primera",
+      "rounds": {
+        "one": "{{n}} ronda",
+        "few": "{{n}} rondas",
+        "many": "{{n}} rondas",
+        "other": "{{n}} rondas"
+      },
+      "pr": "PR #{{n}}",
+      "allByCost": "Todos los PR por coste"
+    },
     "empty": {
       "title": "Aún no hay nada que contar",
       "body": "La analítica aparecerá tras las primeras tareas del equipo: en cuanto se fusione algo, verá aquí plazos y calidad.",

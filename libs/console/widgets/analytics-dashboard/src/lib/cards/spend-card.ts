@@ -1,27 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { kpiDeltaOf } from '@console/entities/analytics';
+import { analyticsRowLinkOf, kpiDeltaOf, type AnalyticsSlice } from '@console/entities/analytics';
 import { Button, Icon } from '@console/shared/ui';
-import {
-  ANALYTICS_FAMILIES,
-  type AnalyticsDto,
-  type AnalyticsRankDto,
-  type AnalyticsRowDto,
-} from '@shared/contracts';
+import { ANALYTICS_FAMILIES, type AnalyticsDto, type AnalyticsRankDto } from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
 import type { TipRow } from '../charts/chart-tip';
 import { RankedBars, type RankedBarRow } from '../charts/ranked-bars';
 import { StackedColumns, type StackedColumn } from '../charts/stacked-columns';
 import { AnalyticsCard } from './analytics-card';
 import { AnalyticsTable, type AnalyticsTableRow } from './analytics-table';
-
-/** Where a row behind a number lives: the item on the console tracker, else its pull request. */
-export function rowLinkOf(row: AnalyticsRowDto): readonly string[] | null {
-  if (row.itemNumber !== null) {
-    return ['/p', row.project, 't', String(row.itemNumber)];
-  }
-  return row.prNumber === null ? null : ['/p', row.project, 'prs', String(row.prNumber)];
-}
 
 /**
  * «Расходы» (#783 S4, #1164): spend by work family per bucket, by model, by project on the account scope, and the
@@ -42,6 +29,8 @@ export class SpendCard {
   readonly isTable = input(false);
   readonly isCompact = input(false);
   readonly tableToggled = output();
+  /** A mark was picked: the dashboard opens the rows behind it. */
+  readonly drilled = output<AnalyticsSlice>();
   /** A project of «По проектам» was picked: the page narrows the scope to it. */
   readonly projectPicked = output<string>();
 
@@ -184,7 +173,7 @@ export class SpendCard {
       key: row.key,
       title: row.title,
       value: row.cost === null ? '—' : this.format().usdCents(row.cost),
-      link: rowLinkOf(row),
+      link: analyticsRowLinkOf(row),
     })),
   );
 

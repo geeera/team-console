@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { kpiDeltaOf } from '@console/entities/analytics';
+import { kpiDeltaOf, type AnalyticsSlice } from '@console/entities/analytics';
 import { Icon } from '@console/shared/ui';
 import { ANALYTICS_GATE_ROLES, type AnalyticsDto } from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
@@ -31,6 +31,8 @@ export class QualityCard {
   readonly isTable = input(false);
   readonly isCompact = input(false);
   readonly tableToggled = output();
+  /** A mark was picked: the dashboard opens the rows behind it. */
+  readonly drilled = output<AnalyticsSlice>();
 
   protected readonly roundsWidth = ROUNDS_WIDTH;
   protected readonly quality = computed(() => this.data().quality);

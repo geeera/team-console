@@ -82,6 +82,8 @@
       [tones]="families"
       [formatTick]="formatTick()"
       [isCompact]="isCompact()"
+      [isPickable]="true"
+      (picked)="drilled.emit({ metric: 'cost', bucket: $event })"
     />
   </figure>
   }
@@ -123,6 +125,17 @@
         </li>
         }
       </ol>
+      <button
+        tc-button
+        variant="quiet"
+        size="sm"
+        type="button"
+        class="all-rows"
+        data-testid="analytics-cost-all"
+        (click)="drilled.emit({ metric: 'cost', bucket: null })"
+      >
+        {{ format().translate('analytics.drill.allByCost') }}<tc-icon name="chevron-right" size="sm" />
+      </button>
       }
     </figure>
   </div>

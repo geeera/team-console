@@ -177,3 +177,58 @@
     opacity: 0.55;
   }
 }
+
+/* The drill-down on a Mac: a panel on the right over the page, the charts still in view to its left. */
+.drill {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: min(calc(var(--space-16) * 6.5), 100%);
+  padding: var(--space-5);
+  overflow-y: auto;
+  border-inline-start: var(--border-w) solid var(--night-border-strong);
+  background: var(--night-surface);
+  box-shadow: var(--shadow-3);
+  animation: drill-in var(--dur-base) var(--ease-enter) both;
+}
+
+.drill__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.drill__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+}
+
+.drill__sub {
+  margin: var(--space-1) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+@keyframes drill-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .drill {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .drill {
+  animation: none;
+}
