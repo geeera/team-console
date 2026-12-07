@@ -170,7 +170,7 @@ describe('DesignCanvas', () => {
     const { answer, http, settle, all } = await setup();
     await answer();
     expect(all('tc-design-renderer-frame')).toHaveLength(0);
-    http.expectOne(designManifestUrlOf('tc', 781)).flush({ issue: 781, doc: LIVE_DOC, docInvalid: null });
+    http.expectOne(designManifestUrlOf('tc', 781)).flush({ issue: 781, sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', doc: LIVE_DOC, docInvalid: null });
     await settle();
     const frames = all('tc-design-renderer-frame');
     expect(frames.length).toBeGreaterThan(0);
@@ -180,7 +180,7 @@ describe('DesignCanvas', () => {
   it('keeps a live frame on its snapshot when the document belongs to another round', async () => {
     const { answer, http, settle, all } = await setup();
     await answer();
-    http.expectOne(designManifestUrlOf('tc', 781)).flush({ issue: 781, doc: { ...LIVE_DOC, round: 'v3' } });
+    http.expectOne(designManifestUrlOf('tc', 781)).flush({ issue: 781, sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', doc: { ...LIVE_DOC, round: 'v3' } });
     await settle();
     expect(all('tc-design-renderer-frame')).toHaveLength(0);
   });
@@ -198,7 +198,7 @@ describe('DesignCanvas', () => {
     };
     const { answer, http, settle, all } = await setup();
     await answer(board);
-    http.expectOne(designManifestUrlOf('tc', 9)).flush({ issue: 9, doc: { ...LIVE_DOC, round: 'v1' } });
+    http.expectOne(designManifestUrlOf('tc', 9)).flush({ issue: 9, sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', doc: { ...LIVE_DOC, round: 'v1' } });
     await settle();
     expect(all('tc-design-renderer-frame')).toHaveLength(LIVE_FRAME_BUDGET);
   });
