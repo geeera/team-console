@@ -1,6 +1,12 @@
 import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
-import { OWNER_ACCOUNT_ID, runnerAudienceOf } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  runnerAudienceOf,
+  type ChildJobListDto,
+  type ClaimResponse,
+  type JobEventInput,
+} from '@shared/contracts';
 import { expect } from './fixtures';
 
 /**
@@ -79,4 +85,53 @@ export async function claimStatus(api: APIRequestContext, runner: E2eRunner): Pr
     headers: { Authorization: `Bearer ${runnerJwt(runner)}` },
   });
   return response.status();
+}
+
+/**
+ * The runner claims the orchestrate step the owner started, mints developer tasks for items #1 and #2 with the step's
+ * own token, and finishes asking for them. Answers the minted tasks in hand-out order.
+ */
+export async function orchestrateDevelopers(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  slug: string,
+  summary: string,
+): Promise<ChildJobListDto['jobs']> {
+  const step = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+  expect(step.job.kind).toBe('orchestrate');
+  const minted = await api.post(`/api/v1/projects/${slug}/jobs/${step.job.id}/children`, {
+    data: { role: 'dev', items: [1, 2] },
+    headers: { Authorization: `Bearer ${step.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
+  });
+  expect(minted.status(), await minted.text()).toBe(201);
+  await asRunner(api, runner, `/jobs/${step.job.id}/finish`, {
+    result: 'finished',
+    summary,
+    metrics: { next: 'children' },
+  });
+  return ((await minted.json()) as ChildJobListDto).jobs;
+}
+
+/** The runner claims the first minted developer task and reports `events` on it: one developer working, one queued. */
+export async function claimDeveloper(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  first: ChildJobListDto['jobs'][number] | undefined,
+  events: readonly JobEventInput[],
+): Promise<void> {
+  const task = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+  expect(task.job.id).toBe(first?.id);
+  await asRunner(api, runner, `/jobs/${task.job.id}/events`, { events });
+}
+
+/** The owner starts the team, then {@link orchestrateDevelopers} and {@link claimDeveloper}. */
+export async function runWithDeveloper(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  slug: string,
+): Promise<void> {
+  const started = await api.post(`/api/v1/projects/${slug}/orchestration/start`, { data: {} });
+  expect(started.status(), await started.text()).toBe(201);
+  const [first] = await orchestrateDevelopers(api, runner, slug, 'Two tasks for the developers.');
+  await claimDeveloper(api, runner, first, [{ level: 'info', kind: 'started', payload: { skill: 'dev' } }]);
 }
