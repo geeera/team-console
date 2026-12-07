@@ -279,6 +279,16 @@ const card = (page: Page, title: string): Locator =>
 const leadBars = (page: Page): Locator =>
   page.getByRole('group', { name: ru('analytics.delivery.leadTitle') }).getByRole('button');
 
+/** Yesterday's bar of a day-bucketed range: TC-1 merged a day ago, so its rows are never empty. */
+async function yesterdayBar(page: Page): Promise<Locator> {
+  const bars = leadBars(page);
+  await expect(bars.first()).toBeVisible();
+  return bars.nth((await bars.count()) - 2);
+}
+
+/** The drill-down's title for one bucket: «Задачи, влитые <day>». */
+const drillTitle = new RegExp(`^${ru('analytics.drill.title.lead-time', { when: '' })}\\S`);
+
 /** The page has numbers: the monitor is up and the merged tile counts. */
 async function loaded(page: Page, merged: number): Promise<void> {
   await expect(page.getByTestId('analytics-loading')).toHaveCount(0);
@@ -416,16 +426,15 @@ test('a bar opens its rows by keyboard and Escape gives focus back to it', async
 
   await page.goto(`${PAGE}?project=${API_KEY.slug}&range=7d`);
   await loaded(page, 2);
-  const bar = leadBars(page).last();
+  const bar = await yesterdayBar(page);
   await bar.focus();
   await page.keyboard.press('Enter');
-  const title = ru('analytics.drill.title.lead-time', { when: ru('analytics.drill.whenRange.7d') });
   const drill = isPhone(testInfo)
-    ? page.getByRole('dialog', { name: title })
+    ? page.getByRole('dialog', { name: drillTitle })
     : page.getByTestId('analytics-drill');
   await expect(drill).toBeVisible();
   if (!isPhone(testInfo)) {
-    await expect(drill.getByRole('heading', { level: 2 })).toHaveText(title);
+    await expect(drill.getByRole('heading', { level: 2 })).toHaveText(drillTitle);
     await expect(drill.getByTestId('analytics-drill-close')).toBeFocused();
   }
   await expect(drill).toContainText(`${API_KEY.prefix}-1`);
@@ -471,16 +480,17 @@ test('a member reads the numbers with no money and no runner names, on the page 
   await expect(page.getByText(ru('analytics.capacity.runnerN', { n: 1 })).first()).toBeAttached();
   await expectAccessible(page, 'Analytics, member');
 
-  // The member's drill-down carries no cost either.
-  const bar = leadBars(page).last();
-  await bar.focus();
-  await page.keyboard.press('Enter');
+  // The member's drill-down carries no cost either. Over 30 days the last 6-day bar holds yesterday's TC-1.
   const rows = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/v1/analytics/items',
   );
+  await leadBars(page).last().focus();
+  await page.keyboard.press('Enter');
   expect((await rows).status()).toBe(200);
   await expect(page.getByText(`${API_KEY.prefix}-1`).first()).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('analytics-drill')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   const text = await page.locator('body').innerText();
   expect(text).not.toContain(RUNNER_NAME);

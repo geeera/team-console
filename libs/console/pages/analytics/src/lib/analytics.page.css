@@ -32,6 +32,8 @@
 }
 
 .page__head {
+  /* Above the colour field: axe measures the controls' contrast against their own surface, not the field. */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;

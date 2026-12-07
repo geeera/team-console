@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 export interface AnalyticsTableRow {
   /** The row's header cell (`<th scope="row">`): the bucket, the sprint, the role. */
@@ -6,9 +15,18 @@ export interface AnalyticsTableRow {
   readonly cells: readonly string[];
 }
 
-/** The «Таблицей» twin of a chart (#783): a real table with the same numbers the chart draws. */
+/**
+ * The «Таблицей» twin of a chart (#783): a real table with the same numbers the chart draws. A table wider than its
+ * card scrolls sideways, and then it is a focusable region named by its caption so a keyboard can scroll it (axe
+ * `scrollable-region-focusable`); one that fits adds no tab stop.
+ */
 @Component({
   selector: 'tc-analytics-table',
+  host: {
+    '[attr.tabindex]': 'isScrollable() ? 0 : null',
+    '[attr.role]': "isScrollable() ? 'region' : null",
+    '[attr.aria-label]': 'isScrollable() ? caption() : null',
+  },
   template: `
     <table class="table">
       <caption>
@@ -81,6 +99,29 @@ export interface AnalyticsTableRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AnalyticsTable {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly isScrollable = signal(false);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const element = this.host.nativeElement;
+      const measure = (): void => this.isScrollable.set(element.scrollWidth > element.clientWidth);
+      measure();
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      // Rows can widen the table without resizing the host.
+      const table = element.firstElementChild;
+      if (table !== null) {
+        observer.observe(table);
+      }
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
   readonly caption = input.required<string>();
   /** The header row, the row-header column first; empty for a two-column list of named values. */
   readonly columns = input<readonly string[]>([]);
