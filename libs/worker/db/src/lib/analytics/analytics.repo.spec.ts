@@ -22,17 +22,19 @@ interface Job {
   readonly payload?: unknown;
   readonly result?: unknown;
   readonly revision?: number | null;
+  readonly parent?: string;
 }
 
-async function seedJob(slug: string, job: Job): Promise<void> {
+async function seedJob(slug: string, job: Job): Promise<string> {
   const createdAt = job.createdAt ?? '2026-12-01T10:00:00.000Z';
+  const id = jobId();
   await env.DB.prepare(
     `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, payload, created_at, started_at,
-       finished_at, result, team_config_revision)
-     VALUES (?1, ?2, ?3, ?4, ?5, 'owner', 'finished', ?6, ?7, ?7, ?7, ?8, ?9)`,
+       finished_at, result, team_config_revision, parent_job_id)
+     VALUES (?1, ?2, ?3, ?4, ?5, 'owner', 'finished', ?6, ?7, ?7, ?7, ?8, ?9, ?10)`,
   )
     .bind(
-      jobId(),
+      id,
       OWNER_ACCOUNT_ID,
       slug,
       job.kind,
@@ -41,8 +43,10 @@ async function seedJob(slug: string, job: Job): Promise<void> {
       createdAt,
       job.result === undefined ? null : JSON.stringify(job.result),
       job.revision ?? null,
+      job.parent ?? null,
     )
     .run();
+  return id;
 }
 
 async function seedPull(
@@ -220,6 +224,94 @@ describe('AnalyticsRepo.factsOf', () => {
       expect.objectContaining({ number: 1, doneKinds: ['feature'], carried: 1 }),
       expect.objectContaining({ number: 2, doneKinds: [], carried: 0 }),
     ]);
+  });
+});
+
+describe('AnalyticsRepo.factsOf (#1228)', () => {
+  const RUN = '01M6YSNJ0000000000RN000001';
+  const LAST_RUN = '01M6YSNJ0000000000RN000002';
+
+  it("reads a job's run from its payload, else from its parent step's, never a malformed one", async () => {
+    const slug = await seedGitHubProject();
+    const step = await seedJob(slug, { kind: 'orchestrate', role: 'orchestrator', payload: { run: RUN } });
+    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [3], run: RUN } });
+    await seedJob(slug, { kind: 'review', role: 'qa', payload: { pr: 9 }, parent: step });
+    await seedJob(slug, { kind: 'audit', role: 'security', payload: { run: 'not-a-ulid' } });
+    await seedJob(slug, { kind: 'audit', role: 'security' });
+    const facts = await new AnalyticsRepo(env.DB).factsOf(windowOf([slug]), LOADED_AT);
+    expect(facts.jobs.map((job) => [job.kind, job.runId])).toEqual(
+      expect.arrayContaining([
+        ['orchestrate', RUN],
+        ['task', RUN],
+        ['review', RUN],
+        ['audit', null],
+        ['audit', null],
+      ]),
+    );
+    expect(facts.jobs.every((job) => /^[0-9A-Z]{26}$/.test(job.id))).toBe(true);
+  });
+
+  it('reads the run each run view shows: the one on now, else the last', async () => {
+    const live = await seedGitHubProject();
+    const idle = await seedGitHubProject();
+    const never = await seedGitHubProject();
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO team_state (project_slug, updated_at, orchestrate_run_id, orchestrate_last_run_id)
+         VALUES (?1, ?3, ?4, ?5), (?2, ?3, NULL, ?5)`,
+      ).bind(live, idle, LOADED_AT, RUN, LAST_RUN),
+    ]);
+    const facts = await new AnalyticsRepo(env.DB).factsOf(windowOf([live, idle, never]), LOADED_AT);
+    expect(facts.latestRuns).toEqual({ [live]: RUN, [idle]: LAST_RUN });
+  });
+
+  it("the peak's limit: each account's entitled concurrency once, fail-closed on a bad override", async () => {
+    const one = await seedGitHubProject();
+    const two = await seedGitHubProject();
+    const repo = new AnalyticsRepo(env.DB);
+    const before = await env.DB.prepare('SELECT plan, entitlements FROM accounts WHERE id = ?1')
+      .bind(OWNER_ACCOUNT_ID)
+      .first<{ plan: string; entitlements: string }>();
+    try {
+      await env.DB.prepare(`UPDATE accounts SET plan = 'team', entitlements = ?2 WHERE id = ?1`)
+        .bind(OWNER_ACCOUNT_ID, '{"max_concurrency":5}')
+        .run();
+      // Two projects of one account share its five slots.
+      expect((await repo.factsOf(windowOf([one, two]), LOADED_AT)).concurrencyLimit).toBe(5);
+      await env.DB.prepare(`UPDATE accounts SET entitlements = ?2 WHERE id = ?1`)
+        .bind(OWNER_ACCOUNT_ID, '{"max_concurrency":99}')
+        .run();
+      expect((await repo.factsOf(windowOf([one]), LOADED_AT)).concurrencyLimit).toBe(1);
+      expect((await repo.factsOf(windowOf([]), LOADED_AT)).concurrencyLimit).toBeNull();
+    } finally {
+      await env.DB.prepare('UPDATE accounts SET plan = ?2, entitlements = ?3 WHERE id = ?1')
+        .bind(OWNER_ACCOUNT_ID, before?.plan ?? 'free', before?.entitlements ?? '{}')
+        .run();
+    }
+  });
+
+  it("reads a shown sprint's done items even when they closed before the window, with the sprint", async () => {
+    const { slug } = await seedTrackerProject();
+    const early = await seedTrackerItem(slug, 1, { kind: 'chore' });
+    const stray = await seedTrackerItem(slug, 2, { kind: 'bug' });
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO sprints (project_slug, number, title, title_key, created_at, closed_at, state)
+         VALUES (?1, 1, 'Sprint 1', 'sprint 1', '2026-11-01T09:00:00.000Z', '2026-11-14T09:00:00.000Z', 'closed')`,
+      ).bind(slug),
+      env.DB.prepare(
+        `UPDATE items SET status = 'done', closed_reason = 'done', closed_at = '2026-11-05T16:00:00.000Z',
+           sprint_id = (SELECT id FROM sprints WHERE project_slug = ?1 AND number = 1)
+         WHERE id = ?2`,
+      ).bind(slug, early),
+      env.DB.prepare(
+        `UPDATE items SET status = 'done', closed_reason = 'done', closed_at = '2026-11-05T16:00:00.000Z'
+         WHERE id = ?1`,
+      ).bind(stray),
+    ]);
+    const facts = await new AnalyticsRepo(env.DB).factsOf(windowOf([slug]), LOADED_AT);
+    expect(facts.items.map((item) => [item.number, item.sprint])).toEqual([[1, 1]]);
+    expect(facts.sprints).toEqual([expect.objectContaining({ number: 1, doneKinds: ['chore'] })]);
   });
 });
 
