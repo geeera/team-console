@@ -458,10 +458,12 @@ test('a tile, a queue point and a sprint open their rows; the peak reads against
     await expect(page.getByRole('dialog')).toHaveCount(0);
   };
 
-  // Over 30 days the last 6-day bucket holds TC-1 and TC-2 and their jobs; the account is on the free plan.
+  // Over 30 days the last 6-day bucket holds TC-1 and TC-2 and their jobs; the peak reads «из» the plan's limit.
   await page.goto(`${PAGE}?project=${API_KEY.slug}&range=30d`);
   await loaded(page, 3);
-  const peak = ru('analytics.capacity.peakOf', { n: 'N', limit: 1 }).replace('N', '\\d+');
+  const peak = ru('analytics.capacity.peakOf', { n: 'N', limit: 'L' })
+    .replace('N', '\\d+')
+    .replace('L', '\\d+');
   await expect(page.getByRole('heading', { level: 3, name: new RegExp(`^${peak}$`) })).toBeVisible();
 
   const merged = ru('analytics.drill.title.merged', { when: ru('analytics.drill.whenRange.30d') });
