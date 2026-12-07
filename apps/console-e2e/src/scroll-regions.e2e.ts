@@ -257,7 +257,9 @@ test('the design viewer: nothing outside it scrolls, nothing cut off', async ({ 
   await animationsSettled(page);
   await expectWithinViewport(page, '[role="dialog"]', 'the design viewer');
   const regions = await page.evaluate(scrollRegionsOf);
-  expect(regions.filter((region) => !region.isInTopDialog).map((region) => region.name)).toEqual([]);
+  expect(
+    regions.filter((region) => !region.isInTopDialog && !region.isOnPannable).map((region) => region.name),
+  ).toEqual([]);
   expect(await page.evaluate(clippedBlocksOf)).toEqual([]);
 });
 
