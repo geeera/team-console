@@ -1,0 +1,172 @@
+/* A feature's frame on the «Пульт» board (#780 S5): sizes are board pixels, scaled by the canvas camera. */
+:host {
+  position: absolute;
+  display: block;
+}
+
+.cf {
+  position: absolute;
+  inset: 0;
+  border: var(--border-w-strong) solid var(--night-border-strong);
+  border-radius: calc(var(--r-lg) * 2);
+  background: var(--night-surface);
+  box-shadow: var(--shadow-2);
+}
+
+:host([data-stamp='awaiting']) .cf {
+  border-color: var(--night-plan);
+}
+
+:host(.cf--selected) .cf {
+  outline: calc(var(--focus-w) * 3) solid var(--night-intake);
+  outline-offset: var(--space-2);
+}
+
+:host(.cf--dimmed) {
+  opacity: 0.3;
+}
+
+.cf__sheet {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-raised) * -1);
+  border: var(--border-w-strong) solid var(--night-border);
+  border-radius: inherit;
+  background: var(--night-bg);
+  transform: translate(var(--space-5), var(--space-5));
+}
+
+.cf__sheet--2 {
+  transform: translate(var(--space-10), var(--space-10));
+}
+
+.cf__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-8);
+}
+
+.cf__head,
+.cf__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.cf__num {
+  color: var(--night-text-2);
+  font-family: var(--font-mono);
+  font-size: calc(var(--fs-md) * 2);
+}
+
+.cf__title {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: calc(var(--fs-md) * 3);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.cf__title-button {
+  max-width: calc(var(--space-16) * 22);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Drawn in board pixels: thick enough to read at any zoom the frame is legible at. */
+.cf__title-button:focus-visible {
+  outline: calc(var(--focus-w) * 6) solid var(--focus);
+  outline-offset: var(--space-2);
+}
+
+.cf__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-10);
+  padding: var(--space-1) var(--space-4);
+  border: var(--border-w-strong) solid var(--night-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--night-bg);
+  color: var(--night-text-2);
+  font: inherit;
+  font-size: calc(var(--fs-md) * 1.25);
+  text-decoration: none;
+}
+
+button.cf__pill,
+a.cf__pill {
+  cursor: pointer;
+}
+
+.cf__pill--live,
+.cf__stamp[data-stamp='approved'],
+.cf__stamp[data-stamp='merged'] {
+  border-color: var(--night-build);
+  color: var(--night-build);
+}
+
+.cf__stamp[data-stamp='awaiting'] {
+  border-color: var(--night-plan);
+  color: var(--night-plan);
+  font-weight: var(--fw-bold);
+}
+
+.cf__none {
+  margin: 0;
+  color: var(--night-text-2);
+  font-size: calc(var(--fs-md) * 1.5);
+}
+
+.cf__map {
+  display: none;
+}
+
+/* «Карта»: a block with its number, title and stamp, large enough to read far out. */
+:host-context([data-lod='map']) .cf__body {
+  visibility: hidden;
+}
+
+:host-context([data-lod='map']) .cf__map {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-16);
+  font-family: var(--font-display);
+  font-size: calc(var(--fs-md) * 9.25);
+  line-height: var(--lh-tight);
+}
+
+.cf__map-num {
+  color: var(--night-text-2);
+}
+
+.cf__map-title {
+  overflow: hidden;
+  color: var(--night-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf__map-stamp[data-stamp='awaiting'] {
+  color: var(--night-plan);
+}
+
+.cf__map-stamp[data-stamp='approved'],
+.cf__map-stamp[data-stamp='merged'] {
+  color: var(--night-build);
+}

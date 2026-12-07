@@ -5,6 +5,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { clippedBlocksOf, scrollRegionsOf, strayScrollsOf } from './support/scroll-regions';
 import { apiClient, clearFakeMilestones, fakePost, seed } from './support/stack';
+import { openDesignFromCanvas } from './support/design-canvas';
 import { createItem, createSprint, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
@@ -38,8 +39,8 @@ const SCREENS: readonly { path: string; isTall: boolean; waitFor?: string }[] = 
   { path: '/p/team-console/demo', isTall: true },
   // #275: the compact board fits the first screen with this sprint; it still never scrolls inside itself.
   { path: '/p/team-console/board', isTall: false },
-  { path: '/p/team-console/artifacts', isTall: true },
-  { path: '/p/team-console/artifacts?type=design', isTall: false },
+  // The design canvas (#780 S5) pans inside its own viewport, which clips rather than scrolls.
+  { path: '/p/team-console/artifacts', isTall: false },
   { path: '/settings', isTall: false },
   { path: '/settings/runners', isTall: false },
   { path: '/settings/projects/team-console', isTall: false },
@@ -250,16 +251,15 @@ test('the Commands sheet on the phone: only its body scrolls, nothing cut off', 
 });
 
 test('the design viewer: nothing outside it scrolls, nothing cut off', async ({ page }) => {
-  await page.goto('/p/team-console/artifacts?type=design');
-  const row = page.locator(`[data-testid="artifact"][data-issue="${DESIGN_ISSUE}"]`);
-  await expect(row).toBeVisible();
-  await row.getByRole('button').click();
+  await openDesignFromCanvas(page, 'team-console', DESIGN_ISSUE);
   await expect(dialog(page)).toBeVisible();
   await page.waitForLoadState('networkidle');
   await animationsSettled(page);
   await expectWithinViewport(page, '[role="dialog"]', 'the design viewer');
   const regions = await page.evaluate(scrollRegionsOf);
-  expect(regions.filter((region) => !region.isInTopDialog).map((region) => region.name)).toEqual([]);
+  expect(
+    regions.filter((region) => !region.isInTopDialog && !region.isOnPannable).map((region) => region.name),
+  ).toEqual([]);
   expect(await page.evaluate(clippedBlocksOf)).toEqual([]);
 });
 

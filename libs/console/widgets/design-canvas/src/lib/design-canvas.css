@@ -1,0 +1,414 @@
+/* The design canvas (#780 S5) on the «Пульт» board: `tc-night` on the viewport remaps the tokens in both themes. The
+   world layer moves by `transform` only; frames, slots, labels and cards are absolutely placed in board pixels. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.dc__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.dc__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-display);
+}
+
+.dc__note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.dc__segments {
+  display: inline-flex;
+  padding: var(--space-px);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-pill);
+}
+
+.dc__segment,
+.dc__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--control-h-sm);
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.dc__segment {
+  color: var(--text-2);
+}
+
+.dc__segment[aria-pressed='true'],
+.dc__bar-chip[aria-current='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+}
+
+.dc__segment:hover,
+.dc__icon:hover {
+  background: var(--hover);
+}
+
+.dc__segment:focus-visible,
+.dc__icon:focus-visible,
+.dc__waiting:focus-visible,
+.dc__viewport:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.dc__stage {
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.dc__viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: clamp(calc(var(--space-16) * 7), 72dvh, calc(var(--space-16) * 15));
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background-color: var(--night-bg);
+  color: var(--night-text);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  contain: strict;
+}
+
+.dc__viewport--panning {
+  cursor: grabbing;
+}
+
+.dc__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--night-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.dc__world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* The camera eases on jump and fit; `--dur-slow` collapses to a frame under reduced motion. */
+.dc__viewport--flying .dc__world {
+  transition: transform var(--dur-slow) var(--ease-emph);
+}
+
+.dc__threads {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dc__thread {
+  fill: none;
+  stroke: var(--night-border-strong);
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+}
+
+.dc__thread--lit {
+  stroke: var(--night-intake);
+}
+
+.dc__label {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  color: var(--night-text-2);
+  font-size: calc(var(--fs-md) * 1.25);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc__label--picked {
+  color: var(--night-build);
+}
+
+.dc__round {
+  font-weight: var(--fw-semibold);
+}
+
+.dc__decisions-column {
+  padding: var(--space-6) var(--space-8);
+  border: var(--border-w-strong) dashed var(--night-border);
+  border-radius: calc(var(--r-lg) * 2);
+}
+
+.dc__decision {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-w-strong) solid var(--night-ship);
+  border-radius: var(--r-lg);
+  background: var(--night-surface);
+  color: var(--night-text);
+  text-decoration: none;
+}
+
+.dc__decision-kind {
+  color: var(--night-ship);
+  font-size: var(--fs-sm);
+}
+
+.dc__decision-title {
+  overflow: hidden;
+  font-size: calc(var(--fs-md) * 1.25);
+  font-weight: var(--fw-semibold);
+}
+
+/* ───────────── chrome over the board ───────────── */
+
+.dc__chrome {
+  position: absolute;
+  z-index: var(--z-raised);
+  cursor: default;
+}
+
+.dc__panel {
+  padding: var(--space-2);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-md);
+  background: var(--night-surface);
+}
+
+.dc__waiting {
+  top: var(--space-3);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: var(--border-w) solid var(--night-plan);
+  border-radius: var(--r-pill);
+  background: var(--night-surface);
+  color: var(--night-plan);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.dc__underline {
+  color: var(--night-text);
+  text-decoration: underline;
+}
+
+.dc__zoom {
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+}
+
+.dc__minimap {
+  right: var(--space-3);
+  bottom: calc(var(--space-3) * 2 + var(--control-h) + var(--space-4));
+}
+
+.dc__minimap svg {
+  display: block;
+  cursor: crosshair;
+}
+
+.dc__mm {
+  fill: var(--night-border-strong);
+}
+
+.dc__mm[data-stamp='awaiting'] {
+  fill: var(--night-plan);
+}
+
+.dc__mm[data-stamp='merged'],
+.dc__mm[data-stamp='approved'] {
+  fill: var(--night-build);
+}
+
+.dc__mm--dimmed {
+  opacity: 0.35;
+}
+
+.dc__mm-view {
+  fill: none;
+  stroke: var(--night-text);
+  stroke-width: 1.5;
+}
+
+.dc__jump {
+  top: var(--space-3);
+  left: var(--space-3);
+  width: min(calc(var(--space-16) * 6), calc(100% - 2 * var(--space-3)));
+  box-shadow: var(--shadow-3);
+}
+
+.dc__jump-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dc__jump-field input {
+  flex: 1;
+  min-height: var(--control-h);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+}
+
+.dc__jump-list {
+  max-height: calc(var(--space-16) * 5);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dc__jump-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.dc__jump-item[aria-selected='true'],
+.dc__jump-item:hover {
+  background: var(--hover);
+}
+
+.dc__jump-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc__bar {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: calc(var(--space-2) + var(--safe-bottom));
+  border-radius: 0;
+}
+
+.dc__bar-chips {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  overflow-x: auto;
+}
+
+/* --control-h is the 44 px target on the phone (addendum §7). */
+.dc__bar .dc__icon {
+  flex: none;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+}
+
+.dc__bar-chip {
+  border: var(--border-w) solid var(--night-border-strong);
+  font-family: var(--font-mono);
+}
+
+.dc__bar-chip[data-stamp='awaiting'] {
+  border-color: var(--night-plan);
+  color: var(--night-plan);
+}
+
+/* ───────────── states ───────────── */
+
+.dc__skeletons {
+  position: absolute;
+  inset: var(--space-8);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-16) * 3), 1fr));
+  gap: var(--space-6);
+}
+
+.dc__skeleton {
+  min-height: calc(var(--space-16) * 2);
+  border-radius: var(--r-lg);
+  background: var(--skeleton);
+}
+
+.dc__center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: min(calc(var(--space-16) * 8), calc(100% - 2 * var(--space-6)));
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.dc__panel-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-lg);
+}
+
+.dc__details {
+  flex: 0 0 var(--pane-w);
+  align-self: flex-start;
+}
+
+.dc__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 899.98px) {
+  .dc__details {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    z-index: var(--z-raised);
+    max-width: calc(100% - 2 * var(--space-3));
+    box-shadow: var(--shadow-3);
+  }
+}

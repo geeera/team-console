@@ -918,6 +918,109 @@
       }
     }
   },
+  "canvas": {
+    "label": "Płótno projektów",
+    "keys": "Przeciągnij płótno, aby je przesunąć; ⌘ lub Ctrl z kółkiem zmienia skalę; J — przejście do projektu; 1 — całość; 2 — wybrany projekt; M — minimapa; strzałki przechodzą między ekranami, Enter otwiera.",
+    "loading": "Ładowanie płótna…",
+    "empty": "Tu pojawią się projekty zespołu: ekrany z docs/design i zadania z projektem.",
+    "noScreens": "Brak ekranów · specyfikacja jest w zadaniu",
+    "stale": "Pokazano płótno z {{time}}: nie udało się odświeżyć.",
+    "jump": "Przejdź do…",
+    "jumpLabel": "Przejdź do projektu",
+    "jumpNone": "Nic nie znaleziono dla „{{q}}”",
+    "find": "Szukaj",
+    "fit": "Dopasuj",
+    "zoomIn": "Powiększ",
+    "zoomOut": "Pomniejsz",
+    "zoomLevel": "Skala {{n}}%",
+    "lod": {
+      "map": "Mapa",
+      "overview": "Przegląd",
+      "detail": "Szczegóły"
+    },
+    "minimap": "Minimapa płótna",
+    "features": "Projekty",
+    "details": "O projekcie",
+    "open": "Otwórz",
+    "stamp": {
+      "awaiting": "Czeka na zatwierdzenie",
+      "approved": "Zatwierdzone",
+      "merged": "Scalony"
+    },
+    "mark": {
+      "live": "Na żywo",
+      "shots": "Zrzuty ekranu"
+    },
+    "live": {
+      "failed": "Nie udało się pokazać na żywo"
+    },
+    "round": {
+      "n": "Runda {{n}}",
+      "more": "Więcej rund: {{n}}",
+      "fold": "Zwiń rundy",
+      "picked": "Wybrane"
+    },
+    "device": {
+      "mac": "Mac",
+      "phone": "iPhone",
+      "other": "Ekrany"
+    },
+    "theme": {
+      "legend": "Motyw ekranów",
+      "light": "Jasne",
+      "dark": "Ciemne",
+      "both": "Oba",
+      "lightOne": "jasny",
+      "darkOne": "ciemny"
+    },
+    "fallback": {
+      "light": "Tylko jasny",
+      "dark": "Tylko ciemny"
+    },
+    "slot": {
+      "missing": "brak ekranu"
+    },
+    "image": {
+      "failed": "Nie udało się wczytać",
+      "tooLarge": "Za duży",
+      "openOnGitHub": "Otwórz w GitHub"
+    },
+    "link": {
+      "issue": "Zadanie #{{n}}",
+      "designPr": "PR #{{n}} · projekt",
+      "pr": "PR #{{n}}",
+      "mergedPr": "PR #{{n}} · scalony",
+      "decisions": "Decyzje: {{n}}",
+      "interactive": "Interaktywnie"
+    },
+    "decisions": {
+      "title": "Decyzje",
+      "loose": "bez projektu"
+    },
+    "waiting": "Czeka na zatwierdzenie: {{n}}",
+    "waitingShow": "Pokaż",
+    "filter": {
+      "legend": "Które projekty wyróżnić",
+      "all": "Wszystkie",
+      "waiting": "Do odpowiedzi",
+      "inWork": "W toku",
+      "merged": "Scalone"
+    },
+    "shown": "Wyróżniono {{n}} z {{total}}",
+    "partial": {
+      "tree": "GitHub przesłał niepełną listę plików.",
+      "feature-files": "Niektóre projekty mają więcej plików, niż konsola czyta naraz: reszta jest w GitHub.",
+      "design-issues": "Nie wszystkie zadania z projektem są widoczne: etykieta ma ich więcej, niż konsola czyta naraz.",
+      "pr-heads": "Część projektów czekających na zatwierdzenie pokazano z gałęzi głównej, nie z PR.",
+      "screens": "Dla części projektów nie odczytano podpisów ani projektów na żywo: pokazano nazwy plików.",
+      "decisions": "Nie odczytano części decyzji."
+    },
+    "a11y": {
+      "screens": "ekrany: {{count}}",
+      "jumped": "Pokazano #{{n}}, ekrany: {{count}}",
+      "fitAll": "Pokazano całe płótno"
+    }
+  },
   "designs": {
     "tile": {
       "none": "Bez obrazów",

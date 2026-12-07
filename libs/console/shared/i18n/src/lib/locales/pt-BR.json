@@ -918,6 +918,109 @@
       }
     }
   },
+  "canvas": {
+    "label": "Canvas de designs",
+    "keys": "Arraste o canvas para movê-lo; ⌘ ou Ctrl com a roda muda o zoom; J vai para um design; 1 mostra tudo; 2 o design selecionado; M mostra o minimapa; as setas passam entre as telas e Enter abre.",
+    "loading": "Carregando o canvas…",
+    "empty": "Os designs da equipe aparecerão aqui: telas de docs/design e tarefas com design.",
+    "noScreens": "Ainda sem telas · a especificação está na tarefa",
+    "stale": "Mostrando o canvas das {{time}}: não foi possível atualizar.",
+    "jump": "Ir para…",
+    "jumpLabel": "Ir para um design",
+    "jumpNone": "Nada encontrado para “{{q}}”",
+    "find": "Buscar",
+    "fit": "Ajustar",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "zoomLevel": "Zoom {{n}}%",
+    "lod": {
+      "map": "Mapa",
+      "overview": "Visão geral",
+      "detail": "Detalhes"
+    },
+    "minimap": "Minimapa do canvas",
+    "features": "Designs",
+    "details": "Sobre o design",
+    "open": "Abrir",
+    "stamp": {
+      "awaiting": "Aguardando aprovação",
+      "approved": "Aprovado",
+      "merged": "Mesclado"
+    },
+    "mark": {
+      "live": "Ao vivo",
+      "shots": "Capturas"
+    },
+    "live": {
+      "failed": "Não foi possível mostrar ao vivo"
+    },
+    "round": {
+      "n": "Rodada {{n}}",
+      "more": "Mais rodadas: {{n}}",
+      "fold": "Recolher as rodadas",
+      "picked": "Escolhido"
+    },
+    "device": {
+      "mac": "Mac",
+      "phone": "iPhone",
+      "other": "Telas"
+    },
+    "theme": {
+      "legend": "Tema das telas",
+      "light": "Claras",
+      "dark": "Escuras",
+      "both": "Ambas",
+      "lightOne": "clara",
+      "darkOne": "escura"
+    },
+    "fallback": {
+      "light": "Só há clara",
+      "dark": "Só há escura"
+    },
+    "slot": {
+      "missing": "sem tela"
+    },
+    "image": {
+      "failed": "Não foi possível carregar",
+      "tooLarge": "Grande demais",
+      "openOnGitHub": "Abrir no GitHub"
+    },
+    "link": {
+      "issue": "Tarefa #{{n}}",
+      "designPr": "PR #{{n}} · design",
+      "pr": "PR #{{n}}",
+      "mergedPr": "PR #{{n}} · mesclado",
+      "decisions": "Decisões: {{n}}",
+      "interactive": "Interativo"
+    },
+    "decisions": {
+      "title": "Decisões",
+      "loose": "sem design"
+    },
+    "waiting": "Aguardando sua aprovação: {{n}}",
+    "waitingShow": "Mostrar",
+    "filter": {
+      "legend": "Quais designs destacar",
+      "all": "Todos",
+      "waiting": "Aguardam você",
+      "inWork": "Em andamento",
+      "merged": "Mesclado"
+    },
+    "shown": "Destacados: {{n}} de {{total}}",
+    "partial": {
+      "tree": "O GitHub enviou a lista de arquivos incompleta.",
+      "feature-files": "Alguns designs têm mais arquivos do que o console lê de uma vez: o resto está no GitHub.",
+      "design-issues": "Nem todas as tarefas com design aparecem: o rótulo tem mais do que o console lê de uma vez.",
+      "pr-heads": "Alguns designs aguardando aprovação aparecem pelo branch principal, não pelo PR.",
+      "screens": "Legendas e designs ao vivo não foram lidos para alguns designs: os nomes dos arquivos aparecem no lugar.",
+      "decisions": "Algumas decisões não foram lidas."
+    },
+    "a11y": {
+      "screens": "telas: {{count}}",
+      "jumped": "Mostrando #{{n}}, telas: {{count}}",
+      "fitAll": "Mostrando o canvas inteiro"
+    }
+  },
   "designs": {
     "tile": {
       "none": "Sem imagens",

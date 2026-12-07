@@ -178,8 +178,8 @@ test.describe('with two active projects', () => {
       'GET /api/v1/github/connection',
       'GET /api/v1/github/installation/repositories',
       `GET ${TEAM_STATUS}`,
-      // The Artifacts section reads its list (#19).
-      'GET /api/v1/projects/team-console/artifacts',
+      // The Artifacts canvas reads the design board in one call (#780 S5).
+      'GET /api/v1/projects/team-console/designs/board',
       // The chat reads its thread, the PM's turn, the caller's role in the project's account and, for the owner, the
       // account's runners (when a paused runner claims again, #17 / #571).
       'GET /api/v1/projects/team-console/chat',
@@ -191,7 +191,7 @@ test.describe('with two active projects', () => {
       // The shell's notices entry and badge (#793 slice 5).
       'GET /api/v1/notices',
     ]);
-    // The Artifacts section's design rows read each design's manifest and the thumbnail's bytes (#277), GETs too.
+    // The canvas reads a live design's manifest and the screens' bytes (#277, #780 S5), GETs too.
     const designRead = /^GET \/api\/v1\/projects\/team-console\/designs\/\d+(?:\/[0-9a-f]{40,64}\/file)?$/;
     const seen = sent.map((request) => `${request.method()} ${new URL(request.url()).pathname}`);
     expect(

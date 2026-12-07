@@ -918,6 +918,109 @@
       }
     }
   },
+  "canvas": {
+    "label": "Lienzo de diseños",
+    "keys": "Arrastre el lienzo para moverlo; ⌘ o Ctrl con la rueda cambia el zoom; J salta a un diseño; 1 muestra todo; 2 el diseño seleccionado; M muestra el minimapa; las flechas pasan de una pantalla a otra y Enter abre.",
+    "loading": "Cargando el lienzo…",
+    "empty": "Aquí aparecerán los diseños del equipo: pantallas de docs/design y tareas con diseño.",
+    "noScreens": "Aún no hay pantallas · la especificación está en la tarea",
+    "stale": "Se muestra el lienzo de las {{time}}: no se pudo actualizar.",
+    "jump": "Ir a…",
+    "jumpLabel": "Ir a un diseño",
+    "jumpNone": "Nada encontrado para «{{q}}»",
+    "find": "Buscar",
+    "fit": "Ajustar",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "zoomLevel": "Zoom {{n}} %",
+    "lod": {
+      "map": "Mapa",
+      "overview": "Vista general",
+      "detail": "Detalles"
+    },
+    "minimap": "Minimapa del lienzo",
+    "features": "Diseños",
+    "details": "Sobre el diseño",
+    "open": "Abrir",
+    "stamp": {
+      "awaiting": "Pendiente de aprobación",
+      "approved": "Aprobado",
+      "merged": "Fusionado"
+    },
+    "mark": {
+      "live": "En vivo",
+      "shots": "Capturas"
+    },
+    "live": {
+      "failed": "No se pudo mostrar en vivo"
+    },
+    "round": {
+      "n": "Ronda {{n}}",
+      "more": "Más rondas: {{n}}",
+      "fold": "Plegar las rondas",
+      "picked": "Elegido"
+    },
+    "device": {
+      "mac": "Mac",
+      "phone": "iPhone",
+      "other": "Pantallas"
+    },
+    "theme": {
+      "legend": "Tema de las pantallas",
+      "light": "Claras",
+      "dark": "Oscuras",
+      "both": "Ambas",
+      "lightOne": "clara",
+      "darkOne": "oscura"
+    },
+    "fallback": {
+      "light": "Solo hay clara",
+      "dark": "Solo hay oscura"
+    },
+    "slot": {
+      "missing": "sin pantalla"
+    },
+    "image": {
+      "failed": "No se pudo cargar",
+      "tooLarge": "Demasiado grande",
+      "openOnGitHub": "Abrir en GitHub"
+    },
+    "link": {
+      "issue": "Tarea #{{n}}",
+      "designPr": "PR #{{n}} · diseño",
+      "pr": "PR #{{n}}",
+      "mergedPr": "PR #{{n}} · fusionado",
+      "decisions": "Decisiones: {{n}}",
+      "interactive": "Interactivo"
+    },
+    "decisions": {
+      "title": "Decisiones",
+      "loose": "sin diseño"
+    },
+    "waiting": "Esperan su aprobación: {{n}}",
+    "waitingShow": "Mostrar",
+    "filter": {
+      "legend": "Qué diseños resaltar",
+      "all": "Todos",
+      "waiting": "Pendientes",
+      "inWork": "En curso",
+      "merged": "Fusionado"
+    },
+    "shown": "Resaltados: {{n}} de {{total}}",
+    "partial": {
+      "tree": "GitHub envió la lista de archivos incompleta.",
+      "feature-files": "Algunos diseños tienen más archivos de los que la consola lee a la vez: el resto está en GitHub.",
+      "design-issues": "No se muestran todas las tareas con diseño: la etiqueta tiene más de las que la consola lee a la vez.",
+      "pr-heads": "Algunos diseños pendientes de aprobación se muestran desde la rama principal, no desde su PR.",
+      "screens": "No se leyeron los títulos ni los diseños en vivo de algunos diseños: se muestran los nombres de archivo.",
+      "decisions": "No se leyeron algunas decisiones."
+    },
+    "a11y": {
+      "screens": "pantallas: {{count}}",
+      "jumped": "Se muestra #{{n}}, pantallas: {{count}}",
+      "fitAll": "Se muestra todo el lienzo"
+    }
+  },
   "designs": {
     "tile": {
       "none": "Sin imágenes",

@@ -13,6 +13,8 @@ const config: StorybookConfig = {
     '../src/lib/**/*.stories.ts',
     '../../../widgets/github-repositories/src/**/*.stories.ts',
     '../../../widgets/question-list/src/**/*.stories.ts',
+    // The Artifacts design canvas (#780 S5).
+    '../../../widgets/design-canvas/src/**/*.stories.ts',
     '../../../entities/design/src/**/*.stories.ts',
     '../../../features/design-viewer/src/**/*.stories.ts',
     // Settings › Team's role row, access source, save bar and diff table (#688).

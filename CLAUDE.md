@@ -530,9 +530,15 @@ Artifacts (#19, read-only): `GET /api/v1/projects/:slug/artifacts[?fresh=1]` (`r
 reads decisions (`decisions_dir` listing + first `#` heading, ≤ 30 file reads), designs (`ux-spec`/`design:*` issues,
 `docs/design` one level deep, `design.storybook_url` if on github.com) and `team:demo` issues through `ReadCache`
 (60 s issues / 600 s contents, keyed by `cache_epoch`), each type on its own: a failed one is listed in `partial`. Pure
-readers in `@worker/read-models` `lib/artifacts/` (snapshot `fixtures/artifacts_snapshot.py`). Console:
-`@console/entities/artifact` (`ArtifactsStore`, `ArtifactList`), `@console/features/artifact-search`
-(`filterArtifacts`, `ArtifactSearch`), page `ArtifactsSectionPage` (`?type=&q=`, mirrored to `artifactFilter`).
+readers in `@worker/read-models` `lib/artifacts/` (snapshot `fixtures/artifacts_snapshot.py`). The console no longer
+lists them: `ArtifactsSectionPage` is the design canvas (#780 S5, below), and the list view was removed (owner, 2026-12-03).
+
+Design canvas (#780 S5): `/p/:slug/artifacts[?f=&s=]` hosts `@console/widgets/design-canvas` (`DesignCanvas`) over
+`@console/entities/design-board` (`DesignBoardStore`/`DesignBoardApi` on `GET …/designs/board` and a feature's live
+`doc` from its manifest; pure `boardLayoutOf`). Frames are HTML in one `transform`ed layer on `tc-night`; level of
+detail by zoom (`lodOf`), screens draw only for frames in view, and at most `LIVE_FRAME_BUDGET` (12) live frames render
+through the sandboxed `DesignRendererFrame` at once (the rest show their snapshot). Frame headings and screens are one
+roving tab stop in board order; `?f=&s=` is written by `Location.replaceState`.
 
 Designs and demo (#20): `/p/:slug/demo` (`DemoSectionPage`) lists the `design` and `release` sections of
 `GET /projects/:slug/questions` through `QuestionList` (`sections`, `embedOrigins`) and answers them with the same

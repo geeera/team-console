@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf } from '@console/shared/api';
+import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
 import { designBoardUrlOf, designManifestUrlOf, type DesignBoardDto } from '@shared/contracts';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
 import { designBoardOf } from './design-board.model';
 
 /**
@@ -23,8 +23,16 @@ export interface DesignLiveDoc {
   readonly document: unknown;
 }
 
+/** A read with no answer in this long fails as `unavailable`, so the canvas never waits forever. */
+export const DESIGN_BOARD_CALL_TIMEOUT_MS = 20_000;
+
 export function designBoardFailureOf(error: unknown): DesignBoardFailure {
-  if (!(error instanceof HttpErrorResponse)) {
+  if (error instanceof TimeoutError || !(error instanceof HttpErrorResponse)) {
+    return 'unavailable';
+  }
+  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367). The
+  // app root shows the sign-in for it; the canvas must not claim the device is offline meanwhile.
+  if (isAccessSessionExpired(error, error.error)) {
     return 'unavailable';
   }
   const problem = httpProblemOf(error);
@@ -54,7 +62,11 @@ export class DesignBoardApi {
 
   async board(slug: string): Promise<DesignBoardRead<DesignBoardDto>> {
     try {
-      const board = designBoardOf(await firstValueFrom(this.http.get<unknown>(designBoardUrlOf(slug))));
+      const board = designBoardOf(
+        await firstValueFrom(
+          this.http.get<unknown>(designBoardUrlOf(slug)).pipe(timeout(DESIGN_BOARD_CALL_TIMEOUT_MS)),
+        ),
+      );
       return board === null ? { ok: false, failure: 'unavailable' } : { ok: true, value: board };
     } catch (error: unknown) {
       return { ok: false, failure: designBoardFailureOf(error) };
@@ -64,7 +76,9 @@ export class DesignBoardApi {
   /** `null` as the value: the feature has no valid live document at the moment (it moved, or was refused). */
   async liveDoc(slug: string, issue: number): Promise<DesignBoardRead<DesignLiveDoc | null>> {
     try {
-      const body = await firstValueFrom(this.http.get<unknown>(designManifestUrlOf(slug, issue)));
+      const body = await firstValueFrom(
+        this.http.get<unknown>(designManifestUrlOf(slug, issue)).pipe(timeout(DESIGN_BOARD_CALL_TIMEOUT_MS)),
+      );
       return { ok: true, value: liveDocOf(body) };
     } catch (error: unknown) {
       return { ok: false, failure: designBoardFailureOf(error) };
