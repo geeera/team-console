@@ -45,7 +45,7 @@ describe('checkAnalyticsItemsQuery (#1228)', () => {
     });
   });
 
-  it.each([
+  it.each<[Record<string, string>, string]>([
     [{ metric: 'lead-time', sprint: '4' }, 'a sprint without a project'],
     [{ project: 'tc', metric: 'merged', sprint: '4' }, 'a sprint with another metric'],
     [{ project: 'tc', metric: 'lead-time', sprint: '4', bucket: '0' }, 'a sprint with a bucket'],
