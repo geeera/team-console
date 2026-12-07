@@ -918,6 +918,109 @@
       }
     }
   },
+  "canvas": {
+    "label": "Entwurfs-Canvas",
+    "keys": "Ziehen Sie die Fläche, um sie zu bewegen; ⌘ oder Strg mit dem Mausrad zoomt; J springt zu einem Entwurf; 1 zeigt alles; 2 den gewählten Entwurf; M schaltet die Minikarte; die Pfeiltasten wechseln zwischen Screens, Enter öffnet.",
+    "loading": "Canvas wird geladen…",
+    "empty": "Hier erscheinen die Entwürfe des Teams: Screens aus docs/design und Aufgaben mit Entwurf.",
+    "noScreens": "Noch keine Screens · die Spezifikation steht in der Aufgabe",
+    "stale": "Canvas vom Stand {{time}}: Aktualisieren fehlgeschlagen.",
+    "jump": "Springen zu…",
+    "jumpLabel": "Zu einem Entwurf springen",
+    "jumpNone": "Nichts gefunden für „{{q}}“",
+    "find": "Suchen",
+    "fit": "Einpassen",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "zoomLevel": "Zoom {{n}} %",
+    "lod": {
+      "map": "Karte",
+      "overview": "Übersicht",
+      "detail": "Details"
+    },
+    "minimap": "Minikarte des Canvas",
+    "features": "Entwürfe",
+    "details": "Zum Entwurf",
+    "open": "Öffnen",
+    "stamp": {
+      "awaiting": "Wartet auf Freigabe",
+      "approved": "Freigegeben",
+      "merged": "Gemergt"
+    },
+    "mark": {
+      "live": "Live",
+      "shots": "Screenshots"
+    },
+    "live": {
+      "failed": "Live-Ansicht nicht möglich"
+    },
+    "round": {
+      "n": "Runde {{n}}",
+      "more": "Weitere Runden: {{n}}",
+      "fold": "Runden einklappen",
+      "picked": "Gewählt"
+    },
+    "device": {
+      "mac": "Mac",
+      "phone": "iPhone",
+      "other": "Screens"
+    },
+    "theme": {
+      "legend": "Screen-Theme",
+      "light": "Hell",
+      "dark": "Dunkel",
+      "both": "Beide",
+      "lightOne": "hell",
+      "darkOne": "dunkel"
+    },
+    "fallback": {
+      "light": "Nur hell vorhanden",
+      "dark": "Nur dunkel vorhanden"
+    },
+    "slot": {
+      "missing": "kein Screen"
+    },
+    "image": {
+      "failed": "Laden fehlgeschlagen",
+      "tooLarge": "Zu groß",
+      "openOnGitHub": "Auf GitHub öffnen"
+    },
+    "link": {
+      "issue": "Aufgabe #{{n}}",
+      "designPr": "PR #{{n}} · Entwurf",
+      "pr": "PR #{{n}}",
+      "mergedPr": "PR #{{n}} · gemergt",
+      "decisions": "Entscheidungen: {{n}}",
+      "interactive": "Interaktiv"
+    },
+    "decisions": {
+      "title": "Entscheidungen",
+      "loose": "ohne Entwurf"
+    },
+    "waiting": "Wartet auf Ihre Freigabe: {{n}}",
+    "waitingShow": "Anzeigen",
+    "filter": {
+      "legend": "Welche Entwürfe hervorheben",
+      "all": "Alle",
+      "waiting": "Wartet auf Sie",
+      "inWork": "In Arbeit",
+      "merged": "Gemergt"
+    },
+    "shown": "Hervorgehoben: {{n}} von {{total}}",
+    "partial": {
+      "tree": "GitHub hat die Dateiliste nur teilweise geliefert.",
+      "feature-files": "Manche Entwürfe haben mehr Dateien, als die Konsole auf einmal liest: der Rest ist auf GitHub.",
+      "design-issues": "Nicht alle Entwurfsaufgaben werden angezeigt: Das Label hat mehr, als die Konsole auf einmal liest.",
+      "pr-heads": "Manche Entwürfe, die auf Freigabe warten, zeigen den Hauptbranch statt ihres PR.",
+      "screens": "Für manche Entwürfe wurden Beschriftungen und Live-Entwürfe nicht gelesen: Dateinamen stehen an ihrer Stelle.",
+      "decisions": "Manche Entscheidungen wurden nicht gelesen."
+    },
+    "a11y": {
+      "screens": "Screens: {{count}}",
+      "jumped": "#{{n}} angezeigt, Screens: {{count}}",
+      "fitAll": "Ganzer Canvas angezeigt"
+    }
+  },
   "designs": {
     "tile": {
       "none": "Keine Bilder",

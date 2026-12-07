@@ -5,10 +5,10 @@ import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
-  cacheDir: '../../../../node_modules/.vite/libs/console/features/artifact-search',
+  cacheDir: '../../../../node_modules/.vite/libs/console/widgets/design-canvas',
   plugins: [angular({ tsconfig: 'tsconfig.spec.json' }), nxViteTsPaths()],
   test: {
-    name: 'console-features-artifact-search',
+    name: 'console-widgets-design-canvas',
     watch: false,
     globals: true,
     environment: 'jsdom',
@@ -16,7 +16,7 @@ export default defineConfig(() => ({
     setupFiles: ['src/test-setup.ts'],
     reporters: ['default'],
     coverage: {
-      reportsDirectory: '../../../../coverage/libs/console/features/artifact-search',
+      reportsDirectory: '../../../../coverage/libs/console/widgets/design-canvas',
       provider: 'v8' as const,
     },
   },

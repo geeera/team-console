@@ -918,6 +918,109 @@
       }
     }
   },
+  "canvas": {
+    "label": "Design canvas",
+    "keys": "Drag the board to move it; ⌘ or Ctrl with the wheel zooms; J jumps to a design; 1 shows everything; 2 the selected design; M toggles the minimap; the arrows move between screens and Enter opens one.",
+    "loading": "Loading the canvas…",
+    "empty": "The team’s designs will appear here: screens from docs/design and design tasks.",
+    "noScreens": "No screens yet · the spec is on the task",
+    "stale": "Showing the canvas from {{time}}: it could not be refreshed.",
+    "jump": "Jump to…",
+    "jumpLabel": "Jump to a design",
+    "jumpNone": "Nothing found for “{{q}}”",
+    "find": "Find",
+    "fit": "Fit",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomLevel": "Zoom {{n}}%",
+    "lod": {
+      "map": "Map",
+      "overview": "Overview",
+      "detail": "Details"
+    },
+    "minimap": "Canvas minimap",
+    "features": "Designs",
+    "details": "About the design",
+    "open": "Open",
+    "stamp": {
+      "awaiting": "Awaiting approval",
+      "approved": "Approved",
+      "merged": "Merged"
+    },
+    "mark": {
+      "live": "Live",
+      "shots": "Screenshots"
+    },
+    "live": {
+      "failed": "Could not show it live"
+    },
+    "round": {
+      "n": "Round {{n}}",
+      "more": "More rounds: {{n}}",
+      "fold": "Fold the rounds",
+      "picked": "Picked"
+    },
+    "device": {
+      "mac": "Mac",
+      "phone": "iPhone",
+      "other": "Screens"
+    },
+    "theme": {
+      "legend": "Screen theme",
+      "light": "Light",
+      "dark": "Dark",
+      "both": "Both",
+      "lightOne": "light",
+      "darkOne": "dark"
+    },
+    "fallback": {
+      "light": "Light only",
+      "dark": "Dark only"
+    },
+    "slot": {
+      "missing": "no screen"
+    },
+    "image": {
+      "failed": "Could not load",
+      "tooLarge": "Too large",
+      "openOnGitHub": "Open on GitHub"
+    },
+    "link": {
+      "issue": "Task #{{n}}",
+      "designPr": "PR #{{n}} · design",
+      "pr": "PR #{{n}}",
+      "mergedPr": "PR #{{n}} · merged",
+      "decisions": "Decisions: {{n}}",
+      "interactive": "Interactive"
+    },
+    "decisions": {
+      "title": "Decisions",
+      "loose": "not tied to a design"
+    },
+    "waiting": "Waiting for your approval: {{n}}",
+    "waitingShow": "Show",
+    "filter": {
+      "legend": "Which designs to highlight",
+      "all": "All",
+      "waiting": "Needs you",
+      "inWork": "In progress",
+      "merged": "Merged"
+    },
+    "shown": "Highlighted: {{n}} of {{total}}",
+    "partial": {
+      "tree": "GitHub sent only part of the file list.",
+      "feature-files": "Some designs have more files than the console reads at once: the rest are on GitHub.",
+      "design-issues": "Not every design task is shown: the label has more than the console reads at once.",
+      "pr-heads": "Some designs awaiting approval are shown from the default branch, not from their PR.",
+      "screens": "Captions and live designs were not read for some designs: file names stand in.",
+      "decisions": "Some decisions were not read."
+    },
+    "a11y": {
+      "screens": "screens: {{count}}",
+      "jumped": "Showing #{{n}}, screens: {{count}}",
+      "fitAll": "Showing the whole canvas"
+    }
+  },
   "designs": {
     "tile": {
       "none": "No pictures",
