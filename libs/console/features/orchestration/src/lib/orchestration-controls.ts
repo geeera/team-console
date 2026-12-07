@@ -117,8 +117,7 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
 
     .orchestration__title {
       margin: 0;
-      font-size: var(--fs-md);
-      font-weight: var(--fw-semibold);
+      font: var(--type-row-title);
     }
 
     .orchestration__state,

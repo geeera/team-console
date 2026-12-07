@@ -118,8 +118,7 @@
 
 .team__subtitle {
   margin: 0;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
+  font: var(--type-row-title);
 }
 
 .team__pair {

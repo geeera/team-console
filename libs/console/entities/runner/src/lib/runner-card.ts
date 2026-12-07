@@ -149,12 +149,15 @@ let nextCardId = 0;
           }
         </div>
         <div tc-ledger-row [label]="'runners.card.host' | transloco">
-          <span dir="auto">{{ runner().host.hostname }}</span> · {{ runner().host.os }}/{{
-            runner().host.arch
-          }}
-          @if (runner().capabilities.local) {
-            · {{ 'runners.card.local' | transloco }}
-          }
+          <!-- One inline run: as separate flex items the ledger's gap doubled the space after the name (#1145 X9). -->
+          <span
+            ><span dir="auto">{{ runner().host.hostname }}</span> · {{ runner().host.os }}/{{
+              runner().host.arch
+            }}
+            @if (runner().capabilities.local) {
+              · {{ 'runners.card.local' | transloco }}
+            }
+          </span>
         </div>
         <div tc-ledger-row [label]="'runners.card.projects' | transloco">
           @if (runner().projectScope === 'all') {

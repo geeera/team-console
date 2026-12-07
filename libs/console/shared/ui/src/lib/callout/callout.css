@@ -25,10 +25,7 @@
 }
 
 :host ::ng-deep [tc-callout-title] {
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-card-title);
   overflow-wrap: anywhere;
 }
 

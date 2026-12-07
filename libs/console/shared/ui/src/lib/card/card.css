@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-2);
 }
 
@@ -53,10 +53,7 @@
 
 :host ::ng-deep [tc-card-title] {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-card-title);
 }
 
 .tc-card__body:empty {
@@ -90,7 +87,7 @@
 }
 
 .tc-card__meta {
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-3);
 }
 

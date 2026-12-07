@@ -72,7 +72,7 @@
 
 .tc-receipt__meta {
   flex-basis: 100%;
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }

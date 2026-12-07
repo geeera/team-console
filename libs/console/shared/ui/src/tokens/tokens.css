@@ -41,6 +41,15 @@
 
   --ls-caps: 0.06em; /* small caps and uppercase kickers */
   --ls-kicker: 0.08em;
+
+  /* #1145 T3: type roles as `font` shorthands, so small text never inherits the body's 1.55 */
+  --type-page-title: var(--fw-display) var(--fs-2xl) / var(--lh-tight) var(--font-display);
+  --type-section-title: var(--fw-display) var(--fs-xl) / var(--lh-tight) var(--font-display);
+  --type-card-title: var(--fw-display) var(--fs-lg) / var(--lh-tight) var(--font-display);
+  --type-row-title: var(--fw-semibold) var(--fs-sm) / var(--lh-snug) var(--font-body);
+  --type-body: var(--fw-regular) var(--fs-md) / var(--lh-body) var(--font-body);
+  --type-meta: var(--fw-regular) var(--fs-xs) / var(--lh-snug) var(--font-body);
+  --type-kicker: var(--fw-semibold) var(--fs-2xs) / var(--lh-snug) var(--font-body);
 }
 
 /* 2 · spacing — 4px base */

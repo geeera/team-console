@@ -15,10 +15,7 @@
 
 .schedule__title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-card-title);
 }
 
 .schedule__lead,

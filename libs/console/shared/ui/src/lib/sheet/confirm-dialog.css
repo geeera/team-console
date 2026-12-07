@@ -94,7 +94,7 @@
 
 .tc-confirm__hint {
   margin: 0;
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-2);
 }
 
