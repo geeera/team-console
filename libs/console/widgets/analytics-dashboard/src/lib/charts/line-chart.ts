@@ -38,6 +38,8 @@ const HEIGHT = 150;
 /** End labels closer than this are pushed apart. */
 const LABEL_GAP = 14;
 const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
+/** Room after the plot for a worded end label («медиана 3,5») when a second line comes with one. */
+const WORDED_RIGHT = 92;
 
 /**
  * A line with its area over equally spaced buckets, the last value at its end (the rework rate, #783 Качество), and
@@ -56,12 +58,12 @@ const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
       @for (tick of tickYs(); track $index) {
         <line
           class="chart-grid"
-          [attr.x1]="pad.left"
-          [attr.x2]="box().width - pad.right + 8"
+          [attr.x1]="pad().left"
+          [attr.x2]="box().width - pad().right + 8"
           [attr.y1]="tick.y"
           [attr.y2]="tick.y"
         />
-        <text class="chart-axis" [attr.x]="pad.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
+        <text class="chart-axis" [attr.x]="pad().left - 6" [attr.y]="tick.y + 4" text-anchor="end">
           {{ tick.label }}
         </text>
       }
@@ -70,8 +72,16 @@ const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
       @if (overlayPath(); as second) {
         <path class="line__line" [class]="'chart-m--' + second.tone" [attr.d]="second.path.line" />
         @if (second.path.end; as end) {
-          <circle class="line__dot" [class]="'chart-m--' + second.tone" [attr.cx]="end.x" [attr.cy]="end.y" r="4" />
-          <text class="chart-value" [attr.x]="end.x + 8" [attr.y]="labelYs()[1] + 4">{{ second.endText }}</text>
+          <circle
+            class="line__dot"
+            [class]="'chart-m--' + second.tone"
+            [attr.cx]="end.x"
+            [attr.cy]="end.y"
+            r="4"
+          />
+          <text class="chart-value" [attr.x]="end.x + 8" [attr.y]="labelYs()[1] + 4">
+            {{ second.endText }}
+          </text>
         }
       }
       @if (path().end; as end) {
@@ -89,7 +99,7 @@ const PAD = { top: 14, bottom: 24, left: 40, right: 48 } as const;
           [attr.x]="xOf(i) - band() / 2"
           y="0"
           [attr.width]="band()"
-          [attr.height]="height - pad.bottom"
+          [attr.height]="height - pad().bottom"
           tabindex="0"
           role="img"
           [attr.aria-label]="point.aria"
@@ -139,14 +149,17 @@ export class LineChart {
   readonly isCompact = input(false);
 
   protected readonly height = HEIGHT;
-  protected readonly pad = PAD;
+  protected readonly pad = computed(() => ({
+    ...PAD,
+    right: this.overlay() === null ? PAD.right : WORDED_RIGHT,
+  }));
   protected readonly isAxisLabelShown = isAxisLabelShown;
   protected readonly tip = signal<ChartTipView | null>(null);
   protected readonly box = computed(() => (this.isCompact() ? BOX.phone : BOX.mac));
   private readonly plot = computed(() => ({
     width: this.box().width,
     height: HEIGHT,
-    ...PAD,
+    ...this.pad(),
     max: this.max(),
   }));
   protected readonly path = computed(() =>
@@ -168,7 +181,7 @@ export class LineChart {
     return second === null ? [first, 0] : spreadPair(first, second, LABEL_GAP);
   });
   protected readonly band = computed(
-    () => (this.box().width - PAD.left - PAD.right) / Math.max(this.points().length, 1),
+    () => (this.box().width - PAD.left - this.pad().right) / Math.max(this.points().length, 1),
   );
   protected readonly tickYs = computed(() => {
     const base = HEIGHT - PAD.bottom;
@@ -180,7 +193,7 @@ export class LineChart {
 
   protected xOf(index: number): number {
     const steps = Math.max(this.points().length - 1, 1);
-    const plotW = this.box().width - PAD.left - PAD.right;
+    const plotW = this.box().width - PAD.left - this.pad().right;
     return PAD.left + (this.points().length === 1 ? plotW : (plotW * index) / steps);
   }
 
