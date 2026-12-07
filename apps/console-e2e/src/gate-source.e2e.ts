@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { seed } from './support/stack';
+import { seedConsoleProjects } from './support/console-project';
+import type { Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
-import { localD1, sqlText, switchToConsoleTracker } from './support/tracker-seed';
+import { localD1, sqlText } from './support/tracker-seed';
 
 /**
  * The console gate in the console (#1106) on the local stack: the owner's gate-source switch in Settings › Team with
@@ -111,9 +112,8 @@ async function seedMetWindow(workerIndex: number): Promise<void> {
   );
 }
 
-async function prepared(stack: Parameters<typeof seed>[0], workerIndex: number): Promise<void> {
-  await seed(stack, [`geeera/${SLUG}`]);
-  await switchToConsoleTracker(workerIndex, SLUG, 'TC');
+async function prepared(stack: Stack, workerIndex: number): Promise<void> {
+  await seedConsoleProjects(stack, workerIndex);
 }
 
 test.beforeEach(({ stack }) => {
