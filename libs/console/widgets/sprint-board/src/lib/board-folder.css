@@ -43,7 +43,6 @@
   border-radius: var(--r-xs);
 }
 
-
 .folder__name {
   font-family: var(--font-display);
   font-size: var(--fs-lg);

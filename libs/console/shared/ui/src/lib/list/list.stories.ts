@@ -147,7 +147,7 @@ const wrappingRow = (align: string) => `
 `;
 
 const wrappingTitles = `
-  <div style="display: grid; gap: var(--space-6); max-width: var(--sidebar-w)">
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-width: var(--sidebar-w)">
     <tc-list [attr.aria-label]="'stories.list.ariaProjects' | transloco">${wrappingRow('start')}${wrappingRow('start')}</tc-list>
     <tc-list [attr.aria-label]="'stories.list.ariaProjects' | transloco">${wrappingRow('center')}</tc-list>
   </div>
@@ -156,7 +156,9 @@ const wrappingTitles = `
 const wrappingTitlesStory = {
   render: () => ({
     template: wrappingTitles,
-    styles: ['.story-number { min-width: var(--space-8); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }'],
+    styles: [
+      '.story-number { min-width: var(--space-8); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }',
+    ],
   }),
 } satisfies Partial<StoryObj<List>>;
 

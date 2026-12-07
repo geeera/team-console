@@ -270,7 +270,9 @@ describe('ListRow align (#1145)', () => {
     await TestBed.configureTestingModule({ imports: [WrappingRows] }).compileComponents();
     const fixture = TestBed.createComponent(WrappingRows);
     await fixture.whenStable();
-    const [start, centred] = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tc-list-row'));
+    const [start, centred] = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tc-list-row'),
+    );
     expect(start?.classList).toContain('tc-list-row--start');
     expect(centred?.classList).not.toContain('tc-list-row--start');
     expect(start?.querySelector('[tc-row-action]')?.parentElement).toBe(start);

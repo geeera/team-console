@@ -69,7 +69,9 @@
     [attr.aria-labelledby]="'guide-' + section.key"
     [attr.data-section]="section.key"
   >
-    <h2 class="guide__heading tc-kicker" [id]="'guide-' + section.key">{{ 'env.g.' + section.key | transloco }}</h2>
+    <h2 class="guide__heading tc-kicker" [id]="'guide-' + section.key">
+      {{ 'env.g.' + section.key | transloco }}
+    </h2>
     <p lang="ru"><ng-container *ngTemplateOutlet="prose; context: { $implicit: section.segments }" /></p>
   </section>
   }

@@ -11,7 +11,7 @@ import { Stat, Stats } from './stat/stat';
  * a picked row is as tall as a plain one, and the picked value starts on the plain values' edge (S3).
  */
 const page = `
-  <div style="display: grid; gap: var(--space-3); max-width: var(--task-pane-w)">
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: var(--task-pane-w)">
     <p class="tc-kicker" style="margin: 0">{{ 'stories.stat.runs' | transloco }}</p>
     <dl tc-stats>
       <div tc-stat [label]="'stories.stat.done' | transloco">{{ 'stories.stat.doneValue' | transloco }}</div>
