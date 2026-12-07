@@ -9,6 +9,7 @@ import { DesignBoardStore } from './design-board.store';
 const BOARD_URL = '/api/v1/projects/tc/designs/board';
 const OTHER_URL = '/api/v1/projects/other/designs/board';
 const DOC_URL = '/api/v1/projects/tc/designs/781';
+const SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const DOC = {
   round: 'v2',
   path: 'docs/design/781-team-graph/v2/design.json',
@@ -97,15 +98,15 @@ describe('DesignBoardStore', () => {
       const a = store.liveDocOf('tc', 781);
       const b = store.liveDocOf('tc', 781);
       expect(a()).toEqual({ kind: 'loading' });
-      http.expectOne(DOC_URL).flush({ issue: 781, doc: DOC, docInvalid: null });
+      http.expectOne(DOC_URL).flush({ issue: 781, sha: SHA, doc: DOC, docInvalid: null });
       await settle();
-      expect(a()).toEqual({ kind: 'ready', doc: { round: 'v2', document: DOC.document } });
+      expect(a()).toEqual({ kind: 'ready', doc: { round: 'v2', document: DOC.document, sha: SHA } });
       expect(b()).toEqual(a());
     });
 
     it('is ready with no document when the manifest has none', async () => {
       const doc = store.liveDocOf('tc', 781);
-      http.expectOne(DOC_URL).flush({ issue: 781, doc: null, docInvalid: null });
+      http.expectOne(DOC_URL).flush({ issue: 781, sha: SHA, doc: null, docInvalid: null });
       await settle();
       expect(doc()).toEqual({ kind: 'ready', doc: null });
     });
@@ -121,7 +122,7 @@ describe('DesignBoardStore', () => {
       const again = store.checkAgain();
       expect(doc()).toEqual({ kind: 'loading' });
       http.expectOne(BOARD_URL).flush(BOARD_FIXTURE);
-      http.expectOne(DOC_URL).flush({ issue: 781, doc: DOC, docInvalid: null });
+      http.expectOne(DOC_URL).flush({ issue: 781, sha: SHA, doc: DOC, docInvalid: null });
       await again;
       expect(doc()).toMatchObject({ kind: 'ready' });
     });
@@ -131,7 +132,7 @@ describe('DesignBoardStore', () => {
       http.expectOne(BOARD_URL).flush(BOARD_FIXTURE);
       await load;
       const doc = store.liveDocOf('tc', 781);
-      http.expectOne(DOC_URL).flush({ issue: 781, doc: DOC, docInvalid: null });
+      http.expectOne(DOC_URL).flush({ issue: 781, sha: SHA, doc: DOC, docInvalid: null });
       await settle();
       const again = store.checkAgain();
       http.expectOne(BOARD_URL).flush(BOARD_FIXTURE);

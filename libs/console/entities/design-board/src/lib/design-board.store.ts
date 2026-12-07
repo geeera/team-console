@@ -61,6 +61,15 @@ export class DesignBoardStore {
     await Promise.all([this.read(state.slug), ...reloads]);
   }
 
+  /** The feature's live document read again (the design moved under a revision, #1171 L8); the old one stays meanwhile. */
+  async refreshDoc(slug: string, issue: number): Promise<void> {
+    const key = `${slug}#${issue}`;
+    if (!this.docs.has(key)) {
+      this.docs.set(key, signal(LOADING_DOC));
+    }
+    await this.fillDoc(slug, issue, key);
+  }
+
   /** The feature's live document; reading it starts the read when nothing has yet. */
   liveDocOf(slug: string, issue: number): Signal<LiveDocState> {
     const key = `${slug}#${issue}`;

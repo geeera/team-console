@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
-import { designBoardUrlOf, designManifestUrlOf, type DesignBoardDto } from '@shared/contracts';
+import { designBoardUrlOf, designManifestUrlOf, isCommitSha, type DesignBoardDto } from '@shared/contracts';
 import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
 import { designBoardOf } from './design-board.model';
 
@@ -21,6 +21,8 @@ export type DesignBoardRead<T> =
 export interface DesignLiveDoc {
   readonly round: string;
   readonly document: unknown;
+  /** The commit the manifest read the round at: a revision is made against it (#1171). */
+  readonly sha: string;
 }
 
 /** A read with no answer in this long fails as `unavailable`, so the canvas never waits forever. */
@@ -46,10 +48,12 @@ export function designBoardFailureOf(error: unknown): DesignBoardFailure {
 }
 
 function liveDocOf(body: unknown): DesignLiveDoc | null {
-  if (typeof body !== 'object' || body === null || !('doc' in body)) return null;
-  const doc: unknown = body.doc;
+  if (typeof body !== 'object' || body === null || !('doc' in body) || !('sha' in body)) return null;
+  const { doc, sha } = body;
   if (typeof doc !== 'object' || doc === null || !('round' in doc) || !('document' in doc)) return null;
-  return typeof doc.round === 'string' ? { round: doc.round, document: doc.document } : null;
+  return typeof doc.round === 'string' && isCommitSha(sha)
+    ? { round: doc.round, document: doc.document, sha }
+    : null;
 }
 
 /**
