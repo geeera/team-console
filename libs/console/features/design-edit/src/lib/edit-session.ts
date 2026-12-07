@@ -120,6 +120,11 @@ export class DesignEditSession {
     this.undone.set([]);
     this.notApplied.set(replay.failed.flatMap((index) => before[index] ?? []));
     this.comments.update((list) => list.filter((comment) => this.hasTarget(checked.doc, comment.target)));
+    // A block the new head no longer has cannot stay selected or hovered.
+    for (const id of [this.selectedId, this.hoverId]) {
+      const current = id();
+      if (current !== null && !this.hasTarget(checked.doc, current)) id.set(null);
+    }
   }
 
   /** Applies one op when it fits the document as edited so far; `false` (nothing changes) when it does not. */

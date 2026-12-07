@@ -40,6 +40,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const GITHUB_PREFIX = 'https://github.com/';
+
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isTextOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string';
 
@@ -67,7 +69,12 @@ export function designRevisionOf(value: unknown): DesignRevisionDto | null {
     isTextOrNull(requestUrl) &&
     isText(createdAt) &&
     isTextOrNull(closedAt);
-  return isValid ? (value as unknown as DesignRevisionDto) : null;
+  if (!isValid) return null;
+  const revision = value as unknown as DesignRevisionDto;
+  // The request link becomes an `href`: the client takes only a github.com page, whatever the server sent.
+  return requestUrl === null || requestUrl.startsWith(GITHUB_PREFIX)
+    ? revision
+    : { ...revision, requestUrl: null };
 }
 
 function failureOf(error: unknown): DesignRevisionFailure {

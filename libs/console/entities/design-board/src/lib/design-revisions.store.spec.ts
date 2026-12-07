@@ -53,6 +53,10 @@ describe('designRevisionOf', () => {
     expect(designRevisionOf({ ...revision('x'), words: [1] })).toBeNull();
     expect(designRevisionOf({ ...revision('x'), baseSha: 'abc' })).toBeNull();
     expect(designRevisionOf('nope')).toBeNull();
+    expect(designRevisionOf({ ...revision('x'), requestUrl: 'javascript:alert(1)' })?.requestUrl).toBeNull();
+    expect(
+      designRevisionOf({ ...revision('x'), requestUrl: 'https://github.com/a/b/issues/1' })?.requestUrl,
+    ).toBe('https://github.com/a/b/issues/1');
   });
 });
 
