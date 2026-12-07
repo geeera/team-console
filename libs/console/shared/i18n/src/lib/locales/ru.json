@@ -3235,7 +3235,8 @@
         "uk": "Украинский",
         "de": "Deutsch",
         "es": "Español",
-        "pl": "Polski"
+        "pl": "Polski",
+        "pt-BR": "Português"
       },
       "cost": {
         "title": "Расходы",

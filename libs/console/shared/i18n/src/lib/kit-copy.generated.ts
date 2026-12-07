@@ -180,6 +180,51 @@ export const KIT_COPY = {
       },
     },
   },
+  'pt-BR': {
+    ui: {
+      close: 'Fechar',
+      back: 'Voltar',
+      loading: 'Carregando…',
+      confirm: {
+        ok: 'Confirmar',
+        cancel: 'Cancelar',
+      },
+      empty: {
+        title: 'Nada aqui ainda',
+      },
+      error: {
+        title: 'Algo deu errado',
+        retry: 'Tentar de novo',
+      },
+      field: {
+        optional: 'opcional',
+      },
+      frame: {
+        open: 'Abrir em nova aba',
+        newTab: '(nova aba)',
+        refusedTitle: 'Esta página não pode ser exibida no console',
+        refusedHint: 'Ela só pode ser aberta em uma nova aba.',
+      },
+      markdown: {
+        image: 'imagem',
+      },
+      datePicker: {
+        open: 'Abrir calendário',
+        openWith: 'Alterar data, selecionada: {{date}}',
+        prev: 'Mês anterior',
+        next: 'Próximo mês',
+        today: 'Hoje',
+        done: 'Concluído',
+        todayMark: 'hoje',
+        unavailable: 'indisponível',
+        placeholder: 'DD.MM.AAAA',
+        invalid: 'Esta data não existe. Digite-a como DD.MM.AAAA, por exemplo {{example}}.',
+        min: 'Escolha {{date}} ou uma data posterior.',
+        max: 'Escolha {{date}} ou uma data anterior.',
+        unavailableDay: 'Esta data não está disponível. Escolha outra.',
+      },
+    },
+  },
   ru: {
     ui: {
       close: 'Закрыть',

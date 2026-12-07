@@ -12,6 +12,7 @@ import {
   seedFakeRunLog,
   type Stack,
 } from './support/stack';
+import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * The compact board (#275) at 390×844 (iphone) and 1440×900 (desktop), on the mock repository (20 sprint issues,
@@ -114,6 +115,7 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     '.tc-stat__text',
     '.tc-stat__sub',
     '.tc-lanes__cell-name',
+    '.shell__switch-name',
     '.tc-lane__head',
     '.board__section-title',
     '.repos__title',
@@ -150,6 +152,12 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
       found.push(
         `${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» on ${lines} lines`,
       );
+    }
+    // A narrow cell (a lane name) clips with an ellipsis instead of wrapping, so the line count alone misses it.
+    const style = getComputedStyle(element);
+    const clips = style.textOverflow === 'ellipsis' || style.overflowX === 'hidden';
+    if (clips && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1) {
+      found.push(`${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» is cut`);
     }
   }
   return found;
@@ -262,6 +270,29 @@ for (const lang of LANGUAGES) {
     expect(addBox?.height ?? 0).toBeLessThanOrEqual(controlPxFor(isPhone(page)) + 0.5);
     const rowMiddle = (rowBox?.y ?? 0) + (rowBox?.height ?? 0) / 2;
     expect(Math.abs((addBox?.y ?? 0) + (addBox?.height ?? 0) / 2 - rowMiddle)).toBeLessThan(2);
+  });
+}
+
+// The top bar's title shares one row with the project switcher, the environment mark and, on the console tracker,
+// the «+» button: the narrowest case a title meets (it was cut in pt-BR and es). Phone only, like the bar itself.
+for (const lang of LANGUAGES) {
+  test(`the top bar title fits beside the «+» and the environment mark (${lang})`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(page), 'the top bar is the phone layout');
+    await switchToConsoleTracker(testInfo.workerIndex, 'team-console', 'TC');
+    if (lang !== 'ru') {
+      await page.goto('/settings');
+      await page.getByTestId(`lang-${lang}`).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    }
+    await page.goto('/needs-you');
+    await expect(page.getByTestId('new-task-open')).toBeVisible();
+    await expect(page.getByTestId('environment-mark')).toBeVisible();
+    expect(
+      await page.evaluate(wrappedLabelsOf, { root: 'header.shell__bar', skip: '' }),
+      'the top bar',
+    ).toEqual([]);
   });
 }
 

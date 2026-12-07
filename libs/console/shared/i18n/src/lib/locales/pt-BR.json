@@ -1,0 +1,4009 @@
+{
+  "app": {
+    "name": "Team Console",
+    "environment": "Ambiente:",
+    "update": {
+      "ready": "Há uma nova versão disponível",
+      "apply": "Atualizar",
+      "done": "Atualizado para a v{{version}}"
+    },
+    "session": {
+      "expiredTitle": "Sessão expirada — entre novamente",
+      "expiredHint": "O Cloudflare Access verifica o login. Depois de entrar, você volta para esta mesma página.",
+      "signIn": "Entrar"
+    }
+  },
+  "shell": {
+    "nav": "Navegação",
+    "needsYou": "Pendências",
+    "notices": "Avisos",
+    "noticesBadge": {
+      "one": "{{n}} aviso não lido",
+      "few": "{{n}} avisos não lidos",
+      "many": "{{n}} avisos não lidos",
+      "other": "{{n}} avisos não lidos"
+    },
+    "noticesOpen": "Abrir avisos",
+    "overview": "Todos os projetos",
+    "settings": "Ajustes",
+    "addProject": "Adicionar projeto",
+    "projects": "Projetos",
+    "pinned": "Fixados",
+    "more": "Mais {{n}}",
+    "less": "Recolher",
+    "pin": "Fixar {{name}}",
+    "unpin": "Desafixar {{name}}",
+    "badge": "Pendências: {{n}}",
+    "openSwitcher": "Escolher projeto",
+    "loading": "Carregando projetos…",
+    "loadFailed": "Não foi possível carregar os projetos",
+    "loadFailedHint": "Verifique a conexão e tente novamente.",
+    "noProjects": "Ainda não há projetos",
+    "noProjectsHint": "Adicione um repositório na tela “Todos os projetos” — o espaço dele aparecerá aqui.",
+    "skip": "Ir para o conteúdo",
+    "snoozed": "notificações silenciadas"
+  },
+  "space": {
+    "sections": "Seções",
+    "questions": "Perguntas",
+    "chat": "Chat",
+    "board": "Quadro",
+    "artifacts": "Artefatos",
+    "demo": "Demo"
+  },
+  "chat": {
+    "you": "Você",
+    "composer": {
+      "label": "Mensagem",
+      "placeholder": "Mensagem para o PM de {{name}}",
+      "send": "Enviar"
+    },
+    "typing": "O PM está digitando",
+    "paused": "{{name}} está em pausa. A equipe não está trabalhando; suas mensagens ficam na espera.",
+    "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
+    "sent": "Enviada",
+    "notSent": "Não enviada. Tentar de novo",
+    "empty": "Nada aqui ainda. Diga ao PM o que você precisa."
+  },
+  "notFound": {
+    "projectTitle": "Projeto não encontrado",
+    "projectHint": "Não existe o espaço “{{slug}}” ou o projeto está arquivado.",
+    "routeTitle": "Página não encontrada",
+    "routeHint": "Verifique o endereço ou volte para os projetos.",
+    "back": "Voltar aos projetos"
+  },
+  "needsYou": {
+    "title": "Pendências",
+    "clear": {
+      "stamp": "Tudo decidido",
+      "title": "Nada pendente com você. A equipe está trabalhando"
+    },
+    "emptyHint": "As equipes estão trabalhando; você receberá uma notificação quando isso mudar.",
+    "lead": "Aguardando: {{n}} · projetos: {{k}}",
+    "omitted": "Não lidos desta vez: {{names}}",
+    "leadNoQuestions": "Sem perguntas · projetos: {{k}}",
+    "attention": {
+      "label": "Projetos que precisam de você",
+      "setup": "{{name}}: setup necessário",
+      "noConcurrency": "{{name}}: os jobs não iniciam — o plano da conta não permite nenhum job simultâneo. Na fila: {{n}}. Esse limite é definido pelo operador do console.",
+      "actionsDrift": {
+        "broken": "{{name}}: o setup do GitHub Actions quebrou; verifique",
+        "update": "{{name}}: há um workflow do GitHub Actions mais novo; verifique o setup",
+        "checked": "Verificado {{day}} às {{time}}"
+      }
+    }
+  },
+  "notices": {
+    "title": "Avisos",
+    "loading": "Carregando avisos…",
+    "loadFailed": "Não foi possível carregar os avisos. Tente novamente.",
+    "forbidden": "Só os proprietários da conta veem os avisos.",
+    "empty": "Nenhum aviso novo.",
+    "unread": "Não lidos",
+    "at": "{{day}}, {{time}}",
+    "kind": {
+      "created": {
+        "title": "Novo projeto é atendido por runners de toda a conta"
+      },
+      "subscription": {
+        "title": "Projeto passou para assinatura: agora runners de toda a conta o atendem"
+      },
+      "enrolled": {
+        "title": "Um runner com acesso a todos os projetos foi conectado"
+      },
+      "rescoped": {
+        "title": "Um runner recebeu acesso a todos os projetos"
+      }
+    },
+    "body": "O projeto “{{project}}” agora é atendido por runners com acesso a todos os projetos da conta: {{n}}. Eles rodam com o login do proprietário do runner. Se você não esperava isso, revise os runners.",
+    "widened": {
+      "body": "Ele agora atende estes projetos: {{projects}}. Roda com o login do proprietário do runner. Se você não esperava isso, revise os runners.",
+      "bodyMore": "Ele agora atende estes projetos: {{projects}} e mais {{more}}. Roda com o login do proprietário do runner. Se você não esperava isso, revise os runners."
+    },
+    "openRunners": "Abrir runners",
+    "markRead": "Marcar como lido",
+    "markAllRead": "Marcar todos como lidos",
+    "markFailed": "Não foi possível marcar o aviso. Tente novamente.",
+    "burst": {
+      "one": "{{n}} aviso em um minuto",
+      "few": "{{n}} avisos em um minuto",
+      "many": "{{n}} avisos em um minuto",
+      "other": "{{n}} avisos em um minuto"
+    }
+  },
+  "push": {
+    "title": "Notificações",
+    "lead": "Uma notificação push quando a equipe precisa da sua resposta. Ao tocar nela, o item é aberto.",
+    "checking": "Verificando notificações…",
+    "off": {
+      "title": "As notificações estão desativadas neste dispositivo",
+      "body": "Ative-as e este dispositivo avisa quando sua resposta for necessária: uma pergunta, um design para aprovar, um lançamento."
+    },
+    "enable": "Ativar notificações",
+    "hint": {
+      "ios": "O iPhone vai pedir permissão: toque em Permitir.",
+      "browser": "O navegador vai pedir permissão: escolha Permitir."
+    },
+    "asking": "Aguardando sua resposta…",
+    "saving": "Ativando…",
+    "on": {
+      "title": "As notificações estão ativadas neste dispositivo",
+      "meta": "Desde {{date}}",
+      "badge": "O número no ícone do app indica quantos itens aguardam você, agora {{n}}. Ele é atualizado quando você abre o app."
+    },
+    "test": {
+      "send": "Enviar teste",
+      "sending": "Enviando…",
+      "sent": "Teste enviado",
+      "sentBody": {
+        "one": "Para {{n}} dispositivo com notificações ativadas. Deve chegar em até um minuto. Se não chegar, verifique o Foco e as notificações do Team Console nos ajustes do dispositivo.",
+        "few": "Para {{n}} dispositivos com notificações ativadas. Deve chegar em até um minuto. Se não chegar, verifique o Foco e as notificações do Team Console nos ajustes do dispositivo.",
+        "many": "Para {{n}} dispositivos com notificações ativadas. Deve chegar em até um minuto. Se não chegar, verifique o Foco e as notificações do Team Console nos ajustes do dispositivo.",
+        "other": "Para {{n}} dispositivos com notificações ativadas. Deve chegar em até um minuto. Se não chegar, verifique o Foco e as notificações do Team Console nos ajustes do dispositivo."
+      },
+      "wait": "Um teste a cada 30 segundos. Tente novamente em {{s}} s.",
+      "failed": "O teste não foi enviado: o servidor não respondeu. Tente novamente."
+    },
+    "turnOff": "Desativar",
+    "turnOffAria": "Desativar as notificações neste dispositivo",
+    "offToast": "As notificações foram desativadas neste dispositivo",
+    "offFailed": "Não foi possível desativar as notificações: o servidor não respondeu. Tente novamente.",
+    "onLive": "As notificações estão ativadas neste dispositivo",
+    "install": {
+      "title": "Primeiro, adicione o Team Console à Tela de Início",
+      "body": "O iPhone só envia notificações para apps na Tela de Início. Leva meio minuto.",
+      "steps": "Como adicionar à Tela de Início",
+      "s1Before": "No Safari, toque em",
+      "s1After": "ao lado do endereço e depois em Compartilhar.",
+      "s1NoteBefore": "Com a barra de abas na parte inferior ou superior, toque direto em",
+      "s1NoteAfter": ".",
+      "s2": "Role para baixo e toque em Adicionar à Tela de Início. Deixe “Abrir como App da Web” ativado e toque em Adicionar.",
+      "more": "Mais",
+      "share": "Compartilhar",
+      "goToApp": "Como adicionar: veja “Aplicativo” acima"
+    },
+    "denied": {
+      "title": "As notificações estão bloqueadas",
+      "body": "O app não pode pedir de novo. Permita-as nos ajustes e volte:",
+      "ios": "Ajustes do iPhone → Notificações → Team Console → ative Permitir Notificações.",
+      "safari": "Safari → Ajustes → Sites → Notificações → defina {{host}} como Permitir.",
+      "other": "Clique no ícone à esquerda do endereço → Notificações → Permitir e recarregue a página."
+    },
+    "recheck": "Verificar de novo",
+    "recheckLive": "Permitido agora. Ative as notificações.",
+    "recheckStill": "As notificações continuam bloqueadas.",
+    "unsupported": {
+      "title": "As notificações não funcionam aqui",
+      "old-ios": "As notificações web exigem o iOS 16.4 ou posterior. Atualize em Ajustes → Geral → Atualização de Software.",
+      "in-app": "O Team Console está aberto dentro de outro app. Abra o link no Safari e adicione-o à Tela de Início.",
+      "no-push": "Este navegador não tem notificações web. Abra o Team Console no Safari, no Chrome ou no Firefox."
+    },
+    "error": {
+      "title": "Não foi possível ativar as notificações",
+      "server": "O servidor não aceitou este dispositivo, então nada foi salvo. Tente novamente; se o problema persistir, avise o PM no chat.",
+      "offline": "O servidor não respondeu, então nada foi salvo. Tente novamente quando voltar a ficar online.",
+      "device": "O navegador não conseguiu registrar este dispositivo para notificações. Tente novamente."
+    },
+    "offline": "Você está offline. Dá para ativar as notificações quando voltar a ficar online.",
+    "offlineOn": "Você está offline. O teste e o botão Desativar voltam a funcionar quando você ficar online.",
+    "retry": "Tentar de novo",
+    "deniedLive": "As notificações estão bloqueadas",
+    "nudge": {
+      "text": "Notificações desativadas",
+      "enable": "Ativar",
+      "how": "Como ativar",
+      "laterAria": "Ocultar a dica de notificações",
+      "laterToast": "Você pode ativá-las em Ajustes → Notificações",
+      "on": "Notificações ativadas. Da próxima vez que a equipe precisar de você, este dispositivo avisará."
+    },
+    "arrive": {
+      "goneTitle": "O #{{n}} não aguarda mais você",
+      "goneBody": "Ele foi respondido ou fechado no GitHub enquanto a notificação esperava.",
+      "goneLink": "Abrir #{{n}} no GitHub",
+      "external": "(abre o GitHub)",
+      "projectHint": "Ele foi arquivado ou nunca foi adicionado. As notificações dele levam para cá até que seja adicionado de novo.",
+      "back": "Ir para Pendências"
+    }
+  },
+  "install": {
+    "card": {
+      "title": "Instalar {{app}}",
+      "bodyPhone": "Um ícone na tela de início e uma janela própria. Abre com um toque.",
+      "bodyDesktop": "Uma janela própria e um ícone no Dock ou na barra de tarefas, sem abas do navegador.",
+      "bodyIos": "No iPhone, isso é feito no Safari, em meio minuto. As notificações só chegam ao app instalado.",
+      "bodyIosOther": "Meio minuto neste navegador. As notificações só chegam ao app instalado.",
+      "install": "Instalar",
+      "installAria": "Instalar {{app}} neste dispositivo",
+      "how": "Como instalar",
+      "hideSteps": "Ocultar etapas",
+      "later": "Agora não",
+      "never": "Não mostrar mais",
+      "mac": "Adicione {{app}} ao Dock: no Safari, escolha Arquivo → Adicionar ao Dock…",
+      "donePhone": "{{app}} instalado. O ícone está na sua tela de início.",
+      "doneDesktop": "{{app}} instalado. Abra-o pelo Dock ou pela lista de apps.",
+      "doneHideAria": "Ocultar a mensagem de instalação",
+      "error": "A janela de instalação não abriu. Instale pelo menu do navegador: ⋮ → Instalar app."
+    },
+    "toast": "Você pode instalar em Ajustes → Aplicativo",
+    "guide": {
+      "s1OtherBefore": "Toque em",
+      "s1OtherAfter": "Compartilhar na barra de endereço do navegador.",
+      "s3": "Abra {{app}} pelo ícone na Tela de Início."
+    }
+  },
+  "questions": {
+    "seal": {
+      "release": "Para lançar · {{date}}"
+    },
+    "listLabel": "Perguntas para você",
+    "emptyTitle": "Nada neste projeto aguarda você",
+    "loadFailed": "Não foi possível carregar as perguntas",
+    "loadFailedHint": "Verifique a conexão e tente novamente.",
+    "recommends": "A equipe recomenda",
+    "actionHint": "Selecione Concluir quando terminar.",
+    "details": "Detalhes",
+    "openOnGitHub": "Abrir #{{n}} no GitHub",
+    "untrusted": "Não é da equipe",
+    "untrustedHint": "Alguém de fora da equipe abriu este item. Leia-o no GitHub antes de responder.",
+    "section": {
+      "question": "Pergunta",
+      "design": "Aprovação de design",
+      "release": "Lançamento · go/no-go",
+      "owner": "Tarefa para você",
+      "local": "Precisa do seu computador"
+    },
+    "projectProblem": "{{name}}: perguntas não lidas — {{reason}}",
+    "problem": {
+      "github-app-not-installed": "o aplicativo do console não está instalado no repositório",
+      "project-config-invalid": "não foi possível ler o project.yml",
+      "github-rate-limit": "o GitHub pede para aguardar",
+      "other": "o GitHub não respondeu",
+      "github-permission-not-accepted": "as novas permissões do aplicativo do console não foram aceitas no GitHub"
+    },
+    "preview": "Prévia do #{{n}}",
+    "onGitHub": "No GitHub:",
+    "recommend": {
+      "approve": "Aprovar.",
+      "approveDesign": "Aprovar.",
+      "reject": "Rejeitar.",
+      "go": "Lançar.",
+      "no-go": "Adiar o lançamento."
+    },
+    "outcome": {
+      "ifApprove": "Se você aprovar",
+      "ifApproveDesign": "Se você aprovar",
+      "ifReject": "Se você rejeitar",
+      "ifGo": "Se você lançar",
+      "ifNoGo": "Se você adiar"
+    },
+    "cost": "Custo e risco:",
+    "costMissing": "Custo não informado — pergunte ao PM",
+    "previews": {
+      "untrusted": "Prévia oculta: alguém de fora da equipe criou esta pergunta. Abra-a no GitHub se confiar no autor.",
+      "label": "Telas do design, {{n}}",
+      "thumbAria": "Tela {{i}} de {{n}}: {{caption}}. Abrir",
+      "all": "Todas as telas ({{n}})",
+      "none": "A equipe não anexou telas a este design. Veja o que mudou no PR, no GitHub.",
+      "noneNoPr": "A equipe não anexou telas a este design.",
+      "openPr": "Abrir o PR no GitHub",
+      "failed": "Não foi possível carregar as telas."
+    },
+    "opensGitHub": "(abre em uma nova aba)",
+    "openTask": "Abrir tarefa {{key}}",
+    "openTaskHistory": "Histórico da tarefa"
+  },
+  "answer": {
+    "command": {
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "go": "Lançar",
+      "no-go": "No-go",
+      "override": "Forçar",
+      "done": "Concluir"
+    },
+    "busy": "Publicando sua resposta ao #{{n}}…",
+    "announce": "Resposta ao #{{n}} registrada: {{verb}}",
+    "receipt": {
+      "status": {
+        "approve": "Aprovado",
+        "reject": "Rejeitado",
+        "go": "Liberado",
+        "no-go": "Adiado",
+        "override": "Forçado",
+        "done": "Concluído"
+      },
+      "meta": "#{{n}} · {{time}}",
+      "waiting": "aguardando a equipe",
+      "open": "Comentário no GitHub"
+    },
+    "confirm": {
+      "goTitle": "Liberar o lançamento?",
+      "goMessage": "A equipe inicia o lançamento com a sua resposta. Ela é publicada no GitHub em seu nome.",
+      "untrustedTitle": "Responder a um item de fora da equipe?",
+      "untrustedMessage": "Alguém de fora da equipe abriu este item, e a equipe vai agir com base na sua resposta como decisão do proprietário. Leia o item no GitHub primeiro.",
+      "untrustedLink": "Abrir #{{n}} no GitHub",
+      "untrustedOk": "Responder mesmo assim"
+    },
+    "reason": {
+      "title": {
+        "reject": "Por que rejeitar?",
+        "no-go": "Por que no-go?",
+        "override": "Ignorar as verificações do lançamento?"
+      },
+      "label": "Motivo",
+      "hint": "A equipe lê isso no comentário do GitHub.",
+      "required": "Escreva um motivo — a equipe precisa dele para saber o que mudar.",
+      "overrideWarning": "O lançamento segue sem passar pelas verificações da equipe. Você não pode desfazer isso pelo console.",
+      "submit": {
+        "reject": "Rejeitar",
+        "no-go": "No-go",
+        "override": "Confirmar e lançar"
+      }
+    },
+    "error": {
+      "connectAction": "Conectar o GitHub",
+      "retry": "Tentar de novo",
+      "refresh": "Atualizar a lista",
+      "not-connected": "Conecte o GitHub para responder em seu nome",
+      "not-connectedHint": "Sua resposta é publicada como comentário da sua conta do GitHub.",
+      "owner-mismatch": "Há outra conta do GitHub conectada",
+      "owner-mismatchHint": "O repositório do projeto pertence a outra conta. Reconecte o GitHub em Ajustes.",
+      "app-not-installed": "O aplicativo do console não está instalado no repositório",
+      "app-not-installedHint": "Instale-o na página de setup do projeto e responda de novo.",
+      "issue-closed": "Este item já está fechado",
+      "issue-closedHint": "Não é mais necessária uma resposta. Atualize a lista.",
+      "in-progress": "Esta resposta já está sendo publicada",
+      "in-progressHint": "Aguarde alguns segundos e tente de novo — ela não será publicada duas vezes.",
+      "not-waiting": "Este item não aguarda mais uma resposta",
+      "not-waitingHint": "A equipe o alterou. Atualize a lista.",
+      "not-allowed": "Esta resposta não serve mais para o item",
+      "not-allowedHint": "O tipo do item mudou. Atualize a lista e responda de novo.",
+      "needs-reason": "É necessário um motivo",
+      "needs-reasonHint": "Escreva o porquê e responda de novo.",
+      "rate-limited": "O GitHub pede para aguardar",
+      "rate-limitedHint": "Tente de novo em um minuto — ela não será publicada duas vezes.",
+      "session-expired": "Sua sessão expirou",
+      "session-expiredHint": "A resposta não foi publicada. Entre novamente e responda mais uma vez.",
+      "offline": "Sem conexão",
+      "offlineHint": "A resposta pode não ter chegado. Tente de novo — ela não será publicada duas vezes.",
+      "unknown": "A resposta não foi publicada",
+      "unknownHint": "O console ou o GitHub não respondeu. Tente de novo — ela não será publicada duas vezes.",
+      "forbidden": "Só o proprietário decide",
+      "forbiddenHint": "Esta sessão não entrou como proprietário. Nada mudou."
+    }
+  },
+  "board": {
+    "loading": "Carregando o quadro…",
+    "demo": "Demo {{date}}",
+    "demoToday": "Demo hoje, {{date}}",
+    "demoIn": {
+      "one": "Demo {{date}} · em {{n}} dia",
+      "few": "Demo {{date}} · em {{n}} dias",
+      "many": "Demo {{date}} · em {{n}} dias",
+      "other": "Demo {{date}} · em {{n}} dias"
+    },
+    "stat": {
+      "done": "Concluído",
+      "doneValue": "{{shipped}} de {{planned}}",
+      "stillOpen": "Em aberto",
+      "openPrs": "PRs",
+      "ci": "CI",
+      "runs": "Execuções",
+      "doneSub": "{{n}} em aberto",
+      "waiting": "Aguardando",
+      "waitingValue": {
+        "one": "{{n}} pergunta",
+        "few": "{{n}} perguntas",
+        "many": "{{n}} perguntas",
+        "other": "{{n}} perguntas"
+      },
+      "waitingNone": "Nada",
+      "waitingUnknown": "Carregando…"
+    },
+    "lanes": "Issues do sprint por status",
+    "status": {
+      "proposed": "Proposto",
+      "approved": "Aprovado",
+      "in-progress": "Em curso",
+      "qa": "QA",
+      "blocked": "Bloqueado",
+      "done": "Concluído",
+      "none": "Sem status",
+      "closed": "Dispensado"
+    },
+    "laneEmpty": "Nada aqui",
+    "tierLabel": "Complexidade:",
+    "tier": {
+      "light": "leve",
+      "standard": "padrão",
+      "heavy": "pesado"
+    },
+    "untrusted": "Não é da equipe",
+    "draft": "Rascunho",
+    "ci": {
+      "state": {
+        "success": "CI passou",
+        "failure": "CI com falha",
+        "pending": "CI em execução",
+        "none": "Sem verificações",
+        "unknown": "CI desconhecido"
+      },
+      "summary": {
+        "failure": {
+          "one": "{{n}} PR com falha",
+          "few": "{{n}} PRs com falha",
+          "many": "{{n}} PRs com falha",
+          "other": "{{n}} PRs com falha"
+        },
+        "pending": "Em execução: {{n}}",
+        "unknown": "Não carregou",
+        "success": "Tudo verde",
+        "none": "Sem verificações",
+        "empty": "Nenhum PR aberto"
+      }
+    },
+    "team": {
+      "running": "Trabalhando",
+      "paused": "Em pausa",
+      "failing": "Com falhas",
+      "unknown": "Desconhecido",
+      "none": "Ainda não",
+      "hint": {
+        "timedOut": "Uma execução sem resultado conhecido após 3 horas conta como falha. Três seguidas pausam a equipe.",
+        "noRunLog": "A equipe ainda não fez nenhuma execução."
+      }
+    },
+    "run": {
+      "state": {
+        "running": "Em execução",
+        "finished": "Concluída",
+        "failed": "Com falha",
+        "unknown": "Desconhecido"
+      },
+      "at": "{{day}}, {{time}}"
+    },
+    "runs": {
+      "title": "Execuções recentes",
+      "empty": "Nenhuma execução ainda",
+      "log": "Registro completo de execuções",
+      "unavailable": "Registro de execuções indisponível",
+      "unavailableHint": "Não foi possível ler o registro de execuções, ou alguém de fora da equipe o abriu. Recarregue o quadro mais tarde ou confira o registro no painel Comandos.",
+      "githubLog": "Registro de execuções do GitHub",
+      "githubLogHint": "Execuções agendadas de rotinas, como o plugin as registrou. Os jobs iniciados pelo console estão acima."
+    },
+    "opensGitHub": "(abre no GitHub)",
+    "pulls": "PRs abertos",
+    "pullsEmpty": "Nenhum pull request aberto",
+    "emptyTitle": "Ainda não há issues em {{sprint}}",
+    "emptyHint": "O PM as adiciona no planejamento.",
+    "noSprintTitle": "Nenhum sprint ativo",
+    "noSprintHint": "O PM cria um no próximo planejamento. PRs e execuções estão abaixo.",
+    "error": {
+      "unavailable": {
+        "title": "Não foi possível carregar o quadro",
+        "hint": "O GitHub ou o console não respondeu. Tente novamente."
+      },
+      "offline": {
+        "title": "Sem conexão",
+        "hint": "O quadro carrega quando você voltar a ficar online. Tente novamente."
+      },
+      "rate-limited": {
+        "title": "O GitHub pede para aguardar",
+        "hint": "O quadro tenta de novo sozinho às {{time}}.",
+        "hintManual": "Tente de novo em um minuto."
+      },
+      "not-installed": {
+        "title": "O aplicativo do console não está instalado no repositório",
+        "hint": "Instale-o na página de setup do projeto e tente novamente."
+      },
+      "permission-not-accepted": {
+        "title": "As novas permissões do aplicativo do console não foram aceitas",
+        "hint": "O aplicativo do console pede permissões que a instalação ainda não aceitou, por isso o GitHub se recusa a ler o repositório. O proprietário da conta abre os ajustes da instalação no GitHub (Settings → Integrations → GitHub Apps → o aplicativo → Configure), seleciona Review request → Accept new permissions e tenta de novo."
+      }
+    },
+    "moveDemo": "Mover demo",
+    "pending": "aguardando o PM",
+    "ask": "Perguntar ao PM",
+    "askAria": "Perguntar ao PM sobre uma issue: escolha uma",
+    "tabs": {
+      "label": "Seções do quadro",
+      "tasks": "Issues {{n}}",
+      "pulls": "PRs {{n}}",
+      "runs": "Execuções {{n}}"
+    },
+    "tile": {
+      "openAria": "{{label}}: {{value}}. Abrir {{target}}",
+      "target": {
+        "pulls": "PRs",
+        "runs": "execuções",
+        "questions": "perguntas"
+      }
+    },
+    "more": "Mostrar mais {{n}}",
+    "less": "Mostrar menos",
+    "lane": {
+      "showDone": "Mostrar",
+      "showDoneAria": "Mostrar issues: {{lane}}, {{n}}"
+    },
+    "pullsAll": "Todos os {{n}} PRs",
+    "kind": {
+      "feature": "Feature",
+      "bug": "Bug",
+      "chore": "Manutenção",
+      "finding": "Achado",
+      "wow": "Wow",
+      "question": "Pergunta"
+    },
+    "sections": {
+      "label": "Próximos sprints e o backlog",
+      "next": "Próximo sprint",
+      "later": "Depois",
+      "backlog": "Backlog",
+      "backlogTitle": "Tarefas sem sprint",
+      "open": {
+        "one": "{{n}} em aberto",
+        "few": "{{n}} em aberto",
+        "many": "{{n}} em aberto",
+        "other": "{{n}} em aberto"
+      },
+      "show": "Mostrar tarefas",
+      "hide": "Ocultar",
+      "showAria": "Mostrar tarefas: {{section}}",
+      "hideAria": "Ocultar tarefas: {{section}}",
+      "loading": "Carregando {{section}}…",
+      "loaded": "{{section}}: {{open}}",
+      "lanes": "{{section}} por status",
+      "emptyNext": "Ainda não há nada em {{sprint}}",
+      "emptyNextHint": "Mova tarefas do backlog para cá com o botão ⋯ da tarefa.",
+      "emptyBacklog": "O backlog está vazio",
+      "emptyBacklogHint": "Toda tarefa aberta já está em um sprint.",
+      "noNext": "Ainda não há próximo sprint.",
+      "emptyProject": "Ainda não há tarefas",
+      "emptyProjectHint": "Adicione a primeira — ela aparece no backlog ou no sprint que você escolher.",
+      "error": "Não foi possível carregar {{section}}",
+      "errorHint": "O console não respondeu. O resto do quadro funciona.",
+      "listError": "Não foi possível carregar os próximos sprints e o backlog",
+      "tryAgain": "Tentar de novo",
+      "offline": "Você está offline",
+      "offlineHint": "A seção carrega quando você voltar a ficar online.",
+      "showMore": "Mostrar mais {{n}} · faltam {{left}}"
+    },
+    "runNow": "Executar agora"
+  },
+  "find": {
+    "title": "Encontrar tarefa",
+    "label": "Número, chave, palavras do título ou link do GitHub",
+    "hint": "Os números do GitHub não mudaram: o #142 de lá é {{key}}-142 aqui. Tarefas fechadas também entram na busca.",
+    "typing": "Buscando…",
+    "results": "Encontradas: {{n}}",
+    "none": "Nada encontrado",
+    "noneHint": "Tarefas fechadas também entram na busca. Tente outra palavra ou outro número.",
+    "closed": "fechada",
+    "sprint": "Sprint {{n}}",
+    "otherRepo": "Esta tarefa é de {{repo}}. Ela está no projeto {{name}}.",
+    "otherOpen": "Abrir {{key}} em {{name}}",
+    "notImported": "Este link aponta para {{repo}}, cujas tarefas ainda estão no GitHub.",
+    "onGitHub": "Abrir #{{n}} no GitHub",
+    "unknownLink": "Este link leva a um repositório que não é um dos seus projetos.",
+    "offline": "Você está offline. A busca volta a funcionar quando você ficar online."
+  },
+  "sprintNew": {
+    "create": "Criar sprint",
+    "title": "Novo sprint",
+    "name": "Nome",
+    "date": "Data da demo",
+    "after": "Um novo sprint sempre vem depois do último.",
+    "hint": "Começa depois da demo de {{prev}} ({{date}}). Freeze antes da demo: {{freeze}}.",
+    "hintFirst": "Freeze antes da demo: {{freeze}}.",
+    "errEmpty": "Escolha a data da demo.",
+    "errNameEmpty": "Escreva um nome para o sprint.",
+    "errName": "Já existe um sprint com este nome.",
+    "errNameInvalid": "O console não aceitou este nome. Escreva outro.",
+    "errPast": "Esta data já passou. Escolha hoje ou depois.",
+    "errBefore": "A demo de {{sprint}} deve ser depois da demo de {{prev}} ({{date}}).",
+    "errInvalid": "O console não aceitou esta data. Escolha outra.",
+    "ok": "Criar {{sprint}}",
+    "busy": "Criando…",
+    "done": "{{sprint}} criado · demo {{date}}",
+    "doneVerb": "{{sprint}} criado"
+  },
+  "plan": {
+    "menuAria": "Mover {{key}}",
+    "menuTitle": "{{key}} · para onde mover",
+    "sprints": "Sprints",
+    "to": "Para {{sprint}}",
+    "toCurrent": "Para {{sprint}} — atual",
+    "toBacklog": "Para o backlog",
+    "backlog": "o backlog",
+    "here": "Está aqui agora",
+    "count": {
+      "one": "{{n}} tarefa · demo {{date}}",
+      "few": "{{n}} tarefas · demo {{date}}",
+      "many": "{{n}} tarefas · demo {{date}}",
+      "other": "{{n}} tarefas · demo {{date}}"
+    },
+    "backlogCount": {
+      "one": "{{n}} tarefa",
+      "few": "{{n}} tarefas",
+      "many": "{{n}} tarefas",
+      "other": "{{n}} tarefas"
+    },
+    "full": {
+      "one": "Já há {{n}} tarefa: a equipe costuma concluir {{cap}}",
+      "few": "Já há {{n}} tarefas: a equipe costuma concluir {{cap}}",
+      "many": "Já há {{n}} tarefas: a equipe costuma concluir {{cap}}",
+      "other": "Já há {{n}} tarefas: a equipe costuma concluir {{cap}}"
+    },
+    "freeze": "Freeze até a demo de {{date}}: este sprint não aceita novas tarefas",
+    "inProgressWarn": "A tarefa já está em andamento: a equipe termina a etapa atual e continua com ela no novo sprint.",
+    "moved": "{{key}} → {{where}}",
+    "undo": "Desfazer",
+    "undone": "Desfeito: {{key}} voltou para {{where}}",
+    "moveAria": "Mover {{key}}: {{title}}",
+    "queueGroup": "Fila · {{lane}}",
+    "first": "Primeira da fila",
+    "up": "Subir",
+    "down": "Descer",
+    "alreadyFirst": "Já é a primeira",
+    "alreadyLast": "Já é a última",
+    "reordered": "{{key}}: {{pos}}ª de {{total}} em “{{lane}}”"
+  },
+  "item": {
+    "loading": "Carregando a tarefa…",
+    "notFound": {
+      "title": "Não há tarefa {{key}} em {{name}}",
+      "hint": "O número pode ser outro, ou a tarefa está em outro projeto.",
+      "board": "Quadro"
+    },
+    "error": {
+      "title": "Não foi possível carregar a tarefa",
+      "hint": "O console não respondeu. Tente novamente."
+    },
+    "offlineNever": {
+      "title": "Sem conexão",
+      "hint": "A tarefa carrega quando a conexão voltar. Tente novamente."
+    },
+    "offline": "Você está sem conexão. Mostrando a tarefa como estava às {{time}}; você poderá editá-la quando voltar a ficar online.",
+    "offlineReason": "Você está sem conexão",
+    "forbiddenRead": {
+      "title": "Só o proprietário vê as tarefas",
+      "hint": "Esta sessão não está conectada como proprietário."
+    },
+    "back": "Quadro",
+    "close": "Fechar a tarefa",
+    "paneLabel": "Tarefa {{key}}",
+    "status": "Status",
+    "kind": "Tipo",
+    "sprint": "Sprint",
+    "queue": "Fila",
+    "tier": "Complexidade",
+    "flags": "Rótulos",
+    "from": "Aberta por",
+    "queueVal": "{{pos}} de {{total}} em “{{lane}}”",
+    "tierHint": "Definida pelo arquiteto",
+    "noSprint": "Backlog",
+    "noQueue": "Fora do quadro",
+    "none": "—",
+    "sprintCurrent": "{{sprint}} — atual",
+    "created": "{{who}} · {{date}}",
+    "github": "Era o GitHub #{{n}}",
+    "githubAria": "Era o GitHub #{{n}}, abre a cópia antiga somente leitura no GitHub",
+    "details": "Detalhes",
+    "noDetails": "Sem detalhes.",
+    "edit": "Editar",
+    "editAria": "Editar o título e os detalhes",
+    "title": "Título",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "cancel": "Cancelar",
+    "saved": "Salvo",
+    "counter": "{{n}} / {{max}}",
+    "tooLong": "Mais de {{max}} caracteres: reduza em {{n}}.",
+    "titleEmpty": "Escreva o título da tarefa.",
+    "draft": "Rascunho de {{time}}, salvo neste dispositivo.",
+    "draftDrop": "Excluir",
+    "discard": {
+      "title": "Descartar as alterações?",
+      "message": "O novo título e o novo texto não serão salvos.",
+      "keep": "Continuar editando",
+      "ok": "Descartar alterações"
+    },
+    "history": "Histórico",
+    "earlier": "Mostrar anteriores: {{n}}",
+    "comment": "Comentário",
+    "commentHint": "A equipe lê na próxima execução. Enviado como está, sem formatação.",
+    "commentSend": "Enviar",
+    "commentSending": "Enviando…",
+    "commentSent": "Comentário adicionado",
+    "commentCmd": "Um comentário não aprova nem rejeita nada. Para isso, use Aprovar ou Rejeitar acima.",
+    "commentCmdNoDecision": "Um comentário não aprova nem rejeita nada: no momento, a tarefa não aguarda sua decisão.",
+    "closedNote": "Esta tarefa foi fechada por não ser necessária. Ela saiu do quadro, mas a busca ainda a encontra.",
+    "reopen": "Reabrir",
+    "statusHint": {
+      "proposed": "Aguardando a decisão de fazer ou não.",
+      "approved": "Decidido fazer. A equipe pega as tarefas na ordem da fila.",
+      "in-progress": "Normalmente definido pela equipe ao começar a tarefa.",
+      "qa": "Normalmente definido pela equipe quando um PR é aberto.",
+      "blocked": "Aguardando você ou algo externo. O motivo está no histórico.",
+      "done": "Concluída. Fica em Concluído até o fim do sprint.",
+      "closed": "Não será feita. A tarefa sai do quadro."
+    },
+    "kindHint": {
+      "feature": "Algo novo ou uma mudança no que já existe.",
+      "bug": "Algo não funciona como deveria.",
+      "chore": "Manutenção: dependências, build, limpeza.",
+      "finding": "Um problema encontrado pela equipe.",
+      "wow": "Uma ideia que encanta.",
+      "question": "A equipe precisa da sua resposta."
+    },
+    "pickerStatus": "Status de {{key}}",
+    "pickerKind": "Tipo de {{key}}",
+    "changed": "{{field}}: agora {{to}}",
+    "ev": {
+      "imported": "Transferida do GitHub",
+      "created": "Criada",
+      "status": "Status: {{from}} → {{to}}",
+      "kind": "Tipo: {{from}} → {{to}}",
+      "sprint": "Sprint: {{from}} → {{to}}",
+      "edit": "Título ou detalhes alterados",
+      "labels": "Rótulos alterados",
+      "approved": "Aprovada",
+      "approvedSaid": "Aprovada: “{{said}}”",
+      "rejected": "Rejeitada: “{{why}}”",
+      "decided": "Decisão: {{command}}",
+      "closedDone": "Fechada: concluída",
+      "closed": "Fechada: não necessária",
+      "reopened": "Reaberta",
+      "asked": "A equipe perguntou a você",
+      "requested": "Um pedido ao PM",
+      "handled": "O PM respondeu ao pedido",
+      "pr": "Um pull request foi aberto",
+      "reordered": "Movida na fila"
+    },
+    "who": {
+      "owner": "Você",
+      "pm": "PM",
+      "dev": "Desenvolvedor",
+      "architect": "Arquiteto",
+      "qa": "QA",
+      "system": "Console",
+      "import": "GitHub"
+    },
+    "err": {
+      "conflict": {
+        "title": "A tarefa mudou enquanto você editava",
+        "message": "Ela foi alterada às {{time}}. Seu texto continua nos campos.",
+        "see": "Mostrar a versão deles",
+        "hide": "Ocultar a versão deles",
+        "mine": "Salvar a minha por cima",
+        "theirs": "Versão atual, {{time}}"
+      },
+      "changed": {
+        "title": "A tarefa mudou",
+        "message": "Ela foi alterada enquanto você escolhia. Atualize a tarefa e tente novamente."
+      },
+      "invalid": {
+        "title": "Verifique os campos",
+        "message": "O console não aceitou esta alteração. Verifique o campo e salve novamente."
+      },
+      "frozen": {
+        "title": "O sprint está em freeze até a demo",
+        "message": "Nenhuma nova tarefa entra nele agora. A tarefa ficou onde estava: escolha um sprint posterior ou o backlog."
+      },
+      "gone": {
+        "title": "A decisão não está mais aguardando você",
+        "message": "A equipe já alterou a tarefa. Atualize-a.",
+        "refresh": "Atualizar a tarefa"
+      },
+      "decisionGone": {
+        "title": "Esta decisão não se aplica mais à tarefa",
+        "message": "Enquanto você respondia, a tarefa foi fechada ou já recebeu outra resposta. Atualize-a."
+      },
+      "forbidden": {
+        "title": "Só o proprietário pode alterar tarefas",
+        "message": "Esta sessão não está conectada como proprietário. Nada foi alterado."
+      },
+      "network": {
+        "title": "Sem conexão",
+        "message": "A alteração pode não ter chegado. Tente novamente — ela não será aplicada duas vezes."
+      },
+      "timeout": {
+        "title": "Não se sabe se foi salvo",
+        "message": "O console não respondeu. Tente novamente em até um minuto — não será aplicado duas vezes. Depois disso, atualize a tarefa primeiro."
+      },
+      "notFound": {
+        "title": "A tarefa não existe mais",
+        "message": "Ela não foi encontrada neste projeto. Atualize a tarefa."
+      },
+      "retry": "Tentar novamente"
+    },
+    "decisionHeading": "Aguardando sua decisão",
+    "decisionMeta": "{{key}} · {{time}} · a equipe lê na próxima execução",
+    "prLink": "PR #{{n}}"
+  },
+  "artifacts": {
+    "title": "Artefatos",
+    "loading": "Carregando artefatos…",
+    "listLabel": "Artefatos encontrados",
+    "search": "Buscar por título",
+    "typeFilter": "Tipo de artefato",
+    "shown": "Mostrando {{n}} de {{total}}",
+    "type": {
+      "all": "Todos",
+      "decision": "Decisões",
+      "design": "Design",
+      "demo": "Demos"
+    },
+    "typeOne": {
+      "decision": "Decisão",
+      "design": "Design",
+      "demo": "Demo"
+    },
+    "source": {
+      "file": "Arquivo",
+      "issue": "Issue",
+      "config": "Link do project.yml"
+    },
+    "state": {
+      "open": "aberta",
+      "closed": "fechada"
+    },
+    "opensGitHub": "(abre no GitHub)",
+    "checkAgain": "Verificar de novo",
+    "loadedAt": "Atualizado às {{time}}",
+    "empty": {
+      "title": "Ainda não há artefatos",
+      "hint": "Decisões, designs e demos aparecem aqui quando a equipe os cria."
+    },
+    "designs": {
+      "loading": "Carregando designs…",
+      "empty": {
+        "title": "Ainda não há designs",
+        "hint": "Quando o designer anexar telas a uma issue, elas aparecem aqui."
+      }
+    },
+    "noMatch": {
+      "title": "Nada encontrado",
+      "hint": "Altere a busca ou escolha outro tipo.",
+      "clear": "Limpar filtro"
+    },
+    "partial": {
+      "title": "Nem tudo está sendo mostrado",
+      "decision": "Não foi possível carregar as decisões.",
+      "design": "Não foi possível carregar os designs.",
+      "demo": "Não foi possível carregar as demos.",
+      "decision-titles": "Algumas decisões aparecem pelo nome do arquivo.",
+      "design-files": "Nem todos os arquivos de docs/design são mostrados: há mais do que o console lê de uma vez.",
+      "design-issues": "Nem todas as issues de design são mostradas: um rótulo tem mais de 100 issues, o limite que o console lê de uma vez.",
+      "demo-issues": "Nem todas as issues de demo são mostradas: o rótulo tem mais de 100 issues, o limite que o console lê de uma vez.",
+      "hint": "Use “Verificar de novo” para tentar outra vez."
+    },
+    "error": {
+      "unavailable": {
+        "title": "Não foi possível carregar os artefatos",
+        "hint": "O GitHub ou o console não respondeu. Tente novamente."
+      },
+      "offline": {
+        "title": "Sem conexão",
+        "hint": "Os artefatos carregam quando você voltar a ficar online. Tente novamente."
+      },
+      "rate-limited": {
+        "title": "O GitHub pede para aguardar",
+        "hint": "Tente de novo em um minuto."
+      },
+      "not-installed": {
+        "title": "O aplicativo do console não está instalado no repositório",
+        "hint": "Instale-o na página de setup do projeto e tente novamente."
+      }
+    }
+  },
+  "designs": {
+    "tile": {
+      "none": "Sem imagens",
+      "html": "Só versão interativa",
+      "failed": "A imagem não carregou"
+    },
+    "row": {
+      "screens": {
+        "one": "{{n}} tela",
+        "few": "{{n}} telas",
+        "many": "{{n}} telas",
+        "other": "{{n}} telas"
+      },
+      "devices": "iPhone e Mac",
+      "device": {
+        "phone": "iPhone",
+        "mac": "Mac"
+      },
+      "htmlOnly": "só versão interativa",
+      "none": "sem imagens",
+      "awaiting": "Aguardando sua aprovação",
+      "open": "Abrir o design",
+      "thumbHtml": "HTML",
+      "thumbNone": "—",
+      "thumbFailed": "?"
+    },
+    "viewer": {
+      "close": "Fechar o visualizador",
+      "loading": "Carregando o design…",
+      "mode": {
+        "label": "Modo",
+        "images": "Imagens",
+        "grid": "Todas as telas",
+        "interactive": "Interativo"
+      },
+      "device": {
+        "label": "Dispositivo",
+        "phone": "iPhone",
+        "mac": "Mac"
+      },
+      "prev": "‹ Anterior",
+      "next": "Próxima ›",
+      "position": "{{i}} de {{n}} · {{caption}}",
+      "screenAlt": "Tela {{i}} de {{n}}: {{caption}}",
+      "screenLoading": "Carregando a tela {{i}} de {{n}}",
+      "zoomIn": "Ampliar",
+      "zoomOut": "Ajustar",
+      "stageLabel": "Tela do design",
+      "gridTitle": "Todas as telas",
+      "gridItem": "Tela {{i}}: {{caption}}",
+      "frameTitle": "Versão interativa: {{title}}",
+      "openNewTab": "Abrir em nova aba",
+      "megabytes": "{{n}} MB",
+      "state": {
+        "failed": {
+          "title": "Esta tela não carregou",
+          "hint": "As outras telas estão disponíveis — continue.",
+          "retry": "Tentar de novo"
+        },
+        "tooLarge": {
+          "title": "O arquivo é grande demais para visualizar ({{size}})",
+          "hint": "O console mostra imagens de até {{max}}.",
+          "open": "Abrir o arquivo no GitHub"
+        },
+        "noImages": {
+          "title": "Este design não tem imagens",
+          "hintInteractive": "Só existe uma versão interativa.",
+          "hintNone": "A equipe ainda não anexou telas a esta issue.",
+          "open": "Abrir a versão interativa"
+        },
+        "noAccess": {
+          "title": "Sem acesso aos arquivos do design",
+          "hint": "O GitHub não retornou os arquivos deste repositório. Verifique nos Ajustes se o aplicativo do console enxerga o repositório.",
+          "settings": "Abrir ajustes"
+        },
+        "interactiveRefused": {
+          "title": "A versão interativa não pode ser exibida no console",
+          "hint": "Este repositório não tem um endereço do GitHub Pages permitido. As imagens estão em “Imagens”.",
+          "hintNone": "Este design não tem versão interativa.",
+          "images": "Ver as imagens"
+        },
+        "offline": {
+          "title": "Sem conexão",
+          "hint": "As telas que você já abriu continuam disponíveis. As demais carregam quando a conexão voltar."
+        },
+        "rateLimited": {
+          "title": "O GitHub pede para aguardar",
+          "hint": "Tente de novo em um minuto."
+        },
+        "unavailable": {
+          "title": "Não foi possível carregar o design",
+          "hint": "O GitHub ou o console não respondeu. Tente novamente."
+        }
+      }
+    }
+  },
+  "overview": {
+    "title": "Todos os projetos",
+    "count": {
+      "one": "{{n}} projeto",
+      "few": "{{n}} projetos",
+      "many": "{{n}} projetos",
+      "other": "{{n}} projetos"
+    },
+    "countdown": {
+      "one": "{{n}} dia até a demo",
+      "few": "{{n}} dias até a demo",
+      "many": "{{n}} dias até a demo",
+      "other": "{{n}} dias até a demo"
+    },
+    "countdownToday": "Demo hoje",
+    "listLabel": "Projetos e seus sprints",
+    "quiet": "Nada para você",
+    "quietLabel": "Projetos sem nada para você",
+    "loading": "Carregando a visão geral…",
+    "team": {
+      "running": "Em execução",
+      "paused": "Em pausa",
+      "failing": "Com falhas",
+      "unknown": "Status desconhecido"
+    },
+    "demo": "demo {{date}}",
+    "noSprint": "Sem sprint atual",
+    "pending": "Ainda não carregado: não coube em uma só requisição",
+    "done": "{{done}} de {{total}} concluídas",
+    "setup": "Requer setup",
+    "snoozed": "notificações silenciadas",
+    "snoozedUntil": "notificações silenciadas até {{until}}",
+    "problem": {
+      "lead": "Não foi possível ler: {{reason}}",
+      "github-app-not-installed": "o aplicativo do console não está instalado no repositório",
+      "project-config-invalid": "não é possível ler o project.yml",
+      "github-rate-limit": "o GitHub pede para aguardar",
+      "project-invalid": "o registro contém um endereço de repositório inválido",
+      "other": "o GitHub não respondeu",
+      "github-permission-not-accepted": "as novas permissões do aplicativo do console não foram aceitas no GitHub"
+    },
+    "partial": {
+      "title": "Nem todos os projetos foram carregados",
+      "hint": "Cada requisição lê até o limite do GitHub. O restante carrega na próxima.",
+      "action": "Carregar o restante"
+    },
+    "error": {
+      "unavailable": {
+        "title": "Não foi possível carregar a visão geral",
+        "hint": "O GitHub ou o console não respondeu. Tente novamente."
+      },
+      "offline": {
+        "title": "Sem conexão",
+        "hint": "A visão geral carrega quando você voltar a ficar online. Tente novamente."
+      },
+      "rate-limited": {
+        "title": "O GitHub pede para aguardar",
+        "hint": "Tente de novo em um minuto."
+      }
+    },
+    "repos": {
+      "title": "Disponíveis no GitHub",
+      "lead": "Repositórios que o aplicativo {{app}} enxerga na sua conta, {{login}}.",
+      "leadApp": "Repositórios que o aplicativo {{app}} enxerga na sua conta.",
+      "listAria": "Repositórios no GitHub",
+      "refresh": "Atualizar",
+      "refreshing": "Atualizando…",
+      "refreshedLive": "Lista atualizada. Repositórios: {{n}}.",
+      "loading": "Carregando repositórios do GitHub…",
+      "already": "Já está no console",
+      "more": "Mostrar mais {{n}}",
+      "row": {
+        "private": "Privado",
+        "add": "Adicionar",
+        "addAria": "Adicionar {{repo}}",
+        "adding": "Verificando…",
+        "project": "Projeto",
+        "projectAria": "{{repo}} é um projeto. Abrir o setup",
+        "archived": "Arquivado",
+        "notAdded": "Não adicionado: falta a etapa {{n}}",
+        "notAddedOther": "Não adicionado",
+        "seeWhy": "Ver motivo",
+        "seeWhyAria": "Por que {{repo}} não foi adicionado"
+      },
+      "sheet": {
+        "title": "Adicionar {{repo}}",
+        "done": "Concluir",
+        "close": "Fechar",
+        "openSetup": "Abrir setup",
+        "added": "Projeto adicionado"
+      },
+      "addedToast": "{{repo}} adicionado",
+      "notAddedLive": "{{repo}} não foi adicionado. Nada foi salvo.",
+      "partial": "Mostrando os primeiros {{n}}. Se o que você procura não estiver aqui, remova os desnecessários da instalação do aplicativo no GitHub ou adicione-o pelo nome, abaixo.",
+      "selectLink": "Escolher repositórios no GitHub",
+      "missing": {
+        "title": "Não vê o repositório?",
+        "body": "O console só enxerga os repositórios aos quais o aplicativo {{app}} tem acesso. No GitHub, escolha Todos os repositórios ou adicione os que precisar, inclusive os privados. Depois volte aqui. A lista se atualiza sozinha.",
+        "action": "Dar acesso ao aplicativo no GitHub",
+        "refresh": "Atualizar a lista"
+      },
+      "empty": {
+        "title": "O aplicativo {{app}} ainda não enxerga nenhum repositório",
+        "body": "Adicione os repositórios do seu produto à instalação do aplicativo no GitHub e volte aqui. A lista se atualiza sozinha."
+      },
+      "notInstalled": {
+        "title": "O aplicativo {{app}} não está instalado na sua conta",
+        "body": "Instale-o no GitHub e escolha os repositórios do seu produto. Depois volte aqui. A lista se atualiza sozinha.",
+        "action": "Instalar o aplicativo no GitHub"
+      },
+      "needConnect": {
+        "body": "Assim, os repositórios que o aplicativo {{app}} enxerga aparecem aqui. Nada foi enviado ainda."
+      },
+      "lost": {
+        "body": "O acesso foi revogado ou expirou. Conecte o GitHub novamente para ver os repositórios e adicionar um projeto."
+      },
+      "error": {
+        "title": "Não foi possível carregar os repositórios",
+        "github": "O GitHub não respondeu. Seus projetos não foram alterados.",
+        "rate": "O GitHub pede para aguardar até {{time}}. Seus projetos não foram alterados.",
+        "auth": "O console não consegue entrar no GitHub como o aplicativo {{app}}: a chave foi substituída ou o aplicativo foi removido. Isso é questão de configuração do console, não dos repositórios: verifique o aplicativo na checklist do proprietário."
+      },
+      "offline": {
+        "list": "Você está sem conexão. Esta lista é de {{time}}. Adicionar um projeto exige conexão.",
+        "title": "Você está sem conexão",
+        "body": "Os repositórios carregam quando você voltar a ficar online."
+      },
+      "byName": "Adicionar pelo nome",
+      "byNameLead": "Se o repositório não está na lista acima."
+    },
+    "empty": {
+      "title": "Ainda não há projetos",
+      "body": "Escolha um repositório em “Disponíveis no GitHub”, abaixo, e ele aparece aqui."
+    },
+    "waiting": {
+      "one": "{{n}} aguardando você",
+      "few": "{{n}} aguardando você",
+      "many": "{{n}} aguardando você",
+      "other": "{{n}} aguardando você"
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "language": "Idioma da interface",
+    "languageChoose": "Escolha um idioma",
+    "skin": {
+      "title": "Aparência",
+      "choose": "Escolha a aparência do console",
+      "classic": "Clássica",
+      "pult": "Pult",
+      "hint": "A escolha vale somente neste dispositivo."
+    },
+    "breadcrumb": "Trilha de navegação",
+    "gh": {
+      "title": "GitHub",
+      "loading": "Verificando a conexão…",
+      "loadFailed": "Não foi possível verificar a conexão com o GitHub",
+      "none": {
+        "title": "GitHub não conectado",
+        "body": "Conecte sua conta do GitHub. Com ela, o console verifica os repositórios e publica as respostas em seu nome, e a equipe as contabiliza. Não é preciso informar tokens."
+      },
+      "connect": "Conectar GitHub",
+      "connecting": "Abrindo o GitHub…",
+      "connected": "Conectado como {{login}}",
+      "connectedMeta": "Desde {{date}} · aplicativo {{app}}",
+      "disconnect": "Desconectar",
+      "disconnectAria": "Desconectar a conta do GitHub {{login}}",
+      "lost": {
+        "title": "A conexão com o GitHub foi perdida",
+        "body": "O acesso foi revogado ou expirou. Até você conectar o GitHub de novo, as respostas do console não serão enviadas e não será possível adicionar projetos. Seus projetos e o setup deles continuam aqui."
+      },
+      "idChanged": {
+        "title": "Esta é outra conta do GitHub",
+        "body": "O login {{login}} no GitHub agora pertence a outra conta, diferente da conectada ao console. A conexão não foi substituída, nada da nova conta foi salvo e o acesso dela está sendo revogado. Para trocar de conta, primeiro selecione “Desconectar” e depois conecte o GitHub de novo."
+      },
+      "error": {
+        "title": "Não foi possível conectar o GitHub",
+        "url": "O console retornou um endereço de login inesperado, então a navegação foi cancelada. Nada foi alterado.",
+        "denied": "O acesso não foi concedido no GitHub. Nada foi alterado.",
+        "account": "No GitHub, a conta usada foi {{who}}. O console se conecta somente à conta do proprietário, {{login}}: troque de conta no GitHub e conecte de novo. O acesso de {{who}} está sendo revogado.",
+        "accountUnknown": "No GitHub, a conta usada era outra. O console se conecta somente à conta do proprietário, {{login}}: troque de conta no GitHub e conecte de novo. O acesso dela está sendo revogado.",
+        "failed": "O GitHub não confirmou a conexão: o login foi interrompido, expirou ou não passou na verificação. Nada foi alterado — tente conectar de novo.",
+        "start": "O console não conseguiu iniciar a conexão. Nada foi alterado — tente de novo."
+      },
+      "offline": "Sem rede: só é possível conectar ou desconectar o GitHub online.",
+      "connectedLive": "Conectado como {{login}}",
+      "needConnect": {
+        "title": "Conecte o GitHub primeiro",
+        "body": "O console verifica o repositório em nome da sua conta. Nada foi enviado ainda.",
+        "lostBody": "O acesso foi revogado ou expirou. Nada foi salvo: conecte o GitHub de novo e selecione “Verificar e adicionar”."
+      },
+      "banner": {
+        "none": "GitHub não conectado: não é possível verificar a etapa 2 e as respostas do console não são enviadas.",
+        "lost": "A conexão com o GitHub foi perdida: as respostas do console não são enviadas."
+      }
+    },
+    "app": {
+      "title": "Aplicativo",
+      "row": "Instalar neste dispositivo",
+      "rowInstalled": "Instalado neste dispositivo",
+      "chipOn": "Instalado",
+      "chipOff": "Não instalado",
+      "subStandalone": "Você está no aplicativo {{app}}.",
+      "subJustInstalled": "Abra o {{app}} pelo ícone.",
+      "subNative": "Janela e ícone próprios, sem abas do navegador.",
+      "subMenu": "Instale pelo menu do navegador: ⋮ → “Instalar {{app}}”. Se já estiver instalado, abra o aplicativo pelo ícone.",
+      "subIos": "Adicione à Tela de Início. Sem isso, o iPhone não envia notificações.",
+      "subInApp": "O navegador embutido de outro aplicativo não instala. Abra esta página no Safari.",
+      "copyLink": "Copiar link",
+      "copyFailed": "Não foi possível copiar: copie o endereço da barra de endereços manualmente.",
+      "subMac": "No Safari, escolha Arquivo → “Adicionar ao Dock…”.",
+      "subMacOld": "Adicionar ao Dock exige o Safari 17 ou mais recente (macOS Sonoma).",
+      "subUnsupported": "Este navegador não instala aplicativos web. Abra o console no Chrome, no Edge ou no Safari."
+    },
+    "disc": {
+      "title": "Desconectar o GitHub?",
+      "body": "O console vai revogar o próprio acesso a {{login}} no GitHub. Os projetos continuam na lista, mas você não poderá responder pelo console nem adicionar projetos até conectar de novo.",
+      "confirm": "Desconectar",
+      "busy": "Desconectando…",
+      "error": "Não foi possível desconectar. A conexão continua como estava.",
+      "toast": "GitHub desconectado",
+      "incomplete": "O console foi desconectado, mas o GitHub não confirmou a revogação do acesso dele. Revogue você mesmo nos ajustes do GitHub.",
+      "incompleteLink": "Abrir aplicativos autorizados no GitHub"
+    },
+    "projects": {
+      "title": "Projetos",
+      "add": "Adicionar projeto",
+      "lead": "Repositórios de produtos com que o console trabalha.",
+      "row": {
+        "ready": "Tudo configurado",
+        "missing": {
+          "one": "Falta {{n}} etapa",
+          "few": "Faltam {{n}} etapas",
+          "many": "Faltam {{n}} etapas",
+          "other": "Faltam {{n}} etapas"
+        },
+        "checking": "Verificando o setup…",
+        "unknown": "Não foi possível verificar o setup",
+        "archive": "Arquivar",
+        "archiveAria": "Arquivar {{name}}",
+        "readyWaiting": "Pronto"
+      },
+      "loading": "Carregando projetos…",
+      "empty": {
+        "title": "Nenhum projeto ainda",
+        "body": "Adicione um repositório de produto em que a equipe já trabalha: ele precisa ter o arquivo .product-team/project.yml."
+      },
+      "error": {
+        "title": "Não foi possível carregar os projetos",
+        "body": "O GitHub ou o console não respondeu. A lista não mudou."
+      },
+      "offline": "Sem rede. Lista de {{time}}. Só é possível adicionar ou arquivar projetos online."
+    },
+    "common": {
+      "retry": "Tentar de novo",
+      "cancel": "Cancelar",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Não foi possível copiar: selecione o comando e copie manualmente.",
+      "envFailed": "O setup do ambiente não abriu — verifique a rede e tente de novo.",
+      "external": "(abre o GitHub)"
+    },
+    "add": {
+      "title": "Novo projeto",
+      "field": "Repositório no GitHub",
+      "hint": "No formato proprietário/repositório, por exemplo octo-org/storify. Também é possível colar um link.",
+      "preview": "Endereço no console: /p/{{slug}}",
+      "submit": "Verificar e adicionar",
+      "submitting": "Verificando…",
+      "checkingLive": "Verificando {{repo}}…",
+      "invalid": {
+        "empty": "Informe o repositório no formato proprietário/repositório.",
+        "format": "“{{value}}” não parece estar no formato proprietário/repositório. Exemplo: octo-org/storify."
+      },
+      "offline": "Sem rede: só é possível verificar um repositório online.",
+      "duplicate": "{{repo}} já está na lista.",
+      "duplicateLink": "Abrir o setup dele",
+      "archived": "{{repo}} está arquivado.",
+      "archivedBody": "Ainda não é possível restaurar um projeto arquivado pelo console.",
+      "refused": {
+        "title": "Projeto não adicionado",
+        "body": "Falta uma etapa abaixo. Nada foi salvo: corrija e selecione “Verificar novamente”."
+      },
+      "unavailable": {
+        "title": "Não foi possível verificar",
+        "github": "O GitHub não respondeu. Nada foi salvo.",
+        "rate": "O GitHub pede para aguardar até {{time}}. Nada foi salvo.",
+        "auth": "O console não consegue entrar no GitHub como o aplicativo {{app}}: a chave dele foi trocada ou o aplicativo foi removido. É um problema do setup do console, não do repositório: verifique o aplicativo pelo checklist do proprietário. Nada foi salvo.",
+        "permission": "O GitHub não permitiu ler o repositório: as novas permissões do aplicativo do console não foram aceitas. Aceite-as nos ajustes da instalação do aplicativo no GitHub (Settings → Integrations → GitHub Apps → o aplicativo → Configure → Review request → Accept new permissions) e tente de novo. Nada foi salvo."
+      },
+      "saved": {
+        "title": {
+          "one": "Projeto adicionado. Falta {{n}} etapa",
+          "few": "Projeto adicionado. Faltam {{n}} etapas",
+          "many": "Projeto adicionado. Faltam {{n}} etapas",
+          "other": "Projeto adicionado. Faltam {{n}} etapas"
+        },
+        "body": "Ele já está na lista de projetos. O console mostra o que falta até tudo ficar pronto."
+      }
+    },
+    "setup": {
+      "ready": {
+        "title": "{{name}} está pronto",
+        "body": "As cinco etapas foram concluídas."
+      },
+      "incomplete": {
+        "title": {
+          "one": "Falta {{n}} etapa",
+          "few": "Faltam {{n}} etapas",
+          "many": "Faltam {{n}} etapas",
+          "other": "Faltam {{n}} etapas"
+        }
+      },
+      "unknown": {
+        "title": "Algumas etapas não puderam ser verificadas"
+      },
+      "checkAgain": "Verificar novamente",
+      "open": "Abrir projeto",
+      "openSetup": "Abrir o setup do projeto",
+      "archive": "Arquivar projeto",
+      "checkedAt": "Verificado às {{time}}",
+      "repoLink": "{{repo}} no GitHub",
+      "doneLive": "Verificação concluída: {{done}} de 5 prontas.",
+      "stepsAria": "Etapas do setup",
+      "loadFailed": "Não foi possível verificar o setup",
+      "notFound": {
+        "title": "Projeto não encontrado",
+        "body": "O projeto “{{slug}}” não está na lista ou está arquivado."
+      },
+      "readyWaiting": {
+        "title": "Projeto pronto. Aguardando o primeiro evento do GitHub",
+        "body": "Você não precisa fazer mais nada: a etapa “Eventos recebidos” é marcada sozinha após o primeiro evento no repositório."
+      }
+    },
+    "step": {
+      "done": "Pronto",
+      "missing": "Falta",
+      "pending": "Verificando…",
+      "skipped": "Não verificado",
+      "unknown": "Não verificável",
+      "waiting": "Aguardando",
+      "skippedWhy": "Antes é preciso concluir a etapa acima.",
+      "unknownWhy": "O GitHub não respondeu. Selecione “Verificar novamente”.",
+      "how": "Como resolver",
+      "app": {
+        "title": "O aplicativo {{app}} está instalado no repositório",
+        "done": "O console lê {{repo}} por meio do aplicativo.",
+        "missing": "O aplicativo não está instalado em {{repo}}. Adicione o repositório à instalação do aplicativo no GitHub.",
+        "how": "Na página de instalação, escolha Only select repositories, adicione {{repo}} e salve. As permissões do aplicativo não mudam. Depois volte aqui: o console verifica de novo sozinho.",
+        "link": "Abrir a instalação do aplicativo"
+      },
+      "owner": {
+        "title": "O proprietário do repositório é a conta conectada",
+        "done": "O proprietário é {{login}}, então as respostas são contabilizadas.",
+        "missing": "O proprietário de {{repo}} é {{repoOwner}}, mas a conta conectada é {{login}}. A equipe só contabiliza respostas do proprietário do repositório.",
+        "how": "O console trabalha com os repositórios da sua conta, {{login}}. Transfira o repositório para ela (GitHub → Settings → Transfer ownership) ou adicione outro. Repositórios de organizações ainda não são compatíveis.",
+        "notConnected": "Não dá para verificar até o GitHub ser conectado."
+      },
+      "yml": {
+        "title": "O repositório tem .product-team/project.yml",
+        "done": "Encontrado na branch principal.",
+        "missing": "O arquivo não está na branch principal. Configure a equipe neste repositório e faça o merge do PR dela.",
+        "how": "No Claude Code, neste repositório: /adopt para código existente ou /kickoff para um produto novo."
+      },
+      "events": {
+        "title": "Eventos recebidos",
+        "done": "Último evento às {{time}}.",
+        "missing": "Ainda não houve eventos de {{repo}}. Não é preciso fazer nada: a etapa aparece após o primeiro evento."
+      },
+      "routine": {
+        "title": "Token da rotina definido",
+        "done": "O segredo {{secret}} está definido.",
+        "missing": "O segredo {{secret}} não existe. Enquanto ele não for definido, o PM não responde no chat.",
+        "how": "Crie a rotina do PM para este repositório com um gatilho de API e guarde o token dela:",
+        "copyAria": "Copiar comando",
+        "link": "Abrir o ambiente do projeto"
+      }
+    },
+    "archive": {
+      "title": "Arquivar {{name}}?",
+      "body": "O projeto sai da lista de projetos e de “Pendências”, e você deixa de receber notificações dele. As issues, o chat e os arquivos no GitHub permanecem como estão.",
+      "note": "A instalação do aplicativo e a rotina permanecem. Para o console deixar de ver o repositório por completo, remova-o da instalação do aplicativo no GitHub.",
+      "confirm": "Arquivar",
+      "busy": "Arquivando…",
+      "error": "Não foi possível arquivar. O projeto continua na lista.",
+      "toast": "{{name}} arquivado"
+    }
+  },
+  "commands": {
+    "open": "Comandos",
+    "openAria": "Comandos de {{name}}",
+    "title": "Comandos · {{name}}",
+    "close": "Fechar comandos",
+    "banner": {
+      "ownerLead": "{{name}} está em pausa desde {{time}}.",
+      "ownerRest": "As execuções agendadas terminam na hora, sem fazer nada.",
+      "teamLead": "{{name}}: a equipe pausou sozinha.",
+      "teamRest": "Três execuções seguidas falharam.",
+      "budgetLead": "{{name}}: o orçamento do mês acabou.",
+      "budgetRest": "Nada de novo será iniciado. Para continuar neste mês, escolha “Retomar neste mês” em “Pendências” ou aumente o orçamento.",
+      "resume": "Retomar",
+      "log": "Registro de execuções",
+      "liftsRest": "A próxima execução agendada vai encerrar a pausa: a equipe não a considera. Para interromper o trabalho, pause pelo chat da equipe (skill pause)."
+    },
+    "status": {
+      "h": "Status",
+      "running": "Em andamento",
+      "owner": "Em pausa a seu pedido desde {{time}}",
+      "ownerNoTime": "Em pausa a seu pedido",
+      "team": "Pausa automática: três execuções seguidas falharam",
+      "budget": "Parou: o orçamento do mês acabou",
+      "updated": "Atualizado às {{time}}",
+      "refresh": "Atualizar status",
+      "refreshing": "Atualizando…",
+      "log": "Registro de execuções",
+      "loading": "Carregando status…",
+      "errT": "Não foi possível carregar o status",
+      "errB": "O GitHub não respondeu. Os comandos ficam desativados até o status ser conhecido; senão você poderia, por exemplo, pausar um projeto que já está em pausa.",
+      "noLog": "A equipe ainda não criou o registro de execuções, então não há nada para pausar ou iniciar. Ele aparece após a primeira execução agendada.",
+      "offline": "Sem conexão. Status de {{time}}. Os comandos só funcionam online.",
+      "noperm": "O GitHub não está conectado: pausar, retomar, comandos de sprint, aprovação em lote e pedidos ao PM estão desativados. “Executar agora” funciona.",
+      "sprint": "Sprint",
+      "sprintVal": "{{sprint}} · demo {{date}}",
+      "freeze": "freeze {{range}}",
+      "freezeNow": "freeze em andamento, até a demo",
+      "noSprint": "Não há sprint atual",
+      "sprintUnknown": "O GitHub não informou o sprint — atualize o status",
+      "progress": "Concluído",
+      "progressVal": "{{done}} de {{total}}",
+      "lifts": "Em pausa, mas a próxima execução vai encerrá-la: a equipe não considera esta pausa"
+    },
+    "group": {
+      "team": "Trabalho da equipe",
+      "run": "Executar agora",
+      "sprint": "Sprint",
+      "notify": "Notificações",
+      "issues": "Issues"
+    },
+    "pause": {
+      "title": "Pausar o desenvolvimento",
+      "hint": "As execuções agendadas vão terminar na hora. Para desligar o agendamento por completo, use o chat da equipe.",
+      "btn": "Pausar"
+    },
+    "resume": {
+      "title": "Retomar o desenvolvimento",
+      "hint": "As execuções agendadas voltam a trabalhar a partir da próxima. Para começar antes, use “Executar agora”.",
+      "btn": "Retomar"
+    },
+    "unknown": {
+      "title": "Pausar ou retomar",
+      "hint": "Aparece quando o status for carregado.",
+      "btn": "Indisponível"
+    },
+    "slot": {
+      "pm": "Planejamento",
+      "dev": "Desenvolvimento",
+      "qa": "QA",
+      "pmL": "planejamento",
+      "devL": "desenvolvimento",
+      "qaL": "QA",
+      "pmN": "planejamento",
+      "devN": "desenvolvimento",
+      "qaN": "QA"
+    },
+    "row": {
+      "btn": "Executar",
+      "btnAria": "Executar agora: {{slot}}",
+      "last": "Última: {{when}}, com sucesso",
+      "lastFailed": "Última: {{when}}, falhou",
+      "lastUnknown": "Última: {{when}}, resultado desconhecido",
+      "never": "Ainda não há execuções no registro",
+      "busy": "Em andamento desde {{time}}. Nova execução só após {{until}}",
+      "requested": "Solicitada às {{time}}. Aparece no registro em alguns minutos; até lá, nova execução só após {{until}}",
+      "unknown": "Solicitação das {{time}} sem resposta. Verifique o registro; nova tentativa só após {{until}}"
+    },
+    "why": {
+      "offline": "Sem conexão",
+      "noperm": "Conecte o GitHub primeiro",
+      "paused": "Retome o desenvolvimento primeiro",
+      "notoken": "Não configurado: esta rotina não tem token do gatilho",
+      "status": "Status não carregado",
+      "pauseUnreliable": "Uma pausa pelo console não se mantém aqui: a equipe criou o registro de execuções. Pause pelo chat da equipe (skill pause)"
+    },
+    "setup": {
+      "t": "“Executar agora” não está configurado para {{slots}}",
+      "b": "Planejamento, desenvolvimento e QA são rotinas separadas, cada uma com seu próprio token do gatilho. O console precisa de dois valores por rotina, definidos uma vez a partir de um computador; as execuções já configuradas continuam funcionando.",
+      "how": "Como configurar",
+      "s1": "No Claude Code, abra as rotinas de {{name}} ({{slots}}) e adicione um gatilho de API a cada uma. O Claude mostra o token uma única vez, e a URL do gatilho contém o id da rotina (trig_…).",
+      "s2": "Salve os dois valores como segredos do console: na pasta team-console, no terminal em que você já executou npx wrangler login (como para OWNER_EMAIL na checklist do proprietário). Cada comando pede o valor em um campo oculto, e ele não vai para o histórico do terminal:",
+      "warn": "Cole o token somente neste campo oculto — nunca no chat, em uma issue ou para um agente. Se ele vazar, gere outro no Claude Code: o antigo deixa de funcionar.",
+      "s3": "Volte aqui e atualize o status: o botão “Executar” é ativado sozinho.",
+      "copyId": "Copiar o comando que salva o id da rotina: {{slot}}",
+      "copyToken": "Copiar o comando que salva o token do gatilho: {{slot}}",
+      "copy": "Copiar",
+      "copied": "Copiado"
+    },
+    "dialog": {
+      "cancel": "Cancelar",
+      "retry": "Tentar de novo",
+      "sending": "Enviando…",
+      "pauseTitle": "Pausar o desenvolvimento em {{name}}?",
+      "pause1": "A execução em andamento termina o que está fazendo.",
+      "pause2": "As próximas execuções agendadas vão iniciar e terminar na hora — como após uma pausa pelo chat da equipe.",
+      "pause3": "As perguntas para você continuam em “Pendências”.",
+      "reason": "Motivo (opcional)",
+      "reasonHint": "Vai para o registro de execuções, que é um comentário público no GitHub.",
+      "pauseOk": "Pausar",
+      "resumeTitle": "Retomar o desenvolvimento em {{name}}?",
+      "resumeBody": "As execuções agendadas voltam a trabalhar a partir da próxima. Para começar antes, use “Executar agora”.",
+      "resumeTeam": "A equipe pausou sozinha: as três últimas execuções falharam. Veja o registro de execuções antes de retomar — senão elas podem continuar falhando.",
+      "resumeBudget": "A pausa será encerrada, mas enquanto o gasto do mês estiver no limite do orçamento, nada de novo será iniciado. Para continuar neste mês, escolha “Retomar neste mês” em “Pendências”.",
+      "resumeOk": "Retomar",
+      "runTitle": "Executar {{slot}} agora?",
+      "run_pm": "A equipe lê suas respostas, planeja o trabalho e prepara os designs.",
+      "run_dev": "A equipe pega até duas issues do sprint.",
+      "run_qa": "A equipe revisa os PRs abertos e corrige o que encontrar.",
+      "quota": "A execução consome a cota da sua assinatura, como uma agendada, e começa em alguns minutos.",
+      "runOk": "Executar"
+    },
+    "result": {
+      "paused": "Desenvolvimento pausado em {{name}}",
+      "resumed": "Desenvolvimento em {{name}} retomado",
+      "alreadyPaused": "{{name}} já está em pausa. Nada foi alterado.",
+      "alreadyPausedSince": "{{name}} já está em pausa desde {{time}}. Nada foi alterado.",
+      "alreadyRunning": "{{name}} já está em andamento. Nada foi alterado.",
+      "requested": "Enviado: {{slot}}",
+      "requestedDetail": "A execução aparece no registro em alguns minutos.",
+      "overlap": "{{slot}}: já há uma execução em andamento desde {{time}}. Nenhuma segunda execução será iniciada.",
+      "requestedAlready": "{{slot}}: solicitada às {{time}}, ainda não está no registro. Nenhuma segunda execução será iniciada antes de {{until}}.",
+      "timeout": "O serviço de execução não respondeu, então não se sabe se a execução começou. Verifique o registro em alguns minutos; uma nova tentativa fica disponível às {{time}}.",
+      "log": "Registro de execuções"
+    },
+    "error": {
+      "rate": "Limite de execuções atingido: no máximo 30 por hora para esta rotina ou 100 por hora em todos os projetos da conta. Você poderá executar de novo às {{time}}. Nada foi iniciado.",
+      "service": "O serviço de execução não respondeu. Nada foi iniciado.",
+      "routinePaused": "A rotina “{{slot}}” está desativada no Claude Code, então nada foi iniciado. Ative-a em claude.ai/code/routines e execute de novo.",
+      "badToken": "O Claude Code recusou o token do gatilho de “{{slot}}”: ele foi gerado de novo ou digitado errado. Salve {{secret}} novamente. Nada foi iniciado.",
+      "badRoutine": "O Claude Code não conhece nenhuma rotina com esse id para “{{slot}}”. Verifique {{secret}}. Nada foi iniciado.",
+      "notConfigured": "“Executar agora” não está configurado para “{{slot}}”. Atualize o status para ver o que configurar.",
+      "setLink": "Definir o token",
+      "runPaused": "O desenvolvimento está em pausa. Retome-o primeiro; nada foi iniciado.",
+      "github": "O GitHub não respondeu. Nada foi alterado.",
+      "githubRate": "O GitHub pede para aguardar até {{time}}. Nada foi alterado.",
+      "connect": "Conecte o GitHub nos Ajustes primeiro: esses comandos são escritos em seu nome. Nada foi alterado.",
+      "noLog": "A equipe ainda não tem registro de execuções. Nada foi alterado.",
+      "pauseUnreliable": "A pausa pelo console ainda não é confiável para este projeto: a equipe criou o registro de execuções, e a próxima execução pode encerrar a pausa. Pause pelo chat da equipe (skill pause). Nada foi alterado.",
+      "offline": "Sem conexão. O comando não foi enviado.",
+      "unknown": "Algo deu errado. Nada foi alterado.",
+      "permissionNotAccepted": "O GitHub recusou: as novas permissões do aplicativo do console não foram aceitas. Aceite-as nos ajustes de instalação do aplicativo no GitHub (Settings → Integrations → GitHub Apps → o aplicativo → Configure → Review request) e tente de novo. Nada foi alterado."
+    },
+    "when": {
+      "today": "hoje {{time}}",
+      "yesterday": "ontem {{time}}",
+      "day": "{{day}} {{time}}"
+    },
+    "external": "(abre no GitHub)",
+    "batch": {
+      "approve": "Aprovar recomendações da equipe ({{n}})",
+      "approveNone": "Nada para aprovar em lote",
+      "title": "Aprovar as recomendações da equipe?",
+      "titleAll": "Aprovar as recomendações da equipe em todos os projetos?",
+      "body": "A equipe recomenda aprovar estas, e nenhuma envolve dinheiro, lançamento, questão jurídica, acessos ou design. Desmarque as que você quiser decidir pessoalmente.",
+      "rec": "A equipe recomenda: {{c}}",
+      "list": "Perguntas para aprovar",
+      "out": "Ficaram de fora: {{n}} — responda uma a uma",
+      "why": {
+        "untrusted": "não é da equipe",
+        "money": "dinheiro",
+        "release": "lançamento",
+        "legal": "jurídico",
+        "access": "acessos",
+        "design": "design: é preciso ver antes",
+        "uncategorised": "sem categoria",
+        "reject": "a recomendação é rejeitar: é preciso o seu motivo",
+        "no-recommendation": "a equipe não deu recomendação"
+      },
+      "owner": "Cada resposta será registrada na própria pergunta em seu nome: “{{said}}”.",
+      "ownerSaid": "Aprovo a recomendação da equipe (em lote, {{n}})",
+      "ok": "Aprovar {{n}}",
+      "okNone": "Nada marcado",
+      "sending": "Enviando…",
+      "retry": "Tentar de novo",
+      "cancel": "Cancelar",
+      "done": "Aprovadas: {{n}}. Registradas em seu nome.",
+      "partial": {
+        "one": "Aprovada {{ok}} de {{n}}. Não registrada: {{ids}} — o GitHub não respondeu. Tente de novo: o que já foi registrado não será duplicado.",
+        "few": "Aprovadas {{ok}} de {{n}}. Não registradas: {{ids}} — o GitHub não respondeu. Tente de novo: o que já foi registrado não será duplicado.",
+        "many": "Aprovadas {{ok}} de {{n}}. Não registradas: {{ids}} — o GitHub não respondeu. Tente de novo: o que já foi registrado não será duplicado.",
+        "other": "Aprovadas {{ok}} de {{n}}. Não registradas: {{ids}} — o GitHub não respondeu. Tente de novo: o que já foi registrado não será duplicado."
+      },
+      "error": {
+        "connect": "O GitHub não está conectado, ou há outra conta conectada: as respostas são escritas pela conta do proprietário do repositório. Conecte-o nos Ajustes e tente de novo.",
+        "rate": "O GitHub pede para aguardar. Tente de novo em um minuto — o que já foi registrado não será duplicado.",
+        "offline": "Sem conexão com o servidor. Tente de novo quando a conexão voltar — o que já foi registrado não será duplicado.",
+        "github": "O GitHub não respondeu. Tente de novo — o que já foi registrado não será duplicado.",
+        "console": "O console não registrou a aprovação. Tente de novo — o que já foi registrado não será duplicado.",
+        "changed": "Estas perguntas mudaram enquanto a janela estava aberta: {{ids}}. Responda a elas uma a uma."
+      }
+    },
+    "sprint": {
+      "demo": "Reagendar a demo",
+      "demoHint": "{{sprint}}: demo {{date}}, freeze {{range}}",
+      "demoAria": "Reagendar a demo de {{sprint}}",
+      "demoBtn": "Reagendar",
+      "next": "Iniciar o próximo sprint",
+      "nextHint": "{{sprint}} começa após a demo de {{date}}",
+      "nextHintNow": "{{sprint}} começa hoje",
+      "nextExists": "{{sprint}} já foi criado: demo {{date}}",
+      "nextAria": "Iniciar {{sprint}}",
+      "nextBtn": "Iniciar",
+      "unknown": "O GitHub não informou os sprints, então estes comandos estão desativados. Atualize o status para tentar de novo.",
+      "unavailable": "Não foi possível ler o sprint no GitHub. Nada foi alterado; tente de novo daqui a pouco.",
+      "noperm": "O GitHub não está conectado: conecte-o nos Ajustes e tente de novo. Nada foi alterado."
+    },
+    "demo": {
+      "title": "Reagendar a demo de {{sprint}}?",
+      "body": "A demo está marcada para {{date}}; o freeze é {{range}}, até o dia da demo inclusive: a equipe não pega issues novas e verifica o stage.",
+      "field": "Data da demo",
+      "markedDay": "data atual da demo",
+      "frozenDay": "freeze",
+      "freeze": "Freeze: {{range}}",
+      "same": "A data não mudou",
+      "empty": "Escolha uma data.",
+      "past": "Esta data já passou (horário de Kyiv). Escolha hoje ou uma data posterior.",
+      "afterNext": "Esta data não é anterior à demo de {{next}} ({{date}}). Escolha uma data antes dela — ou reagende primeiro a demo de {{next}}.",
+      "freezeNow": "O freeze começa na hora: a equipe não pegará mais issues novas neste sprint.",
+      "ok": "Reagendar para {{date}}",
+      "btn": "Reagendar",
+      "done": "A demo de {{sprint}} foi reagendada para {{date}}",
+      "doneDetail": "Freeze: {{range}}.",
+      "doneFreezeNow": "O freeze já começou: {{range}}. A partir da próxima execução, a equipe não pega issues novas.",
+      "already": "A demo já está marcada para {{date}}. Nada foi alterado.",
+      "changedUnknown": "A data da demo mudou enquanto a janela estava aberta. Feche-a e abra de novo.",
+      "conflict": "A data da demo mudou enquanto a janela estava aberta (agora {{date}}). Confira e reagende de novo.",
+      "none": "Não há mais sprint atual. Nada foi alterado."
+    },
+    "next": {
+      "title": "Iniciar {{sprint}}?",
+      "after": "{{sprint}} começa após a demo de {{cur}} ({{date}}). As issues que não estiverem prontas para a demo ficam em {{cur}} até o PM movê-las.",
+      "now": "{{sprint}} começa hoje. O PM adiciona issues a ele no próximo planejamento.",
+      "field": "Data da demo de {{sprint}}",
+      "hint": "O usual é duas semanas. Freeze: {{range}}",
+      "early": "A demo de {{sprint}} deve ser depois de {{date}}.",
+      "ok": "Criar {{sprint}}",
+      "btn": "Criar",
+      "done": "{{sprint}} criado",
+      "doneLater": "Passa a ser o atual após a demo de {{cur}} em {{after}}; a demo dele é em {{date}}.",
+      "doneNow": "Ele já é o atual, com demo em {{date}}.",
+      "exists": "{{sprint}} já foi criado (demo {{date}}). Nada foi alterado.",
+      "existsRace": "{{sprint}} já foi criado: o PM chegou antes. Nada foi alterado.",
+      "changed": "O sprint atual mudou enquanto a janela estava aberta (agora {{cur}}, demo {{date}}). Confira a data e crie de novo.",
+      "changedNone": "O sprint atual terminou enquanto a janela estava aberta. Confira a data e crie de novo."
+    },
+    "snooze": {
+      "title": "Silenciar notificações",
+      "hint": "Notificações push de {{name}} — em todos os seus dispositivos.",
+      "btn": "Silenciar",
+      "aria": "Silenciar notificações de {{name}}",
+      "until": "Silenciadas até {{until}}",
+      "forever": "Silenciadas até você reativar",
+      "urgent": "As urgentes continuam chegando.",
+      "quiet": "As urgentes também estão silenciadas.",
+      "back": "Reativar agora",
+      "backAria": "Reativar agora as notificações de {{name}}",
+      "nopush": "As notificações push estão desativadas neste dispositivo",
+      "nopushFix": "Ativar nos Ajustes",
+      "when": {
+        "today": "hoje {{time}}",
+        "tomorrow": "amanhã {{time}}",
+        "date": "{{day}}, {{time}}"
+      },
+      "dialog": {
+        "title": "Silenciar notificações de {{name}}",
+        "body": "Notificações push deste projeto — em todos os seus dispositivos.",
+        "when": "Por quanto tempo",
+        "hour": "Por uma hora",
+        "morning": "Até de manhã (9:00)",
+        "week": "Por uma semana",
+        "forever": "Até eu reativar",
+        "urgent": "Continuar enviando as urgentes",
+        "urgentHint": "Urgentes: a equipe pausou sozinha ou é preciso decidir sobre um lançamento.",
+        "ok": "Silenciar",
+        "err": "Não foi possível salvar: o servidor não respondeu. Nada foi alterado.",
+        "offline": "Sem conexão. Nada foi alterado.",
+        "sessionExpired": "A sessão expirou. Entre de novo — nada foi alterado."
+      },
+      "result": {
+        "done": "Notificações de {{name}} silenciadas até {{until}}",
+        "doneForever": "Notificações de {{name}} silenciadas até você reativar",
+        "back": "Notificações de {{name}} reativadas",
+        "backFailed": "Não foi possível reativar as notificações de {{name}}: o servidor não respondeu. Nada foi alterado.",
+        "backOffline": "Sem conexão: as notificações de {{name}} continuam silenciadas. Nada foi alterado.",
+        "backSessionExpired": "A sessão expirou. Entre de novo — as notificações de {{name}} continuam silenciadas."
+      }
+    },
+    "approve": {
+      "title": "Aprovar recomendações da equipe",
+      "hint": "{{n}} podem ser aprovadas de uma vez.",
+      "hintLeft": "{{n}} podem ser aprovadas de uma vez, {{m}} só uma a uma.",
+      "btn": "Revisar",
+      "aria": "Aprovar recomendações da equipe: {{n}}",
+      "none": "Nada para aprovar em lote agora",
+      "error": "Não foi possível ler as perguntas do projeto. Atualize o status acima."
+    },
+    "ask": {
+      "title": "Pedir algo ao PM sobre uma issue",
+      "hint": "Outro sprint ou outra posição na fila. O PM lê o pedido no próximo planejamento.",
+      "pending": "Aguardando o PM: {{n}}",
+      "btn": "Escolher",
+      "aria": "Pedir algo ao PM sobre uma issue: escolher a issue"
+    },
+    "pick": {
+      "title": "Sobre qual issue é o pedido?",
+      "find": "Buscar por número ou título",
+      "empty": "Não há issues abertas.",
+      "none": "Nada encontrado para “{{q}}”.",
+      "loading": "Carregando issues…",
+      "error": "Não foi possível carregar as issues do GitHub. Tente de novo.",
+      "pending": "aguardando o PM",
+      "applied": "o PM atendeu",
+      "declined": "o PM recusou"
+    },
+    "request": {
+      "title": "#{{n}} {{title}}",
+      "loading": "Lendo a issue no GitHub…",
+      "loadError": "Não foi possível ler a issue no GitHub. Nada foi registrado; tente de novo.",
+      "now": "Agora: {{where}}",
+      "backlogWhere": "sem sprint (backlog)",
+      "pending": "Já aguarda o PM: {{what}} ({{when}}). Um novo pedido a substitui.",
+      "applied": "O PM atendeu seu último pedido: {{what}}.",
+      "declined": "O PM recusou seu último pedido: {{what}}. O motivo está na issue.",
+      "sprint": "Sprint",
+      "cur": "Atual: {{sprint}}",
+      "next": "Próximo: {{sprint}}",
+      "nextNone": "Próximo: ainda não criado",
+      "none": "Backlog, sem sprint",
+      "here": "(está aqui agora)",
+      "sprintHint": "O PM move a issue dentro dos limites do sprint. Se não houver espaço, ele diz o que teria de sair.",
+      "freeze": "Estamos em freeze: até a demo, o PM não adiciona nada ao sprint atual e responde na issue.",
+      "prio": "Fila",
+      "up": "Subir",
+      "keep": "Manter",
+      "down": "Descer",
+      "prioHint": "As issues não têm rótulo de prioridade: a ordem dentro do sprint é do PM, que move esta issue no próximo planejamento.",
+      "one": "Um pedido por vez: outro sprint ou uma posição na fila. Escolher um limpa o outro. A complexidade e a gravidade do bug são definidas pela equipe; se estiverem erradas, avise o PM.",
+      "diffNone": "Escolha o que pedir.",
+      "diff": "Pedido: {{what}}.",
+      "dSprint": "mover para {{sprint}}",
+      "dCurrent": "mover para o sprint atual",
+      "dNext": "mover para o próximo sprint",
+      "dBacklog": "mover para o backlog",
+      "dUp": "subir na fila",
+      "dDown": "descer na fila",
+      "owner": "Será registrado na issue como um comentário seu. Só o PM altera o sprint e a ordem.",
+      "ok": "Enviar o pedido",
+      "okNone": "Nada escolhido ainda",
+      "done": "Pedido sobre #{{n}} registrado",
+      "doneDetail": "O PM lê o pedido no próximo planejamento e responde na issue.",
+      "donePaused": "O desenvolvimento está em pausa: o PM lê o pedido no primeiro planejamento após a retomada.",
+      "replayed": "Este pedido foi registrado há menos de um minuto e não foi enviado de novo.",
+      "conflict": "A issue mudou enquanto o formulário estava aberto: agora ela está em {{where}}. Os valores foram atualizados — confira e envie de novo.",
+      "closed": "A issue já foi fechada, não há o que pedir. Nada foi registrado.",
+      "nextMissing": "Ainda não há próximo sprint: inicie um ou escolha outra opção. Nada foi registrado.",
+      "noCurrent": "Não há sprint atual: escolha outra opção. Nada foi registrado.",
+      "notIssue": "Isto é um PR, não uma issue. Nada foi registrado.",
+      "inProgress": "Este pedido já está sendo enviado. Aguarde alguns segundos e tente de novo.",
+      "timeout": "O GitHub não respondeu, então não se sabe se o pedido foi registrado. Tentar de novo em até um minuto não o registra duas vezes; depois disso, um novo pedido é registrado e o PM lê o mais recente.",
+      "open": "Abrir a issue",
+      "closeBtn": "Fechar",
+      "reads": "O PM lê o pedido no próximo planejamento e responde na issue: atende ou explica por que não."
+    }
+  },
+  "ui": {
+    "close": "Fechar",
+    "back": "Voltar",
+    "loading": "Carregando…",
+    "confirm": {
+      "ok": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "empty": {
+      "title": "Nada aqui ainda"
+    },
+    "error": {
+      "title": "Algo deu errado",
+      "retry": "Tentar de novo"
+    },
+    "field": {
+      "optional": "opcional"
+    },
+    "frame": {
+      "open": "Abrir em nova aba",
+      "newTab": "(nova aba)",
+      "refusedTitle": "Esta página não pode ser exibida no console",
+      "refusedHint": "Ela só pode ser aberta em uma nova aba."
+    },
+    "markdown": {
+      "image": "imagem"
+    },
+    "datePicker": {
+      "open": "Abrir calendário",
+      "openWith": "Alterar data, selecionada: {{date}}",
+      "prev": "Mês anterior",
+      "next": "Próximo mês",
+      "today": "Hoje",
+      "done": "Concluído",
+      "todayMark": "hoje",
+      "unavailable": "indisponível",
+      "placeholder": "DD.MM.AAAA",
+      "invalid": "Esta data não existe. Digite-a como DD.MM.AAAA, por exemplo {{example}}.",
+      "min": "Escolha {{date}} ou uma data posterior.",
+      "max": "Escolha {{date}} ou uma data anterior.",
+      "unavailableDay": "Esta data não está disponível. Escolha outra."
+    }
+  },
+  "stories": {
+    "demoLeaf": {
+      "in": "Demo em 16 de outubro · em {{n}} d",
+      "today": "Hoje é a demo, 16 de outubro"
+    },
+    "common": {
+      "settings": "Ajustes"
+    },
+    "button": {
+      "approve": "Aprovar",
+      "approveClose": "Aprovar · fechar",
+      "reject": "Rejeitar",
+      "later": "Depois",
+      "archive": "Arquivar",
+      "small": "Pequeno",
+      "disabled": "Indisponível",
+      "saving": "Salvando…",
+      "run": "Executar",
+      "offReason": "Não configurado: esta rotina não tem token de execução",
+      "newTask": "Nova tarefa",
+      "newTaskDraft": "Nova tarefa, com rascunho",
+      "longLabel": "Abrir os ajustes de runners desta conta"
+    },
+    "card": {
+      "seal": "Para lançamento · 16/10",
+      "kind": "Pergunta",
+      "title": "Aprovar o design kit e os tokens do Paper Desk?",
+      "body": "Tokens, primitivos e Storybook estão prontos. A equipe recomenda aprovar e fechar a tarefa.",
+      "meta": "2 horas atrás · Team Console",
+      "minimalTitle": "Só título e texto",
+      "minimalBody": "Sem cabeçalho, ações e legenda, os blocos se ocultam sozinhos."
+    },
+    "chip": {
+      "draft": "Rascunho",
+      "questions": "3 perguntas",
+      "active": "Ativo",
+      "paused": "Em pausa",
+      "buildFailing": "Build falhando"
+    },
+    "field": {
+      "repoLabel": "Repositório",
+      "repoHint": "owner/repo ou link do GitHub",
+      "repoInvalidError": "Não parece owner/repo",
+      "reasonLabel": "Motivo da rejeição",
+      "reasonHint": "A equipe verá no comentário",
+      "langLabel": "Idioma",
+      "langRu": "Русский",
+      "langEn": "English",
+      "offlineLabel": "Indisponível offline",
+      "repoNote": "Endereço no console: /p/team-console",
+      "searchLabel": "Filtrar por nome",
+      "searchHint": "optionalHint desativado: o sufixo “(opcional)” não aparece, embora o campo seja opcional"
+    },
+    "list": {
+      "ariaProjects": "Projetos",
+      "sprintLine": "Sprint 01 · demo em 16 de outubro",
+      "pausedSince": "Em pausa desde 12 de setembro — aguardando decisão sobre o pagamento do domínio",
+      "version": "Versão 0.1.0",
+      "staticRow": "Linha estática sem ação",
+      "archive": "Arquivo",
+      "offline": "Indisponível offline",
+      "pin": "Fixar",
+      "unpin": "Desafixar",
+      "external": "Team Console no GitHub",
+      "ariaRepos": "Repositórios",
+      "repoProject": "Projeto",
+      "repoProjectAria": "{{repo}}: projeto. Abrir configuração",
+      "repoArchived": "Arquivado",
+      "repoNotAdded": "Não adicionado: falta o passo 3",
+      "repoSeeWhy": "Ver motivo",
+      "repoAdd": "Adicionar"
+    },
+    "topBar": {
+      "search": "Buscar",
+      "attention": "Precisa da sua atenção",
+      "longTitle": "Nome de projeto muito longo, que não cabe na linha",
+      "commands": "Comandos"
+    },
+    "stateBlock": {
+      "deskStamp": "Tudo resolvido",
+      "deskTitle": "Mesa limpa. A equipe está trabalhando",
+      "emptyTitle": "Nada aguardando",
+      "emptyDescription": "Todas as perguntas da equipe foram encerradas. Volte mais tarde.",
+      "errorTitle": "Não foi possível carregar os projetos",
+      "errorDescription": "O GitHub não respondeu. Verifique a conexão e tente de novo.",
+      "compactEmptyTitle": "Esta coluna está vazia",
+      "unavailableTitle": "Não foi possível ler",
+      "unavailableDescription": "A fonte não respondeu ou não é confiável."
+    },
+    "sheet": {
+      "paused": "Em pausa",
+      "addProject": "Adicionar projeto",
+      "openSheet": "Abrir o painel “Projetos”",
+      "archiveEllipsis": "Arquivar…",
+      "confirmedArchived": "Projeto arquivado",
+      "confirmedKept": "Mantido como está",
+      "confirmTitle": "Arquivar o projeto?",
+      "confirmMessage": "O projeto sai da lista e de “Precisa da sua atenção”. As tarefas no GitHub não serão afetadas.",
+      "archiveFailing": "Arquivar com erro…",
+      "note": "A instalação do aplicativo e a rotina continuam.",
+      "busy": "Arquivando…",
+      "error": "Não foi possível arquivar. O projeto continua na lista.",
+      "pauseEllipsis": "Pausar…",
+      "pauseTitle": "Pausar o desenvolvimento em storify?",
+      "pausePoint1": "A execução em andamento termina o que está fazendo.",
+      "pausePoint2": "As próximas execuções agendadas terminam imediatamente.",
+      "reasonLabel": "Motivo (opcional)",
+      "reasonHint": "Vai para o registro de execuções.",
+      "pauseOk": "Pausar",
+      "sending": "Enviando…",
+      "rateLimited": "O GitHub pede para aguardar até 14:05. Nada foi alterado.",
+      "dateEllipsis": "Reagendar demo…",
+      "dateTitle": "Reagendar a demo do Sprint 04?",
+      "dateMessage": "A demo está marcada para {{date}}.",
+      "dateLabel": "Data da demo",
+      "datePast": "Essa data já passou. Escolha hoje ou uma data posterior.",
+      "dateSame": "A data não mudou",
+      "dateHint": "O freeze termina em {{date}}",
+      "dateOk": "Reagendar para {{date}}",
+      "dateWarning": "O freeze começa imediatamente: novas tarefas não serão mais assumidas.",
+      "dateConflict": "A data da demo foi alterada enquanto o diálogo estava aberto (agora {{date}}). Confira e reagende de novo.",
+      "dateDone": "Demo reagendada",
+      "runOpen": "Executar agora…",
+      "runTitle": "Executar o QA agora?",
+      "runMessage": "O QA vai verificar os PRs abertos.",
+      "runNotConfigured": "Executar agora não está configurado para o QA. Atualize o status para ver o que configurar.",
+      "runSetLink": "Definir token",
+      "linkTitle": "Ver o design primeiro",
+      "linkMessage": "Antes de decidir, abra o PR e veja os detalhes.",
+      "linkLabel": "Abrir o PR com o design",
+      "linkOpen": "Ver o design primeiro…",
+      "openFooter": "Painel com botões no rodapé",
+      "footerTitle": "Adicionar {{repo}}",
+      "footerBody": "O conteúdo longo rola e os botões ficam embaixo: no celular, um sob o outro, com o principal primeiro; no diálogo, em linha, com o principal à direita.",
+      "footerDone": "Concluir",
+      "footerSecondary": "Abrir configuração",
+      "longEllipsis": "Formulário longo…",
+      "longTitle": "#36 Web push: botão de inscrição, instruções para iOS, abertura pelo push",
+      "longIntro": "Formulário mais alto que a tela: título e botões ficam no lugar, só o meio rola.",
+      "longSprint": "Sprint",
+      "longCurrent": "Atual: Sprint 02",
+      "longNext": "Próximo: Sprint 03",
+      "longBacklog": "Backlog, sem sprint",
+      "longHint": "O PM move a tarefa dentro dos limites do sprint. Se não houver espaço, ele diz o que teria de sair.",
+      "longSend": "Pedir ao PM",
+      "longSent": "Pedido enviado",
+      "fullTitle": "Design em tela cheia",
+      "fullToolbarA": "Imagens",
+      "fullToolbarB": "Todas as telas",
+      "taskTitle": "Nova tarefa",
+      "taskSubtitle": "em {{project}}",
+      "taskCreate": "Criar",
+      "taskCreateIn": "Criar em {{project}}",
+      "taskName": "Título",
+      "taskNameHint": "Em uma frase: o que precisa ser feito."
+    },
+    "tabBar": {
+      "aria": "Seções",
+      "questions": "Perguntas",
+      "chat": "Chat",
+      "board": "Quadro",
+      "artifacts": "Artefatos"
+    },
+    "toast": {
+      "show": "Mostrar aviso",
+      "archived": "storify arquivado"
+    },
+    "callout": {
+      "refusedTitle": "Projeto não adicionado",
+      "refusedBody": "Falta o passo abaixo. Nada foi salvo.",
+      "leftTitle": "Projeto adicionado. Faltam 2 passos",
+      "leftBody": "Ele já está na lista de projetos.",
+      "readyTitle": "storify está pronto",
+      "neutralTitle": "Alguns passos não puderam ser verificados"
+    },
+    "statusCard": {
+      "checking": "Verificando as notificações…",
+      "offTitle": "As notificações neste dispositivo estão desativadas",
+      "offBody": "Ative e o dispositivo avisa quando sua resposta for necessária.",
+      "turnOn": "Ativar notificações",
+      "hint": "O iPhone vai pedir permissão — toque em “Permitir”.",
+      "onTitle": "As notificações neste dispositivo estão ativadas",
+      "onMeta": "Desde 2 de outubro",
+      "test": "Enviar teste",
+      "turnOff": "Desativar",
+      "blockedTitle": "Notificações bloqueadas",
+      "blockedBody": "O aplicativo não pode perguntar de novo. Permita-as nos ajustes.",
+      "offline": "Sem conexão. Você poderá ativar as notificações quando a rede voltar.",
+      "errorTitle": "Não foi possível ativar as notificações",
+      "errorBody": "O servidor não aceitou este dispositivo e nada foi salvo."
+    },
+    "arrival": {
+      "kind": "Pergunta",
+      "title": "Qual login manter: GitHub ou e-mail?",
+      "body": "O cartão para o qual a notificação levou: o anel permanece enquanto ele estiver em foco.",
+      "action": "Aprovar",
+      "receiptVerb": "Você: aprovado"
+    },
+    "seal": {
+      "label": "Privado"
+    },
+    "paperNote": {
+      "text": "Atualizado para v1.2"
+    },
+    "recommendation": {
+      "label": "A equipe recomenda",
+      "choice": "/approve — começar o desenvolvimento conforme o plano para a demo de 16 de outubro",
+      "long": "/approve — fechar wip/craft-i18n sem merge: as strings migram para a biblioteca i18n compartilhada em #34, e manter a branch viva custa um rebase a cada sprint, sem ganho visível para o usuário",
+      "cardTitle": "Plano para a demo de 16 de outubro"
+    },
+    "receipt": {
+      "approved": "Você: aprovar",
+      "rejected": "Você: rejeitar",
+      "done": "Você: pronto",
+      "detail": "Plano para a demo de 16 de outubro",
+      "meta": "#72 · 14:05 · registrado como proprietário",
+      "unknown": "Não se sabe se a execução começou",
+      "longDetail": "A execução foi iniciada no runner da equipe, mas o serviço respondeu com uma explicação incomumente longa, que deve quebrar em várias linhas sem desmontar o layout\nSegunda linha da explicação",
+      "longMeta": "14:05 · registrado como proprietário · https://example.com/runs/1234567890/very/long/run/log/path/that/should/wrap"
+    },
+    "lane": {
+      "aria": "Tarefas por status",
+      "progress": "Em curso",
+      "qa": "QA",
+      "done": "Concluído",
+      "empty": "Vazio",
+      "autosave": "Salvamento automático no editor de histórias",
+      "tagFilter": "Filtro por tags",
+      "feed": "Feed infinito de histórias",
+      "light": "leve",
+      "standard": "médio",
+      "heavy": "pesado",
+      "approved": "Aprovado",
+      "blocked": "Bloqueios",
+      "show": "Mostrar"
+    },
+    "tooltip": {
+      "list": "Tarefas",
+      "title": "Salvamento automático no editor de histórias",
+      "tip": "Complexidade: pesado"
+    },
+    "ciChip": {
+      "toggle": "Alternar: em andamento / passou"
+    },
+    "countBadge": {
+      "row": "Pendências",
+      "label": "Pendências:",
+      "answer": "Responder a uma pergunta"
+    },
+    "roll": {
+      "next": "Alterar o número",
+      "label": "PRs abertos"
+    },
+    "stat": {
+      "done": "Concluído",
+      "doneValue": "3 de 9",
+      "prs": "PRs abertos",
+      "ci": "CI · main",
+      "green": "verde",
+      "runs": "Execuções",
+      "failed": "2 execuções com falha",
+      "stillOpen": "ainda 6 abertos",
+      "ciAction": "CI: 1 PR falhou. Abrir PRs",
+      "ciFailed": "1 PR falhou",
+      "runsAction": "Execuções: em andamento. Abrir execuções",
+      "running": "Em andamento",
+      "waiting": "Pendências",
+      "waitingAction": "Pendências: 9 perguntas. Abrir perguntas",
+      "waitingValue": "9 perguntas",
+      "long": "Valor longo",
+      "longValue": "Um valor que não cabe no bloco"
+    },
+    "banner": {
+      "owner": "storify em pausa desde 13:52. As execuções agendadas terminam imediatamente.",
+      "team": "storify: a equipe parou sozinha. Três execuções seguidas falharam.",
+      "resume": "Retomar",
+      "log": "Registro de execuções"
+    },
+    "meter": {
+      "done": "Concluído: {{done}} de {{total}}"
+    },
+    "frame": {
+      "title": "Pré-visualização"
+    },
+    "srOnlyOnPhone": {
+      "title": "Pendências",
+      "body": "No celular, este título já aparece na barra superior, por isso aqui ele fica só para o leitor de tela."
+    },
+    "pinnedColumn": {
+      "header": "Título da página",
+      "page": "Linha da página",
+      "pane": "Linha da coluna"
+    },
+    "checkRow": {
+      "list": "Perguntas para aprovação",
+      "first": "Plano para a demo de 16 de outubro",
+      "second": "Exportar para CSV no quadro",
+      "long": "Título de pergunta muito longo, que quebra em várias linhas e não deve tirar a marca do lugar",
+      "detail": "Recomendação: começar o desenvolvimento conforme o plano"
+    },
+    "choice": {
+      "when": "Por quanto tempo",
+      "hour": "Por uma hora",
+      "morning": "Até amanhã de manhã (9:00)",
+      "week": "Por uma semana",
+      "forever": "Até eu reativar",
+      "urgent": "Enviar urgentes mesmo assim",
+      "urgentHint": "A equipe parou sozinha e precisa de uma decisão sobre o lançamento.",
+      "sprint": "Em qual sprint",
+      "current": "No atual",
+      "frozen": "freeze",
+      "currentOff": "Freeze até a demo de 16 de outubro: novas tarefas não entram mais neste sprint.",
+      "next": "No próximo",
+      "nextHint": "Sprint 03, demo em 30 de outubro.",
+      "backlog": "No backlog",
+      "backlogHint": "Sem sprint: planeje depois."
+    },
+    "tabs": {
+      "aria": "Seções do quadro",
+      "tasks": "Tarefas 20",
+      "pulls": "PRs 4",
+      "runs": "Execuções 5",
+      "dialogs": "Diálogos se ajustam à tela",
+      "questions": "“Perguntas”: mais contexto",
+      "requests": "Pedidos do proprietário ao PM",
+      "bundle": "Bundle inicial de até 500 kB",
+      "dev": "Desenvolvimento",
+      "heavy": "pesado",
+      "standard": "médio",
+      "ciFailed": "CI falhou",
+      "ciRunning": "CI em andamento",
+      "finished": "Concluída"
+    },
+    "datePicker": {
+      "label": "Data da demo",
+      "hint": "A demo acontece às 12:00, horário de Kiev.",
+      "selected": "Selecionada: {{date}}",
+      "none": "não selecionada",
+      "marked": "data atual da demo",
+      "hatched": "freeze"
+    },
+    "ledger": {
+      "status": "Status",
+      "kind": "Tipo",
+      "tier": "Complexidade",
+      "approved": "Aprovado",
+      "bug": "Bug",
+      "standard": "médio",
+      "offline": "Sem rede",
+      "sprint": "Sprint",
+      "sprintValue": "Sprint 03 — atual",
+      "longValue": "Sprint 12 · Pagamentos, reembolsos e recibos — atual, demo em 18 de dezembro",
+      "longLabel": "Responsável pela revisão"
+    },
+    "menu": {
+      "open": "Mover",
+      "label": "Mover TC-408",
+      "title": "TC-408 · para onde mover",
+      "subtitle": "Modelo de ameaças: rastreador, chaves de papéis, runner",
+      "warning": "A tarefa já está em andamento: a equipe termina a etapa atual e a continua no novo sprint.",
+      "sprints": "Sprints",
+      "current": "Para o Sprint 03 — atual",
+      "here": "Está aqui agora",
+      "next": "Para o Sprint 04",
+      "nextHint": "5 tarefas · demo em 27 de nov",
+      "later": "Para o Sprint 05",
+      "full": "Já são 9 tarefas: a equipe costuma dar conta de 8",
+      "backlog": "Para o backlog",
+      "moved": "TC-408 → Sprint 04"
+    },
+    "segmented": {
+      "kind": "Tipo",
+      "feature": "Funcionalidade",
+      "bug": "Bug",
+      "chore": "Manutenção",
+      "featureHint": "Funcionalidade — algo novo ou uma mudança no que já existe.",
+      "bugHint": "Bug — algo não funciona como deveria.",
+      "choreHint": "Manutenção — trabalho sem mudança visível: dependências, build, organização do código."
+    },
+    "switch": {
+      "designer": "Designer de UI",
+      "developer": "Desenvolvedor",
+      "reviewer": "Revisor",
+      "security": "Segurança",
+      "securityReason": "Sempre ativado: necessário para verificar o acesso.",
+      "triage": "Triagem de erros",
+      "triageReason": "Requer o plano Pro."
+    },
+    "density": {
+      "search": "Buscar tarefa",
+      "more": "Mais ações"
+    }
+  },
+  "review": {
+    "lead": "Designs aguardando sua aprovação e a demo aberta do sprint.",
+    "listLabel": "Designs e demo para sua decisão",
+    "emptyTitle": "No momento não há design para aprovar nem demo aberta",
+    "emptyHint": "Quando a equipe enviar um design ou abrir uma demo, eles aparecerão aqui.",
+    "originsFailed": "Não foi possível obter o endereço do Storybook do projeto, por isso a pré-visualização aparece como links."
+  },
+  "runners": {
+    "title": "Runners",
+    "lead": "Runners são os computadores em que a equipe executa os jobs: seu Mac, um servidor ou um contêiner. Cada runner assume os jobs de todos os projetos da conta ou só dos projetos que você escolher para ele.",
+    "loading": "Carregando runners…",
+    "loadFailed": "Não foi possível carregar os runners",
+    "machines": "Computadores",
+    "refresh": "Atualizar",
+    "release": "Versão atual do runner: {{version}} · versão mínima: {{minimum}}",
+    "entry": {
+      "section": "Runners",
+      "row": "Runners e alocação",
+      "sub": "Conectar computadores, projetos permitidos, em qual runner executar os jobs"
+    },
+    "empty": {
+      "title": "Nenhum runner ainda",
+      "body": "Conecte seu primeiro computador: o console gera um código de uso único e o comando a executar nesse computador."
+    },
+    "forbidden": {
+      "title": "Os runners são gerenciados pelo proprietário da conta",
+      "member": "Você é membro desta conta, mas não o proprietário. Peça ao proprietário para conectar um runner ou alterar a alocação.",
+      "none": "Você não participa de nenhuma conta, por isso não há runners aqui."
+    },
+    "presence": {
+      "online": "Online",
+      "offline": "Offline",
+      "neverSeen": "Ainda não visto",
+      "suspect": "Requer atenção",
+      "paused": "Em pausa",
+      "revoked": "Revogado"
+    },
+    "backend": {
+      "container": "Contêiner",
+      "user": "Usuário separado do macOS",
+      "actions-ephemeral": "GitHub Actions",
+      "none": "Sem isolamento (só para testes)"
+    },
+    "card": {
+      "actionsRun": "GitHub Actions, execução {{run}}",
+      "backend": "Isolamento",
+      "hosted": "hospedado por nós",
+      "version": "Versão",
+      "behind": "Abaixo da versão mínima",
+      "minimum": "mínima {{version}} — atualize o runner",
+      "pinned": "fixada em {{version}}",
+      "lastSeen": "Visto pela última vez",
+      "neverSeen": "ainda não visto",
+      "host": "Computador",
+      "local": "pode executar jobs needs:local",
+      "projects": "Projetos",
+      "noProjects": "nenhum — o runner não assume jobs",
+      "revokedAt": "Revogado",
+      "suspect": {
+        "new-country": "{{day}}, {{time}}: o runner acessou o console a partir de um novo país. Se não foi você, revogue-o.",
+        "two-pollers": "{{day}}, {{time}}: dois endereços usaram a chave deste runner ao mesmo tempo. Se não foi você, revogue-o."
+      },
+      "pause": {
+        "usage-limit": "Limite de uso do Claude atingido; por ora, não assume jobs.",
+        "rate-limit": "O Claude está limitando a frequência das solicitações; por ora, não assume jobs.",
+        "manual": "Pausado no próprio computador; por ora, não assume jobs."
+      },
+      "pauseUntil": "Retoma {{day}}, {{time}}.",
+      "scopeAll": "todos os projetos da conta",
+      "scopeAllNow": "agora: {{projects}}",
+      "scopeAllNone": "nenhum por enquanto",
+      "unfit": {
+        "api_key": "{{project}} não é compatível: o projeto usa chave de API e o runner usa assinatura",
+        "subscription": "{{project}} não é compatível: o projeto usa assinatura e o runner usa chave de API"
+      },
+      "enroller": {
+        "unrecorded": "Não há registro de quem conectou este runner: ele foi conectado antes de esse registro existir. Enquanto a conta tiver mais de um proprietário, não é possível adicionar projetos a ele — conecte-o novamente.",
+        "claimable": "Não há registro de quem conectou este runner: ele foi conectado antes de esse registro existir. Enquanto você for o único proprietário da conta, vincule-o a você."
+      },
+      "unattributed": {
+        "projects": {
+          "one": "Este runner não assume jobs de {{n}} projeto da conta: ele foi adicionado antes de o console passar a registrar quem criou o projeto e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Para o runner assumir este projeto, esse proprietário pode selecioná-lo em “Projetos” do runner.",
+          "few": "Este runner não assume jobs de {{n}} projetos da conta: eles foram adicionados antes de o console passar a registrar quem criou o projeto e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Para o runner assumir estes projetos, esse proprietário pode selecioná-los em “Projetos” do runner.",
+          "many": "Este runner não assume jobs de {{n}} projetos da conta: eles foram adicionados antes de o console passar a registrar quem criou o projeto e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Para o runner assumir estes projetos, esse proprietário pode selecioná-los em “Projetos” do runner.",
+          "other": "Este runner não assume jobs de {{n}} projetos da conta: eles foram adicionados antes de o console passar a registrar quem criou o projeto e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Para o runner assumir estes projetos, esse proprietário pode selecioná-los em “Projetos” do runner."
+        },
+        "runner": {
+          "one": "Este runner não assume jobs de {{n}} projeto da conta: não há registro de quem conectou o runner e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Conecte o runner novamente.",
+          "few": "Este runner não assume jobs de {{n}} projetos da conta: não há registro de quem conectou o runner e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Conecte o runner novamente.",
+          "many": "Este runner não assume jobs de {{n}} projetos da conta: não há registro de quem conectou o runner e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Conecte o runner novamente.",
+          "other": "Este runner não assume jobs de {{n}} projetos da conta: não há registro de quem conectou o runner e, em uma conta com vários proprietários, um runner com assinatura do Claude só assume projetos do proprietário que o conectou. Conecte o runner novamente."
+        }
+      }
+    },
+    "projects": {
+      "legend": "Projetos cujos jobs o runner pode assumir",
+      "editLegend": "Projetos do runner “{{name}}”",
+      "none": "A conta não tem projetos ativos.",
+      "hint": "O runner não vê os jobs de outros projetos, mesmo que a alocação o indique.",
+      "title": "Projetos do runner",
+      "edit": "Projetos",
+      "editAria": "Alterar os projetos do runner {{name}}",
+      "narrowing": "Os jobs atuais do runner nos projetos {{projects}} serão cancelados.",
+      "save": "Salvar",
+      "busy": "Salvando…",
+      "saved": "Projetos do runner {{name}} salvos. Vale a partir do próximo job; não é preciso reiniciar o runner."
+    },
+    "enrol": {
+      "open": "Conectar runner",
+      "title": "Novo runner",
+      "lead": "Dê um nome ao computador e escolha quais projetos ele atende. O console gera um código de uso único para o comando enrol.",
+      "name": "Nome",
+      "nameHint": "Por exemplo, “Mac” ou “VPS na Hetzner” — é assim que o runner aparece na lista.",
+      "nameEmpty": "Informe um nome para o runner",
+      "submit": "Obter código",
+      "busy": "Obtendo código…",
+      "issued": "O código de conexão está pronto. Ele é exibido uma única vez.",
+      "onceTitle": "O código é exibido uma única vez",
+      "onceBody": "Copie o comando agora. Depois de fechar a janela, não será possível ver o código de novo — você precisará de um novo.",
+      "paste": "Execute este comando no computador “{{name}}”:",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyAria": "Copiar o comando de conexão do runner",
+      "copyFailed": "Não foi possível copiar: selecione o comando e copie manualmente.",
+      "codeOnly": "Se o comando pedir o código (por exemplo, com --code -), cole somente ele:",
+      "copyCodeAria": "Copiar somente o código de conexão do runner",
+      "copyCodeFailed": "Não foi possível copiar: selecione o código e copie manualmente.",
+      "expires": "O código vale até {{time}} ({{minutes}} minutos) e serve para um único computador.",
+      "projects": "Projetos: {{projects}}",
+      "noProjects": "Nenhum projeto escolhido: o runner não assume jobs até você adicionar projetos.",
+      "done": "Pronto",
+      "scopeAll": "Projetos: todos os projetos da conta, inclusive os que forem criados depois."
+    },
+    "revoke": {
+      "open": "Revogar",
+      "aria": "Revogar o runner {{name}}",
+      "title": "Revogar o runner “{{name}}”?",
+      "message": "Esta ação não pode ser desfeita.",
+      "itemKey": "O console deixa de aceitar a chave deste runner.",
+      "itemJobs": "Os jobs que ele está executando agora são cancelados.",
+      "itemAgain": "Para usar este computador de novo, conecte-o outra vez com um novo código.",
+      "confirm": "Revogar",
+      "busy": "Revogando…",
+      "done": "Runner {{name}} revogado"
+    },
+    "policy": {
+      "title": "Alocação",
+      "lead": "Em qual runner executar os jobs: para toda a conta e por projeto. Um projeto sem regra própria segue a regra da conta.",
+      "account": "Padrão da conta",
+      "project": "Para um projeto",
+      "pickProject": "Projeto",
+      "noProjects": "A conta não tem projetos ativos.",
+      "loading": "Carregando alocação…",
+      "mode": "Quem assume os jobs",
+      "inherit": "Igual à conta",
+      "inheritHint": "O projeto segue o padrão da conta.",
+      "any": "Qualquer runner",
+      "anyHint": "Qualquer runner da conta com permissão para o projeto.",
+      "pinned": "Um runner",
+      "pinnedHint": "Somente o runner escolhido.",
+      "failover": "Principal e reservas",
+      "failoverHint": "O principal, enquanto estiver online; se ficar em silêncio além do limite, as reservas, na ordem.",
+      "needsRunner": "Conecte um runner primeiro.",
+      "needsTwo": "São necessários pelo menos dois runners.",
+      "pinnedRunner": "Runner",
+      "preferred": "Runner principal",
+      "fallback": "Reservas, na ordem",
+      "addFallback": "Adicionar reserva",
+      "choose": "Escolha um runner",
+      "up": "Mover {{name}} para cima",
+      "down": "Mover {{name}} para baixo",
+      "remove": "Remover {{name}} das reservas",
+      "offlineAfter": "Considerar o principal indisponível após (segundos)",
+      "offlineHint": "De {{min}} a {{max}}.",
+      "note": "A mudança vale a partir do próximo job que um runner assumir. Não é preciso conectar os runners de novo. Se o projeto executa jobs no GitHub Actions, a alocação vale só para os jobs marcados como “somente no seu computador”.",
+      "save": "Salvar alocação",
+      "busy": "Salvando…",
+      "saved": "Salvo. Vale a partir do próximo job.",
+      "effective": "Agora: {{summary}}.",
+      "effectiveInherited": "Agora, igual à conta: {{summary}}.",
+      "unknownRunner": "runner desconhecido",
+      "revokedRunner": "{{name}} (revogado)",
+      "summary": {
+        "any": "qualquer runner permitido",
+        "pinned": "somente {{runner}}",
+        "failover": "{{runner}} e, se ficar em silêncio por {{seconds}} s, {{fallback}}"
+      },
+      "err": {
+        "pinned": "Escolha um runner.",
+        "preferred": "Escolha o runner principal.",
+        "fallback": "Adicione pelo menos um runner de reserva.",
+        "offlineAfter": "Informe um número inteiro de segundos entre 30 e 86400."
+      }
+    },
+    "err": {
+      "forbidden": "Só o proprietário da conta pode fazer isso. Nada foi alterado.",
+      "notFound": "O runner ou o projeto não existe mais. Atualize a lista.",
+      "revoked": "O runner já foi revogado. Atualize a lista.",
+      "rateLimited": "Muitas solicitações. Aguarde um minuto e tente de novo.",
+      "offline": "Sem conexão. Nada foi alterado — tente de novo quando a conexão voltar.",
+      "timeout": "O console não respondeu a tempo. Tente de novo.",
+      "sessionExpired": "Sua sessão expirou. Entre de novo.",
+      "error": "Algo deu errado. Tente de novo.",
+      "invalid": "O console não aceitou a alteração. Verifique os campos.",
+      "allowedProjects": "Um dos projetos está arquivado ou pertence a outra conta. Atualize a página e escolha os projetos de novo.",
+      "policy": "O console não aceitou a regra de alocação. Verifique os campos.",
+      "policyRunner": "A regra cita um runner que foi revogado ou não pertence à conta. Escolha outro.",
+      "notSuspect": "O runner não está mais marcado. Atualize a lista.",
+      "enrolmentGone": "Este código já foi usado, expirou ou foi revogado. Atualize a lista.",
+      "accessSourceHosted": "O projeto usa assinatura, e a assinatura nunca vai para o GitHub Actions nem para um runner na nuvem. Primeiro mude a fonte de acesso para chave de API.",
+      "repositoryUnverified": "O console não conseguiu confirmar o repositório do projeto no GitHub. Verifique se o aplicativo está instalado nesse repositório.",
+      "scopeFixed": "Em um runner hospedado por nós ou no GitHub Actions, os projetos são definidos pelo console. Não é possível alterá-los.",
+      "enrollerOnly": "Só o proprietário que conectou este runner pode adicionar projetos a ele: o runner pode usar a assinatura do Claude dessa pessoa. Você pode remover projetos da lista.",
+      "openTeam": "Abrir ajustes da equipe",
+      "enrollerNotSoleOwner": "Só o único proprietário da conta pode vincular o runner. Conecte o runner novamente.",
+      "enrollerUnlinked": "Só é possível vincular o runner depois que seu login no console estiver associado à sua conta do GitHub. Enquanto isso não acontecer, conecte o runner novamente.",
+      "enrollerSet": "O console já sabe quem conectou este runner. Atualize a lista.",
+      "actionsNotReady": "O GitHub Actions ainda não está pronto para {{project}}: {{items}}. Nada foi alterado.",
+      "actionsNotReadyBare": "O GitHub Actions ainda não está pronto para {{project}}. Nada foi alterado."
+    },
+    "dispatch": {
+      "title": "Onde executar os jobs",
+      "lead": "Os jobs do projeto são assumidos pelo seu runner ou executados pelo GitHub Actions no repositório do projeto — nesse caso, não é preciso manter o computador ligado.",
+      "loading": "Carregando forma de execução…",
+      "mode": "Forma de execução",
+      "pull": "Nos seus runners",
+      "pullHint": "O job espera na fila até que um runner com permissão para o projeto o assuma.",
+      "actions": "No GitHub Actions",
+      "actionsHint": "O console inicia sozinho o workflow team-console-runner.yml no repositório a cada job. Os jobs marcados como “somente no seu computador” continuam esperando o seu runner — o escolhido na alocação do projeto.",
+      "minutes": "Os minutos do GitHub Actions são um custo seu: são cobrados na sua conta do GitHub, conforme o plano, e o modelo é pago com a sua chave de API do ambiente team-console.",
+      "branch": "Branch padrão no GitHub: {{ branch }}",
+      "save": "Salvar",
+      "busy": "Salvando…",
+      "saved": "Forma de execução salva",
+      "ready": {
+        "checking": "Verificando o repositório…",
+        "ok": "O repositório está pronto para o GitHub Actions.",
+        "missing": {
+          "one": "O repositório ainda não está pronto: falta {{n}} etapa.",
+          "few": "O repositório ainda não está pronto: faltam {{n}} etapas.",
+          "many": "O repositório ainda não está pronto: faltam {{n}} etapas.",
+          "other": "O repositório ainda não está pronto: faltam {{n}} etapas."
+        },
+        "failed": "Não foi possível verificar o repositório.",
+        "link": "Preparar repositório"
+      }
+    },
+    "suspect": {
+      "open": "Limpar marca",
+      "aria": "Limpar a marca de suspeito do runner {{name}}",
+      "title": "Limpar a marca do runner “{{name}}”?",
+      "message": "Limpe a marca somente se souber de onde vieram essas chamadas.",
+      "itemYours": "Por exemplo, você se mudou, trocou de rede ou executou o runner por pouco tempo em um segundo computador.",
+      "itemAgain": "Se acontecer de novo, o console marcará o runner outra vez.",
+      "itemRevoke": "Se as chamadas não foram suas, revogue o runner em vez de limpar a marca.",
+      "confirm": "Limpar marca",
+      "busy": "Limpando…",
+      "done": "Marca do runner {{name}} removida"
+    },
+    "pending": {
+      "title": "Códigos ainda não usados",
+      "lead": "Cada um destes códigos ainda pode conectar um computador. Revogue um código se ele foi mostrado à pessoa errada ou não é mais necessário.",
+      "expires": "vale até {{time}}",
+      "projects": "projetos: {{projects}}",
+      "noProjects": "sem projetos",
+      "withdraw": "Revogar código",
+      "withdrawAria": "Revogar o código de conexão de “{{name}}”",
+      "withdrawTitle": "Revogar o código de “{{name}}”?",
+      "withdrawMessage": "Este código não poderá mais conectar um computador. Se ainda precisar do computador, gere um novo código.",
+      "withdrawConfirm": "Revogar código",
+      "withdrawBusy": "Revogando…",
+      "withdrawn": "Código de “{{name}}” revogado",
+      "scopeAll": "todos os projetos da conta"
+    },
+    "scope": {
+      "legend": "Quais projetos o runner atende",
+      "editLegend": "Projetos do runner “{{name}}”",
+      "all": "Todos os projetos da conta",
+      "allHint": "Todos os projetos atuais e futuros da conta, inclusive os que forem criados depois. Para escolher os projetos manualmente, mude para “Somente selecionados”.",
+      "selected": "Somente selecionados",
+      "selectedHint": "O runner assume jobs só dos projetos marcados. Um projeto novo precisa ser adicionado manualmente.",
+      "title": "Projetos do runner",
+      "edit": "Projetos",
+      "editAria": "Alterar os projetos do runner {{name}}",
+      "allOwners": "A conta tem vários proprietários. Com esta regra, um runner com assinatura do Claude assume somente os seus projetos. Os projetos de outros proprietários só serão assumidos se você os marcar em “Somente selecionados”.",
+      "allOwnersUnknown": "Se a conta tiver outros proprietários, com esta regra um runner com assinatura do Claude assume somente os seus projetos. Os projetos de outros proprietários só serão assumidos se você os marcar em “Somente selecionados”."
+    },
+    "enroller": {
+      "open": "Vincular a mim",
+      "aria": "Vincular o runner {{name}} a mim",
+      "title": "Vincular o runner “{{name}}” a você?",
+      "message": "O console registrará que você conectou este runner. Isso não pode ser alterado depois.",
+      "itemOnlyYou": "Só você poderá adicionar projetos a ele, mesmo quando outros proprietários entrarem na conta.",
+      "itemAudit": "A ação será registrada no registro de auditoria da conta.",
+      "confirm": "Vincular",
+      "busy": "Vinculando…",
+      "done": "Runner {{name}} vinculado a você"
+    },
+    "wizard": {
+      "step": "Etapa {{n}} de 4 · {{name}}",
+      "steps": {
+        "params": "Ajustes",
+        "command": "Comando",
+        "confirm": "Confirmação",
+        "online": "Online"
+      },
+      "lead": "Dê um nome ao computador, escolha os projetos e a plataforma. O console mostra um único comando para o Terminal; não é preciso digitar códigos.",
+      "platform": {
+        "legend": "Onde o runner vai funcionar",
+        "mac": "Mac",
+        "macHint": "Um usuário separado do macOS: os jobs não enxergam seus arquivos. Você vai precisar da senha de administrador.",
+        "isolation": "Isolamento: {{backend}}",
+        "linux": "Linux ou Docker",
+        "linuxHint": "Um contêiner no podman rootless de um usuário separado, tcrunner, sem root e sem docker.sock. Requer systemd e podman 4 ou mais recente.",
+        "pkgLater": "Em breve: instalador .pkg para Mac, sem o Terminal."
+      },
+      "submit": "Mostrar comando",
+      "busy": "Preparando comando…",
+      "err": {
+        "limit": "Já há três solicitações de conexão abertas em outras abas ou janelas. Feche-as ou aguarde: cada uma expira em 10 minutos.",
+        "hourly": "Muitas solicitações de conexão na última hora. Tente mais tarde.",
+        "noCommand": "O console não consegue montar o comando agora: o erro é do nosso lado. Conecte o runner com um código de uso único.",
+        "toCode": "Conectar por código",
+        "suspended": "A conta está suspensa: não é possível conectar runners agora.",
+        "changed": "A solicitação mudou enquanto você confirmava: agora ela tem outro computador e outro código. Nada foi conectado. Compare o novo código com o do Terminal."
+      },
+      "command": {
+        "title": "Execute o comando no Terminal do computador “{{name}}”",
+        "leadOneLiner": "Abra o Terminal neste Mac, cole o comando e pressione Return. O macOS vai pedir a senha de administrador: ela é necessária para o sudo.",
+        "arch": "Processador do Mac",
+        "archArm": "Apple silicon (M1 ou mais recente)",
+        "archIntel": "Intel",
+        "archHint": "Não sabe qual é? Menu Apple → “Sobre Este Mac”: a linha “Chip” indica Apple silicon; a linha “Processador” indica Intel.",
+        "what": "O que o comando faz",
+        "whatBody": "Baixa a versão {{version}} do GitHub para uma pasta temporária, confere o checksum com o que o console mostra e só então a descompacta e inicia a instalação. A instalação cria usuários separados do macOS para o runner, pede que você entre no Claude pelo navegador e inicia o serviço.",
+        "leadRunbook": "Esta versão do runner ainda não é instalada com um único comando. Primeiro instale-a seguindo o guia e depois execute o comando abaixo.",
+        "runbookStep1": "Baixe e verifique a versão {{version}}.",
+        "runbookLink": "Guia: instalação do runner",
+        "runbookStep2": "Execute no Terminal:",
+        "copyAria": "Copiar o comando de instalação do runner",
+        "region": "Comando de instalação do runner",
+        "noSecrets": "O comando não contém segredos: só o endereço do console e o número da solicitação. Ele serve para um único computador.",
+        "phone": "O comando é executado no Terminal de um Mac. É mais fácil começar direto nele: abra Ajustes › Runners lá. Ou copie o comando e envie para você mesmo. Você também pode confirmar a solicitação daqui.",
+        "linux": {
+          "title": "Execute dois comandos no computador “{{name}}”",
+          "lead": "Abra um terminal no computador com Linux e execute os comandos em ordem. Você vai precisar de permissões de administrador (sudo).",
+          "prepareTitle": "1. Preparar o computador (uma vez)",
+          "prepareBody": "Cria o usuário de sistema tcrunner, sem login, e dois serviços systemd: o podman rootless desse usuário e o próprio runner. Ambos funcionam sem root, com ProtectSystem=strict e ProtectHome=yes. O serviço do runner ainda roda com NoNewPrivileges, sem nenhum privilégio.",
+          "prepareRegion": "Comando de preparação do computador",
+          "prepareCopyAria": "Copiar o comando de preparação do computador",
+          "enrolTitle": "2. Conectar o runner",
+          "enrolBody": "Executa a imagem do runner como tcrunner. Ele imprime o código do computador para conferência e, depois da sua confirmação, pede a chave de API da Anthropic: a chave não aparece enquanto você digita e não é passada no comando. Em seguida, o serviço é iniciado.",
+          "enrolRegion": "Comando de conexão do runner",
+          "enrolCopyAria": "Copiar o comando de conexão do runner",
+          "socket": "O docker.sock não é necessário nem usado. O contêiner do runner inicia os jobs pelo socket do podman rootless do usuário {{user}}: {{socket}}.",
+          "whatBody": "A imagem {{image}} é baixada somente por digest. O console verificou a atestação dela: ela foi gerada pelo processo de release a partir da versão {{version}}. Os jobs rodam em contêineres separados, da mesma imagem, sem acesso à chave do runner.",
+          "phone": "Os comandos são executados em um terminal no computador com Linux. Copie-os e envie para você mesmo. Você também pode confirmar a solicitação daqui."
+        }
+      },
+      "expires": "A solicitação vale até {{time}}; restam {{minutes}} min.",
+      "expiresSoon": "A solicitação expira em um minuto.",
+      "waiting": "Aguardando a solicitação do seu computador…",
+      "waitingSub": "Quando o comando chegar à etapa de conexão, o código de conferência aparecerá aqui.",
+      "withdraw": "Revogar solicitação",
+      "withdrawn": {
+        "self": "Solicitação revogada",
+        "title": "Solicitação revogada",
+        "body": "A solicitação foi revogada em outra aba ou janela. Nada foi conectado."
+      },
+      "confirm": {
+        "title": "Um computador pede para ser conectado",
+        "compareTitle": "Compare com o Terminal",
+        "compareBody": "O Terminal imprimiu o código do computador. Confirme somente se ele for igual ao código abaixo e se o computador for seu.",
+        "fingerprint": "Código do computador",
+        "host": "Computador",
+        "system": "Sistema",
+        "version": "Versão do runner",
+        "isolation": "Isolamento",
+        "country": "Origem da solicitação",
+        "countryUnknown": "país não identificado",
+        "boundAt": "Solicitação recebida",
+        "takenQ": "O Terminal diz que a solicitação já foi ocupada por outro computador?",
+        "takenA": "Isso significa que outro computador tomou esta solicitação antes do seu. Escolha “Rejeitar” e comece de novo. Esse computador não deve ser conectado.",
+        "approve": "Confirmar",
+        "approving": "Confirmando…",
+        "reject": "Rejeitar",
+        "rejecting": "Rejeitando…"
+      },
+      "approved": {
+        "title": "Confirmado — aguardando o primeiro sinal",
+        "body": "O Terminal continua a instalação. Agora ele vai pedir que você entre no Claude pelo navegador. Depois ele inicia o serviço e o runner fica online.",
+        "waiting": "Aguardando o runner ficar online…",
+        "bodyLinux": "O terminal continua. Agora ele vai pedir a chave de API da Anthropic (o que você digita não aparece), depois inicia o serviço e o runner fica online."
+      },
+      "slow": {
+        "title": "O runner ainda não está online",
+        "body": "Veja o Terminal: o setup indica a etapa que falhou e como corrigi-la. Para verificar tudo de novo:",
+        "log": "Registro do serviço: {{path}}",
+        "keepWaiting": "O console continua aguardando. Você pode fechar esta janela: o runner já está na lista e passará sozinho para “Online”.",
+        "stopped": "O console parou de verificar por conta própria. Quando o runner iniciar, use “Reverificar”. Você pode fechar esta janela: o runner já está na lista.",
+        "recheck": "Reverificar",
+        "rechecking": "Verificando…",
+        "stillOffline": "O runner ainda não está online.",
+        "copyAria": "Copiar o comando de verificação do runner",
+        "region": "Comando de verificação do runner"
+      },
+      "online": {
+        "title": "O runner está online",
+        "body": "O runner “{{name}}” está conectado e aguardando jobs.",
+        "selfCheck": "Verificação no próprio computador: veja a saída do setup. A última linha deve ser “Pronto”.",
+        "behind": "A versão {{version}} está abaixo da mínima, {{minimum}}: o runner não assume jobs até você atualizá-lo.",
+        "update": "Como atualizar",
+        "pickProjects": "Escolher projetos"
+      },
+      "rejected": {
+        "title": "Solicitação rejeitada",
+        "body": "O computador não foi conectado, e o Terminal informará que a solicitação foi rejeitada. Se era o seu computador, comece de novo: o console mostrará um novo comando."
+      },
+      "expired": {
+        "title": "Solicitação expirada",
+        "body": "Passaram-se 10 minutos sem que o computador fosse confirmado. Nada foi conectado. Se o Terminal ainda estiver aguardando, interrompa-o (Control-C) e execute o novo comando."
+      },
+      "again": "Novo comando",
+      "close": "Fechar",
+      "done": "Pronto",
+      "pollFailing": "Sem conexão com o console; tentando de novo. A solicitação no seu computador continua aguardando.",
+      "pollRateLimited": "O console pede para verificar com menos frequência. Verificaremos de novo em {{seconds}} s; a solicitação no seu computador continua aguardando.",
+      "offline": "Sem conexão. Quando a conexão voltar, o console verificará a solicitação de novo.",
+      "offlineReason": "Sem conexão",
+      "closeConfirm": {
+        "title": "Fechar e revogar a solicitação?",
+        "message": "O comando deixará de funcionar. Se você já o executou, o Terminal informará que a solicitação foi revogada.",
+        "confirm": "Revogar e fechar",
+        "stay": "Ficar"
+      },
+      "closeFailed": "Não foi possível revogar a solicitação. Ela expira sozinha em 10 minutos.",
+      "live": {
+        "command": "O comando está pronto. Copie-o para o Terminal.",
+        "bound": "O computador {{host}} pede para ser conectado. Compare o código {{fingerprint}} com o do Terminal.",
+        "approved": "Confirmado. Aguardando o runner ficar online.",
+        "online": "O runner {{name}} está online."
+      },
+      "fingerprintDash": "hífen",
+      "newTab": "(abre em uma nova aba)",
+      "stepsLabel": "Etapas da conexão"
+    }
+  },
+  "jobs": {
+    "kind": {
+      "slot-pm": "Slot de PM",
+      "slot-dev": "Slot de desenvolvimento",
+      "slot-qa": "Slot de QA",
+      "burn": "Consumir backlog",
+      "audit": "Auditoria de segurança",
+      "review": "Revisão",
+      "chat": "Chat com o PM",
+      "kickoff": "Início do projeto",
+      "import": "Importação",
+      "digest": "Resumo",
+      "orchestrate": "Etapa da equipe",
+      "task": "Tarefa de desenvolvimento"
+    },
+    "state": {
+      "queued": "Na fila",
+      "claimed": "Assumido pelo runner",
+      "running": "Em execução",
+      "finished": "Concluído",
+      "failed": "Falhou",
+      "lost": "Perdido",
+      "cancelled": "Cancelado"
+    },
+    "event": {
+      "started": "Início",
+      "log": "Registro",
+      "notice": "Aviso",
+      "acted": "Ação",
+      "metric": "Métrica",
+      "paused": "Pausa",
+      "finished": "Concluído",
+      "failed": "Falha"
+    },
+    "level": {
+      "warn": "Atenção",
+      "error": "Erro"
+    },
+    "card": {
+      "runner": "Runner",
+      "waitingForRunner": "Aguardando um runner livre",
+      "noRunner": "—",
+      "queuedAt": "Na fila desde",
+      "startedAt": "Iniciado",
+      "finishedAt": "Encerrado",
+      "attempt": "Tentativa",
+      "summary": "Resultado",
+      "events": "Eventos do job",
+      "noEvents": "O runner ainda não enviou eventos.",
+      "eventsFailed": "Não foi possível atualizar os eventos — mostrando os últimos recebidos.",
+      "checkActionsSetup": "Verificar a configuração do GitHub Actions"
+    },
+    "view": {
+      "title": "Jobs da equipe",
+      "current": "Agora e na fila",
+      "recent": "Jobs recentes",
+      "loading": "Carregando jobs…",
+      "empty": "Nada em execução no momento",
+      "emptyHint": "Inicie um job com “Executar” — um runner o pega na próxima consulta.",
+      "recentEmpty": "Nenhum job concluído ainda",
+      "errorTitle": "Não foi possível carregar os jobs",
+      "forbiddenTitle": "Você não tem acesso aos jobs deste projeto",
+      "forbiddenHint": "Eles são visíveis para o proprietário e os membros da conta do projeto.",
+      "refresh": "Atualizar",
+      "staleNote": "Não foi possível atualizar a lista — mostrando a última recebida.",
+      "emptyHintMember": "Os jobs iniciados pelo proprietário da conta aparecem aqui."
+    },
+    "runNow": {
+      "title": "Executar agora",
+      "kind": "O que executar",
+      "submit": "Executar",
+      "queued": "{{kind}}: na fila.",
+      "hint": "A revisão e o chat com o PM começam em outros lugares: em um PR e na seção “Chat”.",
+      "queuedWaiting": "{{kind}}: na fila. Começa quando o runner voltar.",
+      "queuedTeamPaused": "{{kind}}: na fila. Começa quando a pausa da equipe for removida."
+    },
+    "tile": {
+      "running": "Em execução: {{kind}}",
+      "queued": "Na fila: {{n}}",
+      "failed": "Falhou: {{kind}}",
+      "finished": "Concluído: {{kind}}",
+      "none": "Sem execuções",
+      "unknown": "Desconhecido",
+      "paused": {
+        "usage-limit": "Limite de uso até {{time}}",
+        "rate-limit": "Limite de requisições até {{time}}",
+        "manual": "Em pausa até {{time}}"
+      }
+    },
+    "err": {
+      "forbidden": "Somente o proprietário da conta pode iniciar jobs. Nada foi iniciado.",
+      "notFound": "Projeto não encontrado. Recarregue a página.",
+      "exists": "Já existe um job deste tipo na fila ou em execução. Aguarde o término.",
+      "invalid": "O console recusou a solicitação. Recarregue a página e tente novamente.",
+      "rateLimited": "Muitas solicitações. Aguarde um minuto e tente novamente.",
+      "offline": "Sem rede. Nada foi iniciado — tente novamente quando a conexão voltar.",
+      "timeout": "O console não respondeu a tempo. Atualize a lista: o job pode ter entrado na fila.",
+      "sessionExpired": "Sua sessão expirou. Entre novamente.",
+      "error": "Algo deu errado. Tente novamente.",
+      "kindNotAllowed": "Este tipo de job não pode ser iniciado aqui enquanto o projeto mantém suas tarefas no GitHub Issues. Nada foi iniciado."
+    },
+    "availability": {
+      "runners": "Runners",
+      "offlineLead": "O runner está offline.",
+      "offlineOwner": "O job aguarda na fila e começa quando o runner se conectar novamente.",
+      "offlineMember": "Os jobs começam quando ele se conectar novamente.",
+      "pausedUntil": {
+        "usage-limit": "O runner está em pausa até {{time}}, por limite de uso.",
+        "rate-limit": "O runner está em pausa até {{time}}, por limite de requisições.",
+        "manual": "O runner está em pausa até {{time}}."
+      },
+      "pausedOwner": "O job aguarda na fila até lá.",
+      "pausedLead": "O runner está em pausa.",
+      "pausedMember": "Os jobs começam quando a pausa terminar."
+    },
+    "none": {
+      "title": "Nenhum runner atende este projeto",
+      "owner": "Nenhum runner da conta atende {{project}}, então ainda não é possível iniciar um job. Adicione o projeto à lista de um runner ou conecte um novo runner.",
+      "member": "Nenhum runner da conta atende este projeto ainda. O proprietário da conta pode conectar um.",
+      "open": "Abrir Ajustes › Runners",
+      "d3Title": "Este runner não atende os seus projetos",
+      "d3": "O runner “{{runner}}” trabalha com a assinatura do Claude de outro proprietário de conta. Configurado como “Todos os projetos da conta”, esse runner atende apenas os projetos do próprio proprietário, e este foi criado por você. Conecte seu próprio runner ou peça ao proprietário do runner que adicione {{project}} à lista manualmente.",
+      "d3Connect": "Conectar um runner",
+      "d3MineTitle": "Seu runner não atende este projeto",
+      "d3Mine": "Seu runner “{{runner}}” trabalha com a sua assinatura do Claude. Configurado como “Todos os projetos da conta”, ele atende apenas os seus projetos, e {{project}} foi criado por outro proprietário de conta. Para que ele atenda este projeto também, adicione o projeto à lista dele manualmente.",
+      "d3MineOpen": "Abrir o runner “{{runner}}”",
+      "why": "Por quê",
+      "whyBody": "Uma assinatura do Claude é pessoal: quem a possui responde pelo trabalho que ela faz. Por isso, um runner em uma assinatura só assume projetos de outro proprietário quando o proprietário do runner os adiciona de propósito.",
+      "memberNamed": "Nenhum runner da conta atende este projeto ainda. O proprietário da conta pode conectar um — {{owners}}.",
+      "d3Named": "O runner “{{runner}}” trabalha com uma assinatura do Claude que pertence a {{owner}}. Configurado como “Todos os projetos da conta”, esse runner atende apenas os projetos do próprio proprietário, e este foi criado por você. Conecte seu próprio runner ou peça ao proprietário do runner que adicione {{project}} à lista manualmente.",
+      "d3MineNamed": "Seu runner “{{runner}}” trabalha com a sua assinatura do Claude. Configurado como “Todos os projetos da conta”, ele atende apenas os seus projetos, e {{project}} foi criado por outro proprietário — {{owner}}. Para que ele atenda este projeto também, adicione o projeto à lista dele manualmente."
+    },
+    "member": {
+      "line": "Somente o proprietário da conta pode iniciar jobs.",
+      "lineNamed": "Somente o proprietário da conta pode iniciar jobs — {{owners}}."
+    }
+  },
+  "orchestration": {
+    "title": "Equipe",
+    "start": "Iniciar a equipe",
+    "stop": "Parar",
+    "state": {
+      "loading": "Verificando se a equipe está trabalhando…",
+      "idle": "A equipe não está trabalhando. Depois de iniciada, ela pega as tarefas aprovadas etapa por etapa.",
+      "running": "A equipe está trabalhando: etapa {{steps}} de {{max}}.",
+      "waitingOwner": "A equipe aguarda sua decisão: etapa {{steps}} de {{max}}.",
+      "stopping": "A equipe vai parar depois do job atual",
+      "unknown": "Não foi possível saber se a equipe está trabalhando."
+    },
+    "wait": {
+      "owner": "A equipe aguarda sua resposta (etapa {{step}})",
+      "nextMissing": "A etapa {{step}} terminou sem um plano — atualize o runner ou continue",
+      "stepLost": "A etapa {{step}} foi perdida duas vezes — verifique o runner e continue",
+      "stepCancelled": "Você cancelou a etapa {{step}} — continuar?",
+      "itemNotWorkable": "Etapa {{step}}: não é possível trabalhar em um item — verifique-o e continue",
+      "continue": "Continuar"
+    },
+    "reason": {
+      "noRunner": "Ainda não é possível iniciar a equipe: nenhum runner atende este projeto."
+    },
+    "outcome": {
+      "started": "A equipe começou: a primeira etapa está na fila.",
+      "startedWaiting": "A equipe começou: a primeira etapa começa quando o runner voltar.",
+      "stopped": "A equipe parou e seus jobs foram cancelados."
+    },
+    "confirm": {
+      "title": "Parar a equipe?",
+      "message": "A etapa atual e todos os jobs desta execução serão cancelados, em geral em até um minuto.",
+      "note": "Uma branch inacabada pode permanecer no repositório. Você pode iniciar a equipe novamente a qualquer momento.",
+      "ok": "Parar",
+      "cancel": "Continuar trabalhando",
+      "busy": "Parando…",
+      "retry": "Tentar novamente",
+      "graceful": "Concluir o job atual",
+      "now": "Parar agora",
+      "gracefulNote": "Concluir o job atual — nada novo começa, e o job atual roda até o fim."
+    },
+    "err": {
+      "active": "A equipe já está trabalhando. Para recomeçar, pare-a primeiro.",
+      "idle": "A equipe já parou — não há nada para parar.",
+      "paused": "O desenvolvimento está em pausa. Retome-o e depois inicie a equipe.",
+      "exists": "Outro job do orquestrador está em execução, como um slot iniciado com “Executar”. Aguarde o término.",
+      "forbidden": "Somente o proprietário da conta pode iniciar e parar a equipe. Nada mudou.",
+      "notFound": "Projeto não encontrado. Recarregue a página.",
+      "invalid": "O console recusou a solicitação. Recarregue a página e tente novamente.",
+      "rateLimited": "Muitas solicitações. Aguarde um minuto e tente novamente.",
+      "offline": "Sem rede. Nada mudou — tente novamente quando a conexão voltar.",
+      "timeout": "O console não respondeu a tempo. Recarregue a página: a equipe pode ter sido iniciada ou parada.",
+      "sessionExpired": "Sua sessão expirou. Entre novamente.",
+      "error": "Algo deu errado. Tente novamente."
+    }
+  },
+  "run": {
+    "title": "Execução da equipe",
+    "openRun": "Abrir a execução",
+    "boardLine": "Em execução · etapa {{n}} de {{max}}",
+    "state": {
+      "starting": "A execução está começando: a primeira etapa está na fila.",
+      "startingOffline": "A primeira etapa começa quando o runner voltar.",
+      "step": "Etapa {{n}} de {{max}}: a equipe está lendo a fila e decidindo o que fazer em seguida.",
+      "children": "Os desenvolvedores estão trabalhando: {{running}} em execução, {{queued}} na fila, {{finished}} concluídas.",
+      "between": "As tarefas foram concluídas. Preparando a próxima etapa…",
+      "waiting": "A equipe aguarda sua decisão. Responda e a execução continua sozinha."
+    },
+    "waiting": {
+      "title": "Aguardando sua decisão",
+      "cta": "Ir para as perguntas",
+      "stepLost": "Uma etapa da equipe foi interrompida duas vezes. Verifique o runner, depois pare a execução e inicie-a novamente."
+    },
+    "paused": "O desenvolvimento está em pausa: {{reason}}. A execução continua quando a pausa for removida.",
+    "pauseReason": {
+      "failures": "três falhas seguidas",
+      "budget": "o orçamento mensal foi atingido",
+      "owner": "o proprietário pausou"
+    },
+    "tally": {
+      "label": "Tarefas",
+      "text": "em execução {{running}} · na fila {{queued}} · concluídas {{finished}} · com falha {{failed}}"
+    },
+    "steps": {
+      "title": "Etapas"
+    },
+    "step": {
+      "title": "Etapa {{n}}",
+      "next": {
+        "children": "Tarefas entregues aos desenvolvedores",
+        "review": "Revisões solicitadas",
+        "owner": "Aguardando sua decisão",
+        "done": "A fila está vazia",
+        "blocked": "Não é possível trabalhar em um item",
+        "none": "Sem resultado"
+      },
+      "summaryMore": "Mostrar tudo",
+      "summaryLess": "Mostrar menos",
+      "expand": "Mostrar as tarefas da etapa {{n}}",
+      "collapse": "Ocultar as tarefas da etapa {{n}}"
+    },
+    "child": {
+      "task": "Tarefa #{{item}}",
+      "review": "Revisão · {{role}}",
+      "pr": "PR #{{n}}",
+      "elapsed": "em execução há {{duration}}",
+      "noChildren": "Esta etapa não criou tarefas."
+    },
+    "events": {
+      "toggle": "Últimos eventos"
+    },
+    "leaseLapsed": "O runner não responde por este job há algum tempo. Se continuar assim, o console o marca como perdido e tenta de novo.",
+    "stalled": "A execução está parada há algum tempo: nada está em execução e nenhuma próxima etapa está na fila. Pare a execução e inicie-a novamente.",
+    "stale": "Não foi possível atualizar — mostrando dados de {{time}}.",
+    "staleOffline": "Sem rede. Mostrando dados de {{time}}; atualizamos quando você voltar a ficar online.",
+    "updatedAt": "Atualizado {{time}}",
+    "cap": "Uma execução tem até {{max}} etapas.",
+    "last": {
+      "title": "Última execução",
+      "done": "A execução foi concluída: não restam tarefas aprovadas na fila. Etapas: {{n}}.",
+      "cap": "A execução parou automaticamente: atingiu o limite de {{max}} etapas. Algumas tarefas ainda podem estar na fila.",
+      "stopped": "Você a parou em {{time}}. Etapas: {{n}}. As tarefas canceladas estão marcadas na lista; uma branch inacabada pode permanecer no repositório.",
+      "again": "Iniciar a equipe novamente"
+    },
+    "member": "O proprietário da conta iniciou esta execução. Você pode acompanhá-la, mas não controlá-la.",
+    "refresh": "Atualizar"
+  },
+  "quickTask": {
+    "new": "Nova tarefa",
+    "newDraft": "Nova tarefa, rascunho pendente",
+    "title": "Nova tarefa",
+    "into": "em {{name}}",
+    "project": "Projeto",
+    "name": "Título",
+    "nameHint": "Uma linha — o que precisa ser feito.",
+    "text": "Detalhes",
+    "textHint": "Enviado à tarefa como está, sem formatação.",
+    "commandNote": "Linhas que parecem comandos (como “/approve”) não serão executadas — permanecem como texto simples.",
+    "kindHint": {
+      "feature": "Funcionalidade — algo novo ou uma mudança no que já existe.",
+      "bug": "Bug — algo não funciona como deveria.",
+      "chore": "Manutenção — trabalho sem mudança visível: dependências, build, limpeza."
+    },
+    "sprint": {
+      "legend": "Qual sprint",
+      "current": "Atual",
+      "next": "Próximo",
+      "backlog": "Backlog",
+      "hint": "{{sprint}}, demo {{date}}.",
+      "noDate": "{{sprint}}, sem data de demo ainda.",
+      "frozen": "Freeze até a demo de {{date}}: {{sprint}} não aceita novas tarefas.",
+      "frozenNoDate": "{{sprint}} está em freeze: não aceita novas tarefas.",
+      "freezeChip": "Freeze",
+      "noCurrent": "Não há sprint atual.",
+      "noNext": "Ainda não há próximo sprint.",
+      "backlogHint": "Sem sprint: continua como proposta, e você decide em uma demo se vai assumi-la.",
+      "loading": "Carregando sprints…",
+      "error": "Não foi possível carregar os sprints: por enquanto a tarefa só pode ir para o backlog."
+    },
+    "draft": {
+      "from": "Rascunho de {{time}}.",
+      "other": "Este é um rascunho inacabado para {{name}}. Você pode trocar o projeto.",
+      "clear": "Limpar",
+      "hint": "O rascunho fica somente neste dispositivo.",
+      "kept": "Rascunho salvo"
+    },
+    "clear": {
+      "title": "Limpar o rascunho?",
+      "message": "O título e os detalhes serão removidos deste dispositivo.",
+      "ok": "Limpar",
+      "cancel": "Manter"
+    },
+    "create": "Criar",
+    "createIn": "Criar em {{name}}",
+    "sending": "Criando…",
+    "retry": "Tentar novamente",
+    "shortcut": "Enviar",
+    "field": {
+      "title": "Título",
+      "body": "Detalhes",
+      "kind": "Tipo",
+      "sprint": "Sprint",
+      "other": "um campo do formulário"
+    },
+    "done": {
+      "stamp": "Criada",
+      "title": "Tarefa {{key}} criada",
+      "meta": "{{name}} · {{time}} · criada em seu nome",
+      "sprint": "Adicionada a {{sprint}}.",
+      "backlog": "No backlog: você decide em uma demo se vai assumi-la.",
+      "open": "Abrir {{key}}",
+      "another": "Outra tarefa",
+      "close": "Pronto",
+      "announce": "Tarefa {{key}} criada em {{name}}"
+    },
+    "err": {
+      "frozen": {
+        "title": "{{sprint}} não aceita novas tarefas até a demo",
+        "message": "A tarefa não foi criada; seu texto foi mantido. Escolha outro sprint e ela é enviada na hora.",
+        "toNext": "Para {{sprint}}",
+        "toBacklog": "Para o backlog"
+      },
+      "sprintGone": {
+        "title": "Esse sprint foi encerrado ou não existe mais",
+        "message": "A tarefa não foi criada; seu texto foi mantido. A lista de sprints foi atualizada — escolha novamente."
+      },
+      "invalid": {
+        "title": "Verifique os campos",
+        "message": "O console não aceitou “{{field}}”. Corrija e envie novamente."
+      },
+      "notFound": {
+        "title": "{{name}} não está mais no console",
+        "message": "Escolha outro projeto — seu texto foi mantido."
+      },
+      "forbidden": {
+        "title": "Somente o proprietário pode criar tarefas",
+        "message": "Esta sessão não está conectada como proprietário. Nada foi criado."
+      },
+      "network": {
+        "title": "Sem conexão",
+        "message": "A tarefa pode não ter chegado. Tente novamente — ela não será criada duas vezes."
+      },
+      "keyReused": {
+        "title": "O texto mudou após o primeiro envio",
+        "message": "O primeiro envio pode ter chegado. Confira as tarefas do projeto; se a tarefa não estiver lá, envie-a como nova.",
+        "sendAsNew": "Enviar como nova"
+      },
+      "timeout": {
+        "title": "Não se sabe se a tarefa foi criada",
+        "message": "O console não respondeu. Tente novamente — se a tarefa foi criada, você recebe essa mesma, não uma segunda."
+      }
+    }
+  },
+  "budget": {
+    "stop": {
+      "title": "Orçamento esgotado — {{project}}",
+      "body": "A equipe parou: {{spent}} de {{budget}} gastos em {{month}} (estimativa do Claude Code). Os jobs em execução foram concluídos; nada novo começa.",
+      "resume": "Retomar neste mês",
+      "raise": "Aumentar orçamento",
+      "readonly": "Somente o proprietário do projeto decide sobre o orçamento.",
+      "openLimits": "Abrir limites"
+    },
+    "resume": {
+      "title": "Retomar a equipe em {{project}}?",
+      "message": "Os gastos podem passar de {{budget}}.",
+      "confirm": "Retomar"
+    },
+    "raise": {
+      "title": "Aumentar orçamento — {{project}}",
+      "message": "Gasto em {{month}}: {{spent}}. Um orçamento acima disso inicia a equipe novamente.",
+      "messagePaused": "Gasto em {{month}}: {{spent}}. A equipe continua em pausa — é uma pausa sua; um novo orçamento não a remove.",
+      "label": "Orçamento mensal, USD",
+      "hint": "Uma estimativa do Claude Code, não um limite rígido. O limite rígido é o do seu workspace da Anthropic.",
+      "confirm": "Salvar orçamento",
+      "invalid": "Informe dólares inteiros de {{min}} a {{max}}.",
+      "tooLow": "O orçamento precisa ser maior que o já gasto ({{spent}}); senão a equipe continua em pausa.",
+      "savedStillPaused": "Orçamento salvo. A equipe continua em pausa — foi você quem a pausou."
+    },
+    "overshoot": "O excesso é limitado pelos jobs já em execução, cada um até o seu limite de minutos. O valor aqui é um piso; o limite rígido é o do seu workspace da Anthropic.",
+    "cancel": "Cancelar",
+    "retry": "Tentar novamente",
+    "sending": "Salvando…",
+    "resumed": "Equipe retomada.",
+    "error": {
+      "forbidden": "Somente o proprietário do projeto pode fazer isso.",
+      "stale": "A configuração da equipe acabou de mudar. Tente novamente para salvar sobre a nova versão.",
+      "offline": "Sem conexão com o console. Verifique a rede e tente novamente.",
+      "failed": "Não funcionou. Tente novamente em instantes."
+    }
+  },
+  "teamConfig": {
+    "title": "Equipe",
+    "revision": "Versão {{n}} · {{who}}, {{date}}",
+    "owner": "proprietário do projeto",
+    "notCustomised": "Ainda sem personalização. Qualquer mudança cria a versão 1.",
+    "entry": {
+      "row": "Equipe",
+      "sub": "Funções, modelos, limites e regras de verificação"
+    },
+    "section": {
+      "preset": "Predefinição",
+      "access": "Como a equipe acessa o Claude",
+      "roles": "Funções",
+      "limits": "Limites",
+      "rules": "Regras"
+    },
+    "common": {
+      "done": "Concluir",
+      "cancel": "Cancelar",
+      "retry": "Tentar de novo"
+    },
+    "load": {
+      "title": "Carregando a configuração da equipe",
+      "slow": "Ainda carregando a configuração da equipe",
+      "failTitle": "Não foi possível carregar a configuração da equipe",
+      "fail": "A configuração no servidor está em ordem. Verifique a rede e tente de novo.",
+      "notFound": "Este projeto não existe ou você não tem acesso a ele."
+    },
+    "preset": {
+      "economy": "Econômica",
+      "recommended": "Recomendada",
+      "max": "Máxima",
+      "legend": "Modelos por função",
+      "hint": {
+        "economy": "Sonnet 5 para quase todos; Opus 5.5 para o arquiteto, tarefas pesadas e segurança.",
+        "recommended": "A equipe como está hoje: Fable 5.1 para arquitetura e tarefas pesadas, Opus 5.5 para as funções de liderança.",
+        "max": "Fable 5.1 para todos os desenvolvedores, Opus 5.5 para os demais."
+      },
+      "line": {
+        "one": "Predefinição: {{preset}} + {{n}} exceção",
+        "few": "Predefinição: {{preset}} + {{n}} exceções",
+        "many": "Predefinição: {{preset}} + {{n}} exceções",
+        "other": "Predefinição: {{preset}} + {{n}} exceções"
+      },
+      "lineNone": "Predefinição: {{preset}}",
+      "reset": "Voltar para {{preset}}",
+      "resetDone": "As exceções de função voltaram para a predefinição {{preset}}. É um rascunho até você salvar.",
+      "confirmTitle": "Mudar para a predefinição {{preset}}?",
+      "confirmModels": "Modelos que mudam: {{n}}. É um rascunho até você salvar.",
+      "confirmOverrides": "Suas exceções de função ({{n}}) também voltam ao padrão.",
+      "confirmOk": "Escolher predefinição"
+    },
+    "role": {
+      "name": {
+        "pm": "PM",
+        "architect": "Arquiteto",
+        "orchestrator": "Orquestrador",
+        "dev": "Desenvolvedor",
+        "dev-light": "Desenvolvedor, tarefas leves",
+        "dev-heavy": "Desenvolvedor, tarefas pesadas",
+        "qa": "QA",
+        "reviewer": "Revisor",
+        "security": "Segurança",
+        "devops": "DevOps",
+        "analyst": "Analista",
+        "scribe": "Redator",
+        "ux-designer": "Designer de UX",
+        "ui-designer": "Designer de UI"
+      },
+      "locked": "Sempre ativa: a equipe não funciona sem ela.",
+      "security": "Definida pela verificação de segurança, não é configurável.",
+      "off": "Desativada: nenhum job é criado para ela.",
+      "override": "Exceção",
+      "reset": "Redefinir",
+      "resetAria": "Redefinir {{role}} para a predefinição",
+      "limits": "{{minutes}} min · {{turns}} turnos · {{parallel}} simultâneos",
+      "limitsAria": "{{role}}: limites por job",
+      "summary": "{{on}} de {{total}} ativas"
+    },
+    "model": {
+      "fable": "Fable 5.1",
+      "opus": "Opus 5.5",
+      "sonnet": "Sonnet 5",
+      "haiku": "Haiku 4.5",
+      "hint": {
+        "fable": "O mais potente e o mais caro.",
+        "opus": "Potente e estável.",
+        "sonnet": "Mais rápido e mais barato.",
+        "haiku": "Só para anotações curtas."
+      }
+    },
+    "effort": {
+      "low": "baixo",
+      "medium": "médio",
+      "high": "alto"
+    },
+    "picker": {
+      "title": "Modelo: {{role}}",
+      "model": "Modelo",
+      "inPreset": "em {{preset}}",
+      "effort": "Esforço",
+      "effortHint": "Quanto o modelo pensa antes de responder. Acompanha o modelo, a menos que você mude.",
+      "notAllowed": "Indisponível para esta função: {{models}}."
+    },
+    "limits": {
+      "title": "Limites: {{role}}",
+      "minutes": "Minutos por job",
+      "turns": "Turnos por job",
+      "parallel": "Jobs em paralelo",
+      "range": "Permitido de {{min}} a {{max}}.",
+      "budget": "Orçamento mensal, USD (vazio = sem limite)",
+      "budgetHelp": "Uma estimativa do Claude Code, não um limite rígido. O limite rígido é o do seu workspace da Anthropic.",
+      "budgetRange": "Informe dólares inteiros de {{min}} a {{max}}, ou deixe vazio.",
+      "suggest": "Para a predefinição {{preset}}, sugerimos {{usd}} por mês.",
+      "perMonth": "{{usd}} por mês",
+      "overshoot": "Jobs já em execução podem passar do orçamento: cada um roda até o seu próprio limite de minutos."
+    },
+    "access": {
+      "apiKey": "Chave de API: funciona em runners hospedados e próprios",
+      "apiKeyHint": "O runner usa a sua chave de API da Anthropic. O console nunca a vê.",
+      "subscription": "Assinatura do Claude: somente runner próprio",
+      "risk": "Execuções automáticas sem supervisão em uma assinatura pessoal são de sua responsabilidade, conforme os termos da Anthropic. O console nunca vê nem armazena o seu login.",
+      "blocked": "Um runner hospedado tem acesso a este projeto. Mude os runners primeiro.",
+      "runners": "Abrir runners",
+      "hostedError": "Não é possível escolher a assinatura enquanto houver um runner hospedado disponível.",
+      "confirmTitle": "Passar a equipe para uma assinatura do Claude?",
+      "levers": "Na assinatura, os recursos de economia ficam desativados: o cache de prompts e o que o revisor lê só funcionam com chave de API.",
+      "understand": "Entendo o risco, e a equipe roda somente no meu runner.",
+      "understandMissing": "Marque que você entende o risco para escolher a assinatura.",
+      "confirm": "Escolher assinatura"
+    },
+    "rules": {
+      "gate": {
+        "qa": "Verificação de QA",
+        "reviewer": "Revisão",
+        "always": "Sempre",
+        "code": "Somente código",
+        "codeHint": "“Somente código” verifica uma mudança apenas quando ela afeta os caminhos de código."
+      },
+      "paths": {
+        "add": "Adicionar caminho",
+        "remove": "Remover {{path}}",
+        "lastOne": "Mantenha ao menos um caminho de código: sem ele, “Somente código” não verificaria nada.",
+        "invalid": "Um caminho é um padrão relativo de até {{max}} caracteres, sem “..”, “\\” nem “/” no início.",
+        "tooMany": "No máximo {{max}} caminhos.",
+        "placeholder": "apps/**"
+      },
+      "reworkHint": "Quantas vezes o revisor pode devolver uma mudança.",
+      "caps": {
+        "title": "Desenvolvedores por modo",
+        "normal": "Normal",
+        "burn": "Consumir backlog",
+        "freeze": "Freeze"
+      },
+      "language": {
+        "ru": "Русский",
+        "en": "English",
+        "uk": "Українська",
+        "de": "Deutsch",
+        "es": "Español",
+        "pl": "Polski",
+        "pt-BR": "Português"
+      },
+      "cost": {
+        "title": "Custo",
+        "subOnly": "Só com chave de API: na assinatura, os recursos de economia ficam desativados.",
+        "cacheHint": "Reaproveita o início inalterado de cada prompt.",
+        "batchReason": "A Batch API serve para tarefas de uma só requisição; todo job da equipe é um ciclo de agente. Não aplicada.",
+        "batchStatus": "sem suporte",
+        "context": {
+          "diff": "Diff e critérios",
+          "repo": "Repositório inteiro"
+        },
+        "contextHint": "Segurança e QA sempre leem o repositório inteiro."
+      }
+    },
+    "field": {
+      "preset": "Predefinição",
+      "access": {
+        "source": "Acesso ao Claude"
+      },
+      "language": "Idioma da equipe",
+      "role": {
+        "model": "modelo",
+        "effort": "esforço",
+        "max_minutes": "minutos por job",
+        "max_turns": "turnos por job",
+        "max_parallel": "jobs em paralelo"
+      },
+      "gates": {
+        "qa": "Verificação de QA",
+        "reviewer": "Revisão",
+        "code_paths": "Caminhos de código",
+        "max_rework_rounds": "Rodadas de retrabalho"
+      },
+      "caps": {
+        "dev_tasks": "tarefas por execução",
+        "parallel_devs": "desenvolvedores simultâneos"
+      },
+      "sprint": {
+        "length_days": "Duração do sprint, dias",
+        "freeze_days": "Freeze antes da demo, dias"
+      },
+      "budget": {
+        "monthly_usd": "Orçamento mensal"
+      },
+      "cost": {
+        "prompt_caching": "Cache de prompts",
+        "batch_api": "Batch API",
+        "reviewer_context": "O revisor lê"
+      },
+      "config": "Configuração da equipe",
+      "body": "Configuração da equipe",
+      "reason": "Motivo"
+    },
+    "value": {
+      "on": "ativado",
+      "off": "desativado",
+      "yes": "ativado",
+      "no": "desativado",
+      "noBudget": "sem limite",
+      "none": "nenhum",
+      "api_key": "Chave de API",
+      "subscription": "Assinatura do Claude"
+    },
+    "bar": {
+      "label": "Alterações não salvas",
+      "count": {
+        "one": "{{n}} alteração",
+        "few": "{{n}} alterações",
+        "many": "{{n}} alterações",
+        "other": "{{n}} alterações"
+      },
+      "announce": {
+        "one": "{{n}} alteração não salva",
+        "few": "{{n}} alterações não salvas",
+        "many": "{{n}} alterações não salvas",
+        "other": "{{n}} alterações não salvas"
+      },
+      "review": "Revisar e salvar",
+      "discard": "Descartar edições",
+      "offline": "Sem conexão: não é possível enviar.",
+      "invalid": "Corrija os valores marcados com erro.",
+      "nothing": "Nada mudou."
+    },
+    "review": {
+      "title": "Revise suas alterações",
+      "field": "Ajuste",
+      "old": "Antes",
+      "new": "Agora",
+      "applies": "Vale para o próximo job; os jobs em execução mantêm a configuração antiga.",
+      "reason": "Motivo (opcional, até 500 caracteres)",
+      "counter": "{{n}} / {{max}}",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "failed": "Não foi possível salvar. Suas edições continuam aqui."
+    },
+    "saved": "Salvo. Versão {{n}}.",
+    "error": {
+      "invalid": "O console não aceitou este valor.",
+      "field": "Verifique “{{field}}”: o console não aceitou este valor."
+    },
+    "conflict": {
+      "title": "Enquanto você editava, {{who}} salvou a versão {{n}}.",
+      "sub": "Suas edições não foram salvas, mas também não se perderam.",
+      "show": "Ver as alterações da outra pessoa",
+      "keep": "Manter minhas edições por cima",
+      "discard": "Descartar as minhas",
+      "theirs": "Alterações da outra pessoa: versão {{n}}",
+      "noChanges": "A versão não muda nada do que você tinha aberto.",
+      "mergedTitle": "Versão {{n}} carregada, com suas edições por cima.",
+      "mergedClean": "Versão {{n}} carregada, com suas edições por cima. Revise e salve.",
+      "mergedSub": {
+        "one": "{{who}} mudou {{n}} ajuste que você também mudou. O seu está valendo agora.",
+        "few": "{{who}} mudou {{n}} ajustes que você também mudou. Os seus estão valendo agora.",
+        "many": "{{who}} mudou {{n}} ajustes que você também mudou. Os seus estão valendo agora.",
+        "other": "{{who}} mudou {{n}} ajustes que você também mudou. Os seus estão valendo agora."
+      },
+      "mine": "Meu: {{value}}",
+      "their": "{{who}}: {{value}}",
+      "takeTheirs": "Usar o valor de {{who}}"
+    },
+    "readOnly": "Só o proprietário do projeto pode alterar a configuração da equipe.",
+    "notOwnerNow": "Você não é mais o proprietário deste projeto. Suas edições não foram salvas.",
+    "offline": "Você está sem conexão. As edições ficam aqui, mas não podem ser salvas.",
+    "leave": {
+      "title": "Sair sem salvar?",
+      "body": {
+        "one": "{{n}} alteração não salva será perdida.",
+        "few": "{{n}} alterações não salvas serão perdidas.",
+        "many": "{{n}} alterações não salvas serão perdidas.",
+        "other": "{{n}} alterações não salvas serão perdidas."
+      },
+      "stay": "Ficar",
+      "go": "Sair"
+    },
+    "history": {
+      "title": "Histórico",
+      "open": "Histórico",
+      "lead": "Cada salvamento é uma versão. O histórico não pode ser alterado; para voltar atrás, abra uma versão e use-a como rascunho.",
+      "loading": "Carregando o histórico",
+      "failedTitle": "Não foi possível carregar o histórico",
+      "failed": "Os ajustes da página estão atualizados; só a lista de versões não foi carregada.",
+      "empty": "Ainda sem alterações.",
+      "back": "Histórico",
+      "revision": "Versão {{n}}",
+      "revisionLoading": "Carregando a versão {{n}}",
+      "revisionFailed": "Não foi possível carregar a versão {{n}}",
+      "noReason": "Sem motivo",
+      "noSettings": "Nenhum ajuste mudou nesta versão.",
+      "showRaw": "Mostrar bruto",
+      "hideRaw": "Ocultar bruto",
+      "useAsDraft": "Usar como rascunho",
+      "when": "{{day}} às {{time}}",
+      "settings": {
+        "one": "{{n}} ajuste",
+        "few": "{{n}} ajustes",
+        "many": "{{n}} ajustes",
+        "other": "{{n}} ajustes"
+      },
+      "more": {
+        "one": "Mostrar mais {{n}} versão",
+        "few": "Mostrar mais {{n}} versões",
+        "many": "Mostrar mais {{n}} versões",
+        "other": "Mostrar mais {{n}} versões"
+      },
+      "cut": "Mostrando as versões mais recentes; as mais antigas ficam no histórico do projeto.",
+      "notSet": "nenhum",
+      "added": "adicionado {{value}}",
+      "removed": "removido",
+      "used": "A versão {{n}} agora é o seu rascunho. Revise e salve para aplicá-la.",
+      "replaceTitle": "Substituir suas edições pela versão?",
+      "replace": "Substituir"
+    },
+    "import": {
+      "title": "Importar do project.yml",
+      "loading": "Lendo o project.yml",
+      "failedTitle": "Não foi possível ler o project.yml",
+      "failed": {
+        "unreadable": "O arquivo não está na branch padrão ou tem um erro de YAML. Nada mudou aqui.",
+        "rate-limited": "Muitas importações seguidas. Tente de novo em alguns minutos.",
+        "forbidden": "Só o proprietário do projeto pode importar.",
+        "failed": "O console não respondeu. Nada mudou aqui."
+      },
+      "source": {
+        "one": "Do project.yml ({{ref}}, {{n}} seção)",
+        "few": "Do project.yml ({{ref}}, {{n}} seções)",
+        "many": "Do project.yml ({{ref}}, {{n}} seções)",
+        "other": "Do project.yml ({{ref}}, {{n}} seções)"
+      },
+      "values": "Valores do arquivo",
+      "same": "O arquivo é igual aos seus ajustes.",
+      "notes": "Observações",
+      "note": {
+        "never-as-code": "“{{path}}: never” não é aceito; importado como “Somente código”.",
+        "model-ignored": "— os modelos não são lidos do repositório",
+        "key-ignored": "— não faz parte da configuração da equipe"
+      },
+      "ignored": "Não importado",
+      "savesNothing": "A importação não salva nada: os valores viram o seu rascunho.",
+      "used": "Os valores do project.yml agora são o seu rascunho. Revise e salve."
+    },
+    "budget": {
+      "title": "Orçamento esgotado",
+      "waivedTitle": "{{month}} — sem limite",
+      "waivedBody": "Em {{date}} você escolheu “Retomar neste mês”. Gasto: {{spent}} de {{budget}}; o orçamento não vai parar a equipe até {{until}}.",
+      "waivedEnds": "Se você mudar o orçamento, a isenção termina: o novo orçamento vale na hora, e a equipe para quando o gasto do mês chegar a ele.",
+      "waivedEditing": "Ao salvar, {{month}} volta a ter o limite de {{budget}}.",
+      "waivedEditingNone": "Ao salvar, não haverá orçamento: a isenção deixa de ser necessária.",
+      "waivedReview": "encerra a isenção de {{month}}"
+    }
+  },
+  "actions": {
+    "title": "Executar no GitHub Actions",
+    "crumb": "GitHub Actions",
+    "lead": "Os jobs de {{project}} vão rodar no seu repositório {{repo}} no GitHub Actions, então você não precisa manter um computador ligado. No GitHub são até três passos; o resto o console verifica sozinho.",
+    "checkingSr": "Verificando {{repo}}…",
+    "checkingSlow": "A verificação leva até 10 segundos",
+    "stepsAria": "Passos de configuração do GitHub Actions",
+    "branchFallback": "padrão",
+    "sum": {
+      "missing": {
+        "one": "Falta {{n}} passo",
+        "few": "Faltam {{n}} passos",
+        "many": "Faltam {{n}} passos",
+        "other": "Faltam {{n}} passos"
+      },
+      "ready": "Tudo pronto: é só ativar",
+      "on": "Os jobs rodam no GitHub Actions",
+      "drift": {
+        "one": "Os jobs rodam no GitHub Actions, mas o repositório não está mais pronto: falta {{n}} passo. Novos jobs vão falhar até isso ser corrigido.",
+        "few": "Os jobs rodam no GitHub Actions, mas o repositório não está mais pronto: faltam {{n}} passos. Novos jobs vão falhar até isso ser corrigido.",
+        "many": "Os jobs rodam no GitHub Actions, mas o repositório não está mais pronto: faltam {{n}} passos. Novos jobs vão falhar até isso ser corrigido.",
+        "other": "Os jobs rodam no GitHub Actions, mas o repositório não está mais pronto: faltam {{n}} passos. Novos jobs vão falhar até isso ser corrigido."
+      },
+      "driftLink": "Voltar os jobs para os seus runners"
+    },
+    "run": {
+      "title": "Primeiro job no GitHub Actions",
+      "waiting": "Aguardando o primeiro job. Inicie um no projeto ou espere o próximo.",
+      "done": "O primeiro job terminou às {{time}}.",
+      "failed": "O primeiro job falhou: {{reason}}.",
+      "reason": {
+        "dispatch-failed": "o GitHub não aceitou a execução",
+        "actions-no-show": "a execução não começou no GitHub em 15 minutos",
+        "other": "o job terminou com erro"
+      },
+      "openProject": "Abrir o projeto",
+      "state": {
+        "waiting": "Aguardando",
+        "done": "Concluído",
+        "failed": "Falhou"
+      }
+    },
+    "doneLive": "Verificação concluída: {{done}} de {{total}} prontos.",
+    "st": {
+      "done": "Pronto",
+      "missing": "Faltando",
+      "outdated": "Atualização",
+      "off": "Desligado",
+      "on": "Ligado"
+    },
+    "sub": {
+      "ok": "ok",
+      "missing": "não",
+      "warning": "atenção",
+      "unknown": "não verificado"
+    },
+    "access": {
+      "title": "A equipe usa uma chave de API",
+      "done": "Fonte de acesso: chave de API.",
+      "missing": "A equipe usa uma assinatura do Claude, e uma assinatura nunca roda no GitHub Actions.",
+      "how": "Abra “Equipe” → “Como a equipe acessa o Claude” e escolha “Chave de API”.",
+      "link": "Abrir “Equipe”"
+    },
+    "perm": {
+      "title": "O app tem as permissões necessárias",
+      "done": "O app pode abrir o PR com o arquivo e verificar o ambiente. As permissões valem apenas para {{repo}}.",
+      "missing": "O GitHub está esperando você aceitar as novas permissões do app.",
+      "how": "Na página de instalação, selecione Review request e depois Accept new permissions. O app nunca pede direitos de administrador do repositório.",
+      "link": "Aceitar as permissões no GitHub",
+      "whyToggle": "Quais permissões e por quê",
+      "why": {
+        "contents": "Contents e Pull requests, write: criar uma branch team-console/runner-… e abrir um PR com um arquivo. O console nunca grava em {{branch}}: o arquivo só chega lá quando você faz o merge do PR.",
+        "workflows": "Workflows, write: o GitHub exige isso para qualquer arquivo em .github/workflows. O console recebe a permissão por um clique em “Abrir PR” e a revoga logo depois.",
+        "environments": "Environments, read: verificar se o secret TC_INFERENCE_API_KEY existe. O GitHub nunca devolve o valor de um secret.",
+        "ruleset": "Proteja {{branch}} com um ruleset: somente PRs, sem bypass para apps. Assim, nem um console comprometido consegue gravar nela diretamente.",
+        "rulesetLink": "Rulesets no GitHub"
+      }
+    },
+    "env": {
+      "title": "O ambiente team-console do GitHub está configurado",
+      "environment": {
+        "ok": "O ambiente team-console existe",
+        "missing": "{{repo}} não tem o ambiente team-console",
+        "unknown": "Não foi possível verificar o ambiente team-console"
+      },
+      "branch": {
+        "ok": "Roda somente a partir de {{branch}}",
+        "missing": "O ambiente permite mais do que {{branch}}, então qualquer branch poderia acessar a chave",
+        "unknown": "Não foi possível verificar a regra de branch"
+      },
+      "rules": {
+        "ok": "Sem revisores obrigatórios nem temporizador",
+        "warning": "Cada job vai esperar sua aprovação ou um temporizador no GitHub. Se não iniciar em 15 minutos, o console o cancela.",
+        "unknown": "Não foi possível verificar revisores e temporizador"
+      },
+      "secret": {
+        "ok": "A chave TC_INFERENCE_API_KEY foi adicionada",
+        "missing": "O ambiente não tem o secret TC_INFERENCE_API_KEY",
+        "unknown": "Só dá para verificar depois que o app tiver suas permissões (passo 2)"
+      },
+      "linkNew": "Criar o ambiente no GitHub",
+      "linkEdit": "Abrir o ambiente team-console",
+      "how": {
+        "1": "Abra a página de ambientes do repositório.",
+        "2": "Name: team-console e depois Configure environment.",
+        "3": "Deployment branches and tags → Selected branches and tags → Add deployment branch or tag rule → Ref type: Branch, nome {{branch}}. Não adicione outras regras.",
+        "4": "Deixe Required reviewers e Wait timer desativados.",
+        "5": "Environment secrets → Add environment secret → Name TC_INFERENCE_API_KEY, Value: sua chave de API da Anthropic (sk-ant-…)."
+      },
+      "keyNote": "Você cola a chave somente no GitHub; o console nunca a vê nem a guarda. Não a transforme em secret de repositório ou de organização: um workflow em qualquer branch poderia lê-la.",
+      "noVars": "Não são necessárias variáveis de ambiente: o endereço do console já está no arquivo de workflow.",
+      "limit": "Defina um limite de gastos para esta chave no Anthropic Console. É o único teto rígido."
+    },
+    "copyAria": "Copiar “{{value}}”",
+    "wf": {
+      "title": "O arquivo de workflow na branch {{branch}}",
+      "missing": "{{branch}} não tem team-console-runner.yml.",
+      "ok": "O arquivo corresponde à versão do console.",
+      "outdated": "Há uma nova versão do runner: {{old}} → {{new}}. Os jobs ainda rodam na antiga.",
+      "unsupported": "O runner {{old}} não é mais compatível. Atualize o arquivo, ou os jobs não vão iniciar.",
+      "modified": "O arquivo em {{branch}} difere da versão do console. O console não pode garantir um arquivo alterado.",
+      "unknown": "Não foi possível verificar o arquivo em {{branch}}.",
+      "noPermission": "O console pode abrir o PR quando o app tiver suas permissões (passo 2). Ou adicione o arquivo você mesmo.",
+      "prOff": "O console não está abrindo PRs no momento. Adicione o arquivo você mesmo; leva um minuto."
+    },
+    "pr": {
+      "open": "Abrir PR com o arquivo",
+      "bump": "Abrir PR com a atualização",
+      "restore": "Abrir um PR que restaura o arquivo",
+      "busy": "Abrindo o PR…",
+      "opened": "O PR #{{n}} está aberto. Faça o merge; o console verifica de novo quando você voltar.",
+      "openedLive": "O PR #{{n}} está aberto",
+      "alreadyLive": "O PR #{{n}} já está aberto",
+      "view": "Abrir o PR #{{n}} no GitHub",
+      "foreign": "O PR #{{n}} na branch do console não foi aberto pelo console ou tem outros commits. Não faça o merge antes de verificá-lo.",
+      "leftover": "O PR #{{n}} não é mais necessário; você pode fechá-lo.",
+      "stale": "O PR #{{n}} é de uma versão anterior do arquivo. Feche-o e abra um novo.",
+      "err": {
+        "permission": "Faltam permissões ao app: {{permissions}}. Aceite as novas permissões e tente de novo.",
+        "permissionBare": "Faltam permissões ao app. Aceite as novas permissões e tente de novo.",
+        "ready": "O arquivo já está lá. Verificando de novo…",
+        "tampered": "O console não conseguiu abrir um PR limpo: a branch foi alterada, então o console fechou esse PR. Exclua a branch no GitHub e tente de novo, ou adicione o arquivo você mesmo.",
+        "branchExists": "A branch team-console/runner-… do console já existe no repositório, provavelmente deixada por uma tentativa anterior. O console nunca grava em uma branch que não acabou de criar: exclua essa branch no GitHub e abra o PR de novo, ou adicione o arquivo você mesmo.",
+        "branchLink": "Abrir as branches no GitHub",
+        "downgrade": "O arquivo em {{branch}} fixa versões mais novas ({{pins}}) que o arquivo do console. O console nunca abre um PR que reduz uma versão.",
+        "downgradeBare": "O arquivo em {{branch}} fixa versões mais novas que o arquivo do console. O console nunca abre um PR que reduz uma versão.",
+        "rate": "Você poderá abrir um PR de novo às {{time}}.",
+        "unverified": "O console não conseguiu confirmar o repositório do projeto no GitHub. Verifique se o app está instalado nele.",
+        "offline": "Você está offline. Nenhum PR foi aberto; tente de novo quando estiver online.",
+        "failed": "O PR não foi aberto. Tente de novo ou adicione o arquivo você mesmo."
+      }
+    },
+    "file": {
+      "path": ".github/workflows/team-console-runner.yml",
+      "pathAria": "Copiar o caminho do arquivo",
+      "show": "Mostrar o arquivo",
+      "hide": "Ocultar o arquivo",
+      "loading": "Carregando o arquivo…",
+      "meta": "Versão {{version}} · sha256 {{sha}}…",
+      "region": "O arquivo team-console-runner.yml",
+      "copyAria": "Copiar o arquivo team-console-runner.yml",
+      "create": "Criar o arquivo no GitHub",
+      "protected": "Se {{branch}} estiver protegida, o GitHub oferece a opção de criar uma branch e um PR; faça o merge dele.",
+      "err": "Não foi possível carregar o arquivo.",
+      "blob": "Ver o arquivo no GitHub",
+      "misconfigured": "O console não consegue montar o arquivo agora. O problema é do nosso lado; seu repositório está bem. Tente de novo mais tarde."
+    },
+    "switch": {
+      "title": "Executar jobs no GitHub Actions",
+      "ready": "Tudo pronto.",
+      "on": "Ativar",
+      "busy": "Ativando…",
+      "blocked": {
+        "one": "Faça antes os passos acima: falta {{n}} passo.",
+        "few": "Faça antes os passos acima: faltam {{n}} passos.",
+        "many": "Faça antes os passos acima: faltam {{n}} passos.",
+        "other": "Faça antes os passos acima: faltam {{n}} passos."
+      },
+      "done": "Os jobs do projeto rodam no GitHub Actions.",
+      "doneLive": "GitHub Actions ativado",
+      "change": "Alterar em Runners"
+    },
+    "backRunners": "Voltar para Runners",
+    "err": {
+      "github": "O GitHub não respondeu, então não foi possível verificar o repositório",
+      "load": "Não foi possível verificar o repositório",
+      "rate": "Você verificou com muita frequência. Tente de novo às {{time}}.",
+      "offline": "Você está offline. Mostrando o estado de {{time}}.",
+      "offline0": "Você está offline. O repositório só pode ser verificado quando você estiver online.",
+      "offlineWhy": "Você está offline",
+      "misconfigured": "O console não consegue verificar o repositório agora. O problema é do nosso lado; seu repositório está bem. Tente de novo mais tarde.",
+      "unverified": "O console não conseguiu confirmar o repositório do projeto no GitHub. Verifique se o app está instalado nele.",
+      "forbidden": {
+        "title": "O proprietário da conta configura o GitHub Actions",
+        "body": "Peça para ele abrir esta página. Com o seu acesso, não é possível verificar o repositório.",
+        "back": "Voltar à configuração do projeto"
+      }
+    },
+    "item": {
+      "access-source": "fonte de acesso",
+      "app-permissions": "permissões do app",
+      "environment": "o ambiente team-console do GitHub",
+      "branch-policy": "regra de branch",
+      "protection-rules": "aprovação ou temporizador no ambiente",
+      "secret": "a chave TC_INFERENCE_API_KEY",
+      "workflow": "arquivo de workflow",
+      "unknown": "configuração do repositório"
+    },
+    "row": {
+      "title": "Executar no GitHub Actions",
+      "sub": {
+        "off": "Jobs no seu repositório, sem precisar de um computador seu",
+        "drift": "Novos jobs no GitHub Actions vão falhar"
+      },
+      "chip": {
+        "off": "Desligado",
+        "on": "Ligado",
+        "notReady": "Pendente: {{n}}",
+        "checking": "Verificando…",
+        "unknown": "Não verificado"
+      }
+    }
+  },
+  "permissionNotAccepted": {
+    "open": "Abrir ajustes da instalação"
+  },
+  "gate": {
+    "card": {
+      "title": "Gate"
+    },
+    "outcome": {
+      "passed": "Passou",
+      "blocked": "Não passou",
+      "unjudged": "Não avaliado"
+    },
+    "source": {
+      "github": "O gate do GitHub decide os merges; o gate do console roda como sombra.",
+      "console": "O gate do console decide os merges."
+    },
+    "shadow": {
+      "agree": "Sombra: os gates do GitHub e do console concordaram.",
+      "mismatch": "Sombra: os gates divergiram ({{keys}}).",
+      "none": "Sombra: os gates ainda não foram comparados."
+    },
+    "unjudged": "O gate não conseguiu avaliar este PR: não foi possível ler sua política. Um PR assim não passa.",
+    "requirements": "Vereditos necessários",
+    "required": "Necessários:",
+    "notRequired": "Não necessários:",
+    "missing": "Faltando",
+    "securityReasons": "Por que SECURITY é necessário",
+    "ci": {
+      "pass": "CI passou",
+      "fail": "CI falhou",
+      "pending": "CI ainda em execução",
+      "unknown": "Estado do CI desconhecido"
+    },
+    "notCutOver": "O gate do console não está disponível: o projeto ainda controla suas tarefas no GitHub Issues.",
+    "failed": "Não foi possível ler o gate",
+    "retry": "Tentar de novo",
+    "verdicts": {
+      "title": "Vereditos",
+      "empty": "Nenhum veredito ainda.",
+      "none": "sem veredito",
+      "approved": "Aprovado",
+      "changes-requested": "Alterações solicitadas",
+      "current": "commit atual",
+      "stale": "commit anterior",
+      "earlier": "Vereditos anteriores: {{n}}",
+      "unfold": "Mostrar tudo",
+      "fold": "Mostrar menos",
+      "failed": "Não foi possível ler os vereditos"
+    },
+    "pr": {
+      "breadcrumb": "Navegação do pull request",
+      "back": "Quadro",
+      "openGithub": "Abrir no GitHub",
+      "openGithubAria": "Abrir o PR #{{n}} no GitHub",
+      "notFound": "PR não encontrado",
+      "notFoundNumber": "PR #{{n}} não encontrado",
+      "failed": "Não foi possível abrir o PR",
+      "loading": "Carregando o PR",
+      "state": {
+        "open": "Aberto",
+        "merged": "Mesclado",
+        "closed": "Fechado"
+      }
+    },
+    "switch": {
+      "title": "Fonte do gate",
+      "lead": "Qual gate decide se os PRs deste projeto podem ser mesclados.",
+      "current": {
+        "github": "Agora o gate do GitHub decide; o gate do console roda como sombra.",
+        "console": "Agora o gate do console decide."
+      },
+      "loading": "Lendo o estado do gate",
+      "failed": "Não foi possível ler o estado do gate",
+      "readiness": {
+        "title": "Prontidão dos runners",
+        "ready": "Pronto",
+        "notReady": "Não pronto",
+        "actions": "GitHub Actions: uma chave é criada a cada execução",
+        "runnerReady": "tem chaves QA, REVIEW e SECURITY",
+        "runnerMissing": "sem chave para: {{roles}}",
+        "none": "Nenhum runner atende este projeto."
+      },
+      "window": {
+        "title": "Janela de sombra",
+        "progress": "PRs mesclados sem divergência: {{prs}} de {{minPrs}} · dias: {{days}} de {{minDays}}",
+        "empty": "Os gates ainda não foram comparados.",
+        "met": "Janela cumprida",
+        "notMet": "Janela não cumprida",
+        "lastMismatch": "Última divergência: PR #{{pr}}, {{at}} ({{keys}}). A janela recomeçou."
+      },
+      "toConsole": "Mudar para o console",
+      "toGithub": "Voltar ao GitHub",
+      "blocked": {
+        "no-runner": "Não é possível mudar: nenhum runner atende este projeto.",
+        "role-keys": "Não é possível mudar: nem todo runner tem chaves QA, REVIEW e SECURITY.",
+        "shadow-window": "Não é possível mudar: a janela de sombra não foi cumprida ({{prs}} de {{minPrs}} PRs, {{days}} de {{minDays}} dias)."
+      },
+      "readinessWarning": "Nem todo runner tem chaves de revisão: os vereditos deles não serão aceitos.",
+      "confirm": {
+        "consoleTitle": "Mudar o gate para o console?",
+        "consoleBody": "O gate do console vai decidir os merges com base em vereditos assinados. As revisões continuam sendo publicadas no GitHub ao lado deles. Você pode voltar ao GitHub a qualquer momento.",
+        "consoleAction": "Mudar",
+        "githubTitle": "Voltar ao gate do GitHub?",
+        "githubBody": "O gate do GitHub voltará a decidir os merges, e o gate do console continuará rodando como sombra.",
+        "githubAction": "Voltar ao GitHub"
+      },
+      "saved": {
+        "console": "Fonte do gate: o console",
+        "github": "Fonte do gate: o GitHub"
+      },
+      "refused": {
+        "forbidden": "Só o proprietário do projeto pode mudar a fonte do gate.",
+        "error": "Não foi possível mudar a fonte do gate. Tente de novo.",
+        "offline": "Sem conexão. A fonte do gate não mudou."
+      }
+    }
+  },
+  "schedule": {
+    "title": "Agenda",
+    "lead": "A equipe inicia uma execução sozinha nos dias e horários que você escolher. Se já houver uma execução em andamento, a equipe estiver em pausa ou nenhum runner estiver pronto, esse início é ignorado.",
+    "loading": "Lendo a agenda",
+    "failed": "Não foi possível ler a agenda",
+    "retry": "Tentar de novo",
+    "off": "A agenda está desligada.",
+    "enabled": "Iniciar por agenda",
+    "subscriptionNote": "Este projeto roda em uma assinatura do Claude: para ligar a agenda, é preciso seu consentimento para execuções sem supervisão.",
+    "timezone": "Fuso horário",
+    "timezoneText": "Fuso horário: {{zone}}",
+    "days": "Horário {{n}}: dias da semana",
+    "time": "Horário",
+    "timeHint": "HH:MM, por exemplo 23:15",
+    "entryText": "{{days}} às {{time}}",
+    "add": "Adicionar horário",
+    "remove": "Remover",
+    "removeLabel": "Remover o horário {{n}}",
+    "save": "Salvar agenda",
+    "saving": "Salvando…",
+    "saved": "Agenda salva.",
+    "discard": "Descartar alterações",
+    "cancel": "Cancelar",
+    "error": {
+      "entries": "Adicione ao menos um horário para ligar a agenda.",
+      "days": "Escolha ao menos um dia.",
+      "time": "Informe o horário como HH:MM, de 00:00 a 23:59."
+    },
+    "refused": {
+      "forbidden": "Só o proprietário do projeto altera a agenda.",
+      "consent": "Uma agenda em assinatura não pode ser ligada sem o seu consentimento.",
+      "invalid": "A agenda não foi salva: verifique os dias e horários.",
+      "offline": "Sem conexão. A agenda não foi salva; tente de novo.",
+      "error": "Não foi possível salvar a agenda. Tente de novo."
+    },
+    "consent": {
+      "title": "Permitir execuções sem supervisão?",
+      "body": "A equipe vai iniciar sozinha, conforme a agenda, enquanto você estiver ausente. Você pode interromper a qualquer momento na página da execução.",
+      "tick": "Entendo o risco e permito execuções agendadas na minha própria assinatura.",
+      "missing": "Marque que você entende o risco para ligar a agenda.",
+      "confirm": "Ligar a agenda"
+    },
+    "line": {
+      "next": "Próximo início agendado: {{day}}, {{at}}",
+      "skipped": "O início agendado em {{day}} às {{at}} foi ignorado: {{reason}}"
+    },
+    "outcome": {
+      "run-active": "já havia uma execução em andamento",
+      "paused": "a equipe estava em pausa",
+      "no-runner": "nenhum runner estava pronto",
+      "late": "o horário de início tinha passado há mais de 30 minutos",
+      "access-source-hosted": "a assinatura não pode ser usada neste runner",
+      "error": "o início falhou"
+    },
+    "day": {
+      "mon": "Seg",
+      "tue": "Ter",
+      "wed": "Qua",
+      "thu": "Qui",
+      "fri": "Sex",
+      "sat": "Sáb",
+      "sun": "Dom"
+    },
+    "dayShort": {
+      "mon": "Seg",
+      "tue": "Ter",
+      "wed": "Qua",
+      "thu": "Qui",
+      "fri": "Sex",
+      "sat": "Sáb",
+      "sun": "Dom"
+    },
+    "dayFull": {
+      "mon": "segunda-feira",
+      "tue": "terça-feira",
+      "wed": "quarta-feira",
+      "thu": "quinta-feira",
+      "fri": "sexta-feira",
+      "sat": "sábado",
+      "sun": "domingo"
+    }
+  },
+  "teamGraph": {
+    "title": "Equipe",
+    "view": {
+      "legend": "Visualização",
+      "graph": "Grafo",
+      "steps": "Passos"
+    },
+    "node": {
+      "you": "Você",
+      "pm": "PM",
+      "queue": "Fila",
+      "orchestrator": "Orquestrador",
+      "developers": "Devs",
+      "qa": "QA",
+      "review": "Revisão",
+      "security": "Segurança",
+      "merge": "Merge"
+    },
+    "tier": {
+      "dev": "médio",
+      "dev-light": "leve",
+      "dev-heavy": "pesado"
+    },
+    "state": {
+      "idle": "livre",
+      "idlePlural": "livres",
+      "working": "{{n}} em curso",
+      "queued": "{{n}} na fila",
+      "workingQueued": "{{running}} em curso · {{queued}} na fila",
+      "waitingYou": "aguardando você",
+      "off": "desligado",
+      "failed": "{{n}} com falha",
+      "lost": "perdidos: {{n}}"
+    },
+    "you": {
+      "idle": "nada aguardando",
+      "questions": "perguntas: {{n}}"
+    },
+    "queue": {
+      "items": "itens: {{n}}",
+      "github": "no GitHub Issues",
+      "caps": "até {{n}} por sprint · {{p}} ao mesmo tempo"
+    },
+    "orch": {
+      "step": "passo {{n}} de {{max}}",
+      "notStarted": "não iniciado"
+    },
+    "gate": {
+      "codeOnly": "só código",
+      "always": "sempre",
+      "whenNeeded": "se necessário",
+      "approved": "aprovado",
+      "changes": "alterações solicitadas"
+    },
+    "merge": {
+      "open": "PRs aguardando: {{n}}",
+      "passed": "prontos para merge: {{n}}",
+      "waitingVerdicts": "aguardando verificações: {{n}}",
+      "blockedCi": "CI falhou: {{n}}",
+      "mergedRun": "mesclados nesta execução: {{n}}",
+      "mergedToday": "mesclados hoje: {{n}}",
+      "stamp": "Mesclado"
+    },
+    "edge": {
+      "rework": "retrabalho ≤ {{n}}"
+    },
+    "load": "carga {{n}} de {{cap}}",
+    "more": "mais {{n}}",
+    "item": "tarefa #{{n}}",
+    "hero": {
+      "label": "Progresso da execução",
+      "step": "Passo {{n}} de {{max}}",
+      "elapsedHours": "em execução há {{h}} h {{m}} min",
+      "elapsedMinutes": "em execução há {{m}} min",
+      "working": "em curso",
+      "queued": "na fila",
+      "waiting": "aguardando merge",
+      "merged": "mesclados"
+    },
+    "runners": {
+      "label": "Runners: {{state}}",
+      "ready": "prontos para trabalhar",
+      "team-paused": "a equipe está em pausa",
+      "paused": "em pausa, tarefas aguardam",
+      "offline": "offline, tarefas aguardam",
+      "none": "nenhum runner"
+    },
+    "helpers": "Funções de apoio",
+    "hintIdle": "Inicie a equipe: o grafo ganha vida quando houver trabalho.",
+    "loading": "Carregando a equipe…",
+    "error": {
+      "title": "Não foi possível carregar o grafo da equipe",
+      "body": "Verifique a rede e tente de novo."
+    },
+    "details": {
+      "now": "Agora",
+      "nothing": "Nada em andamento no momento.",
+      "running": "em curso",
+      "queued": "na fila",
+      "waitsRunner": "aguardando um runner",
+      "more": "E mais {{n}} tarefas.",
+      "settings": "Ajustes",
+      "enabled": "Ligado",
+      "yes": "sim",
+      "model": "Modelo",
+      "effort": "Esforço",
+      "limits": "Limites",
+      "rule": "Regra",
+      "lastVerdict": "Último veredito",
+      "reviewerContext": "O que o revisor vê",
+      "contextDiff": "só as alterações",
+      "contextRepo": "o repositório inteiro",
+      "reworkRounds": "Máximo de rodadas de retrabalho",
+      "codePaths": "Caminhos de código",
+      "stepCap": "Limite de passos",
+      "stepCapValue": "{{max}} por execução",
+      "devTasks": "Tarefas por sprint",
+      "parallelDevs": "Devs ao mesmo tempo",
+      "configure": "Configurar a função",
+      "configureGates": "Configurar as verificações",
+      "configureSprint": "Configurar o sprint",
+      "openQuestions": "Abrir as perguntas",
+      "close": "Fechar",
+      "offNote": "Nenhuma tarefa é criada para esta função.",
+      "codeOnlyNote": "Verifica apenas pull requests que alteram código.",
+      "securityNote": "Entra sozinha quando um pull request toca em segurança. Não pode ser desligada.",
+      "mergeNote": "Estimativa do console a partir do CI e dos vereditos; quem decide é o gate de cada pull request.",
+      "githubQueue": "A fila deste projeto fica no GitHub Issues: o console não a conta.",
+      "noConfig": "Os ajustes da equipe não foram carregados."
+    },
+    "a11y": {
+      "graph": "Grafo da equipe",
+      "hint": "As setas navegam entre as etapas na ordem do fluxo, Home e End vão à primeira e à última, Enter abre os detalhes de uma etapa.",
+      "node": "{{name}}: {{state}}. {{config}}Próximo: {{next}}.",
+      "nodeLast": "{{name}}: {{state}}. {{config}}",
+      "tier": "{{tier}} {{model}}"
+    }
+  }
+}
