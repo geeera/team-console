@@ -62,7 +62,11 @@ export class DesignBoardApi {
 
   async board(slug: string): Promise<DesignBoardRead<DesignBoardDto>> {
     try {
-      const board = designBoardOf(await firstValueFrom(this.http.get<unknown>(designBoardUrlOf(slug)).pipe(timeout(DESIGN_BOARD_CALL_TIMEOUT_MS))));
+      const board = designBoardOf(
+        await firstValueFrom(
+          this.http.get<unknown>(designBoardUrlOf(slug)).pipe(timeout(DESIGN_BOARD_CALL_TIMEOUT_MS)),
+        ),
+      );
       return board === null ? { ok: false, failure: 'unavailable' } : { ok: true, value: board };
     } catch (error: unknown) {
       return { ok: false, failure: designBoardFailureOf(error) };
@@ -72,7 +76,9 @@ export class DesignBoardApi {
   /** `null` as the value: the feature has no valid live document at the moment (it moved, or was refused). */
   async liveDoc(slug: string, issue: number): Promise<DesignBoardRead<DesignLiveDoc | null>> {
     try {
-      const body = await firstValueFrom(this.http.get<unknown>(designManifestUrlOf(slug, issue)).pipe(timeout(DESIGN_BOARD_CALL_TIMEOUT_MS)));
+      const body = await firstValueFrom(
+        this.http.get<unknown>(designManifestUrlOf(slug, issue)).pipe(timeout(DESIGN_BOARD_CALL_TIMEOUT_MS)),
+      );
       return { ok: true, value: liveDocOf(body) };
     } catch (error: unknown) {
       return { ok: false, failure: designBoardFailureOf(error) };

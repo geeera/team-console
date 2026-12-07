@@ -44,7 +44,9 @@ test.describe('the Artifacts canvas', () => {
     await expect(page.getByRole('heading', { level: 2, name: ru('artifacts.title') })).toBeVisible();
     await expect(page.getByRole('region', { name: ru('canvas.label') })).toBeVisible();
     await expect(page.getByTestId('canvas-frame')).toHaveCount(board.features.length);
-    await expect(canvasFrame(page, DESIGN_ISSUE).getByTestId('canvas-mark')).toHaveText(ru('canvas.mark.shots'));
+    await expect(canvasFrame(page, DESIGN_ISSUE).getByTestId('canvas-mark')).toHaveText(
+      ru('canvas.mark.shots'),
+    );
     await expect(page.getByTestId('artifact')).toHaveCount(0);
     await animationsSettled(page);
     await expectAccessible(page, 'Artifacts canvas');
@@ -55,7 +57,10 @@ test.describe('the Artifacts canvas', () => {
     await expect(canvasFrame(page, DESIGN_ISSUE)).toBeVisible();
     const historyLength = await page.evaluate(() => history.length);
     if (isPhoneViewport(page)) {
-      await page.locator('.dc__bar').getByRole('button', { name: ru('canvas.find') }).click();
+      await page
+        .locator('.dc__bar')
+        .getByRole('button', { name: ru('canvas.find') })
+        .click();
     } else {
       await page.getByTestId('canvas').focus();
       await page.keyboard.press('j');
@@ -86,7 +91,9 @@ test.describe('the Artifacts canvas', () => {
     await expect(page.getByTestId('canvas-announce')).toHaveText(ru('canvas.a11y.fitAll'));
   });
 
-  test('a screenshot opens the design viewer on that screen, and Esc gives the focus back', async ({ page }) => {
+  test('a screenshot opens the design viewer on that screen, and Esc gives the focus back', async ({
+    page,
+  }) => {
     const shot = await openDesignFromCanvas(page, 'team-console', DESIGN_ISSUE);
     await expect(dialog(page)).toBeVisible();
     await expect(page.getByTestId('viewer-screen')).toBeVisible();

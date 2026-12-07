@@ -104,7 +104,10 @@ test('the api lists the raster screens at the pull request head, never the SVG, 
   expect((await request.get(file(`${FOLDER}/phone-09-broken.png`))).status()).toBe(415);
 });
 
-test('a screen on the canvas opens the viewer on the first screen of the device', async ({ page, viewport }) => {
+test('a screen on the canvas opens the viewer on the first screen of the device', async ({
+  page,
+  viewport,
+}) => {
   await openViewer(page);
   const open = dialog(page);
   await expect(open).toHaveAttribute('aria-modal', 'true');
