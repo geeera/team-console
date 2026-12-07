@@ -2323,6 +2323,18 @@
     "density": {
       "search": "Aufgabe suchen",
       "more": "Weitere Aktionen"
+    },
+    "monitor": {
+      "heroTitle": "Das Team arbeitet",
+      "inWork": "in Arbeit",
+      "waiting": "warten auf Sie",
+      "merged": "heute gemergt",
+      "month": "diesen Monat",
+      "lineTitle": "Team · Schritt 3 von 20",
+      "lineMeta": "Der Entwickler schreibt Tests für #412",
+      "open": "Öffnen",
+      "pageTitle": "Alle Projekte",
+      "pageNote": "In der Ansicht „Pult“ liegt die Seite auf einem Raster, in „Klassisch“ nicht. Der Monitor ist in beiden Ansichten der dunkle Bildschirm."
     }
   },
   "review": {

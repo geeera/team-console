@@ -29,6 +29,7 @@ export * from './lib/lane/lane';
 export * from './lib/ledger/ledger';
 export * from './lib/live-dot/live-dot';
 export * from './lib/menu/menu';
+export * from './lib/monitor/monitor';
 export * from './lib/motion/leave';
 export * from './lib/meter/meter';
 export * from './lib/list/list';

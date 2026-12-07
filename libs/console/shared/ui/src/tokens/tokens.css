@@ -78,6 +78,8 @@
   --border-w-strong: 2px; /* rule lines on recommendations and receipts */
   --focus-w: 2px;
   --focus-offset: 2px;
+  /* #1160: the instrument grid's cell, on the «Пульт» page and in every Monitor */
+  --grid-cell: var(--space-10);
 
   /* #1145: one control height per input. Every control reads --control-h (36px with a fine pointer); on touch both
      become the 44px tap target (§4b below), so a row of controls on a Mac shares one height. */
@@ -350,9 +352,11 @@
 }
 
 /* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
- *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope. */
+ *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope.
+ *     `.tc-monitor` (#1160 M3) is such a scope: its hover and pressed fills must mix the ink palette. */
 :root,
-[data-theme] {
+[data-theme],
+.tc-monitor {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
@@ -493,6 +497,8 @@
   --pult-night-shadow-2: 0 12px 32px -10px rgba(0, 0, 0, 0.7);
   --pult-night-shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.8);
   --pult-night-scrim: rgba(4, 6, 10, 0.62);
+  /* #1180: dimmer than --night-border so --text-3 still reads at 4.5:1 where it crosses a grid line */
+  --pult-night-grid: #262f3b;
 }
 
 [data-skin='pult'] {
@@ -565,7 +571,7 @@
   --shadow-1: var(--pult-night-shadow-1);
   --shadow-2: var(--pult-night-shadow-2);
   --shadow-3: var(--pult-night-shadow-3);
-  --pult-grid: var(--night-border);
+  --pult-grid: var(--pult-night-grid);
   --role-intake: var(--night-intake);
   --role-plan: var(--night-plan);
   --role-build: var(--night-build);
@@ -607,7 +613,7 @@
     --shadow-1: var(--pult-night-shadow-1);
     --shadow-2: var(--pult-night-shadow-2);
     --shadow-3: var(--pult-night-shadow-3);
-    --pult-grid: var(--night-border);
+    --pult-grid: var(--pult-night-grid);
     --role-intake: var(--night-intake);
     --role-plan: var(--night-plan);
     --role-build: var(--night-build);

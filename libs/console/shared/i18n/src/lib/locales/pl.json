@@ -2323,6 +2323,18 @@
     "density": {
       "search": "Znajdź zadanie",
       "more": "Więcej akcji"
+    },
+    "monitor": {
+      "heroTitle": "Zespół pracuje",
+      "inWork": "w toku",
+      "waiting": "czekają na Ciebie",
+      "merged": "scalone dziś",
+      "month": "w tym miesiącu",
+      "lineTitle": "Zespół · krok 3 z 20",
+      "lineMeta": "Programista pisze testy do #412",
+      "open": "Otwórz",
+      "pageTitle": "Wszystkie projekty",
+      "pageNote": "W widoku Pult strona leży na siatce, w Klasycznym siatki nie ma. Monitor to ciemny ekran w obu widokach."
     }
   },
   "review": {
