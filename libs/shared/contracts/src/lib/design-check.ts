@@ -141,14 +141,32 @@ function onlyKeys(object: Json, allowed: readonly string[], path: string): void 
   }
 }
 
+/** Whether `value` is a node or frame id a document may carry. */
+export function isDesignNodeId(value: unknown): value is string {
+  return typeof value === 'string' && ID.test(value);
+}
+
+/**
+ * Why `value` is not text a document may carry (≤ `max` code points, no control characters, nothing `UNSAFE_TEXT`
+ * finds), or `null`. Revision ops and comments (#1171) are judged by the same rule as the document itself.
+ */
+export function designTextProblemOf(
+  value: string,
+  max: number,
+): { readonly code: 'shape' | 'unsafe-text'; readonly detail: string } | null {
+  // Code points, not UTF-16 units.
+  if (value.length > max && [...value].length > max)
+    return { code: 'shape', detail: `longer than ${max} characters` };
+  if (CONTROL.test(value)) return { code: 'shape', detail: 'control characters are not allowed' };
+  const unsafe = UNSAFE_TEXT.find(({ test }) => test(value));
+  return unsafe === undefined ? null : { code: 'unsafe-text', detail: `text carries ${unsafe.what}` };
+}
+
 function textAt(value: unknown, path: string, max: number, allowEmpty: boolean): string {
   if (typeof value !== 'string') fail('shape', path, 'expected a string');
   if (!allowEmpty && value.trim() === '') fail('shape', path, 'expected non-empty text');
-  // Code points, not UTF-16 units.
-  if (value.length > max && [...value].length > max) fail('shape', path, `longer than ${max} characters`);
-  if (CONTROL.test(value)) fail('shape', path, 'control characters are not allowed');
-  const unsafe = UNSAFE_TEXT.find(({ test }) => test(value));
-  if (unsafe !== undefined) fail('unsafe-text', path, `text carries ${unsafe.what}`);
+  const problem = designTextProblemOf(value, max);
+  if (problem !== null) fail(problem.code, path, problem.detail);
   return value;
 }
 

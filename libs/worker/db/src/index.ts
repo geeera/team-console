@@ -319,3 +319,10 @@ export type {
   AnalyticsVerdictRecord,
   AnalyticsWindow,
 } from './lib/analytics/analytics.repo';
+export { DesignRevisionsRepo } from './lib/design-revisions/design-revisions.repo';
+export type {
+  DesignRevisionClose,
+  DesignRevisionCreate,
+  DesignRevisionRecord,
+  NewDesignRevision,
+} from './lib/design-revisions/design-revisions.repo';

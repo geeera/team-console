@@ -148,6 +148,11 @@ export const AUDIT_EVENT_KINDS = [
   'runner.role-key-rotated',
   'runner.role-key-revoked',
   'verdict.recorded',
+  // #1171 (#780 S6): the owner saved or withdrew a design revision, and the `ui-designer` job answered one (applied
+  // or a question). Details hold the revision id, the issue, counts and enums, never the owner's or the agent's text.
+  'design-revision.created',
+  'design-revision.withdrawn',
+  'design-revision.answered',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

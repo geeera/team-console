@@ -31,6 +31,7 @@ describe('migrations on a fresh D1', () => {
       'chat_messages',
       'comments',
       'd1_migrations',
+      'design_revisions',
       'idempotency_keys',
       'import_map',
       'installations',
@@ -135,6 +136,7 @@ describe('migrations on a fresh D1', () => {
       '0057_schedules.sql',
       '0058_push_language_unchecked.sql',
       '0059_pull_request_times.sql',
+      '0060_design_revisions.sql',
       '0061_run_index_owner_comment.sql',
     ]);
   });
