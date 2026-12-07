@@ -76,6 +76,7 @@ describe('DesignEditSession', () => {
     edit.apply({ op: 'setProp', id: 's2', key: 'tone', value: 'success' });
     edit.apply({ op: 'setText', id: 't1', text: 'Сейчас' });
     edit.addComment('s2', 'Ярче');
+    edit.selectedId.set('s2');
     const frames = EDIT_SAMPLE_DOC.frames.map((frame) => ({
       ...frame,
       root: {
@@ -93,6 +94,7 @@ describe('DesignEditSession', () => {
       expect.objectContaining({ op: 'setProp', key: 'tone', before: 'neutral', after: 'success' }),
     ]);
     expect(edit.comments()).toEqual([]);
+    expect(edit.selectedId()).toBeNull();
     expect(edit.baseSha()).toBe('b'.repeat(40));
   });
 
