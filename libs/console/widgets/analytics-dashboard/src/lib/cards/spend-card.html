@@ -90,7 +90,11 @@
       <figcaption>
         <h3 class="block__title">{{ format().translate('analytics.spend.byModel') }}</h3>
       </figcaption>
-      <tc-ranked-bars tone="other" [label]="format().translate('analytics.spend.byModel')" [rows]="modelRows()" />
+      <tc-ranked-bars
+        tone="other"
+        [label]="format().translate('analytics.spend.byModel')"
+        [rows]="modelRows()"
+      />
     </figure>
     <figure class="block">
       <figcaption>

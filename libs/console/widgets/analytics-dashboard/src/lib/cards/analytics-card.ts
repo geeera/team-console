@@ -18,14 +18,14 @@ export type CardHue = 'ship' | 'plan' | 'check' | 'build';
         <div class="card__tools">
           <ng-content select="[data-card-tool]" />
           @if (tableLabel(); as label) {
-          <button
-            tc-button
-            variant="quiet"
-            size="sm"
-            type="button"
-            [attr.aria-pressed]="isTable()"
-            (click)="tableToggled.emit()"
-          >
+            <button
+              tc-button
+              variant="quiet"
+              size="sm"
+              type="button"
+              [attr.aria-pressed]="isTable()"
+              (click)="tableToggled.emit()"
+            >
               <tc-icon name="grid" size="sm" />{{ label }}
             </button>
           }

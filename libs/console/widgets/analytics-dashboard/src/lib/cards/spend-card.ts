@@ -125,8 +125,7 @@ export class SpendCard {
 
   protected readonly formatTick = computed(() => {
     const format = this.format();
-    return (usd: number, digits: number): string =>
-      digits === 0 ? format.usd(usd) : format.usdCents(usd);
+    return (usd: number, digits: number): string => (digits === 0 ? format.usd(usd) : format.usdCents(usd));
   });
 
   protected readonly srSpend = computed(() => {
@@ -138,7 +137,9 @@ export class SpendCard {
     return format.translate('analytics.spend.srSpend', {
       total: this.total(),
       compare:
-        delta === null ? format.translate('analytics.delta.none') : format.delta('spend', delta, data.range).sr,
+        delta === null
+          ? format.translate('analytics.delta.none')
+          : format.delta('spend', delta, data.range).sr,
       family: top === undefined ? '—' : this.familyName(top.key),
       share: format.percent(top?.share ?? 0),
     });

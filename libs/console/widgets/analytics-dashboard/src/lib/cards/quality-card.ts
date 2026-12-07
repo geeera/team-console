@@ -103,7 +103,11 @@ export class QualityCard {
           label: this.format().translate('analytics.quality.firstPassTitle'),
           value: this.format().percent(row.value),
         },
-        { tone: null, label: this.format().translate('analytics.table.prs'), value: this.format().number(row.count) },
+        {
+          tone: null,
+          label: this.format().translate('analytics.table.prs'),
+          value: this.format().number(row.count),
+        },
       ],
     })),
   );

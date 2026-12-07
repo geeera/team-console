@@ -203,7 +203,14 @@ describe('stackedColumnsOf', () => {
   const box = { width: 340, height: 140, top: 20, bottom: 20, left: 40, maxColW: 24 };
 
   it('stacks each column from the baseline up on one scale, rounding only the top', () => {
-    const geometry = stackedColumnsOf([[30, 10], [0, 40], [0, 0]], box);
+    const geometry = stackedColumnsOf(
+      [
+        [30, 10],
+        [0, 40],
+        [0, 0],
+      ],
+      box,
+    );
     expect(geometry.base).toBe(120);
     expect(geometry.ticks.at(-1)?.value).toBe(40);
     expect(geometry.ticks.at(-1)?.y).toBe(20);

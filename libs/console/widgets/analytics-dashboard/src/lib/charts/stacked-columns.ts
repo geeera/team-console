@@ -44,7 +44,13 @@ const PAD = { top: 22, bottom: 26, left: 44 } as const;
       [attr.aria-label]="label()"
     >
       @for (tick of geometry().ticks; track $index) {
-        <line class="chart-grid" [attr.x1]="pad.left" [attr.x2]="box().width" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+        <line
+          class="chart-grid"
+          [attr.x1]="pad.left"
+          [attr.x2]="box().width"
+          [attr.y1]="tick.y"
+          [attr.y2]="tick.y"
+        />
         <text class="chart-axis" [attr.x]="pad.left - 6" [attr.y]="tick.y + 4" text-anchor="end">
           {{ formatTick()(tick.value, tickDigits()) }}
         </text>
@@ -109,7 +115,9 @@ export class StackedColumns {
       { width: this.box().width, height: HEIGHT, ...PAD, maxColW: 28 },
     ),
   );
-  protected readonly tickDigits = computed(() => tickDigitsOf(this.geometry().ticks.map((tick) => tick.value)));
+  protected readonly tickDigits = computed(() =>
+    tickDigitsOf(this.geometry().ticks.map((tick) => tick.value)),
+  );
   private readonly tallest = computed(() => {
     const totals = this.geometry().columns.map((column) => column.total);
     return totals.indexOf(Math.max(...totals));

@@ -105,7 +105,9 @@ export class CapacityCard {
   protected readonly hasQueue = computed(() => this.capacity().queue.some((point) => point.jobs > 0));
 
   protected readonly queueMax = computed(() =>
-    niceMax(Math.max(...this.capacity().queue.map((point) => point.p90Minutes ?? point.medianMinutes ?? 0), 0)),
+    niceMax(
+      Math.max(...this.capacity().queue.map((point) => point.p90Minutes ?? point.medianMinutes ?? 0), 0),
+    ),
   );
 
   protected readonly queueTicks = computed(() => {
@@ -154,7 +156,9 @@ export class CapacityCard {
       values,
       tone: 'plan',
       endText:
-        last === null ? '' : `${this.format().translate('analytics.capacity.p90')} ${this.format().number(last)}`,
+        last === null
+          ? ''
+          : `${this.format().translate('analytics.capacity.p90')} ${this.format().number(last)}`,
     };
   });
 
@@ -300,7 +304,11 @@ export class CapacityCard {
         data.buckets[i] ?? { from: data.period.from, to: data.period.to },
         data.period.bucketDays,
       ),
-      cells: [this.minutes(point.medianMinutes, 1), this.minutes(point.p90Minutes), format.number(point.jobs)],
+      cells: [
+        this.minutes(point.medianMinutes, 1),
+        this.minutes(point.p90Minutes),
+        format.number(point.jobs),
+      ],
     }));
   });
 

@@ -107,7 +107,9 @@ export class StageBars {
     ),
   );
 
-  protected readonly tickDigits = computed(() => tickDigitsOf(this.geometry().ticks.map((tick) => tick.value)));
+  protected readonly tickDigits = computed(() =>
+    tickDigitsOf(this.geometry().ticks.map((tick) => tick.value)),
+  );
 
   protected toneClassOf(series: number): string {
     return `chart-m--${this.tones()[series] ?? 'other'}`;
