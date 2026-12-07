@@ -65,6 +65,8 @@ const MINIMAP = { w: 200, h: 130 } as const;
 /** The minimap hides on a viewport narrower than this (spec §3). */
 const MINIMAP_MIN_W = 1024;
 const PAN_STEP = 120;
+/** The part of a frame the phone opens on: the header and the first columns, readable on a 390 px screen. */
+const PHONE_FOCUS = { w: 900, h: 1300 } as const;
 const ZOOM_STEP = 1.4;
 const FLIGHT_MS = 420;
 const DRAG_SLOP = 4;
@@ -520,7 +522,7 @@ export class DesignCanvas {
     this.selectedIssue.set(issue);
     this.selectedSlot.set(null);
     this.focusKey.set(frameKeyOf(issue));
-    this.fly(this.isPhone() ? { ...frame, h: Math.min(frame.h, frame.w * 1.4) } : frame);
+    this.fly(this.focusRectOf(frame));
     this.closeJump();
     this.writeLink();
     this.announce(this.t('a11y.jumped', { n: issue, count: frame.screenCount }));
@@ -833,18 +835,25 @@ export class DesignCanvas {
         return;
       }
       this.focusKey.set(frameKeyOf(linked.feature.issue));
-      this.camera.set(cameraFor(linked, this.size(), this.pad()));
+      this.camera.set(cameraFor(this.focusRectOf(linked), this.size(), this.pad()));
       return;
     }
     const first = layout.frames[0];
     const waiting = unionOf(this.waiting());
     if (this.isPhone() && first !== undefined) {
-      this.camera.set(cameraFor({ ...first, h: Math.min(first.h, first.w * 1.4) }, this.size(), this.pad()));
+      this.camera.set(cameraFor(this.focusRectOf(first), this.size(), this.pad()));
     } else if (waiting !== null) {
       this.camera.set(cameraFor(waiting, this.size(), this.pad()));
     } else {
       this.camera.set(cameraFor(layout.bounds, this.size(), 48));
     }
+  }
+
+  /** On the phone a frame opens at its start, at a zoom where its screens draw (spec §6); elsewhere whole. */
+  private focusRectOf(frame: FrameLayout): Rect {
+    return this.isPhone()
+      ? { x: frame.x, y: frame.y, w: Math.min(frame.w, PHONE_FOCUS.w), h: Math.min(frame.h, PHONE_FOCUS.h) }
+      : frame;
   }
 
   private fly(rect: Rect, pad = this.pad()): void {
