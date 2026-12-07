@@ -1,5 +1,6 @@
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto 1fr auto;
   gap: var(--space-2);
   block-size: 100%;
@@ -28,6 +29,7 @@
 
 .de__close {
   display: inline-grid;
+  grid-template-columns: auto;
   place-items: center;
   padding: var(--space-1);
   border: 0;
@@ -88,7 +90,7 @@
 
 .de__body {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 300px;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--board-side-w);
   min-block-size: 0;
 }
 
@@ -116,7 +118,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  min-block-size: 28px;
+  min-block-size: var(--control-h-sm);
   padding-inline-end: var(--space-2);
   border-radius: var(--r-sm);
   cursor: pointer;
@@ -133,11 +135,11 @@
 }
 
 .de__layer--drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 var(--border-w-strong) 0 var(--accent);
 }
 
 .de__layer--drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 calc(-1 * var(--border-w-strong)) 0 var(--accent);
 }
 
 .de__draft {
@@ -180,18 +182,19 @@
 }
 
 .de__outline--selected {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-w) solid var(--accent);
 }
 
 .de__drop {
   position: absolute;
-  block-size: 2px;
+  block-size: var(--border-w-strong);
   background: var(--accent);
 }
 
 .de__form,
 .de__group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0 0 var(--space-3);
   padding: 0;
@@ -207,6 +210,7 @@
 
 .de__field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   font-size: var(--fs-sm);
 }
