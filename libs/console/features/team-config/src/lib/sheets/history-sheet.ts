@@ -20,7 +20,7 @@ import {
 import { Button, DIALOG_DATA, DialogRef, Icon, List, ListRow, StateBlock } from '@console/shared/ui';
 import type { TeamConfigRevisionDto, TeamConfigRevisionSummaryDto } from '@shared/contracts';
 import { ChangesTable } from '../changes-table/changes-table';
-import { TeamConfigClient } from '../team-config.client';
+import { TeamConfigClient } from '@console/entities/team-config';
 import { rawDiffOf, revisionChangesOf } from '../team-words';
 
 export interface HistorySheetData {

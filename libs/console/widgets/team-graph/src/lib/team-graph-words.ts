@@ -1,5 +1,5 @@
 import type { TeamGraphNodeId, TeamGraphNodeView, TeamGraphTier } from '@console/entities/team-graph';
-import { modelKeyOf } from '@console/features/team-config';
+import { modelKeyOf } from '@console/entities/team-config';
 import type { TeamModel, TeamRole } from '@shared/contracts';
 
 /** A translate function as `TranslocoService.translate` is one: the seam that keeps the wording pure and testable. */

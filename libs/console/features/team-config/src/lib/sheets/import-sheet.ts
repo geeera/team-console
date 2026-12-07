@@ -5,8 +5,14 @@ import { pluralKeyOf, TranslocoPipe, TranslocoPluralPipe, TranslocoService } fro
 import { Button, Callout, DIALOG_DATA, DialogRef, Icon, SheetFooter, StateBlock } from '@console/shared/ui';
 import type { TeamConfigImportDto } from '@shared/contracts';
 import { ChangesTable } from '../changes-table/changes-table';
-import { TeamConfigClient, type TeamImportFailure } from '../team-config.client';
-import { changesOf, importedSectionCountOf, withImported, type TeamDraft } from '../team-draft';
+import {
+  TeamConfigClient,
+  type TeamImportFailure,
+  changesOf,
+  importedSectionCountOf,
+  withImported,
+  type TeamDraft,
+} from '@console/entities/team-config';
 import { draftChangeRowsOf } from '../team-words';
 
 export interface ImportSheetData {

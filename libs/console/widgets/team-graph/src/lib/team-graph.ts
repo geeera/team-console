@@ -27,7 +27,7 @@ import {
   type TeamGraphRunState,
   type TeamGraphView,
 } from '@console/entities/team-graph';
-import { TeamConfigClient } from '@console/features/team-config';
+import { TeamQuickEditStore } from '@console/features/team-quick-edit';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Banner,
@@ -39,7 +39,6 @@ import {
   StateBlock,
   type DialogRef,
 } from '@console/shared/ui';
-import type { ResolvedTeamConfigDto } from '@shared/contracts';
 import { TeamGraphCanvas } from './canvas/team-graph-canvas';
 import { edgePathOf, type Box, type EdgePath } from './edge-path';
 import {
@@ -93,7 +92,7 @@ const SKELETON: TeamGraphView = teamGraphViewOf({
     TeamGraphNode,
     TranslocoPipe,
   ],
-  providers: [TeamGraphStore],
+  providers: [TeamGraphStore, TeamQuickEditStore],
   templateUrl: './team-graph.html',
   styleUrl: './team-graph.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,7 +105,8 @@ const SKELETON: TeamGraphView = teamGraphViewOf({
 })
 export class TeamGraph {
   protected readonly store = inject(TeamGraphStore);
-  private readonly configClient = inject(TeamConfigClient);
+  /** The team config the nodes and the details read; the owner's quick edits (#1156) change it from a 2xx only. */
+  protected readonly quickEdit = inject(TeamQuickEditStore);
   private readonly transloco = inject(TranslocoService);
   private readonly sheet = inject(Sheet);
   private readonly injector = inject(Injector);
@@ -126,7 +126,7 @@ export class TeamGraph {
   protected readonly isPhone = isPhoneSignal();
   private readonly graphElement = viewChild<ElementRef<HTMLElement>>('graph');
 
-  protected readonly config = signal<ResolvedTeamConfigDto | null>(null);
+  protected readonly config = this.quickEdit.resolved;
   protected readonly selection = signal<TeamGraphSelection | null>(null);
   private readonly focusedNode = signal<TeamGraphNodeId>('you');
   protected readonly edgePaths = signal<readonly EdgePath[]>([]);
@@ -224,6 +224,7 @@ export class TeamGraph {
       config: this.config(),
       slug: this.slug(),
       canManage: this.canManage(),
+      quickEdit: this.quickEdit,
     };
   });
   protected readonly panel = computed(() => (this.isPhone() ? null : this.detailsState()));
@@ -233,9 +234,8 @@ export class TeamGraph {
       const slug = this.slug();
       untracked(() => {
         this.selection.set(null);
-        this.config.set(null);
         const stop = this.store.watch(slug);
-        void this.loadConfig(slug);
+        void this.quickEdit.load(slug);
         onCleanup(stop);
       });
     });
@@ -301,6 +301,7 @@ export class TeamGraph {
       return;
     }
     this.selection.set(selection);
+    this.quickEdit.dismiss();
     if (this.isPhone()) {
       this.openSheet(selection);
       return;
@@ -335,7 +336,7 @@ export class TeamGraph {
   protected async retry(): Promise<void> {
     await Promise.all([
       this.store.refresh(),
-      this.config() === null ? this.loadConfig(this.slug()) : undefined,
+      this.config() === null ? this.quickEdit.load(this.slug()) : undefined,
     ]);
   }
 
@@ -354,14 +355,6 @@ export class TeamGraph {
         this.selection.set(null);
       }
     });
-  }
-
-  private async loadConfig(slug: string): Promise<void> {
-    const read = await this.configClient.load(slug);
-    // A late answer for another project is dropped.
-    if (read.ok && slug === untracked(this.slug)) {
-      this.config.set(read.view.resolved);
-    }
   }
 
   private focusSelectable(key: string): void {

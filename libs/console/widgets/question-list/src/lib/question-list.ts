@@ -41,7 +41,7 @@ import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
 import { DesignViewer } from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
-import { teamLimitsLinkOf } from '@console/features/team-config';
+import { teamLimitsLinkOf } from '@console/entities/team-config';
 import {
   localDayOf,
   localShortDayOf,

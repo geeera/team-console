@@ -23,7 +23,7 @@ import { EnrolRunner } from '@console/features/enrol-runner';
 import { ManageRunner } from '@console/features/manage-runner';
 import { ProjectDispatchEditor } from '@console/features/project-dispatch';
 import { RunnerPolicyEditor } from '@console/features/runner-policy';
-import { teamSettingsUrlOf } from '@console/features/team-config';
+import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Field, FieldControl, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
 import { isRunnerScopeFixed, type PendingEnrolmentDto, type RunnerDto } from '@shared/contracts';

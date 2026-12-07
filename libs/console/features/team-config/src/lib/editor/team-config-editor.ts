@@ -72,8 +72,9 @@ import { ModelPickerSheet, type ModelPick, type ModelPickerData } from '../sheet
 import { ReviewSheet, type ReviewOutcome, type ReviewSheetData } from '../sheets/review-sheet';
 import { RoleLimitsSheet, type RoleLimits } from '../sheets/role-limits-sheet';
 import { TeamConfigStore, type FieldError } from '../team-config.store';
-import { TEAM_FOCUS_BUDGET, teamAnchorOf } from '../team-config-url';
 import {
+  TEAM_FOCUS_BUDGET,
+  teamAnchorOf,
   changesOf,
   draftOfDocument,
   modelsChangedBy,
@@ -84,7 +85,7 @@ import {
   withPreset,
   type DraftChange,
   type TeamDraft,
-} from '../team-draft';
+} from '@console/entities/team-config';
 import { controlPathOf, sectionOf, type TeamSectionName } from '../team-fields';
 import { draftChangeRowsOf, fieldLabelOf, valueTextOf } from '../team-words';
 import { NumberField } from './number-field';

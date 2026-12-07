@@ -11,7 +11,7 @@ import {
   type TeamModel,
   type TeamRole,
 } from '@shared/contracts';
-import { modelKeyOf } from '../team-words';
+import { modelKeyOf } from '@console/entities/team-config';
 
 export interface ModelPickerData {
   readonly role: TeamRole;

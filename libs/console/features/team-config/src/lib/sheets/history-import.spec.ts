@@ -11,8 +11,7 @@ import {
   type TeamConfigRevisionDto,
   type TeamConfigRevisionSummaryDto,
 } from '@shared/contracts';
-import { teamConfigImportUrlOf, teamConfigRevisionsUrlOf } from '../team-config.client';
-import { draftOf } from '../team-draft';
+import { teamConfigImportUrlOf, teamConfigRevisionsUrlOf, draftOf } from '@console/entities/team-config';
 import { teamConfigViewOf } from '../testing';
 import { HISTORY_SHOWN_STEP, HistorySheet } from './history-sheet';
 import { ImportSheet } from './import-sheet';
