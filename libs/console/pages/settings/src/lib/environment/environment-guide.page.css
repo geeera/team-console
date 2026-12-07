@@ -142,11 +142,6 @@
 
 .guide__heading {
   margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
 }
 
 .guide__code {
