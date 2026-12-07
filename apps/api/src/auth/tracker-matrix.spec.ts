@@ -811,6 +811,11 @@ const TEAM_REFUSED: readonly TrackerRoute[] = [
 ];
 const NON_LINKERS: readonly TrackerRoute[] = [...TEAM_REFUSED, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW];
 
+const NON_LINKERS_AND_VERDICT: readonly TrackerRoute[] = [...NON_LINKERS, VERDICT_ROW];
+const UI_DESIGNER_REFUSED: readonly TrackerRoute[] = NON_LINKERS_AND_VERDICT.filter(
+  (route) => !DESIGN_ROWS.includes(route),
+);
+
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
   pm: [...OWNER_ROWS, ...DESIGN_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
   architect: [...NON_LINKERS, VERDICT_ROW],
@@ -825,7 +830,7 @@ const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
   analyst: [...NON_LINKERS, VERDICT_ROW],
   scribe: [...NON_LINKERS, VERDICT_ROW],
   'ux-designer': [...NON_LINKERS, VERDICT_ROW],
-  'ui-designer': [...NON_LINKERS, VERDICT_ROW].filter((route) => !DESIGN_ROWS.includes(route)),
+  'ui-designer': UI_DESIGNER_REFUSED,
 };
 
 // #466: the `member` actor is decided on every row — reads only until the tables know a `user` actor (T-3).
