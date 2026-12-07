@@ -159,7 +159,7 @@
   </section>
 
   <section class="runners__section" aria-labelledby="runners-placement" data-testid="runners-placement">
-    <div>
+    <div class="runners__intro">
       <h2 id="runners-placement" class="runners__section-title">{{ 'runners.policy.title' | transloco }}</h2>
       <p class="runners__lead">{{ 'runners.policy.lead' | transloco }}</p>
     </div>
@@ -194,10 +194,12 @@
         role="group"
         aria-labelledby="runners-dispatch-title"
       >
-        <h4 id="runners-dispatch-title" class="runners__policy-title">
-          {{ 'runners.dispatch.title' | transloco }}
-        </h4>
-        <p class="runners__lead">{{ 'runners.dispatch.lead' | transloco }}</p>
+        <div class="runners__intro">
+          <h4 id="runners-dispatch-title" class="runners__policy-title">
+            {{ 'runners.dispatch.title' | transloco }}
+          </h4>
+          <p class="runners__lead">{{ 'runners.dispatch.lead' | transloco }}</p>
+        </div>
         <tc-project-dispatch-editor [slug]="slug" [teamUrl]="teamUrl()" />
       </div>
       } } @else {

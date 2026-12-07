@@ -33,6 +33,29 @@ describe('Choice', () => {
     expect(radios.map((radio) => radio.value)).toEqual(['hour', 'week']);
   });
 
+  it('keeps a hidden legend for screen readers only (#1145 X9)', async () => {
+    @Component({
+      imports: [Choice, ChoiceGroup],
+      template: `
+        <fieldset tc-choice-group legendHidden legend="Access">
+          <label tc-choice><input type="radio" name="access" value="key" /> API key</label>
+        </fieldset>
+      `,
+    })
+    class HiddenLegendHost {}
+
+    const fixture = TestBed.createComponent(HiddenLegendHost);
+    await fixture.whenStable();
+    const legend = (fixture.nativeElement as HTMLElement).querySelector('legend');
+    expect(legend?.textContent?.trim()).toBe('Access');
+    expect(legend?.classList).toContain('tc-sr-only');
+  });
+
+  it('shows the legend by default', async () => {
+    const root = await render();
+    expect(root.querySelector('legend')?.classList).not.toContain('tc-sr-only');
+  });
+
   it('makes the whole row the label of its control, hint included', async () => {
     const root = await render();
     const rows = [...root.querySelectorAll<HTMLLabelElement>('label.tc-choice')];

@@ -100,8 +100,7 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
 
     .run-now__title {
       margin: 0;
-      font-size: var(--fs-md);
-      font-weight: var(--fw-semibold);
+      font: var(--type-row-title);
     }
 
     .run-now__row {

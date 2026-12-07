@@ -65,6 +65,29 @@
   border-color: transparent;
 }
 
+/*
+ * #1145 X8: when the tile ends with its footer, the actions share that line instead of a row of their own. The link
+ * still covers the whole card; the actions sit over its end, and the footer keeps their width (set by the tile) free.
+ */
+:host(:has([tc-tile-actions]):has(.ov > .ov__foot:last-child)) {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+:host(:has(.ov > .ov__foot:last-child)) > .ov,
+:host(:has(.ov > .ov__foot:last-child)) ::ng-deep > [tc-tile-actions] {
+  grid-area: 1 / 1;
+}
+
+:host(:has(.ov > .ov__foot:last-child)) ::ng-deep > [tc-tile-actions] {
+  align-self: end;
+  justify-self: end;
+}
+
+:host(:has([tc-tile-actions])) .ov__foot:last-child {
+  min-block-size: var(--control-h-sm);
+  padding-inline-end: calc(var(--tile-actions-w, 0px) - var(--space-4));
+}
+
 .ov__top {
   display: flex;
   align-items: center;
@@ -76,15 +99,12 @@
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: break-word;
-  font-family: var(--font-display);
-  font-weight: var(--fw-semibold);
-  font-size: var(--fs-md);
-  line-height: var(--lh-snug);
+  font: var(--type-card-title);
 }
 
 .ov__line {
   color: var(--text-2);
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   overflow-wrap: break-word;
 }
 
@@ -107,7 +127,7 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--text-2);
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   font-variant-numeric: tabular-nums;
 }
 

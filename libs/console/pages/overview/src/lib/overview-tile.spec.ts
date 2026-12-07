@@ -1,11 +1,11 @@
-import { ApplicationInitStatus, type ComponentRef } from '@angular/core';
+import { ApplicationInitStatus, Component, type ComponentRef } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { OverviewProject } from '@console/entities/project';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import { STAGGER_MAX_INDEX } from '@console/shared/ui';
 import { firstValueFrom } from 'rxjs';
-import { OverviewTile } from './overview-tile';
+import { ACTIONS_WIDTH, OverviewTile } from './overview-tile';
 
 const NOW = new Date(2026, 9, 13, 10, 0, 0).getTime();
 
@@ -107,4 +107,73 @@ describe('OverviewTile problem (#792)', () => {
       'Не удалось прочитать: новые разрешения приложения консоли не приняты на GitHub',
     );
   });
+});
+
+describe('OverviewTile actions on the footer line (#1145 X8)', () => {
+  @Component({
+    imports: [OverviewTile],
+    template: `
+      <tc-overview-tile [project]="row" [now]="now">
+        <div tc-tile-actions><button type="button">Commands</button></div>
+      </tc-overview-tile>
+    `,
+  })
+  class Host {
+    readonly row = project('2026-10-16');
+    readonly now = NOW;
+  }
+
+  const realObserver = globalThis.ResizeObserver;
+  const observed: Element[] = [];
+  const disconnect = vi.fn();
+
+  beforeEach(() => {
+    observed.length = 0;
+    disconnect.mockClear();
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element): void {
+        observed.push(target);
+        this.callback([], this as unknown as ResizeObserver);
+      }
+      unobserve(): void {
+        /* not needed by the tile */
+      }
+      disconnect(): void {
+        disconnect();
+      }
+    } as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    globalThis.ResizeObserver = realObserver;
+  });
+
+  it('gives the footer the width of the projected actions, and stops watching when the tile goes', async () => {
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const tile = (fixture.nativeElement as HTMLElement).querySelector('tc-overview-tile') as HTMLElement;
+
+    expect(observed).toEqual([tile.querySelector('[tc-tile-actions]')]);
+    expect(tile.style.getPropertyValue(ACTIONS_WIDTH)).toMatch(/^\d+(\.\d+)?px$/);
+
+    fixture.destroy();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('watches nothing when the tile has no actions', async () => {
+    await renderBare();
+    expect(observed).toEqual([]);
+  });
+
+  async function renderBare(): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(OverviewTile);
+    fixture.componentRef.setInput('project', project('2026-10-16'));
+    fixture.componentRef.setInput('now', NOW);
+    await fixture.whenStable();
+  }
 });

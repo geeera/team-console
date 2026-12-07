@@ -55,7 +55,7 @@
 
 .tc-menu__sub {
   margin: 0;
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
@@ -135,7 +135,7 @@
 
 .tc-menu__hint {
   grid-column: 2;
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }

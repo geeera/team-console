@@ -44,8 +44,7 @@
 }
 
 .tc-choice__text ::ng-deep [tc-choice-hint] {
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-regular);
+  font: var(--type-meta);
   color: var(--text-2);
 }
 

@@ -62,8 +62,7 @@
 
 .tc-frame__refused-hint {
   color: var(--text-2);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-body);
+  font: var(--type-meta);
 }
 
 .tc-frame__open {

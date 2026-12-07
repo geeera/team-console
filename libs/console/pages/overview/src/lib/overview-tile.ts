@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { spaceUrlOf, type OverviewProject } from '@console/entities/project';
@@ -27,6 +36,9 @@ const TEAM_TONE: Readonly<Record<OverviewTeamState, ChipTone>> = {
   unknown: 'warning',
 };
 
+/** The custom property the tile's footer reads to keep the actions' width free. */
+export const ACTIONS_WIDTH = '--tile-actions-w';
+
 /** Not read in this request: the Worker's subrequest budget ran out first; the next request continues. */
 export const OVERVIEW_PENDING_PROBLEM = 'github-request-budget';
 
@@ -43,7 +55,8 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
  * total with a meter, what waits for the owner and whether setup is unfinished. The whole tile is the link to the
  * project's board; a project that could not be read says why in its own tile and still links there. A project whose
  * notifications are snoozed says so under the rest with the struck bell (#222). Controls projected as
- * `[tc-tile-actions]` sit inside the card, below the link (a link holds no button).
+ * `[tc-tile-actions]` sit inside the card, outside the link (a link holds no button): on the footer line, which keeps
+ * their width free (#1145 X8), or on a row of their own when the tile ends with a problem or a snooze line.
  * The project name and the sprint title are interpolated only, never bound as HTML.
  */
 @Component({
@@ -140,6 +153,24 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
 })
 export class OverviewTile {
   private readonly transloco = inject(TranslocoService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    // The footer reserves the actions' width so its chips never run under the button; the width follows the locale.
+    afterNextRender(() => {
+      const host = this.host.nativeElement;
+      const actions = host.querySelector<HTMLElement>(':scope > [tc-tile-actions]');
+      if (actions === null || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => {
+        host.style.setProperty(ACTIONS_WIDTH, `${actions.getBoundingClientRect().width}px`);
+      });
+      observer.observe(actions);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   protected readonly pendingProblem = OVERVIEW_PENDING_PROBLEM;
 

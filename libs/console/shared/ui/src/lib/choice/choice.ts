@@ -19,11 +19,14 @@ import {
  *   <label tc-choice><input type="radio" name="when" value="week" /> For a week</label>
  * </fieldset>
  * ```
+ *
+ * `legendHidden` keeps the legend for screen readers only, for a group that sits right under a heading with the
+ * same words (#1145 X9): the group still has its name, the page does not say it twice.
  */
 @Component({
   selector: 'fieldset[tc-choice-group]',
   template: `
-    <legend class="tc-choice-group__legend">{{ legend() }}</legend>
+    <legend class="tc-choice-group__legend" [class.tc-sr-only]="legendHidden()">{{ legend() }}</legend>
     <div class="tc-choice-group__options"><ng-content /></div>
   `,
   styleUrl: './choice-group.css',
@@ -32,6 +35,7 @@ import {
 })
 export class ChoiceGroup {
   readonly legend = input.required<string>();
+  readonly legendHidden = input(false, { transform: booleanAttribute });
 }
 
 /**

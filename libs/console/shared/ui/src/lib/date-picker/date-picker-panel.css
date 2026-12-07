@@ -43,10 +43,7 @@
 .tc-date-panel__month {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-card-title);
 }
 
 :host(.tc-date-panel--sheet) :is(.tc-date-panel__prev, .tc-date-panel__next) {

@@ -262,12 +262,10 @@ export function isolatedName(name: string): string {
       gap: var(--space-3);
     }
 
+    /* #1145 T3: a sub-heading under the column's kicker, not a serif title that outranks it. */
     .board-jobs__heading {
       margin: 0;
-      font-family: var(--font-display);
-      font-size: var(--fs-lg);
-      font-weight: var(--fw-display);
-      line-height: var(--lh-tight);
+      font: var(--type-row-title);
     }
 
     .board-jobs__heading:focus {
@@ -326,8 +324,8 @@ export function isolatedName(name: string): string {
 
     .board-jobs__title {
       margin: 0;
-      font-size: var(--fs-md);
-      font-weight: var(--fw-semibold);
+      font: var(--type-row-title);
+      color: var(--text-2);
     }
 
     .board-jobs__list {
