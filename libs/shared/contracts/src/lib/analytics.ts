@@ -1,4 +1,6 @@
+import { isUlid } from './account';
 import { isCount, isNullable, isString, isTimestamp } from './guards';
+import { isJobState, type JobState } from './job';
 import { isValidSlug } from './project-slug';
 import { isTimezone } from './schedule';
 import { ACCESS_SOURCES, type AccessSource } from './team-config';
@@ -17,8 +19,11 @@ export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
 export const isAnalyticsRange = (value: unknown): value is AnalyticsRange =>
   (ANALYTICS_RANGES as readonly unknown[]).includes(value);
 
-/** What a drill-down lists: merged PRs, done items with their stages, judged PRs, QA-judged PRs, PRs by cost. */
-export const ANALYTICS_METRICS = ['merged', 'lead-time', 'rework', 'first-pass-qa', 'cost'] as const;
+/**
+ * What a drill-down lists: merged PRs, done items with their stages, judged PRs, QA-judged PRs, PRs by cost, and the
+ * jobs that left the queue (#1228), longest wait first.
+ */
+export const ANALYTICS_METRICS = ['merged', 'lead-time', 'rework', 'first-pass-qa', 'cost', 'jobs'] as const;
 export type AnalyticsMetric = (typeof ANALYTICS_METRICS)[number];
 export const isAnalyticsMetric = (value: unknown): value is AnalyticsMetric =>
   (ANALYTICS_METRICS as readonly unknown[]).includes(value);
@@ -93,11 +98,30 @@ export interface AnalyticsStageHoursDto {
   readonly review: number;
 }
 
-/** One row behind a number: a done item with its stages, or a merged PR with its rounds and cost. */
+/** The console run behind a row (#1228): what the run view opens. */
+export interface AnalyticsRunRefDto {
+  /** The run's ULID (`payload.run` of its steps and children). */
+  readonly id: string;
+  /** The project's run on now, or while idle its last one: the run the run view shows today. */
+  readonly isLatest: boolean;
+}
+
+/** A job of the `jobs` drill-down (#1228): who ran, how it ended, how long it waited and ran. */
+export interface AnalyticsJobRowDto {
+  readonly id: string;
+  readonly role: string;
+  readonly state: JobState;
+  /** From queued to started. */
+  readonly queueMinutes: number;
+  /** From started to its end; `null` while it runs. */
+  readonly runMinutes: number | null;
+}
+
+/** One row behind a number: a done item with its stages, a merged PR with its rounds and cost, or a job. */
 export interface AnalyticsRowDto {
   readonly project: string;
-  readonly kind: 'item' | 'pr';
-  /** `TC-12` for an item of the console tracker, else `#<pr>`. */
+  readonly kind: 'item' | 'pr' | 'job';
+  /** `TC-12` for an item of the console tracker, else `#<pr>`; empty for a job tied to neither. */
   readonly key: string;
   readonly itemNumber: number | null;
   readonly prNumber: number | null;
@@ -112,7 +136,12 @@ export interface AnalyticsRowDto {
   /** Every job tied to it, in USD; `null` for a caller who may not see money. */
   readonly cost: number | null;
   readonly stageHours: AnalyticsStageHoursDto | null;
+  /** When the row counts: a PR's merge, an item's done, a job's queueing. */
   readonly mergedAt: string;
+  /** The console run that built it (an item's or PR's developer job, a review, the job itself); `null` outside a run. */
+  readonly run: AnalyticsRunRefDto | null;
+  /** A job row's own facts; `null` for an item or a PR. */
+  readonly job: AnalyticsJobRowDto | null;
 }
 
 export interface AnalyticsLeadBucketDto {
@@ -196,6 +225,11 @@ export interface AnalyticsCapacityDto {
   readonly runners: readonly AnalyticsRunnerLoadDto[];
   /** Most jobs running at once across the scope. */
   readonly peak: number;
+  /**
+   * How many jobs may run at once (#1228): the entitled `maxConcurrency` of the scope's account, summed when the scope
+   * spans several; `null` with no project. The peak reads «из N» against it.
+   */
+  readonly limit: number | null;
 }
 
 export interface AnalyticsPeriodDto {
@@ -238,6 +272,8 @@ export interface AnalyticsDto {
 export interface AnalyticsItemsDto {
   readonly metric: AnalyticsMetric;
   readonly bucket: number | null;
+  /** The sprint asked for (its done items, `lead-time` only); `null` for the period or a bucket. */
+  readonly sprint: number | null;
   readonly costVisible: boolean;
   readonly rows: readonly AnalyticsRowDto[];
   /** The `after` of the next page, or `null` on the last. */
@@ -254,6 +290,8 @@ export interface AnalyticsQuery {
 export interface AnalyticsItemsQuery extends AnalyticsQuery {
   readonly metric: AnalyticsMetric;
   readonly bucket: number | null;
+  /** A sprint column of «Влито по спринтам» (#1228): needs `project` and `metric=lead-time`, never with `bucket`. */
+  readonly sprint: number | null;
   readonly offset: number;
   readonly limit: number;
 }
@@ -308,12 +346,23 @@ export function checkAnalyticsItemsQuery(
     }
     const rawBucket = query('bucket');
     const bucket = rawBucket === undefined ? null : boundedInteger('bucket', rawBucket, 0, 999);
+    const rawSprint = query('sprint');
+    const sprint = rawSprint === undefined ? null : boundedInteger('sprint', rawSprint, 0, 999_999);
+    if (sprint !== null) {
+      // A sprint number names a sprint of one project, and its columns count done items.
+      if (base.project === null) {
+        throw new InputError('sprint', 'sprint needs a project');
+      }
+      if (metric !== 'lead-time' || bucket !== null) {
+        throw new InputError('sprint', 'sprint goes with metric=lead-time and no bucket');
+      }
+    }
     const offset = boundedInteger('after', query('after'), 0, ANALYTICS_ROWS_OFFSET_MAX);
     const limit = boundedInteger('limit', query('limit'), ANALYTICS_ROWS_LIMIT_MAX, ANALYTICS_ROWS_LIMIT_MAX);
     if (limit < 1) {
       throw new InputError('limit', `limit must be from 1 to ${String(ANALYTICS_ROWS_LIMIT_MAX)}`);
     }
-    return { ...base, metric, bucket, offset, limit };
+    return { ...base, metric, bucket, sprint, offset, limit };
   });
 }
 
@@ -358,11 +407,26 @@ function isStageHours(value: unknown): value is AnalyticsStageHoursDto {
   );
 }
 
+function isRunRef(value: unknown): value is AnalyticsRunRefDto {
+  return isRecord(value) && isUlid(value['id']) && typeof value['isLatest'] === 'boolean';
+}
+
+function isJobRow(value: unknown): value is AnalyticsJobRowDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['id']) &&
+    isString(value['role']) &&
+    isJobState(value['state']) &&
+    isFiniteNumber(value['queueMinutes']) &&
+    isNumberOrNull(value['runMinutes'])
+  );
+}
+
 export function isAnalyticsRowDto(value: unknown): value is AnalyticsRowDto {
   return (
     isRecord(value) &&
     isString(value['project']) &&
-    (value['kind'] === 'item' || value['kind'] === 'pr') &&
+    (value['kind'] === 'item' || value['kind'] === 'pr' || value['kind'] === 'job') &&
     isString(value['key']) &&
     isNullable(value['itemNumber'], isCount) &&
     isNullable(value['prNumber'], isCount) &&
@@ -374,7 +438,10 @@ export function isAnalyticsRowDto(value: unknown): value is AnalyticsRowDto {
     (value['firstQaApproved'] === null || typeof value['firstQaApproved'] === 'boolean') &&
     isNumberOrNull(value['cost']) &&
     isNullable(value['stageHours'], isStageHours) &&
-    isTimestamp(value['mergedAt'])
+    isTimestamp(value['mergedAt']) &&
+    isNullable(value['run'], isRunRef) &&
+    isNullable(value['job'], isJobRow) &&
+    (value['kind'] === 'job') === (value['job'] !== null)
   );
 }
 
@@ -478,7 +545,8 @@ function isCapacity(value: unknown): value is AnalyticsCapacityDto {
         listOf(listOf(isFiniteNumber))(runner['busyMinutes']) &&
         isCount(runner['peak']),
     )(value['runners']) &&
-    isCount(value['peak'])
+    isCount(value['peak']) &&
+    isNullable(value['limit'], isCount)
   );
 }
 
@@ -525,6 +593,7 @@ export function isAnalyticsItemsDto(value: unknown): value is AnalyticsItemsDto 
     isRecord(value) &&
     isAnalyticsMetric(value['metric']) &&
     isNullable(value['bucket'], isCount) &&
+    isNullable(value['sprint'], isCount) &&
     typeof value['costVisible'] === 'boolean' &&
     listOf(isAnalyticsRowDto)(value['rows']) &&
     isNullable(value['next'], isString)

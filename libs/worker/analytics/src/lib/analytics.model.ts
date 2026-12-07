@@ -19,6 +19,7 @@ import {
   type AnalyticsQualityDto,
   type AnalyticsRankDto,
   type AnalyticsRowDto,
+  type AnalyticsRunRefDto,
   type AnalyticsSprintDto,
   type AnalyticsStageHoursDto,
   type ItemKind,
@@ -82,6 +83,8 @@ interface PrFact {
   readonly firstQaApproved: boolean | null;
   readonly cost: number;
   readonly model: string | null;
+  /** The run of the item's developer job, else of the PR's latest review. */
+  readonly runId: string | null;
 }
 
 interface ItemFact {
@@ -96,6 +99,8 @@ interface ItemFact {
   readonly pr: PrFact | null;
   readonly cost: number;
   readonly model: string | null;
+  readonly runId: string | null;
+  readonly sprint: number | null;
 }
 
 /** What both reads are computed from: the facts joined once. */
@@ -104,6 +109,36 @@ export interface AnalyticsDerived {
   readonly prs: readonly PrFact[];
   readonly items: readonly ItemFact[];
   readonly jobCostOf: (job: AnalyticsJobRecord) => { readonly cost: number; readonly tied: boolean };
+  /** `TC-12` with the project's key prefix and an item, else `#<pr>`; empty with neither. */
+  readonly keyOf: (project: string, item: number | null, pr: number | null) => string;
+  readonly itemOf: (project: string, number: number) => ItemFact | undefined;
+  readonly prOf: (project: string, number: number) => PrFact | undefined;
+}
+
+/** A job that left the queue: what «Время в очереди» counts, bucketed by when it was queued. */
+interface StartedJob extends AnalyticsJobRecord {
+  readonly queuedAt: number;
+  readonly queueMinutes: number;
+  readonly runMinutes: number | null;
+}
+
+function startedJobsOf(facts: AnalyticsFacts): StartedJob[] {
+  return facts.jobs.flatMap((job) => {
+    if (job.startedAt === null) {
+      return [];
+    }
+    const queuedAt = Date.parse(job.createdAt);
+    const startedAt = Date.parse(job.startedAt);
+    return [
+      {
+        ...job,
+        queuedAt,
+        queueMinutes: Math.max(0, (startedAt - queuedAt) / MINUTE_MS),
+        runMinutes:
+          job.finishedAt === null ? null : Math.max(0, (Date.parse(job.finishedAt) - startedAt) / MINUTE_MS),
+      },
+    ];
+  });
 }
 
 const prKey = (project: string, number: number): string => `${project}#${String(number)}`;
@@ -113,25 +148,46 @@ function add(map: Map<string, number>, key: string, value: number): void {
   map.set(key, (map.get(key) ?? 0) + value);
 }
 
+/** Keeps the newest job's run per key: the run that built an item last, or reviewed a PR last. */
+function keepNewestRun(
+  map: Map<string, { readonly at: string; readonly run: string }>,
+  key: string,
+  job: AnalyticsJobRecord,
+): void {
+  const seen = map.get(key);
+  if (job.runId !== null && (seen === undefined || job.createdAt > seen.at)) {
+    map.set(key, { at: job.createdAt, run: job.runId });
+  }
+}
+
 /** Joins jobs, PRs, verdicts and items once: costs and models per PR and item, rounds, stages. */
 export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
   const { facts } = inputs;
   const prefixes = new Map(inputs.projects.map((project) => [project.slug, project.keyPrefix]));
-  const keyOf = (project: string, item: number | null, pr: number): string => {
+  const keyOf = (project: string, item: number | null, pr: number | null): string => {
     const prefix = prefixes.get(project) ?? null;
-    return item !== null && prefix !== null ? `${prefix}-${String(item)}` : `#${String(pr)}`;
+    if (item !== null && prefix !== null) {
+      return `${prefix}-${String(item)}`;
+    }
+    return pr === null ? '' : `#${String(pr)}`;
   };
 
   const reviewCost = new Map<string, number>();
   const taskCost = new Map<string, number>();
   const devModel = new Map<string, { readonly at: string; readonly model: string }>();
+  const reviewRun = new Map<string, { readonly at: string; readonly run: string }>();
+  const devRun = new Map<string, { readonly at: string; readonly run: string }>();
   for (const job of facts.jobs) {
     const cost = job.cost ?? 0;
     if (job.kind === 'review' && job.prNumber !== null) {
       add(reviewCost, prKey(job.project, job.prNumber), cost);
+      keepNewestRun(reviewRun, prKey(job.project, job.prNumber), job);
     } else if (job.kind === 'task' && job.itemNumber !== null) {
       const key = itemKey(job.project, job.itemNumber);
       add(taskCost, key, cost);
+      if (DEV_ROLES.has(job.role)) {
+        keepNewestRun(devRun, key, job);
+      }
       const seen = devModel.get(key);
       if (job.model !== null && DEV_ROLES.has(job.role) && (seen === undefined || job.createdAt > seen.at)) {
         devModel.set(key, { at: job.createdAt, model: job.model });
@@ -173,6 +229,10 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
         (reviewCost.get(prKey(pull.project, pull.number)) ?? 0) +
         (item === null ? 0 : (taskCost.get(item) ?? 0)),
       model: item === null ? null : (devModel.get(item)?.model ?? null),
+      runId:
+        (item === null ? undefined : devRun.get(item)?.run) ??
+        reviewRun.get(prKey(pull.project, pull.number))?.run ??
+        null,
     };
   });
   const prByKey = new Map(prs.map((pr) => [prKey(pr.project, pr.number), pr]));
@@ -205,9 +265,20 @@ export function deriveAnalytics(inputs: AnalyticsInputs): AnalyticsDerived {
         (taskCost.get(key) ?? 0) +
         (item.prNumber === null ? 0 : (reviewCost.get(prKey(item.project, item.prNumber)) ?? 0)),
       model: devModel.get(key)?.model ?? null,
+      runId: devRun.get(key)?.run ?? pr?.runId ?? null,
+      sprint: item.sprint,
     };
   });
-  return { inputs, prs, items, jobCostOf };
+  const itemByKey = new Map(items.map((item) => [itemKey(item.project, item.number), item]));
+  return {
+    inputs,
+    prs,
+    items,
+    jobCostOf,
+    keyOf,
+    itemOf: (project, number) => itemByKey.get(itemKey(project, number)),
+    prOf: (project, number) => prByKey.get(prKey(project, number)),
+  };
 }
 
 function clamp(value: number, low: number, high: number): number {
@@ -471,7 +542,7 @@ function costOf(
       .filter((pr) => pr.cost > 0)
       .sort((a, b) => b.cost - a.cost || b.mergedAt - a.mergedAt)
       .slice(0, ANALYTICS_TOP_ITEMS)
-      .map(rowOfPr),
+      .map((pr) => rowOfPr(pr, runRefOf(derived.inputs.facts))),
   };
 }
 
@@ -549,16 +620,7 @@ function capacityOf(
   isCurrent: (at: number) => boolean,
   isPrevious: (at: number) => boolean,
 ): AnalyticsCapacityDto {
-  const waits = facts.jobs.flatMap((job) =>
-    job.startedAt === null
-      ? []
-      : [
-          {
-            at: Date.parse(job.createdAt),
-            minutes: Math.max(0, (Date.parse(job.startedAt) - Date.parse(job.createdAt)) / MINUTE_MS),
-          },
-        ],
-  );
+  const waits = startedJobsOf(facts).map((job) => ({ at: job.queuedAt, minutes: job.queueMinutes }));
   const minutesOf = (match: (at: number) => boolean): number[] =>
     waits.filter((wait) => match(wait.at)).map((wait) => wait.minutes);
   const outcomes: Record<AnalyticsOutcome, number> = { finished: 0, failed: 0, lost: 0, cancelled: 0 };
@@ -587,6 +649,7 @@ function capacityOf(
     outcomes,
     runners: load.runners,
     peak: load.peak,
+    limit: facts.concurrencyLimit,
   };
 }
 
@@ -677,7 +740,15 @@ function runnerLoadOf(
   return { runners, peak: peakOf(all) };
 }
 
-function rowOfPr(pr: PrFact): AnalyticsRowDto {
+/** The row's run as the run view can open it: `isLatest` when it is the run that view shows today. */
+type RunRefOf = (project: string, runId: string | null) => AnalyticsRunRefDto | null;
+
+function runRefOf(facts: AnalyticsFacts): RunRefOf {
+  return (project, runId) =>
+    runId === null ? null : { id: runId, isLatest: facts.latestRuns[project] === runId };
+}
+
+function rowOfPr(pr: PrFact, runOf: RunRefOf): AnalyticsRowDto {
   return {
     project: pr.project,
     kind: 'pr',
@@ -693,10 +764,12 @@ function rowOfPr(pr: PrFact): AnalyticsRowDto {
     cost: round(pr.cost, 2),
     stageHours: null,
     mergedAt: new Date(pr.mergedAt).toISOString(),
+    run: runOf(pr.project, pr.runId),
+    job: null,
   };
 }
 
-function rowOfItem(item: ItemFact): AnalyticsRowDto {
+function rowOfItem(item: ItemFact, runOf: RunRefOf): AnalyticsRowDto {
   return {
     project: item.project,
     kind: 'item',
@@ -712,6 +785,39 @@ function rowOfItem(item: ItemFact): AnalyticsRowDto {
     cost: round(item.cost, 2),
     stageHours: item.stages,
     mergedAt: new Date(item.doneAt).toISOString(),
+    run: runOf(item.project, item.runId),
+    job: null,
+  };
+}
+
+/** A job that left the queue (#1228), named by what it worked on when the read holds that item or PR. */
+function rowOfJob(job: StartedJob, derived: AnalyticsDerived, runOf: RunRefOf): AnalyticsRowDto {
+  const item = job.itemNumber === null ? undefined : derived.itemOf(job.project, job.itemNumber);
+  const pr = job.prNumber === null ? undefined : derived.prOf(job.project, job.prNumber);
+  const prNumber = pr?.number ?? item?.pr?.number ?? job.prNumber;
+  return {
+    project: job.project,
+    kind: 'job',
+    key: item?.key ?? pr?.key ?? derived.keyOf(job.project, job.itemNumber, prNumber),
+    itemNumber: job.itemNumber ?? pr?.itemNumber ?? null,
+    prNumber,
+    title: item?.title ?? pr?.title ?? '',
+    itemKind: item?.kind ?? pr?.itemKind ?? null,
+    tier: item?.tier ?? pr?.itemTier ?? null,
+    model: job.model,
+    rounds: null,
+    firstQaApproved: null,
+    cost: job.cost === null ? null : round(job.cost, 2),
+    stageHours: null,
+    mergedAt: job.createdAt,
+    run: runOf(job.project, job.runId),
+    job: {
+      id: job.id,
+      role: job.role,
+      state: job.state,
+      queueMinutes: round(job.queueMinutes, 1),
+      runMinutes: job.runMinutes === null ? null : round(job.runMinutes, 1),
+    },
   };
 }
 
@@ -727,28 +833,33 @@ export function analyticsRowsOf(
   query: {
     readonly metric: AnalyticsMetric;
     readonly bucket: number | null;
+    /** A sprint of the scope's one project: its done items, whenever they were done (#1228). */
+    readonly sprint?: number | null;
     readonly offset: number;
     readonly limit: number;
   },
 ): AnalyticsItemsDto {
-  const { period } = derived.inputs;
+  const { period, facts } = derived.inputs;
+  const sprint = query.sprint ?? null;
+  const runOf = runRefOf(facts);
+  const toPrRow = (pr: PrFact): AnalyticsRowDto => rowOfPr(pr, runOf);
   const inScope = (at: number): boolean =>
     query.bucket === null ? at >= period.from && at < period.end : bucketIndexOf(period, at) === query.bucket;
   const prs = derived.prs.filter((pr) => inScope(pr.mergedAt));
   const rows = ((): AnalyticsRowDto[] => {
     switch (query.metric) {
       case 'merged':
-        return [...prs].sort((a, b) => newestFirst(a, b) || byKey(a, b)).map(rowOfPr);
+        return [...prs].sort((a, b) => newestFirst(a, b) || byKey(a, b)).map(toPrRow);
       case 'lead-time':
         return derived.items
-          .filter((item) => inScope(item.doneAt))
+          .filter((item) => (sprint === null ? inScope(item.doneAt) : item.sprint === sprint))
           .sort((a, b) => leadHoursOf(b) - leadHoursOf(a) || byKey(a, b))
-          .map(rowOfItem);
+          .map((item) => rowOfItem(item, runOf));
       case 'rework':
         return prs
           .filter((pr) => pr.rounds !== null)
           .sort((a, b) => (b.rounds ?? 0) - (a.rounds ?? 0) || newestFirst(a, b) || byKey(a, b))
-          .map(rowOfPr);
+          .map(toPrRow);
       case 'first-pass-qa':
         return prs
           .filter((pr) => pr.firstQaApproved !== null)
@@ -756,12 +867,20 @@ export function analyticsRowsOf(
             (a, b) =>
               Number(a.firstQaApproved) - Number(b.firstQaApproved) || newestFirst(a, b) || byKey(a, b),
           )
-          .map(rowOfPr);
+          .map(toPrRow);
       case 'cost':
         return prs
           .filter((pr) => pr.cost > 0)
           .sort((a, b) => b.cost - a.cost || byKey(a, b))
-          .map(rowOfPr);
+          .map(toPrRow);
+      case 'jobs':
+        // The queue chart's jobs, longest wait first: what a queue point's median and p90 are made of.
+        return startedJobsOf(facts)
+          .filter((job) => inScope(job.queuedAt))
+          .sort(
+            (a, b) => b.queueMinutes - a.queueMinutes || b.queuedAt - a.queuedAt || a.id.localeCompare(b.id),
+          )
+          .map((job) => rowOfJob(job, derived, runOf));
     }
   })();
   const page = rows.slice(query.offset, query.offset + query.limit);
@@ -769,6 +888,7 @@ export function analyticsRowsOf(
   return {
     metric: query.metric,
     bucket: query.bucket,
+    sprint,
     costVisible: true,
     rows: page,
     next: nextOffset < rows.length ? String(nextOffset) : null,

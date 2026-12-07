@@ -182,7 +182,17 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         });
       }
       // A drill-down is one click on one number: read fresh rather than hold every row in the isolate.
-      const rows = analyticsRowsOf(await read.derive(), query);
+      const derived = await read.derive();
+      // Only a sprint the throughput chart shows has every done item in the read (#1228).
+      if (
+        query.sprint !== null &&
+        !derived.inputs.facts.sprints.some(
+          (sprint) => sprint.project === query.project && sprint.number === query.sprint,
+        )
+      ) {
+        return invalid(c, 'sprint', 'sprint must name a sprint the analytics show');
+      }
+      const rows = analyticsRowsOf(derived, query);
       const body: AnalyticsItemsDto = read.costVisible ? rows : memberRowsOf(rows);
       c.header('Cache-Control', 'no-store');
       return c.json(body);

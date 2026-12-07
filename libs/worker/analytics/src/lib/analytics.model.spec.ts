@@ -15,6 +15,9 @@ import { analyticsPeriodOf } from './period';
 const NOW = new Date('2026-12-03T12:00:00.000Z');
 const OPUS = 'claude-opus-5-5';
 const SONNET = 'claude-sonnet-5';
+/** Console runs (ULIDs): the one the run view shows today, and an older one. */
+const RUN_LATEST = '01JR0000000000000000000002';
+const RUN_OLDER = '01JR0000000000000000000001';
 
 const TC: AnalyticsScopeProject = {
   slug: 'tc',
@@ -31,10 +34,14 @@ const GH: AnalyticsScopeProject = {
   keyPrefix: null,
 };
 
+let jobSeq = 0;
+
 function job(
   partial: Partial<AnalyticsJobRecord> & Pick<AnalyticsJobRecord, 'project' | 'kind' | 'role'>,
 ): AnalyticsJobRecord {
+  jobSeq += 1;
   return {
+    id: `01JB${String(jobSeq).padStart(22, '0')}`,
     state: 'finished',
     createdAt: '2026-12-01T09:00:00.000Z',
     startedAt: '2026-12-01T09:05:00.000Z',
@@ -44,6 +51,7 @@ function job(
     model: OPUS,
     prNumber: null,
     itemNumber: null,
+    runId: null,
     ...partial,
   };
 }
@@ -63,6 +71,7 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
         startedAt: '2026-11-30T09:10:00.000Z',
         finishedAt: '2026-11-30T11:10:00.000Z',
         runnerId: 'R1',
+        runId: RUN_LATEST,
       }),
       job({
         project: 'tc',
@@ -94,6 +103,7 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
         cost: 0.5,
         finishedAt: '2026-12-02T12:00:00.000Z',
         state: 'failed',
+        runId: RUN_OLDER,
       }),
       job({
         project: 'tc',
@@ -196,6 +206,7 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
         closedAt: '2026-12-01T16:00:00.000Z',
         prNumber: 31,
         linkedAt: '2026-11-30T20:05:00.000Z',
+        sprint: 5,
       },
       {
         project: 'tc',
@@ -209,6 +220,22 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
         closedAt: '2026-11-22T16:00:00.000Z',
         prNumber: 30,
         linkedAt: null,
+        sprint: 4,
+      },
+      // Done early in sprint 4, before the previous period: read only because sprint 4 is on the chart.
+      {
+        project: 'tc',
+        number: 8,
+        title: 'Early fix',
+        kind: 'chore',
+        tier: null,
+        approvedAt: '2026-11-10T10:00:00.000Z',
+        createdAt: '2026-11-10T09:00:00.000Z',
+        startedAt: '2026-11-10T12:00:00.000Z',
+        closedAt: '2026-11-12T10:00:00.000Z',
+        prNumber: null,
+        linkedAt: null,
+        sprint: 4,
       },
     ],
     sprints: [
@@ -233,6 +260,8 @@ function seededFacts(overrides: Partial<AnalyticsFacts> = {}): AnalyticsFacts {
     ],
     runnerNames: { R1: 'mac-mini', R2: 'linux-box' },
     accessSources: { tc: 'api_key', gh: 'subscription' },
+    concurrencyLimit: 3,
+    latestRuns: { tc: RUN_LATEST, gh: '01JR0000000000000000000009' },
     historyFrom: '2026-09-01T00:00:00.000Z',
     ...overrides,
   };
@@ -330,6 +359,11 @@ describe('analyticsOf', () => {
     // Wednesday 2 December 09:00–10:00 on the other runner.
     expect(second?.busyMinutes[2]?.[9]).toBe(60);
     expect(dto.capacity.peak).toBe(1);
+  });
+
+  it("M7: the peak's limit is the scope's entitled concurrency, unknown without one", () => {
+    expect(dtoOf().dto.capacity.limit).toBe(3);
+    expect(dtoOf(seededFacts({ concurrencyLimit: null })).dto.capacity.limit).toBeNull();
   });
 
   it('averages the load over how often the hour occurs in the period', () => {
@@ -450,6 +484,62 @@ describe('analyticsRowsOf', () => {
     expect(firstPass.rows.map((row) => row.key)).toEqual(['TC-12']);
   });
 
+  it('carries the run that built a row, marked when the run view shows it today', () => {
+    const { derived } = dtoOf();
+    const merged = analyticsRowsOf(derived, { metric: 'merged', bucket: null, offset: 0, limit: 50 });
+    // TC-12's developer job ran in the latest run; #7 has only a review from an older run.
+    expect(merged.rows.map((row) => [row.key, row.run])).toEqual([
+      ['#7', { id: RUN_OLDER, isLatest: false }],
+      ['TC-12', { id: RUN_LATEST, isLatest: true }],
+    ]);
+    const lead = analyticsRowsOf(derived, { metric: 'lead-time', bucket: null, offset: 0, limit: 50 });
+    expect(lead.rows.map((row) => row.run?.id ?? null)).toEqual([RUN_LATEST]);
+    expect(dtoOf().dto.cost?.topItems[0]?.run).toEqual({ id: RUN_LATEST, isLatest: true });
+  });
+
+  it('jobs: the queue chart\'s jobs, longest wait first, with what they worked on', () => {
+    const { derived } = dtoOf();
+    const jobs = analyticsRowsOf(derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 });
+    expect(isAnalyticsItemsDto(jobs)).toBe(true);
+    expect(
+      jobs.rows.map((row) => [row.kind, row.key, row.title, row.job?.role, row.job?.queueMinutes, row.cost]),
+    ).toEqual([
+      ['job', 'TC-12', 'Run schedule', 'qa', 30, 1],
+      ['job', 'TC-12', 'Run schedule', 'dev', 10, 4],
+      ['job', '#7', 'Fix rounding', 'reviewer', 5, 0.5],
+      ['job', '', '', 'orchestrator', 0, 2],
+    ]);
+    expect(jobs.rows[2]?.job).toMatchObject({ state: 'failed', runMinutes: 1615 });
+    expect(jobs.rows.every((row) => row.stageHours === null && row.rounds === null)).toBe(true);
+    // Bucket 3 is Monday 30 November: only the developer's job was queued then.
+    const monday = analyticsRowsOf(derived, { metric: 'jobs', bucket: 3, offset: 0, limit: 50 });
+    expect(monday.rows.map((row) => row.job?.role)).toEqual(['dev']);
+    expect(monday.rows.length).toBe(dtoOf().dto.capacity.queue[3]?.jobs);
+  });
+
+  it('jobs: one never started is not in the queue chart, so not in its rows', () => {
+    const facts = seededFacts();
+    const queued = job({ project: 'tc', kind: 'task', role: 'dev', state: 'queued', startedAt: null });
+    const { derived } = dtoOf(seededFacts({ jobs: [...facts.jobs, queued] }));
+    const rows = analyticsRowsOf(derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 }).rows;
+    expect(rows.map((row) => row.job?.id)).not.toContain(queued.id);
+  });
+
+  it("a sprint's done items, whenever they were done", () => {
+    const { derived, dto } = dtoOf();
+    const sprint = analyticsRowsOf(derived, {
+      metric: 'lead-time',
+      bucket: null,
+      sprint: 4,
+      offset: 0,
+      limit: 50,
+    });
+    expect(sprint.sprint).toBe(4);
+    expect(sprint.rows.map((row) => row.key).sort()).toEqual(['TC-10', 'TC-8']);
+    // The early item is outside the period: it moves no number of the period.
+    expect(dto.kpis.leadTimeHours?.value).toBe(51);
+  });
+
   it("a member's rows carry no cost", () => {
     const { derived } = dtoOf();
     const rows = memberRowsOf(
@@ -457,6 +547,16 @@ describe('analyticsRowsOf', () => {
     );
     expect(rows.costVisible).toBe(false);
     expect(rows.rows.every((row) => row.cost === null)).toBe(true);
+  });
+
+  it("a member's job rows carry no cost and no runner", () => {
+    const { derived } = dtoOf();
+    const rows = memberRowsOf(analyticsRowsOf(derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 }));
+    expect(rows.rows.length).toBeGreaterThan(0);
+    expect(rows.rows.every((row) => row.cost === null)).toBe(true);
+    const json = JSON.stringify(rows);
+    expect(json).not.toContain('mac-mini');
+    expect(json).not.toContain('R1');
   });
 });
 
@@ -480,6 +580,8 @@ describe('fixtures', () => {
     'analytics.member.json': () => memberViewOf(dtoOf().dto),
     'analytics.items.json': () =>
       analyticsRowsOf(dtoOf().derived, { metric: 'lead-time', bucket: null, offset: 0, limit: 50 }),
+    'analytics.jobs.json': () =>
+      analyticsRowsOf(dtoOf().derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 }),
   } as const;
 
   it.each(Object.keys(fixtures) as (keyof typeof fixtures)[])('%s matches the model', (name) => {

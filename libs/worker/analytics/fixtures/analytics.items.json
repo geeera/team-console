@@ -1,6 +1,7 @@
 {
   "metric": "lead-time",
   "bucket": null,
+  "sprint": null,
   "costVisible": true,
   "rows": [
     {
@@ -21,7 +22,12 @@
         "build": 11,
         "review": 19
       },
-      "mergedAt": "2026-12-01T15:00:00.000Z"
+      "mergedAt": "2026-12-01T15:00:00.000Z",
+      "run": {
+        "id": "01JR0000000000000000000002",
+        "isLatest": true
+      },
+      "job": null
     }
   ],
   "next": null
