@@ -363,10 +363,7 @@ select {
  */
 .tc-kicker,
 .tc-steps .step__state {
-  font-family: var(--font-body);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-snug);
+  font: var(--type-kicker);
   letter-spacing: var(--ls-kicker);
   text-transform: uppercase;
   color: var(--text-3);
