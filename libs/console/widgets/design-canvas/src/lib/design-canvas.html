@@ -70,8 +70,22 @@
     }
   </div>
 </div>
-} }
-
+} } @if (failure(); as failure) {
+<tc-state-block
+  kind="error"
+  data-testid="canvas-error"
+  [attr.data-failure]="failure"
+  [title]="'artifacts.error.' + failure + '.title' | transloco"
+  [description]="'artifacts.error.' + failure + '.hint' | transloco"
+>
+  @if (failure === 'not-installed') {
+  <tc-project-setup-link tc-state-action [slug]="slug()" />
+  }
+  <button tc-button tc-state-action type="button" (click)="reload()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</tc-state-block>
+} @else {
 <div class="dc__stage">
   <div
     #viewport
@@ -79,6 +93,7 @@
     tabindex="0"
     role="region"
     data-testid="canvas"
+    data-pans
     aria-describedby="dc-keys"
     [attr.aria-label]="t('label')"
     [attr.aria-busy]="state().kind === 'loading'"
@@ -97,23 +112,7 @@
       [style.background-position]="gridStyle().position"
     ></div>
 
-    @if (failure(); as failure) {
-    <tc-state-block
-      class="dc__center"
-      kind="error"
-      data-testid="canvas-error"
-      [attr.data-failure]="failure"
-      [title]="'artifacts.error.' + failure + '.title' | transloco"
-      [description]="'artifacts.error.' + failure + '.hint' | transloco"
-    >
-      @if (failure === 'not-installed') {
-      <tc-project-setup-link tc-state-action [slug]="slug()" />
-      }
-      <button tc-button tc-state-action type="button" (click)="reload()">
-        {{ 'ui.error.retry' | transloco }}
-      </button>
-    </tc-state-block>
-    } @else if (layout(); as layout) {
+    @if (layout(); as layout) {
     <div class="dc__world" [style.transform]="worldTransform()">
       <svg
         class="dc__threads"
@@ -367,5 +366,7 @@
   />
   } }
 </div>
+
+}
 
 <p class="dc__sr" role="status" aria-live="polite" data-testid="canvas-announce">{{ announcement() }}</p>

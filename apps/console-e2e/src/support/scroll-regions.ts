@@ -14,6 +14,8 @@ export interface ScrollRegion {
   readonly isPinned: boolean;
   /** Whether it sits inside the topmost open dialog. */
   readonly isInTopDialog: boolean;
+  /** Whether it sits on a pannable surface (`[data-pans]`, the design canvas #780 S5), part of that surface's chrome. */
+  readonly isOnPannable: boolean;
 }
 
 /** Runs in the page: every scroll region, as above. */
@@ -61,6 +63,7 @@ export function scrollRegionsOf(): ScrollRegion[] {
       inside: outer === null ? null : nameOf(outer),
       isPinned,
       isInTopDialog: topDialog !== null && topDialog.contains(region),
+      isOnPannable: region.closest('[data-pans]') !== null,
     };
   });
 }
@@ -69,7 +72,7 @@ export function scrollRegionsOf(): ScrollRegion[] {
 export async function strayScrollsOf(page: Page): Promise<string[]> {
   const regions = await page.evaluate(scrollRegionsOf);
   return regions
-    .filter((region) => region.name !== 'document' && !region.isPinned)
+    .filter((region) => region.name !== 'document' && !region.isPinned && !region.isOnPannable)
     .map((region) => (region.inside === null ? region.name : `${region.name} inside ${region.inside}`));
 }
 
@@ -78,7 +81,8 @@ export async function strayScrollsOf(page: Page): Promise<string[]> {
  * is cut when an ancestor that clips without scrolling (`overflow: hidden|clip`) ends before it does, or when it sits
  * in a pinned (fixed or sticky) layer and runs past the screen's edge, where the page scroll cannot bring it in.
  * Deliberate truncation is not a cut: text ending in "…" (`text-overflow`, `line-clamp`), visually hidden text, the
- * skip link waiting for focus. With a dialog open only the topmost one counts; the page under the scrim is inert.
+ * skip link waiting for focus, and a pannable surface (`[data-pans]`), whose rest is a pan away. With a dialog open
+ * only the topmost one counts; the page under the scrim is inert.
  */
 export function clippedBlocksOf(): string[] {
   const root = document.documentElement;
@@ -97,7 +101,7 @@ export function clippedBlocksOf(): string[] {
 
   const found: string[] = [];
   for (const element of Array.from(scope.querySelectorAll('*'))) {
-    if (element.closest('.tc-sr-only, .shell__skip, svg') !== null) {
+    if (element.closest('.tc-sr-only, .shell__skip, svg, [data-pans]') !== null) {
       continue;
     }
     // Visually hidden the .tc-sr-only way by a component's own rule (a grid card's type chip, #766): read, not cut.

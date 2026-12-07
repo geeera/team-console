@@ -240,7 +240,9 @@ describe('DesignCanvas', () => {
     input.value = 'нет такого';
     input.dispatchEvent(new Event('input'));
     await settle();
-    expect(textOf(one('[data-testid="canvas-jump"] [role="status"]'))).toBe('Ничего не нашли по «нет такого»');
+    expect(textOf(one('[data-testid="canvas-jump"] [role="status"]'))).toBe(
+      'Ничего не нашли по «нет такого»',
+    );
   });
 
   it('fits everything with 1 and announces it; M hides the minimap', async () => {

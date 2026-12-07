@@ -331,7 +331,11 @@ export class DesignCanvas {
       if (layout === null || size.w === 0 || this.placed) return;
       untracked(() => this.place());
     });
-    afterNextRender(() => this.observeViewport());
+    // The viewport is drawn anew after a failed read is retried: its size and wheel follow the element on screen.
+    effect((onCleanup) => {
+      const element = this.viewport()?.nativeElement;
+      if (element !== undefined) onCleanup(this.observeViewport(element));
+    });
     this.destroyRef.onDestroy(() => {
       if (this.flightTimer !== null) clearTimeout(this.flightTimer);
       if (this.frameRequest !== null) cancelAnimationFrame(this.frameRequest);
@@ -859,19 +863,18 @@ export class DesignCanvas {
     return undefined;
   }
 
-  private observeViewport(): void {
-    const element = this.viewport()?.nativeElement;
-    if (element === undefined) return;
+  /** Measures the viewport and takes its wheel (not passive: the page must not scroll under the board). */
+  private observeViewport(element: HTMLElement): () => void {
     const measure = (): void => this.size.set({ w: element.clientWidth, h: element.clientHeight });
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure());
     observer?.observe(element);
-    measure();
+    untracked(measure);
     const wheel = (event: WheelEvent): void => this.onWheel(event);
     element.addEventListener('wheel', wheel, { passive: false });
-    this.destroyRef.onDestroy(() => {
+    return () => {
       observer?.disconnect();
       element.removeEventListener('wheel', wheel);
-    });
+    };
   }
 
   private appTheme(): 'light' | 'dark' {
