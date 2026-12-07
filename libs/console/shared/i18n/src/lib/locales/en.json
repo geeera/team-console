@@ -4200,6 +4200,38 @@
         "cancelled": "Cancelled"
       }
     },
+    "drill": {
+      "title": {
+        "merged": "PRs merged {{when}}",
+        "lead-time": "Items merged {{when}}",
+        "rework": "Reviewed PRs merged {{when}}",
+        "first-pass-qa": "PRs with a QA verdict merged {{when}}",
+        "cost": "What PRs merged {{when}} cost"
+      },
+      "whenRange": {
+        "7d": "in the last 7 days",
+        "30d": "in the last 30 days",
+        "90d": "in the last 90 days",
+        "sprint": "in the sprint"
+      },
+      "shown": "Showing {{n}}",
+      "shownMore": "Showing {{n}} · more to load",
+      "more": "More",
+      "moreError": "Could not load the rest. Try again.",
+      "empty": "Nothing in this slice.",
+      "error": "Could not load the list.",
+      "loading": "Loading the list…",
+      "close": "Close",
+      "firstTime": "first time",
+      "rounds": {
+        "one": "{{n}} round",
+        "few": "{{n}} rounds",
+        "many": "{{n}} rounds",
+        "other": "{{n}} rounds"
+      },
+      "pr": "PR #{{n}}",
+      "allByCost": "All PRs by cost"
+    },
     "empty": {
       "title": "Nothing to count yet",
       "body": "Analytics appear after the team's first tasks: once something is merged, lead times and quality show up here.",

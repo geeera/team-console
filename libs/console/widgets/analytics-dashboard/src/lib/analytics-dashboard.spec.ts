@@ -3,14 +3,19 @@ import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
+  ANALYTICS_TOP_ROWS,
+  AnalyticsApi,
   analyticsFixture,
   type AnalyticsFailure,
   type AnalyticsFixtureVariant,
+  type AnalyticsItemsRequest,
+  type AnalyticsItemsResult,
   type AnalyticsStatus,
 } from '@console/entities/analytics';
+import { Sheet } from '@console/shared/ui';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { AnalyticsDto } from '@shared/contracts';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { AnalyticsDashboard, type AnalyticsSection } from './analytics-dashboard';
 
 @Component({
@@ -40,10 +45,18 @@ class Host {
   readonly picked: string[] = [];
 }
 
+/** Drill-down reads in flight, answered by the spec. */
+let reads: { request: AnalyticsItemsRequest; resolve: (result: AnalyticsItemsResult) => void }[] = [];
+const sheetOpen = vi.fn();
+
 async function render(
   variant: AnalyticsFixtureVariant | null = 'owner',
   setup: (host: Host) => void = () => undefined,
+  isPhone = false,
 ) {
+  reads = [];
+  sheetOpen.mockReset();
+  sheetOpen.mockImplementation(() => ({ closed: new Subject<unknown>(), close: vi.fn() }));
   TestBed.configureTestingModule({
     imports: [Host],
     providers: [
@@ -51,8 +64,16 @@ async function render(
       provideRouter([]),
       {
         provide: BreakpointObserver,
-        useValue: { observe: () => of({ matches: false }), isMatched: () => false },
+        useValue: { observe: () => of({ matches: isPhone }), isMatched: () => isPhone },
       },
+      {
+        provide: AnalyticsApi,
+        useValue: {
+          items: (request: AnalyticsItemsRequest): Promise<AnalyticsItemsResult> =>
+            new Promise((resolve) => reads.push({ request, resolve })),
+        },
+      },
+      { provide: Sheet, useValue: { open: sheetOpen } },
     ],
   });
   await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -314,5 +335,137 @@ describe('AnalyticsDashboard', () => {
     rows[0]?.dispatchEvent(new FocusEvent('focus'));
     fixture.detectChanges();
     expect(root.querySelector('tc-quality-card tc-ranked-bars .tip')?.textContent).toContain('QA');
+  });
+
+  describe('drill-down', () => {
+    const settle = async (fixture: { detectChanges: () => void; whenStable: () => Promise<unknown> }) => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    function answer(rows: typeof ANALYTICS_TOP_ROWS, next: string | null) {
+      const read = reads.shift();
+      if (read === undefined) {
+        throw new Error('no read in flight');
+      }
+      read.resolve({
+        ok: true,
+        value: { metric: read.request.metric, bucket: read.request.bucket, costVisible: true, rows, next },
+      });
+      return read.request;
+    }
+
+    it('opens a bar’s rows from the keyboard in a panel, focuses Close, and Esc gives focus back', async () => {
+      const { root, fixture } = await render();
+      const mark = root.querySelector<SVGRectElement>('tc-stage-bars .chart-hit');
+      expect(mark?.getAttribute('role')).toBe('button');
+      mark?.focus();
+      mark?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle(fixture);
+      const panel = root.querySelector('[data-testid="analytics-drill"]');
+      expect(panel?.getAttribute('role')).toBe('dialog');
+      expect(panel?.querySelector('h2')?.textContent).toMatch(/^Задачи, влитые \d/);
+      expect(root.querySelector('[data-testid="analytics-drill-loading"]')).not.toBeNull();
+      expect(document.activeElement).toBe(root.querySelector('[data-testid="analytics-drill-close"]'));
+
+      const request = answer(ANALYTICS_TOP_ROWS.slice(0, 2), null);
+      expect(request).toMatchObject({
+        project: null,
+        range: '30d',
+        metric: 'lead-time',
+        bucket: 0,
+        after: null,
+      });
+      await settle(fixture);
+      const rows = root.querySelectorAll<HTMLAnchorElement>('[data-testid="analytics-drill-rows"] a');
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.getAttribute('href')).toBe('/p/team-console/t/1092');
+      expect(panel?.textContent).toContain('Показано: 2');
+
+      root
+        .querySelector('[data-testid="analytics-drill"]')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle(fixture);
+      expect(root.querySelector('[data-testid="analytics-drill"]')).toBeNull();
+      expect(document.activeElement).toBe(mark);
+    });
+
+    it('returns focus to the mark on Close as well', async () => {
+      const { root, fixture } = await render();
+      const mark = root.querySelector<SVGRectElement>('tc-quality-card tc-line-chart .chart-hit');
+      mark?.focus();
+      mark?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      expect(answer([], null).metric).toBe('rework');
+      await settle(fixture);
+      expect(text(root, '[data-testid="analytics-drill-empty"]')).toBe('В этом отрезке ничего нет.');
+      root.querySelector<HTMLButtonElement>('[data-testid="analytics-drill-close"]')?.click();
+      await settle(fixture);
+      expect(root.querySelector('[data-testid="analytics-drill"]')).toBeNull();
+      expect(document.activeElement).toBe(mark);
+    });
+
+    it('pages past the first rows with «Ещё» and stops on the last page', async () => {
+      const { root, fixture } = await render();
+      root.querySelector<HTMLButtonElement>('[data-testid="analytics-cost-all"]')?.click();
+      await settle(fixture);
+      expect(answer(ANALYTICS_TOP_ROWS.slice(0, 3), '50')).toMatchObject({ metric: 'cost', bucket: null });
+      await settle(fixture);
+      expect(text(root, '[data-testid="analytics-drill"] p')).toContain('есть ещё');
+      root.querySelector<HTMLButtonElement>('[data-testid="analytics-drill-more"]')?.click();
+      await settle(fixture);
+      expect(answer(ANALYTICS_TOP_ROWS.slice(3), null).after).toBe('50');
+      await settle(fixture);
+      expect(root.querySelectorAll('[data-testid="analytics-drill-rows"] li')).toHaveLength(5);
+      expect(root.querySelector('[data-testid="analytics-drill-more"]')).toBeNull();
+    });
+
+    it('says when the rows could not be read, with a retry', async () => {
+      const { root, fixture } = await render();
+      root
+        .querySelector<SVGRectElement>('tc-stacked-columns .chart-hit')
+        ?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      reads.shift()?.resolve({ ok: false, failure: 'offline' });
+      await settle(fixture);
+      const error = root.querySelector('[data-testid="analytics-drill-error"]');
+      expect(error?.getAttribute('role')).toBe('alert');
+      error?.querySelector('button')?.click();
+      expect(reads[0]?.request).toMatchObject({ metric: 'cost', bucket: 0 });
+    });
+
+    it('closes when the scope or range changes', async () => {
+      const { root, host, fixture } = await render();
+      root.querySelector<SVGRectElement>('tc-stage-bars .chart-hit')?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      host.data.set(analyticsFixture('project'));
+      await settle(fixture);
+      expect(root.querySelector('[data-testid="analytics-drill"]')).toBeNull();
+    });
+
+    it('shows a member the rows without money', async () => {
+      const { root, fixture } = await render('member');
+      root.querySelector<SVGRectElement>('tc-stage-bars .chart-hit')?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      answer(
+        ANALYTICS_TOP_ROWS.map((row) => ({ ...row, cost: null })),
+        null,
+      );
+      await settle(fixture);
+      expect(root.querySelectorAll('[data-testid="analytics-drill-rows"] li')).toHaveLength(5);
+      expect(root.textContent).not.toContain('$');
+    });
+
+    it('opens a sheet on the phone with focus on Close', async () => {
+      const { root, fixture } = await render('owner', () => undefined, true);
+      root.querySelector<SVGRectElement>('tc-stage-bars .chart-hit')?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      expect(root.querySelector('[data-testid="analytics-drill"]')).toBeNull();
+      expect(sheetOpen).toHaveBeenCalledTimes(1);
+      const options = sheetOpen.mock.calls[0]?.[1] as { title: string; autoFocus: string };
+      expect(options.title).toContain('Задачи, влитые');
+      expect(options.autoFocus).toBe('.tc-sheet__close');
+    });
   });
 });

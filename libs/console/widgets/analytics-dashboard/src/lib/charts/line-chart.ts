@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { isAxisLabelShown, linePathOf, spreadPair } from './chart-geometry';
@@ -101,8 +102,11 @@ const WORDED_RIGHT = 92;
           [attr.width]="band()"
           [attr.height]="height - pad().bottom"
           tabindex="0"
-          role="img"
+          [attr.role]="isPickable() ? 'button' : 'img'"
           [attr.aria-label]="point.aria"
+          (click)="pick(i)"
+          (keydown.enter)="pick(i, $event)"
+          (keydown.space)="pick(i, $event)"
           (mousemove)="showTip($event, point)"
           (focus)="showTip($event, point)"
           (mouseleave)="tip.set(null)"
@@ -195,6 +199,20 @@ export class LineChart {
     const steps = Math.max(this.points().length - 1, 1);
     const plotW = this.box().width - PAD.left - this.pad().right;
     return PAD.left + (this.points().length === 1 ? plotW : (plotW * index) / steps);
+  }
+
+  /** Pick a mark to see what is behind it: the marks become buttons that emit their index. */
+  readonly isPickable = input(false);
+  readonly picked = output<number>();
+
+  protected pick(index: number, event?: Event): void {
+    if (!this.isPickable()) {
+      return;
+    }
+    // Space would scroll the page; Enter on an SVG mark would do nothing else either.
+    event?.preventDefault();
+    this.tip.set(null);
+    this.picked.emit(index);
   }
 
   protected showTip(event: Event, point: LineChartPoint): void {

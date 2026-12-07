@@ -4200,6 +4200,38 @@
         "cancelled": "Anulowane"
       }
     },
+    "drill": {
+      "title": {
+        "merged": "PR scalone {{when}}",
+        "lead-time": "Zadania scalone {{when}}",
+        "rework": "Sprawdzone PR scalone {{when}}",
+        "first-pass-qa": "PR z werdyktem QA scalone {{when}}",
+        "cost": "Ile kosztowały PR scalone {{when}}"
+      },
+      "whenRange": {
+        "7d": "w ostatnich 7 dniach",
+        "30d": "w ostatnich 30 dniach",
+        "90d": "w ostatnich 90 dniach",
+        "sprint": "w sprincie"
+      },
+      "shown": "Pokazano: {{n}}",
+      "shownMore": "Pokazano: {{n}} · jest więcej",
+      "more": "Więcej",
+      "moreError": "Nie udało się wczytać reszty. Spróbuj ponownie.",
+      "empty": "W tym odcinku nic nie ma.",
+      "error": "Nie udało się wczytać listy.",
+      "loading": "Wczytujemy listę…",
+      "close": "Zamknij",
+      "firstTime": "za pierwszym razem",
+      "rounds": {
+        "one": "{{n}} runda",
+        "few": "{{n}} rundy",
+        "many": "{{n}} rund",
+        "other": "{{n}} rundy"
+      },
+      "pr": "PR #{{n}}",
+      "allByCost": "Wszystkie PR według kosztu"
+    },
     "empty": {
       "title": "Na razie nie ma czego liczyć",
       "body": "Analityka pojawi się po pierwszych zadaniach zespołu: gdy coś zostanie scalone, będą tu czasy i jakość.",

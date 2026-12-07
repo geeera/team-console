@@ -25,11 +25,16 @@ import {
 } from '@console/widgets/analytics-dashboard';
 import { ANALYTICS_RANGES, type AnalyticsRange } from '@shared/contracts';
 import { map } from 'rxjs';
-import { analyticsQueryParamsOf, analyticsRequestOf, analyticsSeenKeyOf } from './analytics-query';
+import {
+  analyticsQueryParamsOf,
+  analyticsRequestOf,
+  analyticsSeenKeyOf,
+  DEFAULT_ANALYTICS_RANGE,
+} from './analytics-query';
 
 /**
- * `/analytics` (#783 S3, S4): delivery, quality, spend and capacity of one project or of every project the owner sees, on the «Пульт»
- * canvas in both themes. The scope and range live in the URL (`?project=&range=`, shareable, the back button works);
+ * `/analytics` (#783 S3, S4): delivery, quality, spend and capacity of one project or of every project the owner
+ * sees, on the «Пульт» canvas in both themes. The scope and range live in the URL (`?project=&range=`, shareable, the back button works);
  * the last choice and the «Таблицей» sections are remembered on the device and used when the URL says nothing.
  * Lazy: reached only through the route's `loadComponent`.
  */
@@ -88,7 +93,7 @@ export class AnalyticsPage {
 
   protected readonly caption = computed(() => {
     this.dictionary();
-    const range = this.request()?.range ?? '30d';
+    const range = this.request()?.range ?? DEFAULT_ANALYTICS_RANGE;
     const sprint = this.store.data()?.period.sprint ?? null;
     const head =
       range !== 'sprint'
@@ -101,7 +106,7 @@ export class AnalyticsPage {
 
   protected readonly shown = computed(() => {
     this.dictionary();
-    const range = this.request()?.range ?? '30d';
+    const range = this.request()?.range ?? DEFAULT_ANALYTICS_RANGE;
     return this.transloco.translate('analytics.shown', {
       scope: this.scopeName(),
       range: this.transloco.translate(`analytics.range.${range}`),
@@ -150,13 +155,13 @@ export class AnalyticsPage {
       return;
     }
     const project = event.target.value === '' ? null : event.target.value;
-    const range = this.request()?.range ?? '30d';
+    const range = this.request()?.range ?? DEFAULT_ANALYTICS_RANGE;
     this.go(analyticsRequestOf(project, range));
   }
 
   /** «По проектам» picked a project: the same range, narrowed to it. */
   protected onProjectPicked(project: string): void {
-    this.go(analyticsRequestOf(project, this.request()?.range ?? '30d'));
+    this.go(analyticsRequestOf(project, this.request()?.range ?? DEFAULT_ANALYTICS_RANGE));
   }
 
   protected onRangeChange(range: AnalyticsRange): void {

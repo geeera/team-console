@@ -52,6 +52,8 @@
       [ticks]="reworkTicks()"
       [endText]="reworkEnd()"
       [isCompact]="isCompact()"
+      [isPickable]="true"
+      (picked)="drilled.emit({ metric: 'rework', bucket: $event })"
     />
   </figure>
   <div class="split">

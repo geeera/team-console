@@ -46,6 +46,8 @@
       [tones]="stageTones"
       [formatTick]="formatTick()"
       [isCompact]="isCompact()"
+      [isPickable]="true"
+      (picked)="drilled.emit({ metric: 'lead-time', bucket: $event })"
     />
     } @else {
     <p class="quiet">{{ format().translate('analytics.delivery.noItems') }}</p>

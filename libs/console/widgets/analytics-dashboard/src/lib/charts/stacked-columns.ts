@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { isAxisLabelShown, stackedColumnsOf, tickDigitsOf } from './chart-geometry';
@@ -78,8 +79,11 @@ const PAD = { top: 22, bottom: 26, left: 44 } as const;
               [attr.width]="col.hitW"
               [attr.height]="geometry().base"
               tabindex="0"
-              role="img"
+              [attr.role]="isPickable() ? 'button' : 'img'"
               [attr.aria-label]="column.aria"
+              (click)="pick(i)"
+              (keydown.enter)="pick(i, $event)"
+              (keydown.space)="pick(i, $event)"
               (mousemove)="showTip($event, column)"
               (focus)="showTip($event, column)"
               (mouseleave)="tip.set(null)"
@@ -129,6 +133,20 @@ export class StackedColumns {
 
   protected toneClassOf(series: number): string {
     return `chart-m--${this.tones()[series] ?? 'other'}`;
+  }
+
+  /** Pick a mark to see what is behind it: the marks become buttons that emit their index. */
+  readonly isPickable = input(false);
+  readonly picked = output<number>();
+
+  protected pick(index: number, event?: Event): void {
+    if (!this.isPickable()) {
+      return;
+    }
+    // Space would scroll the page; Enter on an SVG mark would do nothing else either.
+    event?.preventDefault();
+    this.tip.set(null);
+    this.picked.emit(index);
   }
 
   protected showTip(event: Event, column: StackedColumn): void {

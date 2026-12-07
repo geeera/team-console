@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { daysOfHours, kpiDeltaOf } from '@console/entities/analytics';
+import { daysOfHours, kpiDeltaOf, type AnalyticsSlice } from '@console/entities/analytics';
 import { Icon } from '@console/shared/ui';
 import type { AnalyticsDto } from '@shared/contracts';
 import type { AnalyticsFormat } from '../analytics-format';
@@ -30,6 +30,8 @@ export class DeliveryCard {
   readonly isTable = input(false);
   readonly isCompact = input(false);
   readonly tableToggled = output();
+  /** A mark was picked: the dashboard opens the rows behind it. */
+  readonly drilled = output<AnalyticsSlice>();
 
   protected readonly stageTones = STAGE_TONES;
   protected readonly delivery = computed(() => this.data().delivery);

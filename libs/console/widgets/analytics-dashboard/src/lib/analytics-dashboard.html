@@ -51,6 +51,7 @@
     [isTable]="isTable('delivery')"
     [isCompact]="isPhone()"
     (tableToggled)="tableToggled.emit('delivery')"
+    (drilled)="openDrill($event)"
   />
   <tc-quality-card
     [data]="data"
@@ -58,6 +59,7 @@
     [isTable]="isTable('quality')"
     [isCompact]="isPhone()"
     (tableToggled)="tableToggled.emit('quality')"
+    (drilled)="openDrill($event)"
   />
   <tc-spend-card
     [data]="data"
@@ -66,6 +68,7 @@
     [isCompact]="isPhone()"
     (tableToggled)="tableToggled.emit('spend')"
     (projectPicked)="projectPicked.emit($event)"
+    (drilled)="openDrill($event)"
   />
   <tc-capacity-card
     [data]="data"
@@ -75,6 +78,37 @@
     (tableToggled)="tableToggled.emit('capacity')"
   />
 </div>
+} @if (panel(); as view) {
+<aside class="drill" role="dialog" aria-labelledby="tc-analytics-drill-title" data-testid="analytics-drill">
+  <div class="drill__head">
+    <div>
+      <h2 id="tc-analytics-drill-title" class="drill__title">{{ view.title }}</h2>
+      @if (view.sub) {
+      <p class="drill__sub">{{ view.sub }}</p>
+      }
+    </div>
+    <button
+      #drillClose
+      tc-icon-button
+      type="button"
+      data-testid="analytics-drill-close"
+      [attr.aria-label]="format().translate('analytics.drill.close')"
+      (click)="closeDrill()"
+    >
+      <tc-icon name="x" size="lg" />
+    </button>
+  </div>
+  <tc-analytics-drill-list
+    [format]="format()"
+    [status]="view.status"
+    [rows]="view.rows"
+    [hasMore]="view.hasMore"
+    [isLoadingMore]="view.isLoadingMore"
+    [moreFailed]="view.moreFailed"
+    (more)="moreRows()"
+    (retried)="retryRows()"
+  />
+</aside>
 } } } @default {
 <div
   class="skeleton"
