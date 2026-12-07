@@ -61,7 +61,7 @@ describe('ArtifactsSectionPage, the design canvas (#780 S5)', () => {
     };
     await settle();
     const query = (selector: string): HTMLElement | null => root.querySelector(selector);
-    const answer = async (board: unknown): Promise<void> => {
+    const answer = async (board: object): Promise<void> => {
       http.expectOne(designBoardUrlOf('tc')).flush(board);
       await settle();
     };

@@ -47,12 +47,22 @@ export function zoomedAt(camera: Camera, factor: number, cx: number, cy: number)
 
 /** The board rectangle the viewport shows. */
 export function viewOf(camera: Camera, viewport: Size): Rect {
-  return { x: -camera.x / camera.k, y: -camera.y / camera.k, w: viewport.w / camera.k, h: viewport.h / camera.k };
+  return {
+    x: -camera.x / camera.k,
+    y: -camera.y / camera.k,
+    w: viewport.w / camera.k,
+    h: viewport.h / camera.k,
+  };
 }
 
 /** The view grown by `margin` of itself on every side, so a pan never uncovers an empty frame. */
 export function grown(rect: Rect, margin: number): Rect {
-  return { x: rect.x - rect.w * margin, y: rect.y - rect.h * margin, w: rect.w * (1 + 2 * margin), h: rect.h * (1 + 2 * margin) };
+  return {
+    x: rect.x - rect.w * margin,
+    y: rect.y - rect.h * margin,
+    w: rect.w * (1 + 2 * margin),
+    h: rect.h * (1 + 2 * margin),
+  };
 }
 
 /**

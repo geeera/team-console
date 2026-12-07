@@ -141,7 +141,9 @@ export class DesignCanvas {
   private readonly jumpInput = viewChild<ElementRef<HTMLInputElement>>('jumpInput');
 
   protected readonly isPhone = isPhoneSignal();
-  private readonly lang = toSignal(this.transloco.langChanges$, { initialValue: this.transloco.getActiveLang() });
+  private readonly lang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  });
 
   protected readonly filters = FILTERS;
   protected readonly themes = THEMES;
@@ -191,7 +193,9 @@ export class DesignCanvas {
         });
   });
   protected readonly frames = computed(() => this.layout()?.frames ?? []);
-  protected readonly waiting = computed(() => this.frames().filter((frame) => frame.feature.stamp === 'awaiting'));
+  protected readonly waiting = computed(() =>
+    this.frames().filter((frame) => frame.feature.stamp === 'awaiting'),
+  );
   protected readonly shownCount = computed(() => this.frames().filter((frame) => !frame.isDimmed).length);
 
   // ───────────── the camera ─────────────
@@ -217,7 +221,9 @@ export class DesignCanvas {
   protected readonly visibleIssues = computed(
     () => {
       const rect = grown(this.view(), 0.5);
-      return new Set(this.frames().flatMap((frame) => (intersects(frame, rect) ? [String(frame.feature.issue)] : [])));
+      return new Set(
+        this.frames().flatMap((frame) => (intersects(frame, rect) ? [String(frame.feature.issue)] : [])),
+      );
     },
     { equal: sameSet },
   );
@@ -274,7 +280,9 @@ export class DesignCanvas {
     return query === ''
       ? frames
       : frames.filter(
-          (frame) => String(frame.feature.issue).startsWith(query) || frame.feature.title.toLowerCase().includes(query),
+          (frame) =>
+            String(frame.feature.issue).startsWith(query) ||
+            frame.feature.title.toLowerCase().includes(query),
         );
   });
 
@@ -700,7 +708,9 @@ export class DesignCanvas {
   private focusStop(key: string): void {
     afterNextRender(
       () => {
-        const element = this.host.nativeElement.querySelector<HTMLElement>(`[data-stop="${CSS.escape(key)}"]`);
+        const element = this.host.nativeElement.querySelector<HTMLElement>(
+          `[data-stop="${CSS.escape(key)}"]`,
+        );
         element?.focus({ preventScroll: true });
       },
       { injector: this.injector },
@@ -770,7 +780,9 @@ export class DesignCanvas {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const camera = this.pendingCamera ?? this.camera();
     if (event.ctrlKey || event.metaKey) {
-      this.moveCamera(zoomedAt(camera, Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top));
+      this.moveCamera(
+        zoomedAt(camera, Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top),
+      );
       return;
     }
     this.moveCamera({ ...camera, x: camera.x - event.deltaX, y: camera.y - event.deltaY });
@@ -815,7 +827,9 @@ export class DesignCanvas {
       if (slot !== undefined) {
         this.selectedSlot.set(slot.key);
         this.focusKey.set(slot.key);
-        this.camera.set(cameraFor({ x: slot.x - 40, y: slot.y - 40, w: slot.w + 80, h: slot.h + 80 }, this.size(), 24));
+        this.camera.set(
+          cameraFor({ x: slot.x - 40, y: slot.y - 40, w: slot.w + 80, h: slot.h + 80 }, this.size(), 24),
+        );
         return;
       }
       this.focusKey.set(frameKeyOf(linked.feature.issue));
@@ -883,13 +897,13 @@ export class DesignCanvas {
     const element = this.viewport()?.nativeElement;
     if (element === undefined) return;
     const measure = (): void => this.size.set({ w: element.clientWidth, h: element.clientHeight });
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(element);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure());
+    observer?.observe(element);
     measure();
     const wheel = (event: WheelEvent): void => this.onWheel(event);
     element.addEventListener('wheel', wheel, { passive: false });
     this.destroyRef.onDestroy(() => {
-      observer.disconnect();
+      observer?.disconnect();
       element.removeEventListener('wheel', wheel);
     });
   }
@@ -897,6 +911,8 @@ export class DesignCanvas {
   private appTheme(): 'light' | 'dark' {
     const attr = this.document.documentElement.getAttribute('data-theme');
     if (attr === 'dark' || attr === 'light') return attr;
-    return this.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches === true ? 'dark' : 'light';
+    return this.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches === true
+      ? 'dark'
+      : 'light';
   }
 }
