@@ -155,7 +155,8 @@ export function designTextProblemOf(
   max: number,
 ): { readonly code: 'shape' | 'unsafe-text'; readonly detail: string } | null {
   // Code points, not UTF-16 units.
-  if (value.length > max && [...value].length > max) return { code: 'shape', detail: `longer than ${max} characters` };
+  if (value.length > max && [...value].length > max)
+    return { code: 'shape', detail: `longer than ${max} characters` };
   if (CONTROL.test(value)) return { code: 'shape', detail: 'control characters are not allowed' };
   const unsafe = UNSAFE_TEXT.find(({ test }) => test(value));
   return unsafe === undefined ? null : { code: 'unsafe-text', detail: `text carries ${unsafe.what}` };

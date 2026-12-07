@@ -41,7 +41,16 @@ export const DESIGN_REVISION_BODY_MAX_BYTES = 192 * 1024;
 const ROUND = /^v[1-9][0-9]{0,2}$/;
 const COMMENT_ID = /^c[0-9]{1,4}$/;
 
-export const DESIGN_STACK_LAYOUT_KEYS = ['dir', 'gap', 'pad', 'align', 'justify', 'wrap', 'grow', 'surface'] as const;
+export const DESIGN_STACK_LAYOUT_KEYS = [
+  'dir',
+  'gap',
+  'pad',
+  'align',
+  'justify',
+  'wrap',
+  'grow',
+  'surface',
+] as const;
 export const DESIGN_GRID_LAYOUT_KEYS = ['columns', 'gap', 'pad', 'align', 'grow', 'surface'] as const;
 export type DesignLayoutKey =
   (typeof DESIGN_STACK_LAYOUT_KEYS)[number] | (typeof DESIGN_GRID_LAYOUT_KEYS)[number];
@@ -50,7 +59,12 @@ export type DesignLayoutValue = string | boolean | readonly number[];
 /** One edit on one node id (addendum §3.2). `setProp` with `value: null` gives the prop back to the kit's default. */
 export type DesignOp =
   | { readonly op: 'setText'; readonly id: string; readonly text: string }
-  | { readonly op: 'setProp'; readonly id: string; readonly key: string; readonly value: DesignPropValue | null }
+  | {
+      readonly op: 'setProp';
+      readonly id: string;
+      readonly key: string;
+      readonly value: DesignPropValue | null;
+    }
   | {
       readonly op: 'setLayout';
       readonly id: string;
@@ -63,7 +77,14 @@ export type DesignOp =
   | { readonly op: 'delete'; readonly id: string };
 
 export type DesignOpKind = DesignOp['op'];
-export const DESIGN_OP_KINDS: readonly DesignOpKind[] = ['setText', 'setProp', 'setLayout', 'move', 'hide', 'delete'];
+export const DESIGN_OP_KINDS: readonly DesignOpKind[] = [
+  'setText',
+  'setProp',
+  'setLayout',
+  'move',
+  'hide',
+  'delete',
+];
 
 /** A comment pinned to a node or a frame of the round's document. `id` is the console's, unique in the revision. */
 export interface DesignRevisionComment {
@@ -83,12 +104,16 @@ export interface DesignRevisionInput {
 }
 
 export type DesignRevisionState = 'open' | 'applied' | 'question' | 'withdrawn';
-export const DESIGN_REVISION_STATES: readonly DesignRevisionState[] = ['open', 'applied', 'question', 'withdrawn'];
+export const DESIGN_REVISION_STATES: readonly DesignRevisionState[] = [
+  'open',
+  'applied',
+  'question',
+  'withdrawn',
+];
 
 /** `POST …/revisions/:id/outcome`, the `ui-designer` job's answer: exactly one of the two. */
 export type DesignRevisionOutcome =
-  | { readonly applied: { readonly commit: string } }
-  | { readonly question: { readonly text: string } };
+  { readonly applied: { readonly commit: string } } | { readonly question: { readonly text: string } };
 
 export interface DesignRevisionDto {
   readonly id: string;
@@ -195,11 +220,16 @@ function opOf(value: unknown, field: string): DesignOp {
     case 'setText':
       // Empty text is allowed: the owner may clear a line; the document's own check judges it.
       if (typeof value['text'] !== 'string') refuse(`${field}.text`, 'expected a string');
-      return { op: 'setText', id: id(['text']), text: textOrEmpty(value['text'], `${field}.text`, DESIGN_TEXT_MAX) };
+      return {
+        op: 'setText',
+        id: id(['text']),
+        text: textOrEmpty(value['text'], `${field}.text`, DESIGN_TEXT_MAX),
+      };
     case 'setProp': {
       const target = id(['key', 'value']);
       const key = value['key'];
-      if (typeof key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{0,39}$/.test(key)) refuse(`${field}.key`, 'expected a prop name');
+      if (typeof key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{0,39}$/.test(key))
+        refuse(`${field}.key`, 'expected a prop name');
       const raw = value['value'];
       if (raw !== null && typeof raw !== 'string' && typeof raw !== 'boolean' && typeof raw !== 'number') {
         refuse(`${field}.value`, 'expected text, a number, true, false or null');
@@ -252,7 +282,8 @@ function textOrEmpty(value: string, field: string, max: number): string {
 function commentOf(value: unknown, field: string): DesignRevisionComment {
   const comment = objectOf(value, field, ['id', 'target', 'text']);
   const id = comment['id'];
-  if (typeof id !== 'string' || !COMMENT_ID.test(id)) refuse(`${field}.id`, 'expected a comment id such as c1');
+  if (typeof id !== 'string' || !COMMENT_ID.test(id))
+    refuse(`${field}.id`, 'expected a comment id such as c1');
   return {
     id,
     target: idOf(comment['target'], `${field}.target`),
@@ -292,7 +323,8 @@ export function checkDesignRevisionInput(value: unknown): DesignRevisionCheck<De
     }
     const ops = rawOps.map((op, index) => opOf(op, `ops[${index}]`));
     const comments = rawComments.map((comment, index) => commentOf(comment, `comments[${index}]`));
-    if (ops.length === 0 && comments.length === 0) refuse('ops', 'a revision has at least one change or comment');
+    if (ops.length === 0 && comments.length === 0)
+      refuse('ops', 'a revision has at least one change or comment');
     if (new Set(comments.map((comment) => comment.id)).size !== comments.length) {
       refuse('comments', 'a comment id is used twice');
     }
@@ -401,7 +433,9 @@ export function designNodeRefOf(node: DesignNode): DesignNodeRef {
   if (node.type === 'text') text = node.text;
   else if (node.type === 'slot') text = node.label;
   else if (node.type === 'component') {
-    const main = MAIN_PROPS.map((key) => node.props[key]).find((value) => typeof value === 'string' && value !== '');
+    const main = MAIN_PROPS.map((key) => node.props[key]).find(
+      (value) => typeof value === 'string' && value !== '',
+    );
     text = typeof main === 'string' ? main : null;
   }
   return {
@@ -442,7 +476,11 @@ function ownChildrenOf(node: DesignNode): readonly DesignNode[] | null {
 }
 
 /** The document with node `id` replaced by `change(node)`, or removed when it answers `null`. */
-function mapNode(doc: DesignDocument, id: string, change: (node: DesignNode) => DesignNode | null): DesignDocument {
+function mapNode(
+  doc: DesignDocument,
+  id: string,
+  change: (node: DesignNode) => DesignNode | null,
+): DesignDocument {
   const map = (node: DesignNode): DesignNode | null => {
     if (node.id === id) return change(node);
     switch (node.type) {
@@ -550,7 +588,8 @@ function applyOp(doc: DesignDocument, op: DesignOp): { doc: DesignDocument; fact
     }
     case 'setLayout': {
       if (node.type !== 'stack' && node.type !== 'grid') refuseOp(`${op.id} is not a stack or a grid`);
-      const keys: readonly string[] = node.type === 'stack' ? DESIGN_STACK_LAYOUT_KEYS : DESIGN_GRID_LAYOUT_KEYS;
+      const keys: readonly string[] =
+        node.type === 'stack' ? DESIGN_STACK_LAYOUT_KEYS : DESIGN_GRID_LAYOUT_KEYS;
       if (!keys.includes(op.key)) refuseOp(`a ${node.type} has no layout ${op.key}`);
       const options = LAYOUT_ENUMS[op.key];
       if (options !== undefined && (typeof op.value !== 'string' || !options.includes(op.value))) {
@@ -565,7 +604,13 @@ function applyOp(doc: DesignDocument, op: DesignOp): { doc: DesignDocument; fact
       if (layoutWord(before) === layoutWord(op.value)) refuseOp(`${op.id} already has that ${op.key}`);
       return {
         doc: mapNode(doc, op.id, (n) => ({ ...n, layout: { ...layout, [op.key]: op.value } }) as DesignNode),
-        fact: { op: 'setLayout', node: ref, key: op.key, before: layoutWord(before), after: layoutWord(op.value) },
+        fact: {
+          op: 'setLayout',
+          node: ref,
+          key: op.key,
+          before: layoutWord(before),
+          after: layoutWord(op.value),
+        },
       };
     }
     case 'move': {
@@ -591,7 +636,8 @@ function applyOp(doc: DesignDocument, op: DesignOp): { doc: DesignDocument; fact
     }
     case 'hide': {
       if (parent === null) refuseOp(`${op.id} is a frame root`);
-      if ((node.hidden === true) === op.hidden) refuseOp(`${op.id} is already ${op.hidden ? 'hidden' : 'shown'}`);
+      if ((node.hidden === true) === op.hidden)
+        refuseOp(`${op.id} is already ${op.hidden ? 'hidden' : 'shown'}`);
       return {
         doc: mapNode(doc, op.id, (n) => {
           // `hidden: false` is the default: it is dropped rather than written.
@@ -628,7 +674,12 @@ export function applyDesignOps(doc: DesignDocument, ops: readonly DesignOp[]): D
   }
   const checked = checkDesignDoc(current);
   if (!checked.ok) {
-    return { ok: false, index: null, detail: `${checked.reason.path}: ${checked.reason.detail}`, reason: checked.reason };
+    return {
+      ok: false,
+      index: null,
+      detail: `${checked.reason.path}: ${checked.reason.detail}`,
+      reason: checked.reason,
+    };
   }
   return { ok: true, doc: checked.doc, facts };
 }

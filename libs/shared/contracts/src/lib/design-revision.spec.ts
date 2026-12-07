@@ -118,17 +118,23 @@ describe('applyDesignOps', () => {
 
   it('edits a slot child in place', () => {
     const result = applied([{ op: 'setText', id: 't2', text: 'Новая карточка' }]);
-    expect(rootOf(result.doc)[2]).toMatchObject({ slots: { title: [{ text: 'Новая карточка', draft: true }] } });
+    expect(rootOf(result.doc)[2]).toMatchObject({
+      slots: { title: [{ text: 'Новая карточка', draft: true }] },
+    });
   });
 
   it('sets stack layout from token lists only', () => {
     const result = applied([{ op: 'setLayout', id: 'root', key: 'gap', value: 'space-8' }]);
     expect(result.doc.frames[0]?.root.layout).toMatchObject({ gap: 'space-8' });
-    expect(applyDesignOps(sample(), [{ op: 'setLayout', id: 'root', key: 'gap', value: '12px' }])).toMatchObject({
+    expect(
+      applyDesignOps(sample(), [{ op: 'setLayout', id: 'root', key: 'gap', value: '12px' }]),
+    ).toMatchObject({
       ok: false,
       index: 0,
     });
-    expect(applyDesignOps(sample(), [{ op: 'setLayout', id: 'root', key: 'columns', value: [1, 2] }])).toMatchObject({
+    expect(
+      applyDesignOps(sample(), [{ op: 'setLayout', id: 'root', key: 'columns', value: [1, 2] }]),
+    ).toMatchObject({
       ok: false,
       index: 0,
     });
@@ -234,7 +240,9 @@ describe('words for the agent', () => {
 
   it('names a prop that went back to the default', () => {
     const fact = applied([{ op: 'setProp', id: 's1', key: 'tone', value: null }]).facts[0];
-    expect(fact === undefined ? '' : describeDesignFact(fact)).toBe('Stat “В работе” (s1): tone “neutral” → default');
+    expect(fact === undefined ? '' : describeDesignFact(fact)).toBe(
+      'Stat “В работе” (s1): tone “neutral” → default',
+    );
   });
 
   it('collapses line breaks in quoted text', () => {
@@ -270,7 +278,10 @@ describe('checkDesignRevisionInput', () => {
   });
 
   it('treats a missing or blank note as none', () => {
-    expect(checkDesignRevisionInput({ ...valid, note: '  ' })).toMatchObject({ ok: true, value: { note: null } });
+    expect(checkDesignRevisionInput({ ...valid, note: '  ' })).toMatchObject({
+      ok: true,
+      value: { note: null },
+    });
     const { note: _note, ...withoutNote } = valid;
     expect(checkDesignRevisionInput(withoutNote)).toMatchObject({ ok: true, value: { note: null } });
   });
@@ -283,12 +294,20 @@ describe('checkDesignRevisionInput', () => {
     ['an unknown op', { ...valid, ops: [{ op: 'resize', id: 't1' }] }, 'ops[0].op'],
     ['an extra op member', { ...valid, ops: [{ op: 'delete', id: 't1', why: 'x' }] }, 'ops[0].why'],
     ['a bad node id', { ...valid, ops: [{ op: 'delete', id: '../x' }] }, 'ops[0].id'],
-    ['an object prop value', { ...valid, ops: [{ op: 'setProp', id: 's1', key: 'tone', value: {} }] }, 'ops[0].value'],
+    [
+      'an object prop value',
+      { ...valid, ops: [{ op: 'setProp', id: 's1', key: 'tone', value: {} }] },
+      'ops[0].value',
+    ],
     ['a negative index', { ...valid, ops: [{ op: 'move', id: 's1', index: -1 }] }, 'ops[0].index'],
     ['markup in text', { ...valid, ops: [{ op: 'setText', id: 't1', text: '<script>' }] }, 'ops[0].text'],
     ['a control character', { ...valid, note: 'a\u0007b' }, 'note'],
     ['a long note', { ...valid, note: 'я'.repeat(1001) }, 'note'],
-    ['a long comment', { ...valid, comments: [{ id: 'c1', target: 's1', text: 'я'.repeat(1001) }] }, 'comments[0].text'],
+    [
+      'a long comment',
+      { ...valid, comments: [{ id: 'c1', target: 's1', text: 'я'.repeat(1001) }] },
+      'comments[0].text',
+    ],
     ['an empty comment', { ...valid, comments: [{ id: 'c1', target: 's1', text: ' ' }] }, 'comments[0].text'],
     [
       'a repeated comment id',
@@ -308,7 +327,10 @@ describe('checkDesignRevisionInput', () => {
   it('caps the counts and the ops size', () => {
     const op = { op: 'hide', id: 's1', hidden: true };
     expect(
-      checkDesignRevisionInput({ ...valid, ops: Array.from({ length: DESIGN_REVISION_MAX_OPS + 1 }, () => op) }),
+      checkDesignRevisionInput({
+        ...valid,
+        ops: Array.from({ length: DESIGN_REVISION_MAX_OPS + 1 }, () => op),
+      }),
     ).toMatchObject({ ok: false, field: 'ops' });
     const comment = (index: number): object => ({ id: `c${index}`, target: 's1', text: 'x' });
     expect(
