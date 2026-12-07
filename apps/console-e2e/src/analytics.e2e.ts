@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Locator, Page, Response, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, type AnalyticsDto, type AnalyticsItemsDto } from '@shared/contracts';
 import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
@@ -454,22 +454,16 @@ test('a member reads the numbers with no money and no runner names, on the page 
   const member = await seedSessionMember(testInfo.workerIndex, 'teammate');
   await signIn(context, member);
 
+  // Every API answer the page receives, read as it passes: an event listener can lose a body the browser dropped.
   const bodies: { url: string; text: string }[] = [];
-  const reads: Promise<void>[] = [];
-  page.on('response', (response: Response) => {
-    if (new URL(response.url()).origin !== new URL(stack.baseURL).origin) {
-      return;
-    }
-    reads.push(
-      response.text().then(
-        (text) => {
-          bodies.push({ url: response.url(), text });
-        },
-        // A redirect or an aborted navigation has no body to read.
-        () => undefined,
-      ),
-    );
-  });
+  await page.route(
+    (url) => url.origin === new URL(stack.baseURL).origin && url.pathname.startsWith('/api/'),
+    async (route) => {
+      const response = await route.fetch();
+      bodies.push({ url: route.request().url(), text: await response.text() });
+      await route.fulfill({ response });
+    },
+  );
 
   await page.goto(`${PAGE}?range=30d`);
   await loaded(page, 5);
@@ -496,7 +490,6 @@ test('a member reads the numbers with no money and no runner names, on the page 
   expect(text).not.toContain(RUNNER_NAME);
   expect(text).not.toMatch(/\$|USD/);
 
-  await Promise.all(reads);
   const analytics = bodies.filter((body) => new URL(body.url).pathname.startsWith('/api/v1/analytics'));
   expect(analytics.length).toBeGreaterThanOrEqual(2);
   for (const body of analytics) {

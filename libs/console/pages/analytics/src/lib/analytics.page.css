@@ -32,9 +32,11 @@
 }
 
 .page__head {
-  /* Above the colour field: axe measures the controls' contrast against their own surface, not the field. */
+  /* The grid and the colour field stop at the header: its text and controls read on a solid surface, stacked above
+     the field (axe cannot measure contrast over a gradient, #146). */
   position: relative;
   display: flex;
+  background-color: var(--night-bg);
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
