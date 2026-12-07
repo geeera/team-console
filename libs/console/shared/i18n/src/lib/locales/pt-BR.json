@@ -41,7 +41,8 @@
     "noProjects": "Ainda não há projetos",
     "noProjectsHint": "Adicione um repositório na tela “Todos os projetos” — o espaço dele aparecerá aqui.",
     "skip": "Ir para o conteúdo",
-    "snoozed": "notificações silenciadas"
+    "snoozed": "notificações silenciadas",
+    "analytics": "Análises"
   },
   "space": {
     "sections": "Seções",
@@ -4005,5 +4006,142 @@
       "nodeLast": "{{name}}: {{state}}. {{config}}",
       "tier": "{{tier}} {{model}}"
     }
+  },
+  "analytics": {
+    "title": "Análises",
+    "projectLink": "Análises do projeto",
+    "scopeLabel": "Mostrar",
+    "scopeAll": "Todos os projetos",
+    "rangeLabel": "Período",
+    "range": {
+      "7d": "7 dias",
+      "30d": "30 dias",
+      "90d": "90 dias",
+      "sprint": "Sprint"
+    },
+    "caption": {
+      "7d": "Últimos 7 dias",
+      "30d": "Últimos 30 dias",
+      "90d": "Últimos 90 dias",
+      "sprint": "Sprint {{n}}",
+      "sprintNone": "Sprint atual"
+    },
+    "compare": {
+      "7d": "em relação aos 7 dias anteriores",
+      "30d": "em relação aos 30 dias anteriores",
+      "90d": "em relação aos 90 dias anteriores",
+      "sprint": "em relação ao sprint anterior"
+    },
+    "updated": "Atualizado às {{time}}",
+    "shown": "Mostrando: {{scope}}, {{range}}.",
+    "monitor": "Números principais: {{caption}}",
+    "noValue": "sem dados",
+    "kpi": {
+      "spend": "Gasto",
+      "merged": "Tarefas mescladas",
+      "mergedPrs": "PRs mesclados",
+      "lead": "Até a mesclagem",
+      "rework": "Devolvidos após revisão",
+      "firstPass": "QA de primeira"
+    },
+    "stamp": "Mesclado",
+    "delta": {
+      "more": "mais",
+      "less": "menos",
+      "faster": "mais rápido",
+      "slower": "mais lento",
+      "better": "melhor",
+      "worse": "pior",
+      "same": "sem mudança",
+      "none": "poucos dados para comparar",
+      "sr": "{{word}}: {{delta}} {{compare}}"
+    },
+    "unit": {
+      "days": "{{n}} d",
+      "points": "{{n}} p.p."
+    },
+    "asTable": "Como tabela",
+    "total": "Total",
+    "table": {
+      "bucket": "Período",
+      "total": "Total",
+      "rate": "Proporção",
+      "prs": "PRs",
+      "sprint": "Sprint",
+      "value": "Valor"
+    },
+    "delivery": {
+      "title": "Entrega",
+      "leadTitle": "Tempo da aprovação à mesclagem",
+      "leadSub": "Por etapa · mediana {{median}} · p85 {{p85}}",
+      "stage": {
+        "wait": "Espera",
+        "build": "Desenvolvimento",
+        "review": "Revisão e retrabalho"
+      },
+      "throughputTitle": "Mesclado por sprint",
+      "throughputSub": "Tarefas concluídas; com contorno, as passadas para o sprint seguinte",
+      "done": "concluídas",
+      "carried": "passadas",
+      "current": "em andamento",
+      "sprint": "Sprint {{n}}",
+      "sprintShort": "S{{n}}",
+      "items": {
+        "one": "{{n}} tarefa",
+        "few": "{{n}} tarefas",
+        "many": "{{n}} tarefas",
+        "other": "{{n}} tarefas"
+      },
+      "noItems": "Nada foi mesclado neste período.",
+      "noSprints": "Não houve sprints neste período.",
+      "srLead": "Tempo até a mesclagem: mediana {{median}}, {{compare}}. As tarefas passam mais tempo em «{{stage}}».",
+      "srThroughput": "Mesclado por sprint: {{done}} no sprint {{n}}, {{previous}} no anterior.",
+      "srThroughputOne": "Mesclado no sprint {{n}}: {{done}}.",
+      "unavailableTitle": "Disponível para projetos no tracker do console",
+      "unavailableBody": "{{project}} mantém as tarefas no GitHub, e prazos e sprints são calculados com as tarefas do console. A qualidade dos PRs está abaixo.",
+      "unavailableBodyAll": "Nenhum projeto mantém as tarefas no tracker do console, e prazos e sprints são calculados com elas. A qualidade dos PRs está abaixo."
+    },
+    "quality": {
+      "title": "Qualidade",
+      "reworkTitle": "Devolvidos após revisão",
+      "reworkSub": "Proporção de PRs mesclados que voltaram para retrabalho pelo menos uma vez",
+      "whoReturned": "Quem devolveu",
+      "role": {
+        "qa": "QA",
+        "reviewer": "Revisão",
+        "security": "Segurança"
+      },
+      "firstPassTitle": "QA de primeira",
+      "firstPassSub": "Por modelo do desenvolvedor",
+      "roundsTitle": "Rodadas até a mesclagem",
+      "roundsSub": "Quantas vezes um PR foi verificado antes de ser mesclado",
+      "roundsMore": "4+",
+      "prs": {
+        "one": "{{n}} PR",
+        "few": "{{n}} PRs",
+        "many": "{{n}} PRs",
+        "other": "{{n}} PRs"
+      },
+      "srRework": "Devolvidos após revisão: {{rate}}, {{compare}}.",
+      "srRounds": "Rodadas até a mesclagem: {{list}}.",
+      "noVerdictsTitle": "Ainda não há vereditos",
+      "noVerdicts": "A qualidade é calculada com os vereditos da revisão. Eles aparecem após os primeiros PRs revisados."
+    },
+    "empty": {
+      "title": "Ainda não há o que contar",
+      "body": "As análises aparecem após as primeiras tarefas da equipe: assim que algo for mesclado, você verá aqui prazos e qualidade.",
+      "cta": "Para os projetos"
+    },
+    "short": "Há menos de duas semanas de dados: as comparações com o período anterior aparecerão depois.",
+    "error": {
+      "title": "Não foi possível atualizar",
+      "body": "Mostrando dados das {{time}}.",
+      "retry": "Tentar de novo",
+      "pageTitle": "Não foi possível carregar as análises",
+      "offline": "Sem conexão. Verifique a internet e tente de novo.",
+      "notFound": "Este projeto não existe ou não está disponível para você.",
+      "forbidden": "As análises deste projeto não estão disponíveis para você."
+    },
+    "loading": "Carregando as análises…"
   }
 }

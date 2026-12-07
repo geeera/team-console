@@ -1,4 +1,5 @@
 import {
+  axisTicksOf,
   barPath,
   columnsOf,
   isAxisLabelShown,
@@ -34,6 +35,24 @@ describe('niceMax', () => {
     expect(niceMax(47)).toBe(50);
     expect(niceMax(0.22)).toBe(0.25);
     expect(niceMax(100)).toBe(100);
+  });
+});
+
+describe('axisTicksOf', () => {
+  it.each([0.25, 0.3, 0.4, 0.8, 1, 1.5, 2.5, 3, 4, 6, 8, 15, 25])(
+    'ends exactly on %s with round steps',
+    (max) => {
+      const ticks = axisTicksOf(max);
+      expect(ticks[0]).toBe(0);
+      expect(ticks.at(-1)).toBeCloseTo(max, 9);
+      expect(ticks.length).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it('reads cleanly under a day and above ten', () => {
+    expect(axisTicksOf(0.3)).toEqual([0, 0.1, 0.2, 0.3]);
+    expect(axisTicksOf(0.8)).toEqual([0, 0.2, 0.4, 0.6, 0.8]);
+    expect(axisTicksOf(15)).toEqual([0, 5, 10, 15]);
   });
 });
 

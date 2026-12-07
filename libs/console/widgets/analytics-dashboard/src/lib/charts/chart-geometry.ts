@@ -51,6 +51,24 @@ export function niceMax(value: number): number {
   return step * exp;
 }
 
+const ROUND_STEPS = [1, 2, 2.5, 5];
+const TICK_DIVISIONS = [5, 4, 3, 2];
+
+function isRoundStep(step: number): boolean {
+  const exp = 10 ** Math.floor(Math.log10(step));
+  return ROUND_STEPS.some((round) => Math.abs(step / exp - round) < 1e-9);
+}
+
+/**
+ * Axis ticks from 0 to `max`, both included: the most divisions (5 down to 2) whose step is a round number
+ * (1, 2, 2.5 or 5 × 10ⁿ), so the last tick is always the end of the plot and every label reads cleanly.
+ */
+export function axisTicksOf(max: number): readonly number[] {
+  const divisions = TICK_DIVISIONS.find((count) => isRoundStep(max / count)) ?? 1;
+  // toPrecision drops the float noise (0.3 / 3 = 0.09999…) so a label never reads «0,09999».
+  return Array.from({ length: divisions + 1 }, (_, k) => Number(((max * k) / divisions).toPrecision(12)));
+}
+
 /** Every label up to `max` buckets; past that every other one, always keeping the latest. */
 export function isAxisLabelShown(index: number, count: number, max: number): boolean {
   return count <= max || index % 2 === (count - 1) % 2;
@@ -202,9 +220,7 @@ export function stageBarsOf(rows: readonly (readonly number[])[], box: StageBars
     const total = totals[i] ?? 0;
     return { y, midY: y + box.barH / 2, segments, total, endX: box.labelW + scale(total) };
   });
-  // A step that divides the «nice» max, so the last tick is the plot's end and never past it (2.5 → halves).
-  const step = max <= 2.5 ? 0.5 : max <= 5 ? 1 : max / 4;
-  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((value) => ({
+  const ticks = axisTicksOf(max).map((value) => ({
     x: box.labelW + scale(value),
     value,
   }));
