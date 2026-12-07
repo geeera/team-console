@@ -13,7 +13,7 @@ import { createSprint, localD1, sqlText } from './support/tracker-seed';
  * projects seeded in D1 as the runner, the hooks Worker and the plugin would have written them: a console-tracker
  * project on an API key, a console-tracker project on a subscription and a GitHub-tracker project. The owner reaches
  * the page from every entry point, switches scope and range through the URL, splits spend by project, swaps every
- * card to tables and opens the rows behind a bar by keyboard. A member sees the same numbers with no money and no
+ * card to tables and opens the rows behind a bar, a tile, a queue point and a sprint (#1228). A member sees the same numbers with no money and no
  * runner name, in the DOM or on the wire. Every state checked passes axe.
  */
 
@@ -442,6 +442,55 @@ test('a bar opens its rows by keyboard and Escape gives focus back to it', async
   await page.keyboard.press('Escape');
   await expect(drill).toHaveCount(0);
   await expect(bar).toBeFocused();
+});
+
+test('a tile, a queue point and a sprint open their rows; the peak reads against the plan (#1228)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await seedAnalytics(stack, testInfo.workerIndex);
+  const drill = (title: string | RegExp): Locator =>
+    isPhone(testInfo) ? page.getByRole('dialog', { name: title }) : page.getByTestId('analytics-drill');
+  const closed = async (): Promise<void> => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('analytics-drill')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+
+  // Over 30 days the last 6-day bucket holds TC-1 and TC-2 and their jobs; the account is on the free plan.
+  await page.goto(`${PAGE}?project=${API_KEY.slug}&range=30d`);
+  await loaded(page, 3);
+  const peak = ru('analytics.capacity.peakOf', { n: 'N', limit: 1 }).replace('N', '\\d+');
+  await expect(page.getByRole('heading', { level: 3, name: new RegExp(`^${peak}$`) })).toBeVisible();
+
+  const merged = ru('analytics.drill.title.merged', { when: ru('analytics.drill.whenRange.30d') });
+  const tile = page.getByTestId('analytics-kpi-merged');
+  await tile.click();
+  await expect(drill(merged)).toContainText(`${API_KEY.prefix}-3`);
+  await closed();
+  if (!isPhone(testInfo)) {
+    await expect(tile).toBeFocused();
+  }
+
+  const queue = page.getByRole('group', { name: ru('analytics.capacity.queueTitle') }).getByRole('button');
+  await queue.last().focus();
+  await page.keyboard.press('Enter');
+  const jobs = drill(new RegExp(`^${ru('analytics.drill.title.jobs', { when: '' })}`));
+  await expect(jobs).toContainText(ru('teamConfig.role.name.qa'));
+  await expect(jobs).toContainText(`${API_KEY.prefix}-1`);
+  await expectAccessible(page, 'Analytics, jobs drill-down');
+  await closed();
+
+  const sprints = page
+    .getByRole('group', { name: ru('analytics.delivery.throughputTitle') })
+    .getByRole('button');
+  await sprints.last().click();
+  const sprint = drill(ru('analytics.drill.title.sprint', { n: 1 }));
+  await expect(sprint).toContainText(`${API_KEY.prefix}-1`);
+  await expect(sprint).toContainText(`${API_KEY.prefix}-2`);
+  await expect(sprint).not.toContainText(`${API_KEY.prefix}-3`);
+  await closed();
 });
 
 test('a member reads the numbers with no money and no runner names, on the page or on the wire', async ({

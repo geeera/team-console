@@ -369,13 +369,13 @@ describe('GET /api/v1/analytics/items', () => {
     const text = await response.text();
     const body = JSON.parse(text) as AnalyticsItemsDto;
     expect(isAnalyticsItemsDto(body)).toBe(true);
-    expect(body.rows.map((row) => [row.kind, row.key, row.job?.role, row.job?.queueMinutes, row.cost])).toEqual(
-      [
-        // The same wait: the newer first.
-        ['job', '', 'orchestrator', 5, 2],
-        ['job', '#31', 'qa', 5, 1.25],
-      ],
-    );
+    expect(
+      body.rows.map((row) => [row.kind, row.key, row.job?.role, row.job?.queueMinutes, row.cost]),
+    ).toEqual([
+      // The same wait: the newer first.
+      ['job', '', 'orchestrator', 5, 2],
+      ['job', '#31', 'qa', 5, 1.25],
+    ]);
     expect(body.rows.map((row) => row.run)).toEqual([null, { id: RUN, isLatest: true }]);
     // Rows name the work, never the runner it ran on: that stays in the owner's capacity card.
     expect(text).not.toContain(runnerName);

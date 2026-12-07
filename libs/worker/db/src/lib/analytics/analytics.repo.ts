@@ -416,10 +416,7 @@ function concurrencyLimitOf(scope: readonly ScopeRow[]): number | null {
   const accounts = new Map<string, number>();
   for (const row of scope) {
     if (!accounts.has(row.account_id)) {
-      accounts.set(
-        row.account_id,
-        entitledConcurrencyOf(row).limit,
-      );
+      accounts.set(row.account_id, entitledConcurrencyOf(row).limit);
     }
   }
   return accounts.size === 0 ? null : [...accounts.values()].reduce((total, limit) => total + limit, 0);

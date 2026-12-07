@@ -497,7 +497,7 @@ describe('analyticsRowsOf', () => {
     expect(dtoOf().dto.cost?.topItems[0]?.run).toEqual({ id: RUN_LATEST, isLatest: true });
   });
 
-  it('jobs: the queue chart\'s jobs, longest wait first, with what they worked on', () => {
+  it("jobs: the queue chart's jobs, longest wait first, with what they worked on", () => {
     const { derived } = dtoOf();
     const jobs = analyticsRowsOf(derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 });
     expect(isAnalyticsItemsDto(jobs)).toBe(true);
@@ -551,7 +551,9 @@ describe('analyticsRowsOf', () => {
 
   it("a member's job rows carry no cost and no runner", () => {
     const { derived } = dtoOf();
-    const rows = memberRowsOf(analyticsRowsOf(derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 }));
+    const rows = memberRowsOf(
+      analyticsRowsOf(derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 }),
+    );
     expect(rows.rows.length).toBeGreaterThan(0);
     expect(rows.rows.every((row) => row.cost === null)).toBe(true);
     const json = JSON.stringify(rows);
