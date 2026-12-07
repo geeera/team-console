@@ -23,7 +23,7 @@
   </p>
   } @else {
   <h3 class="tc-gate-block__subtitle">{{ 'gate.requirements' | transloco }}</h3>
-  <ul class="tc-gate-block__list" data-testid="gate-requirements">
+  <ul class="tc-gate-block__list tc-gate-block__list--roles" data-testid="gate-requirements">
     @for (row of requirements(); track row.role) {
     <li class="tc-gate-block__row" [class.tc-gate-block__row--muted]="!row.required">
       <span class="tc-gate-block__role">{{ row.role }}</span>
@@ -38,14 +38,14 @@
   <p class="tc-gate-block__line" data-testid="gate-ci">{{ 'gate.ci.' + gate().ci.state | transloco }}</p>
   @if (gate().missing.length > 0) {
   <h3 class="tc-gate-block__subtitle">{{ 'gate.missing' | transloco }}</h3>
-  <ul class="tc-gate-block__list" data-testid="gate-missing">
+  <ul class="tc-gate-block__list tc-gate-block__list--compact" data-testid="gate-missing">
     @for (reason of gate().missing; track $index) {
     <li class="tc-gate-block__row" dir="auto">{{ reason }}</li>
     }
   </ul>
   } @if (gate().security_reasons.length > 0) {
   <h3 class="tc-gate-block__subtitle">{{ 'gate.securityReasons' | transloco }}</h3>
-  <ul class="tc-gate-block__list" data-testid="gate-security-reasons">
+  <ul class="tc-gate-block__list tc-gate-block__list--compact" data-testid="gate-security-reasons">
     @for (reason of gate().security_reasons; track $index) {
     <li class="tc-gate-block__row" dir="auto">{{ reason }}</li>
     }

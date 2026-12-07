@@ -1,5 +1,5 @@
 @if (pinnedProjects().length > 0) {
-<p class="switcher__label" [id]="pinnedLabelId">
+<p class="switcher__label tc-kicker" [id]="pinnedLabelId">
   <tc-icon name="pin" size="sm" />
   {{ 'shell.pinned' | transloco }}
 </p>
@@ -56,7 +56,7 @@
   }}
 </button>
 } @else {
-<p class="switcher__label" [id]="othersLabelId">{{ 'shell.projects' | transloco }}</p>
+<p class="switcher__label tc-kicker" [id]="othersLabelId">{{ 'shell.projects' | transloco }}</p>
 } @if (othersVisible()) {
 <tc-list
   plain

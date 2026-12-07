@@ -62,6 +62,33 @@
   line-height: var(--lh-body);
 }
 
+/* #1145 X7: roles and their reasons in two columns, so every reason starts on the role's baseline. */
+.tc-gate-block__list--roles {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-4);
+}
+
+.tc-gate-block__list--roles > .tc-gate-block__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+/* What is missing reads as one short list, not a run of paragraphs. */
+.tc-gate-block__list--compact {
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+  list-style: disc;
+}
+
+.tc-gate-block__list--compact > .tc-gate-block__row {
+  display: list-item;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
 .tc-gate-block__row--muted {
   color: var(--text-2);
 }

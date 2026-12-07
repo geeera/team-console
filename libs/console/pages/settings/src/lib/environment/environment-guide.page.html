@@ -48,13 +48,13 @@
   }
 
   <section class="guide__section" aria-labelledby="guide-purpose">
-    <h2 id="guide-purpose" class="guide__heading">{{ 'env.g.purpose' | transloco }}</h2>
+    <h2 id="guide-purpose" class="guide__heading tc-kicker">{{ 'env.g.purpose' | transloco }}</h2>
     <p lang="ru"><ng-container *ngTemplateOutlet="prose; context: { $implicit: purpose() }" /></p>
   </section>
 
   @if (source() === 'app' || source() === 'generated' || obtain()) {
   <section class="guide__section" aria-labelledby="guide-where">
-    <h2 id="guide-where" class="guide__heading">{{ 'env.g.where' | transloco }}</h2>
+    <h2 id="guide-where" class="guide__heading tc-kicker">{{ 'env.g.where' | transloco }}</h2>
     @if (source() === 'app') {
     <p>{{ 'env.g.whereApp' | transloco }}</p>
     } @else if (source() === 'generated') {
@@ -69,13 +69,15 @@
     [attr.aria-labelledby]="'guide-' + section.key"
     [attr.data-section]="section.key"
   >
-    <h2 class="guide__heading" [id]="'guide-' + section.key">{{ 'env.g.' + section.key | transloco }}</h2>
+    <h2 class="guide__heading tc-kicker" [id]="'guide-' + section.key">
+      {{ 'env.g.' + section.key | transloco }}
+    </h2>
     <p lang="ru"><ng-container *ngTemplateOutlet="prose; context: { $implicit: section.segments }" /></p>
   </section>
   }
 
   <section class="guide__section" aria-labelledby="guide-how" data-testid="env-guide-how">
-    <h2 id="guide-how" class="guide__heading">{{ 'env.g.how' | transloco }}</h2>
+    <h2 id="guide-how" class="guide__heading tc-kicker">{{ 'env.g.how' | transloco }}</h2>
     @switch (view.status) { @case ('set') {
     <p>{{ 'env.g.howRotate' | transloco }}</p>
     <tc-copy-code

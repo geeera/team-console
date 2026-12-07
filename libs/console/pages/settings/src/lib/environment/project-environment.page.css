@@ -47,11 +47,6 @@
 
 .penv__part-title {
   margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  font-variant: small-caps;
-  letter-spacing: var(--ls-caps);
-  color: var(--text-2);
 }
 
 .penv__quiet {
