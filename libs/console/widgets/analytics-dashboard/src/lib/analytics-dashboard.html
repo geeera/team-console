@@ -77,21 +77,6 @@
     [isCompact]="isPhone()"
     (tableToggled)="tableToggled.emit('capacity')"
   />
-  <tc-spend-card
-    [data]="data"
-    [format]="format()"
-    [isTable]="isTable('spend')"
-    [isCompact]="isPhone()"
-    (tableToggled)="tableToggled.emit('spend')"
-    (projectPicked)="projectPicked.emit($event)"
-  />
-  <tc-capacity-card
-    [data]="data"
-    [format]="format()"
-    [isTable]="isTable('capacity')"
-    [isCompact]="isPhone()"
-    (tableToggled)="tableToggled.emit('capacity')"
-  />
 </div>
 } @if (panel(); as view) {
 <aside class="drill" role="dialog" aria-labelledby="tc-analytics-drill-title" data-testid="analytics-drill">
