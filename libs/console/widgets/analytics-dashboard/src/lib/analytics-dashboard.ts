@@ -25,7 +25,15 @@ import {
   type AnalyticsStatus,
 } from '@console/entities/analytics';
 import { TranslocoService } from '@console/shared/i18n';
-import { Button, type DialogRef, Icon, isPhoneSignal, Sheet, StateBlock } from '@console/shared/ui';
+import {
+  Button,
+  type DialogRef,
+  Icon,
+  IconButton,
+  isPhoneSignal,
+  Sheet,
+  StateBlock,
+} from '@console/shared/ui';
 import type { AnalyticsDto } from '@shared/contracts';
 import { AnalyticsFormat } from './analytics-format';
 import { CapacityCard } from './cards/capacity-card';
@@ -67,6 +75,7 @@ const FAILURE_KEYS: Readonly<Partial<Record<AnalyticsFailure, string>>> = {
     CapacityCard,
     DeliveryCard,
     Icon,
+    IconButton,
     QualityCard,
     RouterLink,
     SpendCard,
