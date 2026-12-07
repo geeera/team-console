@@ -38,6 +38,7 @@
 
   :host-context(.tc-list--grid) .tc-list-row__leading:not(:empty) {
     display: block;
+    block-size: auto;
     border-bottom: var(--border-w) solid var(--border);
   }
 

@@ -97,7 +97,7 @@
         @for (part of [{ key: 'required', rows: section.required }, { key: 'optional', rows: section.optional
         }]; track part.key) { @if (part.rows.length > 0) {
         <div class="penv__part" [attr.data-part]="part.key">
-          <h3 class="penv__part-title" [id]="'env-s-' + section.environment + '-' + part.key">
+          <h3 class="penv__part-title tc-kicker" [id]="'env-s-' + section.environment + '-' + part.key">
             {{ 'env.project.' + part.key | transloco }}
           </h3>
           <div

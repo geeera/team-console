@@ -11,7 +11,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
   selector: 'tc-recommendation',
   template: `
-    <span class="tc-recommendation__label">{{ label() }}</span>
+    <span class="tc-recommendation__label tc-kicker">{{ label() }}</span>
     <p class="tc-recommendation__choice"><ng-content /></p>
   `,
   styleUrl: './recommendation.css',
