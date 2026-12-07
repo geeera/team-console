@@ -2220,6 +2220,18 @@
     "density": {
       "search": "Buscar tarea",
       "more": "Más acciones"
+    },
+    "monitor": {
+      "heroTitle": "El equipo está trabajando",
+      "inWork": "en curso",
+      "waiting": "esperan por usted",
+      "merged": "fusionado hoy",
+      "month": "este mes",
+      "lineTitle": "Equipo · paso 3 de 20",
+      "lineMeta": "El desarrollador está escribiendo pruebas para #412",
+      "open": "Abrir",
+      "pageTitle": "Todos los proyectos",
+      "pageNote": "En la vista Pult la página tiene una cuadrícula; en la Clásica no. El monitor es la pantalla oscura en ambas."
     }
   },
   "review": {

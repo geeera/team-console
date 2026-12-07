@@ -78,6 +78,7 @@
   --border-w-strong: 2px; /* rule lines on recommendations and receipts */
   --focus-w: 2px;
   --focus-offset: 2px;
+  --grid-cell: var(--space-10); /* #1160: the instrument grid's cell, on the «Пульт» page and in every Monitor */
 
   /* #1145: one control height per input. Every control reads --control-h (36px with a fine pointer); on touch both
      become the 44px tap target (§4b below), so a row of controls on a Mac shares one height. */
@@ -350,9 +351,11 @@
 }
 
 /* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
- *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope. */
+ *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope.
+ *     `.tc-monitor` (#1160 M3) is such a scope: its hover and pressed fills must mix the ink palette. */
 :root,
-[data-theme] {
+[data-theme],
+.tc-monitor {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);

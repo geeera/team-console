@@ -1,0 +1,72 @@
+/* `tc-night` on the host remaps the neutrals, states and role hues; the grid is the shared instrument-grid rule in
+   base.css; the derived mixes are re-declared for `.tc-monitor` in tokens.css § 11. Here: the rest of the remap a
+   control inside reads, the frame and the colour field. */
+:host {
+  --accent-contrast: var(--pult-night-accent-contrast);
+  --focus: var(--night-intake);
+  --pult-grid: var(--night-border);
+
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  padding: var(--space-5) var(--space-6);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+/* The slow colour field: the team's hues drifting under the grid. Decorative; it never carries meaning. */
+:host::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: calc(var(--z-raised) * -1);
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 40%, var(--night-intake), transparent 30%),
+    radial-gradient(circle at 75% 60%, var(--night-build), transparent 28%),
+    radial-gradient(circle at 90% 10%, var(--night-ship), transparent 25%);
+  opacity: 0.14;
+  animation: tc-monitor-drift calc(var(--dur-pulse) * 14) var(--ease-standard) infinite alternate;
+}
+
+/* A one-line monitor that links on («Команда · шаг 3 из 20 → Открыть»). */
+:host([href]) {
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+:host([href]:hover) {
+  border-color: var(--night-text-2);
+}
+
+/* `overflow: hidden` clips an outer ring and the page's --focus is remapped here: draw the ring inside, on ink. */
+:host(:focus-visible) {
+  outline-offset: calc((var(--focus-w) + var(--focus-offset)) * -1);
+}
+
+/* --bp-phone-max */
+@media (max-width: 519.98px) {
+  :host {
+    padding: var(--space-4);
+  }
+}
+
+/* --dur-pulse never collapses under reduced motion: stop the loop instead, as LiveDot does. */
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full']))::before {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce'])::before {
+  animation: none;
+}
+
+@keyframes tc-monitor-drift {
+  to {
+    transform: translate(6%, -5%) rotate(6deg);
+  }
+}

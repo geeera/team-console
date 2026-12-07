@@ -2220,6 +2220,18 @@
     "density": {
       "search": "Buscar tarefa",
       "more": "Mais ações"
+    },
+    "monitor": {
+      "heroTitle": "A equipe está trabalhando",
+      "inWork": "em andamento",
+      "waiting": "aguardando você",
+      "merged": "mesclado hoje",
+      "month": "este mês",
+      "lineTitle": "Equipe · passo 3 de 20",
+      "lineMeta": "O desenvolvedor está escrevendo testes para #412",
+      "open": "Abrir",
+      "pageTitle": "Todos os projetos",
+      "pageNote": "Na aparência Pult a página fica sobre uma grade; na Clássica, não. O monitor é a tela escura nas duas."
     }
   },
   "review": {

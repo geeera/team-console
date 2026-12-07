@@ -2220,6 +2220,18 @@
     "density": {
       "search": "Find a task",
       "more": "More actions"
+    },
+    "monitor": {
+      "heroTitle": "The team is at work",
+      "inWork": "in progress",
+      "waiting": "waiting for you",
+      "merged": "merged today",
+      "month": "this month",
+      "lineTitle": "Team · step 3 of 20",
+      "lineMeta": "The developer is writing tests for #412",
+      "open": "Open",
+      "pageTitle": "All projects",
+      "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both."
     }
   },
   "review": {
