@@ -296,6 +296,53 @@ const ROWS: readonly Row[] = [
     // The `pm` role alone, the owner included among the refused; the route then requires a live `chat` job.
     expect: (who) => (who === 'pm' ? ok(201) : refused('chat-reply-role')),
   },
+  // #1171: design revisions. The owner and the `ui-designer` job read; the owner creates and withdraws; that job
+  // answers. Admitted, each meets the route's own answer on a fresh project (none of them reads GitHub here).
+  {
+    route: `GET ${P}/:slug/designs/:issue/revisions`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/designs/781/revisions` }),
+    expect: (who) => (who === 'owner' || who === 'ui-designer' ? ok(200) : refused('design-revision-role')),
+  },
+  {
+    route: `GET ${P}/:slug/designs/:issue/revisions/:id`,
+    setup: async (project) => ({
+      method: 'GET',
+      path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000`,
+    }),
+    expect: (who) =>
+      who === 'owner' || who === 'ui-designer'
+        ? refused('design-revision-not-found', 404)
+        : refused('design-revision-role'),
+  },
+  {
+    route: `POST ${P}/:slug/designs/:issue/revisions`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/designs/781/revisions`,
+      body: {},
+    }),
+    expect: (who) => (who === 'owner' ? refused('design-revision-invalid', 422) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/designs/:issue/revisions/:id/withdraw`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000/withdraw`,
+      body: {},
+    }),
+    expect: (who) => (who === 'owner' ? refused('design-revision-not-found', 404) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/designs/:issue/revisions/:id/outcome`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000/outcome`,
+      body: { question: { text: 'Какой тон?' } },
+      items: [781],
+    }),
+    expect: (who) =>
+      who === 'ui-designer' ? refused('design-revision-not-found', 404) : refused('design-revision-role'),
+  },
   // #670: the account reads the dispatch, the owner switches it (`pull` here: no GitHub call).
   accountReads(`GET ${P}/:slug/dispatch`, async (project) => `${P}/${project.slug}/dispatch`),
   {
@@ -635,7 +682,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),
         )
@@ -725,6 +772,9 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `GET ${P}/:slug/chat/status`,
   `POST ${P}/:slug/chat`,
   `POST ${P}/:slug/chat/wake`,
+  // #1171: a design revision is created and withdrawn by the owner alone.
+  `POST ${P}/:slug/designs/:issue/revisions`,
+  `POST ${P}/:slug/designs/:issue/revisions/:id/withdraw`,
 ];
 const PLANNING_ROWS: readonly TrackerRoute[] = [
   `POST ${P}/:slug/sprints`,
@@ -746,11 +796,28 @@ const CHAT_PM_ROWS: readonly TrackerRoute[] = [
   `GET ${P}/:slug/chat/unanswered`,
   `POST ${P}/:slug/chat/replies`,
 ];
-const TEAM_REFUSED: readonly TrackerRoute[] = [...OWNER_ROWS, ...PLANNING_ROWS, ...PM_ROWS, ...CHAT_PM_ROWS];
+// #1171: design revisions are read and answered by the `ui-designer` job among the roles.
+const DESIGN_ROWS: readonly TrackerRoute[] = [
+  `GET ${P}/:slug/designs/:issue/revisions`,
+  `GET ${P}/:slug/designs/:issue/revisions/:id`,
+  `POST ${P}/:slug/designs/:issue/revisions/:id/outcome`,
+];
+const TEAM_REFUSED: readonly TrackerRoute[] = [
+  ...OWNER_ROWS,
+  ...PLANNING_ROWS,
+  ...PM_ROWS,
+  ...CHAT_PM_ROWS,
+  ...DESIGN_ROWS,
+];
 const NON_LINKERS: readonly TrackerRoute[] = [...TEAM_REFUSED, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW];
 
+const NON_LINKERS_AND_VERDICT: readonly TrackerRoute[] = [...NON_LINKERS, VERDICT_ROW];
+const UI_DESIGNER_REFUSED: readonly TrackerRoute[] = NON_LINKERS_AND_VERDICT.filter(
+  (route) => !DESIGN_ROWS.includes(route),
+);
+
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
-  pm: [...OWNER_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  pm: [...OWNER_ROWS, ...DESIGN_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
   architect: [...NON_LINKERS, VERDICT_ROW],
   orchestrator: [...TEAM_REFUSED, VERDICT_ROW],
   dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
@@ -763,7 +830,7 @@ const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
   analyst: [...NON_LINKERS, VERDICT_ROW],
   scribe: [...NON_LINKERS, VERDICT_ROW],
   'ux-designer': [...NON_LINKERS, VERDICT_ROW],
-  'ui-designer': [...NON_LINKERS, VERDICT_ROW],
+  'ui-designer': UI_DESIGNER_REFUSED,
 };
 
 // #466: the `member` actor is decided on every row — reads only until the tables know a `user` actor (T-3).
@@ -778,6 +845,9 @@ describe('the member actor is decided on every row', () => {
     `GET ${P}/:slug/chat/unanswered`,
     // #1106: the gate-source switch's readiness names the account's runners; it is the owner's.
     `GET ${P}/:slug/gate-source`,
+    // #1171: design revisions are owner text the designer acts on; members only look at the board (addendum §0 Q10).
+    `GET ${P}/:slug/designs/:issue/revisions`,
+    `GET ${P}/:slug/designs/:issue/revisions/:id`,
   ]);
 
   it.each(routes)('%s', (route) => {

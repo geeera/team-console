@@ -100,6 +100,11 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects/:slug/chat': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/wake': 'tracker-matrix',
   'POST /api/v1/projects/:slug/chat/replies': 'job-only',
+  // #1171: a design revision and its withdrawal, owner rows of the matrix (the create posts the request comment on the
+  // environment owner's token, judged again in the handler); the answer, the `ui-designer` job only.
+  'POST /api/v1/projects/:slug/designs/:issue/revisions': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/withdraw': 'tracker-matrix',
+  'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/outcome': 'job-only',
   // #670: the dispatch switch, an owner-only row of the matrix.
   'PUT /api/v1/projects/:slug/dispatch': 'tracker-matrix',
   // #1103: which gate decides the project's merges, an owner-only row of the matrix.
@@ -340,6 +345,7 @@ describe('owner-write inventory (#62)', () => {
         'verdict-role',
         'child-role',
         'chat-reply-role',
+        'design-revision-role',
       ]).toContain(await slugOf(owner));
       const service = await sendAsService(method, path, {});
       expect(service.status).toBe(403);

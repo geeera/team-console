@@ -28,3 +28,10 @@ export {
   requestOfCanonical,
 } from './lib/owner-request';
 export type { HandledMarker, HandledResult, RequestCommentInput, RequestLanguage } from './lib/owner-request';
+export {
+  DESIGN_REVISION_REQUEST_WORDS_MAX,
+  designRevisionMarker,
+  designRevisionMarkerOf,
+  designRevisionRequestComment,
+} from './lib/design-revision-request';
+export type { DesignRevisionMarker, DesignRevisionRequestInput } from './lib/design-revision-request';
