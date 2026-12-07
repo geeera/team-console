@@ -118,50 +118,53 @@
 
   <section class="de__stage" #stage>
     @if (frame !== null) {
-    <div
-      class="de__canvas"
-      [style.width.px]="size().w"
-      [style.height.px]="size().h"
-      [style.transform]="'scale(' + scale() + ')'"
-    >
-      <tc-design-renderer-frame
-        [doc]="session.doc()"
-        [frameId]="frame.id"
-        [size]="size()"
-        [theme]="theme()"
-        [title]="frame.name"
-        [mode]="canEdit() ? 'edit' : 'view'"
-        (boxes)="boxes.set($event)"
-        (selected)="select($event)"
-        (hovered)="session.hoverId.set($event)"
-        (textEdited)="onTextEdited($event)"
-      />
-      <div class="de__overlay" aria-hidden="true">
-        @if (session.hoverId(); as id) { @if (boxOf().get(id); as box) {
-        <span
-          class="de__outline de__outline--hover"
-          [style.left.px]="box.x"
-          [style.top.px]="box.y"
-          [style.width.px]="box.w"
-          [style.height.px]="box.h"
-        ></span>
-        } } @if (session.selectedId(); as id) { @if (boxOf().get(id); as box) {
-        <span
-          class="de__outline de__outline--selected"
-          data-testid="design-edit-selection"
-          [style.left.px]="box.x"
-          [style.top.px]="box.y"
-          [style.width.px]="box.w"
-          [style.height.px]="box.h"
-        ></span>
-        } } @if (dropLine(); as line) {
-        <span
-          class="de__drop"
-          [style.left.px]="line.x"
-          [style.top.px]="line.y"
-          [style.width.px]="line.w"
-        ></span>
-        }
+    <!-- A transform does not change layout: the sizer takes the frame's scaled size, so the stage scrolls to it. -->
+    <div class="de__fit" [style.width.px]="size().w * scale()" [style.height.px]="size().h * scale()">
+      <div
+        class="de__canvas"
+        [style.width.px]="size().w"
+        [style.height.px]="size().h"
+        [style.transform]="'scale(' + scale() + ')'"
+      >
+        <tc-design-renderer-frame
+          [doc]="session.doc()"
+          [frameId]="frame.id"
+          [size]="size()"
+          [theme]="theme()"
+          [title]="frame.name"
+          [mode]="canEdit() ? 'edit' : 'view'"
+          (boxes)="boxes.set($event)"
+          (selected)="select($event)"
+          (hovered)="session.hoverId.set($event)"
+          (textEdited)="onTextEdited($event)"
+        />
+        <div class="de__overlay" aria-hidden="true">
+          @if (session.hoverId(); as id) { @if (boxOf().get(id); as box) {
+          <span
+            class="de__outline de__outline--hover"
+            [style.left.px]="box.x"
+            [style.top.px]="box.y"
+            [style.width.px]="box.w"
+            [style.height.px]="box.h"
+          ></span>
+          } } @if (session.selectedId(); as id) { @if (boxOf().get(id); as box) {
+          <span
+            class="de__outline de__outline--selected"
+            data-testid="design-edit-selection"
+            [style.left.px]="box.x"
+            [style.top.px]="box.y"
+            [style.width.px]="box.w"
+            [style.height.px]="box.h"
+          ></span>
+          } } @if (dropLine(); as line) {
+          <span
+            class="de__drop"
+            [style.left.px]="line.x"
+            [style.top.px]="line.y"
+            [style.width.px]="line.w"
+          ></span>
+          }
+        </div>
       </div>
     </div>
     }

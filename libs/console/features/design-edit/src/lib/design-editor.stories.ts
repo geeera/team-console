@@ -1,10 +1,5 @@
-import {
-  DesignBoardApi,
-  DesignRevisionsApi,
-  type DesignBoardRead,
-  type DesignLiveDoc,
-  type DesignRevisionResult,
-} from '@console/entities/design-board';
+import { DesignBoardApi, DesignRevisionsApi } from '@console/entities/design-board';
+import type { DesignBoardRead, DesignLiveDoc, DesignRevisionResult } from '@console/entities/design-board';
 import type { DesignRevisionDto } from '@shared/contracts';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { DesignEditor } from './design-editor';

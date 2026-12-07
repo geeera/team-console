@@ -4,6 +4,7 @@
   gap: var(--space-2);
   block-size: 100%;
   min-block-size: 0;
+  min-inline-size: 0;
   background: var(--bg);
   color: var(--text);
 }
@@ -154,6 +155,10 @@
   background: var(--bg-sunken);
 }
 
+.de__fit {
+  overflow: hidden;
+}
+
 .de__canvas {
   position: relative;
   transform-origin: 0 0;
@@ -215,6 +220,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  font-size: var(--fs-xs);
+}
+
+.de__tokens code {
+  font-size: inherit;
+  color: var(--text-2);
 }
 
 .de__actions {
@@ -238,9 +249,27 @@
 }
 
 /* The phone (addendum §0 Q8): the frame above, the layers and comments below; nothing else edits. */
-:host(.de--phone) .de__body {
-  grid-template-columns: 1fr;
+:host(.de--phone) {
+  display: block;
   overflow: auto;
+}
+
+:host(.de--phone) .de__bar {
+  flex-wrap: wrap;
+}
+
+:host(.de--phone) .de__layers,
+:host(.de--phone) .de__inspector {
+  overflow: visible;
+}
+
+:host(.de--phone) .de__body {
+  display: flex;
+  flex-direction: column;
+}
+
+:host(.de--phone) .de__stage {
+  order: -1;
 }
 
 :host(.de--phone) .de__layers,
