@@ -1,9 +1,9 @@
 import type { APIRequestContext, Locator, Page, TestInfo } from '@playwright/test';
-import { TEAM_CONFIG_SCHEMA, type ClaimResponse, type TeamConfigDto } from '@shared/contracts';
+import { TEAM_CONFIG_SCHEMA, type TeamConfigDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { tabTo } from './support/keyboard';
-import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
+import { claimStatus, enrolRunner, runWithDeveloper } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { seedConsoleProjects } from './support/console-project';
 import { apiClient, type Stack } from './support/stack';
@@ -22,7 +22,6 @@ const SLUG = 'team-console';
 const RUN = `/p/${SLUG}/run`;
 const TEAM = `/settings/projects/${SLUG}/team`;
 const TEAM_CONFIG = `/api/v1/projects/${SLUG}/team-config`;
-const ORCHESTRATION = `/api/v1/projects/${SLUG}/orchestration`;
 /** The regular developers run Opus in the default preset, so choosing Sonnet is a change. */
 const SONNET = 'claude-sonnet-5';
 
@@ -60,29 +59,18 @@ async function prepared(stack: Stack, testInfo: TestInfo): Promise<APIRequestCon
   return apiClient(stack);
 }
 
-/**
- * The owner starts the team; the runner claims the orchestrate step, mints two developer tasks with the step's own
- * token, finishes asking for them and claims the first: one developer working, one queued.
- */
-async function runWithDeveloper(api: APIRequestContext, runner: E2eRunner): Promise<void> {
-  expect((await api.post(`${ORCHESTRATION}/start`, { data: {} })).status()).toBe(201);
-  const step = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
-  expect(step.job.kind).toBe('orchestrate');
-  const minted = await api.post(`/api/v1/projects/${SLUG}/jobs/${step.job.id}/children`, {
-    data: { role: 'dev', items: [1, 2] },
-    headers: { Authorization: `Bearer ${step.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
-  });
-  expect(minted.status(), await minted.text()).toBe(201);
-  await asRunner(api, runner, `/jobs/${step.job.id}/finish`, {
-    result: 'finished',
-    summary: 'Two tasks for the developers.',
-    metrics: { next: 'children' },
-  });
-  const task = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
-  expect(task.job.kind).not.toBe('orchestrate');
-  await asRunner(api, runner, `/jobs/${task.job.id}/events`, {
-    events: [{ level: 'info', kind: 'started', payload: { skill: 'dev' } }],
-  });
+/** A console-tracker project whose run has one developer working and one queued, a real runner holding the task. */
+async function preparedRun(stack: Stack, testInfo: TestInfo): Promise<APIRequestContext> {
+  const api = await prepared(stack, testInfo);
+  try {
+    const runner = await enrolRunner(api, SLUG);
+    expect(await claimStatus(api, runner)).toBe(204);
+    await runWithDeveloper(api, runner, SLUG);
+    return api;
+  } catch (error: unknown) {
+    await api.dispose();
+    throw error;
+  }
 }
 
 async function openGraph(page: Page): Promise<void> {
@@ -98,90 +86,115 @@ async function stored(api: APIRequestContext): Promise<TeamConfigDto> {
   return (await response.json()) as TeamConfigDto;
 }
 
-/** Running animations under `locator`, by name, so a failure says which. */
-function runningAnimations(locator: Locator): Promise<string[]> {
-  return locator.evaluate((element) =>
-    element
-      .getAnimations({ subtree: true })
-      .filter((animation) => animation.playState === 'running')
-      .map((animation) =>
-        animation instanceof CSSAnimation ? animation.animationName : animation.constructor.name,
-      ),
-  );
+/**
+ * Animations running under `locator` at any of the next `frames` frames, by name, so a failure says which. Sampled
+ * over frames rather than read once, so an animation that starts a little late is still seen.
+ */
+function runningAnimations(locator: Locator, frames: number): Promise<string[]> {
+  return locator.evaluate(async (element, count) => {
+    const seen = new Set<string>();
+    for (let frame = 0; frame < count; frame += 1) {
+      for (const animation of element.getAnimations({ subtree: true })) {
+        if (animation.playState === 'running') {
+          seen.add(animation instanceof CSSAnimation ? animation.animationName : animation.constructor.name);
+        }
+      }
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+    return [...seen];
+  }, frames);
 }
 
 test.beforeEach(({ stack }) => {
   requireLocalStack(stack);
 });
 
-test('the owner sees the run on its stages, walks the graph by keyboard, opens a node and lands on its role row', async ({
-  page,
-  stack,
-}, testInfo) => {
-  test.setTimeout(60_000);
-  const api = await prepared(stack, testInfo);
-  try {
-    const runner = await enrolRunner(api, SLUG);
-    expect(await claimStatus(api, runner)).toBe(204);
-    await runWithDeveloper(api, runner);
+test.describe('the owner', () => {
+  test.describe.configure({ timeout: 60_000 });
 
-    // 1. The run on its stages, with counts.
-    await openGraph(page);
-    const developers = node(page, 'developers');
-    await expect(developers).toContainText(ru('teamGraph.state.workingQueued', { running: 1, queued: 1 }));
-    await expect(developers).toHaveAccessibleName(
-      new RegExp(ru('teamGraph.state.workingQueued', { running: 1, queued: 1 })),
-    );
-    await expect(developers).toContainText('#1');
-    await expect(developers).toContainText('#2');
-    await expect(node(page, 'orchestrator')).toContainText(ru('teamGraph.orch.step', { n: 1, max: 20 }));
-    // The run moves: the reduced-motion case below is not checking a graph that never animates.
-    expect(await runningAnimations(page.locator('tc-team-graph'))).not.toEqual([]);
-    await expectAccessible(page, 'Team graph, a developer working');
-
-    // 2. Keyboard: one Tab stop, arrows in flow order, Enter opens, Escape returns to the node.
-    const flow = flowOf(testInfo);
-    await expect(graph(page).locator('[data-select][tabindex="0"]')).toHaveCount(1);
-    await tabTo(
-      page,
-      node(page, flow[0] ?? 'pm'),
-      page.getByTestId('run-view-switch').getByRole('radio', { name: ru('teamGraph.view.graph') }),
-    );
-    for (const stage of flow.slice(1)) {
-      await page.keyboard.press('ArrowRight');
-      await expect(node(page, stage)).toBeFocused();
+  test('sees the run on its stages, with counts', async ({ page, stack }, testInfo) => {
+    const api = await preparedRun(stack, testInfo);
+    try {
+      await openGraph(page);
+      const developers = node(page, 'developers');
+      const workingQueued = ru('teamGraph.state.workingQueued', { running: 1, queued: 1 });
+      await expect(developers).toContainText(workingQueued);
+      await expect(developers).toHaveAccessibleName(new RegExp(workingQueued));
+      await expect(developers).toContainText('#1');
+      await expect(developers).toContainText('#2');
+      await expect(node(page, 'orchestrator')).toContainText(ru('teamGraph.orch.step', { n: 1, max: 20 }));
+      // The run moves: the reduced-motion case below is not checking a graph that never animates.
+      await expect.poll(() => runningAnimations(page.locator('tc-team-graph'), 1)).not.toEqual([]);
+      await expectAccessible(page, 'Team graph, a developer working');
+    } finally {
+      await api.dispose();
     }
-    await page.keyboard.press('Home');
-    await expect(node(page, flow[0] ?? 'pm')).toBeFocused();
-    await page.keyboard.press('End');
-    await expect(node(page, 'merge')).toBeFocused();
-    // The next Tab leaves the graph: the stages are not Tab stops of their own.
-    await page.keyboard.press('Tab');
-    await expect(graph(page).locator('[data-select]:focus')).toHaveCount(0);
+  });
 
-    await node(page, 'developers').focus();
-    await page.keyboard.press('Enter');
-    const panel = details(page, 'developers', testInfo);
-    await expect(panel).toBeVisible();
-    await expect(panel.getByTestId('team-graph-details-jobs')).toContainText(ru('teamGraph.item', { n: 1 }));
-    if (!isPhone(testInfo)) {
-      await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
-      await expect(developers).toHaveAttribute('aria-expanded', 'true');
+  test('walks the graph by keyboard: one Tab stop, arrows in flow order, Enter opens, Escape returns', async ({
+    page,
+    stack,
+  }, testInfo) => {
+    const api = await preparedRun(stack, testInfo);
+    try {
+      await openGraph(page);
+      const flow = flowOf(testInfo);
+      const firstStage = flow[0] ?? 'pm';
+      await expect(graph(page).locator('[data-select][tabindex="0"]')).toHaveCount(1);
+      await tabTo(
+        page,
+        node(page, firstStage),
+        page.getByTestId('run-view-switch').getByRole('radio', { name: ru('teamGraph.view.graph') }),
+      );
+      for (const stage of flow.slice(1)) {
+        await page.keyboard.press('ArrowRight');
+        await expect(node(page, stage)).toBeFocused();
+      }
+      await page.keyboard.press('Home');
+      await expect(node(page, firstStage)).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(node(page, 'merge')).toBeFocused();
+      // The next Tab leaves the graph: the stages are not Tab stops of their own.
+      await page.keyboard.press('Tab');
+      await expect(graph(page).locator('[data-select]:focus')).toHaveCount(0);
+
+      const developers = node(page, 'developers');
+      await developers.focus();
+      await page.keyboard.press('Enter');
+      const panel = details(page, 'developers', testInfo);
+      await expect(panel).toBeVisible();
+      await expect(panel.getByTestId('team-graph-details-jobs')).toContainText(
+        ru('teamGraph.item', { n: 1 }),
+      );
+      if (!isPhone(testInfo)) {
+        await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
+        await expect(developers).toHaveAttribute('aria-expanded', 'true');
+      }
+      await expectAccessible(page, 'Team graph, developers details');
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect(developers).toBeFocused();
+    } finally {
+      await api.dispose();
     }
-    await expectAccessible(page, 'Team graph, developers details');
-    await page.keyboard.press('Escape');
-    await expect(panel).toHaveCount(0);
-    await expect(developers).toBeFocused();
+  });
 
-    // 3. «Настроить роль» lands on the role's row in Settings › Team, its first control focused.
-    await developers.click();
-    await panel.getByTestId('team-graph-configure').click();
-    await expect(page).toHaveURL(new RegExp(`${TEAM}#role-dev$`));
-    await expect(page.locator('[data-control="roles.dev.enabled"]')).toBeFocused();
-    await expectAccessible(page, 'Settings › Team, from the graph');
-  } finally {
-    await api.dispose();
-  }
+  test("«Настроить роль» lands on the role's row in Settings › Team, its first control focused", async ({
+    page,
+    stack,
+  }, testInfo) => {
+    const api = await preparedRun(stack, testInfo);
+    try {
+      await openGraph(page);
+      await node(page, 'developers').click();
+      await details(page, 'developers', testInfo).getByTestId('team-graph-configure').click();
+      await expect(page).toHaveURL(new RegExp(`${TEAM}#role-dev$`));
+      await expect(page.locator('[data-control="roles.dev.enabled"]')).toBeFocused();
+      await expectAccessible(page, 'Settings › Team, from the graph');
+    } finally {
+      await api.dispose();
+    }
+  });
 });
 
 test('a member reads the graph and the details with no switch and no «Настроить»', async ({
@@ -189,11 +202,8 @@ test('a member reads the graph and the details with no switch and no «Наст�
   stack,
   context,
 }, testInfo) => {
-  const api = await prepared(stack, testInfo);
+  const api = await preparedRun(stack, testInfo);
   try {
-    const runner = await enrolRunner(api, SLUG);
-    expect(await claimStatus(api, runner)).toBe(204);
-    await runWithDeveloper(api, runner);
     const member = await seedSessionMember(testInfo.workerIndex, 'teammate');
     await signIn(context, member);
 
@@ -319,17 +329,14 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('nothing on the graph animates while the run moves', async ({ page, stack }, testInfo) => {
-    const api = await prepared(stack, testInfo);
+    const api = await preparedRun(stack, testInfo);
     try {
-      const runner = await enrolRunner(api, SLUG);
-      expect(await claimStatus(api, runner)).toBe(204);
-      await runWithDeveloper(api, runner);
-
       await openGraph(page);
       await expect(node(page, 'developers')).toContainText(
         ru('teamGraph.state.workingQueued', { running: 1, queued: 1 }),
       );
-      expect(await runningAnimations(page.locator('tc-team-graph'))).toEqual([]);
+      // Half a second of frames: an animation that starts late fails it too.
+      expect(await runningAnimations(page.locator('tc-team-graph'), 30)).toEqual([]);
       await expectAccessible(page, 'Team graph, reduced motion');
     } finally {
       await api.dispose();

@@ -1,7 +1,7 @@
-import type { ChildJobListDto, ClaimResponse } from '@shared/contracts';
+import type { ClaimResponse } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { asRunner, claimStatus, enrolRunner, runnerJwt } from './support/runner';
+import { asRunner, claimDeveloper, claimStatus, enrolRunner, orchestrateDevelopers } from './support/runner';
 import { apiClient, seed } from './support/stack';
 
 /**
@@ -68,27 +68,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(view.getByTestId('run-chip')).toHaveText(ru('run.boardLine', { n: 1, max: 20 }));
 
         // 3. A runner claims the step; it mints two tasks with its own token and finishes asking for them.
-        const step = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
-        expect(step.job.kind).toBe('orchestrate');
-        const minted = await api.post(`/api/v1/projects/${SLUG}/jobs/${step.job.id}/children`, {
-          data: { role: 'dev', items: [1, 2] },
-          headers: { Authorization: `Bearer ${step.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
-        });
-        expect(minted.status(), await minted.text()).toBe(201);
-        const [first] = ((await minted.json()) as ChildJobListDto).jobs;
-        await asRunner(api, runner, `/jobs/${step.job.id}/finish`, {
-          result: 'finished',
-          summary: 'Передал две задачи разработчикам.',
-          metrics: { next: 'children' },
-        });
-        const task = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
-        expect(task.job.id).toBe(first?.id);
-        await asRunner(api, runner, `/jobs/${task.job.id}/events`, {
-          events: [
-            { level: 'info', kind: 'started', payload: { skill: 'dev' } },
-            { level: 'info', kind: 'log', payload: { message: 'pnpm test: 41 passed' } },
-          ],
-        });
+        const first = await orchestrateDevelopers(api, runner, SLUG, 'Передал две задачи разработчикам.');
+        await claimDeveloper(api, runner, first, [
+          { level: 'info', kind: 'started', payload: { skill: 'dev' } },
+          { level: 'info', kind: 'log', payload: { message: 'pnpm test: 41 passed' } },
+        ]);
 
         await view.getByTestId('run-refresh').click();
         await expect(view.getByTestId('run-now')).toHaveText(
