@@ -26,6 +26,7 @@ function isIssue(item: SprintListItem): item is SprintIssue {
     <tc-list>
       @for (item of items(); track item.number; let index = $index) {
         <tc-list-row
+          align="start"
           [class.m-enter]="isUnfolding(index)"
           [href]="consoleLinkOf(item) === null ? (item.url ?? '') : ''"
           external

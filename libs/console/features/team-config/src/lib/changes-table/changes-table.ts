@@ -30,9 +30,9 @@ export interface ChangeRow {
       }
       <thead>
         <tr>
-          <th scope="col">{{ 'teamConfig.review.field' | transloco }}</th>
-          <th scope="col">{{ 'teamConfig.review.old' | transloco }}</th>
-          <th scope="col">{{ 'teamConfig.review.new' | transloco }}</th>
+          <th class="tc-kicker" scope="col">{{ 'teamConfig.review.field' | transloco }}</th>
+          <th class="tc-kicker" scope="col">{{ 'teamConfig.review.old' | transloco }}</th>
+          <th class="tc-kicker" scope="col">{{ 'teamConfig.review.new' | transloco }}</th>
         </tr>
       </thead>
       <tbody>

@@ -181,11 +181,6 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  color: var(--text-2);
 }
 
 .tc-task-screen__h2::after {

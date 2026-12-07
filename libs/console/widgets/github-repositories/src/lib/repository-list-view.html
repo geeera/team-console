@@ -217,7 +217,7 @@
     <tc-icon name="chevron-down" size="sm" />{{ 'overview.repos.more' | transloco: { n: hiddenCount() } }}
   </button>
   } } @if (groups().registered.length > 0) {
-  <h3 class="repos__group" id="repos-already">
+  <h3 class="repos__group tc-kicker" id="repos-already">
     {{ 'overview.repos.already' | transloco }}
     <span class="repos__group-count">{{ groups().registered.length }}</span>
   </h3>

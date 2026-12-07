@@ -36,9 +36,7 @@ import { ItemMover } from './item-mover';
       [off]="isOff()"
       [attr.aria-describedby]="off() !== null ? 'tc-task-off' : null"
       (click)="open()"
-    >
-      <i aria-hidden="true"></i>
-    </button>
+    ></button>
   `,
   styles: ':host { display: contents; }',
   changeDetection: ChangeDetectionStrategy.OnPush,

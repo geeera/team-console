@@ -187,7 +187,7 @@
 
     @if (!isEditing()) {
     <section class="tc-task-screen__section" aria-labelledby="tc-task-details">
-      <h2 class="tc-task-screen__h2" id="tc-task-details">{{ 'item.details' | transloco }}</h2>
+      <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-details">{{ 'item.details' | transloco }}</h2>
       @if (item.body) {
       <p class="tc-task-screen__details" data-testid="task-details" dir="auto">{{ item.body }}</p>
       } @else {
@@ -197,7 +197,7 @@
     }
 
     <section class="tc-task-screen__section" aria-labelledby="tc-task-history">
-      <h2 class="tc-task-screen__h2" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
+      <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
       <tc-task-history [history]="history()" [names]="names" [slug]="slug()" />
       @if (!isClosed()) {
       <tc-item-comment

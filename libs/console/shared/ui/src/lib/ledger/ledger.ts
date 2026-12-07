@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
- * A field ledger (#409): a `dl` of labelled rows, labels in small caps on the left, each value a plain text or a
+ * A field ledger (#409): a `dl` of labelled rows, kicker labels on the left, each value a plain text or a
  * control (a `PickerButton`). One row per `tc-ledger-row`; the label is already translated by the caller.
  *
  * ```html
@@ -23,7 +23,7 @@ export class Ledger {}
 @Component({
   selector: 'div[tc-ledger-row]',
   template: `
-    <dt class="tc-ledger__label">{{ label() }}</dt>
+    <dt class="tc-ledger__label tc-kicker">{{ label() }}</dt>
     <dd class="tc-ledger__value"><ng-content /></dd>
   `,
   styleUrl: './ledger-row.css',
