@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { ColumnChart, type ColumnChartColumn } from './column-chart';
+import { HeatScale, HeatStrip } from './heat-strip';
 import { LineChart, type LineChartPoint } from './line-chart';
 import { RankedBars } from './ranked-bars';
+import { StackedColumns, type StackedColumn } from './stacked-columns';
 import { StageBars, type StageBarRow } from './stage-bars';
 
-// The analytics chart presenters (#783 S3) on their own, on the «Пульт» canvas, with the states their cards meet:
+// The analytics chart presenters (#783 S3, S4) on their own, on the «Пульт» canvas, with the states their cards meet:
 // a full series, a sparse one with gaps, a single bucket and the compact (phone) width. Every mark is a keyboard stop:
 // tab into a chart to see its tooltip.
 
@@ -151,9 +153,105 @@ export const RankedRows: StoryObj<RankedBars> = {
   args: {
     label: 'Кто вернул',
     rows: [
-      { name: 'QA', share: 1, valueText: '12 %' },
-      { name: 'Ревью', share: 0.75, valueText: '9 %' },
+      { name: 'QA', share: 1, valueText: '12 %', tip: [{ tone: 'check', label: 'Доля', value: '12 %' }] },
+      { name: 'Ревью', share: 0.75, valueText: '9 %', tip: [{ tone: 'check', label: 'Доля', value: '9 %' }] },
       { name: 'Безопасность', share: 0.17, valueText: '2 %' },
     ],
+  },
+};
+
+/** «По проектам»: the rows are buttons that narrow the scope. */
+export const RankedRowsPickable: StoryObj<RankedBars> = {
+  render: (args) => ({
+    props: args,
+    template: night(
+      `<div style="max-width: calc(var(--space-16) * 4.4)"><tc-ranked-bars [label]="label" [rows]="rows" [isPickable]="true" tone="plan" /></div>`,
+    ),
+  }),
+  args: {
+    label: 'По проектам',
+    rows: [
+      { name: 'Team Console', share: 1, valueText: '318 $ · 77 %' },
+      { name: 'Ledger', share: 0.3, valueText: '94 $ · 23 %' },
+    ],
+  },
+};
+
+/** The queue: the median with its area and the p90 over it, end labels kept apart. */
+export const LineWithOverlay: StoryObj<LineChart> = {
+  render: (args) => ({
+    props: args,
+    template: night(
+      `<tc-line-chart [label]="label" [points]="points" [overlay]="overlay" [max]="max" [ticks]="ticks" [endText]="endText" tone="check" />`,
+    ),
+  }),
+  args: {
+    label: 'Ожидание в очереди',
+    points: [point('3–8', 3), point('9–14', 4), point('15–20', 11), point('21–26', 4), point('27–2', 3.5)],
+    overlay: { values: [14, 15, 41, 15, 14], tone: 'plan', endText: 'p90 14' },
+    max: 50,
+    ticks: [0, 25, 50].map((value) => ({ value, label: String(value) })),
+    endText: 'медиана 3,5',
+  },
+};
+
+const spendColumn = (label: string, values: readonly number[]): StackedColumn => {
+  const total = values.reduce((a, b) => a + b, 0);
+  return {
+    label,
+    values,
+    valueText: `${String(Math.round(total))} $`,
+    aria: `${label}: ${String(Math.round(total))} $`,
+    tip: [
+      { tone: 'build', label: 'Разработка', value: `${String(values[0] ?? 0)} $` },
+      { tone: 'check', label: 'Проверки', value: `${String(values[1] ?? 0)} $` },
+      { tone: 'plan', label: 'Планирование', value: `${String(values[2] ?? 0)} $` },
+      { tone: 'other', label: 'Прочее', value: `${String(values[3] ?? 0)} $` },
+    ],
+  };
+};
+
+export const StackedSpend: StoryObj<StackedColumns> = {
+  render: (args) => ({
+    props: args,
+    template: night(`<tc-stacked-columns [label]="label" [columns]="columns" [tones]="tones" />`),
+  }),
+  args: {
+    label: 'Расходы по работе команды',
+    tones: ['build', 'check', 'plan', 'other'],
+    columns: [
+      spendColumn('3–8', [48, 22, 9, 4]),
+      spendColumn('9–14', [70, 30, 12, 6]),
+      spendColumn('15–20', [0, 0, 0, 0]),
+      spendColumn('21–26', [150, 60, 30, 23]),
+      spendColumn('27–2', [52, 30, 15, 8]),
+    ],
+  },
+};
+
+const week = (scale: number): number[][] =>
+  Array.from({ length: 7 }, (_, day) =>
+    Array.from({ length: 24 }, (_, hour) =>
+      day < 5 && hour >= 9 && hour < 19 ? scale * ((hour % 4) / 3) : 0,
+    ),
+  );
+
+export const HeatStrips: StoryObj<HeatStrip> = {
+  render: (args) => ({
+    props: args,
+    moduleMetadata: { imports: [HeatScale] },
+    template: night(
+      `<tc-heat-scale label="0 — 60 мин в час" /><div style="max-width: calc(var(--space-16) * 4.4); margin-block-start: var(--space-3)"><tc-heat-strip [name]="name" [busyMinutes]="busyMinutes" [weekdays]="weekdays" [aria]="aria" [cellTip]="cellTip" /></div>`,
+    ),
+  }),
+  args: {
+    name: 'mac-mini',
+    busyMinutes: week(60),
+    weekdays: ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'],
+    aria: 'mac-mini: больше всего занят во вт около 11:00, 60 мин в час.',
+    cellTip: (day: number, hour: number, minutes: number) => ({
+      title: `mac-mini · ${String(day)} ${String(hour)}:00`,
+      rows: [{ tone: 'build' as const, label: 'Занято', value: `${String(minutes)} мин` }],
+    }),
   },
 };
