@@ -497,6 +497,8 @@
   --pult-night-shadow-2: 0 12px 32px -10px rgba(0, 0, 0, 0.7);
   --pult-night-shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.8);
   --pult-night-scrim: rgba(4, 6, 10, 0.62);
+  /* #1180: dimmer than --night-border so --text-3 still reads at 4.5:1 where it crosses a grid line */
+  --pult-night-grid: #262f3b;
 }
 
 [data-skin='pult'] {
@@ -569,7 +571,7 @@
   --shadow-1: var(--pult-night-shadow-1);
   --shadow-2: var(--pult-night-shadow-2);
   --shadow-3: var(--pult-night-shadow-3);
-  --pult-grid: var(--night-border);
+  --pult-grid: var(--pult-night-grid);
   --role-intake: var(--night-intake);
   --role-plan: var(--night-plan);
   --role-build: var(--night-build);
@@ -611,7 +613,7 @@
     --shadow-1: var(--pult-night-shadow-1);
     --shadow-2: var(--pult-night-shadow-2);
     --shadow-3: var(--pult-night-shadow-3);
-    --pult-grid: var(--night-border);
+    --pult-grid: var(--pult-night-grid);
     --role-intake: var(--night-intake);
     --role-plan: var(--night-plan);
     --role-build: var(--night-build);
