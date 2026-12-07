@@ -324,6 +324,15 @@ describe('checkDesignRevisionInput', () => {
     expect(checkDesignRevisionInput(body)).toMatchObject({ ok: false, field });
   });
 
+  it('caps the comments size', () => {
+    const comments = Array.from({ length: 50 }, (_, index) => ({
+      id: `c${index}`,
+      target: 's1',
+      text: 'я'.repeat(1000),
+    }));
+    expect(checkDesignRevisionInput({ ...valid, comments })).toMatchObject({ ok: false, field: 'comments' });
+  });
+
   it('caps the counts and the ops size', () => {
     const op = { op: 'hide', id: 's1', hidden: true };
     expect(

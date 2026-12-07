@@ -57,6 +57,7 @@ async function auditCount(target: string): Promise<number> {
 async function job(
   slug: string,
   state: 'running' | 'finished' = 'running',
+  role = 'ui-designer',
 ): Promise<{ id: string; tokenHash: string }> {
   const id = ulid('JB');
   const tokenHash = randomHex(64);
@@ -74,7 +75,7 @@ async function job(
   await env.DB.prepare(
     `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, lease_until,
        token_hash, created_at)
-     VALUES (?1, ?2, ?3, 'task', 'ui-designer', 'owner', ?4, ?5, ?6, ?7, ?8)`,
+     VALUES (?1, ?2, ?3, 'task', ?9, 'owner', ?4, ?5, ?6, ?7, ?8)`,
   )
     .bind(
       id,
@@ -85,6 +86,7 @@ async function job(
       running ? CLOSED_AT : null,
       running ? tokenHash : null,
       AT,
+      role,
     )
     .run();
   return { id, tokenHash };
@@ -269,6 +271,24 @@ describe('DesignRevisionsRepo', () => {
     expect(await auditCount(row.id)).toBe(1);
   });
 
+  it('refuses an answer from a running job of another role', async () => {
+    const slug = await seedGitHubProject();
+    const row = await created(slug);
+    const pm = await job(slug, 'running', 'pm');
+    expect(
+      await repo.answer(
+        slug,
+        781,
+        row.id,
+        { applied: { commit: COMMIT } },
+        pm,
+        CLOSED_AT,
+        audit('design-revision.answered', row.id),
+      ),
+    ).toBe('job-not-live');
+    expect(await repo.find(slug, 781, row.id)).toMatchObject({ state: 'open' });
+  });
+
   describe('migration 0060 guards', () => {
     it('keeps what the owner sent', async () => {
       const slug = await seedGitHubProject();
@@ -302,7 +322,25 @@ describe('DesignRevisionsRepo', () => {
       await expect(
         env.DB.prepare('DELETE FROM design_revisions WHERE id = ?1').bind(row.id).run(),
       ).rejects.toThrow(/append-only/);
+      // Closed first, so the one-open rule is not what refuses the same id again.
+      await repo.withdraw(slug, 781, row.id, CLOSED_AT, audit('design-revision.withdrawn', row.id));
       await expect(repo.create(row, audit('design-revision.created', row.id))).rejects.toThrow(/append-only/);
+    });
+
+    it('never lets INSERT OR REPLACE push out the open revision', async () => {
+      const slug = await seedGitHubProject();
+      const row = await created(slug);
+      const other = revision(slug);
+      await expect(
+        env.DB.prepare(
+          `INSERT OR REPLACE INTO design_revisions (id, account_id, project_slug, issue, round, base_sha, ops, comments,
+             words, created_by, created_at)
+           VALUES (?1, ?2, ?3, 781, 'v3', ?4, '[]', '[]', '[]', 'x', ?5)`,
+        )
+          .bind(other.id, OWNER_ACCOUNT_ID, slug, SHA, AT)
+          .run(),
+      ).rejects.toThrow(/open for this issue/);
+      expect(await repo.find(slug, 781, row.id)).toMatchObject({ state: 'open' });
     });
 
     it('refuses an outcome that does not match its state', async () => {

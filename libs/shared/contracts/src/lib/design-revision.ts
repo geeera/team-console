@@ -34,6 +34,13 @@ import { isCommitSha } from './designs';
 
 /** Bytes of the ops' compact JSON (`design_revisions.ops` CHECKs the same bound). */
 export const DESIGN_REVISION_OPS_MAX_BYTES = 64 * 1024;
+/** Bytes of the comments' compact JSON (`design_revisions.comments` CHECKs the same bound). */
+export const DESIGN_REVISION_COMMENTS_MAX_BYTES = 64 * 1024;
+/**
+ * Bytes of the words' compact JSON (`design_revisions.words`). Words quote the text before and after each change, so
+ * ops within their own limit can still describe more than this; the route refuses such a revision as too large.
+ */
+export const DESIGN_REVISION_WORDS_MAX_BYTES = 192 * 1024;
 export const DESIGN_REVISION_MAX_OPS = 500;
 export const DESIGN_REVISION_MAX_COMMENTS = 50;
 /** Characters of one comment, of the note and of the agent's question. */
@@ -335,6 +342,9 @@ export function checkDesignRevisionInput(value: unknown): DesignRevisionCheck<De
     }
     if (utf8Bytes(JSON.stringify(ops)) > DESIGN_REVISION_OPS_MAX_BYTES) {
       refuse('ops', `larger than ${DESIGN_REVISION_OPS_MAX_BYTES} bytes`);
+    }
+    if (utf8Bytes(JSON.stringify(comments)) > DESIGN_REVISION_COMMENTS_MAX_BYTES) {
+      refuse('comments', `larger than ${DESIGN_REVISION_COMMENTS_MAX_BYTES} bytes`);
     }
     const rawNote = body['note'];
     const note =

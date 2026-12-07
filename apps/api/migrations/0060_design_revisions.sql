@@ -64,14 +64,22 @@ CREATE INDEX design_revisions_issue ON design_revisions (project_slug, issue, cr
 -- One open revision per issue (addendum §6 L6: the frame is read-only until the agent answers or it is withdrawn).
 CREATE UNIQUE INDEX design_revisions_one_open ON design_revisions (project_slug, issue) WHERE state = 'open';
 
--- A new row is open, unanswered and not yet requested; `INSERT OR REPLACE` would delete a row without the delete
--- trigger, so a conflicting id is refused here first.
+-- A new row is open, unanswered and not yet requested. `INSERT OR REPLACE` would delete the row it conflicts with
+-- (by id or by the one-open index) without the delete trigger, so both conflicts are refused here first.
 CREATE TRIGGER design_revisions_insert_open
 BEFORE INSERT ON design_revisions
 WHEN NEW.state IS NOT 'open' OR NEW.request_comment_id IS NOT NULL
   OR EXISTS (SELECT 1 FROM design_revisions WHERE id = NEW.id)
 BEGIN
   SELECT RAISE(ABORT, 'design revisions are append-only');
+END;
+CREATE TRIGGER design_revisions_one_open_kept
+BEFORE INSERT ON design_revisions
+WHEN EXISTS (
+  SELECT 1 FROM design_revisions WHERE project_slug = NEW.project_slug AND issue = NEW.issue AND state = 'open'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'a design revision is open for this issue');
 END;
 
 -- What the owner sent never changes.

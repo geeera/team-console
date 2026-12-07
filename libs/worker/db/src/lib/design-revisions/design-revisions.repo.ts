@@ -97,6 +97,7 @@ function toRecord(row: DesignRevisionRow): DesignRevisionRecord {
   };
 }
 
+const OPEN_TRIGGER = 'a design revision is open for this issue';
 const OPEN_INDEX = 'UNIQUE constraint failed: design_revisions.project_slug, design_revisions.issue';
 
 export class DesignRevisionsRepo {
@@ -128,7 +129,7 @@ export class DesignRevisionsRepo {
         auditEventStatement(this.db, audit),
       ]);
     } catch (error: unknown) {
-      if (isConstraintError(error, OPEN_INDEX)) {
+      if (isConstraintError(error, OPEN_TRIGGER) || isConstraintError(error, OPEN_INDEX)) {
         return 'open-exists';
       }
       throw error;
@@ -182,8 +183,8 @@ export class DesignRevisionsRepo {
   }
 
   /**
-   * The `ui-designer` job's answer. Judged again inside the batch: the revision is still open and the job is still
-   * running in the project under the token that asked, so a cancel or a withdrawal since the route read wins.
+   * The `ui-designer` job's answer. Judged again inside the batch: the revision is still open and the job is still a
+   * running `ui-designer` job of the project under the token that asked, so a cancel or a withdrawal since the route read wins.
    */
   async answer(
     slug: string,
@@ -219,7 +220,7 @@ export class DesignRevisionsRepo {
        WHERE id = ?${p} AND project_slug = ?${p + 1} AND issue = ?${p + 2} AND state = 'open'
          AND (?${p + 3} IS NULL OR EXISTS (
            SELECT 1 FROM jobs
-           WHERE id = ?${p + 3} AND project_slug = ?${p + 1} AND state = 'running' AND token_hash = ?${p + 4}))`;
+           WHERE id = ?${p + 3} AND project_slug = ?${p + 1} AND role = 'ui-designer' AND state = 'running' AND token_hash = ?${p + 4}))`;
     const gateParams = [
       change.id,
       change.slug,
