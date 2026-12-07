@@ -191,7 +191,8 @@ export class DesignRevisionsRepo {
     issue: number,
     id: string,
     outcome: DesignRevisionOutcome,
-    job: { readonly id: string; readonly tokenHash: string },
+    /** `tokenHash` is `null` only for the local stand-in job, which `trackerAccess` admits on the local bypass alone. */
+    job: { readonly id: string; readonly tokenHash: string | null },
     at: string,
     audit: NewAuditEvent,
   ): Promise<DesignRevisionClose> {
@@ -220,7 +221,8 @@ export class DesignRevisionsRepo {
        WHERE id = ?${p} AND project_slug = ?${p + 1} AND issue = ?${p + 2} AND state = 'open'
          AND (?${p + 3} IS NULL OR EXISTS (
            SELECT 1 FROM jobs
-           WHERE id = ?${p + 3} AND project_slug = ?${p + 1} AND role = 'ui-designer' AND state = 'running' AND token_hash = ?${p + 4}))`;
+           WHERE id = ?${p + 3} AND project_slug = ?${p + 1} AND role = 'ui-designer' AND state = 'running'
+             AND (?${p + 4} IS NULL OR token_hash = ?${p + 4})))`;
     const gateParams = [
       change.id,
       change.slug,
@@ -261,5 +263,5 @@ interface CloseChange {
   readonly state: Exclude<DesignRevisionState, 'open'>;
   readonly commit: string | null;
   readonly text: string | null;
-  readonly job: { readonly id: string; readonly tokenHash: string } | null;
+  readonly job: { readonly id: string; readonly tokenHash: string | null } | null;
 }

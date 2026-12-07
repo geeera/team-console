@@ -44,6 +44,7 @@ import { createProjectsRoutes } from './routes/projects';
 import { createProjectReadModelRoutes } from './routes/project-read-models';
 import { createArtifactRoutes } from './routes/artifacts';
 import { createDesignRoutes } from './routes/designs';
+import { createDesignRevisionRoutes } from './routes/design-revisions';
 import { createNeedsYouRoutes } from './routes/needs-you';
 import { createOverviewRoutes } from './routes/overview';
 import { createAnalyticsRoutes } from './routes/analytics';
@@ -132,6 +133,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createProjectsRoutes(github));
   v1.route('/projects', createProjectReadModelRoutes(github));
   v1.route('/projects', createArtifactRoutes(github));
+  // Before the design reads: `…/designs/:issue/revisions` is no `:sha/file` path, but the revisions own their rows.
+  v1.route('/projects', createDesignRevisionRoutes(github));
   v1.route('/projects', createDesignRoutes(github));
   v1.route('/needs-you', createNeedsYouRoutes(github));
   v1.route('/overview', createOverviewRoutes(github));

@@ -64,6 +64,12 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/designs/board`]: PROJECT,
   [`GET ${P}/designs/:issue`]: PROJECT,
   [`GET ${P}/designs/:issue/:sha/file`]: PROJECT,
+  // #1171 (#780 S6): design revisions behind the route matrix (`trackerAccess`), within the project.
+  [`GET ${P}/designs/:issue/revisions`]: PROJECT,
+  [`GET ${P}/designs/:issue/revisions/:id`]: PROJECT,
+  [`POST ${P}/designs/:issue/revisions`]: PROJECT,
+  [`POST ${P}/designs/:issue/revisions/:id/withdraw`]: PROJECT,
+  [`POST ${P}/designs/:issue/revisions/:id/outcome`]: PROJECT,
   'GET /api/v1/needs-you': 'projects',
   'GET /api/v1/overview': 'projects',
   // #1162 (#783 S2): analytics over the scope's projects, or one `?project=` reached through `findProject`.

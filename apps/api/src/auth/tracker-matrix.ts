@@ -25,7 +25,8 @@ export type TrackerRefusalType =
   | 'verdict-role'
   | 'child-role'
   | 'chat-role'
-  | 'chat-reply-role';
+  | 'chat-reply-role'
+  | 'design-revision-role';
 
 export interface TrackerRouteRule {
   readonly owner: boolean;
@@ -45,6 +46,7 @@ export interface TrackerRouteRule {
 const ANY_ROLE = roleDecisions(() => true);
 const NO_ROLE = roleDecisions(() => false);
 const PM_ONLY = roleDecisions((role) => role === 'pm');
+const UI_DESIGNER_ONLY = roleDecisions((role) => role === 'ui-designer');
 /** #445: who opens pull requests in the plugin (`slot-dev`), and the orchestrator that runs the slots. */
 const PR_LINKERS = roleDecisions((role) => DEVELOPER_ROLES.has(role) || role === 'orchestrator');
 
@@ -198,6 +200,34 @@ export const TRACKER_MATRIX = {
     job: PM_ONLY,
     refusal: 'chat-reply-role',
     detail: 'PM replies are written by the project’s chat job',
+  },
+  // #1171 (#780 S6): design revisions. The owner's edits are owner text the designer acts on: the owner writes and
+  // withdraws; the owner and the project's `ui-designer` job read; only that job answers, and only for an issue it
+  // holds (`item-not-held`, the route's). A member gets 403 on every row, reads included (addendum §0 Q10).
+  [`GET ${P}/designs/:issue/revisions`]: {
+    owner: true,
+    member: false,
+    job: UI_DESIGNER_ONLY,
+    refusal: 'design-revision-role',
+    detail: 'Design revisions are read by the owner and the ui-designer job',
+  },
+  [`GET ${P}/designs/:issue/revisions/:id`]: {
+    owner: true,
+    member: false,
+    job: UI_DESIGNER_ONLY,
+    refusal: 'design-revision-role',
+    detail: 'Design revisions are read by the owner and the ui-designer job',
+  },
+  [`POST ${P}/designs/:issue/revisions`]: OWNER_ONLY('A design revision is the owner’s'),
+  [`POST ${P}/designs/:issue/revisions/:id/withdraw`]: OWNER_ONLY(
+    'A design revision is withdrawn by the owner',
+  ),
+  [`POST ${P}/designs/:issue/revisions/:id/outcome`]: {
+    owner: false,
+    member: false,
+    job: UI_DESIGNER_ONLY,
+    refusal: 'design-revision-role',
+    detail: 'A design revision is answered by the ui-designer job',
   },
   // #670: pull or GitHub Actions; the account reads it, the owner switches it (it spends the owner's Actions minutes).
   [`GET ${P}/dispatch`]: ACCOUNT_READ('How the project’s jobs run is read by the account'),
