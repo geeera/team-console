@@ -363,7 +363,11 @@ interface FrameDraft {
   readonly hiddenRounds: number;
 }
 
-function frameDraftOf(feature: DesignBoardFeatureDto, options: BoardLayoutOptions, pinned: number): FrameDraft {
+function frameDraftOf(
+  feature: DesignBoardFeatureDto,
+  options: BoardLayoutOptions,
+  pinned: number,
+): FrameDraft {
   const all = shownRoundsOf(feature);
   const isExpanded = options.expanded.has(feature.issue) && all.length > 1;
   const shown = isExpanded ? all : all.slice(0, 1);
@@ -381,7 +385,10 @@ function frameDraftOf(feature: DesignBoardFeatureDto, options: BoardLayoutOption
     return { rounds, w: EMPTY_FRAME.w + decisionsW, h, isExpanded, hiddenRounds };
   }
   const contentW = Math.max(MIN_FRAME_W, ...rounds.map((round) => round.w));
-  const h = Math.max(top - ROUND_GAP + PAD, BOARD_FRAME_HEADER_H + pinned * (DECISION_H + DECISION_GAP) + PAD);
+  const h = Math.max(
+    top - ROUND_GAP + PAD,
+    BOARD_FRAME_HEADER_H + pinned * (DECISION_H + DECISION_GAP) + PAD,
+  );
   return { rounds, w: contentW + decisionsW, h, isExpanded, hiddenRounds };
 }
 
@@ -515,7 +522,12 @@ export function boardLayoutOf(board: DesignBoardDto, options: BoardLayoutOptions
     for (const ref of new Set(frame.feature.decisions)) {
       const card = cards.get(ref);
       if (card === undefined || card.issue === frame.feature.issue) continue;
-      threads.push({ key: `${ref}:${frame.feature.issue}`, ref, issue: frame.feature.issue, d: threadPathOf(frame, card) });
+      threads.push({
+        key: `${ref}:${frame.feature.issue}`,
+        ref,
+        issue: frame.feature.issue,
+        d: threadPathOf(frame, card),
+      });
     }
   }
 

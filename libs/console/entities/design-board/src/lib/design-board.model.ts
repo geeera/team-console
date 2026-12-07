@@ -170,7 +170,9 @@ function roundOf(value: unknown): DesignBoardRoundDto | null {
 function linkedPrOf(value: unknown): DesignLinkedPrDto | null {
   if (!isRecord(value) || !isIssueNumber(value['number'])) return null;
   const state = value['state'];
-  return state === null || isOneOf(DESIGN_LINKED_PR_STATES, state) ? { number: value['number'], state } : null;
+  return state === null || isOneOf(DESIGN_LINKED_PR_STATES, state)
+    ? { number: value['number'], state }
+    : null;
 }
 
 function linksOf(value: unknown): DesignBoardLinksDto | null {
@@ -183,7 +185,8 @@ function linksOf(value: unknown): DesignBoardLinksDto | null {
   if (!isDesignPr || (value['prs'] !== null && prs === null)) return null;
   return {
     issueUrl: value['issueUrl'],
-    designPr: designPr === null ? null : { number: designPr['number'] as number, url: designPr['url'] as string },
+    designPr:
+      designPr === null ? null : { number: designPr['number'] as number, url: designPr['url'] as string },
     prs,
   };
 }

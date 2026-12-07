@@ -35,7 +35,10 @@ function slotsOf(frame: FrameLayout): readonly SlotLayout[] {
   return frame.rounds.flatMap((round) => round.slots);
 }
 
-function boardWith(features: DesignBoardDto['features'], decisions: DesignBoardDto['decisions'] = []): DesignBoardDto {
+function boardWith(
+  features: DesignBoardDto['features'],
+  decisions: DesignBoardDto['decisions'] = [],
+): DesignBoardDto {
   return { ...BOARD_FIXTURE, features, decisions };
 }
 
@@ -56,7 +59,13 @@ describe('boardLayoutOf', () => {
   it('lays a frame out as device rows × state columns, the Mac row above the iPhone row', () => {
     const frame = frameOf(boardLayoutOf(BOARD_FIXTURE, OPTIONS), 688);
     const round = frame.rounds[0];
-    expect(round?.columns.map((column) => column.label)).toEqual(['loaded', 'loading', 'empty', 'error', 'loaded']);
+    expect(round?.columns.map((column) => column.label)).toEqual([
+      'loaded',
+      'loading',
+      'empty',
+      'error',
+      'loaded',
+    ]);
     expect(round?.rows.map((row) => row.device)).toEqual(['mac', 'phone']);
     const loadedMac = round?.slots.find((slot) => slot.column === 'loaded' && slot.device === 'mac');
     const loadedPhone = round?.slots.find((slot) => slot.column === 'loaded' && slot.device === 'phone');
@@ -83,7 +92,9 @@ describe('boardLayoutOf', () => {
 
   it('shows the other theme, marked as a fallback, when the chosen one does not exist', () => {
     const board = boardWith([
-      boardFeatureOf(5, 'One theme', [boardRoundOf(null, [boardScreenOf('5-one', 'mac', 'loaded', 'light')])]),
+      boardFeatureOf(5, 'One theme', [
+        boardRoundOf(null, [boardScreenOf('5-one', 'mac', 'loaded', 'light')]),
+      ]),
     ]);
     const slot = slotsOf(frameOf(boardLayoutOf(board, { ...OPTIONS, themeMode: 'dark' }), 5))[0];
     expect(slot?.front?.theme).toBe('light');
@@ -100,7 +111,12 @@ describe('boardLayoutOf', () => {
   it('wraps a frame into another band past the column limit instead of growing sideways', () => {
     const states = Array.from({ length: BOARD_MAX_COLUMNS + 2 }, (_, i) => `state-${i}`);
     const board = boardWith([
-      boardFeatureOf(9, 'Many', [boardRoundOf(null, states.map((state) => boardScreenOf('9-many', 'mac', state, 'light')))]),
+      boardFeatureOf(9, 'Many', [
+        boardRoundOf(
+          null,
+          states.map((state) => boardScreenOf('9-many', 'mac', state, 'light')),
+        ),
+      ]),
     ]);
     const round = frameOf(boardLayoutOf(board, OPTIONS), 9).rounds[0];
     const first = round?.columns[0];
@@ -130,7 +146,9 @@ describe('boardLayoutOf', () => {
 
     it('marks the picked direction «Выбрано» and nothing else', () => {
       const round = frameOf(boardLayoutOf(BOARD_FIXTURE, OPTIONS), 688).rounds[0];
-      expect(round?.columns.filter((column) => column.isPicked).map((column) => column.variant)).toEqual(['paper']);
+      expect(round?.columns.filter((column) => column.isPicked).map((column) => column.variant)).toEqual([
+        'paper',
+      ]);
       expect(round?.slots.filter((slot) => slot.isPicked)).toHaveLength(2);
     });
 
@@ -148,10 +166,15 @@ describe('boardLayoutOf', () => {
     it('puts a custom-sized live frame in the «Экраны» row', () => {
       const board = boardWith([
         boardFeatureOf(6, 'Custom', [
-          boardRoundOf('v1', [], { live: true, frames: [boardFrameOf('f-wide', { w: 1920, h: 1080 }, 'wide', 'Широкий')] }),
+          boardRoundOf('v1', [], {
+            live: true,
+            frames: [boardFrameOf('f-wide', { w: 1920, h: 1080 }, 'wide', 'Широкий')],
+          }),
         ]),
       ]);
-      expect(frameOf(boardLayoutOf(board, OPTIONS), 6).rounds[0]?.rows.map((row) => row.device)).toEqual(['other']);
+      expect(frameOf(boardLayoutOf(board, OPTIONS), 6).rounds[0]?.rows.map((row) => row.device)).toEqual([
+        'other',
+      ]);
     });
   });
 
@@ -257,12 +280,20 @@ describe('boardLayoutOf', () => {
   it('dims frames the filter leaves out, and keeps them in place', () => {
     const all = boardLayoutOf(BOARD_FIXTURE, OPTIONS);
     const waiting = boardLayoutOf(BOARD_FIXTURE, { ...OPTIONS, filter: 'waiting' });
-    expect(waiting.frames.filter((frame) => !frame.isDimmed).map((frame) => frame.feature.issue)).toEqual([781]);
-    expect(waiting.frames.map((frame) => [frame.x, frame.y])).toEqual(all.frames.map((frame) => [frame.x, frame.y]));
+    expect(waiting.frames.filter((frame) => !frame.isDimmed).map((frame) => frame.feature.issue)).toEqual([
+      781,
+    ]);
+    expect(waiting.frames.map((frame) => [frame.x, frame.y])).toEqual(
+      all.frames.map((frame) => [frame.x, frame.y]),
+    );
     const merged = boardLayoutOf(BOARD_FIXTURE, { ...OPTIONS, filter: 'merged' });
-    expect(merged.frames.filter((frame) => !frame.isDimmed).map((frame) => frame.feature.issue)).toEqual([277]);
+    expect(merged.frames.filter((frame) => !frame.isDimmed).map((frame) => frame.feature.issue)).toEqual([
+      277,
+    ]);
     const inWork = boardLayoutOf(BOARD_FIXTURE, { ...OPTIONS, filter: 'inWork' });
-    expect(inWork.frames.filter((frame) => frame.isDimmed).map((frame) => frame.feature.issue)).toEqual([277]);
+    expect(inWork.frames.filter((frame) => frame.isDimmed).map((frame) => frame.feature.issue)).toEqual([
+      277,
+    ]);
   });
 
   it('gives every slot a key that holds across reads and themes', () => {

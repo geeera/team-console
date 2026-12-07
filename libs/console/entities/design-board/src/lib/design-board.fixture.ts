@@ -80,7 +80,11 @@ export function boardFeatureOf(
   };
 }
 
-export function boardDecisionOf(ref: string, title: string, mentions: readonly number[] = []): DesignBoardDecisionDto {
+export function boardDecisionOf(
+  ref: string,
+  title: string,
+  mentions: readonly number[] = [],
+): DesignBoardDecisionDto {
   return { ref, title, url: `https://github.com/acme/app/blob/main/docs/decisions/${ref}.md`, mentions };
 }
 
@@ -104,19 +108,18 @@ export const BOARD_FIXTURE: DesignBoardDto = {
       781,
       'Команда как живая схема',
       [
-        boardRoundOf(null, [...pairOf('781-team-graph', 'mac', 'running'), ...pairOf('781-team-graph', 'phone', 'running')]),
-        boardRoundOf(
-          'v2',
-          [boardScreenOf('781-team-graph/v2', 'mac', 'running', 'light')],
-          {
-            live: true,
-            frames: [
-              boardFrameOf('f-mac-running', 'mac', 'running', 'Идёт прогон'),
-              boardFrameOf('f-mac-waiting', 'mac', 'waiting', 'Ждёт вас'),
-              boardFrameOf('f-phone-running', 'phone', 'running', 'Идёт прогон'),
-            ],
-          },
-        ),
+        boardRoundOf(null, [
+          ...pairOf('781-team-graph', 'mac', 'running'),
+          ...pairOf('781-team-graph', 'phone', 'running'),
+        ]),
+        boardRoundOf('v2', [boardScreenOf('781-team-graph/v2', 'mac', 'running', 'light')], {
+          live: true,
+          frames: [
+            boardFrameOf('f-mac-running', 'mac', 'running', 'Идёт прогон'),
+            boardFrameOf('f-mac-waiting', 'mac', 'waiting', 'Ждёт вас'),
+            boardFrameOf('f-phone-running', 'phone', 'running', 'Идёт прогон'),
+          ],
+        }),
       ],
       {
         stamp: 'awaiting',
@@ -137,7 +140,10 @@ export const BOARD_FIXTURE: DesignBoardDto = {
           [
             ...STATES.flatMap((state) => pairOf('688-settings-team/v1', 'mac', state)),
             ...STATES.slice(0, 2).flatMap((state) => pairOf('688-settings-team/v1', 'phone', state)),
-            boardScreenOf('688-settings-team/v1', 'mac', 'loaded', 'light', { variant: 'paper', picked: true }),
+            boardScreenOf('688-settings-team/v1', 'mac', 'loaded', 'light', {
+              variant: 'paper',
+              picked: true,
+            }),
           ],
           { picked: 'paper' },
         ),
@@ -147,7 +153,12 @@ export const BOARD_FIXTURE: DesignBoardDto = {
     boardFeatureOf(
       277,
       'Просмотр дизайна',
-      [boardRoundOf(null, [...pairOf('277-viewer', 'mac', 'list'), boardScreenOf('277-viewer', null, 'overview', null)])],
+      [
+        boardRoundOf(null, [
+          ...pairOf('277-viewer', 'mac', 'list'),
+          boardScreenOf('277-viewer', null, 'overview', null),
+        ]),
+      ],
       { state: 'closed', stamp: 'merged' },
     ),
     boardFeatureOf(1042, 'Старт и стоп', [], { stamp: 'approved' }),

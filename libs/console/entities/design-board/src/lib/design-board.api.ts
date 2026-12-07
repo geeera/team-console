@@ -12,8 +12,7 @@ import { designBoardOf } from './design-board.model';
 export type DesignBoardFailure = 'rate-limited' | 'not-installed' | 'offline' | 'unavailable';
 
 export type DesignBoardRead<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly failure: DesignBoardFailure };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly failure: DesignBoardFailure };
 
 /**
  * A feature's live document as the manifest carries it: the newest round's `design.json`, already passed by the
