@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   DESIGN_REVISION_BODY_MAX_BYTES,
   DESIGN_REVISION_LIST_MAX,
+  DESIGN_REVISION_WORDS_MAX_BYTES,
   applyDesignOps,
   checkDesignRevisionInput,
   checkDesignRevisionOutcome,
@@ -18,7 +19,7 @@ import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv
 import { DesignRevisionsRepo, type DesignRevisionRecord } from '@worker/db';
 import type { Identity } from '../auth/auth.types';
 import { holdsItem } from '../auth/policy';
-import { ownerOnlyMiddleware } from '../auth/owner-only.middleware';
+import { isOwnerIdentity, ownerOnlyRefusal } from '../auth/owner-only.middleware';
 import {
   policyActorOfContext,
   trackerAccess,
@@ -156,8 +157,6 @@ export function createDesignRevisionRoutes(github: ApiGitHub): Hono<WorkerHonoEn
     .post(
       '/:slug/designs/:issue/revisions',
       trackerAccess(`POST ${P}/designs/:issue/revisions`),
-      // The request comment is written on the environment owner's GitHub token (#482): only that owner sends one.
-      ownerOnlyMiddleware,
       writeLimit(DESIGN_REVISION_BODY_MAX_BYTES),
       async (c) => create(c, github),
     )
@@ -188,6 +187,11 @@ async function create(c: Context, github: ApiGitHub): Promise<Response> {
   const secret = secretRefusal(c, designRevisionTextsOf(input.value));
   if (secret !== null) {
     return secret;
+  }
+  // The request comment is written on the environment owner's GitHub token (#482): only that owner sends one. Judged
+  // after the body, before anything is read, so every owner hears the same answer about a malformed revision.
+  if (!isOwnerIdentity(c.get('identity'), c.env)) {
+    return ownerOnlyRefusal(c, 'A design revision is sent on the environment owner’s GitHub connection');
   }
   const repo = repoOf(c, project);
   if (repo instanceof Response) {
@@ -241,6 +245,9 @@ async function create(c: Context, github: ApiGitHub): Promise<Response> {
   const fields = { slug: project.slug, issue, revision: id, ...counts };
   const revisions = new DesignRevisionsRepo(c.env.DB);
   const words = designRevisionWordsOf(live.document, applied.facts, input.value.comments);
+  if (new TextEncoder().encode(JSON.stringify(words)).length > DESIGN_REVISION_WORDS_MAX_BYTES) {
+    return invalid(c, 'ops', 'The revision is too large to describe; send it in parts');
+  }
   const created = await revisions.create(
     {
       id,

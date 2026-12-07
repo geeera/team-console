@@ -31,6 +31,10 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   'POST /api/v1/projects/:slug/chat',
   'POST /api/v1/projects/:slug/chat/wake',
   'POST /api/v1/projects/:slug/chat/replies',
+  // #1171: design revisions are their own D1 table, not the console tracker; the request goes to the GitHub issue.
+  'POST /api/v1/projects/:slug/designs/:issue/revisions',
+  'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/withdraw',
+  'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/outcome',
 ]);
 
 const WRITES = (Object.keys(TRACKER_MATRIX) as TrackerRoute[]).filter(
