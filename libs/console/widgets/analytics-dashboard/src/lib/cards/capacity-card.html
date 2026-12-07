@@ -41,6 +41,8 @@
     </ul>
     <tc-line-chart
       tone="check"
+      [isPickable]="true"
+      (picked)="drilled.emit({ metric: 'jobs', bucket: $event })"
       [label]="format().translate('analytics.capacity.queueTitle')"
       [points]="queuePoints()"
       [overlay]="p90Line()"

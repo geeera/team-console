@@ -39,6 +39,18 @@ export class DeliveryCard {
     STAGES.map((stage) => this.format().translate(`analytics.delivery.stage.${stage}`)),
   );
 
+  /** A sprint column opens that sprint's done items, in its own project even on the account scope (#1228). */
+  protected drillSprint(index: number): void {
+    const sprint = this.delivery()?.sprints[index];
+    if (sprint !== undefined) {
+      this.drilled.emit({
+        metric: 'lead-time',
+        bucket: null,
+        sprint: { project: sprint.project, number: sprint.number },
+      });
+    }
+  }
+
   /** Who the «not available» note is about: the project in scope, or the whole account. */
   protected readonly unavailableBody = computed(() => {
     const data = this.data();

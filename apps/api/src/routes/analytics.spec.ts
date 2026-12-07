@@ -5,7 +5,7 @@ import {
   type AnalyticsDto,
   type AnalyticsItemsDto,
 } from '@shared/contracts';
-import { ANALYTICS_QUERY_BUDGET } from '@worker/db';
+import { ANALYTICS_QUERY_BUDGET, ItemsRepo } from '@worker/db';
 import { ApiGitHub } from '../github';
 import { json, stubGitHub } from '../testing/github-kit';
 import {
@@ -101,6 +101,9 @@ function mergedPullStatement(
   );
 }
 
+/** The run the world's review ran in; the project's run view shows it as its last run (#1228). */
+const RUN = '01M6YSNJ0000000000RN000001';
+
 interface World {
   readonly owner: SessionUser;
   readonly member: { readonly cookie: string };
@@ -123,7 +126,7 @@ async function world(): Promise<World> {
       role: 'qa',
       createdAt: '2026-12-01T10:00:00.000Z',
       cost: 1.25,
-      payload: { pr: 31, head_sha: 'a'.repeat(40), role: 'qa' },
+      payload: { pr: 31, head_sha: 'a'.repeat(40), role: 'qa', run: RUN },
       runnerId,
     }),
     jobStatement(owner.account.id, slug, {
@@ -134,6 +137,9 @@ async function world(): Promise<World> {
       runnerId,
     }),
     mergedPullStatement(slug, 31, '2026-12-01T15:00:00.000Z', '2026-11-30T20:00:00.000Z'),
+    env.DB.prepare(
+      `INSERT INTO team_state (project_slug, updated_at, orchestrate_last_run_id) VALUES (?1, ?2, ?3)`,
+    ).bind(slug, '2026-12-02T10:00:00.000Z', RUN),
   ]);
   return { owner, member, slug, runnerName };
 }
@@ -164,6 +170,9 @@ describe('GET /api/v1/analytics', () => {
     expect(dto.cost?.topItems.map((row) => [row.key, row.cost])).toEqual([['#31', 1.25]]);
     expect(dto.capacity.runners.map((runner) => runner.name)).toEqual([runnerName]);
     expect(dto.delivery).not.toBeNull();
+    // A new account is on the free plan: one job at a time (#1228).
+    expect(dto.capacity.limit).toBe(1);
+    expect(dto.cost?.topItems[0]?.run).toEqual({ id: RUN, isLatest: true });
   });
 
   it('never gives a member money or runner names (decided on the Worker)', async () => {
@@ -180,8 +189,9 @@ describe('GET /api/v1/analytics', () => {
     expect(dto.capacity.runners.every((runner) => runner.name === null)).toBe(true);
     expect(text).not.toContain(runnerName);
     expect(text).not.toMatch(/"(byModel|byProject|costPerItem|topItems|sharedUsd)"/);
-    // The same numbers otherwise: what was merged is not money.
+    // The same numbers otherwise: what was merged is not money, nor how many jobs the plan runs at once.
     expect(dto.kpis.merged.value).toBe(1);
+    expect(dto.capacity.limit).toBe(1);
   });
 
   it('answers another account’s slug exactly like a missing one', async () => {
@@ -344,6 +354,100 @@ describe('GET /api/v1/analytics/items', () => {
     expect(await slugOf(byCost)).toBe('account-owner-only');
   });
 
+  it('links each row to the run that built it (#1228)', async () => {
+    const { member, slug } = await world();
+    const body = (await (
+      await itemsAs(member, `?project=${slug}&range=7d&metric=merged`)
+    ).json()) as AnalyticsItemsDto;
+    expect(body.rows.map((row) => [row.key, row.run])).toEqual([['#31', { id: RUN, isLatest: true }]]);
+  });
+
+  it('lists the jobs that left the queue: cost and run for the owner (#1228)', async () => {
+    const { owner, slug, runnerName } = await world();
+    const response = await itemsAs(owner, `?project=${slug}&range=7d&tz=UTC&metric=jobs`);
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    const body = JSON.parse(text) as AnalyticsItemsDto;
+    expect(isAnalyticsItemsDto(body)).toBe(true);
+    expect(
+      body.rows.map((row) => [row.kind, row.key, row.job?.role, row.job?.queueMinutes, row.cost]),
+    ).toEqual([
+      // The same wait: the newer first.
+      ['job', '', 'orchestrator', 5, 2],
+      ['job', '#31', 'qa', 5, 1.25],
+    ]);
+    expect(body.rows.map((row) => row.run)).toEqual([null, { id: RUN, isLatest: true }]);
+    // Rows name the work, never the runner it ran on: that stays in the owner's capacity card.
+    expect(text).not.toContain(runnerName);
+    const bucket = (await (
+      await itemsAs(owner, `?project=${slug}&range=7d&tz=UTC&metric=jobs&bucket=5`)
+    ).json()) as AnalyticsItemsDto;
+    expect(bucket.rows.map((row) => row.job?.role)).toEqual(['orchestrator']);
+  });
+
+  it('gives a member the same jobs without money or runner names (#1228)', async () => {
+    const { member, slug, runnerName } = await world();
+    const response = await itemsAs(member, `?project=${slug}&range=7d&metric=jobs`);
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    const body = JSON.parse(text) as AnalyticsItemsDto;
+    expect(body.costVisible).toBe(false);
+    expect(body.rows).toHaveLength(2);
+    expect(body.rows.every((row) => row.cost === null)).toBe(true);
+    expect(text).not.toContain(runnerName);
+    expect(text).not.toMatch(/"cost":[0-9]/);
+  });
+
+  it("lists a sprint's done items, and refuses a sprint the analytics do not show (#1228)", async () => {
+    const { owner, member, slug } = await world();
+    await env.DB.prepare(
+      `INSERT INTO sprints (project_slug, number, title, title_key, created_at, closed_at, state)
+       VALUES (?1, 2, 'Sprint 2', 'sprint 2', '2026-10-01T09:00:00.000Z', '2026-10-14T09:00:00.000Z', 'closed')`,
+    )
+      .bind(slug)
+      .run();
+    await new ItemsRepo(env.DB).create(
+      slug,
+      {
+        number: 5,
+        kind: 'chore',
+        status: 'proposed',
+        severity: null,
+        tier: null,
+        sprint: null,
+        title: 'Early chore',
+        body: '',
+        flags: [],
+      },
+      { kind: 'owner', name: 'owner', jobId: null },
+      '2026-10-01T10:00:00.000Z',
+    );
+    await env.DB.prepare(
+      `UPDATE items SET status = 'done', closed_reason = 'done', closed_at = '2026-10-03T10:00:00.000Z',
+         sprint_id = (SELECT id FROM sprints WHERE project_slug = ?1 AND number = 2)
+       WHERE project_slug = ?1 AND number = 5`,
+    )
+      .bind(slug)
+      .run();
+    for (const user of [owner, member]) {
+      const response = await itemsAs(user, `?project=${slug}&range=7d&metric=lead-time&sprint=2`);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as AnalyticsItemsDto;
+      expect(body.sprint).toBe(2);
+      expect(body.rows.map((row) => [row.kind, row.title])).toEqual([['item', 'Early chore']]);
+    }
+    const missing = await itemsAs(owner, `?project=${slug}&range=7d&metric=lead-time&sprint=9`);
+    expect(missing.status).toBe(422);
+    expect(await missing.json()).toMatchObject({ field: 'sprint' });
+  });
+
+  it('refuses a sprint on the account scope, where a number names no one sprint', async () => {
+    const { owner } = await world();
+    const response = await itemsAs(owner, '?range=7d&metric=lead-time&sprint=2');
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ field: 'sprint' });
+  });
+
   it.each([
     ['', 'metric'],
     ['&metric=money', 'metric'],
@@ -352,6 +456,9 @@ describe('GET /api/v1/analytics/items', () => {
     ['&metric=merged&limit=0', 'limit'],
     ['&metric=merged&limit=51', 'limit'],
     ['&metric=merged&after=x', 'after'],
+    ['&metric=jobs&sprint=1', 'sprint'],
+    ['&metric=lead-time&sprint=1&bucket=0', 'sprint'],
+    ['&metric=lead-time&sprint=x', 'sprint'],
   ])('refuses `%s` with 422 on `%s`', async (query, field) => {
     const { owner, slug } = await world();
     const response = await itemsAs(owner, `?project=${slug}&range=7d${query}`);

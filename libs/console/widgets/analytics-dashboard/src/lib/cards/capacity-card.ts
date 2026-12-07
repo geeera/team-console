@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import type { AnalyticsSlice } from '@console/entities/analytics';
 import { Icon, type IconName } from '@console/shared/ui';
 import {
   ANALYTICS_OUTCOMES,
@@ -94,6 +95,8 @@ export class CapacityCard {
   readonly isTable = input(false);
   readonly isCompact = input(false);
   readonly tableToggled = output();
+  /** A queue point was picked: the dashboard opens the jobs queued in that bucket (#1228). */
+  readonly drilled = output<AnalyticsSlice>();
 
   protected readonly capacity = computed(() => this.data().capacity);
   protected readonly weekdays = computed(() => this.format().weekdays());
@@ -237,9 +240,17 @@ export class CapacityCard {
       : this.format().translate('analytics.capacity.srLoad', { runner: this.format().runner(runner) });
   });
 
-  protected readonly peakTitle = computed(() =>
-    this.format().translate('analytics.capacity.peak', { n: this.format().number(this.capacity().peak) }),
-  );
+  /** «Пик одновременно: 2 из 3» against the plan's limit (#1228); without a limit, the peak alone. */
+  protected readonly peakTitle = computed(() => {
+    const { peak, limit } = this.capacity();
+    const format = this.format();
+    return limit === null
+      ? format.translate('analytics.capacity.peak', { n: format.number(peak) })
+      : format.translate('analytics.capacity.peakOf', {
+          n: format.number(peak),
+          limit: format.number(limit),
+        });
+  });
 
   protected readonly peakRows = computed((): readonly RankedBarRow[] => {
     const runners = this.capacity().runners;

@@ -6,6 +6,7 @@ import {
   ANALYTICS_TOP_ROWS,
   AnalyticsApi,
   analyticsFixture,
+  analyticsJobRow,
   type AnalyticsFailure,
   type AnalyticsFixtureVariant,
   type AnalyticsItemsRequest,
@@ -308,6 +309,17 @@ describe('AnalyticsDashboard', () => {
       expect(stop?.getAttribute('aria-label')).toContain('mac-mini: больше всего занят');
     });
 
+    it("reads the peak against the plan's limit, and alone without one (#1228)", async () => {
+      const { root, host, fixture } = await render();
+      expect(root.querySelector('tc-capacity-card')?.textContent).toContain('Пик одновременно: 4 из 5');
+      const data = analyticsFixture();
+      host.data.set({ ...data, capacity: { ...data.capacity, limit: null } });
+      fixture.detectChanges();
+      const card = root.querySelector('tc-capacity-card')?.textContent ?? '';
+      expect(card).toContain('Пик одновременно: 4');
+      expect(card).not.toContain(' из ');
+    });
+
     it('says how runs ended with an icon, a word and a number', async () => {
       const { root } = await render();
       const outcomes = [...root.querySelectorAll('[data-testid="analytics-outcomes"] li')];
@@ -351,7 +363,14 @@ describe('AnalyticsDashboard', () => {
       }
       read.resolve({
         ok: true,
-        value: { metric: read.request.metric, bucket: read.request.bucket, costVisible: true, rows, next },
+        value: {
+          metric: read.request.metric,
+          bucket: read.request.bucket,
+          sprint: read.request.sprint,
+          costVisible: true,
+          rows,
+          next,
+        },
       });
       return read.request;
     }
@@ -378,8 +397,15 @@ describe('AnalyticsDashboard', () => {
         after: null,
       });
       await settle(fixture);
-      const rows = root.querySelectorAll<HTMLAnchorElement>('[data-testid="analytics-drill-rows"] a');
+      const rows = root.querySelectorAll<HTMLAnchorElement>('[data-testid="analytics-drill-rows"] a.drow');
       expect(rows).toHaveLength(2);
+      // Both rows were built in the run the run view shows today (#1228).
+      const runs = root.querySelectorAll<HTMLAnchorElement>('[data-testid="analytics-drill-run"]');
+      expect([...runs].map((link) => link.getAttribute('href'))).toEqual([
+        '/p/team-console/run',
+        '/p/team-console/run',
+      ]);
+      expect(runs[0]?.getAttribute('aria-label')).toBe('Открыть прогон: TC-1092');
       expect(rows[0]?.getAttribute('href')).toBe('/p/team-console/t/1092');
       expect(panel?.textContent).toContain('Показано: 2');
 
@@ -455,6 +481,51 @@ describe('AnalyticsDashboard', () => {
       await settle(fixture);
       expect(root.querySelectorAll('[data-testid="analytics-drill-rows"] li')).toHaveLength(5);
       expect(root.textContent).not.toContain('$');
+    });
+
+    it("opens a tile's rows from its number (#1228)", async () => {
+      const { root, fixture } = await render();
+      const tile = root.querySelector<HTMLButtonElement>('[data-testid="analytics-kpi-merged"]');
+      expect(tile?.getAttribute('aria-label')).toMatch(/^Влито задач: показать/);
+      tile?.click();
+      await settle(fixture);
+      expect(answer([], null)).toMatchObject({ metric: 'merged', bucket: null, sprint: null });
+      root.querySelector<HTMLButtonElement>('[data-testid="analytics-kpi-spend"]')?.click();
+      await settle(fixture);
+      expect(answer([], null)).toMatchObject({ metric: 'cost', bucket: null });
+    });
+
+    it('never makes a locked or empty tile a button', async () => {
+      const { root } = await render('github-project');
+      expect(root.querySelector('[data-kpi="lead"] button')).toBeNull();
+    });
+
+    it('opens the jobs queued in a bucket from a queue point (#1228)', async () => {
+      const { root, fixture } = await render();
+      const mark = root.querySelector<SVGRectElement>('tc-capacity-card tc-line-chart .chart-hit');
+      expect(mark?.getAttribute('role')).toBe('button');
+      mark?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      expect(text(root, '[data-testid="analytics-drill"] h2')).toMatch(/^Задания, поставленные в очередь \d/);
+      expect(answer([analyticsJobRow()], null)).toMatchObject({ metric: 'jobs', bucket: 0 });
+      await settle(fixture);
+      const row = root.querySelector('[data-testid="analytics-drill-rows"] li');
+      expect(row?.textContent).toContain('ждало 12 мин');
+    });
+
+    it("opens a sprint column's done items in its project, named on the account scope (#1228)", async () => {
+      const { root, fixture } = await render();
+      const columns = root.querySelectorAll<SVGRectElement>('tc-delivery-card tc-column-chart .chart-hit');
+      expect(columns[1]?.getAttribute('role')).toBe('button');
+      columns[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle(fixture);
+      expect(text(root, '[data-testid="analytics-drill"] h2')).toBe('Сделано в спринте 4 · Team Console');
+      expect(answer([], null)).toMatchObject({
+        project: 'team-console',
+        metric: 'lead-time',
+        bucket: null,
+        sprint: 4,
+      });
     });
 
     it('opens a sheet on the phone with focus on Close', async () => {

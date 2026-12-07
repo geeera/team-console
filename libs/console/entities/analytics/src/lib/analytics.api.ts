@@ -39,6 +39,8 @@ export type AnalyticsItemsResult =
 export interface AnalyticsItemsRequest extends AnalyticsRequest {
   readonly metric: AnalyticsMetric;
   readonly bucket: number | null;
+  /** A sprint column's done items (#1228): a sprint of `project`, never with a bucket. */
+  readonly sprint: number | null;
   /** The previous page's `next`; `null` for the first page. */
   readonly after: string | null;
 }
@@ -63,6 +65,9 @@ export function analyticsItemsParamsOf(request: AnalyticsItemsRequest, timezone:
   let params = analyticsParamsOf(request, timezone).set('metric', request.metric);
   if (request.bucket !== null) {
     params = params.set('bucket', String(request.bucket));
+  }
+  if (request.sprint !== null) {
+    params = params.set('sprint', String(request.sprint));
   }
   return request.after === null ? params : params.set('after', request.after);
 }

@@ -4168,7 +4168,8 @@
       "mergedPrs": "PR fusionados",
       "lead": "Hasta la fusión",
       "rework": "Devueltos tras revisión",
-      "firstPass": "QA a la primera"
+      "firstPass": "QA a la primera",
+      "open": "{{label}}: ver de qué se compone la cifra"
     },
     "stamp": "Fusionado",
     "delta": {
@@ -4303,6 +4304,7 @@
       "srLoad": "Carga de los runners por hora de la semana; el más ocupado es {{runner}}.",
       "noRunners": "Ningún runner tomó trabajos en el periodo.",
       "peak": "Pico simultáneo: {{n}}",
+      "peakOf": "Pico simultáneo: {{n}} de {{limit}}",
       "peakShort": "Pico",
       "peakSub": "Más trabajos a la vez; debajo, por runner",
       "outcomesTitle": "Cómo terminaron las ejecuciones",
@@ -4321,7 +4323,9 @@
         "lead-time": "Tareas fusionadas {{when}}",
         "rework": "PR revisados fusionados {{when}}",
         "first-pass-qa": "PR con veredicto de QA fusionados {{when}}",
-        "cost": "Lo que costaron los PR fusionados {{when}}"
+        "cost": "Lo que costaron los PR fusionados {{when}}",
+        "jobs": "Trabajos puestos en cola {{when}}",
+        "sprint": "Hecho en el sprint {{n}}"
       },
       "whenRange": {
         "7d": "en los últimos 7 días",
@@ -4345,6 +4349,10 @@
         "other": "{{n}} rondas"
       },
       "pr": "PR #{{n}}",
+      "waited": "esperó {{time}}",
+      "ran": "duró {{time}}",
+      "run": "Ejecución",
+      "openRun": "Abrir la ejecución: {{name}}",
       "allByCost": "Todos los PR por coste"
     },
     "empty": {

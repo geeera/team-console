@@ -1,0 +1,111 @@
+{
+  "metric": "jobs",
+  "bucket": null,
+  "sprint": null,
+  "costVisible": true,
+  "rows": [
+    {
+      "project": "tc",
+      "kind": "job",
+      "key": "TC-12",
+      "itemNumber": 12,
+      "prNumber": 31,
+      "title": "Run schedule",
+      "itemKind": "feature",
+      "tier": "standard",
+      "model": "claude-opus-5-5",
+      "rounds": null,
+      "firstQaApproved": null,
+      "cost": 1,
+      "stageHours": null,
+      "mergedAt": "2026-12-01T11:00:00.000Z",
+      "run": null,
+      "job": {
+        "id": "01JB0000000000000000000158",
+        "role": "qa",
+        "state": "finished",
+        "queueMinutes": 30,
+        "runMinutes": 30
+      }
+    },
+    {
+      "project": "tc",
+      "kind": "job",
+      "key": "TC-12",
+      "itemNumber": 12,
+      "prNumber": 31,
+      "title": "Run schedule",
+      "itemKind": "feature",
+      "tier": "standard",
+      "model": "claude-opus-5-5",
+      "rounds": null,
+      "firstQaApproved": null,
+      "cost": 4,
+      "stageHours": null,
+      "mergedAt": "2026-11-30T09:00:00.000Z",
+      "run": {
+        "id": "01JR0000000000000000000002",
+        "isLatest": true
+      },
+      "job": {
+        "id": "01JB0000000000000000000157",
+        "role": "dev",
+        "state": "finished",
+        "queueMinutes": 10,
+        "runMinutes": 120
+      }
+    },
+    {
+      "project": "gh",
+      "kind": "job",
+      "key": "#7",
+      "itemNumber": null,
+      "prNumber": 7,
+      "title": "Fix rounding",
+      "itemKind": null,
+      "tier": null,
+      "model": "claude-sonnet-5",
+      "rounds": null,
+      "firstQaApproved": null,
+      "cost": 0.5,
+      "stageHours": null,
+      "mergedAt": "2026-12-01T09:00:00.000Z",
+      "run": {
+        "id": "01JR0000000000000000000001",
+        "isLatest": false
+      },
+      "job": {
+        "id": "01JB0000000000000000000160",
+        "role": "reviewer",
+        "state": "failed",
+        "queueMinutes": 5,
+        "runMinutes": 1615
+      }
+    },
+    {
+      "project": "tc",
+      "kind": "job",
+      "key": "",
+      "itemNumber": null,
+      "prNumber": null,
+      "title": "",
+      "itemKind": null,
+      "tier": null,
+      "model": "claude-opus-5-5",
+      "rounds": null,
+      "firstQaApproved": null,
+      "cost": 2,
+      "stageHours": null,
+      "mergedAt": "2026-12-02T09:00:00.000Z",
+      "run": null,
+      "job": {
+        "id": "01JB0000000000000000000159",
+        "role": "orchestrator",
+        "state": "finished",
+        "queueMinutes": 0,
+        "runMinutes": 60
+      }
+    }
+  ],
+  "next": null
+}

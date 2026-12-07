@@ -4168,7 +4168,8 @@
       "mergedPrs": "PRs gemergt",
       "lead": "Bis zum Merge",
       "rework": "Nach Review zurück",
-      "firstPass": "QA beim ersten Mal"
+      "firstPass": "QA beim ersten Mal",
+      "open": "{{label}}: zeigen, woraus sich die Zahl ergibt"
     },
     "stamp": "Gemergt",
     "delta": {
@@ -4303,6 +4304,7 @@
       "srLoad": "Runner-Auslastung nach Stunde der Woche; am stärksten belegt ist {{runner}}.",
       "noRunners": "Im Zeitraum hat kein Runner einen Auftrag übernommen.",
       "peak": "Spitze gleichzeitig: {{n}}",
+      "peakOf": "Spitze gleichzeitig: {{n}} von {{limit}}",
       "peakShort": "Spitze",
       "peakSub": "Die meisten Aufträge zugleich; darunter nach Runner",
       "outcomesTitle": "Wie die Läufe endeten",
@@ -4321,7 +4323,9 @@
         "lead-time": "Aufgaben, gemergt {{when}}",
         "rework": "Geprüfte PRs, gemergt {{when}}",
         "first-pass-qa": "PRs mit QA-Urteil, gemergt {{when}}",
-        "cost": "Was die PRs gekostet haben, gemergt {{when}}"
+        "cost": "Was die PRs gekostet haben, gemergt {{when}}",
+        "jobs": "Jobs, eingereiht {{when}}",
+        "sprint": "Erledigt in Sprint {{n}}"
       },
       "whenRange": {
         "7d": "in den letzten 7 Tagen",
@@ -4345,6 +4349,10 @@
         "other": "{{n}} Runden"
       },
       "pr": "PR #{{n}}",
+      "waited": "wartete {{time}}",
+      "ran": "lief {{time}}",
+      "run": "Lauf",
+      "openRun": "Lauf öffnen: {{name}}",
       "allByCost": "Alle PRs nach Kosten"
     },
     "empty": {

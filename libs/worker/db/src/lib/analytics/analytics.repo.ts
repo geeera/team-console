@@ -3,6 +3,7 @@ import {
   isItemTier,
   isJobState,
   isRunnerRole,
+  isUlid,
   jobModelOf,
   resolveTeamConfig,
   type AccessSource,
@@ -12,6 +13,7 @@ import {
   type ResolvedTeamConfigDto,
   type TeamConfig,
 } from '@shared/contracts';
+import { entitledConcurrencyOf } from '../team-config/claim-admission';
 
 /**
  * The analytics read model's D1 reads (#783 S2, #1162): one batch, every statement parameterised and held to the
@@ -25,6 +27,7 @@ export const ANALYTICS_JOB_LOOKBACK_DAYS = 30;
 export const ANALYTICS_QUERY_BUDGET = 9;
 
 export interface AnalyticsJobRecord {
+  readonly id: string;
   readonly project: string;
   readonly kind: string;
   readonly role: string;
@@ -41,6 +44,8 @@ export interface AnalyticsJobRecord {
   readonly prNumber: number | null;
   /** A `task` job's item number. */
   readonly itemNumber: number | null;
+  /** The console run it belongs to: its own `payload.run`, else its parent step's; `null` outside a run. */
+  readonly runId: string | null;
 }
 
 export interface AnalyticsPullRecord {
@@ -79,6 +84,8 @@ export interface AnalyticsItemRecord {
   readonly closedAt: string;
   readonly prNumber: number | null;
   readonly linkedAt: string | null;
+  /** The number of the sprint it is in, `null` outside one. */
+  readonly sprint: number | null;
 }
 
 export interface AnalyticsSprintRecord {
@@ -101,6 +108,10 @@ export interface AnalyticsFacts {
   /** Runner id → name, for the runners the window's jobs ran on; the route drops it for a member. */
   readonly runnerNames: Readonly<Record<string, string>>;
   readonly accessSources: Readonly<Record<string, AccessSource>>;
+  /** Jobs the scope's accounts may run at once: each account's entitled `maxConcurrency`, summed; `null` with none. */
+  readonly concurrencyLimit: number | null;
+  /** Project → the run its run view shows: the run on now, else the last one. */
+  readonly latestRuns: Readonly<Record<string, string>>;
   /** The scope's first job ever; `null` with none. */
   readonly historyFrom: string | null;
 }
@@ -139,7 +150,17 @@ const LINKS_CTE = `links AS (
 
 const MERGED_AT_SQL = `COALESCE(p.merged_at, l.item_closed_at, p.updated_at)`;
 
+/**
+ * The sprints the throughput chart shows: the ones the period overlaps, and always each project's four latest. The items
+ * read loads their done items too, so a sprint column drills down to exactly what it counts (#1228).
+ */
+const SHOWN_SPRINTS_CTE = `ranked AS (
+    SELECT s.*, ROW_NUMBER() OVER (PARTITION BY s.project_slug ORDER BY s.number DESC) AS recent
+      FROM sprints s WHERE s.project_slug IN (${SCOPED}) AND s.created_at < ?3),
+  shown AS (SELECT * FROM ranked WHERE recent <= 4 OR closed_at IS NULL OR closed_at >= ?2)`;
+
 interface JobRow {
+  id: string;
   project_slug: string;
   kind: string;
   role: string;
@@ -152,6 +173,7 @@ interface JobRow {
   cost: unknown;
   pr: unknown;
   item: unknown;
+  run: unknown;
 }
 
 interface PullRow {
@@ -187,6 +209,7 @@ interface ItemRow {
   closed_at: string;
   pr_number: unknown;
   linked_at: string | null;
+  sprint_number: number | null;
 }
 
 interface SprintRow {
@@ -197,6 +220,15 @@ interface SprintRow {
   closed_at: string | null;
   done_kinds: string;
   carried: number;
+}
+
+interface ScopeRow {
+  slug: string;
+  access_source: AccessSource;
+  account_id: string;
+  plan: string;
+  entitlements: string;
+  latest_run: string | null;
 }
 
 const positiveInteger = (value: unknown): number | null =>
@@ -240,10 +272,12 @@ export class AnalyticsRepo {
     >([
       this.db
         .prepare(
-          `SELECT project_slug, kind, role, state, created_at, started_at, finished_at, runner_id, team_config_revision,
+          `SELECT id, project_slug, kind, role, state, created_at, started_at, finished_at, runner_id, team_config_revision,
                   ${COST_SQL} AS cost,
                   CASE WHEN kind = 'review' THEN json_extract(payload, '$.pr') END AS pr,
-                  CASE WHEN kind = 'task' THEN json_extract(payload, '$.items[0]') END AS item
+                  CASE WHEN kind = 'task' THEN json_extract(payload, '$.items[0]') END AS item,
+                  COALESCE(json_extract(payload, '$.run'),
+                    (SELECT json_extract(parent.payload, '$.run') FROM jobs parent WHERE parent.id = jobs.parent_job_id)) AS run
              FROM jobs WHERE ${jobsWindow}`,
         )
         .bind(slugs, jobsFrom, window.to),
@@ -268,7 +302,9 @@ export class AnalyticsRepo {
         .bind(slugs, jobsFrom, window.to),
       this.db
         .prepare(
-          `SELECT i.project_slug, i.number, i.title, i.kind, i.tier, i.approved_at, i.created_at, i.closed_at,
+          `WITH ${SHOWN_SPRINTS_CTE}
+           SELECT i.project_slug, i.number, i.title, i.kind, i.tier, i.approved_at, i.created_at, i.closed_at,
+                  (SELECT s.number FROM sprints s WHERE s.id = i.sprint_id) AS sprint_number,
                   (SELECT MIN(e.at) FROM item_events e WHERE e.item_id = i.id
                       AND e.kind IN ('status', 'closed', 'reopened')
                       AND json_extract(e.after, '$.status') = 'in-progress') AS started_at,
@@ -277,16 +313,13 @@ export class AnalyticsRepo {
                   (SELECT MIN(e.at) FROM item_events e WHERE e.item_id = i.id
                       AND e.kind = 'pr-linked' AND e.duplicate_of IS NULL) AS linked_at
              FROM items i
-            WHERE i.project_slug IN (${SCOPED}) AND i.status = 'done' AND i.closed_at >= ?2 AND i.closed_at < ?3`,
+            WHERE i.project_slug IN (${SCOPED}) AND i.status = 'done' AND i.closed_at IS NOT NULL
+              AND ((i.closed_at >= ?2 AND i.closed_at < ?3) OR i.sprint_id IN (SELECT id FROM shown))`,
         )
         .bind(slugs, window.from, window.to),
-      // The sprints the period overlaps, and always each project's four latest (the throughput chart's floor).
       this.db
         .prepare(
-          `WITH ranked AS (
-             SELECT s.*, ROW_NUMBER() OVER (PARTITION BY s.project_slug ORDER BY s.number DESC) AS recent
-               FROM sprints s WHERE s.project_slug IN (${SCOPED}) AND s.created_at < ?3
-           )
+          `WITH ${SHOWN_SPRINTS_CTE}
            SELECT r.project_slug, r.number, r.title, r.created_at, r.closed_at,
                   (SELECT json_group_array(i.kind) FROM items i
                     WHERE i.project_slug = r.project_slug AND i.sprint_id = r.id AND i.status = 'done') AS done_kinds,
@@ -296,8 +329,7 @@ export class AnalyticsRepo {
                       AND json_extract(e.after, '$.sprint') > r.number)
                   + CASE WHEN r.closed_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM items i
                     WHERE i.project_slug = r.project_slug AND i.sprint_id = r.id AND i.closed_at IS NULL) END AS carried
-             FROM ranked r
-            WHERE r.recent <= 4 OR r.closed_at IS NULL OR r.closed_at >= ?2
+             FROM shown r
             ORDER BY r.project_slug, r.number`,
         )
         .bind(slugs, window.from, window.to),
@@ -316,17 +348,22 @@ export class AnalyticsRepo {
               AND id IN (SELECT DISTINCT runner_id FROM jobs WHERE ${jobsWindow} AND runner_id IS NOT NULL)`,
         )
         .bind(slugs, jobsFrom, window.to),
-      this.db.prepare(`SELECT slug, access_source FROM projects WHERE slug IN (${SCOPED})`).bind(slugs),
+      // The account's plan for the peak's limit, and the run each project's run view shows.
+      this.db
+        .prepare(
+          `SELECT p.slug, p.access_source, p.account_id, a.plan, a.entitlements,
+                  COALESCE(t.orchestrate_run_id, t.orchestrate_last_run_id) AS latest_run
+             FROM projects p JOIN accounts a ON a.id = p.account_id
+             LEFT JOIN team_state t ON t.project_slug = p.slug
+            WHERE p.slug IN (${SCOPED})`,
+        )
+        .bind(slugs),
       this.db
         .prepare(`SELECT MIN(created_at) AS first FROM jobs WHERE project_slug IN (${SCOPED})`)
         .bind(slugs),
     ]);
-    const accessSources = Object.fromEntries(
-      ((access?.results ?? []) as unknown as { slug: string; access_source: AccessSource }[]).map((row) => [
-        row.slug,
-        row.access_source,
-      ]),
-    );
+    const scope = (access?.results ?? []) as unknown as ScopeRow[];
+    const accessSources = Object.fromEntries(scope.map((row) => [row.slug, row.access_source]));
     const models = modelResolver(
       (revisions?.results ?? []) as unknown as { project_slug: string; revision: number; config: string }[],
       accessSources,
@@ -365,9 +402,24 @@ export class AnalyticsRepo {
         ]),
       ),
       accessSources,
+      concurrencyLimit: concurrencyLimitOf(scope),
+      latestRuns: Object.fromEntries(
+        scope.flatMap((row) => (isUlid(row.latest_run) ? [[row.slug, row.latest_run]] : [])),
+      ),
       historyFrom: firstJob,
     };
   }
+}
+
+/** Each account of the scope once: a scope of two projects of one account holds that account's slots, not twice. */
+function concurrencyLimitOf(scope: readonly ScopeRow[]): number | null {
+  const accounts = new Map<string, number>();
+  for (const row of scope) {
+    if (!accounts.has(row.account_id)) {
+      accounts.set(row.account_id, entitledConcurrencyOf(row).limit);
+    }
+  }
+  return accounts.size === 0 ? null : [...accounts.values()].reduce((total, limit) => total + limit, 0);
 }
 
 type ModelResolver = (project: string, role: string, revision: number | null) => string | null;
@@ -413,6 +465,7 @@ function modelResolver(
 
 function jobOf(row: JobRow, state: JobState, models: ModelResolver): AnalyticsJobRecord {
   return {
+    id: row.id,
     project: row.project_slug,
     kind: row.kind,
     role: row.role,
@@ -425,6 +478,7 @@ function jobOf(row: JobRow, state: JobState, models: ModelResolver): AnalyticsJo
     model: models(row.project_slug, row.role, row.team_config_revision),
     prNumber: positiveInteger(row.pr),
     itemNumber: positiveInteger(row.item),
+    runId: isUlid(row.run) ? row.run : null,
   };
 }
 
@@ -455,5 +509,6 @@ function itemOf(row: ItemRow, kind: ItemKind): AnalyticsItemRecord {
     closedAt: row.closed_at,
     prNumber: positiveInteger(row.pr_number),
     linkedAt: row.linked_at,
+    sprint: row.sprint_number,
   };
 }

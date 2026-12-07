@@ -4168,7 +4168,8 @@
       "mergedPrs": "PRs mesclados",
       "lead": "Até a mesclagem",
       "rework": "Devolvidos após revisão",
-      "firstPass": "QA de primeira"
+      "firstPass": "QA de primeira",
+      "open": "{{label}}: ver do que este número é feito"
     },
     "stamp": "Mesclado",
     "delta": {
@@ -4303,6 +4304,7 @@
       "srLoad": "Carga dos runners por hora da semana; o mais ocupado é {{runner}}.",
       "noRunners": "Nenhum runner pegou jobs no período.",
       "peak": "Pico simultâneo: {{n}}",
+      "peakOf": "Pico simultâneo: {{n}} de {{limit}}",
       "peakShort": "Pico",
       "peakSub": "Mais jobs ao mesmo tempo; abaixo, por runner",
       "outcomesTitle": "Como as execuções terminaram",
@@ -4321,7 +4323,9 @@
         "lead-time": "Tarefas mescladas {{when}}",
         "rework": "PRs revisados mesclados {{when}}",
         "first-pass-qa": "PRs com veredito de QA mesclados {{when}}",
-        "cost": "Quanto custaram os PRs mesclados {{when}}"
+        "cost": "Quanto custaram os PRs mesclados {{when}}",
+        "jobs": "Jobs colocados na fila {{when}}",
+        "sprint": "Feito no sprint {{n}}"
       },
       "whenRange": {
         "7d": "nos últimos 7 dias",
@@ -4345,6 +4349,10 @@
         "other": "{{n}} rodadas"
       },
       "pr": "PR #{{n}}",
+      "waited": "esperou {{time}}",
+      "ran": "rodou {{time}}",
+      "run": "Execução",
+      "openRun": "Abrir a execução: {{name}}",
       "allByCost": "Todos os PRs por custo"
     },
     "empty": {

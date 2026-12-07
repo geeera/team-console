@@ -9,6 +9,16 @@
         @if (view.tile.value === null) {
         <span aria-hidden="true">—</span
         ><span class="tc-sr-only">{{ format().translate('analytics.noValue') }}</span>
+        } @else if (isPickable()) {
+        <button
+          type="button"
+          class="mon__pick"
+          [attr.data-testid]="'analytics-kpi-' + view.tile.id"
+          [attr.aria-label]="format().translate('analytics.kpi.open', { label: view.label })"
+          (click)="picked.emit(view.tile.id)"
+        >
+          {{ format().kpiValue(view.tile.id, view.tile.value, progress()) }}
+        </button>
         } @else { {{ format().kpiValue(view.tile.id, view.tile.value, progress()) }} }
       </dd>
       <dd class="mon__delta">

@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { provideRouter } from '@angular/router';
-import { ANALYTICS_TOP_ROWS, analyticsFixture, type AnalyticsDrillStatus } from '@console/entities/analytics';
+import {
+  ANALYTICS_TOP_ROWS,
+  analyticsFixture,
+  analyticsJobRow,
+  type AnalyticsDrillStatus,
+} from '@console/entities/analytics';
 import { TranslocoService } from '@console/shared/i18n';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { AnalyticsFormat } from '../analytics-format';
@@ -9,7 +14,8 @@ import { AnalyticsDrillList } from './drill-list';
 import { drillRowsOf } from './drill-rows';
 
 // The drill-down's list (#783 S4) in each state, as the Mac panel and the phone sheet both show it. The rows are the
-// fixture's five dearest PRs; `member` drops their money as the Worker does.
+// fixture's five dearest PRs (with a run link where the run view shows their run); `member` drops their money as the
+// Worker does; `jobs` is the queue's drill-down (#1228).
 
 @Component({
   selector: 'tc-drill-list-story',
@@ -38,6 +44,7 @@ class DrillListStory {
   readonly status = input<AnalyticsDrillStatus>('ready');
   readonly isMember = input(false);
   readonly isEmpty = input(false);
+  readonly isJobs = input(false);
   readonly hasMore = input(false);
   readonly isLoadingMore = input(false);
   readonly moreFailed = input(false);
@@ -51,9 +58,27 @@ class DrillListStory {
     );
   });
   protected readonly rows = computed(() => {
-    const rows = this.isEmpty()
-      ? []
-      : ANALYTICS_TOP_ROWS.map((row) => (this.isMember() ? { ...row, cost: null } : row));
+    const source = this.isJobs()
+      ? [
+          analyticsJobRow(),
+          analyticsJobRow({
+            key: '',
+            title: '',
+            itemNumber: null,
+            prNumber: null,
+            itemKind: null,
+            run: null,
+            job: {
+              id: '01JB0000000000000000000002',
+              role: 'orchestrator',
+              state: 'running',
+              queueMinutes: 0.4,
+              runMinutes: null,
+            },
+          }),
+        ]
+      : ANALYTICS_TOP_ROWS;
+    const rows = this.isEmpty() ? [] : source.map((row) => (this.isMember() ? { ...row, cost: null } : row));
     return drillRowsOf(rows, analyticsFixture(), this.format());
   });
 }
@@ -72,6 +97,8 @@ export const WithMore: Story = { args: { hasMore: true } };
 export const LoadingMore: Story = { args: { hasMore: true, isLoadingMore: true } };
 export const MoreFailed: Story = { args: { hasMore: true, moreFailed: true } };
 export const Member: Story = { args: { isMember: true } };
+export const Jobs: Story = { args: { isJobs: true } };
+export const JobsMember: Story = { args: { isJobs: true, isMember: true } };
 export const Empty: Story = { args: { isEmpty: true } };
 export const Loading: Story = { args: { status: 'loading' } };
 export const Failed: Story = { args: { status: 'error' } };

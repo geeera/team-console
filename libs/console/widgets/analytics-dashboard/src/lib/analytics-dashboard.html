@@ -30,6 +30,8 @@
   [caption]="caption()"
   [hasTracker]="hasTracker()"
   [isStamping]="isStamping()"
+  [isPickable]="true"
+  (picked)="openKpi($event)"
 />
 @if (failure() !== null) {
 <div class="stale" role="alert" data-testid="analytics-stale">
@@ -76,6 +78,7 @@
     [isTable]="isTable('capacity')"
     [isCompact]="isPhone()"
     (tableToggled)="tableToggled.emit('capacity')"
+    (drilled)="openDrill($event)"
   />
 </div>
 } @if (panel(); as view) {

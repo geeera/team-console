@@ -285,7 +285,12 @@
         "firstQaApproved": false,
         "cost": 5,
         "stageHours": null,
-        "mergedAt": "2026-12-01T15:00:00.000Z"
+        "mergedAt": "2026-12-01T15:00:00.000Z",
+        "run": {
+          "id": "01JR0000000000000000000002",
+          "isLatest": true
+        },
+        "job": null
       },
       {
         "project": "gh",
@@ -301,7 +306,12 @@
         "firstQaApproved": null,
         "cost": 0.5,
         "stageHours": null,
-        "mergedAt": "2026-12-02T10:00:00.000Z"
+        "mergedAt": "2026-12-02T10:00:00.000Z",
+        "run": {
+          "id": "01JR0000000000000000000001",
+          "isLatest": false
+        },
+        "job": null
       }
     ]
   },
@@ -439,6 +449,7 @@
         "peak": 1
       }
     ],
-    "peak": 1
+    "peak": 1,
+    "limit": 3
   }
 }
