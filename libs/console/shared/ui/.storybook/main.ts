@@ -17,6 +17,7 @@ const config: StorybookConfig = {
     '../../../widgets/design-canvas/src/**/*.stories.ts',
     '../../../entities/design/src/**/*.stories.ts',
     '../../../features/design-viewer/src/**/*.stories.ts',
+    '../../../features/design-edit/src/**/*.stories.ts',
     // Settings › Team's role row, access source, save bar and diff table (#688).
     '../../../features/team-config/src/**/*.stories.ts',
     // The Needs-you budget row (#684).

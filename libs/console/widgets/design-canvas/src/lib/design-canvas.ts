@@ -31,10 +31,11 @@ import {
   type SlotLayout,
 } from '@console/entities/design-board';
 import { ProjectSetupLink } from '@console/entities/project';
+import { DesignEditor } from '@console/features/design-edit';
 import { DesignViewer } from '@console/features/design-viewer';
 import { localTimeOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Icon, isPhoneSignal, StateBlock } from '@console/shared/ui';
-import { type DesignBoardDecisionDto, type DesignStamp } from '@shared/contracts';
+import { type DesignBoardDecisionDto, type DesignStamp, type DesignTheme } from '@shared/contracts';
 import { CanvasDetails } from './canvas-details';
 import { CanvasFrame } from './canvas-frame';
 import { CanvasSlot } from './canvas-slot';
@@ -105,6 +106,7 @@ function shotIdOf(shot: BoardShot): string {
     CanvasDetails,
     CanvasFrame,
     CanvasSlot,
+    DesignEditor,
     Icon,
     ProjectSetupLink,
     StateBlock,
@@ -447,13 +449,24 @@ export class DesignCanvas {
     this.writeLink();
   }
 
+  /** The live frame in Правка (#1171), over the board; `null` while the board is shown. */
+  protected readonly editing = signal<{
+    readonly issue: number;
+    readonly frameId: string;
+    readonly theme: DesignTheme;
+  } | null>(null);
+
   /**
-   * A screenshot opens the #277 viewer at its file. A live frame opens the viewer at its snapshot until Правка (S6)
-   * takes over its double-click and Enter.
+   * A screenshot opens the #277 viewer at its file. A live frame whose document is drawn opens Правка (#1171) on its
+   * double-click and Enter; until the document is there it opens the viewer at its snapshot.
    */
   protected open(frame: FrameLayout, slot: SlotLayout): void {
     const shot = slot.front;
     if (shot === null) return;
+    if (shot.kind === 'live' && this.liveDocument(frame, slot) !== null) {
+      this.editing.set({ issue: frame.feature.issue, frameId: shot.frame.id, theme: shot.theme });
+      return;
+    }
     const path = shot.kind === 'screen' ? shot.screen.path : shot.snapshot?.path;
     this.viewer.open({
       slug: this.slug(),

@@ -15,7 +15,12 @@ import {
 } from '@console/entities/design-board';
 import { DesignViewer } from '@console/features/design-viewer';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import { designBoardUrlOf, designManifestUrlOf, type DesignBoardDto } from '@shared/contracts';
+import {
+  designBoardUrlOf,
+  designManifestUrlOf,
+  designRevisionsUrlOf,
+  type DesignBoardDto,
+} from '@shared/contracts';
 import { of } from 'rxjs';
 import { DesignCanvas, LIVE_FRAME_BUDGET } from './design-canvas';
 
@@ -157,7 +162,25 @@ describe('DesignCanvas', () => {
     expect(one('[data-stop="f:781"]')?.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('opens a live frame at its snapshot until Правка (S6) takes over', async () => {
+  it('opens Правка (#1171) on a live frame once its document is drawn, and closes back to the board', async () => {
+    const { answer, http, key, one, settle } = await setup();
+    await answer();
+    http
+      .expectOne(designManifestUrlOf('tc', 781))
+      .flush({ issue: 781, sha: 'a'.repeat(40), doc: LIVE_DOC, docInvalid: null });
+    await settle();
+    await key(one('[data-stop="781:v2:running:mac"]'), 'Enter');
+    await settle();
+    expect(open).not.toHaveBeenCalled();
+    expect(one('[data-testid="design-editor"]')).not.toBeNull();
+    http.expectOne(designRevisionsUrlOf('tc', 781)).flush({ revisions: [] });
+    await settle();
+    (one('[data-testid="design-editor"] .de__close') as HTMLButtonElement | null)?.click();
+    await settle();
+    expect(one('[data-testid="design-editor"]')).toBeNull();
+  });
+
+  it('opens a live frame at its snapshot until its document is there', async () => {
     const { answer, key, one } = await setup();
     await answer();
     await key(one('[data-stop="781:v2:running:mac"]'), 'Enter');

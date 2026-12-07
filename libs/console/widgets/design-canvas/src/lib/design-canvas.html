@@ -367,6 +367,16 @@
   } }
 </div>
 
+} @if (editing(); as edit) {
+<tc-design-editor
+  class="dc__editor"
+  data-testid="design-editor"
+  [slug]="slug()"
+  [issue]="edit.issue"
+  [frameId]="edit.frameId"
+  [theme]="edit.theme"
+  (closed)="editing.set(null)"
+/>
 }
 
 <p class="dc__sr" role="status" aria-live="polite" data-testid="canvas-announce">{{ announcement() }}</p>
