@@ -3,7 +3,7 @@ export {
   DESIGN_DOC_REASON_CODES,
   checkDesignDoc,
   designTextProblemOf,
-  isDesignId,
+  isDesignNodeId,
   parseDesignDoc,
 } from './design-check';
 export type { DesignDocCheck, DesignDocReason, DesignDocReasonCode } from './design-check';

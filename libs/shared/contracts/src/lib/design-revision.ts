@@ -8,7 +8,12 @@
  * (`designTextProblemOf`) and is only ever shown as data, quoted, never interpolated into a prompt or command.
  */
 
-import { checkDesignDoc, designTextProblemOf, isDesignId, type DesignDocReason } from './design-check.public';
+import {
+  checkDesignDoc,
+  designTextProblemOf,
+  isDesignNodeId,
+  type DesignDocReason,
+} from './design-check.public';
 import {
   DESIGN_ALIGNS,
   DESIGN_GRID_MAX_COLUMNS,
@@ -193,7 +198,7 @@ function textOf(value: unknown, field: string, max: number): string {
 }
 
 function idOf(value: unknown, field: string): string {
-  if (!isDesignId(value)) refuse(field, 'expected a node id');
+  if (!isDesignNodeId(value)) refuse(field, 'expected a node id');
   return value;
 }
 
@@ -603,7 +608,11 @@ function applyOp(doc: DesignDocument, op: DesignOp): { doc: DesignDocument; fact
       const before = layout[op.key];
       if (layoutWord(before) === layoutWord(op.value)) refuseOp(`${op.id} already has that ${op.key}`);
       return {
-        doc: mapNode(doc, op.id, (n) => ({ ...n, layout: { ...layout, [op.key]: op.value } }) as DesignNode),
+        doc: mapNode(
+          doc,
+          op.id,
+          (n) => ({ ...n, layout: { ...layout, [op.key]: op.value } }) as unknown as DesignNode,
+        ),
         fact: {
           op: 'setLayout',
           node: ref,

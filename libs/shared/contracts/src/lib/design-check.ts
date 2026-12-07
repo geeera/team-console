@@ -142,7 +142,7 @@ function onlyKeys(object: Json, allowed: readonly string[], path: string): void 
 }
 
 /** Whether `value` is a node or frame id a document may carry. */
-export function isDesignId(value: unknown): value is string {
+export function isDesignNodeId(value: unknown): value is string {
   return typeof value === 'string' && ID.test(value);
 }
 
