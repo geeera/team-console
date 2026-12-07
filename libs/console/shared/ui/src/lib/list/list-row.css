@@ -49,6 +49,23 @@
   border-top: 0;
 }
 
+/*
+ * #1145 S2 (a) `align="start"`: the parts sit on the title's first line. Each slot is exactly one title line tall and
+ * centres its content on it, so a taller tile (the 28px tier icon) overflows evenly into the row's padding instead of
+ * dropping below the line. A beside-the-row action lines up because the surface's top padding equals its centring.
+ */
+:host(.tc-list-row--start:has([tc-row-action])) {
+  align-items: flex-start;
+}
+
+:host(.tc-list-row--start) .tc-list-row__surface {
+  align-items: flex-start;
+}
+
+:host(.tc-list-row--start) :is(.tc-list-row__leading, .tc-list-row__trailing, .tc-list-row__trailing-text) {
+  block-size: calc(var(--fs-sm) * var(--lh-snug));
+}
+
 /* Shown on a grid list's cards only (#766). */
 .tc-list-row__kicker {
   display: none;

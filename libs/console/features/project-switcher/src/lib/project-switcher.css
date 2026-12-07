@@ -8,10 +8,6 @@
   gap: var(--space-1);
   margin: 0;
   padding: var(--space-3) var(--space-2) var(--space-1);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  color: var(--text-3);
 }
 
 .switcher__list {

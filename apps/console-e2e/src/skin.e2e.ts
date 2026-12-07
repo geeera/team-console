@@ -106,3 +106,45 @@ test('the page sits on the instrument grid under «Пульт» only (#1180)', a
   await expect(page.locator('#tc-main')).toHaveCSS('background-image', 'none');
   await expectAccessible(page, 'Settings on the «Пульт» grid');
 });
+
+test('the browser chrome and the iOS status bar take the skin’s page colour per scheme (#1184)', async ({
+  page,
+}) => {
+  // Both tags at once, read against the live token sheet: the expected colours are never copied into the test.
+  const themeColors = () =>
+    page.evaluate(() => {
+      const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const tag = (scheme: string) =>
+        document.querySelector<HTMLMetaElement>(
+          `meta[name="theme-color"][media="(prefers-color-scheme: ${scheme})"]`,
+        )?.content;
+      return {
+        light: tag('light'),
+        dark: tag('dark'),
+        pult: { light: read('--pult-day-bg'), dark: read('--night-bg') },
+      };
+    });
+
+  await page.goto('/settings');
+  await choice(page, 'classic').check();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  const classic = await themeColors();
+  expect(classic.light).toMatch(/^#[0-9a-f]{6}$/);
+  expect(classic.dark).toMatch(/^#[0-9a-f]{6}$/);
+
+  await choice(page, 'pult').check();
+  await expect.poll(async () => (await themeColors()).dark).not.toBe(classic.dark);
+  const pult = await themeColors();
+  expect([pult.light, pult.dark]).toEqual([pult.pult.light, pult.pult.dark]);
+
+  // A reload starts in «Пульт» from skin-init.js; the app brings the tags in step on boot.
+  await page.reload();
+  await expect.poll(async () => (await themeColors()).dark).toBe(pult.pult.dark);
+  await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute(
+    'content',
+    'default',
+  );
+
+  await choice(page, 'classic').check();
+  await expect.poll(themeColors).toMatchObject({ light: classic.light, dark: classic.dark });
+});

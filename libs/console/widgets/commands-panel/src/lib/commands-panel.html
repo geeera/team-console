@@ -37,7 +37,7 @@
   </tc-receipt>
   } @if (status(); as status) {
   <section class="cp-state" [attr.aria-labelledby]="id + '-st'">
-    <h3 class="cp-kicker" [id]="id + '-st'">{{ 'commands.status.h' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-st'">{{ 'commands.status.h' | transloco }}</h3>
     <tc-commands-status
       [status]="status"
       [stateText]="stateText()"
@@ -73,7 +73,7 @@
   }
 
   <section class="cp-group" [attr.aria-labelledby]="id + '-gt'">
-    <h3 class="cp-kicker" [id]="id + '-gt'">{{ 'commands.group.team' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-gt'">{{ 'commands.group.team' | transloco }}</h3>
     <div class="cmd-list">
       <div class="cmd cmd--team">
         <div class="cmd__txt">
@@ -109,7 +109,7 @@
   </section>
 
   <section class="cp-group" [attr.aria-labelledby]="id + '-gr'">
-    <h3 class="cp-kicker" [id]="id + '-gr'">{{ 'commands.group.run' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-gr'">{{ 'commands.group.run' | transloco }}</h3>
 
     @if (setup(); as setup) {
     <tc-commands-setup
@@ -166,7 +166,7 @@
 
   @if (sprintRows().length > 0) {
   <section class="cp-group" data-testid="sprint-group" [attr.aria-labelledby]="id + '-gs'">
-    <h3 class="cp-kicker" [id]="id + '-gs'">{{ 'commands.group.sprint' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-gs'">{{ 'commands.group.sprint' | transloco }}</h3>
     <ul class="cmd-list">
       @for (row of sprintRows(); track row.key) {
       <li class="cmd" [attr.data-sprint]="row.key">
@@ -205,13 +205,13 @@
   </section>
   } @else if (status.calendar === null) {
   <section class="cp-group" data-testid="sprint-group" [attr.aria-labelledby]="id + '-gs'">
-    <h3 class="cp-kicker" [id]="id + '-gs'">{{ 'commands.group.sprint' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-gs'">{{ 'commands.group.sprint' | transloco }}</h3>
     <p class="cmd__hint">{{ 'commands.sprint.unknown' | transloco }}</p>
   </section>
   }
 
   <section class="cp-group" data-testid="issues-group" [attr.aria-labelledby]="id + '-gi'">
-    <h3 class="cp-kicker" [id]="id + '-gi'">{{ 'commands.group.issues' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-gi'">{{ 'commands.group.issues' | transloco }}</h3>
     <div class="cmd-list">
       <div class="cmd">
         <div class="cmd__txt">
@@ -288,7 +288,7 @@
 
   @if (snooze(); as snooze) {
   <section class="cp-group" [attr.aria-labelledby]="id + '-gn'" data-testid="notify-group">
-    <h3 class="cp-kicker" [id]="id + '-gn'">{{ 'commands.group.notify' | transloco }}</h3>
+    <h3 class="cp-kicker tc-kicker" [id]="id + '-gn'">{{ 'commands.group.notify' | transloco }}</h3>
     <div class="cmd-list">
       <div class="cmd">
         <div class="cmd__txt">
