@@ -25,8 +25,9 @@ const dialog = (page: Page) => page.locator('tc-sheet-container[role="dialog"]')
 
 /** The board layer's zoom, read from its transform. */
 async function zoomOf(page: Page): Promise<number> {
-  const transform = await page.locator('.dc__world').evaluate((element) => getComputedStyle(element).transform);
-  return new DOMMatrixReadOnly(transform).a;
+  return page
+    .locator('.dc__world')
+    .evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).a);
 }
 
 test.describe('the Artifacts canvas', () => {

@@ -281,7 +281,12 @@ test('recovers when the design moved to another commit after the list was loaded
   stack,
 }) => {
   requireLocalStack(stack);
+  // The canvas draws every screen of the design, and the browser keeps those answers: the next screen is held back
+  // while it draws, so the viewer is the first to ask for it, as the list's single thumbnail used to leave it.
+  const nextScreen = '**/file?path=*phone-02-detail*';
+  await page.route(nextScreen, (route) => route.abort());
   await openViewer(page);
+  await page.unroute(nextScreen);
   await deviceButton(page, 'phone').click();
   const first = page.getByTestId('viewer-screen');
   await expect(first).toHaveAttribute('src', /17600176001760017600176001760017600176aa/);
