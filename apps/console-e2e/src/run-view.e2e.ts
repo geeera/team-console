@@ -68,7 +68,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(view.getByTestId('run-chip')).toHaveText(ru('run.boardLine', { n: 1, max: 20 }));
 
         // 3. A runner claims the step; it mints two tasks with its own token and finishes asking for them.
-        const [first] = await orchestrateDevelopers(api, runner, SLUG, 'Передал две задачи разработчикам.');
+        const first = await orchestrateDevelopers(api, runner, SLUG, 'Передал две задачи разработчикам.');
         await claimDeveloper(api, runner, first, [
           { level: 'info', kind: 'started', payload: { skill: 'dev' } },
           { level: 'info', kind: 'log', payload: { message: 'pnpm test: 41 passed' } },
