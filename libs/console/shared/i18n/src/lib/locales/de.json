@@ -2798,6 +2798,14 @@
     },
     "check": {
       "heading": "Runner-Prüfung",
+      "open": "Prüfen",
+      "aria": "Runner {{name}} prüfen",
+      "dialogTitle": "Runner „{{name}}“",
+      "banner": {
+        "offline": "Sie sind offline. Sobald die Verbindung wieder steht, liest die Konsole das Ergebnis der Prüfung erneut.",
+        "rateLimited": "Die Konsole bittet um seltenere Abfragen. Das Ergebnis wird in {{seconds}} s erneut gelesen; die Prüfung auf dem Runner läuft von selbst weiter.",
+        "pollFailing": "Keine Verbindung zur Konsole, neuer Versuch folgt. Die Prüfung auf dem Runner läuft von selbst weiter."
+      },
       "idle": "Wir prüfen, ob der Runner Claude starten kann. Das dauert meist bis zu einer Minute, manchmal bis zu drei, und ändert nichts auf dem Computer.",
       "start": "Prüfen",
       "again": "Erneut prüfen",

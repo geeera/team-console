@@ -2798,6 +2798,14 @@
     },
     "check": {
       "heading": "Verificação do runner",
+      "open": "Verificar",
+      "aria": "Verificar o runner {{name}}",
+      "dialogTitle": "Runner “{{name}}”",
+      "banner": {
+        "offline": "Sem conexão. Quando a conexão voltar, o console lerá de novo o resultado da verificação.",
+        "rateLimited": "O console pede para consultar com menos frequência. Leremos o resultado de novo em {{seconds}} s; a verificação no runner continua sozinha.",
+        "pollFailing": "Sem conexão com o console; tentando de novo. A verificação no runner continua sozinha."
+      },
       "idle": "Vamos verificar se o runner consegue iniciar o Claude. Geralmente leva até um minuto, às vezes até três, e não altera nada no computador.",
       "start": "Verificar",
       "again": "Verificar de novo",

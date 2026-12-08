@@ -42,10 +42,11 @@ const VERSION_SLOT = '';
 let nextPanelId = 0;
 
 /**
- * «Проверка раннера» on step 4b (#1059 PR 3, UX §12.3–12.6): one state at a time, C0–C9, with the fix for the
- * runner's platform and one retry button that stays in place (`aria-disabled`, never `disabled`), so focus never
- * drops while a check runs. Presentational: the wizard's `RunnerCheckFlow` decides the state. Nothing from the wire
- * is rendered but `claudeVersion`, as a text node inside `<bdi>`; a failure is a result, never a `danger` callout.
+ * «Проверка раннера» on the wizard's step 4b (#1059 PR 3, UX §12.3–12.6) and in the runner card's check sheet
+ * (#1062): one state at a time, C0–C9, with the fix for the runner's platform and one retry button that stays in
+ * place (`aria-disabled`, never `disabled`), so focus never drops while a check runs. Presentational: a
+ * `RunnerCheckFlow` decides the state. Nothing from the wire is rendered but `claudeVersion`, as a text node inside
+ * `<bdi>`; a failure is a result, never a `danger` callout.
  */
 @Component({
   selector: 'tc-runner-check-panel',
@@ -58,9 +59,16 @@ let nextPanelId = 0;
       [attr.aria-labelledby]="panelId + '-heading'"
       [attr.aria-busy]="inFlight() ? 'true' : null"
     >
-      <h4 class="check__heading" tabindex="-1" #heading [id]="panelId + '-heading'">
-        {{ 'runners.check.heading' | transloco }}
-      </h4>
+      <!-- One level under the step's h3 in the wizard, under the sheet's h2 on the runner card (#1062). -->
+      @if (headingLevel() === 3) {
+        <h3 class="check__heading" tabindex="-1" #heading [id]="panelId + '-heading'">
+          {{ 'runners.check.heading' | transloco }}
+        </h3>
+      } @else {
+        <h4 class="check__heading" tabindex="-1" #heading [id]="panelId + '-heading'">
+          {{ 'runners.check.heading' | transloco }}
+        </h4>
+      }
       @if (tone(); as tone) {
         <div tc-callout class="check__result" [tone]="tone">
           <ng-container *ngTemplateOutlet="state" />
@@ -258,6 +266,8 @@ export class RunnerCheckPanel {
   readonly retryReady = input(true);
   /** C2's sub-line after `CHECK_QUEUED_SLOW_MS` in `queued`. */
   readonly queuedSlow = input(false);
+  /** The panel's heading level: 4 inside the wizard's step (h3), 3 as the body of its own sheet (h2). */
+  readonly headingLevel = input<3 | 4>(4);
   readonly start = output();
 
   protected readonly panelId = `tc-check-panel-${nextPanelId++}`;

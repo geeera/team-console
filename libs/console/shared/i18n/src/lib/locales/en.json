@@ -2798,6 +2798,14 @@
     },
     "check": {
       "heading": "Runner check",
+      "open": "Check",
+      "aria": "Check runner {{name}}",
+      "dialogTitle": "Runner “{{name}}”",
+      "banner": {
+        "offline": "You’re offline. When the connection is back, the console reads the check’s result again.",
+        "rateLimited": "The console asks us to read less often. Reading the result again in {{seconds}} s; the check on the runner goes on by itself.",
+        "pollFailing": "No connection to the console, trying again. The check on the runner goes on by itself."
+      },
       "idle": "Let’s check that the runner can start Claude. It usually takes up to a minute, sometimes up to three, and changes nothing on the machine.",
       "start": "Check",
       "again": "Check again",

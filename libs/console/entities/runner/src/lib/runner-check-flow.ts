@@ -23,7 +23,7 @@ interface CheckTarget {
   readonly platform: RunnerPlatform;
 }
 
-/** How step 4b arrived: the runner's release floor and the browser's network decide the automatic start (§12.1.2). */
+/** How the panel appeared: the runner's release floor and the browser's network decide the first start (§12.1.2). */
 export interface CheckArrival extends CheckTarget {
   readonly belowMinimum: boolean;
   readonly browserOnline: boolean;
@@ -40,7 +40,8 @@ const STOP_KEYS: Readonly<Record<RunnerWatchStop, string>> = {
  * the runner is below the minimum version, which shows C8 at once, nor while the browser is offline), and again on
  * the owner's press. A start's own refusals are results (C5a, C7, C8, C9); a failed request is the wizard's §6
  * banner (`failureKey`) and puts the panel back where it was. The `RunnerCheckWatch` follows a started check. One
- * flow per sheet: provide it in the wizard beside the watch, so closing the sheet ends both.
+ * flow per sheet: provide it beside the watch in the sheet that shows the panel (the add-runner wizard, the runner
+ * card's check, #1062), so closing the sheet ends both.
  */
 @Injectable()
 export class RunnerCheckFlow {
@@ -113,6 +114,29 @@ export class RunnerCheckFlow {
    * (`live.onlineChecking` instead of `live.online`). There is no second automatic start in the same sheet.
    */
   arrive(arrival: CheckArrival): boolean {
+    if (!this.mayStartOn(arrival)) {
+      return false;
+    }
+    void this.start({ auto: true });
+    return true;
+  }
+
+  /**
+   * The runner card's «Проверить» (#1062) opened the panel: the owner asked, so it starts at once, under the same
+   * rules as the wizard's automatic start but without N8's silent retry (the runner has long been on line), and is
+   * announced as a manual start. Answers whether it started.
+   */
+  open(arrival: CheckArrival): boolean {
+    if (!this.mayStartOn(arrival)) {
+      return false;
+    }
+    this.announce('runners.check.live.started');
+    void this.start({ auto: false });
+    return true;
+  }
+
+  /** Takes the target; whether a first start may go out (once per flow, never below the minimum, never offline). */
+  private mayStartOn(arrival: CheckArrival): boolean {
     this.target = { accountId: arrival.accountId, runnerId: arrival.runnerId, platform: arrival.platform };
     if (this.autoStarted) {
       return false;
@@ -123,11 +147,7 @@ export class RunnerCheckFlow {
       this.local.set({ kind: 'outdated' });
       return false;
     }
-    if (!arrival.browserOnline) {
-      return false;
-    }
-    void this.start({ auto: true });
-    return true;
+    return arrival.browserOnline;
   }
 
   /** The owner's «Проверить» / «Проверить снова». */

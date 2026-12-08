@@ -2798,6 +2798,14 @@
     },
     "check": {
       "heading": "Sprawdzenie runnera",
+      "open": "Sprawdź",
+      "aria": "Sprawdź runner {{name}}",
+      "dialogTitle": "Runner „{{name}}”",
+      "banner": {
+        "offline": "Brak sieci. Gdy połączenie wróci, konsola ponownie odczyta wynik sprawdzenia.",
+        "rateLimited": "Konsola prosi o rzadsze odczyty. Kolejny odczyt wyniku za {{seconds}} s, sprawdzenie na runnerze trwa samo.",
+        "pollFailing": "Brak połączenia z konsolą, ponawianie. Sprawdzenie na runnerze trwa samo."
+      },
       "idle": "Zostanie sprawdzone, czy runner może uruchomić Claude. Zwykle trwa to do minuty, czasem do trzech, i niczego nie zmienia na komputerze.",
       "start": "Sprawdź",
       "again": "Sprawdź ponownie",

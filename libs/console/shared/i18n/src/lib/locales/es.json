@@ -2798,6 +2798,14 @@
     },
     "check": {
       "heading": "Comprobación del runner",
+      "open": "Comprobar",
+      "aria": "Comprobar el runner {{name}}",
+      "dialogTitle": "Runner «{{name}}»",
+      "banner": {
+        "offline": "Sin conexión. Cuando vuelva, la consola leerá de nuevo el resultado de la comprobación.",
+        "rateLimited": "La consola pide consultar con menos frecuencia. Se vuelve a leer el resultado en {{seconds}} s; la comprobación en el runner sigue por sí sola.",
+        "pollFailing": "Sin conexión con la consola; reintentando. La comprobación en el runner sigue por sí sola."
+      },
       "idle": "Comprobaremos que el runner puede iniciar Claude. Suele tardar hasta un minuto, a veces hasta tres, y no cambia nada en la máquina.",
       "start": "Comprobar",
       "again": "Comprobar de nuevo",
