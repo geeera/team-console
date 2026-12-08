@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contrast } from './contrast';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -24,20 +25,6 @@ function declarations(): Record<string, Tokens> {
     }
   }
   return bySelector;
-}
-
-function luminance(hex: string): number {
-  const channel = (at: number): number => {
-    const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
-
-/** WCAG 2.x contrast ratio of two `#rrggbb` colours. */
-function contrast(a: string, b: string): number {
-  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
 }
 
 const ROLES = ['intake', 'plan', 'build', 'check', 'guard', 'ship'] as const;
