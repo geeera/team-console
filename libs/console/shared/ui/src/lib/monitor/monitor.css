@@ -1,8 +1,7 @@
-/* `tc-night` on the host remaps the neutrals, states and role hues; the grid (`::after`) is the shared instrument-grid
-   rule in base.css; the derived mixes are re-declared for `.tc-monitor` in tokens.css § 11. Here: the rest of the remap
-   a control inside reads, the frame and the colour field (`::before`, under the grid). */
+/* `tc-night` on the host remaps the neutrals, states, role hues and the derived mixes (tokens.css § 11, 11c); the grid
+   (`::after`) is the shared instrument-grid rule in base.css. Here: the Monitor's own focus and grid, the frame and the
+   colour field (`::before`, under the grid). */
 :host {
-  --accent-contrast: var(--pult-night-accent-contrast);
   --focus: var(--night-intake);
   --pult-grid: var(--night-border);
 

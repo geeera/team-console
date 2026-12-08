@@ -51,6 +51,9 @@
     <figcaption>
       <h3 class="block__title">{{ format().translate('analytics.spend.byProject') }}</h3>
       <p class="block__sub">{{ format().translate('analytics.spend.chartSub', { total: total() }) }}</p>
+      @if (srProjects(); as sr) {
+      <p class="tc-sr-only">{{ sr }}</p>
+      }
     </figcaption>
     <tc-ranked-bars
       tone="plan"
@@ -91,6 +94,9 @@
     <figure class="block">
       <figcaption>
         <h3 class="block__title">{{ format().translate('analytics.spend.byModel') }}</h3>
+        @if (srModels(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
       </figcaption>
       <tc-ranked-bars
         tone="other"

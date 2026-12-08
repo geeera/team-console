@@ -114,6 +114,9 @@ export class QualityCard {
     })),
   );
 
+  protected readonly srRoles = computed(() => this.format().rankedSummary(this.roleRows()));
+  protected readonly srFirstPass = computed(() => this.format().rankedSummary(this.firstPassRows()));
+
   protected readonly firstPassValue = computed(() => this.rate(this.quality().firstPassQa.value));
 
   private roundLabel(index: number): string {
