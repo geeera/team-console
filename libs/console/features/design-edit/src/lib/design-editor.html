@@ -8,7 +8,7 @@
   <button tc-button variant="quiet" size="sm" type="button" [disabled]="!session.canRedo()" (click)="redo()">
     {{ t('designEdit.redo') }}
   </button>
-  }
+  } @if (canWrite()) {
   <button
     tc-button
     variant="primary"
@@ -20,6 +20,7 @@
   >
     {{ t('designEdit.save', { n: session.changeCount() }) }}
   </button>
+  }
   <button type="button" class="de__close" [attr.aria-label]="t('designEdit.close')" (click)="close()">
     <tc-icon name="x" size="sm" />
   </button>
@@ -74,7 +75,9 @@
     }
   </ul>
 </section>
-} @if (isPhone()) {
+} @if (!canWrite()) {
+<p class="de__note">{{ t('designEdit.memberOnly') }}</p>
+} @else if (isPhone()) {
 <p class="de__note">{{ t('designEdit.phoneOnly') }}</p>
 } @else if (isWaiting()) {
 <p class="de__note">{{ t('designEdit.readOnly') }}</p>

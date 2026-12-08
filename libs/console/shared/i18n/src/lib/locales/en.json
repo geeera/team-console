@@ -4531,6 +4531,7 @@
     "notApplied": "Not applied — repeat them if you still need them:",
     "phoneOnly": "On the phone you can look, select blocks and comment",
     "readOnly": "The frame is read-only until the designer answers",
+    "memberOnly": "Only the project owner sends edits; you can look at the frame and select blocks",
     "failMoved": "The design changed while you were editing. Your changes were moved to the new version — check them and send again.",
     "failOpen": "A revision of this issue already waits for the designer.",
     "failClosed": "The revision was already answered or withdrawn.",

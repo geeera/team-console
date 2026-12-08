@@ -98,6 +98,66 @@ describe('localIssueThreads (GITHUB_MOCK + GITHUB_FAKE_ORIGIN, #114)', () => {
     await expect(one.json()).resolves.toEqual([{ number: 92 }]);
   });
 
+  it('lays a commit the fake holds over the mock tree, and reads its blobs from the fake (#1173)', async () => {
+    const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
+    const commit = 'c'.repeat(40);
+    const changed = 'd'.repeat(40);
+    const accepts: (string | null)[] = [];
+    const fake: FetchLike = async (input, init) => {
+      accepts.push(new Headers(init.headers).get('Accept'));
+      if (input.includes(`/git/trees/${commit}`)) {
+        return answer(200, { sha: commit, tree: [{ path: 'docs/d.json', sha: changed }] });
+      }
+      return input.includes(`/git/blobs/${changed}`) ? new Response('{"v":2}') : answer(404, {});
+    };
+    const mock: FetchLike = async (input) => {
+      if (input.includes('/git/trees/')) {
+        return answer(200, {
+          sha: 'x',
+          tree: [
+            { path: 'docs/d.json', sha: 'e'.repeat(40) },
+            { path: 'docs/keep.png', sha: 'f'.repeat(40) },
+          ],
+          truncated: false,
+        });
+      }
+      return input.includes(`/git/blobs/${'f'.repeat(40)}`) ? new Response('png') : answer(404, {});
+    };
+    const fetch = localIssueThreads(env, mock, fake);
+    const repo = 'https://api.github.com/repos/geeera/design-board';
+
+    const tree = await fetch(`${repo}/git/trees/${commit}?recursive=1`, {});
+    await expect(tree.json()).resolves.toEqual({
+      sha: 'x',
+      tree: [
+        { path: 'docs/keep.png', sha: 'f'.repeat(40) },
+        { path: 'docs/d.json', sha: changed },
+      ],
+      truncated: false,
+    });
+    const other = await fetch(`${repo}/git/trees/${'0'.repeat(40)}?recursive=1`, {});
+    expect(((await other.json()) as { tree: unknown[] }).tree).toHaveLength(2);
+
+    const blob = await fetch(`${repo}/git/blobs/${changed}`, {
+      headers: { Accept: 'application/vnd.github.raw' },
+    });
+    expect(await blob.text()).toBe('{"v":2}');
+    expect(accepts.at(-1)).toBe('application/vnd.github.raw');
+    // A blob the mock has never asks the fake.
+    const calls = accepts.length;
+    expect(await (await fetch(`${repo}/git/blobs/${'f'.repeat(40)}`, {})).text()).toBe('png');
+    expect(accepts).toHaveLength(calls);
+  });
+
+  it('keeps the mock answer when the mock refuses the token for a tree (#1173)', async () => {
+    const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
+    const fake: FetchLike = async () => answer(200, { tree: [] });
+    const mock: FetchLike = async () => answer(401, { message: 'Bad credentials' });
+    const fetch = localIssueThreads(env, mock, fake);
+    const tree = await fetch(`https://api.github.com/repos/o/r/git/trees/${'c'.repeat(40)}`, {});
+    expect(tree.status).toBe(401);
+  });
+
   it('reads the milestone list from the fake once it serves the repository (#218)', async () => {
     const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
     const fake: FetchLike = async (input) =>

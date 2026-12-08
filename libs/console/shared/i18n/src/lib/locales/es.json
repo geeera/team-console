@@ -4531,6 +4531,7 @@
     "notApplied": "No aplicados — repítalos si aún los necesita:",
     "phoneOnly": "En el teléfono puede ver, seleccionar bloques y comentar",
     "readOnly": "El marco es de solo lectura hasta que el diseñador responda",
+    "memberOnly": "Solo el propietario del proyecto envía cambios; puede ver el marco y seleccionar bloques",
     "failMoved": "El diseño cambió mientras editaba. Sus cambios se pasaron a la nueva versión: revíselos y envíe de nuevo.",
     "failOpen": "Una revisión de esta tarea ya espera al diseñador.",
     "failClosed": "La revisión ya fue respondida o retirada.",
