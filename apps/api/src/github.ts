@@ -82,7 +82,8 @@ function isTreeJson(value: unknown): value is { readonly tree: readonly TreeEntr
     value !== null &&
     Array.isArray((value as { tree?: unknown }).tree) &&
     (value as { tree: unknown[] }).tree.every(
-      (entry) => typeof entry === 'object' && entry !== null && typeof (entry as TreeEntryJson).path === 'string',
+      (entry) =>
+        typeof entry === 'object' && entry !== null && typeof (entry as TreeEntryJson).path === 'string',
     )
   );
 }
@@ -96,7 +97,10 @@ async function overlaidTree(mocked: Response, faked: Response): Promise<Response
   }
   const changed = new Set(overlay.tree.map((entry) => entry.path));
   return new Response(
-    JSON.stringify({ ...base, tree: [...base.tree.filter((entry) => !changed.has(entry.path)), ...overlay.tree] }),
+    JSON.stringify({
+      ...base,
+      tree: [...base.tree.filter((entry) => !changed.has(entry.path)), ...overlay.tree],
+    }),
     { status: 200, headers: { 'Content-Type': 'application/json' } },
   );
 }

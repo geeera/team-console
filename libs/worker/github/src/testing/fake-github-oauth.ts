@@ -414,7 +414,12 @@ export class FakeGitHubOAuth {
         headers: { 'Content-Type': 'application/vnd.github.raw' },
       });
     }
-    return json(200, { sha, size: found.bytes.byteLength, encoding: 'base64', content: base64Of(found.bytes) });
+    return json(200, {
+      sha,
+      size: found.bytes.byteLength,
+      encoding: 'base64',
+      content: base64Of(found.bytes),
+    });
   }
 
   /** The repository's milestones as they are now, for assertions; empty when none were seeded. */
