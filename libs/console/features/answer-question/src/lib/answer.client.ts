@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ItemsApi, type TrackerFailure, type TrackerFailureKind } from '@console/entities/item';
-import { isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import {
   ANSWER_LOOKUP_MAX_MS,
   ANSWER_TEXT_MAX_LENGTH,
@@ -9,8 +9,6 @@ import {
   type AnswerLookupRequest,
   type AnswerRequest,
   type AnswerResponse,
-  isProblemDetails,
-  problemSlugOf,
 } from '@shared/contracts';
 import { isAnswerCommand, NEEDS_REASON } from '@shared/owner-grammar';
 import { firstValueFrom } from 'rxjs';
@@ -118,6 +116,15 @@ const RECOVERY: Readonly<Record<AnswerFailureKind, AnswerRecovery>> = {
   unknown: 'retry',
 };
 
+// The answer request sets no timeout of its own: an rxjs timeout reads as any other unexpected error.
+const ANSWER_FAILURES: HttpFailureTable<AnswerFailureKind> = {
+  unexpected: 'unknown',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  bySlug: BY_PROBLEM,
+  otherwise: 'unknown',
+};
+
 function retryAfterOf(error: HttpErrorResponse): number | null {
   const header = error.headers?.get('Retry-After') ?? null;
   if (header === null || !/^\d{1,5}$/.test(header.trim())) {
@@ -133,20 +140,9 @@ function retryAfterOf(error: HttpErrorResponse): number | null {
  * 60 s instead of posting it again.
  */
 export function answerFailureOf(error: unknown): AnswerFailure {
-  let kind: AnswerFailureKind = 'unknown';
-  let retryAfter: number | null = null;
-  if (error instanceof HttpErrorResponse) {
-    retryAfter = retryAfterOf(error);
-    // Before the status-0 check: Access's redirect arrives as an opaque status 0 but the network works (#367).
-    if (isAccessSessionExpired(error, error.error)) {
-      kind = 'session-expired';
-    } else if (error.status === 0) {
-      kind = 'offline';
-    } else if (isProblemDetails(error.error)) {
-      const slug = problemSlugOf(error.error.type);
-      kind = (slug !== null ? BY_PROBLEM[slug] : undefined) ?? 'unknown';
-    }
-  }
+  const { kind } = httpFailureOf(error, ANSWER_FAILURES);
+  // Its own Retry-After reading (delta seconds only, uncapped), not the shared one: the answer card's wait.
+  const retryAfter = error instanceof HttpErrorResponse ? retryAfterOf(error) : null;
   return { kind, recovery: RECOVERY[kind], retryAfter };
 }
 

@@ -1,6 +1,6 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import type {
   AskDto,
   CommentDto,
@@ -71,24 +71,19 @@ export type TrackerWrite<T> =
 const MAX_PAGES = 20;
 const PAGE_LIMIT = 100;
 
+type TrackerReadFailure = Extract<TrackerRead<never>, { ok: false }>['reason'];
+
+// Reads set no timeout of their own: an rxjs timeout reads as any other unexpected error.
+const READ_FAILURES: HttpFailureTable<TrackerReadFailure> = {
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: { 403: 'forbidden', 404: 'not-found' },
+  otherwise: 'error',
+};
+
 function readFailureOf(error: unknown): TrackerRead<never> {
-  if (!(error instanceof HttpErrorResponse)) {
-    return { ok: false, reason: 'error' };
-  }
-  if (isAccessSessionExpired(error, error.error)) {
-    return { ok: false, reason: 'session-expired' };
-  }
-  const problem = httpProblemOf(error);
-  if (problem.status === 0) {
-    return { ok: false, reason: 'offline' };
-  }
-  if (problem.status === 404) {
-    return { ok: false, reason: 'not-found' };
-  }
-  if (problem.status === 403) {
-    return { ok: false, reason: 'forbidden' };
-  }
-  return { ok: false, reason: 'error' };
+  return { ok: false, reason: httpFailureOf(error, READ_FAILURES).kind };
 }
 
 /** An item list query: the filters the items route takes (`status`, `sprint=N|none`, `state`, …). */
