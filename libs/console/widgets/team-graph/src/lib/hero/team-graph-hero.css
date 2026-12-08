@@ -10,7 +10,7 @@
   gap: var(--space-3) var(--space-6);
   padding: var(--space-4) var(--space-5);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
 }
 
 :host-context(.tg--phone) .tg-hero {

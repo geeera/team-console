@@ -45,7 +45,7 @@
   gap: var(--space-3);
   padding: var(--space-12) var(--space-6);
   border: var(--border-w) solid var(--night-border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--night-surface);
   text-align: center;
 }
@@ -90,7 +90,7 @@
   overflow: hidden;
   padding: var(--space-6);
   border: var(--border-w) solid var(--night-border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--night-bg);
 }
 

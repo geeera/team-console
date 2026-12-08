@@ -147,7 +147,7 @@ export const DESIGN_COMPONENTS = {
     acceptsChildren: true,
     slots: ['kind', 'number', 'title', 'meta', 'action'],
     props: { stamp: enumOf('positive', 'negative', 'neutral'), seal: TEXT, flush: BOOL },
-    tokens: ['--surface', '--border', '--r-lg', '--shadow-1', '--pad-card'],
+    tokens: ['--surface', '--border', '--r-surface', '--shadow-1', '--pad-card'],
   },
   Callout: {
     source: 'kit',
@@ -168,7 +168,7 @@ export const DESIGN_COMPONENTS = {
     acceptsChildren: true,
     slots: NONE,
     props: { tone: enumOf('neutral', 'success', 'warning', 'danger'), loading: BOOL, loadingLabel: TEXT },
-    tokens: ['--surface', '--border', '--r-lg', '--pad-card'],
+    tokens: ['--surface', '--border', '--r-surface', '--pad-card'],
   },
   StateBlock: {
     source: 'kit',
@@ -224,7 +224,7 @@ export const DESIGN_COMPONENTS = {
     acceptsChildren: true,
     slots: NONE,
     props: { plain: BOOL, grid: BOOL },
-    tokens: ['--surface', '--border', '--r-lg'],
+    tokens: ['--surface', '--border', '--r-surface'],
   },
   ListHeading: {
     source: 'kit',
@@ -267,7 +267,7 @@ export const DESIGN_COMPONENTS = {
     acceptsChildren: true,
     slots: ['action'],
     props: { heading: TEXT, count: intIn(0, 9999) },
-    tokens: ['--bg-sunken', '--r-lg', '--lane-cell-h'],
+    tokens: ['--bg-sunken', '--r-md', '--lane-cell-h'],
   },
   Switch: {
     source: 'kit',

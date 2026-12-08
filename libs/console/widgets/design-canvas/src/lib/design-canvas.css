@@ -89,7 +89,7 @@
   min-width: 0;
   height: clamp(calc(var(--space-16) * 7), 72dvh, calc(var(--space-16) * 15));
   overflow: hidden;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background-color: var(--night-bg);
   color: var(--night-text);
   touch-action: none;
@@ -173,7 +173,7 @@
   gap: var(--space-2);
   padding: var(--space-4);
   border: var(--border-w-strong) solid var(--night-ship);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--night-surface);
   color: var(--night-text);
   text-decoration: none;
@@ -370,7 +370,7 @@
 
 .dc__skeleton {
   min-height: calc(var(--space-16) * 2);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--skeleton);
 }
 

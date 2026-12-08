@@ -98,7 +98,7 @@ import type { DesignBoardDecisionDto } from '@shared/contracts';
       gap: var(--space-3);
       padding: var(--inset-card);
       border: var(--border-w) solid var(--border);
-      border-radius: var(--r-lg);
+      border-radius: var(--r-surface);
       background: var(--surface);
     }
 

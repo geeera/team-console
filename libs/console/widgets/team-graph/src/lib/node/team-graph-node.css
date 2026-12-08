@@ -18,7 +18,7 @@
   min-height: calc(var(--space-16) + var(--space-8));
   padding: var(--space-4);
   border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: inset 0 var(--space-px) 0 var(--border);
   color: var(--text);
@@ -59,7 +59,7 @@
   position: absolute;
   inset: calc(var(--space-2) * -1);
   z-index: calc(var(--z-raised) * -1);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--fam);
   filter: blur(var(--space-4));
   opacity: 0.28;

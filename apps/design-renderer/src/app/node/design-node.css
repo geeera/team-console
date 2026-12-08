@@ -25,12 +25,12 @@
 
 :host(.dn--surface) {
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
 }
 
 :host(.dn--sunken) {
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--bg-sunken);
 }
 
@@ -129,7 +129,7 @@
 /* «Пульт» (#1154): the kit's own remap; the canvas behind it is the one colour it adds. */
 :host(.dn--night) {
   border: var(--border-w) solid var(--night-border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--night-bg);
   color: var(--night-text);
 }

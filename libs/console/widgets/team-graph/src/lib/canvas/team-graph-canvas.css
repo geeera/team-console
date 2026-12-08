@@ -8,7 +8,7 @@
   isolation: isolate;
   padding: var(--space-5);
   border: var(--border-w) solid var(--night-border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background-image:
     linear-gradient(var(--night-border) 1px, transparent 1px),
     linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
