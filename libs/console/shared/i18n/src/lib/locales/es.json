@@ -2809,7 +2809,8 @@
       "import": "Importación",
       "digest": "Resumen",
       "orchestrate": "Paso del equipo",
-      "task": "Tarea de desarrollo"
+      "task": "Tarea de desarrollo",
+      "design-revision": "Revisión de diseño"
     },
     "state": {
       "queued": "En cola",

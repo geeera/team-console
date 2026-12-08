@@ -2809,7 +2809,8 @@
       "import": "Import",
       "digest": "Zusammenfassung",
       "orchestrate": "Team-Schritt",
-      "task": "Entwickleraufgabe"
+      "task": "Entwickleraufgabe",
+      "design-revision": "Designänderung"
     },
     "state": {
       "queued": "Eingereiht",

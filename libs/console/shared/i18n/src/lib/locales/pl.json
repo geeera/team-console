@@ -2809,7 +2809,8 @@
       "import": "Import",
       "digest": "Podsumowanie",
       "orchestrate": "Krok zespołu",
-      "task": "Zadanie dewelopera"
+      "task": "Zadanie dewelopera",
+      "design-revision": "Poprawka projektu"
     },
     "state": {
       "queued": "W kolejce",
