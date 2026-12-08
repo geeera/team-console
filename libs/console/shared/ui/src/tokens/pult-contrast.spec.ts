@@ -177,9 +177,11 @@ describe.each([
     expect(contrast(hex(night, text), hex(night, on))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(['text', 'text-2', 'accent-text', 'warning-text', 'danger-text'].flatMap((text) =>
-    ['surface', 'surface-2'].map((on) => [text, on] as const),
-  ))('--%s reads at 4.5:1 on --%s', (text, on) => {
+  it.each(
+    ['text', 'text-2', 'accent-text', 'warning-text', 'danger-text'].flatMap((text) =>
+      ['surface', 'surface-2'].map((on) => [text, on] as const),
+    ),
+  )('--%s reads at 4.5:1 on --%s', (text, on) => {
     expect(contrast(hex(night, text), hex(night, on))).toBeGreaterThanOrEqual(4.5);
   });
 });
