@@ -502,10 +502,12 @@ async function cancelQueuedDesigner(
         continue;
       }
       const at = new Date().toISOString();
-      const { cancelled } = await new OrchestrationRepo(c.env.DB).cancel(
+      // Only while still queued, in the UPDATE: a claim since the read above keeps the job running.
+      const cancelled = await new OrchestrationRepo(c.env.DB).cancelQueued(
         project.slug,
         job.id,
         at,
+        'revision-withdrawn',
         jobAuditOf(c, project.account_id, at, 'job.cancelled', job.id, {
           kind: 'design-revision',
           slug: project.slug,

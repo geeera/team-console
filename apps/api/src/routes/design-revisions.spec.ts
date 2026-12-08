@@ -475,7 +475,11 @@ describe('GET, withdraw and the job’s outcome', () => {
     )
       .bind(h.slug)
       .first<{ id: string; state: string; result: string; token_hash: string | null }>();
-    expect(job).toMatchObject({ state: 'cancelled', token_hash: null });
+    expect(job).toMatchObject({
+      state: 'cancelled',
+      token_hash: null,
+      result: '{"reason":"revision-withdrawn"}',
+    });
     expect(await auditKinds(job?.id ?? '')).toEqual(['job.dispatched', 'job.cancelled']);
   });
 
