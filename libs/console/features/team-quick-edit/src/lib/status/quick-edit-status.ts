@@ -48,10 +48,16 @@ export class QuickEditStatus {
   });
 
   constructor() {
-    // Undo and a 403 take away the control that had focus: it lands on the line that says what happened.
+    // Undo and a 403 take away the control that had focus: it lands on the line that says what happened. The first
+    // run is only the line appearing, not an outcome, so it must not pull focus into a panel that just opened.
+    let isFirstRun = true;
     effect(() => {
       this.store().saved();
       this.notice();
+      if (isFirstRun) {
+        isFirstRun = false;
+        return;
+      }
       untracked(() =>
         afterNextRender(
           () => {
