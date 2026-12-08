@@ -10,7 +10,7 @@ import {
 } from '@shared/contracts';
 import { WORKSPACE_ROOT } from './stack/workspace';
 import { animationsSettled } from './support/axe';
-import { openDesignFromCanvas } from './support/design-canvas';
+import { canvasShot, isPhoneViewport, openCanvasAt } from './support/design-canvas';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
@@ -44,7 +44,10 @@ const APPLIED_SHA = '781a0000000000000000000000000000000a0781';
 /** The round's document as the mock serves it (`libs/worker/github/fixtures/design-board.mjs`). */
 function baseDocument(): DesignDocument {
   const golden: unknown = JSON.parse(
-    readFileSync(join(WORKSPACE_ROOT, 'libs/shared/contracts/fixtures/design/781-team-graph.design.json'), 'utf8'),
+    readFileSync(
+      join(WORKSPACE_ROOT, 'libs/shared/contracts/fixtures/design/781-team-graph.design.json'),
+      'utf8',
+    ),
   );
   const checked = checkDesignDoc({ ...(golden as object), round: ROUND });
   if (!checked.ok) throw new Error(`the golden design fixture fails its check: ${checked.reason.detail}`);
@@ -75,9 +78,16 @@ const layer = (page: Page, id: string) => editor(page).locator(`[data-layer-id="
 const state = (page: Page) => editor(page).getByTestId('design-edit-state');
 const save = (page: Page) => editor(page).getByTestId('design-edit-save');
 
-/** Opens Правка on the feature's first live frame of the page's device. */
+/**
+ * Opens Правка on the feature's first live frame of the page's device, as the owner does from the keyboard. Until the
+ * live document is drawn the screen opens the viewer at its snapshot, so the frame must be on the board first.
+ */
 async function openEditor(page: Page): Promise<void> {
-  await openDesignFromCanvas(page, SLUG, ISSUE);
+  await openCanvasAt(page, SLUG, ISSUE);
+  const shot = canvasShot(page, ISSUE, isPhoneViewport(page) ? 'phone' : 'mac');
+  await expect(shot.locator('tc-design-renderer-frame')).toBeAttached();
+  await shot.focus();
+  await page.keyboard.press('Enter');
   await expect(editor(page)).toBeVisible();
   await expect(editor(page).locator('[data-layer-id]').first()).toBeVisible();
   await animationsSettled(page);
@@ -103,10 +113,14 @@ async function editAndSave(page: Page): Promise<DesignRevisionDto> {
   await editor(page).locator('#de-prop-variant').selectOption('primary');
 
   await layer(page, 'c9').click();
-  await editor(page).getByRole('button', { name: ru('designEdit.down') }).click();
+  await editor(page)
+    .getByRole('button', { name: ru('designEdit.down') })
+    .click();
 
   await editor(page).getByTestId('design-edit-comment').fill('Сделать карточки крупнее');
-  await editor(page).getByRole('button', { name: ru('designEdit.addComment') }).click();
+  await editor(page)
+    .getByRole('button', { name: ru('designEdit.addComment') })
+    .click();
   await expect(save(page)).toHaveText(ru('designEdit.save', { n: 4 }));
   await expectAccessible(page, 'Правка, four changes');
 
@@ -139,11 +153,7 @@ interface DesignerJob {
 }
 
 /** A design-revision job claimed and started by the runner: its token and the revision as the job reads it. */
-async function claimRevision(
-  api: APIRequestContext,
-  runner: E2eRunner,
-  id: string,
-): Promise<DesignerJob> {
+async function claimRevision(api: APIRequestContext, runner: E2eRunner, id: string): Promise<DesignerJob> {
   const claim = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
   expect(claim.job.kind).toBe('design-revision');
   expect(claim.job.role).toBe('ui-designer');
@@ -167,7 +177,10 @@ async function answer(
 ): Promise<void> {
   const answered = await api.post(`${REVISIONS}/${id}/outcome`, { data: outcome, headers: job.headers() });
   expect(answered.status(), await answered.text()).toBe(200);
-  await asRunner(api, runner, `/jobs/${job.claim.job.id}/finish`, { result: 'finished', summary: 'answered' });
+  await asRunner(api, runner, `/jobs/${job.claim.job.id}/finish`, {
+    result: 'finished',
+    summary: 'answered',
+  });
 }
 
 /** What GitHub's push webhook does: the project's reads start over, so the PR list shows the new head at once. */
@@ -292,7 +305,9 @@ test('the iPhone looks, selects and comments; the renderer asks for nothing but 
   await expect(editor(page).getByRole('button', { name: ru('designEdit.down') })).toHaveCount(0);
 
   await editor(page).getByTestId('design-edit-comment').fill('Крупнее заголовок');
-  await editor(page).getByRole('button', { name: ru('designEdit.addComment') }).click();
+  await editor(page)
+    .getByRole('button', { name: ru('designEdit.addComment') })
+    .click();
   await expect(save(page)).toHaveText(ru('designEdit.save', { n: 1 }));
   await expect(save(page)).toBeEnabled();
   await animationsSettled(page);
@@ -315,7 +330,7 @@ test('a member sees the board and the frame read-only, and never reaches a write
   });
 
   await openEditor(page);
-  await expect(editor(page)).toContainText(ru('designEdit.readOnly'));
+  await expect(editor(page)).toContainText(ru('designEdit.memberOnly'));
   await layer(page, 't1').click();
   await expect(layer(page, 't1')).toHaveAttribute('aria-selected', 'true');
   await expect(editor(page).locator('.de__form textarea')).toBeDisabled();
