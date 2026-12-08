@@ -1,16 +1,8 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import {
-  isFinalCheckState,
-  retryAfterMsOf,
-  RunnerCheckWatch,
-  RunnersApi,
-  runnerFailureKeyOf,
-  type RunnerFailure,
-  type RunnerWatchStop,
-} from '@console/entities/runner';
 import { localTimeOf, TranslocoService } from '@console/shared/i18n';
-import type { RunnerPlatform } from './add-runner.model';
+import { isFinalCheckState } from './runner-check.model';
+import { RunnerCheckWatch } from './runner-check-watch';
 import {
   CHECK_OUTDATED_RETRY_MS,
   CHECK_QUEUED_SLOW_MS,
@@ -19,7 +11,11 @@ import {
   checkViewOfRefusal,
   isCheckInFlight,
   type CheckView,
-} from './check-panel.model';
+} from './runner-check-view';
+import { runnerFailureKeyOf, type RunnerFailure } from './runner-failure';
+import type { RunnerPlatform } from './runner-host';
+import { retryAfterMsOf, type RunnerWatchStop } from './runner-poll';
+import { RunnersApi } from './runners.api';
 
 interface CheckTarget {
   readonly accountId: string;
@@ -139,7 +135,7 @@ export class RunnerCheckFlow {
     if (isCheckInFlight(this.view()) || !this.retryReady() || this.forbidden()) {
       return;
     }
-    this.announce('runners.wizard.check.live.started');
+    this.announce('runners.check.live.started');
     await this.start({ auto: false });
   }
 
@@ -213,9 +209,9 @@ export class RunnerCheckFlow {
   private announceResult(view: CheckView): void {
     if (view.kind === 'passed') {
       if (view.version === null) {
-        this.announce('runners.wizard.check.live.passedNoVersion');
+        this.announce('runners.check.live.passedNoVersion');
       } else {
-        this.announce('runners.wizard.check.live.passed', { version: view.version });
+        this.announce('runners.check.live.passed', { version: view.version });
       }
       return;
     }
@@ -224,7 +220,7 @@ export class RunnerCheckFlow {
     if (view.kind === 'gaveUp' || view.kind === 'outdated') {
       void this.announcer.announce(title, 'polite');
     } else {
-      this.announce('runners.wizard.check.live.failed', { title });
+      this.announce('runners.check.live.failed', { title });
     }
   }
 

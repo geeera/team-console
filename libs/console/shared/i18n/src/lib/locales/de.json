@@ -2763,103 +2763,6 @@
         "update": "Update-Anleitung",
         "pickProjects": "Projekte wählen"
       },
-      "check": {
-        "heading": "Runner-Prüfung",
-        "idle": "Wir prüfen, ob der Runner Claude starten kann. Das dauert meist bis zu einer Minute, manchmal bis zu drei, und ändert nichts auf dem Computer.",
-        "start": "Prüfen",
-        "again": "Erneut prüfen",
-        "busy": "Prüfung läuft…",
-        "starting": "Prüfung wird gestartet…",
-        "queued": "Warten, bis der Runner die Prüfung übernimmt…",
-        "queuedSub": "Das dauert meist bis zu 10 Sekunden. Sie können das Fenster schließen: Die Prüfung ändert nichts auf dem Computer.",
-        "queuedSlow": "Der Runner hat die Prüfung noch nicht übernommen. Wir warten bis zu zwei weitere Minuten. Sie können das Fenster schließen.",
-        "running": "Claude wird auf dem Runner gestartet…",
-        "runningSub": "Das dauert bis zu 30 Sekunden. Sie können das Fenster schließen: Die Prüfung ändert nichts auf dem Computer.",
-        "passed": {
-          "title": "Prüfung bestanden",
-          "bodyMac": "Claude Code {{version}} startet auf dem Runner als Job-Benutzer, eine Claude-Anmeldung wurde gefunden.",
-          "bodyLinux": "Claude Code {{version}} startet im Container des Runners, ein API-Schlüssel wurde gefunden.",
-          "note": "Ob die Anmeldung noch gültig ist, zeigt sich beim ersten Job: Die Prüfung kontaktiert Claude nicht über das Netzwerk."
-        },
-        "offline": {
-          "title": "Runner hat nicht auf die Prüfung geantwortet",
-          "offline": "Der Runner ist gerade nicht online.",
-          "notPickedUp": "Der Runner hat die Prüfung innerhalb von zweieinhalb Minuten nicht übernommen. Wahrscheinlich wurde sein Dienst beendet, der Computer ist im Ruhezustand oder es läuft eine Runner-Version, die keine Prüfung unterstützt.",
-          "lost": "Der Runner hat die Prüfung übernommen, aber kein Ergebnis gesendet. Wahrscheinlich wurde sein Dienst neu gestartet.",
-          "fix": "Prüfen Sie den Runner auf dem Computer:",
-          "update": "Läuft auf dem Computer eine ältere Runner-Version, aktualisieren Sie sie:"
-        },
-        "claude": {
-          "title": "Claude Code startet nicht auf dem Runner",
-          "notConfigured": "Setup hat Claude Code für diesen Runner nicht gefunden.",
-          "notExecutable": "Claude Code wurde gefunden, startet aber nicht als Job-Benutzer.",
-          "failed": "Claude Code wurde gestartet und mit einem Fehler beendet.",
-          "unrecognised": "Claude Code hat anders geantwortet als erwartet.",
-          "fixMac": "Installieren Sie Claude Code systemweit und wiederholen Sie dann den Setup-Schritt, der es sucht:",
-          "fixLinux": "Claude Code ist Teil des Runner-Images. Holen Sie die Befehle unter „Runner verbinden“ erneut und führen Sie beide aus: So wechselt der Runner auf ein funktionierendes Image.",
-          "linuxLink": "Anleitung: Linux"
-        },
-        "credential": {
-          "titleMac": "Keine Claude-Anmeldung gefunden",
-          "titleLinux": "Kein API-Schlüssel gefunden",
-          "missingMac": "Für den Runner ist keine Claude-Anmeldung gespeichert. Jobs hängen dann von der Claude-Anmeldung des Macs selbst ab, die die Konsole weder sieht noch prüft. Speichern Sie eine Anmeldung für den Runner, damit Jobs zuverlässig starten.",
-          "missingLinux": "Auf dem Runner ist kein Anthropic-API-Schlüssel gespeichert. Ohne ihn starten keine Jobs.",
-          "unreadableMac": "Der Runner konnte die gespeicherte Claude-Anmeldung nicht lesen.",
-          "unreadableLinux": "Der Runner konnte den gespeicherten API-Schlüssel nicht lesen.",
-          "notAllowedMac": "Die gespeicherte Anmeldung passt nicht zu diesem Runner.",
-          "notAllowedLinux": "Der gespeicherte Schlüssel passt nicht zu diesem Runner.",
-          "fixMac": "Melden Sie sich erneut an: Der Befehl öffnet die Claude-Anmeldung im Browser und prüft den Runner.",
-          "fixMacReplace": "Melden Sie sich erneut an: Der Befehl öffnet die Claude-Anmeldung im Browser, ersetzt die gespeicherte Anmeldung des Runners durch die neue und prüft den Runner. Widerrufen Sie das alte Token vorher auf claude.ai.",
-          "fixLinux": "Speichern Sie den Schlüssel erneut: Führen Sie die Verbindungszeile noch einmal aus, mit --replace-credential nach setup."
-        },
-        "timeout": {
-          "title": "Claude hat nicht innerhalb von 30 Sekunden geantwortet",
-          "body": "Vielleicht ist der Computer gerade ausgelastet. Versuchen Sie es in einer Minute erneut."
-        },
-        "host": {
-          "title": "Computer nicht bereit für Jobs",
-          "bodyMac": "Der Runner konnte keinen separaten Benutzer für den Job vorbereiten oder danach aufräumen. Prüfen Sie den Runner auf dem Computer:",
-          "bodyLinux": "Der Runner konnte den Container des Jobs nicht starten oder entfernen. Prüfen Sie die Dienste auf dem Computer:"
-        },
-        "unknown": {
-          "body": "Der Runner meldet ein Problem, das diese Konsolenversion nicht kennt. Laden Sie die Seite neu und prüfen Sie erneut."
-        },
-        "gaveUp": {
-          "title": "Konsole wartet nicht mehr auf das Ergebnis",
-          "body": "Die Prüfung dauert länger als vier Minuten. Klicken Sie auf „Erneut prüfen“: Läuft sie noch, zeigt die Konsole sie an, statt eine neue zu starten."
-        },
-        "paused": {
-          "title": "Runner pausiert",
-          "body": "Der Runner ist pausiert, zum Beispiel wegen eines Abo-Limits. Prüfen Sie ihn, sobald die Pause vorbei ist."
-        },
-        "revoked": {
-          "title": "Runner widerrufen",
-          "body": "Der Runner ist nicht mehr mit dem Konto verbunden, es gibt nichts zu prüfen."
-        },
-        "unsupported": {
-          "title": "Dieser Runner ist nicht prüfbar",
-          "body": "Die Prüfung funktioniert nur für Runner auf Ihren eigenen Computern."
-        },
-        "outdated": {
-          "title": "Diese Runner-Version unterstützt keine Prüfung",
-          "body": "Jobs sind nicht betroffen. Die Prüfung steht nach einem Runner-Update bereit."
-        },
-        "rateLimited": "Zu viele Prüfungen in dieser Stunde. Erneut prüfen ist um {{time}} möglich.",
-        "region": {
-          "toolchain": "Installationsbefehl für Claude Code",
-          "setup": "Befehl zum Wiederholen des Setup-Schritts"
-        },
-        "copyAria": {
-          "toolchain": "Installationsbefehl für Claude Code kopieren",
-          "setup": "Befehl zum Wiederholen des Setup-Schritts kopieren"
-        },
-        "live": {
-          "started": "Runner wird geprüft.",
-          "passed": "Prüfung bestanden: Claude Code {{version}} startet auf dem Runner.",
-          "passedNoVersion": "Prüfung bestanden: Claude Code startet auf dem Runner.",
-          "failed": "Prüfung fehlgeschlagen: {{title}}."
-        }
-      },
       "rejected": {
         "title": "Anfrage abgelehnt",
         "body": "Der Computer ist nicht verbunden, und das Terminal meldet, die Anfrage sei abgelehnt worden. War es Ihr Computer, beginnen Sie von vorn: Die Konsole zeigt einen neuen Befehl."
@@ -2892,6 +2795,103 @@
       "fingerprintDash": "Strich",
       "newTab": "(öffnet in neuem Tab)",
       "stepsLabel": "Schritte zum Verbinden"
+    },
+    "check": {
+      "heading": "Runner-Prüfung",
+      "idle": "Wir prüfen, ob der Runner Claude starten kann. Das dauert meist bis zu einer Minute, manchmal bis zu drei, und ändert nichts auf dem Computer.",
+      "start": "Prüfen",
+      "again": "Erneut prüfen",
+      "busy": "Prüfung läuft…",
+      "starting": "Prüfung wird gestartet…",
+      "queued": "Warten, bis der Runner die Prüfung übernimmt…",
+      "queuedSub": "Das dauert meist bis zu 10 Sekunden. Sie können das Fenster schließen: Die Prüfung ändert nichts auf dem Computer.",
+      "queuedSlow": "Der Runner hat die Prüfung noch nicht übernommen. Wir warten bis zu zwei weitere Minuten. Sie können das Fenster schließen.",
+      "running": "Claude wird auf dem Runner gestartet…",
+      "runningSub": "Das dauert bis zu 30 Sekunden. Sie können das Fenster schließen: Die Prüfung ändert nichts auf dem Computer.",
+      "passed": {
+        "title": "Prüfung bestanden",
+        "bodyMac": "Claude Code {{version}} startet auf dem Runner als Job-Benutzer, eine Claude-Anmeldung wurde gefunden.",
+        "bodyLinux": "Claude Code {{version}} startet im Container des Runners, ein API-Schlüssel wurde gefunden.",
+        "note": "Ob die Anmeldung noch gültig ist, zeigt sich beim ersten Job: Die Prüfung kontaktiert Claude nicht über das Netzwerk."
+      },
+      "offline": {
+        "title": "Runner hat nicht auf die Prüfung geantwortet",
+        "offline": "Der Runner ist gerade nicht online.",
+        "notPickedUp": "Der Runner hat die Prüfung innerhalb von zweieinhalb Minuten nicht übernommen. Wahrscheinlich wurde sein Dienst beendet, der Computer ist im Ruhezustand oder es läuft eine Runner-Version, die keine Prüfung unterstützt.",
+        "lost": "Der Runner hat die Prüfung übernommen, aber kein Ergebnis gesendet. Wahrscheinlich wurde sein Dienst neu gestartet.",
+        "fix": "Prüfen Sie den Runner auf dem Computer:",
+        "update": "Läuft auf dem Computer eine ältere Runner-Version, aktualisieren Sie sie:"
+      },
+      "claude": {
+        "title": "Claude Code startet nicht auf dem Runner",
+        "notConfigured": "Setup hat Claude Code für diesen Runner nicht gefunden.",
+        "notExecutable": "Claude Code wurde gefunden, startet aber nicht als Job-Benutzer.",
+        "failed": "Claude Code wurde gestartet und mit einem Fehler beendet.",
+        "unrecognised": "Claude Code hat anders geantwortet als erwartet.",
+        "fixMac": "Installieren Sie Claude Code systemweit und wiederholen Sie dann den Setup-Schritt, der es sucht:",
+        "fixLinux": "Claude Code ist Teil des Runner-Images. Holen Sie die Befehle unter „Runner verbinden“ erneut und führen Sie beide aus: So wechselt der Runner auf ein funktionierendes Image.",
+        "linuxLink": "Anleitung: Linux"
+      },
+      "credential": {
+        "titleMac": "Keine Claude-Anmeldung gefunden",
+        "titleLinux": "Kein API-Schlüssel gefunden",
+        "missingMac": "Für den Runner ist keine Claude-Anmeldung gespeichert. Jobs hängen dann von der Claude-Anmeldung des Macs selbst ab, die die Konsole weder sieht noch prüft. Speichern Sie eine Anmeldung für den Runner, damit Jobs zuverlässig starten.",
+        "missingLinux": "Auf dem Runner ist kein Anthropic-API-Schlüssel gespeichert. Ohne ihn starten keine Jobs.",
+        "unreadableMac": "Der Runner konnte die gespeicherte Claude-Anmeldung nicht lesen.",
+        "unreadableLinux": "Der Runner konnte den gespeicherten API-Schlüssel nicht lesen.",
+        "notAllowedMac": "Die gespeicherte Anmeldung passt nicht zu diesem Runner.",
+        "notAllowedLinux": "Der gespeicherte Schlüssel passt nicht zu diesem Runner.",
+        "fixMac": "Melden Sie sich erneut an: Der Befehl öffnet die Claude-Anmeldung im Browser und prüft den Runner.",
+        "fixMacReplace": "Melden Sie sich erneut an: Der Befehl öffnet die Claude-Anmeldung im Browser, ersetzt die gespeicherte Anmeldung des Runners durch die neue und prüft den Runner. Widerrufen Sie das alte Token vorher auf claude.ai.",
+        "fixLinux": "Speichern Sie den Schlüssel erneut: Führen Sie die Verbindungszeile noch einmal aus, mit --replace-credential nach setup."
+      },
+      "timeout": {
+        "title": "Claude hat nicht innerhalb von 30 Sekunden geantwortet",
+        "body": "Vielleicht ist der Computer gerade ausgelastet. Versuchen Sie es in einer Minute erneut."
+      },
+      "host": {
+        "title": "Computer nicht bereit für Jobs",
+        "bodyMac": "Der Runner konnte keinen separaten Benutzer für den Job vorbereiten oder danach aufräumen. Prüfen Sie den Runner auf dem Computer:",
+        "bodyLinux": "Der Runner konnte den Container des Jobs nicht starten oder entfernen. Prüfen Sie die Dienste auf dem Computer:"
+      },
+      "unknown": {
+        "body": "Der Runner meldet ein Problem, das diese Konsolenversion nicht kennt. Laden Sie die Seite neu und prüfen Sie erneut."
+      },
+      "gaveUp": {
+        "title": "Konsole wartet nicht mehr auf das Ergebnis",
+        "body": "Die Prüfung dauert länger als vier Minuten. Klicken Sie auf „Erneut prüfen“: Läuft sie noch, zeigt die Konsole sie an, statt eine neue zu starten."
+      },
+      "paused": {
+        "title": "Runner pausiert",
+        "body": "Der Runner ist pausiert, zum Beispiel wegen eines Abo-Limits. Prüfen Sie ihn, sobald die Pause vorbei ist."
+      },
+      "revoked": {
+        "title": "Runner widerrufen",
+        "body": "Der Runner ist nicht mehr mit dem Konto verbunden, es gibt nichts zu prüfen."
+      },
+      "unsupported": {
+        "title": "Dieser Runner ist nicht prüfbar",
+        "body": "Die Prüfung funktioniert nur für Runner auf Ihren eigenen Computern."
+      },
+      "outdated": {
+        "title": "Diese Runner-Version unterstützt keine Prüfung",
+        "body": "Jobs sind nicht betroffen. Die Prüfung steht nach einem Runner-Update bereit."
+      },
+      "rateLimited": "Zu viele Prüfungen in dieser Stunde. Erneut prüfen ist um {{time}} möglich.",
+      "region": {
+        "toolchain": "Installationsbefehl für Claude Code",
+        "setup": "Befehl zum Wiederholen des Setup-Schritts"
+      },
+      "copyAria": {
+        "toolchain": "Installationsbefehl für Claude Code kopieren",
+        "setup": "Befehl zum Wiederholen des Setup-Schritts kopieren"
+      },
+      "live": {
+        "started": "Runner wird geprüft.",
+        "passed": "Prüfung bestanden: Claude Code {{version}} startet auf dem Runner.",
+        "passedNoVersion": "Prüfung bestanden: Claude Code startet auf dem Runner.",
+        "failed": "Prüfung fehlgeschlagen: {{title}}."
+      }
     }
   },
   "jobs": {
