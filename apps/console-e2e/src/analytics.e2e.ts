@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Locator, Page, Response, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, type AnalyticsDto, type AnalyticsItemsDto } from '@shared/contracts';
 import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
@@ -280,16 +280,30 @@ const card = (page: Page, title: string): Locator =>
 const leadBars = (page: Page): Locator =>
   page.getByRole('group', { name: ru('analytics.delivery.leadTitle') }).getByRole('button');
 
-/** The page's own read of the numbers; wait for it before the navigation that makes it. */
-const analyticsRead = (page: Page): Promise<Response> =>
-  page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/analytics');
+const isAnalyticsRead = (url: string | URL): boolean => new URL(url).pathname === '/api/v1/analytics';
 
 /**
- * The lead-time bar of the newest merge (TC-1, a day ago), found in the answer's own buckets: which bar holds
- * «yesterday» depends on the zone and the hour the Worker counted in, never on the browser's clock (#1221).
+ * The bodies of the page's reads of the numbers, kept as they pass: a body asked for once the page has rendered can
+ * already be gone from the browser (#1250 CI). Route before the navigation that reads.
  */
-async function newestMergeBar(page: Page, read: Promise<Response>): Promise<Locator> {
-  const dto = (await (await read).json()) as AnalyticsDto;
+async function keepAnalyticsAnswers(page: Page): Promise<string[]> {
+  const answers: string[] = [];
+  await page.route(isAnalyticsRead, async (route) => {
+    const response = await route.fetch();
+    answers.push(await response.text());
+    await route.fulfill({ response });
+  });
+  return answers;
+}
+
+/**
+ * The lead-time bar of the newest merge (TC-1, a day ago), found in the buckets of the answer the page shows: which
+ * bar holds «yesterday» depends on the zone and the hour the Worker counted in, never on the browser's clock (#1221).
+ */
+async function newestMergeBar(page: Page, answers: readonly string[]): Promise<Locator> {
+  const latest = answers.at(-1);
+  expect(latest, 'the page read the numbers').toBeDefined();
+  const dto = JSON.parse(latest ?? '{}') as AnalyticsDto;
   const buckets = dto.delivery?.leadTime ?? [];
   const newest = buckets.map((bucket) => bucket.items > 0).lastIndexOf(true);
   expect(newest, 'a lead-time bucket with merged items').toBeGreaterThanOrEqual(0);
@@ -461,10 +475,10 @@ test('a bar opens its rows by keyboard and Escape gives focus back to it', async
   test.setTimeout(60_000);
   await seedAnalytics(stack, testInfo.workerIndex);
 
-  const read = analyticsRead(page);
+  const answers = await keepAnalyticsAnswers(page);
   await page.goto(`${PAGE}?project=${API_KEY.slug}&range=7d`);
   await loaded(page, 2);
-  const bar = await newestMergeBar(page, read);
+  const bar = await newestMergeBar(page, answers);
   await bar.focus();
   await page.keyboard.press('Enter');
   const drill = isPhone(testInfo)
@@ -554,7 +568,6 @@ test('a member reads the numbers with no money and no runner names, on the page 
     },
   );
 
-  const read = analyticsRead(page);
   await page.goto(`${PAGE}?range=30d`);
   await loaded(page, 5);
   await expect(page.locator('[data-kpi="spend"]')).toHaveCount(0);
@@ -565,7 +578,10 @@ test('a member reads the numbers with no money and no runner names, on the page 
   await expectAccessible(page, 'Analytics, member');
 
   // The member's drill-down carries no cost either: the bar of the newest merge holds TC-1.
-  const bar = await newestMergeBar(page, read);
+  const bar = await newestMergeBar(
+    page,
+    bodies.filter((body) => isAnalyticsRead(body.url)).map((body) => body.text),
+  );
   const rows = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/v1/analytics/items',
   );

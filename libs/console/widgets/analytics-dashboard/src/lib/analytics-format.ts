@@ -181,7 +181,6 @@ export class AnalyticsFormat {
     };
   }
 
-  /** A model id as the team settings name it («Opus 5.5»); an id outside the allow-list as it is. */
   /** A ranked list's screen-reader summary: its leader and value; empty when no row has a bar (#1221). */
   rankedSummary(rows: readonly RankedBarRow[]): string {
     const leader = rankedLeaderOf(rows);
@@ -190,6 +189,7 @@ export class AnalyticsFormat {
       : this.t('analytics.srRanked', { name: leader.name, value: leader.valueText });
   }
 
+  /** A model id as the team settings name it («Opus 5.5»); an id outside the allow-list as it is. */
   model(id: string): string {
     return isTeamModel(id) ? this.t(`teamConfig.model.${modelKeyOf(id)}`) : id;
   }
