@@ -6,6 +6,7 @@ import {
   type JobDto,
 } from '@shared/contracts';
 import { commandLines, designRevisionMarkerOf } from '@shared/owner-grammar';
+import { JobsRepo } from '@worker/db';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
@@ -277,6 +278,23 @@ describe('POST …/designs/:issue/revisions', () => {
     expect(row?.n).toBe(0);
   });
 
+  it('answers 201 and keeps the revision when queueing its job throws (#1263); nothing is queued', async () => {
+    const h = await harness();
+    const enqueue = vi.spyOn(JobsRepo.prototype, 'enqueue').mockRejectedValue(new Error('D1_ERROR: busy'));
+    try {
+      const revision = await created(h);
+      expect(revision.state).toBe('open');
+      expect(enqueue).toHaveBeenCalledTimes(1);
+    } finally {
+      enqueue.mockRestore();
+    }
+    const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs WHERE project_slug = ?1')
+      .bind(h.slug)
+      .first<{ n: number }>();
+    expect(row?.n).toBe(0);
+    expect(h.fake.comments).toHaveLength(1);
+  });
+
   it('409 design-moved when the console read another head or round; nothing stored or written', async () => {
     const h = await harness();
     for (const body of [
@@ -445,6 +463,84 @@ describe('GET, withdraw and the job’s outcome', () => {
     );
     expect(response.status).toBe(403);
     expect(await slugOf(response)).toBe('design-revision-role');
+  });
+
+  it('withdrawing cancels the revision’s still-queued job, audited (#1263)', async () => {
+    const h = await harness();
+    const revision = await created(h);
+    const response = await send('POST', `${revisionsPath(h)}/${revision.id}/withdraw`, {});
+    expect(response.status).toBe(200);
+    const job = await env.DB.prepare(
+      `SELECT id, state, result, token_hash FROM jobs WHERE project_slug = ?1 AND kind = 'design-revision'`,
+    )
+      .bind(h.slug)
+      .first<{ id: string; state: string; result: string; token_hash: string | null }>();
+    expect(job).toMatchObject({ state: 'cancelled', token_hash: null });
+    expect(await auditKinds(job?.id ?? '')).toEqual(['job.dispatched', 'job.cancelled']);
+  });
+
+  it('withdrawing leaves a running job alone; its answer then meets 409 design-revision-closed', async () => {
+    const h = await harness();
+    const revision = await created(h);
+    const queued = await env.DB.prepare(
+      `SELECT id FROM jobs WHERE project_slug = ?1 AND kind = 'design-revision'`,
+    )
+      .bind(h.slug)
+      .first<{ id: string }>();
+    await env.DB.prepare(`UPDATE jobs SET state = 'cancelled', finished_at = ?2 WHERE id = ?1`)
+      .bind(queued?.id ?? '', new Date(NOW).toISOString())
+      .run();
+    const job = jobActor('ui-designer', jobUlid(), [ISSUE]);
+    await seedRunningDesignerJob(h.slug, job.jobId ?? '');
+    await env.DB.prepare(`UPDATE jobs SET dedupe_key = ?2 WHERE id = ?1`)
+      .bind(job.jobId ?? '', `design-revision:${h.slug}:${revision.id}`)
+      .run();
+
+    expect((await send('POST', `${revisionsPath(h)}/${revision.id}/withdraw`, {})).status).toBe(200);
+    const running = await env.DB.prepare('SELECT state FROM jobs WHERE id = ?1')
+      .bind(job.jobId ?? '')
+      .first<{ state: string }>();
+    expect(running?.state).toBe('running');
+    const answer = await send(
+      'POST',
+      `${revisionsPath(h)}/${revision.id}/outcome`,
+      { applied: { commit: COMMIT } },
+      { job },
+    );
+    expect(answer.status).toBe(409);
+    expect(await slugOf(answer)).toBe('design-revision-closed');
+  });
+
+  it('a withdrawal that fails to cancel the job still answers 200 with the revision withdrawn', async () => {
+    const h = await harness();
+    const revision = await created(h);
+    const reads = vi
+      .spyOn(JobsRepo.prototype, 'findLiveByDedupeKeys')
+      .mockRejectedValue(new Error('D1_ERROR: busy'));
+    try {
+      const response = await send('POST', `${revisionsPath(h)}/${revision.id}/withdraw`, {});
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toMatchObject({ state: 'withdrawn' });
+    } finally {
+      reads.mockRestore();
+    }
+  });
+
+  it('403 item-not-held when a ui-designer job reads the revisions of an issue it does not hold (#1266 S6)', async () => {
+    const h = await harness();
+    const revision = await created(h);
+    const job = jobActor('ui-designer', jobUlid(), [ISSUE + 1]);
+    await seedRunningDesignerJob(h.slug, job.jobId ?? '', 'task');
+    for (const path of [revisionsPath(h), `${revisionsPath(h)}/${revision.id}`]) {
+      const response = await send('GET', path, undefined, { job });
+      expect(response.status, path).toBe(403);
+      expect(await slugOf(response)).toBe('design-revision-role');
+      const body = JSON.stringify(await response.json());
+      expect(body).toContain('item-not-held');
+      expect(body).not.toMatch(/Обновлено|Крупнее/);
+    }
+    // The owner still reads every issue's revisions.
+    expect((await send('GET', `${revisionsPath(h)}/${revision.id}`)).status).toBe(200);
   });
 
   it('the owner withdraws once; 409 after', async () => {

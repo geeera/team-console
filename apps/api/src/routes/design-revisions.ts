@@ -20,6 +20,7 @@ import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv
 import {
   DesignRevisionsRepo,
   JobsRepo,
+  OrchestrationRepo,
   currentResolvedViewOf,
   roleEnqueueLimitsOf,
   type DesignRevisionRecord,
@@ -96,6 +97,25 @@ function targetOf(c: Context): { issue: number; id: string } | null {
 }
 
 /**
+ * A job reads and answers only the revisions of an issue its payload holds (#1266, S6 SECURITY); the owner reads every
+ * issue's. The matrix row has admitted only the owner and the project's `ui-designer` job by now.
+ */
+function heldIssueRefusal(c: Context, issue: number): Response | null {
+  const actor = policyActorOfContext(c);
+  if (actor.kind !== 'job' || holdsItem(actor, issue)) {
+    return null;
+  }
+  c.get('logger').warn('design revision refused', { type: 'design-revision-role', reason: 'item-not-held' });
+  return problem(c, {
+    type: 'design-revision-role',
+    title: 'Forbidden',
+    status: 403,
+    detail: 'A revision is read and answered by the ui-designer job that holds its issue',
+    extensions: { reason: 'item-not-held' },
+  });
+}
+
+/**
  * Owner text is stored and later read by a job (#1171 SECURITY): a credential in it is refused as 422 `body-secret`,
  * naming the member and the kind of secret, never the value. Unlike `bodySecretRefusal`, the owner is judged too.
  */
@@ -121,8 +141,8 @@ function secretRefusal(c: Context, texts: Readonly<Record<string, string>>): Res
  * - `POST …/designs/:issue/revisions` (the environment owner, who owns the account): checks the ops against the round's
  *   document at the head the console read, stores the revision, then asks the designer with one comment on the
  *   issue on the owner's token (the owner-request path), carrying the diff in words;
- * - `GET …/designs/:issue/revisions[/:id]` (the owner and the project's `ui-designer` job);
- * - `POST …/revisions/:id/withdraw` (the owner);
+ * - `GET …/designs/:issue/revisions[/:id]` (the owner, and the project's `ui-designer` job holding the issue);
+ * - `POST …/revisions/:id/withdraw` (the owner), which also cancels the revision's still-queued job;
  * - `POST …/revisions/:id/outcome` (the `ui-designer` job holding the issue): `applied {commit}` or `question {text}`,
  *   409 once the revision is not open.
  * A member gets 403 on every route. Audit rows and logs carry ids and counts only, never the owner's or the agent's
@@ -134,6 +154,10 @@ export function createDesignRevisionRoutes(github: ApiGitHub): Hono<WorkerHonoEn
       const issue = issueOf(c);
       if (issue === null) {
         return notFound(c);
+      }
+      const refusal = heldIssueRefusal(c, issue);
+      if (refusal !== null) {
+        return refusal;
       }
       const records = await new DesignRevisionsRepo(c.env.DB).listFor(
         trackerProjectOfContext(c).slug,
@@ -148,14 +172,18 @@ export function createDesignRevisionRoutes(github: ApiGitHub): Hono<WorkerHonoEn
       trackerAccess(`GET ${P}/designs/:issue/revisions/:id`),
       async (c) => {
         const target = targetOf(c);
-        const record =
-          target === null
-            ? null
-            : await new DesignRevisionsRepo(c.env.DB).find(
-                trackerProjectOfContext(c).slug,
-                target.issue,
-                target.id,
-              );
+        if (target === null) {
+          return notFound(c);
+        }
+        const refusal = heldIssueRefusal(c, target.issue);
+        if (refusal !== null) {
+          return refusal;
+        }
+        const record = await new DesignRevisionsRepo(c.env.DB).find(
+          trackerProjectOfContext(c).slug,
+          target.issue,
+          target.id,
+        );
         if (record === null) {
           return notFound(c);
         }
@@ -341,7 +369,13 @@ async function create(c: Context, github: ApiGitHub): Promise<Response> {
       error: errorFieldsOf(error),
     });
   }
-  await queueDesigner(c, github, project, { id, issue, round: input.value.round }, fields);
+  try {
+    await queueDesigner(c, github, project, { id, issue, round: input.value.round }, fields);
+  } catch (error: unknown) {
+    // #1263: the revision and its request comment stand, so the save is 201. The owner sees the revision waiting and
+    // may withdraw it; a 500 here would only meet 409 design-revision-open on the retry.
+    logger.error('design revision not queued', { ...fields, reason: 'error', error: errorFieldsOf(error) });
+  }
   logger.info('design revision created', fields);
   const record = await revisions.find(project.slug, issue, id);
   if (record === null) {
@@ -360,7 +394,9 @@ export function designRevisionDedupeKeyOf(slug: string, revision: string): strin
  * Queues the project's `ui-designer` to apply the revision (#1172, #780 S7): a `design-revision` job holding the issue,
  * its payload the revision's id and round (ids only; the job reads the revision's text from the route). The request
  * comment is already on the issue, so the revision stands even when no job can be queued (the role is switched off,
- * Actions on a subscription): the owner sees it waiting and may withdraw it. Never an error to the owner's save.
+ * Actions on a subscription): the owner sees it waiting and may withdraw it. Never an error to the owner's save: the
+ * caller logs a throw as `design revision not queued` and answers 201. A failed Actions dispatch after the job is
+ * queued is logged here; the job stays queued for the Cron's dispatch sweep.
  */
 async function queueDesigner(
   c: Context,
@@ -407,11 +443,15 @@ async function queueDesigner(
     logger.warn('design revision not queued', { ...fields, reason: outcome });
     return;
   }
-  const queued = await jobs.findInProject(project.slug, jobId);
-  if (queued?.dispatch === 'actions') {
-    await dispatchActionsJob({ env: c.env, github, logger }, jobId);
-  }
   logger.info('design revision queued', { ...fields, job: jobId });
+  try {
+    const queued = await jobs.findInProject(project.slug, jobId);
+    if (queued?.dispatch === 'actions') {
+      await dispatchActionsJob({ env: c.env, github, logger }, jobId);
+    }
+  } catch (error: unknown) {
+    logger.error('design revision dispatch failed', { ...fields, job: jobId, error: errorFieldsOf(error) });
+  }
 }
 
 async function withdraw(c: Context): Promise<Response> {
@@ -434,7 +474,50 @@ async function withdraw(c: Context): Promise<Response> {
       cause: 'owner',
     }),
   );
+  if (closed === 'closed') {
+    await cancelQueuedDesigner(c, project, target);
+  }
   return closedResponse(c, closed, revisions, project.slug, target);
+}
+
+/**
+ * A withdrawn revision leaves its job nothing to do (#1263): a still-queued `design-revision` job is cancelled, so it
+ * never takes a runner slot. A claimed or running one keeps its lease, and its answer meets 409
+ * `design-revision-closed`. Never an error to the withdrawal, which has closed the revision already.
+ */
+async function cancelQueuedDesigner(
+  c: Context,
+  project: ProjectRow,
+  target: { readonly issue: number; readonly id: string },
+): Promise<void> {
+  const logger = c.get('logger');
+  const fields = { slug: project.slug, issue: target.issue, revision: target.id };
+  try {
+    const live = await new JobsRepo(c.env.DB).findLiveByDedupeKeys(project.slug, [
+      designRevisionDedupeKeyOf(project.slug, target.id),
+    ]);
+    for (const job of live) {
+      if (job.state !== 'queued') {
+        logger.info('design revision job left running', { ...fields, job: job.id, state: job.state });
+        continue;
+      }
+      const at = new Date().toISOString();
+      const { cancelled } = await new OrchestrationRepo(c.env.DB).cancel(
+        project.slug,
+        job.id,
+        at,
+        jobAuditOf(c, project.account_id, at, 'job.cancelled', job.id, {
+          kind: 'design-revision',
+          slug: project.slug,
+          revision: target.id,
+          cause: 'revision-withdrawn',
+        }),
+      );
+      logger.info('design revision job cancelled', { ...fields, job: job.id, cancelled });
+    }
+  } catch (error: unknown) {
+    logger.error('design revision job not cancelled', { ...fields, error: errorFieldsOf(error) });
+  }
 }
 
 async function answer(c: Context): Promise<Response> {
@@ -449,18 +532,9 @@ async function answer(c: Context): Promise<Response> {
   if (target === null) {
     return notFound(c);
   }
-  if (!holdsItem(actor, target.issue)) {
-    c.get('logger').warn('design revision outcome refused', {
-      type: 'design-revision-role',
-      reason: 'item-not-held',
-    });
-    return problem(c, {
-      type: 'design-revision-role',
-      title: 'Forbidden',
-      status: 403,
-      detail: 'A revision is answered by the ui-designer job that holds its issue',
-      extensions: { reason: 'item-not-held' },
-    });
+  const refusal = heldIssueRefusal(c, target.issue);
+  if (refusal !== null) {
+    return refusal;
   }
   const input = checkDesignRevisionOutcome(await jsonBody(c));
   if (!input.ok) {
