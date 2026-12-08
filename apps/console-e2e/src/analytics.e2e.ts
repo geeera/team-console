@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, Response, TestInfo } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, type AnalyticsDto, type AnalyticsItemsDto } from '@shared/contracts';
 import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
@@ -14,7 +14,8 @@ import { createSprint, localD1, sqlText } from './support/tracker-seed';
  * project on an API key, a console-tracker project on a subscription and a GitHub-tracker project. The owner reaches
  * the page from every entry point, switches scope and range through the URL, splits spend by project, swaps every
  * card to tables and opens the rows behind a bar, a tile, a queue point and a sprint (#1228). A member sees the same numbers with no money and no
- * runner name, in the DOM or on the wire. Every state checked passes axe.
+ * runner name, in the DOM, in what a screen reader hears or on the wire. The ranked rows are keyboard stops with a
+ * summary, and the empty state's button reads in the light theme (#1221). Every state checked passes axe.
  */
 
 const API_KEY = { slug: 'team-console', prefix: 'TC' } as const;
@@ -279,11 +280,35 @@ const card = (page: Page, title: string): Locator =>
 const leadBars = (page: Page): Locator =>
   page.getByRole('group', { name: ru('analytics.delivery.leadTitle') }).getByRole('button');
 
-/** Yesterday's bar of a day-bucketed range: TC-1 merged a day ago, so its rows are never empty. */
-async function yesterdayBar(page: Page): Promise<Locator> {
+/** The page's own read of the numbers; wait for it before the navigation that makes it. */
+const analyticsRead = (page: Page): Promise<Response> =>
+  page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/analytics');
+
+/**
+ * The lead-time bar of the newest merge (TC-1, a day ago), found in the answer's own buckets: which bar holds
+ * «yesterday» depends on the zone and the hour the Worker counted in, never on the browser's clock (#1221).
+ */
+async function newestMergeBar(page: Page, read: Promise<Response>): Promise<Locator> {
+  const dto = (await (await read).json()) as AnalyticsDto;
+  const buckets = dto.delivery?.leadTime ?? [];
+  const newest = buckets.map((bucket) => bucket.items > 0).lastIndexOf(true);
+  expect(newest, 'a lead-time bucket with merged items').toBeGreaterThanOrEqual(0);
   const bars = leadBars(page);
-  await expect(bars.first()).toBeVisible();
-  return bars.nth((await bars.count()) - 2);
+  await expect(bars).toHaveCount(buckets.length);
+  return bars.nth(newest);
+}
+
+/** WCAG 2.x contrast of two computed `rgb(…)` colours. */
+function contrastOf(a: string, b: string): number {
+  const luminance = (color: string): number => {
+    const [r = 0, g = 0, bl = 0] = (color.match(/\d+(\.\d+)?/g) ?? []).map(Number).map((channel) => {
+      const c = channel / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 }
 
 /** The drill-down's title for one bucket: «Задачи, влитые <day>». */
@@ -388,6 +413,18 @@ test('the owner splits spend by project, reads every card as tables and sees how
   await page.goto(`${PAGE}?project=${API_KEY.slug}&range=30d`);
   await loaded(page, 3);
   await expect(page.getByTestId('analytics-money-note')).toHaveCount(0);
+
+  // «Кто вернул»: a summary for a screen reader, and every row a keyboard stop with its tooltip (#1221).
+  const quality = card(page, ru('analytics.quality.title'));
+  const leader = ru('analytics.srRanked', { name: 'N', value: 'V' }).split('N')[0] ?? '';
+  await expect(quality.locator('figcaption .tc-sr-only').filter({ hasText: leader }).first()).toBeAttached();
+  const returned = quality
+    .getByRole('list', { name: ru('analytics.quality.whoReturned') })
+    .locator('.rank__row');
+  await returned.first().focus();
+  await expect(quality.locator('tc-ranked-bars .tip')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(returned.nth(1)).toBeFocused();
   for (const title of ['delivery', 'quality', 'spend', 'capacity']) {
     const section = card(page, ru(`analytics.${title}.title`));
     const toggle = section.getByRole('button', { name: ru('analytics.asTable') });
@@ -424,9 +461,10 @@ test('a bar opens its rows by keyboard and Escape gives focus back to it', async
   test.setTimeout(60_000);
   await seedAnalytics(stack, testInfo.workerIndex);
 
+  const read = analyticsRead(page);
   await page.goto(`${PAGE}?project=${API_KEY.slug}&range=7d`);
   await loaded(page, 2);
-  const bar = await yesterdayBar(page);
+  const bar = await newestMergeBar(page, read);
   await bar.focus();
   await page.keyboard.press('Enter');
   const drill = isPhone(testInfo)
@@ -516,6 +554,7 @@ test('a member reads the numbers with no money and no runner names, on the page 
     },
   );
 
+  const read = analyticsRead(page);
   await page.goto(`${PAGE}?range=30d`);
   await loaded(page, 5);
   await expect(page.locator('[data-kpi="spend"]')).toHaveCount(0);
@@ -525,11 +564,12 @@ test('a member reads the numbers with no money and no runner names, on the page 
   await expect(page.getByText(ru('analytics.capacity.runnerN', { n: 1 })).first()).toBeAttached();
   await expectAccessible(page, 'Analytics, member');
 
-  // The member's drill-down carries no cost either. Over 30 days the last 6-day bar holds yesterday's TC-1.
+  // The member's drill-down carries no cost either: the bar of the newest merge holds TC-1.
+  const bar = await newestMergeBar(page, read);
   const rows = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/v1/analytics/items',
   );
-  await leadBars(page).last().focus();
+  await bar.focus();
   await page.keyboard.press('Enter');
   expect((await rows).status()).toBe(200);
   await expect(page.getByText(`${API_KEY.prefix}-1`).first()).toBeVisible();
@@ -540,6 +580,17 @@ test('a member reads the numbers with no money and no runner names, on the page 
   const text = await page.locator('body').innerText();
   expect(text).not.toContain(RUNNER_NAME);
   expect(text).not.toMatch(/\$|USD/);
+  // What a screen reader hears beyond the visible text: the accessible names and descriptions (#1221).
+  const spoken = await page.locator('body').evaluate((body) =>
+    [...body.querySelectorAll('[aria-label], [aria-description], [title], [alt]')]
+      .flatMap((node) =>
+        ['aria-label', 'aria-description', 'title', 'alt'].map((name) => node.getAttribute(name)),
+      )
+      .filter((value) => value !== null)
+      .join('\n'),
+  );
+  expect(spoken).not.toContain(RUNNER_NAME);
+  expect(spoken).not.toMatch(/\$|USD/);
 
   const analytics = bodies.filter((body) => new URL(body.url).pathname.startsWith('/api/v1/analytics'));
   expect(analytics.length).toBeGreaterThanOrEqual(2);
@@ -568,8 +619,16 @@ test('a member reads the numbers with no money and no runner names, on the page 
 
 test('a project with nothing counted yet shows the empty state', async ({ page, stack }) => {
   await seed(stack, [`geeera/${API_KEY.slug}`]);
+  // The page is ink in both themes; the light one is where the primary button lost its contrast (#1221).
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(`${PAGE}?range=30d`);
   await expect(page.getByTestId('analytics-empty')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: ru('analytics.empty.title') })).toBeVisible();
+  const cta = page.getByTestId('analytics-empty').getByRole('link', { name: ru('analytics.empty.cta') });
+  const [ink, fill] = await cta.evaluate((link) => {
+    const style = getComputedStyle(link);
+    return [style.color, style.backgroundColor];
+  });
+  expect(contrastOf(ink, fill), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
   await expectAccessible(page, 'Analytics, empty');
 });
