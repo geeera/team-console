@@ -1,5 +1,10 @@
 import { env } from 'cloudflare:test';
-import { TEAM_CONFIG_SCHEMA, type DesignRevisionDto, type DesignRevisionListDto } from '@shared/contracts';
+import {
+  TEAM_CONFIG_SCHEMA,
+  type DesignRevisionDto,
+  type DesignRevisionListDto,
+  type JobDto,
+} from '@shared/contracts';
 import { commandLines, designRevisionMarkerOf } from '@shared/owner-grammar';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { ApiGitHub } from '../github';
