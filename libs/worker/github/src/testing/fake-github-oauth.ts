@@ -164,6 +164,28 @@ const LABELS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/labels(?:\/([
 const REPO_PATH = /^\/repos\/([^/]+)\/([^/]+)$/;
 const MILESTONES_PATH = /^\/repos\/([^/]+)\/([^/]+)\/milestones(?:\/([0-9]+))?$/;
 const PULLS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/pulls$/;
+const TREE_PATH = /^\/repos\/([^/]+)\/([^/]+)\/git\/trees\/([0-9a-f]{40})$/;
+const BLOB_PATH = /^\/repos\/([^/]+)\/([^/]+)\/git\/blobs\/([0-9a-f]{40})$/;
+
+/** One file a seeded commit changed: its blob sha (unique to the commit and path) and its bytes. */
+interface FakeCommitFile {
+  readonly path: string;
+  readonly sha: string;
+  readonly bytes: Uint8Array;
+}
+
+async function sha1Of(text: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function base64Of(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
 
 /** GitHub's second-precision timestamps. */
 function githubTime(ms: number): string {
@@ -204,6 +226,8 @@ export class FakeGitHubOAuth {
   private readonly issues = new Map<string, FakeIssue>();
   private readonly milestones = new Map<string, FakeMilestone[]>();
   private readonly pulls = new Map<string, readonly Readonly<Record<string, unknown>>[]>();
+  /** Seeded commits by `repo@sha`: only the files they changed (#1173). */
+  private readonly commits = new Map<string, readonly FakeCommitFile[]>();
   readonly milestoneWrites: FakeMilestoneWrite[] = [];
 
   constructor(private readonly options: FakeGitHubOAuthOptions) {
@@ -335,6 +359,64 @@ export class FakeGitHubOAuth {
     this.pulls.delete(repo.toLowerCase());
   }
 
+  /**
+   * A commit that changed `files` (path → text) on top of the api's mock snapshot (#1173: the designer's job pushes a
+   * new `design.json` to the design PR). `GET …/git/trees/{sha}` answers the changed files only, which the local api
+   * lays over the mock's tree; `GET …/git/blobs/{sha}` serves their bytes. Seeding the same sha again replaces it.
+   */
+  async seedCommit(repo: string, sha: string, files: Readonly<Record<string, string>>): Promise<void> {
+    if (!/^[0-9a-f]{40}$/.test(sha)) {
+      throw new Error(`a commit sha is 40 hex characters: ${sha}`);
+    }
+    const key = `${repo.toLowerCase()}@${sha}`;
+    this.commits.set(
+      key,
+      await Promise.all(
+        Object.entries(files).map(async ([path, text]) => ({
+          path,
+          sha: await sha1Of(`blob:${key}:${path}`),
+          bytes: new TextEncoder().encode(text),
+        })),
+      ),
+    );
+  }
+
+  private commitTree(repo: string, sha: string): Response {
+    const files = this.commits.get(`${repo.toLowerCase()}@${sha}`);
+    if (files === undefined) {
+      return json(404, { message: 'Not Found' });
+    }
+    return json(200, {
+      sha,
+      tree: files.map((file) => ({
+        path: file.path,
+        mode: '100644',
+        type: 'blob',
+        sha: file.sha,
+        size: file.bytes.byteLength,
+      })),
+      truncated: false,
+    });
+  }
+
+  private commitBlob(repo: string, sha: string, accept: string): Response {
+    const prefix = `${repo.toLowerCase()}@`;
+    const found = [...this.commits.entries()]
+      .filter(([key]) => key.startsWith(prefix))
+      .flatMap(([, files]) => files)
+      .find((file) => file.sha === sha);
+    if (found === undefined) {
+      return json(404, { message: 'Not Found' });
+    }
+    if (accept.includes('raw')) {
+      return new Response(found.bytes, {
+        status: 200,
+        headers: { 'Content-Type': 'application/vnd.github.raw' },
+      });
+    }
+    return json(200, { sha, size: found.bytes.byteLength, encoding: 'base64', content: base64Of(found.bytes) });
+  }
+
   /** The repository's milestones as they are now, for assertions; empty when none were seeded. */
   milestonesOf(repo: string): readonly FakeMilestone[] {
     return this.milestones.get(repo.toLowerCase()) ?? [];
@@ -389,6 +471,18 @@ export class FakeGitHubOAuth {
         url,
         `${milestones[1] ?? ''}/${milestones[2] ?? ''}`,
         milestones[3] === undefined ? null : Number(milestones[3]),
+      );
+    }
+    const tree = TREE_PATH.exec(url.pathname);
+    if (url.origin === 'https://api.github.com' && request.method === 'GET' && tree !== null) {
+      return this.commitTree(`${tree[1] ?? ''}/${tree[2] ?? ''}`, tree[3] ?? '');
+    }
+    const blob = BLOB_PATH.exec(url.pathname);
+    if (url.origin === 'https://api.github.com' && request.method === 'GET' && blob !== null) {
+      return this.commitBlob(
+        `${blob[1] ?? ''}/${blob[2] ?? ''}`,
+        blob[3] ?? '',
+        request.headers.get('Accept') ?? '',
       );
     }
     const pulls = PULLS_PATH.exec(url.pathname);

@@ -21,7 +21,9 @@ import {
  * api's mock answers again (#382), milestone writes are in the state), POST /_fake/issue-update
  * {repo, number, milestone?, state?} (#219: the PM moved or closed the issue meanwhile), POST /_fake/pulls
  * {repo, pulls: [GitHub pull request JSON]} (#277: the design's head commit moves after the console loaded its
- * list; DELETE /_fake/pulls?repo= drops the seed so the api's mock answers again, #858). Every value here is fake.
+ * list; DELETE /_fake/pulls?repo= drops the seed so the api's mock answers again, #858), POST /_fake/commit
+ * {repo, sha, files: {path: text}} (#1173: a job pushed changed files to a pull request; the local api lays them over
+ * the mock's tree at that sha). Every value here is fake.
  */
 
 interface FakeEnv {
@@ -123,6 +125,30 @@ function isPullsSeed(value: unknown): value is PullsSeed {
   );
 }
 
+/** #1173: a commit that changed some text files, read through the trees and blobs at its sha. */
+interface CommitSeed {
+  readonly repo: string;
+  readonly sha: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+function isCommitSeed(value: unknown): value is CommitSeed {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  const files = record['files'];
+  return (
+    typeof record['repo'] === 'string' &&
+    typeof record['sha'] === 'string' &&
+    /^[0-9a-f]{40}$/.test(record['sha']) &&
+    typeof files === 'object' &&
+    files !== null &&
+    !Array.isArray(files) &&
+    Object.values(files).every((text) => typeof text === 'string')
+  );
+}
+
 interface MilestonesSeed {
   readonly repo: string;
   readonly milestones: readonly FakeMilestoneSeed[];
@@ -196,6 +222,10 @@ async function control(server: FakeGitHubOAuth, request: Request, path: string):
   if (path === '/_fake/pulls' && isPullsSeed(body)) {
     server.seedPulls(body.repo, body.pulls);
     return json(200, { seeded: body.pulls.length });
+  }
+  if (path === '/_fake/commit' && isCommitSeed(body)) {
+    await server.seedCommit(body.repo, body.sha, body.files);
+    return json(200, { seeded: body.sha });
   }
   if (path === '/_fake/milestones' && isMilestonesSeed(body)) {
     server.seedMilestones(body.repo, body.milestones);
