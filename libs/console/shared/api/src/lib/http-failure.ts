@@ -57,7 +57,10 @@ export interface HttpFailureMatch<K extends string> {
 }
 
 /** Maps a failed call to its entity's kind through `table`; the entity then builds its own failure from the match. */
-export function httpFailureOf<K extends string>(error: unknown, table: HttpFailureTable<K>): HttpFailureMatch<K> {
+export function httpFailureOf<K extends string>(
+  error: unknown,
+  table: HttpFailureTable<K>,
+): HttpFailureMatch<K> {
   const failure = httpFailureCauseOf(error);
   switch (failure.cause) {
     case 'timeout':
@@ -73,6 +76,22 @@ export function httpFailureOf<K extends string>(error: unknown, table: HttpFailu
   }
 }
 
+/** A status rule for slug-specific kinds under one status: a listed slug's kind, any other slug (or none) `otherwise`. */
+export function kindBySlug<K extends string>(
+  kinds: Readonly<Partial<Record<string, K>>>,
+  otherwise: K,
+): (problem: HttpProblem) => K {
+  return ({ slug }) => listedKindOf(kinds, slug) ?? otherwise;
+}
+
+// `Object.hasOwn`: a slug such as `constructor` must never reach a prototype member.
+function listedKindOf<V>(
+  table: Readonly<Partial<Record<string | number, V>>> | undefined,
+  key: string | number | null,
+): V | undefined {
+  return key !== null && table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 function unanswered<K extends string>(kind: K | undefined, error: unknown): HttpFailureMatch<K> {
   if (kind === undefined) {
     throw error;
@@ -81,16 +100,7 @@ function unanswered<K extends string>(kind: K | undefined, error: unknown): Http
 }
 
 function answeredKindOf<K extends string>(problem: HttpProblem, table: HttpFailureTable<K>): K {
-  // `Object.hasOwn`: a slug such as `constructor` must never reach a prototype member.
-  const bySlug =
-    problem.slug !== null && table.bySlug !== undefined && Object.hasOwn(table.bySlug, problem.slug)
-      ? table.bySlug[problem.slug]
-      : undefined;
-  const rule =
-    bySlug ??
-    (table.byStatus !== undefined && Object.hasOwn(table.byStatus, problem.status)
-      ? table.byStatus[problem.status]
-      : undefined);
+  const rule = listedKindOf(table.bySlug, problem.slug) ?? listedKindOf(table.byStatus, problem.status);
   if (rule === undefined) {
     return table.otherwise;
   }

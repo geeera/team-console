@@ -1,8 +1,8 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureCauseOf } from '@console/shared/api';
 import { designBoardUrlOf, designManifestUrlOf, isCommitSha, type DesignBoardDto } from '@shared/contracts';
-import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { designBoardOf } from './design-board.model';
 
 /**
@@ -28,23 +28,24 @@ export interface DesignLiveDoc {
 /** A read with no answer in this long fails as `unavailable`, so the canvas never waits forever. */
 export const DESIGN_BOARD_CALL_TIMEOUT_MS = 20_000;
 
+/**
+ * Reads the classification rather than a failure table: the rate-limit check comes first and holds under any
+ * status, so a 429 stays `rate-limited` whatever slug it carries. An expired session is `unavailable`: the app root
+ * shows the sign-in for it, and the canvas must not claim the device is offline meanwhile.
+ */
 export function designBoardFailureOf(error: unknown): DesignBoardFailure {
-  if (error instanceof TimeoutError || !(error instanceof HttpErrorResponse)) {
+  const failure = httpFailureCauseOf(error);
+  if (failure.cause !== 'offline' && failure.cause !== 'answered') {
     return 'unavailable';
   }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367). The
-  // app root shows the sign-in for it; the canvas must not claim the device is offline meanwhile.
-  if (isAccessSessionExpired(error, error.error)) {
-    return 'unavailable';
-  }
-  const problem = httpProblemOf(error);
+  const { problem } = failure;
   if (problem.slug === 'github-rate-limit' || problem.status === 429) {
     return 'rate-limited';
   }
   if (problem.slug === 'github-app-not-installed') {
     return 'not-installed';
   }
-  return problem.status === 0 ? 'offline' : 'unavailable';
+  return failure.cause === 'offline' ? 'offline' : 'unavailable';
 }
 
 function liveDocOf(body: unknown): DesignLiveDoc | null {

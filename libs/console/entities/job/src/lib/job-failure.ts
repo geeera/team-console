@@ -1,6 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
-import { TimeoutError } from 'rxjs';
+import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
 
 /**
  * Why a jobs call did not succeed, as Run now and the job view word it (#464, routes of #467):
@@ -37,43 +35,26 @@ export type JobResult<T> =
 /** A call with no answer in this long is reported as `timeout`. */
 export const JOB_CALL_TIMEOUT_MS = 20_000;
 
+const JOB_FAILURES: HttpFailureTable<JobFailureKind> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: {
+    403: 'forbidden',
+    404: 'not-found',
+    409: kindBySlug({ 'job-exists': 'exists', 'tracker-not-cut-over': 'not-cut-over' }, 'error'),
+    413: 'invalid',
+    422: 'invalid',
+    429: 'rate-limited',
+  },
+  otherwise: 'error',
+};
+
 /** Branches on the status and the problem slug only, never on `title` or `detail`. */
 export function jobFailureOf(error: unknown): JobFailure {
-  if (error instanceof TimeoutError) {
-    return { kind: 'timeout', slug: null };
-  }
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'error', slug: null };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', slug: null };
-  }
-  const problem = httpProblemOf(error);
-  const failure = (kind: JobFailureKind): JobFailure => ({ kind, slug: problem.slug });
-  switch (problem.status) {
-    case 0:
-      return failure('offline');
-    case 403:
-      return failure('forbidden');
-    case 404:
-      return failure('not-found');
-    case 409:
-      return failure(
-        problem.slug === 'job-exists'
-          ? 'exists'
-          : problem.slug === 'tracker-not-cut-over'
-            ? 'not-cut-over'
-            : 'error',
-      );
-    case 413:
-    case 422:
-      return failure('invalid');
-    case 429:
-      return failure('rate-limited');
-    default:
-      return failure('error');
-  }
+  const { kind, problem } = httpFailureOf(error, JOB_FAILURES);
+  return { kind, slug: problem?.slug ?? null };
 }
 
 const FAILURE_KEYS: Readonly<Record<JobFailureKind, string>> = {

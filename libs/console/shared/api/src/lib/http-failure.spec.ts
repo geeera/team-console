@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
 import { TimeoutError } from 'rxjs';
-import { httpFailureCauseOf, httpFailureOf, type HttpFailureTable } from './http-failure';
+import { httpFailureCauseOf, httpFailureOf, kindBySlug, type HttpFailureTable } from './http-failure';
 
 type Kind =
   | 'timeout'
@@ -25,7 +25,7 @@ const TABLE: HttpFailureTable<Kind> = {
   byStatus: {
     403: 'forbidden',
     404: 'not-found',
-    409: (problem) => (problem.slug === 'job-exists' ? 'exists' : 'error'),
+    409: kindBySlug({ 'job-exists': 'exists' }, 'error'),
     422: 'invalid',
     429: 'rate-limited',
   },
@@ -36,11 +36,13 @@ function answer(status: number, slug?: string, extra: Record<string, unknown> = 
   return new HttpErrorResponse({
     status,
     headers: new HttpHeaders({ 'Content-Type': 'application/problem+json' }),
-    error: slug === undefined ? null : { type: `${PROBLEM_TYPE_PREFIX}${slug}`, title: 'x', status, ...extra },
+    error:
+      slug === undefined ? null : { type: `${PROBLEM_TYPE_PREFIX}${slug}`, title: 'x', status, ...extra },
   });
 }
 
-const offline = (): HttpErrorResponse => new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') });
+const offline = (): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') });
 
 describe('httpFailureCauseOf', () => {
   it('a TimeoutError is a timeout', () => {
@@ -133,7 +135,11 @@ describe('httpFailureOf', () => {
 
     expect(httpFailureOf(error, TABLE)).toEqual({
       kind: 'rate-limited',
-      problem: expect.objectContaining({ slug: 'chat-rate', extensions: { field: 'body' }, retryAfterSeconds: 30 }),
+      problem: expect.objectContaining({
+        slug: 'chat-rate',
+        extensions: { field: 'body' },
+        retryAfterSeconds: 30,
+      }),
     });
   });
 
@@ -153,9 +159,34 @@ describe('httpFailureOf', () => {
   });
 
   it('without status or slug tables every answer is otherwise', () => {
-    const table: HttpFailureTable<Kind> = { sessionExpired: 'session-expired', offline: 'offline', otherwise: 'error' };
+    const table: HttpFailureTable<Kind> = {
+      sessionExpired: 'session-expired',
+      offline: 'offline',
+      otherwise: 'error',
+    };
 
     expect(httpFailureOf(answer(403), table).kind).toBe('error');
     expect(httpFailureOf(offline(), table).kind).toBe('offline');
+  });
+});
+
+describe('kindBySlug', () => {
+  const rule = kindBySlug<Kind>({ 'job-exists': 'exists' }, 'error');
+  const problemOf = (slug: string | null) => ({
+    status: 409,
+    slug,
+    problem: null,
+    extensions: {},
+    retryAfterSeconds: null,
+  });
+
+  it('answers the listed kind for a listed slug', () => {
+    expect(rule(problemOf('job-exists'))).toBe('exists');
+  });
+
+  it('answers otherwise for another slug, no slug, or a prototype member name', () => {
+    expect(rule(problemOf('job-gone'))).toBe('error');
+    expect(rule(problemOf(null))).toBe('error');
+    expect(rule(problemOf('constructor'))).toBe('error');
   });
 });
