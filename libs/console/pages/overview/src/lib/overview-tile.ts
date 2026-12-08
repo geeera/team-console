@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { spaceUrlOf, type OverviewProject } from '@console/entities/project';
+import { projectHueOf, spaceUrlOf, type OverviewProject } from '@console/entities/project';
 import { daysUntilDemo, demoDayOf } from '@console/entities/sprint';
 import { snoozeWhenOf } from '@console/features/snooze';
 import {
@@ -20,7 +20,7 @@ import {
   TranslocoPluralPipe,
   TranslocoService,
 } from '@console/shared/i18n';
-import { Chip, ChipTone, Icon, Meter, staggerIndex } from '@console/shared/ui';
+import { Chip, ChipTone, Icon, Meter, staggerIndex, TeamGlyph } from '@console/shared/ui';
 import {
   isSnoozeActive,
   NOT_SNOOZED,
@@ -57,17 +57,25 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
  * notifications are snoozed says so under the rest with the struck bell (#222). Controls projected as
  * `[tc-tile-actions]` sit inside the card, outside the link (a link holds no button): on the footer line, which keeps
  * their width free (#1145 X8), or on a row of their own when the tile ends with a problem or a snooze line.
+ * Under «Пульт» (#1182) the name has the project's hue dot and the team state its glyph; Paper Desk shows neither.
  * The project name and the sprint title are interpolated only, never bound as HTML.
  */
 @Component({
   selector: 'tc-overview-tile',
-  imports: [Chip, Icon, LocalNumberPipe, Meter, RouterLink, TranslocoPipe, TranslocoPluralPipe],
+  imports: [Chip, Icon, LocalNumberPipe, Meter, RouterLink, TeamGlyph, TranslocoPipe, TranslocoPluralPipe],
   template: `
     @let row = project();
     <a class="ov" [routerLink]="boardUrl()" data-testid="overview-row" [attr.data-project]="row.slug">
-      <span class="ov__top">
+      <span class="ov__top" [style.--ov-hue]="hueColor()">
+        <span
+          class="ov__hue tc-pult-only"
+          aria-hidden="true"
+          data-testid="hue"
+          [attr.data-hue]="hue()"
+        ></span>
         <span class="ov__name">{{ row.name }}</span>
         @if (row.kind === 'read') {
+          <tc-team-glyph class="ov__glyph tc-pult-only" name="orchestrator" size="sm" />
           <tc-chip dot [tone]="teamTone()" data-testid="team" [attr.data-team]="row.team">{{
             'overview.team.' + row.team | transloco
           }}</tc-chip>
@@ -187,6 +195,9 @@ export class OverviewTile {
   private readonly lang = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
   });
+
+  protected readonly hue = computed(() => projectHueOf(this.project().slug));
+  protected readonly hueColor = computed(() => `var(--role-${this.hue()})`);
 
   protected readonly boardUrl = computed(() => spaceUrlOf(this.project().slug, 'board'));
 

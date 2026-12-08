@@ -63,7 +63,8 @@ describe('derived colour (#1167)', () => {
       .match(/\/\* 11 · derived[\s\S]*?\*\/\s*([^{]+)\{/)?.[1]
       ?.replace(/\s+/g, ' ')
       .trim();
-    // `.tc-night` (#1221; the Monitor of #1180 among them) remaps --text/--surface/--accent on its own element.
-    expect(block).toBe(':root, [data-theme], .tc-night');
+    // `.tc-night` (#1221; the Monitor of #1180 among them) remaps --text/--surface/--accent on its own element; so
+    // does a plain monitor under «Пульт» (#1182).
+    expect(block).toBe(":root, [data-theme], .tc-night, [data-skin='pult'] .tc-monitor--plain");
   });
 });

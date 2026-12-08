@@ -311,7 +311,8 @@
     },
     "opensGitHub": "(öffnet in neuem Tab)",
     "openTask": "Aufgabe {{key}} öffnen",
-    "openTaskHistory": "Verlauf der Aufgabe"
+    "openTaskHistory": "Verlauf der Aufgabe",
+    "accepted": "Angenommen"
   },
   "answer": {
     "command": {
@@ -1256,6 +1257,13 @@
       "few": "{{n}} warten auf Sie",
       "many": "{{n}} warten auf Sie",
       "other": "{{n}} warten auf Sie"
+    },
+    "hero": {
+      "title": "Puls der Teams",
+      "running": "bei der Arbeit",
+      "waiting": "warten auf Sie",
+      "shipped": "erledigt in Sprints",
+      "shippedOf": "{{done}} von {{total}}"
     }
   },
   "settings": {
@@ -2337,7 +2345,8 @@
       "lineMeta": "Der Entwickler schreibt Tests für #412",
       "open": "Öffnen",
       "pageTitle": "Alle Projekte",
-      "pageNote": "In der Ansicht „Pult“ liegt die Seite auf einem Raster, in „Klassisch“ nicht. Der Monitor ist in beiden Ansichten der dunkle Bildschirm."
+      "pageNote": "In der Ansicht „Pult“ liegt die Seite auf einem Raster, in „Klassisch“ nicht. Der Monitor ist in beiden Ansichten der dunkle Bildschirm.",
+      "plainNote": "Ein schlichter Monitor: in „Klassisch“ nur der Text, in „Pult“ eine dunkle Zeile."
     }
   },
   "review": {

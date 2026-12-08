@@ -195,6 +195,21 @@ describe('OverviewPage', () => {
     expect(root.querySelector('[data-testid="count"]')?.textContent?.trim()).toBe('3 projects');
   });
 
+  it('sums the «Пульт» hero from the same read: teams at work, items waiting, sprint work done (#1182)', async () => {
+    const { root, fixture } = await render([projectDto('alpha'), projectDto('quiet'), projectDto('broken')]);
+    await answer(fixture, { projects: [alpha, quietOne, broken], checkedAt: '2026-10-01T12:00:00Z' });
+
+    const hero = root.querySelector('[data-testid="overview-hero"]') as HTMLElement;
+    expect(hero.classList).toContain('tc-pult-only');
+    const figure = (id: string) => hero.querySelector(`[data-testid="${id}"] dd`)?.textContent?.trim();
+    expect(figure('hero-running')).toBe('1');
+    expect(figure('hero-waiting')).toBe('2');
+    expect(figure('hero-shipped')).toBe('3 из 8');
+    expect(tile(root, 'alpha').querySelector('[data-testid="hue"]')?.getAttribute('data-hue')).toMatch(
+      /^(intake|plan|build|check|guard|ship)$/,
+    );
+  });
+
   it('keeps a failing or unknown team with no questions out of the quiet group (#170)', async () => {
     const failing: OverviewProjectDto = { ...quietOne, slug: 'failing', name: 'Failing', team: 'failing' };
     const unknown: OverviewProjectDto = { ...quietOne, slug: 'unknown', name: 'Unknown', team: 'unknown' };

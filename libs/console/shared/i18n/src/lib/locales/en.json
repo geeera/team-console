@@ -311,7 +311,8 @@
     },
     "opensGitHub": "(opens in a new tab)",
     "openTask": "Open task {{key}}",
-    "openTaskHistory": "The task’s history"
+    "openTaskHistory": "The task’s history",
+    "accepted": "Accepted"
   },
   "answer": {
     "command": {
@@ -1256,6 +1257,13 @@
       "few": "{{n}} waiting for you",
       "many": "{{n}} waiting for you",
       "other": "{{n}} waiting for you"
+    },
+    "hero": {
+      "title": "Team pulse",
+      "running": "at work",
+      "waiting": "need you",
+      "shipped": "done in sprints",
+      "shippedOf": "{{done}} of {{total}}"
     }
   },
   "settings": {
@@ -2337,7 +2345,8 @@
       "lineMeta": "The developer is writing tests for #412",
       "open": "Open",
       "pageTitle": "All projects",
-      "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both."
+      "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both.",
+      "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
     }
   },
   "review": {

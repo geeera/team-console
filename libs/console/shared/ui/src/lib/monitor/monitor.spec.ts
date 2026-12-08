@@ -7,6 +7,7 @@ import { Monitor } from './monitor';
   template: `
     <section tc-monitor aria-labelledby="t"><h2 id="t">The team is at work</h2></section>
     <a tc-monitor href="#run">Open</a>
+    <div tc-monitor paper="plain"><p>3 waiting</p></div>
   `,
 })
 class Host {}
@@ -26,5 +27,16 @@ describe('Monitor', () => {
     expect(section.getAttribute('aria-labelledby')).toBe('t');
     expect(section.querySelector('h2')?.textContent).toBe('The team is at work');
     expect(link.getAttribute('href')).toBe('#run');
+  });
+
+  it('a plain monitor leaves the night remap to the skin, so Paper Desk draws nothing of it (#1182)', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const plain = (fixture.nativeElement as HTMLElement).querySelector('div') as HTMLElement;
+
+    expect(plain.classList).toContain('tc-monitor');
+    expect(plain.classList).toContain('tc-monitor--plain');
+    expect(plain.classList).not.toContain('tc-night');
+    expect(plain.querySelector('p')?.textContent).toBe('3 waiting');
   });
 });

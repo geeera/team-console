@@ -226,7 +226,12 @@ describe('QuestionList', () => {
       'https://github.com/geeera/team-console/issues/72#issuecomment-9',
     );
     expect(document.activeElement).toBe(receipt);
+    // «Пульт» (#1182): the ink «Принято» is in the markup in both skins; base.css draws it under the skin only.
+    const seal = receipt.querySelector('[data-testid="receipt-seal"]') as HTMLElement;
+    expect(seal.classList).toContain('tc-pult-only');
+    expect(seal.textContent).toContain('Принято');
     expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('Ждут ответа: 1');
+    expect(root.querySelector('[data-testid="lead"]')?.classList).toContain('tc-monitor--plain');
     expect(root.querySelector('li[data-number="73"] tc-question-card')).not.toBeNull();
   });
 

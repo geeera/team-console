@@ -11,19 +11,21 @@ import { RouterLink } from '@angular/router';
 import { isRunActive } from '@console/entities/orchestration';
 import { projectRunRouteOf } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Icon } from '@console/shared/ui';
+import { Icon, Monitor, TeamGlyph } from '@console/shared/ui';
 import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts';
 
 /**
  * The board card's one line about the team run (#1036, UX spec D1): «Идёт · шаг n из 20» while a run is on, and the
  * link to the run view either way. Presentational: the run comes from the host's store; without one (a member's board,
- * which never reads the run, #1042) it is the link alone.
+ * which never reads the run, #1042) it is the link alone. Under «Пульт» it is a one-line monitor (#1182); Paper Desk keeps
+ * the plain line.
  */
 @Component({
   selector: 'tc-run-board-line',
-  imports: [Icon, RouterLink, TranslocoPipe],
+  imports: [Icon, Monitor, RouterLink, TeamGlyph, TranslocoPipe],
   template: `
-    <p class="run-board-line" data-testid="run-board-line">
+    <p tc-monitor paper="plain" class="run-board-line" data-testid="run-board-line">
+      <tc-team-glyph class="run-board-line__glyph tc-pult-only" name="orchestrator" size="sm" />
       @if (active(); as run) {
         <span data-testid="run-board-line-state">{{
           'run.boardLine' | transloco: { n: run.steps, max: max }
@@ -43,6 +45,10 @@ import { ORCHESTRATE_MAX_STEPS, type OrchestrationDto } from '@shared/contracts'
       margin: 0;
       color: var(--text-2);
       font-size: var(--fs-sm);
+    }
+
+    .run-board-line__glyph {
+      color: var(--role-plan);
     }
 
     .run-board-line__link {

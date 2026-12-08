@@ -21,6 +21,64 @@
 }
 
 /* Tiles of at least 256 px: two across the page column, one on the phone. */
+/* #1182: the «Пульт» hero — a title with the live dot, then the figures in the mono face, sharing the width on the phone. */
+.overview__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+}
+
+.overview__hero-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.overview__hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.overview__hero-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.overview__hero-stat dt {
+  color: var(--text-2);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.overview__hero-stat dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xl);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+}
+
+/* --bp-phone-max */
+@media (max-width: 519.98px) {
+  .overview__hero-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    inline-size: 100%;
+  }
+
+  .overview__hero-stat dd {
+    font-size: var(--fs-xl);
+  }
+}
+
 .overview__grid {
   display: grid;
   /* #1145 X8: auto-fit, so one tile spans the column like the GitHub block below instead of leaving half of it empty. */
@@ -43,7 +101,7 @@
   gap: var(--space-1);
   padding: var(--space-4) var(--space-5);
   border: var(--border-w) dashed var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
 }
 
 .overview__empty-title {

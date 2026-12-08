@@ -90,7 +90,7 @@ let nextNoneId = 0;
       gap: var(--space-2);
       padding: var(--space-4);
       border: var(--border-w) dashed var(--border-strong);
-      border-radius: var(--r-lg);
+      border-radius: var(--r-surface);
       background: var(--surface);
     }
 

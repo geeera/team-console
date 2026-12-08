@@ -1,0 +1,44 @@
+import { ApplicationInitStatus, Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { idleOrchestrationFixture, runningOrchestrationFixture } from '@console/entities/orchestration';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import type { OrchestrationDto } from '@shared/contracts';
+import { RunBoardLine } from './run-board-line';
+
+@Component({
+  imports: [RunBoardLine],
+  template: `<tc-run-board-line slug="team-console" [run]="run()" />`,
+})
+class Host {
+  readonly run = signal<OrchestrationDto | null>(null);
+}
+
+describe('RunBoardLine (#1036, #1182)', () => {
+  async function render(run: OrchestrationDto | null): Promise<HTMLElement> {
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.run.set(run);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('is a plain monitor with the team glyph only «Пульт» draws, linking to the run view', async () => {
+    const root = await render(null);
+    const line = root.querySelector('[data-testid="run-board-line"]') as HTMLElement;
+    expect(line.classList).toContain('tc-monitor--plain');
+    expect(line.classList).not.toContain('tc-night');
+    expect(line.querySelector('tc-team-glyph')?.classList).toContain('tc-pult-only');
+    expect(line.querySelector('[data-testid="run-open"]')?.getAttribute('href')).toBe('/p/team-console/run');
+    expect(line.querySelector('[data-testid="run-board-line-state"]')).toBeNull();
+  });
+
+  it('says the step while a run is on, and nothing about an idle one', async () => {
+    const running = await render(runningOrchestrationFixture());
+    expect(running.querySelector('[data-testid="run-board-line-state"]')?.textContent).toMatch(/\d+/);
+    TestBed.resetTestingModule();
+    const idle = await render(idleOrchestrationFixture());
+    expect(idle.querySelector('[data-testid="run-board-line-state"]')).toBeNull();
+  });
+});

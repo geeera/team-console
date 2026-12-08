@@ -195,7 +195,7 @@
 .repos__loading {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
 }
 

@@ -14,3 +14,4 @@ export * from './lib/setup-checklist/setup-checklist';
 export * from './lib/permission-settings-link';
 export * from './lib/project-setup-link';
 export * from './lib/project-tracker';
+export * from './lib/project-hue';

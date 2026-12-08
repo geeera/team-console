@@ -10,7 +10,7 @@
   border-left: var(--border-w-strong) solid var(--accent);
   font-family: var(--font-body);
   font-size: var(--fs-sm);
-  color: var(--text-2);
+  color: var(--receipt-text);
   animation: tc-receipt-in var(--dur-slow) var(--ease-enter) both;
 }
 
