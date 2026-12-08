@@ -21,7 +21,10 @@ async function seedSprintFigures(page: Page): Promise<void> {
     const response = await route.fetch();
     const body = (await response.json()) as { projects: { sprint: unknown }[] };
     const sprint = { number: 1, title: 'Sprint', dueOn: '2026-12-31', planned: 20, shipped: 10 };
-    const projects = body.projects.map((project, index) => ({ ...project, sprint: index === 0 ? sprint : null }));
+    const projects = body.projects.map((project, index) => ({
+      ...project,
+      sprint: index === 0 ? sprint : null,
+    }));
     await route.fulfill({ response, json: { ...body, projects } });
   });
 }
