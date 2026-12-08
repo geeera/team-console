@@ -39,7 +39,10 @@ RUN npx nx run-many -t build
 # @cloudflare/workers-utils, because the workspace installs vitest, and with it vite, jsdom and sass (about 130 MB).
 # Last, npm's hidden lockfile goes (#1005): node_modules/.package-lock.json is npm's cache of the tree it has just
 # been checked against, and nothing in the image runs npm.
+# The CA bundle is Node's own root list (#1130): workerd from wrangler 4.172.0 does not start without a trust store,
+# the base image has none, and the `runtime` stage may only copy files from a stage.
 FROM deps AS runtime-deps
+RUN node -e "require('node:fs').writeFileSync('/app/ca-certificates.crt', require('node:tls').rootCertificates.join('\\n') + '\\n')"
 COPY tools/runtime-image/runtime-package.mjs tools/runtime-image/check-runtime-tree.mjs /tmp/
 RUN cp package-lock.json /tmp/workspace-lock.json \
   && node /tmp/runtime-package.mjs \
@@ -64,9 +67,12 @@ FROM ${NODE_IMAGE} AS runtime
 # wrangler that every command makes before it prints the banner. wrangler 4.130 has no switch for that query
 # itself: it still runs to word an error or a config warning, and CI's smoke fails if it ran on a clean start.
 ENV NODE_ENV=production WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true CI=true
+# workerd reads its trust store from here (#1130).
+ENV SSL_CERT_FILE=/app/ca-certificates.crt
 WORKDIR /app
 RUN chown node:node /app
 COPY --chown=node:node --from=runtime-deps /app/package.json ./
+COPY --chown=node:node --from=runtime-deps /app/ca-certificates.crt ./
 COPY --chown=node:node --from=runtime-deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/dist/apps/console/browser ./dist/apps/console/browser
 COPY --chown=node:node --from=build /app/dist/apps/api ./dist/apps/api
