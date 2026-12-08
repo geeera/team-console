@@ -4,6 +4,7 @@ import { INTENTS, bindAsRunner, commandFor, withApi } from './support/add-runner
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { claimCheck, claimStatus, finishCheck, type E2eRunner } from './support/runner';
+import { turnOnPult } from './support/skin';
 import { seed, type Stack } from './support/stack';
 
 /**
@@ -126,6 +127,38 @@ test('a runner on line is checked by itself and passes: the real API, a real cla
   // §12.5: a result never moves focus; it stays on the step's heading from the online flip.
   await expect(dialog.getByRole('heading', { name: ru('runners.wizard.online.title') })).toBeFocused();
   await expectAccessible(page, 'Runner check, passed');
+});
+
+test('under «Пульт» a failed and a passed check stay accessible by day and by night (#1160)', async ({
+  page,
+  stack,
+}) => {
+  // «Пульт» is chosen before the wizard opens: turning it on reloads the page.
+  await page.goto('/settings/runners');
+  await turnOnPult(page);
+  const { panel, runner } = await onLine(page, stack, 'E2E Check Pult');
+  await withApi(stack, async (api) => {
+    const first = await claimCheck(api, runner);
+    expect(first).not.toBeNull();
+    await finishCheck(api, runner, first?.id ?? '', { result: 'failed', reason: 'credential-missing' });
+  });
+  await expect(panel).toHaveAttribute('data-state', 'credential');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expectAccessible(page, `Runner check, sign-in missing, «Пульт» ${colorScheme}`);
+  }
+
+  await panel.getByTestId('wizard-check-start').click();
+  await withApi(stack, async (api) => {
+    const second = await claimCheck(api, runner);
+    expect(second).not.toBeNull();
+    await finishCheck(api, runner, second?.id ?? '', { result: 'passed', claudeVersion: '2.1.6' });
+  });
+  await expect(panel).toHaveAttribute('data-state', 'passed');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expectAccessible(page, `Runner check, passed, «Пульт» ${colorScheme}`);
+  }
 });
 
 test('N8: on the automatic start a runner-outdated is retried once, silently, 10 s later', async ({
