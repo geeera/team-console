@@ -125,7 +125,9 @@ export function pollWhileVisible(
   tick: () => Promise<void>,
   delayMs: () => number,
 ): () => void {
-  const poll = startVisiblePoll(document, tick, (visibility) => (visibility === 'visible' ? delayMs() : null));
+  const poll = startVisiblePoll(document, tick, (visibility) =>
+    visibility === 'visible' ? delayMs() : null,
+  );
   void poll.runNow();
   return () => poll.stop();
 }

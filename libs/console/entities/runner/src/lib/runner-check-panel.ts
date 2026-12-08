@@ -122,10 +122,7 @@ let nextPanelId = 0;
       @switch (view().kind) {
         @case ('queued') {
           <p class="check__line">
-            {{
-              (queuedSlow() ? 'runners.check.queuedSlow' : 'runners.check.queuedSub')
-                | transloco
-            }}
+            {{ (queuedSlow() ? 'runners.check.queuedSlow' : 'runners.check.queuedSub') | transloco }}
           </p>
         }
         @case ('running') {
