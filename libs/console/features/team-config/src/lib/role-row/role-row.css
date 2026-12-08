@@ -28,6 +28,27 @@
   overflow-wrap: anywhere;
 }
 
+/* «Пульт» (#1183): a dot in the role's family hue on its model, the hue the graph gives the role. */
+.role-row__hue {
+  display: inline-block;
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  margin-inline-end: var(--space-2);
+  border-radius: var(--r-round);
+  background: var(--role-hue);
+  vertical-align: middle;
+}
+
+.role-row__hue--picker {
+  margin-inline-end: 0;
+}
+
+:host(.role-row--off) .role-row__hue {
+  border: var(--border-w) solid var(--role-hue);
+  background: transparent;
+}
+
 .role-row__switch {
   grid-area: switch;
   justify-self: end;

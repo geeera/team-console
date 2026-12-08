@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:cryp
 import type { APIRequestContext, Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, isRunnerId, type RunnerListDto, type RunnerPolicyDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { expectAccessibleInPult } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
@@ -411,6 +412,42 @@ async function insertLegacyRunner(
        '{"local":true,"maxConcurrency":1}', '${isolation}', '${allowed}', '0.2.0', '2026-11-01T09:00:00.000Z', ${hosted}, 'selected', ${enrolledBy})`,
   );
 }
+
+// #1183: under «Пульт» a runner on line has the live dot, one that went away is drawn dashed in warning ink; Paper Desk
+// keeps both cards as they were.
+test('under «Пульт» an online runner is live and an offline one is dashed', async ({ page }, testInfo) => {
+  const online = '01M6YSNJ0000000000001183E1';
+  const away = '01M6YSNJ0000000000001183E2';
+  await insertLegacyRunner(testInfo.workerIndex, online, {
+    name: 'Live Mac',
+    enrolledBy: '',
+    allowedProjects: [],
+  });
+  await insertLegacyRunner(testInfo.workerIndex, away, {
+    name: 'Away Mac',
+    enrolledBy: '',
+    allowedProjects: [],
+  });
+  const seen = (minutesAgo: number): string => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  await localD1(
+    testInfo.workerIndex,
+    `UPDATE runners SET last_seen_at = '${seen(0)}' WHERE id = '${online}';
+     UPDATE runners SET last_seen_at = '${seen(24 * 60)}' WHERE id = '${away}';`,
+  );
+  await page.goto('/settings/runners');
+  const live = page.getByTestId('runner-card').filter({ hasText: 'Live Mac' });
+  const gone = page.getByTestId('runner-card').filter({ hasText: 'Away Mac' });
+  await expect(live.getByTestId('runner-presence')).toHaveText(ru('runners.presence.online'));
+  await expect(gone.getByTestId('runner-presence')).toHaveText(ru('runners.presence.offline'));
+  await expect(live.getByTestId('runner-live')).toBeHidden();
+  await expect(gone).toHaveCSS('border-top-style', 'solid');
+
+  await expectAccessibleInPult(page, 'Settings › Runners (online and offline)', () =>
+    page.getByTestId('runner-card').filter({ hasText: 'Live Mac' }).getByTestId('runner-live'),
+  );
+  await expect(gone).toHaveCSS('border-top-style', 'dashed');
+  await expect(live).toHaveCSS('border-top-style', 'solid');
+});
 
 // #827 (owner decision (a)): a runner enrolled before enrollers were recorded says so, and the account's sole owner
 // claims it as theirs behind a confirmation; the card then shows no note and no action.

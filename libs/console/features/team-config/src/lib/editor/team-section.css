@@ -1,7 +1,7 @@
 :host {
   display: block;
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   overflow: hidden;
 }

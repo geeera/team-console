@@ -43,6 +43,12 @@
   background: var(--accent);
 }
 
+/* «Пульт» (#1183): a dot takes its author's family hue, so the team's hand-offs read down the rule. */
+:host-context([data-skin='pult']) .tc-task-history__list li.tc-task-history__entry--hued::before {
+  border-color: var(--role-hue);
+  background: var(--role-hue);
+}
+
 .tc-task-history__who {
   display: flex;
   flex-wrap: wrap;

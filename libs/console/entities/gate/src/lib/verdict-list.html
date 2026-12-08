@@ -8,7 +8,9 @@
     <ng-container *ngTemplateOutlet="row; context: { $implicit: verdict }" />
     } @for (role of missingRoles(); track role) {
     <li class="tc-gate-block__verdict tc-gate-block__row--muted" data-testid="verdict-missing">
-      <span class="tc-gate-block__role">{{ role }}</span>
+      <span class="tc-gate-block__role"
+        ><tc-team-glyph class="tc-pult-only" size="sm" hued [name]="glyph[role]" />{{ role }}</span
+      >
       <span>{{ 'gate.verdicts.none' | transloco }}</span>
     </li>
     }
@@ -36,10 +38,26 @@
 <ng-template #row let-verdict>
   <li class="tc-gate-block__verdict" data-testid="verdict-row">
     <div class="tc-gate-block__verdict-head">
-      <span class="tc-gate-block__role">{{ roleOf(verdict.role) }}</span>
-      <tc-chip [tone]="verdict.verdict === 'approved' ? 'success' : 'danger'" data-testid="verdict-value">
+      <span class="tc-gate-block__role"
+        ><tc-team-glyph class="tc-pult-only" size="sm" hued [name]="glyph[roleOf(verdict.role)]" />{{
+        roleOf(verdict.role) }}</span
+      >
+      <!-- #1183: «Пульт» stamps an approval in ink; Paper Desk keeps its chip. One of the two is drawn. -->
+      <tc-chip
+        [class.tc-paper-only]="verdict.verdict === 'approved'"
+        [tone]="verdict.verdict === 'approved' ? 'success' : 'danger'"
+        data-testid="verdict-value"
+      >
         {{ 'gate.verdicts.' + verdict.verdict | transloco }}
       </tc-chip>
+      @if (verdict.verdict === 'approved') {
+      <tc-seal
+        class="tc-pult-only"
+        tone="ink"
+        data-testid="verdict-seal"
+        [label]="'gate.verdicts.approved' | transloco"
+      />
+      }
       <span class="tc-gate-block__meta">
         <span class="tc-gate-block__sha">{{ shortSha(verdict.headSha) }}</span>
         ({{ (verdict.headSha === headSha() ? 'gate.verdicts.current' : 'gate.verdicts.stale') | transloco }})

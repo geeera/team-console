@@ -42,6 +42,17 @@ describe('GateCard', () => {
     expect(root.querySelector('[data-testid="gate-unjudged"]')).not.toBeNull();
   });
 
+  it('leads each requirement row with its role’s stage glyph, drawn only under «Пульт»', async () => {
+    const root = await render({ gate: gateFixture() });
+    const glyphs = [...root.querySelectorAll('[data-testid="gate-requirements"] tc-team-glyph')];
+    expect(glyphs.map((glyph) => glyph.querySelector('path')?.getAttribute('d') !== null)).toHaveLength(3);
+    for (const glyph of glyphs) {
+      expect(glyph.classList.contains('tc-pult-only')).toBe(true);
+      expect(glyph.getAttribute('aria-hidden')).toBe('true');
+      expect((glyph as HTMLElement).style.color).toMatch(/^var\(--role-(check|guard)\)$/);
+    }
+  });
+
   it('interpolates the gate’s reasons, never as markup', async () => {
     const root = await render({ gate: gateFixture({ missing: ['<img src=x onerror=alert(1)>'] }) });
     expect(root.querySelector('img')).toBeNull();
@@ -74,6 +85,33 @@ describe('VerdictList', () => {
     expect(rows[1]).toContain('Нужны изменения');
     expect(rows[1]).toContain('старый head');
     expect(root.querySelector('[data-testid="verdict-missing"]')?.textContent).toContain('SECURITY');
+  });
+
+  it('stamps an approval in ink under «Пульт» and keeps the chip for Paper Desk', async () => {
+    const root = await render([
+      verdictFixture(),
+      verdictFixture({ id: 'r1', role: 'reviewer', verdict: 'changes-requested' }),
+    ]);
+    const [approved, changes] = [...root.querySelectorAll('[data-testid="verdict-row"]')];
+    const seal = approved?.querySelector('[data-testid="verdict-seal"]');
+    expect(seal?.textContent?.trim()).toBe('Одобрено');
+    expect(seal?.classList.contains('tc-seal--ink')).toBe(true);
+    expect(seal?.classList.contains('tc-pult-only')).toBe(true);
+    expect(
+      approved?.querySelector('[data-testid="verdict-value"]')?.classList.contains('tc-paper-only'),
+    ).toBe(true);
+    expect(changes?.querySelector('[data-testid="verdict-seal"]')).toBeNull();
+    expect(changes?.querySelector('[data-testid="verdict-value"]')?.classList.contains('tc-paper-only')).toBe(
+      false,
+    );
+  });
+
+  it('gives every role row, with a verdict or without, its stage glyph', async () => {
+    const root = await render([verdictFixture()]);
+    const hues = [...root.querySelectorAll('tc-team-glyph.tc-pult-only')].map(
+      (glyph) => (glyph as HTMLElement).style.color,
+    );
+    expect(hues).toEqual(['var(--role-check)', 'var(--role-check)', 'var(--role-guard)']);
   });
 
   it('keeps earlier verdicts behind a toggle', async () => {

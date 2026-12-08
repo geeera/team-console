@@ -100,6 +100,13 @@
   font-weight: var(--fw-semibold);
 }
 
+/* «Пульт» (#1183): the role's stage glyph in its family hue leads the row; Paper Desk draws none. Inline and centred on
+   the text, so the row keeps the role word's baseline that the reasons line up with. */
+.tc-gate-block__role tc-team-glyph {
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+
 .tc-gate-block__why {
   color: var(--text-2);
 }

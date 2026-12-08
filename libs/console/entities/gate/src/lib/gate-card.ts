@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { GateDto, VerdictShadowDto } from '@shared/contracts';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Chip, type ChipTone } from '@console/shared/ui';
-import { gateOutcomeOf, requirementRowsOf, type GateOutcome } from './gate.model';
+import { Chip, TeamGlyph, type ChipTone } from '@console/shared/ui';
+import { GATE_ROLE_GLYPH, gateOutcomeOf, requirementRowsOf, type GateOutcome } from './gate.model';
 
 const OUTCOME_TONE: Readonly<Record<GateOutcome, ChipTone>> = {
   passed: 'success',
@@ -17,7 +17,7 @@ const OUTCOME_TONE: Readonly<Record<GateOutcome, ChipTone>> = {
  */
 @Component({
   selector: 'tc-gate-card',
-  imports: [Chip, TranslocoPipe],
+  imports: [Chip, TeamGlyph, TranslocoPipe],
   templateUrl: './gate-card.html',
   styleUrl: './gate.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +30,7 @@ export class GateCard {
 
   protected readonly outcome = computed(() => gateOutcomeOf(this.gate()));
   protected readonly tone = computed(() => OUTCOME_TONE[this.outcome()]);
+  protected readonly glyph = GATE_ROLE_GLYPH;
   protected readonly requirements = computed(() => requirementRowsOf(this.gate()));
   protected readonly isShadow = computed(() => this.gate().gate_source === 'github');
 }

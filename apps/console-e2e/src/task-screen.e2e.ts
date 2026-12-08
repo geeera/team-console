@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { expectAccessibleInPult } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
 import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -64,6 +65,10 @@ test('opens the task with its fields, details and history, focused on the title'
   await expect(page.getByTestId('task-details')).toHaveText('On a slow network the answer goes out twice.');
   await expect(page.getByTestId('task-history')).toContainText(ru('item.ev.created'));
   await expectAccessible(page, 'task loaded');
+
+  // #1183: the author's stage glyph is «Пульт»'s alone; Paper Desk keeps the row as it was.
+  await expect(page.getByTestId('task-from-glyph')).toBeHidden();
+  await expectAccessibleInPult(page, 'task loaded', () => page.getByTestId('task-from-glyph'));
 });
 
 test('edits the title and details together and records it in History', async ({ page }) => {

@@ -9,7 +9,7 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-2);
   animation: save-bar-in var(--dur-base) var(--ease-enter);
