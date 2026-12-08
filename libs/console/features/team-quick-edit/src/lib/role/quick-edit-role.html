@@ -32,6 +32,7 @@
   [legend]="'teamGraph.details.model' | transloco"
   [attr.aria-label]="('teamGraph.details.model' | transloco) + ' · ' + ('teamConfig.role.name.' + role() | transloco)"
   [attr.aria-busy]="isSaving() ? 'true' : null"
+  [off]="isSaving()"
 >
   @for (option of models(); track option) {
   <label tc-segment>

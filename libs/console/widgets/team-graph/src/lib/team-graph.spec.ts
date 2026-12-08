@@ -357,6 +357,39 @@ describe('TeamGraph (#1155)', () => {
       );
     });
 
+    it('keeps the model radios focusable but unavailable while a save is in flight', async () => {
+      const view = await render();
+      view.button('developers')?.click();
+      await view.settle();
+      const models = (): HTMLInputElement[] => [
+        ...view.root.querySelectorAll<HTMLInputElement>(
+          '[data-role="dev-heavy"] [data-testid="quick-model"] input',
+        ),
+      ];
+      let answer!: (result: TeamConfigSaveResult) => void;
+      view.config.save.mockReturnValueOnce(new Promise((done) => (answer = done)));
+      const before = models().find((input) => input.checked);
+      const other = models().find((input) => !input.checked);
+
+      switchOf(view.root, 'dev-heavy')?.click();
+      await view.settle();
+
+      expect(
+        models().every((input) => !input.disabled && input.getAttribute('aria-disabled') === 'true'),
+      ).toBe(true);
+      other?.focus();
+      other?.click();
+      await view.settle();
+      expect(document.activeElement).toBe(other);
+      expect(other?.checked).toBe(false);
+      expect(before?.checked).toBe(true);
+      expect(view.config.save).toHaveBeenCalledTimes(1);
+
+      answer({ kind: 'failed' });
+      await view.settle();
+      expect(models().some((input) => input.hasAttribute('aria-disabled'))).toBe(false);
+    });
+
     it('disables the model of a role that is off', async () => {
       const view = await render({
         config: { schema: 'team-config/v1', roles: { 'dev-heavy': { enabled: false } } },

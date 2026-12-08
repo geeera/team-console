@@ -16,6 +16,8 @@ import { Segment, SegmentedRadio } from './segmented';
       [legend]="'stories.segmented.kind' | transloco"
       [stackOnPhone]="stackOnPhone()"
       [wrap]="wrap()"
+      [off]="off()"
+      [attr.aria-busy]="off() ? 'true' : null"
     >
       @for (kind of kinds; track kind) {
         <label tc-segment>
@@ -37,6 +39,7 @@ import { Segment, SegmentedRadio } from './segmented';
 class SegmentedStory {
   readonly stackOnPhone = input(false);
   readonly wrap = input(false);
+  readonly off = input(false);
   protected readonly kinds = ['feature', 'bug', 'chore'] as const;
   protected readonly chosen = signal<(typeof this.kinds)[number]>('feature');
   protected readonly hintKey = computed(() => `stories.segmented.${this.chosen()}Hint`);
@@ -93,3 +96,5 @@ export const Wrapped: Story = {
   render: () => ({ template: '<tc-story-segmented [wrap]="true" />' }),
 };
 export const Disabled: Story = { render: () => ({ template: '<tc-story-segmented-disabled />' }) };
+/** #1222: busy while the choice is saved — still focusable, a click changes nothing. */
+export const Off: Story = { render: () => ({ template: '<tc-story-segmented [off]="true" />' }) };

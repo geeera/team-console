@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Segment, SegmentedRadio } from './segmented';
 
@@ -49,6 +49,24 @@ class StackedHost {}
   `,
 })
 class WrapHost {}
+
+@Component({
+  imports: [Segment, SegmentedRadio],
+  template: `
+    <fieldset tc-segmented legend="Model" [off]="off()">
+      <label tc-segment
+        ><input type="radio" name="model" value="opus" checked (change)="changes = changes + 1" /> Opus</label
+      >
+      <label tc-segment
+        ><input type="radio" name="model" value="sonnet" (change)="changes = changes + 1" /> Sonnet</label
+      >
+    </fieldset>
+  `,
+})
+class OffHost {
+  readonly off = signal(true);
+  changes = 0;
+}
 
 describe('SegmentedRadio', () => {
   it('marks a group that stacks on the phone, and only that one', async () => {
@@ -115,5 +133,47 @@ describe('SegmentedRadio', () => {
     segments[1]?.click();
     expect(disabled.checked).toBe(false);
     expect((segments[0]?.control as HTMLInputElement).checked).toBe(true);
+  });
+
+  describe('off', () => {
+    async function renderOff() {
+      const fixture = TestBed.createComponent(OffHost);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const radios = [...root.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+      return { fixture, root, radios };
+    }
+
+    it('keeps every radio focusable and enabled, and says it is unavailable', async () => {
+      const { root, radios } = await renderOff();
+      expect(root.querySelector('fieldset')?.classList).toContain('tc-segmented--off');
+      expect(radios.map((radio) => radio.disabled)).toEqual([false, false]);
+      expect(radios.map((radio) => radio.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+
+      document.body.appendChild(root);
+      radios[1]?.focus();
+      expect(document.activeElement).toBe(radios[1]);
+      root.remove();
+    });
+
+    it('ignores a click: the choice stays and no change is announced', async () => {
+      const { fixture, root, radios } = await renderOff();
+      root.querySelectorAll<HTMLLabelElement>('label.tc-segment')[1]?.click();
+      radios[1]?.click();
+
+      expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
+      expect(fixture.componentInstance.changes).toBe(0);
+    });
+
+    it('answers again once it is back on', async () => {
+      const { fixture, radios } = await renderOff();
+      fixture.componentInstance.off.set(false);
+      await fixture.whenStable();
+
+      expect(radios.map((radio) => radio.hasAttribute('aria-disabled'))).toEqual([false, false]);
+      radios[1]?.click();
+      expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
+      expect(fixture.componentInstance.changes).toBe(1);
+    });
   });
 });
