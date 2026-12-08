@@ -13,6 +13,7 @@ import {
   type ChatStatusDto,
   type ClaimResponse,
 } from '@shared/contracts';
+import { JobsRepo } from '@worker/db';
 import {
   cancelJobsInFlight,
   enrolRunner,
@@ -94,6 +95,23 @@ describe('POST …/chat', () => {
       .all<{ kind: string; details: string }>();
     expect(results.map((row) => row.kind).sort()).toEqual(['chat.sent', 'job.dispatched']);
     expect(JSON.stringify(results)).not.toContain('Secret');
+  });
+
+  it('answers 201 and keeps the message when the wake throws (#1263); the status asks for a Retry', async () => {
+    const slug = await seedGitHubProject();
+    const enqueue = vi.spyOn(JobsRepo.prototype, 'enqueue').mockRejectedValue(new Error('D1_ERROR: busy'));
+    let dto: ChatSendDto;
+    try {
+      dto = await sent(slug, 'Still there?');
+    } finally {
+      enqueue.mockRestore();
+    }
+    expect(dto.message.body).toBe('Still there?');
+    expect(dto.status.pending).toBe(1);
+    expect(await chatJobsOf(slug)).toEqual([]);
+    const woken = await send('POST', `${P}/${slug}/chat/wake`, {});
+    expect(woken.status).toBe(200);
+    expect(await chatJobsOf(slug)).toHaveLength(1);
   });
 
   it('reuses the live chat job for a second message', async () => {

@@ -454,6 +454,46 @@ describe('OrchestrationRepo.cancel', () => {
   });
 });
 
+describe('OrchestrationRepo.cancelQueued (#1263)', () => {
+  it('cancels a queued job with its reason and one audit row, its token dead', async () => {
+    const slug = await project();
+    const queued = await enqueued(slug, { kind: 'design-revision', role: 'ui-designer' });
+    expect(
+      await repo.cancelQueued(slug, queued, T1, 'revision-withdrawn', audit('job.cancelled', queued)),
+    ).toBe(true);
+    expect(await rowOf(queued)).toEqual({
+      state: 'cancelled',
+      token_hash: null,
+      lease_until: null,
+      result: '{"reason":"revision-withdrawn"}',
+    });
+    expect(await auditCount('job.cancelled', queued)).toBe(1);
+  });
+
+  it.each(['claimed', 'running'] as const)(
+    'leaves a %s job, or another project’s queued one, as it was, writing nothing',
+    async (state) => {
+      const slug = await project();
+      const other = await project();
+      const runnerId = await runner(slug);
+      const held = await enqueued(slug, { kind: 'design-revision', role: 'ui-designer' });
+      await claimed(held, runnerId, state);
+      const before = await rowOf(held);
+      expect(
+        await repo.cancelQueued(slug, held, T1, 'revision-withdrawn', audit('job.cancelled', held)),
+      ).toBe(false);
+      expect(await rowOf(held)).toEqual(before);
+      const theirs = await enqueued(other);
+      expect(
+        await repo.cancelQueued(slug, theirs, T1, 'revision-withdrawn', audit('job.cancelled', theirs)),
+      ).toBe(false);
+      expect((await rowOf(theirs)).state).toBe('queued');
+      expect(await auditCount('job.cancelled', held)).toBe(0);
+      expect(await auditCount('job.cancelled', theirs)).toBe(0);
+    },
+  );
+});
+
 // #1131: the cap count runs inside every children insert; the 0061 expression index keeps it a seek, not a scan of
 // the project's jobs. The planner matches the index only on the exact expression, so this asks it about the real SQL.
 describe('the run-wide cap count (#1127, #1131)', () => {
