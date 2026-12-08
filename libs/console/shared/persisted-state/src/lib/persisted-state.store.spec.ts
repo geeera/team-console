@@ -274,7 +274,9 @@ describe('PersistedStateStore', () => {
     });
 
     it('keeps a stored classic look', () => {
-      const stored = memoryPersistedStateStorage(JSON.stringify({ ...emptyPersistedState(), skin: 'classic' }));
+      const stored = memoryPersistedStateStorage(
+        JSON.stringify({ ...emptyPersistedState(), skin: 'classic' }),
+      );
       expect(setup(stored).store.skin()).toBe('classic');
     });
 
