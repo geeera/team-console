@@ -1,4 +1,4 @@
-/* «Проверка раннера» (#1059 PR 3, UX §12.3): a quiet block inside step 4b. */
+/* «Проверка раннера» (#1059 PR 3, UX §12.3): a quiet block inside step 4b or the runner card's check sheet (#1062). */
 :host {
   display: block;
   min-width: 0;

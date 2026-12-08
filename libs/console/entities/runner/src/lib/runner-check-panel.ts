@@ -250,7 +250,7 @@ let nextPanelId = 0;
       >
     </ng-template>
   `,
-  styleUrl: './check-panel.css',
+  styleUrl: './runner-check-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RunnerCheckPanel {
