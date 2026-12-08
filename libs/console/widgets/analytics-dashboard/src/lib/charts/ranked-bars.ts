@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal } from '@angular/core';
-import { ChartTip, tipAt, type ChartTipView, type ChartTone, type TipRow } from './chart-tip';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import { PickableMarks } from './pickable-marks';
+import { ChartTip, tipAt, type ChartTone, type TipRow } from './chart-tip';
 
 export interface RankedBarRow {
   readonly name: string;
@@ -45,7 +46,7 @@ export function rankedTipTextOf(row: RankedBarRow): string {
             <button
               type="button"
               class="rank__row rank__row--pick"
-              (click)="picked.emit(i)"
+              (click)="pick(i)"
               (mousemove)="showTip($event, row)"
               (focus)="showTip($event, row)"
               (mouseleave)="tip.set(null)"
@@ -199,16 +200,13 @@ export function rankedTipTextOf(row: RankedBarRow): string {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RankedBars {
+export class RankedBars extends PickableMarks {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly label = input.required<string>();
   readonly rows = input.required<readonly RankedBarRow[]>();
   readonly tone = input<ChartTone>('check');
-  readonly isPickable = input(false);
-  readonly picked = output<number>();
 
-  protected readonly tip = signal<ChartTipView | null>(null);
   protected readonly tipTextOf = rankedTipTextOf;
 
   protected showTip(event: Event, row: RankedBarRow): void {

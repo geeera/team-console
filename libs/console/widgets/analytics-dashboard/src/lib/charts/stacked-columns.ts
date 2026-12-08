@@ -1,15 +1,7 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input } from '@angular/core';
 import { isAxisLabelShown, stackedColumnsOf, tickDigitsOf } from './chart-geometry';
-import { ChartTip, tipAt, type ChartTipView, type ChartTone, type TipRow } from './chart-tip';
+import { PickableMarks } from './pickable-marks';
+import { ChartTip, tipAt, type ChartTone, type TipRow } from './chart-tip';
 
 export interface StackedColumn {
   /** The bucket on the axis. */
@@ -98,7 +90,7 @@ const PAD = { top: 22, bottom: 26, left: 44 } as const;
   styleUrl: './chart.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class StackedColumns {
+export class StackedColumns extends PickableMarks {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly label = input.required<string>();
@@ -111,7 +103,6 @@ export class StackedColumns {
   protected readonly height = HEIGHT;
   protected readonly pad = PAD;
   protected readonly isAxisLabelShown = isAxisLabelShown;
-  protected readonly tip = signal<ChartTipView | null>(null);
   protected readonly box = computed(() => (this.isCompact() ? BOX.phone : BOX.mac));
   protected readonly geometry = computed(() =>
     stackedColumnsOf(
@@ -133,20 +124,6 @@ export class StackedColumns {
 
   protected toneClassOf(series: number): string {
     return `chart-m--${this.tones()[series] ?? 'other'}`;
-  }
-
-  /** Pick a mark to see what is behind it: the marks become buttons that emit their index. */
-  readonly isPickable = input(false);
-  readonly picked = output<number>();
-
-  protected pick(index: number, event?: Event): void {
-    if (!this.isPickable()) {
-      return;
-    }
-    // Space would scroll the page; Enter on an SVG mark would do nothing else either.
-    event?.preventDefault();
-    this.tip.set(null);
-    this.picked.emit(index);
   }
 
   protected showTip(event: Event, column: StackedColumn): void {
