@@ -296,11 +296,16 @@ const ROWS: readonly Row[] = [
     // The `pm` role alone, the owner included among the refused; the route then requires a live `chat` job.
     expect: (who) => (who === 'pm' ? ok(201) : refused('chat-reply-role')),
   },
-  // #1171: design revisions. The owner and the `ui-designer` job read; the owner creates and withdraws; that job
-  // answers. Admitted, each meets the route's own answer on a fresh project (none of them reads GitHub here).
+  // #1171: design revisions. The owner and the `ui-designer` job holding the issue read (#1266); the owner creates
+  // and withdraws; that job answers. Admitted, each meets the route's own answer on a fresh project (none of them
+  // reads GitHub here).
   {
     route: `GET ${P}/:slug/designs/:issue/revisions`,
-    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/designs/781/revisions` }),
+    setup: async (project) => ({
+      method: 'GET',
+      path: `${P}/${project.slug}/designs/781/revisions`,
+      items: [781],
+    }),
     expect: (who) => (who === 'owner' || who === 'ui-designer' ? ok(200) : refused('design-revision-role')),
   },
   {
@@ -308,6 +313,7 @@ const ROWS: readonly Row[] = [
     setup: async (project) => ({
       method: 'GET',
       path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000`,
+      items: [781],
     }),
     expect: (who) =>
       who === 'owner' || who === 'ui-designer'

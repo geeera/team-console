@@ -10,7 +10,7 @@ import {
   type ChatSendDto,
   type ChatUnansweredDto,
 } from '@shared/contracts';
-import { newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   ChatMessagesRepo,
   JobsRepo,
@@ -254,8 +254,13 @@ async function sendMessage(c: Context, github: ApiGitHub): Promise<Response> {
     } satisfies ChatSendDto);
   }
   c.get('logger').info('chat message sent', { slug: row.slug, messageId: id });
-  // The row is stored whatever the wake answers: a switched-off PM or a refused dispatch shows in the status.
-  await wakeChat(c, github, 'message');
+  // The row is stored whatever the wake answers: a switched-off PM or a refused dispatch shows in the status. A wake
+  // that throws (#1263) is no different: the message stands, so the send is 201, and the console's Retry wakes again.
+  try {
+    await wakeChat(c, github, 'message');
+  } catch (error: unknown) {
+    c.get('logger').error('chat not woken', { slug: row.slug, messageId: id, error: errorFieldsOf(error) });
+  }
   return c.json(
     {
       message: dtoOf(outcome.message),

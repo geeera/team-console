@@ -195,6 +195,18 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   data or credentials. The renderer re-checks every document with `checkDesignDoc` and maps every `DESIGN_COMPONENTS`
   entry (its fixture uses each one, and every golden document must draw). Blocks map to presentational kit components through a static
   switch, text by interpolation only; the kit's copy comes from `KIT_COPY` (`scripts/generate-kit-copy.mjs`).
+- Design revisions and the `design-revision` job kind (#1171, #1172, #1263; migrations 0060 and 0062,
+  `DesignRevisionsRepo` the only reader and writer of `design_revisions`): the owner's edit of a design round is a
+  revision, stored after its ops are checked against the round's document at the head the console read, then asked for
+  with one comment on the issue on the owner's token (`routes/design-revisions.ts`). The save then queues one
+  `design-revision` job (role `ui-designer`, `requestedBy: 'owner'`, payload ids only: `{items: [issue], revision,
+  round}`, dedupe `design-revision:<slug>:<revision>`); it is in `QUEUED_BY_CONSOLE_KINDS`, so Run now never starts one.
+  Queueing never fails the save: a switched-off role or a throw is logged as `design revision not queued` and the save
+  is still 201. Withdrawing cancels the revision's still-queued job (audited `job.cancelled`, cause
+  `revision-withdrawn`); a claimed or running one keeps its lease and its answer meets 409 `design-revision-closed`.
+  A job reads (`GET …/revisions[/:id]`) and answers (`POST …/outcome`) only an issue its payload holds (403
+  `design-revision-role`, `item-not-held`); the answer is judged again in the UPDATE against the running job and its
+  token. Revision text never reaches a job payload, a log or an audit row.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
