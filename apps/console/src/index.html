@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-skin="pult">
   <head>
     <meta charset="utf-8" />
     <!-- eslint-disable-next-line @nx/workspace-no-hardcoded-text -- the product name, the same in ru and en -->
     <title>Team Console</title>
     <base href="/" />
-    <!-- Blocking on purpose (#1179): the skin must be on <html> before the first paint. -->
+    <!-- Blocking on purpose (#1179): the skin must be settled on <html> before the first paint. «Пульт» is the default
+         (#1253) and sits in the markup; the script takes it off for a device that chose Paper Desk. -->
     <script src="skin-init.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef2f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#10141a" media="(prefers-color-scheme: dark)" />
     <!-- The manifest and these icons are answered per environment by the api Worker (#237, routes/app-identity.ts).
          use-credentials: a manifest is fetched without cookies otherwise, and Access in front of the origin needs its own. -->
     <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />

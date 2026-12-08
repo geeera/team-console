@@ -200,11 +200,14 @@ export class PersistedStateStore {
     );
   }
 
-  /** Written at once: the pre-paint script reads it on the next load, and the choice must survive a quick close. */
+  /**
+   * Written at once: the pre-paint script reads it on the next load, and the choice must survive a quick close.
+   * Stored even when it equals today's default, so a later change of the default never overrides a choice (#1253).
+   */
   setSkin(skin: Skin): void {
     this.update(
       (state) => {
-        if ((state.skin ?? DEFAULT_SKIN) === skin) {
+        if (state.skin === skin) {
           return state;
         }
         return { ...state, skin };

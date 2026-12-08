@@ -312,7 +312,7 @@
     "opensGitHub": "(öffnet in neuem Tab)",
     "openTask": "Aufgabe {{key}} öffnen",
     "openTaskHistory": "Verlauf der Aufgabe",
-    "accepted": "Angenommen"
+    "accepted": "Erhalten"
   },
   "answer": {
     "command": {
@@ -2142,7 +2142,7 @@
     "seal": {
       "label": "Privat",
       "approved": "Freigegeben",
-      "accepted": "Angenommen"
+      "accepted": "Erhalten"
     },
     "paperNote": {
       "text": "Auf v1.2 aktualisiert"

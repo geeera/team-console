@@ -62,13 +62,17 @@ describe('index.html', () => {
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="default"');
   });
 
-  it('starts theme-color per scheme from the token sheet’s Paper Desk page colours', () => {
+  // #1253: «Пульт» is the default skin, so the pre-boot theme-color is its page colour per scheme, the same tokens
+  // ThemeColorSync reads at runtime.
+  it('ships the default skin in the markup and starts theme-color from its page colours', () => {
     const tokens = readFileSync(join(appRoot, '../../libs/console/shared/ui/src/tokens/tokens.css'), 'utf8');
-    const bg = (theme: string) =>
-      new RegExp(`\\[data-theme='${theme}'\\] \\{\\s*--bg: (#[0-9a-f]{6});`).exec(tokens)?.[1];
-    for (const theme of ['light', 'dark']) {
+    const token = (name: string) => new RegExp(`${name}: (#[0-9a-f]{6});`).exec(tokens)?.[1];
+    expect(html).toMatch(/<html [^>]*data-skin="pult"/);
+    const colours = { light: token('--pult-day-bg'), dark: token('--night-bg') };
+    for (const [scheme, colour] of Object.entries(colours)) {
+      expect(colour).toMatch(/^#[0-9a-f]{6}$/);
       expect(html).toContain(
-        `<meta name="theme-color" content="${bg(theme)}" media="(prefers-color-scheme: ${theme})"`,
+        `<meta name="theme-color" content="${colour}" media="(prefers-color-scheme: ${scheme})"`,
       );
     }
   });

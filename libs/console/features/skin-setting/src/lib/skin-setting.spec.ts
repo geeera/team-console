@@ -22,7 +22,7 @@ describe('SkinSetting', () => {
   const radio = (root: HTMLElement, skin: string): HTMLInputElement =>
     root.querySelector<HTMLInputElement>(`[data-testid="skin-${skin}"] input`) as HTMLInputElement;
 
-  it('offers «Классический» and «Пульт» with the classic look chosen by default', async () => {
+  it('offers «Классический» and «Пульт» with «Пульт» chosen by default (#1253)', async () => {
     const { fixture } = setup();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -30,24 +30,39 @@ describe('SkinSetting', () => {
     expect(root.querySelector('legend')?.textContent).toContain('Выберите вид консоли');
     expect(root.querySelector('[data-testid="skin-classic"]')?.textContent).toContain('Классический');
     expect(root.querySelector('[data-testid="skin-pult"]')?.textContent).toContain('Пульт');
-    expect(radio(root, 'classic').checked).toBe(true);
-    expect(radio(root, 'pult').checked).toBe(false);
+    expect(radio(root, 'pult').checked).toBe(true);
+    expect(radio(root, 'classic').checked).toBe(false);
   });
 
-  it('stores «Пульт» on the device when chosen, and the classic look again when switched back', () => {
+  it('stores the classic look on the device when chosen, and «Пульт» again when switched back', () => {
     const { fixture, storage, store } = setup();
     const root = fixture.nativeElement as HTMLElement;
+
+    radio(root, 'classic').click();
+    fixture.detectChanges();
+    expect(store.skin()).toBe('classic');
+    expect(parsePersistedState(storage.read()).skin).toBe('classic');
+    expect(radio(root, 'classic').checked).toBe(true);
 
     radio(root, 'pult').click();
     fixture.detectChanges();
     expect(store.skin()).toBe('pult');
     expect(parsePersistedState(storage.read()).skin).toBe('pult');
     expect(radio(root, 'pult').checked).toBe(true);
+  });
 
-    radio(root, 'classic').click();
-    fixture.detectChanges();
-    expect(store.skin()).toBe('classic');
-    expect(radio(root, 'classic').checked).toBe(true);
+  it('shows a stored classic look', () => {
+    const { fixture } = setup(
+      JSON.stringify({
+        version: 1,
+        activeSlug: null,
+        pinned: [],
+        collapsed: false,
+        projects: {},
+        skin: 'classic',
+      }),
+    );
+    expect(radio(fixture.nativeElement as HTMLElement, 'classic').checked).toBe(true);
   });
 
   it('shows a stored «Пульт»', () => {

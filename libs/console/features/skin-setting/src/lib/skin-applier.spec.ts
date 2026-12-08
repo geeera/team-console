@@ -29,13 +29,14 @@ describe('SkinApplier', () => {
     return TestBed.inject(PersistedStateStore);
   }
 
-  it('leaves <html> alone by default', () => {
+  it('puts «Пульт» on <html> when nothing is stored (#1253)', () => {
     setup();
     TestBed.tick();
-    expect(root.hasAttribute(SKIN_ATTRIBUTE)).toBe(false);
+    expect(root.getAttribute(SKIN_ATTRIBUTE)).toBe('pult');
   });
 
-  it('applies the stored choice on start', () => {
+  it('keeps a stored classic look on start', () => {
+    root.setAttribute(SKIN_ATTRIBUTE, 'pult');
     setup(
       JSON.stringify({
         version: 1,
@@ -43,20 +44,20 @@ describe('SkinApplier', () => {
         pinned: [],
         collapsed: false,
         projects: {},
-        skin: 'pult',
+        skin: 'classic',
       }),
     );
     TestBed.tick();
-    expect(root.getAttribute(SKIN_ATTRIBUTE)).toBe('pult');
+    expect(root.hasAttribute(SKIN_ATTRIBUTE)).toBe(false);
   });
 
   it('follows a later change in both directions', () => {
     const store = setup();
-    store.setSkin('pult');
-    TestBed.tick();
-    expect(root.getAttribute(SKIN_ATTRIBUTE)).toBe('pult');
     store.setSkin('classic');
     TestBed.tick();
     expect(root.hasAttribute(SKIN_ATTRIBUTE)).toBe(false);
+    store.setSkin('pult');
+    TestBed.tick();
+    expect(root.getAttribute(SKIN_ATTRIBUTE)).toBe('pult');
   });
 });

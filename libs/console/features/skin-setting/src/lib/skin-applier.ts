@@ -1,12 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { effect, inject, Injectable } from '@angular/core';
-import { DEFAULT_SKIN, PersistedStateStore, Skin } from '@console/shared/persisted-state';
+import { PersistedStateStore, Skin } from '@console/shared/persisted-state';
 
 export const SKIN_ATTRIBUTE = 'data-skin';
 
-/** `classic` is the absence of the attribute, so the token sheet needs no rule for the default look. */
+/** Paper Desk is the absence of the attribute: the token sheet's base layer is Paper Desk, «Пульт» remaps it. */
 export function applySkin(root: HTMLElement, skin: Skin): void {
-  if (skin === DEFAULT_SKIN) {
+  if (skin === 'classic') {
     root.removeAttribute(SKIN_ATTRIBUTE);
   } else {
     root.setAttribute(SKIN_ATTRIBUTE, skin);
