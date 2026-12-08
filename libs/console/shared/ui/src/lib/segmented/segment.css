@@ -59,13 +59,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* `off`: the radio keeps focus and its checked look; it just stops answering the pointer. */
-:host(:has(input[aria-disabled='true'])) {
-  cursor: default;
-}
-
-:host(:has(input[aria-disabled='true']:not(:checked)):hover) {
-  background: transparent;
-  color: var(--text-2);
-}

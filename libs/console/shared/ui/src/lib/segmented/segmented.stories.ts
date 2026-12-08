@@ -27,6 +27,7 @@ import { Segment, SegmentedRadio } from './segmented';
             aria-describedby="story-kind-hint"
             [value]="kind"
             [checked]="kind === chosen()"
+            [attr.aria-disabled]="off() ? 'true' : null"
             (change)="chosen.set(kind)"
           />
           {{ 'stories.segmented.' + kind | transloco }}

@@ -67,3 +67,13 @@
     background: var(--surface);
   }
 }
+
+/* `off`: every segment keeps focus and its checked look; it just stops answering the pointer. */
+:host(.tc-segmented--off) ::ng-deep .tc-segment {
+  cursor: default;
+}
+
+:host(.tc-segmented--off) ::ng-deep .tc-segment:not(:has(input:checked)):hover {
+  background: transparent;
+  color: var(--text-2);
+}

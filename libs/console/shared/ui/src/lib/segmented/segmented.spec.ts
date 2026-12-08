@@ -144,11 +144,10 @@ describe('SegmentedRadio', () => {
       return { fixture, root, radios };
     }
 
-    it('keeps every radio focusable and enabled, and says it is unavailable', async () => {
+    it('keeps every radio focusable and enabled', async () => {
       const { root, radios } = await renderOff();
       expect(root.querySelector('fieldset')?.classList).toContain('tc-segmented--off');
       expect(radios.map((radio) => radio.disabled)).toEqual([false, false]);
-      expect(radios.map((radio) => radio.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
 
       document.body.appendChild(root);
       radios[1]?.focus();
@@ -166,11 +165,11 @@ describe('SegmentedRadio', () => {
     });
 
     it('answers again once it is back on', async () => {
-      const { fixture, radios } = await renderOff();
+      const { fixture, root, radios } = await renderOff();
       fixture.componentInstance.off.set(false);
       await fixture.whenStable();
 
-      expect(radios.map((radio) => radio.hasAttribute('aria-disabled'))).toEqual([false, false]);
+      expect(root.querySelector('fieldset')?.classList).not.toContain('tc-segmented--off');
       radios[1]?.click();
       expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
       expect(fixture.componentInstance.changes).toBe(1);

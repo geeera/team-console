@@ -1,12 +1,4 @@
-import {
-  afterRenderEffect,
-  booleanAttribute,
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  inject,
-  input,
-} from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
  * A few mutually exclusive values side by side (#107: Feature / Bug / Chore), drawn as inked segments over a native
@@ -15,9 +7,10 @@ import {
  * input's `aria-describedby` at it.
  *
  * `off` (after `Switch`'s rule) makes the whole group unavailable for a moment, e.g. while the chosen value is being
- * saved: every radio stays focusable and keeps its checked state, carries `aria-disabled="true"`, and a click or an
- * arrow key no longer changes the choice. A native `disabled` would drop the focused radio out of the tab order and
- * lose the user's place; set `aria-busy` on the group yourself when `off` means "saving".
+ * saved: the radios stay focusable and keep their checked state, but a click or an arrow key no longer changes the
+ * choice. A native `disabled` would drop the focused radio out of the tab order and lose the user's place. As with
+ * the hint's `aria-describedby`, the caller binds `aria-disabled="true"` on each input while `off` holds, and
+ * `aria-busy` on the group when `off` means "saving".
  *
  * ```html
  * <fieldset tc-segmented [legend]="t('task.kind')">
@@ -75,20 +68,4 @@ export class SegmentedRadio {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'tc-segment' },
 })
-export class Segment {
-  private readonly group = inject(SegmentedRadio, { optional: true });
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  constructor() {
-    // The radio is the caller's projected element, so its `aria-disabled` is set here rather than bound.
-    afterRenderEffect(() => {
-      const isOff = this.group?.off() ?? false;
-      const radio = this.host.nativeElement.querySelector('input');
-      if (isOff) {
-        radio?.setAttribute('aria-disabled', 'true');
-      } else {
-        radio?.removeAttribute('aria-disabled');
-      }
-    });
-  }
-}
+export class Segment {}

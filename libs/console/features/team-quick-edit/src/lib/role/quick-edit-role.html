@@ -42,6 +42,7 @@
       [value]="option"
       [attr.data-model]="option"
       [formControl]="model"
+      [attr.aria-disabled]="isSaving() ? 'true' : null"
       [attr.aria-describedby]="hasError() ? errorId() : null"
     />
     {{ 'teamConfig.model.' + modelKey(option) | transloco }}
