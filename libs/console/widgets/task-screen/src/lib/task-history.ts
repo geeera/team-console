@@ -3,6 +3,7 @@ import type { HistoryEntry } from '@console/entities/item';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { RouterLink } from '@angular/router';
 import { Button } from '@console/shared/ui';
+import { actorHueOf } from './task-actor';
 import type { TaskNames } from './task-names';
 
 /** History shows the newest this many entries; "Show earlier: N" opens the rest. */
@@ -27,7 +28,13 @@ export const HISTORY_SHOWN = 20;
     }
     <ol class="tc-task-history__list" data-testid="task-history">
       @for (entry of shown(); track entry.id) {
-        <li [class.tc-task-history__entry--owner]="entry.isOwner" [attr.data-kind]="entry.line.kind">
+        @let hue = hueOf(entry.actor);
+        <li
+          [class.tc-task-history__entry--owner]="entry.isOwner"
+          [class.tc-task-history__entry--hued]="hue !== null"
+          [style.--role-hue]="hue"
+          [attr.data-kind]="entry.line.kind"
+        >
           <span class="tc-task-history__who">
             <b>{{ names().who(entry.actor) }}</b>
             <span>{{ entry.at | localDay }}, {{ entry.at | localTime }}</span>
@@ -59,6 +66,7 @@ export class TaskHistory {
   /** The project, for the linked pull request's console page (#1106); `null` shows the line alone. */
   readonly slug = input<string | null>(null);
 
+  protected readonly hueOf = actorHueOf;
   protected readonly isFull = signal(false);
   protected readonly shown = computed(() => {
     const all = this.history();

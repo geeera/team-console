@@ -166,6 +166,9 @@
         }
       </div>
       <div tc-ledger-row [label]="'item.from' | transloco">
+        @if (actorGlyph(item.createdBy); as glyph) {
+        <tc-team-glyph class="tc-pult-only" size="sm" hued data-testid="task-from-glyph" [name]="glyph" />
+        }
         <span
           >{{ 'item.created' | transloco: { who: names.who(item.createdBy), date: (item.createdAt | localDay)
           } }}</span

@@ -2,8 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import type { VerdictDto } from '@shared/contracts';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Chip } from '@console/shared/ui';
-import { GATE_ROLE_ORDER, gateRoleOf, shortShaOf, verdictRowsOf } from './gate.model';
+import { Chip, Seal, TeamGlyph } from '@console/shared/ui';
+import { GATE_ROLE_GLYPH, GATE_ROLE_ORDER, gateRoleOf, shortShaOf, verdictRowsOf } from './gate.model';
 
 const FOLD_LINES = 6;
 const FOLD_CHARS = 480;
@@ -15,7 +15,7 @@ const FOLD_CHARS = 480;
  */
 @Component({
   selector: 'tc-verdict-list',
-  imports: [Chip, LocalTimePipe, NgTemplateOutlet, TranslocoPipe],
+  imports: [Chip, LocalTimePipe, NgTemplateOutlet, Seal, TeamGlyph, TranslocoPipe],
   templateUrl: './verdict-list.html',
   styleUrl: './gate.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +35,7 @@ export class VerdictList {
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   protected readonly roleOf = gateRoleOf;
+  protected readonly glyph = GATE_ROLE_GLYPH;
   protected readonly shortSha = shortShaOf;
 
   /** A body that folds: past `FOLD_LINES` lines or about as many characters as they hold. */

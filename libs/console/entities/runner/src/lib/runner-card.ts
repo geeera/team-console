@@ -5,6 +5,7 @@ import {
   Icon,
   Ledger,
   LedgerRow,
+  LiveDot,
   StatusCard,
   type ChipTone,
   type IconName,
@@ -48,6 +49,7 @@ let nextCardId = 0;
     Icon,
     Ledger,
     LedgerRow,
+    LiveDot,
     LocalDayPipe,
     LocalTimePipe,
     StatusCard,
@@ -55,7 +57,14 @@ let nextCardId = 0;
     TranslocoPluralPipe,
   ],
   template: `
-    <article tc-status-card [tone]="tone()" [attr.aria-labelledby]="titleId" data-testid="runner-card">
+    <article
+      tc-status-card
+      class="runner-card"
+      [class.runner-card--offline]="presence() === 'offline'"
+      [tone]="tone()"
+      [attr.aria-labelledby]="titleId"
+      data-testid="runner-card"
+    >
       <div tc-status-card-row>
         <span tc-status-card-mark aria-hidden="true"><tc-icon [name]="mark()" size="sm" /></span>
         <div tc-status-card-who>
@@ -67,9 +76,12 @@ let nextCardId = 0;
             }
           </h3>
           <p tc-status-card-meta class="runner-card__chips">
-            <tc-chip [tone]="tone()" data-testid="runner-presence">{{
-              'runners.presence.' + presenceKey() | transloco
-            }}</tc-chip>
+            <tc-chip class="runner-card__presence" [tone]="tone()" data-testid="runner-presence">
+              @if (presence() === 'online') {
+                <tc-live-dot class="tc-pult-only" tone="success" data-testid="runner-live" />
+              }
+              {{ 'runners.presence.' + presenceKey() | transloco }}</tc-chip
+            >
             @if (runner().belowMinimum && runner().revokedAt === null) {
               <tc-chip tone="warning" data-testid="runner-behind">{{
                 'runners.card.behind' | transloco
@@ -210,6 +222,17 @@ let nextCardId = 0;
 
     .runner-card__actions:empty {
       display: none;
+    }
+
+    /* «Пульт» (#1183): a runner that went away is drawn dashed, its presence in warning ink. Paper Desk keeps it plain. */
+    :host-context([data-skin='pult']) .runner-card--offline {
+      border-style: dashed;
+      border-color: var(--warning-text);
+    }
+
+    :host-context([data-skin='pult']) .runner-card--offline [tc-status-card-mark],
+    :host-context([data-skin='pult']) .runner-card--offline .runner-card__presence {
+      color: var(--warning-text);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

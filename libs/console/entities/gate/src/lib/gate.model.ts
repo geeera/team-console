@@ -1,6 +1,14 @@
+import type { TeamGlyphName } from '@console/shared/ui';
 import type { GateDto, GateVerdictRole, ReviewJobRole, VerdictDto } from '@shared/contracts';
 
 export const GATE_ROLE_ORDER: readonly GateVerdictRole[] = ['QA', 'REVIEW', 'SECURITY'];
+
+/** Each gate role's stage glyph in the team graph (#1183): what a role row shows under «Пульт». */
+export const GATE_ROLE_GLYPH: Readonly<Record<GateVerdictRole, TeamGlyphName>> = {
+  QA: 'qa',
+  REVIEW: 'review',
+  SECURITY: 'security',
+};
 
 const GATE_ROLE_OF: Readonly<Record<ReviewJobRole, GateVerdictRole>> = {
   qa: 'QA',

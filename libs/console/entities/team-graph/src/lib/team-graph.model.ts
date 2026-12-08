@@ -6,6 +6,7 @@ import type {
   TeamModel,
   TeamRole,
 } from '@shared/contracts';
+import { TEAM_GLYPH_FAMILY, type TeamFamily } from '@console/shared/ui';
 
 /**
  * The team graph's view model (#781 S3, UX spec §2–§4): the fixed stages in flow order, what each one is doing now
@@ -28,7 +29,7 @@ export const TEAM_GRAPH_NODES = [
 export type TeamGraphNodeId = (typeof TEAM_GRAPH_NODES)[number];
 
 /** The six role hues (`--role-*`). */
-export type TeamGraphFamily = 'intake' | 'plan' | 'build' | 'check' | 'guard' | 'ship';
+export type TeamGraphFamily = TeamFamily;
 
 export const DEVELOPER_TIERS: readonly TeamRole[] = ['dev', 'dev-light', 'dev-heavy'];
 /** The quiet «Помогают» row under the flow. */
@@ -53,6 +54,11 @@ export const NODE_ROLES: Readonly<Record<TeamGraphNodeId, readonly TeamRole[]>> 
   merge: [],
 };
 
+/** The stage a role works at (#1183: its glyph and hue on the screens that name it); `null` for a helper. */
+export function nodeOfRole(role: TeamRole): TeamGraphNodeId | null {
+  return TEAM_GRAPH_NODES.find((node) => NODE_ROLES[node].includes(role)) ?? null;
+}
+
 export const NODE_NEXT: Readonly<Record<TeamGraphNodeId, readonly TeamGraphNodeId[]>> = {
   you: ['pm'],
   pm: ['queue'],
@@ -65,17 +71,7 @@ export const NODE_NEXT: Readonly<Record<TeamGraphNodeId, readonly TeamGraphNodeI
   merge: [],
 };
 
-export const NODE_FAMILY: Readonly<Record<TeamGraphNodeId, TeamGraphFamily>> = {
-  you: 'intake',
-  pm: 'intake',
-  queue: 'plan',
-  orchestrator: 'plan',
-  developers: 'build',
-  qa: 'check',
-  review: 'check',
-  security: 'guard',
-  merge: 'ship',
-};
+export const NODE_FAMILY: Readonly<Record<TeamGraphNodeId, TeamGraphFamily>> = TEAM_GLYPH_FAMILY;
 
 /**
  * Where the run stands, as the graph needs it. Only `running` and `waiting` move: a paused team or a stale read shows

@@ -4,6 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { tabTo } from './support/keyboard';
+import { expectAccessibleInPult } from './support/skin';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -281,6 +282,25 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
     await expect(page.getByTestId('save-bar')).toHaveCount(0);
     await expect(page.getByTestId('value-budget.monthly_usd')).toHaveText('175');
     expect((await stored(api)).budget.monthly_usd).toBe(150);
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('under «Пульт» each role with a stage shows its glyph and a hue dot on its model (#1183)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  const api = await prepared(stack, testInfo.workerIndex);
+  try {
+    await openTeam(page, false);
+    const qa = page.getByTestId('role-qa');
+    await expect(qa.getByTestId('role-glyph')).toBeHidden();
+    await expectAccessibleInPult(page, 'Settings › Team', () =>
+      page.getByTestId('role-qa').getByTestId('role-glyph'),
+    );
+    await expect(qa.getByTestId('role-model').locator('.role-row__hue')).toBeVisible();
+    await expect(page.getByTestId('role-architect').getByTestId('role-glyph')).toHaveCount(0);
   } finally {
     await api.dispose();
   }

@@ -1,10 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Chip, Icon, PickerButton, Switch } from '@console/shared/ui';
+import {
+  Button,
+  Chip,
+  Icon,
+  PickerButton,
+  roleHueOf,
+  Switch,
+  TEAM_GLYPH_FAMILY,
+  TeamGlyph,
+} from '@console/shared/ui';
 import type { TeamRole, TeamRoleSettings } from '@shared/contracts';
 import { controlIdOf } from '../team-fields';
 import { hasNoSwitch, isNeverOff, modelKeyOf } from '@console/entities/team-config';
+import { nodeOfRole } from '@console/entities/team-graph';
 
 /**
  * One role of the Roles ledger (#688, UX spec §3): name, switch, model button ("Opus 5.5 · high"), limits button
@@ -14,7 +24,7 @@ import { hasNoSwitch, isNeverOff, modelKeyOf } from '@console/entities/team-conf
  */
 @Component({
   selector: 'tc-role-row',
-  imports: [Button, Chip, FormsModule, Icon, PickerButton, Switch, TranslocoPipe],
+  imports: [Button, Chip, FormsModule, Icon, PickerButton, Switch, TeamGlyph, TranslocoPipe],
   templateUrl: './role-row.html',
   styleUrl: './role-row.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +35,7 @@ import { hasNoSwitch, isNeverOff, modelKeyOf } from '@console/entities/team-conf
     '[attr.data-testid]': '"role-" + teamRole()',
     // The target of `#role-<role>` (team-config-url).
     '[id]': '"role-" + teamRole()',
+    '[style.--role-hue]': 'hue()',
   },
 })
 export class RoleRow {
@@ -49,6 +60,12 @@ export class RoleRow {
   protected readonly isLocked = computed(() => isNeverOff(this.teamRole()));
   protected readonly hasSwitch = computed(() => !hasNoSwitch(this.teamRole()));
   protected readonly modelKey = computed(() => modelKeyOf(this.settings().model));
+  /** #1183: the role's stage in the team graph, drawn under «Пульт»; a helper role has none. */
+  protected readonly glyph = computed(() => nodeOfRole(this.teamRole()));
+  protected readonly hue = computed(() => {
+    const glyph = this.glyph();
+    return glyph === null ? null : roleHueOf(TEAM_GLYPH_FAMILY[glyph]);
+  });
   /** The line under the name: why the switch is locked, why there is none, or what "off" means. */
   protected readonly reasonKey = computed((): string | null => {
     if (!this.hasSwitch()) {
