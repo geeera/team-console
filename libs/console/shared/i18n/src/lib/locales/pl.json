@@ -2813,7 +2813,7 @@
       "starting": "Uruchamianie sprawdzenia…",
       "queued": "Oczekiwanie, aż runner przejmie sprawdzenie…",
       "queuedSub": "Zwykle trwa to do 10 sekund. Okno można zamknąć: sprawdzenie niczego nie zmienia na komputerze.",
-      "queuedSlow": "Runner jeszcze nie przejął sprawdzenia. Zostanie ono oczekiwane do dwóch minut dłużej. Okno można zamknąć.",
+      "queuedSlow": "Runner jeszcze nie przejął sprawdzenia. Oczekiwanie potrwa jeszcze do dwóch minut. Okno można zamknąć.",
       "running": "Uruchamianie Claude na runnerze…",
       "runningSub": "Potrwa to do 30 sekund. Okno można zamknąć: sprawdzenie niczego nie zmienia na komputerze.",
       "passed": {
