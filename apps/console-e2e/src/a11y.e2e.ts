@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { startOnPaperDesk } from './support/skin';
 import { seed } from './support/stack';
 
 /**
- * axe on every screen and every dialog of the app, in light and dark, at the project's width (390 px iPhone and
- * desktop). Serious and critical violations fail the run.
+ * axe on every screen and every dialog of the app, in both skins, in light and dark, at the project's width (390 px
+ * iPhone and desktop). Serious and critical violations fail the run.
  */
 
 interface Screen {
@@ -175,18 +176,37 @@ test.beforeAll(async ({ stack }) => {
   await seed(stack, ['geeera/team-console', 'geeera/private-product']);
 });
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`${colorScheme} theme`, () => {
-    test.use({ colorScheme });
+// «Пульт» is the default (#1253) and Paper Desk stays selectable for one release (#1186): both skins, both schemes.
+const SKINS = [
+  { name: '«Пульт»', paperDesk: false },
+  { name: 'Paper Desk', paperDesk: true },
+] as const;
 
-    for (const screen of SCREENS) {
-      test(`axe: ${screen.name}`, async ({ page }) => {
-        test.skip(screen.phoneOnly === true && !isPhone(page), 'the Projects sheet exists on the phone only');
-        await screen.open(page);
-        // Proves the theme under test is the one the tokens render, not just the emulated preference.
-        await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
-        await expectAccessible(page, `${screen.name} (${colorScheme})`);
-      });
-    }
-  });
+for (const skin of SKINS) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`${skin.name}, ${colorScheme} theme`, () => {
+      test.use({ colorScheme });
+
+      for (const screen of SCREENS) {
+        test(`axe: ${screen.name}`, async ({ page }) => {
+          test.skip(
+            screen.phoneOnly === true && !isPhone(page),
+            'the Projects sheet exists on the phone only',
+          );
+          if (skin.paperDesk) {
+            await startOnPaperDesk(page);
+          }
+          await screen.open(page);
+          // Proves the theme and the skin under test are the ones the tokens render, not just the preference.
+          await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+          if (skin.paperDesk) {
+            await expect(page.locator('html')).not.toHaveAttribute('data-skin', /.*/);
+          } else {
+            await expect(page.locator('html')).toHaveAttribute('data-skin', 'pult');
+          }
+          await expectAccessible(page, `${screen.name} (${skin.name}, ${colorScheme})`);
+        });
+      }
+    });
+  }
 }
