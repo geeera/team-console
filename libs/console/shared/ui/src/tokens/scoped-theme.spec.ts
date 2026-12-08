@@ -63,7 +63,7 @@ describe('derived colour (#1167)', () => {
       .match(/\/\* 11 · derived[\s\S]*?\*\/\s*([^{]+)\{/)?.[1]
       ?.replace(/\s+/g, ' ')
       .trim();
-    // `.tc-monitor` (#1180) remaps --text/--surface/--accent on its own element, so it is a scope too.
-    expect(block).toBe(':root, [data-theme], .tc-monitor');
+    // `.tc-night` (#1221; the Monitor of #1180 among them) remaps --text/--surface/--accent on its own element.
+    expect(block).toBe(':root, [data-theme], .tc-night');
   });
 });

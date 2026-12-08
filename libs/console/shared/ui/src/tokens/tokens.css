@@ -362,10 +362,11 @@
 
 /* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
  *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope.
- *     `.tc-monitor` (#1160 M3) is such a scope: its hover and pressed fills must mix the ink palette. */
+ *     `.tc-night` (11c, the Monitor among others) is such a scope: its hover and pressed fills, and a primary
+ *     button's hover, must mix the ink palette (#1221). */
 :root,
 [data-theme],
-.tc-monitor {
+.tc-night {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
@@ -440,12 +441,16 @@
   --border-strong: var(--night-border-strong);
   --bg-sunken: var(--night-bg);
   --accent: var(--night-build);
+  /* #1221: ink on the light fill; the theme's own white reads at 1.8:1 on --night-build */
+  --accent-contrast: var(--pult-night-accent-contrast);
   --accent-text: var(--night-build);
   --accent-soft: var(--night-border);
   --success-soft: var(--night-border);
   --success-text: var(--night-build);
   --warning-soft: var(--night-border);
   --warning-text: var(--night-plan);
+  --danger: var(--pult-night-danger);
+  --danger-contrast: var(--pult-night-danger-contrast);
   --danger-soft: var(--night-border);
   --danger-text: var(--night-guard);
   --role-intake: var(--night-intake);

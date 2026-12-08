@@ -160,6 +160,30 @@ describe('Monitor — contrast on the ink screen', () => {
   });
 });
 
+// `tc-night` (11c) is the ink canvas in every theme and skin: whatever the page around it is, a control inside reads
+// the ink pairs. #1221: the primary button kept the light theme's white text on --night-build (1.8:1).
+describe.each([
+  ['Paper Desk light', root],
+  ['Paper Desk dark', { ...root, ...declared(PAPER_DARK) }],
+  ['«Пульт» day', skinTokens('day')],
+  ['«Пульт» night', skinTokens('night')],
+] as const)('tc-night inside %s', (_page, page) => {
+  const night: Tokens = { ...page, ...declared('.tc-night') };
+
+  it.each([
+    ['accent-contrast', 'accent'],
+    ['danger-contrast', 'danger'],
+  ])('--%s reads at 4.5:1 on --%s', (text, on) => {
+    expect(contrast(hex(night, text), hex(night, on))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['text', 'text-2', 'accent-text', 'warning-text', 'danger-text'].flatMap((text) =>
+    ['surface', 'surface-2'].map((on) => [text, on] as const),
+  ))('--%s reads at 4.5:1 on --%s', (text, on) => {
+    expect(contrast(hex(night, text), hex(night, on))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('«Пульт» skin — structure', () => {
   it('declares the two night selectors identically', () => {
     const [dark = {}, auto = {}] = [PULT_NIGHT, PULT_NIGHT_AUTO].map((selectors) =>
