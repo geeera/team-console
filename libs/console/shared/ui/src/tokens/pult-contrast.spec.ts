@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blend, contrast } from './contrast';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CSS = readFileSync(join(HERE, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -75,20 +76,6 @@ function hex(tokens: Tokens, name: string): string {
   return value;
 }
 
-function luminance(color: string): number {
-  const channel = (at: number): number => {
-    const c = Number.parseInt(color.slice(at, at + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
-
-/** WCAG 2.x contrast ratio of two `#rrggbb` colours. */
-function contrast(a: string, b: string): number {
-  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 const SCHEMES = [
   ['day', skinTokens('day')],
   ['night', skinTokens('night')],
@@ -157,6 +144,44 @@ describe('Monitor — contrast on the ink screen', () => {
     ),
   )('--%s reads at 4.5:1 on --%s', (text, on) => {
     expect(contrast(hex(root, text), hex(root, on))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+/** The Monitor's colour field (`monitor.css` `:host::before`): its hues and the opacity they are painted at. */
+function colourField(): { hues: string[]; opacity: number } {
+  const css = readFileSync(join(HERE, '../lib/monitor/monitor.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const body = /:host::before\s*\{([^{}]*)\}/.exec(css)?.[1] ?? '';
+  const background = /\bbackground:([^;]+);/.exec(body)?.[1] ?? '';
+  const hues = [...background.matchAll(/var\(--([\w-]+)\)/g)].map(([, name = '']) => name);
+  const opacity = Number(/\bopacity:\s*([\d.]+);/.exec(body)?.[1]);
+  // A hue written as a literal would slip past the pairs below, so every gradient has to name a token.
+  if (hues.length === 0 || hues.length !== background.split('radial-gradient(').length - 1) {
+    throw new Error('monitor.css: expected one token hue per gradient of the colour field');
+  }
+  if (Number.isNaN(opacity)) {
+    throw new Error('monitor.css: the colour field has no numeric opacity');
+  }
+  return { hues, opacity };
+}
+
+// #1265: the axe gate takes the colour field off for its scan (support/axe.ts), so this is the only check of text
+// drawn over it. A mix of hues is never lighter than the lightest one, so each hue alone covers the worst case.
+describe.each([
+  ['Paper Desk light', root],
+  ['Paper Desk dark', { ...root, ...declared(PAPER_DARK) }],
+  ['«Пульт» day', skinTokens('day')],
+  ['«Пульт» night', skinTokens('night')],
+] as const)('Monitor colour field inside %s', (_page, page) => {
+  const night: Tokens = { ...page, ...declared('.tc-night') };
+  const { hues, opacity } = colourField();
+
+  it.each(
+    [...TEXTS, ...ROLES.map((role) => `role-${role}`)].flatMap((text) =>
+      hues.flatMap((hue) => ['night-bg', 'night-surface'].map((on) => [text, hue, on] as const)),
+    ),
+  )('--%s reads at 4.5:1 on --%s over --%s', (text, hue, on) => {
+    const ground = blend(hex(night, hue), hex(night, on), opacity);
+    expect(contrast(hex(night, text), ground)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

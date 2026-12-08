@@ -84,6 +84,7 @@ describe('RunnersPage (/settings/runners, #464)', () => {
       clearSuspect: vi.fn(async () => clearOutcome),
       withdrawEnrolment: vi.fn(async () => withdrawOutcome),
       claimEnroller: vi.fn(async () => claimOutcome),
+      check: vi.fn(async () => undefined),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -241,6 +242,44 @@ describe('RunnersPage (/settings/runners, #464)', () => {
     expect(manage.revoke).toHaveBeenCalledWith({ accountId: OWNER_ACCOUNT_ID, runner: runnerFixture() });
     expect(root.querySelector('[data-testid="runner-presence"]')?.textContent?.trim()).toBe('Отозван');
     expect(find('runner-revoke')).toBeNull();
+  });
+
+  // #1062
+  it('offers «Проверить» on a live self-hosted runner only, and opens its check', async () => {
+    const hosted = runnerFixture({
+      id: RUNNER_FIXTURE_IDS.vps,
+      name: 'Hosted',
+      hosted: true,
+      isolation: 'container',
+    });
+    const actions = runnerFixture({ id: RUNNER_FIXTURE_IDS.old, name: 'CI', isolation: 'actions-ephemeral' });
+    const { root, manage } = await open({
+      list: () => ({
+        ok: true,
+        value: { runners: [runnerFixture(), hosted, actions], pendingEnrolments: [], release: RELEASE },
+      }),
+    });
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-testid="runner-check-open"]')];
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.textContent?.trim()).toBe('Проверить');
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('Проверить раннер Mac');
+    buttons[0]?.click();
+    await settle();
+    expect(manage.check).toHaveBeenCalledWith({ accountId: OWNER_ACCOUNT_ID, runner: runnerFixture() });
+  });
+
+  it('offers no «Проверить» on a revoked runner', async () => {
+    const { find } = await open({
+      list: () => ({
+        ok: true,
+        value: {
+          runners: [runnerFixture({ revokedAt: '2026-11-11T10:00:00.000Z', online: false })],
+          pendingEnrolments: [],
+          release: RELEASE,
+        },
+      }),
+    });
+    expect(find('runner-check-open')).toBeNull();
   });
 
   it('applies a changed allow-list in place', async () => {

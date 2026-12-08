@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import {
+  offersRunnerCheck,
   RunnerCard,
   RunnersStore,
   runnerFailureKeyOf,
@@ -96,6 +97,9 @@ export class RunnersPage {
 
   /** #797: a hosted or Actions runner keeps the scope the console gave it; its card shows «Изменить проекты» locked. */
   protected readonly isScopeFixed = isRunnerScopeFixed;
+
+  /** #1062: «Проверить» on the card of a live self-hosted runner; the Worker refuses any other as unsupported. */
+  protected readonly offersCheck = offersRunnerCheck;
 
   /** A saved account default changes what a project on the default runs on: its editor reads it again. */
   protected readonly accountRevision = signal(0);
@@ -182,6 +186,13 @@ export class RunnersPage {
   /** The locked «Изменить проекты» says why on a press instead of opening a save the Worker would refuse. */
   protected sayScopeFixed(): void {
     void this.announcer.announce(this.transloco.translate('runners.err.scopeFixed'), 'polite');
+  }
+
+  protected async check(runner: RunnerDto): Promise<void> {
+    const account = this.store.account();
+    if (account !== null) {
+      await this.manage.check({ accountId: account.id, runner });
+    }
   }
 
   protected async revoke(runner: RunnerDto): Promise<void> {

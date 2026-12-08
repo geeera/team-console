@@ -2763,103 +2763,6 @@
         "update": "Como atualizar",
         "pickProjects": "Escolher projetos"
       },
-      "check": {
-        "heading": "Verificação do runner",
-        "idle": "Vamos verificar se o runner consegue iniciar o Claude. Geralmente leva até um minuto, às vezes até três, e não altera nada no computador.",
-        "start": "Verificar",
-        "again": "Verificar de novo",
-        "busy": "Verificando…",
-        "starting": "Iniciando a verificação…",
-        "queued": "Aguardando o runner pegar a verificação…",
-        "queuedSub": "Geralmente leva até 10 segundos. Você pode fechar esta janela: a verificação não altera nada no computador.",
-        "queuedSlow": "O runner ainda não pegou a verificação. Vamos aguardar até dois minutos a mais. Você pode fechar a janela.",
-        "running": "Iniciando o Claude no runner…",
-        "runningSub": "Leva até 30 segundos. Você pode fechar esta janela: a verificação não altera nada no computador.",
-        "passed": {
-          "title": "Verificação concluída",
-          "bodyMac": "O Claude Code {{version}} inicia no runner como usuário dos jobs, e o login no Claude foi encontrado.",
-          "bodyLinux": "O Claude Code {{version}} inicia no contêiner do runner, e a chave de API foi encontrada.",
-          "note": "Se o login continua válido, isso aparece no primeiro job: a verificação não acessa o Claude pela rede."
-        },
-        "offline": {
-          "title": "O runner não respondeu à verificação",
-          "offline": "O runner não está online no momento.",
-          "notPickedUp": "O runner não pegou a verificação em dois minutos e meio. Provavelmente o serviço parou, o computador entrou em repouso ou o runner está em uma versão que não faz a verificação.",
-          "lost": "O runner pegou a verificação, mas não enviou o resultado. Provavelmente o serviço foi reiniciado.",
-          "fix": "Verifique o runner no computador:",
-          "update": "Se o computador tem uma versão antiga do runner, atualize-a:"
-        },
-        "claude": {
-          "title": "O Claude Code não inicia no runner",
-          "notConfigured": "O setup não encontrou o Claude Code para este runner.",
-          "notExecutable": "O Claude Code foi encontrado, mas não inicia como usuário dos jobs.",
-          "failed": "O Claude Code iniciou e terminou com erro.",
-          "unrecognised": "O Claude Code respondeu de um jeito diferente do esperado.",
-          "fixMac": "Instale o Claude Code para todo o sistema e repita a etapa do setup que o procura:",
-          "fixLinux": "O Claude Code faz parte da imagem do runner. Pegue os comandos de novo em “Conectar runner” e execute os dois: assim o runner passa para uma imagem funcional.",
-          "linuxLink": "Guia: Linux"
-        },
-        "credential": {
-          "titleMac": "Falta o login no Claude",
-          "titleLinux": "Falta a chave de API",
-          "missingMac": "Não há login no Claude salvo para o runner. Nesse caso, os jobs dependem do login no Claude do próprio Mac, que o console não vê nem verifica. Salve um login para o runner para que os jobs iniciem com segurança.",
-          "missingLinux": "Não há chave de API da Anthropic salva no runner. Sem ela, os jobs não iniciam.",
-          "unreadableMac": "O runner não conseguiu ler o login no Claude salvo.",
-          "unreadableLinux": "O runner não conseguiu ler a chave de API salva.",
-          "notAllowedMac": "O login salvo não serve para este runner.",
-          "notAllowedLinux": "A chave salva não serve para este runner.",
-          "fixMac": "Faça login de novo: o comando abre o login no Claude no navegador e verifica o runner.",
-          "fixMacReplace": "Faça login de novo: o comando abre o login no Claude no navegador, troca o login salvo do runner pelo novo e verifica o runner. Antes, revogue o token antigo em claude.ai.",
-          "fixLinux": "Salve a chave de novo: execute a linha de conexão mais uma vez, adicionando --replace-credential depois de setup."
-        },
-        "timeout": {
-          "title": "O Claude não respondeu em 30 segundos",
-          "body": "O computador pode estar ocupado agora. Tente de novo em um minuto."
-        },
-        "host": {
-          "title": "O computador não está pronto para jobs",
-          "bodyMac": "O runner não conseguiu preparar um usuário separado para o job nem limpar depois dele. Verifique o runner no computador:",
-          "bodyLinux": "O runner não conseguiu iniciar nem remover o contêiner do job. Verifique os serviços no computador:"
-        },
-        "unknown": {
-          "body": "O runner informou um problema que esta versão do console não conhece. Atualize a página e verifique de novo."
-        },
-        "gaveUp": {
-          "title": "O console parou de aguardar o resultado",
-          "body": "A verificação está levando mais de quatro minutos. Clique em “Verificar de novo”: se ela ainda estiver em andamento, o console a mostra em vez de iniciar outra."
-        },
-        "paused": {
-          "title": "Runner em pausa",
-          "body": "O runner foi pausado, por exemplo por um limite da assinatura. Verifique-o quando a pausa terminar."
-        },
-        "revoked": {
-          "title": "Runner revogado",
-          "body": "O runner não está mais conectado à conta, não há o que verificar."
-        },
-        "unsupported": {
-          "title": "Este runner não pode ser verificado",
-          "body": "A verificação só funciona para runners nos seus próprios computadores."
-        },
-        "outdated": {
-          "title": "Esta versão do runner não faz a verificação",
-          "body": "Isso não afeta os jobs. A verificação fica disponível depois que você atualizar o runner."
-        },
-        "rateLimited": "Verificações demais em uma hora. Você poderá verificar de novo às {{time}}.",
-        "region": {
-          "toolchain": "Comando de instalação do Claude Code",
-          "setup": "Comando para repetir a etapa do setup"
-        },
-        "copyAria": {
-          "toolchain": "Copiar o comando de instalação do Claude Code",
-          "setup": "Copiar o comando para repetir a etapa do setup"
-        },
-        "live": {
-          "started": "Verificando o runner.",
-          "passed": "Verificação concluída: o Claude Code {{version}} inicia no runner.",
-          "passedNoVersion": "Verificação concluída: o Claude Code inicia no runner.",
-          "failed": "A verificação falhou: {{title}}."
-        }
-      },
       "rejected": {
         "title": "Solicitação rejeitada",
         "body": "O computador não foi conectado, e o Terminal informará que a solicitação foi rejeitada. Se era o seu computador, comece de novo: o console mostrará um novo comando."
@@ -2892,6 +2795,111 @@
       "fingerprintDash": "hífen",
       "newTab": "(abre em uma nova aba)",
       "stepsLabel": "Etapas da conexão"
+    },
+    "check": {
+      "heading": "Verificação do runner",
+      "open": "Verificar",
+      "aria": "Verificar o runner {{name}}",
+      "dialogTitle": "Runner “{{name}}”",
+      "banner": {
+        "offline": "Sem conexão. Quando a conexão voltar, o console lerá de novo o resultado da verificação.",
+        "rateLimited": "O console pede para consultar com menos frequência. Leremos o resultado de novo em {{seconds}} s; a verificação no runner continua sozinha.",
+        "pollFailing": "Sem conexão com o console; tentando de novo. A verificação no runner continua sozinha."
+      },
+      "idle": "Vamos verificar se o runner consegue iniciar o Claude. Geralmente leva até um minuto, às vezes até três, e não altera nada no computador.",
+      "start": "Verificar",
+      "again": "Verificar de novo",
+      "busy": "Verificando…",
+      "starting": "Iniciando a verificação…",
+      "queued": "Aguardando o runner pegar a verificação…",
+      "queuedSub": "Geralmente leva até 10 segundos. Você pode fechar esta janela: a verificação não altera nada no computador.",
+      "queuedSlow": "O runner ainda não pegou a verificação. Vamos aguardar até dois minutos a mais. Você pode fechar a janela.",
+      "running": "Iniciando o Claude no runner…",
+      "runningSub": "Leva até 30 segundos. Você pode fechar esta janela: a verificação não altera nada no computador.",
+      "passed": {
+        "title": "Verificação concluída",
+        "bodyMac": "O Claude Code {{version}} inicia no runner como usuário dos jobs, e o login no Claude foi encontrado.",
+        "bodyLinux": "O Claude Code {{version}} inicia no contêiner do runner, e a chave de API foi encontrada.",
+        "note": "Se o login continua válido, isso aparece no primeiro job: a verificação não acessa o Claude pela rede."
+      },
+      "offline": {
+        "title": "O runner não respondeu à verificação",
+        "offline": "O runner não está online no momento.",
+        "notPickedUp": "O runner não pegou a verificação em dois minutos e meio. Provavelmente o serviço parou, o computador entrou em repouso ou o runner está em uma versão que não faz a verificação.",
+        "lost": "O runner pegou a verificação, mas não enviou o resultado. Provavelmente o serviço foi reiniciado.",
+        "fix": "Verifique o runner no computador:",
+        "update": "Se o computador tem uma versão antiga do runner, atualize-a:"
+      },
+      "claude": {
+        "title": "O Claude Code não inicia no runner",
+        "notConfigured": "O setup não encontrou o Claude Code para este runner.",
+        "notExecutable": "O Claude Code foi encontrado, mas não inicia como usuário dos jobs.",
+        "failed": "O Claude Code iniciou e terminou com erro.",
+        "unrecognised": "O Claude Code respondeu de um jeito diferente do esperado.",
+        "fixMac": "Instale o Claude Code para todo o sistema e repita a etapa do setup que o procura:",
+        "fixLinux": "O Claude Code faz parte da imagem do runner. Pegue os comandos de novo em “Conectar runner” e execute os dois: assim o runner passa para uma imagem funcional.",
+        "linuxLink": "Guia: Linux"
+      },
+      "credential": {
+        "titleMac": "Falta o login no Claude",
+        "titleLinux": "Falta a chave de API",
+        "missingMac": "Não há login no Claude salvo para o runner. Nesse caso, os jobs dependem do login no Claude do próprio Mac, que o console não vê nem verifica. Salve um login para o runner para que os jobs iniciem com segurança.",
+        "missingLinux": "Não há chave de API da Anthropic salva no runner. Sem ela, os jobs não iniciam.",
+        "unreadableMac": "O runner não conseguiu ler o login no Claude salvo.",
+        "unreadableLinux": "O runner não conseguiu ler a chave de API salva.",
+        "notAllowedMac": "O login salvo não serve para este runner.",
+        "notAllowedLinux": "A chave salva não serve para este runner.",
+        "fixMac": "Faça login de novo: o comando abre o login no Claude no navegador e verifica o runner.",
+        "fixMacReplace": "Faça login de novo: o comando abre o login no Claude no navegador, troca o login salvo do runner pelo novo e verifica o runner. Antes, revogue o token antigo em claude.ai.",
+        "fixLinux": "Salve a chave de novo: execute a linha de conexão mais uma vez, adicionando --replace-credential depois de setup."
+      },
+      "timeout": {
+        "title": "O Claude não respondeu em 30 segundos",
+        "body": "O computador pode estar ocupado agora. Tente de novo em um minuto."
+      },
+      "host": {
+        "title": "O computador não está pronto para jobs",
+        "bodyMac": "O runner não conseguiu preparar um usuário separado para o job nem limpar depois dele. Verifique o runner no computador:",
+        "bodyLinux": "O runner não conseguiu iniciar nem remover o contêiner do job. Verifique os serviços no computador:"
+      },
+      "unknown": {
+        "body": "O runner informou um problema que esta versão do console não conhece. Atualize a página e verifique de novo."
+      },
+      "gaveUp": {
+        "title": "O console parou de aguardar o resultado",
+        "body": "A verificação está levando mais de quatro minutos. Clique em “Verificar de novo”: se ela ainda estiver em andamento, o console a mostra em vez de iniciar outra."
+      },
+      "paused": {
+        "title": "Runner em pausa",
+        "body": "O runner foi pausado, por exemplo por um limite da assinatura. Verifique-o quando a pausa terminar."
+      },
+      "revoked": {
+        "title": "Runner revogado",
+        "body": "O runner não está mais conectado à conta, não há o que verificar."
+      },
+      "unsupported": {
+        "title": "Este runner não pode ser verificado",
+        "body": "A verificação só funciona para runners nos seus próprios computadores."
+      },
+      "outdated": {
+        "title": "Esta versão do runner não faz a verificação",
+        "body": "Isso não afeta os jobs. A verificação fica disponível depois que você atualizar o runner."
+      },
+      "rateLimited": "Verificações demais em uma hora. Você poderá verificar de novo às {{time}}.",
+      "region": {
+        "toolchain": "Comando de instalação do Claude Code",
+        "setup": "Comando para repetir a etapa do setup"
+      },
+      "copyAria": {
+        "toolchain": "Copiar o comando de instalação do Claude Code",
+        "setup": "Copiar o comando para repetir a etapa do setup"
+      },
+      "live": {
+        "started": "Verificando o runner.",
+        "passed": "Verificação concluída: o Claude Code {{version}} inicia no runner.",
+        "passedNoVersion": "Verificação concluída: o Claude Code inicia no runner.",
+        "failed": "A verificação falhou: {{title}}."
+      }
     }
   },
   "jobs": {
@@ -4531,6 +4539,7 @@
     "notApplied": "Não aplicadas — repita-as se ainda precisar delas:",
     "phoneOnly": "No telefone você pode ver, selecionar blocos e comentar",
     "readOnly": "O quadro fica somente leitura até o designer responder",
+    "memberOnly": "Só o proprietário do projeto envia alterações; você pode ver o quadro e selecionar blocos",
     "failMoved": "O design mudou enquanto você editava. Suas alterações foram levadas para a nova versão — confira e envie de novo.",
     "failOpen": "Uma revisão desta issue já aguarda o designer.",
     "failClosed": "A revisão já foi respondida ou retirada.",

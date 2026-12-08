@@ -87,6 +87,8 @@ export class DesignEditor {
   readonly issue = input.required<number>();
   readonly frameId = input.required<string>();
   readonly theme = input<DesignTheme>('light');
+  /** A member of the project's account looks and selects only (#1173); the Worker's 403 stays the backstop. */
+  readonly canWrite = input(true);
   readonly closed = output();
 
   protected readonly session = inject(DesignEditSession);
@@ -114,8 +116,8 @@ export class DesignEditor {
   protected readonly latest = this.revisions.latest;
   /** L6: a revision waits for the designer, so nothing changes until it is answered or withdrawn. */
   protected readonly isWaiting = computed(() => this.latest()?.state === 'open');
-  protected readonly canEdit = computed(() => !this.isPhone() && !this.isWaiting());
-  protected readonly canComment = computed(() => !this.isWaiting());
+  protected readonly canEdit = computed(() => this.canWrite() && !this.isPhone() && !this.isWaiting());
+  protected readonly canComment = computed(() => this.canWrite() && !this.isWaiting());
   protected readonly size = computed(() => {
     const frame = this.session.frame();
     return frame === null ? { w: 1440, h: 900 } : designFrameSize(frame.device);
@@ -177,6 +179,8 @@ export class DesignEditor {
     effect(() => {
       const slug = this.slug();
       const issue = this.issue();
+      // A member may not read revisions (403): the board and the frame are all it gets.
+      if (!this.canWrite()) return;
       untracked(() => void this.revisions.load(slug, issue));
     });
     const destroyRef = inject(DestroyRef);

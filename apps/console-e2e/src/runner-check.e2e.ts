@@ -63,7 +63,7 @@ async function onLine(
     }
   });
   await expect(dialog.getByTestId('wizard-online')).toContainText(name, { timeout: 15_000 });
-  return { dialog, panel: dialog.getByTestId('wizard-check'), runner };
+  return { dialog, panel: dialog.getByTestId('runner-check'), runner };
 }
 
 function problem(route: Route, status: number, slug: string, headers: Record<string, string> = {}) {
@@ -103,7 +103,7 @@ test('a runner on line is checked by itself and passes: the real API, a real cla
 
   await expect(panel).toHaveAttribute('data-state', 'queued');
   await expect(panel).toHaveAttribute('aria-busy', 'true');
-  await expect(dialog.getByTestId('wizard-check-start')).toHaveAttribute('aria-disabled', 'true');
+  await expect(dialog.getByTestId('runner-check-start')).toHaveAttribute('aria-disabled', 'true');
   await expectAccessible(page, 'Runner check, waiting for pickup');
 
   const handed = await withApi(stack, (api) => claimCheck(api, runner));
@@ -112,15 +112,15 @@ test('a runner on line is checked by itself and passes: the real API, a real cla
   // The panel follows the check the runner was handed: its reads name that id.
   await page.waitForRequest((request) => isRead(request) && request.url().endsWith(`/checks/${checkId}`));
   await expect(panel).toHaveAttribute('data-state', 'running');
-  await expect(panel).toContainText(ru('runners.wizard.check.running'));
+  await expect(panel).toContainText(ru('runners.check.running'));
   await withApi(stack, (api) =>
     finishCheck(api, runner, checkId, { result: 'passed', claudeVersion: '2.1.4' }),
   );
 
   await expect(panel).toHaveAttribute('data-state', 'passed');
-  await expect(dialog.getByTestId('wizard-check-version')).toHaveText('2.1.4');
-  await expect(panel).toContainText(ru('runners.wizard.check.passed.title'));
-  await expect(panel).toContainText(ru('runners.wizard.check.passed.note'));
+  await expect(dialog.getByTestId('runner-check-version')).toHaveText('2.1.4');
+  await expect(panel).toContainText(ru('runners.check.passed.title'));
+  await expect(panel).toContainText(ru('runners.check.passed.note'));
   // Review item 5: a pass proves a credential is there, never that the sign-in works.
   await expect(panel).not.toContainText(/вход проверен|всё работает|готов к заданиям/i);
   await expect(panel).not.toHaveAttribute('aria-busy', 'true');
@@ -148,7 +148,7 @@ test('under «Пульт» a failed and a passed check stay accessible by day an
     await expectAccessible(page, `Runner check, sign-in missing, «Пульт» ${colorScheme}`);
   }
 
-  await panel.getByTestId('wizard-check-start').click();
+  await panel.getByTestId('runner-check-start').click();
   await withApi(stack, async (api) => {
     const second = await claimCheck(api, runner);
     expect(second).not.toBeNull();
@@ -191,16 +191,16 @@ test('a runner whose sign-in is missing gets the Mac fix, and «Проверит
     await finishCheck(api, runner, first?.id ?? '', { result: 'failed', reason: 'credential-missing' });
   });
   await expect(panel).toHaveAttribute('data-state', 'credential');
-  await expect(panel).toContainText(ru('runners.wizard.check.credential.titleMac'));
+  await expect(panel).toContainText(ru('runners.check.credential.titleMac'));
   // N7: the fix is a setup step on the enrolled Mac, with no --url.
-  const fix = dialog.getByRole('region', { name: ru('runners.wizard.check.region.setup') });
+  const fix = dialog.getByRole('region', { name: ru('runners.check.region.setup') });
   await expect(fix).toHaveText(/setup --only credential,check$/);
   await expect(fix).not.toContainText('--url');
   await expect(panel.locator('.tc-callout--danger')).toHaveCount(0);
   await expectAccessible(page, 'Runner check, sign-in missing');
 
-  const again = dialog.getByTestId('wizard-check-start');
-  await expect(again).toHaveText(ru('runners.wizard.check.again'));
+  const again = dialog.getByTestId('runner-check-start');
+  await expect(again).toHaveText(ru('runners.check.again'));
   await again.focus();
   await again.click();
   await expect(panel).toHaveAttribute('data-state', 'queued');
@@ -228,10 +228,10 @@ for (const reason of ['credential-unreadable', 'credential-not-allowed'] as cons
     });
     await expect(panel).toHaveAttribute('data-state', 'credential');
     // setup keeps a saved credential file unless told to replace it, so the plain line would fail the same way.
-    const fix = dialog.getByRole('region', { name: ru('runners.wizard.check.region.setup') });
+    const fix = dialog.getByRole('region', { name: ru('runners.check.region.setup') });
     await expect(fix).toHaveText(/setup --only credential,check --replace-credential$/);
     await expect(fix).not.toContainText('--url');
-    await expect(panel).toContainText(ru('runners.wizard.check.credential.fixMacReplace'));
+    await expect(panel).toContainText(ru('runners.check.credential.fixMacReplace'));
   });
 }
 
@@ -254,12 +254,12 @@ for (const [slug, status, state] of [
     });
     const { dialog, panel } = await onLine(page, stack, `E2E Check Focus ${state}`);
     await expect(panel).toHaveAttribute('data-state', 'paused');
-    const again = dialog.getByTestId('wizard-check-start');
+    const again = dialog.getByTestId('runner-check-start');
     await again.focus();
     await page.keyboard.press('Enter');
     await expect(panel).toHaveAttribute('data-state', state);
     await expect(again).toHaveCount(0);
-    await expect(panel.getByRole('heading', { name: ru('runners.wizard.check.heading') })).toBeFocused();
+    await expect(panel.getByRole('heading', { name: ru('runners.check.heading') })).toBeFocused();
   });
 }
 
@@ -292,8 +292,8 @@ test('an unknown reason falls back to the generic state and the code is never sh
   await answerReads(page, (check) => ({ ...check, state: 'failed', reason: 'brand-new-code' }));
   const { dialog, panel } = await onLine(page, stack, 'E2E Check Unknown');
   await expect(panel).toHaveAttribute('data-state', 'unknown');
-  await expect(dialog.getByTestId('wizard-check-title')).toHaveText(ru('runners.wizard.check.host.title'));
-  await expect(panel).toContainText(ru('runners.wizard.check.unknown.body'));
+  await expect(dialog.getByTestId('runner-check-title')).toHaveText(ru('runners.check.host.title'));
+  await expect(panel).toContainText(ru('runners.check.unknown.body'));
   await expect(dialog).not.toContainText('brand-new-code');
   await expectAccessible(page, 'Runner check, unknown reason');
 });
@@ -306,11 +306,11 @@ test('a check never picked up says the runner may be stopped, asleep or outdated
   await answerReads(page, (check) => ({ ...check, state: 'failed', reason: 'not-picked-up' }));
   const { dialog, panel } = await onLine(page, stack, 'E2E Check Lost');
   await expect(panel).toHaveAttribute('data-state', 'offline');
-  await expect(panel).toContainText(ru('runners.wizard.check.offline.notPickedUp'));
+  await expect(panel).toContainText(ru('runners.check.offline.notPickedUp'));
   await expect(dialog.getByRole('region', { name: ru('runners.wizard.slow.region') })).toContainText(
     'self-check',
   );
-  await expect(dialog.getByTestId('wizard-check-update')).toBeVisible();
+  await expect(dialog.getByTestId('runner-check-update')).toBeVisible();
 });
 
 test('after 4 minutes the console stops waiting, and «Проверить снова» re-attaches to the same check', async ({
@@ -336,11 +336,11 @@ test('after 4 minutes the console stops waiting, and «Проверить сно
   expect(firstId).not.toBe('');
   await page.clock.fastForward('04:00');
   await expect(panel).toHaveAttribute('data-state', 'gaveUp');
-  await expect(panel).toContainText(ru('runners.wizard.check.gaveUp.title'));
+  await expect(panel).toContainText(ru('runners.check.gaveUp.title'));
   await expectAccessible(page, 'Runner check, gave up');
 
   // The check is still queued on the server (its 150 s are the server's), so a press re-attaches, never a second one.
-  await dialog.getByTestId('wizard-check-start').click();
+  await dialog.getByTestId('runner-check-start').click();
   await expect(panel).toHaveAttribute('data-state', 'queued');
   // 201 created the check; 200 is the API's answer for the live one it already has.
   await expect.poll(() => starts).toEqual([201, 200]);
@@ -364,9 +364,9 @@ test('a 429 on the start holds «Проверить снова» until Retry-Aft
   });
   const { dialog, panel } = await onLine(page, stack, 'E2E Check Limited');
   await expect(panel).toHaveAttribute('data-state', 'rateLimited');
-  const title = dialog.getByTestId('wizard-check-title');
+  const title = dialog.getByTestId('runner-check-title');
   await expect(title).toHaveText(/Слишком много проверок за час\. Проверить снова можно в \d{2}:\d{2}\./);
-  const again = dialog.getByTestId('wizard-check-start');
+  const again = dialog.getByTestId('runner-check-start');
   await expect(again).toHaveAttribute('aria-disabled', 'true');
   await expect(again).toHaveAccessibleDescription(/Проверить снова можно в/);
   expect(reads).toEqual([]);
@@ -384,7 +384,7 @@ test('a 403 on the start falls into the banner and leaves no «Проверит�
   await expect(dialog.getByTestId('wizard-error')).toHaveText(ru('runners.err.forbidden'));
   await expect(dialog.getByTestId('wizard-error')).toHaveAttribute('role', 'alert');
   await expect(panel).toHaveAttribute('data-state', 'idle');
-  await expect(dialog.getByTestId('wizard-check-start')).toHaveCount(0);
+  await expect(dialog.getByTestId('runner-check-start')).toHaveCount(0);
 });
 
 test('a member gets no wizard and so no «Проверить» (review item 1)', async ({ page }) => {
@@ -399,7 +399,7 @@ test('a member gets no wizard and so no «Проверить» (review item 1)',
   await page.goto('/settings/runners');
   await expect(page.getByTestId('runners-forbidden')).toBeVisible();
   await expect(page.getByTestId('runners-enrol')).toHaveCount(0);
-  await expect(page.getByTestId('wizard-check-start')).toHaveCount(0);
+  await expect(page.getByTestId('runner-check-start')).toHaveCount(0);
 });
 
 test('a runner below the minimum version shows C8 and no check is started', async ({ page, stack }) => {
@@ -413,9 +413,9 @@ test('a runner below the minimum version shows C8 and no check is started', asyn
   const { dialog, panel } = await onLine(page, stack, 'E2E Check Old', { version: '0.1.0' });
   await expect(dialog.getByTestId('wizard-behind')).toBeVisible();
   await expect(panel).toHaveAttribute('data-state', 'outdated');
-  await expect(panel).toContainText(ru('runners.wizard.check.outdated.title'));
-  await expect(dialog.getByTestId('wizard-check-update')).toBeVisible();
-  await expect(dialog.getByTestId('wizard-check-start')).toHaveCount(0);
+  await expect(panel).toContainText(ru('runners.check.outdated.title'));
+  await expect(dialog.getByTestId('runner-check-update')).toBeVisible();
+  await expect(dialog.getByTestId('runner-check-start')).toHaveCount(0);
   expect(starts).toEqual([]);
 });
 

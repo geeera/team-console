@@ -873,11 +873,14 @@ to address; `RunnerListDto.release` (`runnerReleaseOf(env)`, shared with `GET /r
 under `RUNNER_MINIMUM_VERSION`. Console: `@console/entities/runner` (`RunnersApi` — every answer through its guard
 in `@shared/contracts`, failures through `runnerFailureOf`/`runnerFailureKeyOf`; `RunnersStore`, in memory only, the
 first owned account, `forbidden` for a member or no account; `RunnerCard`, `RunnerProjectsPicker`, `runnerFixture`;
-`EnrolmentWatch` and `RunnerCheckWatch` (#1059 PR 3: the check panel on the wizard's step 4b, a failure code it does not
-know folded into `unknown` by `isRunnerCheckReadDto`/`runnerCheckOf`) on one `PollTimer`, never a copy of its timers),
+`EnrolmentWatch` and `RunnerCheckWatch` (#1059 PR 3, a failure code it does not know folded into `unknown` by
+`isRunnerCheckReadDto`/`runnerCheckOf`) on one `PollTimer`, whose timers are the shared `startVisiblePoll` of
+`@console/shared/utils` (#1261), never a copy; the runner check's `RunnerCheckFlow`, `RunnerCheckPanel`, `CheckView`
+and the machine commands (`runner-host.ts`, `runnerPlatformOf`) live here too, so the add-runner wizard's step 4b and
+the runner card's «Проверить» (#1062, `offersRunnerCheck`) share them without importing each other),
 `@console/features/enrol-runner` (the code lives in the dialog only; the command is `enrolCommandOf`, `null` for
 anything that could carry a shell metacharacter; #582: the code rides in `TC_ENROL_CODE`, never in argv),
-`@console/features/manage-runner` (allowed projects, revoke behind a danger confirm; #492: clear a suspect mark behind a confirm, withdraw a pending code from the page's pending list), `@console/features/runner-policy` (`RunnerPolicyEditor` per account or project scope; `PUT null`
+`@console/features/manage-runner` (allowed projects, revoke behind a danger confirm; #492: clear a suspect mark behind a confirm, withdraw a pending code from the page's pending list; #1062: `check()` opens `RunnerCheckDialog`, the check panel in a sheet that starts as it opens), `@console/features/runner-policy` (`RunnerPolicyEditor` per account or project scope; `PUT null`
 returns a project to the account default; a saved account default bumps the project editor's `revision`, which
 refreshes its summary and keeps unsaved edits); page `/settings/runners` in `console-pages-settings` (lazy). The e2e
 stack sets `RUNNER_RELEASE_VERSION`/`RUNNER_MINIMUM_VERSION` (0.3.0/0.2.0) for `runners.e2e.ts`. The runner's own
