@@ -58,6 +58,7 @@ export const DESIGN_TEXT_COLORS = [
   'success-text',
   'warning-text',
   'danger-text',
+  'receipt-text',
 ] as const;
 export type DesignTextColor = (typeof DESIGN_TEXT_COLORS)[number];
 
@@ -66,7 +67,7 @@ export const DESIGN_SURFACES = ['none', 'surface', 'sunken', 'night'] as const;
 export type DesignSurface = (typeof DESIGN_SURFACES)[number];
 
 /** The kit's radii (`--r-*`); shown read-only for now, no node member takes one yet. */
-export const DESIGN_RADIUS_TOKENS = ['r-xs', 'r-sm', 'r-md', 'r-lg', 'r-pill', 'r-round', 'r-sheet'] as const;
+export const DESIGN_RADIUS_TOKENS = ['r-xs', 'r-sm', 'r-md', 'r-lg', 'r-pill', 'r-round', 'r-sheet', 'r-surface'] as const;
 export type DesignRadiusToken = (typeof DESIGN_RADIUS_TOKENS)[number];
 
 /**
