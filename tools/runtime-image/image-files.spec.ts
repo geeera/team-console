@@ -192,13 +192,19 @@ describe('runtime image file list', () => {
         WRANGLER_SEND_ERROR_REPORTS: 'false',
         WRANGLER_HIDE_BANNER: 'true',
         CI: 'true',
+        // #1130: workerd does not start without a trust store, and the base image has none.
+        SSL_CERT_FILE: '/app/ca-certificates.crt',
       });
     });
 
     it('lists the whole base and final image, and only the copied paths of the stages between', () => {
       expect(rootsOf('base')).toEqual(['/']);
       expect(rootsOf('runtime')).toEqual(['/']);
-      expect(rootsOf('runtime-deps')).toEqual(['/app/package.json', '/app/node_modules']);
+      expect(rootsOf('runtime-deps')).toEqual([
+        '/app/package.json',
+        '/app/ca-certificates.crt',
+        '/app/node_modules',
+      ]);
       expect(rootsOf('build')).toEqual([
         '/app/dist/apps/console/browser',
         '/app/dist/apps/api',
@@ -506,7 +512,7 @@ describe('runtime image file list', () => {
       expect(result.stdout).toContain('under /app, outside node_modules and dist:\n');
       expect(result.stdout).toContain('/app/package.json\n');
       expect(result.stdout).toContain(
-        "the runtime image is the expected file list: 13 paths, 1 of them the base image's",
+        "the runtime image is the expected file list: 14 paths, 1 of them the base image's",
       );
       expect(result.status).toBe(0);
     });

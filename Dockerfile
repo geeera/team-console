@@ -64,11 +64,9 @@ FROM ${NODE_IMAGE} AS runtime
 # Nothing in the container calls out on wrangler's behalf (#1019). WRANGLER_SEND_METRICS=false stops the usage
 # metrics; WRANGLER_SEND_ERROR_REPORTS=false the error report it would otherwise ask about on a TTY
 # (`docker run -it`). WRANGLER_HIDE_BANNER=true skips the banner, and with it the npm registry query for a newer
-# wrangler that every command makes before it prints the banner. wrangler 4.130 has no switch for that query
+# wrangler that every command makes before it prints the banner. SSL_CERT_FILE is workerd's trust store (#1130). wrangler 4.130 has no switch for that query
 # itself: it still runs to word an error or a config warning, and CI's smoke fails if it ran on a clean start.
-ENV NODE_ENV=production WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true CI=true
-# workerd reads its trust store from here (#1130).
-ENV SSL_CERT_FILE=/app/ca-certificates.crt
+ENV NODE_ENV=production WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true CI=true SSL_CERT_FILE=/app/ca-certificates.crt
 WORKDIR /app
 RUN chown node:node /app
 COPY --chown=node:node --from=runtime-deps /app/package.json ./
