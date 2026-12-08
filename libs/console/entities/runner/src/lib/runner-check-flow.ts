@@ -1,16 +1,8 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import {
-  isFinalCheckState,
-  retryAfterMsOf,
-  RunnerCheckWatch,
-  RunnersApi,
-  runnerFailureKeyOf,
-  type RunnerFailure,
-  type RunnerWatchStop,
-} from '@console/entities/runner';
 import { localTimeOf, TranslocoService } from '@console/shared/i18n';
-import type { RunnerPlatform } from './add-runner.model';
+import { isFinalCheckState } from './runner-check.model';
+import { RunnerCheckWatch } from './runner-check-watch';
 import {
   CHECK_OUTDATED_RETRY_MS,
   CHECK_QUEUED_SLOW_MS,
@@ -19,7 +11,11 @@ import {
   checkViewOfRefusal,
   isCheckInFlight,
   type CheckView,
-} from './check-panel.model';
+} from './runner-check-view';
+import { runnerFailureKeyOf, type RunnerFailure } from './runner-failure';
+import type { RunnerPlatform } from './runner-host';
+import { retryAfterMsOf, type RunnerWatchStop } from './runner-poll';
+import { RunnersApi } from './runners.api';
 
 interface CheckTarget {
   readonly accountId: string;
@@ -27,7 +23,7 @@ interface CheckTarget {
   readonly platform: RunnerPlatform;
 }
 
-/** How step 4b arrived: the runner's release floor and the browser's network decide the automatic start (§12.1.2). */
+/** How the panel appeared: the runner's release floor and the browser's network decide the first start (§12.1.2). */
 export interface CheckArrival extends CheckTarget {
   readonly belowMinimum: boolean;
   readonly browserOnline: boolean;
@@ -44,7 +40,8 @@ const STOP_KEYS: Readonly<Record<RunnerWatchStop, string>> = {
  * the runner is below the minimum version, which shows C8 at once, nor while the browser is offline), and again on
  * the owner's press. A start's own refusals are results (C5a, C7, C8, C9); a failed request is the wizard's §6
  * banner (`failureKey`) and puts the panel back where it was. The `RunnerCheckWatch` follows a started check. One
- * flow per sheet: provide it in the wizard beside the watch, so closing the sheet ends both.
+ * flow per sheet: provide it beside the watch in the sheet that shows the panel (the add-runner wizard, the runner
+ * card's check, #1062), so closing the sheet ends both.
  */
 @Injectable()
 export class RunnerCheckFlow {
@@ -117,6 +114,29 @@ export class RunnerCheckFlow {
    * (`live.onlineChecking` instead of `live.online`). There is no second automatic start in the same sheet.
    */
   arrive(arrival: CheckArrival): boolean {
+    if (!this.mayStartOn(arrival)) {
+      return false;
+    }
+    void this.start({ auto: true });
+    return true;
+  }
+
+  /**
+   * The runner card's «Проверить» (#1062) opened the panel: the owner asked, so it starts at once, under the same
+   * rules as the wizard's automatic start but without N8's silent retry (the runner has long been on line), and is
+   * announced as a manual start. Answers whether it started.
+   */
+  open(arrival: CheckArrival): boolean {
+    if (!this.mayStartOn(arrival)) {
+      return false;
+    }
+    this.announce('runners.check.live.started');
+    void this.start({ auto: false });
+    return true;
+  }
+
+  /** Takes the target; whether a first start may go out (once per flow, never below the minimum, never offline). */
+  private mayStartOn(arrival: CheckArrival): boolean {
     this.target = { accountId: arrival.accountId, runnerId: arrival.runnerId, platform: arrival.platform };
     if (this.autoStarted) {
       return false;
@@ -127,11 +147,7 @@ export class RunnerCheckFlow {
       this.local.set({ kind: 'outdated' });
       return false;
     }
-    if (!arrival.browserOnline) {
-      return false;
-    }
-    void this.start({ auto: true });
-    return true;
+    return arrival.browserOnline;
   }
 
   /** The owner's «Проверить» / «Проверить снова». */
@@ -139,7 +155,7 @@ export class RunnerCheckFlow {
     if (isCheckInFlight(this.view()) || !this.retryReady() || this.forbidden()) {
       return;
     }
-    this.announce('runners.wizard.check.live.started');
+    this.announce('runners.check.live.started');
     await this.start({ auto: false });
   }
 
@@ -213,9 +229,9 @@ export class RunnerCheckFlow {
   private announceResult(view: CheckView): void {
     if (view.kind === 'passed') {
       if (view.version === null) {
-        this.announce('runners.wizard.check.live.passedNoVersion');
+        this.announce('runners.check.live.passedNoVersion');
       } else {
-        this.announce('runners.wizard.check.live.passed', { version: view.version });
+        this.announce('runners.check.live.passed', { version: view.version });
       }
       return;
     }
@@ -224,7 +240,7 @@ export class RunnerCheckFlow {
     if (view.kind === 'gaveUp' || view.kind === 'outdated') {
       void this.announcer.announce(title, 'polite');
     } else {
-      this.announce('runners.wizard.check.live.failed', { title });
+      this.announce('runners.check.live.failed', { title });
     }
   }
 

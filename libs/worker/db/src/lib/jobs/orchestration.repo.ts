@@ -89,7 +89,8 @@ const runTakesChildren = (runId: string): JobInsertCondition => ({
 });
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
-export type JobCancelReason = 'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled';
+export type JobCancelReason =
+  'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled' | 'revision-withdrawn';
 
 const cancelledResult = (reason: JobCancelReason): string => JSON.stringify({ reason });
 
@@ -382,6 +383,29 @@ export class OrchestrationRepo {
         )
         .bind(projectSlug, jobId, now, cancelledResult('parent-cancelled')),
     ];
+  }
+
+  /**
+   * Cancels the job only while it is still `queued`, judged in the UPDATE itself (#1263): a job a runner claimed since
+   * the caller's read keeps its token and lease. `false` when nothing was written, audit row included.
+   */
+  async cancelQueued(
+    projectSlug: string,
+    jobId: string,
+    now: string,
+    reason: JobCancelReason,
+    audit: NewAuditEvent,
+  ): Promise<boolean> {
+    const [job] = await this.db.batch([
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(`UPDATE jobs SET ${CANCEL_SET} WHERE project_slug = ?1 AND id = ?2 AND state = 'queued'`)
+          .bind(projectSlug, jobId, now, cancelledResult(reason)),
+        audit,
+      ),
+    ]);
+    return (job?.meta.changes ?? 0) === 1;
   }
 
   /** `cancelled: false` when the job was not live (finished, or another cancel won); nothing written then. */

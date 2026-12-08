@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
-import { RunnerScopePicker, type RunnerProjectOption } from '@console/entities/runner';
+import { RunnerScopePicker, type RunnerPlatform, type RunnerProjectOption } from '@console/entities/runner';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Choice, ChoiceGroup, Field, FieldControl } from '@console/shared/ui';
 import { RUNNER_NAME_MAX_LENGTH, type RunnerProjectScope } from '@shared/contracts';
-import type { RunnerPlatform } from '../add-runner.model';
 
 /**
  * Step 1 «Параметры» (spec §3.1): the runner's name, its scope with the D3 line, and the platform. Busy makes every

@@ -195,6 +195,18 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   data or credentials. The renderer re-checks every document with `checkDesignDoc` and maps every `DESIGN_COMPONENTS`
   entry (its fixture uses each one, and every golden document must draw). Blocks map to presentational kit components through a static
   switch, text by interpolation only; the kit's copy comes from `KIT_COPY` (`scripts/generate-kit-copy.mjs`).
+- Design revisions and the `design-revision` job kind (#1171, #1172, #1263; migrations 0060 and 0062,
+  `DesignRevisionsRepo` the only reader and writer of `design_revisions`): the owner's edit of a design round is a
+  revision, stored after its ops are checked against the round's document at the head the console read, then asked for
+  with one comment on the issue on the owner's token (`routes/design-revisions.ts`). The save then queues one
+  `design-revision` job (role `ui-designer`, `requestedBy: 'owner'`, payload ids only: `{items: [issue], revision,
+  round}`, dedupe `design-revision:<slug>:<revision>`); it is in `QUEUED_BY_CONSOLE_KINDS`, so Run now never starts one.
+  Queueing never fails the save: a switched-off role or a throw is logged as `design revision not queued` and the save
+  is still 201. Withdrawing cancels the revision's still-queued job (audited `job.cancelled`, cause
+  `revision-withdrawn`); a claimed or running one keeps its lease and its answer meets 409 `design-revision-closed`.
+  A job reads (`GET …/revisions[/:id]`) and answers (`POST …/outcome`) only an issue its payload holds (403
+  `design-revision-role`, `item-not-held`); the answer is judged again in the UPDATE against the running job and its
+  token. Revision text never reaches a job payload, a log or an audit row.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
@@ -861,11 +873,14 @@ to address; `RunnerListDto.release` (`runnerReleaseOf(env)`, shared with `GET /r
 under `RUNNER_MINIMUM_VERSION`. Console: `@console/entities/runner` (`RunnersApi` — every answer through its guard
 in `@shared/contracts`, failures through `runnerFailureOf`/`runnerFailureKeyOf`; `RunnersStore`, in memory only, the
 first owned account, `forbidden` for a member or no account; `RunnerCard`, `RunnerProjectsPicker`, `runnerFixture`;
-`EnrolmentWatch` and `RunnerCheckWatch` (#1059 PR 3: the check panel on the wizard's step 4b, a failure code it does not
-know folded into `unknown` by `isRunnerCheckReadDto`/`runnerCheckOf`) on one `PollTimer`, never a copy of its timers),
+`EnrolmentWatch` and `RunnerCheckWatch` (#1059 PR 3, a failure code it does not know folded into `unknown` by
+`isRunnerCheckReadDto`/`runnerCheckOf`) on one `PollTimer`, whose timers are the shared `startVisiblePoll` of
+`@console/shared/utils` (#1261), never a copy; the runner check's `RunnerCheckFlow`, `RunnerCheckPanel`, `CheckView`
+and the machine commands (`runner-host.ts`, `runnerPlatformOf`) live here too, so the add-runner wizard's step 4b and
+the runner card's «Проверить» (#1062, `offersRunnerCheck`) share them without importing each other),
 `@console/features/enrol-runner` (the code lives in the dialog only; the command is `enrolCommandOf`, `null` for
 anything that could carry a shell metacharacter; #582: the code rides in `TC_ENROL_CODE`, never in argv),
-`@console/features/manage-runner` (allowed projects, revoke behind a danger confirm; #492: clear a suspect mark behind a confirm, withdraw a pending code from the page's pending list), `@console/features/runner-policy` (`RunnerPolicyEditor` per account or project scope; `PUT null`
+`@console/features/manage-runner` (allowed projects, revoke behind a danger confirm; #492: clear a suspect mark behind a confirm, withdraw a pending code from the page's pending list; #1062: `check()` opens `RunnerCheckDialog`, the check panel in a sheet that starts as it opens), `@console/features/runner-policy` (`RunnerPolicyEditor` per account or project scope; `PUT null`
 returns a project to the account default; a saved account default bumps the project editor's `revision`, which
 refreshes its summary and keeps unsaved edits); page `/settings/runners` in `console-pages-settings` (lazy). The e2e
 stack sets `RUNNER_RELEASE_VERSION`/`RUNNER_MINIMUM_VERSION` (0.3.0/0.2.0) for `runners.e2e.ts`. The runner's own

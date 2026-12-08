@@ -375,6 +375,7 @@
   [issue]="edit.issue"
   [frameId]="edit.frameId"
   [theme]="edit.theme"
+  [canWrite]="canWrite()"
   (closed)="editing.set(null)"
 />
 }

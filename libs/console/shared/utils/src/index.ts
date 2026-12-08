@@ -1,5 +1,6 @@
 export { caseFold } from './lib/case-fold';
 export { debounce } from './lib/debounce';
 export type { Debounced } from './lib/debounce';
-export { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible } from './lib/poll-while-visible';
+export { IDLE_POLL_MS, LIVE_POLL_MS, pollWhileVisible, startVisiblePoll } from './lib/poll-while-visible';
+export type { PollDelay, PollVisibility, VisiblePoll, VisiblePollOptions } from './lib/poll-while-visible';
 export { deviceTimezoneOf } from './lib/device-timezone';

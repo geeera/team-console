@@ -16,12 +16,14 @@ import {
 import {
   EnrolmentWatch,
   POLL_FAILURES_SHOWN,
+  RunnerCheckFlow,
   RunnerCheckWatch,
   RunnersApi,
   runnerFailureKeyOf,
   runnerNameOf,
   type EnrolmentWatchStop,
   type RunnerFailure,
+  type RunnerPlatform,
   type RunnerProjectOption,
 } from '@console/entities/runner';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
@@ -51,11 +53,9 @@ import {
   fingerprintSpokenOf,
   SLOW_AFTER_MS,
   type AddRunnerOutcome,
-  type RunnerPlatform,
   type WizardEnd,
   type WizardStep,
 } from './add-runner.model';
-import { RunnerCheckFlow } from './runner-check-flow';
 import { AddRunnerCommandStep } from './steps/command-step';
 import { AddRunnerConfirmStep } from './steps/confirm-step';
 import { AddRunnerEndedStep } from './steps/ended-step';

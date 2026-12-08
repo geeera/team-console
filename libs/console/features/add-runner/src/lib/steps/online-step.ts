@@ -7,11 +7,11 @@ import {
   LINUX_STATUS_COMMAND,
   RUNBOOK_UPDATE_URL,
   RUNNER_LOG_PATH,
+  RunnerCheckPanel,
   SELF_CHECK_COMMAND,
+  type CheckView,
   type RunnerPlatform,
-} from '../add-runner.model';
-import type { CheckView } from '../check-panel.model';
-import { AddRunnerCheckPanel } from './check-panel';
+} from '@console/entities/runner';
 
 /**
  * Step 4 «На связи» (spec §3.4–3.5): after the approval, waiting for the first signal (with what to check once it
@@ -20,7 +20,7 @@ import { AddRunnerCheckPanel } from './check-panel';
  */
 @Component({
   selector: 'tc-add-runner-online-step',
-  imports: [AddRunnerCheckPanel, Button, Callout, CopyCode, Receipt, Spinner, TranslocoPipe],
+  imports: [RunnerCheckPanel, Button, Callout, CopyCode, Receipt, Spinner, TranslocoPipe],
   template: `
     @if (runner()?.online) {
       <tc-receipt tone="positive" flush>
@@ -42,7 +42,7 @@ import { AddRunnerCheckPanel } from './check-panel';
       </p>
       <p class="step__meta">{{ 'runners.wizard.online.selfCheck' | transloco }}</p>
       @if (check(); as check) {
-        <tc-add-runner-check-panel
+        <tc-runner-check-panel
           [view]="check"
           [platform]="platform()"
           [canStart]="canStartCheck()"

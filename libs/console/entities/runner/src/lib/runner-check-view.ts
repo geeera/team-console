@@ -1,6 +1,6 @@
-import { UNKNOWN_CHECK_REASON, type RunnerCheck, type RunnerCheckOutcome } from '@console/entities/runner';
 import type { RunnerCheckReason } from '@shared/contracts';
-import type { RunnerPlatform } from './add-runner.model';
+import { UNKNOWN_CHECK_REASON, type RunnerCheck, type RunnerCheckOutcome } from './runner-check.model';
+import type { RunnerPlatform } from './runner-host';
 
 /**
  * What the «Проверка раннера» panel shows (#1059 PR 3, UX §12.4, C0–C9). Built from a check, a start's refusal or
@@ -105,7 +105,7 @@ export function offersCheckRetry(view: CheckView): boolean {
 
 /** The state's title key (§12.6), for the panel and for `check.live.failed`. */
 export function checkTitleKeyOf(view: CheckView, platform: RunnerPlatform): string {
-  const prefix = 'runners.wizard.check.';
+  const prefix = 'runners.check.';
   switch (view.kind) {
     case 'idle':
       return `${prefix}idle`;
