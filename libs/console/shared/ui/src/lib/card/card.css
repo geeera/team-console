@@ -6,7 +6,7 @@
   padding: var(--pad-card);
   margin-left: var(--card-indent);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   /* Solid on purpose (#146): axe cannot measure contrast on a gradient, so text on one escapes the a11y gate. */
   background: var(--surface);
   color: var(--text);
@@ -16,6 +16,18 @@
 
 :host(.tc-card--flush) {
   margin-left: 0;
+}
+
+/* #1181: running work. Static on purpose — the card's live dot already pulses, and a breathing shadow repaints the
+   board; the transition collapses under reduced motion, so the glow simply appears. */
+:host(.tc-card--live) {
+  border-color: var(--accent);
+  box-shadow:
+    var(--shadow-1),
+    0 0 var(--space-5) calc(var(--space-2) * -1) var(--accent);
+  transition-property: border-color, box-shadow;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-standard);
 }
 
 :host(:focus-visible) {

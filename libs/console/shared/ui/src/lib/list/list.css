@@ -3,7 +3,7 @@
   margin: 0;
   padding: 0;
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-1);
   overflow: hidden;

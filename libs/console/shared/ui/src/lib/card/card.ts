@@ -12,7 +12,7 @@ const STAMP_GLYPH: Record<CardStamp, IconName> = {
 /**
  * A paper card: kind and number on top, a serif title, body, then actions and meta in the foot.
  * `stamp` presses the ink stamp onto it — the signature moment when a decision is answered
- * (ADR 0002); under reduced motion it simply appears.
+ * (ADR 0002); under reduced motion it simply appears. `live` marks running work with an accent edge and glow.
  *
  * ```html
  * <tc-card [stamp]="answered() ? 'positive' : null">
@@ -38,6 +38,7 @@ const STAMP_GLYPH: Record<CardStamp, IconName> = {
     '[class.tc-card--neutral]': 'stamp() === "neutral"',
     '[class.tc-card--sealed]': 'isSealed()',
     '[class.tc-card--flush]': 'flush()',
+    '[class.tc-card--live]': 'live()',
   },
 })
 export class Card {
@@ -49,6 +50,11 @@ export class Card {
   readonly seal = input<string | null>(null);
   /** No margin indent; the phone layout and lists use this. */
   readonly flush = input(false, { transform: booleanAttribute });
+  /**
+   * Work on this card is running (#1181): the accent edge and a soft glow. Decoration only — the card must still say
+   * so in words or with a `tc-live-dot`, since colour and glow never carry the meaning alone.
+   */
+  readonly live = input(false, { transform: booleanAttribute });
 
   protected readonly isSealed = computed(() => this.stamp() !== null && !!this.seal());
 

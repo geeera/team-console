@@ -16,7 +16,7 @@
 :host(:not(.tc-date-panel--sheet)) {
   padding: var(--space-3);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-2);
   animation: tc-date-open var(--dur-fast) var(--ease-enter) both;

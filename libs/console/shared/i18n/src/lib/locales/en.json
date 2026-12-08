@@ -1962,7 +1962,8 @@
       "body": "Tokens, primitives and Storybook are ready. The team recommends approving and closing the issue.",
       "meta": "2 hours ago · Team Console",
       "minimalTitle": "Title and text only",
-      "minimalBody": "With no header, actions or caption the blocks hide themselves."
+      "minimalBody": "With no header, actions or caption the blocks hide themselves.",
+      "running": "The team is working · step 3 of 20"
     },
     "chip": {
       "draft": "Draft",
@@ -2131,7 +2132,9 @@
       "receiptVerb": "You: approved"
     },
     "seal": {
-      "label": "Private"
+      "label": "Private",
+      "approved": "Approved",
+      "accepted": "Accepted"
     },
     "paperNote": {
       "text": "Updated to v1.2"

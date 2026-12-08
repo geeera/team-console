@@ -72,7 +72,7 @@
 :host(.tc-state-block--desk) {
   padding: var(--space-8) var(--space-4);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-1);
 }
