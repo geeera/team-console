@@ -8,7 +8,8 @@ import {
   type MacReleasePlatform,
   type RunnerInstallCommandsDto,
 } from '@shared/contracts';
-import { minutesLeftOf, RUNBOOK_INSTALL_URL } from '../add-runner.model';
+import { RUNBOOK_INSTALL_URL } from '@console/entities/runner';
+import { minutesLeftOf } from '../add-runner.model';
 
 let nextCommandId = 0;
 

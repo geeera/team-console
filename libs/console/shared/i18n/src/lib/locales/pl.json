@@ -2763,103 +2763,6 @@
         "update": "Jak zaktualizować",
         "pickProjects": "Wybierz projekty"
       },
-      "check": {
-        "heading": "Sprawdzenie runnera",
-        "idle": "Zostanie sprawdzone, czy runner może uruchomić Claude. Zwykle trwa to do minuty, czasem do trzech, i niczego nie zmienia na komputerze.",
-        "start": "Sprawdź",
-        "again": "Sprawdź ponownie",
-        "busy": "Sprawdzanie…",
-        "starting": "Uruchamianie sprawdzenia…",
-        "queued": "Oczekiwanie, aż runner przejmie sprawdzenie…",
-        "queuedSub": "Zwykle trwa to do 10 sekund. Okno można zamknąć: sprawdzenie niczego nie zmienia na komputerze.",
-        "queuedSlow": "Runner jeszcze nie przejął sprawdzenia. Zostanie ono oczekiwane do dwóch minut dłużej. Okno można zamknąć.",
-        "running": "Uruchamianie Claude na runnerze…",
-        "runningSub": "Potrwa to do 30 sekund. Okno można zamknąć: sprawdzenie niczego nie zmienia na komputerze.",
-        "passed": {
-          "title": "Sprawdzenie udane",
-          "bodyMac": "Claude Code {{version}} uruchamia się na runnerze jako użytkownik jobów, a logowanie do Claude zostało znalezione.",
-          "bodyLinux": "Claude Code {{version}} uruchamia się w kontenerze runnera, a klucz API został znaleziony.",
-          "note": "Czy logowanie jest nadal ważne, okaże się przy pierwszym jobie: sprawdzenie nie łączy się z Claude przez sieć."
-        },
-        "offline": {
-          "title": "Runner nie odpowiedział na sprawdzenie",
-          "offline": "Runner jest teraz niedostępny.",
-          "notPickedUp": "Runner nie przejął sprawdzenia w ciągu dwóch i pół minuty. Najpewniej usługa się zatrzymała, komputer przeszedł w stan uśpienia albo działa na nim wersja runnera, która nie obsługuje sprawdzenia.",
-          "lost": "Runner przejął sprawdzenie, ale nie przysłał wyniku. Najpewniej usługa została uruchomiona ponownie.",
-          "fix": "Należy sprawdzić runner na komputerze:",
-          "update": "Jeśli na komputerze działa starsza wersja runnera, należy ją zaktualizować:"
-        },
-        "claude": {
-          "title": "Claude Code nie uruchamia się na runnerze",
-          "notConfigured": "setup nie znalazł Claude Code dla tego runnera.",
-          "notExecutable": "Claude Code został znaleziony, ale nie uruchamia się jako użytkownik jobów.",
-          "failed": "Claude Code uruchomił się i zakończył z błędem.",
-          "unrecognised": "Claude Code odpowiedział inaczej, niż oczekiwano.",
-          "fixMac": "Należy zainstalować Claude Code dla całego systemu, a potem powtórzyć krok setup, który go szuka:",
-          "fixLinux": "Claude Code jest częścią obrazu runnera. Należy ponownie pobrać polecenia w „Połącz runner” i wykonać oba: runner przejdzie wtedy na sprawny obraz.",
-          "linuxLink": "Instrukcja: Linux"
-        },
-        "credential": {
-          "titleMac": "Brak logowania do Claude",
-          "titleLinux": "Brak klucza API",
-          "missingMac": "Dla runnera nie zapisano logowania do Claude. Joby zależą wtedy od logowania do Claude na samym Macu, którego konsola nie widzi ani nie sprawdza. Należy zapisać logowanie dla runnera, aby joby uruchamiały się niezawodnie.",
-          "missingLinux": "Na runnerze nie zapisano klucza API Anthropic. Bez niego joby się nie uruchomią.",
-          "unreadableMac": "Runner nie mógł odczytać zapisanego logowania do Claude.",
-          "unreadableLinux": "Runner nie mógł odczytać zapisanego klucza API.",
-          "notAllowedMac": "Zapisane logowanie nie pasuje do tego runnera.",
-          "notAllowedLinux": "Zapisany klucz nie pasuje do tego runnera.",
-          "fixMac": "Należy zalogować się ponownie: polecenie otworzy logowanie do Claude w przeglądarce i sprawdzi runner.",
-          "fixMacReplace": "Należy zalogować się ponownie: polecenie otworzy logowanie do Claude w przeglądarce, zastąpi zapisane logowanie runnera nowym i sprawdzi runner. Stary token należy wcześniej unieważnić na claude.ai.",
-          "fixLinux": "Należy zapisać klucz ponownie: wykonać wiersz połączenia jeszcze raz, dodając --replace-credential po setup."
-        },
-        "timeout": {
-          "title": "Claude nie odpowiedział w ciągu 30 sekund",
-          "body": "Komputer może być teraz zajęty. Należy spróbować ponownie za minutę."
-        },
-        "host": {
-          "title": "Komputer nie jest gotowy na joby",
-          "bodyMac": "Runner nie mógł przygotować osobnego użytkownika dla joba ani posprzątać po nim. Należy sprawdzić runner na komputerze:",
-          "bodyLinux": "Runner nie mógł uruchomić ani usunąć kontenera joba. Należy sprawdzić usługi na komputerze:"
-        },
-        "unknown": {
-          "body": "Runner zgłosił problem, którego ta wersja konsoli nie zna. Należy odświeżyć stronę i sprawdzić ponownie."
-        },
-        "gaveUp": {
-          "title": "Konsola przestała czekać na wynik",
-          "body": "Sprawdzenie trwa dłużej niż cztery minuty. Należy nacisnąć „Sprawdź ponownie”: jeśli nadal trwa, konsola je pokaże, zamiast zaczynać nowe."
-        },
-        "paused": {
-          "title": "Runner wstrzymany",
-          "body": "Runner został wstrzymany, na przykład przez limit subskrypcji. Należy go sprawdzić po zakończeniu wstrzymania."
-        },
-        "revoked": {
-          "title": "Runner unieważniony",
-          "body": "Runner nie jest już połączony z kontem, nie ma czego sprawdzać."
-        },
-        "unsupported": {
-          "title": "Tego runnera nie można sprawdzić",
-          "body": "Sprawdzenie działa tylko dla runnerów na własnych komputerach."
-        },
-        "outdated": {
-          "title": "Ta wersja runnera nie obsługuje sprawdzenia",
-          "body": "Nie wpływa to na joby. Sprawdzenie pojawi się po zaktualizowaniu runnera."
-        },
-        "rateLimited": "Zbyt wiele sprawdzeń w ciągu godziny. Ponowne sprawdzenie będzie możliwe o {{time}}.",
-        "region": {
-          "toolchain": "Polecenie instalacji Claude Code",
-          "setup": "Polecenie powtórzenia kroku setup"
-        },
-        "copyAria": {
-          "toolchain": "Kopiuj polecenie instalacji Claude Code",
-          "setup": "Kopiuj polecenie powtórzenia kroku setup"
-        },
-        "live": {
-          "started": "Sprawdzanie runnera.",
-          "passed": "Sprawdzenie udane: Claude Code {{version}} uruchamia się na runnerze.",
-          "passedNoVersion": "Sprawdzenie udane: Claude Code uruchamia się na runnerze.",
-          "failed": "Sprawdzenie nie powiodło się: {{title}}."
-        }
-      },
       "rejected": {
         "title": "Żądanie odrzucone",
         "body": "Komputer nie jest połączony, a Terminal zgłosi, że żądanie odrzucono. Jeśli to był właściwy komputer, należy zacząć od nowa: konsola pokaże nowe polecenie."
@@ -2892,6 +2795,111 @@
       "fingerprintDash": "myślnik",
       "newTab": "(otworzy się w nowej karcie)",
       "stepsLabel": "Kroki połączenia"
+    },
+    "check": {
+      "heading": "Sprawdzenie runnera",
+      "open": "Sprawdź",
+      "aria": "Sprawdź runner {{name}}",
+      "dialogTitle": "Runner „{{name}}”",
+      "banner": {
+        "offline": "Brak sieci. Gdy połączenie wróci, konsola ponownie odczyta wynik sprawdzenia.",
+        "rateLimited": "Konsola prosi o rzadsze odczyty. Kolejny odczyt wyniku za {{seconds}} s, sprawdzenie na runnerze trwa samo.",
+        "pollFailing": "Brak połączenia z konsolą, ponawianie. Sprawdzenie na runnerze trwa samo."
+      },
+      "idle": "Zostanie sprawdzone, czy runner może uruchomić Claude. Zwykle trwa to do minuty, czasem do trzech, i niczego nie zmienia na komputerze.",
+      "start": "Sprawdź",
+      "again": "Sprawdź ponownie",
+      "busy": "Sprawdzanie…",
+      "starting": "Uruchamianie sprawdzenia…",
+      "queued": "Oczekiwanie, aż runner przejmie sprawdzenie…",
+      "queuedSub": "Zwykle trwa to do 10 sekund. Okno można zamknąć: sprawdzenie niczego nie zmienia na komputerze.",
+      "queuedSlow": "Runner jeszcze nie przejął sprawdzenia. Zostanie ono oczekiwane do dwóch minut dłużej. Okno można zamknąć.",
+      "running": "Uruchamianie Claude na runnerze…",
+      "runningSub": "Potrwa to do 30 sekund. Okno można zamknąć: sprawdzenie niczego nie zmienia na komputerze.",
+      "passed": {
+        "title": "Sprawdzenie udane",
+        "bodyMac": "Claude Code {{version}} uruchamia się na runnerze jako użytkownik jobów, a logowanie do Claude zostało znalezione.",
+        "bodyLinux": "Claude Code {{version}} uruchamia się w kontenerze runnera, a klucz API został znaleziony.",
+        "note": "Czy logowanie jest nadal ważne, okaże się przy pierwszym jobie: sprawdzenie nie łączy się z Claude przez sieć."
+      },
+      "offline": {
+        "title": "Runner nie odpowiedział na sprawdzenie",
+        "offline": "Runner jest teraz niedostępny.",
+        "notPickedUp": "Runner nie przejął sprawdzenia w ciągu dwóch i pół minuty. Najpewniej usługa się zatrzymała, komputer przeszedł w stan uśpienia albo działa na nim wersja runnera, która nie obsługuje sprawdzenia.",
+        "lost": "Runner przejął sprawdzenie, ale nie przysłał wyniku. Najpewniej usługa została uruchomiona ponownie.",
+        "fix": "Należy sprawdzić runner na komputerze:",
+        "update": "Jeśli na komputerze działa starsza wersja runnera, należy ją zaktualizować:"
+      },
+      "claude": {
+        "title": "Claude Code nie uruchamia się na runnerze",
+        "notConfigured": "setup nie znalazł Claude Code dla tego runnera.",
+        "notExecutable": "Claude Code został znaleziony, ale nie uruchamia się jako użytkownik jobów.",
+        "failed": "Claude Code uruchomił się i zakończył z błędem.",
+        "unrecognised": "Claude Code odpowiedział inaczej, niż oczekiwano.",
+        "fixMac": "Należy zainstalować Claude Code dla całego systemu, a potem powtórzyć krok setup, który go szuka:",
+        "fixLinux": "Claude Code jest częścią obrazu runnera. Należy ponownie pobrać polecenia w „Połącz runner” i wykonać oba: runner przejdzie wtedy na sprawny obraz.",
+        "linuxLink": "Instrukcja: Linux"
+      },
+      "credential": {
+        "titleMac": "Brak logowania do Claude",
+        "titleLinux": "Brak klucza API",
+        "missingMac": "Dla runnera nie zapisano logowania do Claude. Joby zależą wtedy od logowania do Claude na samym Macu, którego konsola nie widzi ani nie sprawdza. Należy zapisać logowanie dla runnera, aby joby uruchamiały się niezawodnie.",
+        "missingLinux": "Na runnerze nie zapisano klucza API Anthropic. Bez niego joby się nie uruchomią.",
+        "unreadableMac": "Runner nie mógł odczytać zapisanego logowania do Claude.",
+        "unreadableLinux": "Runner nie mógł odczytać zapisanego klucza API.",
+        "notAllowedMac": "Zapisane logowanie nie pasuje do tego runnera.",
+        "notAllowedLinux": "Zapisany klucz nie pasuje do tego runnera.",
+        "fixMac": "Należy zalogować się ponownie: polecenie otworzy logowanie do Claude w przeglądarce i sprawdzi runner.",
+        "fixMacReplace": "Należy zalogować się ponownie: polecenie otworzy logowanie do Claude w przeglądarce, zastąpi zapisane logowanie runnera nowym i sprawdzi runner. Stary token należy wcześniej unieważnić na claude.ai.",
+        "fixLinux": "Należy zapisać klucz ponownie: wykonać wiersz połączenia jeszcze raz, dodając --replace-credential po setup."
+      },
+      "timeout": {
+        "title": "Claude nie odpowiedział w ciągu 30 sekund",
+        "body": "Komputer może być teraz zajęty. Należy spróbować ponownie za minutę."
+      },
+      "host": {
+        "title": "Komputer nie jest gotowy na joby",
+        "bodyMac": "Runner nie mógł przygotować osobnego użytkownika dla joba ani posprzątać po nim. Należy sprawdzić runner na komputerze:",
+        "bodyLinux": "Runner nie mógł uruchomić ani usunąć kontenera joba. Należy sprawdzić usługi na komputerze:"
+      },
+      "unknown": {
+        "body": "Runner zgłosił problem, którego ta wersja konsoli nie zna. Należy odświeżyć stronę i sprawdzić ponownie."
+      },
+      "gaveUp": {
+        "title": "Konsola przestała czekać na wynik",
+        "body": "Sprawdzenie trwa dłużej niż cztery minuty. Należy nacisnąć „Sprawdź ponownie”: jeśli nadal trwa, konsola je pokaże, zamiast zaczynać nowe."
+      },
+      "paused": {
+        "title": "Runner wstrzymany",
+        "body": "Runner został wstrzymany, na przykład przez limit subskrypcji. Należy go sprawdzić po zakończeniu wstrzymania."
+      },
+      "revoked": {
+        "title": "Runner unieważniony",
+        "body": "Runner nie jest już połączony z kontem, nie ma czego sprawdzać."
+      },
+      "unsupported": {
+        "title": "Tego runnera nie można sprawdzić",
+        "body": "Sprawdzenie działa tylko dla runnerów na własnych komputerach."
+      },
+      "outdated": {
+        "title": "Ta wersja runnera nie obsługuje sprawdzenia",
+        "body": "Nie wpływa to na joby. Sprawdzenie pojawi się po zaktualizowaniu runnera."
+      },
+      "rateLimited": "Zbyt wiele sprawdzeń w ciągu godziny. Ponowne sprawdzenie będzie możliwe o {{time}}.",
+      "region": {
+        "toolchain": "Polecenie instalacji Claude Code",
+        "setup": "Polecenie powtórzenia kroku setup"
+      },
+      "copyAria": {
+        "toolchain": "Kopiuj polecenie instalacji Claude Code",
+        "setup": "Kopiuj polecenie powtórzenia kroku setup"
+      },
+      "live": {
+        "started": "Sprawdzanie runnera.",
+        "passed": "Sprawdzenie udane: Claude Code {{version}} uruchamia się na runnerze.",
+        "passedNoVersion": "Sprawdzenie udane: Claude Code uruchamia się na runnerze.",
+        "failed": "Sprawdzenie nie powiodło się: {{title}}."
+      }
     }
   },
   "jobs": {

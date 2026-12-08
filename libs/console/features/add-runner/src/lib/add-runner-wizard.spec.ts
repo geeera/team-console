@@ -5,6 +5,7 @@ import {
   ENROLMENT_INTENT_FIXTURE_ID,
   EnrolmentWatch,
   RUNNER_FIXTURE_IDS,
+  RunnerCheckFlow,
   RunnerCheckWatch,
   RunnersApi,
   enrolmentIntentFixture,
@@ -25,7 +26,6 @@ import {
 } from '@shared/contracts';
 import { AddRunnerWizard, type AddRunnerData } from './add-runner-wizard';
 import { APPROVE_ARM_MS, countryLabelOf, fingerprintSpokenOf, minutesLeftOf } from './add-runner.model';
-import { RunnerCheckFlow } from './runner-check-flow';
 
 const SETUP = `sudo /usr/local/lib/team-console-runner/bin/team-console-runner setup --url https://console.example --enrolment ${ENROLMENT_INTENT_FIXTURE_ID}`;
 const CREATED: EnrolmentIntentCreatedDto = {
@@ -640,7 +640,7 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       (): RunnerResult<RunnerCheck> =>
         (answers.length > 1 ? answers.shift() : answers[0]) ?? check();
     const stateOf = (root: HTMLElement): string | null | undefined =>
-      root.querySelector('[data-testid="wizard-check"]')?.getAttribute('data-state');
+      root.querySelector('[data-testid="runner-check"]')?.getAttribute('data-state');
 
     it('starts one check by itself on line, with one announcement, and shows the pass as found, not verified', async () => {
       const { toOnline, settle, root, find, api, announce } = await render({
@@ -659,8 +659,8 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       await vi.advanceTimersByTimeAsync(2_000);
       await settle();
       expect(stateOf(root)).toBe('passed');
-      expect(find('wizard-check-version')?.textContent).toBe('2.1.4');
-      expect(find('wizard-check')?.textContent).toContain('вход в Claude найден');
+      expect(find('runner-check-version')?.textContent).toBe('2.1.4');
+      expect(find('runner-check')?.textContent).toContain('вход в Claude найден');
       expect(root.textContent).not.toMatch(/вход проверен|всё работает|готов к заданиям/i);
       expect(announce).toHaveBeenCalledWith(
         'Проверка прошла: Claude Code 2.1.4 запускается на раннере.',
@@ -689,8 +689,8 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       await toOnline({ version: '0.1.0', belowMinimum: true });
       expect(api.startCheck).not.toHaveBeenCalled();
       expect(stateOf(root)).toBe('outdated');
-      expect(find('wizard-check-update')).not.toBeNull();
-      expect(find('wizard-check-start')).toBeNull();
+      expect(find('runner-check-update')).not.toBeNull();
+      expect(find('runner-check-start')).toBeNull();
     });
 
     it('waits in C0 while the browser is offline, and starts only on the owner’s press', async () => {
@@ -702,15 +702,15 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       await settle();
       expect(api.startCheck).not.toHaveBeenCalled();
       expect(stateOf(root)).toBe('idle');
-      expect(find('wizard-check-start')?.getAttribute('aria-disabled')).toBe('true');
-      find('wizard-check-start')?.click();
+      expect(find('runner-check-start')?.getAttribute('aria-disabled')).toBe('true');
+      find('runner-check-start')?.click();
       await settle();
       expect(api.startCheck).not.toHaveBeenCalled();
 
       window.dispatchEvent(new Event('online'));
       await settle();
       expect(api.startCheck).not.toHaveBeenCalled();
-      find('wizard-check-start')?.click();
+      find('runner-check-start')?.click();
       await settle();
       expect(api.startCheck).toHaveBeenCalledTimes(1);
     });
@@ -768,7 +768,7 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       expect(find('wizard-error')?.getAttribute('role')).toBe('alert');
       expect(find('wizard-error')?.textContent).toContain('только владелец аккаунта');
       expect(stateOf(root)).toBe('idle');
-      expect(find('wizard-check-start')).toBeNull();
+      expect(find('runner-check-start')).toBeNull();
     });
 
     it('puts the panel back where it was when a press fails as a request', async () => {
@@ -779,7 +779,7 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       const { toOnline, click, root, find } = await render({ startCheck: () => answers.shift() ?? check() });
       await toOnline();
       expect(stateOf(root)).toBe('offline');
-      await click('wizard-check-start');
+      await click('runner-check-start');
       expect(stateOf(root)).toBe('offline');
       expect(find('wizard-error')).not.toBeNull();
     });
@@ -794,7 +794,7 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       expect(api.check).toHaveBeenCalledTimes(reads);
 
-      await click('wizard-check-start');
+      await click('runner-check-start');
       expect(api.startCheck).toHaveBeenCalledTimes(2);
       expect(stateOf(root)).toBe('queued');
       await vi.advanceTimersByTimeAsync(2_000);
@@ -808,10 +808,10 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
     it('turns C2’s sub-line after 30 s in queued', async () => {
       const { toOnline, settle, find } = await render();
       await toOnline();
-      expect(find('wizard-check')?.textContent).toContain('Обычно это занимает до 10 секунд');
+      expect(find('runner-check')?.textContent).toContain('Обычно это занимает до 10 секунд');
       await vi.advanceTimersByTimeAsync(30_000);
       await settle();
-      expect(find('wizard-check')?.textContent).toContain('Раннер пока не взял проверку');
+      expect(find('runner-check')?.textContent).toContain('Раннер пока не взял проверку');
     });
 
     it('holds «Проверить снова» after a 429 until Retry-After, with the local time, and starts nothing itself', async () => {
@@ -820,11 +820,11 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       });
       await toOnline();
       expect(stateOf(root)).toBe('rateLimited');
-      expect(find('wizard-check-title')?.textContent).toMatch(/Проверить снова можно в \d{2}:\d{2}/);
-      expect(find('wizard-check-start')?.getAttribute('aria-disabled')).toBe('true');
+      expect(find('runner-check-title')?.textContent).toMatch(/Проверить снова можно в \d{2}:\d{2}/);
+      expect(find('runner-check-start')?.getAttribute('aria-disabled')).toBe('true');
       await vi.advanceTimersByTimeAsync(90_000);
       await settle();
-      expect(find('wizard-check-start')?.getAttribute('aria-disabled')).toBeNull();
+      expect(find('runner-check-start')?.getAttribute('aria-disabled')).toBeNull();
       expect(api.startCheck).toHaveBeenCalledTimes(1);
     });
 
@@ -884,9 +884,9 @@ describe('AddRunnerWizard (#634 PR 4)', () => {
       await settle();
       await vi.advanceTimersByTimeAsync(2_000);
       await settle();
-      expect(find('wizard-check-title')?.textContent).toContain('Ключ API не найден');
-      expect(find('wizard-check-setup')).toBeNull();
-      expect(find('wizard-check')?.textContent).toContain('--replace-credential');
+      expect(find('runner-check-title')?.textContent).toContain('Ключ API не найден');
+      expect(find('runner-check-setup')).toBeNull();
+      expect(find('runner-check')?.textContent).toContain('--replace-credential');
     });
   });
 });

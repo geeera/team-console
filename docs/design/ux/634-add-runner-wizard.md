@@ -840,3 +840,23 @@ second tells us which fix copy to improve first. The client does not log whether
 - **U4, outdated runners.** A neutral «Эта версия раннера не умеет проходить проверку» with «Как обновить»
   (recommended, together with N10: ship PR 3 after the runner release). Or hide the panel when the runner is
   outdated.
+
+### 12.11 The runner card's «Проверить» (#1062)
+
+Owner decision 6 (architect Q4): the same check from an enrolled runner's card in Settings › Runners, with the same
+routes, limits, states (§12.4) and copy (§12.6, now under `runners.check.*`, shared by both entry points).
+
+- **Where.** A `size="sm"` secondary «Проверить» among the card's actions (`aria-label` «Проверить раннер {name}»), on
+  a live self-hosted runner only: none on a revoked, hosted or GitHub Actions runner, which the API always refuses as
+  `runner-check-unsupported`. An offline, paused or outdated runner keeps the button; the panel explains the result
+  (C5a, C7, C8).
+- **What it opens.** A sheet «Раннер «{name}»» holding the §12.3 panel, its heading one level down (h3 under the
+  sheet's h2), and one footer button «Закрыть». The press is the owner's request, so the check starts as the sheet
+  opens and is announced as a manual start (`check.live.started`); there is no N8 retry (the runner has long been
+  on line). Below the minimum version it shows C8 with no request; offline it waits in C0 (`aria-disabled`, «Нет
+  сети»).
+- **Banners.** The sheet's own warning banners for the check's reads (`check.banner.offline`, `.rateLimited`,
+  `.pollFailing`) and a `danger` banner for a failed request (§6 keys), as the wizard does.
+- **Closing.** «Закрыть», × and Esc close at once in every state, with no confirm; polling stops, the check ends on
+  the runner by itself, and focus returns to the card's «Проверить».
+

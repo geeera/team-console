@@ -27,14 +27,14 @@ import {
   SETUP_CREDENTIAL_REPLACE_COMMAND,
   SETUP_TOOLCHAIN_COMMAND,
   type RunnerPlatform,
-} from '../add-runner.model';
+} from './runner-host';
 import {
   checkTitleKeyOf,
   checkToneOf,
   isCheckInFlight,
   offersCheckRetry,
   type CheckView,
-} from '../check-panel.model';
+} from './runner-check-view';
 
 /** Stands in for `{{version}}` while the sentence is split around it; never in a translation. */
 const VERSION_SLOT = '';
@@ -42,25 +42,33 @@ const VERSION_SLOT = '';
 let nextPanelId = 0;
 
 /**
- * «Проверка раннера» on step 4b (#1059 PR 3, UX §12.3–12.6): one state at a time, C0–C9, with the fix for the
- * runner's platform and one retry button that stays in place (`aria-disabled`, never `disabled`), so focus never
- * drops while a check runs. Presentational: the wizard's `RunnerCheckFlow` decides the state. Nothing from the wire
- * is rendered but `claudeVersion`, as a text node inside `<bdi>`; a failure is a result, never a `danger` callout.
+ * «Проверка раннера» on the wizard's step 4b (#1059 PR 3, UX §12.3–12.6) and in the runner card's check sheet
+ * (#1062): one state at a time, C0–C9, with the fix for the runner's platform and one retry button that stays in
+ * place (`aria-disabled`, never `disabled`), so focus never drops while a check runs. Presentational: a
+ * `RunnerCheckFlow` decides the state. Nothing from the wire is rendered but `claudeVersion`, as a text node inside
+ * `<bdi>`; a failure is a result, never a `danger` callout.
  */
 @Component({
-  selector: 'tc-add-runner-check-panel',
+  selector: 'tc-runner-check-panel',
   imports: [Button, Callout, CopyCode, Icon, NgTemplateOutlet, Spinner, TranslocoPipe],
   template: `
     <section
       class="check"
-      data-testid="wizard-check"
+      data-testid="runner-check"
       [attr.data-state]="view().kind"
       [attr.aria-labelledby]="panelId + '-heading'"
       [attr.aria-busy]="inFlight() ? 'true' : null"
     >
-      <h4 class="check__heading" tabindex="-1" #heading [id]="panelId + '-heading'">
-        {{ 'runners.wizard.check.heading' | transloco }}
-      </h4>
+      <!-- One level under the step's h3 in the wizard, under the sheet's h2 on the runner card (#1062). -->
+      @if (headingLevel() === 3) {
+        <h3 class="check__heading" tabindex="-1" #heading [id]="panelId + '-heading'">
+          {{ 'runners.check.heading' | transloco }}
+        </h3>
+      } @else {
+        <h4 class="check__heading" tabindex="-1" #heading [id]="panelId + '-heading'">
+          {{ 'runners.check.heading' | transloco }}
+        </h4>
+      }
       @if (tone(); as tone) {
         <div tc-callout class="check__result" [tone]="tone">
           <ng-container *ngTemplateOutlet="state" />
@@ -76,7 +84,7 @@ let nextPanelId = 0;
             tc-button
             size="sm"
             type="button"
-            data-testid="wizard-check-start"
+            data-testid="runner-check-start"
             [loading]="inFlight()"
             [attr.aria-disabled]="retryDisabled() ? 'true' : null"
             [attr.aria-describedby]="retryReasonId()"
@@ -98,7 +106,7 @@ let nextPanelId = 0;
     <ng-template #state>
       <p
         class="check__status"
-        data-testid="wizard-check-title"
+        data-testid="runner-check-title"
         [id]="panelId + '-status'"
         [class.check__status--plain]="view().kind === 'idle'"
       >
@@ -114,48 +122,45 @@ let nextPanelId = 0;
       @switch (view().kind) {
         @case ('queued') {
           <p class="check__line">
-            {{
-              (queuedSlow() ? 'runners.wizard.check.queuedSlow' : 'runners.wizard.check.queuedSub')
-                | transloco
-            }}
+            {{ (queuedSlow() ? 'runners.check.queuedSlow' : 'runners.check.queuedSub') | transloco }}
           </p>
         }
         @case ('running') {
-          <p class="check__line">{{ 'runners.wizard.check.runningSub' | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.runningSub' | transloco }}</p>
         }
         @case ('passed') {
-          <p class="check__line" data-testid="wizard-check-passed">
+          <p class="check__line" data-testid="runner-check-passed">
             @if (version(); as version) {
-              {{ passedSentence()[0] }}<bdi dir="auto" data-testid="wizard-check-version">{{ version }}</bdi
+              {{ passedSentence()[0] }}<bdi dir="auto" data-testid="runner-check-version">{{ version }}</bdi
               >{{ passedSentence()[1] }}
             } @else {
               {{ passedSentence()[0].trimEnd() }}{{ passedSentence()[1] }}
             }
           </p>
-          <p class="check__line check__quiet">{{ 'runners.wizard.check.passed.note' | transloco }}</p>
+          <p class="check__line check__quiet">{{ 'runners.check.passed.note' | transloco }}</p>
         }
         @case ('offline') {
-          <p class="check__line">{{ 'runners.wizard.check.offline.' + cause() | transloco }}</p>
-          <p class="check__line">{{ 'runners.wizard.check.offline.fix' | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.offline.' + cause() | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.offline.fix' | transloco }}</p>
           <ng-container *ngTemplateOutlet="machineFix" />
           @if (cause() === 'notPickedUp') {
             <p class="check__line">
-              {{ 'runners.wizard.check.offline.update' | transloco }}
+              {{ 'runners.check.offline.update' | transloco }}
               <ng-container *ngTemplateOutlet="updateLink" />
             </p>
           }
         }
         @case ('claude') {
-          <p class="check__line">{{ 'runners.wizard.check.claude.' + cause() | transloco }}</p>
-          <p class="check__line">{{ 'runners.wizard.check.claude.fix' + platformSuffix() | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.claude.' + cause() | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.claude.fix' + platformSuffix() | transloco }}</p>
           @if (platform() === 'linux') {
             <ng-container *ngTemplateOutlet="linuxLink" />
           } @else {
             <tc-copy-code
-              data-testid="wizard-check-toolchain"
+              data-testid="runner-check-toolchain"
               [code]="claudeInstall"
-              [regionLabel]="'runners.wizard.check.region.toolchain' | transloco"
-              [ariaLabel]="'runners.wizard.check.copyAria.toolchain' | transloco"
+              [regionLabel]="'runners.check.region.toolchain' | transloco"
+              [ariaLabel]="'runners.check.copyAria.toolchain' | transloco"
               [copyLabel]="'runners.enrol.copy' | transloco"
               [copiedLabel]="'runners.enrol.copied' | transloco"
               [failedNote]="'runners.enrol.copyFailed' | transloco"
@@ -165,43 +170,43 @@ let nextPanelId = 0;
         }
         @case ('credential') {
           <p class="check__line">
-            {{ 'runners.wizard.check.credential.' + cause() + platformSuffix() | transloco }}
+            {{ 'runners.check.credential.' + cause() + platformSuffix() | transloco }}
           </p>
           @if (platform() === 'linux') {
-            <p class="check__line">{{ 'runners.wizard.check.credential.fixLinux' | transloco }}</p>
+            <p class="check__line">{{ 'runners.check.credential.fixLinux' | transloco }}</p>
             <ng-container *ngTemplateOutlet="linuxLink" />
           } @else if (cause() === 'missing') {
-            <p class="check__line">{{ 'runners.wizard.check.credential.fixMac' | transloco }}</p>
+            <p class="check__line">{{ 'runners.check.credential.fixMac' | transloco }}</p>
             <ng-container *ngTemplateOutlet="setupFix; context: { $implicit: setupCredential }" />
           } @else {
             <!-- A saved sign-in that is unreadable or refused is kept by setup unless it is replaced. -->
-            <p class="check__line">{{ 'runners.wizard.check.credential.fixMacReplace' | transloco }}</p>
+            <p class="check__line">{{ 'runners.check.credential.fixMacReplace' | transloco }}</p>
             <ng-container *ngTemplateOutlet="setupFix; context: { $implicit: setupCredentialReplace }" />
           }
         }
         @case ('host') {
-          <p class="check__line">{{ 'runners.wizard.check.host.body' + platformSuffix() | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.host.body' + platformSuffix() | transloco }}</p>
           <ng-container *ngTemplateOutlet="machineFix" />
         }
         @case ('unknown') {
-          <p class="check__line">{{ 'runners.wizard.check.unknown.body' | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.unknown.body' | transloco }}</p>
         }
         @case ('outdated') {
-          <p class="check__line">{{ 'runners.wizard.check.outdated.body' | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.outdated.body' | transloco }}</p>
           <p class="check__line"><ng-container *ngTemplateOutlet="updateLink" /></p>
         }
         @case ('idle') {}
         @case ('starting') {}
         @case ('rateLimited') {}
         @default {
-          <p class="check__line">{{ 'runners.wizard.check.' + view().kind + '.body' | transloco }}</p>
+          <p class="check__line">{{ 'runners.check.' + view().kind + '.body' | transloco }}</p>
         }
       }
     </ng-template>
 
     <ng-template #machineFix>
       <tc-copy-code
-        data-testid="wizard-check-self-check"
+        data-testid="runner-check-self-check"
         [code]="selfCheck()"
         [regionLabel]="'runners.wizard.slow.region' | transloco"
         [ariaLabel]="'runners.wizard.slow.copyAria' | transloco"
@@ -214,10 +219,10 @@ let nextPanelId = 0;
 
     <ng-template #setupFix let-command>
       <tc-copy-code
-        data-testid="wizard-check-setup"
+        data-testid="runner-check-setup"
         [code]="command"
-        [regionLabel]="'runners.wizard.check.region.setup' | transloco"
-        [ariaLabel]="'runners.wizard.check.copyAria.setup' | transloco"
+        [regionLabel]="'runners.check.region.setup' | transloco"
+        [ariaLabel]="'runners.check.copyAria.setup' | transloco"
         [copyLabel]="'runners.enrol.copy' | transloco"
         [copiedLabel]="'runners.enrol.copied' | transloco"
         [failedNote]="'runners.enrol.copyFailed' | transloco"
@@ -227,7 +232,7 @@ let nextPanelId = 0;
     <ng-template #linuxLink>
       <p class="check__line">
         <a [href]="linuxUrl" target="_blank" rel="noopener noreferrer"
-          >{{ 'runners.wizard.check.claude.linuxLink' | transloco }} ↗<span class="tc-sr-only">
+          >{{ 'runners.check.claude.linuxLink' | transloco }} ↗<span class="tc-sr-only">
             {{ 'runners.wizard.newTab' | transloco }}</span
           ></a
         >
@@ -235,17 +240,17 @@ let nextPanelId = 0;
     </ng-template>
 
     <ng-template #updateLink>
-      <a [href]="updateUrl" target="_blank" rel="noopener noreferrer" data-testid="wizard-check-update"
+      <a [href]="updateUrl" target="_blank" rel="noopener noreferrer" data-testid="runner-check-update"
         >{{ 'runners.wizard.online.update' | transloco }} ↗<span class="tc-sr-only">
           {{ 'runners.wizard.newTab' | transloco }}</span
         ></a
       >
     </ng-template>
   `,
-  styleUrl: './check-panel.css',
+  styleUrl: './runner-check-panel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AddRunnerCheckPanel {
+export class RunnerCheckPanel {
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
 
@@ -258,6 +263,8 @@ export class AddRunnerCheckPanel {
   readonly retryReady = input(true);
   /** C2's sub-line after `CHECK_QUEUED_SLOW_MS` in `queued`. */
   readonly queuedSlow = input(false);
+  /** The panel's heading level: 4 inside the wizard's step (h3), 3 as the body of its own sheet (h2). */
+  readonly headingLevel = input<3 | 4>(4);
   readonly start = output();
 
   protected readonly panelId = `tc-check-panel-${nextPanelId++}`;
@@ -282,9 +289,9 @@ export class AddRunnerCheckPanel {
   protected readonly retryLabelKey = computed(() => {
     const kind = this.view().kind;
     if (this.inFlight()) {
-      return 'runners.wizard.check.busy';
+      return 'runners.check.busy';
     }
-    return kind === 'idle' ? 'runners.wizard.check.start' : 'runners.wizard.check.again';
+    return kind === 'idle' ? 'runners.check.start' : 'runners.check.again';
   });
   protected readonly retryReasonId = computed((): string | null => {
     if (!this.browserOnline()) {
@@ -309,7 +316,7 @@ export class AddRunnerCheckPanel {
   });
   /** The pass sentence as text around the version, so the version alone sits in `<bdi>` (N11). */
   protected readonly passedSentence = computed((): readonly [string, string] => {
-    const sentence = this.transloco.translate(`runners.wizard.check.passed.body${this.platformSuffix()}`, {
+    const sentence = this.transloco.translate(`runners.check.passed.body${this.platformSuffix()}`, {
       version: VERSION_SLOT,
     });
     const [before = '', after = ''] = sentence.split(VERSION_SLOT);

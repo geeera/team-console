@@ -55,6 +55,8 @@ export const IDENTICAL_COPY_ALLOWED: readonly string[] = [
 export const IDENTICAL_COPY_ALLOWED_IN: Readonly<Partial<Record<Language, readonly string[]>>> = {
   uk: [
     'entry.missing',
+    // «Раннер «{{name}}»» is the same in Ukrainian (#1062).
+    'runners.check.dialogTitle',
     'notices.unread',
     'board.demo',
     'board.demoIn.one',

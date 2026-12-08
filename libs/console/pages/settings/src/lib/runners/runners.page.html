@@ -106,7 +106,18 @@
             >
               {{ 'runners.scope.edit' | transloco }}
             </button>
-            @if (runner.enroller === 'claimable') {
+            @if (offersCheck(runner)) {
+            <button
+              tc-button
+              size="sm"
+              type="button"
+              data-testid="runner-check-open"
+              [attr.aria-label]="'runners.check.aria' | transloco: { name: runner.name }"
+              (click)="check(runner)"
+            >
+              {{ 'runners.check.open' | transloco }}
+            </button>
+            } @if (runner.enroller === 'claimable') {
             <button
               tc-button
               size="sm"

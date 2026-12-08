@@ -9,6 +9,7 @@ import { TranslocoService } from '@console/shared/i18n';
 import { ConfirmFailure, Sheet } from '@console/shared/ui';
 import { isRunnerScopeFixed, type PendingEnrolmentDto, type RunnerDto } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
+import { RunnerCheckDialog, type RunnerCheckData } from './runner-check-dialog';
 import { RunnerProjectsDialog, type RunnerProjectsData } from './runner-projects-dialog';
 
 export interface ManagedRunnerTarget {
@@ -47,7 +48,7 @@ const CLAIM_STALE_KINDS: readonly RunnerFailureKind[] = ['enroller-set', 'revoke
 
 /**
  * A runner's own actions on Settings › Runners (#464): which projects it may serve, clearing its suspect mark and
- * withdrawing a pending enrolment code (#492), claiming it as its enroller (#827), and revoke. Revoking is final
+ * withdrawing a pending enrolment code (#492), claiming it as its enroller (#827), checking it (#1062), and revoke. Revoking is final
  * (threat model C4: a revoked key is never trusted again) and cancels the jobs it holds, so it asks first with a
  * danger confirmation; a refusal keeps the dialog open with the reason and Try again.
  */
@@ -73,6 +74,19 @@ export class ManageRunner {
       data: { accountId: target.accountId, runner: target.runner, projects: target.projects },
     });
     return (await firstValueFrom(ref.closed)) ?? null;
+  }
+
+  /**
+   * The runner check from its card (#1062): the wizard's panel in a sheet that starts the check as it opens. Resolves
+   * once the owner closes it; a check changes nothing about the runner, so there is nothing to apply to the list.
+   */
+  async check(target: ManagedRunnerTarget): Promise<void> {
+    const ref = this.sheet.open<void, RunnerCheckData>(RunnerCheckDialog, {
+      title: this.t('runners.check.dialogTitle', { name: target.runner.name }),
+      width: 'wide',
+      data: { accountId: target.accountId, runner: target.runner },
+    });
+    await firstValueFrom(ref.closed);
   }
 
   async revoke(target: ManagedRunnerTarget): Promise<RevokeOutcome> {

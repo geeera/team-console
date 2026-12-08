@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import type { RunnerPlatform } from './add-runner.model';
-import type { CheckView } from './check-panel.model';
-import { AddRunnerCheckPanel } from './steps/check-panel';
+import { RunnerCheckPanel } from './runner-check-panel';
+import type { CheckView } from './runner-check-view';
+import type { RunnerPlatform } from './runner-host';
 
 /** «Проверка раннера» on step 4b (#1059 PR 3, UX §12.4): C0–C9, each C5 reason on Mac and Linux, C9 with a time. */
 const meta: Meta = {
-  title: 'Features/Add runner/Runner check',
-  decorators: [moduleMetadata({ imports: [AddRunnerCheckPanel] })],
+  title: 'Entities/Runner check',
+  decorators: [moduleMetadata({ imports: [RunnerCheckPanel] })],
 };
 
 export default meta;
@@ -33,7 +33,7 @@ const panel = ({
   render: () => ({
     props: { view, platform, browserOnline, retryReady, queuedSlow, canStart },
     template: `<div style="max-width: var(--sheet-dialog-w)">
-      <tc-add-runner-check-panel [view]="view" [platform]="platform" [browserOnline]="browserOnline"
+      <tc-runner-check-panel [view]="view" [platform]="platform" [browserOnline]="browserOnline"
         [retryReady]="retryReady" [queuedSlow]="queuedSlow" [canStart]="canStart" />
     </div>`,
   }),
