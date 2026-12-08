@@ -372,10 +372,11 @@
 /* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
  *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope.
  *     `.tc-night` (11c, the Monitor among others) is such a scope: its hover and pressed fills, and a primary
- *     button's hover, must mix the ink palette (#1221). */
+ *     button's hover, must mix the ink palette (#1221). A plain monitor is ink under «Пульт» only (#1182). */
 :root,
 [data-theme],
-.tc-night {
+.tc-night,
+[data-skin='pult'] .tc-monitor--plain {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);

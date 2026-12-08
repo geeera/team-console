@@ -583,8 +583,7 @@ select {
   box-shadow: none;
   overflow: visible;
   isolation: auto;
-  /* The monitor's own remap (monitor.css :host) stays inside the skin: a primary button or a focus ring keeps Paper's. */
-  --accent-contrast: inherit;
+  /* The monitor's own focus and grid (monitor.css :host) stay inside the skin: a focus ring keeps Paper's. */
   --focus: inherit;
   --pult-grid: inherit;
 }
