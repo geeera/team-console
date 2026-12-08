@@ -51,7 +51,7 @@ const ORCHESTRATION_FAILURES: HttpFailureTable<OrchestrationFailureKind> = {
   byStatus: {
     403: 'forbidden',
     404: 'not-found',
-    409: kindBySlug(CONFLICTS, 'error'),
+    409: kindBySlug<OrchestrationFailureKind>(CONFLICTS, 'error'),
     413: 'invalid',
     422: 'invalid',
     429: 'rate-limited',

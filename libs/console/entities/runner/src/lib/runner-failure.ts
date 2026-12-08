@@ -68,7 +68,7 @@ const RUNNER_FAILURES: HttpFailureTable<RunnerFailureKind> = {
   byStatus: {
     403: 'forbidden',
     404: 'not-found',
-    409: kindBySlug(CONFLICTS, 'error'),
+    409: kindBySlug<RunnerFailureKind>(CONFLICTS, 'error'),
     413: 'invalid',
     422: 'invalid',
     429: 'rate-limited',
