@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { unstable_getMiniflareWorkerOptions, unstable_readConfig } from 'wrangler';
-// Types only: `tsconfig.base.json` maps `miniflare` to wrangler's nested copy, the one the value below comes from.
+// Types only: `tsconfig.base.json` maps `miniflare` to the one copy in the lockfile, the one wrangler resolves below.
 import type * as MiniflareModule from 'miniflare';
 import { describeError, onOrphaned, parentPidFrom, STACK_PARENT_PID, stopOrphaned } from './orphan-watch.mts';
 import {
@@ -29,7 +29,13 @@ const { convertV4MiniflareOptions, Log, LogLevel, Miniflare } = requireFromWrang
 ) as typeof MiniflareModule;
 
 async function serve(options: ServeWorkerOptions): Promise<void> {
-  const config = unstable_readConfig({ config: options.config, env: options.env });
+  const config = unstable_readConfig({
+    config: options.config,
+    ...(options.env === undefined ? {} : { env: options.env }),
+  });
+  if (config.name === undefined) {
+    throw new Error(`${options.config} names no Worker`);
+  }
   // wrangler's own typing of these options is loose; they are Miniflare's v4 worker options.
   const fromConfig = {
     ...(unstable_getMiniflareWorkerOptions(config, options.env)
