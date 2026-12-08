@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:cryp
 import type { APIRequestContext, Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, isRunnerId, type RunnerListDto, type RunnerPolicyDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
@@ -416,6 +416,7 @@ async function insertLegacyRunner(
 // #1183: under «Пульт» a runner on line has the live dot, one that went away is drawn dashed in warning ink; Paper Desk
 // keeps both cards as they were.
 test('under «Пульт» an online runner is live and an offline one is dashed', async ({ page }, testInfo) => {
+  await startOnPaperDesk(page);
   const online = '01M6YSNJ0000000000001183E1';
   const away = '01M6YSNJ0000000000001183E2';
   await insertLegacyRunner(testInfo.workerIndex, online, {

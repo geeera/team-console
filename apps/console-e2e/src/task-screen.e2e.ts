@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
 import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -52,6 +52,7 @@ async function openTask(page: Page): Promise<void> {
 }
 
 test('opens the task with its fields, details and history, focused on the title', async ({ page }) => {
+  await startOnPaperDesk(page);
   await openTask(page);
   await expect(page.getByText(`TC-${String(number)}`).first()).toBeVisible();
   await expect(

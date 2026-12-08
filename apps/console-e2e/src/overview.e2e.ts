@@ -151,7 +151,7 @@ test.describe('with two active projects', () => {
     }
     expect(reached, 'Tab reaches the team-console tile').toBe(true);
     await expect(target).toBeFocused();
-    // The focus ring is drawn (Paper Desk focus token), not left to the browser default or hidden.
+    // The focus ring is drawn (the skin's focus token), not left to the browser default or hidden.
     await expect(target).not.toHaveCSS('outline-style', 'none');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/p\/team-console\/board$/);

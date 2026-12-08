@@ -4,7 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { tabTo } from './support/keyboard';
-import { expectAccessibleInPult } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -293,6 +293,7 @@ test('under «Пульт» each role with a stage shows its glyph and a hue dot 
 }, testInfo) => {
   const api = await prepared(stack, testInfo.workerIndex);
   try {
+    await startOnPaperDesk(page);
     await openTeam(page, false);
     const qa = page.getByTestId('role-qa');
     await expect(qa.getByTestId('role-glyph')).toBeHidden();
