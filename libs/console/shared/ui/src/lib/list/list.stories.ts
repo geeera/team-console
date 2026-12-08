@@ -44,7 +44,7 @@ const projects = `
 `;
 
 const sidebar = `
-  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-lg)">
+  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-surface)">
     <tc-list plain [attr.aria-label]="'stories.list.ariaProjects' | transloco">
       <tc-list-row button current>
         <span tc-row-title>Team Console</span>
@@ -61,7 +61,7 @@ const sidebar = `
 `;
 
 const withActions = `
-  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-lg)">
+  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-surface)">
     <tc-list plain [attr.aria-label]="'stories.list.ariaProjects' | transloco">
       <tc-list-row button current>
         <span tc-row-title>Team Console</span>
@@ -86,7 +86,7 @@ const withActions = `
  * full width.
  */
 const sidebarAligned = `
-  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-lg)">
+  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-surface)">
     <tc-list plain [attr.aria-label]="'stories.list.ariaProjects' | transloco">
       <tc-list-row button>
         <tc-icon tc-row-leading name="archive" />

@@ -145,7 +145,7 @@
   top: var(--space-4);
   padding: var(--space-5);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-2);
   animation: tg-slide-in var(--dur-base) var(--ease-enter) both;

@@ -15,7 +15,7 @@ const segmented = `
 `;
 
 const bottom = `
-  <div style="display: flex; flex-direction: column; height: var(--pane-w); border: var(--border-w) solid var(--border); border-radius: var(--r-lg); overflow: hidden">
+  <div style="display: flex; flex-direction: column; height: var(--pane-w); border: var(--border-w) solid var(--border); border-radius: var(--r-surface); overflow: hidden">
     <div style="flex: 1"></div>
     <nav tc-tab-bar bottom [attr.aria-label]="'stories.tabBar.aria' | transloco">
       <a tc-tab href="#questions"><tc-icon name="inbox" size="lg" />{{ 'stories.tabBar.questions' | transloco }}</a>

@@ -64,12 +64,15 @@
   font-size: var(--fs-2xl);
   font-variant-numeric: tabular-nums;
   line-height: var(--lh-tight);
+  /* #1260: «10 из 20» is one figure; the label above it may wrap, the figure never does. */
+  white-space: nowrap;
 }
 
 /* --bp-phone-max */
 @media (max-width: 519.98px) {
+  /* Columns as wide as their figures need, the rest shared: equal thirds were too narrow for «10 из 20» (#1260). */
   .overview__hero-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, auto);
     gap: var(--space-2);
     inline-size: 100%;
   }

@@ -49,7 +49,7 @@ export type CardHue = 'ship' | 'plan' | 'check' | 'build';
       min-inline-size: 0;
       padding: var(--space-5) var(--space-6) var(--space-6);
       border: var(--border-w) solid var(--night-border-strong);
-      border-radius: var(--r-lg);
+      border-radius: var(--r-surface);
       background: var(--night-surface);
       box-shadow: var(--shadow-2);
     }
