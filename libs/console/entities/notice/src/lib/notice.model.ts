@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import type { AccountNoticeDto } from '@shared/contracts';
 import { UnexpectedNoticeResponse } from './notices.api';
 
@@ -18,29 +17,21 @@ export interface NoticeFailure {
   readonly slug: string | null;
 }
 
+// No `unexpected` kind: any other non-HTTP error, a timeout included, is a programming error and is rethrown.
+const NOTICE_FAILURES: HttpFailureTable<NoticeFailureKind> = {
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: { 403: 'forbidden', 404: 'not-found' },
+  otherwise: 'error',
+};
+
 /** Branches on the status and the problem slug only, never on `title` or `detail`; a non-HTTP error is rethrown. */
 export function noticeFailureOf(error: unknown): NoticeFailure {
   if (error instanceof UnexpectedNoticeResponse) {
     return { kind: 'error', slug: null };
   }
-  if (!(error instanceof HttpErrorResponse)) {
-    throw error;
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', slug: null };
-  }
-  const problem = httpProblemOf(error);
-  switch (problem.status) {
-    case 0:
-      return { kind: 'offline', slug: problem.slug };
-    case 403:
-      return { kind: 'forbidden', slug: problem.slug };
-    case 404:
-      return { kind: 'not-found', slug: problem.slug };
-    default:
-      return { kind: 'error', slug: problem.slug };
-  }
+  const { kind, problem } = httpFailureOf(error, NOTICE_FAILURES);
+  return { kind, slug: problem?.slug ?? null };
 }
 
 export function isUnreadNotice(notice: AccountNoticeDto): boolean {

@@ -1,7 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import type { TrackerProblemType } from '@shared/contracts';
-import { TimeoutError } from 'rxjs';
 
 /**
  * Why a tracker write was not applied, as the task screen explains it (#409 spec §2.1, `err.*` copy):
@@ -76,7 +74,15 @@ const KIND_BY_PROBLEM: Partial<
   'sprint-frozen': 'frozen',
 };
 
-const KINDS: ReadonlyMap<string, TrackerFailureKind | undefined> = new Map(Object.entries(KIND_BY_PROBLEM));
+const TRACKER_FAILURES: HttpFailureTable<TrackerFailureKind> = {
+  timeout: 'timeout',
+  unexpected: 'unknown',
+  sessionExpired: 'session-expired',
+  offline: 'network',
+  bySlug: KIND_BY_PROBLEM,
+  byStatus: { 403: 'forbidden', 404: 'not-found', 412: 'conflict', 413: 'invalid', 422: 'invalid' },
+  otherwise: 'unknown',
+};
 
 /** Whether a failure is worth the same request again (the idempotency key makes that safe). */
 export function isRetryable(failure: TrackerFailure): boolean {
@@ -90,42 +96,19 @@ export function isRetryable(failure: TrackerFailure): boolean {
 
 /** Branches on the status and the problem slug only, never on `title` or `detail`. */
 export function trackerFailureOf(error: unknown): TrackerFailure {
-  const none = { field: null, retryAfter: null };
-  if (error instanceof TimeoutError) {
-    return { kind: 'timeout', ...none };
+  const { kind, problem } = httpFailureOf(error, TRACKER_FAILURES);
+  if (problem === null) {
+    return { kind, field: null, retryAfter: null };
   }
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'unknown', ...none };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', ...none };
-  }
-  const problem = httpProblemOf(error);
-  const retryAfter = problem.retryAfterSeconds;
+  // A listed slug keeps its field: `decision-command` is the one `gone` problem that names one (`command`, #470
+  // item 3), so the screen can word it apart from `ask-not-open`/`ask-imported`/`item-closed`, which never do.
+  const listed = problem.slug !== null && Object.hasOwn(KIND_BY_PROBLEM, problem.slug);
   const field = typeof problem.extensions['field'] === 'string' ? problem.extensions['field'] : null;
-  if (problem.status === 0) {
-    return { kind: 'network', field: null, retryAfter };
-  }
-  const listed = problem.slug === null ? undefined : KINDS.get(problem.slug);
-  if (listed !== undefined) {
-    // `decision-command` is the one `gone` problem that names a field (`command`, #470 item 3): kept here so the
-    // screen can word it apart from `ask-not-open`/`ask-imported`/`item-closed`, which never do.
-    return { kind: listed, field, retryAfter };
-  }
-  if (problem.status === 412) {
-    return { kind: 'conflict', field: null, retryAfter };
-  }
-  if (problem.status === 403) {
-    return { kind: 'forbidden', field: null, retryAfter };
-  }
-  if (problem.status === 404) {
-    return { kind: 'not-found', field: null, retryAfter };
-  }
-  if (problem.status === 422 || problem.status === 413) {
-    return { kind: 'invalid', field, retryAfter };
-  }
-  return { kind: 'unknown', field: null, retryAfter };
+  return {
+    kind,
+    field: kind !== 'network' && (listed || kind === 'invalid') ? field : null,
+    retryAfter: problem.retryAfterSeconds,
+  };
 }
 
 /** A fresh `Idempotency-Key` for one intended write; a retry of that write sends the same one. */

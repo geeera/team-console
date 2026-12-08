@@ -1,6 +1,6 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { deviceTimezoneOf } from '@console/shared/utils';
 import {
   isAnalyticsDto,
@@ -10,7 +10,7 @@ import {
   type AnalyticsMetric,
   type AnalyticsRange,
 } from '@shared/contracts';
-import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 
 /**
  * Why an analytics read did not give numbers: `forbidden` (403), `not-found` (404: a missing project and another
@@ -72,29 +72,17 @@ export function analyticsItemsParamsOf(request: AnalyticsItemsRequest, timezone:
   return request.after === null ? params : params.set('after', request.after);
 }
 
+const ANALYTICS_FAILURES: HttpFailureTable<AnalyticsFailure> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: { 403: 'forbidden', 404: 'not-found', 422: 'invalid' },
+  otherwise: 'error',
+};
+
 export function analyticsFailureOf(error: unknown): AnalyticsFailure {
-  if (error instanceof TimeoutError) {
-    return 'timeout';
-  }
-  if (!(error instanceof HttpErrorResponse)) {
-    return 'error';
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return 'session-expired';
-  }
-  switch (httpProblemOf(error).status) {
-    case 0:
-      return 'offline';
-    case 403:
-      return 'forbidden';
-    case 404:
-      return 'not-found';
-    case 422:
-      return 'invalid';
-    default:
-      return 'error';
-  }
+  return httpFailureOf(error, ANALYTICS_FAILURES).kind;
 }
 
 /**

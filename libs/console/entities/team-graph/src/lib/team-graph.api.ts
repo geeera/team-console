@@ -1,9 +1,9 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { deviceTimezoneOf } from '@console/shared/utils';
 import { isTeamGraphDto, type TeamGraphDto } from '@shared/contracts';
-import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 
 /**
  * Why a graph read did not give a graph: `forbidden` (403) and `not-found` (404, the same for another account's
@@ -24,27 +24,17 @@ export function teamGraphUrlOf(slug: string): string {
   return `/api/v1/projects/${encodeURIComponent(slug)}/team/graph`;
 }
 
+const TEAM_GRAPH_FAILURES: HttpFailureTable<TeamGraphFailure> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: { 403: 'forbidden', 404: 'not-found' },
+  otherwise: 'error',
+};
+
 export function teamGraphFailureOf(error: unknown): TeamGraphFailure {
-  if (error instanceof TimeoutError) {
-    return 'timeout';
-  }
-  if (!(error instanceof HttpErrorResponse)) {
-    return 'error';
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return 'session-expired';
-  }
-  switch (httpProblemOf(error).status) {
-    case 0:
-      return 'offline';
-    case 403:
-      return 'forbidden';
-    case 404:
-      return 'not-found';
-    default:
-      return 'error';
-  }
+  return httpFailureOf(error, TEAM_GRAPH_FAILURES).kind;
 }
 
 /**
