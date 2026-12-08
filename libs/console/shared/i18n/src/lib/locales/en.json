@@ -2907,7 +2907,8 @@
       "import": "Import",
       "digest": "Digest",
       "orchestrate": "Team step",
-      "task": "Developer task"
+      "task": "Developer task",
+      "design-revision": "Design revision"
     },
     "state": {
       "queued": "Queued",
