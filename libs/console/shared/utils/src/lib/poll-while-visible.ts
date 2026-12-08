@@ -14,6 +14,8 @@ export type PollDelay = (visibility: PollVisibility) => number | null;
 export interface VisiblePollOptions {
   /** Also run at once when the browser comes back on line, as when the page is shown again. */
   readonly wakeOnOnline?: boolean;
+  /** Run first now instead of one delay away. */
+  readonly runAtStart?: boolean;
 }
 
 export interface VisiblePoll {
@@ -28,7 +30,7 @@ export interface VisiblePoll {
 }
 
 /**
- * The timers of a poll the console shows (#1261): the first run one `delayMs` away, then again `delayMs` after each
+ * The timers of a poll the console shows (#1261): the first run one `delayMs` away (now with `runAtStart`), then again `delayMs` after each
  * run ends, at the page's visibility at that moment; one run at once when the page is shown again (and, with
  * `wakeOnOnline`, when the network comes back), however many events arrive; nothing before `holdUntil`. It knows
  * nothing of what is read. `tick` must not reject: a failed read is the caller's state to keep, not the poller's.
@@ -91,7 +93,11 @@ export function startVisiblePoll(
   };
   document.addEventListener('visibilitychange', onVisibility);
   view?.addEventListener('online', wake);
-  schedule();
+  if (options.runAtStart === true) {
+    void runNow();
+  } else {
+    schedule();
+  }
   return {
     runNow,
     holdUntil: (at) => {
@@ -125,9 +131,13 @@ export function pollWhileVisible(
   tick: () => Promise<void>,
   delayMs: () => number,
 ): () => void {
-  const poll = startVisiblePoll(document, tick, (visibility) =>
-    visibility === 'visible' ? delayMs() : null,
+  const poll = startVisiblePoll(
+    document,
+    tick,
+    (visibility) => (visibility === 'visible' ? delayMs() : null),
+    {
+      runAtStart: true,
+    },
   );
-  void poll.runNow();
   return () => poll.stop();
 }
