@@ -67,7 +67,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, `Board runs in «Пульт» (${colorScheme})`);
 
       await page.goto(`/p/${SLUG}/board`);
-      const number = page.locator('.sprint-item__number').first();
+      const number = page.locator('.sprint-item__number:visible').first();
       await expect(number).toBeVisible();
       expect(await number.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Source Code Pro/);
       await expectAccessible(page, `Board in «Пульт» (${colorScheme})`);

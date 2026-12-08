@@ -583,6 +583,10 @@ select {
   box-shadow: none;
   overflow: visible;
   isolation: auto;
+  /* The monitor's own remap (monitor.css :host) stays inside the skin: a primary button or a focus ring keeps Paper's. */
+  --accent-contrast: inherit;
+  --focus: inherit;
+  --pult-grid: inherit;
 }
 
 .tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::before,
