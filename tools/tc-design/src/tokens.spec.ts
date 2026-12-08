@@ -13,7 +13,8 @@ const declaredOf = (prefix: string): string[] =>
 const SPACE_NOT_OFFERED = ['space-px'];
 // `--owner-text` is the chat bubble's own colour, not a text role. `--night-text` is the «Пульт» palette that `--text`
 // already resolves to on the `night` surface (#1174, #1202); offered alone it would paint night text on a light page.
-const TEXT_COLOR_NOT_OFFERED = ['owner-text', 'night-text'];
+// `--receipt-text` is an answered item's receipt colour (#1182), a component's own like `--owner-text`.
+const TEXT_COLOR_NOT_OFFERED = ['owner-text', 'night-text', 'receipt-text'];
 
 describe('DESIGN_TOKENS and tokens.css', () => {
   it('offers exactly the kit spacing scale', () => {
