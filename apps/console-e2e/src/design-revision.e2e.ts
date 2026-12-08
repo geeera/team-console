@@ -15,6 +15,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
 import { apiClient, clearFakePulls, fakePost, seed, type Stack } from './support/stack';
+import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1 } from './support/tracker-seed';
 
 /**
@@ -91,9 +92,12 @@ async function rendererText(page: Page): Promise<string> {
 /** The owner's edits on the Mac frame: a text, a prop, a reorder and a comment; then saved with a note. */
 async function editAndSave(page: Page): Promise<DesignRevisionDto> {
   await layer(page, 't1').click();
-  const text = editor(page).locator('.de__inspector textarea').first();
+  await expect(layer(page, 't1')).toHaveAttribute('aria-selected', 'true');
+  const text = editor(page).locator('.de__form textarea');
   await text.fill('Команда · правка');
-  await text.blur();
+  // The inspector commits a text on `change`, as a person leaving the field does.
+  await text.press('Tab');
+  await expect(save(page)).toContainText('(1)');
 
   await layer(page, 'c6').click();
   await editor(page).locator('#de-prop-variant').selectOption('primary');
@@ -115,7 +119,7 @@ async function editAndSave(page: Page): Promise<DesignRevisionDto> {
     await route.fulfill({ response });
   });
   await save(page).click();
-  const dialog = page.locator('tc-sheet-container[role="dialog"]').last();
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText(ru('designEdit.dialogMessage'));
   await dialog.getByRole('textbox').fill('Посмотрите на шапку');
   await dialog.getByRole('button', { name: ru('designEdit.send') }).click();
@@ -127,12 +131,19 @@ async function editAndSave(page: Page): Promise<DesignRevisionDto> {
   return created;
 }
 
+interface DesignerJob {
+  readonly claim: ClaimResponse;
+  readonly revision: DesignRevisionDto;
+  /** The job's own credentials: its token and a fresh runner JWT. */
+  readonly headers: () => Record<string, string>;
+}
+
 /** A design-revision job claimed and started by the runner: its token and the revision as the job reads it. */
 async function claimRevision(
   api: APIRequestContext,
   runner: E2eRunner,
   id: string,
-): Promise<{ readonly claim: ClaimResponse; readonly revision: DesignRevisionDto; readonly headers: Record<string, string> }> {
+): Promise<DesignerJob> {
   const claim = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
   expect(claim.job.kind).toBe('design-revision');
   expect(claim.job.role).toBe('ui-designer');
@@ -140,8 +151,9 @@ async function claimRevision(
   await asRunner(api, runner, `/jobs/${claim.job.id}/events`, {
     events: [{ level: 'info', kind: 'started', payload: { skill: 'design-revision' } }],
   });
-  const headers = { Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) };
-  const read = await api.get(`${REVISIONS}/${id}`, { headers });
+  // A runner JWT is single use (its `jti`): one per call.
+  const headers = () => ({ Authorization: `Bearer ${claim.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) });
+  const read = await api.get(`${REVISIONS}/${id}`, { headers: headers() });
   expect(read.status(), await read.text()).toBe(200);
   return { claim, revision: (await read.json()) as DesignRevisionDto, headers };
 }
@@ -149,11 +161,11 @@ async function claimRevision(
 async function answer(
   api: APIRequestContext,
   runner: E2eRunner,
-  job: { readonly claim: ClaimResponse; readonly headers: Record<string, string> },
+  job: DesignerJob,
   id: string,
   outcome: unknown,
 ): Promise<void> {
-  const answered = await api.post(`${REVISIONS}/${id}/outcome`, { data: outcome, headers: job.headers });
+  const answered = await api.post(`${REVISIONS}/${id}/outcome`, { data: outcome, headers: job.headers() });
   expect(answered.status(), await answered.text()).toBe(200);
   await asRunner(api, runner, `/jobs/${job.claim.job.id}/finish`, { result: 'finished', summary: 'answered' });
 }
@@ -198,7 +210,7 @@ test('the owner edits a live frame and saves; the designer commits it, and the b
 
     // The designer's job: reads the revision, applies its ops to the round, pushes the document to the PR.
     const job = await claimRevision(api, runner, sent.id);
-    expect(job.revision.ops.map((op) => op.op)).toEqual(['setText', 'set', 'move']);
+    expect(job.revision.ops.map((op) => op.op)).toEqual(['setText', 'setProp', 'move']);
     expect(job.revision.comments.map((comment) => comment.text)).toEqual(['Сделать карточки крупнее']);
     expect(job.revision.note).toBe('Посмотрите на шапку');
     const applied = applyDesignOps(baseDocument(), job.revision.ops);
@@ -258,14 +270,16 @@ test('the designer asks a question instead; the owner sees «Есть вопро
   }
 });
 
-test('the iPhone looks, selects and comments; nothing leaves the app origin', async ({ page, baseURL }, testInfo) => {
+test('the iPhone looks, selects and comments; the renderer asks for nothing but its own page', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'iphone', 'the phone layout');
-  const origin = new URL(baseURL ?? '').origin;
-  const offOrigin: string[] = [];
+  // The page's own requests stay on the app origin (the `outsideRequests` fixture); the frame loads its page only.
+  const fromRenderer: string[] = [];
   page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['data:', 'blob:', 'about:'].includes(url.protocol) && url.origin !== origin) {
-      offOrigin.push(request.url());
+    const frame = request.frame();
+    if (frame !== page.mainFrame() && new URL(request.url()).pathname !== '/design-renderer/') {
+      fromRenderer.push(request.url());
     }
   });
 
@@ -274,7 +288,7 @@ test('the iPhone looks, selects and comments; nothing leaves the app origin', as
   await layer(page, 't49').click();
   await expect(layer(page, 't49')).toHaveAttribute('aria-selected', 'true');
   // Look and select only: the inspector is read-only and no block can move.
-  await expect(editor(page).locator('.de__inspector textarea').first()).toBeDisabled();
+  await expect(editor(page).locator('.de__form textarea')).toBeDisabled();
   await expect(editor(page).getByRole('button', { name: ru('designEdit.down') })).toHaveCount(0);
 
   await editor(page).getByTestId('design-edit-comment').fill('Крупнее заголовок');
@@ -283,5 +297,32 @@ test('the iPhone looks, selects and comments; nothing leaves the app origin', as
   await expect(save(page)).toBeEnabled();
   await animationsSettled(page);
   await expectAccessible(page, 'Правка on the iPhone, a comment');
-  expect(offOrigin).toEqual([]);
+  expect(fromRenderer).toEqual([]);
+});
+
+test('a member sees the board and the frame read-only, and never reaches a write', async ({
+  page,
+  context,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one device is enough for the role');
+  const member = await seedSessionMember(testInfo.workerIndex, 'design-member');
+  await signIn(context, member);
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.includes('/designs/')) {
+      writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    }
+  });
+
+  await openEditor(page);
+  await expect(editor(page)).toContainText(ru('designEdit.readOnly'));
+  await layer(page, 't1').click();
+  await expect(layer(page, 't1')).toHaveAttribute('aria-selected', 'true');
+  await expect(editor(page).locator('.de__form textarea')).toBeDisabled();
+  await expect(editor(page).getByTestId('design-edit-comment')).toHaveCount(0);
+  await expect(save(page)).toHaveCount(0);
+  await expect.poll(() => rendererText(page)).toContain('Команда');
+  await animationsSettled(page);
+  await expectAccessible(page, 'Правка for a member');
+  expect(writes).toEqual([]);
 });
