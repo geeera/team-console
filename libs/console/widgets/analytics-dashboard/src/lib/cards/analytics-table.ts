@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -7,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 export interface AnalyticsTableRow {
@@ -104,14 +106,18 @@ export class AnalyticsTable {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    // New rows or columns can widen the table while neither box resizes, so every render of them measures (#1221).
+    afterRenderEffect(() => {
+      this.rows();
+      this.columns();
+      untracked(() => this.measure());
+    });
     afterNextRender(() => {
       const element = this.host.nativeElement;
-      const measure = (): void => this.isScrollable.set(element.scrollWidth > element.clientWidth);
-      measure();
       if (typeof ResizeObserver === 'undefined') {
         return;
       }
-      const observer = new ResizeObserver(measure);
+      const observer = new ResizeObserver(() => this.measure());
       observer.observe(element);
       // Rows can widen the table without resizing the host.
       const table = element.firstElementChild;
@@ -126,4 +132,9 @@ export class AnalyticsTable {
   /** The header row, the row-header column first; empty for a two-column list of named values. */
   readonly columns = input<readonly string[]>([]);
   readonly rows = input.required<readonly AnalyticsTableRow[]>();
+
+  private measure(): void {
+    const element = this.host.nativeElement;
+    this.isScrollable.set(element.scrollWidth > element.clientWidth);
+  }
 }
