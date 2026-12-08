@@ -6,7 +6,7 @@
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: var(--space-4);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--warning-soft);
   color: var(--warning-text);
 }

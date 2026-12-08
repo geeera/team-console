@@ -51,6 +51,9 @@ const screen = `
       </span>
       <span class="line__open">{{ 'stories.monitor.open' | transloco }} <span aria-hidden="true">→</span></span>
     </a>
+    <div tc-monitor paper="plain">
+      <p class="page__note">{{ 'stories.monitor.plainNote' | transloco }}</p>
+    </div>
     <p class="page__note">{{ 'stories.monitor.pageNote' | transloco }}</p>
   </div>
 `;
@@ -66,7 +69,10 @@ const meta: Meta<Monitor> = {
 export default meta;
 type Story = StoryObj<Monitor>;
 
-/** Paper Desk, light: the monitor stays ink; the page has no grid. A hero strip and a one-line link. */
+/**
+ * Paper Desk, light: the monitor stays ink; the page has no grid. A hero strip and a one-line link; the plain monitor
+ * (`paper="plain"`, #1182) is only its words here and a monitor under «Пульт».
+ */
 export const Paper: Story = {};
 /** Paper Desk, dark. */
 export const PaperDark: Story = { ...darkTheme };

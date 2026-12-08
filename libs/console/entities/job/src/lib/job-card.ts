@@ -49,6 +49,7 @@ let nextCardId = 0;
     <article
       tc-status-card
       [tone]="tone()"
+      [live]="job().state === 'running'"
       [attr.aria-labelledby]="titleId"
       data-testid="job-card"
       [attr.data-state]="job().state"

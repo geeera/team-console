@@ -18,17 +18,7 @@
   margin-left: 0;
 }
 
-/* #1181: running work. Static on purpose — the card's live dot already pulses, and a breathing shadow repaints the
-   board; the transition collapses under reduced motion, so the glow simply appears. */
-:host(.tc-card--live) {
-  border-color: var(--accent);
-  box-shadow:
-    var(--shadow-1),
-    0 0 var(--space-5) calc(var(--space-2) * -1) var(--accent);
-  transition-property: border-color, box-shadow;
-  transition-duration: var(--dur-base);
-  transition-timing-function: var(--ease-standard);
-}
+/* `live` (#1181): the glow is a «Пульт» rule in base.css, shared with StatusCard. */
 
 :host(:focus-visible) {
   outline: var(--focus-w) solid var(--focus);

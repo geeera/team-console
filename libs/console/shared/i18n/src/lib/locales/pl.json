@@ -311,7 +311,8 @@
     },
     "opensGitHub": "(otworzy się w nowej karcie)",
     "openTask": "Otwórz zadanie {{key}}",
-    "openTaskHistory": "Historia zadania"
+    "openTaskHistory": "Historia zadania",
+    "accepted": "Przyjęto"
   },
   "answer": {
     "command": {
@@ -1256,6 +1257,13 @@
       "few": "Do odpowiedzi: {{n}}",
       "many": "Do odpowiedzi: {{n}}",
       "other": "Do odpowiedzi: {{n}}"
+    },
+    "hero": {
+      "title": "Puls zespołów",
+      "running": "w pracy",
+      "waiting": "do odpowiedzi",
+      "shipped": "zrobione w sprintach",
+      "shippedOf": "{{done}} z {{total}}"
     }
   },
   "settings": {
@@ -2337,7 +2345,8 @@
       "lineMeta": "Programista pisze testy do #412",
       "open": "Otwórz",
       "pageTitle": "Wszystkie projekty",
-      "pageNote": "W widoku Pult strona leży na siatce, w Klasycznym siatki nie ma. Monitor to ciemny ekran w obu widokach."
+      "pageNote": "W widoku Pult strona leży na siatce, w Klasycznym siatki nie ma. Monitor to ciemny ekran w obu widokach.",
+      "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
     }
   },
   "review": {

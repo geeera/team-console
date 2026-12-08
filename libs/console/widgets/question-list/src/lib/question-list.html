@@ -14,11 +14,12 @@
   </button>
 </tc-state-block>
 } @case ('ready') { @if (isAllProjects() && waiting().length > 0) {
-<p class="questions__lead" data-testid="lead">
-  {{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}
+<!-- #1182: under «Пульт» the lead is a one-line monitor with the count; Paper Desk keeps the plain line. -->
+<p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
+  <tc-live-dot class="tc-pult-only" />{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}
 </p>
 } @else if (isAllProjects() && attentionCount() > 0) {
-<p class="questions__lead" data-testid="lead">
+<p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
   {{ 'needsYou.leadNoQuestions' | transloco: { k: projectCount() } }}
 </p>
 } @if (refreshFailed()) {
@@ -208,10 +209,18 @@
     </tc-question-card>
     } @else {
     <tc-receipt [tone]="toneOf(row.answer.command)" flush [hasGlyph]="false" [attr.data-receipt]="row.key">
-      <tc-chip tc-receipt-verb [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
+      <!-- #1182: the «Пульт» stamp on an answered item; Paper Desk keeps the chip alone. -->
+      <span tc-receipt-verb class="questions__receipt-verb">
+        <tc-seal
+          class="tc-pult-only"
+          tone="ink"
+          data-testid="receipt-seal"
+          [label]="'questions.accepted' | transloco"
+        />
+      <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
         ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ statusOf(row.answer.command)
         }}</tc-chip
-      >
+      ></span>
       <span tc-receipt-detail dir="auto" [class.questions__receipt-fallback]="!row.item.context?.summary"
         >{{ row.item.context?.summary || row.item.title }}</span
       >

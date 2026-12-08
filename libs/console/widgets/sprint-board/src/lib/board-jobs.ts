@@ -290,7 +290,7 @@ export function isolatedName(name: string): string {
       display: block;
       padding: var(--space-3) var(--space-4);
       border: var(--border-w) solid var(--border);
-      border-radius: var(--r-lg);
+      border-radius: var(--r-surface);
       background: var(--surface);
     }
 

@@ -561,3 +561,47 @@ select {
     linear-gradient(90deg, var(--pult-grid) var(--border-w), transparent var(--border-w));
   background-size: var(--grid-cell) var(--grid-cell);
 }
+
+/*
+ * Pieces only «Пульт» shows (#1182): a screen marks its signature additions (the overview's hero, a tile's hue dot, the
+ * ink «Принято») with `tc-pult-only`, so Paper Desk renders as it did before them. The skin may sit on any ancestor
+ * (a preview wrapper), so the test is "not inside the skin" rather than a rule on :root.
+ */
+.tc-pult-only:not([data-skin='pult'] *) {
+  display: none !important;
+}
+
+/*
+ * A plain monitor (`<… tc-monitor paper="plain">`, #1182) is a monitor under «Пульт» only: in Paper Desk it draws
+ * nothing of its own (no ink, frame, colour field or grid), so wrapping an existing line leaves that screen unchanged.
+ * Specificity beats the component's :host rules on purpose.
+ */
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *) {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  isolation: auto;
+}
+
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::before,
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::after {
+  content: none;
+}
+
+/*
+ * Running work (#1181, #1182): Card's and StatusCard's `live` — the accent edge and a soft glow. A «Пульт» signature
+ * (ADR 0012 decision 3), so Paper Desk keeps its plain edge; the card says "running" in words either way. Static on
+ * purpose: the card's live dot already pulses, and a breathing shadow repaints the board.
+ */
+[data-skin='pult'] .tc-card.tc-card--live,
+[data-skin='pult'] .tc-status-card.tc-status-card--live {
+  border-color: var(--accent);
+  box-shadow:
+    var(--shadow-1),
+    0 0 var(--space-5) calc(var(--space-2) * -1) var(--accent);
+  transition-property: border-color, box-shadow;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-standard);
+}

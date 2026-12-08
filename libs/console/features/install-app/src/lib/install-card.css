@@ -13,7 +13,7 @@
   margin: 0;
   padding: var(--space-4);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--bg-sunken);
   /* Durations collapse to a frame under reduced motion (tokens §12), so nothing fades or lands there. */
   animation: tc-install-in var(--dur-fast) var(--ease-enter) both;

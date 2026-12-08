@@ -311,7 +311,8 @@
     },
     "opensGitHub": "(se abre en una pestaña nueva)",
     "openTask": "Abrir la tarea {{key}}",
-    "openTaskHistory": "Historial de la tarea"
+    "openTaskHistory": "Historial de la tarea",
+    "accepted": "Recibido"
   },
   "answer": {
     "command": {
@@ -1256,6 +1257,13 @@
       "few": "{{n}} esperan su respuesta",
       "many": "{{n}} esperan su respuesta",
       "other": "{{n}} esperan su respuesta"
+    },
+    "hero": {
+      "title": "Pulso de los equipos",
+      "running": "trabajando",
+      "waiting": "esperan su respuesta",
+      "shipped": "hecho en sprints",
+      "shippedOf": "{{done}} de {{total}}"
     }
   },
   "settings": {
@@ -2337,7 +2345,8 @@
       "lineMeta": "El desarrollador está escribiendo pruebas para #412",
       "open": "Abrir",
       "pageTitle": "Todos los proyectos",
-      "pageNote": "En la vista Pult la página tiene una cuadrícula; en la Clásica no. El monitor es la pantalla oscura en ambas."
+      "pageNote": "En la vista Pult la página tiene una cuadrícula; en la Clásica no. El monitor es la pantalla oscura en ambas.",
+      "plainNote": "Un monitor sencillo: solo el texto en la vista Clásica, una línea oscura en la vista Pult."
     }
   },
   "review": {
