@@ -68,6 +68,42 @@ const ISSUE_THREAD_PATH = /^\/repos\/[^/]+\/[^/]+\/issues\/[0-9]+(?:\/comments)?
 const MILESTONES_PATH = /^\/repos\/[^/]+\/[^/]+\/milestones$/;
 // #277: a seeded pull request list, so an e2e can move a design's head commit after the console loaded its list.
 const PULLS_PATH = /^\/repos\/[^/]+\/[^/]+\/pulls$/;
+// #1173: a commit an e2e job pushed — the fake serves only the files it changed, laid over the mock's snapshot.
+const TREE_PATH = /^\/repos\/[^/]+\/[^/]+\/git\/trees\/[0-9a-f]{40}$/;
+const BLOB_PATH = /^\/repos\/[^/]+\/[^/]+\/git\/blobs\/[0-9a-f]{40}$/;
+
+interface TreeEntryJson {
+  readonly path: string;
+}
+
+function isTreeJson(value: unknown): value is { readonly tree: readonly TreeEntryJson[] } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Array.isArray((value as { tree?: unknown }).tree) &&
+    (value as { tree: unknown[] }).tree.every(
+      (entry) =>
+        typeof entry === 'object' && entry !== null && typeof (entry as TreeEntryJson).path === 'string',
+    )
+  );
+}
+
+/** The mock's tree with the fake commit's changed files in place of (or beside) the mock's entries. */
+async function overlaidTree(mocked: Response, faked: Response): Promise<Response> {
+  const base: unknown = await mocked.json();
+  const overlay: unknown = await faked.json();
+  if (!isTreeJson(base) || !isTreeJson(overlay)) {
+    throw new TypeError('the mock or the fake GitHub answered a tree without a tree');
+  }
+  const changed = new Set(overlay.tree.map((entry) => entry.path));
+  return new Response(
+    JSON.stringify({
+      ...base,
+      tree: [...base.tree.filter((entry) => !changed.has(entry.path)), ...overlay.tree],
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
 
 /**
  * Local runs only, with both `GITHUB_MOCK` and `GITHUB_FAKE_ORIGIN` (#114): owner writes (labels, comments, and
@@ -84,6 +120,10 @@ export function localIssueThreads(env: ApiEnv, mockFetch: FetchLike, base: Fetch
   return async (input, init) => {
     const mocked = await mockFetch(input, init);
     const path = new URL(input).pathname;
+    const isGet = (init.method ?? 'GET') === 'GET';
+    if (isGet && (TREE_PATH.test(path) || BLOB_PATH.test(path))) {
+      return commitRead(path, input, init, mocked, fake);
+    }
     const isServedByFake =
       ISSUE_THREAD_PATH.test(path) || MILESTONES_PATH.test(path) || PULLS_PATH.test(path);
     if ((init.method ?? 'GET') !== 'GET' || !isServedByFake || !mocked.ok) {
@@ -97,6 +137,34 @@ export function localIssueThreads(env: ApiEnv, mockFetch: FetchLike, base: Fetch
     await mocked.body?.cancel();
     return faked;
   };
+}
+
+/**
+ * A tree or blob read on a local run with the fake (#1173): a commit the fake was given lays its files over the mock's
+ * tree, and its blobs come from the fake; everything else keeps the mock's answer, a refused token included.
+ */
+async function commitRead(
+  path: string,
+  input: string,
+  init: RequestInit,
+  mocked: Response,
+  fake: FetchLike,
+): Promise<Response> {
+  const isTree = TREE_PATH.test(path);
+  if (isTree ? !mocked.ok : mocked.status !== 404) {
+    return mocked;
+  }
+  const accept = new Headers(init.headers).get('Accept') ?? 'application/json';
+  const faked = await fake(input, { method: 'GET', headers: { Accept: accept } });
+  if (faked.status === 404) {
+    await faked.body?.cancel();
+    return mocked;
+  }
+  if (!isTree) {
+    await mocked.body?.cancel();
+    return faked;
+  }
+  return overlaidTree(mocked, faked);
 }
 
 /**

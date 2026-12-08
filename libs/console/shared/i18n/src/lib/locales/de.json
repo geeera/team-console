@@ -4531,6 +4531,7 @@
     "notApplied": "Nicht übernommen — wiederholen Sie sie, wenn Sie sie noch brauchen:",
     "phoneOnly": "Auf dem Telefon können Sie ansehen, Blöcke wählen und kommentieren",
     "readOnly": "Der Rahmen ist schreibgeschützt, bis der Designer antwortet",
+    "memberOnly": "Nur der Projektinhaber sendet Änderungen; Sie können den Rahmen ansehen und Blöcke wählen",
     "failMoved": "Das Design hat sich während Ihrer Bearbeitung geändert. Ihre Änderungen wurden auf die neue Version übertragen — prüfen Sie sie und senden Sie erneut.",
     "failOpen": "Eine Überarbeitung dieser Aufgabe wartet bereits auf den Designer.",
     "failClosed": "Die Überarbeitung wurde bereits beantwortet oder zurückgezogen.",

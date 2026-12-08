@@ -124,6 +124,8 @@ function shotIdOf(shot: BoardShot): string {
 })
 export class DesignCanvas {
   readonly slug = input.required<string>();
+  /** Whether the viewer may send design revisions (the project's owner); a member's Правка is read-only (#1173). */
+  readonly canWrite = input(true);
 
   private readonly store = inject(DesignBoardStore);
   private readonly viewer = inject(DesignViewer);

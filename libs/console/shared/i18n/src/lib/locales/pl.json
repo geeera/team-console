@@ -4531,6 +4531,7 @@
     "notApplied": "Nie zastosowano — powtórz je, jeśli są nadal potrzebne:",
     "phoneOnly": "Na telefonie możesz oglądać, wybierać bloki i komentować",
     "readOnly": "Ramka jest tylko do odczytu, dopóki projektant nie odpowie",
+    "memberOnly": "Poprawki wysyła tylko właściciel projektu; możesz oglądać ramkę i wybierać bloki",
     "failMoved": "Projekt zmienił się podczas edycji. Twoje zmiany przeniesiono do nowej wersji — sprawdź je i wyślij ponownie.",
     "failOpen": "Poprawka tego zadania już czeka na projektanta.",
     "failClosed": "Poprawkę już przyjęto lub wycofano.",

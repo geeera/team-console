@@ -45,7 +45,11 @@ interface Setup {
   readonly settle: () => Promise<void>;
 }
 
-async function setup(revisions: readonly DesignRevisionDto[] = [], phone = false): Promise<Setup> {
+async function setup(
+  revisions: readonly DesignRevisionDto[] = [],
+  phone = false,
+  canWrite = true,
+): Promise<Setup> {
   const doc = signal<LiveDocState>({
     kind: 'ready',
     doc: { round: 'v3', document: EDIT_SAMPLE_DOC, sha: EDIT_SAMPLE_SHA },
@@ -73,6 +77,7 @@ async function setup(revisions: readonly DesignRevisionDto[] = [], phone = false
   fixture.componentRef.setInput('slug', 'tc');
   fixture.componentRef.setInput('issue', 781);
   fixture.componentRef.setInput('frameId', 'f-mac');
+  fixture.componentRef.setInput('canWrite', canWrite);
   const settle = async (): Promise<void> => {
     for (let index = 0; index < 4; index += 1) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -80,7 +85,11 @@ async function setup(revisions: readonly DesignRevisionDto[] = [], phone = false
     }
   };
   fixture.detectChanges();
-  http.expectOne(LIST_URL).flush({ revisions });
+  if (canWrite) {
+    http.expectOne(LIST_URL).flush({ revisions });
+  } else {
+    http.expectNone(LIST_URL);
+  }
   await settle();
   return { fixture, root: fixture.nativeElement as HTMLElement, http, confirm, settle };
 }
@@ -211,5 +220,17 @@ describe('DesignEditor', () => {
     expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
     expect(root.querySelector('.de__actions')).toBeNull();
     expect(root.querySelector('[data-testid="design-edit-comment"]')).not.toBeNull();
+  });
+
+  it('for a member only looks and selects: no save, no comment, and no revisions read (#1173)', async () => {
+    const { root, settle } = await setup([], false, false);
+    expect(root.textContent).toContain('Правки отправляет владелец проекта');
+    layer(root, 's2')?.click();
+    await settle();
+    expect(layer(root, 's2')?.getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
+    expect(root.querySelector('.de__actions')).toBeNull();
+    expect(root.querySelector('[data-testid="design-edit-comment"]')).toBeNull();
+    expect(saveButton(root)).toBeNull();
   });
 });
