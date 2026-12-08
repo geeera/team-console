@@ -1,8 +1,8 @@
 # Team Console — guidance for coding agents
 
 A control panel for the product team (the product-team plugin): questions, PM chat, sprint board, designs — as a
-PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0002
-visual direction, 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
+PWA on iPhone and Mac. Read first: `docs/product-brief.md`, `docs/decisions/` (0001 stack and architecture, 0012
+visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the source of truth — the #309 target architecture), `.product-team/project.yml`. Deploy and rollback: `docs/runbooks/deploy-and-rollback.md`.
 
 ## Rules
 - The team works through `.claude/product-team/` (vendored plugin) — backlog in GitHub Issues, every change a PR to
@@ -41,7 +41,7 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   (#737). On a console-tracker project `GET …/team/status` (state, and the month's `budget` with its waiver) and Run
   now read `team_state` (#738, #731). Enqueue refuses a switched-off role (409 `role-disabled`) and sets
   `jobs.max_minutes = min(role.max_minutes, requested)`.
-- Design tokens only (Paper Desk, ADR 0002); no raw colours, spacing, durations or z-index in components —
+- Design tokens only («Пульт», ADR 0012); no raw colours, spacing, durations or z-index in components —
   `tools/design-lint` (part of `nx run-many -t lint`) fails on one in any `libs/console/**` or `apps/console` css.
 - Accounts are the tenant (ADR 0008, #466): every account-level table carries `account_id`; every route registered on
   the api Worker declares a scope rule in `apps/api/src/auth/route-scope.ts` and `route-scope.spec.ts` fails on one
@@ -298,7 +298,7 @@ then delete the generated placeholder component, keep `src/index.ts` as the only
 `angular({ tsconfig: 'tsconfig.spec.json' })` in the lib's `vite.config.mts` (see an existing lib). Generators emit
 an explicit `lint` target in `project.json`; remove it — `@nx/eslint/plugin` infers it.
 
-Shared libs that exist: `@console/shared/ui` (Paper Desk kit — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
+Shared libs that exist: `@console/shared/ui` (the kit, «Пульт» by default with Paper Desk as the classic skin — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
 global `src/styles/base.css`, `motion.css` (the `m-*` enter/leave classes, #506) and `overlay.css`; primitives `Button`/`IconButton`, `Card` (with the stamp), `Chip`,
 `Field`/`FieldControl`, `DatePicker` (#307: typed `ДД.ММ.ГГГГ` + a CDK-overlay calendar popover, a `Sheet` below 520 px; CVA with ISO `YYYY-MM-DD`; `ConfirmInput.type: 'date'` renders it; `tools/design-lint` fails on any native date/time input), `Icon`, `List`/`ListRow`, `Sheet` service (bottom sheet on the phone, dialog elsewhere, on the
 CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --sheet-full-h` and hands the scrolling to
