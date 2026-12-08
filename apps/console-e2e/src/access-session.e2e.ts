@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { underServiceWorker } from './support/service-worker';
+import { openDesignFromCanvas } from './support/design-canvas';
 import { seed, seedFakeRunLog } from './support/stack';
 
 /**
@@ -101,9 +102,7 @@ test.describe('a sheet open when the session expires (#367)', () => {
   test('the design viewer: an Access redirect on its next call closes it and shows the sign-in', async ({
     page,
   }) => {
-    await page.goto('/p/team-console/artifacts?type=design');
-    const row = page.locator('[data-testid="artifact"][data-issue="90004"]');
-    await row.getByRole('button').click();
+    await openDesignFromCanvas(page, 'team-console', 90004);
     const viewer = page.locator('tc-sheet-container[role="dialog"]');
     await expect(viewer).toBeVisible();
     await expect(page.getByTestId('viewer-screen')).toBeVisible();

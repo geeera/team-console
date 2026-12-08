@@ -1,13 +1,15 @@
 import { Hono } from 'hono';
 import {
+  ORCHESTRATE_RUN_CHILDREN_MAX,
   checkCreateChildJobInput,
   checkOrchestrationCommandInput,
+  checkOrchestrationStopInput,
   isJobKindBeforeCutover,
   isJobState,
   isUlid,
   type ChildJobListDto,
   type JobState,
-  type OrchestrationDto,
+  type StopMode,
 } from '@shared/contracts';
 import {
   newUlid,
@@ -20,11 +22,13 @@ import {
   JobsRepo,
   OrchestrationRepo,
   TeamStateRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
 } from '@worker/db';
-import { dispatchActionsJob, dispatchActionsJobs } from '../actions/dispatch';
+import { dispatchActionsJobs } from '../actions/dispatch';
 import { withJobTokenHold } from '../auth/job-auth';
 import {
   policyActorOfContext,
@@ -33,29 +37,22 @@ import {
 } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { ORCHESTRATION_REQUESTER, orchestratorDedupeKeyOf, stepNextOf } from '../jobs/orchestration-wake';
+import { startOrchestrationRun } from '../jobs/orchestration-start';
+import { ORCHESTRATION_REQUESTER, wakeAfter } from '@worker/orchestration';
 import { liveOrchestratorParentOf } from '../jobs/parent-job';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf } from './jobs';
+import { orchestrationDtoOf, orchestrationRunDtoOf } from './orchestration-run';
 import { runPaused } from './team-commands';
 
 type Context = WorkerContext<ApiEnv>;
 
 const P = '/api/v1/projects/:slug';
 const LIVE_STATES: ReadonlySet<JobState> = new Set(['queued', 'claimed', 'running']);
-
-const IDLE: OrchestrationDto = {
-  runId: null,
-  steps: 0,
-  state: 'idle',
-  liveStepId: null,
-  children: { queued: 0, running: 0, finished: 0, failed: 0 },
-};
 
 function invalid(c: Context, type: string, field: string, detail: string): Response {
   const extensions: Record<string, ProblemExtensionValue> = { field };
@@ -65,47 +62,38 @@ function invalid(c: Context, type: string, field: string, detail: string): Respo
 const jobNotFound = (c: Context): Response =>
   problem(c, { type: 'job-not-found', title: 'Job not found', status: 404 });
 
+const runStopping = (c: Context): Response =>
+  problem(c, {
+    type: 'orchestration-stopping',
+    title: 'Conflict',
+    status: 409,
+    detail: 'The team run is stopping: it finishes its current jobs and starts nothing new',
+  });
+
 const jobExists = (c: Context, detail: string): Response =>
   problem(c, { type: 'job-exists', title: 'Conflict', status: 409, detail });
 
-/** The run as D1 holds it now: idle, waiting for the owner (nothing live, the last step said `owner`), or running. */
-async function orchestrationDtoOf(db: D1Database, slug: string): Promise<OrchestrationDto> {
-  const run = await new TeamStateRepo(db).orchestrationOf(slug);
-  if (run.runId === null) {
-    return IDLE;
+/**
+ * The body of a run command (Start, Stop, Continue): `undefined` when there is none, `null` when it is not JSON, which
+ * every command's check refuses as a validation problem. Not `jsonBody`: there "no body" and "not JSON" are one, and
+ * an empty Stop is the hard cancel, so a broken body must never read as one.
+ */
+async function commandBodyOf(c: Context): Promise<unknown> {
+  const text = await c.req.text();
+  if (text.trim() === '') {
+    return undefined;
   }
-  const repo = new OrchestrationRepo(db);
-  const [live, lastStep, children] = await Promise.all([
-    repo.liveOfRun(slug, run.runId),
-    repo.lastStepOf(slug, run.runId),
-    repo.childCountsOf(slug, run.runId),
-  ]);
-  const isWaitingOwner = live.length === 0 && stepNextOf(lastStep?.result ?? null) === 'owner';
-  return {
-    runId: run.runId,
-    steps: run.steps,
-    state: isWaitingOwner ? 'waiting-owner' : 'running',
-    liveStepId: live.find((job) => job.kind === 'orchestrate')?.id ?? null,
-    children,
-  };
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    // Malformed JSON is the client's input; the parser's message is dropped.
+    return null;
+  }
 }
 
-/**
- * The member-less body of Start and Stop: none at all, or JSON that `checkOrchestrationCommandInput` judges. Text that
- * is not JSON reads as `null`, which it refuses.
- */
+/** The member-less body of Start and Continue: none at all, or JSON that `checkOrchestrationCommandInput` judges. */
 async function commandRefusal(c: Context): Promise<Response | null> {
-  const text = await c.req.text();
-  let body: unknown;
-  if (text.trim() !== '') {
-    try {
-      body = JSON.parse(text) as unknown;
-    } catch {
-      // Malformed JSON is the client's input, answered as a validation problem; the parser's message is dropped.
-      body = null;
-    }
-  }
-  const input = checkOrchestrationCommandInput(body);
+  const input = checkOrchestrationCommandInput(await commandBodyOf(c));
   return input.ok ? null : invalid(c, 'orchestration-invalid', input.field, input.detail);
 }
 
@@ -121,8 +109,11 @@ function cutOverRefusal(c: Context, kind: 'orchestrate' | 'task'): Response | nu
 /**
  * Console-driven orchestration (#1039, #633 slice 1a, ADR 0010), behind the route matrix:
  * - `POST …/orchestration/start|stop` (owner): the run lock and its first step in one batch; Stop is a hard cancel of
- *   every live job of the run in the batch that clears it (owner decision 2026-11-26).
+ *   every live job of the run in the batch that clears it (owner decision 2026-11-26), or with `{mode: 'graceful'}`
+ *   lets the running jobs finish and starts nothing new (#1035).
+ * - `POST …/orchestration/continue` (owner, #1035): ends a wait for the owner of any reason with the next step.
  * - `GET …/orchestration` (read): the run as an `OrchestrationDto`.
+ * - `GET …/orchestration/run` (the account, #1036): the run view's story, `OrchestrationRunDto`.
  * - `POST …/jobs/:id/children` (the orchestrator job, of itself): `task` jobs for `TASK_ROLES`, one per item.
  * - `GET …/jobs/:id/children` (read).
  * - `POST …/jobs/:id/cancel` (owner): the job and its queued children; the token dies in the same statement.
@@ -142,9 +133,19 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
       writeLimit(SMALL_WRITE_MAX_BYTES),
       async (c) => stopRun(c),
     )
+    .post(
+      '/:slug/orchestration/continue',
+      trackerAccess(`POST ${P}/orchestration/continue`),
+      writeLimit(SMALL_WRITE_MAX_BYTES),
+      async (c) => continueRun(c),
+    )
     .get('/:slug/orchestration', trackerAccess(`GET ${P}/orchestration`), async (c) => {
       c.header('Cache-Control', 'no-store');
       return c.json(await orchestrationDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
+    })
+    .get('/:slug/orchestration/run', trackerAccess(`GET ${P}/orchestration/run`), async (c) => {
+      c.header('Cache-Control', 'no-store');
+      return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
     })
     .post(
       '/:slug/jobs/:id/children',
@@ -177,39 +178,14 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
   if ((await new TeamStateRepo(c.env.DB).get(row.slug)).pausedAt !== null) {
     return runPaused(c);
   }
-  const now = new Date();
-  const at = now.toISOString();
-  const runId = newUlid(now.getTime());
-  const stepId = newUlid(now.getTime());
-  const step: NewJob = {
-    id: stepId,
-    accountId: row.account_id,
-    projectSlug: row.slug,
-    kind: 'orchestrate',
-    role: 'orchestrator',
-    payload: { items: [], run: runId, step: 1 },
-    priority: 1,
+  const { outcome } = await startOrchestrationRun({
+    deps: { env: c.env, github, logger: c.get('logger') },
+    project: { slug: row.slug, accountId: row.account_id },
     requestedBy: ORCHESTRATION_REQUESTER,
-    dedupeKey: orchestratorDedupeKeyOf(row.slug),
-    needsLocal: false,
-    // The orchestrator is never off (NEVER_OFF_ROLES); its `max_minutes` bounds every step.
-    maxMinutes: roleEnqueueLimitsOf(await currentResolvedViewOf(c.env.DB, row.slug), 'orchestrator', null)
-      .maxMinutes,
-    at,
-  };
-  const outcome = await new OrchestrationRepo(c.env.DB).start(
-    row.slug,
-    runId,
-    step,
-    jobAuditOf(c, row.account_id, at, 'orchestration.started', row.slug, { run: runId, step: stepId }),
-    jobAuditOf(c, row.account_id, at, 'job.dispatched', stepId, {
-      kind: 'orchestrate',
-      role: 'orchestrator',
-      run: runId,
-      step: 1,
-      slug: row.slug,
-    }),
-  );
+    now: new Date(),
+    auditOf: (at, kind, target, details) => jobAuditOf(c, row.account_id, at, kind, target, details),
+    via: 'owner',
+  });
   switch (outcome) {
     case 'orchestration-active':
       return problem(c, {
@@ -225,20 +201,14 @@ async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
     case 'started':
       break;
   }
-  c.get('logger').info('orchestration started', { slug: row.slug, runId, jobId: stepId });
-  const queued = await new JobsRepo(c.env.DB).findInProject(row.slug, stepId);
-  // #670: an Actions project's step is dispatched now, as Run now's is; a failed call leaves it `failed`.
-  if (queued?.dispatch === 'actions') {
-    await dispatchActionsJob({ env: c.env, github, logger: c.get('logger') }, queued.id);
-  }
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug), 201);
 }
 
 async function stopRun(c: Context): Promise<Response> {
   const row = trackerProjectOfContext(c);
-  const refused = await commandRefusal(c);
-  if (refused !== null) {
-    return refused;
+  const mode = await stopModeOf(c);
+  if (mode instanceof Response) {
+    return mode;
   }
   const idle = (): Response =>
     problem(c, {
@@ -250,6 +220,9 @@ async function stopRun(c: Context): Promise<Response> {
   const run = await new TeamStateRepo(c.env.DB).orchestrationOf(row.slug);
   if (run.runId === null) {
     return idle();
+  }
+  if (mode === 'graceful') {
+    return stopGracefully(c, run.runId, run.steps);
   }
   const at = new Date().toISOString();
   const stopped = await new OrchestrationRepo(c.env.DB).stop(
@@ -271,6 +244,71 @@ async function stopRun(c: Context): Promise<Response> {
     runId: run.runId,
     cancelled: stopped.cancelled,
   });
+  return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
+}
+
+/**
+ * Continue (#1035): the owner's hand on a run that waits — for an answer given where no wake reaches (on GitHub
+ * itself), a step lost twice, a step the owner cancelled or one that ended without a plan. The wake judges the run as
+ * D1 holds it, so a second tap finds the new step live and enqueues nothing. The `orchestration.continued` row is
+ * written in the batch of what the wake did — the step it took, or the end of the run (the cap, a graceful stop) —
+ * and not at all when it did neither (#1131).
+ */
+async function continueRun(c: Context): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const refused = await commandRefusal(c);
+  if (refused !== null) {
+    return refused;
+  }
+  const teamState = new TeamStateRepo(c.env.DB);
+  const run = await teamState.orchestrationOf(row.slug);
+  if (run.runId === null) {
+    return problem(c, {
+      type: 'orchestration-idle',
+      title: 'Conflict',
+      status: 409,
+      detail: 'No team run is on for this project',
+    });
+  }
+  if ((await teamState.get(row.slug)).pausedAt !== null) {
+    return runPaused(c);
+  }
+  const now = new Date();
+  const at = now.toISOString();
+  await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'continue', now, {
+    causeAudit: jobAuditOf(c, row.account_id, at, 'orchestration.continued', row.slug, {
+      run: run.runId,
+      steps: run.steps,
+    }),
+  });
+  return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
+}
+
+/** Stop's body: none or `{}` is the hard cancel, `{mode: 'graceful'}` the graceful stop (#1035). */
+async function stopModeOf(c: Context): Promise<StopMode | Response> {
+  const input = checkOrchestrationStopInput(await commandBodyOf(c));
+  return input.ok ? input.value.mode : invalid(c, 'orchestration-invalid', input.field, input.detail);
+}
+
+/**
+ * The graceful stop (#1035, owner decision 2026-11-30): the run is marked stopping and its queued jobs cancelled in one
+ * batch; the claimed and running ones finish, and the wake ends the run once nothing of it is live — at once here
+ * when nothing is. A second press while stopping writes nothing and answers the run as it is.
+ */
+async function stopGracefully(c: Context, runId: string, steps: number): Promise<Response> {
+  const row = trackerProjectOfContext(c);
+  const now = new Date();
+  const at = now.toISOString();
+  const outcome = await new OrchestrationRepo(c.env.DB).stopGracefully(
+    row.slug,
+    runId,
+    at,
+    jobAuditOf(c, row.account_id, at, 'orchestration.stopping', row.slug, { run: runId, steps }),
+  );
+  if (outcome.stopping) {
+    c.get('logger').info('orchestration stopping', { slug: row.slug, runId, cancelled: outcome.cancelled });
+    await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'stop', now);
+  }
   return c.json(await orchestrationDtoOf(c.env.DB, row.slug));
 }
 
@@ -299,6 +337,21 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
   }
   const { role, items, base, branchPrefix, pr } = input.value;
   const parent = await liveOrchestratorParentOf(c.env.DB, actor, row.slug);
+  if (parent !== null && parent.kind !== 'orchestrate') {
+    // Gap 1 of ADR 0010 (#1035): a slot, burn or kickoff job is an orchestrator too, but its children would carry no
+    // run, so Stop could not reach them. Reviews (#612) keep the role-only check.
+    c.get('logger').warn('child jobs refused', { type: 'child-parent-kind' });
+    return problem(c, {
+      type: 'child-parent-kind',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Children are minted by a console run step (an orchestrate job) only',
+    });
+  }
+  if (parent !== null && (await new TeamStateRepo(c.env.DB).orchestrationOf(row.slug)).stoppingAt !== null) {
+    // A graceful stop starts nothing new; a child that races past this check is refused in its insert (#1131).
+    return runStopping(c);
+  }
   if (parent === null) {
     c.get('logger').warn('child jobs refused', { type: 'child-parent-not-live' });
     return problem(c, {
@@ -319,8 +372,18 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
       extensions: { role },
     });
   }
-  const runValue = parent.payload['run'];
-  const run = isUlid(runValue) ? runValue : null;
+  const run = parent.payload['run'];
+  if (!isUlid(run)) {
+    // Start and the wake give every step its run; a step without one would mint children past the run-wide cap and
+    // out of Stop's reach (#1127, #1131).
+    c.get('logger').warn('child jobs refused', { type: 'child-parent-no-run' });
+    return problem(c, {
+      type: 'child-parent-no-run',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Children are minted by a step of a console run; this step carries no run',
+    });
+  }
   const now = new Date();
   const at = now.toISOString();
   const entries = items.map((item, index): { readonly job: NewJob; readonly audit: NewAuditEvent } => {
@@ -355,10 +418,30 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
     };
   });
   const jobs = new JobsRepo(c.env.DB);
-  // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins.
-  const enqueued = await withJobTokenHold(c, now, (hold) => jobs.enqueueAll(entries, hold));
+  // The parent is judged again inside the batch (#580): a cancel or Stop since authentication wins. So are the run
+  // (not stopping, #1131) and its run-wide cap (#1127), so racing calls of one step cannot pass either together.
+  const enqueued = await withJobTokenHold(c, now, (hold) =>
+    new OrchestrationRepo(c.env.DB).enqueueChildren(
+      entries,
+      { runId: run, max: ORCHESTRATE_RUN_CHILDREN_MAX },
+      hold,
+    ),
+  );
   if (enqueued instanceof Response) {
     return enqueued;
+  }
+  if (typeof enqueued === 'object' && enqueued.kind === 'run-stopping') {
+    return runStopping(c);
+  }
+  if (typeof enqueued === 'object') {
+    c.get('logger').warn('child jobs refused', { type: 'run-children-cap', used: enqueued.used });
+    return problem(c, {
+      type: 'run-children-cap',
+      title: 'Conflict',
+      status: 409,
+      detail: `The team run has minted ${String(enqueued.used)} of its ${String(ORCHESTRATE_RUN_CHILDREN_MAX)} task jobs; this request would pass the cap`,
+      extensions: { cap: ORCHESTRATE_RUN_CHILDREN_MAX, used: enqueued.used },
+    });
   }
   if (enqueued === 'job-exists') {
     return jobExists(c, 'An item of the request already has a live task job');
@@ -451,6 +534,8 @@ async function cancelJob(c: Context): Promise<Response> {
     });
   }
   c.get('logger').info('job cancelled', { slug: row.slug, jobId: job.id, children: outcome.children });
+  // #1035: the last live job of a run cancelled wakes it now, not at the next sweep; a cancelled step waits instead.
+  await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'cancel', new Date());
   const cancelled = await jobs.findInProject(row.slug, job.id);
   return c.json(cancelled === null ? null : jobDtoOf(cancelled));
 }

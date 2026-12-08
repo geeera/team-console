@@ -1,0 +1,114 @@
+/* Shared by the SVG presenters (#783 S3): series colours, axes, hit areas and the entrance. The marks sit on the
+   «Пульт» canvas, so the series are the night chart steps of tokens.css §11e. Motion reads the duration tokens,
+   which collapse under reduced motion (system or the app's «Motion: reduced»). */
+:host {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  --chart-stagger: calc(var(--dur-fast) / 3);
+}
+
+.chart-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+
+.chart-m--build {
+  --chart-c: var(--night-chart-build);
+}
+
+.chart-m--check {
+  --chart-c: var(--night-chart-check);
+}
+
+.chart-m--plan {
+  --chart-c: var(--night-chart-plan);
+}
+
+.chart-m--other {
+  --chart-c: var(--night-chart-other);
+}
+
+.chart-m {
+  fill: var(--chart-c);
+}
+
+.chart-grid {
+  stroke: var(--night-border);
+  stroke-width: 1;
+}
+
+.chart-baseline {
+  stroke: var(--night-border-strong);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--night-text-2);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-axis--strong {
+  fill: var(--night-text);
+  font-weight: var(--fw-semibold);
+}
+
+.chart-value {
+  fill: var(--night-text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-hit {
+  fill: transparent;
+  cursor: default;
+  outline: none;
+}
+
+.chart-hit:hover,
+.chart-hit:focus-visible {
+  fill: var(--night-text);
+  fill-opacity: 0.06;
+}
+
+.chart-hit:focus-visible {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.chart-grow-x,
+.chart-grow-y {
+  transform-box: fill-box;
+  animation: var(--dur-sig) var(--ease-emph) both;
+  animation-delay: calc(var(--chart-i, 0) * var(--chart-stagger) + var(--dur-slow));
+}
+
+.chart-grow-x {
+  transform-origin: left;
+  animation-name: chart-grow-x;
+}
+
+.chart-grow-y {
+  transform-origin: bottom;
+  animation-name: chart-grow-y;
+}
+
+@keyframes chart-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes chart-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.chart-hit[role='button'] {
+  cursor: pointer;
+}

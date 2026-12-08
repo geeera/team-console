@@ -80,6 +80,34 @@ const withActions = `
   </div>
 `;
 
+/**
+ * #1145: the sidebar's two kinds of row in one column. The project rows are `inset`, so their names start where the
+ * iconed row's label does, and `overlayAction`, so the pin sits over the row's end and the selected row keeps the
+ * full width.
+ */
+const sidebarAligned = `
+  <div style="width: var(--sidebar-w); padding: var(--space-2); background: var(--bg-sunken); border-radius: var(--r-lg)">
+    <tc-list plain [attr.aria-label]="'stories.list.ariaProjects' | transloco">
+      <tc-list-row button>
+        <tc-icon tc-row-leading name="archive" />
+        <span tc-row-title>{{ 'stories.list.archive' | transloco }}</span>
+      </tc-list-row>
+      <tc-list-row button inset overlayAction current>
+        <span tc-row-title>Team Console</span>
+        <button tc-icon-button tc-row-action type="button" aria-pressed="true" [attr.aria-label]="'stories.list.unpin' | transloco">
+          <tc-icon name="pin" />
+        </button>
+      </tc-list-row>
+      <tc-list-row button inset overlayAction>
+        <span tc-row-title>Sheltrix</span>
+        <button tc-icon-button tc-row-action type="button" aria-pressed="false" [attr.aria-label]="'stories.list.pin' | transloco">
+          <tc-icon name="pin" />
+        </button>
+      </tc-list-row>
+    </tc-list>
+  </div>
+`;
+
 /** #194: a router-link row with trailing text, a muted row with no control, and a detail line beside a row action. */
 const trailingText = `
   <tc-list [attr.aria-label]="'stories.list.ariaRepos' | transloco">
@@ -101,6 +129,38 @@ const trailingText = `
     </tc-list-row>
   </tc-list>
 `;
+
+/**
+ * #1145 S2 (a): rows whose title wraps (the board's tasks and pull requests). With `align="start"` the number, the
+ * trailing chip and the row action sit on the title's first line; the second list is the default, centred.
+ */
+const wrappingRow = (align: string) => `
+  <tc-list-row align="${align}" button>
+    <span tc-row-leading class="story-number">#40</span>
+    <span tc-row-title>{{ 'stories.list.longTitle' | transloco }}</span>
+    <span tc-row-subtitle>{{ 'stories.list.sprintLine' | transloco }}</span>
+    <tc-chip tc-row-trailing tone="warning" dot>{{ 'stories.chip.paused' | transloco }}</tc-chip>
+    <button tc-icon-button tc-row-action type="button" [attr.aria-label]="'stories.list.pin' | transloco">
+      <tc-icon name="pin" />
+    </button>
+  </tc-list-row>
+`;
+
+const wrappingTitles = `
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-width: var(--sidebar-w)">
+    <tc-list [attr.aria-label]="'stories.list.ariaProjects' | transloco">${wrappingRow('start')}${wrappingRow('start')}</tc-list>
+    <tc-list [attr.aria-label]="'stories.list.ariaProjects' | transloco">${wrappingRow('center')}</tc-list>
+  </div>
+`;
+
+const wrappingTitlesStory = {
+  render: () => ({
+    template: wrappingTitles,
+    styles: [
+      '.story-number { min-width: var(--space-8); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }',
+    ],
+  }),
+} satisfies Partial<StoryObj<List>>;
 
 /**
  * #374: a nowrap title (a repository name) ends in an ellipsis inside its column, beside trailing text, a muted
@@ -196,11 +256,16 @@ type Story = StoryObj<List>;
 export const Rows: Story = {};
 export const Sidebar: Story = { render: () => ({ template: sidebar }) };
 export const WithRowActions: Story = { render: () => ({ template: withActions }) };
+export const SidebarAligned: Story = { render: () => ({ template: sidebarAligned }) };
+export const SidebarAlignedDark: Story = { ...darkTheme, render: () => ({ template: sidebarAligned }) };
 export const TrailingTextAndDetail: Story = { render: () => ({ template: trailingText }) };
 export const TrailingTextDark: Story = { ...darkTheme, render: () => ({ template: trailingText }) };
 export const Dark: Story = { ...darkTheme };
 export const ReducedMotion: Story = { ...reducedMotion };
 export const Phone: Story = { ...phoneViewport };
+export const WrappingTitles: Story = { ...wrappingTitlesStory };
+export const WrappingTitlesDark: Story = { ...darkTheme, ...wrappingTitlesStory };
+export const WrappingTitlesPhone: Story = { ...phoneViewport, ...wrappingTitlesStory };
 export const LongNowrapTitle: Story = { ...longNowrapTitleStory };
 export const LongNowrapTitlePhone: Story = { ...phoneViewport, ...longNowrapTitleStory };
 export const LongNowrapTitlePhoneDark: Story = {

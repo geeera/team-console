@@ -1,20 +1,10 @@
 import { localNumberOf, localUsdOf } from '@console/shared/i18n';
+import { isKnownModel, modelKeyOf } from '@console/entities/team-config';
 import type { TeamConfigChange, TeamModel } from '@shared/contracts';
 import type { ChangeRow } from './changes-table/changes-table';
 
 /** A translate function as `TranslocoService.translate` is one; a seam so the wording is a pure, testable function. */
 export type Translate = (key: string, params?: Record<string, unknown>) => string;
-
-const MODEL_KEYS: Readonly<Record<TeamModel, string>> = {
-  'claude-fable-5-1': 'fable',
-  'claude-opus-5-5': 'opus',
-  'claude-sonnet-5': 'sonnet',
-  'claude-haiku-4-5-20251001': 'haiku',
-};
-
-export function modelKeyOf(model: TeamModel): string {
-  return MODEL_KEYS[model];
-}
 
 export const modelNameOf = (t: Translate, model: TeamModel): string =>
   t(`teamConfig.model.${modelKeyOf(model)}`);
@@ -59,7 +49,7 @@ export function valueTextOf(t: Translate, lang: string, path: string, value: unk
   }
   switch (key) {
     case 'model':
-      return value in MODEL_KEYS ? modelNameOf(t, value as TeamModel) : value;
+      return isKnownModel(value) ? modelNameOf(t, value) : value;
     case 'effort':
       return t(`teamConfig.effort.${value}`);
     case 'preset':

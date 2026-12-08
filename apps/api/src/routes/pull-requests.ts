@@ -14,6 +14,8 @@ import {
   ItemsRepo,
   JobsRepo,
   PullRequestsRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
   type NewJob,
@@ -41,7 +43,6 @@ import { invalid, keyPrefixOf, trackerWriteRefusal } from '../tracker/context';
 import { itemSummaryDtoOf } from '../tracker/dto';
 import { SMALL_WRITE_MAX_BYTES, pageOf, writeLimit } from '../tracker/http';
 import { dispatchActionsJobs } from '../actions/dispatch';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf } from './jobs';
 
@@ -86,7 +87,7 @@ function stateOf(c: Context): PullRequestRowState | 'all' | Response {
 }
 
 /** The `:number` of the path, or the 400 that says it is not one. */
-function pullRequestNumberOf(c: Context): number | Response {
+export function pullRequestNumberOf(c: Context): number | Response {
   const raw = c.req.param('number') ?? '';
   if (!NUMBER.test(raw)) {
     return problem(c, {
@@ -360,7 +361,8 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
           role,
           payload: { pr: number, head_sha: pull.headSha, role, ...(note === null ? {} : { note }) },
           priority: 1,
-          requestedBy: 'orchestrator',
+          // ADR 0006: the requester is named as the job it is (`job:<id>`); `parentJobId` is the same job (#1102).
+          requestedBy: `job:${parent.id}`,
           dedupeKey: keyOf(role),
           needsLocal: false,
           maxMinutes: roleEnqueueLimitsOf(view, role, null).maxMinutes,

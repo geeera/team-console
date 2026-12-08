@@ -15,6 +15,9 @@ import { Segment, SegmentedRadio } from './segmented';
       style="max-width: var(--dialog-max-w)"
       [legend]="'stories.segmented.kind' | transloco"
       [stackOnPhone]="stackOnPhone()"
+      [wrap]="wrap()"
+      [off]="off()"
+      [attr.aria-busy]="off() ? 'true' : null"
     >
       @for (kind of kinds; track kind) {
         <label tc-segment>
@@ -24,6 +27,7 @@ import { Segment, SegmentedRadio } from './segmented';
             aria-describedby="story-kind-hint"
             [value]="kind"
             [checked]="kind === chosen()"
+            [attr.aria-disabled]="off() ? 'true' : null"
             (change)="chosen.set(kind)"
           />
           {{ 'stories.segmented.' + kind | transloco }}
@@ -35,6 +39,8 @@ import { Segment, SegmentedRadio } from './segmented';
 })
 class SegmentedStory {
   readonly stackOnPhone = input(false);
+  readonly wrap = input(false);
+  readonly off = input(false);
   protected readonly kinds = ['feature', 'bug', 'chore'] as const;
   protected readonly chosen = signal<(typeof this.kinds)[number]>('feature');
   protected readonly hintKey = computed(() => `stories.segmented.${this.chosen()}Hint`);
@@ -86,4 +92,10 @@ export const StackedOnPhone: Story = {
   ...phoneViewport,
   render: () => ({ template: '<tc-story-segmented [stackOnPhone]="true" />' }),
 };
+/** #782: a long list (one value per language) breaks into rows of equal cells beyond the phone. */
+export const Wrapped: Story = {
+  render: () => ({ template: '<tc-story-segmented [wrap]="true" />' }),
+};
 export const Disabled: Story = { render: () => ({ template: '<tc-story-segmented-disabled />' }) };
+/** #1222: busy while the choice is saved — still focusable, a click changes nothing. */
+export const Off: Story = { render: () => ({ template: '<tc-story-segmented [off]="true" />' }) };

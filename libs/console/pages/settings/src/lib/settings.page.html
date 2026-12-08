@@ -36,17 +36,25 @@
 
   <section class="settings__section" aria-labelledby="settings-lang">
     <h2 id="settings-lang" class="settings__section-title">{{ 'settings.language' | transloco }}</h2>
-    <div>
-      <button
-        tc-button
-        type="button"
-        data-testid="switch-lang"
-        [attr.lang]="otherLang()"
-        (click)="switchLang()"
-      >
-        {{ 'settings.switchLang' | transloco }}
-      </button>
-    </div>
+    <fieldset tc-segmented stackOnPhone [legend]="'settings.languageChoose' | transloco">
+      @for (lang of languages; track lang) {
+      <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
+        <input
+          type="radio"
+          name="interface-lang"
+          [value]="lang"
+          [checked]="lang === active()"
+          (change)="choose(lang, $event)"
+        />
+        {{ nativeNameOf(lang) }}
+      </label>
+      }
+    </fieldset>
+  </section>
+
+  <section class="settings__section" aria-labelledby="settings-skin" data-testid="skin-section">
+    <h2 id="settings-skin" class="settings__section-title">{{ 'settings.skin.title' | transloco }}</h2>
+    <tc-skin-setting />
   </section>
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->

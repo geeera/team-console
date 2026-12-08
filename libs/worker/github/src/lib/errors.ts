@@ -1,4 +1,4 @@
-import { GITHUB_CONNECT_PATH } from '@shared/contracts';
+import { GITHUB_CONNECT_PATH, boundedRetryAfterSeconds } from '@shared/contracts';
 import type { ProblemInit } from '@worker/core';
 
 export type GitHubProblemType =
@@ -7,6 +7,8 @@ export type GitHubProblemType =
   | 'github-not-found'
   | 'github-owner-mismatch'
   | 'github-owner-not-connected'
+  /** #792: the installation has not accepted a permission the app asks for since an update (e.g. Checks: read). */
+  | 'github-permission-not-accepted'
   | 'github-rate-limit'
   | 'github-request-budget'
   | 'github-unavailable'
@@ -36,7 +38,6 @@ export class GitHubError extends Error {
 
 // When GitHub names no wait (a secondary limit without headers), its docs say to wait at least a minute.
 const DEFAULT_RETRY_AFTER = 60;
-const MAX_RETRY_AFTER = 3600;
 
 export function githubAuthError(detail?: string, githubStatus: number | null = null): GitHubError {
   return new GitHubError(
@@ -146,6 +147,46 @@ export function ownerMismatchError(repo: string, repoOwner: string): GitHubError
   );
 }
 
+/**
+ * GitHub's `message` on a 403 to an installation or user-to-server token whose app lacks the permission the call
+ * needs. Compared exactly, never echoed: it only tells this refusal apart from GitHub's other 403s.
+ */
+export const INTEGRATION_REFUSAL_MESSAGE = 'Resource not accessible by integration';
+
+/**
+ * 409 `github-permission-not-accepted` (#792): the app asks for a permission the installation has not accepted yet,
+ * so GitHub refuses the mint (422) or the read (403 "Resource not accessible by integration"). The owner fixes it on
+ * GitHub, never the operator, so it is not `github-auth`. `settingsUrl` is the installation's settings page as
+ * `readInstallationPermissions` checked it (github.com only); omitted when the installation is not known.
+ */
+export function permissionNotAcceptedError(
+  githubStatus: 403 | 422,
+  settingsUrl: string | null = null,
+): GitHubError {
+  return new GitHubError(
+    {
+      type: 'github-permission-not-accepted',
+      title: "The console app's new permissions are not accepted",
+      status: 409,
+      detail: "Accept the console app's new permissions in its installation settings on GitHub",
+      ...(settingsUrl === null ? {} : { extensions: { settingsUrl } }),
+    },
+    githubStatus,
+  );
+}
+
+/**
+ * GitHub answered `status` to the call. A rate limit is never a refusal: GitHub sends some as 403, and the error
+ * mapping keeps them `github-rate-limit` so they still surface as one (#803).
+ */
+export function isGitHubRefusal(error: unknown, status: 403 | 422): error is GitHubError {
+  return (
+    error instanceof GitHubError &&
+    error.githubStatus === status &&
+    error.problem.type !== 'github-rate-limit'
+  );
+}
+
 function isRateLimited(response: Response): boolean {
   if (response.status === 429) {
     return true;
@@ -158,16 +199,17 @@ function isRateLimited(response: Response): boolean {
 
 /**
  * Seconds to wait: `Retry-After` when GitHub sends it, else until `x-ratelimit-reset`, else a minute.
- * Both branches floor at one second: a `0` would tell clients to retry while we are being limited (#133).
+ * Both branches are bounded to 1..3600 s: a `0` would tell clients to retry while we are being limited (#133, #813).
+ * The parse stays lenient (a fraction rounds up) where the shared `retryAfterSecondsOf` would refuse it.
  */
 export function retryAfterOf(headers: Headers, nowMs: number): number {
   const retryAfter = Number(headers.get('retry-after'));
   if (headers.has('retry-after') && Number.isFinite(retryAfter) && retryAfter >= 0) {
-    return Math.min(Math.max(Math.ceil(retryAfter), 1), MAX_RETRY_AFTER);
+    return boundedRetryAfterSeconds(retryAfter);
   }
   const reset = Number(headers.get('x-ratelimit-reset'));
   if (headers.has('x-ratelimit-reset') && Number.isFinite(reset) && reset > 0) {
-    return Math.min(Math.max(Math.ceil(reset - nowMs / 1000), 1), MAX_RETRY_AFTER);
+    return boundedRetryAfterSeconds(reset - nowMs / 1000);
   }
   return DEFAULT_RETRY_AFTER;
 }

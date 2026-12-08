@@ -1,4 +1,4 @@
-import type { OwnerRequest } from '@shared/contracts';
+import type { Language, OwnerRequest } from '@shared/contracts';
 import { pyOneLine } from './python-text';
 
 /**
@@ -13,7 +13,7 @@ import { pyOneLine } from './python-text';
  * in prose or a shape this version does not know must do nothing. Golden fixtures pin both against the plugin.
  */
 
-export type RequestLanguage = 'ru' | 'en';
+export type RequestLanguage = Language;
 export type HandledResult = 'applied' | 'declined';
 
 export interface HandledMarker {
@@ -46,6 +46,41 @@ const HUMAN_LINES: Readonly<Record<RequestLanguage, Readonly<Record<string, stri
     'sprint:backlog': 'Request to the PM: move this issue to the backlog, out of any sprint.',
     'priority:up': 'Request to the PM: move this issue up the queue.',
     'priority:down': 'Request to the PM: move this issue down the queue.',
+  },
+  uk: {
+    'sprint:current': 'Прохання до PM: перенести завдання в поточний спринт.',
+    'sprint:next': 'Прохання до PM: перенести завдання в наступний спринт.',
+    'sprint:backlog': 'Прохання до PM: прибрати завдання в беклог, поза спринтом.',
+    'priority:up': 'Прохання до PM: підняти завдання в черзі.',
+    'priority:down': 'Прохання до PM: опустити завдання в черзі.',
+  },
+  de: {
+    'sprint:current': 'Bitte an den PM: diese Aufgabe in den aktuellen Sprint verschieben.',
+    'sprint:next': 'Bitte an den PM: diese Aufgabe in den nächsten Sprint verschieben.',
+    'sprint:backlog': 'Bitte an den PM: diese Aufgabe ins Backlog verschieben, außerhalb eines Sprints.',
+    'priority:up': 'Bitte an den PM: diese Aufgabe in der Warteschlange nach oben setzen.',
+    'priority:down': 'Bitte an den PM: diese Aufgabe in der Warteschlange nach unten setzen.',
+  },
+  es: {
+    'sprint:current': 'Petición al PM: mover esta tarea al sprint actual.',
+    'sprint:next': 'Petición al PM: mover esta tarea al sprint siguiente.',
+    'sprint:backlog': 'Petición al PM: pasar esta tarea al backlog, fuera de cualquier sprint.',
+    'priority:up': 'Petición al PM: subir esta tarea en la cola.',
+    'priority:down': 'Petición al PM: bajar esta tarea en la cola.',
+  },
+  pl: {
+    'sprint:current': 'Prośba do PM: przenieść to zadanie do bieżącego sprintu.',
+    'sprint:next': 'Prośba do PM: przenieść to zadanie do następnego sprintu.',
+    'sprint:backlog': 'Prośba do PM: przenieść to zadanie do backlogu, poza sprint.',
+    'priority:up': 'Prośba do PM: podnieść to zadanie w kolejce.',
+    'priority:down': 'Prośba do PM: obniżyć to zadanie w kolejce.',
+  },
+  'pt-BR': {
+    'sprint:current': 'Pedido ao PM: mover esta issue para o sprint atual.',
+    'sprint:next': 'Pedido ao PM: mover esta issue para o próximo sprint.',
+    'sprint:backlog': 'Pedido ao PM: mover esta issue para o backlog, fora do sprint.',
+    'priority:up': 'Pedido ao PM: subir esta issue na fila.',
+    'priority:down': 'Pedido ao PM: descer esta issue na fila.',
   },
 };
 

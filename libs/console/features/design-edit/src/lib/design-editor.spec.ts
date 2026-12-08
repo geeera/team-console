@@ -1,0 +1,215 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationInitStatus, signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { DesignBoardStore, type LiveDocState } from '@console/entities/design-board';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import { Sheet, type ConfirmOptions } from '@console/shared/ui';
+import { designRevisionsUrlOf, type DesignRevisionDto } from '@shared/contracts';
+import { of } from 'rxjs';
+import { DesignEditor } from './design-editor';
+import { EDIT_SAMPLE_DOC, EDIT_SAMPLE_SHA } from './edit-sample';
+
+const LIST_URL = designRevisionsUrlOf('tc', 781);
+const COMMIT = 'c'.repeat(40);
+
+function revision(
+  state: DesignRevisionDto['state'],
+  extra: Partial<DesignRevisionDto> = {},
+): DesignRevisionDto {
+  return {
+    id: '01JF0000000000000000000001',
+    issue: 781,
+    round: 'v3',
+    baseSha: EDIT_SAMPLE_SHA,
+    ops: [{ op: 'hide', id: 's1', hidden: true }],
+    comments: [],
+    note: null,
+    words: ['Stat “В работе” (s1): hidden'],
+    state,
+    outcomeCommit: state === 'applied' ? COMMIT : null,
+    outcomeText: state === 'question' ? '<b>Какой тон?</b>' : null,
+    requestUrl: 'https://github.com/acme/x/issues/781#issuecomment-1',
+    createdAt: '2026-12-07T09:00:00.000Z',
+    closedAt: state === 'open' ? null : '2026-12-07T10:00:00.000Z',
+    ...extra,
+  };
+}
+
+interface Setup {
+  readonly fixture: ComponentFixture<DesignEditor>;
+  readonly root: HTMLElement;
+  readonly http: HttpTestingController;
+  readonly confirm: ReturnType<typeof vi.fn>;
+  readonly settle: () => Promise<void>;
+}
+
+async function setup(revisions: readonly DesignRevisionDto[] = [], phone = false): Promise<Setup> {
+  const doc = signal<LiveDocState>({
+    kind: 'ready',
+    doc: { round: 'v3', document: EDIT_SAMPLE_DOC, sha: EDIT_SAMPLE_SHA },
+  });
+  const confirm = vi.fn(async (options: ConfirmOptions) => {
+    await options.action?.('  посмотрите  ');
+    return true;
+  });
+  await TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideConsoleI18n(),
+      { provide: Sheet, useValue: { confirm } },
+      { provide: DesignBoardStore, useValue: { liveDocOf: () => doc, refreshDoc: vi.fn() } },
+      {
+        provide: BreakpointObserver,
+        useValue: { isMatched: () => phone, observe: () => of({ matches: phone, breakpoints: {} }) },
+      },
+    ],
+  }).compileComponents();
+  await TestBed.inject(ApplicationInitStatus).donePromise;
+  const http = TestBed.inject(HttpTestingController);
+  const fixture = TestBed.createComponent(DesignEditor);
+  fixture.componentRef.setInput('slug', 'tc');
+  fixture.componentRef.setInput('issue', 781);
+  fixture.componentRef.setInput('frameId', 'f-mac');
+  const settle = async (): Promise<void> => {
+    for (let index = 0; index < 4; index += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      fixture.detectChanges();
+    }
+  };
+  fixture.detectChanges();
+  http.expectOne(LIST_URL).flush({ revisions });
+  await settle();
+  return { fixture, root: fixture.nativeElement as HTMLElement, http, confirm, settle };
+}
+
+const layer = (root: HTMLElement, id: string): HTMLElement | null =>
+  root.querySelector(`[data-layer-id="${id}"]`);
+const saveButton = (root: HTMLElement): HTMLButtonElement | null =>
+  root.querySelector('[data-testid="design-edit-save"]');
+
+describe('DesignEditor', () => {
+  it('shows the frame’s layers as an ARIA tree with levels and places', async () => {
+    const { root } = await setup();
+    const items = [...root.querySelectorAll('[role="treeitem"]')];
+    expect(items.map((item) => item.getAttribute('data-layer-id'))).toEqual([
+      'root',
+      't1',
+      'stats',
+      's1',
+      's2',
+      's3',
+      'card',
+      't2',
+    ]);
+    expect(layer(root, 's2')?.getAttribute('aria-level')).toBe('3');
+    expect(layer(root, 's2')?.getAttribute('aria-label')).toBe('Stat «В очереди», 2 из 3');
+    expect(root.querySelector('tc-design-renderer-frame')).not.toBeNull();
+  });
+
+  it('edits a prop from the registry’s options, counts it, and undoes it', async () => {
+    const { root, settle } = await setup();
+    layer(root, 's2')?.click();
+    await settle();
+    const tone = root.querySelector<HTMLSelectElement>('#de-prop-tone');
+    expect([...(tone?.options ?? [])].map((option) => option.value)).toEqual([
+      '',
+      'neutral',
+      'success',
+      'danger',
+    ]);
+    if (tone !== null) {
+      tone.value = 'success';
+      tone.dispatchEvent(new Event('change'));
+    }
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(1)');
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(0)');
+    // Tokens are shown, never edited.
+    expect(root.querySelector('.de__tokens code')?.textContent).toBe('--font-display');
+  });
+
+  it('reorders with ⌥↓ in the layers', async () => {
+    const { root, settle } = await setup();
+    layer(root, 's1')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    await settle();
+    const stats = [...root.querySelectorAll('[aria-level="3"]')].map((item) =>
+      item.getAttribute('data-layer-id'),
+    );
+    expect(stats.slice(0, 3)).toEqual(['s2', 's1', 's3']);
+  });
+
+  it('saves the changes and comments as one revision, listing them in words first', async () => {
+    const { root, http, confirm, settle } = await setup();
+    layer(root, 's1')?.click();
+    await settle();
+    root.querySelector<HTMLButtonElement>('.de__actions button')?.click();
+    const comment = root.querySelector<HTMLTextAreaElement>('[data-testid="design-edit-comment"]');
+    if (comment !== null) {
+      comment.value = 'Крупнее';
+      comment.dispatchEvent(new Event('input'));
+    }
+    await settle();
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'Добавить')
+      ?.click();
+    await settle();
+    saveButton(root)?.click();
+    await settle();
+    const options = confirm.mock.calls[0]?.[0] as ConfirmOptions;
+    expect(options.items).toEqual(['Stat «В работе»: скрыт', 'Комментарий к Stat «В работе»: «Крупнее»']);
+    const post = http.expectOne((request) => request.method === 'POST' && request.url === LIST_URL);
+    expect(post.request.body).toEqual({
+      round: 'v3',
+      baseSha: EDIT_SAMPLE_SHA,
+      ops: [{ op: 'hide', id: 's1', hidden: true }],
+      comments: [{ id: 'c1', target: 's1', text: 'Крупнее' }],
+      note: 'посмотрите',
+    });
+    post.flush(revision('open'));
+    await settle();
+    expect(root.querySelector('[data-testid="design-edit-state"]')?.getAttribute('data-state')).toBe('sent');
+    expect(saveButton(root)?.disabled).toBe(true);
+  });
+
+  it('keeps the frame read-only while a revision waits (L6), and withdraws it', async () => {
+    const { root, http, settle } = await setup([revision('open')]);
+    expect(root.textContent).toContain('Отправлено агенту · ждёт');
+    expect(root.querySelector('.de__words li')?.textContent?.trim()).toBe('Stat «В работе»: скрыт');
+    layer(root, 's2')?.click();
+    await settle();
+    expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'Отозвать')
+      ?.click();
+    http.expectOne(`${LIST_URL}/01JF0000000000000000000001/withdraw`).flush(revision('withdrawn'));
+    await settle();
+    expect(root.querySelector('[data-testid="design-edit-state"]')).toBeNull();
+  });
+
+  it('shows «Применено · commit» and the agent’s question as plain text (L7)', async () => {
+    const applied = await setup([revision('applied')]);
+    expect(applied.root.textContent).toContain(`Применено · ${COMMIT.slice(0, 7)}`);
+    TestBed.resetTestingModule();
+    const asked = await setup([revision('question')]);
+    expect(asked.root.querySelector('.de__question')?.textContent).toBe('<b>Какой тон?</b>');
+    expect(asked.root.querySelector('.de__question b')).toBeNull();
+    expect(asked.root.querySelector<HTMLAnchorElement>('.de__reply')?.href).toContain('issuecomment-1');
+  });
+
+  it('on the phone only looks, selects and comments', async () => {
+    const { root, settle } = await setup([], true);
+    expect(root.textContent).toContain('На телефоне можно смотреть');
+    layer(root, 's2')?.click();
+    await settle();
+    expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
+    expect(root.querySelector('.de__actions')).toBeNull();
+    expect(root.querySelector('[data-testid="design-edit-comment"]')).not.toBeNull();
+  });
+});

@@ -36,7 +36,17 @@ export const scopeConstraints = [
   // The runner on the customer's host (ADR 0008 decision 1): shared contracts and redaction, never Worker code.
   { sourceTag: 'scope:runner', onlyDependOnLibsWithTags: ['scope:runner', 'scope:shared'] },
   { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
-  { sourceTag: 'scope:tooling', onlyDependOnLibsWithTags: ['scope:tooling'] },
+  // Tools may read the shared contracts (tc-design checks documents with `@shared/contracts`, #780).
+  { sourceTag: 'scope:tooling', onlyDependOnLibsWithTags: ['scope:tooling', 'scope:shared'] },
+];
+
+/**
+ * The design renderer (#780 S3) runs in a sandboxed frame with the kit alone: it may import shared code and nothing
+ * of the console's entities, features, widgets or pages, so app data and stores can never reach the frame. On top of
+ * its `layer:app` row: a project must satisfy every constraint whose tag it carries.
+ */
+export const sandboxConstraints = [
+  { sourceTag: 'boundary:sandboxed-renderer', onlyDependOnLibsWithTags: ['layer:shared'] },
 ];
 
 export const moduleBoundaries = {
@@ -44,7 +54,7 @@ export const moduleBoundaries = {
   // Only workspace-root files, which the rule would otherwise treat as an external package:
   // per-project ESLint configs extend the root one, and the app reads its version from package.json.
   allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$', '^.*/package\\.json$'],
-  depConstraints: [...layerConstraints, ...scopeConstraints],
+  depConstraints: [...layerConstraints, ...scopeConstraints, ...sandboxConstraints],
 };
 
 export default [

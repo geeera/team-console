@@ -1,0 +1,1088 @@
+{
+  "schema": "tc-design/v1",
+  "issue": 780,
+  "round": "v1",
+  "title": "Fixture: every registry component",
+  "frames": [
+    {
+      "id": "f-phone",
+      "name": "Телефон",
+      "state": "running",
+      "device": "phone",
+      "root": {
+        "id": "n-root",
+        "type": "stack",
+        "layout": {
+          "dir": "col",
+          "gap": "space-6",
+          "pad": "space-4",
+          "align": "stretch",
+          "justify": "start",
+          "wrap": false,
+          "grow": false,
+          "surface": "none"
+        },
+        "children": [
+          {
+            "id": "n-topbar",
+            "type": "component",
+            "component": "TopBar",
+            "props": {
+              "sticky": true
+            },
+            "slots": {
+              "title": [
+                {
+                  "id": "n-topbar-title",
+                  "type": "text",
+                  "text": "Команда",
+                  "style": "title",
+                  "color": "text"
+                }
+              ],
+              "trailing": [
+                {
+                  "id": "n-more",
+                  "type": "component",
+                  "component": "IconButton",
+                  "props": {
+                    "icon": "more",
+                    "label": "Ещё"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-title",
+            "type": "text",
+            "text": "Команда",
+            "style": "display-xl",
+            "color": "text"
+          },
+          {
+            "id": "n-stats",
+            "type": "component",
+            "component": "Stats",
+            "props": {
+              "columns": 2
+            },
+            "children": [
+              {
+                "id": "n-stat-1",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "В работе",
+                  "value": "2"
+                }
+              },
+              {
+                "id": "n-stat-2",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "Влито",
+                  "value": "5",
+                  "tone": "success"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-row",
+            "type": "stack",
+            "layout": {
+              "dir": "row",
+              "gap": "space-2",
+              "pad": "space-0",
+              "align": "center",
+              "justify": "start",
+              "wrap": true,
+              "grow": false,
+              "surface": "none"
+            },
+            "children": [
+              {
+                "id": "n-chip",
+                "type": "component",
+                "component": "Chip",
+                "props": {
+                  "label": "Идёт",
+                  "tone": "accent",
+                  "dot": true
+                }
+              },
+              {
+                "id": "n-badge",
+                "type": "component",
+                "component": "CountBadge",
+                "props": {
+                  "count": 3,
+                  "label": "Ждут вас"
+                }
+              },
+              {
+                "id": "n-dot",
+                "type": "component",
+                "component": "LiveDot",
+                "props": {
+                  "tone": "success"
+                }
+              },
+              {
+                "id": "n-spinner",
+                "type": "component",
+                "component": "Spinner",
+                "props": {
+                  "size": "sm"
+                }
+              },
+              {
+                "id": "n-icon",
+                "type": "component",
+                "component": "Icon",
+                "props": {
+                  "name": "check",
+                  "size": "md"
+                }
+              },
+              {
+                "id": "n-seal",
+                "type": "component",
+                "component": "Seal",
+                "props": {
+                  "icon": "check",
+                  "label": "Влито"
+                }
+              },
+              {
+                "id": "n-switch",
+                "type": "component",
+                "component": "Switch",
+                "props": {
+                  "on": true,
+                  "label": "Автозапуск"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-button",
+            "type": "component",
+            "component": "Button",
+            "props": {
+              "label": "Открыть",
+              "variant": "primary",
+              "icon": "play"
+            }
+          },
+          {
+            "id": "n-card",
+            "type": "component",
+            "component": "Card",
+            "props": {
+              "stamp": "positive",
+              "flush": false
+            },
+            "slots": {
+              "kind": [
+                {
+                  "id": "n-card-kind",
+                  "type": "text",
+                  "text": "Задача",
+                  "style": "caption",
+                  "color": "text-2"
+                }
+              ],
+              "title": [
+                {
+                  "id": "n-card-title",
+                  "type": "text",
+                  "text": "Схема команды",
+                  "style": "title",
+                  "color": "text"
+                }
+              ],
+              "meta": [
+                {
+                  "id": "n-card-meta",
+                  "type": "text",
+                  "text": "15:11",
+                  "style": "body-sm",
+                  "color": "text-2"
+                }
+              ]
+            },
+            "children": [
+              {
+                "id": "n-card-body",
+                "type": "text",
+                "text": "Живые блоки на холсте",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-callout",
+            "type": "component",
+            "component": "Callout",
+            "props": {
+              "tone": "warning"
+            },
+            "children": [
+              {
+                "id": "n-callout-text",
+                "type": "text",
+                "text": "Нужен ваш ответ",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-banner",
+            "type": "component",
+            "component": "Banner",
+            "props": {
+              "tone": "warning"
+            },
+            "slots": {
+              "text": [
+                {
+                  "id": "n-banner-text",
+                  "type": "text",
+                  "text": "Команда на паузе",
+                  "style": "body",
+                  "color": "text"
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-status",
+            "type": "component",
+            "component": "StatusCard",
+            "props": {
+              "tone": "success"
+            },
+            "children": [
+              {
+                "id": "n-status-text",
+                "type": "text",
+                "text": "Все проверки прошли",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-state",
+            "type": "component",
+            "component": "StateBlock",
+            "props": {
+              "kind": "empty",
+              "title": "Пока пусто",
+              "description": "Здесь появятся задачи"
+            }
+          },
+          {
+            "id": "n-receipt",
+            "type": "component",
+            "component": "Receipt",
+            "props": {
+              "tone": "positive"
+            },
+            "slots": {
+              "verb": [
+                {
+                  "id": "n-receipt-verb",
+                  "type": "text",
+                  "text": "Одобрено",
+                  "style": "body",
+                  "color": "text"
+                }
+              ],
+              "detail": [
+                {
+                  "id": "n-receipt-detail",
+                  "type": "text",
+                  "text": "#780",
+                  "style": "body",
+                  "color": "text"
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-reco",
+            "type": "component",
+            "component": "Recommendation",
+            "props": {
+              "label": "Рекомендуем"
+            },
+            "children": [
+              {
+                "id": "n-reco-text",
+                "type": "text",
+                "text": "Живые блоки",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-note",
+            "type": "component",
+            "component": "PaperNote",
+            "props": {},
+            "children": [
+              {
+                "id": "n-note-text",
+                "type": "text",
+                "text": "Заметка",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-list",
+            "type": "component",
+            "component": "List",
+            "props": {},
+            "children": [
+              {
+                "id": "n-list-heading",
+                "type": "component",
+                "component": "ListHeading",
+                "props": {},
+                "children": [
+                  {
+                    "id": "n-list-heading-text",
+                    "type": "text",
+                    "text": "Сегодня",
+                    "style": "caption",
+                    "color": "text"
+                  }
+                ]
+              },
+              {
+                "id": "n-row-1",
+                "type": "component",
+                "component": "ListRow",
+                "props": {
+                  "label": "Задача 1"
+                }
+              },
+              {
+                "id": "n-row-2",
+                "type": "component",
+                "component": "ListRow",
+                "props": {
+                  "label": "Задача 2",
+                  "external": true,
+                  "muted": true
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-check",
+            "type": "component",
+            "component": "CheckRow",
+            "props": {
+              "checked": true
+            },
+            "slots": {
+              "title": [
+                {
+                  "id": "n-check-title",
+                  "type": "text",
+                  "text": "Проверено",
+                  "style": "body",
+                  "color": "text"
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-ledger",
+            "type": "component",
+            "component": "Ledger",
+            "props": {},
+            "children": [
+              {
+                "id": "n-ledger-row",
+                "type": "component",
+                "component": "LedgerRow",
+                "props": {
+                  "label": "Модель"
+                },
+                "children": [
+                  {
+                    "id": "n-ledger-value",
+                    "type": "text",
+                    "text": "Sonnet 5",
+                    "style": "body",
+                    "color": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "n-lane",
+            "type": "component",
+            "component": "Lane",
+            "props": {
+              "heading": "В работе",
+              "count": 2
+            },
+            "children": [
+              {
+                "id": "n-lane-text",
+                "type": "text",
+                "text": "Карточки",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-meter",
+            "type": "component",
+            "component": "Meter",
+            "props": {
+              "value": 3,
+              "max": 10
+            }
+          },
+          {
+            "id": "n-graph",
+            "type": "stack",
+            "layout": {
+              "dir": "row",
+              "gap": "space-2",
+              "pad": "space-4",
+              "align": "center",
+              "justify": "start",
+              "wrap": false,
+              "grow": false,
+              "surface": "night"
+            },
+            "children": [
+              {
+                "id": "n-node-pm",
+                "type": "component",
+                "component": "TeamGraphNode",
+                "props": {
+                  "name": "PM",
+                  "family": "intake",
+                  "state": "idle",
+                  "line": "свободна",
+                  "model": "Opus 5.5"
+                }
+              },
+              {
+                "id": "n-arrow",
+                "type": "component",
+                "component": "FlowArrow",
+                "props": {
+                  "dir": "row",
+                  "active": true
+                }
+              },
+              {
+                "id": "n-node-dev",
+                "type": "component",
+                "component": "TeamGraphNode",
+                "props": {
+                  "name": "Разработчики",
+                  "family": "build",
+                  "state": "working",
+                  "line": "шаг 3",
+                  "chips": "#780 #781"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-grid",
+            "type": "grid",
+            "layout": {
+              "columns": [1, 2],
+              "gap": "space-4",
+              "pad": "space-0",
+              "align": "stretch",
+              "grow": false,
+              "surface": "sunken"
+            },
+            "children": [
+              {
+                "id": "n-grid-a",
+                "type": "text",
+                "text": "Слева",
+                "style": "body",
+                "color": "text"
+              },
+              {
+                "id": "n-grid-b",
+                "type": "text",
+                "text": "Справа",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-slot",
+            "type": "slot",
+            "label": "сюда — список задач"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f-mac",
+      "name": "Mac",
+      "state": "running",
+      "device": "mac",
+      "root": {
+        "id": "n-root-mac",
+        "type": "stack",
+        "layout": {
+          "dir": "col",
+          "gap": "space-6",
+          "pad": "space-4",
+          "align": "stretch",
+          "justify": "start",
+          "wrap": false,
+          "grow": false,
+          "surface": "none"
+        },
+        "children": [
+          {
+            "id": "n-topbar-mac",
+            "type": "component",
+            "component": "TopBar",
+            "props": {
+              "sticky": true
+            },
+            "slots": {
+              "title": [
+                {
+                  "id": "n-topbar-title-mac",
+                  "type": "text",
+                  "text": "Команда",
+                  "style": "title",
+                  "color": "text"
+                }
+              ],
+              "trailing": [
+                {
+                  "id": "n-more-mac",
+                  "type": "component",
+                  "component": "IconButton",
+                  "props": {
+                    "icon": "more",
+                    "label": "Ещё"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-title-mac",
+            "type": "text",
+            "text": "Команда",
+            "style": "display-xl",
+            "color": "text"
+          },
+          {
+            "id": "n-stats-mac",
+            "type": "component",
+            "component": "Stats",
+            "props": {
+              "columns": 4
+            },
+            "children": [
+              {
+                "id": "n-stat-1-mac",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "В работе",
+                  "value": "2"
+                }
+              },
+              {
+                "id": "n-stat-2-mac",
+                "type": "component",
+                "component": "Stat",
+                "props": {
+                  "label": "Влито",
+                  "value": "5",
+                  "tone": "success"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-row-mac",
+            "type": "stack",
+            "layout": {
+              "dir": "row",
+              "gap": "space-2",
+              "pad": "space-0",
+              "align": "center",
+              "justify": "start",
+              "wrap": true,
+              "grow": false,
+              "surface": "none"
+            },
+            "children": [
+              {
+                "id": "n-chip-mac",
+                "type": "component",
+                "component": "Chip",
+                "props": {
+                  "label": "Идёт",
+                  "tone": "accent",
+                  "dot": true
+                }
+              },
+              {
+                "id": "n-badge-mac",
+                "type": "component",
+                "component": "CountBadge",
+                "props": {
+                  "count": 3,
+                  "label": "Ждут вас"
+                }
+              },
+              {
+                "id": "n-dot-mac",
+                "type": "component",
+                "component": "LiveDot",
+                "props": {
+                  "tone": "success"
+                }
+              },
+              {
+                "id": "n-spinner-mac",
+                "type": "component",
+                "component": "Spinner",
+                "props": {
+                  "size": "sm"
+                }
+              },
+              {
+                "id": "n-icon-mac",
+                "type": "component",
+                "component": "Icon",
+                "props": {
+                  "name": "check",
+                  "size": "md"
+                }
+              },
+              {
+                "id": "n-seal-mac",
+                "type": "component",
+                "component": "Seal",
+                "props": {
+                  "icon": "check",
+                  "label": "Влито"
+                }
+              },
+              {
+                "id": "n-switch-mac",
+                "type": "component",
+                "component": "Switch",
+                "props": {
+                  "on": true,
+                  "label": "Автозапуск"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-button-mac",
+            "type": "component",
+            "component": "Button",
+            "props": {
+              "label": "Открыть",
+              "variant": "primary",
+              "icon": "play"
+            }
+          },
+          {
+            "id": "n-card-mac",
+            "type": "component",
+            "component": "Card",
+            "props": {
+              "stamp": "positive",
+              "flush": false
+            },
+            "slots": {
+              "kind": [
+                {
+                  "id": "n-card-kind-mac",
+                  "type": "text",
+                  "text": "Задача",
+                  "style": "caption",
+                  "color": "text-2"
+                }
+              ],
+              "title": [
+                {
+                  "id": "n-card-title-mac",
+                  "type": "text",
+                  "text": "Схема команды",
+                  "style": "title",
+                  "color": "text"
+                }
+              ],
+              "meta": [
+                {
+                  "id": "n-card-meta-mac",
+                  "type": "text",
+                  "text": "15:11",
+                  "style": "body-sm",
+                  "color": "text-2"
+                }
+              ]
+            },
+            "children": [
+              {
+                "id": "n-card-body-mac",
+                "type": "text",
+                "text": "Живые блоки на холсте",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-callout-mac",
+            "type": "component",
+            "component": "Callout",
+            "props": {
+              "tone": "warning"
+            },
+            "children": [
+              {
+                "id": "n-callout-text-mac",
+                "type": "text",
+                "text": "Нужен ваш ответ",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-banner-mac",
+            "type": "component",
+            "component": "Banner",
+            "props": {
+              "tone": "warning"
+            },
+            "slots": {
+              "text": [
+                {
+                  "id": "n-banner-text-mac",
+                  "type": "text",
+                  "text": "Команда на паузе",
+                  "style": "body",
+                  "color": "text"
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-status-mac",
+            "type": "component",
+            "component": "StatusCard",
+            "props": {
+              "tone": "success"
+            },
+            "children": [
+              {
+                "id": "n-status-text-mac",
+                "type": "text",
+                "text": "Все проверки прошли",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-state-mac",
+            "type": "component",
+            "component": "StateBlock",
+            "props": {
+              "kind": "empty",
+              "title": "Пока пусто",
+              "description": "Здесь появятся задачи"
+            }
+          },
+          {
+            "id": "n-receipt-mac",
+            "type": "component",
+            "component": "Receipt",
+            "props": {
+              "tone": "positive"
+            },
+            "slots": {
+              "verb": [
+                {
+                  "id": "n-receipt-verb-mac",
+                  "type": "text",
+                  "text": "Одобрено",
+                  "style": "body",
+                  "color": "text"
+                }
+              ],
+              "detail": [
+                {
+                  "id": "n-receipt-detail-mac",
+                  "type": "text",
+                  "text": "#780",
+                  "style": "body",
+                  "color": "text"
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-reco-mac",
+            "type": "component",
+            "component": "Recommendation",
+            "props": {
+              "label": "Рекомендуем"
+            },
+            "children": [
+              {
+                "id": "n-reco-text-mac",
+                "type": "text",
+                "text": "Живые блоки",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-note-mac",
+            "type": "component",
+            "component": "PaperNote",
+            "props": {},
+            "children": [
+              {
+                "id": "n-note-text-mac",
+                "type": "text",
+                "text": "Заметка",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-list-mac",
+            "type": "component",
+            "component": "List",
+            "props": {},
+            "children": [
+              {
+                "id": "n-list-heading-mac",
+                "type": "component",
+                "component": "ListHeading",
+                "props": {},
+                "children": [
+                  {
+                    "id": "n-list-heading-text-mac",
+                    "type": "text",
+                    "text": "Сегодня",
+                    "style": "caption",
+                    "color": "text"
+                  }
+                ]
+              },
+              {
+                "id": "n-row-1-mac",
+                "type": "component",
+                "component": "ListRow",
+                "props": {
+                  "label": "Задача 1"
+                }
+              },
+              {
+                "id": "n-row-2-mac",
+                "type": "component",
+                "component": "ListRow",
+                "props": {
+                  "label": "Задача 2",
+                  "external": true,
+                  "muted": true
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-check-mac",
+            "type": "component",
+            "component": "CheckRow",
+            "props": {
+              "checked": true
+            },
+            "slots": {
+              "title": [
+                {
+                  "id": "n-check-title-mac",
+                  "type": "text",
+                  "text": "Проверено",
+                  "style": "body",
+                  "color": "text"
+                }
+              ]
+            }
+          },
+          {
+            "id": "n-ledger-mac",
+            "type": "component",
+            "component": "Ledger",
+            "props": {},
+            "children": [
+              {
+                "id": "n-ledger-row-mac",
+                "type": "component",
+                "component": "LedgerRow",
+                "props": {
+                  "label": "Модель"
+                },
+                "children": [
+                  {
+                    "id": "n-ledger-value-mac",
+                    "type": "text",
+                    "text": "Sonnet 5",
+                    "style": "body",
+                    "color": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "n-lane-mac",
+            "type": "component",
+            "component": "Lane",
+            "props": {
+              "heading": "В работе",
+              "count": 2
+            },
+            "children": [
+              {
+                "id": "n-lane-text-mac",
+                "type": "text",
+                "text": "Карточки",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-meter-mac",
+            "type": "component",
+            "component": "Meter",
+            "props": {
+              "value": 3,
+              "max": 10
+            }
+          },
+          {
+            "id": "n-graph-mac",
+            "type": "stack",
+            "layout": {
+              "dir": "row",
+              "gap": "space-2",
+              "pad": "space-4",
+              "align": "center",
+              "justify": "start",
+              "wrap": false,
+              "grow": false,
+              "surface": "night"
+            },
+            "children": [
+              {
+                "id": "n-node-pm-mac",
+                "type": "component",
+                "component": "TeamGraphNode",
+                "props": {
+                  "name": "PM",
+                  "family": "intake",
+                  "state": "idle",
+                  "line": "свободна",
+                  "model": "Opus 5.5"
+                }
+              },
+              {
+                "id": "n-arrow-mac",
+                "type": "component",
+                "component": "FlowArrow",
+                "props": {
+                  "dir": "row",
+                  "active": true
+                }
+              },
+              {
+                "id": "n-node-dev-mac",
+                "type": "component",
+                "component": "TeamGraphNode",
+                "props": {
+                  "name": "Разработчики",
+                  "family": "build",
+                  "state": "working",
+                  "line": "шаг 3",
+                  "chips": "#780 #781"
+                }
+              }
+            ]
+          },
+          {
+            "id": "n-grid-mac",
+            "type": "grid",
+            "layout": {
+              "columns": [1, 2],
+              "gap": "space-4",
+              "pad": "space-0",
+              "align": "stretch",
+              "grow": false,
+              "surface": "sunken"
+            },
+            "children": [
+              {
+                "id": "n-grid-a-mac",
+                "type": "text",
+                "text": "Слева",
+                "style": "body",
+                "color": "text"
+              },
+              {
+                "id": "n-grid-b-mac",
+                "type": "text",
+                "text": "Справа",
+                "style": "body",
+                "color": "text"
+              }
+            ]
+          },
+          {
+            "id": "n-slot-mac",
+            "type": "slot",
+            "label": "сюда — список задач"
+          }
+        ]
+      }
+    }
+  ]
+}

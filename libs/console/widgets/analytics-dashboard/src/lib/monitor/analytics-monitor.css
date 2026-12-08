@@ -1,0 +1,242 @@
+/* The «Пульт» monitor (#783): `tc-night` on the host remaps every token inside, so only the layout and the hues live
+   here. Loops stop under reduced motion; one-shot motion collapses with the duration tokens. */
+:host {
+  display: block;
+}
+
+.mon {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-lg);
+  background-color: var(--night-bg);
+  background-image:
+    linear-gradient(var(--night-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
+  background-size: var(--space-10) var(--space-10);
+  box-shadow: var(--shadow-2);
+}
+
+.mon__field {
+  position: absolute;
+  inset: -25%;
+  z-index: calc(var(--z-raised) * -1);
+  background:
+    radial-gradient(circle at 15% 40%, var(--night-plan), transparent 30%),
+    radial-gradient(circle at 45% 70%, var(--night-ship), transparent 30%),
+    radial-gradient(circle at 75% 30%, var(--night-build), transparent 30%),
+    radial-gradient(circle at 92% 75%, var(--night-check), transparent 28%);
+  opacity: 0.13;
+  animation: mon-drift calc(var(--dur-pulse) * 14) var(--ease-standard) infinite alternate;
+}
+
+.mon__caption {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.mon__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.mon__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-md);
+  background: var(--night-surface);
+}
+
+.mon__tile::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-4);
+  inset-block-start: calc(var(--border-w) * -1);
+  block-size: var(--border-w-strong);
+  border-radius: var(--r-pill);
+  background: var(--mon-hue, var(--night-text));
+  box-shadow: 0 0 var(--space-3) var(--mon-hue);
+}
+
+.mon__tile dd {
+  margin: 0;
+}
+
+.mon__label {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.mon__value {
+  font-size: calc(var(--fs-2xl) * 1.3);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+}
+
+.mon__pick {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted var(--border-strong);
+  text-underline-offset: var(--space-1);
+}
+
+.mon__pick:hover {
+  text-decoration-color: currentColor;
+}
+
+.mon__pick:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.mon__delta {
+  min-block-size: var(--space-5);
+}
+
+.mon__chip {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+
+.mon__chip--good {
+  color: var(--success-text);
+}
+
+.mon__chip--bad {
+  color: var(--danger-text);
+}
+
+.mon__spark {
+  position: relative;
+  block-size: var(--space-8);
+  margin-block-start: var(--space-1);
+}
+
+.mon__svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.mon__line {
+  fill: none;
+  stroke: var(--mon-hue);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 var(--space-1) var(--mon-hue));
+}
+
+.mon__area {
+  fill: var(--mon-hue);
+  opacity: 0.12;
+}
+
+.mon__dot {
+  position: absolute;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--r-round);
+  background: var(--mon-hue);
+  box-shadow: 0 0 var(--space-2) var(--mon-hue);
+  transform: translate(-50%, -50%);
+}
+
+.mon__stamp {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-w-strong) solid var(--night-ship);
+  border-radius: var(--r-sm);
+  color: var(--night-ship);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  animation: mon-stamp var(--dur-sig) var(--ease-emph) both;
+}
+
+/* Up to a tablet: two by two, a smaller figure, the stamp below the label. */
+@media (max-width: 899.98px) {
+  .mon {
+    padding: var(--space-4);
+  }
+
+  .mon__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .mon__tile {
+    padding: var(--space-3);
+  }
+
+  .mon__value {
+    font-size: var(--fs-xl);
+  }
+
+  .mon__stamp {
+    inset-block-start: var(--space-8);
+    inset-inline-end: var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .mon__field {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .mon__field {
+  animation: none;
+}
+
+@keyframes mon-drift {
+  to {
+    transform: translate(6%, -4%) rotate(8deg);
+  }
+}
+
+@keyframes mon-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.8);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}

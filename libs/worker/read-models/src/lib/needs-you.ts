@@ -6,6 +6,7 @@ import type {
   NeedsYouConcurrencyStopDto,
   NeedsYouDto,
   NeedsYouItemDto,
+  NeedsYouOrchestrationWaitDto,
   NeedsYouProjectDto,
   NeedsYouProjectProblem,
   NeedsYouProjectRef,
@@ -42,6 +43,7 @@ export function buildNeedsYou(
   canManageOf: ReadonlyMap<string, boolean> = new Map(),
   concurrencyStops: ReadonlyMap<string, NeedsYouConcurrencyStopDto> = new Map(),
   actionsDrifts: ReadonlyMap<string, NeedsYouActionsDriftDto> = new Map(),
+  orchestrationWaits: ReadonlyMap<string, NeedsYouOrchestrationWaitDto> = new Map(),
 ): NeedsYouDto {
   const items: { item: NeedsYouItemDto; projectIndex: number }[] = [];
   const projects = results.map((result, projectIndex): NeedsYouProjectDto => {
@@ -50,10 +52,13 @@ export function buildNeedsYou(
     const concurrency = concurrencyStops.get(ref.slug);
     const canManage = canManageOf.get(ref.slug) ?? true;
     const drift = canManage ? actionsDrifts.get(ref.slug) : undefined;
+    // #1035: Continue is the owner's, so the row goes to a caller who may manage the project only.
+    const wait = canManage ? orchestrationWaits.get(ref.slug) : undefined;
     const stops = {
       ...(stop === undefined ? {} : { budgetStop: stop }),
       ...(concurrency === undefined ? {} : { concurrencyStop: concurrency }),
       ...(drift === undefined ? {} : { actionsDrift: drift }),
+      ...(wait === undefined ? {} : { orchestrationWait: wait }),
     };
     if ('problem' in result) {
       return {

@@ -11,6 +11,7 @@ import { SprintItemList, SprintListItem } from './sprint-item-list';
     <tc-sprint-item-list
       [items]="items()"
       [slug]="slug()"
+      [pullRequestSlug]="pullRequestSlug()"
       [rowAction]="withAction() ? action : null"
       [unfoldFrom]="unfoldFrom()"
     />
@@ -22,6 +23,7 @@ import { SprintItemList, SprintListItem } from './sprint-item-list';
 class Host {
   readonly items = signal<readonly SprintListItem[]>([]);
   readonly slug = signal<string | null>(null);
+  readonly pullRequestSlug = signal<string | null>(null);
   readonly withAction = signal(false);
   readonly unfoldFrom = signal<number | null>(null);
 }
@@ -162,6 +164,22 @@ describe('SprintItemList', () => {
     // A pull request is no task: no console link and no row action.
     expect(rows[1]?.querySelector('a')).toBeNull();
     expect(rows[1]?.querySelector('[data-testid="row-action"]')).toBeNull();
+  });
+
+  it('opens a pull request on its console page when the console judges the project’s PRs (#1106)', async () => {
+    const pull = { ...PULL, url: 'https://github.com/o/r/pull/61' };
+    const { rows } = await render([pull], (host) => host.pullRequestSlug.set('team-console'));
+    const link = rows[0]?.querySelector('a') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('/p/team-console/prs/61');
+    expect(link.hasAttribute('target')).toBe(false);
+    expect(link.textContent).not.toContain('GitHub');
+  });
+
+  it('keeps a pull request’s GitHub link without that project', async () => {
+    const pull = { ...PULL, url: 'https://github.com/o/r/pull/61' };
+    const { rows } = await render([pull]);
+    expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('https://github.com/o/r/pull/61');
   });
 
   it('leaves a console task static without a slug', async () => {

@@ -14,12 +14,56 @@
   min-width: 0;
 }
 
+/*
+ * #1145 `overlayAction`: an icon-sized action sits over the surface's end instead (still a sibling, never nested), so
+ * the surface keeps the full width — a selected row is as wide as its neighbours — and reserves the action's room.
+ */
+:host(.tc-list-row--overlay-action:has([tc-row-action])) {
+  position: relative;
+  display: block;
+}
+
+:host(.tc-list-row--overlay-action:has([tc-row-action])) .tc-list-row__surface {
+  padding-inline-end: calc(var(--icon-button-size) + var(--space-1));
+}
+
+:host(.tc-list-row--overlay-action) ::ng-deep [tc-row-action] {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  top: 50%;
+  z-index: var(--z-raised);
+  translate: 0 -50%;
+}
+
+/* #1145: a row without an icon keeps the leading slot's width, so its text starts where its iconed neighbours' does. */
+:host(.tc-list-row--inset) .tc-list-row__leading:empty {
+  display: inline-flex;
+  width: var(--icon-size);
+}
+
 :host + :host {
   border-top: var(--border-w) solid var(--border);
 }
 
 :host-context(.tc-list--plain) + :host {
   border-top: 0;
+}
+
+/*
+ * #1145 S2 (a) `align="start"`: the parts sit on the title's first line. Each slot is exactly one title line tall and
+ * centres its content on it, so a taller tile (the 28px tier icon) overflows evenly into the row's padding instead of
+ * dropping below the line. A beside-the-row action lines up because the surface's top padding equals its centring.
+ */
+:host(.tc-list-row--start:has([tc-row-action])) {
+  align-items: flex-start;
+}
+
+:host(.tc-list-row--start) .tc-list-row__surface {
+  align-items: flex-start;
+}
+
+:host(.tc-list-row--start) :is(.tc-list-row__leading, .tc-list-row__trailing, .tc-list-row__trailing-text) {
+  block-size: calc(var(--fs-sm) * var(--lh-snug));
 }
 
 /* Shown on a grid list's cards only (#766). */
@@ -32,7 +76,7 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: 0;
@@ -45,6 +89,8 @@
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--dur-fast) var(--ease-standard);
+  /* The subtitle/leading/trailing color: aria-current overrides raise it, the plain variant lowers it back (#346). */
+  --row-sub: var(--text-3);
 }
 
 :host-context(.tc-list--plain) .tc-list-row__surface {
@@ -76,46 +122,47 @@
   opacity: var(--disabled-opacity);
 }
 
+/* --text-3 on the accent surface falls under 4.5:1 in the dark theme; the accent text passes on it (--row-sub). */
 .tc-list-row__surface[aria-current='true'] {
   background: var(--accent-soft);
   color: var(--accent-text);
-}
-
-/* --text-3 on the accent surface falls under 4.5:1 in the dark theme; the accent text passes on it. */
-.tc-list-row__surface[aria-current='true'] .tc-list-row__subtitle,
-.tc-list-row__surface[aria-current='true'] .tc-list-row__leading,
-.tc-list-row__surface[aria-current='true'] .tc-list-row__trailing {
-  color: var(--accent-text);
+  --row-sub: var(--accent-text);
 }
 
 :host-context(.tc-list--plain) .tc-list-row__surface[aria-current='true'] {
   background: var(--surface);
   color: var(--text);
   box-shadow: inset 0 0 0 var(--border-w) var(--border);
+  --row-sub: var(--text-3);
 }
 
-:host-context(.tc-list--plain) .tc-list-row__surface[aria-current='true'] .tc-list-row__subtitle,
-:host-context(.tc-list--plain) .tc-list-row__surface[aria-current='true'] .tc-list-row__leading,
-:host-context(.tc-list--plain) .tc-list-row__surface[aria-current='true'] .tc-list-row__trailing {
-  color: var(--text-3);
-}
-
-.tc-list-row__leading:empty,
-.tc-list-row__trailing:empty,
-.tc-list-row__trailing:has(> [hidden]:only-child),
-.tc-list-row__trailing-text:empty,
-.tc-list-row__subtitle:empty,
-.tc-list-row__detail:empty {
+:is(
+  .tc-list-row__leading,
+  .tc-list-row__trailing,
+  .tc-list-row__trailing-text,
+  .tc-list-row__subtitle,
+  .tc-list-row__detail
+):empty,
+.tc-list-row__trailing:has(> [hidden]:only-child) {
   display: none;
 }
 
+.tc-list-row__leading,
+.tc-list-row__trailing,
 .tc-list-row__trailing-text {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
   flex: none;
+}
+
+.tc-list-row__leading,
+.tc-list-row__trailing {
+  color: var(--row-sub);
+}
+
+.tc-list-row__trailing-text {
+  gap: var(--space-1);
   color: var(--accent-text);
-  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
 }
 
@@ -124,21 +171,12 @@
   margin-top: var(--space-1);
 }
 
-:host(.tc-list-row--muted) .tc-list-row__title,
-:host(.tc-list-row--muted) .tc-list-row__trailing-text {
+:host(.tc-list-row--muted) :is(.tc-list-row__title, .tc-list-row__trailing-text) {
   color: var(--text-2);
 }
 
 :host(.tc-list-row--muted) .tc-list-row__trailing-text {
   font-weight: var(--fw-regular);
-}
-
-.tc-list-row__leading,
-.tc-list-row__trailing {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  color: var(--text-3);
 }
 
 /*
@@ -160,112 +198,9 @@
 
 .tc-list-row__subtitle {
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--row-sub);
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-/*
- * A `grid` list's card (#766), from a `--cq-grid-min` container: the leading slot across the top, then the kicker,
- * the title (three lines at most; the accessible name keeps all of it) and the rest. The trailing slot is hidden:
- * the list's headings or filter say what the trailing chip said. Taller rather than clipped under text spacing.
- */
-@container (min-width: 880px) {
-  :host-context(.tc-list--grid) {
-    display: flex;
-    min-width: 0;
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__surface {
-    position: relative;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    padding: 0;
-    overflow: hidden;
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--r-lg);
-    background: var(--surface);
-    box-shadow: var(--shadow-1);
-    transition:
-      transform var(--dur-fast) var(--ease-standard),
-      box-shadow var(--dur-fast) var(--ease-standard),
-      border-color var(--dur-fast) var(--ease-standard);
-  }
-
-  :host-context(.tc-list--grid) a.tc-list-row__surface:hover,
-  :host-context(.tc-list--grid) button.tc-list-row__surface:enabled:hover {
-    background: var(--surface);
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow-2);
-    transform: translateY(var(--lift));
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__surface:focus-visible {
-    outline-offset: var(--focus-offset);
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__leading {
-    display: block;
-    border-bottom: var(--border-w) solid var(--border);
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__leading:empty {
-    display: none;
-  }
-
-  /* Out of view, still read (as .tc-sr-only): a card's chip is what a screen reader hears for the eye-only headings. */
-  :host-context(.tc-list--grid) .tc-list-row__trailing,
-  :host-context(.tc-list--grid) .tc-list-row__trailing-text {
-    position: absolute;
-    width: var(--space-px);
-    height: var(--space-px);
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__text {
-    flex: 1;
-    align-content: start;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4) var(--space-4);
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__leading:empty + .tc-list-row__text {
-    padding-top: var(--space-4);
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__kicker {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: var(--text-2);
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__kicker:empty {
-    display: none;
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__title {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    font-family: var(--font-display);
-    font-size: var(--fs-md);
-    line-height: var(--lh-tight);
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__leading:not(:empty) + .tc-list-row__text .tc-list-row__title {
-    -webkit-line-clamp: 2;
-  }
-
-  :host-context(.tc-list--grid) .tc-list-row__subtitle {
-    color: var(--text-2);
-  }
 }

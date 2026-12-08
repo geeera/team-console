@@ -267,4 +267,50 @@ describe('PersistedStateStore', () => {
     expect(store.taskDraftOf('a', 2)).toBeUndefined();
     expect(store.taskDraftOf('a', TASK_DRAFTS_MAX + 2)?.comment).toBe(`c${String(TASK_DRAFTS_MAX + 2)}`);
   });
+
+  describe('skin (#1179)', () => {
+    it('is classic until the owner chooses', () => {
+      expect(setup().store.skin()).toBe('classic');
+    });
+
+    it('writes a choice at once, so the pre-paint script sees it on the next load', () => {
+      const { store, storage } = setup();
+      store.setSkin('pult');
+      expect(store.skin()).toBe('pult');
+      expect(parsePersistedState(storage.read()).skin).toBe('pult');
+    });
+
+    it('restores the stored choice and does not write when nothing changed', () => {
+      const stored = memoryPersistedStateStorage(JSON.stringify({ ...emptyPersistedState(), skin: 'pult' }));
+      const write = vi.spyOn(stored, 'write');
+      const { store } = setup(stored);
+      expect(store.skin()).toBe('pult');
+      store.setSkin('pult');
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('keeps the rest of the state when the skin changes', () => {
+      const { store, storage } = setup();
+      store.setActiveSlug('a');
+      store.setSkin('pult');
+      expect(parsePersistedState(storage.read())).toMatchObject({ activeSlug: 'a', skin: 'pult' });
+    });
+  });
+  describe('team view (#1155)', () => {
+    it('is the graph until the owner switches to the steps', () => {
+      expect(setup().store.teamView()).toBe('graph');
+    });
+
+    it('keeps the choice for the device and writes nothing when it does not change', () => {
+      const { store, storage } = setup();
+      const write = vi.spyOn(storage, 'write');
+      store.setTeamView('graph');
+      vi.runAllTimers();
+      expect(write).not.toHaveBeenCalled();
+      store.setTeamView('steps');
+      vi.runAllTimers();
+      expect(store.teamView()).toBe('steps');
+      expect(parsePersistedState(storage.read()).teamView).toBe('steps');
+    });
+  });
 });

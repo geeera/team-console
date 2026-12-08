@@ -2,7 +2,9 @@
 // A stand-in for `claude -p … --output-format stream-json` (architect note on #468, decision 13). The first item number
 // in the prompt picks the scenario, so a spec chooses one through Run now's `items` and nothing else reaches the job.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -16,7 +18,10 @@ const flag = (name) => {
   return at === -1 ? undefined : args[at + 1];
 };
 const prompt = flag('-p') ?? '';
-const scenario = Number(/#(\d+)/.exec(prompt)?.[1] ?? '1');
+// A `review` job names no items (#1104): without one, its scenario is the skill it was launched for.
+const REVIEW = 11;
+const item = /#(\d+)/.exec(prompt)?.[1];
+const scenario = item !== undefined ? Number(item) : prompt.includes('skill `review`') ? REVIEW : 1;
 const pluginRoot = /at (\/\S+) \(read-only\)/.exec(prompt)?.[1] ?? '';
 const home = process.env.HOME ?? '';
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -53,6 +58,12 @@ out({ type: 'system', subtype: 'init', model: flag('--model'), settings: flag('-
 switch (scenario) {
   case 1:
     say(`env: ${Object.keys(process.env).sort().join(',')}`);
+    // The tools the launch switched off (#1039): the flag's values, up to the next flag. Silent without the flag.
+    if (args.includes('--disallowedTools')) {
+      const rest = args.slice(args.indexOf('--disallowedTools') + 1);
+      const end = rest.findIndex((arg) => arg.startsWith('--'));
+      say(`disallowed: ${rest.slice(0, end === -1 ? rest.length : end).join(',')}`);
+    }
     out({
       type: 'assistant',
       message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }] },
@@ -161,7 +172,102 @@ switch (scenario) {
     );
     break;
   }
+  case 10:
+    // A console step's final message (#1035): the run protocol's `next:` line is its exact last line.
+    result('Dispatched one item for the owner to see.\nnext: owner\n');
+    break;
+  case REVIEW:
+    await review();
+    break;
   default:
     process.stderr.write('boom\n');
     process.exitCode = 3;
+}
+
+/** One call on the job's socket (`TC_RUNNER_SOCKET`) with its token, as the plugin's `pr review` makes it. */
+function viaSocket(method, path, body) {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+    const call = request(
+      {
+        socketPath: process.env.TC_RUNNER_SOCKET,
+        path,
+        method,
+        headers: {
+          Authorization: `Bearer ${process.env.TC_JOB_TOKEN}`,
+          ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+      },
+      (response) => {
+        const chunks = [];
+        response.on('data', (chunk) => chunks.push(chunk));
+        response.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let parsed = null;
+          try {
+            parsed = JSON.parse(text);
+          } catch {
+            // Not JSON: the status says enough.
+          }
+          resolve({ status: response.statusCode, body: parsed });
+        });
+      },
+    );
+    call.on('error', reject);
+    call.end(payload);
+  });
+}
+
+// A declaration, not a const: the switch above awaits `review()` before this line is evaluated.
+function slugOf(type) {
+  return typeof type === 'string' ? type.split('/').pop() : 'none';
+}
+
+/**
+ * The review scenario (#1104): read the job's own review target, ask the runner to sign, submit the verdict. With
+ * `/tmp/tcr-verdict-hold-<job id>` present it waits after signing until `/tmp/tcr-verdict-go-<job id>` appears, so
+ * a spec can rotate the key mid-job.
+ */
+async function review() {
+  const slug = process.env.TC_PROJECT;
+  const jobId = process.env.TC_JOB_ID;
+  const job = await viaSocket('GET', `/api/v1/projects/${slug}/jobs/${jobId}`);
+  const target = job.body?.review;
+  if (target === undefined) {
+    result('no review target', { is_error: true });
+    process.exitCode = 1;
+    return;
+  }
+  const items = await viaSocket('GET', `/api/v1/projects/${slug}/prs/${String(target.pr)}/items`);
+  const repo = items.body?.repo ?? 'geeera/team-console';
+  const body = `Reviewed ${target.head_sha.slice(0, 7)}: no findings.`;
+  const signed = await viaSocket('POST', '/ops/sign-verdict', {
+    jobToken: process.env.TC_JOB_TOKEN,
+    pr: `github:${repo}#${String(target.pr)}`,
+    head_sha: target.head_sha,
+    verdict: 'approved',
+    body_sha256: createHash('sha256').update(body, 'utf8').digest('hex'),
+  });
+  if (signed.status !== 200) {
+    result(`sign ${String(signed.status)} ${slugOf(signed.body?.type)}`, { is_error: true });
+    process.exitCode = 1;
+    return;
+  }
+  say(`signed with role key ${String(signed.body.roleKeyId)}`);
+  if (existsSync(`/tmp/tcr-verdict-hold-${jobId}`)) {
+    const deadline = Date.now() + 60_000;
+    while (!existsSync(`/tmp/tcr-verdict-go-${jobId}`) && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+  const posted = await viaSocket('POST', `/api/v1/projects/${slug}/prs/${String(target.pr)}/verdicts`, {
+    ...signed.body,
+    body,
+  });
+  const ok = posted.status === 201;
+  result(
+    `verdict ${String(posted.status)} ${ok ? posted.body.verdict : slugOf(posted.body?.type)}`,
+    ok ? {} : { is_error: true },
+  );
+  process.exitCode = ok ? 0 : 1;
 }

@@ -22,11 +22,16 @@ describe('migrations on a fresh D1', () => {
 
     expect(results.map((row) => row.name)).toEqual([
       'account_members',
+      'account_notice_reads',
+      'account_notices',
+      'account_push_sends',
       'accounts',
       'asks',
       'audit_events',
+      'chat_messages',
       'comments',
       'd1_migrations',
+      'design_revisions',
       'idempotency_keys',
       'import_map',
       'installations',
@@ -57,6 +62,7 @@ describe('migrations on a fresh D1', () => {
       'runner_enrolments',
       'runner_nonces',
       'runners',
+      'schedules',
       'sessions',
       'slot_requests',
       'sprints',
@@ -65,6 +71,7 @@ describe('migrations on a fresh D1', () => {
       'team_state',
       'user_connections',
       'users',
+      'verdicts',
       'webhook_deliveries',
     ]);
   });
@@ -119,6 +126,18 @@ describe('migrations on a fresh D1', () => {
       '0047_runner_enrolment_requests_deleted_with_owner.sql',
       '0048_backfill_creator_enroller.sql',
       '0049_runner_checks.sql',
+      '0050_account_notices.sql',
+      '0051_account_push_sends.sql',
+      '0052_account_notice_scope_widened.sql',
+      '0053_chat_messages.sql',
+      '0054_orchestration_stopping.sql',
+      '0055_verdicts.sql',
+      '0056_orchestration_last_run.sql',
+      '0057_schedules.sql',
+      '0058_push_language_unchecked.sql',
+      '0059_pull_request_times.sql',
+      '0060_design_revisions.sql',
+      '0061_run_index_owner_comment.sql',
     ]);
   });
 
@@ -156,6 +175,170 @@ describe('migrations on a fresh D1', () => {
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
     ]);
+  });
+
+  // #1131: a run's jobs are sought by the run id, and the owner's latest GitHub comment is kept on the team state.
+  describe('0061 run index and owner comment', () => {
+    it('indexes jobs by project and payload run, on exactly the expression the queries use', async () => {
+      const index = await env.DB.prepare(
+        `SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'jobs_project_payload_run'`,
+      ).first<{ sql: string }>();
+      expect(index?.sql).toContain(`(project_slug, json_extract(payload, '$.run'))`);
+    });
+
+    it('takes an ISO 8601 UTC owner comment time and refuses anything else', async () => {
+      const slug = `s61-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.batch([
+        env.DB.prepare(
+          'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+        ).bind(slug, `acme/${slug}`, '2026-12-03T10:00:00.000Z'),
+        env.DB.prepare(
+          `INSERT INTO team_state (project_slug, failed_streak, updated_at) VALUES (?1, 0, '2026-12-03T10:00:00.000Z')`,
+        ).bind(slug),
+      ]);
+      const set = (value: string | null) =>
+        env.DB.prepare('UPDATE team_state SET owner_commented_at = ?2 WHERE project_slug = ?1')
+          .bind(slug, value)
+          .run();
+      await set('2026-12-03T10:05:00.000Z');
+      await set(null);
+      await expect(set('2026-12-03 10:05:00')).rejects.toThrow(/CHECK/);
+      await expect(set('yesterday')).rejects.toThrow(/CHECK/);
+    });
+  });
+
+  // #782: a device's push language is any product language; the app judges it, no longer a CHECK on the column.
+  describe('0058 push language unchecked', () => {
+    const insert = (endpoint: string, language: string) =>
+      env.DB.prepare(
+        `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, user_id, language, created_at, failures)
+         VALUES (?1, 'p', 'a', NULL, NULL, ?2, '2026-12-03T10:00:00.000Z', 0)`,
+      )
+        .bind(endpoint, language)
+        .run();
+
+    it('stores a language the old CHECK refused, and still defaults to ru', async () => {
+      await insert('https://push.example/uk', 'uk');
+      await env.DB.prepare(
+        `INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at) VALUES ('https://push.example/d', 'p', 'a', '2026-12-03T10:00:00.000Z')`,
+      ).run();
+      const { results } = await env.DB.prepare(
+        `SELECT endpoint, language FROM push_subscriptions WHERE endpoint LIKE 'https://push.example/%' ORDER BY endpoint`,
+      ).all<{ endpoint: string; language: string }>();
+      expect(results.map((row) => row.language)).toEqual(['ru', 'uk']);
+    });
+
+    it('keeps the index, the guards and the language column without a CHECK', async () => {
+      const { results } = await env.DB.prepare(
+        `SELECT name FROM sqlite_master WHERE tbl_name = 'push_subscriptions' AND type IN ('index', 'trigger') AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+      ).all<{ name: string }>();
+      expect(results.map((row) => row.name)).toEqual(
+        expect.arrayContaining([
+          'push_subscriptions_never_replaced',
+          'push_subscriptions_user',
+          'push_subscriptions_user_kept',
+        ]),
+      );
+      const table = await env.DB.prepare(
+        `SELECT sql FROM sqlite_master WHERE name = 'push_subscriptions'`,
+      ).first<{ sql: string }>();
+      expect(table?.sql).not.toMatch(/CHECK \(language/);
+    });
+  });
+
+  // #1037: a schedule belongs to its project's account, keeps its project, is never replaced, and its slot only moves
+  // forward, so a replayed or late tick never re-opens a slot already acted on.
+  describe('0057 schedules', () => {
+    const T0 = '2026-12-03T10:00:00.000Z';
+    async function project(): Promise<string> {
+      const slug = `s57-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare(
+        'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+      )
+        .bind(slug, `acme/${slug}`, T0)
+        .run();
+      return slug;
+    }
+    const insert = (slug: string, account = OWNER_ACCOUNT_ID) =>
+      env.DB.prepare(
+        `INSERT INTO schedules (project_slug, account_id, enabled, timezone, entries, updated_at, updated_by)
+         VALUES (?1, ?2, 0, 'UTC', '[]', ?3, 'owner')`,
+      )
+        .bind(slug, account, T0)
+        .run();
+
+    it('refuses another account, a second row and a moved project', async () => {
+      const slug = await project();
+      await expect(insert(slug, '01M6YSNJ0000000000000S57AX')).rejects.toThrow();
+      await insert(slug);
+      await expect(insert(slug)).rejects.toThrow(/never replaced/);
+      const other = await project();
+      await expect(
+        env.DB.prepare('UPDATE schedules SET project_slug = ?2 WHERE project_slug = ?1')
+          .bind(slug, other)
+          .run(),
+      ).rejects.toThrow(/keep their project/);
+    });
+
+    it('moves the slot forward only, and keeps an enabled schedule with entries', async () => {
+      const slug = await project();
+      await insert(slug);
+      const slot = (at: string) =>
+        env.DB.prepare(
+          `UPDATE schedules SET last_slot_at = ?2, last_fired_at = ?2, last_outcome = 'late' WHERE project_slug = ?1`,
+        )
+          .bind(slug, at)
+          .run();
+      await slot('2026-12-03T21:15:00.000Z');
+      await expect(slot('2026-12-02T21:15:00.000Z')).rejects.toThrow(/only moves forward/);
+      await slot('2026-12-04T21:15:00.000Z');
+      await expect(
+        env.DB.prepare('UPDATE schedules SET enabled = 1 WHERE project_slug = ?1').bind(slug).run(),
+      ).rejects.toThrow();
+    });
+  });
+
+  // #783 S1: a pull request's opened and merged times are `toISOString` UTC or nothing.
+  describe('0059 pull request times', () => {
+    const T0 = '2026-12-03T10:00:00.000Z';
+    async function insert(openedAt: string | null, mergedAt: string | null): Promise<unknown> {
+      const slug = `p59-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare(
+        'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at) VALUES (?1, ?2, ?1, 0, ?3)',
+      )
+        .bind(slug, `acme/${slug}`, T0)
+        .run();
+      return env.DB.prepare(
+        `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state, url,
+           updated_at, synced_at, opened_at, merged_at)
+         VALUES (?1, '1', 1, 't', 'f', ?2, 'dev', 'merged', 'https://github.com/acme/x/pull/1', ?3, ?3, ?4, ?5)`,
+      )
+        .bind(slug, 'a'.repeat(40), T0, openedAt, mergedAt)
+        .run();
+    }
+
+    it('admits toISOString times and nulls', async () => {
+      await insert(T0, '2026-12-03T11:00:00.000Z');
+      await insert(null, null);
+    });
+
+    it.each([
+      ['no milliseconds', '2026-12-03T10:00:00Z'],
+      ['a space', '2026-12-03 10:00:00.000Z'],
+      ['an offset', '2026-12-03T10:00:00.000+02'],
+      ['an impossible day', '2026-02-30T10:00:00.000Z'],
+      ['text', 'yesterday'],
+    ])('refuses a time with %s', async (_label, value) => {
+      await expect(insert(value, null)).rejects.toThrow(/CHECK/);
+      await expect(insert(null, value)).rejects.toThrow(/CHECK/);
+    });
+
+    it('indexes the merged rows of a project for range reads', async () => {
+      const row = await env.DB.prepare(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'pull_requests_merged'",
+      ).first<{ sql: string }>();
+      expect(row?.sql).toContain('WHERE merged_at IS NOT NULL');
+    });
   });
 
   // #634 PR 3: the enrolment intent's row guards — what the owner decided is never rewritten, the first bind wins and
@@ -636,6 +819,107 @@ describe('migrations on a fresh D1', () => {
     });
   });
 
+  // #793 (architect note "Data model", security pass): a device belongs to a user and carries its language; the
+  // schema refuses a device re-pointed at another user, an unknown language and an unknown user, and deletes a user's
+  // devices with the user. The notices' own guards are `account-notices.repo.spec.ts` of @worker/db.
+  describe('0050 per-user push devices', () => {
+    const user = '01M6YSNJ0000000000000M050A';
+    const other = '01M6YSNJ0000000000000M050B';
+    const T0 = '2026-11-28T10:00:00.000Z';
+    let counter = 0;
+    const insert = (columns: Record<string, string | number | null> = {}) => {
+      counter += 1;
+      const row: Record<string, string | number | null> = {
+        endpoint: `https://fcm.googleapis.com/fcm/send/m050-${String(counter)}`,
+        p256dh: 'k',
+        auth: 'a',
+        created_at: T0,
+        ...columns,
+      };
+      const names = Object.keys(row);
+      return env.DB.prepare(
+        `INSERT INTO push_subscriptions (${names.join(', ')}) VALUES (${names.map((_, index) => `?${String(index + 1)}`).join(', ')})`,
+      )
+        .bind(...names.map((name) => row[name] ?? null))
+        .run();
+    };
+    const rows = async (): Promise<{ user_id: string | null; language: string }[]> =>
+      (
+        await env.DB.prepare(
+          `SELECT user_id, language FROM push_subscriptions WHERE endpoint GLOB '*m050-*' ORDER BY endpoint`,
+        ).all<{ user_id: string | null; language: string }>()
+      ).results;
+
+    beforeAll(async () => {
+      const userRow = `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+                       VALUES (?1, 'gitlab', ?2, ?3, ?4, ?4)`;
+      await env.DB.batch([
+        env.DB.prepare(userRow).bind(user, '500501', 'm050u', T0),
+        env.DB.prepare(userRow).bind(other, '500502', 'm050v', T0),
+      ]);
+    });
+    afterEach(async () => {
+      await env.DB.prepare(`DELETE FROM push_subscriptions WHERE endpoint GLOB '*m050-*'`).run();
+    });
+
+    it('stores a device with its user and language, ru by default, and user-less for the owner without a row', async () => {
+      await insert({ user_id: user, language: 'en' });
+      await insert({ user_id: user });
+      await insert({});
+      expect(await rows()).toEqual([
+        { user_id: user, language: 'en' },
+        { user_id: user, language: 'ru' },
+        { user_id: null, language: 'ru' },
+      ]);
+    });
+
+    it.each<[string, Record<string, string | number | null>, RegExp]>([
+      ['a user that is not one', { user_id: '01M6YSNJ0000000000000M050D' }, /FOREIGN KEY/],
+    ])('refuses %s', async (_case, columns, error) => {
+      await expect(insert(columns)).rejects.toThrow(error);
+    });
+
+    it('lets a user-less device take a user once, then keeps it: never another user, never user-less again', async () => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/m050-adopted';
+      await insert({ endpoint });
+      const repoint = (to: string | null) =>
+        env.DB.prepare(`UPDATE push_subscriptions SET user_id = ?2 WHERE endpoint = ?1`)
+          .bind(endpoint, to)
+          .run();
+      await repoint(user);
+      await expect(repoint(other)).rejects.toThrow(/keeps its user/);
+      await expect(repoint(null)).rejects.toThrow(/keeps its user/);
+      await repoint(user);
+      await expect(
+        env.DB.prepare(
+          `INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, created_at, user_id) VALUES (?1, 'k', 'a', ?2, ?3)`,
+        )
+          .bind(endpoint, T0, other)
+          .run(),
+      ).rejects.toThrow(/keeps its user/);
+      expect(await rows()).toEqual([{ user_id: user, language: 'ru' }]);
+    });
+
+    it("deletes a user's devices with the user, and no other", async () => {
+      const leaver = '01M6YSNJ0000000000000M050C';
+      await env.DB.prepare(
+        `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+         VALUES (?1, 'gitlab', '500503', 'm050w', ?2, ?2)`,
+      )
+        .bind(leaver, T0)
+        .run();
+      await insert({ user_id: leaver });
+      await insert({ user_id: user });
+      await insert({});
+
+      await env.DB.prepare(`DELETE FROM users WHERE id = ?1`).bind(leaver).run();
+      expect(await rows()).toEqual([
+        { user_id: user, language: 'ru' },
+        { user_id: null, language: 'ru' },
+      ]);
+    });
+  });
+
   // #775: a display name is optional and bounded; rows from before the column have none until their next sign-in.
   describe('0038 user display name', () => {
     const insert = (id: string, name: string | null) =>
@@ -720,7 +1004,7 @@ describe('migrations on a fresh D1', () => {
     });
   });
 
-  it('give push_subscriptions the columns of the #11 architect note, endpoint as the key', async () => {
+  it('give push_subscriptions the columns of the #11 architect note plus 0050’s user and language, endpoint as the key', async () => {
     const { results } = await env.DB.prepare('PRAGMA table_info(push_subscriptions)').all<{
       name: string;
       notnull: number;
@@ -735,6 +1019,8 @@ describe('migrations on a fresh D1', () => {
       'created_at',
       'last_success_at',
       'failures',
+      'user_id',
+      'language',
     ]);
     expect(results.filter((column) => column.pk === 1).map((column) => column.name)).toEqual(['endpoint']);
   });
@@ -773,6 +1059,7 @@ describe('migrations on a fresh D1', () => {
       'actions_workflow_status',
       'actions_workflow_sha256',
       'actions_workflow_checked_at',
+      'gate_source',
     ]);
     expect(results.filter((column) => column.notnull === 1).map((column) => column.name)).toEqual([
       'repo',
@@ -786,6 +1073,7 @@ describe('migrations on a fresh D1', () => {
       'account_id',
       'dispatch',
       'access_source',
+      'gate_source',
     ]);
   });
 
@@ -1518,6 +1806,8 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     'index.jobs_actions_run',
     'index.jobs_dedupe_live',
     'index.jobs_project',
+    // 0061 (#1131): the run's jobs by `payload.run`.
+    'index.jobs_project_payload_run',
     'index.jobs_queue',
     'index.jobs_runner',
     'index.jobs_token',
@@ -1546,7 +1836,7 @@ describe('the 0045 job kinds and jobs rebuild', () => {
       .bind(id, OWNER_ACCOUNT_ID, kind, T0, parent)
       .run();
 
-  it('leaves the seven indexes and six triggers of jobs on a fresh database, and the kinds as one lookup', async () => {
+  it("leaves the indexes (0045's seven, 0061's run index) and six triggers of jobs on a fresh database, and the kinds as one lookup", async () => {
     expect(await schemaOf(env.DB)).toEqual(JOB_SCHEMA);
     const { results } = await env.DB.prepare('SELECT kind FROM job_kinds ORDER BY kind').all<{
       kind: string;
@@ -1630,7 +1920,8 @@ describe('the 0045 job kinds and jobs rebuild', () => {
     expect((await db.prepare('SELECT * FROM job_events ORDER BY id').all()).results).toEqual(
       eventsBefore.results,
     );
-    expect(await schemaOf(db)).toEqual(before);
+    // The rebuild keeps every index and trigger it found; 0061 (applied here too) adds the run index after it.
+    expect(await schemaOf(db)).toEqual([...before, 'index.jobs_project_payload_run'].sort());
     expect(await schemaOf(db)).toEqual(JOB_SCHEMA);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
     // `job_events` still points at `jobs`, not at a name the rebuild used on the way.
@@ -1914,6 +2205,80 @@ describe('the 0048 creator and enroller backfill', () => {
     }
     expect({ creators: await creators(db), enrollers: await enrollers(db) }).toEqual(before);
     expect(await backfillAudit(db)).toEqual(audited);
+  });
+});
+
+// #793: 0050 gives every existing device the owner's user (the row 0018 seeded, when it exists) and the default
+// language, and leaves a device user-less where there is no such row rather than name a user that is not there.
+describe('the 0050 push device backfill', () => {
+  const T0 = '2026-11-01T00:00:00.000Z';
+  const device = (db: D1Database, n: number) =>
+    db
+      .prepare(
+        `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at, last_success_at, failures)
+         VALUES (?1, 'k', 'a', 'agent', ?2, NULL, 2)`,
+      )
+      .bind(`https://fcm.googleapis.com/fcm/send/m50-${String(n)}`, T0);
+  const devices = async (db: D1Database) =>
+    (
+      await db
+        .prepare(`SELECT endpoint, user_id, language, failures FROM push_subscriptions ORDER BY endpoint`)
+        .all<{ endpoint: string; user_id: string | null; language: string; failures: number }>()
+    ).results;
+
+  it('attaches every device to the seeded owner user and keeps the rest of the row', async () => {
+    const db = env.MIGRATION_DB_0050;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0050'),
+    );
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+           VALUES (?1, 'github', '50', 'owner', ?2, ?2)`,
+        )
+        .bind(OWNER_USER_ID, T0),
+      device(db, 1),
+      device(db, 2),
+    ]);
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(await devices(db)).toEqual([
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1',
+        user_id: OWNER_USER_ID,
+        language: 'ru',
+        failures: 2,
+      },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/m50-2',
+        user_id: OWNER_USER_ID,
+        language: 'ru',
+        failures: 2,
+      },
+    ]);
+    expect(
+      await db
+        .prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'push_subscriptions_user'`)
+        .first(),
+    ).not.toBeNull();
+  });
+
+  it('leaves the devices user-less when 0018 seeded no owner user', async () => {
+    const db = env.MIGRATION_DB_0050_NO_OWNER;
+    await applyD1Migrations(
+      db,
+      env.TEST_MIGRATIONS.filter((migration) => migration.name < '0050'),
+    );
+    await device(db, 1).run();
+
+    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+    expect(await devices(db)).toEqual([
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/m50-1', user_id: null, language: 'ru', failures: 2 },
+    ]);
   });
 });
 

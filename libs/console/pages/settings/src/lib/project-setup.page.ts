@@ -31,7 +31,7 @@ import {
 } from '@console/entities/project';
 import { JUST_ADDED_STATE } from '@console/features/add-project';
 import { ArchiveProject } from '@console/features/archive-project';
-import { teamSettingsUrlOf } from '@console/features/team-config';
+import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { NetworkStatus } from '@console/shared/api';
 import { LocalTimePipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Card, focusAfterRender, Icon, List, ListRow, StateBlock } from '@console/shared/ui';

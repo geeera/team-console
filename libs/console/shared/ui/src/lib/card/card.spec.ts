@@ -5,7 +5,7 @@ import { Card, CardStamp } from './card';
 @Component({
   imports: [Card],
   template: `
-    <tc-card [stamp]="stamp()" [seal]="seal()">
+    <tc-card [stamp]="stamp()" [seal]="seal()" [live]="live()">
       <span tc-card-kind>Question</span>
       <h3 tc-card-title>Ship it?</h3>
       <p>Body</p>
@@ -15,6 +15,7 @@ import { Card, CardStamp } from './card';
 class Host {
   readonly stamp = signal<CardStamp | null>(null);
   readonly seal = signal<string | null>(null);
+  readonly live = signal(false);
 }
 
 describe('Card', () => {
@@ -63,5 +64,18 @@ describe('Card', () => {
     expect(stamp.querySelector('.tc-card__seal-text')?.textContent).toBe('Release · 16.10');
     expect(stamp.querySelector('tc-icon')).toBeNull();
     expect(card.classList.contains('tc-card--sealed')).toBe(true);
+  });
+
+  it('marks running work only while it is live', async () => {
+    const { fixture, card } = await render();
+    expect(card.classList.contains('tc-card--live')).toBe(false);
+
+    fixture.componentInstance.live.set(true);
+    await fixture.whenStable();
+    expect(card.classList.contains('tc-card--live')).toBe(true);
+
+    fixture.componentInstance.live.set(false);
+    await fixture.whenStable();
+    expect(card.classList.contains('tc-card--live')).toBe(false);
   });
 });

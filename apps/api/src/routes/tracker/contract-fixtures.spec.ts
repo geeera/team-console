@@ -2,21 +2,31 @@ import asksCreated from '../../../fixtures/tracker/asks.created.json';
 import cancelCancelled from '../../../fixtures/tracker/cancel.cancelled.json';
 import cancelNotCancellable from '../../../fixtures/tracker/cancel.not-cancellable.json';
 import cancelOwnerOnly from '../../../fixtures/tracker/cancel.owner-only.json';
+import chatReplyCreated from '../../../fixtures/tracker/chat.reply-created.json';
+import chatReplyRole from '../../../fixtures/tracker/chat.reply-role.json';
+import chatUnanswered from '../../../fixtures/tracker/chat.unanswered.json';
 import childrenCreated from '../../../fixtures/tracker/children.created.json';
 import childrenExists from '../../../fixtures/tracker/children.exists.json';
 import childrenInvalid from '../../../fixtures/tracker/children.invalid.json';
 import childrenList from '../../../fixtures/tracker/children.list.json';
 import childrenNotOwnJob from '../../../fixtures/tracker/children.not-own-job.json';
+import childrenNoRun from '../../../fixtures/tracker/children.no-run.json';
+import childrenParentKind from '../../../fixtures/tracker/children.parent-kind.json';
 import childrenParentNotLive from '../../../fixtures/tracker/children.parent-not-live.json';
 import childrenRole from '../../../fixtures/tracker/children.role.json';
 import childrenRoleDisabled from '../../../fixtures/tracker/children.role-disabled.json';
+import childrenRunCap from '../../../fixtures/tracker/children.run-cap.json';
+import gateNotCutOver from '../../../fixtures/tracker/gate.not-cut-over.json';
+import gateNotFound from '../../../fixtures/tracker/gate.not-found.json';
 import orchestrationActive from '../../../fixtures/tracker/orchestration.active.json';
+import orchestrationContinued from '../../../fixtures/tracker/orchestration.continued.json';
 import orchestrationGet from '../../../fixtures/tracker/orchestration.get.json';
 import orchestrationIdle from '../../../fixtures/tracker/orchestration.idle.json';
 import orchestrationOwnerOnly from '../../../fixtures/tracker/orchestration.owner-only.json';
 import orchestrationPaused from '../../../fixtures/tracker/orchestration.paused.json';
 import orchestrationStarted from '../../../fixtures/tracker/orchestration.started.json';
 import orchestrationStopped from '../../../fixtures/tracker/orchestration.stopped.json';
+import orchestrationStopping from '../../../fixtures/tracker/orchestration.stopping.json';
 import asksList from '../../../fixtures/tracker/asks.list.json';
 import commentsCreated from '../../../fixtures/tracker/comments.created.json';
 import commentsList from '../../../fixtures/tracker/comments.list.json';
@@ -48,13 +58,28 @@ import requestsQueryInvalid from '../../../fixtures/tracker/requests.query-inval
 import reviewsInvalid from '../../../fixtures/tracker/reviews.invalid.json';
 import reviewsRequested from '../../../fixtures/tracker/reviews.requested.json';
 import reviewsRole from '../../../fixtures/tracker/reviews.role.json';
+import verdictsBinding from '../../../fixtures/tracker/verdicts.binding.json';
+import verdictsInvalid from '../../../fixtures/tracker/verdicts.invalid.json';
+import verdictsRole from '../../../fixtures/tracker/verdicts.role.json';
 import sprintsChanged from '../../../fixtures/tracker/sprints.changed.json';
 import sprintsCreated from '../../../fixtures/tracker/sprints.created.json';
 import sprintsGet from '../../../fixtures/tracker/sprints.get.json';
 import sprintsList from '../../../fixtures/tracker/sprints.list.json';
 import { env } from 'cloudflare:test';
-import { TEAM_CONFIG_SCHEMA } from '@shared/contracts';
-import { cancelJobsInFlight, enqueueJob, seedClaimedJob } from '../../testing/runner-kit';
+import {
+  ORCHESTRATE_RUN_CHILDREN_MAX,
+  OWNER_ACCOUNT_ID,
+  TEAM_CONFIG_SCHEMA,
+  type ClaimResponse,
+} from '@shared/contracts';
+import {
+  cancelJobsInFlight,
+  enqueueJob,
+  enrolRunner,
+  seedClaimedJob,
+  seedClaimedRunStep,
+  sendAsRunner,
+} from '../../testing/runner-kit';
 import {
   pullRequestsGitHub,
   seedAsk,
@@ -119,15 +144,15 @@ const seedReviewable: Setup = async (project) => {
   return { jobId: (await seedClaimedJob(project.slug)).jobId };
 };
 
-/** #1039: a claimed `slot-qa` job (the orchestrator) to mint children of itself. */
-const seedParent: Setup = async (project) => ({ jobId: (await seedClaimedJob(project.slug)).jobId });
-
 const startRun = async (project: SeededProject): Promise<void> => {
   const response = await send('POST', `/api/v1/projects/${project.slug}/orchestration/start`, {});
   if (response.status !== 201) {
     throw new Error(`starting a run answered ${String(response.status)}`);
   }
 };
+
+/** #1039: a claimed console run step (`orchestrate`, #1035) to mint children of itself. */
+const seedParent: Setup = async (project) => ({ jobId: (await seedClaimedRunStep(project.slug)).jobId });
 
 const createChildren = async (project: SeededProject, jobId: string, items: readonly number[]) => {
   const response = await send(
@@ -147,6 +172,26 @@ const finishedJob = async (project: SeededProject): Promise<string> => {
     .bind(jobId, '2026-11-12T10:00:00.000Z')
     .run();
   return jobId;
+};
+
+/**
+ * #17: an owner message (which queues the project's `chat` job) and that job claimed by a runner serving the project
+ * alone: what the plugin's `pm-chat` skill starts from.
+ */
+const seedChatTurn: Setup = async (project) => {
+  const sent = await send('POST', `/api/v1/projects/${project.slug}/chat`, {
+    body: 'What is left in the sprint?',
+    clientKey: 'owner-0001',
+  });
+  if (sent.status !== 201) {
+    throw new Error(`sending a chat message answered ${String(sent.status)}`);
+  }
+  const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [project.slug] });
+  const claimed = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
+  if (claimed.status !== 200) {
+    throw new Error(`claiming the chat job answered ${String(claimed.status)}`);
+  }
+  return { jobId: ((await claimed.json()) as ClaimResponse).job.id };
 };
 
 const seedFeature = (project: SeededProject, title: string, status?: 'approved') =>
@@ -241,6 +286,14 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     itemsOtherProject,
     async () => ({ projectSlug: (await seedTrackerProject()).slug }),
   ],
+  // #1103: the merge gate's refusals the plugin's `pr gate` reads before it judges anything.
+  'gate.not-found': [gateNotFound, async () => ({})],
+  'gate.not-cut-over': [
+    gateNotCutOver,
+    async (project) => ({
+      pathProject: { slug: await seedGitHubProject(), keyPrefix: project.keyPrefix },
+    }),
+  ],
   'items.not-cut-over': [
     itemsNotCutOver,
     async (project) => ({
@@ -316,6 +369,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'reviews.requested': [reviewsRequested, seedReviewable],
   'reviews.role': [reviewsRole, seedReviewable],
   'reviews.invalid': [reviewsInvalid, seedReviewable],
+  // #1102: the refusals a review job meets before its signature is judged; the 201 and the refusals that need a real
+  // token and key are `verdicts.*.json` replayed by `routes/pr-verdicts.spec.ts`, which signs for real.
+  'verdicts.role': [verdictsRole, seedReviewable],
+  'verdicts.invalid': [verdictsInvalid, seedReviewable],
+  'verdicts.binding': [verdictsBinding, seedReviewable],
   // #627: the merge gate reads the console's links, not the PR's text.
   'pr-items.linked': [prItemsLinked, seedLinked],
   'pr-items.none': [prItemsNone, seedLinked],
@@ -334,8 +392,14 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   ],
   'orchestration.owner-only': [orchestrationOwnerOnly, async () => undefined],
   'orchestration.stopped': [orchestrationStopped, startRun],
+  // #1035: a graceful stop with nothing running yet cancels the queued step and ends the run at once.
+  'orchestration.stopping': [orchestrationStopping, startRun],
   'orchestration.idle': [orchestrationIdle, async () => undefined],
+  'orchestration.continued': [orchestrationContinued, startRun],
   'orchestration.get': [orchestrationGet, startRun],
+  'chat.unanswered': [chatUnanswered, seedChatTurn],
+  'chat.reply-created': [chatReplyCreated, seedChatTurn],
+  'chat.reply-role': [chatReplyRole, seedChatTurn],
   'children.created': [childrenCreated, seedParent],
   'children.role': [childrenRole, seedParent],
   'children.not-own-job': [
@@ -345,15 +409,38 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
       otherJobId: await enqueueJob(project.slug, { kind: 'chat' }),
     }),
   ],
+  // #1035: a slot job is an orchestrator too, but only a run's step mints children.
+  'children.parent-kind': [
+    childrenParentKind,
+    async (project) => ({ jobId: (await seedClaimedJob(project.slug)).jobId }),
+  ],
+  // #1131: a step that carries no run (none is ever enqueued so) mints no children.
+  'children.no-run': [
+    childrenNoRun,
+    async (project) => ({ jobId: (await seedClaimedJob(project.slug, 'orchestrate')).jobId }),
+  ],
   'children.parent-not-live': [
     childrenParentNotLive,
     async (project) => ({ jobId: await finishedJob(project) }),
   ],
   'children.invalid': [childrenInvalid, seedParent],
+  // #1127: a run's step whose run already holds `ORCHESTRATE_RUN_CHILDREN_MAX` task jobs.
+  'children.run-cap': [
+    childrenRunCap,
+    async (project) => {
+      const { jobId } = await seedClaimedRunStep(project.slug);
+      await createChildren(
+        project,
+        jobId,
+        Array.from({ length: ORCHESTRATE_RUN_CHILDREN_MAX }, (_, i) => 1 + i),
+      );
+      return { jobId };
+    },
+  ],
   'children.exists': [
     childrenExists,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug);
+      const { jobId } = await seedClaimedRunStep(project.slug);
       await createChildren(project, jobId, [12]);
       return { jobId };
     },
@@ -370,13 +457,13 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
       if (saved.status !== 200) {
         throw new Error(`saving the configuration answered ${String(saved.status)}`);
       }
-      return { jobId: (await seedClaimedJob(project.slug)).jobId };
+      return { jobId: (await seedClaimedJob(project.slug, 'orchestrate')).jobId };
     },
   ],
   'children.list': [
     childrenList,
     async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug);
+      const { jobId } = await seedClaimedRunStep(project.slug);
       await createChildren(project, jobId, [12, 13]);
       return { jobId };
     },
@@ -453,6 +540,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
   it('has a setup for every fixture and a fixture per route the plugin needs', () => {
     const routes = new Set(Object.values(SETUPS).map(([fixture]) => fixture.route));
     expect([...routes].sort()).toEqual([
+      'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',
       'GET /api/v1/projects/:slug/inbox',
       'GET /api/v1/projects/:slug/items',
@@ -464,12 +552,14 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/jobs/:id/children',
       'GET /api/v1/projects/:slug/labels',
       'GET /api/v1/projects/:slug/orchestration',
+      'GET /api/v1/projects/:slug/prs/:number/gate',
       'GET /api/v1/projects/:slug/prs/:number/items',
       'GET /api/v1/projects/:slug/requests',
       'GET /api/v1/projects/:slug/sprints',
       'GET /api/v1/projects/:slug/sprints/:number',
       'PATCH /api/v1/projects/:slug/items/:key',
       'PATCH /api/v1/projects/:slug/sprints/:number',
+      'POST /api/v1/projects/:slug/chat/replies',
       'POST /api/v1/projects/:slug/items',
       'POST /api/v1/projects/:slug/items/:key/asks',
       'POST /api/v1/projects/:slug/items/:key/comments',
@@ -478,9 +568,11 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/jobs/:id/cancel',
       'POST /api/v1/projects/:slug/jobs/:id/children',
       'POST /api/v1/projects/:slug/labels',
+      'POST /api/v1/projects/:slug/orchestration/continue',
       'POST /api/v1/projects/:slug/orchestration/start',
       'POST /api/v1/projects/:slug/orchestration/stop',
       'POST /api/v1/projects/:slug/prs/:number/reviews',
+      'POST /api/v1/projects/:slug/prs/:number/verdicts',
       'POST /api/v1/projects/:slug/sprints',
     ]);
   });

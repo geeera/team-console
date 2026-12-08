@@ -1,0 +1,8 @@
+{
+  "name": "console-entities-schedule",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/console/entities/schedule/src",
+  "prefix": "tc",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:console", "layer:entities"]
+}

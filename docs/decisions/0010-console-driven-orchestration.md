@@ -77,7 +77,7 @@ Six routes, behind the route-scope and tracker-matrix rows (`apps/api/src/auth/r
   cleared in the statement and its queued children cancelled with it; 409 `job-not-cancellable` once it has
   ended.
 
-**The wake is server code with no model input** (`apps/api/src/jobs/orchestration-wake.ts`): `wakeDecisionOf` is
+**The wake is server code with no model input** (`@worker/orchestration`, moved from `apps/api` by #1128): `wakeDecisionOf` is
 a pure function over `{runId, steps, liveStep, liveChildren, lastStepResult, paused}`; it reads `jobs` and
 `team_state` rows only, and an unknown or missing `result.metrics.next` reads as `children` rather than stalling
 the run. **Its only call site in slice 1a is the runner's `finish` route** (`routes/runner-jobs.ts`, after the
@@ -95,13 +95,14 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 
 ## Consequences
 
-- **Recovery is slice 2.** Because the wake's only trigger in 1a is a child's `finish`, a run can be left with
-  nothing live and no step queued if the last live child is cancelled (owner cancel, or Stop racing a `finish`)
-  or if a wake call itself fails (logged, not retried) — the run then sits idle-but-locked until the owner's
-  Stop. A periodic recovery sweep that re-wakes a stalled run is explicitly slice 2, not this PR.
+- **Recovery (closed by #1035, see the amendment).** A run whose last live job was lost or cancelled, or whose
+  wake failed, is woken by the recovery sweep on the Cron tick (≤ 5 minutes) or at once by the owner's cancel;
+  nothing leaves a run idle-but-locked without a Needs-you row or a sweep candidate.
 - **Two known gaps**, both accepted for slice 1a and left as follow-ups, plus one missing check the architect
   note planned but this slice does not implement:
-  1. `liveOrchestratorParentOf` and the `…/jobs/:id/children` matrix row both check the caller's **role**
+  1. **Closed by #1035:** the children route now refuses an orchestrator-role parent whose kind is not
+     `orchestrate` (403 `child-parent-kind`); the reviews route (#612) keeps the role-only check. As shipped in
+     slice 1a: `liveOrchestratorParentOf` and the `…/jobs/:id/children` matrix row both check the caller's **role**
      (`orchestrator`), not its **kind**. Any live orchestrator-role job — `slot-pm`/`slot-dev`/`slot-qa`, `burn`,
      `kickoff`, not only `orchestrate` — can mint `task` children through this route today, exactly as a console
      step can. Those children's `payload.run` is `null` (a slot job carries no run), so **Stop does not cancel
@@ -114,15 +115,17 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
     projects (ADR 0009); it is **not implemented here on any tracker**, so a step can mint a child for an item
     nobody approved whether the project is on the GitHub tracker or the console tracker. A follow-up, not a
     residual specific to one tracker.
-  2. **No cap on total children per run.** The per-item dedupe (`<slug>:task:<item>`) refuses a duplicate only
+  2. **Closed by #1127:** a run mints at most `ORCHESTRATE_RUN_CHILDREN_MAX` (100, owner decision 2026-12-03)
+     `task` children across all its steps, every state counted; the children route judges the count inside the
+     insert batch and answers 409 `run-children-cap` (`cap`, `used`) for a request that would pass it, writing none
+     of it. As shipped in slice 1a: **no cap on total children per run.** The per-item dedupe (`<slug>:task:<item>`) refuses a duplicate only
      while that item's `task` job is still live (queued, claimed or running); once it finishes, the next step is
      free to mint it again, and `wakeDecisionOf` enqueues the next step as soon as `liveChildren === 0`, with
      nothing re-checking what the previous step already asked for. The run-wide bound is therefore
      `ORCHESTRATE_MAX_STEPS` (20) steps, each able to call `…/children` more than once with up to `JOB_ITEMS_MAX`
      (100) distinct items — a large ceiling on `task` jobs per run, not a cap. What actually stops a run that
      keeps minting work is the failed-streak pause, the monthly budget stop (ADR 0009 decision 6) and the
-     owner's Stop — cost and operator attention, not a structural cap. A run-wide child cap is an open
-     follow-up.
+     owner's Stop — cost and operator attention, not a structural cap.
 - **Stage A credential residual, more visible.** Every job of a GitHub-tracker project — a `task` child
   included — still receives its runner's configured `env.passthrough` `PT_*` keys (needed for `pr
   push|merge|review`), so a `task` child could in principle call `pr merge`. This is unchanged in *kind* from
@@ -150,8 +153,9 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
   let Run now of a slot and a console run overlap on one project).
 - `ORCHESTRATE_MAX_STEPS = 40` as the architect note first asked the owner about; the owner set it to 20
   (2026-11-26), closer to a day's orchestrator-model turns on his own subscription.
-- A graceful Stop ("finish the current job, start nothing new") in this slice; the owner accepted a hard cancel
-  for 1a and asked for graceful stop as slice 2 (question 3 of the #633 architect note).
+- A graceful Stop ("finish the current job, start nothing new") in slice 1; the owner accepted a hard cancel for
+  1a and asked for graceful stop as slice 2 (question 3 of the #633 architect note) — shipped in #1035 (amendment,
+  item 6).
 
 ## Out of scope (follow-ups, not this PR)
 
@@ -161,10 +165,128 @@ console runs on the GitHub tracker, as every other job kind does, until #437.
 - Plugin skills `orchestrate` and `task` (1b), `review` and `pr request-reviews` (1c) — product-team-plugin,
   owner merge.
 - Start/Stop buttons in the console UI (1d).
-- Slice 2: wake on an owner answer or on resume, the recovery sweep, a "Needs you" row for `waiting-owner`.
+- ~~Slice 2: wake on an owner answer or on resume, the recovery sweep, a "Needs you" row for `waiting-owner`.~~
+  Done in #1035 (amendment below).
 - Slice 3: a live run view (steps, children, events). Slice 4: scheduled start.
-- Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above); an `item-not-workable` check (beside
-  gap 1 above); a run-wide child cap (gap 2 above).
+- ~~Narrowing `…/jobs/:id/children` to `kind = 'orchestrate'` (gap 1 above)~~ (done in #1035); an
+  `item-not-workable` status check in the children route (beside gap 1 above; #1126 added the wait reason a step
+  reports with `next: blocked`, not this check); ~~a run-wide child cap (gap 2 above)~~ (done in #1127); ~~a wake on an owner's comment
+  made on GitHub itself~~ (done in #1128).
+
+## Amendment (#1035, #633 slice 2) — wake, waits and recovery
+
+Owner decisions 2026-11-30 on #1035: a «Продолжить» button on the Needs-you row for every wait reason, backed by an
+owner-only route; the row copy as proposed in the architect addendum; graceful stop in this slice as its own PR. The
+rest is the architect addendum on #1035, a team decision.
+
+1. **What wakes a run.** `WakeCause = finish | answer | resume | continue | cancel | sweep`, recorded on the
+   `job.dispatched` audit row of the step a wake enqueues. Every wake runs after the write that decided its response
+   (`wakeAfter`): it never throws and never changes that response; a failure is logged with the slug, the cause and
+   the error's name, and the next sweep judges the same rows again.
+   - `answer`: an owner answer written by `routes/answer.ts` or `routes/batch-answer.ts` (never a replay), and every
+     console-tracker owner decision (`/approve` included). A request to the PM, a snooze or a pause is not an answer.
+     **#1128:** also a new comment the owner writes on GitHub itself — `issue_comment.created` whose author's numeric
+     id is the environment's connected owner (`owner_connections.user_id`, never a login or `author_association`), on
+     any issue or pull request of a project of the owner account, and not the console's own write. The hooks Worker
+     calls `wakeAfter(…, 'answer')` (`apps/hooks/src/routes/owner-comment-wake.ts`); the wake lives in
+     `@worker/orchestration` and the resolved team-config view in `@worker/db` so both Workers run the same code.
+     Residual: such a comment is not recorded, so one written while a step runs does not count as `answeredSinceStep`
+     for that step's `next: owner`; the run then waits, and the owner's next comment, answer or Continue releases it.
+   - `resume`: `POST …/team/resume` on either tracker.
+   - `continue`: `POST …/orchestration/continue` (owner only, no members): one `orchestration.continued` audit row,
+     then the wake; 409 `orchestration-idle` without a run, 409 `run-paused` while paused; a second tap is a no-op.
+   - `cancel`: the owner's cancel of one job (`POST …/jobs/:id/cancel`).
+   - `sweep`: the recovery sweep on the existing `*/5` Cron (`sweepOrchestration` in `sweepQueue`, after the lease
+     sweep and before the Actions dispatch): up to `SWEEP_WAKE_MAX = 3` runs a tick that hold the lock with nothing
+     live on an unpaused team, in random order so runs that wait for the owner cannot keep a stalled one out.
+2. **How a step ended** (`stepOutcomeOf`) and **why a run waits** (`waitReasonOf`, over its two newest steps):
+   `owner` (the step said `next: owner`), `next-missing` (a finished step with no valid `metrics.next` — this
+   **supersedes** decision 2's "an unknown value reads as `children`": such a step now waits for the owner instead
+   of re-stepping to the cap), `step-cancelled` (the owner cancelled the step), `step-lost` (the two newest steps
+   were both lost), `item-not-workable` (the step said `next: blocked`: an item it was asked to work on is blocked
+   or out of scope, #1126). A lost step is **retried once**: one loss is simply "a step is due"; the second loss in a row
+   waits, and the run stays **locked** (its children and step count kept for the owner, Stop one tap away). A failed
+   step goes on as before, bounded by the failure streak and the cap; a cancelled child is ordinary (the next step
+   sees it).
+3. **Decision order** (`wakeDecisionOf`): no run → end; anything live → wait; paused → hold; newest step `done` →
+   end; the step cap → end; a wait reason → wait unless the cause releases it; otherwise a step. An answer releases
+   `owner` and `item-not-workable` only (it is about an item, not a broken step); resume and Continue release every reason. A `finish` whose
+   step said `owner` or `blocked` also steps once when the owner answered after that step was claimed (`ownerAnsweredSince`), so
+   an answer given while the step ran is not lost.
+4. **What the owner sees.** `OrchestrationDto.waitReason` (set exactly while `state = 'waiting-owner'`) and
+   `NeedsYouProjectDto.orchestrationWait {runId, steps, reason, since}` — D1 only, absent while paused (the pause
+   has its own row) and for a caller without `canManage`; GET, Needs you and the wake share `waitReasonOf`. The
+   console's Needs-you row (`OrchestrationWait`, `@console/features/orchestration`) words each reason and offers
+   Continue; the board's controls word the wait the same way.
+5. **Gap 1 closed.** See Consequences.
+6. **Graceful stop** (migration 0054, owner decision 2026-11-30): `POST …/orchestration/stop {mode: 'graceful'}`
+   sets `team_state.orchestrate_stopping_at` and cancels the run's **queued** jobs in one batch (audit
+   `orchestration.stopping`); claimed and running jobs finish. While it is set no step is inserted (the step insert's
+   own guard, so a stop that commits mid-wake still wins), the children route answers 409 `orchestration-stopping`,
+   a wake cancels any job of the run that is still queued, and once nothing of the run is live the wake ends it
+   (`orchestration.stopped`, reason `graceful`). Every end of the run clears the column with the lock; a hard Stop
+   (no body, or `{mode: 'now'}`) works at any time, a stopping run included. The DTO reads `stopping`; the console's
+   Stop asks «Завершить текущую задачу» (primary) or «Остановить сейчас», and while stopping offers the hard cancel.
+   Residual: a child minted between the stop's commit and the children route's check is queued and cancelled by the
+   next wake; a runner with a free slot could claim it first, so at worst one child of the current step runs.
+
+The runner reads a step's final `next: <value>` line into `metrics.next` for `orchestrate` jobs only (#1107); an
+older runner reports none, so its steps wait as `next-missing` — visible, never a loop. A runner older than #1126 drops
+`next: blocked` the same way, so such a step waits as `next-missing` until the runner is updated.
+
+## Amendment (#1036, #633 slice 3) — the run view's read model
+
+`GET …/orchestration/run` answers `OrchestrationRunDto`: the run as `GET …/orchestration` reads it, its steps newest
+first (`payload.step`, `metrics.next` of a finished step), each step's `task` and `review` children oldest first (at
+most `RUN_STEP_CHILDREN_MAX`, with `moreChildren`) with the pull request each works on, the run's start (its first
+step's enqueue) and its newest move, and `lastRun`. It is one read per concern for the whole run, never one per step.
+The route is the account's (owner and members, `ACCOUNT_READ`): no job needs the whole story, so a step reads
+`GET …/orchestration` as before. A child's pull request is a review's or a rework task's payload `pr`, else the newest
+unmarked `pr-linked` event the task wrote with its own token (`item_events.job_id`), so nothing a model wrote becomes
+a link. `lastRun` is migration 0056's `team_state.orchestrate_last_run_id|reason|ended_at|steps`, written by
+`OrchestrationRepo.endStatements` in the statement that clears the lock (reasons `done`, `cap`, `stopped` — a hard or
+a graceful Stop); the audit row stays the compliance record. A pause holds a run and never ends it, so no end reason
+names it. While idle the steps shown are the last run's, so a stopped run's cancelled jobs stay listed until the next
+end replaces the record. Runs that ended before 0056 have no record.
+
+## Amendment (#1037, #633 slice 4) — scheduled start
+
+Owner decisions Q1–Q7 (2026-12-03, on #1037) narrow ADR 0006's per-kind `schedules` row:
+- **One row per project** (migration 0057, `SchedulesRepo` its only reader and writer). A schedule only ever starts a
+  console run, through `startOrchestrationRun` (`apps/api/src/jobs/orchestration-start.ts`). The owner's Start uses the
+  same function, so a fire takes the same lock, first step, admission and Actions dispatch. `requested_by` is
+  `schedule:<slug>`, and `orchestration.started` carries `via: 'schedule'`.
+- **Shape.** Up to `SCHEDULE_ENTRIES_MAX` (7) entries, each a set of weekdays and a local `HH:MM`, in one IANA
+  timezone (default `Europe/Kyiv`). The slot maths is `dueSlotOf`/`nextSlotOf` of `@shared/contracts`, on `Intl` only:
+  - an ambiguous wall time fires at its first occurrence;
+  - a skipped one fires shifted forward by the gap.
+- **When it fires.** The existing `*/5` Cron runs `sweepSchedules`. A slot is due once it is past, after the last slot
+  acted on, and after the schedule's last save, so a save never fires a past slot. The tick claims the slot by moving
+  `last_slot_at` forward (compare-and-set; a trigger keeps it forward-only). Then it starts the run or records a skip.
+  The tick is bounded: `SCHEDULE_SCAN_MAX` rows, `SCHEDULE_FIRES_PER_TICK` fires.
+- **Skip reasons.** A fire never queues, never catches up and never lifts a pause:
+  - `late`: more than `SCHEDULE_LATE_MINUTES` (30) after the slot;
+  - `paused`: the team is paused;
+  - `run-active`: a run or an orchestrator job is live;
+  - `no-runner`: `RunnersRepo.availabilityOf` is not `ready`;
+  - `access-source-hosted`: Start's own refusal.
+
+  Each skip is `last_outcome` plus a `schedule.fired` audit row. A tick that throws leaves the slot `error` and never
+  retries it.
+  - There is no `not-cut-over` skip because Start never refuses `orchestrate`: it is in `JOB_KINDS_BEFORE_CUTOVER`.
+    Whoever takes `orchestrate` out of that list adds the skip here.
+- **Bounds.** A tick reads at most `SCHEDULE_SCAN_MAX` (500) enabled schedules, the longest unacted first. It acts
+  on at most `SCHEDULE_SLOTS_PER_TICK` (25) slots and starts at most `SCHEDULE_FIRES_PER_TICK` (5) runs. Skips do not
+  count towards the starts, so a pile-up at a shared slot does not make another account's schedule late.
+- **Consent (Q4).** Switching a schedule on under `subscription` needs `acceptUnattendedRisk` in that save. The write
+  judges it against `projects.access_source` as it stands then, and `accepted_risk_at` records it. Editing a schedule
+  that is on and consented does not ask again.
+  - The slot claim judges the consent again, so a schedule on under `subscription` without consent claims nothing.
+  - A Team settings save that lands between the claim and the start batch (milliseconds) is the residual.
+  - A Team settings save that moves the project to `subscription` switches off a schedule on without consent, in its
+    own batch (audit `schedule.disabled {reason: access-source}`).
+  - A move to `api_key` drops the consent.
+- **Routes.** `GET …/schedule` is `ACCOUNT_READ`; `PUT …/schedule` is `OWNER_ONLY`. No job reaches either.
 
 ## References
 

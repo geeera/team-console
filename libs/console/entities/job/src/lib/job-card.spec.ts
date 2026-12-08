@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { JobDto, JobEventDto } from '@shared/contracts';
-import { JOB_CARD_EVENTS_SHOWN, JobCard } from './job-card';
+import { JobCard } from './job-card';
+import { JOB_CARD_EVENTS_SHOWN } from './job-event-tail';
 import { jobEventFixture, jobFixture, queuedJobFixture } from './job.fixture';
 
 @Component({
@@ -44,6 +45,15 @@ describe('JobCard', () => {
     expect(text(root, 'job-state')).toBe('Выполняется');
     expect(text(root, 'job-runner')).toBe('E2E Mac');
     expect(text(root, 'job-events-none')).toContain('ещё не прислал');
+  });
+
+  it('marks only a running job as live work (#1182)', () => {
+    const card = (root: HTMLElement) => root.querySelector('[data-testid="job-card"]') as HTMLElement;
+    expect(card(render()).classList).toContain('tc-status-card--live');
+    TestBed.resetTestingModule();
+    expect(card(render((host) => host.job.set(queuedJobFixture()))).classList).not.toContain(
+      'tc-status-card--live',
+    );
   });
 
   it('says a queued job waits for a runner', () => {

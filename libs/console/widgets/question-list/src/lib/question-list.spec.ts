@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { ANSWERED_ITEMS_STORAGE, AnsweredItems, NEEDS_YOU_URL } from '@console/entities/project';
-import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl } from '@console/entities/question';
+import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
 import { localShortDayOf, provideConsoleI18n } from '@console/shared/i18n';
 import { ANSWERS } from '@shared/owner-grammar';
@@ -226,7 +226,12 @@ describe('QuestionList', () => {
       'https://github.com/geeera/team-console/issues/72#issuecomment-9',
     );
     expect(document.activeElement).toBe(receipt);
+    // «Пульт» (#1182): the ink «Принято» is in the markup in both skins; base.css draws it under the skin only.
+    const seal = receipt.querySelector('[data-testid="receipt-seal"]') as HTMLElement;
+    expect(seal.classList).toContain('tc-pult-only');
+    expect(seal.textContent).toContain('Принято');
     expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('Ждут ответа: 1');
+    expect(root.querySelector('[data-testid="lead"]')?.classList).toContain('tc-monitor--plain');
     expect(root.querySelector('li[data-number="73"] tc-question-card')).not.toBeNull();
   });
 
@@ -354,6 +359,101 @@ describe('QuestionList', () => {
     });
   });
 
+  describe('batch exit (#248)', () => {
+    const batchAnswer = (number: number) => ({
+      slug: TC.slug,
+      number,
+      command: 'approve' as const,
+      url: '',
+      answeredAt: new Date().toISOString(),
+      batch: true,
+    });
+    const questionItem = (number: number): QuestionItem => ({
+      project: TC,
+      section: 'question',
+      number,
+      title: `Item ${number}`,
+      url: null,
+      ask: null,
+      body: null,
+      authorTrusted: true,
+      allowedCommands: ['approve', 'reject'],
+      category: null,
+      recommendation: null,
+      context: null,
+    });
+    it('keeps an approved card until its staggered exit ends, ordered by --i, then drops it (#248)', async () => {
+      const { settle, root, fixture } = await render(TC);
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({
+        items: [needsYouItem(TC, 72), needsYouItem(TC, 73), needsYouItem(TC, 74)].map((item) => ({
+          ...item,
+          body: '',
+        })),
+      });
+      await settle();
+
+      TestBed.inject(AnsweredItems).record(batchAnswer(72));
+      TestBed.inject(AnsweredItems).record(batchAnswer(73));
+      await settle();
+
+      // #220's default: a batch answer leaves the list at once until something asks it to fold out.
+      expect(root.querySelector('li[data-number="72"]')).toBeNull();
+      expect(root.querySelector('li[data-number="73"]')).toBeNull();
+      expect(root.querySelector('li[data-number="74"] tc-question-card')).not.toBeNull();
+
+      const list = fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList;
+      list.foldOutBatch([questionItem(72), questionItem(73)]);
+      await settle();
+
+      const row72 = root.querySelector('li[data-number="72"]') as HTMLElement;
+      const row73 = root.querySelector('li[data-number="73"]') as HTMLElement;
+      expect(row72.querySelector('tc-question-card')).not.toBeNull();
+      expect(row72.classList).toContain('m-leave-slide');
+      expect(row73.classList).toContain('m-leave-slide');
+      expect(row72.style.getPropertyValue('--i')).toBe('0');
+      expect(row73.style.getPropertyValue('--i')).toBe('1');
+
+      row72.dispatchEvent(new Event('animationend', { bubbles: true }));
+      row73.dispatchEvent(new Event('animationend', { bubbles: true }));
+      await settle();
+
+      expect(root.querySelector('li[data-number="72"]')).toBeNull();
+      expect(root.querySelector('li[data-number="73"]')).toBeNull();
+      expect(root.querySelector('li[data-number="74"] tc-question-card')).not.toBeNull();
+    });
+
+    it('caps the stagger place at the shared --stagger-max, like .m-stagger (#248)', async () => {
+      const numbers = Array.from({ length: 9 }, (_unused, index) => 100 + index);
+      const { settle, root, fixture } = await render(TC);
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({
+        items: numbers.map((number) => ({ ...needsYouItem(TC, number), body: '' })),
+      });
+      await settle();
+
+      numbers.forEach((number) => TestBed.inject(AnsweredItems).record(batchAnswer(number)));
+      await settle();
+
+      const list = fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList;
+      list.foldOutBatch(numbers.map((number) => questionItem(number)));
+      await settle();
+
+      const last = root.querySelector(`li[data-number="${String(numbers[8])}"]`) as HTMLElement;
+      const secondLast = root.querySelector(`li[data-number="${String(numbers[7])}"]`) as HTMLElement;
+      expect(last.style.getPropertyValue('--i')).toBe('7');
+      expect(secondLast.style.getPropertyValue('--i')).toBe('7');
+
+      numbers.forEach((number) =>
+        root
+          .querySelector(`li[data-number="${String(number)}"]`)
+          ?.dispatchEvent(new Event('animationend', { bubbles: true })),
+      );
+      await settle();
+      numbers.forEach((number) =>
+        expect(root.querySelector(`li[data-number="${String(number)}"]`)).toBeNull(),
+      );
+    });
+  });
+
   it('shows the shared error block when the list cannot be read, and Retry reads it again', async () => {
     const { settle, root } = await render(null);
     http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ title: 'down' }, { status: 503, statusText: 'Unavailable' });
@@ -445,6 +545,31 @@ describe('QuestionList', () => {
     );
     expect(root.querySelector('[data-testid="omitted"]')?.textContent).toContain('Seventh');
     expect(root.querySelectorAll('tc-question-card')).toHaveLength(1);
+  });
+
+  it('names a project whose console app has new permissions to accept (#792)', async () => {
+    const { settle, root } = await render(null);
+    const body = needsYouBody([needsYouItem(TC, 72)]);
+    http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+      ...body,
+      projects: [
+        ...body.projects,
+        {
+          slug: 'broken',
+          name: 'Broken',
+          setup: false,
+          setupUrl: null,
+          paused: false,
+          pausedUrl: null,
+          problem: { type: 'github-permission-not-accepted', title: 'x', status: 409 },
+        },
+      ],
+    });
+    await settle();
+
+    expect(root.querySelector('[data-testid="project-problem"]')?.textContent).toContain(
+      'Broken: вопросы не прочитаны — новые разрешения приложения консоли не приняты на GitHub',
+    );
   });
 
   describe('projects that need the owner outside a card (#205)', () => {

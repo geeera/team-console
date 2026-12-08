@@ -1,11 +1,20 @@
+import { pluralOf } from './copy';
 import {
+  ACCOUNT_NOTICE_PUSH_URL,
   InvalidPushTargetError,
+  NOTICE_DIGEST_COUNT_MAX,
+  PUSH_TEST_URL,
   PUSH_TEXT_MAX_LENGTH,
+  chatPushUrl,
+  chatReplyNotification,
   cleanPushText,
   forEnvironment,
   linkNotification,
+  noticeDigestNotification,
   questionNotification,
   questionPushUrl,
+  runnerScopeNotification,
+  runnerWidenedNotification,
   testNotification,
 } from './message';
 
@@ -177,6 +186,184 @@ describe('notification payloads (ngsw format)', () => {
   });
 });
 
+// #793 slice 3 (UX note "Push title"/"Push body", decision 5a): a generic title and the project name, nothing else.
+describe('runnerScopeNotification (#793)', () => {
+  it('leads to the console notice list, which the console allow-list admits (slice 5)', () => {
+    expect(ACCOUNT_NOTICE_PUSH_URL).toBe('/notices');
+    expect(PUSH_TEST_URL).toBe('/needs-you');
+  });
+
+  it('builds the notice in Russian with «вы»-register copy and in English, opening the fixed path', () => {
+    expect(runnerScopeNotification({ language: 'ru', projectName: 'Storify' }).notification).toEqual({
+      title: 'Новый проект на общих раннерах',
+      body: 'Проект «Storify»: подробности в консоли.',
+      tag: 'account-notice',
+      icon: '/icons/production/icon-192.png',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL } },
+      },
+    });
+    expect(runnerScopeNotification({ language: 'en', projectName: 'Storify' }).notification).toMatchObject({
+      title: 'New project on account-wide runners',
+      body: 'Project “Storify”: details in the console.',
+      lang: 'en',
+    });
+  });
+
+  it('cleans the untrusted project name like every push text', () => {
+    const { body } = runnerScopeNotification({
+      language: 'en',
+      projectName: 'Sto\u202Erify\u0000 \u200B' + 'x'.repeat(200),
+    }).notification;
+    for (const forbidden of ['\u202E', '\u0000', '\u200B']) {
+      expect(body).not.toContain(forbidden);
+    }
+    expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
+    expect(body.startsWith('Project “Storify x')).toBe(true);
+  });
+});
+
+describe('runnerWidenedNotification (#1085)', () => {
+  it('names the first project and how many more, in both languages, opening the notice list', () => {
+    expect(
+      runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 2 }).notification,
+    ).toEqual({
+      title: 'Раннер получил доступ ко всем проектам',
+      body: 'Проект «Storify» и ещё 2: подробности в консоли.',
+      tag: 'account-notice',
+      icon: '/icons/production/icon-192.png',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL } },
+      },
+    });
+    expect(
+      runnerWidenedNotification({ language: 'en', projectName: 'Storify', moreProjects: 2 }).notification,
+    ).toMatchObject({
+      title: 'A runner now has access to all projects',
+      body: 'Project “Storify” and 2 more: details in the console.',
+      lang: 'en',
+    });
+  });
+
+  it('reads as the one-project body when the runner serves a single project', () => {
+    expect(
+      runnerWidenedNotification({ language: 'ru', projectName: 'Storify', moreProjects: 0 }).notification
+        .body,
+    ).toBe('Проект «Storify»: подробности в консоли.');
+    expect(
+      runnerWidenedNotification({ language: 'en', projectName: 'Storify', moreProjects: 0 }).notification
+        .body,
+    ).toBe('Project “Storify”: details in the console.');
+  });
+
+  it('cleans the untrusted project name and refuses a count that is not one', () => {
+    const { body } = runnerWidenedNotification({
+      language: 'en',
+      projectName: 'Sto\u202Erify\u0000 \u200B' + 'x'.repeat(200),
+      moreProjects: 3,
+    }).notification;
+    for (const forbidden of ['\u202E', '\u0000', '\u200B']) {
+      expect(body).not.toContain(forbidden);
+    }
+    expect([...body].length).toBeLessThanOrEqual(PUSH_TEXT_MAX_LENGTH);
+    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: -1 })).toThrow(
+      RangeError,
+    );
+    expect(() => runnerWidenedNotification({ language: 'en', projectName: 'x', moreProjects: 1.5 })).toThrow(
+      RangeError,
+    );
+  });
+});
+
+describe('noticeDigestNotification (#793, decision 6a)', () => {
+  it.each([
+    [1, '1 уведомление о раннерах'],
+    [2, '2 уведомления о раннерах'],
+    [5, '5 уведомлений о раннерах'],
+    [11, '11 уведомлений о раннерах'],
+    [21, '21 уведомление о раннерах'],
+    [104, '104 уведомления о раннерах'],
+  ])('counts %i in Russian with the right plural', (count, title) => {
+    expect(noticeDigestNotification('ru', count).notification).toMatchObject({
+      title,
+      body: 'Подробности в консоли.',
+      tag: 'account-notice-digest',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: ACCOUNT_NOTICE_PUSH_URL } },
+      },
+    });
+  });
+
+  it('counts in English and caps the number it names', () => {
+    expect(noticeDigestNotification('en', 1).notification.title).toBe('1 runner notice');
+    expect(noticeDigestNotification('en', 7).notification.title).toBe('7 runner notices');
+    expect(noticeDigestNotification('en', NOTICE_DIGEST_COUNT_MAX + 50).notification.title).toBe(
+      `${String(NOTICE_DIGEST_COUNT_MAX)} runner notices`,
+    );
+  });
+
+  it('refuses a count that is not a positive integer', () => {
+    expect(() => noticeDigestNotification('ru', 0)).toThrow(RangeError);
+    expect(() => noticeDigestNotification('ru', 1.5)).toThrow(RangeError);
+  });
+
+  it('pluralOf follows the language: uk and en by CLDR', () => {
+    const uk = (n: number): string =>
+      pluralOf('uk', n, { one: 'one', few: 'few', many: 'many', other: 'other' });
+    expect([1, 2, 4, 5, 11, 12, 21, 22, 25, 101].map(uk)).toEqual([
+      'one',
+      'few',
+      'few',
+      'many',
+      'many',
+      'many',
+      'one',
+      'few',
+      'many',
+      'one',
+    ]);
+    expect([1, 2].map((n) => pluralOf('en', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
+    expect([1, 2].map((n) => pluralOf('de', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
+    expect([1, 2].map((n) => pluralOf('es', n, { one: 'one', other: 'other' }))).toEqual(['one', 'other']);
+    // Polish keeps four forms: 1 one, 2–4 and 22–24 few, 0 and 5–21 many.
+    expect(
+      [1, 2, 4, 5, 12, 22, 25].map((n) =>
+        pluralOf('pl', n, { one: 'one', few: 'few', many: 'many', other: 'other' }),
+      ),
+    ).toEqual(['one', 'few', 'few', 'many', 'many', 'few', 'many']);
+    // Portuguese counts 0 and 1 as one; the console copy keeps the four keys for parity.
+    expect([0, 1, 2, 5].map((n) => pluralOf('pt-BR', n, { one: 'one', other: 'other' }))).toEqual([
+      'one',
+      'one',
+      'other',
+      'other',
+    ]);
+  });
+
+  it('pluralOf follows the language: ru by the last two digits', () => {
+    const form = (n: number): string =>
+      pluralOf('ru', n, { one: 'one', few: 'few', many: 'many', other: 'other' });
+    expect([1, 2, 5, 11, 12, 14, 15, 21, 22, 25, 101, 111, 112].map(form)).toEqual([
+      'one',
+      'few',
+      'many',
+      'many',
+      'many',
+      'many',
+      'many',
+      'one',
+      'few',
+      'many',
+      'one',
+      'many',
+      'many',
+    ]);
+  });
+});
+
 describe('linkNotification (#12)', () => {
   it('builds a notification whose tag and link are the same-origin path', () => {
     const message = linkNotification({
@@ -252,5 +439,47 @@ describe('forEnvironment (#237)', () => {
     expect([...marked.notification.title]).toHaveLength(PUSH_TEXT_MAX_LENGTH);
     expect(marked.notification.title.startsWith('[Stage] x')).toBe(true);
     expect(marked.notification.title.endsWith('…')).toBe(true);
+  });
+});
+
+describe('chatReplyNotification (#17)', () => {
+  it('opens the project chat, titled with the project, the reply as plain text', () => {
+    expect(
+      chatReplyNotification({
+        language: 'ru',
+        slug: 'storify',
+        projectName: 'Storify',
+        reply: '**Готово:** TC-12 и [TC-14](https://example.com).',
+      }).notification,
+    ).toEqual({
+      title: 'PM ответил · Storify',
+      body: 'Готово: TC-12 и TC-14.',
+      tag: '/p/storify/chat',
+      icon: '/icons/production/icon-192.png',
+      lang: 'ru',
+      data: {
+        onActionClick: { default: { operation: 'navigateLastFocusedOrOpen', url: '/p/storify/chat' } },
+      },
+    });
+    expect(
+      chatReplyNotification({ language: 'en', slug: 'storify', projectName: 'Storify', reply: 'Done.' })
+        .notification,
+    ).toMatchObject({ title: 'PM replied · Storify', body: 'Done.', lang: 'en' });
+  });
+
+  it('cuts a long reply and strips invisibles and bidi marks', () => {
+    const { body } = chatReplyNotification({
+      language: 'en',
+      slug: 'storify',
+      projectName: 'Storify',
+      reply: `a\u202Eb\u200B${'x'.repeat(500)}`,
+    }).notification;
+    expect([...body].length).toBe(PUSH_TEXT_MAX_LENGTH);
+    expect(body.startsWith('abx')).toBe(true);
+  });
+
+  it('refuses a slug that is not a project slug', () => {
+    expect(() => chatPushUrl('../x')).toThrow(InvalidPushTargetError);
+    expect(chatPushUrl('storify')).toBe('/p/storify/chat');
   });
 });

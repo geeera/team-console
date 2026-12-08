@@ -1,4 +1,4 @@
-import { DEVELOPER_ROLES, roleDecisions, type JobRole } from './job-roles';
+import { DEVELOPER_ROLES, REVIEWER_ROLES, roleDecisions, type JobRole } from './job-roles';
 import type { PolicyActor } from './policy';
 import { matchRoute, routePatternsOf } from './route-pattern';
 
@@ -22,7 +22,11 @@ export type TrackerRefusalType =
   | 'member-role'
   | 'pr-link-role'
   | 'review-request-role'
-  | 'child-role';
+  | 'verdict-role'
+  | 'child-role'
+  | 'chat-role'
+  | 'chat-reply-role'
+  | 'design-revision-role';
 
 export interface TrackerRouteRule {
   readonly owner: boolean;
@@ -42,6 +46,7 @@ export interface TrackerRouteRule {
 const ANY_ROLE = roleDecisions(() => true);
 const NO_ROLE = roleDecisions(() => false);
 const PM_ONLY = roleDecisions((role) => role === 'pm');
+const UI_DESIGNER_ONLY = roleDecisions((role) => role === 'ui-designer');
 /** #445: who opens pull requests in the plugin (`slot-dev`), and the orchestrator that runs the slots. */
 const PR_LINKERS = roleDecisions((role) => DEVELOPER_ROLES.has(role) || role === 'orchestrator');
 
@@ -126,6 +131,25 @@ export const TRACKER_MATRIX = {
     refusal: 'review-request-role',
     detail: 'Reviews of a pull request are requested by the orchestrator job',
   },
+  // #1102 (2-C): a review job records its signed verdict. The review roles only — never the owner, a member, the
+  // orchestrator or a developer — refused here before the body is read; the binding and the signature are the route's.
+  [`POST ${P}/prs/:number/verdicts`]: {
+    owner: false,
+    member: false,
+    job: roleDecisions((role) => REVIEWER_ROLES.has(role)),
+    refusal: 'verdict-role',
+    detail: 'A verdict is recorded by a qa, reviewer or security review job',
+  },
+  // #1103 (2-C): the console's merge gate; read by the account and any job of the project, like `pr gate`.
+  [`GET ${P}/prs/:number/gate`]: READ,
+  // #1106: the reviewers' text is for the account's people; no job reads another role's verdict body.
+  [`GET ${P}/prs/:number/verdicts`]: ACCOUNT_READ('Verdict texts are read by the account'),
+  // #1103 (D5 (a)): which gate decides the project's merges is the owner's alone.
+  [`GET ${P}/gate-source`]: OWNER_ONLY('The gate-source switch and its readiness are the owner’s'),
+  [`PUT ${P}/gate-source`]: OWNER_ONLY('Which gate decides merges is the owner’s'),
+  // #1037: the scheduled start is the account's to read and the owner's to set; no job reads or writes it.
+  [`GET ${P}/schedule`]: ACCOUNT_READ('The schedule is read by the account'),
+  [`PUT ${P}/schedule`]: OWNER_ONLY('The schedule is the owner’s'),
   // #467: the queue and its run log; a job reads its own project's (R4), the owner enqueues (Run now).
   [`GET ${P}/jobs`]: READ,
   [`GET ${P}/jobs/:id`]: READ,
@@ -137,8 +161,13 @@ export const TRACKER_MATRIX = {
   // and a job's children; only the orchestrator job mints children, and only of itself (the route's rule).
   [`POST ${P}/orchestration/start`]: OWNER_ONLY('A team run is started by the owner'),
   [`POST ${P}/orchestration/stop`]: OWNER_ONLY('A team run is stopped by the owner'),
+  [`POST ${P}/orchestration/continue`]: OWNER_ONLY('A waiting team run is continued by the owner'),
   [`POST ${P}/jobs/:id/cancel`]: OWNER_ONLY('A job is cancelled by the owner'),
   [`GET ${P}/orchestration`]: READ,
+  // #1036: the run view is the account's (the owner and members follow a run); no job needs the whole story.
+  [`GET ${P}/orchestration/run`]: ACCOUNT_READ('The team run view is read by the account'),
+  // #1153: the team graph reads jobs, pull requests and verdicts across the project; the account's, like the run view.
+  [`GET ${P}/team/graph`]: ACCOUNT_READ('The team graph is read by the account'),
   [`GET ${P}/jobs/:id/children`]: READ,
   [`POST ${P}/jobs/:id/children`]: {
     owner: false,
@@ -146,6 +175,59 @@ export const TRACKER_MATRIX = {
     job: roleDecisions((role) => role === 'orchestrator'),
     refusal: 'child-role',
     detail: 'Child jobs are minted by the orchestrator job',
+  },
+  // #17 (ADR 0011): the PM chat. The account reads the thread and the status; the project's `pm` job reads the thread
+  // and what is unanswered; the owner writes and wakes; only the `pm` job replies (the route adds `kind = 'chat'`).
+  [`GET ${P}/chat`]: {
+    ...READ,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'The chat is read by the account and the PM',
+  },
+  [`GET ${P}/chat/status`]: ACCOUNT_READ('The PM chat status is read by the account'),
+  [`GET ${P}/chat/unanswered`]: {
+    owner: true,
+    member: false,
+    job: PM_ONLY,
+    refusal: 'chat-role',
+    detail: 'What the PM has not answered is read by the owner and the PM',
+  },
+  [`POST ${P}/chat`]: OWNER_ONLY('A chat message is the owner’s'),
+  [`POST ${P}/chat/wake`]: OWNER_ONLY('The PM is woken by the owner'),
+  [`POST ${P}/chat/replies`]: {
+    owner: false,
+    member: false,
+    job: PM_ONLY,
+    refusal: 'chat-reply-role',
+    detail: 'PM replies are written by the project’s chat job',
+  },
+  // #1171 (#780 S6): design revisions. The owner's edits are owner text the designer acts on: the owner writes and
+  // withdraws; the owner and the project's `ui-designer` job read; only that job answers, and only for an issue it
+  // holds (`item-not-held`, the route's). A member gets 403 on every row, reads included (addendum §0 Q10).
+  [`GET ${P}/designs/:issue/revisions`]: {
+    owner: true,
+    member: false,
+    job: UI_DESIGNER_ONLY,
+    refusal: 'design-revision-role',
+    detail: 'Design revisions are read by the owner and the ui-designer job',
+  },
+  [`GET ${P}/designs/:issue/revisions/:id`]: {
+    owner: true,
+    member: false,
+    job: UI_DESIGNER_ONLY,
+    refusal: 'design-revision-role',
+    detail: 'Design revisions are read by the owner and the ui-designer job',
+  },
+  [`POST ${P}/designs/:issue/revisions`]: OWNER_ONLY('A design revision is the owner’s'),
+  [`POST ${P}/designs/:issue/revisions/:id/withdraw`]: OWNER_ONLY(
+    'A design revision is withdrawn by the owner',
+  ),
+  [`POST ${P}/designs/:issue/revisions/:id/outcome`]: {
+    owner: false,
+    member: false,
+    job: UI_DESIGNER_ONLY,
+    refusal: 'design-revision-role',
+    detail: 'A design revision is answered by the ui-designer job',
   },
   // #670: pull or GitHub Actions; the account reads it, the owner switches it (it spends the owner's Actions minutes).
   [`GET ${P}/dispatch`]: ACCOUNT_READ('How the project’s jobs run is read by the account'),

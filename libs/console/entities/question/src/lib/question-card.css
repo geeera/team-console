@@ -110,7 +110,7 @@
   cursor: pointer;
   color: var(--text-2);
   font-size: var(--fs-sm);
-  min-height: var(--control-h-touch-sm);
+  min-height: var(--control-h);
   display: flex;
   align-items: center;
 }

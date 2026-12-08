@@ -28,7 +28,36 @@
       {{ 'ui.error.retry' | transloco }}
     </button>
   </tc-state-block>
-  } @else { @if (isPartial()) {
+  } @else {
+  <!-- #1182: the «Пульт» hero; Paper Desk keeps the page as it was. Figures from the same overview read. -->
+  <section
+    tc-monitor
+    class="overview__hero tc-pult-only"
+    data-testid="overview-hero"
+    aria-labelledby="overview-hero-title"
+  >
+    <h2 class="overview__hero-title" id="overview-hero-title">
+      @if (pulse().running > 0) {<tc-live-dot />} {{ 'overview.hero.title' | transloco }}
+    </h2>
+    <dl class="overview__hero-stats">
+      <div class="overview__hero-stat" data-testid="hero-running">
+        <dt>{{ 'overview.hero.running' | transloco }}</dt>
+        <dd>{{ pulse().running | localNumber }}</dd>
+      </div>
+      <div class="overview__hero-stat" data-testid="hero-waiting">
+        <dt>{{ 'overview.hero.waiting' | transloco }}</dt>
+        <dd>{{ pulse().waiting | localNumber }}</dd>
+      </div>
+      <div class="overview__hero-stat" data-testid="hero-shipped">
+        <dt>{{ 'overview.hero.shipped' | transloco }}</dt>
+        <dd>
+          {{ 'overview.hero.shippedOf' | transloco: { done: (pulse().shipped | localNumber), total:
+          (pulse().planned | localNumber) } }}
+        </dd>
+      </div>
+    </dl>
+  </section>
+  @if (isPartial()) {
   <div tc-banner tone="warning" data-testid="partial">
     <tc-icon tc-banner-icon name="clock" />
     <p tc-banner-text>
@@ -54,7 +83,7 @@
     }
   </ul>
   } @if (quiet().length > 0) {
-  <h2 class="overview__group" id="overview-quiet">
+  <h2 class="overview__group tc-kicker" id="overview-quiet">
     {{ 'overview.quiet' | transloco }} <span class="overview__group-count">{{ quiet().length }}</span>
   </h2>
   <ul class="overview__grid" aria-labelledby="overview-quiet" data-testid="overview-quiet">

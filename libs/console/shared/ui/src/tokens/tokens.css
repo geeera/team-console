@@ -17,6 +17,8 @@
   --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --font-body: 'Source Sans 3', -apple-system, system-ui, 'Segoe UI', sans-serif;
   --font-mono: 'Source Code Pro', ui-monospace, Menlo, monospace;
+  /* Issue and PR numbers: the UI face in Paper Desk, the mono face under «Пульт» (#1182, ADR 0012 decision 5). */
+  --font-id: var(--font-body);
 
   --fs-2xs: 11px;
   --fs-xs: 12px;
@@ -41,6 +43,15 @@
 
   --ls-caps: 0.06em; /* small caps and uppercase kickers */
   --ls-kicker: 0.08em;
+
+  /* #1145 T3: type roles as `font` shorthands, so small text never inherits the body's 1.55 */
+  --type-page-title: var(--fw-display) var(--fs-2xl) / var(--lh-tight) var(--font-display);
+  --type-section-title: var(--fw-display) var(--fs-xl) / var(--lh-tight) var(--font-display);
+  --type-card-title: var(--fw-display) var(--fs-lg) / var(--lh-tight) var(--font-display);
+  --type-row-title: var(--fw-semibold) var(--fs-sm) / var(--lh-snug) var(--font-body);
+  --type-body: var(--fw-regular) var(--fs-md) / var(--lh-body) var(--font-body);
+  --type-meta: var(--fw-regular) var(--fs-xs) / var(--lh-snug) var(--font-body);
+  --type-kicker: var(--fw-semibold) var(--fs-2xs) / var(--lh-snug) var(--font-body);
 }
 
 /* 2 · spacing — 4px base */
@@ -60,7 +71,8 @@
   --space-16: 64px;
 }
 
-/* 3 · radii — 6 / 10 / 16; pills only for counts and chips */
+/* 3 · radii — 6 / 10 / 16. #1145: a surface you put content on (card, tile, list, panel) is --r-surface; a thing inside it
+ *     (row highlight, control, picker) --r-md; chips and counts --r-pill; --r-sheet for sheets only */
 :root {
   --r-xs: 4px;
   --r-sm: 6px;
@@ -69,6 +81,8 @@
   --r-sheet: 26px;
   --r-pill: 999px;
   --r-round: 50%;
+  /* #1181: the radius a surface reads (card, tile, list, panel, dialog); «Пульт» makes it crisper in 11d */
+  --r-surface: var(--r-lg);
 }
 
 /* 4 · sizes and layout */
@@ -77,12 +91,20 @@
   --border-w-strong: 2px; /* rule lines on recommendations and receipts */
   --focus-w: 2px;
   --focus-offset: 2px;
+  /* #1160: the instrument grid's cell, on the «Пульт» page and in every Monitor */
+  --grid-cell: var(--space-10);
 
-  --control-h-sm: 30px;
-  --control-h: 34px;
-  --control-h-touch: 44px; /* iOS minimum tap target */
-  --control-h-touch-sm: 44px; /* UX spec §5: every tap target is 44px, the "sm" button is narrower, not shorter */
-  /* #688: the role switch's pill; the clickable box stays --control-h-touch, see Switch's own CSS */
+  /* #1145: one control height per input. Every control reads --control-h (36px with a fine pointer); on touch both
+     become the 44px tap target (§4b below), so a row of controls on a Mac shares one height. */
+  --control-h-sm: 28px;
+  --control-h: 36px;
+  --control-h-touch: 44px; /* iOS minimum tap target; read directly only by the touch chrome (top bar, tab bar) */
+  /* A text field's vertical padding: one line of 16px text (iOS-safe) fills exactly --control-h, either density. */
+  --input-pad-y: max(
+    var(--space-0),
+    calc((var(--control-h) - var(--fs-input) * var(--lh-snug)) / 2 - var(--border-w))
+  );
+  /* #688: the role switch's pill; the clickable box is --control-h, see Switch's own CSS */
   --switch-w: 44px;
   --switch-h: 26px;
   --switch-thumb: 20px;
@@ -91,7 +113,7 @@
   --icon-size: 18px;
   --icon-size-lg: 24px;
   --icon-size-xl: 32px;
-  --icon-button-size: 40px;
+  --icon-button-size: var(--control-h);
   --avatar-size: 28px;
   --app-tile: 40px; /* #761: the app icon as the Home Screen shows it; the small tile is --avatar-size */
   --chip-h: 22px;
@@ -126,9 +148,12 @@
   /* #766: the one cap of every project page and Needs you from 900 px, padding included. 1920 less the sidebar was
      the approved 1664; the owner asked for less empty space on the largest screens, so it ends at 2048. */
   --page-max: 2048px;
+  /* #1145: where a page's column starts from 900 px — the project header's edge, the --page-max frame centred. */
+  --page-inset: max(var(--space-0), calc((100% - var(--page-max)) / 2));
   --measure: 72ch; /* #766: a paragraph of prose (lead, banner, callout) from 900 px */
   --board-side-w: 320px; /* #275: the board's PR and runs column between 900 and 1279 px */
   --stat-min-w: 9rem; /* a status tile; rem, so 200% text drops a column instead of clipping */
+  --segment-min-w: 7.5rem; /* #782: the least a wrapped segment is wide: the longest language name fits */
   --lane-cell-h: 48px; /* a cell of the phone's one-row lane switcher, label above count */
   --card-min-w: 448px; /* a decision card in a grid (#276); 448, not 480, so two fit in a 1280 px window (#766) */
   --cards-max: 1064px; /* two such cards, the list gap and the page padding */
@@ -148,9 +173,19 @@
   --sheet-max-h: min(88dvh, calc(100dvh - var(--safe-top) - var(--space-8)));
   --dialog-max-h: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2 * var(--space-8));
   --pad-x: 32px;
-  --pad-card: 18px 20px;
+  --inset-card: var(--space-4) var(--space-5); /* #1145: the one inset of a card-like surface */
+  --pad-card: var(--inset-card);
   --card-indent: 40px;
-  --gap-log: 20px;
+  --gap-log: var(--space-5);
+}
+
+/* 4b · touch density (#1145) — UX spec §5: on the phone or any coarse pointer every control is the 44px tap target;
+ *      the "sm" size is narrower there, not shorter */
+@media (pointer: coarse), (max-width: 519.98px) {
+  :root {
+    --control-h: var(--control-h-touch);
+    --control-h-sm: var(--control-h-touch);
+  }
 }
 
 /* 5 · z-index — sheets and dialogs live in the CDK overlay container; these order what is inside */
@@ -188,8 +223,9 @@
   --dur-pulse: 1600ms;
   --lift: -2px; /* a card raised on hover (#766); none under reduced motion */
   --seal-recoil: 0.99; /* the card's give under the release seal (#361); 1 (still) under reduced motion */
-  /* #506 motion language: one step for a staggered list (max 8 rows), one offset for every enter, one press give */
+  /* #506 motion language: one step for a staggered list (max 8 rows, `--stagger-max`), one offset for every enter, one press give */
   --stagger: 30ms; /* 0 under reduced motion */
+  --stagger-max: 7; /* the last staggered place (0-based), so 8 rows; `STAGGER_MAX_INDEX` in TS, kept equal by a test */
   --motion-shift: 8px; /* = --space-2; 0 under reduced motion, the single switch that removes movement */
   --press-scale: 0.98; /* 1 under reduced motion */
   --fan-tilt: 2deg; /* the previews on a question card lie in a small fan (#350); 0 under reduced motion */
@@ -210,8 +246,11 @@
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
-/* 9 · colour · light — warm paper, ink, one moss-green accent, ochre and clay for states */
-:root {
+/* 9 · colour · light — warm paper, ink, one moss-green accent, ochre and clay for states.
+ *     Theme blocks (9, 10, 11, 11b) also apply to `[data-theme]` on any element (#1167): a frame is dark inside a light
+ *     app and the reverse. The OS-dark media block stays root-only; a scope without the attribute inherits its parent. */
+:root,
+[data-theme='light'] {
   --bg: #f7f3ec;
   --bg-sunken: #efe9df;
   --surface: #fffdf9;
@@ -244,12 +283,15 @@
   --shadow-1: 0 1px 2px rgba(60, 45, 20, 0.07), 0 0 0 0.5px rgba(60, 45, 20, 0.03);
   --shadow-2: 0 8px 24px -8px rgba(60, 45, 20, 0.22);
   --shadow-3: 0 -12px 40px -12px rgba(60, 45, 20, 0.28);
+  /* #1181: an ink mark's glow in its own colour (Seal «ink»), a text-shadow: only on a dark surface — 10, 11c, the
+     monitor. `currentColor` stays a keyword in a custom property, so it resolves to the mark's colour where it is read. */
+  --ink-glow: none;
 
   color-scheme: light;
 }
 
 /* 10 · colour · dark */
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   --bg: #1c1a17;
   --bg-sunken: #161412;
   --surface: #25221e;
@@ -282,6 +324,7 @@
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
   --shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.7);
+  --ink-glow: 0 0 var(--space-2) currentColor;
 
   color-scheme: dark;
 }
@@ -320,22 +363,328 @@
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
     --shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.7);
+    --ink-glow: 0 0 var(--space-2) currentColor;
 
     color-scheme: dark;
   }
 }
 
-/* 11 · derived colour — mixes of the theme above, so they follow it automatically */
-:root {
+/* 11 · derived colour — mixes of the theme above, so they follow it automatically. Re-declared on every themed
+ *     element: a custom property inherits as its computed value, so the root's mixes would not follow a scope.
+ *     `.tc-night` (11c, the Monitor among others) is such a scope: its hover and pressed fills, and a primary
+ *     button's hover, must mix the ink palette (#1221). A plain monitor is ink under «Пульт» only (#1182). */
+:root,
+[data-theme],
+.tc-night,
+[data-skin='pult'] .tc-monitor--plain {
   --hover: color-mix(in oklab, var(--text) 6%, transparent);
   --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
   --pressed: color-mix(in oklab, var(--text) 10%, transparent);
+  --pressed-solid: color-mix(in oklab, var(--surface) 90%, var(--text) 10%);
   --accent-hover: color-mix(in oklab, var(--accent) 88%, var(--text) 12%);
   --danger-hover: color-mix(in oklab, var(--danger) 88%, var(--text) 12%);
   --disabled-opacity: 0.55;
   --skeleton: color-mix(in oklab, var(--text) 8%, transparent);
   /* #688: a locked switch's track — on, but dimmer than an interactive one so the lock reads as the reason. */
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
+  /* An answered item's receipt: quieter than live text in Paper Desk; «Пульт» keeps it at full strength (#1182). */
+  --receipt-text: var(--text-2);
+}
+
+/* 11b · role hues (#781, approved by the owner on 2026-12-03 with the «Пульт» direction) — one hue per family of the team graph:
+ *       intake (you, PM), plan (queue, orchestrator), build (developers), check (QA, review), guard (security),
+ *       ship (merge). Each `--role-*` reads as text on `--surface` at 4.5:1 in its theme; fills are mixes below.
+ *       `--night-*` is the fixed control-room canvas of the «Пульт» direction, the same in both themes. */
+:root,
+[data-theme='light'] {
+  --role-intake: #3a5a8c;
+  --role-plan: #8a5a12;
+  --role-build: #3e6a48;
+  --role-check: #1f6b6b;
+  --role-guard: #a0442c;
+  --role-ship: #6e4a86;
+}
+
+:root {
+  --night-bg: #10141a;
+  --night-surface: #182029;
+  --night-border: #2a3542; /* dividers and the grid only: 1.3:1, never a control's edge */
+  --night-border-strong: #5b6b80; /* a node's or chip's edge: ≥ 3:1 on --night-bg and --night-surface */
+  --night-text: #e8edf3;
+  --night-text-2: #a9b6c5;
+  --night-intake: #8fb3ea;
+  --night-plan: #e8b96a;
+  --night-build: #8fd19e;
+  --night-check: #79d2cc;
+  --night-guard: #f29a7f;
+  --night-ship: #c9a6e6;
+}
+
+[data-theme='dark'] {
+  --role-intake: #8fb0e0;
+  --role-plan: #e0b265;
+  --role-build: #8fc59a;
+  --role-check: #7cc8c4;
+  --role-guard: #eb9a80;
+  --role-ship: #c4a2dc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --role-intake: #8fb0e0;
+    --role-plan: #e0b265;
+    --role-build: #8fc59a;
+    --role-check: #7cc8c4;
+    --role-guard: #eb9a80;
+    --role-ship: #c4a2dc;
+  }
+}
+
+/* 11c · the «Пульт» remap (#781) — put `tc-night` on a screen and everything inside reads the control-room palette in
+ *       either theme: the neutrals, the state tones and the role hues all resolve to `--night-*`. Shared by the team
+ *       graph, the canvas (#780) and analytics (#783); a component adds only its own layout, never its own colours. */
+/* `.tc-monitor--plain` (#1182): a monitor that is ink only under the skin, so the Paper Desk screen stays as it was. */
+.tc-night,
+[data-skin='pult'] .tc-monitor--plain {
+  --text: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--night-text-2);
+  --surface: var(--night-surface);
+  --surface-2: var(--night-bg);
+  --border: var(--night-border);
+  --border-strong: var(--night-border-strong);
+  --bg-sunken: var(--night-bg);
+  --accent: var(--night-build);
+  /* #1221: ink on the light fill; the theme's own white reads at 1.8:1 on --night-build */
+  --accent-contrast: var(--pult-night-accent-contrast);
+  --accent-text: var(--night-build);
+  --accent-soft: var(--night-border);
+  --success-soft: var(--night-border);
+  --success-text: var(--night-build);
+  --warning-soft: var(--night-border);
+  --warning-text: var(--night-plan);
+  --danger: var(--pult-night-danger);
+  --danger-contrast: var(--pult-night-danger-contrast);
+  --danger-soft: var(--night-border);
+  --danger-text: var(--night-guard);
+  --role-intake: var(--night-intake);
+  --role-plan: var(--night-plan);
+  --role-build: var(--night-build);
+  --role-check: var(--night-check);
+  --role-guard: var(--night-guard);
+  --role-ship: var(--night-ship);
+  --focus: var(--night-text);
+  --ink-glow: 0 0 var(--space-2) currentColor;
+
+  background-color: var(--night-bg);
+  color: var(--night-text);
+}
+
+/* 11d · «Пульт» skin (#1160 M1, ADR 0012) — the whole console in the #781 control-room language, as a token layer.
+ *       `data-skin="pult"` on <html> (or on any element, for a preview) remaps the semantic tokens of 9–11; components
+ *       change nothing. Day is the light scheme, night the dark one, and the scheme follows `data-theme` (on <html> or,
+ *       as in #1167, on any element) or the OS exactly as it does for Paper Desk. There is deliberately no way to force a scheme here: Storybook sets
+ *       `data-theme` instead. Without `data-skin` nothing below applies. Every text pair is ≥ 4.5:1 and every control
+ *       edge ≥ 3:1 (`pult-contrast.spec.ts`). Night reuses `--night-*` from 11b. */
+:root {
+  --pult-day-bg: #eef2f6;
+  --pult-day-bg-sunken: #e2e8ef;
+  --pult-day-surface: #ffffff;
+  --pult-day-surface-2: #f6f8fb;
+  --pult-day-text: #111821;
+  --pult-day-text-2: #424e5d;
+  --pult-day-text-3: #5a6576;
+  --pult-day-border: #d5dde6;
+  --pult-day-border-strong: #788596;
+  --pult-day-accent: #1f6f43;
+  --pult-day-accent-soft: #dbeee2;
+  --pult-day-accent-text: #1a6339;
+  --pult-day-warning-soft: #fbefd5;
+  --pult-day-warning-text: #7d5210;
+  --pult-day-danger: #a83a24;
+  --pult-day-danger-soft: #fae2dc;
+  --pult-day-danger-text: #9c3620;
+  --pult-day-focus: #2d5fa8;
+  --pult-day-owner-bubble: #e4ebf3;
+  --pult-day-grid: #dfe5ec;
+  --pult-day-shadow-1: 0 1px 2px rgba(17, 24, 33, 0.08), 0 0 0 0.5px rgba(17, 24, 33, 0.05);
+  --pult-day-shadow-2: 0 10px 28px -10px rgba(17, 24, 33, 0.22);
+  --pult-day-shadow-3: 0 -12px 40px -12px rgba(17, 24, 33, 0.26);
+  --pult-day-scrim: rgba(17, 24, 33, 0.4);
+
+  --pult-night-bg-sunken: #0b0e13;
+  --pult-night-surface-2: #141a22;
+  --pult-night-text-3: #8d9aab;
+  --pult-night-accent-contrast: #0b1a10;
+  --pult-night-accent-soft: #1c3324;
+  --pult-night-warning-soft: #3a2e17;
+  --pult-night-danger: #f0876b;
+  --pult-night-danger-contrast: #1c0b06;
+  --pult-night-danger-soft: #3b1f19;
+  --pult-night-owner-bubble: #1f2a36;
+  --pult-night-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(143, 179, 234, 0.06);
+  --pult-night-shadow-2: 0 12px 32px -10px rgba(0, 0, 0, 0.7);
+  --pult-night-shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.8);
+  --pult-night-scrim: rgba(4, 6, 10, 0.62);
+  /* #1180: dimmer than --night-border so --text-3 still reads at 4.5:1 where it crosses a grid line */
+  --pult-night-grid: #262f3b;
+}
+
+[data-skin='pult'] {
+  --bg: var(--pult-day-bg);
+  --bg-sunken: var(--pult-day-bg-sunken);
+  --surface: var(--pult-day-surface);
+  --surface-2: var(--pult-day-surface-2);
+  --text: var(--pult-day-text);
+  --text-2: var(--pult-day-text-2);
+  --text-3: var(--pult-day-text-3);
+  --border: var(--pult-day-border);
+  --border-strong: var(--pult-day-border-strong);
+  --accent: var(--pult-day-accent);
+  --accent-contrast: #ffffff;
+  --accent-soft: var(--pult-day-accent-soft);
+  --accent-text: var(--pult-day-accent-text);
+  --success-soft: var(--pult-day-accent-soft);
+  --success-text: var(--pult-day-accent-text);
+  --warning-soft: var(--pult-day-warning-soft);
+  --warning-text: var(--pult-day-warning-text);
+  --danger: var(--pult-day-danger);
+  --danger-contrast: #ffffff;
+  --danger-soft: var(--pult-day-danger-soft);
+  --danger-text: var(--pult-day-danger-text);
+  --focus: var(--pult-day-focus);
+  --owner-bubble: var(--pult-day-owner-bubble);
+  --owner-text: var(--pult-day-text);
+  --scrim: var(--pult-day-scrim);
+  --shadow-1: var(--pult-day-shadow-1);
+  --shadow-2: var(--pult-day-shadow-2);
+  --shadow-3: var(--pult-day-shadow-3);
+  --pult-grid: var(--pult-day-grid);
+  --role-intake: #3a5a8c;
+  --role-plan: #8a5a12;
+  --role-build: #3e6a48;
+  --role-check: #1f6b6b;
+  --role-guard: #a0442c;
+  --role-ship: #6e4a86;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'][data-skin='pult'],
+[data-theme='dark'] [data-skin='pult'] {
+  --bg: var(--night-bg);
+  --bg-sunken: var(--pult-night-bg-sunken);
+  --surface: var(--night-surface);
+  --surface-2: var(--pult-night-surface-2);
+  --text: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--pult-night-text-3);
+  --border: var(--night-border);
+  --border-strong: var(--night-border-strong);
+  --accent: var(--night-build);
+  --accent-contrast: var(--pult-night-accent-contrast);
+  --accent-soft: var(--pult-night-accent-soft);
+  --accent-text: var(--night-build);
+  --success-soft: var(--pult-night-accent-soft);
+  --success-text: var(--night-build);
+  --warning-soft: var(--pult-night-warning-soft);
+  --warning-text: var(--night-plan);
+  --danger: var(--pult-night-danger);
+  --danger-contrast: var(--pult-night-danger-contrast);
+  --danger-soft: var(--pult-night-danger-soft);
+  --danger-text: var(--night-guard);
+  --focus: var(--night-intake);
+  --owner-bubble: var(--pult-night-owner-bubble);
+  --owner-text: var(--night-text);
+  --scrim: var(--pult-night-scrim);
+  --shadow-1: var(--pult-night-shadow-1);
+  --shadow-2: var(--pult-night-shadow-2);
+  --shadow-3: var(--pult-night-shadow-3);
+  --pult-grid: var(--pult-night-grid);
+  --role-intake: var(--night-intake);
+  --role-plan: var(--night-plan);
+  --role-build: var(--night-build);
+  --role-check: var(--night-check);
+  --role-guard: var(--night-guard);
+  --role-ship: var(--night-ship);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-skin='pult'],
+  :root:not([data-theme='light']) [data-skin='pult'] {
+    --bg: var(--night-bg);
+    --bg-sunken: var(--pult-night-bg-sunken);
+    --surface: var(--night-surface);
+    --surface-2: var(--pult-night-surface-2);
+    --text: var(--night-text);
+    --text-2: var(--night-text-2);
+    --text-3: var(--pult-night-text-3);
+    --border: var(--night-border);
+    --border-strong: var(--night-border-strong);
+    --accent: var(--night-build);
+    --accent-contrast: var(--pult-night-accent-contrast);
+    --accent-soft: var(--pult-night-accent-soft);
+    --accent-text: var(--night-build);
+    --success-soft: var(--pult-night-accent-soft);
+    --success-text: var(--night-build);
+    --warning-soft: var(--pult-night-warning-soft);
+    --warning-text: var(--night-plan);
+    --danger: var(--pult-night-danger);
+    --danger-contrast: var(--pult-night-danger-contrast);
+    --danger-soft: var(--pult-night-danger-soft);
+    --danger-text: var(--night-guard);
+    --focus: var(--night-intake);
+    --owner-bubble: var(--pult-night-owner-bubble);
+    --owner-text: var(--night-text);
+    --scrim: var(--pult-night-scrim);
+    --shadow-1: var(--pult-night-shadow-1);
+    --shadow-2: var(--pult-night-shadow-2);
+    --shadow-3: var(--pult-night-shadow-3);
+    --pult-grid: var(--pult-night-grid);
+    --role-intake: var(--night-intake);
+    --role-plan: var(--night-plan);
+    --role-build: var(--night-build);
+    --role-check: var(--night-check);
+    --role-guard: var(--night-guard);
+    --role-ship: var(--night-ship);
+
+    color-scheme: dark;
+  }
+}
+
+/* #1181: instrument surfaces are crisper than paper (--r-lg there). */
+[data-skin='pult'] {
+  --r-surface: var(--r-md);
+  --font-id: var(--font-mono);
+}
+
+/* The derived mixes read --text, --surface, --accent… so they are declared again on the skin's element, where the
+ * remapped values live; the copies on :root in 11 would otherwise stay resolved against Paper Desk. */
+[data-skin='pult'] {
+  --hover: color-mix(in oklab, var(--text) 6%, transparent);
+  --hover-solid: color-mix(in oklab, var(--surface) 93%, var(--text) 7%);
+  --pressed: color-mix(in oklab, var(--text) 10%, transparent);
+  --pressed-solid: color-mix(in oklab, var(--surface) 90%, var(--text) 10%);
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, var(--text) 12%);
+  --danger-hover: color-mix(in oklab, var(--danger) 88%, var(--text) 12%);
+  --skeleton: color-mix(in oklab, var(--text) 9%, transparent);
+  --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
+  --receipt-text: var(--text);
+}
+
+/* 11e · chart series (#783, approved with the «Пульт» direction on 2026-12-03) — the analytics charts' categorical slots
+ *       on the «Пульт» canvas (fixed in both themes, like `--night-*`), one per work family of the team graph: build =
+ *       developers, check = QA/review/security, plan = PM/orchestrator/queue, other = everything else (the ship family's
+ *       violet). The `--night-*` role hues are text hues and fail the chart checks side by side, so these are their
+ *       chart-grade steps, validated as a set in this order on `--night-surface` and `--night-bg` (dataviz checks:
+ *       lightness band, chroma ≥ 0.1, adjacent CVD ΔE ≥ 17, normal-vision ΔE ≥ 19, ≥ 3:1 against the surface). */
+:root {
+  --night-chart-build: #5aa868;
+  --night-chart-check: #5b93d8;
+  --night-chart-plan: #bf841c;
+  --night-chart-other: #9270c6;
 }
 
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.

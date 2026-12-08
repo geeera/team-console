@@ -3,9 +3,9 @@ import { TEAM_CONFIG_SCHEMA, problemTypeOf, type TeamConfigDto } from '@shared/c
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { scrollsSideways, tabTo } from './support/keyboard';
-import { apiClient, seed, type Stack } from './support/stack';
+import { seedConsoleProjects } from './support/console-project';
+import { apiClient, type Stack } from './support/stack';
 import { meetsMinTap } from './support/tap-target';
-import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * Settings › Team, slice 2 (#688) on the local stack: the revision history (n, author, time, reason; a diff in words,
@@ -21,8 +21,7 @@ const API = `/api/v1/projects/${SLUG}/team-config`;
 const SCRIPT_REASON = '<img src=x onerror=alert(1)> QA on Sonnet';
 
 async function prepared(stack: Stack, workerIndex: number): Promise<APIRequestContext> {
-  await seed(stack, ['geeera/team-console']);
-  await switchToConsoleTracker(workerIndex, SLUG, 'TC');
+  await seedConsoleProjects(stack, workerIndex);
   return apiClient(stack);
 }
 

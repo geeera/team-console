@@ -121,7 +121,7 @@ function sprint(overrides: Partial<SprintDto> = {}): SprintDto {
         ci: 'failure',
       },
     ],
-    team: { state: 'running', runLogUrl: null, recentRuns: [] },
+    team: { state: 'running', hint: null, runLogUrl: null, recentRuns: [] },
     ...overrides,
   };
 }
@@ -214,12 +214,14 @@ describe('SprintBoard', () => {
   });
 
   afterEach(() => {
-    // #775: every board reads the project's jobs and, for runner names, the accounts; a case about the sprint alone
-    // leaves those reads unanswered.
+    // #775: every board reads the project's jobs and, for runner names, the accounts; an owner's board also reads the
+    // team run (#1042). A case about the sprint alone leaves those reads unanswered.
     http.match(
       (request) =>
         request.method === 'GET' &&
-        (/\/jobs$/.test(request.url) || request.url.startsWith('/api/v1/accounts')),
+        (/\/jobs$/.test(request.url) ||
+          /\/orchestration$/.test(request.url) ||
+          request.url.startsWith('/api/v1/accounts')),
     );
     http.verify();
     document.body.innerHTML = '';
@@ -433,9 +435,70 @@ describe('SprintBoard', () => {
     });
     const team = (overrides: Partial<TeamRunDto> = {}): TeamRunDto => ({
       state: 'running',
+      hint: null,
       runLogUrl: LOG,
       recentRuns: [],
       ...overrides,
+    });
+
+    it('explains a failing team whose runs only timed out, in both languages (#202)', async () => {
+      const { root, fixture, settle } = await render();
+      http
+        .expectOne(projectSprintUrl(TC.slug))
+        .flush(
+          sprint({ team: team({ state: 'failing', hint: 'timedOut', recentRuns: [run('unknown', 'dev')] }) }),
+        );
+      await settle();
+
+      const tile = root.querySelector('[data-testid="team-stat"]') as HTMLElement;
+      const hint = root.querySelector('[data-testid="team-hint"]') as HTMLElement;
+      expect(tile.querySelector('dd')?.textContent?.trim()).toBe('Сбой');
+      expect(tile.classList.contains('tc-stat--danger')).toBe(true);
+      expect(hint.textContent?.trim()).toBe(
+        'Через 3 часа прогон без известного итога считается сбоем. После трёх подряд — пауза.',
+      );
+      expect(tile.querySelector('button')?.getAttribute('aria-label')).toContain(hint.textContent?.trim());
+
+      await firstValueFrom(TestBed.inject(TranslocoService).load('en'));
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      await settle();
+      fixture.detectChanges();
+      expect(hint.textContent?.trim()).toBe(
+        'A run with no known outcome after 3 hours counts as failed. Three in a row pause the team.',
+      );
+    });
+
+    it('says "none yet" instead of "running" for a team without a run log, with a hint (#202)', async () => {
+      const { root, fixture, settle } = await render();
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint({ team: team({ hint: 'noRunLog' }) }));
+      await settle();
+
+      const tile = root.querySelector('[data-testid="team-stat"]') as HTMLElement;
+      expect(tile.getAttribute('data-team')).toBe('running');
+      expect(tile.querySelector('dd')?.textContent?.trim()).toBe('Пока нет');
+      expect(tile.classList.contains('tc-stat--success')).toBe(false);
+      expect(root.querySelector('[data-testid="team-hint"]')?.textContent?.trim()).toBe(
+        'Команда ещё ни разу не запускалась.',
+      );
+
+      await firstValueFrom(TestBed.inject(TranslocoService).load('en'));
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      await settle();
+      fixture.detectChanges();
+      expect(tile.querySelector('dd')?.textContent?.trim()).toBe('None yet');
+      expect(root.querySelector('[data-testid="team-hint"]')?.textContent?.trim()).toBe(
+        "The team hasn't run yet.",
+      );
+    });
+
+    it('shows no hint when the state explains itself', async () => {
+      const { root, settle } = await render();
+      http
+        .expectOne(projectSprintUrl(TC.slug))
+        .flush(sprint({ team: team({ recentRuns: [run('finished', 'dev')] }) }));
+      await settle();
+      expect(root.querySelector('[data-testid="team-hint"]')).toBeNull();
+      expect(root.querySelector('[data-testid="team-stat"] dd')?.textContent?.trim()).toBe('В работе');
     });
 
     it.each([
@@ -529,7 +592,7 @@ describe('SprintBoard', () => {
       const { root, settle } = await render();
       http
         .expectOne(projectSprintUrl(TC.slug))
-        .flush(sprint({ team: team({ state: 'running', runLogUrl: null }) }));
+        .flush(sprint({ team: team({ state: 'running', hint: null, runLogUrl: null }) }));
       await settle();
       expect(root.querySelector('[data-testid="runs-empty"]')).not.toBeNull();
       expect(root.querySelector('[data-testid="runs-unavailable"]')).toBeNull();
@@ -540,7 +603,7 @@ describe('SprintBoard', () => {
       const { root, fixture, settle } = await render();
       http
         .expectOne(projectSprintUrl(TC.slug))
-        .flush(sprint({ team: team({ state: 'unknown', runLogUrl: null }) }));
+        .flush(sprint({ team: team({ state: 'unknown', hint: null, runLogUrl: null }) }));
       await settle();
 
       const lane = root.querySelector('[data-testid="runs"]') as HTMLElement;
@@ -857,6 +920,50 @@ describe('SprintBoard', () => {
     expect(actions[0]?.getAttribute('href')).toBe(`/settings/projects/${TC.slug}`);
   });
 
+  describe("the console app's new permissions not accepted (#792)", () => {
+    const notAccepted = (extensions: Record<string, unknown>) => ({
+      type: 'https://team-console/problems/github-permission-not-accepted',
+      title: 'x',
+      status: 409,
+      ...extensions,
+    });
+
+    it('says what to accept where, and links to the installation settings before Retry', async () => {
+      const { root, settle } = await render();
+      const settingsUrl = 'https://github.com/settings/installations/7';
+      http
+        .expectOne(projectSprintUrl(TC.slug))
+        .flush(notAccepted({ settingsUrl }), { status: 409, statusText: 'Conflict' });
+      await settle();
+
+      const block = root.querySelector('[data-testid="load-error"]') as HTMLElement;
+      expect(block.getAttribute('data-failure')).toBe('permission-not-accepted');
+      expect(block.textContent).toContain('Новые разрешения приложения консоли не приняты');
+      expect(block.textContent).toContain('Review request → Accept new permissions');
+      const link = block.querySelector<HTMLAnchorElement>('[data-testid="permission-settings-link"]');
+      expect(link?.getAttribute('href')).toBe(settingsUrl);
+      expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+      const actions = [...block.querySelectorAll('a, button')];
+      expect(actions.at(-1)?.textContent?.trim()).toBe('Повторить');
+      expect(root.querySelector('[data-testid="project-setup-link"]')).toBeNull();
+    });
+
+    it('offers no link when the settings page is missing or off github.com', async () => {
+      const { root, settle } = await render();
+      http
+        .expectOne(projectSprintUrl(TC.slug))
+        .flush(notAccepted({ settingsUrl: 'https://evil.example/settings' }), {
+          status: 409,
+          statusText: 'Conflict',
+        });
+      await settle();
+
+      const block = root.querySelector('[data-testid="load-error"]') as HTMLElement;
+      expect(block.getAttribute('data-failure')).toBe('permission-not-accepted');
+      expect(block.querySelector('[data-testid="permission-settings-link"]')).toBeNull();
+    });
+  });
+
   it('offers no setup link for a failure the setup page cannot fix', async () => {
     const { root, settle } = await render();
     http.expectOne(projectSprintUrl(TC.slug)).error(new ProgressEvent('error'), { status: 0 });
@@ -1014,10 +1121,14 @@ describe('SprintBoard', () => {
       const { root, settle } = await render(true);
       http.expectOne(projectSprintUrl(TC.slug)).flush(sprint());
       await settle();
+      // #1042: the tile reads the GitHub run log, under «Team jobs»; the jump brings the log on screen.
+      const log = root.querySelector('tc-board-run-log') as HTMLElement;
+      log.scrollIntoView = vi.fn();
 
       (root.querySelector('[data-testid="team-stat"] button') as HTMLButtonElement).click();
       await settle();
       expect(document.activeElement).toBe(root.querySelector('[data-testid="runs"]'));
+      expect(log.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
 
       // The remembered tab survives a new board for the same project.
       const fixture = TestBed.createComponent(Host);
@@ -1511,6 +1622,7 @@ describe('SprintBoard', () => {
         sprint({
           team: options.team ?? {
             state: 'running',
+            hint: null,
             runLogUrl: 'https://github.com/geeera/team-console/issues/1',
             recentRuns: [
               {
@@ -1556,6 +1668,13 @@ describe('SprintBoard', () => {
       expect(jobs.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(root.querySelector('[data-testid="team-stat"]')?.getAttribute('data-team')).toBe('running');
       expect(lane.querySelector('.board__section-count')?.textContent?.trim()).toBe('1');
+      // #1042: the team's Start/Stop sits under Run now, for the owner.
+      const controls = lane.querySelector('[data-testid="orchestration"]') as HTMLElement;
+      expect(controls).not.toBeNull();
+      expect(
+        (lane.querySelector('[data-testid="run-now"]') as HTMLElement).compareDocumentPosition(controls) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it('ready, member: no form and no header Run, one line about the account owner', async () => {
@@ -1570,6 +1689,13 @@ describe('SprintBoard', () => {
       expect(root.querySelector('[data-testid="board-run-now"]')).toBeNull();
       expect(lane.querySelector('[data-testid="jobs-empty"]')?.textContent).toContain(
         'Здесь появятся задачи, которые запустит владелец аккаунта.',
+      );
+      // #1042: a member sees neither Start nor Stop, and the board never asks for the run.
+      expect(lane.querySelector('[data-testid="orchestration"]')).toBeNull();
+      expect(http.match((request) => /\/orchestration$/.test(request.url))).toHaveLength(0);
+      // #1036: the way to the run view, read-only, without a read of its own.
+      expect(lane.querySelector('[data-testid="run-open"]')?.getAttribute('href')).toBe(
+        '/p/team-console/run',
       );
     });
 
@@ -1602,6 +1728,62 @@ describe('SprintBoard', () => {
       await settle();
     });
 
+    // #810: the paused banner names the team's pause; the tile adds no line of its own, only the waiting outcome.
+    it('team-paused: no availability line, Run stays enabled and says the job waits for the pause', async () => {
+      const { root, settle } = await renderGitHub({ runnerAvailability: 'team-paused', canRunNow: true });
+      const line = runsLane(root).querySelector('[data-testid="jobs-availability"]') as HTMLElement;
+      expect(line.dataset['availability']).toBe('team-paused');
+      expect(line.textContent?.trim()).toBe('');
+      const submit = root.querySelector('[data-testid="run-now-submit"]') as HTMLButtonElement;
+      expect(submit.disabled).toBe(false);
+      submit.click();
+      http
+        .expectOne((request) => request.method === 'POST' && request.url === projectJobsUrl(TC.slug))
+        .flush(queuedJobFixture({ kind: 'slot-pm' }), { status: 201, statusText: 'Created' });
+      await settle();
+      expect(root.querySelector('[data-testid="run-now-queued"]')?.textContent).toContain(
+        'Слот PM: в очереди. Начнётся, когда пауза команды будет снята.',
+      );
+      http.expectOne(JOBS).flush({
+        ...LIST,
+        jobs: [queuedJobFixture({ kind: 'slot-pm' })],
+        runnerAvailability: 'team-paused',
+        canRunNow: true,
+      });
+      await settle();
+    });
+
+    // #812: an API of another version sends no availability, or one this bundle does not know. The tile reads it as
+    // not known: no offline, paused or «no runner» claim, the jobs shown, Run now as the Worker allows it, a plain outcome.
+    it.each<[string, Record<string, unknown>]>([
+      ['no availability', { canRunNow: true }],
+      [
+        'an availability it does not know',
+        { runnerAvailability: 'future-state', runnerUnavailableReason: 'no-runner', canRunNow: true },
+      ],
+    ])('unknown (%s): the jobs, no availability claim, Run now with a plain outcome', async (_name, list) => {
+      const { root, settle } = await renderGitHub({ ...list, jobs: [queuedJobFixture()] });
+      const lane = runsLane(root);
+      const line = lane.querySelector('[data-testid="jobs-availability"]') as HTMLElement;
+      expect(line.hasAttribute('data-availability')).toBe(false);
+      expect(line.textContent?.trim()).toBe('');
+      expect(lane.querySelector('tc-board-jobs-none')).toBeNull();
+      expect(lane.querySelector('[data-testid="jobs-error"]')).toBeNull();
+      expect(lane.querySelectorAll('[data-testid="jobs-current"] [data-testid="job-card"]')).toHaveLength(1);
+      const submit = root.querySelector('[data-testid="run-now-submit"]') as HTMLButtonElement;
+      expect(submit.disabled).toBe(false);
+      submit.click();
+      http
+        .expectOne((request) => request.method === 'POST' && request.url === projectJobsUrl(TC.slug))
+        .flush(queuedJobFixture({ kind: 'slot-pm' }), { status: 201, statusText: 'Created' });
+      await settle();
+      expect(root.querySelector('[data-testid="run-now-queued"]')?.textContent?.trim()).toBe(
+        'Слот PM: поставлено в очередь.',
+      );
+      http.expectOne(JOBS).flush({ ...LIST, ...list, jobs: [queuedJobFixture({ kind: 'slot-pm' })] });
+      await settle();
+    });
+
     it('offline, member: the member wording, with no Runners link', async () => {
       const { root } = await renderGitHub({ runnerAvailability: 'offline', canRunNow: false }, [], {
         role: 'member',
@@ -1631,7 +1813,7 @@ describe('SprintBoard', () => {
     });
 
     it('none, owner: a block instead of the form, naming the project, with the Runners link and no Run button', async () => {
-      const { root } = await renderGitHub({
+      const { root, settle } = await renderGitHub({
         runnerAvailability: 'none',
         canRunNow: true,
         runnerUnavailableReason: 'no-runner',
@@ -1646,6 +1828,19 @@ describe('SprintBoard', () => {
       );
       expect(lane.querySelector('[data-testid="run-now"]')).toBeNull();
       expect(lane.querySelector('[data-testid="run-now-submit"]')).toBeNull();
+      // #1042: Start stays, held back with its visible reason.
+      http.expectOne(`/api/v1/projects/${TC.slug}/orchestration`).flush({
+        runId: null,
+        steps: 0,
+        state: 'idle',
+        liveStepId: null,
+        children: { queued: 0, running: 0, finished: 0, failed: 0 },
+      });
+      await settle();
+      const start = lane.querySelector('[data-testid="orchestration-action"]') as HTMLButtonElement;
+      expect(start.getAttribute('aria-disabled')).toBe('true');
+      const reason = document.getElementById(start.getAttribute('aria-describedby') ?? '');
+      expect(reason?.textContent).toContain('ни один раннер не обслуживает этот проект');
     });
 
     it('none, member: the generic copy without a name and no action', async () => {
@@ -1880,7 +2075,8 @@ describe('SprintBoard', () => {
       expect(text('[data-testid="demo"]')).toMatch(/^Демо 16 октября/);
       expect(lanes()).toEqual({ approved: 0, 'in-progress': 1, qa: 0, blocked: 1, done: 1 });
       expect(root.querySelector('[data-testid="done-stat"] dd')?.textContent?.trim()).toBe('1 из 3');
-      // Rows open the console task (#557), not GitHub; the pull requests still come from GitHub.
+      // Rows open the console task (#557), not GitHub; the pull requests come from GitHub and open their console
+      // page with the gate and verdicts (#1106), which links on to GitHub.
       expect(root.querySelector('tc-lane [data-number="11"] a')?.getAttribute('href')).toBe(
         '/p/team-console/t/11',
       );
@@ -1889,7 +2085,7 @@ describe('SprintBoard', () => {
       );
       expect(text('[data-testid="open-count"]')).toBe('2 открытые');
       expect(root.querySelector('[data-testid="pulls"] a')?.getAttribute('href')).toBe(
-        'https://github.com/geeera/team-console/pull/45',
+        '/p/team-console/prs/45',
       );
     });
 

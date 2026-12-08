@@ -31,6 +31,7 @@ import {
   QuestionCard,
   QuestionConcurrencyStop,
   QuestionItem,
+  QuestionOrchestrationWait,
   QuestionProjectProblem,
   QuestionProjectSetup,
   QuestionsApi,
@@ -39,7 +40,8 @@ import {
 import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
 import { DesignViewer } from '@console/features/design-viewer';
-import { teamLimitsLinkOf } from '@console/features/team-config';
+import { OrchestrationWait } from '@console/features/orchestration';
+import { teamLimitsLinkOf } from '@console/entities/team-config';
 import {
   localDayOf,
   localShortDayOf,
@@ -58,13 +60,18 @@ import {
   type IconName,
   type DialogRef,
   Icon,
+  leave,
+  LiveDot,
   markArrival,
+  Monitor,
   Receipt,
+  Seal,
   injectRetryFocus,
+  staggerIndex,
   StateBlock,
 } from '@console/shared/ui';
 import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contracts';
-import { problemSlugOf } from '@shared/contracts';
+import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
 import { QuestionDesignPreviews, type DesignOpenRequest } from './question-design-previews';
 
 /** How long the ink stamp shows on an answered card before it folds into its receipt (ADR 0002). */
@@ -72,6 +79,7 @@ export const STAMP_HOLD_MS = 900;
 
 const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
   'github-app-not-installed',
+  PERMISSION_NOT_ACCEPTED_PROBLEM,
   'project-config-invalid',
   'github-rate-limit',
 ]);
@@ -106,6 +114,8 @@ interface Row {
   /** Set once the owner answered from this device; while `stamping`, the card still shows with the stamp. */
   readonly answer: AnsweredItem | null;
   readonly stamping: boolean;
+  /** Playing its batch exit (#248): the stagger place passed to `.m-leave-slide`'s `--i`, capped; `null` otherwise. */
+  readonly leaveIndex: number | null;
 }
 
 /**
@@ -123,10 +133,14 @@ interface Row {
     Callout,
     Chip,
     Icon,
+    LiveDot,
+    Monitor,
+    OrchestrationWait,
     QuestionCard,
     QuestionDesignPreviews,
     Receipt,
     RouterLink,
+    Seal,
     StateBlock,
     TranslocoPipe,
   ],
@@ -172,8 +186,14 @@ export class QuestionList {
   protected readonly concurrencyStops = signal<readonly QuestionConcurrencyStop[]>([]);
   /** Actions projects whose workflow drifted (#874): one row each, to the project's Actions setup page. */
   protected readonly actionsDrifts = signal<readonly QuestionActionsDrift[]>([]);
+  /** Console runs that wait for the owner (#1035): one row each, with Continue. */
+  protected readonly orchestrationWaits = signal<readonly QuestionOrchestrationWait[]>([]);
   protected readonly omitted = signal<readonly NeedsYouProjectRef[]>([]);
   private readonly stamping = signal<ReadonlySet<string>>(new Set());
+  /** Batch-approved rows playing their exit (#248): key → stagger place; gone from here once the exit ends. */
+  private readonly leavingBatch = signal<ReadonlyMap<string, number>>(new Map());
+  /** One `leave()` cancel per key mid-exit, run on destroy so a timer never fires into a dead component. */
+  private readonly leaveCancels = new Map<string, () => void>();
   protected readonly announcement = signal('');
   protected readonly refreshFailed = signal(false);
   /** The number a notification led to that the list no longer has (answered or closed on GitHub meanwhile). */
@@ -206,18 +226,25 @@ export class QuestionList {
     return sections === null ? items : items.filter((item) => sections.includes(item.section));
   });
   protected readonly rows = computed<Row[]>(() =>
-    this.shownItems().flatMap((item) => {
+    this.shownItems().flatMap((item): Row[] => {
       const key = answeredKeyOf(item.project.slug, item.number);
       const answer = this.answeredItems.get(item.project.slug, item.number) ?? null;
-      // Approved in a batch (#220): the card leaves the list; the batch's own receipt says what happened.
+      // Approved in a batch (#220): the batch's own receipt says what happened, not a card here — except while
+      // `foldOutBatch` plays its exit (#248), so the card can slide off instead of vanishing at once.
       if (answer?.batch === true) {
-        return [];
+        const leaveIndex = this.leavingBatch().get(key);
+        if (leaveIndex === undefined) {
+          return [];
+        }
+        return [{ key, item, answer, stamping: false, leaveIndex }];
       }
-      return [{ key, item, answer, stamping: this.stamping().has(key) }];
+      return [{ key, item, answer, stamping: this.stamping().has(key), leaveIndex: null }];
     }),
   );
   protected readonly visibleRows = computed(() =>
-    this.showReceipts() ? this.rows() : this.rows().filter((row) => row.answer === null || row.stamping),
+    this.showReceipts()
+      ? this.rows()
+      : this.rows().filter((row) => row.answer === null || row.stamping || row.leaveIndex !== null),
   );
   protected readonly waiting = computed(() => this.rows().filter((row) => row.answer === null));
   /** The items still waiting for an answer from this device, once the list is read (the batch entry reads them). */
@@ -231,7 +258,8 @@ export class QuestionList {
       this.problems().length +
       this.budgetStops().length +
       this.concurrencyStops().length +
-      this.actionsDrifts().length,
+      this.actionsDrifts().length +
+      this.orchestrationWaits().length,
   );
   /** The lead's project count: projects with a waiting card and projects with a row above the cards alike. */
   protected readonly projectCount = computed(
@@ -243,6 +271,7 @@ export class QuestionList {
         ...this.budgetStops().map((stop) => stop.project.slug),
         ...this.concurrencyStops().map((stop) => stop.project.slug),
         ...this.actionsDrifts().map((drift) => drift.project.slug),
+        ...this.orchestrationWaits().map((wait) => wait.project.slug),
       ]).size,
   );
   protected readonly omittedNames = computed(() =>
@@ -283,11 +312,55 @@ export class QuestionList {
       this.ring?.clear();
       this.loadToken += 1;
       this.timers.forEach((timer) => clearTimeout(timer));
+      this.leaveCancels.forEach((cancel) => cancel());
+      this.leaveCancels.clear();
     });
   }
 
   async reload(): Promise<void> {
     await this.load(this.project());
+  }
+
+  /**
+   * The batch dialog just closed with these approved (#248): their cards are still here (`rows()` kept them while
+   * `leavingBatch` holds the key) and slide off in a short stagger — a plain fade under reduced motion — before
+   * `rows()` drops them and the list closes up. Order is the stagger order; a row already gone from the DOM (the
+   * project switched under it) drops at once.
+   */
+  foldOutBatch(items: readonly QuestionItem[]): void {
+    const keys = items.map((item) => answeredKeyOf(item.project.slug, item.number));
+    if (keys.length === 0) {
+      return;
+    }
+    this.leavingBatch.set(new Map(keys.map((key, index) => [key, staggerIndex(index)])));
+    afterNextRender(() => this.playBatchExit(keys), { injector: this.injector });
+  }
+
+  private playBatchExit(keys: readonly string[]): void {
+    const host = this.host.nativeElement;
+    for (const key of keys) {
+      const element = host.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"]`);
+      if (element === null) {
+        this.dropBatchRow(key);
+        continue;
+      }
+      this.leaveCancels.set(
+        key,
+        leave(element, () => this.dropBatchRow(key), 'm-leave-slide'),
+      );
+    }
+  }
+
+  private dropBatchRow(key: string): void {
+    this.leaveCancels.delete(key);
+    this.leavingBatch.update((map) => {
+      if (!map.has(key)) {
+        return map;
+      }
+      const next = new Map(map);
+      next.delete(key);
+      return next;
+    });
   }
 
   protected async retry(): Promise<void> {
@@ -474,6 +547,7 @@ export class QuestionList {
         this.budgetStops.set(view.budgetStops);
         this.concurrencyStops.set(view.concurrencyStops);
         this.actionsDrifts.set(view.actionsDrifts);
+        this.orchestrationWaits.set(view.orchestrationWaits);
         this.omitted.set(view.omitted);
         this.answeredItems.reconcile(view.readSlugs, this.refsOf(view.items));
       } else {
@@ -487,6 +561,7 @@ export class QuestionList {
         this.budgetStops.set([]);
         this.concurrencyStops.set([]);
         this.actionsDrifts.set([]);
+        this.orchestrationWaits.set([]);
         this.omitted.set([]);
         this.answeredItems.reconcile([project.slug], this.refsOf(items));
       }

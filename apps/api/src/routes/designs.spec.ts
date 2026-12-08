@@ -309,9 +309,9 @@ describe('GET /api/v1/projects/:slug/designs/:issue/:sha/file', () => {
     ]);
   });
 
-  it('serves a file only at the sha the Worker picks for the issue: any other commit sha is 404 and reads no tree', async () => {
+  it('serves a file only at a sha the Worker picks (the issue’s, or the board’s default branch): any other is 404 and reads no tree', async () => {
     const { github, stub } = setup();
-    for (const sha of [DEV_SHA, '9'.repeat(40)]) {
+    for (const sha of ['9'.repeat(40), '3'.repeat(40)]) {
       const response = await file(github, `${FOLDER}/phone-01-list.png`, sha);
       expect(response.status, sha).toBe(404);
       expect(await problemSlug(response)).toBe('design-file-not-found');

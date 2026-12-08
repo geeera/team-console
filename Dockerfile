@@ -81,7 +81,8 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=6 \
 # locally, none in 95 starts without the flag). `--var AUTH_MODE:local` with
 # `--var ENVIRONMENT:local` is the only place the local auth bypass is switched on (#8); `--ip 0.0.0.0` is for
 # the container network and never for a deploy. In mock mode the registry treats the mock GitHub's fixture owner as
-# the connected account (#15, #59); `OWNER_GITHUB_LOGIN:geeera` is that owner, the login a connect would accept.
+# the connected account (#15, #59); `OWNER_GITHUB_LOGIN` below is that fixture owner (`MOCK_OWNER_ACCOUNT` in
+# libs/worker/github/src/lib/mock.ts), the login a connect would accept — not this instance's real owner.
 # wrangler is called by its path, never through `npx` (#1005): npx offers to fetch from the registry whatever it
 # does not find in node_modules/.bin, and here a missing wrangler must be a container that does not start.
 # Its path, the bundle's and the config's are absolute (#1013, #1019), so what runs does not depend on the directory

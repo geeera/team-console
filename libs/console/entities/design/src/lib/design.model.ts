@@ -10,7 +10,11 @@ import {
   type DesignScreenDto,
 } from '@shared/contracts';
 
-export type DesignManifest = DesignManifestDto;
+/**
+ * The viewer's part of the manifest: the screens. The live document (`doc`, #780 S4) is left to the canvas (S5),
+ * which runs it through `checkDesignDoc` itself, so the viewer's bundle never carries the design registry.
+ */
+export type DesignManifest = Omit<DesignManifestDto, 'doc' | 'docInvalid'>;
 export type DesignScreen = DesignScreenDto;
 
 type JsonRecord = Readonly<Record<string, unknown>>;

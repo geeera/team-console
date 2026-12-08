@@ -1,0 +1,58 @@
+<div class="qe-role__row">
+  <span class="qe-role__label">{{ 'teamGraph.details.enabled' | transloco }}</span>
+  @if (switchKind() === 'switch') {
+  <button
+    tc-switch
+    type="button"
+    data-testid="quick-switch"
+    [formControl]="enabled"
+    [off]="isSaving()"
+    [attr.aria-label]="'teamConfig.role.name.' + role() | transloco"
+    [attr.aria-describedby]="hasError() ? errorId() : null"
+  ></button>
+  } @else {
+  <span class="qe-role__value" data-testid="quick-locked" [attr.aria-describedby]="reasonId()">
+    <tc-icon name="lock" size="sm" />{{ 'teamGraph.details.yes' | transloco }}
+  </span>
+  }
+</div>
+@if (switchKind() === 'locked') {
+<p class="qe-role__note" [id]="reasonId()">
+  <tc-icon name="lock" size="sm" />{{ 'teamConfig.role.locked' | transloco }}
+</p>
+} @else if (switchKind() === 'none') {
+<p class="qe-role__note" [id]="reasonId()">
+  <tc-icon name="lock" size="sm" />{{ 'teamGraph.details.securityNote' | transloco }}
+</p>
+}
+<fieldset
+  tc-segmented
+  class="qe-role__models"
+  data-testid="quick-model"
+  [legend]="'teamGraph.details.model' | transloco"
+  [attr.aria-label]="('teamGraph.details.model' | transloco) + ' · ' + ('teamConfig.role.name.' + role() | transloco)"
+  [attr.aria-busy]="isSaving() ? 'true' : null"
+  [off]="isSaving()"
+>
+  @for (option of models(); track option) {
+  <label tc-segment>
+    <input
+      type="radio"
+      [name]="radioName()"
+      [value]="option"
+      [attr.data-model]="option"
+      [formControl]="model"
+      [attr.aria-disabled]="isSaving() ? 'true' : null"
+      [attr.aria-describedby]="hasError() ? errorId() : null"
+    />
+    {{ 'teamConfig.model.' + modelKey(option) | transloco }}
+  </label>
+  }
+</fieldset>
+@if (settings()?.enabled === false) {
+<p class="qe-role__note"><tc-icon name="minus" size="sm" />{{ 'teamGraph.details.offNote' | transloco }}</p>
+} @if (hasError()) {
+<p class="qe-role__error" data-testid="quick-error" [id]="errorId()">
+  <tc-icon name="alert" size="sm" />{{ 'teamConfig.error.invalid' | transloco }}
+</p>
+}

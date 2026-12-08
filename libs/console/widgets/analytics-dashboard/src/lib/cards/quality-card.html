@@ -1,0 +1,105 @@
+<tc-analytics-card
+  hue="check"
+  headingId="tc-analytics-quality"
+  [heading]="format().translate('analytics.quality.title')"
+  [tableLabel]="hasVerdicts() ? format().translate('analytics.asTable') : null"
+  [isTable]="isTable()"
+  (tableToggled)="tableToggled.emit()"
+>
+  @if (!hasVerdicts()) {
+  <div class="note" data-testid="analytics-quality-empty">
+    <tc-icon name="check" />
+    <div>
+      <h3 class="note__title">{{ format().translate('analytics.quality.noVerdictsTitle') }}</h3>
+      <p class="note__body">{{ format().translate('analytics.quality.noVerdicts') }}</p>
+    </div>
+  </div>
+  } @else if (isTable()) {
+  <div class="tables">
+    <tc-analytics-table
+      [caption]="format().translate('analytics.quality.reworkTitle')"
+      [columns]="columns().rework"
+      [rows]="reworkTable()"
+    />
+    <tc-analytics-table
+      [caption]="format().translate('analytics.quality.whoReturned')"
+      [columns]="columns().roles"
+      [rows]="roleTable()"
+    />
+    <tc-analytics-table
+      [caption]="format().translate('analytics.quality.firstPassTitle') + ': ' + firstPassValue()"
+      [columns]="columns().models"
+      [rows]="modelTable()"
+    />
+    <tc-analytics-table
+      [caption]="format().translate('analytics.quality.roundsTitle')"
+      [columns]="columns().rounds"
+      [rows]="roundsTable()"
+    />
+  </div>
+  } @else {
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.quality.reworkTitle') }}</h3>
+      <p class="block__sub">{{ format().translate('analytics.quality.reworkSub') }}</p>
+      <p class="tc-sr-only">{{ srRework() }}</p>
+    </figcaption>
+    <tc-line-chart
+      tone="check"
+      [label]="format().translate('analytics.quality.reworkTitle')"
+      [points]="reworkPoints()"
+      [max]="reworkMax()"
+      [ticks]="reworkTicks()"
+      [endText]="reworkEnd()"
+      [isCompact]="isCompact()"
+      [isPickable]="true"
+      (picked)="drilled.emit({ metric: 'rework', bucket: $event })"
+    />
+  </figure>
+  <div class="split">
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.quality.whoReturned') }}</h3>
+        @if (srRoles(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
+      </figcaption>
+      <tc-ranked-bars
+        tone="check"
+        [label]="format().translate('analytics.quality.whoReturned')"
+        [rows]="roleRows()"
+      />
+    </figure>
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.quality.firstPassTitle') }}</h3>
+        <p class="block__sub">{{ format().translate('analytics.quality.firstPassSub') }}</p>
+        @if (srFirstPass(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
+      </figcaption>
+      <p class="figure">{{ firstPassValue() }}</p>
+      <tc-ranked-bars
+        tone="check"
+        [label]="format().translate('analytics.quality.firstPassSub')"
+        [rows]="firstPassRows()"
+      />
+    </figure>
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.quality.roundsTitle') }}</h3>
+        <p class="block__sub">{{ format().translate('analytics.quality.roundsSub') }}</p>
+        <p class="tc-sr-only">{{ srRounds() }}</p>
+      </figcaption>
+      <tc-column-chart
+        tone="check"
+        [label]="format().translate('analytics.quality.roundsTitle')"
+        [columns]="roundColumns()"
+        [height]="120"
+        [width]="isCompact() ? null : roundsWidth"
+        [isCompact]="isCompact()"
+      />
+    </figure>
+  </div>
+  }
+</tc-analytics-card>

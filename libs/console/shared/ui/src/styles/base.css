@@ -4,7 +4,7 @@
  */
 /*
  * Paper Desk faces (ADR 0002), self-hosted OFL woff2 under apps/console/public/fonts (#375): the serif at 600 for the
- * PM's voice and titles, the sans at 400/600/700 for the UI, the mono at 400 for ids. Cyrillic and Latin only, split by
+ * PM's voice and titles, the sans at 400/600/700 for the UI, the mono at 400 for ids. Cyrillic, Latin and Latin Extended (Polish ą ć ę ł ń ś ź ż, #782), split by
  * unicode-range so a page fetches just the subsets it renders. `font-src 'self'` covers them.
  */
 @font-face {
@@ -25,6 +25,17 @@
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/source-serif-4-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -50,6 +61,17 @@
 @font-face {
   font-family: 'Source Sans 3';
   font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/source-sans-3-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
   font-weight: 600;
   font-display: swap;
   src: url('/fonts/source-sans-3-cyrillic-600-normal.woff2') format('woff2');
@@ -65,6 +87,17 @@
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/source-sans-3-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -88,6 +121,17 @@
 }
 
 @font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/source-sans-3-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
   font-family: 'Source Code Pro';
   font-style: normal;
   font-weight: 400;
@@ -105,6 +149,17 @@
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Source Code Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/source-code-pro-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 *,
@@ -134,7 +189,9 @@ html {
    * height; the bar already covers the safe-area inset, so the banner drops its own.
    */
   body:has(.tc-tab-bar--bottom) {
-    --update-banner-lift: calc(var(--tab-bar-h) + var(--safe-bottom));
+    /* What anything sticky at the viewport's bottom lifts by while the bar is on screen (the chat composer, #17). */
+    --bottom-bar-lift: calc(var(--tab-bar-h) + var(--safe-bottom));
+    --update-banner-lift: var(--bottom-bar-lift);
     --update-banner-safe: 0px;
   }
 }
@@ -144,9 +201,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-body);
-  font-size: var(--fs-md);
-  line-height: var(--lh-body);
+  font: var(--type-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -180,6 +235,20 @@ select {
 }
 
 /*
+ * Skin-only marks (#1183, ADR 0012): a screen adopts «Пульт» by markup, so a role glyph or an ink stamp sits in the
+ * template in both skins and the skin decides which one is drawn. Paper Desk keeps its look; `display: none` also takes
+ * the hidden twin out of the accessibility tree, so a word is never read twice. `!important` for the same reason as
+ * `.tc-tap-target` below: a component's own `display` would otherwise outrank a global class.
+ */
+.tc-pult-only:not([data-skin='pult'] *) {
+  display: none !important;
+}
+
+[data-skin='pult'] .tc-paper-only {
+  display: none !important;
+}
+
+/*
  * A tappable inline element that is not a kit primitive (a plain link or bespoke button): the UX spec (§5)
  * asks for a 44px tap target on the phone. Add this alongside the element's own classes instead of a
  * per-page media query so every screen that needs it reads the same rule.
@@ -208,12 +277,17 @@ select {
   max-width: var(--cards-max);
 }
 
+/* #1145: from 900 px a page starts at the same edge as a project's title instead of floating between two margins. */
+@media (min-width: 900px) {
+  .tc-page {
+    margin-inline: var(--page-inset) auto;
+    padding-inline: var(--pad-x);
+  }
+}
+
 .tc-page__title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-page-title);
 }
 
 /* The CDK overlay container hosts sheets and dialogs; the scrim is our own backdrop class. */
@@ -297,6 +371,19 @@ select {
 }
 
 /*
+ * #1145 S5: the one kicker, the small uppercase label over a group, a lane, a ledger value or a column. A component
+ * adds the class and keeps only its layout locally; a local colour (an accent label) still wins on specificity.
+ * The numbered ledger's state word is the same role, so it shares the rule.
+ */
+.tc-kicker,
+.tc-steps .step__state {
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/*
  * #107: the ochre ink dot in the corner of a `tc-button` or `tc-icon-button` with `dot` — an unsent draft waits
  * behind it. Global because both buttons draw the same mark; the button's accessible name says it in words.
  */
@@ -351,7 +438,7 @@ select {
   padding: 0;
   list-style: none;
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-1);
 }
@@ -413,14 +500,6 @@ select {
   overflow-wrap: anywhere;
 }
 
-.tc-steps .step__state {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
 .tc-steps .step--done .step__state {
   color: var(--success-text);
 }
@@ -469,4 +548,68 @@ select {
   color: var(--accent-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
+}
+
+/*
+ * The instrument grid (#1160 M3, ADR 0012): the shell's <main> sits on it under the «Пульт» skin (`tc-page-grid`), and
+ * every Monitor draws it in ink. `--pult-grid` is the line colour where the grid is drawn: the skin sets it, the
+ * Monitor remaps it. Paper Desk has no page grid. One rule, so the page and the monitor never drift apart.
+ * It is a layer behind the content, never the background of an element that holds text: text stays on a solid token
+ * colour that axe can measure (#146), and every text token is pinned at 4.5:1 on the line colour too
+ * (pult-contrast.spec.ts).
+ */
+[data-skin='pult'] .tc-page-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-skin='pult'] .tc-page-grid::before,
+.tc-monitor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-raised) * -1);
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--pult-grid) var(--border-w), transparent var(--border-w)),
+    linear-gradient(90deg, var(--pult-grid) var(--border-w), transparent var(--border-w));
+  background-size: var(--grid-cell) var(--grid-cell);
+}
+
+/*
+ * A plain monitor (`<… tc-monitor paper="plain">`, #1182) is a monitor under «Пульт» only: in Paper Desk it draws
+ * nothing of its own (no ink, frame, colour field or grid), so wrapping an existing line leaves that screen unchanged.
+ * Specificity beats the component's :host rules on purpose.
+ */
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *) {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  isolation: auto;
+  /* The monitor's own focus and grid (monitor.css :host) stay inside the skin: a focus ring keeps Paper's. */
+  --focus: inherit;
+  --pult-grid: inherit;
+}
+
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::before,
+.tc-monitor.tc-monitor--plain:not([data-skin='pult'] *)::after {
+  content: none;
+}
+
+/*
+ * Running work (#1181, #1182): Card's and StatusCard's `live` — the accent edge and a soft glow. A «Пульт» signature
+ * (ADR 0012 decision 3), so Paper Desk keeps its plain edge; the card says "running" in words either way. Static on
+ * purpose: the card's live dot already pulses, and a breathing shadow repaints the board.
+ */
+[data-skin='pult'] .tc-card.tc-card--live,
+[data-skin='pult'] .tc-status-card.tc-status-card--live {
+  border-color: var(--accent);
+  box-shadow:
+    var(--shadow-1),
+    0 0 var(--space-5) calc(var(--space-2) * -1) var(--accent);
+  transition-property: border-color, box-shadow;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-standard);
 }

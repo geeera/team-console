@@ -1,0 +1,145 @@
+/* #1037: the schedule, a section of Settings › Team below the team configuration. */
+:host {
+  display: block;
+}
+
+.schedule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.schedule__title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.schedule__lead,
+.schedule__line,
+.schedule__risk,
+.schedule__error {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.schedule__lead,
+.schedule__muted {
+  color: var(--text-2);
+}
+
+.schedule__muted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.schedule__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger-text);
+  font-size: var(--fs-sm);
+}
+
+.schedule__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.schedule__toggle-label {
+  font-weight: var(--fw-semibold);
+}
+
+.schedule__list,
+.schedule__entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.schedule__days {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.schedule__legend {
+  width: 100%;
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.schedule__day {
+  position: relative;
+}
+
+.schedule__day-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.schedule__day-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.schedule__day-input:checked + .schedule__day-chip {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.schedule__day-input:focus-visible + .schedule__day-chip {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.schedule__time {
+  /* Wide enough for HH:MM and its hint; the days take their own row above. */
+  flex: 0 1 calc(var(--space-12) * 3);
+}
+
+.schedule__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -4,7 +4,12 @@ import {
   type RunnerWorkflowPin,
   type RunnerWorkflowRendering,
 } from '@shared/actions-workflow';
-import type { ActionsWorkflowPrKind } from '@shared/contracts';
+import {
+  RELEASE_HOST,
+  RELEASE_REPOSITORY,
+  releaseTagOf,
+  type ActionsWorkflowPrKind,
+} from '@shared/contracts';
 
 /**
  * What the console writes into a customer repository besides the file: the commit message and the pull request's
@@ -14,8 +19,11 @@ import type { ActionsWorkflowPrKind } from '@shared/contracts';
  */
 
 const FILE = '.github/workflows/team-console-runner.yml';
-/** Where the runner's releases and their attestations live; the workflow itself verifies the tarball against it. */
-const RUNNER_RELEASES = 'https://github.com/geeera/team-console/releases/tag';
+/**
+ * Where the runner's releases and their attestations live: the pinned release identity, so the link names the same
+ * publisher the workflow verifies the tarball against (#106).
+ */
+const RUNNER_RELEASES = `https://${RELEASE_HOST}/${RELEASE_REPOSITORY}/releases/tag`;
 
 const PIN_LABEL: Readonly<Record<RunnerWorkflowPin, string>> = {
   runner: 'Team Console runner',
@@ -32,7 +40,7 @@ function versionOf(value: string | null): string | null {
 function sourceOf(pin: RunnerWorkflowPin, version: string): string {
   switch (pin) {
     case 'runner':
-      return `${RUNNER_RELEASES}/v${version}`;
+      return `${RUNNER_RELEASES}/${releaseTagOf(version)}`;
     case 'node':
       return `https://nodejs.org/dist/v${version}/SHASUMS256.txt`;
     case 'claudeCode':

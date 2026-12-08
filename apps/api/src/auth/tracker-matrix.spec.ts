@@ -9,6 +9,7 @@ import {
 import { LABELS_SEED } from '@worker/db';
 import { createApiApp } from '../app';
 import {
+  newKey,
   countRows,
   jobActor,
   pullRequestsGitHub,
@@ -23,7 +24,7 @@ import {
   type SeededProject,
 } from '../testing/tracker-kit';
 import type { TestJob } from '../testing/local-job-kit';
-import { cancelJobsInFlight, seedClaimedJob } from '../testing/runner-kit';
+import { cancelJobsInFlight, seedClaimedJob, seedClaimedRunStep } from '../testing/runner-kit';
 import { seedMembership, seedSessionUser, sendAsSession, type SessionUser } from '../testing/session-kit';
 import { JOB_ROLES, type JobRole } from './job-roles';
 import {
@@ -207,7 +208,23 @@ const ROWS: readonly Row[] = [
     },
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
+  {
+    route: `POST ${P}/:slug/orchestration/continue`,
+    setup: async (project) => {
+      const started = await send('POST', `${P}/${project.slug}/orchestration/start`, {});
+      if (started.status !== 201) {
+        throw new Error(`starting a run answered ${String(started.status)}`);
+      }
+      return { method: 'POST', path: `${P}/${project.slug}/orchestration/continue`, body: {} };
+    },
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
   reads(`GET ${P}/:slug/orchestration`, async (project) => `${P}/${project.slug}/orchestration`),
+  accountReads(
+    `GET ${P}/:slug/orchestration/run`,
+    async (project) => `${P}/${project.slug}/orchestration/run`,
+  ),
+  accountReads(`GET ${P}/:slug/team/graph`, async (project) => `${P}/${project.slug}/team/graph`),
   {
     route: `POST ${P}/:slug/jobs/:id/cancel`,
     setup: async (project) => ({
@@ -224,7 +241,9 @@ const ROWS: readonly Row[] = [
   {
     route: `POST ${P}/:slug/jobs/:id/children`,
     setup: async (project) => {
-      const { jobId } = await seedClaimedJob(project.slug);
+      // #1035: a console run's step; any other orchestrator kind is refused past the matrix (child-parent-kind), and
+      // so is a step without a run (#1131).
+      const { jobId } = await seedClaimedRunStep(project.slug);
       return {
         method: 'POST',
         path: `${P}/${project.slug}/jobs/${jobId}/children`,
@@ -235,6 +254,95 @@ const ROWS: readonly Row[] = [
     // The orchestrator job alone, the owner included among the refused.
     expect: (who) => (who === 'orchestrator' ? ok(201) : refused('child-role')),
   },
+  // #17 (ADR 0011): the account and the `pm` job read the thread; the account reads the status; the owner and the
+  // `pm` job read what is unanswered; the owner sends and wakes; the project's live `chat` job alone replies.
+  {
+    route: `GET ${P}/:slug/chat`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/chat` }),
+    expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
+  },
+  accountReads(`GET ${P}/:slug/chat/status`, async (project) => `${P}/${project.slug}/chat/status`),
+  {
+    route: `GET ${P}/:slug/chat/unanswered`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/chat/unanswered` }),
+    expect: (who) => (who === 'owner' || who === 'pm' ? ok(200) : refused('chat-role')),
+  },
+  {
+    route: `POST ${P}/:slug/chat`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/chat`,
+      body: { body: 'What is left?', clientKey: newKey() },
+    }),
+    expect: (who) => (who === 'owner' ? ok(201) : refused('owner-only')),
+  },
+  {
+    // Admitted, the owner hears that nothing waits for a reply on a fresh project.
+    route: `POST ${P}/:slug/chat/wake`,
+    setup: async (project) => ({ method: 'POST', path: `${P}/${project.slug}/chat/wake`, body: {} }),
+    expect: (who) => (who === 'owner' ? refused('chat-nothing-pending', 409) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/chat/replies`,
+    setup: async (project) => {
+      const { jobId } = await seedClaimedJob(project.slug, 'chat');
+      return {
+        method: 'POST',
+        path: `${P}/${project.slug}/chat/replies`,
+        body: { body: 'Two items left.', clientKey: `${jobId}:1` },
+        jobId,
+      };
+    },
+    // The `pm` role alone, the owner included among the refused; the route then requires a live `chat` job.
+    expect: (who) => (who === 'pm' ? ok(201) : refused('chat-reply-role')),
+  },
+  // #1171: design revisions. The owner and the `ui-designer` job read; the owner creates and withdraws; that job
+  // answers. Admitted, each meets the route's own answer on a fresh project (none of them reads GitHub here).
+  {
+    route: `GET ${P}/:slug/designs/:issue/revisions`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/designs/781/revisions` }),
+    expect: (who) => (who === 'owner' || who === 'ui-designer' ? ok(200) : refused('design-revision-role')),
+  },
+  {
+    route: `GET ${P}/:slug/designs/:issue/revisions/:id`,
+    setup: async (project) => ({
+      method: 'GET',
+      path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000`,
+    }),
+    expect: (who) =>
+      who === 'owner' || who === 'ui-designer'
+        ? refused('design-revision-not-found', 404)
+        : refused('design-revision-role'),
+  },
+  {
+    route: `POST ${P}/:slug/designs/:issue/revisions`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/designs/781/revisions`,
+      body: {},
+    }),
+    expect: (who) => (who === 'owner' ? refused('design-revision-invalid', 422) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/designs/:issue/revisions/:id/withdraw`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000/withdraw`,
+      body: {},
+    }),
+    expect: (who) => (who === 'owner' ? refused('design-revision-not-found', 404) : refused('owner-only')),
+  },
+  {
+    route: `POST ${P}/:slug/designs/:issue/revisions/:id/outcome`,
+    setup: async (project) => ({
+      method: 'POST',
+      path: `${P}/${project.slug}/designs/781/revisions/01JF0000000000000000000000/outcome`,
+      body: { question: { text: 'Какой тон?' } },
+      items: [781],
+    }),
+    expect: (who) =>
+      who === 'ui-designer' ? refused('design-revision-not-found', 404) : refused('design-revision-role'),
+  },
   // #670: the account reads the dispatch, the owner switches it (`pull` here: no GitHub call).
   accountReads(`GET ${P}/:slug/dispatch`, async (project) => `${P}/${project.slug}/dispatch`),
   {
@@ -243,6 +351,30 @@ const ROWS: readonly Row[] = [
       method: 'PUT',
       path: `${P}/${project.slug}/dispatch`,
       body: { dispatch: 'pull' },
+    }),
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
+  // #1106: the switch's state and readiness are the owner's to read.
+  accountReads(`GET ${P}/:slug/gate-source`, async (project) => `${P}/${project.slug}/gate-source`),
+  // #1103: which gate decides the project's merges is the owner's alone. `github`, because the switch to `console`
+  // is held on a fresh project (#1137, 409 `gate-source-held`: routes/pr-gate.spec.ts) after the matrix admits.
+  {
+    route: `PUT ${P}/:slug/gate-source`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/gate-source`,
+      body: { gateSource: 'github' },
+    }),
+    expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
+  },
+  // #1037: the account reads the schedule, the owner sets it (switched off here: no consent needed).
+  accountReads(`GET ${P}/:slug/schedule`, async (project) => `${P}/${project.slug}/schedule`),
+  {
+    route: `PUT ${P}/:slug/schedule`,
+    setup: async (project) => ({
+      method: 'PUT',
+      path: `${P}/${project.slug}/schedule`,
+      body: { enabled: false, timezone: 'Europe/Kyiv', entries: [] },
     }),
     expect: (who) => (who === 'owner' ? ok(200) : refused('owner-only')),
   },
@@ -293,6 +425,21 @@ const ROWS: readonly Row[] = [
     return `${P}/${project.slug}/prs/1`;
   }),
   reads(`GET ${P}/:slug/prs/:number/items`, async (project) => `${P}/${project.slug}/prs/1/items`),
+  // #1103: admitted, a number the console does not hold is the route's 404, before any provider read
+  // (routes/pr-gate.spec.ts has the 200).
+  {
+    route: `GET ${P}/:slug/prs/:number/gate`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/gate` }),
+    expect: () => refused('pull-request-not-found', 404),
+    admittedRead: refused('pull-request-not-found', 404),
+  },
+  // #1106: the verdict texts are the account's to read, never a job's (routes/pr-gate.spec.ts has the 200).
+  {
+    route: `GET ${P}/:slug/prs/:number/verdicts`,
+    setup: async (project) => ({ method: 'GET', path: `${P}/${project.slug}/prs/404/verdicts` }),
+    expect: (who) => (who === 'owner' ? refused('pull-request-not-found', 404) : refused('owner-only')),
+    admittedRead: refused('pull-request-not-found', 404),
+  },
   {
     route: `POST ${P}/:slug/prs/:number/reviews`,
     setup: async (project) => {
@@ -302,6 +449,19 @@ const ROWS: readonly Row[] = [
     },
     // #612: the orchestrator job alone, the owner included among the refused.
     expect: (who) => (who === 'orchestrator' ? ok(201) : refused('review-request-role')),
+  },
+  {
+    route: `POST ${P}/:slug/prs/:number/verdicts`,
+    setup: async (project) => {
+      await seedPullRequest(project.slug, 4);
+      return { method: 'POST', path: `${P}/${project.slug}/prs/4/verdicts`, body: {} };
+    },
+    // #1102: the review roles alone reach the route (which then judges the empty body); every other actor is
+    // refused by the row before the body is read.
+    expect: (who) =>
+      who === 'qa' || who === 'reviewer' || who === 'security'
+        ? refused('verdict-invalid', 422)
+        : refused('verdict-role'),
   },
   {
     route: `POST ${P}/:slug/items`,
@@ -522,7 +682,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|actions-setup|orchestration)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),
         )
@@ -585,6 +745,14 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #670: the dispatch is the account's to read and the owner's to switch.
   `GET ${P}/:slug/dispatch`,
   `PUT ${P}/:slug/dispatch`,
+  // #1103: the gate source is the owner's to switch; #1106: and to read with its readiness.
+  `GET ${P}/:slug/gate-source`,
+  `PUT ${P}/:slug/gate-source`,
+  // #1037: the schedule is the account's to read and the owner's to set.
+  `GET ${P}/:slug/schedule`,
+  `PUT ${P}/:slug/schedule`,
+  // #1106: the verdict texts are the account's to read.
+  `GET ${P}/:slug/prs/:number/verdicts`,
   // #759: the rendered runner workflow is the account's to read; no job needs it. The readiness check is the owner's.
   `GET ${P}/:slug/actions-setup/workflow`,
   `GET ${P}/:slug/actions-setup`,
@@ -593,7 +761,20 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   // #1039: a console run is started and stopped, and a job cancelled, by the owner alone.
   `POST ${P}/:slug/orchestration/start`,
   `POST ${P}/:slug/orchestration/stop`,
+  // #1035: Continue of a waiting run is the owner's too.
+  `POST ${P}/:slug/orchestration/continue`,
   `POST ${P}/:slug/jobs/:id/cancel`,
+  // #1036: the run view is the account's to read.
+  `GET ${P}/:slug/orchestration/run`,
+  // #1153: the team graph is the account's to read.
+  `GET ${P}/:slug/team/graph`,
+  // #17: the chat's status is the account's to read; a message and a wake are the owner's.
+  `GET ${P}/:slug/chat/status`,
+  `POST ${P}/:slug/chat`,
+  `POST ${P}/:slug/chat/wake`,
+  // #1171: a design revision is created and withdrawn by the owner alone.
+  `POST ${P}/:slug/designs/:issue/revisions`,
+  `POST ${P}/:slug/designs/:issue/revisions/:id/withdraw`,
 ];
 const PLANNING_ROWS: readonly TrackerRoute[] = [
   `POST ${P}/:slug/sprints`,
@@ -605,26 +786,51 @@ const ASK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/asks`;
 const PR_LINK_ROW: TrackerRoute = `POST ${P}/:slug/items/:key/pr-links`;
 // #612: review jobs are the orchestrator's to request.
 const REVIEW_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/reviews`;
+// #1102: verdicts are the review roles' to record.
+const VERDICT_ROW: TrackerRoute = `POST ${P}/:slug/prs/:number/verdicts`;
 // #1039: child jobs are the orchestrator's to mint.
 const CHILD_ROW: TrackerRoute = `POST ${P}/:slug/jobs/:id/children`;
-const TEAM_REFUSED: readonly TrackerRoute[] = [...OWNER_ROWS, ...PLANNING_ROWS, ...PM_ROWS];
+// #17: the thread, what is unanswered and the reply are the `pm` job's among the roles.
+const CHAT_PM_ROWS: readonly TrackerRoute[] = [
+  `GET ${P}/:slug/chat`,
+  `GET ${P}/:slug/chat/unanswered`,
+  `POST ${P}/:slug/chat/replies`,
+];
+// #1171: design revisions are read and answered by the `ui-designer` job among the roles.
+const DESIGN_ROWS: readonly TrackerRoute[] = [
+  `GET ${P}/:slug/designs/:issue/revisions`,
+  `GET ${P}/:slug/designs/:issue/revisions/:id`,
+  `POST ${P}/:slug/designs/:issue/revisions/:id/outcome`,
+];
+const TEAM_REFUSED: readonly TrackerRoute[] = [
+  ...OWNER_ROWS,
+  ...PLANNING_ROWS,
+  ...PM_ROWS,
+  ...CHAT_PM_ROWS,
+  ...DESIGN_ROWS,
+];
 const NON_LINKERS: readonly TrackerRoute[] = [...TEAM_REFUSED, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW];
 
+const NON_LINKERS_AND_VERDICT: readonly TrackerRoute[] = [...NON_LINKERS, VERDICT_ROW];
+const UI_DESIGNER_REFUSED: readonly TrackerRoute[] = NON_LINKERS_AND_VERDICT.filter(
+  (route) => !DESIGN_ROWS.includes(route),
+);
+
 const REFUSED_ROWS: Readonly<Record<JobRole, readonly TrackerRoute[]>> = {
-  pm: [...OWNER_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW],
-  architect: NON_LINKERS,
-  orchestrator: TEAM_REFUSED,
-  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW],
-  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW],
-  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW],
+  pm: [...OWNER_ROWS, ...DESIGN_ROWS, PR_LINK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  architect: [...NON_LINKERS, VERDICT_ROW],
+  orchestrator: [...TEAM_REFUSED, VERDICT_ROW],
+  dev: [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  'dev-light': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
+  'dev-heavy': [...TEAM_REFUSED, ASK_ROW, REVIEW_ROW, CHILD_ROW, VERDICT_ROW],
   qa: NON_LINKERS,
   reviewer: NON_LINKERS,
   security: NON_LINKERS,
-  devops: NON_LINKERS,
-  analyst: NON_LINKERS,
-  scribe: NON_LINKERS,
-  'ux-designer': NON_LINKERS,
-  'ui-designer': NON_LINKERS,
+  devops: [...NON_LINKERS, VERDICT_ROW],
+  analyst: [...NON_LINKERS, VERDICT_ROW],
+  scribe: [...NON_LINKERS, VERDICT_ROW],
+  'ux-designer': [...NON_LINKERS, VERDICT_ROW],
+  'ui-designer': UI_DESIGNER_REFUSED,
 };
 
 // #466: the `member` actor is decided on every row — reads only until the tables know a `user` actor (T-3).
@@ -633,7 +839,16 @@ describe('the member actor is decided on every row', () => {
   const member = { kind: 'member', userId: '01M6YSNJ00000000000000VS01' } as const;
 
   // #759 PR 3: the one read a member may not make, because each call mints a token at GitHub.
-  const ownerOnlyReads: ReadonlySet<string> = new Set([`GET ${P}/:slug/actions-setup`]);
+  // #17: what the PM has not answered is the owner's and the PM's, not a member's.
+  const ownerOnlyReads: ReadonlySet<string> = new Set([
+    `GET ${P}/:slug/actions-setup`,
+    `GET ${P}/:slug/chat/unanswered`,
+    // #1106: the gate-source switch's readiness names the account's runners; it is the owner's.
+    `GET ${P}/:slug/gate-source`,
+    // #1171: design revisions are owner text the designer acts on; members only look at the board (addendum §0 Q10).
+    `GET ${P}/:slug/designs/:issue/revisions`,
+    `GET ${P}/:slug/designs/:issue/revisions/:id`,
+  ]);
 
   it.each(routes)('%s', (route) => {
     const rule = TRACKER_MATRIX[route];

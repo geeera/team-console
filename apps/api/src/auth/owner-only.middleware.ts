@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { problem, type WorkerHonoEnv } from '@worker/core';
+import { problem, routePatternOf, type WorkerHonoEnv } from '@worker/core';
 import type { ApiEnv } from '../env';
 import type { Identity } from './auth.types';
 import { isLocalBypass } from './local-bypass';
@@ -53,16 +53,23 @@ export const userOrOwnerMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = a
   return;
 };
 
-function ownerOnlyRefusal(c: Context<WorkerHonoEnv<ApiEnv>>): Response {
+/**
+ * 403 `owner-only`, shared with `ownerOrServiceRefusal` (`../projects/lookup.ts`) so both routes' refusals stay one
+ * shape: `detail` says which route; the default is this middleware's own text.
+ */
+export function ownerOnlyRefusal(
+  c: Context<WorkerHonoEnv<ApiEnv>>,
+  detail = 'Only the owner can use this route',
+): Response {
   c.get('logger').warn('owner route refused', {
     reason: c.get('identity').kind,
     method: c.req.method,
-    path: c.req.path,
+    route: routePatternOf(c),
   });
   return problem(c, {
     type: 'owner-only',
     title: 'Forbidden',
     status: 403,
-    detail: 'Only the owner can use this route',
+    detail,
   });
 }

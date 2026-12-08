@@ -1,0 +1,54 @@
+/* Paper Desk `.log` (#17): the thread reads at the log width; the composer stays at the bottom of the screen. */
+:host {
+  display: block;
+}
+
+.thread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-width: var(--log-max);
+  /* #1145: the thread starts at the page's edge, like every other reading column. */
+  margin: 0;
+}
+
+.thread__log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.thread__older {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.thread__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread__row {
+  display: block;
+}
+
+.thread__end {
+  height: var(--space-px);
+}
+
+/* Sticks to the viewport's bottom over the thread; on the phone it lifts above the tab bar (`base.css`, #192). */
+.thread__composer {
+  position: sticky;
+  bottom: var(--bottom-bar-lift, 0px);
+  padding: var(--space-2) 0 var(--space-3);
+  background: var(--bg);
+}

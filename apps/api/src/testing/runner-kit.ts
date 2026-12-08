@@ -20,7 +20,7 @@ import type { ApiEnv } from '../env';
 import { fetchApi, type ApiRequest } from './access-kit';
 import { localEnv } from './github-kit';
 import { sendAsSession, type SessionUser } from './session-kit';
-import { newKey } from './tracker-kit';
+import { newKey, send } from './tracker-kit';
 
 /**
  * Test-only kit for the runner door (#467): an Ed25519 key pair as the runner binary would generate one, the
@@ -160,7 +160,7 @@ export function uniqueIpv6Prefix(): string {
 let addressCounter = 0;
 
 /** A source address of its own per call, so the per-address enrol limit judges one case, not the whole file. */
-function uniqueAddress(): string {
+export function uniqueAddress(): string {
   addressCounter += 1;
   return `10.${String(Math.floor(addressCounter / 65536) % 256)}.${String(Math.floor(addressCounter / 256) % 256)}.${String(addressCounter % 256)}`;
 }
@@ -176,6 +176,7 @@ export async function postEnrol(
     headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': uniqueAddress(), ...request.headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
     ...(request.logSink === undefined ? {} : { logSink: request.logSink }),
+    ...(request.pushFetch === undefined ? {} : { pushFetch: request.pushFetch }),
   });
 }
 
@@ -443,6 +444,29 @@ export async function seedClaimedJob(
     throw new Error('the claim took another job than the seeded one');
   }
   return { jobId, runner, jobToken: claim.jobToken };
+}
+
+/**
+ * Step 1 of a console run the owner started, claimed by a runner of the project: the parent a `…/children` request
+ * needs, since a step that carries no run mints none (#1131).
+ */
+export async function seedClaimedRunStep(
+  slug: string,
+): Promise<{ readonly jobId: string; readonly runner: TestRunner; readonly jobToken: string }> {
+  const started = await send('POST', `/api/v1/projects/${slug}/orchestration/start`, {});
+  if (started.status !== 201) {
+    throw new Error(`starting a run answered ${String(started.status)}`);
+  }
+  const runner = await enrolRunner(OWNER_ACCOUNT_ID, { allowedProjects: [slug] });
+  const response = await sendAsRunner(runner, 'POST', '/api/v1/runner/jobs/claim', {});
+  if (response.status !== 200) {
+    throw new Error(`claiming the run's step answered ${String(response.status)}`);
+  }
+  const claim = (await response.json()) as ClaimResponse;
+  if (claim.job.kind !== 'orchestrate') {
+    throw new Error('the claim took another job than the run step');
+  }
+  return { jobId: claim.job.id, runner, jobToken: claim.jobToken };
 }
 
 /**

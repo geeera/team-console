@@ -16,6 +16,14 @@
   "shell": {
     "nav": "Navigation",
     "needsYou": "Needs you",
+    "notices": "Notices",
+    "noticesBadge": {
+      "one": "{{n}} unread notice",
+      "few": "{{n}} unread notices",
+      "many": "{{n}} unread notices",
+      "other": "{{n}} unread notices"
+    },
+    "noticesOpen": "Open notices",
     "overview": "All projects",
     "settings": "Settings",
     "addProject": "Add a project",
@@ -33,7 +41,8 @@
     "noProjects": "No projects yet",
     "noProjectsHint": "Add a repository on All projects and its space appears here.",
     "skip": "Skip to content",
-    "snoozed": "notifications snoozed"
+    "snoozed": "notifications snoozed",
+    "analytics": "Analytics"
   },
   "space": {
     "sections": "Sections",
@@ -41,11 +50,21 @@
     "chat": "Chat",
     "board": "Board",
     "artifacts": "Artifacts",
-    "demo": "Demo",
-    "placeholderTitle": "Coming soon",
-    "placeholderHint": "The “{{section}}” section arrives in a later sprint.",
-    "draftLabel": "Message to the PM",
-    "draftHint": "The draft stays on this device only."
+    "demo": "Demo"
+  },
+  "chat": {
+    "you": "You",
+    "composer": {
+      "label": "Message",
+      "placeholder": "Message the {{name}} PM",
+      "send": "Send"
+    },
+    "typing": "PM is typing",
+    "paused": "{{name}} is paused. The team does not run; your messages wait.",
+    "noAnswer": "The PM did not answer. Your message is saved — try again.",
+    "sent": "Sent",
+    "notSent": "Not sent. Retry",
+    "empty": "Nothing here yet. Tell the PM what you need."
   },
   "notFound": {
     "projectTitle": "Project not found",
@@ -73,6 +92,44 @@
         "update": "{{name}}: a newer GitHub Actions workflow is available; check the setup",
         "checked": "Checked {{day}} at {{time}}"
       }
+    }
+  },
+  "notices": {
+    "title": "Notices",
+    "loading": "Loading notices…",
+    "loadFailed": "Could not load notices. Try again.",
+    "forbidden": "Only account owners see notices.",
+    "empty": "No new notices.",
+    "unread": "Unread",
+    "at": "{{day}}, {{time}}",
+    "kind": {
+      "created": {
+        "title": "New project is served by account-wide runners"
+      },
+      "subscription": {
+        "title": "Project switched to subscription: account-wide runners now serve it"
+      },
+      "enrolled": {
+        "title": "A runner with access to all projects was enrolled"
+      },
+      "rescoped": {
+        "title": "A runner was given access to all projects"
+      }
+    },
+    "body": "Project “{{project}}” is now served by runners with access to all of the account's projects: {{n}}. They run under the runner owner's sign-in. If you did not expect this, review the runners.",
+    "widened": {
+      "body": "It now serves these projects: {{projects}}. It runs under the runner owner's sign-in. If you did not expect this, review the runners.",
+      "bodyMore": "It now serves these projects: {{projects}} and {{more}} more. It runs under the runner owner's sign-in. If you did not expect this, review the runners."
+    },
+    "openRunners": "Open runners",
+    "markRead": "Mark as read",
+    "markAllRead": "Mark all as read",
+    "markFailed": "Could not mark the notice. Try again.",
+    "burst": {
+      "one": "{{n}} notice within a minute",
+      "few": "{{n}} notices within a minute",
+      "many": "{{n}} notices within a minute",
+      "other": "{{n}} notices within a minute"
     }
   },
   "push": {
@@ -221,7 +278,8 @@
       "github-app-not-installed": "the console app is not installed on the repository",
       "project-config-invalid": "project.yml can't be read",
       "github-rate-limit": "GitHub asks to wait",
-      "other": "GitHub didn't respond"
+      "other": "GitHub didn't respond",
+      "github-permission-not-accepted": "the console app’s new permissions aren’t accepted on GitHub"
     },
     "preview": "Preview for #{{n}}",
     "onGitHub": "On GitHub:",
@@ -253,7 +311,8 @@
     },
     "opensGitHub": "(opens in a new tab)",
     "openTask": "Open task {{key}}",
-    "openTaskHistory": "The task’s history"
+    "openTaskHistory": "The task’s history",
+    "accepted": "Accepted"
   },
   "answer": {
     "command": {
@@ -409,7 +468,12 @@
       "running": "Running",
       "paused": "Paused",
       "failing": "Failing",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "none": "None yet",
+      "hint": {
+        "timedOut": "A run with no known outcome after 3 hours counts as failed. Three in a row pause the team.",
+        "noRunLog": "The team hasn't run yet."
+      }
     },
     "run": {
       "state": {
@@ -453,6 +517,10 @@
       "not-installed": {
         "title": "The console app is not installed on the repository",
         "hint": "Install it from the project's setup page, then try again."
+      },
+      "permission-not-accepted": {
+        "title": "The console app’s new permissions aren’t accepted",
+        "hint": "The console app asks for permissions its installation hasn’t accepted yet, so GitHub refuses to read the repository. The account owner opens the installation settings on GitHub (Settings → Integrations → GitHub Apps → the app → Configure), selects Review request → Accept new permissions, then tries again."
       }
     },
     "moveDemo": "Move demo",
@@ -772,7 +840,8 @@
       "retry": "Try again"
     },
     "decisionHeading": "Waiting for your decision",
-    "decisionMeta": "{{key}} · {{time}} · the team reads it on its next run"
+    "decisionMeta": "{{key}} · {{time}} · the team reads it on its next run",
+    "prLink": "PR #{{n}}"
   },
   "artifacts": {
     "title": "Artifacts",
@@ -827,6 +896,8 @@
       "demo": "Couldn't load the demos.",
       "decision-titles": "Some decisions are shown by file name.",
       "design-files": "Not every file in docs/design is shown: there are more than the console reads at once.",
+      "design-issues": "Not every design issue is shown: a label has more than the 100 issues the console reads at once.",
+      "demo-issues": "Not every demo issue is shown: the label has more than the 100 issues the console reads at once.",
       "hint": "Press “Check again” to retry."
     },
     "error": {
@@ -846,6 +917,109 @@
         "title": "The console app is not installed on the repository",
         "hint": "Install it from the project's setup page, then try again."
       }
+    }
+  },
+  "canvas": {
+    "label": "Design canvas",
+    "keys": "Drag the board to move it; ⌘ or Ctrl with the wheel zooms; J jumps to a design; 1 shows everything; 2 the selected design; M toggles the minimap; the arrows move between screens and Enter opens one.",
+    "loading": "Loading the canvas…",
+    "empty": "The team’s designs will appear here: screens from docs/design and design tasks.",
+    "noScreens": "No screens yet · the spec is on the task",
+    "stale": "Showing the canvas from {{time}}: it could not be refreshed.",
+    "jump": "Jump to…",
+    "jumpLabel": "Jump to a design",
+    "jumpNone": "Nothing found for “{{q}}”",
+    "find": "Find",
+    "fit": "Fit",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomLevel": "Zoom {{n}}%",
+    "lod": {
+      "map": "Map",
+      "overview": "Overview",
+      "detail": "Details"
+    },
+    "minimap": "Canvas minimap",
+    "features": "Designs",
+    "details": "About the design",
+    "open": "Open",
+    "stamp": {
+      "awaiting": "Awaiting approval",
+      "approved": "Approved",
+      "merged": "Merged"
+    },
+    "mark": {
+      "live": "Live",
+      "shots": "Screenshots"
+    },
+    "live": {
+      "failed": "Could not show it live"
+    },
+    "round": {
+      "n": "Round {{n}}",
+      "more": "More rounds: {{n}}",
+      "fold": "Fold the rounds",
+      "picked": "Picked"
+    },
+    "device": {
+      "mac": "Mac",
+      "phone": "iPhone",
+      "other": "Screens"
+    },
+    "theme": {
+      "legend": "Screen theme",
+      "light": "Light",
+      "dark": "Dark",
+      "both": "Both",
+      "lightOne": "light",
+      "darkOne": "dark"
+    },
+    "fallback": {
+      "light": "Light only",
+      "dark": "Dark only"
+    },
+    "slot": {
+      "missing": "no screen"
+    },
+    "image": {
+      "failed": "Could not load",
+      "tooLarge": "Too large",
+      "openOnGitHub": "Open on GitHub"
+    },
+    "link": {
+      "issue": "Task #{{n}}",
+      "designPr": "PR #{{n}} · design",
+      "pr": "PR #{{n}}",
+      "mergedPr": "PR #{{n}} · merged",
+      "decisions": "Decisions: {{n}}",
+      "interactive": "Interactive"
+    },
+    "decisions": {
+      "title": "Decisions",
+      "loose": "not tied to a design"
+    },
+    "waiting": "Waiting for your approval: {{n}}",
+    "waitingShow": "Show",
+    "filter": {
+      "legend": "Which designs to highlight",
+      "all": "All",
+      "waiting": "Needs you",
+      "inWork": "In progress",
+      "merged": "Merged"
+    },
+    "shown": "Highlighted: {{n}} of {{total}}",
+    "partial": {
+      "tree": "GitHub sent only part of the file list.",
+      "feature-files": "Some designs have more files than the console reads at once: the rest are on GitHub.",
+      "design-issues": "Not every design task is shown: the label has more than the console reads at once.",
+      "pr-heads": "Some designs awaiting approval are shown from the default branch, not from their PR.",
+      "screens": "Captions and live designs were not read for some designs: file names stand in.",
+      "decisions": "Some decisions were not read."
+    },
+    "a11y": {
+      "screens": "screens: {{count}}",
+      "jumped": "Showing #{{n}}, screens: {{count}}",
+      "fitAll": "Showing the whole canvas"
     }
   },
   "designs": {
@@ -982,7 +1156,8 @@
       "project-config-invalid": "project.yml can’t be read",
       "github-rate-limit": "GitHub asks to wait",
       "project-invalid": "the registry holds an invalid repository address",
-      "other": "GitHub didn’t respond"
+      "other": "GitHub didn’t respond",
+      "github-permission-not-accepted": "the console app’s new permissions aren’t accepted on GitHub"
     },
     "partial": {
       "title": "Not every project is loaded",
@@ -1082,12 +1257,26 @@
       "few": "{{n}} waiting for you",
       "many": "{{n}} waiting for you",
       "other": "{{n}} waiting for you"
+    },
+    "hero": {
+      "title": "Team pulse",
+      "running": "at work",
+      "waiting": "need you",
+      "shipped": "done in sprints",
+      "shippedOf": "{{done}} of {{total}}"
     }
   },
   "settings": {
     "title": "Settings",
     "language": "Interface language",
-    "switchLang": "Русский",
+    "languageChoose": "Choose a language",
+    "skin": {
+      "title": "Look",
+      "choose": "Choose the console's look",
+      "classic": "Classic",
+      "pult": "Pult",
+      "hint": "Your choice applies on this device only."
+    },
     "breadcrumb": "Breadcrumb",
     "gh": {
       "title": "GitHub",
@@ -1201,14 +1390,14 @@
     "add": {
       "title": "New project",
       "field": "GitHub repository",
-      "hint": "As owner/repo, for example geeera/storify. A link works too.",
+      "hint": "As owner/repo, for example octo-org/storify. A link works too.",
       "preview": "Address in the console: /p/{{slug}}",
       "submit": "Check and add",
       "submitting": "Checking…",
       "checkingLive": "Checking {{repo}}…",
       "invalid": {
         "empty": "Enter the repository as owner/repo.",
-        "format": "“{{value}}” doesn’t look like owner/repo. Example: geeera/storify."
+        "format": "“{{value}}” doesn’t look like owner/repo. Example: octo-org/storify."
       },
       "offline": "You’re offline: checking a repository needs a connection.",
       "duplicate": "{{repo}} is already on the list.",
@@ -1223,7 +1412,8 @@
         "title": "Couldn’t check",
         "github": "GitHub didn’t respond. Nothing was saved.",
         "rate": "GitHub asks us to wait until {{time}}. Nothing was saved.",
-        "auth": "The console can’t sign in to GitHub as the {{app}} app: its key was replaced or the app was removed. This is the console’s setup, not the repository’s: check the app with the owner checklist. Nothing was saved."
+        "auth": "The console can’t sign in to GitHub as the {{app}} app: its key was replaced or the app was removed. This is the console’s setup, not the repository’s: check the app with the owner checklist. Nothing was saved.",
+        "permission": "GitHub refused to read the repository: the console app’s new permissions aren’t accepted. Accept them in the app’s installation settings on GitHub (Settings → Integrations → GitHub Apps → the app → Configure → Review request → Accept new permissions), then try again. Nothing was saved."
       },
       "saved": {
         "title": {
@@ -1482,7 +1672,8 @@
       "noLog": "The team has no run log yet. Nothing changed.",
       "pauseUnreliable": "Pause from the console isn’t reliable for this project yet: its run log was opened by the team, and the next run could lift the pause. Pause from the team chat instead (the pause skill). Nothing changed.",
       "offline": "You’re offline. The command wasn’t sent.",
-      "unknown": "Something went wrong. Nothing changed."
+      "unknown": "Something went wrong. Nothing changed.",
+      "permissionNotAccepted": "GitHub refused: the console app’s new permissions aren’t accepted. Accept them in the app’s installation settings on GitHub (Settings → Integrations → GitHub Apps → the app → Configure → Review request), then try again. Nothing changed."
     },
     "when": {
       "today": "today {{time}}",
@@ -1518,7 +1709,12 @@
       "retry": "Try again",
       "cancel": "Cancel",
       "done": "Approved: {{n}}. Recorded as you.",
-      "partial": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+      "partial": {
+        "one": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+        "few": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+        "many": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice.",
+        "other": "Approved {{ok}} of {{n}}. Not recorded: {{ids}} — GitHub didn’t answer. Try again: nothing already recorded is posted twice."
+      },
       "error": {
         "connect": "GitHub is not connected, or another account is: answers are written from the repository owner's account. Connect it in Settings and try again.",
         "rate": "GitHub asks to wait. Try again in a minute — nothing already recorded is posted twice.",
@@ -1774,7 +1970,8 @@
       "body": "Tokens, primitives and Storybook are ready. The team recommends approving and closing the issue.",
       "meta": "2 hours ago · Team Console",
       "minimalTitle": "Title and text only",
-      "minimalBody": "With no header, actions or caption the blocks hide themselves."
+      "minimalBody": "With no header, actions or caption the blocks hide themselves.",
+      "running": "The team is working · step 3 of 20"
     },
     "chip": {
       "draft": "Draft",
@@ -1793,7 +1990,9 @@
       "langRu": "Russian",
       "langEn": "English",
       "offlineLabel": "Not available offline",
-      "repoNote": "Address in the console: /p/team-console"
+      "repoNote": "Address in the console: /p/team-console",
+      "searchLabel": "Filter by name",
+      "searchHint": "optionalHint off: no “(optional)” suffix even though the field isn't required"
     },
     "list": {
       "ariaProjects": "Projects",
@@ -1941,7 +2140,9 @@
       "receiptVerb": "You: approved"
     },
     "seal": {
-      "label": "Private"
+      "label": "Private",
+      "approved": "Approved",
+      "accepted": "Accepted"
     },
     "paperNote": {
       "text": "Updated to v1.2"
@@ -2129,6 +2330,23 @@
       "securityReason": "Always on: needed to check access.",
       "triage": "Bug triage",
       "triageReason": "Needs the Pro plan."
+    },
+    "density": {
+      "search": "Find a task",
+      "more": "More actions"
+    },
+    "monitor": {
+      "heroTitle": "The team is at work",
+      "inWork": "in progress",
+      "waiting": "waiting for you",
+      "merged": "merged today",
+      "month": "this month",
+      "lineTitle": "Team · step 3 of 20",
+      "lineMeta": "The developer is writing tests for #412",
+      "open": "Open",
+      "pageTitle": "All projects",
+      "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both.",
+      "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
     }
   },
   "review": {
@@ -2687,7 +2905,9 @@
       "chat": "PM chat",
       "kickoff": "Kickoff",
       "import": "Import",
-      "digest": "Digest"
+      "digest": "Digest",
+      "orchestrate": "Team step",
+      "task": "Developer task"
     },
     "state": {
       "queued": "Queued",
@@ -2746,8 +2966,9 @@
       "kind": "What to run",
       "submit": "Run",
       "queued": "{{kind}}: queued.",
-      "hint": "Review and PM chat start from their own places: a pull request and the team chat.",
-      "queuedWaiting": "{{kind}}: queued. It starts when the runner is back."
+      "hint": "Review and PM chat start from their own places: a pull request and the Chat section.",
+      "queuedWaiting": "{{kind}}: queued. It starts when the runner is back.",
+      "queuedTeamPaused": "{{kind}}: queued. It starts when the team’s pause is lifted."
     },
     "tile": {
       "running": "Running: {{kind}}",
@@ -2809,6 +3030,132 @@
       "line": "Only the account owner can start jobs.",
       "lineNamed": "Only the account owner can start jobs — {{owners}}."
     }
+  },
+  "orchestration": {
+    "title": "Team",
+    "start": "Start the team",
+    "stop": "Stop",
+    "state": {
+      "loading": "Checking whether the team is working…",
+      "idle": "The team is not working. Once started, it takes approved tasks step by step.",
+      "running": "The team is working: step {{steps}} of {{max}}.",
+      "waitingOwner": "The team is waiting for your decision: step {{steps}} of {{max}}.",
+      "stopping": "The team will stop after the current job",
+      "unknown": "Could not tell whether the team is working."
+    },
+    "wait": {
+      "owner": "The team is waiting for your answer (step {{step}})",
+      "nextMissing": "Step {{step}} ended without a plan — update the runner or continue",
+      "stepLost": "Step {{step}} was lost twice — check the runner and continue",
+      "stepCancelled": "You cancelled step {{step}} — continue?",
+      "itemNotWorkable": "Step {{step}}: an item can't be worked on — check it, then continue",
+      "continue": "Continue"
+    },
+    "reason": {
+      "noRunner": "The team can’t be started yet: no runner serves this project."
+    },
+    "outcome": {
+      "started": "The team has started: its first step is queued.",
+      "startedWaiting": "The team has started: its first step begins when the runner is back.",
+      "stopped": "The team has stopped and its jobs were cancelled."
+    },
+    "confirm": {
+      "title": "Stop the team?",
+      "message": "The current step and every job of this run are cancelled, usually within a minute.",
+      "note": "An unfinished branch may stay in the repository. You can start the team again at any time.",
+      "ok": "Stop",
+      "cancel": "Keep working",
+      "busy": "Stopping…",
+      "retry": "Try again",
+      "graceful": "Finish the current job",
+      "now": "Stop now",
+      "gracefulNote": "Finish the current job — nothing new starts, and the current job runs to its end."
+    },
+    "err": {
+      "active": "The team is already working. To start over, stop it first.",
+      "idle": "The team has already stopped — there is nothing to stop.",
+      "paused": "Development is paused. Resume it, then start the team.",
+      "exists": "Another orchestrator job is running, such as a slot started with Run. Wait for it to end.",
+      "forbidden": "Only the account owner can start and stop the team. Nothing changed.",
+      "notFound": "The project was not found. Reload the page.",
+      "invalid": "The console refused the request. Reload the page and try again.",
+      "rateLimited": "Too many requests. Wait a minute and try again.",
+      "offline": "No network. Nothing changed — try again once you are back online.",
+      "timeout": "The console did not answer in time. Reload the page: the team may have started or stopped.",
+      "sessionExpired": "Your session expired. Sign in again.",
+      "error": "Something went wrong. Try again."
+    }
+  },
+  "run": {
+    "title": "Team run",
+    "openRun": "Open the run",
+    "boardLine": "Running · step {{n}} of {{max}}",
+    "state": {
+      "starting": "The run is starting: its first step is queued.",
+      "startingOffline": "The first step begins when the runner is back.",
+      "step": "Step {{n}} of {{max}}: the team is reading the queue and deciding what to do next.",
+      "children": "Developers are working: {{running}} running, {{queued}} queued, {{finished}} done.",
+      "between": "The tasks are done. Preparing the next step…",
+      "waiting": "The team is waiting for your decision. Answer and the run continues on its own."
+    },
+    "waiting": {
+      "title": "Waiting for your decision",
+      "cta": "Go to questions",
+      "stepLost": "A team step was interrupted twice. Check the runner, then stop the run and start it again."
+    },
+    "paused": "Development is paused: {{reason}}. The run continues once the pause is lifted.",
+    "pauseReason": {
+      "failures": "three failures in a row",
+      "budget": "the monthly budget is reached",
+      "owner": "the owner paused it"
+    },
+    "tally": {
+      "label": "Tasks",
+      "text": "running {{running}} · queued {{queued}} · done {{finished}} · failed {{failed}}"
+    },
+    "steps": {
+      "title": "Steps"
+    },
+    "step": {
+      "title": "Step {{n}}",
+      "next": {
+        "children": "Handed tasks to developers",
+        "review": "Requested reviews",
+        "owner": "Waiting for your decision",
+        "done": "The queue is empty",
+        "blocked": "An item can't be worked on",
+        "none": "No result"
+      },
+      "summaryMore": "Show all",
+      "summaryLess": "Show less",
+      "expand": "Show the tasks of step {{n}}",
+      "collapse": "Hide the tasks of step {{n}}"
+    },
+    "child": {
+      "task": "Task #{{item}}",
+      "review": "Review · {{role}}",
+      "pr": "PR #{{n}}",
+      "elapsed": "running for {{duration}}",
+      "noChildren": "This step created no tasks."
+    },
+    "events": {
+      "toggle": "Latest events"
+    },
+    "leaseLapsed": "The runner has not answered for this job in a while. If that continues, the console marks it lost and retries.",
+    "stalled": "The run has not moved for a while: nothing is running and no next step is queued. Stop the run and start it again.",
+    "stale": "Could not refresh — showing data from {{time}}.",
+    "staleOffline": "No network. Showing data from {{time}}; we refresh when you are back online.",
+    "updatedAt": "Updated {{time}}",
+    "cap": "One run takes up to {{max}} steps.",
+    "last": {
+      "title": "Last run",
+      "done": "The run is complete: no approved tasks are left in the queue. Steps: {{n}}.",
+      "cap": "The run stopped automatically: it reached the limit of {{max}} steps. Some tasks may still be in the queue.",
+      "stopped": "You stopped it at {{time}}. Steps: {{n}}. Cancelled tasks are marked in the list; an unfinished branch may remain in the repository.",
+      "again": "Start the team again"
+    },
+    "member": "The account owner started this run. You can follow it but not control it.",
+    "refresh": "Refresh"
   },
   "quickTask": {
     "new": "New task",
@@ -3109,7 +3456,12 @@
       },
       "language": {
         "ru": "Русский",
-        "en": "English"
+        "en": "English",
+        "uk": "Ukrainian",
+        "de": "Deutsch",
+        "es": "Español",
+        "pl": "Polski",
+        "pt-BR": "Português"
       },
       "cost": {
         "title": "Cost",
@@ -3541,6 +3893,683 @@
         "checking": "Checking…",
         "unknown": "Not checked"
       }
+    }
+  },
+  "permissionNotAccepted": {
+    "open": "Open installation settings"
+  },
+  "gate": {
+    "card": {
+      "title": "Gate"
+    },
+    "outcome": {
+      "passed": "Passed",
+      "blocked": "Not passed",
+      "unjudged": "Not judged"
+    },
+    "source": {
+      "github": "GitHub’s gate decides merges; the console’s gate runs as its shadow.",
+      "console": "The console’s gate decides merges."
+    },
+    "shadow": {
+      "agree": "Shadow: the GitHub and console gates agreed.",
+      "mismatch": "Shadow: the gates disagreed ({{keys}}).",
+      "none": "Shadow: the gates have not been compared yet."
+    },
+    "unjudged": "The gate could not judge this PR: its policy could not be read. Such a PR does not pass.",
+    "requirements": "Verdicts needed",
+    "required": "Needed:",
+    "notRequired": "Not needed:",
+    "missing": "Missing",
+    "securityReasons": "Why SECURITY is needed",
+    "ci": {
+      "pass": "CI passed",
+      "fail": "CI failed",
+      "pending": "CI is still running",
+      "unknown": "CI state unknown"
+    },
+    "notCutOver": "The console gate is not available: the project still tracks its tasks in GitHub Issues.",
+    "failed": "Could not read the gate",
+    "retry": "Try again",
+    "verdicts": {
+      "title": "Verdicts",
+      "empty": "No verdicts yet.",
+      "none": "no verdict",
+      "approved": "Approved",
+      "changes-requested": "Changes requested",
+      "current": "current head",
+      "stale": "older head",
+      "earlier": "Earlier verdicts: {{n}}",
+      "unfold": "Show all",
+      "fold": "Show less",
+      "failed": "Could not read the verdicts"
+    },
+    "pr": {
+      "breadcrumb": "Pull request navigation",
+      "back": "Board",
+      "openGithub": "Open on GitHub",
+      "openGithubAria": "Open PR #{{n}} on GitHub",
+      "notFound": "No such PR",
+      "notFoundNumber": "PR #{{n}} not found",
+      "failed": "Could not open the PR",
+      "loading": "Loading the PR",
+      "state": {
+        "open": "Open",
+        "merged": "Merged",
+        "closed": "Closed"
+      }
+    },
+    "switch": {
+      "title": "Gate source",
+      "lead": "Which gate decides whether this project’s PRs may merge.",
+      "current": {
+        "github": "GitHub’s gate decides now; the console’s gate runs as its shadow.",
+        "console": "The console’s gate decides now."
+      },
+      "loading": "Reading the gate state",
+      "failed": "Could not read the gate state",
+      "readiness": {
+        "title": "Runner readiness",
+        "ready": "Ready",
+        "notReady": "Not ready",
+        "actions": "GitHub Actions: a key is made for every run",
+        "runnerReady": "has QA, REVIEW and SECURITY keys",
+        "runnerMissing": "no key for: {{roles}}",
+        "none": "No runner serves this project."
+      },
+      "window": {
+        "title": "Shadow window",
+        "progress": "PRs merged without a mismatch: {{prs}} of {{minPrs}} · days: {{days}} of {{minDays}}",
+        "empty": "The gates have not been compared yet.",
+        "met": "Window met",
+        "notMet": "Window not met",
+        "lastMismatch": "Last mismatch: PR #{{pr}}, {{at}} ({{keys}}). The window started over."
+      },
+      "toConsole": "Switch to the console",
+      "toGithub": "Back to GitHub",
+      "blocked": {
+        "no-runner": "Cannot switch: no runner serves this project.",
+        "role-keys": "Cannot switch: not every runner has QA, REVIEW and SECURITY keys.",
+        "shadow-window": "Cannot switch: the shadow window is not met ({{prs}} of {{minPrs}} PRs, {{days}} of {{minDays}} days)."
+      },
+      "readinessWarning": "Not every runner has review keys: verdicts from them will not be accepted.",
+      "confirm": {
+        "consoleTitle": "Switch the gate to the console?",
+        "consoleBody": "The console’s gate will decide merges from signed verdicts. Reviews keep being posted on GitHub beside them. You can switch back to GitHub at any time.",
+        "consoleAction": "Switch",
+        "githubTitle": "Switch back to GitHub’s gate?",
+        "githubBody": "GitHub’s gate will decide merges again, and the console’s gate keeps running as its shadow.",
+        "githubAction": "Back to GitHub"
+      },
+      "saved": {
+        "console": "Gate source: the console",
+        "github": "Gate source: GitHub"
+      },
+      "refused": {
+        "forbidden": "Only the project’s owner can switch the gate source.",
+        "error": "Could not switch the gate source. Please try again.",
+        "offline": "No connection. The gate source did not change."
+      }
+    }
+  },
+  "schedule": {
+    "title": "Schedule",
+    "lead": "The team starts a run by itself on the days and times you choose. If a run is already on, the team is paused or no runner is ready, that start is skipped.",
+    "loading": "Reading the schedule",
+    "failed": "Couldn’t read the schedule",
+    "retry": "Try again",
+    "off": "The schedule is off.",
+    "enabled": "Start on a schedule",
+    "subscriptionNote": "This project runs on a Claude subscription: switching the schedule on needs your consent to unattended runs.",
+    "timezone": "Time zone",
+    "timezoneText": "Time zone: {{zone}}",
+    "days": "Time {{n}}: days of the week",
+    "time": "Time",
+    "timeHint": "HH:MM, e.g. 23:15",
+    "entryText": "{{days}} at {{time}}",
+    "add": "Add a time",
+    "remove": "Remove",
+    "removeLabel": "Remove time {{n}}",
+    "save": "Save schedule",
+    "saving": "Saving…",
+    "saved": "Schedule saved.",
+    "discard": "Discard changes",
+    "cancel": "Cancel",
+    "error": {
+      "entries": "Add at least one time to switch the schedule on.",
+      "days": "Choose at least one day.",
+      "time": "Enter the time as HH:MM, 00:00 to 23:59."
+    },
+    "refused": {
+      "forbidden": "Only the project’s owner changes the schedule.",
+      "consent": "A schedule on a subscription can’t be switched on without your consent.",
+      "invalid": "The schedule wasn’t saved: check the days and times.",
+      "offline": "No connection. The schedule wasn’t saved; try again.",
+      "error": "Couldn’t save the schedule. Try again."
+    },
+    "consent": {
+      "title": "Allow unattended runs?",
+      "body": "The team will start on schedule by itself while you’re away. You can stop it at any time on the run page.",
+      "tick": "I understand the risk and allow scheduled runs on my own subscription.",
+      "missing": "Tick that you understand the risk to switch the schedule on.",
+      "confirm": "Switch the schedule on"
+    },
+    "line": {
+      "next": "Next scheduled start: {{day}}, {{at}}",
+      "skipped": "The scheduled start on {{day}} at {{at}} was skipped: {{reason}}"
+    },
+    "outcome": {
+      "run-active": "a run was already on",
+      "paused": "the team was paused",
+      "no-runner": "no runner was ready",
+      "late": "the start time had passed by more than 30 minutes",
+      "access-source-hosted": "the subscription can’t be used on this runner",
+      "error": "the start failed"
+    },
+    "day": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "dayShort": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "dayFull": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    }
+  },
+  "teamGraph": {
+    "title": "Team",
+    "view": {
+      "legend": "View",
+      "graph": "Graph",
+      "steps": "Steps"
+    },
+    "node": {
+      "you": "You",
+      "pm": "PM",
+      "queue": "Queue",
+      "orchestrator": "Orchestrator",
+      "developers": "Developers",
+      "qa": "QA",
+      "review": "Review",
+      "security": "Security",
+      "merge": "Merge"
+    },
+    "tier": {
+      "dev": "standard",
+      "dev-light": "light",
+      "dev-heavy": "heavy"
+    },
+    "state": {
+      "idle": "idle",
+      "idlePlural": "idle",
+      "working": "{{n}} working",
+      "queued": "{{n}} queued",
+      "workingQueued": "{{running}} working · {{queued}} queued",
+      "waitingYou": "waiting for you",
+      "off": "switched off",
+      "failed": "{{n}} failed",
+      "lost": "{{n}} lost"
+    },
+    "you": {
+      "idle": "nothing waiting",
+      "questions": "questions: {{n}}"
+    },
+    "queue": {
+      "items": "items: {{n}}",
+      "github": "in GitHub Issues",
+      "caps": "up to {{n}} per sprint · {{p}} at once"
+    },
+    "orch": {
+      "step": "step {{n}} of {{max}}",
+      "notStarted": "not started"
+    },
+    "gate": {
+      "codeOnly": "code only",
+      "always": "always",
+      "whenNeeded": "when needed",
+      "approved": "approved",
+      "changes": "changes requested"
+    },
+    "merge": {
+      "open": "PRs waiting: {{n}}",
+      "passed": "ready to merge: {{n}}",
+      "waitingVerdicts": "waiting for checks: {{n}}",
+      "blockedCi": "CI failed: {{n}}",
+      "mergedRun": "merged this run: {{n}}",
+      "mergedToday": "merged today: {{n}}",
+      "stamp": "Merged"
+    },
+    "edge": {
+      "rework": "rework ≤ {{n}}"
+    },
+    "load": "load {{n}} of {{cap}}",
+    "more": "{{n}} more",
+    "item": "task #{{n}}",
+    "hero": {
+      "label": "Run progress",
+      "step": "Step {{n}} of {{max}}",
+      "elapsedHours": "running {{h}} h {{m}} min",
+      "elapsedMinutes": "running {{m}} min",
+      "working": "working",
+      "queued": "queued",
+      "waiting": "awaiting merge",
+      "merged": "merged"
+    },
+    "runners": {
+      "label": "Runners: {{state}}",
+      "ready": "ready to work",
+      "team-paused": "the team is paused",
+      "paused": "paused, tasks wait",
+      "offline": "offline, tasks wait",
+      "none": "no runner"
+    },
+    "helpers": "Supporting roles",
+    "hintIdle": "Start the team: the graph comes alive once there is work.",
+    "loading": "Loading the team…",
+    "error": {
+      "title": "Could not load the team graph",
+      "body": "Check the network and try again."
+    },
+    "details": {
+      "now": "Now",
+      "nothing": "Nothing going on right now.",
+      "running": "working",
+      "queued": "queued",
+      "waitsRunner": "waiting for a runner",
+      "more": "And {{n}} more tasks.",
+      "settings": "Settings",
+      "enabled": "Switched on",
+      "yes": "yes",
+      "model": "Model",
+      "effort": "Effort",
+      "limits": "Limits",
+      "rule": "Rule",
+      "lastVerdict": "Last verdict",
+      "reviewerContext": "What the reviewer sees",
+      "contextDiff": "the changes only",
+      "contextRepo": "the whole repository",
+      "reworkRounds": "Rework rounds at most",
+      "codePaths": "Code paths",
+      "stepCap": "Step limit",
+      "stepCapValue": "{{max}} per run",
+      "devTasks": "Tasks per sprint",
+      "parallelDevs": "Developers at once",
+      "configure": "Configure the role",
+      "configureGates": "Configure the checks",
+      "configureSprint": "Configure the sprint",
+      "openQuestions": "Open the questions",
+      "close": "Close",
+      "offNote": "No tasks are created for this role.",
+      "codeOnlyNote": "Checks only pull requests that change code.",
+      "securityNote": "Joins on its own when a pull request touches security. It cannot be switched off.",
+      "mergeNote": "The console's estimate from CI and verdicts; each pull request's gate decides.",
+      "githubQueue": "This project's queue lives in GitHub Issues: the console does not count it.",
+      "noConfig": "The team settings did not load."
+    },
+    "a11y": {
+      "graph": "Team graph",
+      "hint": "Arrow keys move between the stages in flow order, Home and End go to the first and last, Enter opens a stage's details.",
+      "node": "{{name}}: {{state}}. {{config}}Next: {{next}}.",
+      "nodeLast": "{{name}}: {{state}}. {{config}}",
+      "tier": "{{tier}} {{model}}"
+    }
+  },
+  "teamQuickEdit": {
+    "note": "Saved at once as a new settings revision. Everything else is in «Configure the role».",
+    "saving": "Saving…",
+    "saved": "Saved · revision {{n}}",
+    "undone": "Undone · revision {{n}}",
+    "undo": "Undo",
+    "stale": "Settings were changed elsewhere. The latest are shown; your change was not saved.",
+    "failed": "Couldn't save. The graph hasn't changed.",
+    "reason": "Quick edit on the team graph",
+    "reasonUndo": "Undo of a quick edit on the team graph"
+  },
+  "analytics": {
+    "title": "Analytics",
+    "projectLink": "Project analytics",
+    "scopeLabel": "Show",
+    "scopeAll": "All projects",
+    "rangeLabel": "Period",
+    "range": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "90d": "90 days",
+      "sprint": "Sprint"
+    },
+    "caption": {
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "sprint": "Sprint {{n}}",
+      "sprintNone": "Current sprint"
+    },
+    "compare": {
+      "7d": "vs the previous 7 days",
+      "30d": "vs the previous 30 days",
+      "90d": "vs the previous 90 days",
+      "sprint": "vs the previous sprint"
+    },
+    "updated": "Updated at {{time}}",
+    "shown": "Showing {{scope}}, {{range}}.",
+    "monitor": "Key numbers: {{caption}}",
+    "noValue": "no data",
+    "kpi": {
+      "spend": "Spent",
+      "merged": "Items merged",
+      "mergedPrs": "PRs merged",
+      "lead": "To merge",
+      "rework": "Sent back after review",
+      "firstPass": "QA first time",
+      "open": "{{label}}: show what makes up this number"
+    },
+    "srRanked": "Highest: {{name}}, {{value}}.",
+    "stamp": "Merged",
+    "delta": {
+      "more": "more",
+      "less": "less",
+      "faster": "faster",
+      "slower": "slower",
+      "better": "better",
+      "worse": "worse",
+      "same": "no change",
+      "none": "not enough data to compare",
+      "sr": "{{word}}: {{delta}} {{compare}}"
+    },
+    "unit": {
+      "days": "{{n}} d",
+      "points": "{{n}} pp",
+      "minutes": "{{n}} min"
+    },
+    "asTable": "As a table",
+    "total": "Total",
+    "table": {
+      "bucket": "Period",
+      "total": "Total",
+      "rate": "Share",
+      "prs": "PRs",
+      "sprint": "Sprint",
+      "value": "Value",
+      "share": "Share",
+      "jobs": "Runs"
+    },
+    "delivery": {
+      "title": "Delivery",
+      "leadTitle": "Time from approval to merge",
+      "leadSub": "By stage · median {{median}} · p85 {{p85}}",
+      "stage": {
+        "wait": "Waiting",
+        "build": "Building",
+        "review": "Review and rework"
+      },
+      "throughputTitle": "Merged per sprint",
+      "throughputSub": "Items done; outlined — carried over to the next sprint",
+      "done": "done",
+      "carried": "carried over",
+      "current": "current",
+      "sprint": "Sprint {{n}}",
+      "sprintShort": "S{{n}}",
+      "items": {
+        "one": "{{n}} item",
+        "few": "{{n}} items",
+        "many": "{{n}} items",
+        "other": "{{n}} items"
+      },
+      "noItems": "Nothing was merged in this period.",
+      "noSprints": "No sprints in this period.",
+      "srLead": "Time to merge: median {{median}}, {{compare}}. Items spend the longest in «{{stage}}».",
+      "srThroughput": "Merged per sprint: {{done}} in sprint {{n}}, {{previous}} in the one before.",
+      "srThroughputOne": "Merged in sprint {{n}}: {{done}}.",
+      "unavailableTitle": "Available for projects on the console tracker",
+      "unavailableBody": "{{project}} keeps its tasks in GitHub, and lead times and sprints are counted from console tasks. PR quality is below.",
+      "unavailableBodyAll": "No project keeps its tasks on the console tracker, and lead times and sprints are counted from them. PR quality is below."
+    },
+    "quality": {
+      "title": "Quality",
+      "reworkTitle": "Sent back after review",
+      "reworkSub": "Share of merged PRs that were sent back for rework at least once",
+      "whoReturned": "Who sent it back",
+      "role": {
+        "qa": "QA",
+        "reviewer": "Review",
+        "security": "Security"
+      },
+      "firstPassTitle": "QA first time",
+      "firstPassSub": "By the developer's model",
+      "roundsTitle": "Rounds to merge",
+      "roundsSub": "How many times a PR was checked before it was merged",
+      "roundsMore": "4+",
+      "prs": {
+        "one": "{{n}} PR",
+        "few": "{{n}} PRs",
+        "many": "{{n}} PRs",
+        "other": "{{n}} PRs"
+      },
+      "srRework": "Sent back after review: {{rate}}, {{compare}}.",
+      "srRounds": "Rounds to merge: {{list}}.",
+      "noVerdictsTitle": "No verdicts yet",
+      "noVerdicts": "Quality is counted from review verdicts. They will appear after the first reviewed PRs.",
+      "returnedShare": "Share sent back"
+    },
+    "spend": {
+      "title": "Spend",
+      "byProject": "By project",
+      "subscription": "at API prices · subscription",
+      "mixed": "including the subscription equivalent: {{projects}}",
+      "chartTitle": "Spend by the team’s work",
+      "chartSub": "{{total}} in the period",
+      "family": {
+        "build": "Building",
+        "check": "Checks",
+        "plan": "Planning",
+        "other": "Other"
+      },
+      "srSpend": "Spend in the period: {{total}}, {{compare}}; most of it on {{family}}, {{share}}.",
+      "byModel": "By model",
+      "costPerItem": "Cost per item",
+      "costPerItemSub": "Median per merged PR: building, checks and rework",
+      "topItems": "Most expensive items",
+      "locked": "Spend is visible to the account owner"
+    },
+    "capacity": {
+      "title": "Capacity",
+      "runner": "Runner",
+      "runnerN": "Runner {{n}}",
+      "median": "median",
+      "p90": "p90",
+      "jobs": {
+        "one": "{{n}} run",
+        "few": "{{n}} runs",
+        "many": "{{n}} runs",
+        "other": "{{n}} runs"
+      },
+      "queueTitle": "Time in the queue",
+      "queueSub": "From enqueue to start · median {{median}} · p90 {{p90}}",
+      "srQueue": "Time in the queue: median {{median}}, p90 {{p90}}.",
+      "noQueue": "No jobs waited in the queue in the period.",
+      "loadTitle": "Runner load",
+      "loadSub": "Busy minutes per hour, by weekday",
+      "loadTableSub": "average minutes per hour",
+      "loadScale": "0 — 60 min per hour",
+      "busy": "Busy",
+      "srStrip": "{{runner}}: busiest on {{day}} around {{hour}}, {{minutes}} per hour.",
+      "srIdle": "{{runner}}: idle in the period.",
+      "srLoad": "Runner load by hour of the week; the busiest is {{runner}}.",
+      "noRunners": "No runner took a job in the period.",
+      "peak": "Peak at once: {{n}}",
+      "peakOf": "Peak at once: {{n}} of {{limit}}",
+      "peakShort": "Peak",
+      "peakSub": "Most jobs at the same time; by runner below",
+      "outcomesTitle": "How runs ended",
+      "success": "{{rate}} without a hitch",
+      "noRuns": "No runs in the period.",
+      "outcome": {
+        "finished": "Done",
+        "failed": "Failed",
+        "lost": "Lost",
+        "cancelled": "Cancelled"
+      }
+    },
+    "drill": {
+      "title": {
+        "merged": "PRs merged {{when}}",
+        "lead-time": "Items merged {{when}}",
+        "rework": "Reviewed PRs merged {{when}}",
+        "first-pass-qa": "PRs with a QA verdict merged {{when}}",
+        "cost": "What PRs merged {{when}} cost",
+        "jobs": "Jobs queued {{when}}",
+        "sprint": "Done in sprint {{n}}"
+      },
+      "whenRange": {
+        "7d": "in the last 7 days",
+        "30d": "in the last 30 days",
+        "90d": "in the last 90 days",
+        "sprint": "in the sprint"
+      },
+      "shown": "Showing {{n}}",
+      "shownMore": "Showing {{n}} · more to load",
+      "more": "More",
+      "moreError": "Could not load the rest. Try again.",
+      "empty": "Nothing in this slice.",
+      "error": "Could not load the list.",
+      "loading": "Loading the list…",
+      "close": "Close",
+      "firstTime": "first time",
+      "rounds": {
+        "one": "{{n}} round",
+        "few": "{{n}} rounds",
+        "many": "{{n}} rounds",
+        "other": "{{n}} rounds"
+      },
+      "pr": "PR #{{n}}",
+      "waited": "waited {{time}}",
+      "ran": "ran {{time}}",
+      "run": "Run",
+      "openRun": "Open the run: {{name}}",
+      "allByCost": "All PRs by cost"
+    },
+    "empty": {
+      "title": "Nothing to count yet",
+      "body": "Analytics appear after the team's first tasks: once something is merged, lead times and quality show up here.",
+      "cta": "To projects"
+    },
+    "short": "Less than two weeks of data — comparisons with the previous period will appear later.",
+    "error": {
+      "title": "Couldn't refresh",
+      "body": "Showing data from {{time}}.",
+      "retry": "Retry",
+      "pageTitle": "Couldn't load analytics",
+      "offline": "No connection. Check the internet and retry.",
+      "notFound": "This project doesn't exist or isn't available to you.",
+      "forbidden": "This project's analytics aren't available to you."
+    },
+    "loading": "Loading analytics…"
+  },
+  "designEdit": {
+    "edit": "Edit",
+    "title": "Edit · {{frame}}",
+    "close": "Close Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "save": "Save as revision ({{n}})",
+    "layers": "Layers",
+    "layersLabel": "Frame layers",
+    "inspector": "Block",
+    "props": "Properties",
+    "layoutTitle": "Layout",
+    "tokens": "Tokens (read-only)",
+    "comments": "Comments ({{n}})",
+    "commentLabel": "Comment on the block",
+    "addComment": "Add",
+    "removeComment": "Remove comment",
+    "hide": "Hide",
+    "show": "Show",
+    "delete": "Delete",
+    "up": "Up",
+    "down": "Down",
+    "text": "Text",
+    "draft": "draft",
+    "default": "default",
+    "on": "yes",
+    "off": "no",
+    "frameComment": "Comment on the frame",
+    "noSelection": "Select a block in the layers or on the frame",
+    "dialogTitle": "Save as revision",
+    "dialogMessage": "The designer gets these changes and answers with a commit or a question.",
+    "note": "Note for the designer (optional)",
+    "send": "Send to the agent",
+    "sending": "Sending…",
+    "leaveTitle": "Leave Edit?",
+    "leaveMessage": "You have unsaved changes: {{n}}. Save them as a revision or discard them.",
+    "leave": "Discard changes",
+    "stay": "Stay",
+    "sent": "Sent to the agent · waiting",
+    "withdraw": "Withdraw",
+    "applied": "Applied · {{commit}}",
+    "question": "There is a question",
+    "reply": "Reply",
+    "moved": "The design changed · changes not applied: {{n}}",
+    "notApplied": "Not applied — repeat them if you still need them:",
+    "phoneOnly": "On the phone you can look, select blocks and comment",
+    "readOnly": "The frame is read-only until the designer answers",
+    "failMoved": "The design changed while you were editing. Your changes were moved to the new version — check them and send again.",
+    "failOpen": "A revision of this issue already waits for the designer.",
+    "failClosed": "The revision was already answered or withdrawn.",
+    "failSecret": "The text seems to contain a secret (a key or token) — remove it.",
+    "failInvalid": "A change no longer fits the design round.",
+    "failOffline": "No network. The revision was not sent.",
+    "failUnavailable": "Could not send the revision. Try again.",
+    "announceSelected": "{{node}} selected",
+    "announceMoved": "Moved: {{to}} of {{count}}",
+    "announceSent": "Revision saved and sent to the agent",
+    "announceUndone": "Undone: {{change}}",
+    "announceRefused": "This change does not fit the block",
+    "layer": "{{node}}, {{pos}} of {{count}}",
+    "kind": {
+      "stack": "Stack",
+      "grid": "Grid",
+      "text": "Text",
+      "slot": "Slot",
+      "component": "Component",
+      "frame": "Frame"
+    },
+    "layout": {
+      "dir": "direction",
+      "gap": "gap",
+      "pad": "padding",
+      "align": "alignment",
+      "justify": "distribution",
+      "wrap": "wrap",
+      "grow": "grow",
+      "surface": "background",
+      "columns": "columns"
+    },
+    "op": {
+      "setText": "Text {{before}} → {{after}}",
+      "set": "{{node}}: {{key}} {{before}} → {{after}}",
+      "move": "{{node}}: place {{from}} → {{to}} of {{count}}",
+      "hide": "{{node}}: hidden",
+      "show": "{{node}}: shown again",
+      "delete": "{{node}}: deleted",
+      "comment": "Comment on {{node}}: {{text}}"
     }
   }
 }

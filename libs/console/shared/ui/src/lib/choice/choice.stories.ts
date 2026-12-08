@@ -39,6 +39,20 @@ export default meta;
 type Story = StoryObj<ChoiceGroup>;
 
 export const RadiosAndCheckbox: Story = {};
+/** #1145 X9: under a heading with the same words, the legend is for screen readers only. */
+export const LegendUnderHeading: Story = {
+  render: () => ({
+    template: `
+      <section style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: var(--dialog-max-w)">
+        <h3 style="margin: 0; font: var(--type-card-title)">{{ 'stories.choice.when' | transloco }}</h3>
+        <fieldset tc-choice-group legendHidden [legend]="'stories.choice.when' | transloco">
+          <label tc-choice><input type="radio" name="when-hidden" value="hour" checked />{{ 'stories.choice.hour' | transloco }}</label>
+          <label tc-choice><input type="radio" name="when-hidden" value="week" />{{ 'stories.choice.week' | transloco }}</label>
+        </fieldset>
+      </section>
+    `,
+  }),
+};
 export const Disabled: Story = { render: () => ({ template: both(true) }) };
 export const Dark: Story = { ...darkTheme, render: () => ({ template: both(false) }) };
 export const Phone: Story = { ...phoneViewport, render: () => ({ template: both(false) }) };

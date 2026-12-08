@@ -1,5 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
-import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import { PROBLEM_TYPE_PREFIX, PUSH_LANGUAGES } from '@shared/contracts';
 import {
   installationEvent,
   installationRepositoriesEvent,
@@ -29,6 +29,7 @@ import {
   seedProject,
   signatureOf,
 } from '../testing/webhook-kit';
+import { PUSH_COPY } from '@worker/push';
 import { FakePushService } from '@worker/push/testing';
 import { createHooksApp } from '../app';
 import { WEBHOOK_BODY_MAX_BYTES } from '../github/body';
@@ -193,7 +194,8 @@ describe('POST /hooks/github — replays (threat model row 3)', () => {
     const replay = await deliver(raw, { pushSender: sender });
 
     await expect(replay.response.json()).resolves.toEqual({ status: 'duplicate' });
-    expect(sender.messages).toHaveLength(1);
+    expect(sender.inLanguage('ru')).toHaveLength(1);
+    expect(sender.messages).toHaveLength(PUSH_LANGUAGES.length);
     expect(await cacheEpochOf('storify')).toBe(1);
   });
 
@@ -494,7 +496,7 @@ describe('POST /hooks/github — own writes and pushes', () => {
       pushSender: sender,
     });
     expect(release.response.status).toBe(202);
-    expect(sender.messages.map(linkOf)).toEqual(['/p/storify/demo']);
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/p/storify/demo']);
   });
 
   it('mutes urgent ones too when the owner said so, and an expired snooze mutes nothing', async () => {
@@ -513,7 +515,7 @@ describe('POST /hooks/github — own writes and pushes', () => {
     const later = () => new Date('2026-10-05T13:00:00.000Z');
     const back = await deliver(question(), { pushSender: sender, now: later });
     expect(back.response.status).toBe(202);
-    expect(sender.messages.map(linkOf)).toEqual(['/p/storify/questions#42']);
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/p/storify/questions#42']);
   });
 
   it('queues a mapped push with 202 and the deep link', async () => {
@@ -522,8 +524,10 @@ describe('POST /hooks/github — own writes and pushes', () => {
 
     expect(response.status).toBe(202);
     await expect(response.json()).resolves.toEqual({ status: 'queued' });
-    expect(sender.messages.map(linkOf)).toEqual(['/p/storify/questions#42']);
-    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 1, pruned: 0 }));
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/p/storify/questions#42']);
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: PUSH_LANGUAGES.length, pruned: 0 }),
+    );
   });
 
   it('delivers a trusted question to the owner’s device through web push (fake push service)', async () => {
@@ -573,7 +577,38 @@ describe('POST /hooks/github — own writes and pushes', () => {
     expect(logs).toContainEqual(
       expect.objectContaining({ message: 'push misconfigured', invalid: ['privateKey'] }),
     );
-    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: 1 }));
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: PUSH_LANGUAGES.length }),
+    );
+  });
+
+  it('sends each event in the language its device stored: one copy per language, none to another language’s device (#782)', async () => {
+    const service = new FakePushService();
+    const devices = await Promise.all(
+      PUSH_LANGUAGES.map(async (language) => ({
+        language,
+        endpoint: await subscribeFakeDevice(service, language),
+      })),
+    );
+
+    const { response, logs } = await deliver(question(), { pushFetch: service.fetch });
+
+    expect(response.status).toBe(202);
+    for (const { language, endpoint } of devices) {
+      const received = service
+        .deliveriesTo(endpoint)
+        .map(
+          (delivery) => (delivery.payload as { notification: { title: string; lang: string } }).notification,
+        );
+      // The hooks specs run as env dev (#237): its pushes carry the prefix.
+      expect(received.map((notification) => notification.title)).toEqual([
+        `[Dev] ${PUSH_COPY[language].questionTitle('Storify')}`,
+      ]);
+      expect(received.map((notification) => notification.lang)).toEqual([language]);
+    }
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: PUSH_LANGUAGES.length, failed: 0 }),
+    );
   });
 
   it('sends nothing on an unknown ENVIRONMENT rather than an unmarked push (#237)', async () => {
@@ -607,7 +642,13 @@ describe('POST /hooks/github — own writes and pushes', () => {
 
     expect(response.status).toBe(202);
     expect(logs).toContainEqual(
-      expect.objectContaining({ message: 'webhook fan-out', sent: 0, pruned: 0, failed: 1, deliveryId }),
+      expect.objectContaining({
+        message: 'webhook fan-out',
+        sent: 0,
+        pruned: 0,
+        failed: PUSH_LANGUAGES.length,
+        deliveryId,
+      }),
     );
   });
 
@@ -697,6 +738,50 @@ describe('POST /hooks/github — pull_requests sync (#463)', () => {
     expect(await pullRow('storify', 12)).toMatchObject({ state: 'merged' });
   });
 
+  // #783 S1: analytics reads lead time and throughput from these, so a merge once seen stays.
+  it('writes the opened and merged times, and keeps the merge through a later delivery', async () => {
+    const times = async () =>
+      env.DB.prepare('SELECT opened_at, merged_at FROM pull_requests WHERE project_slug = ?1 AND number = ?2')
+        .bind('storify', 14)
+        .first<{ opened_at: string | null; merged_at: string | null }>();
+    await deliver(pullRequestEvent('opened', { number: 14 }), { event: 'pull_request' });
+    await expect(times()).resolves.toEqual({ opened_at: '2026-10-06T11:00:00.000Z', merged_at: null });
+    await deliver(
+      pullRequestEvent('closed', {
+        number: 14,
+        updatedAt: '2026-10-06T14:00:00Z',
+        mergedAt: '2026-10-06T13:59:58Z',
+      }),
+      { event: 'pull_request' },
+    );
+    await expect(times()).resolves.toEqual({
+      opened_at: '2026-10-06T11:00:00.000Z',
+      merged_at: '2026-10-06T13:59:58.000Z',
+    });
+    await deliver(pullRequestEvent('edited', { number: 14, updatedAt: '2026-10-06T15:00:00Z' }), {
+      event: 'pull_request',
+    });
+    await expect(times()).resolves.toMatchObject({ merged_at: '2026-10-06T13:59:58.000Z' });
+  });
+
+  it('records whether the head lives in a fork: another repository or a deleted one (#1103)', async () => {
+    const forkOf = async (number: number): Promise<number | null | undefined> =>
+      (
+        await env.DB.prepare('SELECT head_fork FROM pull_requests WHERE project_slug = ?1 AND number = ?2')
+          .bind('storify', number)
+          .first<{ head_fork: number | null }>()
+      )?.head_fork;
+    await deliver(pullRequestEvent('opened', { number: 21 }), { event: 'pull_request' });
+    await deliver(pullRequestEvent('opened', { number: 22, headRepo: 'someone/storify' }), {
+      event: 'pull_request',
+    });
+    await deliver(pullRequestEvent('opened', { number: 23, headRepo: null }), { event: 'pull_request' });
+    await deliver(pullRequestEvent('opened', { number: 24, headRepo: 'GEEERA/Storify' }), {
+      event: 'pull_request',
+    });
+    expect([await forkOf(21), await forkOf(22), await forkOf(23), await forkOf(24)]).toEqual([0, 1, 1, 0]);
+  });
+
   it('marks the CI of a head stale when a workflow run on it completes', async () => {
     await deliver(pullRequestEvent('opened', { number: 12 }), { event: 'pull_request' });
     await env.DB.prepare("UPDATE pull_requests SET ci_state = 'pending', ci_stale = 0").run();
@@ -742,8 +827,10 @@ describe('POST /hooks/github — installation events', () => {
 
     expect(removed.response.status).toBe(202);
     expect(await accessLostAt('storify')).toBe('2026-10-02T08:00:00.000Z');
-    expect(sender.messages.map(linkOf)).toEqual(['/settings/projects/storify']);
-    expect(sender.messages[0]?.notification.title).toBe('Storify · консоль потеряла доступ к geeera/storify');
+    expect(sender.inLanguage('ru').map(linkOf)).toEqual(['/settings/projects/storify']);
+    expect(sender.inLanguage('ru')[0]?.notification.title).toBe(
+      'Storify · консоль потеряла доступ к geeera/storify',
+    );
 
     const added = await deliver(installationRepositoriesEvent('added', ['geeera/storify']), {
       event: 'installation_repositories',

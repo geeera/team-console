@@ -31,6 +31,7 @@ import { ANSWER_IN_PROGRESS, postOwnerAnswer } from '../owner/post-owner-answer'
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
+import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -268,6 +269,10 @@ export function createBatchAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<A
         failed: results.filter((result) => !result.ok).length,
         subrequests: budget.spent,
       });
+      // #1035: one wake for the batch, when at least one answer was written now (not replayed).
+      if (results.some((result) => result.ok && !result.replayed)) {
+        await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'answer', new Date());
+      }
       const response: BatchAnswerResponse = { results };
       c.header('Cache-Control', 'no-store');
       return c.json(response, 200);

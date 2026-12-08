@@ -59,6 +59,12 @@ interface AccountRow {
 
 const COLUMNS = 'id, slug, name, plan, entitlements, created_at, suspended_at, default_runner_policy';
 
+/**
+ * D1 binds at most 100 parameters per statement; `findByIds` walks the ids in slices of this size, so a request's
+ * own memberships (never more than a handful) still cost one query.
+ */
+const ACCOUNT_IDS_PER_QUERY = 100;
+
 function toRecord(row: AccountRow): AccountRecord {
   return {
     id: row.id,
@@ -149,6 +155,31 @@ export class AccountsRepo {
   }
 
   /**
+   * These accounts, by id (#525): one query per 100 ids instead of one `findById` per caller's membership. An
+   * unknown id is simply absent from the map — the caller decides what a missing account means.
+   */
+  async findByIds(ids: readonly string[]): Promise<ReadonlyMap<string, AccountRecord>> {
+    const distinct = [...new Set(ids)];
+    if (distinct.length === 0) {
+      return new Map();
+    }
+    const records = new Map<string, AccountRecord>();
+    for (let start = 0; start < distinct.length; start += ACCOUNT_IDS_PER_QUERY) {
+      const slice = distinct.slice(start, start + ACCOUNT_IDS_PER_QUERY);
+      const placeholders = slice.map((_, index) => `?${String(index + 1)}`).join(', ');
+      const { results } = await this.db
+        .prepare(`SELECT ${COLUMNS} FROM accounts WHERE id IN (${placeholders})`)
+        .bind(...slice)
+        .all<AccountRow>();
+      for (const row of results) {
+        const record = toRecord(row);
+        records.set(record.id, record);
+      }
+    }
+    return records;
+  }
+
+  /**
    * The account, its owner membership and the `account.created` audit row in one batch: all or nothing. A reserved
    * or malformed slug is refused before any write; a taken one by the UNIQUE constraint, so two concurrent creates
    * cannot both win.
@@ -233,6 +264,29 @@ export class AccountsRepo {
       .bind(accountId)
       .all<{ user_id: string; display_name: string }>();
     return new Map(results.map((row) => [row.user_id, row.display_name] as const));
+  }
+
+  /**
+   * The account's owners by user id, in the order they joined (#793 slice 3): who a digest of the account's notices is
+   * pushed to. A lookup key for the devices, never sent anywhere.
+   */
+  async ownerIdsOf(accountId: string): Promise<string[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT user_id FROM account_members WHERE account_id = ?1 AND role = 'owner' ORDER BY joined_at, user_id`,
+      )
+      .bind(accountId)
+      .all<{ user_id: string }>();
+    return results.map((row) => row.user_id);
+  }
+
+  /** How many owners the account has (#825): D3 and #795 hold nothing back while it is at most one. */
+  async ownerCountOf(accountId: string): Promise<number> {
+    const count = await this.db
+      .prepare(`SELECT COUNT(*) AS owners FROM account_members WHERE account_id = ?1 AND role = 'owner'`)
+      .bind(accountId)
+      .first<number>('owners');
+    return count ?? 0;
   }
 
   /** Owners first, then by join date. */

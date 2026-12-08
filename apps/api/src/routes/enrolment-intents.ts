@@ -6,7 +6,9 @@ import {
   ENROLMENT_INTENT_COLLECT_SECONDS,
   ENROLMENT_INTENT_POLL_SECONDS,
   ENROLMENT_INTENT_TTL_SECONDS,
+  RETRY_AFTER_MIN_SECONDS,
   RUNNER_POLL_SECONDS,
+  boundedRetryAfterSeconds,
   checkApproveEnrolmentIntentInput,
   checkCreateEnrolmentIntentInput,
   checkPollEnrolmentInput,
@@ -46,6 +48,8 @@ import {
 import { DoorRateLimits, type DoorLimitScope } from '../auth/door-rate-limits';
 import { auditActorOf } from '../auth/scope';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeOwnersOfAllScopeRunner } from '../notices/widened-runner';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { auditOf, foreignSlugsOf } from './account-runners';
@@ -171,7 +175,9 @@ function intentOwnerOf(c: Context, account: AccountRecord): IntentOwner {
  * there is no approve page a stranger's link could lead to. The approval creates the runner from the intent row alone
  * (R-INT-6) after comparing the fingerprint the wizard displayed with the bound key (compare-and-set).
  */
-export function createAccountEnrolmentIntentRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createAccountEnrolmentIntentRoutes(
+  notices: NoticePushOptions = {},
+): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>()
     .post('/:id/runners/enrolment-intents', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const account = await ownedAccountOf(c);
@@ -205,7 +211,8 @@ export function createAccountEnrolmentIntentRoutes(): Hono<WorkerHonoEnv<ApiEnv>
       if (origin === null || command === null) {
         return commandOriginMissing(c);
       }
-      const outcome = await new EnrolmentIntentsRepo(c.env.DB).create(
+      const intents = new EnrolmentIntentsRepo(c.env.DB);
+      const outcome = await intents.create(
         {
           id: intentId,
           ...intentOwnerOf(c, account),
@@ -234,7 +241,13 @@ export function createAccountEnrolmentIntentRoutes(): Hono<WorkerHonoEnv<ApiEnv>
       }
       if (outcome === 'hourly-limit') {
         c.get('logger').warn('enrolment intent refused', { reason: 'hourly-limit', accountId: account.id });
-        return problem(c, { type: 'rate-limited', title: 'Too Many Requests', status: 429 });
+        // The wait is when the sliding hour frees a place (#813); a race that already freed it waits the floor.
+        const freesAt = await intents.hourlyCapFreesAt(account.id, at, ENROLMENT_INTENTS_PER_HOUR);
+        const retryAfter =
+          freesAt === null
+            ? RETRY_AFTER_MIN_SECONDS
+            : boundedRetryAfterSeconds((Date.parse(freesAt) - now.getTime()) / 1000);
+        return problem(c, { type: 'rate-limited', title: 'Too Many Requests', status: 429, retryAfter });
       }
       c.get('logger').info('enrolment intent created', { accountId: account.id, projectScope, isolation });
       const body: EnrolmentIntentCreatedDto = {
@@ -354,6 +367,17 @@ export function createAccountEnrolmentIntentRoutes(): Hono<WorkerHonoEnv<ApiEnv>
         return current === null ? intentNotFound(c) : settled(current);
       }
       c.get('logger').info('runner enrolled', { runnerId, isolation: approved.isolation, via: 'intent' });
+      if (approved.projectScope === 'all') {
+        // #1085: as the code enrolment, every owner is told which existing projects the new runner serves.
+        await noticeOwnersOfAllScopeRunner(c, notices, {
+          accountId: account.id,
+          runnerId,
+          trigger: 'enrolled',
+          newlyServed: async () =>
+            (await new RunnersRepo(c.env.DB).servedProjectsOf(account.id, runnerId)).map((row) => row.slug),
+          at,
+        });
+      }
       return c.json(intentDtoOf(approved, at));
     })
 

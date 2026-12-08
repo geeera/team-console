@@ -29,8 +29,10 @@ describe('PushTaps', () => {
       providers: [
         provideRouter([
           { path: 'needs-you', component: Blank },
+          { path: 'notices', component: Blank },
           { path: 'settings', component: Blank },
           { path: 'p/:slug/questions', component: Blank },
+          { path: 'p/:slug/chat', component: Blank },
         ]),
         { provide: SwPush, useValue: { isEnabled: true, notificationClicks: clicks } },
       ],
@@ -50,6 +52,16 @@ describe('PushTaps', () => {
   it('opens Needs you for the test notification', async () => {
     clicks.next(click('/needs-you'));
     await vi.waitFor(() => expect(router.url).toBe('/needs-you'));
+  });
+
+  it('opens the notice list for an account notice (#793)', async () => {
+    clicks.next(click('/notices'));
+    await vi.waitFor(() => expect(router.url).toBe('/notices'));
+  });
+
+  it('opens the project chat for a PM reply (#17)', async () => {
+    clicks.next(click('/p/storify/chat'));
+    await vi.waitFor(() => expect(router.url).toBe('/p/storify/chat'));
   });
 
   it('ignores a target that is not one of the Worker’s', async () => {

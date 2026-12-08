@@ -92,6 +92,9 @@ export const AUDIT_EVENT_KINDS = [
   'job.cancelled',
   'orchestration.started',
   'orchestration.stopped',
+  // The owner's Continue of a run that waits for them, and a graceful stop begun (#1035).
+  'orchestration.continued',
+  'orchestration.stopping',
   // A limit failure the failure streak left out, backed by the runner's pause (#596).
   'job.streak-excluded',
   'team.paused',
@@ -118,6 +121,14 @@ export const AUDIT_EVENT_KINDS = [
   'team-config.changed',
   // #670: the owner switched how the project's jobs reach a runner (`pull` or `actions`).
   'project.dispatch-changed',
+  // #1103: the owner switched which gate decides the project's merges (`github` or `console`).
+  'project.gate-source-changed',
+  // #1037: the owner's schedule save (`schedule.enabled` when it switches on), the Team settings save switching it off (no consent on `subscription`), each
+  // fire of a slot with its outcome.
+  'schedule.changed',
+  'schedule.enabled',
+  'schedule.disabled',
+  'schedule.fired',
   // #759 PR 4: the owner asked the console to open the runner-workflow pull request in the project's repository.
   // `attempted` is written before the write token is minted, then `opened` or `failed` (a fixed reason).
   'project.actions-workflow-pr-attempted',
@@ -126,6 +137,22 @@ export const AUDIT_EVENT_KINDS = [
   // #477: the owner's scrub of stored tracker text (an item's history, comments, asks, request reasons, or a sprint's
   // title and description). Details hold the item or sprint number, ids and field names, never text.
   'tracker.scrubbed',
+  // #17: a PM chat message from the owner, a reply from the project's `chat` job, and a wake of that job. Details hold
+  // the message and job ids and the cause, never text.
+  'chat.sent',
+  'chat.replied',
+  'chat.woken',
+  // #1102 (2-C): a runner registered or rotated a role key, an owner revoked one, and a review job's signed verdict was
+  // recorded. Details hold ids and enums only, never key material, a signature or the verdict's text.
+  'runner.role-key-registered',
+  'runner.role-key-rotated',
+  'runner.role-key-revoked',
+  'verdict.recorded',
+  // #1171 (#780 S6): the owner saved or withdrew a design revision, and the `ui-designer` job answered one (applied
+  // or a question). Details hold the revision id, the issue, counts and enums, never the owner's or the agent's text.
+  'design-revision.created',
+  'design-revision.withdrawn',
+  'design-revision.answered',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

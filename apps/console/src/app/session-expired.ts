@@ -8,35 +8,38 @@ import {
 } from '@angular/core';
 import { AccessSession } from '@console/shared/api';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, StateBlock } from '@console/shared/ui';
+import { Button, Monitor, StateBlock } from '@console/shared/ui';
 
 /**
  * What the app shows instead of its screens once Cloudflare Access wants a new login (#284): every API call would
  * fail, so the screens' own "something went wrong" states would only mislead. One button, a full-page sign-in.
+ * Under «Пульт» (#1182) it is a centred monitor panel on the instrument grid; Paper Desk keeps the plain block.
  */
 @Component({
   selector: 'tc-session-expired',
-  imports: [Button, StateBlock, TranslocoPipe],
+  imports: [Button, Monitor, StateBlock, TranslocoPipe],
   template: `
-    <main class="tc-session-expired" data-testid="session-expired">
+    <main class="tc-session-expired tc-page-grid" data-testid="session-expired">
       <h1 class="tc-sr-only">{{ 'app.session.expiredTitle' | transloco }}</h1>
-      <tc-state-block
-        kind="error"
-        [title]="'app.session.expiredTitle' | transloco"
-        [description]="'app.session.expiredHint' | transloco"
-      >
-        <button
-          tc-button
-          tc-state-action
-          type="button"
-          variant="primary"
-          data-testid="session-sign-in"
-          #signIn
-          (click)="session.signIn()"
+      <div tc-monitor paper="plain" class="tc-session-expired__panel">
+        <tc-state-block
+          kind="error"
+          [title]="'app.session.expiredTitle' | transloco"
+          [description]="'app.session.expiredHint' | transloco"
         >
-          {{ 'app.session.signIn' | transloco }}
-        </button>
-      </tc-state-block>
+          <button
+            tc-button
+            tc-state-action
+            type="button"
+            variant="primary"
+            data-testid="session-sign-in"
+            #signIn
+            (click)="session.signIn()"
+          >
+            {{ 'app.session.signIn' | transloco }}
+          </button>
+        </tc-state-block>
+      </div>
     </main>
   `,
   styles: `
@@ -46,6 +49,10 @@ import { Button, StateBlock } from '@console/shared/ui';
       place-items: center;
       min-height: 100dvh;
       padding: var(--space-4);
+    }
+
+    .tc-session-expired__panel {
+      max-inline-size: 100%;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

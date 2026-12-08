@@ -1,0 +1,170 @@
+/* #1106: the gate and the verdicts of a pull request, two blocks of the same paper. */
+:host {
+  display: block;
+}
+
+.tc-gate-block__frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.tc-gate-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tc-gate-block__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.tc-gate-block__subtitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.tc-gate-block__line {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.tc-gate-block__danger {
+  color: var(--danger-text);
+}
+
+.tc-gate-block__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-gate-block__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+/* #1145 X7: roles and their reasons in two columns, so every reason starts on the role's baseline. */
+.tc-gate-block__list--roles {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-4);
+}
+
+.tc-gate-block__list--roles > .tc-gate-block__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+/* What is missing reads as one short list, not a run of paragraphs. */
+.tc-gate-block__list--compact {
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+  list-style: disc;
+}
+
+.tc-gate-block__list--compact > .tc-gate-block__row {
+  display: list-item;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.tc-gate-block__row--muted {
+  color: var(--text-2);
+}
+
+.tc-gate-block__role {
+  min-width: var(--space-16);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+/* «Пульт» (#1183): the role's stage glyph in its family hue leads the row; Paper Desk draws none. Inline and centred on
+   the text, so the row keeps the role word's baseline that the reasons line up with. */
+.tc-gate-block__role tc-team-glyph {
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+
+.tc-gate-block__why {
+  color: var(--text-2);
+}
+
+.tc-gate-block__verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.tc-gate-block__verdict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.tc-gate-block__meta {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.tc-gate-block__sha {
+  font-family: var(--font-mono);
+}
+
+/* The reviewer's text as written: line breaks kept, never markup. */
+.tc-gate-block__body {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-prose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tc-gate-block__body--folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+.tc-gate-block__toggle {
+  align-self: flex-start;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.tc-gate-block__toggle:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  border-radius: var(--r-sm);
+}

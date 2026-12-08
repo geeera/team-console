@@ -1,8 +1,9 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import type { SprintDto } from '@shared/contracts';
+import { LANGUAGES, type SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { en, ru } from './support/i18n';
+import { copyIn, ru } from './support/i18n';
 import { settled } from './support/motion';
+import { controlPxFor } from './support/tap-target';
 import {
   clearFakeMilestones,
   fakePost,
@@ -11,6 +12,7 @@ import {
   seedFakeRunLog,
   type Stack,
 } from './support/stack';
+import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * The compact board (#275) at 390×844 (iphone) and 1440×900 (desktop), on the mock repository (20 sprint issues,
@@ -113,6 +115,7 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
     '.tc-stat__text',
     '.tc-stat__sub',
     '.tc-lanes__cell-name',
+    '.shell__switch-name',
     '.tc-lane__head',
     '.board__section-title',
     '.repos__title',
@@ -149,6 +152,12 @@ function wrappedLabelsOf({ root, skip }: { root: string; skip: string }): string
       found.push(
         `${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» on ${lines} lines`,
       );
+    }
+    // A narrow cell (a lane name) clips with an ellipsis instead of wrapping, so the line count alone misses it.
+    const style = getComputedStyle(element);
+    const clips = style.textOverflow === 'ellipsis' || style.overflowX === 'hidden';
+    if (clips && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1) {
+      found.push(`${element.tagName.toLowerCase()}.${element.classList[0] ?? ''} «${text}» is cut`);
     }
   }
   return found;
@@ -222,19 +231,19 @@ test('the key status is on the first screen: sprint, demo date and the four tile
   await expectAccessible(page, 'Compact board');
 });
 
-for (const lang of ['ru', 'en'] as const) {
+for (const lang of LANGUAGES) {
   test(`no button, chip, tab or tile label wraps (${lang})`, async ({ page }) => {
-    if (lang === 'en') {
+    if (lang !== 'ru') {
       await page.goto('/settings');
-      await page.getByTestId('switch-lang').click();
-      // The choice is stored once English has loaded; the full load below must not race it.
-      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await page.getByTestId(`lang-${lang}`).click();
+      // The choice is stored once the language has loaded; the full load below must not race it.
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
     if (isPhone(page)) {
       for (const tab of ['board.tabs.pulls', 'board.tabs.runs']) {
-        const copy = lang === 'ru' ? ru : en;
+        const copy = copyIn(lang);
         await page
           .getByRole('tab', { name: new RegExp(`^${copy(tab, { n: 0 }).replace(/\s*0$/, '')}`) })
           .click();
@@ -258,9 +267,32 @@ for (const lang of ['ru', 'en'] as const) {
     const add = row.getByTestId('repo-add');
     await settled(page);
     const [rowBox, addBox] = [await row.boundingBox(), await add.boundingBox()];
-    expect(addBox?.height ?? 0).toBeLessThanOrEqual(isPhone(page) ? 44.5 : 34.5);
+    expect(addBox?.height ?? 0).toBeLessThanOrEqual(controlPxFor(isPhone(page)) + 0.5);
     const rowMiddle = (rowBox?.y ?? 0) + (rowBox?.height ?? 0) / 2;
     expect(Math.abs((addBox?.y ?? 0) + (addBox?.height ?? 0) / 2 - rowMiddle)).toBeLessThan(2);
+  });
+}
+
+// The top bar's title shares one row with the project switcher, the environment mark and, on the console tracker,
+// the «+» button: the narrowest case a title meets (it was cut in pt-BR and es). Phone only, like the bar itself.
+for (const lang of LANGUAGES) {
+  test(`the top bar title fits beside the «+» and the environment mark (${lang})`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isPhone(page), 'the top bar is the phone layout');
+    await switchToConsoleTracker(testInfo.workerIndex, 'team-console', 'TC');
+    if (lang !== 'ru') {
+      await page.goto('/settings');
+      await page.getByTestId(`lang-${lang}`).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    }
+    await page.goto('/needs-you');
+    await expect(page.getByTestId('new-task-open')).toBeVisible();
+    await expect(page.getByTestId('environment-mark')).toBeVisible();
+    expect(
+      await page.evaluate(wrappedLabelsOf, { root: 'header.shell__bar', skip: '' }),
+      'the top bar',
+    ).toEqual([]);
   });
 }
 

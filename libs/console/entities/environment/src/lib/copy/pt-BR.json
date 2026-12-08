@@ -1,0 +1,185 @@
+{
+  "entry": {
+    "checking": "Verificando…",
+    "missing": "Faltam: {{n}}",
+    "ok": "Tudo definido",
+    "unknown": "Não verificado"
+  },
+  "console": {
+    "title": "Ambiente do console",
+    "lead": "Segredos e variáveis do próprio console: Workers, GitHub, execução local. O console não mostra nem guarda os valores.",
+    "section": "Operador do console",
+    "sub": "{{env}} · Workers, GitHub, execução local",
+    "forbidden": "Só o operador do console vê o ambiente dele"
+  },
+  "project": {
+    "title": "Ambiente do projeto",
+    "lead": "Segredos de {{project}}: o que está definido e como definir o que falta. O console não mostra nem guarda os valores.",
+    "this": "este console",
+    "required": "Obrigatórios",
+    "optional": "Opcionais — para “Executar agora”",
+    "sum": {
+      "missing": {
+        "one": "{{project}} tem {{n}} ajuste obrigatório não definido em {{env}}",
+        "few": "{{project}} tem {{n}} ajustes obrigatórios não definidos em {{env}}",
+        "many": "{{project}} tem {{n}} ajustes obrigatórios não definidos em {{env}}",
+        "other": "{{project}} tem {{n}} ajustes obrigatórios não definidos em {{env}}"
+      },
+      "missingBody": "Defina-os com um único comando no seu computador, na pasta do repositório do console — ele pergunta só o que falta:",
+      "ok": "Tudo o que é obrigatório para {{project}} está definido em {{env}}",
+      "optionalLeft": "Opcionais não definidos: {{n}}"
+    },
+    "none": "Este projeto não precisa de nada definido em {{list}}.",
+    "list": {
+      "local": "no seu computador",
+      "and": " ou "
+    },
+    "empty": "Este projeto não precisa de nada definido.",
+    "checkingSr": "Verificando o ambiente do projeto…",
+    "err": {
+      "load": "Não foi possível verificar o ambiente do projeto",
+      "forbidden": {
+        "title": "Os segredos do projeto são definidos pelo operador do console",
+        "body": "Seu login não os enxerga, por isso nada é mostrado.",
+        "back": "Voltar à configuração do projeto"
+      }
+    },
+    "g": {
+      "back": "Ambiente de {{project}}",
+      "notFound": "{{project}} não tem esse ajuste em {{env}}"
+    },
+    "entry": {
+      "row": "Ambiente do projeto",
+      "sub": "{{env}} · segredos do projeto"
+    }
+  },
+  "crumb": "Ajustes",
+  "tabs": "Ambientes",
+  "tab": {
+    "this": "este console"
+  },
+  "checkingSr": "Verificando o ambiente…",
+  "sum": {
+    "missing": {
+      "one": "{{n}} ajuste não definido em {{env}}",
+      "few": "{{n}} ajustes não definidos em {{env}}",
+      "many": "{{n}} ajustes não definidos em {{env}}",
+      "other": "{{n}} ajustes não definidos em {{env}}"
+    },
+    "missingBody": "Defina-os com um único comando no seu computador, na pasta do repositório — ele pergunta só o que falta:",
+    "ok": "Tudo o que dá para ver daqui está definido em {{env}}",
+    "unseen": {
+      "one": "O console não enxerga daqui mais {{n}} ajuste — quem verifica é o setup:",
+      "few": "O console não enxerga daqui mais {{n}} ajustes — quem verifica é o setup:",
+      "many": "O console não enxerga daqui mais {{n}} ajustes — quem verifica é o setup:",
+      "other": "O console não enxerga daqui mais {{n}} ajustes — quem verifica é o setup:"
+    },
+    "other": "Este é o console {{this}}. O que está definido em {{env}} aparece no console de {{env}} ou com um comando no seu computador:",
+    "otherUnknown": "Este console não enxerga {{env}}. O que está definido lá aparece com um comando no seu computador:",
+    "local": "Estes valores existem só no seu computador — o console não os enxerga. Para verificar:",
+    "checkedAt": "Última verificação: {{time}}",
+    "recheck": "Verificar de novo",
+    "rechecking": "Verificando…",
+    "jump": "Ir ao primeiro não definido",
+    "copySetAria": "Copiar o comando de setup para {{env}}",
+    "copyCheckAria": "Copiar o comando de verificação para {{env}}"
+  },
+  "group": {
+    "api": {
+      "title": "Worker do console (api)",
+      "hint": "O próprio console os verifica."
+    },
+    "github-vars": {
+      "title": "Variáveis de ambiente do GitHub",
+      "hint": "Verificado pelo Worker: o valor chegou a ele no último deploy."
+    },
+    "hooks": {
+      "title": "Worker de webhooks (hooks)",
+      "hint": "O console não os enxerga — o setup verifica."
+    },
+    "github-secrets": {
+      "title": "Segredos de ambiente do GitHub",
+      "hint": "O console não os enxerga — o setup verifica."
+    },
+    "repo": {
+      "title": "Segredos do repositório",
+      "hint": "Comuns a todos os ambientes. O console não os enxerga — o setup verifica."
+    },
+    "local": {
+      "title": "No seu computador",
+      "hint": "Flags --var da execução local: nx serve api e Docker."
+    }
+  },
+  "st": {
+    "set": "Definido",
+    "missing": "Não definido",
+    "unseen": "Não visível aqui",
+    "unknown": "Status desconhecido",
+    "optional": "opcional"
+  },
+  "row": {
+    "fix": "Definir:",
+    "check": "Verificar:",
+    "copyAria": "Copiar o comando para {{name}}",
+    "aria": "{{name}}, {{status}}"
+  },
+  "err": {
+    "load": {
+      "title": "Não foi possível verificar o ambiente",
+      "body": "O console não respondeu. As instruções abrem mesmo sem verificação."
+    },
+    "retry": "Tentar de novo",
+    "offline": "Sem conexão. Mostrando o estado de {{time}}.",
+    "offline0": "Sem conexão — vamos verificar quando ela voltar. As instruções funcionam offline.",
+    "offlineWhy": "Sem conexão — não dá para verificar agora.",
+    "forbidden": {
+      "body": "Este login não foi feito em seu nome, por isso nada é mostrado."
+    },
+    "rate": "Verificações demais em sequência. Tente de novo depois de {{time}}."
+  },
+  "g": {
+    "back": "Ambiente {{env}}",
+    "close": "Fechar as instruções",
+    "never": "O console não mostra nem guarda o valor — só se ele está definido ou não.",
+    "purpose": "Para que serve",
+    "impact": "O que deixa de funcionar sem ele",
+    "where": "Onde obter",
+    "scopes": "Permissões a escolher",
+    "rotation": "Validade e troca",
+    "gotchas": "Atenção",
+    "how": "Como definir",
+    "metaAria": "Detalhes do ajuste",
+    "kind": {
+      "secret": "Segredo",
+      "variable": "Variável"
+    },
+    "src": {
+      "owner": "Você informa",
+      "generated": "O setup gera",
+      "app": "O setup cria com o GitHub App",
+      "fixed": "Definido no repositório"
+    },
+    "place": {
+      "api": "Worker do console (api)",
+      "github-vars": "Variável de ambiente {{env}} do GitHub",
+      "projects": "Worker do console (api), projeto {{project}}",
+      "hooks": "Worker de webhooks (hooks)",
+      "github-secrets": "Segredo de ambiente {{env}} do GitHub",
+      "repo": "Segredo do repositório",
+      "local": "No seu computador"
+    },
+    "neededBy": "Necessário para: {{list}}",
+    "whereGen": "Não há nada para obter: o setup gera o valor sozinho.",
+    "whereApp": "Não há nada para obter manualmente: o setup cria o GitHub App deste ambiente e coloca o valor no lugar. Você só confirma a criação do aplicativo no GitHub.",
+    "howBody": "No seu computador, na pasta do repositório. O setup pede o valor com entrada oculta e confere se ele foi gravado:",
+    "howRotate": "Para trocar um valor já definido — o comando pede confirmação:",
+    "howCheck": "O console não enxerga este valor. Para verificar se ele está definido:",
+    "howThen": "Se não estiver, defina:",
+    "checkedAt": "Última verificação: {{time}}",
+    "ruOnly": "O texto das instruções está, por enquanto, só em russo.",
+    "notFound": {
+      "title": "Esse ajuste não existe em {{env}}",
+      "body": "Talvez ele tenha saído da lista ou seja necessário em outro ambiente."
+    }
+  }
+}

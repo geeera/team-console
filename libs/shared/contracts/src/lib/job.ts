@@ -330,6 +330,32 @@ export function checkRequestReviewsInput(body: unknown): InputCheck<RequestRevie
   });
 }
 
+/**
+ * What a `review` job reviews (#1102): the pull request, the head the console bound it to and the role, from the job's
+ * payload as `POST …/prs/:number/reviews` wrote it. The job reads it from `GET …/jobs/:id` instead of deriving its
+ * target; the runner holds a verdict to it. Snake case like the payload and the signed verdict.
+ */
+export interface ReviewTargetDto {
+  readonly pr: number;
+  readonly head_sha: string;
+  readonly role: ReviewJobRole;
+}
+
+const GIT_SHA = /^[0-9a-f]{40}$/;
+
+export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 3 &&
+    typeof value['pr'] === 'number' &&
+    Number.isSafeInteger(value['pr']) &&
+    value['pr'] >= 1 &&
+    typeof value['head_sha'] === 'string' &&
+    GIT_SHA.test(value['head_sha']) &&
+    isReviewJobRole(value['role'])
+  );
+}
+
 /** The answer of `POST …/prs/:number/reviews`: the pull request's head the jobs are bound to, and the jobs. */
 export interface ReviewRequestDto {
   readonly number: number;
@@ -357,15 +383,18 @@ export interface JobDto {
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
   readonly result: Readonly<Record<string, unknown>> | null;
+  /** Present on a `review` job only (#1102), absent on every other kind; older clients ignore it. */
+  readonly review?: ReviewTargetDto;
 }
 
 /**
  * Whether a runner of the account could take a Run now of the project now (#775), judged with the claim's own terms:
- * `ready` an eligible runner is online and not paused; `paused` every online eligible one is paused; `offline` eligible
- * ones exist but none is online; `none` no runner may serve the project. An enum only: never which runner, its name,
+ * `ready` an eligible runner is online and not paused; `team-paused` one is, but the project's team is paused
+ * (`team_state`, #810), so nothing is taken until it resumes; `paused` every online eligible one is paused; `offline`
+ * eligible ones exist but none is online; `none` no runner may serve the project. An enum only: never which runner, its name,
  * host or country (R-RUN), since members and the project's jobs read it too.
  */
-export const RUNNER_AVAILABILITIES = ['ready', 'paused', 'offline', 'none'] as const;
+export const RUNNER_AVAILABILITIES = ['ready', 'team-paused', 'paused', 'offline', 'none'] as const;
 export type RunnerAvailability = (typeof RUNNER_AVAILABILITIES)[number];
 export const isRunnerAvailability = (value: unknown): value is RunnerAvailability =>
   (RUNNER_AVAILABILITIES as readonly unknown[]).includes(value);
@@ -449,7 +478,8 @@ export function isJobDto(value: unknown): value is JobDto {
     isNullable(value['leaseUntil'], isTimestamp) &&
     isNullable(value['startedAt'], isTimestamp) &&
     isNullable(value['finishedAt'], isTimestamp) &&
-    isNullable(value['result'], isRecord)
+    isNullable(value['result'], isRecord) &&
+    (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review'])))
   );
 }
 
@@ -470,6 +500,74 @@ export function isJobListDto(value: unknown): value is JobListDto {
       (value['runnerUnavailableReason'] === 'other-owner-subscription' &&
         isDisplayName(value['projectCreatorName'])))
   );
+}
+
+/**
+ * The jobs list as a console reads it (#812): `runnerAvailability` is `null` when the API sent none (an older API) or
+ * one this bundle does not know (a newer API), so a console and an API of different versions never lose the whole list.
+ */
+export type ParsedJobList = Omit<JobListDto, 'runnerAvailability'> & {
+  readonly runnerAvailability: RunnerAvailability | null;
+};
+
+/**
+ * Checks a jobs list like `isJobListDto`, except that an unknown availability or reason degrades instead of failing:
+ * an availability this bundle cannot read becomes `null` and drops the reason and the creator's name (they only mean
+ * something beside `none`); a reason it cannot read is dropped with the name. Everything else stays strict, and a
+ * known reason beside a known availability other than `none` still fails. `null` for an answer of the wrong shape.
+ */
+export function parseJobListDto(value: unknown): ParsedJobList | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const jobs: unknown = value['jobs'];
+  const nextCursor: unknown = value['nextCursor'];
+  const canRunNow: unknown = value['canRunNow'];
+  const accountOwnerNames: unknown = value['accountOwnerNames'];
+  if (
+    !Array.isArray(jobs) ||
+    !jobs.every(isJobDto) ||
+    !isNullable(nextCursor, isUlid) ||
+    typeof canRunNow !== 'boolean' ||
+    !(
+      accountOwnerNames === undefined ||
+      (Array.isArray(accountOwnerNames) && accountOwnerNames.every(isDisplayName))
+    )
+  ) {
+    return null;
+  }
+  const base = {
+    jobs,
+    nextCursor,
+    canRunNow,
+    ...(accountOwnerNames === undefined ? {} : { accountOwnerNames }),
+  };
+  const availability: unknown = value['runnerAvailability'];
+  if (!isRunnerAvailability(availability)) {
+    return { ...base, runnerAvailability: null };
+  }
+  const reason: unknown = value['runnerUnavailableReason'];
+  const creator: unknown = value['projectCreatorName'];
+  if (reason === undefined) {
+    return creator === undefined ? { ...base, runnerAvailability: availability } : null;
+  }
+  if (!isRunnerUnavailableReason(reason)) {
+    return { ...base, runnerAvailability: availability };
+  }
+  if (availability !== 'none') {
+    return null;
+  }
+  if (creator === undefined) {
+    return { ...base, runnerAvailability: availability, runnerUnavailableReason: reason };
+  }
+  return reason === 'other-owner-subscription' && isDisplayName(creator)
+    ? {
+        ...base,
+        runnerAvailability: availability,
+        runnerUnavailableReason: reason,
+        projectCreatorName: creator,
+      }
+    : null;
 }
 
 export function isJobEventDto(value: unknown): value is JobEventDto {

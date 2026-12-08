@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { PUSH_LANGUAGES } from '@shared/contracts';
 import { problem, type Logger, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   InstallationsRepo,
@@ -11,6 +12,7 @@ import {
   type ProjectRow,
 } from '@worker/db';
 import { handledRequestOf } from '@worker/read-models';
+import { isForkHead } from '@worker/vcs';
 import { githubWebhooks } from '@worker/vcs-github/webhooks';
 import type { HooksEnv } from '../env';
 import { WEBHOOK_BODY_MAX_BYTES, readBodyCapped } from '../github/body';
@@ -28,6 +30,7 @@ import { sha256Hex, webhookSecretsOf } from '../github/signature';
 import type { PushLanguage, PushNotification } from '@worker/push';
 import { linkNotificationOf, mapEvent, settingsLinkOf, type MappedProject } from '../mapping/map-event';
 import { applySnooze } from '../mapping/snooze';
+import { wakeOnOwnerComment } from './owner-comment-wake';
 import type { NotificationSenderFactory } from '../push/push-sender';
 
 /** The answer GitHub gets; only its status code matters to GitHub, the body is for the delivery log. */
@@ -81,9 +84,6 @@ const EPOCH_EVENTS: ReadonlySet<string> = new Set([
 const DELIVERY_ID = /^[A-Za-z0-9-]{1,64}$/;
 const EVENT_NAME = /^[a-z_]{1,64}$/;
 
-/** No owner language reaches this Worker yet (it reads no `project.yml`), so pushes use the reference copy. */
-const DEFAULT_LANGUAGE: PushLanguage = 'ru';
-
 interface Outcome {
   readonly httpStatus: 200 | 202;
   readonly ack: WebhookAck;
@@ -96,8 +96,8 @@ const ignored = (reason: IgnoredReason): Outcome => ({
   messages: [],
 });
 
-function mappedProjectOf(row: ProjectRow): MappedProject {
-  return { slug: row.slug, displayName: row.display_name, language: DEFAULT_LANGUAGE };
+function mappedProjectOf(row: ProjectRow, language: PushLanguage): MappedProject {
+  return { slug: row.slug, displayName: row.display_name, language };
 }
 
 function statusLabelOf(ack: WebhookAck): string {
@@ -214,8 +214,13 @@ async function handleInstallation(
   if (lost.length === 0) {
     return ignored('unregistered');
   }
-  const messages = lost.map((row) =>
-    linkNotificationOf(mappedProjectOf(row), 'access-lost', settingsLinkOf(row.slug), { repo: row.repo }),
+  // One copy per language: each device is sent the one in its own language (`webPushSenders`).
+  const messages = lost.flatMap((row) =>
+    PUSH_LANGUAGES.map((language) =>
+      linkNotificationOf(mappedProjectOf(row, language), 'access-lost', settingsLinkOf(row.slug), {
+        repo: row.repo,
+      }),
+    ),
   );
   return { httpStatus: 202, ack: { status: 'queued' }, messages };
 }
@@ -287,7 +292,8 @@ async function projectOf(
 }
 
 /**
- * `pull_requests` (#463, ADR 0006: the hooks Worker writes only `pull_requests`, `ci_state` and `cache_epoch`): a
+ * `pull_requests` (#463, ADR 0006: the hooks Worker writes `pull_requests`, `ci_state` and `cache_epoch`, and since #1128 a run's
+ * step through the shared wake): a
  * pull request delivery upserts its row — unless the row holds a later change or the delivery's repository id is not
  * the project's — and a finished workflow run marks its head's CI stale. The delivery is signed, its text still
  * untrusted: the adapter's parse keeps only validated fields and builds the URL itself.
@@ -306,7 +312,11 @@ async function syncPullRequests(
   const repositoryId = Number(parsed.repository.externalId);
   const pulls = new PullRequestsRepo(db);
   if ('pullRequest' in parsed) {
-    await pulls.upsert(slug, parsed.pullRequest, { repositoryId, syncedAt: receivedAt });
+    await pulls.upsert(slug, parsed.pullRequest, {
+      repositoryId,
+      syncedAt: receivedAt,
+      headFork: isForkHead(parsed.pullRequest.headRepository, parsed.repository.fullName),
+    });
   } else if (parsed.kind === 'ci.completed') {
     await pulls.markCiStale(slug, parsed.sha, repositoryId);
   }
@@ -318,6 +328,7 @@ async function syncPullRequests(
  */
 async function handleRepositoryEvent(
   db: D1Database,
+  environment: string,
   event: string,
   envelope: Envelope,
   payload: JsonObject,
@@ -351,21 +362,36 @@ async function handleRepositoryEvent(
   }
   if (event === 'issue_comment') {
     const comment = commentOf(payload);
-    if (comment !== null && (await new OwnWritesRepo(db).isOwnComment(comment.id))) {
+    const issue = issueOf(payload);
+    if (
+      comment !== null &&
+      (await new OwnWritesRepo(db).isOwnComment(
+        // No issue in the payload: no claim can match, the comment id still does.
+        { commentId: comment.id, repo: row.repo, issueNumber: issue?.number ?? 0, body: comment.body },
+        nowMs,
+      ))
+    ) {
       return ignored('own-write');
     }
+    await wakeOnOwnerComment(db, environment, row, envelope, payload, new Date(nowMs), logger);
     if (await markRequestHandled(db, row.slug, envelope, payload)) {
       return { httpStatus: 200, ack: { status: 'request-handled' }, messages: [] };
     }
   }
-  const mapped = applySnooze(mapEvent(mappedProjectOf(row), event, envelope, payload), {
-    isSnoozed: isSnoozedAt(row, nowMs),
-    allowsUrgent: row.snooze_allows_urgent !== 0,
-  });
-  if (mapped.kind === 'ignored') {
-    return ignored(mapped.reason);
+  const snooze = { isSnoozed: isSnoozedAt(row, nowMs), allowsUrgent: row.snooze_allows_urgent !== 0 };
+  // The mapping and the snooze never depend on the language, only the copy does: one result per language, each
+  // delivered to the devices that stored that language.
+  const mappedIn = PUSH_LANGUAGES.map((language) =>
+    applySnooze(mapEvent(mappedProjectOf(row, language), event, envelope, payload), snooze),
+  );
+  const messages: PushNotification[] = [];
+  for (const mapped of mappedIn) {
+    if (mapped.kind === 'ignored') {
+      return ignored(mapped.reason);
+    }
+    messages.push(mapped.notification);
   }
-  return { httpStatus: 202, ack: { status: 'queued' }, messages: [mapped.notification] };
+  return { httpStatus: 202, ack: { status: 'queued' }, messages };
 }
 
 function reject(c: WorkerContext<HooksEnv>, status: string, init: Parameters<typeof problem>[1]): Response {
@@ -457,7 +483,15 @@ export function githubWebhookRoutes(deps: GitHubWebhookDeps): Hono<WorkerHonoEnv
       outcome =
         event === 'installation' || event === 'installation_repositories'
           ? await handleInstallation(c.env.DB, event, envelope, payload, receivedAt.toISOString())
-          : await handleRepositoryEvent(c.env.DB, event, envelope, payload, receivedAt.getTime(), logger);
+          : await handleRepositoryEvent(
+              c.env.DB,
+              c.env.ENVIRONMENT,
+              event,
+              envelope,
+              payload,
+              receivedAt.getTime(),
+              logger,
+            );
     } catch (error: unknown) {
       // Without its dedupe row, GitHub's redelivery of this delivery is processed instead of answered `duplicate`.
       try {

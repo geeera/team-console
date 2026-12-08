@@ -21,6 +21,7 @@ const names = [
   'grid',
   'chat',
   'board',
+  'chart',
   'stack',
   'play',
   'archive',

@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   font-size: var(--fs-sm);
   line-height: var(--lh-snug);
   color: var(--text);
@@ -44,8 +44,7 @@
 }
 
 .tc-choice__text ::ng-deep [tc-choice-hint] {
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-regular);
+  font: var(--type-meta);
   color: var(--text-2);
 }
 

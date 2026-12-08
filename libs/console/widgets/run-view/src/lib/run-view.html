@@ -1,0 +1,203 @@
+<section class="run-view__frame" aria-labelledby="tc-run-view-title" data-testid="run-view">
+  <header class="run-view__header">
+    <div class="run-view__heading-row">
+      <h1 #heading id="tc-run-view-title" class="run-view__title" tabindex="-1">
+        {{ 'teamGraph.title' | transloco }}
+      </h1>
+      @if (run(); as story) { @if (phase() === 'waiting') {
+      <span class="run-view__chip run-view__chip--warning" data-testid="run-chip">
+        <tc-icon name="alert" size="sm" />{{ 'run.waiting.title' | transloco }}
+      </span>
+      } @else if (isHeadline()) {
+      <span class="run-view__chip" data-testid="run-chip">
+        <tc-live-dot [paused]="phase() === 'stalled' || pauseReasonKey() !== null" />{{ 'run.boardLine' |
+        transloco: { n: story.orchestration.steps, max: max } }}
+      </span>
+      } }
+    </div>
+    @if (startedAt(); as started) {
+    <p class="run-view__since" data-testid="run-started">
+      {{ 'jobs.card.startedAt' | transloco }}
+      <time [attr.datetime]="started">{{ started | localTime }}</time>
+      @if (elapsedMs(); as ms) { · {{ 'run.child.elapsed' | transloco: { duration: (ms | localDuration) } }} }
+    </p>
+    }
+    <a
+      tc-button
+      variant="quiet"
+      size="sm"
+      class="run-view__analytics"
+      data-testid="run-analytics"
+      [routerLink]="analyticsLink().path"
+      [queryParams]="analyticsLink().queryParams"
+    >
+      <tc-icon name="chart" size="sm" />{{ 'analytics.projectLink' | transloco }}
+    </a>
+    <!-- #1037: the next scheduled start, or why the last one was skipped; nothing while the schedule is off. -->
+    <tc-schedule-line class="run-view__schedule" [slug]="slug()" />
+    @if (canManage()) {
+    <tc-orchestration-controls
+      class="run-view__controls"
+      headless
+      [slug]="slug()"
+      [availability]="jobs.availability()"
+      [startKey]="phase() === 'ended' ? 'run.last.again' : 'orchestration.start'"
+      (changed)="onChanged()"
+    />
+    } @else if (isMember()) {
+    <p class="run-view__member" data-testid="run-member">
+      <tc-icon name="lock" size="sm" /><span>{{ 'run.member' | transloco }}</span>
+    </p>
+    }
+    <fieldset
+      tc-segmented
+      class="run-view__switch"
+      data-testid="run-view-switch"
+      [legend]="'teamGraph.view.legend' | transloco"
+    >
+      <label tc-segment>
+        <input
+          type="radio"
+          name="tc-run-view"
+          value="graph"
+          [checked]="view() === 'graph'"
+          (change)="setView('graph')"
+        />
+        {{ 'teamGraph.view.graph' | transloco }}
+      </label>
+      <label tc-segment>
+        <input
+          type="radio"
+          name="tc-run-view"
+          value="steps"
+          [checked]="view() === 'steps'"
+          (change)="setView('steps')"
+        />
+        {{ 'teamGraph.view.steps' | transloco }}
+      </label>
+    </fieldset>
+  </header>
+
+  <p class="tc-sr-only" role="status" data-testid="run-announcement">{{ announcement() }}</p>
+
+  @switch (store.status()) { @case ('error') { @if (store.failure()?.kind === 'forbidden') {
+  <tc-state-block
+    kind="empty"
+    compact
+    icon="lock"
+    data-testid="run-forbidden"
+    [title]="'jobs.view.forbiddenTitle' | transloco"
+    [description]="'jobs.view.forbiddenHint' | transloco"
+  />
+  } @else {
+  <tc-state-block
+    kind="error"
+    compact
+    data-testid="run-error"
+    [title]="'jobs.view.errorTitle' | transloco"
+    [description]="failureKey() | transloco"
+  >
+    <button tc-button tc-state-action type="button" (click)="refresh()">
+      {{ 'ui.error.retry' | transloco }}
+    </button>
+  </tc-state-block>
+  } } @case ('ready') { @if (run(); as story) { @if (pauseReasonKey(); as reason) {
+  <div tc-callout tone="warning" data-testid="run-paused">
+    <p>
+      <tc-icon name="pause" size="sm" />
+      {{ 'run.paused' | transloco: { reason: (reason | transloco) } }}
+    </p>
+  </div>
+  } @if (nowLine(); as line) {
+  <p class="run-view__now" data-testid="run-now">{{ line.key | transloco: line.params }}</p>
+  } @if (startingOfflineKey(); as key) {
+  <p class="run-view__note" data-testid="run-starting-offline">
+    <tc-icon name="offline" size="sm" />{{ key | transloco }}
+  </p>
+  } @if (phase() === 'waiting') { @if (waitReason() === 'owner' || waitReason() === 'step-lost' ||
+  !canManage()) {
+  <section tc-callout tone="warning" class="run-view__waiting" role="alert" data-testid="run-waiting">
+    <h2 class="run-view__block-title">
+      <tc-icon name="alert" size="sm" />{{ 'run.waiting.title' | transloco }}
+    </h2>
+    @switch (waitReason()) { @case ('owner') {
+    <p>{{ 'run.state.waiting' | transloco }}</p>
+    <a tc-button variant="primary" data-testid="run-waiting-cta" [routerLink]="questionsLink()">
+      {{ 'run.waiting.cta' | transloco }}<tc-icon name="chevron-right" size="sm" />
+    </a>
+    } @case ('step-lost') {
+    <p>{{ 'run.waiting.stepLost' | transloco }}</p>
+    } @default { @if (waitKey(); as key) {
+    <p>{{ key | transloco: { step: story.orchestration.steps } }}</p>
+    } } }
+  </section>
+  } @else if (waitInput(); as wait) {
+  <!-- A run that waits for another reason is the Needs-you row itself, with Continue (#1035). -->
+  <tc-orchestration-wait role="alert" [wait]="wait" (resolved)="onChanged()" />
+  } } @if (phase() === 'stalled') {
+  <div tc-callout tone="warning" role="alert" data-testid="run-stalled">
+    <p><tc-icon name="alert" size="sm" />{{ 'run.stalled' | transloco }}</p>
+  </div>
+  } @if (staleKey(); as key) {
+  <div tc-banner note role="status" data-testid="run-stale">
+    <tc-icon tc-banner-icon [name]="key === 'run.staleOffline' ? 'offline' : 'alert'" />
+    <p tc-banner-text>{{ key | transloco: { time: (store.readAt() | localTime) } }}</p>
+  </div>
+  } @if (view() === 'steps' && tally(); as counts) {
+  <section class="run-view__tally" data-testid="run-tally" aria-labelledby="tc-run-tally">
+    <h2 id="tc-run-tally" class="run-view__block-title">{{ 'run.tally.label' | transloco }}</h2>
+    <tc-meter [value]="counts.finished" [max]="counts.total" />
+    <p class="run-view__note">
+      {{ 'run.tally.text' | transloco : { running: counts.running, queued: counts.queued, finished:
+      counts.finished, failed: counts.failed, } }}
+    </p>
+  </section>
+  } @if (phase() === 'ended' && story.lastRun; as last) {
+  <tc-run-last-card [last]="last" />
+  } @if (view() === 'steps' && story.steps.length > 0) {
+  <section class="run-view__steps" aria-labelledby="tc-run-steps">
+    <h2 id="tc-run-steps" class="run-view__block-title">{{ 'run.steps.title' | transloco }}</h2>
+    <ol class="run-view__step-list" reversed data-testid="run-steps">
+      @for (step of story.steps; track step.job.id; let index = $index) {
+      <li [attr.value]="step.n">
+        <tc-run-step
+          [step]="step"
+          [open]="isOpen(step, index)"
+          [repo]="repo()"
+          [nowMs]="nowMs()"
+          [eventsOf]="eventsOf"
+          (toggled)="toggle(step, index)"
+        />
+      </li>
+      }
+    </ol>
+  </section>
+  } @if (view() === 'steps') {
+  <footer class="run-view__footer">
+    <p class="run-view__note">
+      {{ 'run.cap' | transloco: { max: max } }} @if (store.readAt(); as readAt) { {{ 'run.updatedAt' |
+      transloco: { time: (readAt | localTime) } }} }
+    </p>
+    <button
+      tc-button
+      size="sm"
+      variant="quiet"
+      type="button"
+      data-testid="run-refresh"
+      [loading]="store.refreshing()"
+      (click)="refresh()"
+    >
+      <tc-icon name="refresh" size="sm" />{{ 'run.refresh' | transloco }}
+    </button>
+  </footer>
+  } } } @default { @if (view() === 'steps') {
+  <tc-state-block
+    kind="loading"
+    compact
+    data-testid="run-loading"
+    [title]="'jobs.view.loading' | transloco"
+  />
+  } } }
+  <!-- «Схема» (#1155): the team graph the page projects, lazy; its own skeleton stands for the loading state. -->
+  <ng-content />
+</section>

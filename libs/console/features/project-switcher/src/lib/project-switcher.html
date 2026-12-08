@@ -1,11 +1,17 @@
 @if (pinnedProjects().length > 0) {
-<p class="switcher__label" [id]="pinnedLabelId">
+<p class="switcher__label tc-kicker" [id]="pinnedLabelId">
   <tc-icon name="pin" size="sm" />
   {{ 'shell.pinned' | transloco }}
 </p>
 <tc-list plain class="switcher__list" [attr.aria-labelledby]="pinnedLabelId">
   @for (project of pinnedProjects(); track project.slug) {
-  <tc-list-row button [current]="project.slug === currentSlug()" (click)="switchTo(project.slug)">
+  <tc-list-row
+    button
+    inset
+    overlayAction
+    [current]="project.slug === currentSlug()"
+    (click)="switchTo(project.slug)"
+  >
     <span tc-row-title>{{ project.displayName }}</span>
     @if (snoozedSlugs().has(project.slug)) {
     <span tc-row-subtitle class="switcher__snoozed" data-testid="switcher-snoozed">
@@ -50,7 +56,7 @@
   }}
 </button>
 } @else {
-<p class="switcher__label" [id]="othersLabelId">{{ 'shell.projects' | transloco }}</p>
+<p class="switcher__label tc-kicker" [id]="othersLabelId">{{ 'shell.projects' | transloco }}</p>
 } @if (othersVisible()) {
 <tc-list
   plain
@@ -60,7 +66,13 @@
   [attr.aria-label]="hasDisclosure() ? ('shell.projects' | transloco) : null"
 >
   @for (project of otherProjects(); track project.slug) {
-  <tc-list-row button [current]="project.slug === currentSlug()" (click)="switchTo(project.slug)">
+  <tc-list-row
+    button
+    inset
+    overlayAction
+    [current]="project.slug === currentSlug()"
+    (click)="switchTo(project.slug)"
+  >
     <span tc-row-title>{{ project.displayName }}</span>
     @if (snoozedSlugs().has(project.slug)) {
     <span tc-row-subtitle class="switcher__snoozed" data-testid="switcher-snoozed">

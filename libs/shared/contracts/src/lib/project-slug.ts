@@ -27,14 +27,20 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // Top-level paths the api Worker or the assets answer (`run_worker_first`, the icon sets).
   'brand',
   'icons',
+  // #780 S3: the design renderer's sandboxed page.
+  'design-renderer',
   // `/api/v1` segments, today's and the ones ADR 0008 plans.
   'auth',
   'environment',
   'healthz',
   'invites',
   'jobs',
+  // #793 slice 4: the owner's notice inbox, `/api/v1/notices` (and the console's `/notices` of slice 5).
+  'notices',
   'projects',
   'push',
+  // #1162: `/api/v1/analytics` (and the console's `/analytics` of #783 S3).
+  'analytics',
 ]);
 
 export function isValidSlug(slug: string): boolean {

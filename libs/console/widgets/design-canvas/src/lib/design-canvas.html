@@ -1,0 +1,382 @@
+<div class="dc__head">
+  <h2 class="dc__title">{{ 'artifacts.title' | transloco }}</h2>
+  @if (board()) {
+  <p class="dc__note" data-testid="canvas-loaded">
+    {{ 'artifacts.loadedAt' | transloco: { time: loadedTime() } }}
+  </p>
+  <button
+    tc-button
+    size="sm"
+    type="button"
+    data-testid="canvas-check-again"
+    [loading]="refreshing()"
+    (click)="checkAgain()"
+  >
+    {{ 'artifacts.checkAgain' | transloco }}
+  </button>
+  }
+</div>
+
+@if (stale()) {
+<p class="dc__note" data-testid="canvas-stale" role="status">
+  <tc-icon name="offline" size="sm" /> {{ t('stale', { time: loadedTime() }) }}
+</p>
+} @if (board(); as board) { @if (board.partial.length > 0) {
+<section tc-callout tone="warning" data-testid="canvas-partial" aria-labelledby="dc-partial">
+  <h3 tc-callout-title id="dc-partial">{{ 'artifacts.partial.title' | transloco }}</h3>
+  @for (reason of board.partial; track reason) {
+  <p>{{ t('partial.' + reason) }}</p>
+  }
+  <p>{{ 'artifacts.partial.hint' | transloco }}</p>
+</section>
+} @if (frames().length > 0) {
+<div class="dc__head">
+  <button
+    tc-button
+    size="sm"
+    type="button"
+    data-testid="canvas-jump-open"
+    aria-controls="dc-jump"
+    [attr.aria-expanded]="jumpOpen()"
+    (click)="toggleJump()"
+  >
+    <tc-icon name="search" size="sm" /> {{ t('jump') }}
+  </button>
+  <div class="dc__segments" role="group" [attr.aria-label]="t('filter.legend')">
+    @for (item of filters; track item) {
+    <button
+      type="button"
+      class="dc__segment"
+      [attr.aria-pressed]="filter() === item"
+      [attr.data-filter]="item"
+      (click)="filter.set(item)"
+    >
+      {{ t('filter.' + item) }}
+    </button>
+    }
+  </div>
+  <span class="dc__note">{{ t('shown', { n: shownCount(), total: frames().length }) }}</span>
+  <div class="dc__segments" role="group" [attr.aria-label]="t('theme.legend')">
+    @for (item of themes; track item) {
+    <button
+      type="button"
+      class="dc__segment"
+      [attr.aria-pressed]="themeMode() === item"
+      [attr.data-theme-mode]="item"
+      (click)="themeMode.set(item)"
+    >
+      {{ t('theme.' + item) }}
+    </button>
+    }
+  </div>
+</div>
+} } @if (failure(); as failure) {
+<tc-state-block
+  kind="error"
+  data-testid="canvas-error"
+  [attr.data-failure]="failure"
+  [title]="'artifacts.error.' + failure + '.title' | transloco"
+  [description]="'artifacts.error.' + failure + '.hint' | transloco"
+>
+  @if (failure === 'not-installed') {
+  <tc-project-setup-link tc-state-action [slug]="slug()" />
+  }
+  <button tc-button tc-state-action type="button" (click)="reload()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</tc-state-block>
+} @else {
+<div class="dc__stage">
+  <div
+    #viewport
+    class="dc__viewport tc-night"
+    tabindex="0"
+    role="region"
+    data-testid="canvas"
+    data-pans
+    aria-describedby="dc-keys"
+    [attr.aria-label]="t('label')"
+    [attr.aria-busy]="state().kind === 'loading'"
+    [class.dc__viewport--flying]="flying()"
+    [class.dc__viewport--panning]="panning()"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+  >
+    <p id="dc-keys" class="dc__sr">{{ t('keys') }}</p>
+    <div
+      class="dc__grid"
+      aria-hidden="true"
+      [style.background-size]="gridStyle().size"
+      [style.background-position]="gridStyle().position"
+    ></div>
+
+    @if (layout(); as layout) {
+    <div class="dc__world" [style.transform]="worldTransform()">
+      <svg
+        class="dc__threads"
+        aria-hidden="true"
+        [attr.width]="layout.bounds.w + 400"
+        [attr.height]="layout.bounds.h + 400"
+      >
+        @for (thread of layout.threads; track thread.key) {
+        <path
+          class="dc__thread"
+          [class.dc__thread--lit]="selectedIssue() === thread.issue"
+          [attr.d]="thread.d"
+        />
+        }
+      </svg>
+      @if (layout.decisionsColumn; as column) {
+      <p
+        class="dc__label dc__decisions-column"
+        aria-hidden="true"
+        [style.left.px]="column.x"
+        [style.top.px]="column.y"
+        [style.width.px]="column.w"
+        [style.height.px]="column.h"
+      >
+        {{ t('decisions.title') }} · {{ t('decisions.loose') }}
+      </p>
+      } @for (frame of layout.frames; track frame.feature.issue) {
+      <tc-canvas-frame
+        [frame]="frame"
+        [name]="frameName(frame)"
+        [selected]="selectedIssue() === frame.feature.issue"
+        [isTabStop]="rovingKey() === 'f:' + frame.feature.issue"
+        (focused)="focusKey.set('f:' + frame.feature.issue)"
+        (selectFrame)="selectFrame(frame.feature.issue)"
+        (fitFrame)="jumpTo(frame.feature.issue)"
+        (openInteractive)="openInteractive(frame)"
+        (toggleRounds)="toggleRounds(frame.feature.issue)"
+      />
+      @if (lod() !== 'map' && visibleIssues().has('' + frame.feature.issue)) { @for (round of frame.rounds;
+      track round.number) { @if (frame.isExpanded) {
+      <p
+        class="dc__label dc__round"
+        aria-hidden="true"
+        [style.left.px]="frame.x + 32"
+        [style.top.px]="round.y - 40"
+      >
+        {{ t('round.n', { n: round.number }) }}
+      </p>
+      } @for (column of round.columns; track column.key + column.y) {
+      <p
+        class="dc__label"
+        aria-hidden="true"
+        dir="auto"
+        [class.dc__label--picked]="column.isPicked"
+        [style.left.px]="column.x"
+        [style.top.px]="column.y"
+        [style.width.px]="column.w"
+      >
+        {{ column.label }}{{ column.isPicked ? ' · ' + t('round.picked') : '' }}
+      </p>
+      } @for (row of round.rows; track row.device + row.y) {
+      <p
+        class="dc__label"
+        aria-hidden="true"
+        [style.left.px]="row.x"
+        [style.top.px]="row.y"
+        [style.width.px]="row.w"
+      >
+        {{ t('device.' + row.device) }}
+      </p>
+      } @for (slot of round.slots; track slot.key) {
+      <tc-canvas-slot
+        [slot]="slot"
+        [feature]="frame.feature"
+        [slug]="slug()"
+        [name]="slotName(frame, slot)"
+        [isTabStop]="rovingKey() === slot.key"
+        [selected]="selectedSlot() === slot.key"
+        [showCaption]="lod() === 'detail'"
+        [liveDocument]="liveDocument(frame, slot)"
+        (focused)="focusKey.set(slot.key)"
+        (activate)="onSlotClick(frame, slot)"
+        (openShot)="open(frame, slot)"
+      />
+      } } } } @for (card of layout.decisions; track card.decision.ref) {
+      <a
+        class="dc__decision"
+        tabindex="-1"
+        target="_blank"
+        rel="noopener noreferrer"
+        [href]="card.decision.url"
+        [style.left.px]="card.x"
+        [style.top.px]="card.y"
+        [style.width.px]="card.w"
+        [style.height.px]="card.h"
+      >
+        <span class="dc__decision-kind"><tc-icon name="archive" size="sm" /> {{ t('decisions.title') }}</span>
+        <span class="dc__decision-title" dir="auto">{{ card.decision.title }}</span>
+      </a>
+      }
+    </div>
+
+    @if (frames().length === 0) {
+    <div class="dc__center dc__panel" data-testid="canvas-empty">
+      <h3 class="dc__panel-title">{{ 'artifacts.designs.empty.title' | transloco }}</h3>
+      <p class="dc__note">{{ t('empty') }}</p>
+    </div>
+    } @if (waiting().length > 0) {
+    <button type="button" class="dc__chrome dc__waiting" data-testid="canvas-waiting" (click)="showWaiting()">
+      <tc-icon name="alert" size="sm" /> {{ t('waiting', { n: waiting().length }) }}
+      <span class="dc__underline">{{ t('waitingShow') }}</span>
+    </button>
+    } @if (!isPhone()) {
+    <div
+      class="dc__chrome dc__zoom dc__panel"
+      role="group"
+      [attr.aria-label]="t('zoomLevel', { n: zoomPercent() })"
+    >
+      <button type="button" class="dc__icon" [attr.aria-label]="t('zoomOut')" (click)="zoomBy(1 / 1.4)">
+        <tc-icon name="minus" size="sm" />
+      </button>
+      <span data-testid="canvas-zoom">{{ zoomPercent() }} %</span>
+      <button type="button" class="dc__icon" [attr.aria-label]="t('zoomIn')" (click)="zoomBy(1.4)">
+        <tc-icon name="plus" size="sm" />
+      </button>
+      <button type="button" class="dc__icon" data-testid="canvas-fit" (click)="fitAll()">
+        {{ t('fit') }}
+      </button>
+      <span class="dc__note" data-testid="canvas-lod">{{ t('lod.' + lod()) }}</span>
+    </div>
+    } @else if (frames().length > 0) {
+    <nav class="dc__chrome dc__bar dc__panel" [attr.aria-label]="t('features')">
+      <div class="dc__bar-chips">
+        @for (frame of frames(); track frame.feature.issue) {
+        <button
+          type="button"
+          class="dc__icon dc__bar-chip"
+          [attr.aria-current]="selectedIssue() === frame.feature.issue ? 'true' : null"
+          [attr.data-stamp]="frame.feature.stamp"
+          [attr.aria-label]="frameName(frame)"
+          (click)="jumpTo(frame.feature.issue)"
+        >
+          #{{ frame.feature.issue }}
+        </button>
+        }
+      </div>
+      <button type="button" class="dc__icon" (click)="toggleJump()">
+        <tc-icon name="search" size="sm" /> {{ t('find') }}
+      </button>
+      <button type="button" class="dc__icon" data-testid="canvas-fit" (click)="fitAll()">
+        <tc-icon name="grid" size="sm" /> {{ t('fit') }}
+      </button>
+    </nav>
+    } @if (showMinimap()) {
+    <div class="dc__chrome dc__minimap dc__panel" data-testid="canvas-minimap">
+      <svg
+        role="img"
+        [attr.aria-label]="t('minimap')"
+        [attr.width]="minimap().w"
+        [attr.height]="minimap().h"
+        (pointerdown)="onMinimap($event)"
+        (pointermove)="onMinimap($event)"
+      >
+        @for (item of minimap().frames; track item.issue) {
+        <rect
+          class="dc__mm"
+          rx="1.5"
+          [attr.data-stamp]="item.stamp"
+          [class.dc__mm--dimmed]="item.isDimmed"
+          [attr.x]="item.x"
+          [attr.y]="item.y"
+          [attr.width]="item.w"
+          [attr.height]="item.h"
+        />
+        }
+        <rect
+          class="dc__mm-view"
+          rx="2"
+          [attr.x]="minimap().view.x"
+          [attr.y]="minimap().view.y"
+          [attr.width]="minimap().view.w"
+          [attr.height]="minimap().view.h"
+        />
+      </svg>
+    </div>
+    } @if (jumpOpen()) {
+    <div class="dc__chrome dc__jump dc__panel" id="dc-jump" data-testid="canvas-jump">
+      <label class="dc__jump-field">
+        <tc-icon name="search" size="sm" />
+        <span class="dc__sr">{{ t('jumpLabel') }}</span>
+        <input
+          #jumpInput
+          type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls="dc-jump-list"
+          [attr.aria-activedescendant]="jumpResults().length > 0 ? 'dc-jump-' + jumpIndex() : null"
+          [placeholder]="t('jump')"
+          [value]="jumpQuery()"
+          (input)="onJumpInput($any($event.target).value)"
+          (keydown)="onJumpKey($event)"
+        />
+      </label>
+      @if (jumpResults().length === 0) {
+      <p class="dc__note" role="status">{{ t('jumpNone', { q: jumpQuery() }) }}</p>
+      } @else {
+      <ul class="dc__jump-list" id="dc-jump-list" role="listbox" [attr.aria-label]="t('jumpLabel')">
+        @for (frame of jumpResults(); track frame.feature.issue; let i = $index) {
+        <li
+          role="option"
+          class="dc__jump-item"
+          tabindex="-1"
+          [id]="'dc-jump-' + i"
+          [attr.aria-selected]="i === jumpIndex()"
+          (click)="jumpTo(frame.feature.issue)"
+          (keydown.enter)="jumpTo(frame.feature.issue)"
+        >
+          <span class="dc__note">#{{ frame.feature.issue }}</span>
+          <span class="dc__jump-title" dir="auto">{{ frame.feature.title }}</span>
+          @if (frame.feature.stamp; as stamp) {
+          <span class="dc__note">{{ t('stamp.' + stamp) }}</span>
+          }
+        </li>
+        }
+      </ul>
+      }
+    </div>
+    } } @else {
+    <div class="dc__skeletons" aria-hidden="true">
+      @for (item of skeletons; track item) {
+      <span class="dc__skeleton"></span>
+      }
+    </div>
+    <p class="dc__center dc__note" role="status" data-testid="canvas-loading">{{ t('loading') }}</p>
+    }
+  </div>
+
+  @if (selectedFrame(); as frame) { @if (!isPhone()) {
+  <tc-canvas-details
+    class="dc__details"
+    [attr.aria-label]="t('details')"
+    [frame]="frame"
+    [slug]="slug()"
+    [decisions]="decisionsOf(frame)"
+    [canOpen]="selectedShot() !== null"
+    (closed)="selectFrame(null)"
+    (openShot)="openSelected(frame)"
+    (openInteractive)="openInteractive(frame)"
+    (toggleRounds)="toggleRounds(frame.feature.issue)"
+  />
+  } }
+</div>
+
+} @if (editing(); as edit) {
+<tc-design-editor
+  class="dc__editor"
+  data-testid="design-editor"
+  [slug]="slug()"
+  [issue]="edit.issue"
+  [frameId]="edit.frameId"
+  [theme]="edit.theme"
+  (closed)="editing.set(null)"
+/>
+}
+
+<p class="dc__sr" role="status" aria-live="polite" data-testid="canvas-announce">{{ announcement() }}</p>

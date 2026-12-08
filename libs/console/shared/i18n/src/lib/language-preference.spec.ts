@@ -21,8 +21,18 @@ describe('deviceLangOf', () => {
     [['ru-UA', 'uk-UA'], 'ru'],
     [['en-US'], 'en'],
     [['EN-gb'], 'en'],
-    [['uk-UA', 'ru-RU'], 'en'],
-    [['de-DE'], 'en'],
+    [['uk-UA', 'ru-RU'], 'uk'],
+    [['uk'], 'uk'],
+    [['de-DE'], 'de'],
+    [['de-AT', 'ru-RU'], 'de'],
+    [['ja-JP'], 'en'],
+    [['es-MX'], 'es'],
+    [['pl-PL'], 'pl'],
+    [['pl'], 'pl'],
+    [['pt-BR'], 'pt-BR'],
+    [['pt-PT'], 'pt-BR'],
+    [['pt'], 'pt-BR'],
+    [['es'], 'es'],
     [['zh-Hans-CN'], 'en'],
     [[], 'en'],
   ] as const)('%j → %s', (languages, lang) => {
@@ -38,7 +48,7 @@ describe('initialLangOf', () => {
 
   it('without a usable stored choice the device decides', () => {
     expect(initialLangOf(null, ['ru-RU'])).toBe('ru');
-    expect(initialLangOf('de', ['ru-RU'])).toBe('ru');
+    expect(initialLangOf('ja', ['ru-RU'])).toBe('ru');
     expect(initialLangOf('', ['fr-FR'])).toBe('en');
   });
 });
@@ -75,7 +85,7 @@ describe('ConsoleLanguage with provideConsoleAppI18n()', () => {
   });
 
   it('a device in another language starts in English', async () => {
-    const { transloco } = await launch(null, ['de-DE', 'ru-RU']);
+    const { transloco } = await launch(null, ['ja-JP', 'ru-RU']);
     expect(transloco.getActiveLang()).toBe('en');
   });
 

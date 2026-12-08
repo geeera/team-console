@@ -84,6 +84,10 @@ export interface PullRequest {
   readonly url: string;
   /** The provider's last change, ISO 8601 UTC (`2026-11-09T10:00:00Z`): orders deliveries that race. */
   readonly updatedAt: string;
+  /** When the pull request was opened, ISO 8601 UTC; `null` when the provider sent no usable time. */
+  readonly openedAt: string | null;
+  /** When it was merged, ISO 8601 UTC; `null` while it is not merged. */
+  readonly mergedAt: string | null;
 }
 
 export type ChangedFileStatus =

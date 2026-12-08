@@ -13,8 +13,11 @@ const config: StorybookConfig = {
     '../src/lib/**/*.stories.ts',
     '../../../widgets/github-repositories/src/**/*.stories.ts',
     '../../../widgets/question-list/src/**/*.stories.ts',
+    // The Artifacts design canvas (#780 S5).
+    '../../../widgets/design-canvas/src/**/*.stories.ts',
     '../../../entities/design/src/**/*.stories.ts',
     '../../../features/design-viewer/src/**/*.stories.ts',
+    '../../../features/design-edit/src/**/*.stories.ts',
     // Settings › Team's role row, access source, save bar and diff table (#688).
     '../../../features/team-config/src/**/*.stories.ts',
     // The Needs-you budget row (#684).
@@ -23,12 +26,29 @@ const config: StorybookConfig = {
     '../../../entities/runner/src/**/*.stories.ts',
     // The add-runner wizard's steps (#634 PR 4, Settings › Runners).
     '../../../features/add-runner/src/**/*.stories.ts',
+    // The owner notice card's states (#793, /notices).
+    '../../../entities/notice/src/**/*.stories.ts',
     // The job card's states (#464, the board's runs section).
     '../../../entities/job/src/**/*.stories.ts',
+    // The PM chat's message row and the wake line under the thread (#17).
+    '../../../entities/chat/src/**/*.stories.ts',
+    '../../../widgets/chat-thread/src/**/*.stories.ts',
+    // The team's Start/Stop beside Run now (#1042, the board's runs section).
+    '../../../features/orchestration/src/**/*.stories.ts',
     // The GitHub Actions setup ledger's states (#759).
     '../../../features/actions-setup/src/**/*.stories.ts',
     // The board's folder states (#557).
     '../../../widgets/sprint-board/src/**/*.stories.ts',
+    // The team run view's states S0–S15 (#1036).
+    '../../../widgets/run-view/src/**/*.stories.ts',
+    // The team graph on Пульт, every state of #781 (replaces the design-781 prototype).
+    '../../../widgets/team-graph/src/**/*.stories.ts',
+    // The analytics dashboard and its chart presenters (#783 S3).
+    '../../../widgets/analytics-dashboard/src/**/*.stories.ts',
+    // #1037: the schedule section of Settings › Team.
+    '../../../features/schedule/src/**/*.stories.ts',
+    // Settings › App › Вид (#1179).
+    '../../../features/skin-setting/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

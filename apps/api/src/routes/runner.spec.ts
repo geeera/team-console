@@ -19,6 +19,7 @@ import {
   postEnrol,
   runnerJwt,
   sendAsRunner,
+  uniqueAddress,
   uniqueIpv6Prefix,
   withRateBucketAt,
 } from '../testing/runner-kit';
@@ -191,20 +192,27 @@ describe('POST /api/v1/runner/enrol', () => {
   });
 
   it('rate-limits one source address, then answers 429 with Retry-After', async () => {
-    const headers = { 'CF-Connecting-IP': '203.0.113.9' };
-    const key = (await generateRunnerKey()).publicKeyJwk;
-    let last: Response | null = null;
-    for (let attempt = 0; attempt < ENROL_RATE_LIMIT_PER_MINUTE + 1; attempt += 1) {
-      last = await postEnrol(enrolBodyOf(`${ENROLMENT_CODE_PREFIX}${'B'.repeat(43)}`, key), { headers });
-    }
-    expect(last?.status).toBe(429);
-    expect(await slugOf(last as Response)).toBe('rate-limited');
-    expect(Number(last?.headers.get('Retry-After'))).toBeGreaterThan(0);
-    // Another address is not held by the first one's count.
-    const other = await postEnrol(enrolBodyOf(`${ENROLMENT_CODE_PREFIX}${'B'.repeat(43)}`, key), {
-      headers: { 'CF-Connecting-IP': '203.0.113.10' },
+    const unknownCode = enrolBodyOf(
+      `${ENROLMENT_CODE_PREFIX}${'B'.repeat(43)}`,
+      (await generateRunnerKey()).publicKeyJwk,
+    );
+    // The counters are fixed wall-clock minutes: a run that straddles a boundary restarts the count (#959).
+    const outcome = await inOneRateWindow(async () => {
+      const headers = { 'CF-Connecting-IP': uniqueAddress() };
+      const statuses: number[] = [];
+      for (let attempt = 0; attempt < ENROL_RATE_LIMIT_PER_MINUTE; attempt += 1) {
+        statuses.push((await postEnrol(unknownCode, { headers })).status);
+      }
+      const limited = await postEnrol(unknownCode, { headers });
+      // Another address is not held by the first one's count.
+      const otherAddress = (await postEnrol(unknownCode)).status;
+      return { statuses, limited, otherAddress };
     });
-    expect(other.status).toBe(401);
+    expect(outcome.statuses).toEqual(new Array<number>(ENROL_RATE_LIMIT_PER_MINUTE).fill(401));
+    expect(outcome.limited.status).toBe(429);
+    expect(await slugOf(outcome.limited)).toBe('rate-limited');
+    expect(Number(outcome.limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(outcome.otherAddress).toBe(401);
   });
 
   // #696: one IPv6 caller holds a whole /64.

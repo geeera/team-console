@@ -24,7 +24,12 @@ const ID = controlIdOf('access.source');
         <p tc-callout tone="warning" class="access__risk">{{ 'teamConfig.access.risk' | transloco }}</p>
       }
     } @else {
-      <fieldset tc-choice-group [legend]="'teamConfig.section.access' | transloco" class="access__group">
+      <fieldset
+        tc-choice-group
+        legendHidden
+        [legend]="'teamConfig.section.access' | transloco"
+        class="access__group"
+      >
         <label tc-choice>
           <input
             type="radio"

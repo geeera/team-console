@@ -28,13 +28,15 @@ import {
 } from '@console/entities/project';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { httpProblemOf } from '@console/shared/api';
-import { TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
+import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Banner,
   Button,
   Icon,
   injectRetryFocus,
   isPhoneSignal,
+  LiveDot,
+  Monitor,
   Sheet,
   SrOnlyOnPhone,
   StateBlock,
@@ -59,6 +61,14 @@ type OverviewState =
   | { readonly kind: 'ready'; readonly projects: readonly OverviewProject[] }
   | { readonly kind: 'failed'; readonly failure: OverviewFailure };
 
+/** The «Пульт» hero's figures (#1182): teams at work, items waiting for the owner, sprint work done of planned. */
+export interface OverviewPulse {
+  readonly running: number;
+  readonly waiting: number;
+  readonly shipped: number;
+  readonly planned: number;
+}
+
 interface TileRow {
   readonly project: OverviewProject;
   readonly waiting: number;
@@ -82,6 +92,9 @@ interface TileRow {
     CommandsPane,
     GitHubRepositoriesBlock,
     Icon,
+    LiveDot,
+    LocalNumberPipe,
+    Monitor,
     NgTemplateOutlet,
     OverviewTile,
     SrOnlyOnPhone,
@@ -143,6 +156,18 @@ export class OverviewPage {
   });
 
   protected readonly count = computed(() => this.rows().length);
+  protected readonly pulse = computed<OverviewPulse>(() => {
+    const pulse = { running: 0, waiting: 0, shipped: 0, planned: 0 };
+    for (const { project, waiting } of this.rows()) {
+      pulse.waiting += waiting;
+      if (project.kind === 'read') {
+        pulse.running += project.team === 'running' ? 1 : 0;
+        pulse.shipped += project.sprint?.shipped ?? 0;
+        pulse.planned += project.sprint?.planned ?? 0;
+      }
+    }
+    return pulse;
+  });
   /** Read projects with nothing waiting go below the others, as the direction's "quiet projects". */
   protected readonly attention = computed(() => this.rows().filter((row) => !this.isQuiet(row)));
   protected readonly quiet = computed(() => this.rows().filter((row) => this.isQuiet(row)));

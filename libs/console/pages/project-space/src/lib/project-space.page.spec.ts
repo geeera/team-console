@@ -59,7 +59,7 @@ describe('ProjectSpacePage', () => {
     return { harness, http, router: TestBed.inject(Router), state: TestBed.inject(PersistedStateStore) };
   }
 
-  it('shows the project name, the section tabs (chat hidden, #203) and redirects the space root to Questions', async () => {
+  it('shows the project name, the section tabs (chat included, #17) and redirects the space root to Questions', async () => {
     const { harness, router } = await setup();
     await harness.navigateByUrl('/p/tc');
     const root = harness.routeNativeElement as HTMLElement;
@@ -67,20 +67,53 @@ describe('ProjectSpacePage', () => {
     expect(router.url).toBe('/p/tc/questions');
     expect(root.querySelector('h1')?.textContent?.trim()).toBe('Team Console');
     const tabs = Array.from(root.querySelectorAll('nav[aria-label="Разделы"] a'));
-    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Вопросы', 'Доска', 'Артефакты', 'Демо']);
-    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      'Вопросы',
+      'Чат',
+      'Доска',
+      'Артефакты',
+      'Демо',
+    ]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual(['page', null, null, null, null]);
     expect(root.querySelector('nav.tc-tab-bar--bottom')).toBeNull();
   });
 
-  it('a `/chat` deep link redirects to Questions instead of showing the placeholder (#203)', async () => {
+  it('keeps focus on the heading when a project switch re-creates it (#964)', async () => {
+    const { harness } = await setup();
+    await harness.navigateByUrl('/p/tc/questions');
+    const root = harness.routeNativeElement as HTMLElement;
+    const before = root.querySelector('h1') as HTMLElement;
+    before.focus();
+    expect(document.activeElement).toBe(before);
+
+    await harness.navigateByUrl('/p/other/questions');
+    await TestBed.inject(ApplicationRef).whenStable();
+    const after = root.querySelector('h1') as HTMLElement;
+    expect(after).not.toBe(before);
+    expect(document.activeElement).toBe(after);
+  });
+
+  it('does not take focus on a project switch when the heading was not focused (#964)', async () => {
+    const { harness } = await setup();
+    await harness.navigateByUrl('/p/tc/questions');
+    const root = harness.routeNativeElement as HTMLElement;
+    const tab = root.querySelector('nav a') as HTMLElement;
+    tab.focus();
+
+    await harness.navigateByUrl('/p/other/questions');
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(document.activeElement).not.toBe(root.querySelector('h1'));
+  });
+
+  it('a `/chat` deep link opens the project chat on its tab (#17)', async () => {
     const { harness, router } = await setup();
     await harness.navigateByUrl('/p/tc/chat');
     const root = harness.routeNativeElement as HTMLElement;
 
-    expect(router.url).toBe('/p/tc/questions');
-    expect(root.querySelector('[data-testid="chat-draft"]')).toBeNull();
+    expect(router.url).toBe('/p/tc/chat');
+    expect(root.querySelector('tc-chat-thread')).not.toBeNull();
     const tabs = Array.from(root.querySelectorAll('nav a'));
-    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null]);
   });
 
   it('moves the current tab with the URL', async () => {
@@ -89,7 +122,7 @@ describe('ProjectSpacePage', () => {
     const root = harness.routeNativeElement as HTMLElement;
 
     const tabs = Array.from(root.querySelectorAll('nav a'));
-    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null]);
   });
 
   it('uses the bottom tab bar on the phone', async () => {

@@ -30,7 +30,8 @@ export type HistoryLine =
   | { readonly kind: 'asked' }
   | { readonly kind: 'requested' }
   | { readonly kind: 'handled' }
-  | { readonly kind: 'pr-linked' }
+  /** `number`: the linked pull request (#1106 links its console page); `null` on an event without a usable one. */
+  | { readonly kind: 'pr-linked'; readonly number: number | null }
   | { readonly kind: 'reordered' };
 
 export interface HistoryEntry {
@@ -98,8 +99,13 @@ function eventLineOf(event: ItemEventDto, decisions: ReadonlyMap<number, Decisio
       return { kind: 'requested' };
     case 'handled':
       return { kind: 'handled' };
-    case 'pr-linked':
-      return { kind: 'pr-linked' };
+    case 'pr-linked': {
+      const number = after['number'];
+      return {
+        kind: 'pr-linked',
+        number: typeof number === 'number' && Number.isSafeInteger(number) && number >= 1 ? number : null,
+      };
+    }
     case 'reordered':
       return { kind: 'reordered' };
     case 'commented':

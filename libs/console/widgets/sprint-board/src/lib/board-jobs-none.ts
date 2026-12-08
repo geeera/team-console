@@ -90,7 +90,7 @@ let nextNoneId = 0;
       gap: var(--space-2);
       padding: var(--space-4);
       border: var(--border-w) dashed var(--border-strong);
-      border-radius: var(--r-lg);
+      border-radius: var(--r-surface);
       background: var(--surface);
     }
 
@@ -139,7 +139,7 @@ let nextNoneId = 0;
     .jobs-none__why summary {
       display: flex;
       align-items: center;
-      min-height: var(--control-h-touch);
+      min-height: var(--control-h);
       color: var(--accent-text);
       font-weight: var(--fw-semibold);
       cursor: pointer;

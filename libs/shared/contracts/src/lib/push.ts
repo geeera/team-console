@@ -1,10 +1,23 @@
+import { isLanguage, LANGUAGES, type Language } from './languages';
+
 /**
  * Web push (#11 server, #36 client). The browser subscribes through `SwPush`; the api Worker stores the
  * subscription and sends ngsw `notification` payloads whose tap target the Worker builds (threat model on #11).
  */
 
-/** At most this many devices; a new one evicts the device that has gone longest without a delivery. */
+/**
+ * At most this many devices per user (#793, migration 0050); a new one evicts the device of that user that has gone
+ * longest without a delivery.
+ */
 export const PUSH_MAX_SUBSCRIPTIONS = 10;
+
+/** The languages of notification copy: every product language (#782); a device's is stored with it (#793). */
+export const PUSH_LANGUAGES = LANGUAGES;
+export type PushLanguage = Language;
+
+export function isPushLanguage(value: unknown): value is PushLanguage {
+  return isLanguage(value);
+}
 
 /** `POST /api/v1/push/test` is accepted once per this many seconds (threat model on #11, row 7). */
 export const PUSH_TEST_INTERVAL_S = 30;
@@ -21,7 +34,18 @@ export interface PushSubscriptionRequest {
   };
 }
 
-/** `DELETE /api/v1/push/subscriptions`: this browser's own `endpoint`, or a listed device's `id`; 204 even when gone. */
+/**
+ * The body of `PUT /api/v1/push/subscriptions` (#793): the browser's subscription plus the console language the device
+ * is read in, so a push to it is worded in that language. Absent, the device is stored as `ru` (the reference copy).
+ */
+export interface PushSubscribeRequest extends PushSubscriptionRequest {
+  readonly language?: PushLanguage;
+}
+
+/**
+ * `DELETE /api/v1/push/subscriptions`: this browser's own `endpoint`, or a listed device's `id`; 204 even when gone.
+ * Scoped to the caller's own devices (#793): another user's endpoint is answered as one that does not exist.
+ */
 export type PushUnsubscribeRequest = { readonly endpoint: string } | { readonly id: string };
 
 /** `GET /api/v1/push/config`: the VAPID public key (base64url) for `requestSubscription`, and nothing else. */
@@ -60,6 +84,11 @@ export interface PushSendResultDto {
 export type PushProblemType =
   /** 422: not an allowed push endpoint, or malformed keys. */
   | 'push-invalid-subscription'
+  /**
+   * 409: the endpoint is registered as another user's device (#793). A device is never re-assigned: the browser must
+   * drop its subscription and subscribe again as the signed-in user.
+   */
+  | 'push-endpoint-owned'
   /** 503: the VAPID key pair or subject is not configured on this environment. */
   | 'push-misconfigured'
   /** 429 with `Retry-After`: a test push was sent less than 30 s ago. */

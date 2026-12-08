@@ -285,7 +285,7 @@
   [summary]="rulesSummary()"
   [(open)]="open.rules"
 >
-  <div class="team__group">
+  <div class="team__group" id="gates">
     @for (gate of gates; track gate) { @if (readOnly()) {
     <p class="team__pair">
       <span class="team__muted">{{ 'teamConfig.rules.gate.' + gate | transloco }}</span>
@@ -378,7 +378,7 @@
   />
 
   <div class="team__group">
-    <p class="team__muted">{{ 'teamConfig.rules.caps.title' | transloco }}</p>
+    <h3 class="team__subtitle">{{ 'teamConfig.rules.caps.title' | transloco }}</h3>
     <div class="team__grid">
       @for (mode of capModes; track mode) {
       <tc-team-number
@@ -446,7 +446,7 @@
     <span class="team__strong">{{ valueText('language', draft.language) }}</span>
   </p>
   } @else {
-  <fieldset tc-segmented [legend]="'teamConfig.field.language' | transloco">
+  <fieldset tc-segmented stackOnPhone wrap [legend]="'teamConfig.field.language' | transloco">
     @for (language of languages; track language) {
     <label tc-segment>
       <input

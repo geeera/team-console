@@ -18,14 +18,6 @@ td {
   overflow-wrap: anywhere;
 }
 
-thead th {
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-}
-
 tbody th {
   width: 44%;
   font-weight: var(--fw-semibold);

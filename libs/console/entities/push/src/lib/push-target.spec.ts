@@ -1,8 +1,9 @@
 import { pushTargetOf, questionNumberOf } from './push-target';
 
 describe('pushTargetOf', () => {
-  it('accepts the two targets the Worker builds', () => {
+  it('accepts the targets the Worker builds', () => {
     expect(pushTargetOf('/needs-you')).toEqual({ kind: 'needs-you' });
+    expect(pushTargetOf('/notices')).toEqual({ kind: 'notices' });
     expect(pushTargetOf('/p/storify/questions#42')).toEqual({
       kind: 'question',
       slug: 'storify',
@@ -13,6 +14,7 @@ describe('pushTargetOf', () => {
       slug: 'team-console',
       number: 7,
     });
+    expect(pushTargetOf('/p/storify/chat')).toEqual({ kind: 'chat', slug: 'storify' });
   });
 
   it.each([
@@ -23,6 +25,13 @@ describe('pushTargetOf', () => {
     ['a relative path', 'p/storify/questions#1'],
     ['a query', '/needs-you?x=1'],
     ['a fragment on Needs you', '/needs-you#1'],
+    ['a fragment on the notices', '/notices#01M6YSNJ000000000000000001'],
+    ['a query on the notices', '/notices?id=1'],
+    ['one notice by path', '/notices/01M6YSNJ000000000000000001'],
+    ['a trailing slash on the notices', '/notices/'],
+    ['the notices on another origin', 'https://evil.example/notices'],
+    ['an encoded notices path', '/notic%65s'],
+    ['a look-alike path', '/notices-settings'],
     ['no fragment', '/p/storify/questions'],
     ['a fragment that is not digits', '/p/storify/questions#42abc'],
     ['an element id as fragment', '/p/storify/questions#tc-main'],
@@ -33,6 +42,12 @@ describe('pushTargetOf', () => {
     ['an encoded slug', '/p/st%6Frify/questions#1'],
     ['dot segments', '/p/storify/../settings/questions#1'],
     ['another section', '/p/storify/board#1'],
+    ['a fragment on the chat', '/p/storify/chat#1'],
+    ['a query on the chat', '/p/storify/chat?after=1'],
+    ['a trailing slash on the chat', '/p/storify/chat/'],
+    ['a deeper chat path', '/p/storify/chat/01M6YSNJ000000000000000001'],
+    ['an invalid slug on the chat', '/p/Storify/chat'],
+    ['an encoded chat path', '/p/storify/ch%61t'],
     ['a deeper path', '/p/storify/questions/1#1'],
     ['not a string', 42],
     ['nothing', undefined],

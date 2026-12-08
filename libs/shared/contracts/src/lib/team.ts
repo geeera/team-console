@@ -210,9 +210,24 @@ export interface RecentRunDto {
   readonly at: string | null;
 }
 
+/**
+ * Why the "Run log" tile reads as it does, when the state alone misleads (#202): `timedOut` is a `failing` team
+ * whose failure streak holds runs that never reported an end (the plugin's dead-run rule); `noRunLog` is a
+ * `running` team with no run to show.
+ */
+export type TeamRunHint = 'timedOut' | 'noRunLog';
+
+export const TEAM_RUN_HINTS: readonly TeamRunHint[] = ['timedOut', 'noRunLog'];
+
+export function isTeamRunHint(value: unknown): value is TeamRunHint {
+  return typeof value === 'string' && (TEAM_RUN_HINTS as readonly string[]).includes(value);
+}
+
 /** The team's run state and its latest runs, newest first (at most `RECENT_RUNS_LIMIT`). */
 export interface TeamRunDto {
   readonly state: TeamRunState;
+  /** `null` when the state explains itself. */
+  readonly hint: TeamRunHint | null;
   /** The run-log issue on GitHub; `null` while the project has none or it could not be read. */
   readonly runLogUrl: string | null;
   readonly recentRuns: readonly RecentRunDto[];

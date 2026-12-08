@@ -4,10 +4,7 @@
     <tc-icon name="chevron-left" />
     {{ 'item.back' | transloco }}
   </button>
-  <span class="tc-task-screen__bar-key" aria-hidden="true">{{ key() }}</span>
-  <span class="tc-task-screen__bar-end"></span>
   } @else {
-  <span class="tc-task-screen__bar-key">{{ key() }}</span>
   <button
     tc-icon-button
     type="button"
@@ -169,6 +166,9 @@
         }
       </div>
       <div tc-ledger-row [label]="'item.from' | transloco">
+        @if (actorGlyph(item.createdBy); as glyph) {
+        <tc-team-glyph class="tc-pult-only" size="sm" hued data-testid="task-from-glyph" [name]="glyph" />
+        }
         <span
           >{{ 'item.created' | transloco: { who: names.who(item.createdBy), date: (item.createdAt | localDay)
           } }}</span
@@ -190,7 +190,7 @@
 
     @if (!isEditing()) {
     <section class="tc-task-screen__section" aria-labelledby="tc-task-details">
-      <h2 class="tc-task-screen__h2" id="tc-task-details">{{ 'item.details' | transloco }}</h2>
+      <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-details">{{ 'item.details' | transloco }}</h2>
       @if (item.body) {
       <p class="tc-task-screen__details" data-testid="task-details" dir="auto">{{ item.body }}</p>
       } @else {
@@ -200,8 +200,8 @@
     }
 
     <section class="tc-task-screen__section" aria-labelledby="tc-task-history">
-      <h2 class="tc-task-screen__h2" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
-      <tc-task-history [history]="history()" [names]="names" />
+      <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
+      <tc-task-history [history]="history()" [names]="names" [slug]="slug()" />
       @if (!isClosed()) {
       <tc-item-comment
         [slug]="slug()"

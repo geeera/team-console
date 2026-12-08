@@ -14,9 +14,16 @@ import {
   type TeamStateDto,
   type TeamStatusDto,
 } from '@shared/contracts';
-import { problem, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import {
+  errorFieldsOf,
+  problem,
+  type ProblemInit,
+  type WorkerContext,
+  type WorkerHonoEnv,
+} from '@worker/core';
 import {
   OwnWritesRepo,
+  ownWriteContentHash,
   OwnerRequestsRepo,
   ProjectsRepo,
   SlotRequestsRepo,
@@ -58,6 +65,7 @@ import {
 import { routinesFetch } from '../team/routines';
 import { missingSlotsOf, slotTriggerOf } from '../team/slot-secrets';
 import { budgetMonthOf, consoleTeamStateOf, type ConsoleTeamState } from '../team/console-team-state';
+import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -112,6 +120,10 @@ async function consoleTeamCommand(
       : problem(c, { type: 'team-not-paused', title: 'The team is not paused', status: 409 });
   }
   await refreshTeamReads(c, project);
+  if (kind === 'resume') {
+    // #1035: resume releases a console run held by the pause or waiting for the owner, whatever the reason.
+    await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'resume', new Date());
+  }
   const after = await repo.get(project.slug);
   const body: TeamStateDto = {
     paused: after.pausedAt !== null,
@@ -171,7 +183,10 @@ async function refreshTeamReads(c: Context, project: ProjectRow): Promise<void> 
   try {
     await new ProjectsRepo(c.env.DB).bumpCacheEpoch(project.slug);
   } catch (error: unknown) {
-    c.get('logger').error('team paused or resumed, read cache not refreshed', { slug: project.slug, error });
+    c.get('logger').error('team paused or resumed, read cache not refreshed', {
+      slug: project.slug,
+      error: errorFieldsOf(error),
+    });
   }
 }
 
@@ -450,14 +465,23 @@ export function createTeamCommandsRoutes(
     }
 
     const now = github.now();
+    const body =
+      kind === 'pause' ? pauseCommentBody({ reason, source: 'team-console' }, now) : resumeCommentBody(now);
+    // The replay key is the command, not this body: mark the body too, so the hooks Worker knows the comment as ours
+    // if its delivery comes before the record (#1131).
+    const contentHash = await ownWriteContentHash(project.repo, issue.number, body);
+    const releaseClaims = async (): Promise<void> => {
+      await writes.release(bodyHash);
+      await writes.release(contentHash);
+    };
     let isSent = false;
     let comment: GitHubComment;
     try {
+      await writes.markInFlight(contentHash, now, COMMAND_REPLAY_WINDOW_MS);
       const writer = await ownerWriter(c.env, logger, github, installation, {
         repo,
         registered: project.repo,
       });
-      isSent = true;
       // The plugin's order: the label first (what every run checks), then the record.
       if (kind === 'pause') {
         await writer.postJson(
@@ -475,8 +499,9 @@ export function createTeamCommandsRoutes(
           }
         }
       }
-      const body =
-        kind === 'pause' ? pauseCommentBody({ reason, source: 'team-console' }, now) : resumeCommentBody(now);
+      // Only the comment is held off for the replay window when GitHub may have written it; a label write is repeated
+      // safely, so a failure before this point releases the claims.
+      isSent = true;
       comment = await writer.postJson(
         githubPath`/repos/${repo}/issues/${issue.number}/comments`,
         { body },
@@ -484,7 +509,7 @@ export function createTeamCommandsRoutes(
       );
     } catch (error: unknown) {
       if (!isSent || isNotWritten(error)) {
-        await writes.release(bodyHash);
+        await releaseClaims();
       } else {
         logger.warn('team command may have been written; a repeat is held for the replay window', fields);
       }
@@ -502,11 +527,14 @@ export function createTeamCommandsRoutes(
     };
     try {
       await writes.record(write);
-      await writes.release(bodyHash);
+      await releaseClaims();
     } catch (error: unknown) {
-      logger.error('team command written but not recorded', { ...fields, error });
+      logger.error('team command written but not recorded', { ...fields, error: errorFieldsOf(error) });
     }
     await refreshTeamReads(c, project);
+    if (kind === 'resume') {
+      await wakeAfter(c.env.DB, logger, project.slug, 'resume', new Date());
+    }
     logger.info('team command written', fields);
     return answer(write, kind === 'pause' ? 'paused-by-owner' : 'running', false);
   }

@@ -1,0 +1,126 @@
+:host {
+  display: block;
+}
+
+.run-view__frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.run-view__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.run-view__heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.run-view__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.run-view__title:focus {
+  outline: none;
+}
+
+.run-view__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.run-view__chip--warning {
+  color: var(--warning-text);
+}
+
+.run-view__since,
+.run-view__note,
+.run-view__member {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.run-view__note,
+.run-view__member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-2);
+}
+
+.run-view__now {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-view__waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.run-view__block-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.run-view__tally {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.run-view__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.run-view__step-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-view__step-list > li + li {
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+.run-view__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.run-view__switch {
+  align-self: flex-start;
+}
+
+/* «Аналитика проекта» (#783): a quiet link under the title, never stretched across the header. */
+.run-view__analytics {
+  align-self: flex-start;
+}

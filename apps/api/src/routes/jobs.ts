@@ -4,6 +4,7 @@ import {
   checkRunnerPolicy,
   isJobKindBeforeCutover,
   isJobState,
+  isReviewTargetDto,
   isUlid,
   roleOfJobKind,
   runnerIdsOfPolicy,
@@ -11,6 +12,7 @@ import {
   type JobEventListDto,
   type JobKind,
   type JobListDto,
+  type ReviewTargetDto,
   type RunnerPolicyDto,
 } from '@shared/contracts';
 import {
@@ -26,12 +28,15 @@ import {
   ProjectsRepo,
   RunnersRepo,
   effectivePolicyOf,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
+import { chatDedupeKeyOf } from '../chat/chat-wake';
 import { isJobRole } from '../auth/job-roles';
-import { orchestratorDedupeKeyOf } from '../jobs/orchestration-wake';
+import { orchestratorDedupeKeyOf } from '@worker/orchestration';
 import type { ApiGitHub } from '../github';
 import { actionsOnSubscription } from './dispatch-problems';
 import { auditActorOf } from '../auth/scope';
@@ -43,7 +48,6 @@ import {
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { trackerProjectOf } from '../projects/lookup';
-import { currentResolvedViewOf, roleEnqueueLimitsOf } from '../team-config/resolved';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 
@@ -71,8 +75,21 @@ export function accessSourceHosted(c: Context): Response {
   );
 }
 
+/**
+ * What a `review` job reviews (#1102), from the payload the reviews route wrote (`{pr, head_sha, role, note?}`) and
+ * nothing else; `undefined` on any other kind, or a payload that does not carry one.
+ */
+function reviewTargetOf(job: JobRecord): ReviewTargetDto | undefined {
+  if (job.kind !== 'review') {
+    return undefined;
+  }
+  const target = { pr: job.payload['pr'], head_sha: job.payload['head_sha'], role: job.payload['role'] };
+  return isReviewTargetDto(target) ? target : undefined;
+}
+
 export function jobDtoOf(job: JobRecord): JobDto {
   const items = job.payload['items'];
+  const review = reviewTargetOf(job);
   return {
     id: job.id,
     projectSlug: job.projectSlug,
@@ -93,6 +110,7 @@ export function jobDtoOf(job: JobRecord): JobDto {
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     result: job.result,
+    ...(review === undefined ? {} : { review }),
   };
 }
 
@@ -112,14 +130,17 @@ function limitOf(c: Context): number | Response {
 /**
  * Run now's dedupe key (ADR 0006: the overlap guard): every kind that runs as the orchestrator (`slot-*`, `burn`,
  * `kickoff`, a console run's `orchestrate` step) shares `<slug>:orchestrator`, so Run now and a console run never
- * overlap (ADR 0010 decision 3); `import` keeps its own; `review` and `task` take theirs from their own routes.
+ * overlap (ADR 0010 decision 3); `import` keeps its own, and `chat` shares the chat's wake key (#17, one PM turn at a
+ * time); `review` and `task` take theirs from their own routes.
  */
 export function dedupeKeyOf(slug: string, kind: JobKind): string | null {
   return roleOfJobKind(kind, null) === 'orchestrator'
     ? orchestratorDedupeKeyOf(slug)
     : kind === 'import'
       ? `${slug}:import`
-      : null;
+      : kind === 'chat'
+        ? chatDedupeKeyOf(slug)
+        : null;
 }
 
 /** An audit row of a write on the queue; who acted comes from the identity, never from a body. */
@@ -163,9 +184,15 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
       const { value } = input;
       // #775 (SECURITY Q8): a job is not a tracker write, so a project still on GitHub Issues takes the kinds that act
       // on GitHub through the plugin; the allow-list keeps a kind that writes the console tracker (or a new one) out.
-      const notCutOver = trackerWriteRefusal(c, trackerProjectOf(row));
-      if (notCutOver !== null && !isJobKindBeforeCutover(value.kind)) {
-        return notCutOver;
+      if (!isJobKindBeforeCutover(value.kind)) {
+        // #811: the refusal names the kind, so the caller knows which Run now waits for the cut-over.
+        const notCutOver = trackerWriteRefusal(c, trackerProjectOf(row), {
+          detail: `${value.kind} jobs write the console tracker, so they run only once the project has moved to the console`,
+          extensions: { kind: value.kind },
+        });
+        if (notCutOver !== null) {
+          return notCutOver;
+        }
       }
       const role = roleOfJobKind(value.kind, value.role);
       if (!isJobRole(role)) {

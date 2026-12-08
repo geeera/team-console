@@ -1,7 +1,7 @@
 import { createProjectGraphAsync, workspaceRoot } from '@nx/devkit';
 import { ESLint, type Linter } from 'eslint';
 import { join } from 'node:path';
-import { layerConstraints, scopeConstraints } from '../../../eslint.config.mjs';
+import { layerConstraints, sandboxConstraints, scopeConstraints } from '../../../eslint.config.mjs';
 
 const RULE = '@nx/enforce-module-boundaries';
 
@@ -39,7 +39,7 @@ describe('module boundaries (real ESLint run against the real project graph)', (
 
   it('fails when shared imports a page (upward)', async () => {
     // A shared lib the settings page does not depend on, so the upward rule fires rather than the cycle check.
-    const messages = await lintImport('libs/console/shared/persisted-state', '@console/pages/settings');
+    const messages = await lintImport('libs/console/shared/markdown', '@console/pages/settings');
 
     expect(messages).toHaveLength(1);
     expect(messages[0]?.severity).toBe(2);
@@ -78,6 +78,23 @@ describe('module boundaries (real ESLint run against the real project graph)', (
     });
 
     expect(result?.messages.map((message) => message.ruleId)).toContain('no-restricted-imports');
+  });
+
+  // #780 S3: the sandboxed renderer takes the kit and shared code, never the console's own layers.
+  it.each(['@console/entities/design', '@console/features/design-viewer', '@console/widgets/run-view'])(
+    'fails when the design renderer imports %s',
+    async (importPath) => {
+      const messages = await lintImport('apps/design-renderer', importPath);
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.severity).toBe(2);
+      expect(messages[0]?.message).toContain('boundary:sandboxed-renderer');
+    },
+  );
+
+  it('lets the design renderer import the kit and the contracts', async () => {
+    await expect(lintImport('apps/design-renderer', '@console/shared/ui')).resolves.toEqual([]);
+    await expect(lintImport('apps/design-renderer', '@shared/contracts')).resolves.toEqual([]);
   });
 
   it('fails when a lib imports the page that already depends on it (cycle)', async () => {
@@ -122,8 +139,14 @@ describe('dependency constraints (the matrix from the architect note on #3)', ()
     expect(scope('shared')).toEqual(['scope:shared']);
   });
 
+  it('holds the design renderer to shared code alone (#780 S3)', () => {
+    expect(sandboxConstraints).toEqual([
+      { sourceTag: 'boundary:sandboxed-renderer', onlyDependOnLibsWithTags: ['layer:shared'] },
+    ]);
+  });
+
   it('has no wildcard fallback, so an untagged project cannot import anything', () => {
-    const wildcard = [...layerConstraints, ...scopeConstraints].find(
+    const wildcard = [...layerConstraints, ...scopeConstraints, ...sandboxConstraints].find(
       (constraint) => constraint.sourceTag === '*',
     );
     expect(wildcard).toBeUndefined();

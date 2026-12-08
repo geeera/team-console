@@ -44,12 +44,6 @@
 
 .cp-kicker {
   margin: 0 0 var(--space-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  font-variant: small-caps;
-  letter-spacing: var(--ls-caps);
-  text-transform: lowercase;
-  color: var(--text-2);
 }
 
 .cp-result {
@@ -60,7 +54,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding: 0;
   border: 0;
   background: none;
@@ -93,7 +87,7 @@
   padding: 0 var(--space-4);
   background: var(--surface);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   box-shadow: var(--shadow-1);
 }
 

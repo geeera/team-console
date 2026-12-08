@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { problem, type WorkerHonoEnv } from '@worker/core';
+import { problem, routePatternOf, type WorkerHonoEnv } from '@worker/core';
 import type { ApiEnv } from '../env';
 import { matchRoute, routePatternsOf } from './route-pattern';
 import { scopeOf } from './scope';
@@ -16,7 +16,12 @@ import { scopeOf } from './scope';
  * - `projects`: a listing over the scope's projects (`scopedProjectsOf`), never the environment's — or, for
  *   `GET /accounts`, over the caller's own memberships (`membershipsOf`).
  * - `account`: `/api/v1/accounts/:id/*`, owner-of-account; a non-member gets 404 `account-not-found`.
- * - `own-user`: the user's own connection and devices; the owner's until T-4 binds them per user.
+ * - `own-user`: the user's own connection; the owner's until T-4 binds it per user.
+ * - `own-devices`: the caller's own push devices (#793): any signed-in account owner (the environment's owner
+ *   included), rows scoped to their user id in `routes/push.ts`; a member gets 403 `account-owner-only`.
+ * - `own-notices`: the caller's own notice inbox (#793 slice 4): the accounts they own, from the identity's
+ *   memberships, and their own read marks (`routes/notices.ts`); a member gets 403 `account-owner-only`, another
+ *   account's notice id 404 `notice-not-found`.
  * - `runner`: `/runner/*` (#467): the `runner` identity alone, minted from its JWT by `runner-auth.ts`; what it
  *   then reaches is its `allowed_projects` inside its account (the claim statement and `projects/lookup.ts`).
  * - `enrolment`: `POST /runner/enrol`, `POST /runner/oidc-exchange` (#668) and `POST /runner/enrol/start|poll`
@@ -26,7 +31,16 @@ import { scopeOf } from './scope';
  * - `public`: no scope (`/healthz`).
  */
 export type ScopeRule =
-  'project' | 'projects' | 'account' | 'own-user' | 'operator' | 'runner' | 'enrolment' | 'public';
+  | 'project'
+  | 'projects'
+  | 'account'
+  | 'own-user'
+  | 'own-devices'
+  | 'own-notices'
+  | 'operator'
+  | 'runner'
+  | 'enrolment'
+  | 'public';
 
 const P = '/api/v1/projects/:slug';
 const PROJECT = 'project' satisfies ScopeRule;
@@ -46,10 +60,21 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/embed-origins`]: PROJECT,
   [`GET ${P}/sprint-freeze`]: PROJECT,
   [`GET ${P}/artifacts`]: PROJECT,
+  // #780 S4: the whole design board; a job is refused before it (`jobScopeMiddleware`), like every design read.
+  [`GET ${P}/designs/board`]: PROJECT,
   [`GET ${P}/designs/:issue`]: PROJECT,
   [`GET ${P}/designs/:issue/:sha/file`]: PROJECT,
+  // #1171 (#780 S6): design revisions behind the route matrix (`trackerAccess`), within the project.
+  [`GET ${P}/designs/:issue/revisions`]: PROJECT,
+  [`GET ${P}/designs/:issue/revisions/:id`]: PROJECT,
+  [`POST ${P}/designs/:issue/revisions`]: PROJECT,
+  [`POST ${P}/designs/:issue/revisions/:id/withdraw`]: PROJECT,
+  [`POST ${P}/designs/:issue/revisions/:id/outcome`]: PROJECT,
   'GET /api/v1/needs-you': 'projects',
   'GET /api/v1/overview': 'projects',
+  // #1162 (#783 S2): analytics over the scope's projects, or one `?project=` reached through `findProject`.
+  'GET /api/v1/analytics': 'projects',
+  'GET /api/v1/analytics/items': 'projects',
   [`POST ${P}/issues/:number/answer`]: PROJECT,
   [`POST ${P}/issues/:number/answer/lookup`]: PROJECT,
   [`POST ${P}/answers/batch`]: PROJECT,
@@ -97,17 +122,32 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/prs/:number/items`]: PROJECT,
   // #612: the orchestrator job's review request; the parent job and the pull request are read within the project.
   [`POST ${P}/prs/:number/reviews`]: PROJECT,
+  // #1102 (2-C): a review job's signed verdict; its job, the pull request and the key are read within the project.
+  [`POST ${P}/prs/:number/verdicts`]: PROJECT,
+  // #1103 (2-C): the merge gate and its source, read and written within the project.
+  [`GET ${P}/prs/:number/gate`]: PROJECT,
+  [`GET ${P}/prs/:number/verdicts`]: PROJECT,
+  [`GET ${P}/gate-source`]: PROJECT,
+  [`PUT ${P}/gate-source`]: PROJECT,
+  // #1037: the project's scheduled start.
+  [`GET ${P}/schedule`]: PROJECT,
+  [`PUT ${P}/schedule`]: PROJECT,
   // Which repositories the installation sees, with the scope's registrations only.
   'GET /api/v1/github/installation/repositories': 'projects',
   'POST /api/v1/github/connect': 'own-user',
   'GET /api/v1/github/callback': 'own-user',
   'GET /api/v1/github/connection': 'own-user',
   'DELETE /api/v1/github/connection': 'own-user',
-  'GET /api/v1/push/config': 'own-user',
-  'GET /api/v1/push/subscriptions': 'own-user',
-  'PUT /api/v1/push/subscriptions': 'own-user',
-  'DELETE /api/v1/push/subscriptions': 'own-user',
-  'POST /api/v1/push/test': 'own-user',
+  // #793: every account owner's own devices; `routes/push.ts` scopes the rows to the identity's user id.
+  'GET /api/v1/push/config': 'own-devices',
+  'GET /api/v1/push/subscriptions': 'own-devices',
+  'PUT /api/v1/push/subscriptions': 'own-devices',
+  'DELETE /api/v1/push/subscriptions': 'own-devices',
+  'POST /api/v1/push/test': 'own-devices',
+  // #793 slice 4: the owner's notice inbox over the accounts the identity owns; read marks are the user's own.
+  'GET /api/v1/notices': 'own-notices',
+  'POST /api/v1/notices/read-all': 'own-notices',
+  'POST /api/v1/notices/:id/read': 'own-notices',
   // The operator's map of the environment (#750): the console's own rows, or one `?project=` reached through
   // `findProject`; never a listing of projects.
   'GET /api/v1/environment/status': PROJECT,
@@ -121,6 +161,8 @@ export const ROUTE_SCOPES = {
   'GET /api/v1/accounts/:id/runners': 'account',
   'PATCH /api/v1/accounts/:id/runners/:runner': 'account',
   'POST /api/v1/accounts/:id/runners/:runner/revoke': 'account',
+  // #1102: the owner revokes one role key of a runner of the account; another account's key is 404.
+  'POST /api/v1/accounts/:id/runners/:runner/keys/:key/revoke': 'account',
   // #492: the owner clears a suspect mark and withdraws a pending code; another account's is 404, as above.
   'POST /api/v1/accounts/:id/runners/:runner/clear-suspect': 'account',
   // #827: the sole owner claims a runner from before `enrolled_by`; another account's is 404, as above.
@@ -143,10 +185,21 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/jobs/:id/events`]: PROJECT,
   [`GET ${P}/runner-policy`]: PROJECT,
   [`PUT ${P}/runner-policy`]: PROJECT,
+  // #17: the PM chat of the project.
+  [`GET ${P}/chat`]: PROJECT,
+  [`GET ${P}/chat/status`]: PROJECT,
+  [`GET ${P}/chat/unanswered`]: PROJECT,
+  [`POST ${P}/chat`]: PROJECT,
+  [`POST ${P}/chat/wake`]: PROJECT,
+  [`POST ${P}/chat/replies`]: PROJECT,
   // #1039: console-driven orchestration; the run, a step's children and the owner's cancel, all within the project.
   [`POST ${P}/orchestration/start`]: PROJECT,
   [`POST ${P}/orchestration/stop`]: PROJECT,
+  [`POST ${P}/orchestration/continue`]: PROJECT,
   [`GET ${P}/orchestration`]: PROJECT,
+  [`GET ${P}/orchestration/run`]: PROJECT,
+  // #1153: the team graph's read model, within the project (the matrix keeps it the account's).
+  [`GET ${P}/team/graph`]: PROJECT,
   [`POST ${P}/jobs/:id/children`]: PROJECT,
   [`GET ${P}/jobs/:id/children`]: PROJECT,
   [`POST ${P}/jobs/:id/cancel`]: PROJECT,
@@ -178,6 +231,8 @@ export const ROUTE_SCOPES = {
   'GET /api/v1/runner/release': 'runner',
   // #775: the runner's own row and the projects its scope serves now (R-SELF: the exact key set, nothing else).
   'GET /api/v1/runner/self': 'runner',
+  // #1102: the runner registers its own role keys; runner and account come from the JWT alone.
+  'POST /api/v1/runner/keys': 'runner',
   'POST /api/v1/runner/jobs/claim': 'runner',
   'POST /api/v1/runner/jobs/:id/heartbeat': 'runner',
   'POST /api/v1/runner/jobs/:id/events': 'runner',
@@ -210,7 +265,11 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
   if (scoped === null) {
     // Hono's own 404 for unknown paths is the same answer; a *registered* route landing here is a missing inventory
     // row, which route-scope.spec.ts fails on, so this is a safety net, not the gate.
-    logger.warn('route refused', { reason: 'route-unscoped', method: c.req.method, path: c.req.path });
+    logger.warn('route refused', {
+      reason: 'route-unscoped',
+      method: c.req.method,
+      route: routePatternOf(c),
+    });
     return problem(c, { type: 'not-found', title: 'Not Found', status: 404 });
   }
   const identity = c.get('identity');
@@ -222,7 +281,7 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
       detail,
       rule: scoped.rule,
       method: c.req.method,
-      path: c.req.path,
+      route: scoped.route,
     });
     return problem(c, {
       type: 'owner-only',
@@ -241,9 +300,12 @@ export const routeScopeMiddleware: MiddlewareHandler<WorkerHonoEnv<ApiEnv>> = as
       break;
     case 'projects':
     case 'own-user':
+    case 'own-devices':
+    case 'own-notices':
     case 'account':
       // A job's scope is one project. The service identity passes here and is judged by the route's own gate
-      // (`ownerOnlyMiddleware` on `own-user`, no membership on `account`), so its refusals keep their log lines.
+      // (`ownerOnlyMiddleware` on `own-user`, `userOrOwnerMiddleware` and the owner-membership check on
+      // `own-devices` and `own-notices`, no membership on `account`), so its refusals keep their log lines.
       if (scope.kind !== 'accounts') {
         return refuse('no-account-scope');
       }

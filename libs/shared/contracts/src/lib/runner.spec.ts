@@ -2,15 +2,21 @@ import { isRunnerPolicy, isRunnerPolicyDto } from './job';
 import {
   RUNNER_PAUSE_MAX_SECONDS,
   checkPauseRunnerInput,
+  checkRegisterRoleKeyInput,
+  ed25519JwkThumbprintOf,
   compareRunnerVersions,
   enrolCommandOf,
   isEnrolmentCodeDto,
   isEnrolmentId,
   isPendingEnrolmentDto,
   isRunnerDto,
+  isRoleKeyDto,
   isRunnerListDto,
+  isRunnerSelfDto,
+  isRunnerScopeFixed,
   isRunnerVersionBelow,
   runnerReleaseChannelOf,
+  runnerTakesSubscription,
   type RunnerDto,
 } from './runner';
 
@@ -40,6 +46,7 @@ const RUNNER: RunnerDto = {
   enrolledByName: null,
   pause: null,
   enroller: 'recorded',
+  canWiden: true,
   unattributedProjects: 0,
 };
 
@@ -120,6 +127,32 @@ describe('enrolCommandOf', () => {
   });
 });
 
+describe('runnerTakesSubscription', () => {
+  it.each([
+    ['declares nothing', undefined, true],
+    ['declares a subscription', ['subscription'] as const, true],
+    ['declares both', ['api_key', 'subscription'] as const, true],
+    ['declares an API key only', ['api_key'] as const, false],
+  ])('judges a runner that %s', (_, accessSources, takes) => {
+    const capabilities =
+      accessSources === undefined
+        ? { local: true, maxConcurrency: 1 }
+        : { local: true, maxConcurrency: 1, accessSources };
+    expect(runnerTakesSubscription(capabilities)).toBe(takes);
+  });
+});
+
+describe('isRunnerScopeFixed (#797)', () => {
+  it.each([
+    ['a hosted runner', { hosted: true, isolation: 'container' } as const, true],
+    ['a GitHub Actions identity', { hosted: false, isolation: 'actions-ephemeral' } as const, true],
+    ['a machine runner', { hosted: false, isolation: 'user' } as const, false],
+    ['a container runner on the owner’s host', { hosted: false, isolation: 'container' } as const, false],
+  ])('judges %s', (_, runner, fixed) => {
+    expect(isRunnerScopeFixed({ ...RUNNER, ...runner })).toBe(fixed);
+  });
+});
+
 describe('runner guards', () => {
   it('accepts a runner as the Worker answers it', () => {
     expect(isRunnerDto(RUNNER)).toBe(true);
@@ -154,6 +187,8 @@ describe('runner guards', () => {
     ['a pause without until', { pause: { reason: 'manual' } }],
     ['no enroller state', { enroller: undefined }],
     ['an unknown enroller state', { enroller: 'owner-1' }],
+    ['no canWiden', { canWiden: undefined }],
+    ['a non-boolean canWiden', { canWiden: 'yes' }],
     ['no unattributed count', { unattributedProjects: undefined }],
     ['a negative unattributed count', { unattributedProjects: -1 }],
     ['a fractional unattributed count', { unattributedProjects: 1.5 }],
@@ -295,5 +330,64 @@ describe('checkPauseRunnerInput', () => {
     const check = checkPauseRunnerInput(body, now);
     expect(check.ok).toBe(false);
     expect(check.ok ? null : check.field).toBe(field);
+  });
+});
+
+describe('role keys (#1102)', () => {
+  // RFC 8037 appendix A.2's public key; A.3 gives its RFC 7638 thumbprint.
+  const KEY = { kty: 'OKP', crv: 'Ed25519', x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo' } as const;
+
+  it('computes the RFC 7638 thumbprint of RFC 8037 A.3, labels ignored', async () => {
+    expect(await ed25519JwkThumbprintOf(KEY)).toBe('kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k');
+    const labelled = { ...KEY, alg: 'EdDSA', kid: 'k' } as unknown as typeof KEY;
+    expect(await ed25519JwkThumbprintOf(labelled)).toBe('kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k');
+  });
+
+  it('takes a role and a public key, rotate defaulting to false, and keeps only the key members', () => {
+    expect(checkRegisterRoleKeyInput({ role: 'qa', publicKeyJwk: { ...KEY, kid: 'k' } })).toEqual({
+      ok: true,
+      value: { role: 'qa', publicKeyJwk: KEY, rotate: false },
+    });
+    expect(checkRegisterRoleKeyInput({ role: 'security', publicKeyJwk: KEY, rotate: true }).ok).toBe(true);
+  });
+
+  it.each<[string, unknown, string]>([
+    ['a role that does not review', { role: 'dev', publicKeyJwk: KEY }, 'role'],
+    ['the orchestrator', { role: 'orchestrator', publicKeyJwk: KEY }, 'role'],
+    ['a private key', { role: 'qa', publicKeyJwk: { ...KEY, d: KEY.x } }, 'publicKeyJwk'],
+    ['another curve', { role: 'qa', publicKeyJwk: { ...KEY, crv: 'X25519' } }, 'publicKeyJwk'],
+    ['an RSA key', { role: 'qa', publicKeyJwk: { kty: 'RSA', n: 'x', e: 'AQAB' } }, 'publicKeyJwk'],
+    ['a rotate that is not a boolean', { role: 'qa', publicKeyJwk: KEY, rotate: 'yes' }, 'rotate'],
+    ['another member', { role: 'qa', publicKeyJwk: KEY, runnerId: RUNNER_ID }, 'body'],
+  ])('refuses %s', (_label, body, field) => {
+    const result = checkRegisterRoleKeyInput(body);
+    expect(result.ok ? null : result.field).toBe(field);
+  });
+
+  it('narrows a role key and the self answer that lists them', () => {
+    const roleKey = { id: 1, role: 'reviewer', thumbprint: 'kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k' };
+    expect(isRoleKeyDto(roleKey)).toBe(true);
+    expect(isRoleKeyDto({ ...roleKey, role: 'pm' })).toBe(false);
+    expect(isRoleKeyDto({ ...roleKey, id: 0 })).toBe(false);
+    expect(isRoleKeyDto({ ...roleKey, thumbprint: 'short' })).toBe(false);
+    const self = {
+      runner: {
+        id: RUNNER_ID,
+        name: 'Mac',
+        accountId: '01M6YSNJ00000000000000A001',
+        isolation: 'user',
+        version: '0.1.0',
+        belowMinimum: false,
+        pausedUntil: null,
+        lastSeenAt: null,
+        projectScope: 'all',
+        allowedProjects: [],
+      },
+      projects: [],
+    };
+    // An API before #1102 sends no list: the runner reads it as unknown, never as an error.
+    expect(isRunnerSelfDto(self)).toBe(true);
+    expect(isRunnerSelfDto({ ...self, roleKeys: [roleKey] })).toBe(true);
+    expect(isRunnerSelfDto({ ...self, roleKeys: [{ ...roleKey, id: -1 }] })).toBe(false);
   });
 });

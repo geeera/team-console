@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { renderRunnerWorkflow } from '@shared/actions-workflow';
 import { isActionsSetupDto, isActionsWorkflowPrDto, type ActionsWorkflowDto } from '@shared/contracts';
 import { problem, type WorkerHonoEnv } from '@worker/core';
+import { consoleOriginOf, requestOriginOf } from '../actions/console-origin';
 import { checkActionsReadiness, readinessTargetOf } from '../actions/readiness';
 import { isSetupWriteAllowed, openWorkflowPr } from '../actions/workflow-pr';
 import { trackerAccess, trackerProjectOfContext } from '../auth/tracker-access.middleware';
@@ -53,7 +54,7 @@ export function createActionsSetupRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<
         return limited;
       }
       const outcome = await checkActionsReadiness(
-        { env: c.env, github, logger: c.get('logger'), requestOrigin: new URL(c.req.url).origin },
+        { env: c.env, github, logger: c.get('logger'), requestOrigin: requestOriginOf(c.env, c.req.url) },
         row,
         target,
       );
@@ -94,7 +95,7 @@ export function createActionsSetupRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<
             env: c.env,
             github,
             logger: c.get('logger'),
-            requestOrigin: new URL(c.req.url).origin,
+            requestOrigin: requestOriginOf(c.env, c.req.url),
             audit: (kind, details) =>
               jobAuditOf(c, row.account_id, new Date().toISOString(), kind, row.slug, details),
           },
@@ -112,7 +113,7 @@ export function createActionsSetupRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<
       },
     )
     .get('/:slug/actions-setup/workflow', trackerAccess(`GET ${P}/actions-setup/workflow`), async (c) => {
-      const consoleOrigin = c.env.CONSOLE_PUBLIC_ORIGIN ?? '';
+      const consoleOrigin = consoleOriginOf(c.env);
       const outcome = await renderRunnerWorkflow({ consoleOrigin, environment: c.env.ENVIRONMENT });
       if (!outcome.ok) {
         if (outcome.failure === 'template-invalid') {
@@ -121,7 +122,7 @@ export function createActionsSetupRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<
         }
         return originMisconfigured(c, outcome.failure);
       }
-      if (new URL(c.req.url).origin !== consoleOrigin) {
+      if (requestOriginOf(c.env, c.req.url) !== consoleOrigin) {
         return originMisconfigured(c, 'console-origin-mismatch');
       }
       const { text, sha256, pins } = outcome.rendering;

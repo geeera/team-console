@@ -1,4 +1,5 @@
 export { provideConsoleAppI18n, provideConsoleI18n } from './lib/i18n.providers';
+export { provideConsoleRendererI18n } from './lib/renderer-i18n.providers';
 export {
   CONSOLE_LANGS,
   DEFAULT_LANG,
@@ -6,6 +7,7 @@ export {
   deviceLangOf,
   intlLocaleOf,
   isConsoleLang,
+  nativeNameOf,
 } from './lib/languages';
 export {
   ConsoleLanguage,
@@ -33,3 +35,10 @@ export {
 } from './lib/local-time';
 // The Transloco surface consumers may use; swapping the i18n library later touches only this lib.
 export { TranslocoDirective, TranslocoPipe, TranslocoService, translateSignal } from '@jsverse/transloco';
+export {
+  catalogueProblemsOf,
+  IDENTICAL_COPY_ALLOWED,
+  IDENTICAL_COPY_ALLOWED_IN,
+  flattenCatalogue,
+  unsupportedPluralCategoriesOf,
+} from './lib/catalogue-parity';

@@ -1,19 +1,19 @@
+/*
+ * #1145 S3: one control height per row, plain or picked. The cells carry the block padding, so a wrapped value still
+ * breathes; a picker cancels it, so its row is as tall as a plain one. Label and value share the first baseline.
+ */
 :host {
   display: grid;
   grid-template-columns: var(--ledger-label) minmax(0, 1fr);
-  align-items: center;
+  align-content: center;
+  align-items: baseline;
   gap: var(--space-3);
-  min-height: calc(var(--control-h-touch) + var(--space-2));
-  padding: var(--space-1) 0;
+  min-height: var(--control-h);
   border-bottom: var(--border-w) solid var(--border);
 }
 
 .tc-ledger__label {
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  font-variant: small-caps;
-  letter-spacing: var(--ls-caps);
-  text-transform: lowercase;
+  padding-block: var(--space-2);
 }
 
 .tc-ledger__value {
@@ -23,7 +23,9 @@
   gap: var(--space-1) var(--space-2);
   min-width: 0;
   margin: 0;
+  padding-block: var(--space-2);
   font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
   overflow-wrap: anywhere;
 }
 

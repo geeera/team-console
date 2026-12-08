@@ -1,6 +1,7 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { DesignManifestDto } from '@shared/contracts';
 import { animationsSettled } from './support/axe';
+import { openDesignFromCanvas } from './support/design-canvas';
 import { fetchResendingIdleResets } from './support/idle-reset';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
@@ -8,8 +9,8 @@ import { clearFakePulls, seed } from './support/stack';
 
 /**
  * The design viewer (#277) on the fixture repository: design issue #90004 carries phone and Mac renders under
- * docs/design/90004-demo-screen at the head of its open pull request (#176). The Artifacts row shows a thumbnail and
- * opens the viewer — full screen at 390×844, a large dialog at 1440×900 — where ‹ Назад / Вперёд ›, ←/→ and a swipe
+ * docs/design/90004-demo-screen at the head of its open pull request (#176). A screen on the Artifacts canvas
+ * (#780 S5) opens the viewer — full screen at 390×844, a large dialog at 1440×900 — where ‹ Назад / Вперёд ›, ←/→ and a swipe
  * turn the screens, «Все экраны» lists them, and «Интерактивно» refuses the wireframe because GitHub Pages is not an
  * embed origin of the project. The api serves only the raster images: the SVG is never listed, a file whose bytes
  * lie about their type is refused, every image answer carries nosniff and a sandboxing CSP.
@@ -20,23 +21,18 @@ const ISSUE = 90004;
 const MANIFEST = `/api/v1/projects/team-console/designs/${ISSUE}`;
 const FOLDER = `docs/design/${ISSUE}-demo-screen`;
 
-const row = (page: Page) => page.locator(`[data-testid="artifact"][data-issue="${ISSUE}"]`);
 const dialog = (page: Page) => page.locator('tc-sheet-container[role="dialog"]');
 const modeButton = (page: Page, mode: string) =>
   page.locator(`[data-testid="viewer-mode"][data-mode="${mode}"]`);
 const deviceButton = (page: Page, device: string) =>
   page.locator(`[data-testid="viewer-device"][data-device="${device}"]`);
 
-async function openArtifacts(page: Page): Promise<void> {
-  await page.goto('/p/team-console/artifacts?type=design');
-  await expect(row(page)).toBeVisible();
-}
-
-async function openViewer(page: Page): Promise<void> {
-  await openArtifacts(page);
-  await row(page).getByRole('button').click();
+/** The viewer opened from the design's first screen on the Artifacts canvas (#780 S5); returns that screen. */
+async function openViewer(page: Page): Promise<Locator> {
+  const shot = await openDesignFromCanvas(page, 'team-console', ISSUE);
   await expect(dialog(page)).toBeVisible();
   await animationsSettled(page);
+  return shot;
 }
 
 test.beforeAll(async ({ stack }) => {
@@ -108,27 +104,12 @@ test('the api lists the raster screens at the pull request head, never the SVG, 
   expect((await request.get(file(`${FOLDER}/phone-09-broken.png`))).status()).toBe(415);
 });
 
-test('a design row shows its thumbnail and summary, and the viewer opens on the first screen of the device', async ({
+test('a screen on the canvas opens the viewer on the first screen of the device', async ({
   page,
   viewport,
 }) => {
-  await openArtifacts(page);
-  // #766: a design holds two previews, the row's and the card's; the body's width shows one of them.
-  const thumb = row(page).getByTestId('design-thumb').locator('visible=true');
-  await expect(thumb).toBeVisible();
-  await expect
-    .poll(() => thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
-    .toBe(true);
-  await expect(thumb).toHaveAttribute('alt', '');
-  await expect(row(page).getByTestId('design-summary')).toHaveText(`#${ISSUE} · 7 экранов · iPhone и Mac`);
-  await expect(row(page).getByTestId('artifact-awaiting')).toHaveText(ru('designs.row.awaiting'));
-  await expect(row(page).getByRole('button')).toHaveAccessibleName(new RegExp(ru('designs.row.open')));
-  await expectAccessible(page, 'Artifacts with design rows');
-
-  await row(page).getByRole('button').click();
+  await openViewer(page);
   const open = dialog(page);
-  await expect(open).toBeVisible();
-  await animationsSettled(page);
   await expect(open).toHaveAttribute('aria-modal', 'true');
   await expect(open.locator('.tc-sheet__close')).toBeFocused();
 
@@ -303,7 +284,12 @@ test('recovers when the design moved to another commit after the list was loaded
   stack,
 }) => {
   requireLocalStack(stack);
+  // The canvas draws every screen of the design, and the browser keeps those answers: the next screen is held back
+  // while it draws, so the viewer is the first to ask for it, as the list's single thumbnail used to leave it.
+  const nextScreen = '**/file?path=*phone-02-detail*';
+  await page.route(nextScreen, (route) => route.abort());
   await openViewer(page);
+  await page.unroute(nextScreen);
   await deviceButton(page, 'phone').click();
   const first = page.getByTestId('viewer-screen');
   await expect(first).toHaveAttribute('src', /17600176001760017600176001760017600176aa/);
@@ -349,9 +335,9 @@ test('recovers when the design moved to another commit after the list was loaded
   expect(manifest.sha).toBe(movedSha);
 });
 
-test('Esc closes the viewer and returns focus to the row that opened it', async ({ page }) => {
-  await openViewer(page);
+test('Esc closes the viewer and returns focus to the screen that opened it', async ({ page }) => {
+  const shot = await openViewer(page);
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
-  await expect(row(page).getByRole('button')).toBeFocused();
+  await expect(shot).toBeFocused();
 });

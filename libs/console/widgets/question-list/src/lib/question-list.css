@@ -22,7 +22,7 @@
 }
 
 .questions__attention-row {
-  min-height: var(--control-h-touch);
+  min-height: var(--control-h);
   padding-top: var(--space-2);
   padding-bottom: var(--space-2);
   text-decoration: none;
@@ -72,6 +72,20 @@ a.questions__attention-row:hover [tc-banner-text] {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The verb slot holds the «Пульт» seal beside the status chip; without the skin it is the chip alone, as before. */
+.questions__receipt-verb {
+  display: contents;
+}
+
+.questions__receipt-verb tc-seal {
+  margin-inline-end: var(--space-2);
+}
+
+/* Under «Пульт» the lead is a monitor line: the live dot leads the count. */
+.questions__lead tc-live-dot {
+  margin-inline-end: var(--space-2);
 }
 
 .questions__receipt-link {

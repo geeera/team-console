@@ -1,0 +1,61 @@
+/* Paper Desk `.composer` (#17): one ruled box, the field and Send side by side, notes under it. */
+:host {
+  display: block;
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.composer__box {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--surface);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.composer__box:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 var(--border-w) var(--focus);
+}
+
+.composer__box--invalid {
+  border-color: var(--danger);
+}
+
+.composer__field {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-h);
+  max-height: calc(var(--space-16) * 2);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  outline: none;
+  resize: none;
+  font-family: var(--font-body);
+  font-size: var(--fs-input);
+  line-height: var(--lh-snug);
+  color: var(--text);
+  field-sizing: content;
+}
+
+.composer__field::placeholder {
+  color: var(--text-3);
+}
+
+.composer__note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.composer__note--error {
+  color: var(--danger-text);
+}

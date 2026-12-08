@@ -1,5 +1,5 @@
 import { isUlid } from './account';
-import { isNullable } from './guards';
+import { isNullable, isTimestamp } from './guards';
 import { JOB_ITEMS_MAX, isJobDto, type JobDto } from './job';
 import { InputError, checked, isRecord, oneOf, record, type InputCheck } from './tracker/inputs';
 
@@ -23,6 +23,12 @@ export const isTaskRole = (value: unknown): value is TaskRole =>
  * 40 of the architect note, since every step is an orchestrator-model turn on the owner's subscription.
  */
 export const ORCHESTRATE_MAX_STEPS = 20;
+
+/**
+ * The most `task` children one run mints across all its steps, in every state (#1127, gap 2 of ADR 0010; owner decision
+ * 2026-12-03). The per-item dedupe bounds one step only; past this the children route answers 409 `run-children-cap`.
+ */
+export const ORCHESTRATE_RUN_CHILDREN_MAX = 100;
 
 export const CHILD_BASES = ['dev', 'stage', 'main'] as const;
 export type ChildBase = (typeof CHILD_BASES)[number];
@@ -92,6 +98,27 @@ export function checkOrchestrationCommandInput(body: unknown): InputCheck<Record
   });
 }
 
+/**
+ * `POST …/orchestration/stop` (#1035): no body or `{}` is the hard cancel of slice 1; `{mode: 'graceful'}` lets the
+ * running jobs finish and starts nothing new (owner decision 2026-11-30). Any other member is refused.
+ */
+export const STOP_MODES = ['now', 'graceful'] as const;
+export type StopMode = (typeof STOP_MODES)[number];
+const isStopMode = (value: unknown): value is StopMode => (STOP_MODES as readonly unknown[]).includes(value);
+
+export function checkOrchestrationStopInput(body: unknown): InputCheck<{ readonly mode: StopMode }> {
+  return checked(() => {
+    if (body === undefined) {
+      return { mode: 'now' as const };
+    }
+    const fields = record(body, ['mode']);
+    // An absent mode is the hard cancel; `null` is refused like any other value that is not a mode (#1131).
+    return {
+      mode: fields['mode'] === undefined ? ('now' as const) : oneOf('mode', fields['mode'], isStopMode),
+    };
+  });
+}
+
 /** `POST|GET …/jobs/:id/children`: the children, oldest first; `nextCursor` is the last id shown when there are more. */
 export interface ChildJobListDto {
   readonly jobs: readonly JobDto[];
@@ -109,8 +136,8 @@ export function isChildJobListDto(value: unknown): value is ChildJobListDto {
 
 /**
  * Where a run stands: `idle` no run; `running` a step or a child is live, or the next step is due; `waiting-owner`
- * nothing is live and the last step finished with `next: owner`; `stopping` is reserved for the graceful stop of
- * slice 2 (Stop is a hard cancel in 1a, so this slice never answers it).
+ * nothing is live and the run waits for the owner (`waitReason` says why); `stopping` a graceful stop lets the
+ * running jobs finish and starts nothing new (#1035).
  */
 export const ORCHESTRATION_STATES = ['idle', 'running', 'waiting-owner', 'stopping'] as const;
 export type OrchestrationState = (typeof ORCHESTRATION_STATES)[number];
@@ -125,6 +152,23 @@ export interface OrchestrationChildCounts {
   readonly failed: number;
 }
 
+/**
+ * Why a run waits for the owner (#1035): `owner` its newest step asked (`next: owner`); `next-missing` its newest step
+ * finished without a valid `next`; `step-lost` its two newest steps were both lost (a lost step is retried once);
+ * `step-cancelled` the owner cancelled its newest step; `item-not-workable` its newest step found an item it cannot work
+ * on (`next: blocked`, #1126). An answer releases `owner` and `item-not-workable`; resume and Continue release all.
+ */
+export const ORCHESTRATION_WAIT_REASONS = [
+  'owner',
+  'next-missing',
+  'step-lost',
+  'step-cancelled',
+  'item-not-workable',
+] as const;
+export type OrchestrationWaitReason = (typeof ORCHESTRATION_WAIT_REASONS)[number];
+export const isOrchestrationWaitReason = (value: unknown): value is OrchestrationWaitReason =>
+  (ORCHESTRATION_WAIT_REASONS as readonly unknown[]).includes(value);
+
 /** `GET /api/v1/projects/:slug/orchestration`. */
 export interface OrchestrationDto {
   readonly runId: string | null;
@@ -132,6 +176,8 @@ export interface OrchestrationDto {
   readonly state: OrchestrationState;
   readonly liveStepId: string | null;
   readonly children: OrchestrationChildCounts;
+  /** Set exactly while `state` is `waiting-owner`. */
+  readonly waitReason: OrchestrationWaitReason | null;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -159,15 +205,18 @@ export function isOrchestrationDto(value: unknown): value is OrchestrationDto {
     isOrchestrationState(value['state']) &&
     (value['state'] === 'idle') === (value['runId'] === null) &&
     isNullable(value['liveStepId'], isUlid) &&
-    isChildCounts(value['children'])
+    isChildCounts(value['children']) &&
+    isNullable(value['waitReason'], isOrchestrationWaitReason) &&
+    (value['state'] === 'waiting-owner') === (value['waitReason'] !== null)
   );
 }
 
 /**
- * What a step tells the console it wants next, as `finish`'s `metrics.next` (ADR 0010 decision 2). An unknown or
- * missing value reads as `children`: the wake keeps going within `ORCHESTRATE_MAX_STEPS` rather than stall a run.
+ * What a step tells the console it wants next, as `finish`'s `metrics.next` (ADR 0010 decision 2). A finished step
+ * with an unknown or missing value waits for the owner (`next-missing`, #1035) rather than re-step to the cap;
+ * `blocked` is an item the step cannot work on (blocked, out of scope), and the run waits (`item-not-workable`, #1126).
  */
-export const STEP_NEXTS = ['children', 'review', 'owner', 'done'] as const;
+export const STEP_NEXTS = ['children', 'review', 'owner', 'done', 'blocked'] as const;
 export type StepNext = (typeof STEP_NEXTS)[number];
 export const isStepNext = (value: unknown): value is StepNext =>
   (STEP_NEXTS as readonly unknown[]).includes(value);
@@ -175,7 +224,9 @@ export const isStepNext = (value: unknown): value is StepNext =>
 /**
  * The problem `type` slugs of the orchestration routes: `orchestration-active` (a run is on), `orchestration-idle`
  * (no run to stop), `child-role` (only the orchestrator job mints children), `child-parent-not-live` (the parent is
- * not a claimed or running orchestrator job), `child-not-own-job` (a step mints children of itself only),
+ * not a claimed or running orchestrator job), `child-parent-kind` (the parent is an orchestrator job of another kind
+ * than `orchestrate`, #1035), `child-not-own-job` (a step mints children of itself only), `orchestration-stopping` (a graceful stop is on: no
+ * new child), `run-children-cap` (the request would take the run past `ORCHESTRATE_RUN_CHILDREN_MAX`, #1127),
  * `job-not-cancellable` (the job already ended).
  */
 export const ORCHESTRATION_PROBLEMS = [
@@ -183,7 +234,130 @@ export const ORCHESTRATION_PROBLEMS = [
   'orchestration-idle',
   'child-role',
   'child-parent-not-live',
+  'child-parent-kind',
   'child-not-own-job',
+  'orchestration-stopping',
+  'run-children-cap',
   'job-not-cancellable',
 ] as const;
 export type OrchestrationProblemType = (typeof ORCHESTRATION_PROBLEMS)[number];
+
+/**
+ * How a run ended (#1036, migration 0056): `done` its step found no approved work, `cap` it reached
+ * `ORCHESTRATE_MAX_STEPS`, `stopped` the owner stopped it (at once or gracefully). A pause holds a run, never ends it.
+ */
+export const ORCHESTRATION_END_REASONS = ['done', 'cap', 'stopped'] as const;
+export type OrchestrationEndReason = (typeof ORCHESTRATION_END_REASONS)[number];
+export const isOrchestrationEndReason = (value: unknown): value is OrchestrationEndReason =>
+  (ORCHESTRATION_END_REASONS as readonly unknown[]).includes(value);
+
+/** The children one step lists in the run view; past it the step says it has more (`moreChildren`). */
+export const RUN_STEP_CHILDREN_MAX = 100;
+
+/** A step's child in the run view: a `task` or a `review` job, and the pull request it works on when one is known. */
+export interface OrchestrationRunChildDto {
+  readonly job: JobDto;
+  /**
+   * A review's pull request, a rework task's `pr`, or the one the task linked with its own token
+   * (`POST …/items/:key/pr-links`); `null` when none is known yet.
+   */
+  readonly prNumber: number | null;
+}
+
+export interface OrchestrationRunStepDto {
+  /** The step's number in its run, 1 for the first (`payload.step`). */
+  readonly n: number;
+  readonly job: JobDto;
+  /** What a finished step asked for (`metrics.next`); `null` while it runs or when it ended without a valid one. */
+  readonly next: StepNext | null;
+  /** Oldest first, at most `RUN_STEP_CHILDREN_MAX`. */
+  readonly children: readonly OrchestrationRunChildDto[];
+  readonly moreChildren: boolean;
+}
+
+/** A run's `task` children by outcome. */
+export interface OrchestrationChildTallyDto {
+  readonly finished: number;
+  readonly failed: number;
+  readonly cancelled: number;
+}
+
+export interface OrchestrationLastRunDto {
+  readonly runId: string;
+  readonly reason: OrchestrationEndReason;
+  readonly endedAt: string;
+  readonly steps: number;
+  readonly children: OrchestrationChildTallyDto;
+}
+
+/**
+ * `GET /api/v1/projects/:slug/orchestration/run` (#1036, the live run view): the run as `GET …/orchestration` answers
+ * it, plus its story. `steps`, `startedAt` and `updatedAt` are of the run on now, or, while idle, of the last run
+ * (`lastRun`), so a stopped run's cancelled jobs stay listed until the next Start; all three are empty without either.
+ */
+export interface OrchestrationRunDto {
+  readonly orchestration: OrchestrationDto;
+  /** When the shown run's first step was enqueued. */
+  readonly startedAt: string | null;
+  /** The newest moment anything of the shown run was enqueued, claimed, started or ended. */
+  readonly updatedAt: string | null;
+  /** Newest first. */
+  readonly steps: readonly OrchestrationRunStepDto[];
+  /** How the project's last run ended; kept while a new run is on, so the view decides when to show it. */
+  readonly lastRun: OrchestrationLastRunDto | null;
+}
+
+const isPositive = (value: unknown): value is number => isCount(value) && value >= 1;
+
+function isRunChildDto(value: unknown): value is OrchestrationRunChildDto {
+  return (
+    isRecord(value) &&
+    isJobDto(value['job']) &&
+    (value['job'].kind === 'task' || value['job'].kind === 'review') &&
+    isNullable(value['prNumber'], isPositive)
+  );
+}
+
+function isRunStepDto(value: unknown): value is OrchestrationRunStepDto {
+  return (
+    isRecord(value) &&
+    isPositive(value['n']) &&
+    value['n'] <= ORCHESTRATE_MAX_STEPS &&
+    isJobDto(value['job']) &&
+    value['job'].kind === 'orchestrate' &&
+    isNullable(value['next'], isStepNext) &&
+    Array.isArray(value['children']) &&
+    value['children'].length <= RUN_STEP_CHILDREN_MAX &&
+    value['children'].every(isRunChildDto) &&
+    typeof value['moreChildren'] === 'boolean'
+  );
+}
+
+function isLastRunDto(value: unknown): value is OrchestrationLastRunDto {
+  const children = isRecord(value) ? value['children'] : undefined;
+  return (
+    isRecord(value) &&
+    isUlid(value['runId']) &&
+    isOrchestrationEndReason(value['reason']) &&
+    isTimestamp(value['endedAt']) &&
+    isCount(value['steps']) &&
+    value['steps'] <= ORCHESTRATE_MAX_STEPS &&
+    isRecord(children) &&
+    isCount(children['finished']) &&
+    isCount(children['failed']) &&
+    isCount(children['cancelled'])
+  );
+}
+
+export function isOrchestrationRunDto(value: unknown): value is OrchestrationRunDto {
+  return (
+    isRecord(value) &&
+    isOrchestrationDto(value['orchestration']) &&
+    isNullable(value['startedAt'], isTimestamp) &&
+    isNullable(value['updatedAt'], isTimestamp) &&
+    Array.isArray(value['steps']) &&
+    value['steps'].length <= ORCHESTRATE_MAX_STEPS &&
+    value['steps'].every(isRunStepDto) &&
+    isNullable(value['lastRun'], isLastRunDto)
+  );
+}

@@ -1,14 +1,18 @@
 import { isValidSlug } from '@shared/contracts';
 
 /**
- * Where a tapped notification may lead (#11 builds the URL on the server): the cross-project Needs you list, or one
- * question in its project. Anything else is ignored — a notification never navigates the app anywhere else.
+ * Where a tapped notification may lead (#11 builds the URL on the server): the cross-project Needs you list, the
+ * account owner's notices (#793), one question in its project, or the project's PM chat (#17). Anything else is
+ * ignored — a notification never navigates the app anywhere else.
  */
 export type PushTarget =
   | { readonly kind: 'needs-you' }
-  | { readonly kind: 'question'; readonly slug: string; readonly number: number };
+  | { readonly kind: 'notices' }
+  | { readonly kind: 'question'; readonly slug: string; readonly number: number }
+  | { readonly kind: 'chat'; readonly slug: string };
 
 const QUESTIONS_PATH = /^\/p\/([^/]+)\/questions$/;
+const CHAT_PATH = /^\/p\/([^/]+)\/chat$/;
 // Any origin works as the base; the check is that the URL stays on it, i.e. is a same-origin path.
 const BASE = 'https://console.invalid';
 
@@ -37,6 +41,13 @@ export function pushTargetOf(url: unknown): PushTarget | null {
   }
   if (parsed.pathname === '/needs-you') {
     return parsed.hash === '' ? { kind: 'needs-you' } : null;
+  }
+  if (parsed.pathname === '/notices') {
+    return parsed.hash === '' ? { kind: 'notices' } : null;
+  }
+  const chat = CHAT_PATH.exec(parsed.pathname)?.[1];
+  if (chat !== undefined) {
+    return parsed.hash === '' && isValidSlug(chat) ? { kind: 'chat', slug: chat } : null;
   }
   const match = QUESTIONS_PATH.exec(parsed.pathname);
   const slug = match?.[1];

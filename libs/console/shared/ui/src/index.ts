@@ -3,6 +3,7 @@
 // bundle would carry every primitive a lazy page uses. A file with parts that must stay inside the kit gets a
 // `*.public.ts` sibling naming the public ones. `tools/workspace-checks` keeps this file that way.
 export * from './tokens/breakpoints';
+export * from './tokens/motion';
 
 export * from './lib/app-tile/app-tile';
 export * from './lib/arrival/arrival';
@@ -28,6 +29,7 @@ export * from './lib/lane/lane';
 export * from './lib/ledger/ledger';
 export * from './lib/live-dot/live-dot';
 export * from './lib/menu/menu';
+export * from './lib/monitor/monitor';
 export * from './lib/motion/leave';
 export * from './lib/meter/meter';
 export * from './lib/list/list';
@@ -47,6 +49,7 @@ export * from './lib/sheet/sheet-close-guard';
 export * from './lib/sheet/sheet-scroll-lock.public';
 export * from './lib/sheet/confirm-dialog.public';
 export * from './lib/sheet/dialog.public';
+export * from './lib/sheet/tick-confirm-sheet';
 export * from './lib/toast/toast';
 export * from './lib/sr-only-on-phone/sr-only-on-phone';
 export * from './lib/spinner/spinner';
@@ -56,6 +59,7 @@ export * from './lib/status-card/status-card';
 export * from './lib/switch/switch';
 export * from './lib/tab-bar/tab-bar';
 export * from './lib/tabs/tabs';
+export * from './lib/team-glyph/team-glyph';
 export * from './lib/tooltip/tooltip';
 export * from './lib/top-bar/top-bar';
 export * from './lib/top-bar/top-bar-action';

@@ -1,0 +1,234 @@
+/* The dashboard's layout and stand-in states (#783 S3), on the «Пульт» canvas (`tc-night` on the host). Two flowing
+   columns of cards on a wide screen, one below the tablet width; loops stop under reduced motion. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.stale,
+.short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.stale {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-w) solid var(--warning-text);
+  border-radius: var(--r-md);
+  background: var(--night-bg);
+  color: var(--warning-text);
+}
+
+.stale p {
+  flex: 1;
+  margin: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-lg);
+  background: var(--night-surface);
+  text-align: center;
+}
+
+.empty__art {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  block-size: var(--space-16);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background: var(--night-bg);
+}
+
+.empty__bar {
+  inline-size: var(--space-3);
+  border-radius: var(--r-xs) var(--r-xs) 0 0;
+  background: var(--night-border-strong);
+}
+
+.empty__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-display);
+}
+
+.empty__body {
+  max-inline-size: calc(var(--space-16) * 7);
+  margin: 0;
+  color: var(--text-2);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.skeleton__monitor {
+  position: relative;
+  overflow: hidden;
+  padding: var(--space-6);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-lg);
+  background: var(--night-bg);
+}
+
+.skeleton__scan {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: var(--space-16);
+  background: linear-gradient(transparent, var(--night-border), transparent);
+  animation: scan calc(var(--dur-pulse) * 1.5) linear infinite;
+}
+
+.skeleton__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.skeleton__tile,
+.skeleton__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-md);
+  background: var(--night-surface);
+}
+
+.ghost {
+  display: block;
+  border-radius: var(--r-sm);
+  background: var(--night-border);
+  animation: shimmer var(--dur-pulse) var(--ease-standard) infinite alternate;
+}
+
+.ghost--label {
+  inline-size: 40%;
+  block-size: var(--space-3);
+}
+
+.ghost--value {
+  inline-size: 60%;
+  block-size: var(--space-8);
+}
+
+.ghost--title {
+  inline-size: 35%;
+  block-size: var(--space-6);
+}
+
+.ghost--chart {
+  block-size: calc(var(--space-16) * 3);
+}
+
+@media (max-width: 899.98px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .skeleton__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) :is(.skeleton__scan, .ghost) {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) :is(.skeleton__scan, .ghost) {
+  animation: none;
+}
+
+@keyframes scan {
+  to {
+    transform: translateY(400%);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* The drill-down on a Mac: a panel on the right over the page, the charts still in view to its left. */
+.drill {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: min(calc(var(--space-16) * 6.5), 100%);
+  padding: var(--space-5);
+  overflow-y: auto;
+  border-inline-start: var(--border-w) solid var(--night-border-strong);
+  background: var(--night-surface);
+  box-shadow: var(--shadow-3);
+  animation: drill-in var(--dur-base) var(--ease-enter) both;
+}
+
+.drill__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.drill__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+}
+
+.drill__sub {
+  margin: var(--space-1) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+@keyframes drill-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .drill {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .drill {
+  animation: none;
+}

@@ -1,0 +1,63 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tg-facts__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
+}
+
+:host-context([data-tone='working']) .tg-facts__state {
+  color: var(--accent-text);
+}
+
+:host-context([data-tone='waiting']) .tg-facts__state {
+  color: var(--warning-text);
+}
+
+:host-context([data-tone='problem']) .tg-facts__state {
+  color: var(--danger-text);
+}
+
+.tg-facts__tiers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tg-facts__tier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+}
+
+.tg-facts__note {
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-snug);
+}
+
+.tg-facts__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tg-facts__chips:empty {
+  display: none;
+}
+
+:host(.tg-facts--compact) :is(.tg-facts__note, .tg-facts__chips, .tg-facts__tiers) {
+  display: none;
+}

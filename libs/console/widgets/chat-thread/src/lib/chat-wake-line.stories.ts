@@ -1,0 +1,66 @@
+import { provideRouter } from '@angular/router';
+import { chatStatusFixture, type ChatFailure } from '@console/entities/chat';
+import type { ChatStatusDto } from '@shared/contracts';
+import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
+import { ChatWakeLine } from './chat-wake-line';
+
+interface Args {
+  readonly status: ChatStatusDto | null;
+  readonly wakeFailure: ChatFailure | null;
+  readonly isWaking: boolean;
+}
+
+const queued = (overrides: Partial<ChatStatusDto> = {}): ChatStatusDto =>
+  chatStatusFixture({ wake: 'queued', pending: 1, ...overrides });
+
+const meta: Meta<Args> = {
+  title: 'Widgets/Chat wake line',
+  decorators: [
+    moduleMetadata({ imports: [ChatWakeLine] }),
+    applicationConfig({ providers: [provideRouter([])] }),
+  ],
+  render: (args) => ({
+    props: args,
+    template: `
+      <div style="max-width: var(--log-max)">
+        <tc-chat-wake [status]="status" [wakeFailure]="wakeFailure" [isWaking]="isWaking" name="Storify" />
+      </div>
+    `,
+  }),
+  args: { status: queued(), wakeFailure: null, isWaking: false },
+};
+
+export default meta;
+type Story = StoryObj<Args>;
+
+/** A runner is ready; the job waits its turn (S1: `jobs.state.queued`). */
+export const Queued: Story = {};
+/** The PM is answering (S2) — the only state with a spinner. */
+export const Typing: Story = { args: { status: chatStatusFixture({ wake: 'running', pending: 1 }) } };
+/** The runner is offline (S3). */
+export const RunnerOffline: Story = { args: { status: queued({ runnerAvailability: 'offline' }) } };
+/** The runner is paused on a limit (S5). */
+export const RunnerPaused: Story = { args: { status: queued({ runnerAvailability: 'paused' }) } };
+/** No runner serves the project (S4), with the link to Settings › Runners. */
+export const NoRunner: Story = { args: { status: queued({ runnerAvailability: 'none' }) } };
+/** The owner paused the team (S7, the approved paused line). */
+export const TeamPaused: Story = {
+  args: { status: queued({ runnerAvailability: 'team-paused', pausedBy: 'owner' }) },
+};
+/** The month's budget is used up (S8). */
+export const BudgetStop: Story = {
+  args: { status: queued({ runnerAvailability: 'team-paused', pausedBy: 'system:budget' }) },
+};
+/** The PM did not answer; Retry wakes it once more (S6). */
+export const NoAnswer: Story = { args: { status: chatStatusFixture({ wake: 'failed', pending: 1 }) } };
+/** The team configuration has the PM switched off. */
+export const RoleDisabled: Story = {
+  args: { status: chatStatusFixture({ wake: 'role-disabled', pending: 1 }) },
+};
+/** The wake itself was refused by a rate limit: the existing line, never retried by itself (S10). */
+export const WakeRateLimited: Story = {
+  args: {
+    status: chatStatusFixture({ wake: 'stale', pending: 1 }),
+    wakeFailure: { kind: 'rate-limited', slug: 'rate-limited', field: null, retryAfterSeconds: 60 },
+  },
+};

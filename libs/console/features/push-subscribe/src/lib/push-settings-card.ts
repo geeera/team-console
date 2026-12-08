@@ -15,7 +15,7 @@ import { NeedsYouCounts } from '@console/entities/project';
 import { PushStore } from '@console/entities/push';
 import { NetworkStatus } from '@console/shared/api';
 import {
-  isConsoleLang,
+  ConsoleLanguage,
   LocalDayPipe,
   localNumberOf,
   pluralKeyOf,
@@ -43,6 +43,8 @@ let nextId = 0;
 export class PushSettingsCard {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly transloco = inject(TranslocoService);
+  /** The console language is stored with the device (#793) and words the test push. */
+  private readonly language = inject(ConsoleLanguage);
   private readonly toaster = inject(Toaster);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -104,7 +106,7 @@ export class PushSettingsCard {
     if (this.store.isBusy()) {
       return;
     }
-    await this.store.enable();
+    await this.store.enable(this.language.active());
     switch (this.store.view()) {
       case 'on':
         this.focus('title');
@@ -132,8 +134,8 @@ export class PushSettingsCard {
       await this.announce('push.offline');
       return;
     }
-    const lang = this.transloco.getActiveLang();
-    await this.store.sendTest(isConsoleLang(lang) ? lang : 'ru');
+    const lang = this.language.active();
+    await this.store.sendTest(lang);
     const outcome = this.store.testOutcome();
     if (outcome === null) {
       return;

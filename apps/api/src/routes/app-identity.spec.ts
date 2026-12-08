@@ -38,13 +38,18 @@ describe('GET /manifest.webmanifest', () => {
         display: 'standalone',
       });
       const icons = manifest['icons'] as readonly { src: string; purpose: string }[];
+      // Only production's icon is unbanded and sits inside the maskable safe zone (#245); non-prod icons
+      // carry an env band and drop the maskable entry, so they list one fewer icon.
+      const isProduction = environment === 'production';
       expect(icons.map((icon) => icon.src)).toEqual([
         `/icons/${environment}/icon-192.png`,
         `/icons/${environment}/icon-512.png`,
-        `/icons/${environment}/icon-512.png`,
+        ...(isProduction ? [`/icons/${environment}/icon-512.png`] : []),
         `/icons/${environment}/apple-touch-icon.png`,
       ]);
-      expect(icons.some((icon) => icon.purpose === 'maskable')).toBe(true);
+      expect(icons.map((icon) => icon.purpose)).toEqual(
+        isProduction ? ['any', 'any', 'maskable', 'any'] : ['any', 'any', 'any'],
+      );
     },
   );
 

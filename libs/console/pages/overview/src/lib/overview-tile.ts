@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { spaceUrlOf, type OverviewProject } from '@console/entities/project';
+import { projectHueOf, spaceUrlOf, type OverviewProject } from '@console/entities/project';
 import { daysUntilDemo, demoDayOf } from '@console/entities/sprint';
 import { snoozeWhenOf } from '@console/features/snooze';
 import {
@@ -11,8 +20,14 @@ import {
   TranslocoPluralPipe,
   TranslocoService,
 } from '@console/shared/i18n';
-import { Chip, ChipTone, Icon, Meter } from '@console/shared/ui';
-import { isSnoozeActive, NOT_SNOOZED, type OverviewTeamState, type SnoozeDto } from '@shared/contracts';
+import { Chip, ChipTone, Icon, Meter, staggerIndex, TeamGlyph } from '@console/shared/ui';
+import {
+  isSnoozeActive,
+  NOT_SNOOZED,
+  PERMISSION_NOT_ACCEPTED_PROBLEM,
+  type OverviewTeamState,
+  type SnoozeDto,
+} from '@shared/contracts';
 
 const TEAM_TONE: Readonly<Record<OverviewTeamState, ChipTone>> = {
   running: 'success',
@@ -21,15 +36,15 @@ const TEAM_TONE: Readonly<Record<OverviewTeamState, ChipTone>> = {
   unknown: 'warning',
 };
 
-/** Neighbouring cards' meters fill one after another (#359, via `--i` and the #506 `--stagger` token); past this
- *  many cards the rest fill with the last. */
-const MAX_STAGGERED_CARDS = 8;
+/** The custom property the tile's footer reads to keep the actions' width free. */
+export const ACTIONS_WIDTH = '--tile-actions-w';
 
 /** Not read in this request: the Worker's subrequest budget ran out first; the next request continues. */
 export const OVERVIEW_PENDING_PROBLEM = 'github-request-budget';
 
 const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
   'github-app-not-installed',
+  PERMISSION_NOT_ACCEPTED_PROBLEM,
   'project-config-invalid',
   'github-rate-limit',
   'project-invalid',
@@ -40,18 +55,27 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
  * total with a meter, what waits for the owner and whether setup is unfinished. The whole tile is the link to the
  * project's board; a project that could not be read says why in its own tile and still links there. A project whose
  * notifications are snoozed says so under the rest with the struck bell (#222). Controls projected as
- * `[tc-tile-actions]` sit inside the card, below the link (a link holds no button).
+ * `[tc-tile-actions]` sit inside the card, outside the link (a link holds no button): on the footer line, which keeps
+ * their width free (#1145 X8), or on a row of their own when the tile ends with a problem or a snooze line.
+ * Under «Пульт» (#1182) the name has the project's hue dot and the team state its glyph; Paper Desk shows neither.
  * The project name and the sprint title are interpolated only, never bound as HTML.
  */
 @Component({
   selector: 'tc-overview-tile',
-  imports: [Chip, Icon, LocalNumberPipe, Meter, RouterLink, TranslocoPipe, TranslocoPluralPipe],
+  imports: [Chip, Icon, LocalNumberPipe, Meter, RouterLink, TeamGlyph, TranslocoPipe, TranslocoPluralPipe],
   template: `
     @let row = project();
     <a class="ov" [routerLink]="boardUrl()" data-testid="overview-row" [attr.data-project]="row.slug">
-      <span class="ov__top">
+      <span class="ov__top" [style.--ov-hue]="hueColor()">
+        <span
+          class="ov__hue tc-pult-only"
+          aria-hidden="true"
+          data-testid="hue"
+          [attr.data-hue]="hue()"
+        ></span>
         <span class="ov__name">{{ row.name }}</span>
         @if (row.kind === 'read') {
+          <tc-team-glyph class="ov__glyph tc-pult-only" name="orchestrator" size="sm" />
           <tc-chip dot [tone]="teamTone()" data-testid="team" [attr.data-team]="row.team">{{
             'overview.team.' + row.team | transloco
           }}</tc-chip>
@@ -137,6 +161,24 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
 })
 export class OverviewTile {
   private readonly transloco = inject(TranslocoService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    // The footer reserves the actions' width so its chips never run under the button; the width follows the locale.
+    afterNextRender(() => {
+      const host = this.host.nativeElement;
+      const actions = host.querySelector<HTMLElement>(':scope > [tc-tile-actions]');
+      if (actions === null || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => {
+        host.style.setProperty(ACTIONS_WIDTH, `${actions.getBoundingClientRect().width}px`);
+      });
+      observer.observe(actions);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   protected readonly pendingProblem = OVERVIEW_PENDING_PROBLEM;
 
@@ -153,6 +195,9 @@ export class OverviewTile {
   private readonly lang = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
   });
+
+  protected readonly hue = computed(() => projectHueOf(this.project().slug));
+  protected readonly hueColor = computed(() => `var(--role-${this.hue()})`);
 
   protected readonly boardUrl = computed(() => spaceUrlOf(this.project().slug, 'board'));
 
@@ -177,8 +222,8 @@ export class OverviewTile {
     return days < 0 ? null : { n: days };
   });
 
-  /** This card's place in the stagger (#506's `--stagger` token does the timing, in CSS). */
-  protected readonly meterIndex = computed(() => Math.min(this.index(), MAX_STAGGERED_CARDS));
+  /** This card's place in the stagger, held at the shared cap (#359; #506's `--stagger` token does the timing, in CSS). */
+  protected readonly meterIndex = computed(() => staggerIndex(this.index()));
 
   protected readonly snoozeLine = computed<string | null>(() => {
     const snooze = this.snooze();

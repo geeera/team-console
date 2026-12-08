@@ -1,0 +1,111 @@
+<tc-analytics-card
+  hue="build"
+  headingId="tc-analytics-capacity"
+  [heading]="format().translate('analytics.capacity.title')"
+  [tableLabel]="format().translate('analytics.asTable')"
+  [isTable]="isTable()"
+  (tableToggled)="tableToggled.emit()"
+>
+  @if (isTable()) {
+  <div class="tables">
+    <tc-analytics-table
+      [caption]="format().translate('analytics.capacity.queueTitle')"
+      [columns]="columns().queue"
+      [rows]="queueTable()"
+    />
+    @if (loadTable().length > 0) {
+    <tc-analytics-table
+      [caption]="format().translate('analytics.capacity.loadTitle') + ' · ' + format().translate('analytics.capacity.loadTableSub')"
+      [columns]="columns().load"
+      [rows]="loadTable()"
+    />
+    <tc-analytics-table [caption]="peakTitle()" [columns]="columns().peaks" [rows]="peakTable()" />
+    }
+    <tc-analytics-table
+      [caption]="format().translate('analytics.capacity.outcomesTitle') + ' · ' + successRate()"
+      [columns]="columns().outcomes"
+      [rows]="outcomeTable()"
+    />
+  </div>
+  } @else {
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.capacity.queueTitle') }}</h3>
+      <p class="block__sub">{{ queueSub() }}</p>
+      <p class="tc-sr-only">{{ srQueue() }}</p>
+    </figcaption>
+    @if (hasQueue()) {
+    <ul class="legend" aria-hidden="true">
+      <li><span class="swatch swatch--check"></span>{{ format().translate('analytics.capacity.median') }}</li>
+      <li><span class="swatch swatch--plan"></span>{{ format().translate('analytics.capacity.p90') }}</li>
+    </ul>
+    <tc-line-chart
+      tone="check"
+      [isPickable]="true"
+      (picked)="drilled.emit({ metric: 'jobs', bucket: $event })"
+      [label]="format().translate('analytics.capacity.queueTitle')"
+      [points]="queuePoints()"
+      [overlay]="p90Line()"
+      [max]="queueMax()"
+      [ticks]="queueTicks()"
+      [endText]="medianEnd()"
+      [isCompact]="isCompact()"
+    />
+    } @else {
+    <p class="quiet">{{ format().translate('analytics.capacity.noQueue') }}</p>
+    }
+  </figure>
+
+  <figure class="block">
+    <figcaption>
+      <h3 class="block__title">{{ format().translate('analytics.capacity.loadTitle') }}</h3>
+      <p class="block__sub">{{ format().translate('analytics.capacity.loadSub') }}</p>
+      <p class="tc-sr-only">{{ srLoad() }}</p>
+    </figcaption>
+    @if (strips().length > 0) {
+    <tc-heat-scale [label]="format().translate('analytics.capacity.loadScale')" />
+    <div class="heats" data-testid="analytics-heats">
+      @for (strip of strips(); track strip.key) {
+      <tc-heat-strip
+        [name]="strip.name"
+        [busyMinutes]="strip.busyMinutes"
+        [weekdays]="weekdays()"
+        [aria]="strip.aria"
+        [cellTip]="strip.cellTip"
+      />
+      }
+    </div>
+    } @else {
+    <p class="quiet">{{ format().translate('analytics.capacity.noRunners') }}</p>
+    }
+  </figure>
+
+  <div class="split split--two">
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ peakTitle() }}</h3>
+        <p class="block__sub">{{ format().translate('analytics.capacity.peakSub') }}</p>
+        @if (srPeak(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
+      </figcaption>
+      @if (peakRows().length > 0) {
+      <tc-ranked-bars tone="build" [label]="peakTitle()" [rows]="peakRows()" />
+      }
+    </figure>
+    <figure class="block">
+      <figcaption>
+        <h3 class="block__title">{{ format().translate('analytics.capacity.outcomesTitle') }}</h3>
+        <p class="block__sub">{{ successRate() }}</p>
+      </figcaption>
+      <ul class="outcomes" data-testid="analytics-outcomes">
+        @for (row of outcomes(); track row.outcome) {
+        <li [class]="'outcome--' + row.tone">
+          <tc-icon [name]="row.icon" size="sm" /><span>{{ row.label }}</span><strong>{{ row.count }}</strong>
+        </li>
+        }
+      </ul>
+    </figure>
+  </div>
+  }
+</tc-analytics-card>

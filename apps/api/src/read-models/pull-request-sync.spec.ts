@@ -213,6 +213,61 @@ describe('pull request sync, incomplete (#481 item 6)', () => {
   });
 });
 
+describe('the fork mark (#1103)', () => {
+  const forkOf = async (number: number): Promise<number | null | undefined> =>
+    (
+      await env.DB.prepare("SELECT head_fork FROM pull_requests WHERE project_slug = 'tc' AND number = ?1")
+        .bind(number)
+        .first<{ head_fork: number | null }>()
+    )?.head_fork;
+  const withHead = (number: number, repo: { full_name: string } | null): Record<string, unknown> => {
+    const pull = pullOf(number);
+    return { ...pull, head: { ...(pull['head'] as Record<string, unknown>), repo } };
+  };
+
+  it('is written by the list sync and by a single read: a fork or a deleted fork is 1, the project’s own 0', async () => {
+    const { send } = setup({
+      page: () => ({
+        items: [pullOf(1), withHead(2, { full_name: 'someone/team-console' }), withHead(3, null)],
+        hasNext: false,
+      }),
+      pull: (number) => withHead(number, { full_name: 'Geeera/Team-Console' }),
+    });
+    await syncOf(await send(`${P}/tc/prs?fresh=1`));
+    expect([await forkOf(1), await forkOf(2), await forkOf(3)]).toEqual([0, 1, 1]);
+    expect((await send(`${P}/tc/prs/4?fresh=1`)).status).toBe(200);
+    expect(await forkOf(4)).toBe(0);
+  });
+});
+
+describe('the opened and merged times (#783 S1)', () => {
+  const timesOf = async (number: number) =>
+    env.DB.prepare("SELECT opened_at, merged_at FROM pull_requests WHERE project_slug = 'tc' AND number = ?1")
+      .bind(number)
+      .first<{ opened_at: string | null; merged_at: string | null }>();
+
+  it('fills both on rows written before 0059, from the list and from a re-read of one no longer open', async () => {
+    await seedOpenRow(1);
+    await seedOpenRow(5);
+    expect(await timesOf(5)).toEqual({ opened_at: null, merged_at: null });
+    const { send } = setup({
+      page: () => ({ items: [{ ...pullOf(1), created_at: '2026-10-30T08:00:00Z' }], hasNext: false }),
+      pull: (number) => ({
+        ...pullOf(number, 'closed'),
+        created_at: '2026-10-29T08:00:00Z',
+        merged_at: '2026-11-10T09:59:00Z',
+      }),
+    });
+    await syncOf(await send(`${P}/tc/prs?fresh=1`));
+    expect(await timesOf(1)).toEqual({ opened_at: '2026-10-30T08:00:00.000Z', merged_at: null });
+    expect(await timesOf(5)).toEqual({
+      opened_at: '2026-10-29T08:00:00.000Z',
+      merged_at: '2026-11-10T09:59:00.000Z',
+    });
+    expect(await stateOf(5)).toMatchObject({ state: 'merged' });
+  });
+});
+
 describe('provider reads through the read cache (#481 item 1)', () => {
   it('reads a number GitHub does not have once per TTL, fresh or not', async () => {
     const { send, reads } = setup({});

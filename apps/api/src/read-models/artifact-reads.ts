@@ -7,7 +7,6 @@ import {
   DEFAULT_DECISIONS_DIR,
   DEMO_LABEL,
   DESIGN_DIR,
-  DESIGN_LABELS,
   ProjectConfigError,
   blobBaseUrlOf,
   contentsEntriesOf,
@@ -20,13 +19,10 @@ import {
   fileNameOf,
   firstHeadingOf,
   isGitHubContentsListing,
-  isGitHubIssue,
   isGitHubTree,
   issuesBaseUrlOf,
-  issueRecordOf,
   treeListingOf,
   type ContentsEntry,
-  type IssueRecord,
 } from '@worker/read-models';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
@@ -155,22 +151,22 @@ export class ArtifactReads {
   }
 
   private async designs(): Promise<Outcome> {
-    const [issues, files, storybookUrl] = await Promise.all([
-      this.cached('artifacts-designs', ISSUE_TTL_SECONDS, async () => {
-        const lists = await Promise.all(DESIGN_LABELS.map((label) => this.labelledIssues(label)));
-        return lists.flat();
-      }),
+    const [labelled, files, storybookUrl] = await Promise.all([
+      this.cached('artifacts-designs', ISSUE_TTL_SECONDS, () => this.reads.designIssues()),
       this.cached<DesignFiles>('artifacts-design-files', CONTENTS_TTL_SECONDS, () => this.designTree()),
       this.storybookUrl(),
     ]);
     return {
       items: designArtifactsOf({
-        issues,
+        issues: labelled.issues,
         files: files.entries,
         storybookUrl,
         issuesBaseUrl: issuesBaseUrlOf(this.repo),
       }),
-      partial: files.truncated ? ['design-files'] : [],
+      partial: [
+        ...(labelled.truncated ? (['design-issues'] as const) : []),
+        ...(files.truncated ? (['design-files'] as const) : []),
+      ],
     };
   }
 
@@ -201,10 +197,10 @@ export class ArtifactReads {
   }
 
   private async demo(): Promise<Outcome> {
-    const issues = await this.cached('artifacts-demo', ISSUE_TTL_SECONDS, () =>
-      this.labelledIssues(DEMO_LABEL),
+    const labelled = await this.cached('artifacts-demo', ISSUE_TTL_SECONDS, () =>
+      this.reads.labelledIssues(DEMO_LABEL),
     );
-    return { items: demoArtifactsOf(issues), partial: [] };
+    return { items: demoArtifactsOf(labelled.issues), partial: labelled.truncated ? ['demo-issues'] : [] };
   }
 
   /** A broken project.yml costs the Storybook link only, not the designs. */
@@ -217,16 +213,6 @@ export class ArtifactReads {
       }
       throw error;
     }
-  }
-
-  private async labelledIssues(label: string): Promise<IssueRecord[]> {
-    const client = await this.reads.connect();
-    const raw = await client.paginate(
-      githubPath`/repos/${this.repo}/issues?state=all&labels=${label}&per_page=${100}`,
-      isGitHubIssue,
-      { maxPages: 1 },
-    );
-    return raw.map(issueRecordOf);
   }
 
   /** A directory's entries; a missing directory (404) is an empty one, as the Contents API answers it. */

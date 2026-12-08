@@ -1,17 +1,28 @@
-import { ORCHESTRATE_MAX_STEPS, type JobState, type OrchestrationChildCounts } from '@shared/contracts';
+import {
+  ORCHESTRATE_MAX_STEPS,
+  type JobState,
+  type OrchestrationChildCounts,
+  type OrchestrationEndReason,
+} from '@shared/contracts';
 import {
   AUDITED_WRITE_HAPPENED_SQL,
   auditEventStatement,
   auditedWrite,
+  auditedWriteAll,
   type NewAuditEvent,
 } from '../accounts/audit.repo';
 import {
   JOB_COLUMNS,
   JOB_INSERT_EXTRA_FIRST,
   enqueueOutcomeOf,
+  jobInsertGuardOf,
   jobInsertStatement,
   jobRecordOf,
+  jobTokenHoldCondition,
+  jobTokenStillHolds,
   type EnqueueOutcome,
+  type JobInsertCondition,
+  type JobTokenHold,
   type JobRecord,
   type JobRow,
   type NewJob,
@@ -36,9 +47,46 @@ const OF_RUN = `project_slug = ?1 AND (json_extract(payload, '$.run') = ?2
 /** The live run's row is still `runId` (placeholders numbered from the insert's first extra one). */
 const RUN_HOLDS = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3 AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)})`;
 
-/** Under the step cap too: `orchestrate_steps` counts the steps already enqueued. */
+/**
+ * Under the step cap too (`orchestrate_steps` counts the steps already enqueued), and not stopping (#1035): a graceful
+ * stop that commits between a wake's read and its insert still takes no step.
+ */
 const RUN_HOLDS_UNDER_CAP = `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
-  AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)})`;
+  AND orchestrate_run_id = ?${String(JOB_INSERT_EXTRA_FIRST)} AND orchestrate_steps < ?${String(JOB_INSERT_EXTRA_FIRST + 1)}
+  AND orchestrate_stopping_at IS NULL)`;
+
+/**
+ * The run's `task` children so far, every state counted, plus the `adding` of this batch stay within `max` (#1127):
+ * placeholders run id, adding, max. Judged once, on the batch's first insert: D1 runs one batch at a time, so no other
+ * write lands between that count and the batch's last insert. The count seeks `jobs_project_payload_run` (0061); the
+ * module exports it, outside the barrel, for the spec that asks the planner so.
+ */
+export const runChildrenFit = (runId: string, adding: number, max: number): JobInsertCondition => ({
+  sql: (first) => `(SELECT COUNT(*) FROM jobs WHERE project_slug = ?3 AND kind = 'task'
+    AND json_extract(payload, '$.run') = ?${String(first)}) + ?${String(first + 1)} <= ?${String(first + 2)}`,
+  extra: [runId, adding, max],
+});
+
+/** A run's children request past its run-wide cap (#1127): what the run already holds, nothing written. */
+export interface RunChildrenCapped {
+  readonly kind: 'run-children-cap';
+  readonly used: number;
+}
+
+/** A run's children request after the run stopped taking new jobs (a graceful stop, #1131): nothing written. */
+export interface RunStopping {
+  readonly kind: 'run-stopping';
+}
+
+/**
+ * The run is still `runId` and not stopping (#1131): the route refuses a stopping run's children first, and a request
+ * that races a graceful stop past that check is refused here, in its own insert. Placeholder: run id.
+ */
+const runTakesChildren = (runId: string): JobInsertCondition => ({
+  sql: (first) => `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?3
+    AND orchestrate_run_id = ?${String(first)} AND orchestrate_stopping_at IS NULL)`,
+  extra: [runId],
+});
 
 /** Why a job ended without its runner's finish, as `result.reason` records it. */
 export type JobCancelReason = 'orchestration-stopped' | 'owner-cancelled' | 'parent-cancelled';
@@ -53,6 +101,13 @@ const CANCEL_SET = `state = 'cancelled', finished_at = ?3, result = ?4, token_ha
 
 export type StartOutcome = 'started' | 'orchestration-active' | Exclude<EnqueueOutcome, 'ok'>;
 export type WakeOutcome = 'enqueued' | 'run-moved' | Exclude<EnqueueOutcome, 'ok'>;
+
+/** A run's `task` children by outcome, for the last run's card (#1036). */
+export interface OrchestrationChildTally {
+  readonly finished: number;
+  readonly failed: number;
+  readonly cancelled: number;
+}
 
 export interface ChildrenFilter {
   readonly state?: JobState;
@@ -130,13 +185,72 @@ export class OrchestrationRepo {
     audit: NewAuditEvent,
   ): D1PreparedStatement[] {
     return [
-      ...this.endStatements(projectSlug, runId, now, audit),
+      ...this.endStatements(projectSlug, runId, now, 'stopped', audit),
       this.db
         .prepare(
           `UPDATE jobs SET ${CANCEL_SET} WHERE ${OF_RUN} AND state IN ${LIVE} AND ${AUDITED_WRITE_HAPPENED_SQL}`,
         )
         .bind(projectSlug, runId, now, cancelledResult('orchestration-stopped')),
     ];
+  }
+
+  /**
+   * The graceful stop (#1035, owner decision 2026-11-30): marks the run stopping and, only when that took, cancels its
+   * queued jobs in the same batch; claimed and running ones finish, and the wake ends the run once nothing is live.
+   * A run already stopping writes nothing (`stopping: false`), so a second press is not a second audit row.
+   */
+  gracefulStopStatements(
+    projectSlug: string,
+    runId: string,
+    now: string,
+    audit: NewAuditEvent,
+  ): D1PreparedStatement[] {
+    return [
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE team_state SET orchestrate_stopping_at = ?3, updated_at = ?3
+             WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND orchestrate_stopping_at IS NULL`,
+          )
+          .bind(projectSlug, runId, now),
+        audit,
+      ),
+      this.cancelQueuedStatement(projectSlug, runId, now, AUDITED_WRITE_HAPPENED_SQL),
+    ];
+  }
+
+  async stopGracefully(
+    projectSlug: string,
+    runId: string,
+    now: string,
+    audit: NewAuditEvent,
+  ): Promise<{ readonly stopping: boolean; readonly cancelled: number }> {
+    const [marked, , cancel] = await this.db.batch(
+      this.gracefulStopStatements(projectSlug, runId, now, audit),
+    );
+    return { stopping: (marked?.meta.changes ?? 0) === 1, cancelled: cancel?.meta.changes ?? 0 };
+  }
+
+  /**
+   * The queued jobs of a stopping run, cancelled by the wake (#1035): a child or review a running step asked for
+   * after the stop never starts. Only while the run is still `runId` and stopping.
+   */
+  async cancelQueuedOfStopping(projectSlug: string, runId: string, now: string): Promise<number> {
+    const result = await this.cancelQueuedStatement(
+      projectSlug,
+      runId,
+      now,
+      `EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1 AND orchestrate_run_id = ?2
+         AND orchestrate_stopping_at IS NOT NULL)`,
+    ).run();
+    return result.meta.changes ?? 0;
+  }
+
+  private cancelQueuedStatement(projectSlug: string, runId: string, now: string, condition: string) {
+    return this.db
+      .prepare(`UPDATE jobs SET ${CANCEL_SET} WHERE ${OF_RUN} AND state = 'queued' AND ${condition}`)
+      .bind(projectSlug, runId, now, cancelledResult('orchestration-stopped'));
   }
 
   /** `stopped: false` when the run was no longer `runId` (ended or stopped since the read); nothing written then. */
@@ -150,27 +264,44 @@ export class OrchestrationRepo {
     return { stopped: (cleared?.meta.changes ?? 0) === 1, cancelled: cancel?.meta.changes ?? 0 };
   }
 
-  /** The run ends (`done`, the step cap, or Stop): the lock is cleared and the step count reset, with its audit row. */
+  /**
+   * The run ends (`done`, the step cap, or Stop): the lock is cleared and the step count reset, with its audit row. The
+   * same statement records how it ended (#1036, migration 0056), so the last run never disagrees with the lock.
+   */
   endStatements(
     projectSlug: string,
     runId: string,
     now: string,
+    reason: OrchestrationEndReason,
     audit: NewAuditEvent,
-  ): readonly [D1PreparedStatement, D1PreparedStatement] {
-    return auditedWrite(
+    causeAudit?: NewAuditEvent,
+  ): readonly D1PreparedStatement[] {
+    // The owner's act that ended the run (Continue, #1131) is audited before the system's end, and only with it.
+    return auditedWriteAll(
       this.db,
       this.db
         .prepare(
-          `UPDATE team_state SET orchestrate_run_id = NULL, orchestrate_steps = 0, updated_at = ?3
+          `UPDATE team_state SET orchestrate_last_run_id = orchestrate_run_id, orchestrate_last_reason = ?4,
+             orchestrate_last_ended_at = ?3, orchestrate_last_steps = orchestrate_steps,
+             orchestrate_run_id = NULL, orchestrate_steps = 0, orchestrate_stopping_at = NULL, updated_at = ?3
            WHERE project_slug = ?1 AND orchestrate_run_id = ?2`,
         )
-        .bind(projectSlug, runId, now),
-      audit,
+        .bind(projectSlug, runId, now, reason),
+      causeAudit === undefined ? [audit] : [causeAudit, audit],
     );
   }
 
-  async end(projectSlug: string, runId: string, now: string, audit: NewAuditEvent): Promise<boolean> {
-    const [cleared] = await this.db.batch([...this.endStatements(projectSlug, runId, now, audit)]);
+  async end(
+    projectSlug: string,
+    runId: string,
+    now: string,
+    reason: OrchestrationEndReason,
+    audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
+  ): Promise<boolean> {
+    const [cleared] = await this.db.batch([
+      ...this.endStatements(projectSlug, runId, now, reason, audit, causeAudit),
+    ]);
     return (cleared?.meta.changes ?? 0) === 1;
   }
 
@@ -184,7 +315,14 @@ export class OrchestrationRepo {
     runId: string,
     step: NewJob,
     audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
   ): D1PreparedStatement[] {
+    const countStep = this.db
+      .prepare(
+        `UPDATE team_state SET orchestrate_steps = orchestrate_steps + 1, updated_at = ?3
+         WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND ${AUDITED_WRITE_HAPPENED_SQL}`,
+      )
+      .bind(projectSlug, runId, step.at);
     return [
       ...auditedWrite(
         this.db,
@@ -194,19 +332,22 @@ export class OrchestrationRepo {
         }),
         audit,
       ),
-      this.db
-        .prepare(
-          `UPDATE team_state SET orchestrate_steps = orchestrate_steps + 1, updated_at = ?3
-           WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND ${AUDITED_WRITE_HAPPENED_SQL}`,
-        )
-        .bind(projectSlug, runId, step.at),
+      // The owner's act that caused the wake (Continue, #1131) is audited only when it took a step: the count moves
+      // only then.
+      ...(causeAudit === undefined ? [countStep] : auditedWrite(this.db, countStep, causeAudit)),
     ];
   }
 
-  async wake(projectSlug: string, runId: string, step: NewJob, audit: NewAuditEvent): Promise<WakeOutcome> {
+  async wake(
+    projectSlug: string,
+    runId: string,
+    step: NewJob,
+    audit: NewAuditEvent,
+    causeAudit?: NewAuditEvent,
+  ): Promise<WakeOutcome> {
     let inserted = false;
     const outcome = await enqueueOutcomeOf(async () => {
-      const [insert] = await this.db.batch(this.wakeStatements(projectSlug, runId, step, audit));
+      const [insert] = await this.db.batch(this.wakeStatements(projectSlug, runId, step, audit, causeAudit));
       inserted = (insert?.meta.changes ?? 0) === 1;
     });
     if (outcome !== 'ok') {
@@ -265,15 +406,166 @@ export class OrchestrationRepo {
 
   /** The run's newest step, live or ended; `null` before its first. */
   async lastStepOf(projectSlug: string, runId: string): Promise<JobRecord | null> {
-    const row = await this.db
+    return (await this.lastStepsOf(projectSlug, runId, 1))[0] ?? null;
+  }
+
+  /**
+   * The run's `limit` newest steps, newest first (#1035): the wait reasons read the two newest, so a step lost twice
+   * in a row is told from one lost once without any stored counter.
+   */
+  async lastStepsOf(projectSlug: string, runId: string, limit: number): Promise<JobRecord[]> {
+    const { results } = await this.db
       .prepare(
         `SELECT ${JOB_COLUMNS} FROM jobs
          WHERE project_slug = ?1 AND kind = 'orchestrate' AND json_extract(payload, '$.run') = ?2
-         ORDER BY id DESC LIMIT 1`,
+         ORDER BY id DESC LIMIT ?3`,
+      )
+      .bind(projectSlug, runId, limit)
+      .all<JobRow>();
+    return results.map(jobRecordOf);
+  }
+
+  /**
+   * The recovery sweep's candidates (#1035): projects whose run holds the lock with no job of it live, while the team
+   * is not paused (a pause holds the run and its resume wakes it). In random order, so runs that wait for the owner
+   * (which a wake leaves untouched) cannot keep a stalled run out of a bounded sweep tick after tick.
+   */
+  async stalledRunsOf(limit: number): Promise<{ readonly projectSlug: string; readonly runId: string }[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT t.project_slug, t.orchestrate_run_id FROM team_state t
+         WHERE t.orchestrate_run_id IS NOT NULL AND t.paused_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM jobs j WHERE j.project_slug = t.project_slug AND j.state IN ${LIVE}
+               AND (json_extract(j.payload, '$.run') = t.orchestrate_run_id
+                 OR j.parent_job_id IN (SELECT p.id FROM jobs p WHERE p.project_slug = t.project_slug
+                   AND json_extract(p.payload, '$.run') = t.orchestrate_run_id)))
+         ORDER BY random() LIMIT ?1`,
+      )
+      .bind(limit)
+      .all<{ project_slug: string; orchestrate_run_id: string }>();
+    return results.map((row) => ({ projectSlug: row.project_slug, runId: row.orchestrate_run_id }));
+  }
+
+  /** The projects of `slugs` whose run holds the lock while the team is not paused (#1035, the Needs-you rows). */
+  async unpausedRunsOf(
+    slugs: readonly string[],
+  ): Promise<{ readonly projectSlug: string; readonly runId: string; readonly steps: number }[]> {
+    if (slugs.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT project_slug, orchestrate_run_id, orchestrate_steps FROM team_state
+         WHERE orchestrate_run_id IS NOT NULL AND paused_at IS NULL AND orchestrate_stopping_at IS NULL
+           AND project_slug IN (SELECT value FROM json_each(?1))`,
+      )
+      .bind(JSON.stringify(slugs))
+      .all<{ project_slug: string; orchestrate_run_id: string; orchestrate_steps: number }>();
+    return results.map((row) => ({
+      projectSlug: row.project_slug,
+      runId: row.orchestrate_run_id,
+      steps: row.orchestrate_steps,
+    }));
+  }
+
+  /**
+   * The owner commented on GitHub on the project at `at` (#1131): kept as the latest such time, so a comment written
+   * while a step runs still counts as an answer when that step finishes waiting for the owner. Only a project with a
+   * `team_state` row, which every project with a run has.
+   */
+  async recordOwnerComment(projectSlug: string, at: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE team_state SET owner_commented_at = ?2
+         WHERE project_slug = ?1 AND (owner_commented_at IS NULL OR julianday(owner_commented_at) < julianday(?2))`,
+      )
+      .bind(projectSlug, at)
+      .run();
+  }
+
+  /**
+   * Whether the owner answered anything in the project after `since` (#1035): a console-tracker decision, an answer
+   * the console posted to the project's GitHub repository, or the owner's own comment on GitHub (#1131, migration 0061).
+   * A run whose step finished `next: owner` after such an answer would otherwise wait for an answer already given.
+   */
+  async ownerAnsweredSince(projectSlug: string, repo: string, since: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM owner_decisions WHERE project_slug = ?1 AND via != 'import'
+             AND julianday(decided_at) > julianday(?3))
+           OR EXISTS (SELECT 1 FROM own_writes WHERE repo = ?2 AND kind = 'answer'
+             AND julianday(created_at) > julianday(?3))
+           OR EXISTS (SELECT 1 FROM team_state WHERE project_slug = ?1
+             AND julianday(owner_commented_at) > julianday(?3)) AS answered`,
+      )
+      .bind(projectSlug, repo, since)
+      .first<{ answered: number }>();
+    return row?.answered === 1;
+  }
+
+  /**
+   * A step's `task` children for run `runId`, all or none in one batch (#1127): like `JobsRepo.enqueueAll`, and the
+   * first insert also judges the run's `task` children so far plus this batch against `max`, so two calls racing past
+   * one read cannot both fit. A batch refused that way answers what the run holds now; a lost token hold, and any
+   * other failure, is rethrown for the caller to map (`withJobTokenHold`), even when the run is also full.
+   */
+  async enqueueChildren(
+    entries: readonly { readonly job: NewJob; readonly audit: NewAuditEvent }[],
+    run: { readonly runId: string; readonly max: number },
+    hold?: JobTokenHold,
+  ): Promise<EnqueueOutcome | RunChildrenCapped | RunStopping> {
+    const first = entries[0];
+    if (first === undefined) {
+      return 'ok';
+    }
+    const holds = hold === undefined ? [] : [jobTokenHoldCondition(hold)];
+    const firstGuard = jobInsertGuardOf([
+      ...holds,
+      runTakesChildren(run.runId),
+      runChildrenFit(run.runId, entries.length, run.max),
+    ]);
+    const guard = jobInsertGuardOf(holds);
+    try {
+      return await enqueueOutcomeOf(() =>
+        this.db.batch(
+          entries.flatMap(({ job, audit }, index) => [
+            jobInsertStatement(this.db, job, index === 0 ? firstGuard : guard),
+            auditEventStatement(this.db, audit),
+          ]),
+        ),
+      );
+    } catch (error: unknown) {
+      if (hold !== undefined && !(await jobTokenStillHolds(this.db, hold))) {
+        throw error;
+      }
+      if (!(await this.takesChildren(first.job.projectSlug, run.runId))) {
+        return { kind: 'run-stopping' };
+      }
+      const used = await this.taskChildrenOf(first.job.projectSlug, run.runId);
+      if (used + entries.length > run.max) {
+        return { kind: 'run-children-cap', used };
+      }
+      throw error;
+    }
+  }
+
+  /** Whether run `runId` is the project's run and not stopping: what `runTakesChildren` judged in the insert. */
+  private async takesChildren(projectSlug: string, runId: string): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT 1 AS open FROM team_state
+         WHERE project_slug = ?1 AND orchestrate_run_id = ?2 AND orchestrate_stopping_at IS NULL`,
       )
       .bind(projectSlug, runId)
-      .first<JobRow>();
-    return row === null ? null : jobRecordOf(row);
+      .first<{ open: number }>();
+    return row !== null;
+  }
+
+  /** How many `task` children run `runId` has minted, in every state (#1127's run-wide cap counts them all). */
+  async taskChildrenOf(projectSlug: string, runId: string): Promise<number> {
+    const counts = await this.childCountsOf(projectSlug, runId);
+    return counts.queued + counts.running + counts.finished + counts.failed;
   }
 
   /** The run's `task` children by state (`running` with claimed, `failed` with lost and cancelled). */
@@ -302,5 +594,94 @@ export class OrchestrationRepo {
       .bind(projectSlug, parentId, filter.state ?? null, filter.after ?? null, filter.limit + 1)
       .all<JobRow>();
     return results.map(jobRecordOf);
+  }
+
+  /**
+   * The run's steps, newest first (#1036): at most `ORCHESTRATE_MAX_STEPS`, which the step count already bounds, so a
+   * run's whole story is one read.
+   */
+  async stepsOfRun(projectSlug: string, runId: string): Promise<JobRecord[]> {
+    return this.lastStepsOf(projectSlug, runId, ORCHESTRATE_MAX_STEPS);
+  }
+
+  /**
+   * The children of `stepIds` (tasks and the reviews a step asked for), oldest first per step, at most `perStep + 1`
+   * each so the caller can tell a step that has more (#1036). One read for the whole run.
+   */
+  async childrenOfSteps(
+    projectSlug: string,
+    stepIds: readonly string[],
+    perStep: number,
+  ): Promise<JobRecord[]> {
+    if (stepIds.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${JOB_COLUMNS} FROM (
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY parent_job_id ORDER BY id) AS place FROM jobs
+           WHERE project_slug = ?1 AND parent_job_id IN (SELECT value FROM json_each(?2))
+         ) WHERE place <= ?3 ORDER BY parent_job_id, id`,
+      )
+      .bind(projectSlug, JSON.stringify(stepIds), perStep + 1)
+      .all<JobRow>();
+    return results.map(jobRecordOf);
+  }
+
+  /**
+   * The newest moment anything of the run moved (#1036): a job of it enqueued, claimed, started or ended. `null` for
+   * a run with no job. The run view's «nothing moved for 10 minutes» reads it.
+   */
+  async lastMovedAtOf(projectSlug: string, runId: string): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT MAX(MAX(created_at, COALESCE(claimed_at, ''), COALESCE(started_at, ''), COALESCE(finished_at, '')))
+           AS moved
+         FROM jobs WHERE ${OF_RUN}`,
+      )
+      .bind(projectSlug, runId)
+      .first<{ moved: string | null }>();
+    return row?.moved ?? null;
+  }
+
+  /** A run's `task` children by how they ended or stand (#1036, the last run's card): cancelled apart from failed. */
+  async childTallyOf(projectSlug: string, runId: string): Promise<OrchestrationChildTally> {
+    const row = await this.db
+      .prepare(
+        `SELECT COALESCE(SUM(state = 'finished'), 0) AS finished,
+           COALESCE(SUM(state IN ('failed', 'lost')), 0) AS failed,
+           COALESCE(SUM(state = 'cancelled'), 0) AS cancelled
+         FROM jobs WHERE project_slug = ?1 AND kind = 'task' AND json_extract(payload, '$.run') = ?2`,
+      )
+      .bind(projectSlug, runId)
+      .first<OrchestrationChildTally>();
+    return row ?? { finished: 0, failed: 0, cancelled: 0 };
+  }
+
+  /**
+   * The pull request each of `jobIds` linked through `POST …/items/:key/pr-links` with its own token (#1036): the
+   * newest unmarked `pr-linked` event a job wrote, for the items of this project only.
+   */
+  async linkedPullRequestsOf(projectSlug: string, jobIds: readonly string[]): Promise<Map<string, number>> {
+    const links = new Map<string, number>();
+    if (jobIds.length === 0) {
+      return links;
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT e.job_id AS job_id, json_extract(e.after, '$.number') AS number
+         FROM item_events e JOIN items i ON i.id = e.item_id
+         WHERE i.project_slug = ?1 AND e.kind = 'pr-linked' AND e.duplicate_of IS NULL
+           AND e.job_id IN (SELECT value FROM json_each(?2))
+         ORDER BY e.id`,
+      )
+      .bind(projectSlug, JSON.stringify(jobIds))
+      .all<{ job_id: string; number: unknown }>();
+    for (const row of results) {
+      if (typeof row.number === 'number' && Number.isSafeInteger(row.number) && row.number >= 1) {
+        links.set(row.job_id, row.number);
+      }
+    }
+    return links;
   }
 }

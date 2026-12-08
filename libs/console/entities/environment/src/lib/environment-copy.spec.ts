@@ -1,7 +1,20 @@
 import { ApplicationInitStatus, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
-import { ENVIRONMENT_COPY_LOADER, EnvironmentCopy, type EnvironmentCopyChunks } from './environment-copy';
+import {
+  catalogueProblemsOf,
+  CONSOLE_LANGS,
+  DEFAULT_LANG,
+  IDENTICAL_COPY_ALLOWED,
+  IDENTICAL_COPY_ALLOWED_IN,
+  provideConsoleI18n,
+  TranslocoService,
+} from '@console/shared/i18n';
+import {
+  ENVIRONMENT_COPY_LOADER,
+  EnvironmentCopy,
+  loadEnvironmentCopyChunks,
+  type EnvironmentCopyChunks,
+} from './environment-copy';
 import EN from './copy/en.json';
 import RU from './copy/ru.json';
 
@@ -49,4 +62,18 @@ describe('EnvironmentCopy', () => {
     expect(copy.failed()).toBe(false);
     expect(loader).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('environment copy files', () => {
+  it.each(CONSOLE_LANGS.filter((lang) => lang !== DEFAULT_LANG))(
+    'is complete in %s next to the reference copy',
+    async (lang) => {
+      const chunks = await loadEnvironmentCopyChunks();
+      expect(
+        catalogueProblemsOf(chunks[DEFAULT_LANG], chunks[lang], {
+          allowIdentical: [...IDENTICAL_COPY_ALLOWED, ...(IDENTICAL_COPY_ALLOWED_IN[lang] ?? [])],
+        }),
+      ).toEqual([]);
+    },
+  );
 });

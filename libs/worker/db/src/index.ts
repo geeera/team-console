@@ -12,12 +12,22 @@ export type {
 } from './lib/projects.repo';
 export { ProjectSignalsRepo } from './lib/project-signals.repo';
 export type { EventsSignal } from './lib/project-signals.repo';
-export { OwnWritesRepo } from './lib/own-writes.repo';
-export type { OwnWrite, OwnWriteKind } from './lib/own-writes.repo';
+export { OwnWritesRepo, ownWriteContentHash } from './lib/own-writes.repo';
+export type { DeliveredComment, OwnWrite, OwnWriteKind } from './lib/own-writes.repo';
 export { SlotRequestsRepo } from './lib/slot-requests.repo';
 export type { SlotRequest, SlotRequestState } from './lib/slot-requests.repo';
-export { PushSubscriptionsRepo, PushTestSendsRepo } from './lib/push-subscriptions.repo';
-export type { NewPushSubscription, PushSubscriptionRow, PushTestClaim } from './lib/push-subscriptions.repo';
+export {
+  PUSH_TEST_ENVIRONMENT_OWNER_KEY,
+  PushSubscriptionsRepo,
+  PushTestSendsRepo,
+} from './lib/push-subscriptions.repo';
+export type {
+  DeviceOwner,
+  NewPushSubscription,
+  PushSubscriptionRow,
+  PushTestClaim,
+  PushUpsertOutcome,
+} from './lib/push-subscriptions.repo';
 export { WebhookDeliveriesRepo } from './lib/webhook-deliveries.repo';
 export type { DeliveryRecord, WebhookDelivery } from './lib/webhook-deliveries.repo';
 export { OwnerRequestsRepo } from './lib/owner-requests.repo';
@@ -30,6 +40,7 @@ export type {
 export { PullRequestsRepo } from './lib/pull-requests.repo';
 export type {
   PullRequestFilter,
+  PullRequestGateTarget,
   PullRequestPage,
   PullRequestRecord,
   PullRequestRowState,
@@ -88,6 +99,7 @@ export { ItemEventsRepo, SCRUBBED_TEXT, scrubIdsMissing } from './lib/tracker/it
 export type {
   ItemEventRecord,
   ItemScrubScope,
+  LinkedPullRequestRecord,
   NewItemEvent,
   ScrubRowKind,
   TrackerActor,
@@ -118,6 +130,21 @@ export {
   auditEventStatement,
 } from './lib/accounts/audit.repo';
 export type { AuditEventRecord, AuditPage, NewAuditEvent } from './lib/accounts/audit.repo';
+export {
+  ACCOUNT_NOTICES_LIST_MAX,
+  AccountNoticesRepo,
+  CorruptAccountNoticeError,
+  InvalidAccountNoticeError,
+  accountNoticeStatement,
+} from './lib/accounts/account-notices.repo';
+export type {
+  AccountNoticeRecord,
+  MarkReadOutcome,
+  NewAccountNotice,
+  NoticeRecipient,
+} from './lib/accounts/account-notices.repo';
+export { AccountPushSendsRepo, DEFAULT_PUSH_CAP } from './lib/accounts/account-push-sends.repo';
+export type { PushCapClaim, PushCapRule, PushDigestDue } from './lib/accounts/account-push-sends.repo';
 export { RunnersRepo, SERVER_SET_ACCESS_SOURCES, TWO_POLLERS_WINDOW_MS } from './lib/runners/runners.repo';
 export type {
   EnrollerClaim,
@@ -131,6 +158,18 @@ export type {
   ServedProjectRecord,
   SightingOutcome,
 } from './lib/runners/runners.repo';
+export { RoleKeysRepo } from './lib/runners/role-keys.repo';
+export type { NewRoleKey, RoleKeyRecord, RoleKeyRegistration } from './lib/runners/role-keys.repo';
+export { JOB_LINEAGE_MAX_DEPTH, VerdictsRepo } from './lib/verdicts/verdicts.repo';
+export type {
+  GraphPullRequestRecord,
+  JobAncestorRecord,
+  LatestVerdictRecord,
+  NewVerdict,
+  VerdictRecord,
+  VerdictTargetRecord,
+  VerdictWrite,
+} from './lib/verdicts/verdicts.repo';
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
 export type {
@@ -152,11 +191,17 @@ export type {
 export { RateLimitsRepo, rateWindowOf, retryAfterOf } from './lib/runners/rate-limits.repo';
 export { OPERATOR_STOPS, OperatorStopsRepo } from './lib/operator-stops.repo';
 export type { OperatorStop } from './lib/operator-stops.repo';
-export { JobsRepo, effectivePolicyOf } from './lib/jobs/jobs.repo';
+export {
+  JOB_CANCEL_RUNNER_ALLOW_LIST,
+  JOB_CANCEL_RUNNER_SCOPE,
+  JobsRepo,
+  effectivePolicyOf,
+} from './lib/jobs/jobs.repo';
 export type {
   ActionsExchange,
   ActionsExchangeOutcome,
   ActionsTargetRecord,
+  RoleTallyRecord,
   ClaimRequest,
   ConcurrencyStopRecord,
   DispatchScope,
@@ -177,6 +222,21 @@ export type {
   ActionsWorkflowStoredStatus,
 } from './lib/jobs/actions-workflow-state.repo';
 export { ProjectDispatchRepo } from './lib/jobs/project-dispatch.repo';
+export { GateSourceRepo } from './lib/gate/gate-source.repo';
+export type { GateSourceWrite } from './lib/gate/gate-source.repo';
+export {
+  GateReadinessRepo,
+  SHADOW_NOTICES_READ_MAX,
+  admittedReviewRunners,
+  missingRolesOf,
+  shadowWindowOf,
+} from './lib/gate/gate-readiness.repo';
+export type {
+  ReviewPlacementRecord,
+  ReviewRunnerRecord,
+  ShadowNoticeRecord,
+  ShadowWindow,
+} from './lib/gate/gate-readiness.repo';
 export type {
   ActionsReadinessTarget,
   ProjectDispatchOutcome,
@@ -189,11 +249,19 @@ export {
   TeamStateRepo,
   isTeamStatePaused,
 } from './lib/jobs/team-state.repo';
-export type { BudgetStopRecord, OrchestrationRunRecord, TeamStateRecord } from './lib/jobs/team-state.repo';
+export type {
+  BudgetStopRecord,
+  OrchestrationLastRunRecord,
+  OrchestrationRunRecord,
+  TeamStateRecord,
+} from './lib/jobs/team-state.repo';
 export { OrchestrationRepo } from './lib/jobs/orchestration.repo';
 export type {
   ChildrenFilter,
   JobCancelReason,
+  OrchestrationChildTally,
+  RunChildrenCapped,
+  RunStopping,
   StartOutcome,
   WakeOutcome,
 } from './lib/jobs/orchestration.repo';
@@ -205,6 +273,14 @@ export type {
   IdempotentResultKind,
 } from './lib/tracker/idempotency-keys.repo';
 export { TeamConfigRepo } from './lib/team-config/team-config.repo';
+export {
+  claimTeamConfigOf,
+  currentResolvedViewOf,
+  jobModelOfRecord,
+  resolvedViewOf,
+  roleEnqueueLimitsOf,
+} from './lib/team-config/resolved-view';
+export type { RoleEnqueueLimits } from './lib/team-config/resolved-view';
 export type {
   TeamConfigRecord,
   TeamConfigRevisionRecord,
@@ -213,3 +289,40 @@ export type {
 } from './lib/team-config/team-config.repo';
 export { ProjectSpendRepo, utcMonthOf } from './lib/team-config/project-spend.repo';
 export type { ProjectSpendRecord } from './lib/team-config/project-spend.repo';
+export { ChatMessagesRepo } from './lib/chat/chat-messages.repo';
+export type {
+  ChatJobRef,
+  ChatMessageRecord,
+  ChatPage,
+  ChatPageQuery,
+  ChatProjectRef,
+  ChatReplyOutcome,
+  ChatUnanswered,
+  ChatWriteOutcome,
+  NewOwnerMessage,
+  NewPmReply,
+} from './lib/chat/chat-messages.repo';
+export { SchedulesRepo } from './lib/schedules/schedules.repo';
+export type { ScheduleRecord, ScheduleSaveOutcome, ScheduleWrite } from './lib/schedules/schedules.repo';
+export {
+  ANALYTICS_JOB_LOOKBACK_DAYS,
+  ANALYTICS_QUERY_BUDGET,
+  AnalyticsRepo,
+} from './lib/analytics/analytics.repo';
+export type {
+  AnalyticsFacts,
+  AnalyticsItemRecord,
+  AnalyticsJobRecord,
+  AnalyticsPullRecord,
+  AnalyticsSprintChoice,
+  AnalyticsSprintRecord,
+  AnalyticsVerdictRecord,
+  AnalyticsWindow,
+} from './lib/analytics/analytics.repo';
+export { DesignRevisionsRepo } from './lib/design-revisions/design-revisions.repo';
+export type {
+  DesignRevisionClose,
+  DesignRevisionCreate,
+  DesignRevisionRecord,
+  NewDesignRevision,
+} from './lib/design-revisions/design-revisions.repo';

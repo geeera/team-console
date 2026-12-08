@@ -1,42 +1,35 @@
 import type { PushSubscriptionRequest } from '@shared/contracts';
-import { FakePushService, bytesOf } from '../testing';
-import { encodeBase64Url } from './base64url';
+import { FakePushService, testVapidConfig } from '../testing';
 import { questionNotification, testNotification } from './message';
 import {
+  InvalidPushConcurrencyError,
+  InvalidPushTopicError,
+  PUSH_CONCURRENCY_MAX,
   PUSH_PRUNE_AFTER_FAILURES,
   PUSH_TTL_S,
   PushSender,
-  type PushSubscriptionStore,
+  isPushTopic,
+  pushStoreOver,
+  type FetchLike,
+  type PushUserSubscriptionStore,
   type StoredPushSubscription,
 } from './send';
 import type { VapidConfig } from './vapid';
 
-/** A VAPID pair for this run only. */
-async function generateVapid(): Promise<VapidConfig> {
-  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
-    'sign',
-    'verify',
-  ])) as CryptoKeyPair;
-  const jwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
-  const point = new Uint8Array([0x04, ...bytesOf(jwk.x ?? ''), ...bytesOf(jwk.y ?? '')]);
-  return {
-    publicKey: encodeBase64Url(point),
-    privateKey: jwk.d ?? '',
-    subject: 'https://github.com/geeera/team-console',
-  };
-}
-
-class MemoryStore implements PushSubscriptionStore {
+class MemoryStore implements PushUserSubscriptionStore {
   readonly rows = new Map<
     string,
-    StoredPushSubscription & { failures: number; lastSuccessAt: string | null }
+    StoredPushSubscription & { userId: string | null; failures: number; lastSuccessAt: string | null }
   >();
+  /** Every `listForUsers` call, so a case can prove the fan-out asked for the right users (or nothing). */
+  readonly listedFor: (readonly string[])[] = [];
 
-  add(subscription: PushSubscriptionRequest): void {
+  add(subscription: PushSubscriptionRequest, userId: string | null = null): void {
     this.rows.set(subscription.endpoint, {
       endpoint: subscription.endpoint,
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth,
+      userId,
       failures: 0,
       lastSuccessAt: null,
     });
@@ -44,6 +37,11 @@ class MemoryStore implements PushSubscriptionStore {
 
   async list(): Promise<StoredPushSubscription[]> {
     return [...this.rows.values()];
+  }
+
+  async listForUsers(userIds: readonly string[]): Promise<StoredPushSubscription[]> {
+    this.listedFor.push(userIds);
+    return [...this.rows.values()].filter((row) => row.userId !== null && userIds.includes(row.userId));
   }
 
   async markSuccess(endpoint: string, at: string): Promise<void> {
@@ -67,7 +65,7 @@ class MemoryStore implements PushSubscriptionStore {
     return row.failures;
   }
 
-  async remove(endpoint: string): Promise<boolean> {
+  async removeAny(endpoint: string): Promise<boolean> {
     return this.rows.delete(endpoint);
   }
 }
@@ -84,7 +82,7 @@ describe('PushSender.sendToAll', () => {
   };
 
   beforeAll(async () => {
-    vapid = await generateVapid();
+    vapid = await testVapidConfig();
   });
 
   beforeEach(() => {
@@ -121,8 +119,30 @@ describe('PushSender.sendToAll', () => {
       urgency: 'high',
       contentEncoding: 'aes128gcm',
       contentType: 'application/octet-stream',
+      topic: null,
     });
     expect(store.rows.get(device.endpoint)?.lastSuccessAt).not.toBeNull();
+  });
+
+  // #793: a notice's push names its notice id as the RFC 8030 Topic, so a re-delivery replaces rather than stacks.
+  it('sends the Topic header when asked, and refuses one the push services would not take', async () => {
+    const device = await service.subscribe();
+    store.add(device, 'user-a');
+    const topic = '01M6YSNJ00000000000000N001';
+
+    await sender().sendToUsers(store, ['user-a'], testNotification('en'), { topic });
+    expect(service.deliveriesTo(device.endpoint)[0]?.headers.topic).toBe(topic);
+
+    await expect(sender().sendToAll(store, testNotification('en'), { topic: 'has space' })).rejects.toThrow(
+      InvalidPushTopicError,
+    );
+    await expect(
+      sender().sendToAll(store, testNotification('en'), { topic: 'x'.repeat(33) }),
+    ).rejects.toThrow(InvalidPushTopicError);
+    expect(service.deliveriesTo(device.endpoint)).toHaveLength(1);
+    expect(isPushTopic('notice-digest')).toBe(true);
+    expect(isPushTopic('')).toBe(false);
+    expect(isPushTopic('a+b')).toBe(false);
   });
 
   it('signs a VAPID JWT for the endpoint origin, valid at most 12 hours, with the https subject (row 4)', async () => {
@@ -249,6 +269,7 @@ describe('PushSender.sendToAll', () => {
       endpoint: 'https://127.0.0.1/x',
       p256dh: 'x',
       auth: 'y',
+      userId: null,
       failures: 0,
       lastSuccessAt: null,
     });
@@ -292,5 +313,334 @@ describe('PushSender.sendToAll', () => {
       durationMs: expect.any(Number),
     });
     expect(JSON.stringify(lines)).not.toContain(vapid.privateKey);
+  });
+});
+
+describe('PushSender.sendToUsers (#793)', () => {
+  const ALICE = '01M6YSNJ0000000000000PA11C';
+  const BOB = '01M6YSNJ0000000000000P0B0B';
+  let vapid: VapidConfig;
+  let service: FakePushService;
+  let store: MemoryStore;
+
+  beforeAll(async () => {
+    vapid = await testVapidConfig();
+  });
+
+  beforeEach(() => {
+    service = new FakePushService();
+    store = new MemoryStore();
+  });
+
+  const sender = (): PushSender => new PushSender({ vapid, fetch: service.fetch, environment: 'production' });
+
+  it("reaches user A's devices and never touches user B's or a user-less one", async () => {
+    const alicePhone = await service.subscribe('web.push.apple.com');
+    const aliceMac = await service.subscribe('fcm.googleapis.com');
+    const bobPhone = await service.subscribe('web.push.apple.com');
+    const ownerless = await service.subscribe();
+    store.add(alicePhone, ALICE);
+    store.add(aliceMac, ALICE);
+    store.add(bobPhone, BOB);
+    store.add(ownerless, null);
+
+    await expect(sender().sendToUsers(store, [ALICE], testNotification('ru'))).resolves.toEqual({
+      sent: 2,
+      pruned: 0,
+      failed: 0,
+    });
+
+    expect(service.deliveriesTo(alicePhone.endpoint)).toHaveLength(1);
+    expect(service.deliveriesTo(aliceMac.endpoint)).toHaveLength(1);
+    expect(service.deliveriesTo(bobPhone.endpoint)).toEqual([]);
+    expect(service.deliveriesTo(ownerless.endpoint)).toEqual([]);
+    expect(store.rows.get(bobPhone.endpoint)).toMatchObject({ failures: 0, lastSuccessAt: null });
+    expect(store.rows.get(alicePhone.endpoint)?.lastSuccessAt).not.toBeNull();
+    expect(store.listedFor).toEqual([[ALICE]]);
+  });
+
+  it('sends to several users at once', async () => {
+    const alice = await service.subscribe();
+    const bob = await service.subscribe('web.push.apple.com');
+    store.add(alice, ALICE);
+    store.add(bob, BOB);
+
+    await expect(sender().sendToUsers(store, [ALICE, BOB], testNotification('en'))).resolves.toEqual({
+      sent: 2,
+      pruned: 0,
+      failed: 0,
+    });
+  });
+
+  it('prunes and counts failures exactly as sendToAll does, within the users’ devices only', async () => {
+    const gone = await service.subscribe('web.push.apple.com');
+    const limited = await service.subscribe('updates.push.services.mozilla.com');
+    const bobGone = await service.subscribe('web.push.apple.com');
+    store.add(gone, ALICE);
+    store.add(limited, ALICE);
+    store.add(bobGone, BOB);
+    service.next(gone.endpoint, 'gone');
+    service.next(limited.endpoint, 'rate-limited');
+    service.next(bobGone.endpoint, 'gone');
+
+    await expect(sender().sendToUsers(store, [ALICE], testNotification('en'))).resolves.toEqual({
+      sent: 0,
+      pruned: 1,
+      failed: 1,
+    });
+
+    // Alice's gone device is dropped and her limited one counted; Bob's "gone" device was never asked, so it stays.
+    expect([...store.rows.keys()].sort()).toEqual([limited.endpoint, bobGone.endpoint].sort());
+    expect(store.rows.get(limited.endpoint)?.failures).toBe(1);
+    expect(store.rows.get(bobGone.endpoint)?.failures).toBe(0);
+  });
+
+  // #793 slice 4 follow-up: a background fan-out over up to 50 devices is bounded in time and in flight.
+  describe('concurrency and the deadline', () => {
+    /** A push service whose deliveries wait until the case releases them; counts how many are in flight at once. */
+    class HeldService {
+      readonly releases: (() => void)[] = [];
+      inFlight = 0;
+      maxInFlight = 0;
+
+      constructor(private readonly real: FakePushService) {}
+
+      readonly fetch = async (input: string, init: RequestInit): Promise<Response> => {
+        this.inFlight += 1;
+        this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+        await new Promise<void>((resolve) => this.releases.push(resolve));
+        this.inFlight -= 1;
+        return this.real.fetch(input, init);
+      };
+
+      /** Lets the deliveries waiting now through, in the order they arrived. */
+      release(count = this.releases.length): void {
+        for (const resolve of this.releases.splice(0, count)) {
+          resolve();
+        }
+      }
+    }
+
+    async function devicesOf(count: number): Promise<string[]> {
+      const endpoints: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const device = await service.subscribe();
+        store.add(device, ALICE);
+        endpoints.push(device.endpoint);
+      }
+      return endpoints;
+    }
+
+    /** Lets the pool's workers reach their `fetch` calls (each is several awaits deep). */
+    const settle = async (): Promise<void> => {
+      for (let index = 0; index < 20; index += 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    };
+
+    it('never has more deliveries in flight than the concurrency, and delivers to every device', async () => {
+      const held = new HeldService(service);
+      const endpoints = await devicesOf(10);
+      const pooled = new PushSender({ vapid, fetch: held.fetch, environment: 'production' });
+
+      const result = pooled.sendToUsers(store, [ALICE], testNotification('en'), { concurrency: 3 });
+      await settle();
+      expect(held.inFlight).toBe(3);
+      while (held.releases.length > 0 || held.inFlight > 0) {
+        held.release(1);
+        await settle();
+      }
+
+      await expect(result).resolves.toEqual({ sent: 10, pruned: 0, failed: 0 });
+      expect(held.maxInFlight).toBe(3);
+      expect(new Set(service.deliveries.map((delivery) => delivery.endpoint))).toEqual(new Set(endpoints));
+    });
+
+    it('one device that hangs does not hold the others back', async () => {
+      const [slow] = await devicesOf(1);
+      const others = await devicesOf(5);
+      let releaseSlow: (() => void) | null = null;
+      const stalling = new PushSender({
+        vapid,
+        environment: 'production',
+        fetch: async (input, init) => {
+          if (input === slow) {
+            await new Promise<void>((resolve) => (releaseSlow = resolve));
+          }
+          return service.fetch(input, init);
+        },
+      });
+
+      const result = stalling.sendToUsers(store, [ALICE], testNotification('en'), { concurrency: 2 });
+      await settle();
+      // Every other device was served while the slow one is still waiting.
+      expect(new Set(service.deliveries.map((delivery) => delivery.endpoint))).toEqual(new Set(others));
+      expect(releaseSlow).not.toBeNull();
+      (releaseSlow as unknown as () => void)();
+
+      await expect(result).resolves.toEqual({ sent: 6, pruned: 0, failed: 0 });
+    });
+
+    it('attempts no device after the deadline and counts those as skipped, never as failed', async () => {
+      await devicesOf(4);
+      let clock = 1_000_000;
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const timed = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        now: () => clock,
+        fetch: async (input, init) => {
+          // The first delivery takes the whole deadline with it.
+          clock += 5_000;
+          return service.fetch(input, init);
+        },
+      });
+
+      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: 5_000 })).resolves.toEqual({
+        sent: 1,
+        pruned: 0,
+        failed: 0,
+      });
+      expect(service.deliveries).toHaveLength(1);
+      expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
+        devices: 4,
+        sent: 1,
+        skipped: 3,
+        concurrency: 1,
+      });
+      // Nothing was marked against the devices that were never asked.
+      expect([...store.rows.values()].filter((row) => row.failures > 0)).toEqual([]);
+      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: -1 })).rejects.toThrow(
+        RangeError,
+      );
+    });
+
+    /** A push service that never answers: the delivery ends only when the sender's signal aborts it. */
+    const hanging: FetchLike = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal;
+        if (signal === null || signal === undefined) {
+          reject(new Error('spec: no signal'));
+          return;
+        }
+        signal.addEventListener('abort', () => reject(signal.reason as unknown), { once: true });
+      });
+
+    it('counts a delivery the deadline cut short as skipped: no failure, nothing pruned', async () => {
+      const endpoints = await devicesOf(3);
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const cut = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        timeoutMs: 10_000,
+        fetch: hanging,
+      });
+
+      // 40 ms of budget against a 10 s per-device timeout: the first delivery is cut, the rest never start.
+      await expect(cut.sendToAll(store, testNotification('en'), { deadlineMs: 40 })).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 0,
+      });
+      expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
+        devices: 3,
+        failed: 0,
+        skipped: 3,
+      });
+      expect(lines.filter((line) => line.message === 'push delivery skipped')).toHaveLength(1);
+      expect(lines.filter((line) => line.message === 'push delivery failed')).toEqual([]);
+      for (const endpoint of endpoints) {
+        expect(store.rows.get(endpoint)?.failures).toBe(0);
+      }
+    });
+
+    it('still counts a device’s own timeout as a failure when no deadline cut it', async () => {
+      const [endpoint] = await devicesOf(1);
+      const lines: { message: string; fields: unknown }[] = [];
+      const logger = {
+        info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+        error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+      };
+      const slow = new PushSender({
+        vapid,
+        logger,
+        environment: 'production',
+        timeoutMs: 40,
+        fetch: hanging,
+      });
+
+      // A deadline far beyond the device timeout does not cut it; the timeout is the device's.
+      await expect(slow.sendToAll(store, testNotification('en'), { deadlineMs: 60_000 })).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 1,
+      });
+      await expect(slow.sendToAll(store, testNotification('en'))).resolves.toEqual({
+        sent: 0,
+        pruned: 0,
+        failed: 1,
+      });
+      expect(store.rows.get(endpoint ?? '')?.failures).toBe(2);
+      expect(lines.filter((line) => line.message === 'push delivery failed')).toHaveLength(2);
+      expect(lines.filter((line) => line.message === 'push delivery skipped')).toEqual([]);
+    });
+
+    it('refuses a concurrency outside 1..PUSH_CONCURRENCY_MAX before listing anything', async () => {
+      store.add(await service.subscribe(), ALICE);
+      for (const concurrency of [0, 1.5, PUSH_CONCURRENCY_MAX + 1, -1]) {
+        await expect(
+          sender().sendToUsers(store, [ALICE], testNotification('en'), { concurrency }),
+        ).rejects.toThrow(InvalidPushConcurrencyError);
+      }
+      expect(store.listedFor).toEqual([]);
+      expect(service.deliveries).toEqual([]);
+    });
+  });
+
+  it('lists and sends nothing for an empty user list', async () => {
+    store.add(await service.subscribe(), ALICE);
+
+    await expect(sender().sendToUsers(store, [], testNotification('en'))).resolves.toEqual({
+      sent: 0,
+      pruned: 0,
+      failed: 0,
+    });
+    expect(store.listedFor).toEqual([]);
+    expect(service.deliveries).toEqual([]);
+  });
+
+  it('pushStoreOver marks and prunes on the real store while listing through the view', async () => {
+    const kept = await service.subscribe();
+    const gone = await service.subscribe('web.push.apple.com');
+    const unlisted = await service.subscribe('fcm.googleapis.com');
+    store.add(kept, ALICE);
+    store.add(gone, ALICE);
+    store.add(unlisted, BOB);
+    service.next(gone.endpoint, 'gone');
+    const view = pushStoreOver(store, async () =>
+      [...store.rows.values()].filter((row) => row.userId === ALICE),
+    );
+
+    await expect(sender().sendToAll(view, testNotification('en'))).resolves.toEqual({
+      sent: 1,
+      pruned: 1,
+      failed: 0,
+    });
+    expect(store.rows.has(gone.endpoint)).toBe(false);
+    expect(store.rows.get(kept.endpoint)?.lastSuccessAt).not.toBeNull();
+    expect(service.deliveriesTo(unlisted.endpoint)).toEqual([]);
   });
 });

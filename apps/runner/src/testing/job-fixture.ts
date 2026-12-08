@@ -27,6 +27,8 @@ export const SCENARIO = {
   hang: 7,
   crash: 8,
   launch: 9,
+  /** Chosen by the `review` skill, not an item number: sign, then submit the verdict (#1104). */
+  review: 11,
 } as const;
 
 /** Git for fixtures only: no system or global config of the machine running the specs. */

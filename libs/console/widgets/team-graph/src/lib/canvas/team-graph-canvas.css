@@ -1,0 +1,51 @@
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  padding: var(--space-5);
+  border: var(--border-w) solid var(--night-border);
+  border-radius: var(--r-lg);
+  background-image:
+    linear-gradient(var(--night-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--night-border) 1px, transparent 1px);
+  background-size: var(--space-10) var(--space-10);
+  container: tg-canvas / inline-size;
+}
+
+/* The slow colour field behind everything. */
+.tg-canvas__field {
+  position: absolute;
+  inset: -25%;
+  z-index: calc(var(--z-raised) * -1);
+  background:
+    radial-gradient(circle at 20% 30%, var(--night-intake), transparent 35%),
+    radial-gradient(circle at 70% 60%, var(--night-build), transparent 30%),
+    radial-gradient(circle at 85% 20%, var(--night-ship), transparent 30%);
+  opacity: 0.12;
+  animation: tg-drift calc(var(--dur-pulse) * 14) var(--ease-standard) infinite alternate;
+  pointer-events: none;
+}
+
+:host-context(.tg--phone) {
+  padding: var(--space-4) var(--space-3);
+}
+
+@keyframes tg-drift {
+  to {
+    transform: translate(8%, -6%) rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .tg-canvas__field {
+    animation: none;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .tg-canvas__field {
+  animation: none;
+}

@@ -1,6 +1,6 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { isSnoozeDto, type SnoozeDto, type SnoozeRequest } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 
@@ -17,13 +17,16 @@ export type SnoozeFailure = 'session-expired' | 'offline' | 'server';
 export type SnoozeResult =
   { readonly ok: true; readonly snooze: SnoozeDto } | { readonly ok: false; readonly failure: SnoozeFailure };
 
+// No `unexpected` kind: a non-HTTP error is a bug and is thrown on.
+const SNOOZE_FAILURES: HttpFailureTable<SnoozeFailure> = {
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  otherwise: 'server',
+};
+
 /** Exported for `snooze.client.spec.ts`: the mapping from a thrown error to `SnoozeFailure`. */
 export function failureOf(error: unknown): SnoozeFailure {
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 but the network works (#367).
-  if (error instanceof HttpErrorResponse && isAccessSessionExpired(error, error.error)) {
-    return 'session-expired';
-  }
-  return httpProblemOf(error).status === 0 ? 'offline' : 'server';
+  return httpFailureOf(error, SNOOZE_FAILURES).kind;
 }
 
 /**

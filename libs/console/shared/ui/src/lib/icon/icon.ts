@@ -21,6 +21,8 @@ const GLYPHS = {
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   chat: 'M4 5h16v11H9l-5 4z',
   board: 'M4 4h16v16H4zM9 4v16M15 4v16',
+  // Analytics (#783): three bars on a baseline.
+  chart: 'M3 20h18M6 20v-7M12 20V5M18 20v-10',
   stack: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   play: 'M7 4l12 8-12 8z',
   // Settings (#24): archive a project, external GitHub links, copy a command, the connection and offline states.

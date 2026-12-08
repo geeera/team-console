@@ -4,6 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { tabTo } from './support/keyboard';
+import { expectAccessibleInPult } from './support/skin';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -286,6 +287,25 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
   }
 });
 
+test('under «Пульт» each role with a stage shows its glyph and a hue dot on its model (#1183)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  const api = await prepared(stack, testInfo.workerIndex);
+  try {
+    await openTeam(page, false);
+    const qa = page.getByTestId('role-qa');
+    await expect(qa.getByTestId('role-glyph')).toBeHidden();
+    await expectAccessibleInPult(page, 'Settings › Team', () =>
+      page.getByTestId('role-qa').getByTestId('role-glyph'),
+    );
+    await expect(qa.getByTestId('role-model').locator('.role-row__hue')).toBeVisible();
+    await expect(page.getByTestId('role-architect').getByTestId('role-glyph')).toHaveCount(0);
+  } finally {
+    await api.dispose();
+  }
+});
+
 test('a member sees values only; the subscription says why it is off; the Batch API is unsupported', async ({
   page,
   stack,
@@ -293,6 +313,11 @@ test('a member sees values only; the subscription says why it is off; the Batch 
   const api = await prepared(stack, testInfo.workerIndex);
   try {
     await routeView(page, (view) => ({ ...view, canManage: false }));
+    // #1037: the schedule section below reads its own `canManage`; a member is told no there too.
+    await page.route(`**/api/v1/projects/${SLUG}/schedule`, async (route: Route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...((await response.json()) as object), canManage: false } });
+    });
     await openTeam(page);
     await expect(page.getByTestId('team-read-only')).toHaveText(ru('teamConfig.readOnly'));
     await expect(page.locator('main').getByRole('switch')).toHaveCount(0);

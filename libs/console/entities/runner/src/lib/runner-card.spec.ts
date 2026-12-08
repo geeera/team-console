@@ -48,6 +48,21 @@ describe('RunnerCard', () => {
     expect(root.textContent).toContain('Act');
   });
 
+  it('marks an online runner live and an offline one away, for «Пульт» to draw', async () => {
+    const online = await render(runnerFixture());
+    expect(online.querySelector('[data-testid="runner-live"]')?.classList.contains('tc-pult-only')).toBe(
+      true,
+    );
+    expect(online.querySelector('.runner-card--offline')).toBeNull();
+    TestBed.resetTestingModule();
+    const offline = await render(runnerFixture({ online: false }));
+    expect(offline.querySelector('[data-testid="runner-live"]')).toBeNull();
+    expect(offline.querySelector('article')?.classList.contains('runner-card--offline')).toBe(true);
+    TestBed.resetTestingModule();
+    const never = await render(runnerFixture({ online: false, lastSeenAt: null }));
+    expect(never.querySelector('.runner-card--offline')).toBeNull();
+  });
+
   it('flags a version below the minimum and quotes the minimum', async () => {
     const root = await render(runnerFixture({ version: '0.1.0', belowMinimum: true }), '0.2.0');
     expect(text(root, 'runner-behind')).toBe('Ниже минимальной версии');

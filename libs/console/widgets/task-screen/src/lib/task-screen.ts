@@ -29,8 +29,9 @@ import { ItemEdit, ItemFieldPicker, ItemReopen } from '@console/features/edit-it
 import { ItemSprintPicker } from '@console/features/move-item';
 import { NetworkStatus } from '@console/shared/api';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Chip, Icon, IconButton, Ledger, LedgerRow } from '@console/shared/ui';
+import { Button, Chip, Icon, IconButton, Ledger, LedgerRow, TeamGlyph } from '@console/shared/ui';
 import { currentSprintOf, type AskDto, type ItemDto, type TrackerSprintDto } from '@shared/contracts';
+import { actorGlyphOf } from './task-actor';
 import { decisionItemOf, TaskDecision } from './task-decision';
 import { TaskHistory } from './task-history';
 import { TaskNames } from './task-names';
@@ -67,6 +68,7 @@ type LoadState = TaskLoadState | 'ready';
     TaskDecision,
     TaskHistory,
     TaskState,
+    TeamGlyph,
     TrackerFailureBlock,
     TranslocoPipe,
   ],
@@ -106,6 +108,7 @@ export class TaskScreen {
   protected readonly failedWrite = signal<FailedWrite | null>(null);
 
   protected readonly names = new TaskNames(this.transloco, () => this.sprints());
+  protected readonly actorGlyph = actorGlyphOf;
   protected readonly loadState = computed<TaskLoadState | null>(() => {
     const state = this.state();
     return state === 'ready' ? null : state;

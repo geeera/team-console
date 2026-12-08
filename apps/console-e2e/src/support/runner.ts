@@ -1,6 +1,12 @@
 import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
-import { OWNER_ACCOUNT_ID, runnerAudienceOf } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  runnerAudienceOf,
+  type ChildJobListDto,
+  type ClaimResponse,
+  type JobEventInput,
+} from '@shared/contracts';
 import { expect } from './fixtures';
 
 /**
@@ -30,10 +36,15 @@ export function runnerJwt(runner: E2eRunner): string {
   return `${header}.${claims}.${base64url(sign(null, Buffer.from(`${header}.${claims}`), runner.key))}`;
 }
 
-/** The owner's code for `slug`, then the runner's own enrolment with a fresh key pair. */
-export async function enrolRunner(api: APIRequestContext, slug: string): Promise<E2eRunner> {
+/**
+ * The owner's code, then the runner's own enrolment with a fresh key pair: for `slug` alone, or with `'all'` for
+ * every project of the account, present and future (#775).
+ */
+export async function enrolRunner(api: APIRequestContext, slug: string | 'all'): Promise<E2eRunner> {
+  const scope =
+    slug === 'all' ? { projectScope: 'all' } : { projectScope: 'selected', allowedProjects: [slug] };
   const code = await api.post(`/api/v1/accounts/${OWNER_ACCOUNT_ID}/runners/enrolment-code`, {
-    data: { name: 'E2E Mac', projectScope: 'selected', allowedProjects: [slug] },
+    data: { name: 'E2E Mac', ...scope },
   });
   expect(code.status(), await code.text()).toBe(201);
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -106,4 +117,60 @@ export async function finishCheck(
     ...result,
     durationMs: 840,
   });
+}
+
+/**
+ * The runner claims the orchestrate step the owner started, mints developer tasks for items #1 and #2 with the step's
+ * own token, and finishes asking for them. Answers the first minted task, the one the next claim hands out.
+ */
+export async function orchestrateDevelopers(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  slug: string,
+  summary: string,
+): Promise<ChildJobListDto['jobs'][number]> {
+  const step = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+  expect(step.job.kind).toBe('orchestrate');
+  const minted = await api.post(`/api/v1/projects/${slug}/jobs/${step.job.id}/children`, {
+    data: { role: 'dev', items: [1, 2] },
+    headers: { Authorization: `Bearer ${step.jobToken}`, 'X-Runner-Jwt': runnerJwt(runner) },
+  });
+  expect(minted.status(), await minted.text()).toBe(201);
+  await asRunner(api, runner, `/jobs/${step.job.id}/finish`, {
+    result: 'finished',
+    summary,
+    metrics: { next: 'children' },
+  });
+  const [first] = ((await minted.json()) as ChildJobListDto).jobs;
+  if (first === undefined) {
+    throw new Error(`minting developer tasks answered no job for step ${step.job.id}`);
+  }
+  return first;
+}
+
+/** The runner claims `first`, the task the minting handed out first, and reports `events` on it. */
+export async function claimDeveloper(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  first: ChildJobListDto['jobs'][number],
+  events: readonly JobEventInput[],
+): Promise<void> {
+  const task = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+  expect(task.job.id).toBe(first.id);
+  await asRunner(api, runner, `/jobs/${task.job.id}/events`, { events });
+}
+
+/**
+ * The owner starts the team, then {@link orchestrateDevelopers} and {@link claimDeveloper}: one developer working,
+ * one queued.
+ */
+export async function runWithDeveloper(
+  api: APIRequestContext,
+  runner: E2eRunner,
+  slug: string,
+): Promise<void> {
+  const started = await api.post(`/api/v1/projects/${slug}/orchestration/start`, { data: {} });
+  expect(started.status(), await started.text()).toBe(201);
+  const first = await orchestrateDevelopers(api, runner, slug, 'Two tasks for the developers.');
+  await claimDeveloper(api, runner, first, [{ level: 'info', kind: 'started', payload: { skill: 'dev' } }]);
 }

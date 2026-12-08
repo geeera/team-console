@@ -1,0 +1,301 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { JobsStore } from '@console/entities/job';
+import {
+  nowLineOf,
+  orchestrationFailureKeyOf,
+  OrchestrationRunStore,
+  pauseReasonKeyOf,
+  runPhaseOf,
+  startingOfflineKeyOf,
+  type RunPhase,
+} from '@console/entities/orchestration';
+import { projectQuestionsRouteOf } from '@console/entities/project';
+import { projectAnalyticsLinkOf } from '@console/entities/analytics';
+import { ScheduleLine } from '@console/entities/schedule';
+import type { TeamGraphPhase, TeamGraphRunState } from '@console/entities/team-graph';
+import { TeamStatusStore } from '@console/entities/team-run';
+import { OrchestrationControls, OrchestrationWait, WAIT_KEYS } from '@console/features/orchestration';
+import { NetworkStatus } from '@console/shared/api';
+import { PersistedStateStore, type TeamView } from '@console/shared/persisted-state';
+import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { LocalDurationPipe } from './duration';
+import {
+  Banner,
+  Button,
+  Callout,
+  Icon,
+  LiveDot,
+  Meter,
+  Segment,
+  SegmentedRadio,
+  StateBlock,
+} from '@console/shared/ui';
+import { ORCHESTRATE_MAX_STEPS, type JobEventDto, type OrchestrationRunStepDto } from '@shared/contracts';
+import { RunLastCard } from './run-last-card';
+import { RunStep } from './run-step';
+
+/**
+ * The team run (#1036, UX spec on the issue): where the run stands, what needs the owner, the task tally, the steps
+ * newest first with their children, and how the last run ended. Reads `GET …/orchestration/run` through its own store
+ * (polled while visible) and the project's jobs for the runner availability, who may act, and the events of the jobs
+ * running now. A failed refresh keeps the story on screen (S10). Start and Stop are the #1042 controls, owner only.
+ * One polite live region announces transitions of the run, never a refresh or the event tail.
+ */
+@Component({
+  selector: 'tc-run-view',
+  imports: [
+    Banner,
+    Button,
+    Callout,
+    Icon,
+    LiveDot,
+    LocalDurationPipe,
+    LocalTimePipe,
+    Meter,
+    OrchestrationControls,
+    OrchestrationWait,
+    RouterLink,
+    RunLastCard,
+    RunStep,
+    ScheduleLine,
+    Segment,
+    SegmentedRadio,
+    StateBlock,
+    TranslocoPipe,
+  ],
+  providers: [OrchestrationRunStore, JobsStore],
+  templateUrl: './run-view.html',
+  styleUrl: './run-view.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'run-view', '[attr.data-phase]': 'phase()', '[attr.data-view]': 'view()' },
+})
+export class RunView {
+  protected readonly store = inject(OrchestrationRunStore);
+  protected readonly jobs = inject(JobsStore);
+  private readonly teamStatus = inject(TeamStatusStore);
+  private readonly network = inject(NetworkStatus);
+  private readonly transloco = inject(TranslocoService);
+  private readonly persisted = inject(PersistedStateStore);
+
+  readonly slug = input.required<string>();
+  readonly projectName = input('');
+  /** `owner/name`: the only repository a PR link is built for. */
+  readonly repo = input<string | null>(null);
+
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+
+  protected readonly max = ORCHESTRATE_MAX_STEPS;
+  protected readonly run = this.store.run;
+  /** The moment of the last read: elapsed times, leases and the stalled rule are judged against it, not a ticking clock. */
+  protected readonly nowMs = computed(() => this.store.readAt()?.getTime() ?? 0);
+  protected readonly phase = computed((): RunPhase | null => {
+    const run = this.run();
+    return run === null ? null : runPhaseOf(run, this.nowMs());
+  });
+  protected readonly nowLine = computed(() => {
+    const run = this.run();
+    const phase = this.phase();
+    return run === null || phase === null || phase === 'waiting' ? null : nowLineOf(run, phase, this.max);
+  });
+  protected readonly startingOfflineKey = computed(() => {
+    const phase = this.phase();
+    return phase === null ? null : startingOfflineKeyOf(phase, this.jobs.availability());
+  });
+  /** «Схема · Шаги» (#1155): the graph is projected by the page that hosts this view; «Шаги» is the #1036 story. */
+  readonly view = this.persisted.teamView;
+  readonly canManage = computed(() => this.jobs.canRunNow());
+  protected readonly isMember = computed(() => this.jobs.status() === 'ready' && !this.jobs.canRunNow());
+  protected readonly isActive = computed(() => {
+    const phase = this.phase();
+    return phase !== null && phase !== 'never' && phase !== 'ended';
+  });
+  protected readonly isHeadline = computed(() => this.phase() !== 'never' && this.phase() !== 'ended');
+  protected readonly waitReason = computed(() => this.run()?.orchestration.waitReason ?? null);
+  protected readonly waitKey = computed(() => {
+    const reason = this.waitReason();
+    return reason === null ? null : WAIT_KEYS[reason];
+  });
+  protected readonly waitInput = computed(() => {
+    const reason = this.waitReason();
+    const run = this.run();
+    return reason === null || run === null
+      ? null
+      : {
+          project: { slug: this.slug(), name: this.projectName() || this.slug() },
+          reason,
+          steps: run.orchestration.steps,
+        };
+  });
+  protected readonly questionsLink = computed(() => projectQuestionsRouteOf(this.slug()));
+  /** «Аналитика проекта» (#783): how this team has delivered, from the page that shows it working. */
+  protected readonly analyticsLink = computed(() => projectAnalyticsLinkOf(this.slug()));
+
+  protected readonly pauseReasonKey = computed(() => {
+    if (!this.isActive() || this.teamStatus.slug() !== this.slug()) {
+      return null;
+    }
+    return pauseReasonKeyOf(this.teamStatus.status()?.state ?? null);
+  });
+
+  protected readonly tally = computed(() => {
+    const children = this.run()?.orchestration.children;
+    if (children === undefined || !this.isActive()) {
+      return null;
+    }
+    const total = children.queued + children.running + children.finished + children.failed;
+    return total === 0 ? null : { ...children, total };
+  });
+
+  /** S10: the story is older than the last attempt to read it. */
+  readonly staleKey = computed(() => {
+    if (this.store.status() !== 'ready') {
+      return null;
+    }
+    // Offline is said at once, not only after the next read fails (UX spec S10).
+    if (!this.network.online()) {
+      return 'run.staleOffline';
+    }
+    return this.store.failure() === null ? null : 'run.stale';
+  });
+
+  readonly startedAt = computed(() => (this.isActive() ? (this.run()?.startedAt ?? null) : null));
+  protected readonly elapsedMs = computed(() => {
+    const started = this.startedAt();
+    const since = started === null ? Number.NaN : Date.parse(started);
+    return Number.isFinite(since) ? Math.max(0, this.nowMs() - since) : null;
+  });
+
+  /** Whether the run could be read at all; the page shows the graph unless it could not. */
+  readonly status = this.store.status;
+
+  /** The run as the team graph needs it (#1155); `null` until the story is read. */
+  readonly graphRun = computed((): TeamGraphRunState | null => {
+    const run = this.run();
+    const phase = this.phase();
+    if (run === null || phase === null) {
+      return null;
+    }
+    return {
+      phase: this.graphPhaseOf(phase),
+      step: run.orchestration.steps,
+      maxSteps: this.max,
+      waitsForOwner: phase === 'waiting' && this.waitReason() === 'owner',
+    };
+  });
+
+  /** Which steps the owner opened or closed; the newest is open until they say otherwise. */
+  private readonly toggledSteps = signal<ReadonlyMap<string, boolean>>(new Map());
+
+  /** The transition said once to a screen reader: the Now line's words, updated only when the phase changes. */
+  protected readonly announcement = signal('');
+  private lastPhase: RunPhase | null = null;
+
+  constructor() {
+    effect((onCleanup) => {
+      const slug = this.slug();
+      untracked(() => {
+        this.toggledSteps.set(new Map());
+        this.seenNewest.set(new Set());
+        this.lastPhase = null;
+        const stopRun = this.store.watch(slug);
+        const stopJobs = this.jobs.watch(slug);
+        onCleanup(() => {
+          stopRun();
+          stopJobs();
+        });
+      });
+    });
+    effect(() => {
+      const newest = this.run()?.steps[0]?.job.id;
+      if (newest !== undefined && !untracked(this.seenNewest).has(newest)) {
+        this.seenNewest.update((seen) => new Set([...seen, newest]));
+      }
+    });
+    effect(() => {
+      const phase = this.phase();
+      const run = this.run();
+      if (phase === null || run === null || phase === this.lastPhase) {
+        return;
+      }
+      const isFirst = this.lastPhase === null;
+      this.lastPhase = phase;
+      // The first reading is what the page shows on arrival: only a change is news.
+      if (!isFirst) {
+        untracked(() => this.announcement.set(this.announcementOf(phase)));
+      }
+    });
+  }
+
+  /** On the phone the heading takes focus on arrival (UX spec #1036 §6). */
+  focusHeading(): void {
+    this.heading().nativeElement.focus();
+  }
+
+  protected isOpen(step: OrchestrationRunStepDto, index: number): boolean {
+    return this.toggledSteps().get(step.job.id) ?? (index === 0 || this.seenNewest().has(step.job.id));
+  }
+
+  /** Every step that was once the newest: it stays open when a newer one arrives, so the owner's place is kept. */
+  private readonly seenNewest = signal<ReadonlySet<string>>(new Set());
+
+  protected toggle(step: OrchestrationRunStepDto, index: number): void {
+    const next = new Map(this.toggledSteps());
+    next.set(step.job.id, !this.isOpen(step, index));
+    this.toggledSteps.set(next);
+  }
+
+  protected setView(view: TeamView): void {
+    this.persisted.setTeamView(view);
+  }
+
+  protected readonly eventsOf = (jobId: string): readonly JobEventDto[] => this.jobs.eventsOf(jobId);
+
+  protected failureKey(): string {
+    return orchestrationFailureKeyOf(this.store.failure() ?? { kind: 'error', slug: null });
+  }
+
+  protected async refresh(): Promise<void> {
+    await Promise.all([this.store.refresh(), this.jobs.refresh()]);
+  }
+
+  /** Start or Stop changed the run: read the story now, not at the next poll. */
+  protected onChanged(): void {
+    void this.refresh();
+  }
+
+  /** Only a run that moves animates the graph: a paused, stalled or stale one holds still with its counts. */
+  private graphPhaseOf(phase: RunPhase): TeamGraphPhase {
+    if (phase === 'never' || phase === 'ended' || phase === 'waiting') {
+      return phase;
+    }
+    if (this.staleKey() !== null) {
+      return 'stale';
+    }
+    return this.pauseReasonKey() !== null || phase === 'stalled' ? 'paused' : 'running';
+  }
+
+  private announcementOf(phase: RunPhase): string {
+    const run = this.run();
+    if (phase === 'waiting' || phase === 'stalled') {
+      // Their block is an alert of its own: said once there, never twice.
+      return '';
+    }
+    if (phase === 'ended') {
+      return this.transloco.translate('run.last.title');
+    }
+    const line = run === null ? null : nowLineOf(run, phase, this.max);
+    return line === null ? '' : this.transloco.translate(line.key, line.params);
+  }
+}

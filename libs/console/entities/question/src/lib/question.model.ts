@@ -7,6 +7,7 @@ import type {
   NeedsYouConcurrencyStopDto,
   NeedsYouDto,
   NeedsYouItemDto,
+  NeedsYouOrchestrationWaitDto,
   NeedsYouProjectDto,
   NeedsYouProjectProblem,
   NeedsYouProjectRef,
@@ -16,7 +17,7 @@ import type {
   Section,
   TeamRecommendation,
 } from '@shared/contracts';
-import { isNeedsYouActionsDriftDto } from '@shared/contracts';
+import { isNeedsYouActionsDriftDto, isOrchestrationWaitReason, isUlid } from '@shared/contracts';
 import { ANSWERS, isAnswerCommand, isOwnerCategory, isTeamRecommendation } from '@shared/owner-grammar';
 
 /**
@@ -88,6 +89,11 @@ export interface QuestionActionsDrift extends NeedsYouActionsDriftDto {
   readonly project: NeedsYouProjectRef;
 }
 
+/** A console run that waits for the owner (#1035): the row says why and offers Continue. */
+export interface QuestionOrchestrationWait extends NeedsYouOrchestrationWaitDto {
+  readonly project: NeedsYouProjectRef;
+}
+
 export interface NeedsYouView {
   readonly items: readonly QuestionItem[];
   /** Slugs whose inbox was read in this response; answers for other projects are left alone. */
@@ -97,6 +103,7 @@ export interface NeedsYouView {
   readonly budgetStops: readonly QuestionBudgetStop[];
   readonly concurrencyStops: readonly QuestionConcurrencyStop[];
   readonly actionsDrifts: readonly QuestionActionsDrift[];
+  readonly orchestrationWaits: readonly QuestionOrchestrationWait[];
   readonly omitted: readonly NeedsYouProjectRef[];
 }
 
@@ -207,6 +214,17 @@ function isConcurrencyStop(value: unknown): value is NeedsYouConcurrencyStopDto 
   return isRecord(value) && Number.isSafeInteger(value['queuedJobs']) && (value['queuedJobs'] as number) >= 1;
 }
 
+function isOrchestrationWait(value: unknown): value is NeedsYouOrchestrationWaitDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['runId']) &&
+    Number.isSafeInteger(value['steps']) &&
+    (value['steps'] as number) >= 1 &&
+    isOrchestrationWaitReason(value['reason']) &&
+    typeof value['since'] === 'string'
+  );
+}
+
 function isNeedsYouProject(value: unknown): value is NeedsYouProjectDto {
   return (
     isProjectRef(value) &&
@@ -217,7 +235,9 @@ function isNeedsYouProject(value: unknown): value is NeedsYouProjectDto {
     // Absent from a server that predates #746, and from every project whose account may run a job.
     (value['concurrencyStop'] === undefined || isConcurrencyStop(value['concurrencyStop'])) &&
     // Absent from a server that predates #874, from a project with no drift, and for a caller who cannot manage it.
-    (value['actionsDrift'] === undefined || isNeedsYouActionsDriftDto(value['actionsDrift']))
+    (value['actionsDrift'] === undefined || isNeedsYouActionsDriftDto(value['actionsDrift'])) &&
+    // Absent from a server that predates #1035, and from every project whose console run does not wait for the owner.
+    (value['orchestrationWait'] === undefined || isOrchestrationWait(value['orchestrationWait']))
   );
 }
 
@@ -341,6 +361,11 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
               checkedAt: project.actionsDrift.checkedAt,
             },
           ],
+    ),
+    orchestrationWaits: dto.projects.flatMap((project) =>
+      project.orchestrationWait === undefined
+        ? []
+        : [{ project: { slug: project.slug, name: project.name }, ...project.orchestrationWait }],
     ),
     omitted: dto.omittedProjects,
   };

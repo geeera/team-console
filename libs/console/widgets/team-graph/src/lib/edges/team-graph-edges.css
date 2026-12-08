@@ -1,0 +1,123 @@
+/* Edges on Пульт's screen: idle edges in --border-strong (3:1, so a control's edge meets 1.4.11), active ones in the
+   build hue with particles, the owner's in warning, a switched-off role's dashed. */
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-raised) * -1);
+  pointer-events: none;
+}
+
+.tg-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tg-edges__edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.tg-edges__edge[data-look='active'] {
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.tg-edges__edge[data-look='warning'] {
+  stroke: var(--warning-text);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.tg-edges__edge[data-look='off'] {
+  stroke-dasharray: 3 4;
+}
+
+.tg-edges__edge--dotted:not([data-look='active']) {
+  stroke-dasharray: 2 4;
+}
+
+.tg-edges__arrow path {
+  fill: var(--border-strong);
+}
+
+.tg-edges__arrow[data-look='active'] path {
+  fill: var(--accent);
+}
+
+.tg-edges__arrow[data-look='warning'] path {
+  fill: var(--warning-text);
+}
+
+.tg-edges__particle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--r-round);
+  background: var(--accent);
+  box-shadow: 0 0 var(--space-3) var(--accent);
+  offset-rotate: 0deg;
+  animation: tg-travel calc(var(--dur-pulse) * 1.9) linear infinite;
+  animation-delay: calc(var(--p) * var(--dur-pulse) * -0.64);
+}
+
+.tg-edges__label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 var(--space-1);
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+:host-context(.tg--phone) .tg-edges__label {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.tg-edges__label--active {
+  color: var(--accent-text);
+}
+
+@keyframes tg-travel {
+  from {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: no particles; an active edge stays a thicker solid line. */
+@media (prefers-reduced-motion: reduce) {
+  :host-context(:root:not([data-motion='full'])) .tg-edges__particle {
+    display: none;
+  }
+
+  :host-context(:root:not([data-motion='full'])) .tg-edges__edge[data-look='active'] {
+    stroke-width: 3;
+    opacity: 1;
+  }
+}
+
+:host-context(:root[data-motion='reduce']) .tg-edges__particle {
+  display: none;
+}
+
+:host-context(:root[data-motion='reduce']) .tg-edges__edge[data-look='active'] {
+  stroke-width: 3;
+  opacity: 1;
+}

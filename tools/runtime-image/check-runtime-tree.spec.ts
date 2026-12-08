@@ -1023,9 +1023,14 @@ describe('runtime tree check', () => {
         packages: Record<string, { dependencies?: Record<string, string> }>;
       };
       for (const [name, dependent] of Object.entries(PINNED_BY_OVERRIDE)) {
-        expect(Object.keys(lock.packages[`node_modules/${dependent}`]?.dependencies ?? {}), name).toContain(
-          name,
+        // #264: miniflare is nested under wrangler (and the vitest plugin), not hoisted; every copy must depend on it.
+        const copies = Object.entries(lock.packages).filter(([path]) =>
+          path.endsWith(`node_modules/${dependent}`),
         );
+        expect(copies.length, name).toBeGreaterThan(0);
+        for (const [path, entry] of copies) {
+          expect(Object.keys(entry.dependencies ?? {}), `${name} in ${path}`).toContain(name);
+        }
       }
     });
 

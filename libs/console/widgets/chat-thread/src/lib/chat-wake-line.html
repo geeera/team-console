@@ -1,0 +1,56 @@
+@switch (view()) { @case ('none') {} @case ('typing') {
+<p class="wake__line wake__line--typing" data-testid="chat-typing" aria-live="polite">
+  <tc-spinner />
+  <span>{{ 'chat.typing' | transloco }}</span>
+</p>
+} @case ('queued') {
+<p class="wake__line">{{ 'jobs.state.queued' | transloco }}</p>
+} @case ('runner-offline') {
+<p class="wake__line">
+  {{ 'jobs.availability.offlineLead' | transloco }} {{ 'jobs.availability.offlineOwner' | transloco }}
+</p>
+} @case ('runner-paused') {
+<p class="wake__line" data-testid="chat-runner-paused">
+  @if (pause(); as pause) {
+  <b>{{ 'jobs.availability.pausedUntil.' + pause.reason | transloco: { time: pause.time } }}</b>
+  {{ 'jobs.availability.pausedOwner' | transloco }} } @else { {{ 'jobs.availability.pausedLead' | transloco }}
+  {{ 'jobs.availability.pausedMember' | transloco }} }
+</p>
+} @case ('runner-none') {
+<p class="wake__line">
+  <b>{{ 'jobs.none.title' | transloco }}</b>
+  {{ 'jobs.none.owner' | transloco: { project: name() } }}
+  <a class="wake__link" [routerLink]="runnersUrl">{{ 'jobs.none.open' | transloco }}</a>
+</p>
+} @case ('team-paused') {
+<p class="wake__line wake__line--paused">{{ 'chat.paused' | transloco: { name: name() } }}</p>
+} @case ('budget') {
+<p class="wake__line wake__line--paused">
+  <b>{{ 'commands.banner.budgetLead' | transloco: { name: name() } }}</b>
+  {{ 'commands.banner.budgetRest' | transloco }}
+</p>
+} @case ('failure-streak') {
+<p class="wake__line wake__line--paused">
+  <b>{{ 'commands.banner.teamLead' | transloco: { name: name() } }}</b>
+  {{ 'commands.banner.teamRest' | transloco }}
+</p>
+} @case ('role-disabled') {
+<p class="wake__line wake__line--paused">
+  <b>{{ 'teamConfig.role.name.pm' | transloco }}</b>
+  {{ 'teamConfig.role.off' | transloco }}
+</p>
+} @case ('no-answer') {
+<p class="wake__line wake__line--failed" role="status" data-testid="chat-no-answer">
+  <span>{{ 'chat.noAnswer' | transloco }}</span>
+  <button tc-button size="sm" type="button" data-testid="chat-wake-retry" (click)="retry.emit()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</p>
+} @case ('wake-failed') {
+<p class="wake__line wake__line--failed" role="status" data-testid="chat-wake-failed">
+  <span>{{ wakeFailureKey() ?? 'jobs.err.error' | transloco }}</span>
+  <button tc-button size="sm" type="button" data-testid="chat-wake-retry" (click)="retry.emit()">
+    {{ 'ui.error.retry' | transloco }}
+  </button>
+</p>
+} }

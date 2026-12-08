@@ -1,0 +1,56 @@
+<section class="mon" [attr.aria-label]="format().translate('analytics.monitor', { caption: caption() })">
+  <div class="mon__field" aria-hidden="true"></div>
+  <p class="mon__caption" aria-hidden="true">{{ caption() }}</p>
+  <dl class="mon__tiles">
+    @for (view of views(); track view.tile.id) {
+    <div class="mon__tile" [style.--mon-hue]="'var(--night-' + view.hue + ')'" [attr.data-kpi]="view.tile.id">
+      <dt class="mon__label">{{ view.label }}</dt>
+      <dd class="mon__value">
+        @if (view.tile.value === null) {
+        <span aria-hidden="true">—</span
+        ><span class="tc-sr-only">{{ format().translate('analytics.noValue') }}</span>
+        } @else if (isPickable()) {
+        <button
+          type="button"
+          class="mon__pick"
+          [attr.data-testid]="'analytics-kpi-' + view.tile.id"
+          [attr.aria-label]="format().translate('analytics.kpi.open', { label: view.label })"
+          (click)="picked.emit(view.tile.id)"
+        >
+          {{ format().kpiValue(view.tile.id, view.tile.value, progress()) }}
+        </button>
+        } @else { {{ format().kpiValue(view.tile.id, view.tile.value, progress()) }} }
+      </dd>
+      <dd class="mon__delta">
+        @if (view.delta; as delta) {
+        <span class="mon__chip" [class]="'mon__chip--' + delta.tone">
+          <span aria-hidden="true">{{ delta.text }}</span><span class="tc-sr-only">{{ delta.sr }}</span>
+        </span>
+        } @else if (view.tile.isLocked) {
+        <span class="mon__chip">{{ format().translate('analytics.delivery.unavailableTitle') }}</span>
+        } @else {
+        <span class="mon__chip">{{ format().translate('analytics.delta.none') }}</span>
+        }
+      </dd>
+      <dd class="mon__spark" aria-hidden="true">
+        @if (view.sparkEnd; as end) {
+        <svg class="mon__svg" viewBox="0 0 120 32" preserveAspectRatio="none">
+          <path class="mon__area" [attr.d]="view.sparkArea" />
+          <path class="mon__line" [attr.d]="view.sparkLine" />
+        </svg>
+        <span
+          class="mon__dot"
+          [style.inset-inline-start.%]="sparkLeft(end.x)"
+          [style.inset-block-start.%]="sparkTop(end.y)"
+        ></span>
+        }
+      </dd>
+      @if (view.tile.id === 'merged' && showsStamp()) {
+      <span class="mon__stamp" aria-hidden="true" data-testid="analytics-stamp"
+        >{{ format().translate('analytics.stamp') }}</span
+      >
+      }
+    </div>
+    }
+  </dl>
+</section>

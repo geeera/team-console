@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+export type ListRowAlign = 'center' | 'start';
+
 /**
  * A vertical list of rows on one paper surface. Give it an accessible name
  * (`aria-label` or `aria-labelledby`) when the screen has more than one list.
@@ -45,7 +47,7 @@ export class List {
   template: '<ng-content />',
   styleUrl: './list-heading.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-list-heading', 'aria-hidden': 'true' },
+  host: { class: 'tc-list-heading tc-kicker', 'aria-hidden': 'true' },
 })
 export class ListHeading {}
 
@@ -55,7 +57,10 @@ export class ListHeading {}
  * interactive element is inside the list item so the list keeps its semantics and the row keeps the browser's.
  *
  * A control in the `tc-row-action` slot (pin, archive…) renders **beside** the surface, not
- * inside it, so an interactive row never nests another control; give it its own `aria-label`.
+ * inside it, so an interactive row never nests another control; give it its own `aria-label`. With `overlayAction` an
+ * icon-sized one sits over the row's end instead, still a sibling, so the row keeps its full width (#1145).
+ *
+ * With `align="start"` the row's parts sit on the title's first line instead of the middle of a wrapped title.
  *
  * `tc-row-kicker` is a short line above the title (a type with its icon) shown only on the cards of a `grid` list.
  *
@@ -75,7 +80,7 @@ export class ListHeading {}
   selector: 'tc-list-row',
   imports: [NgTemplateOutlet, RouterLink],
   templateUrl: './list-row.html',
-  styleUrl: './list-row.css',
+  styleUrls: ['./list-row.css', './list-row-grid.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'tc-list-row',
@@ -83,6 +88,9 @@ export class ListHeading {}
     '[class.tc-list-row--interactive]': 'isInteractive()',
     '[class.tc-list-row--current]': 'current()',
     '[class.tc-list-row--muted]': 'muted()',
+    '[class.tc-list-row--inset]': 'inset()',
+    '[class.tc-list-row--overlay-action]': 'overlayAction()',
+    '[class.tc-list-row--start]': "align() === 'start'",
   },
 })
 export class ListRow {
@@ -100,6 +108,15 @@ export class ListRow {
   readonly external = input(false, { transform: booleanAttribute });
   /** Secondary ink for a row the user cannot act on (an archived project); its text stays AA. */
   readonly muted = input(false, { transform: booleanAttribute });
+  /** Keeps the leading slot's width when it is empty, so the text lines up with rows that have an icon (#1145). */
+  readonly inset = input(false, { transform: booleanAttribute });
+  /** An icon-sized `tc-row-action` over the row's end, so the row keeps its full width (#1145); a wide one stays beside. */
+  readonly overlayAction = input(false, { transform: booleanAttribute });
+  /**
+   * `start` puts the leading slot, the trailing slots and a beside-the-row action on the title's first line, for a
+   * title that can wrap onto more lines (#1145); `center` centres them against the whole text block.
+   */
+  readonly align = input<ListRowAlign>('center');
   /** Already translated: the accessible name of a link or button row when its visible text says less. */
   readonly label = input('');
 

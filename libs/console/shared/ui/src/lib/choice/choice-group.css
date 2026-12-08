@@ -11,8 +11,7 @@
 .tc-choice-group__legend {
   padding: 0;
   margin-bottom: var(--space-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
+  font: var(--type-row-title);
   color: var(--text);
 }
 

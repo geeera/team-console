@@ -10,6 +10,8 @@
 >
   @if (failed.failure === 'not-installed') {
   <tc-project-setup-link tc-state-action [slug]="project().slug" />
+  } @if (failed.settingsUrl; as settingsUrl) {
+  <tc-permission-settings-link tc-state-action [url]="settingsUrl" />
   }
   <button tc-button tc-state-action type="button" (click)="reload()">
     {{ 'ui.error.retry' | transloco }}
@@ -35,9 +37,11 @@
     <span class="board__open" data-testid="open-count"
       >{{ 'board.sections.open' | translocoPlural: openCount() }}</span
     >
-    } @if (sprintActions() || jobs.canRunNow()) {
+    } @if (sprintActions() || jobs.canRunNow() || planAction()) {
     <div class="board__actions">
-      @if (jobs.canRunNow()) {
+      @if (planAction(); as plan) {
+      <ng-container *ngTemplateOutlet="plan" />
+      } @if (jobs.canRunNow()) {
       <!-- #775: the owner's way to Run now from the top; it opens the runs and lands on the form. -->
       <button tc-button size="sm" type="button" data-testid="board-run-now" (click)="goToRunNow()">
         <tc-icon name="play" size="sm" />
@@ -109,6 +113,7 @@
       data-testid="team-stat"
       [attr.data-team]="isJobsBoard() ? null : board.team.state"
       [attr.data-jobs]="isJobsBoard() ? jobsTileShown() : null"
+      [attr.data-hint]="teamHint()"
       [label]="'board.stat.runs' | transloco"
       [tone]="teamTone()"
       [icon]="teamIcon()"
@@ -128,6 +133,9 @@
       (activate)="openQuestions()"
     ></div>
   </dl>
+  @if (teamHintText(); as hint) {
+  <p class="board__stat-hint" data-testid="team-hint">{{ hint }}</p>
+  }
 </section>
 } @if (!board.milestone && compact()) {
 <ng-container *ngTemplateOutlet="noSprint" />
@@ -232,6 +240,7 @@
     <tc-sprint-item-list
       [items]="visiblePulls()"
       [ciScope]="project().slug"
+      [pullRequestSlug]="isJobsBoard() ? project().slug : null"
       [unfoldFrom]="unfoldFrom('pulls')"
     />
     @if (hidden(board.pullRequests) > 0) {
@@ -284,6 +293,9 @@
     [title]="'board.noSprintTitle' | transloco"
     [description]="'board.noSprintHint' | transloco"
   />
+  @if (planAction(); as plan) {
+  <div class="board__plan"><ng-container *ngTemplateOutlet="plan" /></div>
+  }
 </ng-template>
 
 <!-- «Show N more» under a list: the new rows land before it in DOM order and focus stays on it, now «Show less». -->

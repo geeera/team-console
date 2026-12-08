@@ -1,0 +1,73 @@
+/* The chart tooltip (#783): a small night panel over the card, never catching the pointer. */
+:host {
+  display: contents;
+}
+
+.tip {
+  position: absolute;
+  z-index: var(--z-overlay);
+  min-inline-size: calc(var(--space-16) * 2.5);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-md);
+  background: var(--night-bg);
+  box-shadow: var(--shadow-2);
+  color: var(--night-text);
+  font-size: var(--fs-xs);
+  pointer-events: none;
+  transform: translate(var(--space-3), calc(-100% - var(--space-2)));
+}
+
+.tip--flip {
+  transform: translate(calc(-100% - var(--space-3)), calc(-100% - var(--space-2)));
+}
+
+.tip__title {
+  margin: 0 0 var(--space-1);
+  font-weight: var(--fw-semibold);
+}
+
+.tip__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block: var(--space-px);
+}
+
+.tip__label {
+  color: var(--night-text-2);
+}
+
+.tip__value {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-medium);
+}
+
+.tip__swatch {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--r-xs);
+}
+
+.tip__swatch--build {
+  background: var(--night-chart-build);
+}
+
+.tip__swatch--check {
+  background: var(--night-chart-check);
+}
+
+.tip__swatch--plan {
+  background: var(--night-chart-plan);
+}
+
+.tip__swatch--other {
+  background: var(--night-chart-other);
+}
+
+.tip__swatch--carry {
+  box-shadow: inset 0 0 0 var(--border-w-strong) var(--night-chart-other);
+}

@@ -1,0 +1,40 @@
+<span class="tg-facts__state">
+  @if (node().isLive) { <tc-live-dot /> } @else if (toneIcon(); as icon) {
+  <tc-icon [name]="icon" size="sm" /> }
+  <span>{{ node().state.key | transloco: node().state.params }}</span>
+</span>
+@if (node().tiers.length > 1) {
+<span class="tg-facts__tiers">
+  @for (tier of node().tiers; track tier.role) {
+  <span class="tg-facts__tier" [class.tg-facts__tier--off]="tier.isOff">
+    <span>{{ tierKey(tier.role) | transloco }}</span>
+    <tc-team-graph-model [model]="tier.model" [isOff]="tier.isOff" />
+  </span>
+  }
+</span>
+} @for (note of node().notes; track note.key) {
+<span class="tg-facts__note">{{ note.key | transloco: note.params }}</span>
+}
+<span class="tg-facts__chips">
+  @for (item of node().items; track item.n) {
+  <tc-chip [tone]="item.isRunning ? 'accent' : 'neutral'">
+    @if (!item.isRunning) { <tc-icon name="clock" size="sm" /> }#{{ item.n }}
+  </tc-chip>
+  } @if (node().more > 0) {
+  <tc-chip>{{ 'teamGraph.more' | transloco: { n: node().more } }}</tc-chip>
+  } @if (node().failed > 0) {
+  <tc-chip tone="danger"
+    ><tc-icon name="alert" size="sm" />{{ 'teamGraph.state.failed' | transloco: { n: node().failed }
+    }}</tc-chip
+  >
+  } @if (node().lost > 0) {
+  <tc-chip tone="danger"
+    ><tc-icon name="alert" size="sm" />{{ 'teamGraph.state.lost' | transloco: { n: node().lost } }}</tc-chip
+  >
+  } @if (node().verdict; as verdict) {
+  <tc-chip [tone]="verdict === 'APPROVED' ? 'success' : 'warning'">
+    <tc-icon [name]="verdict === 'APPROVED' ? 'check' : 'pencil'" size="sm" />{{ (verdict === 'APPROVED' ?
+    'teamGraph.gate.approved' : 'teamGraph.gate.changes') | transloco }}
+  </tc-chip>
+  }
+</span>

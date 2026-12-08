@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import {
+  ORCHESTRATE_RUN_CHILDREN_MAX,
   OWNER_ACCOUNT_ID,
   TEAM_CONFIG_SCHEMA,
   isChildJobListDto,
@@ -297,6 +298,7 @@ describe('GET …/orchestration', () => {
       state: 'idle',
       liveStepId: null,
       children: { queued: 0, running: 0, finished: 0, failed: 0 },
+      waitReason: null,
     });
     const { stepId, children, asStep } = await runningStep(slug);
     expect((await children({ role: 'dev-light', items: [7, 8] })).status).toBe(201);
@@ -366,7 +368,18 @@ describe('POST …/jobs/:id/children', () => {
 
   it('inherits needsLocal from the parent row', async () => {
     const { slug } = await seedTrackerProject();
-    const parentId = await enqueueJob(slug, { kind: 'orchestrate', needsLocal: true });
+    const { stepId, children } = await runningStep(slug);
+    await env.DB.prepare('UPDATE jobs SET needs_local = 1 WHERE id = ?1').bind(stepId).run();
+    const response = await children({ role: 'dev-heavy', items: [5] });
+    expect(response.status).toBe(201);
+    const [child] = await rowsOf(slug, 'task');
+    expect(child).toMatchObject({ needs_local: 1, role: 'dev-heavy', max_minutes: 120 });
+  });
+
+  // #1131: a step outside any console run would mint children past the run-wide cap and out of Stop's reach.
+  it('refuses a step that carries no run with 403 child-parent-no-run, writing nothing', async () => {
+    const { slug } = await seedTrackerProject();
+    const parentId = await enqueueJob(slug, { kind: 'orchestrate' });
     const runner = await runnerOf(slug);
     const claimed = await claim(runner);
     expect(claimed.job.id).toBe(parentId);
@@ -376,15 +389,13 @@ describe('POST …/jobs/:id/children', () => {
       'POST',
       `${P}/${slug}/jobs/${parentId}/children`,
       {
-        role: 'dev-heavy',
+        role: 'dev',
         items: [5],
       },
     );
-    expect(response.status).toBe(201);
-    const [child] = await rowsOf(slug, 'task');
-    expect(child).toMatchObject({ needs_local: 1, role: 'dev-heavy', max_minutes: 120 });
-    // A parent outside any console run gives its children no run.
-    expect(JSON.parse(child?.payload ?? '{}')).toMatchObject({ run: null });
+    expect(response.status).toBe(403);
+    expect(await slugOf(response)).toBe('child-parent-no-run');
+    expect(await rowsOf(slug, 'task')).toEqual([]);
   });
 
   it('refuses a developer job with 403 child-role, writing nothing', async () => {
@@ -460,6 +471,49 @@ describe('POST …/jobs/:id/children', () => {
     expect(response.status).toBe(409);
     expect(await slugOf(response)).toBe('job-exists');
     expect(await rowsOf(slug, 'task')).toHaveLength(1);
+  });
+
+  // #1127 (gap 2 of ADR 0010): the dedupe bounds one live child per item, not what a whole run mints.
+  it('refuses a request past the run-wide cap with 409 run-children-cap, all of it, counting every state', async () => {
+    const { slug } = await seedTrackerProject();
+    const { children } = await runningStep(slug);
+    const items = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
+    expect((await children({ role: 'dev', items: items(1, ORCHESTRATE_RUN_CHILDREN_MAX - 1) })).status).toBe(
+      201,
+    );
+    // A finished child still counts: the cap bounds what the run minted, not what is live.
+    await env.DB.prepare(
+      `UPDATE jobs SET state = 'cancelled', result = '{"reason":"owner-cancelled"}', token_hash = NULL
+      WHERE project_slug = ?1 AND kind = 'task'`,
+    )
+      .bind(slug)
+      .run();
+
+    const refused = await children({ role: 'dev', items: [500, 501] });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      type: expect.stringMatching(/\/run-children-cap$/),
+      cap: ORCHESTRATE_RUN_CHILDREN_MAX,
+      used: ORCHESTRATE_RUN_CHILDREN_MAX - 1,
+    });
+    expect(await rowsOf(slug, 'task')).toHaveLength(ORCHESTRATE_RUN_CHILDREN_MAX - 1);
+
+    expect((await children({ role: 'dev', items: [500] })).status).toBe(201);
+    const full = await children({ role: 'dev', items: [501] });
+    expect(full.status).toBe(409);
+    expect(await slugOf(full)).toBe('run-children-cap');
+  });
+
+  it('lets only as many of two racing requests through as fit under the cap', async () => {
+    const { slug } = await seedTrackerProject();
+    const { children } = await runningStep(slug);
+    const half = ORCHESTRATE_RUN_CHILDREN_MAX / 2 + 10;
+    const answers = await Promise.all([
+      children({ role: 'dev', items: Array.from({ length: half }, (_, i) => 1 + i) }),
+      children({ role: 'dev', items: Array.from({ length: half }, (_, i) => 1000 + i) }),
+    ]);
+    expect(answers.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(await rowsOf(slug, 'task')).toHaveLength(half);
   });
 
   it('refuses a role the team configuration switched off with 409 role-disabled', async () => {

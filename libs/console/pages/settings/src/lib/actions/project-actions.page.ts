@@ -20,7 +20,7 @@ import { actionsFirstJobOf, JobsApi, type ActionsFirstJob } from '@console/entit
 import { projectSetupRouteOf, ProjectsStore, spaceUrlOf } from '@console/entities/project';
 import { RunnersApi } from '@console/entities/runner';
 import { ActionsSetupLedger } from '@console/features/actions-setup';
-import { teamSettingsUrlOf } from '@console/features/team-config';
+import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { NetworkStatus } from '@console/shared/api';
 import { LocalTimePipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, focusAfterRender, Icon, StateBlock } from '@console/shared/ui';

@@ -1,0 +1,68 @@
+/* The current demo: a small stamp ring around the number (#346). */
+.tc-date-panel__day--marked .tc-date-panel__date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--tc-date-cell) - var(--space-2));
+  height: calc(var(--tc-date-cell) - var(--space-2));
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 var(--border-w-strong) var(--accent);
+  vertical-align: middle;
+}
+
+.tc-date-panel__day--marked[aria-selected='true'] .tc-date-panel__date {
+  box-shadow: inset 0 0 0 var(--border-w-strong) var(--accent-contrast);
+}
+
+/* The freeze: light pencil hatching; an image, so hover and press colours still show under it. */
+.tc-date-panel__day--hatched {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--warning-soft) 0 var(--border-w-strong),
+    transparent var(--border-w-strong) var(--space-1)
+  );
+}
+
+/*
+ * The number sits on the panel's own surface over the hatching, so it keeps its contrast whatever falls behind it
+ * and axe can measure it (a gradient is unmeasurable); the hatching still shows around it. The selected day has its
+ * own solid fill.
+ */
+.tc-date-panel__day--hatched:not([aria-selected='true']) .tc-date-panel__date {
+  background: var(--surface);
+}
+
+/* The patch is opaque, so it takes the cell's hover and press tint as solid colours, or it shows as a lighter box. */
+.tc-date-panel__day--hatched:not([aria-selected='true']):hover .tc-date-panel__date {
+  background: var(--hover-solid);
+}
+
+.tc-date-panel__day--hatched:not([aria-selected='true']):active .tc-date-panel__date {
+  background: var(--pressed-solid);
+}
+
+/* The demo day (always inside the freeze) keeps its round stamp ring; any other freeze day gets a small patch. */
+.tc-date-panel__day--hatched:not([aria-selected='true'], .tc-date-panel__day--marked) .tc-date-panel__date {
+  padding: 0 var(--space-1);
+  border-radius: var(--r-sm);
+}
+
+.tc-date-panel__day--today[aria-selected='true']::after {
+  background: var(--accent-contrast);
+}
+
+/* --focus is (nearly) --accent: a surface gap keeps the ring visible on the selected fill. */
+.tc-date-panel__day[aria-selected='true']:focus-visible {
+  box-shadow: 0 0 0 var(--focus-offset) var(--surface);
+}
+
+/* Unavailable: dimmed, no hover, and its label says so — never colour alone. */
+.tc-date-panel__day--off {
+  color: var(--text-3);
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.tc-date-panel__day--off:is(:hover, :active) {
+  background: none;
+}

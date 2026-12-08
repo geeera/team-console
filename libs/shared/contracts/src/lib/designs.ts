@@ -1,3 +1,6 @@
+import type { DesignDocReason } from './design-check';
+import type { DesignDocument } from './design-doc';
+
 /**
  * The design viewer (#277, shared with the question cards of #276): the files a design issue's team put under
  * `docs/design/**` whose path has a segment starting with `N-`, read at one commit of the repository and served by
@@ -60,6 +63,25 @@ export interface DesignManifestDto {
   readonly interactive: DesignInteractiveDto | null;
   /** The issue's folder holds more than `DESIGN_FILE_LIMIT` files, or GitHub truncated the tree listing. */
   readonly partial: boolean;
+  /**
+   * The live document (#780 S4): the newest round's `design.json` at the same commit, passed by `checkDesignDoc`.
+   * `null` when no round has one, or when it was refused (then `docInvalid` says why).
+   */
+  readonly doc: DesignDocDto | null;
+  readonly docInvalid: DesignDocInvalidDto | null;
+}
+
+export interface DesignDocDto {
+  /** `v1`, `v2`, … the round folder the file lives in. */
+  readonly round: string;
+  readonly path: string;
+  readonly document: DesignDocument;
+}
+
+export interface DesignDocInvalidDto {
+  readonly round: string;
+  readonly path: string;
+  readonly reason: DesignDocReason;
 }
 
 export function isDesignImageType(value: unknown): value is DesignImageType {

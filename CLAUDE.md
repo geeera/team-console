@@ -66,7 +66,57 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   `task` children only through `POST …/jobs/:id/children`, for `TASK_ROLES` (`dev`/`dev-light`/`dev-heavy`) only —
   never a verdict role. Never touch the claim code (`JobsRepo.claim`, `claim-admission.ts`, `access-source.ts`) for
   this: the one-orchestrator-per-project rule is the existing dedupe index, not a claim term. `ORCHESTRATE_MAX_STEPS`
-  (20) ends a run that would loop.
+  (20) ends a run that would loop; `ORCHESTRATE_RUN_CHILDREN_MAX` (100, #1127) caps the `task` children a run mints,
+  judged inside the children insert batch (409 `run-children-cap`; the count seeks `jobs_project_payload_run`,
+  migration 0061, so keep the expression `json_extract(payload, '$.run')` exactly). A run is woken only through `wakeAfter` (`@worker/orchestration`; #1035: a finish, an owner answer, resume,
+  the owner's Continue or cancel, the Cron's recovery sweep, a graceful stop; #1128: the hooks Worker on a new
+  GitHub comment whose author id is the connected owner's, on an owner-account project; #1131: that comment is also
+  kept as `team_state.owner_commented_at`, migration 0061, so one written while a step ran counts at its finish),
+  never failing the write
+  that triggered it; a waiting run's reason is `waitReasonOf`, shared by GET, Needs you and the wake. A graceful stop is
+  `team_state.orchestrate_stopping_at` (migration 0054): no step or child while it is set, cleared with the lock.
+  The run view (#1036) reads `GET …/orchestration/run` (`OrchestrationRunDto`, the account only: no job needs it): the
+  run, its steps newest first with their `task`/`review` children (`RUN_STEP_CHILDREN_MAX` each, one read for the run)
+  and each child's pull request (a review's or rework's `pr`, else the task's own `pr-linked` event by `job_id`), and
+  `lastRun` from `team_state.orchestrate_last_*` (migration 0056), written only by `endStatements` in the statement
+  that clears the lock (`done` | `cap` | `stopped`); while idle the steps shown are the last run's. Console:
+  `/p/:slug/run` (`RunSectionPage`, a pane beside the board on a Mac like `t/:n`, a page on the phone) over
+  `@console/widgets/run-view` (`RunView`: `OrchestrationRunStore` polled while visible, keeping the last story on a
+  failed refresh; its own `JobsStore` for availability, `canRunNow` and the held jobs' event tails; the pure
+  `runPhaseOf`/`nowLineOf` of `@console/entities/orchestration` decide S0–S13 of the UX spec; one polite live region
+  says phase changes only; runner names are never shown, PR links are built from numbers only). Start/Stop there are
+  `OrchestrationControls` `headless` with `startKey`; the board card links to the page (`RunBoardLine`), a member's
+  board shows the link alone and never reads the run.
+- Analytics read model (#783 S2, #1162): `GET /api/v1/analytics?project=&range=7d|30d|90d|sprint&tz=` and
+  `GET /api/v1/analytics/items?…&metric=merged|lead-time|rework|first-pass-qa|cost&bucket=&after=&limit≤50`
+  (`routes/analytics.ts`, route-scope rule `projects`: every project of `scopedProjectsOf`, or one through
+  `findProject`, so another account's slug is 404 `project-not-found`; 422 `analytics-invalid` with `field`, an unknown
+  `tz` refused). Facts come from D1 in one batch of `ANALYTICS_QUERY_BUDGET` (9) parameterised statements
+  (`AnalyticsRepo.factsOf` in `@worker/db`: jobs with cost and the model `jobModelOf` gives their revision, merged PRs
+  with their `pr-linked` item, verdicts, done items, sprints, runner names); the finished DTO (never the facts) is cached 5 min in `ReadCache` under a hash
+  of every slug@epoch, range, tz and the period's start, and the drill-down reads fresh. `@worker/analytics` is pure: `analyticsPeriodOf` (local-midnight
+  buckets, days for 7d/sprint, six days for 30d/90d), `deriveAnalytics`, `analyticsOf`, `analyticsRowsOf`; fixtures
+  `libs/worker/analytics/fixtures/analytics.*.json` for the console (`UPDATE_FIXTURES=1` rewrites them). Money and
+  runner names only when the caller manages every project of the scope (`canManageProject`); otherwise
+  `memberViewOf`/`memberRowsOf` null them after the cache and `metric=cost` is 403 `account-owner-only`.
+- Team graph read model (#781 S1, #1153): `GET …/team/graph[?tz=<IANA>]` (`routes/team-graph.ts`, matrix
+  `ACCOUNT_READ`: the owner and members get the same body, no job reads it) answers `TeamGraphDto` from D1 alone in at
+  most `TEAM_GRAPH_QUERY_BUDGET` (6) queries: the run (`window` `run` from the run id's ULID time while one is on, else
+  `today` from `startOfLocalDayOf(tz)`, default UTC; `tz` shape-checked by `isTimezone`, 400 `query-invalid`), the
+  per-role job tally (`JobsRepo.roleTallyOf`: live jobs whenever enqueued, `failed`/`lost` ended in the window, up to 3
+  live item numbers), the pull requests open or changed in the window with each role's newest verdict in one read
+  (`VerdictsRepo.latestPerRoleOfProject`; enums and instants only), `availabilityOf`, and on the console tracker the
+  open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
+  Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
+  authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
+- Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
+  `schedules`): one row per project, and it only ever starts a console run. A fire goes through
+  `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
+  each due slot once by moving `last_slot_at` forward, then starts the run or records a skip
+  (`late|paused|run-active|no-runner|access-source-hosted`, `error` if the tick threw). A fire never queues, never
+  catches up and never lifts a pause. Switching it on under `subscription` needs `acceptUnattendedRisk`, judged inside
+  the write. The Team settings save switches off an unconsented schedule when the project moves to `subscription`
+  (`SchedulesRepo.accessSourceStatements` in its batch). `GET …/schedule` is the account's; `PUT` is the owner's.
 - Runner checks (#1059, migration 0049, `RunnerChecksRepo` the only reader and writer of `runner_checks`): a check is
   never a job. It is delivered in the claim handler before `jobs.claim`, only to a poll whose body declares the kind
   (`capabilities.checks` stored by `json_set` gates the enqueue alone), as exactly `{check: {id, kind,
@@ -74,6 +124,77 @@ visual direction, 0006 the console as the source of truth — the #309 target ar
   90 s (one 404 otherwise), a version matching `RUNNER_CHECK_VERSION_PATTERN` and a `RUNNER_REPORTED_CHECK_REASONS`
   code. The claim declares before it records the sighting (N8). Never read a check in the claim SQL, placement,
   `jobs`, the streak or a budget (`runner-checks-advisory.spec.ts`); a pass authorises nothing.
+- Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
+  `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
+  towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
+  with the same) calls `noticeOwnersOfRunnerScope` of `@worker/notices` and nothing else: one row per
+  `(account_id, dedupe_key)`, the push only when a row was inserted, in `ctx.waitUntil`, to the owners the list would
+  show it to (`recipientsOf`), each device in its own language, `Topic` = the notice id, title plus project name only.
+  At most `ACCOUNT_NOTICE_PUSH_PER_WINDOW` (5) pushes per account per hour (`AccountPushSendsRepo`, one statement);
+  the overflow is one digest from the Cron (`sweepNoticeDigests`). A notice or push failure is logged by error name and
+  never fails the request; the audit row is the compliance record. The push tap opens `/notices` (slice 5:
+  `@console/pages/notices` over `@console/widgets/notice-list` and `NoticesStore`; the shell's Notices row and phone bell
+  appear only once the Worker answered, so a member's 403 shows nothing).
+- PM chat (#17, ADR 0011, migration 0053, `ChatMessagesRepo` the only reader and writer of `chat_messages`): a message
+  is a row written by the identity that owns it — an owner row from an owner identity, a `pm` row only from the
+  project's own live `chat` job (route and the 0053 trigger). Message text never enters a prompt: the `pm-chat` skill
+  reads `…/chat/unanswered` with its job token. One live `chat` job per project (dedupe `<slug>:chat`); at most
+  `CHAT_REPLIES_PER_JOB` (5) replies per job, judged inside the INSERT; a send's `clientKey` is the replay guard.
+  Rows are append-only but for the `[scrubbed]` marker, and audit rows carry ids only.
+  Routes (`routes/chat.ts`, matrix rows): `GET …/chat[?before|after&limit]` (account + `pm` job), `GET …/chat/status`
+  (account; `ChatStatusDto.wake` derived by the pure `chatStatusOf`, never stored), `GET …/chat/unanswered` (owner +
+  `pm` job), `POST …/chat {body, clientKey}` (owner; stores the row, then `enqueueChatJob`; 20/min and 100/hour per
+  project), `POST …/chat/wake` (owner; Retry and a `stale` status; a `stalled` job — queued over `CHAT_QUEUE_STALL_MINUTES` with a runner ready — is cancelled and replaced), `POST …/chat/replies` (the `pm` job whose row is
+  `kind = 'chat'`; `body-secret` judged; the push to the account's owners in `waitUntil`, 30/account/hour, tap
+  `/p/<slug>/chat`). Contract fixtures `chat.*.json` are what the plugin's `pm-chat` skill is coded against.
+  The runner's `finish` calls `wakeChatAfterFinish` after the orchestration wake: only a `chat` job that *finished*,
+  and only for an unanswered owner message sent after it was claimed, so a PM that never replies cannot loop.
+  Console (slice 3, `CHAT_TAB_ENABLED = true`): `@console/entities/chat` (`ChatApi` — every answer through the
+  contract guards; `chatFailureOf` maps the problem slugs once; `ChatStore`, provided by the thread: messages
+  ascending by id, `older()` by `nextCursor`, the status polled with `pollWhileVisible` at the jobs cadence, the
+  `?after=` tail only when `latestMessageId` moved, pending sends keyed by `clientKey`, one `wake()` per `stale`
+  status, `writeRefused` on a 403; `ChatMessageRow` — a `pm` body through `<tc-markdown>`, an owner body as text
+  with `dir="auto"`; `newChatClientKey` mints the per-send ULID), `@console/features/send-message` (`SendMessage`:
+  the persisted `chatDraft`, cleared only on a 2xx; one key per text, kept across Retry; a 429 is never retried by
+  itself), `@console/widgets/chat-thread` (`ChatThread`: older pages on an `IntersectionObserver` at the top with the
+  place kept, newest at the bottom on open, the composer sticky over the thread and lifted by `--bottom-bar-lift`
+  on the phone; `ChatWakeLine`/`chatWakeViewOf`: the one line under the last message, a spinner for `running` only;
+  a member reads and never writes — `ChatSectionPage` hides the composer by `projectAccountRoleOf`, the store on the
+  Worker's 403). `pushTargetOf` accepts exactly `/p/<slug>/chat`. The e2e `chat.e2e.ts` replies as a real runner.
+- Verdicts and role keys (#1102, Phase 2-C S1, ADR 0006 "Amendment (#1102)", migration 0055; `VerdictsRepo` the only
+  reader and writer of `verdicts`, `RoleKeysRepo` the only writer of `role_keys`): a verdict is a row only a
+  console-enqueued `review` job could write. `POST /runner/keys` (runner JWT alone, `routes/runner-keys.ts`) registers
+  a role key, idempotent on the RFC 7638 thumbprint (`x` must re-encode to itself), 409 `role-key-exists` unless
+  `rotate: true` (one batch), never a revoked or foreign key again; `GET /runner/self` lists `roleKeys`; the owner
+  revokes one with `POST /accounts/:id/runners/:runner/keys/:key/revoke`. `POST …/prs/:number/verdicts`
+  (`routes/pr-verdicts.ts`, matrix row: `qa|reviewer|security` jobs only, 403 `verdict-role` before the body is read)
+  takes `{payload, signature, roleKeyId, body}` — the payload the exact text `canonicalVerdictPayload` produced — and
+  judges in the order its doc comment lists, one slug each, nothing written on a refusal; replay, head, job and key are
+  judged again inside the INSERT's batch. Lineage is kind-based until 3b (any ancestor but `orchestrate` → 403
+  `verdict-lineage`). `JobDto.review` comes from the job's payload only; a review's `requested_by` is `job:<id>`. The
+  verdict text is data: never parse a verdict out of `body`. `verdict-kit.ts` runs the real flow in specs; fixtures
+  `verdicts.*.json` (stand-in refusals in `contract-fixtures.spec.ts`, the signed ones in `pr-verdicts.spec.ts`).
+  The runner's side (#1104, S3; runbook › Role keys): `RoleKeyring` (`apps/runner/src/jobs/role-keyring.ts`) makes a
+  role's key at the first `review` claim, registers it unless `GET /runner/self` lists its thumbprint live, replaces an
+  owner-revoked one, and never takes over another live key (`role-key-mismatch`; `role-keys rotate <role>` is the
+  operator's). Stores in `config/role-key.ts`: the runner key's keychain/file choice (`role-key:<role>:<home>`,
+  `keys/role-<role>.key` 0600), memory on `actions-ephemeral`. `JobRegistry` holds each job's `kind`/`role`/`review`
+  and its one `SigningKey`; `/ops/sign-verdict` is `proxy/key-agent.ts` (`signVerdict`: the five request members only,
+  the local `verdict-binding`, identity members filled by the runner, `canonicalVerdictPayload`); `vcs-token` stays
+  501. The key, signature and token never reach a log or an event (`{keyAgent: signed, role, roleKeyId}` only).
+- Design renderer (#780 S3, threat model `docs/security/780-design-renderer.md`): live design frames render only in
+  `apps/design-renderer`, framed by `DesignRendererFrame` (`@console/entities/design`) with static isolation — the
+  constant `src` `/design-renderer/`, `sandbox="allow-scripts"` alone, `allow=""`, no referrer; never another iframe
+  to that path, never `allow-same-origin`. The page is one self-contained document (`scripts/inline-page.mjs`:
+  script, styles and fonts inline, because an opaque origin sends no Access cookie), answered by the api Worker
+  (`routes/design-renderer.ts`, `run_worker_first`) with its own CSP: the script by its build hash, `connect-src
+  'none'`, `frame-ancestors 'self'`, `sandbox allow-scripts`. Messages only through `@shared/contracts`
+  `design-renderer-protocol.ts` (`parseHostMessage`/`parseRendererMessage`, `isFromConsole`/`isFromRenderer`): the
+  document, frame, theme, motion, language and mode in; ready, boxes, a failure (with `checkDesignDoc`'s reason code)
+  and edit-mode gestures out, about ids of the document sent only; a dropped message is logged once by name; never app
+  data or credentials. The renderer re-checks every document with `checkDesignDoc` and maps every `DESIGN_COMPONENTS`
+  entry (its fixture uses each one, and every golden document must draw). Blocks map to presentational kit components through a static
+  switch, text by interpolation only; the kit's copy comes from `KIT_COPY` (`scripts/generate-kit-copy.mjs`).
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
@@ -87,7 +208,7 @@ The root `package.json` declares `sideEffects: ["*.css"]`, so the bundler drops 
 used. This rules out bare side-effecting imports (`import './x'`) in any lib or app source, stylesheets aside: a
 polyfill, guard or interceptor registered that way would vanish from the build silently. Register it from an export
 the app calls (a provider, an initializer). The barrels the shell reaches eagerly (`@console/shared/ui`,
-`@console/entities/project`, `@console/entities/push`) are `export * from './…'` lines only, never
+`@console/entities/project`, `@console/entities/push`, `@shared/contracts` since #1037) are `export * from './…'` lines only, never
 `export { X } from`, because with code splitting esbuild puts a named re-export's whole file into the importer's
 chunk (#123). When a file holds private parts too, its public names go into a `*.public.ts` sibling, and the barrel
 re-exports that file. `tools/workspace-checks/src/initial-bundle.spec.ts` guards all of this (the `sideEffects`
@@ -143,7 +264,7 @@ severity, an `npm audit` exit that yields no parsed advisories, a malformed allo
 owner grants one, is removed in the PR that makes its advisory go away (bump the dependency, confirm with `npm
 audit --json` locally) — never left to expire — with a comment on its issue saying so.
 Transitive fixes the lockfile cannot reach inside a parent's range are exact `overrides` in `package.json` (#395:
-`miniflare.undici`, `nx.follow-redirects`, `@cloudflare/vitest-pool-workers.zod`); the deprecated
+`miniflare.undici`, `nx.follow-redirects`, `@cloudflare/vitest-plugin.zod`); the deprecated
 `@angular-devkit/build-angular` and `@angular/platform-browser-dynamic` (Storybook peers) are pinned there to the
 Angular release too, since npm otherwise resolves them to the last non-deprecated major and fails on the peers.
 
@@ -203,7 +324,7 @@ never sent to the Worker), `@console/entities/project` (`ProjectsStore` — `rea
 guard; `NeedsYouCounts` polls `GET /api/v1/needs-you` per minute while visible; `spaceUrlOf`/`spaceLocationOf`),
 `@console/features/project-switcher` (pinned first, the rest collapsible, badge), `@console/widgets/app-shell` (sidebar
 ≥ 900 px, top bar + `Sheet` below; owns the scrolling `<main>` and restores its position per project screen), pages
-`project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat is still a placeholder), `project-not-found`,
+`project-space` (tabs; every section maps to its page in `SECTION_PAGES`; chat since #17), `project-not-found`,
 `needs-you`, `overview`, `settings` (language switch). Routes and the two guards live in `apps/console/src/app/`.
 
 Questions (#16): `@console/entities/question` (read-model guards, `QuestionsApi`, `QuestionCard` — issue text only by
@@ -354,6 +475,43 @@ answers `PullRequestItemsDto` — the items whose `pr-linked` events name that n
 `?after=&limit=` in queue order — plus the project's `provider` and `repo` (`owner/name`), so the plugin checks the
 PR's repository against `TC_PROJECT`. D1 only, never the provider: a PR linked to nothing (or unknown to the mirror) is
 an empty page, not a 404. Fixtures `pr-items.linked|none.json`.
+Console merge gate (#1103, 2-C S2): `@worker/gate` is a port of the plugin's `ptlib/review.py` (`securityReasons`,
+`globRegex`, `requiredVerdicts`, `gate`, `ciOnlyAllowed`, item refs) plus `policyFromGates`, `securityPathsFromText`
+and `composeGate` (`pr gate`'s assembly). It is golden-tested against `fixtures/{review,pr-gate}.json`, which
+`fixtures/generate.py --plugin <checkout>` writes from a plugin commit; that commit and the source SHA-256s are
+recorded in the fixtures. Regenerate from a fresh plugin clone, never from `.claude/product-team`.
+`GET prs/:number/gate` (`routes/pr-gate.ts`, matrix `READ`) answers `GateDto`, with `pr gate`'s snake_case keys plus
+`source: 'console'` and `gate_source`. Its inputs:
+- policy: `gates` of the current team config in D1, never project.yml;
+- `security_paths`: project.yml on the PR's base branch, which can only add;
+- one page of changed files: an old path counts, and a longer list is taken for code with SECURITY required;
+- linked items: no item, or a `security` one, requires SECURITY;
+- CI: `pull_requests.ci_state`, re-read with `ci.status` only when stale or `unknown`;
+- verdicts: `VerdictsRepo.latestPerRole`, `current` = the PR's head.
+A fork head (`head_fork`, set by `isForkHead` of `@worker/vcs` in the hooks delivery and the sync; a deleted fork
+counts), a head never judged and a head branch naming no linked item are in `missing` and never pass. Budget: 4 D1
+queries, and 3 provider reads (4 with stale CI) plus the token mint. `PUT gate-source {gateSource}` is owner-only,
+audits `project.gate-source-changed {from, to}` on a change only (`GateSourceRepo`), and is 422
+`gate-source-invalid` otherwise. Fixtures: `gate.not-found|not-cut-over.json`.
+
+Console gate UI (#1106, 2-C S5; UX spec and owner decisions Q1–Q3 (a) on the issue): two reads beside S2's routes in
+`routes/pr-gate.ts`. `GET prs/:number/verdicts` (matrix `ACCOUNT_READ`: no job reads another role's text) answers
+`VerdictListDto` — every row newest first, the PR's head now, and `shadow`, the newest `gate-shadow` notice of an
+`orchestrate` step about that PR. `GET gate-source` (owner only) answers `GateSourceStatusDto`: the value, readiness
+(`GateReadinessRepo.placementOf` — the unrevoked non-Actions runners serving the project by scope and access source,
+narrowed by the effective placement; each with the review roles it has no live key for; an `actions` dispatch is one
+always-ready entry, D3) and the D1 window (`shadowWindowOf`: from the first agreement after the latest mismatch,
+merged PRs compared and whole days, `met` at `SHADOW_WINDOW_MIN_*`). Shadow evidence is read only from `orchestrate`
+jobs' notices, so a dev or review job cannot fill the window; it is the plugin's report, not re-judged. The switch's
+hold is `gateSwitchBlockersOf` of `@shared/contracts`, shared by the console and the Worker: since #1137 `PUT
+gate-source {console}` on a `github` project answers 409 `gate-source-held` with `blockers` (`no-runner` |
+`role-keys` | `shadow-window`), `mergedPrs` and `days`, writing and auditing nothing; back to `github`, and a repeat
+of `console`, are never held. The console shows the hold copy in the confirm (`GateFailure.held`). Console: `@console/entities/gate` (`GateApi`, `gateFailureOf`, `GateCard`,
+`VerdictList` — a verdict body bound with `[textContent]`, never markup), `@console/features/gate-source`
+(`GateSourceSwitch` under Settings › Team, drawn only after the owner-only read answered, Back to GitHub always
+open, refusals in the confirm), page `/p/:slug/prs/:number` (`PrSectionPage`; the GitHub link built by
+`githubPullRequestUrlOf` from the registry's repo). A console-tracker board's PR rows and a task's `pr-linked` line
+lead there.
 
 VCS adapter, reads (#463, ADR 0006 decision 7 / "VCS adapter", ADR 0008 row 3a): `@worker/vcs` (provider-neutral types,
 `VcsAdapter`, `VcsWebhooks`, `VcsError` with `kind` and the provider's problem, `mapVcsError` in `createApiApp`'s
@@ -372,9 +530,15 @@ Artifacts (#19, read-only): `GET /api/v1/projects/:slug/artifacts[?fresh=1]` (`r
 reads decisions (`decisions_dir` listing + first `#` heading, ≤ 30 file reads), designs (`ux-spec`/`design:*` issues,
 `docs/design` one level deep, `design.storybook_url` if on github.com) and `team:demo` issues through `ReadCache`
 (60 s issues / 600 s contents, keyed by `cache_epoch`), each type on its own: a failed one is listed in `partial`. Pure
-readers in `@worker/read-models` `lib/artifacts/` (snapshot `fixtures/artifacts_snapshot.py`). Console:
-`@console/entities/artifact` (`ArtifactsStore`, `ArtifactList`), `@console/features/artifact-search`
-(`filterArtifacts`, `ArtifactSearch`), page `ArtifactsSectionPage` (`?type=&q=`, mirrored to `artifactFilter`).
+readers in `@worker/read-models` `lib/artifacts/` (snapshot `fixtures/artifacts_snapshot.py`). The console no longer
+lists them: `ArtifactsSectionPage` is the design canvas (#780 S5, below), and the list view was removed (owner, 2026-12-03).
+
+Design canvas (#780 S5): `/p/:slug/artifacts[?f=&s=]` hosts `@console/widgets/design-canvas` (`DesignCanvas`) over
+`@console/entities/design-board` (`DesignBoardStore`/`DesignBoardApi` on `GET …/designs/board` and a feature's live
+`doc` from its manifest; pure `boardLayoutOf`). Frames are HTML in one `transform`ed layer on `tc-night`; level of
+detail by zoom (`lodOf`), screens draw only for frames in view, and at most `LIVE_FRAME_BUDGET` (12) live frames render
+through the sandboxed `DesignRendererFrame` at once (the rest show their snapshot). Frame headings and screens are one
+roving tab stop in board order; `?f=&s=` is written by `Location.replaceState`.
 
 Designs and demo (#20): `/p/:slug/demo` (`DemoSectionPage`) lists the `design` and `release` sections of
 `GET /projects/:slug/questions` through `QuestionList` (`sections`, `embedOrigins`) and answers them with the same
@@ -409,6 +573,33 @@ kit `Sheet` with `size: 'full'`: «Картинки» / «Все экраны» 
 a zoom toggle; the HTML wireframe is framed only through the embed-origins gate in the kit `Frame`'s `profile="design"`
 — `sandbox="allow-scripts"` alone, never `srcdoc` — else the «нельзя показать» state). Artifacts' design rows
 (`ArtifactDto.number` / `awaitingApproval`) are button rows with the preview and summary projected by the page.
+
+Live design documents (#780 S1, #1166): `tc-design/v1` is a design round as a tree of live kit blocks
+(`docs/design/<N-slug>/<round>/design.json`, written by the designer agent): frames (device `mac|phone|{w,h}`, themes,
+`variant`, `picked`), layout blocks `stack`/`grid`, `text`, `slot` and `component` nodes naming `DESIGN_COMPONENTS`
+(the presentational kit plus registered domain pieces: typed props, default `children` and named `slots`, the tokens
+each reads) — token names only (`DESIGN_TOKENS`), never CSS, HTML, scripts, non-https URLs, raw colours or lengths.
+Types, registry and the one check (`checkDesignDoc`, `parseDesignDoc`: ≤ 512 KB, ≤ 4,000 nodes, depth ≤ 32, unknown
+members refused, one `DesignDocReason`) live in `@shared/contracts` (`design-doc.ts`, `design-registry.ts`,
+`design-check.ts`); golden fixtures in `libs/shared/contracts/fixtures/design/`. `tools/tc-design` bundles `check
+<files|globs>` into one file for CI (its `lint` target) and the plugin; its `tokens.spec.ts` fails when the token
+names or `DESIGN_ICONS` and the kit (`tokens.css`, `icon.ts`) disagree. A new kit component joins the registry and
+the renderer's map in one change.
+
+Design board and live documents, reads (#780 S4, #1169): `GET …/designs/:issue` gains `doc`/`docInvalid` — the
+newest round's `docs/design/<N-slug>/vN/design.json` at the manifest's commit, refused over 512 KB by the tree's size
+before a byte is read, then `parseDesignDoc` and the folder's issue and round (`designDocReadOf`), cached by blob sha.
+`GET …/designs/board` (`DesignBoardDto`, route-scope `project`; a job is refused by `jobScopeMiddleware` as on every
+design read) answers every feature from one `git/trees` read at the default branch plus the design PR heads of the
+features awaiting approval (≤ `DESIGN_BOARD_PR_HEADS`): features from the design labels (the Artifacts list's
+`artifacts-designs` cache) and `N-slug` folders, rounds (`vN/`, the rest the unnamed round `null`) with screens whose
+device/theme/state/variant/picked come from `screens.json` keys or the file name, the live rounds' frames, the stamp,
+links (the console tracker's `pr-linked` pull requests in one D1 query, `ItemEventsRepo.linkedPullRequestsOf`) and the
+ADRs with the features their `#N` mentions name. `screens.json`/`design.json` are read for ≤ 20 features, ADR bodies
+≤ 20, all under `DESIGN_BOARD_GITHUB_BUDGET` (44) and cached by object name; whatever is not read falls back and is
+named in `partial`. The file route accepts the board's default-branch commit as well as the manifest's. Pure parts in
+`@worker/read-models` `lib/designs/design-board.ts` and `design-doc-read.ts`. Mock: `geeera/design-board`
+(`fixtures/design-board.mjs` splices it into `mock-github.json`).
 
 All projects (#27, read-only): `GET /api/v1/overview` (`routes/overview.ts`) builds one row per active project from the
 same cached reads (`buildOverviewRow` in `@worker/read-models`; team state by `team/team-health.ts` from the run log's
@@ -456,22 +647,29 @@ Web push, server (#11; the client follows below): `@worker/push` — `checkPushS
 hosts only, no IP literal or port; `p256dh` 65 bytes `0x04`, `auth` 16 bytes), `checkVapidConfig`, `questionNotification` /
 `testNotification` (ngsw `notification` payloads; the tap URL is built only here, `/p/{slug}/questions#{n}` or `/needs-you`; text
 cleaned and cut to 120), the `ru|en` copy in `copy.ts` («вы»), and `PushSender.sendToAll(store, message)` (sequential; 404/410
-delete, 5 failures in a row delete, success resets; never follows redirects). Payload encryption and the VAPID JWT come from
+delete, 5 failures in a row delete, success resets; never follows redirects) with `sendToUsers(store, userIds, message)` (#793:
+`sendToAll` over `pushStoreOver(store, () => store.listForUsers(userIds))`, so one user's push never touches another's devices;
+the hooks webhook path keeps `sendToAll`). Payload encryption and the VAPID JWT come from
 `@block65/webcrypto-web-push` (WebCrypto only; RFC 8291 Appendix A pinned in `encryption.spec.ts`). Routes in `routes/push.ts`
-(`GET /api/v1/push/config`, `GET|PUT|DELETE …/subscriptions`, `POST …/test` once per 30 s), owner-only; `PushSubscriptionsRepo` /
+(`GET /api/v1/push/config`, `GET|PUT|DELETE …/subscriptions`, `POST …/test` once per 30 s), for account owners (#793:
+`userOrOwnerMiddleware` + an `owner` membership, a member gets 403 `account-owner-only`; the `own-devices` scope rule), each over
+their own devices (`DeviceOwner` of `@worker/db`: `user_id` from the identity, user-less 0050 rows seen, removed and adopted by
+the environment's owner alone; another user's endpoint is 409 `push-endpoint-owned`, never re-assigned; `language` in the PUT
+body from the console, default `ru`); `PushSubscriptionsRepo` (`listOf`, `listForUsers`, `removeOf`, `upsert`) /
 `PushTestSendsRepo` in `@worker/db`. Vars `VAPID_PUBLIC_KEY` (empty in the repo, from deploy.yml) and `VAPID_SUBJECT` (an https URL),
 secret `VAPID_PRIVATE_KEY`; any of them unusable → 503 `push-misconfigured`. Locally `nx run api:fake-push` (127.0.0.1:9997,
 `@worker/push/testing`'s `FakePushService`: hands out subscriptions, decrypts every delivery, verifies the JWT) + `--var
 PUSH_FAKE_ORIGIN:http://127.0.0.1:9997` and a throwaway pair from `node tools/owner-setup/vapid-keygen.js` as `--var`s; never a
 real push service.
 Web push, client (#36): three libs, no custom service worker (Angular's `SwPush`/ngsw). `@console/entities/push`: `PushApi`
-(`publicKey`, `devices`, `save`, `remove`, `sendTest` over `/api/v1/push/*`; answers checked by `isPushConfigDto` and its
+(`publicKey`, `devices`, `save(subscription, language)`, `remove`, `sendTest` over `/api/v1/push/*`; answers checked by `isPushConfigDto` and its
 siblings, else `UnexpectedPushResponse`; `subscriptionRequestOf`, `deviceIdOf` = SHA-256 of the endpoint, so a device finds itself
 in `devices()`), `PushDevice` (this browser's permission and subscription through `SwPush`; reading never asks, only `subscribe()`
 can show the prompt), `PushStore` (`phase` `checking|off|asking|saving|on|denied`, `view` = the phase or why push cannot work
-here, `failure` `server|offline|device`; `refresh()` only reads; `enable()` is the one way to the permission prompt and is
-called from a click only; a subscription the Worker refused is kept and re-saved without a second prompt; `turnOff()`,
-`sendTest(language)`), and the tap side: `pushTargetOf(url)` accepts only `/needs-you` or `/p/{slug}/questions#{n}` (digits
+here, `failure` `server|offline|device`; `refresh()` only reads; `enable(language)` is the one way to the permission prompt and is
+called from a click only, with `ConsoleLanguage.active()` stored on the device (#793); a subscription the Worker refused is kept
+and re-saved without a second prompt; `turnOff()`,
+`sendTest(language)`), and the tap side: `pushTargetOf(url)` accepts only `/needs-you`, `/notices` or `/p/{slug}/questions#{n}` (digits
 only, same origin) and nothing else, `PushTaps` / `providePushTaps()` (started in `app.config.ts`) routes a tap inside an app
 that is already open, rebuilding the route from the checked parts, and `injectQuestionArrival()` gives the questions screen
 the item to show per navigation (a repeat tap is a new arrival). Its `index.ts` re-exports whole files only (`export *`), so
@@ -487,7 +685,7 @@ each refresh and clears it at 0; result `set|cleared|unsupported|refused`; a pus
 `deviceStorageOf` (device-local `localStorage` with an in-memory fallback); the install pieces are under "Install prompt".
 Webhooks (#12): `apps/hooks` `POST /hooks/github` — 405 → 503 `webhook-misconfigured` (empty `WEBHOOK_SECRET`) → 413 (1 MB read) →
 401 (strict `sha256=` HMAC, `WEBHOOK_SECRET` + `WEBHOOK_SECRET_PREVIOUS`) → dedupe (`WebhookDeliveriesRepo`, delivery id and body
-SHA-256) → registry row + `installation_id` → `cache_epoch` bump → `own_writes` → author gate (`isTrustedAuthor`) → pure `mapEvent`
+SHA-256) → registry row + `installation_id` → `cache_epoch` bump → `own_writes` (by comment id, or while the write is in flight by an unexpired `own_write_claims` row on the comment's issue and body, #1131) → author gate (`isTrustedAuthor`) → pure `mapEvent`
 (`questionNotification` / `linkNotification`) sent in `waitUntil` by `webPushSenders` (the same `PushSender`, VAPID vars and
 `PUSH_FAKE_ORIGIN` as the api; `pushFetch` in `@worker/push`, `localFakeOriginOf` in `@worker/core`). Logs carry `{deliveryId, event,
 repo, status}` only. Locally `nx serve hooks -- --var WEBHOOK_SECRET:<throwaway>` plus the push `--var`s above.
@@ -697,7 +895,12 @@ Run now and the job view (#464 part B): on a console-tracker project (`isOnConso
 board, polls every 10 s with a job live and every 60 s otherwise, only while the page is visible, events incrementally
 for held jobs; `jobsTileOf`; `JobCard`, runner text interpolated as one plain line via `withoutInvisibles`),
 `@console/features/run-now` (`RunNow`: `RUN_NOW_KINDS`, the kinds the API runs from the kind alone). Runner names come
-from `RunnersStore` (a member sees a short id).
+from `RunnersStore` (a member sees a short id). The team's Start/Stop (#1042, ADR 0010): `@console/entities/orchestration`
+(`OrchestrationApi` over `GET|POST …/orchestration[/start|/stop]`, answers through the contract's `isOrchestrationDto`,
+failures by slug in `orchestrationFailureOf`; `OrchestrationStore`, polling at the jobs cadence through the shared
+`pollWhileVisible` of `@console/shared/utils`, which `JobsStore` uses too) and `@console/features/orchestration`
+(`OrchestrationControls`: one button, Start or Stop by the run's state, Stop through `Sheet.confirm()`, Start held back
+with its reason when `runnerAvailability` is `none`), hosted by `BoardJobs` under Run now for `canRunNow` only.
 Jobs and job tokens (#467, ADR 0008 row 2-A part 3, migration `0022_jobs`: `jobs` (ULID id, `account_id` copied from the
 project and kept equal by trigger, `kind` (migration 0045, #1039: a reference to the `job_kinds` lookup table, not a
 CHECK — a new kind is one `INSERT`, not a rebuild), `role`, `payload` (`items`), `state` with final states kept by trigger,
@@ -705,7 +908,7 @@ CHECK — a new kind is one `INSERT`, not a rebuild), `role`, `payload` (`items`
 and Actions columns for H-2/2-B), `job_events` (append-only, `seq` per job, ≤ 16 KB payloads, 5000 per job),
 `team_state`, `projects.runner_policy`, `accounts.default_runner_policy`). Owner routes behind the matrix (`routes/jobs.ts`):
 `POST /projects/:slug/jobs` (Run now; `{kind, items?, needsLocal?, maxMinutes?, role?}`; 409 `tracker-not-cut-over` on a
-GitHub project, 409 `job-exists` while a slot job of that kind is live — no `Idempotency-Key`, the dedupe key is the
+GitHub project for a kind off `JOB_KINDS_BEFORE_CUTOVER` (extension `kind` and a jobs detail, #811), 409 `job-exists` while a slot job of that kind is live — no `Idempotency-Key`, the dedupe key is the
 replay guard; audit `job.dispatched`), `GET …/jobs[?state=&after=&limit=]`, `GET …/jobs/:id`, `GET …/jobs/:id/events`
 (reads for the owner, a member and the project's own job), `GET|PUT …/runner-policy` and `GET|PUT /accounts/:id/runner-policy`
 (ADR 0008 decision 12: `{mode: any}` | `{mode: pinned, runner}` | `{mode: failover, preferred, fallback, offline_after_seconds}`,
@@ -809,6 +1012,11 @@ the moment the system started it: a live process is taken for that server, and i
 three still fit, so a process that took the pid later is left alone. A group with a member the process table
 could not be read for is left alone as well (`stack/process-group.ts`), and the home and the records are only ever
 made in real directories of this user, never behind a symbolic link (`stack/private-directory.ts`).
+Several owners (#793 slice 6, `support/session-owners.ts`): `seedSessionOwners` writes owner users and live sessions
+into the fresh database before the api starts (`stack.reset({sql})`, no route creates them before T-3), and under the
+local bypass a live session cookie is its user (`auth.middleware.ts`), so `ownerApiClient`/`signIn` act as that owner
+while a request without it stays the bypass owner. `runCron(stack, at)` runs the api's Cron as if fired at `at`
+(Miniflare's `/cdn-cgi/local/scheduled`), e.g. the notice digest of a closed hour.
 Specs live in `src/*.e2e.ts`, find
 controls through `ru()` (the ru.json copy) and `data-testid`, wait on conditions only, and fail on any request off the
 app origin, any uncaught page error and any serious/critical axe violation (`expectAccessible`). `BASE_URL` (+
@@ -818,10 +1026,16 @@ fake GitHub skip themselves there, `smoke.e2e.ts` is the read-only part. The Acc
 target request itself with no redirect followed, and the `request` fixture adds it per call (`page.request` carries
 none, so a spec for such a target uses `request`); with the token set the run keeps no trace and no HTML report, and
 `tools/workspace-checks` fails on any workflow job with the token or a `BASE_URL` that uploads an artifact.
-Worker tests run in workerd through `@cloudflare/vitest-pool-workers` (`SELF.fetch`, an isolated in-memory D1
-migrated in `src/test-setup.ts`); `apps/api/test-assets` stands in for the Angular build. `wrangler`,
-`@cloudflare/vitest-pool-workers` and `compatibility_date` move together (one workerd for dev, Docker and tests) —
-one exception (#230): `wrangler` is 4.130.0 for `wrangler dev` (Docker, `nx build`, and the Miniflare the e2e stack
-runs on), the first release where a dropped dev-proxy connection no longer kills the dev server, while `@cloudflare/vitest-pool-workers` 0.22.0 (the
-latest release) keeps its own nested wrangler 4.124.0 and `deploy.yml` still pins 4.124.0. Realign when a pool
-release catches up.
+Worker tests run in workerd through `@cloudflare/vitest-plugin` (the renamed, no longer updated
+`@cloudflare/vitest-pool-workers`; `SELF.fetch`, an isolated in-memory D1 migrated in `src/test-setup.ts`);
+`apps/api/test-assets` stands in for the Angular build. `wrangler`, `@cloudflare/vitest-plugin`, every
+`wranglerVersion` in `.github/workflows/` and `compatibility_date` move together: one wrangler and one
+miniflare/workerd for dev, Docker, the e2e stack, the Worker tests and the deploy (#264). Today wrangler 4.130.0
+(the first release where a dropped dev-proxy connection no longer kills the dev server, #230) with
+`@cloudflare/vitest-plugin` 1.1.6, the release built on it. A bump takes the plugin release whose miniflare equals
+the new wrangler's (from 1.9.0 the plugin ships no wrangler of its own); `tools/workspace-checks`
+`wrangler-alignment.spec.ts` fails on a second wrangler, miniflare or workerd in the lockfile and on a workflow pin
+that differs from the root devDependency. Keep miniflare nested under `wrangler` (not hoisted to the root): with
+a root `node_modules/miniflare` the pruned Docker runtime tree reports the `miniflare.sharp|undici` overrides as
+invalid and the `runtime-image` job fails (#264). Code that needs Miniflare's types imports `miniflare`, which
+`tsconfig.base.json` maps to that nested copy.

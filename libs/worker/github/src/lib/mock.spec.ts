@@ -1,3 +1,4 @@
+import { LOCAL_STACK_CONSOLE_ORIGIN, renderRunnerWorkflow } from '@shared/actions-workflow';
 import { GitHubAppAuth, INSTALLATION_PERMISSIONS } from './app-auth';
 import { GitHubClient } from './client';
 import { GitHubError } from './errors';
@@ -341,6 +342,18 @@ describe('createMockGitHub', () => {
     expect(error.problem.type).toBe(type);
   });
 
+  it('serves geeera/mock-checks-not-accepted as an installation that has not accepted Checks: read (#792)', async () => {
+    const repo = parseRepoName('geeera/mock-checks-not-accepted');
+    const error = await rejection(
+      client('geeera/mock-checks-not-accepted').getJson(githubPath`/repos/${repo}`, isObject),
+    );
+    expect(error.problem).toMatchObject({
+      type: 'github-permission-not-accepted',
+      status: 409,
+      extensions: { settingsUrl: 'https://github.com/settings/installations/1004' },
+    });
+  });
+
   describe('the installation list (#194)', () => {
     it('finds the owner account installation by id and lists its repositories with the list token', async () => {
       const installationId = await auth.installationIdForAccount(MOCK_OWNER_ACCOUNT.userId);
@@ -426,5 +439,20 @@ describe('MOCK_OWNER_ACCOUNT', () => {
     for (const owner of owners) {
       expect(isRepoOwnedBy(MOCK_OWNER_ACCOUNT, owner)).toBe(true);
     }
+  });
+});
+
+describe('the mock repository of the local stack (#800)', () => {
+  it('holds the runner workflow exactly as the console renders it for the local origin', async () => {
+    const rendered = await renderRunnerWorkflow({
+      consoleOrigin: LOCAL_STACK_CONSOLE_ORIGIN,
+      environment: 'local',
+    });
+    if (!rendered.ok) {
+      throw new Error(rendered.detail);
+    }
+    const files: Readonly<Record<string, string>> = fixtures.repositories['geeera/team-console'].files;
+    // Regenerate the fixture's `.github/workflows/team-console-runner.yml` entry when the template or its pins change.
+    expect(files['.github/workflows/team-console-runner.yml']).toBe(rendered.rendering.text);
   });
 });

@@ -16,6 +16,7 @@ import { ENVIRONMENT_STATUS_URL, type EnvironmentStatusDto } from '@shared/envir
 import { NetworkStatus } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
 import {
+  ConsoleLanguage,
   LANGUAGE_STORAGE,
   memoryLanguageStorage,
   provideConsoleI18n,
@@ -125,6 +126,7 @@ describe('SettingsPage', () => {
       'Уведомления',
       'Раннеры',
       'Язык интерфейса',
+      'Вид',
       'Оператор консоли',
     ]);
     expect(root().querySelector('[data-testid="runners-entry"] a')?.getAttribute('href')).toBe(
@@ -136,11 +138,15 @@ describe('SettingsPage', () => {
 
   it('switches the language without a reload and remembers it on the device (#4, #125)', async () => {
     await open('/settings');
-    const button = root().querySelector('[data-testid="switch-lang"]') as HTMLButtonElement;
-    expect(button.textContent?.trim()).toBe('English');
-    expect(button.lang).toBe('en');
+    const choice = (lang: string): HTMLLabelElement =>
+      root().querySelector(`[data-testid="lang-${lang}"]`) as HTMLLabelElement;
+    expect(
+      Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim()),
+    ).toEqual(['Русский', 'English', 'Українська', 'Deutsch', 'Español', 'Polski', 'Português']);
+    expect(choice('en').lang).toBe('en');
+    expect((choice('ru').querySelector('input') as HTMLInputElement).checked).toBe(true);
 
-    button.click();
+    choice('en').click();
     // English is a lazy chunk (#123): the switch applies once it has loaded.
     await vi.waitFor(() => expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('en'));
     await settle();
@@ -151,17 +157,32 @@ describe('SettingsPage', () => {
       'Notifications',
       'Runners',
       'Interface language',
+      'Look',
       'Console operator',
     ]);
     expect(languageStorage.value).toBe('en');
 
-    // And back: the button now offers Russian, in Russian.
-    expect(button.textContent?.trim()).toBe('Русский');
-    expect(button.lang).toBe('ru');
-    button.click();
+    // And back: every language is named in its own tongue, whatever the active one.
+    expect(choice('ru').textContent?.trim()).toBe('Русский');
+    expect((choice('en').querySelector('input') as HTMLInputElement).checked).toBe(true);
+    choice('ru').click();
     await settle();
     expect(text('h1')).toBe('Настройки');
     expect(languageStorage.value).toBe('ru');
+  });
+
+  it('puts the picker back on the active language when the chosen one could not load', async () => {
+    await open('/settings');
+    // `use` keeps the language as it is when its dictionary cannot load.
+    vi.spyOn(TestBed.inject(ConsoleLanguage), 'use').mockResolvedValue(undefined);
+    const radio = (lang: string): HTMLInputElement =>
+      root().querySelector(`[data-testid="lang-${lang}"] input`) as HTMLInputElement;
+
+    radio('uk').click();
+    await settle();
+
+    expect(radio('ru').checked).toBe(true);
+    expect(radio('uk').checked).toBe(false);
   });
 
   it("ends with the console operator's row, which opens /admin/environment with the missing count (#750)", async () => {

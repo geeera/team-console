@@ -16,12 +16,18 @@ import {
   signal,
   untracked,
   viewChild,
+  TemplateRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ItemsApi, TrackerFailureBlock, type FailedWrite, type TrackerRead } from '@console/entities/item';
 import { JOBS_TILE_ICONS, JobsStore } from '@console/entities/job';
-import { NeedsYouCounts, ProjectSetupLink, spaceUrlOf } from '@console/entities/project';
+import {
+  NeedsYouCounts,
+  PermissionSettingsLink,
+  ProjectSetupLink,
+  spaceUrlOf,
+} from '@console/entities/project';
 import { d3RunnerOf, projectAccountRoleOf, projectPauseOf, RunnersStore } from '@console/entities/runner';
 import {
   ciSummaryOf,
@@ -75,7 +81,14 @@ import {
   Tabs,
   Toaster,
 } from '@console/shared/ui';
-import { currentSprintOf, type ItemDto, type ItemSummaryDto, type TrackerSprintDto } from '@shared/contracts';
+import {
+  currentSprintOf,
+  PERMISSION_NOT_ACCEPTED_PROBLEM,
+  permissionSettingsUrlOf,
+  type ItemDto,
+  type ItemSummaryDto,
+  type TrackerSprintDto,
+} from '@shared/contracts';
 import { map } from 'rxjs';
 import { BoardJobs, type JobsPauseLine } from './board-jobs';
 import { BoardRunLog } from './board-run-log';
@@ -159,7 +172,8 @@ export function laneNameOf(status: string, translate: (key: string) => string): 
   return KNOWN_STATUSES.has(status) ? translate(`board.status.${status}`) : status;
 }
 
-export type BoardFailure = 'rate-limited' | 'not-installed' | 'offline' | 'unavailable';
+export type BoardFailure =
+  'rate-limited' | 'not-installed' | 'permission-not-accepted' | 'offline' | 'unavailable';
 
 type TrackerReadFailure = Extract<TrackerRead<never>, { ok: false }>['reason'];
 
@@ -184,15 +198,18 @@ interface TrackerSprintRead {
   readonly items: readonly ItemSummaryDto[];
 }
 
+interface BoardLoadFailure {
+  readonly failure: BoardFailure;
+  /** When the automatic retry fires; `null` when none is scheduled (then only Retry is offered). */
+  readonly retryAt: number | null;
+  /** `permission-not-accepted` (#792): the installation's settings page, when the Worker named one on github.com. */
+  readonly settingsUrl: string | null;
+}
+
 type BoardState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'ready'; readonly board: SprintBoardModel }
-  | {
-      readonly kind: 'failed';
-      readonly failure: BoardFailure;
-      /** When the automatic retry fires; `null` when none is scheduled (then only Retry is offered). */
-      readonly retryAt: number | null;
-    };
+  | ({ readonly kind: 'failed' } & BoardLoadFailure);
 
 /** The project the board reads; the slug picks the read model, the name is for copy only. */
 export interface SprintBoardProject {
@@ -233,6 +250,7 @@ type TileTarget = 'pulls' | 'runs' | 'questions';
     Lanes,
     LocalNumberPipe,
     NgTemplateOutlet,
+    PermissionSettingsLink,
     ProjectSetupLink,
     SprintItemList,
     SprintRunList,
@@ -277,6 +295,8 @@ export class SprintBoard {
    * (#766: no duplicated buttons on one screen).
    */
   readonly sprintActions = input(true);
+  /** #1145: the page's plan action (Create sprint) — in the sprint's own action row, or under the no-sprint state. */
+  readonly planAction = input<TemplateRef<unknown> | null>(null);
 
   protected readonly titleId = `tc-sprint-board-title-${nextBoardId++}`;
   protected readonly state = signal<BoardState>({ kind: 'loading' });
@@ -310,6 +330,7 @@ export class SprintBoard {
   private readonly restoreRetryFocus = injectRetryFocus(() => this.boardTitle());
   private readonly pullsHeading = viewChild<ElementRef<HTMLElement>>('pullsHeading');
   private readonly runsHeading = viewChild<ElementRef<HTMLElement>>('runsHeading');
+  private readonly runLog = viewChild(BoardRunLog, { read: ElementRef<HTMLElement> });
   private ring: Arrival | null = null;
   private loadToken = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -401,7 +422,18 @@ export class SprintBoard {
           ? TEAM_RUN_ICONS.unknown
           : JOBS_TILE_ICONS[state];
     }
-    return TEAM_RUN_ICONS[this.board()?.team.state ?? 'unknown'];
+    return this.teamHint() === 'noRunLog'
+      ? TEAM_RUN_ICONS.unknown
+      : TEAM_RUN_ICONS[this.board()?.team.state ?? 'unknown'];
+  });
+  /** Why the run-log tile reads as it does (#202); the job queue tile has no such case. */
+  protected readonly teamHint = computed(() =>
+    this.isJobsBoard() ? null : (this.board()?.team.hint ?? null),
+  );
+  protected readonly teamHintText = computed(() => {
+    this.lang();
+    const hint = this.teamHint();
+    return hint === null ? null : this.transloco.translate(`board.team.hint.${hint}`);
   });
   protected readonly teamTone = computed((): StatTone => {
     if (this.isJobsBoard()) {
@@ -409,6 +441,9 @@ export class SprintBoard {
       return state === 'failed' ? 'danger' : state === 'running' ? 'success' : 'neutral';
     }
     const state = this.board()?.team.state;
+    if (this.teamHint() === 'noRunLog') {
+      return 'neutral';
+    }
     return state === 'failing' ? 'danger' : state === 'running' ? 'success' : 'neutral';
   });
   protected readonly teamValue = computed(() => {
@@ -428,7 +463,12 @@ export class SprintBoard {
         n: localNumberOf(tile.count, this.lang()),
       });
     }
-    return this.transloco.translate(`board.team.${this.board()?.team.state ?? 'unknown'}`);
+    // A team that never ran is not «running»: the state stays, the tile says what is true (#202).
+    return this.transloco.translate(
+      this.teamHint() === 'noRunLog'
+        ? 'board.team.none'
+        : `board.team.${this.board()?.team.state ?? 'unknown'}`,
+    );
   });
   /** What the runs tab counts: the job cards shown, plus the run log's latest runs on a GitHub-tracker project. */
   protected readonly runsCount = computed(
@@ -455,7 +495,11 @@ export class SprintBoard {
     });
   });
   protected readonly ciAria = computed(() => this.tileAria('board.stat.ci', this.ciValue(), 'pulls'));
-  protected readonly teamAria = computed(() => this.tileAria('board.stat.runs', this.teamValue(), 'runs'));
+  protected readonly teamAria = computed(() => {
+    const aria = this.tileAria('board.stat.runs', this.teamValue(), 'runs');
+    const hint = this.teamHintText();
+    return hint === null ? aria : `${aria}. ${hint}`;
+  });
   protected readonly waitingAria = computed(() =>
     this.tileAria('board.stat.waiting', this.waitingValue(), 'questions'),
   );
@@ -613,6 +657,13 @@ export class SprintBoard {
     if (this.compact()) {
       this.onTab(target);
       this.tabs()?.select(target, { focusPanel: true });
+      if (target === 'runs' && !this.isJobsBoard()) {
+        // The tile reads the GitHub run log here (Q1 on #775), which sits under «Team jobs»: once the panel has focus,
+        // the log is brought on screen, however tall the owner's jobs block above it is (#1042).
+        afterNextRender(() => this.runLog()?.nativeElement.scrollIntoView({ block: 'start' }), {
+          injector: this.injector,
+        });
+      }
       return;
     }
     const heading = (target === 'pr' ? this.pullsHeading() : this.runsHeading())?.nativeElement;
@@ -775,7 +826,7 @@ export class SprintBoard {
       }
       const failed = this.failureOf(error);
       const retryAt = mayAutoRetry ? failed.retryAt : null;
-      this.state.set({ kind: 'failed', failure: failed.failure, retryAt });
+      this.state.set({ kind: 'failed', failure: failed.failure, retryAt, settingsUrl: failed.settingsUrl });
       if (retryAt !== null) {
         // At most one automatic retry per load or Retry tap; a second 429 leaves only the Retry button.
         this.retryTimer = setTimeout(() => void this.retry(false), retryAt - Date.now());
@@ -808,31 +859,43 @@ export class SprintBoard {
     return { sprint: current, items: items.filter((item) => item.sprint === current.number) };
   }
 
-  private failureOf(error: unknown): { failure: BoardFailure; retryAt: number | null } {
+  private failureOf(error: unknown): BoardLoadFailure {
     if (error instanceof TrackerBoardReadError) {
-      return { failure: error.reason === 'offline' ? 'offline' : 'unavailable', retryAt: null };
+      return {
+        failure: error.reason === 'offline' ? 'offline' : 'unavailable',
+        retryAt: null,
+        settingsUrl: null,
+      };
     }
     if (!(error instanceof HttpErrorResponse)) {
       // A bad response shape, or a bug: the board shows the generic failure and the error handler gets the cause.
       if (!(error instanceof UnexpectedSprintResponse)) {
         this.errors.handleError(error);
       }
-      return { failure: 'unavailable', retryAt: null };
+      return { failure: 'unavailable', retryAt: null, settingsUrl: null };
     }
     const problem = httpProblemOf(error);
     if (problem.slug === 'github-rate-limit' || problem.status === 429) {
       return {
         failure: 'rate-limited',
         retryAt: Date.now() + retryDelaySeconds(problem.retryAfterSeconds) * 1000,
+        settingsUrl: null,
+      };
+    }
+    if (problem.slug === PERMISSION_NOT_ACCEPTED_PROBLEM) {
+      return {
+        failure: 'permission-not-accepted',
+        retryAt: null,
+        settingsUrl: permissionSettingsUrlOf(problem.extensions),
       };
     }
     if (problem.slug === 'github-app-not-installed') {
-      return { failure: 'not-installed', retryAt: null };
+      return { failure: 'not-installed', retryAt: null, settingsUrl: null };
     }
     if (problem.status === 0) {
-      return { failure: 'offline', retryAt: null };
+      return { failure: 'offline', retryAt: null, settingsUrl: null };
     }
-    return { failure: 'unavailable', retryAt: null };
+    return { failure: 'unavailable', retryAt: null, settingsUrl: null };
   }
 
   private clearRetry(): void {

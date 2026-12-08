@@ -9,14 +9,14 @@
 }
 
 :host(.tc-date-panel--sheet) {
-  --tc-date-cell: var(--control-h-touch);
+  --tc-date-cell: var(--control-h);
 }
 
 /* The popover frame; in a sheet the sheet is the frame. */
 :host(:not(.tc-date-panel--sheet)) {
   padding: var(--space-3);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   background: var(--surface);
   box-shadow: var(--shadow-2);
   animation: tc-date-open var(--dur-fast) var(--ease-enter) both;
@@ -43,16 +43,12 @@
 .tc-date-panel__month {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-card-title);
 }
 
-:host(.tc-date-panel--sheet) .tc-date-panel__prev,
-:host(.tc-date-panel--sheet) .tc-date-panel__next {
-  width: var(--control-h-touch);
-  height: var(--control-h-touch);
+:host(.tc-date-panel--sheet) :is(.tc-date-panel__prev, .tc-date-panel__next) {
+  width: var(--control-h);
+  height: var(--control-h);
 }
 
 /* Separate borders give the gaps; the negative margin takes back the spacing the table adds around its edge. */
@@ -93,11 +89,11 @@
 }
 
 .tc-date-panel__day:hover {
-  background: var(--hover);
+  background-color: var(--hover);
 }
 
 .tc-date-panel__day:active {
-  background: var(--pressed);
+  background-color: var(--pressed);
 }
 
 .tc-date-panel__day:focus {
@@ -145,54 +141,6 @@
   position: relative;
 }
 
-/* The current demo: a small stamp ring around the number (#346). */
-.tc-date-panel__day--marked .tc-date-panel__date {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--tc-date-cell) - var(--space-2));
-  height: calc(var(--tc-date-cell) - var(--space-2));
-  border-radius: var(--r-round);
-  box-shadow: inset 0 0 0 var(--border-w-strong) var(--accent);
-  vertical-align: middle;
-}
-
-.tc-date-panel__day--marked[aria-selected='true'] .tc-date-panel__date {
-  box-shadow: inset 0 0 0 var(--border-w-strong) var(--accent-contrast);
-}
-
-/* The freeze: light pencil hatching; an image, so hover and press colours still show under it. */
-.tc-date-panel__day--hatched {
-  background-image: repeating-linear-gradient(
-    45deg,
-    var(--warning-soft) 0,
-    var(--warning-soft) var(--border-w-strong),
-    transparent var(--border-w-strong),
-    transparent var(--space-1)
-  );
-}
-
-.tc-date-panel__day--today[aria-selected='true']::after {
-  background: var(--accent-contrast);
-}
-
-/* --focus is (nearly) --accent: a surface gap keeps the ring visible on the selected fill. */
-.tc-date-panel__day[aria-selected='true']:focus-visible {
-  box-shadow: 0 0 0 var(--focus-offset) var(--surface);
-}
-
-/* Unavailable: dimmed, no hover, and its label says so — never colour alone. */
-.tc-date-panel__day--off {
-  color: var(--text-3);
-  opacity: var(--disabled-opacity);
-  cursor: default;
-}
-
-.tc-date-panel__day--off:hover,
-.tc-date-panel__day--off:active {
-  background: none;
-}
-
 .tc-date-panel__foot {
   display: flex;
   align-items: center;
@@ -201,7 +149,6 @@
   padding-top: var(--space-3);
   border-top: var(--border-w) solid var(--border);
 }
-
 @keyframes tc-date-open {
   from {
     opacity: 0;

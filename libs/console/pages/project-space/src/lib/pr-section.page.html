@@ -1,0 +1,72 @@
+<div class="tc-page pr-section">
+  @if (project(); as project) {
+  <nav class="pr-section__crumbs" [attr.aria-label]="'gate.pr.breadcrumb' | transloco">
+    <a [routerLink]="['/p', project.slug, 'board']" data-testid="pr-back">
+      <tc-icon name="chevron-left" size="sm" />{{ 'gate.pr.back' | transloco }}
+    </a>
+    @if (githubUrl(); as url) {
+    <a
+      class="pr-section__github"
+      [href]="url"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="pr-github"
+      [attr.aria-label]="'gate.pr.openGithubAria' | transloco: { n: number() }"
+    >
+      <tc-icon name="github" size="sm" /><span tcSrOnlyOnPhone>{{ 'gate.pr.openGithub' | transloco }}</span>
+      <tc-icon name="external" size="sm" />
+    </a>
+    }
+  </nav>
+  } @if (number() === null) {
+  <tc-state-block kind="empty" data-testid="pr-not-found" [title]="'gate.pr.notFound' | transloco" />
+  } @else { @if (view(); as view) { @if (view.pr.state === 'failed') { @if (view.pr.failure.kind ===
+  'not-found') {
+  <tc-state-block
+    kind="empty"
+    data-testid="pr-not-found"
+    [title]="'gate.pr.notFoundNumber' | transloco: { n: number() }"
+  />
+  } @else {
+  <tc-state-block kind="error" data-testid="pr-error" [title]="'gate.pr.failed' | transloco">
+    <button tc-button tc-state-action type="button" (click)="retry()">{{ 'gate.retry' | transloco }}</button>
+  </tc-state-block>
+  } } @else {
+  <header class="pr-section__head">
+    <h1 class="pr-section__title" data-testid="pr-title">
+      <span class="pr-section__number">#{{ view.pr.value.number }}</span>
+      <span dir="auto">{{ view.pr.value.title }}</span>
+    </h1>
+    <p class="pr-section__meta" data-testid="pr-meta">
+      {{ 'gate.pr.state.' + view.pr.value.state | transloco }} ·
+      <span class="pr-section__sha">{{ shortSha(view.pr.value.headSha) }}</span>
+      → <span dir="auto">{{ view.pr.value.baseRef }}</span>
+    </p>
+  </header>
+
+  @if (view.gate.state === 'ok') {
+  <tc-gate-card
+    [gate]="view.gate.value"
+    [shadow]="view.verdicts.state === 'ok' ? view.verdicts.value.shadow : null"
+  />
+  } @else if (view.gate.failure.kind === 'not-cut-over') {
+  <p class="pr-section__note" data-testid="gate-not-cut-over">{{ 'gate.notCutOver' | transloco }}</p>
+  } @else {
+  <tc-state-block kind="error" compact data-testid="gate-error" [title]="'gate.failed' | transloco">
+    <button tc-button tc-state-action type="button" (click)="retry()">{{ 'gate.retry' | transloco }}</button>
+  </tc-state-block>
+  } @if (view.verdicts.state === 'ok') {
+  <tc-verdict-list [verdicts]="view.verdicts.value.verdicts" [headSha]="view.verdicts.value.headSha" />
+  } @else {
+  <tc-state-block
+    kind="error"
+    compact
+    data-testid="verdicts-error"
+    [title]="'gate.verdicts.failed' | transloco"
+  >
+    <button tc-button tc-state-action type="button" (click)="retry()">{{ 'gate.retry' | transloco }}</button>
+  </tc-state-block>
+  } } } @else {
+  <tc-state-block kind="loading" data-testid="pr-loading" [title]="'gate.pr.loading' | transloco" />
+  } }
+</div>

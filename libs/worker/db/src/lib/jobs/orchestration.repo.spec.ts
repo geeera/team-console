@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { ORCHESTRATE_MAX_STEPS } from '@shared/contracts';
 import type { NewAuditEvent } from '../accounts/audit.repo';
 import { JobsRepo, type NewJob } from './jobs.repo';
-import { OrchestrationRepo } from './orchestration.repo';
+import { OrchestrationRepo, runChildrenFit } from './orchestration.repo';
 import { TeamStateRepo } from './team-state.repo';
 
 // #1039 (ADR 0010 decisions 1–3): the run lock and the job writes that move with it, directly against D1.
@@ -167,9 +167,9 @@ async function started(slug: string): Promise<{ runId: string; stepId: string }>
 describe('TeamStateRepo.orchestrationOf', () => {
   it('reads idle for a project without a team_state row, and the run once one starts', async () => {
     const slug = await project();
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
     const { runId } = await started(slug);
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 1 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 1, stoppingAt: null });
   });
 });
 
@@ -224,7 +224,7 @@ describe('OrchestrationRepo.start', () => {
         audit('job.dispatched', first.id),
       ),
     ).toBe('job-exists');
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
     expect(await auditCount('orchestration.started', slug)).toBe(0);
     expect(await jobs.findById(first.id)).toBeNull();
   });
@@ -282,7 +282,7 @@ describe('OrchestrationRepo.stop', () => {
     }
     expect((await rowOf(finishedChild)).state).toBe('finished');
     expect((await rowOf(unrelated)).state).toBe('queued');
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
     expect(await auditCount('orchestration.stopped', slug)).toBe(1);
   });
 
@@ -307,7 +307,7 @@ describe('OrchestrationRepo.wake', () => {
       .run();
     const next = step(slug, runId, 2);
     expect(await repo.wake(slug, runId, next, audit('job.dispatched', next.id))).toBe('enqueued');
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2, stoppingAt: null });
     expect(await auditCount('job.dispatched', next.id)).toBe(1);
     expect(await repo.lastStepOf(slug, runId)).toMatchObject({ id: next.id, state: 'queued' });
   });
@@ -324,7 +324,7 @@ describe('OrchestrationRepo.wake', () => {
       repo.wake(slug, runId, b, audit('job.dispatched', b.id)),
     ]);
     expect([...outcomes].sort()).toEqual(['enqueued', 'job-exists']);
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId, steps: 2, stoppingAt: null });
     expect((await auditCount('job.dispatched', a.id)) + (await auditCount('job.dispatched', b.id))).toBe(1);
   });
 
@@ -353,10 +353,59 @@ describe('OrchestrationRepo.end', () => {
   it('clears the run once, with its audit row', async () => {
     const slug = await project();
     const { runId } = await started(slug);
-    expect(await repo.end(slug, runId, T1, audit('orchestration.stopped', `${slug}:end`))).toBe(true);
-    expect(await repo.end(slug, runId, T1, audit('orchestration.stopped', `${slug}:end`))).toBe(false);
+    expect(await repo.end(slug, runId, T1, 'done', audit('orchestration.stopped', `${slug}:end`))).toBe(true);
+    expect(await repo.end(slug, runId, T1, 'cap', audit('orchestration.stopped', `${slug}:end`))).toBe(false);
     expect(await auditCount('orchestration.stopped', `${slug}:end`)).toBe(1);
-    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0 });
+    expect(await teamState.orchestrationOf(slug)).toEqual({ runId: null, steps: 0, stoppingAt: null });
+    // #1036: the losing end does not overwrite how the run ended.
+    expect(await teamState.lastRunOf(slug)).toEqual({ runId, reason: 'done', endedAt: T1, steps: 1 });
+  });
+
+  it('records the last run on a hard Stop and replaces it with the next end (#1036)', async () => {
+    const slug = await project();
+    expect(await teamState.lastRunOf(slug)).toBeNull();
+    const first = await started(slug);
+    expect(
+      (await repo.stop(slug, first.runId, T1, audit('orchestration.stopped', `${slug}:stop`))).stopped,
+    ).toBe(true);
+    expect(await teamState.lastRunOf(slug)).toEqual({
+      runId: first.runId,
+      reason: 'stopped',
+      endedAt: T1,
+      steps: 1,
+    });
+    const second = await started(slug);
+    // A new run keeps the record until it ends itself.
+    expect((await teamState.lastRunOf(slug))?.runId).toBe(first.runId);
+    await env.DB.prepare(`UPDATE team_state SET orchestrate_steps = ?2 WHERE project_slug = ?1`)
+      .bind(slug, ORCHESTRATE_MAX_STEPS)
+      .run();
+    expect(await repo.end(slug, second.runId, T0, 'cap', audit('orchestration.stopped', `${slug}:cap`))).toBe(
+      true,
+    );
+    expect(await teamState.lastRunOf(slug)).toEqual({
+      runId: second.runId,
+      reason: 'cap',
+      endedAt: T0,
+      steps: ORCHESTRATE_MAX_STEPS,
+    });
+  });
+
+  it('refuses a reason or a time the schema does not know', async () => {
+    const slug = await project();
+    await started(slug);
+    await expect(
+      env.DB.prepare(`UPDATE team_state SET orchestrate_last_reason = 'paused' WHERE project_slug = ?1`)
+        .bind(slug)
+        .run(),
+    ).rejects.toThrow(/CHECK/);
+    await expect(
+      env.DB.prepare(
+        `UPDATE team_state SET orchestrate_last_ended_at = '2026-11-26 10:00' WHERE project_slug = ?1`,
+      )
+        .bind(slug)
+        .run(),
+    ).rejects.toThrow(/CHECK/);
   });
 });
 
@@ -405,6 +454,124 @@ describe('OrchestrationRepo.cancel', () => {
   });
 });
 
+// #1131: the cap count runs inside every children insert; the 0061 expression index keeps it a seek, not a scan of
+// the project's jobs. The planner matches the index only on the exact expression, so this asks it about the real SQL.
+describe('the run-wide cap count (#1127, #1131)', () => {
+  it('seeks the run through jobs_project_payload_run', async () => {
+    const condition = runChildrenFit(ulid('RP'), 1, 100);
+    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN SELECT ${condition.sql(4)} AS fits`)
+      .bind(null, null, 'plan-slug', ...condition.extra)
+      .all<{ detail: string }>();
+    const plan = results.map((row) => row.detail).join('\n');
+    expect(plan).toMatch(/USING (COVERING )?INDEX jobs_project_payload_run/);
+    expect(plan).not.toMatch(/SCAN jobs\b/);
+  });
+});
+
+describe('OrchestrationRepo.enqueueChildren (#1127)', () => {
+  const entriesOf = (slug: string, runId: string, stepId: string, items: readonly number[]) =>
+    items.map((n) => {
+      const job = newJob(slug, {
+        payload: { items: [n], run: runId },
+        parentJobId: stepId,
+        dedupeKey: `${slug}:task:${String(n)}`,
+      });
+      return { job, audit: audit('job.dispatched', job.id) };
+    });
+
+  it('mints up to the run-wide cap, counting every state and this run only, and refuses past it whole', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    const run = { runId, max: 3 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1, 2]), run)).toBe('ok');
+    await env.DB.prepare(
+      `UPDATE jobs SET state = 'finished', finished_at = ?2 WHERE project_slug = ?1 AND kind = 'task'`,
+    )
+      .bind(slug, T0)
+      .run();
+    // Another run's task children are not this run's.
+    await enqueued(slug, { payload: { items: [9], run: ulid('RR') } });
+
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [3, 4]), run)).toEqual({
+      kind: 'run-children-cap',
+      used: 2,
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(2);
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [3]), run)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [4]), run)).toEqual({
+      kind: 'run-children-cap',
+      used: 3,
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(3);
+  });
+
+  // #1131: the route refuses a stopping run's children; one that raced a graceful stop past it is refused here.
+  it('refuses a batch whole once the run is stopping or no longer the project run, even under the cap', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    const run = { runId, max: 10 };
+    await env.DB.prepare('UPDATE team_state SET orchestrate_stopping_at = ?2 WHERE project_slug = ?1')
+      .bind(slug, T0)
+      .run();
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1, 2]), run)).toEqual({
+      kind: 'run-stopping',
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+    await env.DB.prepare(
+      'UPDATE team_state SET orchestrate_stopping_at = NULL, orchestrate_run_id = ?2 WHERE project_slug = ?1',
+    )
+      .bind(slug, ulid('RX'))
+      .run();
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run)).toEqual({
+      kind: 'run-stopping',
+    });
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(0);
+  });
+
+  it('still answers job-exists for a live item, and writes nothing for an empty request', async () => {
+    const slug = await project();
+    const { runId, stepId } = await started(slug);
+    const run = { runId, max: 10 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [2, 1]), run)).toBe('job-exists');
+    expect(await repo.enqueueChildren([], run)).toBe('ok');
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(1);
+  });
+
+  it('judges a job-token hold in the same guard: a held step mints, a dead token mints nothing', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    await claimed(stepId, runnerId);
+    const { token_hash: tokenHash } = await rowOf(stepId);
+    const run = { runId, max: 10 };
+    const hold = { tokenHash: tokenHash ?? '', jobId: stepId, at: T1 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run, hold)).toBe('ok');
+    await expect(
+      repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, { ...hold, tokenHash: 'f'.repeat(64) }),
+    ).rejects.toThrow();
+    expect(await repo.taskChildrenOf(slug, runId)).toBe(1);
+  });
+
+  it('rethrows a lost token hold even when the run is also full, so the caller answers the hold', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    await claimed(stepId, runnerId);
+    const { token_hash: tokenHash } = await rowOf(stepId);
+    const hold = { tokenHash: tokenHash ?? '', jobId: stepId, at: T1 };
+    const run = { runId, max: 1 };
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [1]), run, hold)).toBe('ok');
+    expect(await repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, hold)).toEqual({
+      kind: 'run-children-cap',
+      used: 1,
+    });
+    await expect(
+      repo.enqueueChildren(entriesOf(slug, runId, stepId, [2]), run, { ...hold, tokenHash: 'f'.repeat(64) }),
+    ).rejects.toThrow();
+  });
+});
+
 describe('the run reads', () => {
   it('lists the run’s live jobs, its last step, its child counts and a job’s children by page', async () => {
     const slug = await project();
@@ -444,6 +611,69 @@ describe('the run reads', () => {
       (await repo.childrenOf(slug, stepId, { limit: 10, state: 'failed' })).map((job) => job.id),
     ).toEqual([ids[3]]);
     expect(await repo.childrenOf(await project(), stepId, { limit: 10 })).toEqual([]);
+  });
+
+  it('reads a run’s steps, its children capped per step, its newest move, tally and pr links (#1036)', async () => {
+    const slug = await project();
+    const runnerId = await runner(slug);
+    const { runId, stepId } = await started(slug);
+    const kids: string[] = [];
+    for (const n of [1, 2, 3]) {
+      kids.push(
+        await enqueued(slug, {
+          payload: { items: [n], run: runId },
+          parentJobId: stepId,
+          dedupeKey: `${slug}:task:${String(n)}`,
+        }),
+      );
+    }
+    await env.DB.prepare(`UPDATE jobs SET state = 'finished', finished_at = ?2 WHERE id = ?1`)
+      .bind(stepId, T1)
+      .run();
+    await env.DB.prepare(`UPDATE jobs SET state = 'cancelled', finished_at = ?2 WHERE id = ?1`)
+      .bind(kids[0], T0)
+      .run();
+    await env.DB.prepare(`UPDATE jobs SET state = 'lost', finished_at = ?2 WHERE id = ?1`)
+      .bind(kids[1], T0)
+      .run();
+    await claimed(kids[2] ?? '', runnerId);
+    const second = step(slug, runId, 2);
+    expect(await repo.wake(slug, runId, second, audit('job.dispatched', second.id))).toBe('enqueued');
+
+    expect((await repo.stepsOfRun(slug, runId)).map((job) => job.id)).toEqual([second.id, stepId]);
+    const two = await repo.childrenOfSteps(slug, [stepId, second.id], 2);
+    // One more than asked for, so the caller tells a step that has more.
+    expect(two.map((job) => job.id)).toEqual(kids);
+    expect((await repo.childrenOfSteps(slug, [stepId], 1)).map((job) => job.id)).toEqual(kids.slice(0, 2));
+    expect(await repo.childrenOfSteps(slug, [], 5)).toEqual([]);
+    expect(await repo.childrenOfSteps(await project(), [stepId], 5)).toEqual([]);
+    expect(await repo.lastMovedAtOf(slug, runId)).toBe(T1);
+    expect(await repo.lastMovedAtOf(slug, ulid('RR'))).toBeNull();
+    expect(await repo.childTallyOf(slug, runId)).toEqual({ finished: 0, failed: 1, cancelled: 1 });
+
+    const item = await env.DB.prepare(
+      `INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at, updated_at)
+       VALUES (?1, 7, 'feature', 'proposed', 't', 'owner', 'owner', ?2, ?2) RETURNING id`,
+    )
+      .bind(slug, T0)
+      .first<{ id: number }>();
+    const link = (job: string, number: number) =>
+      env.DB.prepare(
+        `INSERT INTO item_events (item_id, at, actor_kind, actor, job_id, kind, after)
+         VALUES (?1, ?2, 'job', 'dev', ?3, 'pr-linked', ?4)`,
+      )
+        .bind(
+          item?.id,
+          T0,
+          job,
+          JSON.stringify({ number, url: 'https://github.com/acme/x/pull/1', headRef: 'f' }),
+        )
+        .run();
+    await link(kids[2] ?? '', 455);
+    await link(kids[0] ?? '', 456);
+    const links = await repo.linkedPullRequestsOf(slug, [kids[2] ?? '']);
+    expect([...links]).toEqual([[kids[2], 455]]);
+    expect((await repo.linkedPullRequestsOf(await project(), kids)).size).toBe(0);
   });
 
   it('binds every value: a hostile requester is stored as written, never run', async () => {

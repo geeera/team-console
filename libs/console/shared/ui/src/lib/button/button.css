@@ -112,14 +112,3 @@
   border-color: transparent;
   border-top-color: currentColor;
 }
-
-/* Thumb targets on the phone; the sm size keeps a smaller but still tappable height. */
-@media (max-width: 519.98px) {
-  :host {
-    min-height: var(--control-h-touch);
-  }
-
-  :host(.tc-button--sm) {
-    min-height: var(--control-h-touch-sm);
-  }
-}

@@ -395,7 +395,12 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
       [2, 'done', 'standard', 'closed'],
     ]);
     // No run log in this repository: the team reads as running with no runs (as on the overview).
-    expect(body.team).toEqual({ state: 'running', runLogUrl: null, recentRuns: [] });
+    expect(body.team).toEqual({
+      state: 'running',
+      hint: 'noRunLog',
+      runLogUrl: null,
+      recentRuns: [],
+    });
     // installation lookup, mint, milestones, open pulls, project.yml, the run-log list, the sprint's issues, the PR
     // head's check runs
     expect(stub.calls).toHaveLength(8);
@@ -666,7 +671,12 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
         issues: [...(sprintState.issues ?? []), outsiderLog],
       });
 
-      expect((await sprintOf(github)).team).toEqual({ state: 'unknown', runLogUrl: null, recentRuns: [] });
+      expect((await sprintOf(github)).team).toEqual({
+        state: 'unknown',
+        hint: null,
+        runLogUrl: null,
+        recentRuns: [],
+      });
     });
 
     it('a run log GitHub refuses is unknown and the board still answers, then read again on the next load', async () => {
@@ -681,7 +691,12 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
 
       const first = await sprintOf(github);
       expect(first.milestone?.number).toBe(7);
-      expect(first.team).toEqual({ state: 'unknown', runLogUrl: null, recentRuns: [] });
+      expect(first.team).toEqual({
+        state: 'unknown',
+        hint: null,
+        runLogUrl: null,
+        recentRuns: [],
+      });
 
       refuse = false;
       expect((await sprintOf(github)).team.state).toBe('running');
@@ -705,7 +720,12 @@ describe('GET /api/v1/projects/:slug/sprint', () => {
       const body = await sprintOf(new ApiGitHub({ fetch: stub.fetch }));
 
       expect(body.milestone?.number).toBe(7);
-      expect(body.team).toEqual({ state: 'unknown', runLogUrl: null, recentRuns: [] });
+      expect(body.team).toEqual({
+        state: 'unknown',
+        hint: null,
+        runLogUrl: null,
+        recentRuns: [],
+      });
     });
 
     it('a cold load with a run log and 60 open pull requests stays within the budget, under 50 subrequests', async () => {

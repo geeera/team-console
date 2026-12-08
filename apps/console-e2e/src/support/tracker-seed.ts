@@ -12,6 +12,9 @@ import { stackEnv, STACKS_DIR, WORKSPACE_ROOT, WRANGLER } from '../stack/local-s
  */
 
 /** Runs SQL on the local D1 of the Playwright worker `workerIndex`. The SQL is the spec's own constant text. */
+/** A SQL string literal for a seed statement: single quotes doubled, so a value can never end the literal. */
+export const sqlText = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
 export async function localD1(workerIndex: number, sql: string): Promise<void> {
   const persist = join(STACKS_DIR, `worker-${String(workerIndex)}`, 'api-state');
   await new Promise<void>((done, fail) => {

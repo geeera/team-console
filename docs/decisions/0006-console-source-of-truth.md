@@ -109,7 +109,7 @@ typed them; rendering stays plain text or `tc-markdown` for team-authored text (
 | `imports`, `import_map` | `imports`: `id`, `project_slug`, `source`, `state`, `started_at`, `finished_at`, `since`, `stats TEXT`; `import_map`: `project_slug`, `source_kind` (`issue` \| `milestone` \| `comment` \| `pr`), `source_id TEXT`, `target_table`, `target_id`, PK (`project_slug`, `source_kind`, `source_id`) | Idempotent re-runs; "find the old GitHub issue". Phase 1b. |
 
 Dropped at Phase 6: `slot_requests`, the GitHub-comment semantics of `own_writes` (kept for owner-grade GitHub
-writes of #386), the old `owner_requests`. The PM chat (ADR 0001 decision 11) moves to `chat_messages`
+writes of #386), the old `owner_requests`. The PM chat (ADR 0001 decision 11) moves to `chat_messages` ([ADR 0011](0011-pm-chat.md), migration 0053)
 (`project_slug`, `author_kind`, `body`, `job_id`, `created_at`) in Phase 4; the demo page is an item with the
 `team:demo` flag whose go/no-go is an `owner_decisions` row.
 
@@ -283,6 +283,50 @@ cannot express a method, recorded as an amendment.
   other request with the service identity is 401. There is no Access bypass for job routes and no Access pair
   in a job's environment. `csrfMiddleware` exempts only requests authenticated by a bearer identity
   (`runner`, `job`); a request with an Access cookie keeps the same-origin and JSON rules as today.
+
+Amendment (#1102, Phase 2-C S1, migration `0055_verdicts`; architect note on #446, owner decisions D1–D5 of
+2026-11-30):
+
+- **Keys are generated lazily** (D2): a runner makes a role's Ed25519 pair at the first `review` job of that role
+  it claims, not at enrolment, so the code, intent and OIDC enrolments share one path. It registers the public half
+  with `POST /api/v1/runner/keys {role, publicKeyJwk, rotate?}` (runner JWT alone; idempotent on the RFC 7638
+  thumbprint, which `role_keys.thumbprint` stores and keeps; 409 `role-key-exists` for a second live key unless
+  `rotate: true`, which revokes the old row and inserts the new one in one batch; a revoked key, or one registered
+  for another runner or role, is never taken again). `GET /runner/self` names the live keys (`roleKeys`), never
+  their material. Revocation: the runner's (0023 trigger), a rotation, or the owner's
+  `POST /accounts/:id/runners/:runner/keys/:key/revoke`.
+- **Storage** follows `runner-key.ts`, not the path literal above: the macOS user keychain item
+  `role-key:<role>:<home>` where the runner's user has one, else `keys/role-<role>.key` (0600) under the runner user
+  (`_tcrunner` on the `user` backend, `tcrunner` on Linux); never mounted into a container, never readable by
+  `_tcjob`. On `actions-ephemeral` (D3) the key lives in memory for one job and is revoked with the runner at
+  `finish`, one `role_keys` row per Actions review job, kept for the audit.
+- **What a job reads and sends.** `JobDto.review = {pr, head_sha, role}` on a `review` job (from the payload the
+  reviews route wrote, never a request's), so a review reads its target instead of deriving it. The verdict is
+  `POST …/prs/:number/verdicts {payload, signature, roleKeyId, body}`: `payload` is the exact text the runner signed
+  (the canonicaliser is `@shared/contracts` `canonicalVerdictPayload`, one copy for both sides) and `roleKeyId`
+  names the signing key, so a key rotated while the review ran is 403 `verdict-key`, not a bad signature. The checks
+  run in a fixed order, each its own slug, and nothing is written on a refusal: `verdict-role` (the route matrix,
+  before the body is read) → `tracker-not-cut-over`, `pull-request-not-found|not-open|fork` → `verdict-invalid`,
+  `verdict-not-canonical`, `body-secret`, `verdict-body` → `verdict-binding` → `verdict-lineage` → `verdict-env`,
+  `verdict-expired` (10 min old, 60 s ahead) → `verdict-key` → `verdict-signature` → `verdict-replay`,
+  `verdict-stale-head` (inside the INSERT's batch, with the job still running under its token and the key still
+  live by trigger). Rows are append-only; a verdict wakes no job (the review's `finish` does, #1039).
+- **Lineage until 3b is kind-based**: no ancestor of the review job may be anything but an `orchestrate` step
+  (`slot-*`, `burn` and `kickoff` run developer subagents in-process and `task` children push), so verdict rows exist
+  for console-driven runs only; 3b replaces the rule with the `vcs-token` write-mint record. **Parentage**: an
+  enqueue request is not parentage, and #612 recorded the requester both as `parent_job_id` and as
+  `requested_by = 'orchestrator'`. `requested_by` is now `job:<id>` like a child's; the parent stays the requesting
+  step, which the kind rule makes harmless (an `orchestrate` step never pushes).
+- **Gate policy** (for S2's `GET …/prs/:number/gate`): `gates` come from the console's team configuration (ADR 0009,
+  D1, owner-only), not from `project.yml` on the default branch; the base branch's `security_paths` can only add.
+  `projects.gate_source` (`github` by default, D5: per project, owner-only, audited) says which gate decides; while
+  it is `github` the console's gate runs in shadow, and a mismatch never passes anything (D1: at least 10 merged PRs
+  with zero mismatch and 7 days before a switch). A fork head (`pull_requests.head_fork = 1`) is never reviewed.
+- **Mirror to GitHub, as the carry-over** (D4): the review skill posts the GitHub review beside the verdict row until
+  Phase 6, which retires the review App and `PT_*`. The "Not yet" bullet on mirroring is answered by this.
+- **Trust boundary.** A verdict proves that a `review` job of role R the console enqueued for (PR, head), running on
+  runner X, signed body B at T. It does not prove the host honest: the host's owner (or root on it) can sign for every
+  role. On a customer-owned runner the gate bounds the agents, never the account owner (threat model RR16).
 
 ## Runner and job queue
 
@@ -493,8 +537,8 @@ criterion of the phase issue above; #408's "Mitigations by phase" is the checkli
 
 - A second owner or a per-project collaborator (Zero Trust's 50 users allow it; the authorisation matrix has no
   such kind on purpose).
-- Verdicts mirrored to the VCS as PR comments for humans (one adapter call; decide when someone outside the
-  console needs them).
+- Verdicts mirrored to the VCS by the console itself (an adapter call, 3b). Until Phase 6 the review skill posts the
+  GitHub review beside the verdict row (#1102 amendment, D4).
 - Durable Objects or Queues for the job queue (if runners grow past a handful, or long-poll claims are wanted).
 - Per-slot job users (`_tcjob1…n`) or a Linux VM/container for jobs on the Mac (the threat model's L4) — needed
   before `max_concurrency > 1`; sequential persistence in the shared `_tcjob` user is handled now by the

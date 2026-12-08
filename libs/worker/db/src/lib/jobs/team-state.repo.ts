@@ -4,6 +4,7 @@ import {
   TEAM_FAILURE_STREAK_PAUSE,
   entitlementsOf,
   isRunnerLimitReason,
+  type OrchestrationEndReason,
 } from '@shared/contracts';
 import { AccountsRepo } from '../accounts/accounts.repo';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
@@ -41,6 +42,16 @@ export interface BudgetStopRecord {
  */
 export interface OrchestrationRunRecord {
   readonly runId: string | null;
+  readonly steps: number;
+  /** Set while a graceful stop lets the run's running jobs finish (#1035, migration 0054). */
+  readonly stoppingAt: string | null;
+}
+
+/** How a project's last run ended (#1036, migration 0056). */
+export interface OrchestrationLastRunRecord {
+  readonly runId: string;
+  readonly reason: OrchestrationEndReason;
+  readonly endedAt: string;
   readonly steps: number;
 }
 
@@ -143,12 +154,49 @@ export class TeamStateRepo {
   /** The two run columns; a project without a `team_state` row is idle. */
   async orchestrationOf(projectSlug: string): Promise<OrchestrationRunRecord> {
     const row = await this.db
-      .prepare(`SELECT orchestrate_run_id, orchestrate_steps FROM team_state WHERE project_slug = ?1`)
+      .prepare(
+        `SELECT orchestrate_run_id, orchestrate_steps, orchestrate_stopping_at FROM team_state WHERE project_slug = ?1`,
+      )
       .bind(projectSlug)
-      .first<{ orchestrate_run_id: string | null; orchestrate_steps: number }>();
+      .first<{
+        orchestrate_run_id: string | null;
+        orchestrate_steps: number;
+        orchestrate_stopping_at: string | null;
+      }>();
     return row === null
-      ? { runId: null, steps: 0 }
-      : { runId: row.orchestrate_run_id, steps: row.orchestrate_steps };
+      ? { runId: null, steps: 0, stoppingAt: null }
+      : {
+          runId: row.orchestrate_run_id,
+          steps: row.orchestrate_steps,
+          stoppingAt: row.orchestrate_stopping_at,
+        };
+  }
+
+  /**
+   * How the project's last run ended (#1036, migration 0056); `null` before any run ended since 0056. Written by
+   * `OrchestrationRepo.endStatements` alone, all four columns at once.
+   */
+  async lastRunOf(projectSlug: string): Promise<OrchestrationLastRunRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT orchestrate_last_run_id, orchestrate_last_reason, orchestrate_last_ended_at, orchestrate_last_steps
+         FROM team_state WHERE project_slug = ?1 AND orchestrate_last_run_id IS NOT NULL`,
+      )
+      .bind(projectSlug)
+      .first<{
+        orchestrate_last_run_id: string;
+        orchestrate_last_reason: OrchestrationEndReason;
+        orchestrate_last_ended_at: string;
+        orchestrate_last_steps: number;
+      }>();
+    return row === null
+      ? null
+      : {
+          runId: row.orchestrate_last_run_id,
+          reason: row.orchestrate_last_reason,
+          endedAt: row.orchestrate_last_ended_at,
+          steps: row.orchestrate_last_steps,
+        };
   }
 
   /**

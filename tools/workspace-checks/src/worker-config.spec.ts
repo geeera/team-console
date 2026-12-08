@@ -31,6 +31,8 @@ const LOCAL_ONLY_VARS = [
   'PUSH_FAKE_ORIGIN',
   // #668: the test JWKS that stands in for GitHub's Actions OIDC keys.
   'ACTIONS_OIDC_JWKS',
+  // #800: the https origin a local stack stands in as its CONSOLE_PUBLIC_ORIGIN.
+  'LOCAL_CONSOLE_ORIGIN',
 ] as const;
 
 function readText(relativePath: string): string {
@@ -99,13 +101,22 @@ describe('api and hooks share one D1 database', () => {
 describe('apps/api/wrangler.jsonc', () => {
   // "/api/*" alone leaves "/api" and "/api/" to the SPA fallback and so outside the auth middleware (#51).
   it.each(ENVIRONMENTS)(
-    'serves the SPA with the Worker first on /api, /api/* and the install identity in env %s',
+    'serves the SPA with the Worker first on /api, /api/*, the install identity and the design renderer in env %s',
     (env) => {
       expect(readWorkerConfig('api', env).assets).toEqual(
         expect.objectContaining({
           binding: 'ASSETS',
           not_found_handling: 'single-page-application',
-          run_worker_first: ['/api', '/api/*', '/manifest.webmanifest', '/favicon.ico', '/brand/*'],
+          run_worker_first: [
+            '/api',
+            '/api/*',
+            '/manifest.webmanifest',
+            '/favicon.ico',
+            '/brand/*',
+            // #780 S3: the renderer page's CSP carries the build's script hash, so the Worker answers it.
+            '/design-renderer',
+            '/design-renderer/*',
+          ],
         }),
       );
     },

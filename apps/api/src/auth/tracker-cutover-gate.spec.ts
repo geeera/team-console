@@ -11,6 +11,10 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   'POST /api/v1/projects/:slug/jobs',
   'PUT /api/v1/projects/:slug/runner-policy',
   'PUT /api/v1/projects/:slug/dispatch',
+  // #1103: a project setting like the dispatch; the gate it selects refuses a GitHub-tracker project on its own.
+  'PUT /api/v1/projects/:slug/gate-source',
+  // #1037: a project setting; what it fires is a console run, judged by `JOB_KINDS_BEFORE_CUTOVER` like Start.
+  'PUT /api/v1/projects/:slug/schedule',
   // #759 PR 4: a pull request in the project's repository; it writes nothing to the console tracker.
   'POST /api/v1/projects/:slug/actions-setup/workflow-pr',
   'PUT /api/v1/projects/:slug/team-config',
@@ -20,8 +24,17 @@ const NOT_TRACKER_WRITES: ReadonlySet<TrackerRoute> = new Set<TrackerRoute>([
   // (team-console runs its console runs on the GitHub tracker until #437).
   'POST /api/v1/projects/:slug/orchestration/start',
   'POST /api/v1/projects/:slug/orchestration/stop',
+  'POST /api/v1/projects/:slug/orchestration/continue',
   'POST /api/v1/projects/:slug/jobs/:id/children',
   'POST /api/v1/projects/:slug/jobs/:id/cancel',
+  // #17: the PM chat is its own D1 table, not the console tracker; `chat` is in `JOB_KINDS_BEFORE_CUTOVER`.
+  'POST /api/v1/projects/:slug/chat',
+  'POST /api/v1/projects/:slug/chat/wake',
+  'POST /api/v1/projects/:slug/chat/replies',
+  // #1171: design revisions are their own D1 table, not the console tracker; the request goes to the GitHub issue.
+  'POST /api/v1/projects/:slug/designs/:issue/revisions',
+  'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/withdraw',
+  'POST /api/v1/projects/:slug/designs/:issue/revisions/:id/outcome',
 ]);
 
 const WRITES = (Object.keys(TRACKER_MATRIX) as TrackerRoute[]).filter(

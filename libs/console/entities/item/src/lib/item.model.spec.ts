@@ -69,6 +69,22 @@ describe('historyOf', () => {
     after,
   });
 
+  it('keeps a linked pull request’s number only when it is one (#1106)', () => {
+    const events = [
+      event(1, '2026-11-01T10:00:00Z', 'pr-linked', null, {
+        number: 61,
+        url: 'https://github.com/o/r/pull/61',
+      }),
+      event(2, '2026-11-01T11:00:00Z', 'pr-linked', null, { number: '61' }),
+      event(3, '2026-11-01T12:00:00Z', 'pr-linked', null, null),
+    ];
+    expect(historyOf(events, []).map((entry) => entry.line)).toEqual([
+      { kind: 'pr-linked', number: 61 },
+      { kind: 'pr-linked', number: null },
+      { kind: 'pr-linked', number: null },
+    ]);
+  });
+
   it('merges events and comments oldest first, worded by kind', () => {
     const events = [
       event(1, '2026-11-01T10:00:00Z', 'created', null, null),

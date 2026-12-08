@@ -1,0 +1,110 @@
+import { ApplicationInitStatus, Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  OrchestrationApi,
+  runningOrchestrationFixture,
+  type OrchestrationFailureKind,
+  type OrchestrationResult,
+} from '@console/entities/orchestration';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import type { OrchestrationDto, OrchestrationWaitReason } from '@shared/contracts';
+import { OrchestrationWait, type OrchestrationWaitInput } from './orchestration-wait';
+
+type Answer = OrchestrationResult<OrchestrationDto>;
+
+const refused = (kind: OrchestrationFailureKind): Answer => ({ ok: false, failure: { kind, slug: null } });
+
+@Component({
+  imports: [OrchestrationWait],
+  template: `<tc-orchestration-wait [wait]="wait()" (resolved)="resolved = resolved + 1" />`,
+})
+class Host {
+  readonly wait = signal<OrchestrationWaitInput>({
+    project: { slug: 'team-console', name: 'Team Console' },
+    reason: 'owner',
+    steps: 3,
+  });
+  resolved = 0;
+}
+
+describe('OrchestrationWait (#1035)', () => {
+  async function setup(answer: Answer = { ok: true, value: runningOrchestrationFixture({ steps: 4 }) }) {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = {
+      continue: vi.fn(async () => {
+        await held;
+        return answer;
+      }),
+    };
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideConsoleI18n(), { provide: OrchestrationApi, useValue: api }],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const button = () => root.querySelector<HTMLButtonElement>('[data-testid="orchestration-continue"]');
+    const text = (id: string) => root.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? '';
+    const settle = async () => {
+      release();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { fixture, root, api, button, text, settle };
+  }
+
+  it.each<[OrchestrationWaitReason, string]>([
+    ['owner', 'Команда ждёт вашего ответа (шаг 3)'],
+    ['next-missing', 'Шаг 3 завершился без плана — обновите раннер или продолжите'],
+    ['step-lost', 'Шаг 3 потерян дважды — проверьте раннер и продолжите'],
+    ['step-cancelled', 'Вы отменили шаг 3 — продолжить?'],
+    ['item-not-workable', 'Шаг 3: задачу нельзя взять в работу — проверьте её и продолжите'],
+  ])('words the %s wait in the owner’s approved copy, under the project name', async (reason, copy) => {
+    const { fixture, root, text } = await setup();
+    fixture.componentInstance.wait.set({
+      project: { slug: 'team-console', name: 'Team Console' },
+      reason,
+      steps: 3,
+    });
+    fixture.detectChanges();
+    expect(text('orchestration-wait-body')).toBe(copy);
+    expect(root.querySelector('h2')?.textContent?.trim()).toBe('Team Console');
+    expect(root.querySelector('[data-testid="orchestration-wait"]')?.getAttribute('data-reason')).toBe(
+      reason,
+    );
+  });
+
+  it('continues the run once, then asks the host to read Needs you again', async () => {
+    const { fixture, api, button, settle } = await setup();
+    button()?.click();
+    button()?.click();
+    await settle();
+    expect(api.continue).toHaveBeenCalledTimes(1);
+    expect(api.continue).toHaveBeenCalledWith('team-console');
+    expect(fixture.componentInstance.resolved).toBe(1);
+  });
+
+  it.each<OrchestrationFailureKind>(['idle', 'paused'])(
+    'reads the list again on %s, a refusal that only means the row is stale',
+    async (kind) => {
+      const { fixture, text, button, settle } = await setup(refused(kind));
+      button()?.click();
+      await settle();
+      expect(fixture.componentInstance.resolved).toBe(1);
+      expect(text('orchestration-wait-failure')).toBe('');
+    },
+  );
+
+  it('says why under the button on any other refusal, and keeps the row', async () => {
+    const { fixture, text, button, settle } = await setup(refused('offline'));
+    button()?.click();
+    await settle();
+    expect(fixture.componentInstance.resolved).toBe(0);
+    expect(text('orchestration-wait-failure')).not.toBe('');
+    expect(button()?.getAttribute('aria-describedby')).toMatch(/^tc-orchestration-wait-failure-/);
+  });
+});

@@ -46,7 +46,9 @@ describe('appRoutes', () => {
       .map((route) => route.path?.split('/')[0] ?? '')
       .filter((segment) => segment !== '' && segment !== '**');
 
-    expect(segments).toEqual(expect.arrayContaining(['p', 'needs-you', 'overview', 'settings']));
+    expect(segments).toEqual(
+      expect.arrayContaining(['p', 'needs-you', 'notices', 'overview', 'analytics', 'settings']),
+    );
     expect(segments.filter((segment) => !isReservedSlug(segment))).toEqual([]);
   });
 });
@@ -130,6 +132,14 @@ describe('App', () => {
     http
       .match((request) => request.url.endsWith('/jobs') || request.url === '/api/v1/accounts')
       .forEach((request) => request.flush({}, { status: 503, statusText: 'Service Unavailable' }));
+    // The chat reads its thread and the PM's turn (#17); the routing tests do not look.
+    http
+      .match((request) => /\/chat(\/status)?$/.test(request.url))
+      .forEach((request) => request.flush({}, { status: 503, statusText: 'Service Unavailable' }));
+    // The shell reads the owner's notices for its bell (#793); the routing tests do not look.
+    http
+      .match('/api/v1/notices')
+      .forEach((request) => request.flush({}, { status: 403, statusText: 'Forbidden' }));
     // The window title and the environment mark ask where the app runs (#237); the routing tests do not look.
     http
       .match(HEALTH_URL)
@@ -225,17 +235,17 @@ describe('App', () => {
       .forEach((request) => request.flush({ projects: [], checkedAt: '2026-10-05T12:00:00Z' }));
   });
 
-  // The chat tab is a placeholder until #17 ships (#203): the deep link lands on the default section instead.
-  it("redirects /chat to the project's default section with no error screen and no draft text box", async () => {
+  // The chat tab is on since #17 (`CHAT_TAB_ENABLED`, #203): the deep link of a `pm-reply` push opens the thread.
+  it('opens /chat as the project chat with no error screen', async () => {
     await boot('/p/a/chat');
 
-    expect(router.url).toBe('/p/a/questions');
+    expect(router.url).toBe('/p/a/chat');
     expect(text('h1')).toBe('A');
-    expect(root().querySelector('[data-testid="chat-draft"]')).toBeNull();
+    expect(root().querySelector('tc-chat-thread')).not.toBeNull();
     expect(root().querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('a project with a saved last section of `chat` opens the default section on app start (#203)', async () => {
+  it('a project with a saved last section of `chat` opens the chat on app start (#17)', async () => {
     const stored = JSON.stringify({
       ...emptyPersistedState(),
       activeSlug: 'a',
@@ -243,8 +253,8 @@ describe('App', () => {
     });
     await boot('/', stored);
 
-    expect(router.url).toBe('/p/a/questions');
-    expect(TestBed.inject(PersistedStateStore).projectState('a')?.lastPath).toBe('questions');
+    expect(router.url).toBe('/p/a/chat');
+    expect(TestBed.inject(PersistedStateStore).projectState('a')?.lastPath).toBe('chat');
   });
 
   it('replaces the screens with the expired-session state, whose button signs in on the same page (#284)', async () => {

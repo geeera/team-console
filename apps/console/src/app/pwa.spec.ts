@@ -55,6 +55,23 @@ describe('index.html', () => {
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style"');
     expect(html).toMatch(/<meta name="viewport" content="[^"]*viewport-fit=cover/);
   });
+
+  // #1184: `default` lets iOS paint the standalone status bar with theme-color, which follows skin × scheme at runtime
+  // (ThemeColorSync); `black-translucent` would keep light text over the day scheme.
+  it('lets theme-color paint the iOS status bar', () => {
+    expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="default"');
+  });
+
+  it('starts theme-color per scheme from the token sheet’s Paper Desk page colours', () => {
+    const tokens = readFileSync(join(appRoot, '../../libs/console/shared/ui/src/tokens/tokens.css'), 'utf8');
+    const bg = (theme: string) =>
+      new RegExp(`\\[data-theme='${theme}'\\] \\{\\s*--bg: (#[0-9a-f]{6});`).exec(tokens)?.[1];
+    for (const theme of ['light', 'dark']) {
+      expect(html).toContain(
+        `<meta name="theme-color" content="${bg(theme)}" media="(prefers-color-scheme: ${theme})"`,
+      );
+    }
+  });
 });
 
 describe('ngsw-config.json', () => {
@@ -92,6 +109,11 @@ describe('ngsw-config.json', () => {
 
   it('keeps /api out of the navigation fallback', () => {
     expect(config.navigationUrls).toContain('!/api/**');
+  });
+
+  // The design renderer (#780) is its own page in a sandboxed frame: the app shell must never answer for it.
+  it('keeps the design renderer out of the navigation fallback', () => {
+    expect(config.navigationUrls).toContain('!/design-renderer/**');
   });
 
   // Cloudflare's edge owns /cdn-cgi/: Access sets its cookie on /cdn-cgi/access/authorized, so a worker that answers

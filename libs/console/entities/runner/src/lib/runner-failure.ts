@@ -1,7 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
 import { ACTIONS_NOT_READY } from '@shared/contracts';
-import { TimeoutError } from 'rxjs';
 
 /**
  * Why a Settings › Runners call did not succeed, as the screens word it (#464):
@@ -52,55 +50,44 @@ export type RunnerResult<T> =
 /** A call with no answer in this long is reported as `timeout`. */
 export const RUNNER_CALL_TIMEOUT_MS = 20_000;
 
+const CONFLICTS: Readonly<Record<string, RunnerFailureKind>> = {
+  'runner-revoked': 'revoked',
+  'runner-not-suspect': 'not-suspect',
+  'runner-enroller-set': 'enroller-set',
+  'enrolment-intent-limit': 'conflict',
+  'enrolment-intent-changed': 'conflict',
+  'enrolment-fingerprint-mismatch': 'conflict',
+  'enrolment-intent-not-bound': 'conflict',
+};
+
+const RUNNER_FAILURES: HttpFailureTable<RunnerFailureKind> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: {
+    403: 'forbidden',
+    404: 'not-found',
+    409: kindBySlug<RunnerFailureKind>(CONFLICTS, 'error'),
+    413: 'invalid',
+    422: 'invalid',
+    429: 'rate-limited',
+  },
+  otherwise: 'error',
+};
+
 /** Branches on the status and the problem slug only, never on `title` or `detail`. */
 export function runnerFailureOf(error: unknown): RunnerFailure {
-  if (error instanceof TimeoutError) {
-    return { kind: 'timeout', slug: null, field: null };
+  const { kind, problem } = httpFailureOf(error, RUNNER_FAILURES);
+  if (problem === null) {
+    return { kind, slug: null, field: null };
   }
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'error', slug: null, field: null };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', slug: null, field: null };
-  }
-  const problem = httpProblemOf(error);
   const field = typeof problem.extensions['field'] === 'string' ? problem.extensions['field'] : null;
-  const failure = (kind: RunnerFailureKind): RunnerFailure =>
+  const failure: RunnerFailure =
     problem.slug === ACTIONS_NOT_READY
       ? { kind, slug: problem.slug, field, items: itemIdsOf(problem.extensions['items']) }
       : { kind, slug: problem.slug, field };
-  switch (problem.status) {
-    case 0:
-      return failure('offline');
-    case 403:
-      return failure('forbidden');
-    case 404:
-      return failure('not-found');
-    case 409:
-      switch (problem.slug) {
-        case 'runner-revoked':
-          return failure('revoked');
-        case 'runner-not-suspect':
-          return failure('not-suspect');
-        case 'runner-enroller-set':
-          return failure('enroller-set');
-        case 'enrolment-intent-limit':
-        case 'enrolment-intent-changed':
-        case 'enrolment-fingerprint-mismatch':
-        case 'enrolment-intent-not-bound':
-          return failure('conflict');
-        default:
-          return failure('error');
-      }
-    case 413:
-    case 422:
-      return failure('invalid');
-    case 429:
-      return { ...failure('rate-limited'), retryAfterSeconds: problem.retryAfterSeconds };
-    default:
-      return failure('error');
-  }
+  return kind === 'rate-limited' ? { ...failure, retryAfterSeconds: problem.retryAfterSeconds } : failure;
 }
 
 /**
@@ -154,6 +141,17 @@ export function runnerFailureKeyOf(failure: RunnerFailure): string {
   }
   return FAILURE_KEYS[failure.kind];
 }
+
+/**
+ * Whether the same request again may succeed (#825): only a failure of the call itself — no answer, a timeout, a
+ * rate limit or a server error. A refusal (403, 404, 409, 422, …) answers the same until something else changes, so
+ * the screens show its reason rather than Try again.
+ */
+export function isRetryableRunnerFailure(failure: RunnerFailure): boolean {
+  return RETRYABLE_KINDS.includes(failure.kind);
+}
+
+const RETRYABLE_KINDS: readonly RunnerFailureKind[] = ['offline', 'timeout', 'rate-limited', 'error'];
 
 const FAILURE_KEYS: Readonly<Record<Exclude<RunnerFailureKind, 'invalid' | 'conflict'>, string>> = {
   forbidden: 'runners.err.forbidden',

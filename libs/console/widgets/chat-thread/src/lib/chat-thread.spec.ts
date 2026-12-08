@@ -1,0 +1,235 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import {
+  CHAT_FIXTURE_IDS,
+  chatStatusFixture,
+  chatStatusUrl,
+  ownerMessageFixture,
+  pmMessageFixture,
+  projectChatUrl,
+} from '@console/entities/chat';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
+import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import { ChatThread } from './chat-thread';
+
+const SLUG = 'team-console';
+const CHAT = projectChatUrl(SLUG);
+const STATUS = chatStatusUrl(SLUG);
+
+@Component({
+  imports: [ChatThread],
+  template: `<tc-chat-thread [slug]="slug()" name="Team Console" [canWrite]="canWrite()" />`,
+})
+class Host {
+  readonly slug = signal(SLUG);
+  readonly canWrite = signal(true);
+}
+
+/** The sentinel observer, driven by the case: `reach()` says the top came into view. */
+class FakeIntersectionObserver {
+  static instances: FakeIntersectionObserver[] = [];
+  readonly observed: Element[] = [];
+  constructor(private readonly callback: IntersectionObserverCallback) {
+    FakeIntersectionObserver.instances.push(this);
+  }
+  observe(element: Element): void {
+    this.observed.push(element);
+  }
+  disconnect(): void {
+    this.observed.length = 0;
+  }
+  unobserve(): void {
+    return;
+  }
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+  reach(): void {
+    this.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver,
+    );
+  }
+}
+
+describe('ChatThread', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    FakeIntersectionObserver.instances = [];
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideConsoleI18n(),
+        provideRouter([]),
+        { provide: PERSISTED_STATE_STORAGE, useValue: memoryPersistedStateStorage() },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { fixture, root, settle, host: fixture.componentInstance };
+  }
+
+  const rows = (root: HTMLElement): string[] =>
+    [...root.querySelectorAll<HTMLElement>('[data-message-id]')].map((row) => row.dataset['messageId'] ?? '');
+
+  it('shows the thread oldest to newest, the wake line and the composer', async () => {
+    const { root, settle } = await render();
+    expect(root.querySelector('[data-testid="chat-loading"]')).not.toBeNull();
+    http
+      .expectOne((r) => r.url === CHAT)
+      .flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ wake: 'running', pending: 1 }));
+    await settle();
+
+    expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.first, CHAT_FIXTURE_IDS.second]);
+    expect(root.querySelector('[data-testid="chat-typing"]')?.textContent).toContain('PM печатает');
+    expect(root.querySelector('[data-testid="chat-field"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="chat-empty"]')).toBeNull();
+    expect(root.querySelector('[data-testid="chat-older"]')).toBeNull();
+  });
+
+  it('says the thread is empty, and hides the composer for a member', async () => {
+    const { root, settle, host, fixture } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    expect(root.querySelector('[data-testid="chat-empty"]')?.textContent).toContain('Здесь пока пусто');
+    expect(root.querySelector('tc-send-message')).not.toBeNull();
+
+    host.canWrite.set(false);
+    fixture.detectChanges();
+    expect(root.querySelector('tc-send-message')).toBeNull();
+  });
+
+  it('hides the composer once the Worker refuses a send with 403', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+    field.value = 'Hello';
+    field.dispatchEvent(new Event('input'));
+    (root.querySelector('[data-testid="chat-send"]') as HTMLButtonElement).click();
+    http
+      .expectOne(CHAT)
+      .flush(
+        { type: `${PROBLEM_TYPE_PREFIX}member-role`, title: 'x', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await settle();
+    expect(root.querySelector('tc-send-message')).toBeNull();
+  });
+
+  it('loads the older page when the top comes into view, in front of the thread, and keeps reading while it fits', async () => {
+    const { root, settle } = await render();
+    http
+      .expectOne((r) => r.url === CHAT)
+      .flush({
+        messages: [pmMessageFixture({ id: CHAT_FIXTURE_IDS.fourth })],
+        nextCursor: CHAT_FIXTURE_IDS.fourth,
+      });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.fourth }));
+    await settle();
+    expect(root.querySelector('[data-testid="chat-older"]')).not.toBeNull();
+    const [observer] = FakeIntersectionObserver.instances;
+    expect(observer?.observed).toHaveLength(1);
+
+    observer?.reach();
+    const older = http.expectOne((r) => r.params.get('before') === CHAT_FIXTURE_IDS.fourth);
+    older.flush({
+      messages: [ownerMessageFixture({ id: CHAT_FIXTURE_IDS.third })],
+      nextCursor: CHAT_FIXTURE_IDS.third,
+    });
+    await settle();
+    expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.third, CHAT_FIXTURE_IDS.fourth]);
+
+    // The top is still on screen (jsdom has no layout): the next page is read without another scroll.
+    const next = http.expectOne((r) => r.params.get('before') === CHAT_FIXTURE_IDS.third);
+    next.flush({ messages: [pmMessageFixture(), ownerMessageFixture()], nextCursor: null });
+    await settle();
+    expect(rows(root)).toEqual([
+      CHAT_FIXTURE_IDS.first,
+      CHAT_FIXTURE_IDS.second,
+      CHAT_FIXTURE_IDS.third,
+      CHAT_FIXTURE_IDS.fourth,
+    ]);
+    expect(root.querySelector('[data-testid="chat-older"]')).toBeNull();
+  });
+
+  it('shows a sent message at once as sending, then as the stored row; a drop leaves it with Retry', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+    field.value = 'What is new?';
+    field.dispatchEvent(new Event('input'));
+    (root.querySelector('[data-testid="chat-send"]') as HTMLButtonElement).click();
+    await settle();
+    const pending = root.querySelector('[data-testid="chat-pending"]') as HTMLElement;
+    expect(pending.querySelector('tc-chat-message')?.getAttribute('data-state')).toBe('sending');
+
+    const request = http.expectOne(CHAT);
+    const key = (request.request.body as { clientKey: string }).clientKey;
+    request.error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+    expect(
+      root.querySelector('[data-testid="chat-pending"] tc-chat-message')?.getAttribute('data-state'),
+    ).toBe('failed');
+
+    (root.querySelector('[data-testid="chat-retry"]') as HTMLButtonElement).click();
+    const retried = http.expectOne(CHAT);
+    expect(retried.request.body).toEqual({ body: 'What is new?', clientKey: key });
+    retried.flush(
+      {
+        message: ownerMessageFixture({ body: 'What is new?' }),
+        status: chatStatusFixture({ wake: 'queued', pending: 1 }),
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    await settle();
+    expect(root.querySelector('[data-testid="chat-pending"]')).toBeNull();
+    expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.first]);
+    expect(root.querySelector('tc-chat-wake')?.getAttribute('data-wake')).toBe('queued');
+  });
+
+  it('shows the error block with Retry when the thread cannot be read', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).error(new ProgressEvent('error'), { status: 0 });
+    http.expectOne(STATUS).error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+    expect(root.querySelector('[data-testid="chat-error"]')?.textContent).toContain('Нет сети');
+    (root.querySelector('[data-testid="chat-error-retry"]') as HTMLButtonElement).click();
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: CHAT_FIXTURE_IDS.first }));
+    await settle();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [ownerMessageFixture()], nextCursor: null });
+    await settle();
+    expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.first]);
+  });
+});

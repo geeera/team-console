@@ -1,9 +1,13 @@
 import type { KeyObject } from 'node:crypto';
 import {
   JOB_EVENTS_MAX_PER_BATCH,
+  RETRY_AFTER_MAX_SECONDS,
+  RETRY_AFTER_MIN_SECONDS,
   isJobDto,
+  isJobKind,
   isProblemDetails,
   isRunnerCheckClaimResponse,
+  isRoleKeyDto,
   isRunnerReleaseDto,
   isRunnerScopeDto,
   isRunnerSelfDto,
@@ -14,9 +18,12 @@ import {
   type FinishRunnerCheckInput,
   type HeartbeatResponse,
   type JobDto,
+  type JobKind,
   type JobEventInput,
   type JobEventsResponse,
   type PauseRunnerInput,
+  type RegisterRoleKeyInput,
+  type RoleKeyDto,
   type RunnerCheckClaimDto,
   type RunnerReleaseDto,
   type RunnerScopeDto,
@@ -58,10 +65,17 @@ export interface RunnerClientOptions {
   readonly now?: () => Date;
 }
 
+/**
+ * A job as a claim hands it over: a `JobDto` whose kind is still a string. A newer console can name a kind this
+ * release has never heard of; the job is already held, so it must reach `runJob`, which refuses the launch and
+ * finishes it (`kind-unknown`) instead of leaving it to the lease.
+ */
+export type ClaimedJob = Omit<JobDto, 'kind'> & { readonly kind: string };
+
 export type ClaimOutcome =
   | {
       readonly kind: 'job';
-      readonly job: JobDto;
+      readonly job: ClaimedJob;
       readonly jobToken: string;
       readonly leaseSeconds: number;
       /**
@@ -114,15 +128,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 type ClaimBody =
-  | { readonly kind: 'job'; readonly body: { job: JobDto; jobToken: string; leaseSeconds: number } }
+  | { readonly kind: 'job'; readonly body: { job: ClaimedJob; jobToken: string; leaseSeconds: number } }
   | { readonly kind: 'check'; readonly check: RunnerCheckClaimDto };
 
-function isJobClaimBody(value: unknown): value is { job: JobDto; jobToken: string; leaseSeconds: number } {
+/**
+ * Every member judged by the shared guard except the kind's membership of this build's list. A known kind is judged
+ * as itself, so the members that depend on it (a `review` job's `review` target, #1104) are judged too.
+ */
+function isClaimedJob(value: unknown): value is ClaimedJob {
+  return (
+    isRecord(value) &&
+    typeof value['kind'] === 'string' &&
+    isJobDto({ ...value, kind: isJobKind(value['kind']) ? value['kind'] : ('slot-dev' satisfies JobKind) })
+  );
+}
+
+function isJobClaimBody(
+  value: unknown,
+): value is { job: ClaimedJob; jobToken: string; leaseSeconds: number } {
   return (
     isRecord(value) &&
     // A body that carries a check beside a job is neither (`isClaimResponse` in the contracts).
     !Object.hasOwn(value, 'check') &&
-    isJobDto(value['job']) &&
+    isClaimedJob(value['job']) &&
     typeof value['jobToken'] === 'string' &&
     JOB_TOKEN.test(value['jobToken']) &&
     typeof value['leaseSeconds'] === 'number' &&
@@ -153,9 +181,12 @@ function isJobEventsResponse(value: unknown): value is JobEventsResponse {
   return isRecord(value) && Number.isSafeInteger(value['lastSeq']) && typeof value['capped'] === 'boolean';
 }
 
+// Out of 1..3600 falls back to the poll default rather than clamping: a `0` from our own door is a bug, not a cue (#813).
 function retryAfterOf(response: Response): number {
   const seconds = Number(response.headers.get('retry-after'));
-  return Number.isInteger(seconds) && seconds > 0 && seconds <= 3600 ? seconds : DEFAULT_RETRY_AFTER_SECONDS;
+  return Number.isInteger(seconds) && seconds >= RETRY_AFTER_MIN_SECONDS && seconds <= RETRY_AFTER_MAX_SECONDS
+    ? seconds
+    : DEFAULT_RETRY_AFTER_SECONDS;
 }
 
 function assertJobId(jobId: string): void {
@@ -206,6 +237,11 @@ export class RunnerClient {
   constructor(private readonly options: RunnerClientOptions) {
     this.fetchImpl = options.fetch ?? ((url, init) => fetch(url, init));
     this.now = options.now ?? (() => new Date());
+  }
+
+  /** The enrolment audience, `team-console:<environment>`: what a signed verdict names as its `env` (#1104). */
+  get audience(): string {
+    return this.options.audience;
   }
 
   /** A new JWT per call: the console refuses a `jti` it has seen. */
@@ -331,6 +367,23 @@ export class RunnerClient {
       throw await apiErrorOf(response, 'check finish');
     }
     await response.body?.cancel();
+  }
+
+  /**
+   * Registers a role key's public half (#1104, `POST /runner/keys`): 201 for a new key, 200 for the same live key
+   * again (idempotent on its thumbprint). A refusal is a `RunnerApiError` carrying the problem slug
+   * (`role-key-exists`, `role-key-revoked`, …) for the keyring to act on.
+   */
+  async registerRoleKey(input: RegisterRoleKeyInput): Promise<RoleKeyDto> {
+    const response = await this.send('POST', '/api/v1/runner/keys', input);
+    if (response.status !== 200 && response.status !== 201) {
+      throw await apiErrorOf(response, 'role key');
+    }
+    const body = await jsonOf(response);
+    if (!isRoleKeyDto(body) || body.role !== input.role) {
+      throw new RunnerApiError(response.status, null, 'role key: unexpected answer');
+    }
+    return body;
   }
 
   /** Mirrors the runner's local pause (#571): the console's claim skips this runner until `until`. */

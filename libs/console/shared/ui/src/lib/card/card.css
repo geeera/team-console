@@ -6,7 +6,7 @@
   padding: var(--pad-card);
   margin-left: var(--card-indent);
   border: var(--border-w) solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   /* Solid on purpose (#146): axe cannot measure contrast on a gradient, so text on one escapes the a11y gate. */
   background: var(--surface);
   color: var(--text);
@@ -18,6 +18,8 @@
   margin-left: 0;
 }
 
+/* `live` (#1181): the glow is a «Пульт» rule in base.css, shared with StatusCard. */
+
 :host(:focus-visible) {
   outline: var(--focus-w) solid var(--focus);
   outline-offset: var(--focus-offset);
@@ -28,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-2);
 }
 
@@ -40,10 +42,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-variant: small-caps;
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-caps);
-  font-size: var(--fs-sm);
 }
 
 .tc-card__number {
@@ -53,10 +51,7 @@
 
 :host ::ng-deep [tc-card-title] {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-card-title);
 }
 
 .tc-card__body:empty {
@@ -90,7 +85,7 @@
 }
 
 .tc-card__meta {
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-3);
 }
 

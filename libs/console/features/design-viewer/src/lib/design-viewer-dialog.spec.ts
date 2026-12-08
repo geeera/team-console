@@ -41,6 +41,8 @@ const MANIFEST: DesignManifestDto = {
     url: `${PAGES}/team-console/277-viewer/wireframe.html`,
   },
   partial: false,
+  doc: null,
+  docInvalid: null,
 };
 
 @Component({ template: `<button type="button" class="opener">Open</button>` })

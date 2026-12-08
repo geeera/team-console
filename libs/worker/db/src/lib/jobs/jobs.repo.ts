@@ -11,6 +11,7 @@ import {
   BUDGET_PAUSER,
   JOB_EVENTS_MAX_PER_JOB,
   JOB_MAX_ATTEMPTS,
+  JOB_MAX_MINUTES_MAX,
   RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
 } from '@shared/contracts';
 import {
@@ -35,6 +36,7 @@ import {
 import {
   claimPlacementAdmitsSql,
   runnerFitsAccessSourceSql,
+  runnerScopeCoversSql,
   runnerServesSql,
 } from '../team-config/access-source';
 import { isConstraintError } from '../tracker/constraint-error';
@@ -238,6 +240,10 @@ const PREFIXED_COLUMNS = COLUMNS.split(',')
   .map((column) => `j.${column.trim()}`)
   .join(', ');
 
+/** Why the scope write's batch cancelled a live job (#825): its scope dropped the project, or D3 held it back. */
+export const JOB_CANCEL_RUNNER_ALLOW_LIST = 'runner-allow-list';
+export const JOB_CANCEL_RUNNER_SCOPE = 'runner-scope';
+
 /**
  * A WHERE term on a `jobs` row (#553): its runner's stored row still serves the job's project under its scope (#775,
  * `runnerServesSql`), inside the job's account, and is not revoked. The runner routes judge the scope read at
@@ -267,6 +273,49 @@ export function jobTokenHoldsSql(first: number): string {
   const [hash, id, at] = [first, first + 1, first + 2].map((n) => `?${String(n)}`);
   return `SELECT 1 FROM jobs WHERE jobs.token_hash = ${hash} AND jobs.id = ${id}
     AND jobs.state IN ('claimed', 'running') AND jobs.lease_until >= ${at} AND ${RUNNER_STILL_ALLOWS_SQL}`;
+}
+
+/** Whether the job a write is made under still holds now (#580): read on a failure path only, never per write. */
+export async function jobTokenStillHolds(db: D1Database, hold: JobTokenHold): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT EXISTS (${jobTokenHoldsSql(1)}) AS holds`)
+    .bind(hold.tokenHash, hold.jobId, hold.at)
+    .first<{ holds: number }>();
+  return row?.holds === 1;
+}
+
+/** One condition of a guarded job insert: SQL over its own placeholders, numbered from `first`, bound from `extra`. */
+export interface JobInsertCondition {
+  readonly sql: (first: number) => string;
+  readonly extra: readonly (string | number)[];
+}
+
+/** The condition that the job a write is made under still holds (#580). */
+export function jobTokenHoldCondition(hold: JobTokenHold): JobInsertCondition {
+  return {
+    sql: (first) => `EXISTS (${jobTokenHoldsSql(first)})`,
+    extra: [hold.tokenHash, hold.jobId, hold.at],
+  };
+}
+
+/**
+ * The `account`/`extra` options of `jobInsertStatement` that admit the insert only while every condition holds: a false
+ * one makes the account NULL, which fails the insert (the account trigger, else NOT NULL), so its batch rolls back.
+ */
+export function jobInsertGuardOf(conditions: readonly JobInsertCondition[]): {
+  readonly account?: string;
+  readonly extra?: readonly (string | number)[];
+} {
+  if (conditions.length === 0) {
+    return {};
+  }
+  const parts: string[] = [];
+  const extra: (string | number)[] = [];
+  for (const condition of conditions) {
+    parts.push(condition.sql(JOB_INSERT_EXTRA_FIRST + extra.length));
+    extra.push(...condition.extra);
+  }
+  return { account: `CASE WHEN ${parts.join(' AND ')} THEN ?2 ELSE NULL END`, extra };
 }
 
 /** The policy the claim applies: the project's, else the account's default (ADR 0008 decision 12). */
@@ -419,6 +468,26 @@ export async function enqueueOutcomeOf(run: () => Promise<unknown>): Promise<Enq
   return 'ok';
 }
 
+/** One role's row of `roleTallyOf`. */
+export interface RoleTallyRecord {
+  readonly role: string;
+  readonly queued: number;
+  readonly running: number;
+  readonly failed: number;
+  readonly lost: number;
+  readonly items: readonly number[];
+}
+
+/** The aggregate's JSON array, kept to item numbers: a payload is the job's, so anything else is dropped. */
+function liveItemsOf(text: string): number[] {
+  const parsed: unknown = JSON.parse(text);
+  return Array.isArray(parsed)
+    ? parsed.filter(
+        (value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1,
+      )
+    : [];
+}
+
 export class JobsRepo {
   /** `eventsCap`: the per-job run-log cap; the default is the product's, a spec lowers it to reach the cap path. */
   constructor(
@@ -446,14 +515,7 @@ export class JobsRepo {
     if (entries.length === 0) {
       return 'ok';
     }
-    // A NULL account fails the insert (the account trigger, else NOT NULL), so the whole batch rolls back.
-    const guard =
-      hold === undefined
-        ? {}
-        : {
-            account: `CASE WHEN EXISTS (${jobTokenHoldsSql(JOB_INSERT_EXTRA_FIRST)}) THEN ?2 ELSE NULL END`,
-            extra: [hold.tokenHash, hold.jobId, hold.at],
-          };
+    const guard = jobInsertGuardOf(hold === undefined ? [] : [jobTokenHoldCondition(hold)]);
     return enqueueOutcomeOf(() =>
       this.db.batch(
         entries.flatMap(({ job, audit }) => [
@@ -519,6 +581,53 @@ export class JobsRepo {
       .bind(projectSlug, filter.state ?? null, filter.after ?? null, filter.limit + 1)
       .all<JobRow>();
     return results.map(toRecord);
+  }
+
+  /**
+   * The team graph's job counts (#1153), one row per role that has any: live jobs now (queued; claimed or running)
+   * whenever they were enqueued, through `jobs_account_live`, and jobs that ended `failed` or `lost` since `since`,
+   * through `jobs_project`. An ended job is looked for among those created up to two longest runs before `since`, so
+   * the scan stays bounded. `items`: the first item of up to `itemsPerRole` live jobs that hold one, running first,
+   * oldest first. One read, whatever the number of roles.
+   */
+  async roleTallyOf(
+    accountId: string,
+    projectSlug: string,
+    since: string,
+    itemsPerRole: number,
+  ): Promise<RoleTallyRecord[]> {
+    const createdFrom = new Date(Date.parse(since) - 2 * JOB_MAX_MINUTES_MAX * 60_000).toISOString();
+    const { results } = await this.db
+      .prepare(
+        `WITH scoped AS (
+           SELECT id, role, state, created_at, json_extract(payload, '$.items[0]') AS item FROM jobs
+           WHERE account_id = ?1 AND state IN ('queued', 'claimed', 'running') AND project_slug = ?2
+           UNION ALL
+           SELECT id, role, state, created_at, NULL FROM jobs
+           WHERE project_slug = ?2 AND created_at >= ?4 AND state IN ('failed', 'lost') AND finished_at >= ?3
+         ), ranked AS (
+           SELECT role, state, item, ROW_NUMBER() OVER (
+             PARTITION BY role, item IS NULL ORDER BY state = 'queued', created_at, item, id) AS place
+           FROM scoped
+         )
+         SELECT role,
+           SUM(state = 'queued') AS queued,
+           SUM(state IN ('claimed', 'running')) AS running,
+           SUM(state = 'failed') AS failed,
+           SUM(state = 'lost') AS lost,
+           json_group_array(CASE WHEN item IS NOT NULL AND place <= ?5 THEN item END) AS items
+         FROM ranked GROUP BY role ORDER BY role`,
+      )
+      .bind(accountId, projectSlug, since, createdFrom, itemsPerRole)
+      .all<{ role: string; queued: number; running: number; failed: number; lost: number; items: string }>();
+    return results.map((row) => ({
+      role: row.role,
+      queued: row.queued,
+      running: row.running,
+      failed: row.failed,
+      lost: row.lost,
+      items: liveItemsOf(row.items),
+    }));
   }
 
   /**
@@ -1267,12 +1376,20 @@ export class JobsRepo {
    * the other owners' jobs as a narrowed list does. `AUDITED_WRITE_HAPPENED_SQL` reads `changes()` of the statement
    * just before it (#533): they run only when the write happened, so they must come directly after the `auditedWrite`
    * pair, as `RunnersRepo.setScope` places them, or directly after the write, as `RunnersRepo.setAccessSources` does.
+   *
+   * The reason says which rule dropped the job (#825): `runner-allow-list` when the scope itself no longer covers the
+   * project, `runner-scope` when it still does and D3 holds it back. Rows cancelled before #825 keep
+   * `runner-allow-list` for both; readers treat the reason as text.
    */
   cancelUnservedStatements(runnerId: string, now: string): D1PreparedStatement[] {
     return [
       this.db
         .prepare(
-          `UPDATE jobs SET state = 'cancelled', finished_at = ?2, result = '{"reason":"runner-allow-list"}', token_hash = NULL, lease_until = NULL
+          `UPDATE jobs SET state = 'cancelled', finished_at = ?2, result = json_object('reason', CASE WHEN EXISTS (
+               SELECT 1 FROM runners sr WHERE sr.id = jobs.runner_id AND sr.account_id = jobs.account_id
+                 AND ${runnerScopeCoversSql('sr', 'jobs.project_slug')}
+             ) THEN '${JOB_CANCEL_RUNNER_SCOPE}' ELSE '${JOB_CANCEL_RUNNER_ALLOW_LIST}' END),
+             token_hash = NULL, lease_until = NULL
            WHERE runner_id = ?1 AND state IN ('claimed', 'running') AND NOT ${RUNNER_STILL_ALLOWS_SQL}
              AND ${AUDITED_WRITE_HAPPENED_SQL}`,
         )

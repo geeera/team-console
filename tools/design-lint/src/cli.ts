@@ -5,6 +5,7 @@ import { globSync } from 'node:fs';
 import { findGridsWithoutColumns, gridBaselineRaises, gridFilesOverBaseline } from './grid-columns.ts';
 import { findNativePickers } from './native-pickers.ts';
 import { extractInlineStyles, findRawValues } from './raw-values.ts';
+import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
 
 /**
  * Fails when a console stylesheet — or an inline `style="…"`/`styles: [...]` — uses a raw
@@ -18,14 +19,20 @@ import { extractInlineStyles, findRawValues } from './raw-values.ts';
  */
 const root = resolve(process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? '.');
 
-/** Every stylesheet the console app and its libs ship; the tokens file is the one place raw values belong. */
-const STYLE_GLOBS = ['libs/console/**/*.css', 'apps/console/src/**/*.css'];
+/** Every stylesheet the console app, the design renderer (#780) and their libs ship; the tokens file is the one place raw values belong. */
+const STYLE_GLOBS = [
+  'libs/console/**/*.css',
+  'apps/console/src/**/*.css',
+  'apps/design-renderer/src/**/*.css',
+];
 /** Templates and components that may carry inline styles instead of a stylesheet (#78). */
 const INLINE_STYLE_GLOBS = [
   'libs/console/**/*.ts',
   'libs/console/**/*.html',
   'apps/console/src/**/*.ts',
   'apps/console/src/**/*.html',
+  'apps/design-renderer/src/**/*.ts',
+  'apps/design-renderer/src/**/*.html',
 ];
 const EXCLUDED = ['node_modules', '/dist/'];
 const TOKENS_FILE = 'libs/console/shared/ui/src/tokens/tokens.css';
@@ -60,6 +67,19 @@ for (const file of styleFiles) {
     failures += 1;
     console.error(
       `${relative(root, resolve(root, file))}:${finding.line}  raw ${finding.kind} ${finding.value}  in "${finding.declaration}"`,
+    );
+  }
+}
+
+let touchHeights = 0;
+for (const file of [...styleFiles, ...inlineStyleFiles]) {
+  if (isTouchHeightAllowed(file)) {
+    continue;
+  }
+  for (const use of findTouchHeightUses(readFileSync(resolve(root, file), 'utf8'))) {
+    touchHeights += 1;
+    console.error(
+      `${relative(root, resolve(root, file))}:${use.line}  --control-h-touch in a control  "${use.snippet}"; use --control-h (#1145)`,
     );
   }
 }
@@ -161,7 +181,12 @@ if (gridFixed.length > 0) {
     `design-lint: ${gridFixed.length} file(s) are below their grid baseline; lower it with --write-grid-baseline.`,
   );
 }
-if (failures > 0 || nativePickers > 0 || gridOver.length > 0 || gridRaised.length > 0) {
+if (touchHeights > 0) {
+  console.error(
+    `\ndesign-lint: ${touchHeights} control(s) read --control-h-touch; controls read --control-h, which is 44px on touch already.`,
+  );
+}
+if (failures > 0 || nativePickers > 0 || touchHeights > 0 || gridOver.length > 0 || gridRaised.length > 0) {
   process.exit(1);
 }
 console.log(

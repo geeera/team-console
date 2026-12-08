@@ -1,0 +1,150 @@
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { ru } from './support/i18n';
+import { seed } from './support/stack';
+import { switchToConsoleTracker } from './support/tracker-seed';
+
+/**
+ * The «Вид» setting (#1179, #1160 M2): «Пульт» is chosen per device in Settings › App, lands on <html> as `data-skin`
+ * before the first paint, survives a reload, and reaches portalled sheets. Nothing is sent to the Worker.
+ */
+
+const SLUG = 'team-console';
+const html = (page: Page) => page.locator('html');
+const choice = (page: Page, skin: 'classic' | 'pult') => page.getByTestId(`skin-${skin}`).getByRole('radio');
+
+test.beforeAll(async ({ stack }, testInfo) => {
+  requireLocalStack(stack);
+  await seed(stack, ['geeera/team-console']);
+  await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
+});
+
+test('switches on and off in Settings, survives a reload, and is applied before the first paint', async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && request.url().includes('/api/')) {
+      writes.push(`${request.method()} ${request.url()}`);
+    }
+  });
+
+  await page.goto('/settings');
+  await expect(page.getByRole('group', { name: ru('settings.skin.choose') })).toBeVisible();
+  await expect(choice(page, 'classic')).toBeChecked();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expectAccessible(page, 'Settings with «Пульт»');
+
+  // Records whether the attribute was set while the parser was still in <head>, before <body> existed.
+  await page.addInitScript(() => {
+    const original = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name: string, value: string): void {
+      if (name === 'data-skin' && this === document.documentElement) {
+        const state = window as unknown as { skinSetInHead?: boolean };
+        // Only the first write counts: the app's own applier writes again later, with <body> in place.
+        state.skinSetInHead ??= document.body === null;
+      }
+      original.call(this, name, value);
+    };
+  });
+  await page.reload();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  expect(await page.evaluate(() => (window as unknown as { skinSetInHead?: boolean }).skinSetInHead)).toBe(
+    true,
+  );
+  await expect(choice(page, 'pult')).toBeChecked();
+
+  await choice(page, 'classic').check();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  await page.reload();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  await expect(choice(page, 'classic')).toBeChecked();
+
+  expect(writes, 'the skin is device-local and never sent to the Worker').toEqual([]);
+});
+
+test('a sheet portalled under <body> follows the skin', async ({ page }, testInfo) => {
+  await page.goto('/settings');
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+
+  // The choice is in storage, so the new page starts in «Пульт».
+  await page.goto(`/p/${SLUG}/board`);
+  // The token layer is #1178; a probe remaps one token on the same selector it will use, so the sheet's colour proves
+  // the attribute reaches the overlay.
+  await page.addStyleTag({ content: `html[data-skin='pult'] { --surface: rgb(1, 2, 3); }` });
+
+  const entry = page.getByTestId('new-task-open');
+  await expect(entry).toBeVisible();
+  if (testInfo.project.name !== 'desktop') {
+    await entry.click();
+  } else {
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('t');
+  }
+  const sheet = page.getByRole('dialog', { name: new RegExp(ru('quickTask.title')) });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveCSS('background-color', 'rgb(1, 2, 3)');
+});
+
+test('the page sits on the instrument grid under «Пульт» only (#1180)', async ({ page }) => {
+  // The grid is a layer behind the content (`::before`), never the background of an element that holds text (#146).
+  const grid = () =>
+    page.locator('#tc-main').evaluate((main) => getComputedStyle(main, '::before').backgroundImage);
+  await page.goto('/settings');
+  await choice(page, 'classic').check();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  expect(await grid()).toBe('none');
+  await expect(page.locator('#tc-main')).toHaveCSS('background-image', 'none');
+
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expect.poll(grid).toContain('linear-gradient');
+  await expect(page.locator('#tc-main')).toHaveCSS('background-image', 'none');
+  await expectAccessible(page, 'Settings on the «Пульт» grid');
+});
+
+test('the browser chrome and the iOS status bar take the skin’s page colour per scheme (#1184)', async ({
+  page,
+}) => {
+  // Both tags at once, read against the live token sheet: the expected colours are never copied into the test.
+  const themeColors = () =>
+    page.evaluate(() => {
+      const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const tag = (scheme: string) =>
+        document.querySelector<HTMLMetaElement>(
+          `meta[name="theme-color"][media="(prefers-color-scheme: ${scheme})"]`,
+        )?.content;
+      return {
+        light: tag('light'),
+        dark: tag('dark'),
+        pult: { light: read('--pult-day-bg'), dark: read('--night-bg') },
+      };
+    });
+
+  await page.goto('/settings');
+  await choice(page, 'classic').check();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  const classic = await themeColors();
+  expect(classic.light).toMatch(/^#[0-9a-f]{6}$/);
+  expect(classic.dark).toMatch(/^#[0-9a-f]{6}$/);
+
+  await choice(page, 'pult').check();
+  await expect.poll(async () => (await themeColors()).dark).not.toBe(classic.dark);
+  const pult = await themeColors();
+  expect([pult.light, pult.dark]).toEqual([pult.pult.light, pult.pult.dark]);
+
+  // A reload starts in «Пульт» from skin-init.js; the app brings the tags in step on boot.
+  await page.reload();
+  await expect.poll(async () => (await themeColors()).dark).toBe(pult.pult.dark);
+  await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute(
+    'content',
+    'default',
+  );
+
+  await choice(page, 'classic').check();
+  await expect.poll(themeColors).toMatchObject({ light: classic.light, dark: classic.dark });
+});

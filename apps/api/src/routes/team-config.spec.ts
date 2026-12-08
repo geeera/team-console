@@ -11,14 +11,18 @@ import {
   type TeamConfigRevisionDto,
   type TeamConfigRevisionListDto,
 } from '@shared/contracts';
+import type { PushNotification } from '@worker/push';
+import { FakePushService } from '@worker/push/testing';
 import { ApiGitHub } from '../github';
 import { json } from '../testing/github-kit';
+import { accountNoticesOf, seedPushDevice } from '../testing/push-kit';
 import { enqueueJob, enrolRunner, seedClaimedJob, sendAsJob, sendAsRunner } from '../testing/runner-kit';
 import {
   seedAccount,
   seedAccountProject,
   seedMembership,
   seedSessionUser,
+  seedUser,
   sendAsSession,
 } from '../testing/session-kit';
 import {
@@ -852,5 +856,152 @@ describe('POST …/team-config/import (threat model C12 row 7)', () => {
     expect(limited.headers.get('Retry-After')).not.toBeNull();
     // Another project has its own budget.
     expect((await importAs(await seedTrackerProject(), github)).status).toBe(200);
+  });
+});
+
+// #793 slice 3: a project switching to a subscription that `all`-scope runners serve tells every owner of the
+// account — after the save took, never on a 412 — one notice per revision and one push per owner device.
+describe('PUT …/team-config notifies the account owners when account-wide runners serve a new subscription (#793)', () => {
+  function pushHarness(): {
+    service: FakePushService;
+    lines: Record<string, unknown>[];
+    extra: { pushFetch: FakePushService['fetch']; logSink: (line: string) => void };
+  } {
+    const service = new FakePushService();
+    const lines: Record<string, unknown>[] = [];
+    return {
+      service,
+      lines,
+      extra: {
+        pushFetch: service.fetch,
+        logSink: (line) => {
+          lines.push(JSON.parse(line) as Record<string, unknown>);
+        },
+      },
+    };
+  }
+
+  async function putAs(
+    owner: Awaited<ReturnType<typeof seedSessionUser>>,
+    path: string,
+    source: 'subscription' | 'api_key',
+    ifMatch: string,
+    extra: ReturnType<typeof pushHarness>['extra'],
+  ): Promise<Response> {
+    return sendAsSession(
+      owner,
+      'PUT',
+      path,
+      { config: doc({ access: { source } }) },
+      { headers: { 'If-Match': ifMatch }, ...extra },
+    );
+  }
+
+  it('one notice and one push per owner device on hosted → subscription with an `all` runner; 412 adds none; a later switch is a new notice', async () => {
+    const account = await seedAccount();
+    const owner = await seedSessionUser('owner');
+    await seedMembership(account.id, owner.userId, 'owner');
+    const ownerB = await seedUser('owner-b');
+    await seedMembership(account.id, ownerB, 'owner');
+    const member = await seedUser('member');
+    await seedMembership(account.id, member, 'member');
+    const { slug } = await seedAccountProject(account, { tracker: 'console', repoId: 793_001 });
+    // D3: with two owners an `all` runner serves the projects its enroller created.
+    await env.DB.prepare('UPDATE projects SET created_by = ?2 WHERE slug = ?1')
+      .bind(slug, owner.userId)
+      .run();
+    const runner = await enrolRunner(account.id, { projectScope: 'all', as: owner });
+    // #1085: enrolling the `all` runner onto the existing project is its own notice; this case is about the save's.
+    await env.DB.prepare('DELETE FROM account_notices WHERE account_id = ?1').bind(account.id).run();
+    const h = pushHarness();
+    const aRu = await seedPushDevice(h.service, owner.userId, 'ru');
+    const bEn = await seedPushDevice(h.service, ownerB, 'en', 'web.push.apple.com');
+    const memberDevice = await seedPushDevice(h.service, member, 'ru');
+    const path = `${P}/${slug}/team-config`;
+
+    const saved = await putAs(owner, path, 'subscription', '"0"', h.extra);
+    expect(saved.status).toBe(200);
+    const notices = await accountNoticesOf(account.id);
+    expect(notices).toEqual([
+      {
+        id: expect.any(String) as unknown,
+        dedupe_key: `subscription:${slug}:1`,
+        payload: { projectSlug: slug, trigger: 'subscription', runnerCount: 1 },
+      },
+    ]);
+    expect(h.service.deliveries.map((delivery) => delivery.endpoint).sort()).toEqual([aRu, bEn].sort());
+    expect(h.service.deliveriesTo(memberDevice)).toEqual([]);
+    expect((h.service.deliveriesTo(aRu)[0]?.payload as PushNotification).notification).toMatchObject({
+      title: '[Dev] Новый проект на общих раннерах',
+      body: `Проект «${slug}»: подробности в консоли.`,
+    });
+    expect((h.service.deliveriesTo(bEn)[0]?.payload as PushNotification).notification.title).toBe(
+      '[Dev] New project on account-wide runners',
+    );
+    expect(h.service.deliveries.every((delivery) => delivery.headers.topic === notices[0]?.id)).toBe(true);
+    expect(JSON.stringify(h.service.deliveries.map((delivery) => delivery.payload))).not.toContain(runner.id);
+    const audit = await auditRows(slug);
+    expect(JSON.parse(audit[0]?.details ?? '{}')).toMatchObject({ servedByRunners: [runner.id] });
+
+    // The same request again is stale: nothing written, nothing pushed.
+    const replay = await putAs(owner, path, 'subscription', '"0"', h.extra);
+    expect(replay.status).toBe(412);
+    expect(await accountNoticesOf(account.id)).toHaveLength(1);
+    expect(h.service.deliveriesTo(aRu)).toHaveLength(1);
+
+    // Away from a subscription and back: a new revision, a new, legitimate notice.
+    expect((await putAs(owner, path, 'api_key', '"1"', h.extra)).status).toBe(200);
+    expect(await accountNoticesOf(account.id)).toHaveLength(1);
+    expect((await putAs(owner, path, 'subscription', '"2"', h.extra)).status).toBe(200);
+    expect((await accountNoticesOf(account.id)).map((notice) => notice.dedupe_key)).toEqual([
+      `subscription:${slug}:1`,
+      `subscription:${slug}:3`,
+    ]);
+    expect(h.service.deliveriesTo(aRu)).toHaveLength(2);
+  });
+
+  it('with no account-wide runner serving the project: the save goes through with no notice and no push', async () => {
+    const account = await seedAccount();
+    const owner = await seedSessionUser('owner');
+    await seedMembership(account.id, owner.userId, 'owner');
+    const { slug } = await seedAccountProject(account, { tracker: 'console', repoId: 793_002 });
+    await enrolRunner(account.id, { allowedProjects: [slug], as: owner });
+    const h = pushHarness();
+    const device = await seedPushDevice(h.service, owner.userId, 'ru');
+
+    const saved = await putAs(owner, `${P}/${slug}/team-config`, 'subscription', '"0"', h.extra);
+    expect(saved.status).toBe(200);
+    expect(await accountNoticesOf(account.id)).toEqual([]);
+    expect(h.service.deliveriesTo(device)).toEqual([]);
+    expect(JSON.parse((await auditRows(slug))[0]?.details ?? '{}')).not.toHaveProperty('servedByRunners');
+  });
+
+  it('a notice that cannot be written leaves the save and its audit row, logged by error name', async () => {
+    const account = await seedAccount();
+    const owner = await seedSessionUser('owner');
+    await seedMembership(account.id, owner.userId, 'owner');
+    const { slug } = await seedAccountProject(account, { tracker: 'console', repoId: 793_003 });
+    await enrolRunner(account.id, { projectScope: 'all', as: owner });
+    // #1085: enrolling the `all` runner onto the existing project is its own notice; this case is about the save's.
+    await env.DB.prepare('DELETE FROM account_notices WHERE account_id = ?1').bind(account.id).run();
+    const h = pushHarness();
+    await seedPushDevice(h.service, owner.userId, 'ru');
+    await env.DB.prepare(
+      `CREATE TRIGGER spec_block_notices BEFORE INSERT ON account_notices BEGIN SELECT RAISE(ABORT, 'spec: blocked'); END`,
+    ).run();
+    let saved: Response;
+    try {
+      saved = await putAs(owner, `${P}/${slug}/team-config`, 'subscription', '"0"', h.extra);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER spec_block_notices').run();
+    }
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as TeamConfigDto).revision).toBe(1);
+    expect(await accountNoticesOf(account.id)).toEqual([]);
+    expect(await auditRows(slug)).toHaveLength(1);
+    expect(h.service.deliveries).toEqual([]);
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({ level: 'error', message: 'account notice not written', error: 'Error' }),
+    );
   });
 });

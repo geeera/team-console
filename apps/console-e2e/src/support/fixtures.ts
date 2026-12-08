@@ -26,6 +26,11 @@ interface TestFixtures {
   installPromptMemory: void;
   accessHeaders: void;
   outsideRequests: OutsideRequests;
+  /**
+   * Page errors a spec provokes on purpose and expects, by exact pattern (a refusal it is proving). Empty for every
+   * other spec, so an unexpected error still fails the test.
+   */
+  allowedPageErrors: readonly RegExp[];
   pageErrors: void;
   stackHealth: void;
 }
@@ -40,6 +45,14 @@ function externalStack(baseURL: string): Stack {
     incidents: () => [],
   };
 }
+
+/**
+ * Playwright's own `serviceWorkers: 'block'` init script reads `navigator.serviceWorker` in every frame, which throws
+ * in a sandboxed one without `allow-same-origin` (the design renderer, #780 S3; Chromium and WebKit word it apart). The app never reads it there (the
+ * renderer bundle has no service worker code), so this one message is the harness's, not the page's.
+ */
+const PLAYWRIGHT_SANDBOXED_WORKER_BLOCK =
+  /^(Failed to read the 'serviceWorker' property from 'Navigator': )?Service worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag/i;
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   stack: [
@@ -63,7 +76,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           fakeURL: local.fakeURL,
           fakePushURL: local.fakePushURL,
           isLocal: true,
-          reset: () => local.reset(),
+          reset: (options) => local.reset(options),
           incidents: () => local.incidents(),
         });
       } finally {
@@ -75,13 +88,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   installPrompt: ['never', { option: true }],
 
+  allowedPageErrors: [[], { option: true }],
+
   installPromptMemory: [
     async ({ context, installPrompt }, use) => {
       if (installPrompt === 'never') {
         await context.addInitScript(() => {
           // The app's own document only: frames (design previews, sandboxed and opaque) and about:blank or data:
-          // pages have no storage this origin may write, and reading it there throws.
-          if (window === window.top && window.location.origin !== 'null') {
+          // pages have no storage this origin may write, and reading it there throws. `self.origin`, not
+          // `location.origin`: a sandboxed page opened by itself (the design renderer, #780) keeps its URL's origin
+          // in `location` but has an opaque one of its own.
+          if (window === window.top && self.origin !== 'null') {
             localStorage.setItem('tc.install-prompt.v1', JSON.stringify({ choice: 'never' }));
           }
         });
@@ -147,9 +164,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   pageErrors: [
-    async ({ context }, use) => {
+    async ({ context, allowedPageErrors }, use) => {
       const errors: string[] = [];
-      context.on('weberror', (error) => errors.push(error.error().message));
+      const expected = [PLAYWRIGHT_SANDBOXED_WORKER_BLOCK, ...allowedPageErrors];
+      context.on('weberror', (error) => {
+        const message = error.error().message;
+        if (!expected.some((pattern) => pattern.test(message))) errors.push(message);
+      });
       await use();
       expect(errors, 'uncaught errors in the page').toEqual([]);
     },

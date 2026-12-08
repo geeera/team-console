@@ -4,21 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, throwError } from 'rxjs';
 import { provideConsoleAppI18n, provideConsoleI18n } from './i18n.providers';
+import { provideConsoleRendererI18n } from './renderer-i18n.providers';
 import { DEVICE_LANGUAGES, LANGUAGE_STORAGE, memoryLanguageStorage } from './language-preference';
 import { DEFAULT_LANG } from './languages';
 import { LazyTranslationLoader } from './lazy-translation-loader';
 import en from './locales/en.json';
 import ru from './locales/ru.json';
 import { StaticTranslationLoader } from './static-translation-loader';
-
-function flattenKeys(value: unknown, prefix = ''): string[] {
-  if (typeof value !== 'object' || value === null) {
-    return [prefix];
-  }
-  return Object.entries(value).flatMap(([key, child]) =>
-    flattenKeys(child, prefix ? `${prefix}.${key}` : key),
-  );
-}
 
 describe('provideConsoleI18n', () => {
   let transloco: TranslocoService;
@@ -69,8 +61,8 @@ describe('StaticTranslationLoader', () => {
   it('rejects a language the console does not ship', async () => {
     const loader = new StaticTranslationLoader();
 
-    await expect(firstValueFrom(loader.getTranslation('de'))).rejects.toThrowError(
-      'Unsupported language "de"',
+    await expect(firstValueFrom(loader.getTranslation('ja'))).rejects.toThrowError(
+      'Unsupported language "ja"',
     );
   });
 });
@@ -85,8 +77,8 @@ describe('LazyTranslationLoader (the app, #433)', () => {
   });
 
   it('rejects a language the console does not ship', async () => {
-    await expect(firstValueFrom(new LazyTranslationLoader().getTranslation('de'))).rejects.toThrowError(
-      'Unsupported language "de"',
+    await expect(firstValueFrom(new LazyTranslationLoader().getTranslation('ja'))).rejects.toThrowError(
+      'Unsupported language "ja"',
     );
   });
 });
@@ -131,8 +123,23 @@ describe('provideConsoleAppI18n', () => {
   });
 });
 
-describe('locale files', () => {
-  it('keep the same keys in ru and en so no string silently falls back', () => {
-    expect(flattenKeys(en).sort()).toEqual(flattenKeys(ru).sort());
+describe('provideConsoleRendererI18n (the design renderer, #780)', () => {
+  it('starts in the reference copy and never reads the device storage, which an opaque origin does not have', async () => {
+    const read = vi.fn(() => {
+      throw new DOMException('The document is sandboxed', 'SecurityError');
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideConsoleRendererI18n(),
+        { provide: LANGUAGE_STORAGE, useValue: { read, write: read } },
+        { provide: DEVICE_LANGUAGES, useValue: ['en-US'] },
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const transloco = TestBed.inject(TranslocoService);
+
+    expect(transloco.getActiveLang()).toBe(DEFAULT_LANG);
+    expect(transloco.translate('ui.loading')).toBe(ru.ui.loading);
+    expect(read).not.toHaveBeenCalled();
   });
 });

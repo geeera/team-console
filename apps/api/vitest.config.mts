@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto';
 import { cp, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { defineConfig } from 'vitest/config';
 
@@ -110,6 +110,9 @@ export default defineConfig(async () => {
             MIGRATION_DB_0045: 'migration-steps-0045',
             // #799: 0048's creator/enroller backfill over projects and runners from before 0036.
             MIGRATION_DB_0048: 'migration-steps-0048',
+            // #793: 0050's per-user push devices over rows from before it, with and without the 0018 owner user.
+            MIGRATION_DB_0050: 'migration-steps-0050',
+            MIGRATION_DB_0050_NO_OWNER: 'migration-steps-0050-no-owner',
           },
           bindings: {
             TEST_MIGRATIONS: await readD1Migrations(resolve(import.meta.dirname, 'migrations')),
@@ -126,6 +129,12 @@ export default defineConfig(async () => {
             OWNER_GITHUB_LOGIN: 'geeera',
             VAPID_PUBLIC_KEY: vapid.publicKey,
             VAPID_PRIVATE_KEY: vapid.privateKey,
+            // The specs assert the unreleased defaults; a release dev names in wrangler.jsonc must not leak into them.
+            // Specs that need a release pass their own vars.
+            RUNNER_RELEASE_VERSION: '',
+            RUNNER_MINIMUM_VERSION: '',
+            RUNNER_RELEASE_SHA256SUMS: '',
+            RUNNER_RELEASE_IMAGE_DIGEST: '',
           },
         },
       }),

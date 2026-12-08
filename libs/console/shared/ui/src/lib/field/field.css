@@ -5,8 +5,7 @@
 }
 
 .tc-field__label {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
+  font: var(--type-row-title);
   color: var(--text);
 }
 
@@ -18,8 +17,8 @@
 .tc-field__control ::ng-deep .tc-input {
   display: block;
   width: 100%;
-  min-height: var(--control-h-touch);
-  padding: var(--space-2) var(--space-3);
+  min-height: var(--control-h);
+  padding: var(--input-pad-y) var(--space-3);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--surface);
@@ -57,7 +56,7 @@
 .tc-field__error,
 .tc-field__note {
   margin: 0;
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-3);
 }
 

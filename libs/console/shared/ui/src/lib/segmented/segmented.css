@@ -11,8 +11,7 @@
 .tc-segmented__legend {
   padding: 0;
   margin-bottom: var(--space-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
+  font: var(--type-row-title);
   color: var(--text);
 }
 
@@ -29,7 +28,7 @@
 
 :host ::ng-deep [tc-segmented-hint] {
   margin: 0;
-  font-size: var(--fs-xs);
+  font: var(--type-meta);
   color: var(--text-2);
 }
 
@@ -49,4 +48,32 @@
     border-left: 0;
     border-top: var(--border-w) solid var(--border-strong);
   }
+}
+
+@media (min-width: 520px) {
+  /* Rows of equal cells: the 1px gap shows the container's rule colour between them. */
+  :host(.tc-segmented--wrap) .tc-segmented__options {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(var(--segment-min-w), 1fr));
+    gap: var(--border-w);
+    background: var(--border-strong);
+  }
+
+  :host(.tc-segmented--wrap) ::ng-deep .tc-segment + .tc-segment {
+    border-left: 0;
+  }
+
+  :host(.tc-segmented--wrap) ::ng-deep .tc-segment:not(:has(input:checked)) {
+    background: var(--surface);
+  }
+}
+
+/* `off`: every segment keeps focus and its checked look; it just stops answering the pointer. */
+:host(.tc-segmented--off) ::ng-deep .tc-segment {
+  cursor: default;
+}
+
+:host(.tc-segmented--off) ::ng-deep .tc-segment:not(:has(input:checked)):hover {
+  background: transparent;
+  color: var(--text-2);
 }

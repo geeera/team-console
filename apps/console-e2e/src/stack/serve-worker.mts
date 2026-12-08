@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { unstable_getMiniflareWorkerOptions, unstable_readConfig } from 'wrangler';
-// Types only, from the hoisted copy; the value below is the Miniflare wrangler itself depends on.
+// Types only: `tsconfig.base.json` maps `miniflare` to wrangler's nested copy, the one the value below comes from.
 import type * as MiniflareModule from 'miniflare';
 import { describeError, onOrphaned, parentPidFrom, STACK_PARENT_PID, stopOrphaned } from './orphan-watch.mts';
 import {
@@ -60,6 +60,9 @@ async function serve(options: ServeWorkerOptions): Promise<void> {
       log: new Log(LogLevel.INFO),
       // wrangler dev printed one line per request; the logs keep them as evidence.
       logRequests: true,
+      // `/cdn-cgi/local/scheduled?time=<ms>` runs the Cron handler at a chosen time, as `wrangler dev
+      // --test-scheduled` does: the notice digest (#793) is owed only once an hour has closed.
+      unsafeTriggerHandlers: true,
     }),
   );
   onOrphaned(() => void stopOrphaned(() => miniflare.dispose()), {

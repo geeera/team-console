@@ -7,9 +7,11 @@ import {
   checkUpdateRunnerInput,
   isEnrolmentId,
   isRunnerId,
+  isRunnerScopeFixed,
   isRunnerVersionBelow,
   runnerAudienceOf,
   runnerIdsOfPolicy,
+  runnerTakesSubscription,
   type EnrolmentCodeDto,
   type PendingEnrolmentDto,
   type RunnerDto,
@@ -43,6 +45,8 @@ import {
 } from '@worker/db';
 import { auditActorOf } from '../auth/scope';
 import type { ApiEnv } from '../env';
+import type { NoticePushOptions } from '../notices/notice-deps';
+import { noticeOwnersOfAllScopeRunner } from '../notices/widened-runner';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { ownedAccountOf } from './accounts';
@@ -105,14 +109,36 @@ export function servedProjectsDtoOf(
 export interface RunnerReader {
   readonly userId: string | null;
   readonly ownerNames: ReadonlyMap<string, string>;
+  /** The audit actor a scope write by this reader would record, which `setScope` compares with `enrolled_by`. */
+  readonly actor: string;
+  /** The account has at most one owner, so a runner from before `enrolled_by` counts as the reader's (#795). */
+  readonly soleOwner: boolean;
 }
 
 async function runnerReaderOf(c: Context, account: AccountRecord): Promise<RunnerReader> {
   const identity = c.get('identity');
+  const accounts = new AccountsRepo(c.env.DB);
   return {
     userId: identity.kind === 'user' ? identity.userId : null,
-    ownerNames: await new AccountsRepo(c.env.DB).ownerDisplayNamesOf(account.id),
+    ownerNames: await accounts.ownerDisplayNamesOf(account.id),
+    actor: auditActorOf(identity).actor,
+    soleOwner: (await accounts.ownerCountOf(account.id)) <= 1,
   };
+}
+
+/**
+ * #825: whether the reader may add projects to the runner, by the terms of `setScope`'s guard (`scopeWriteAllowedSql`):
+ * a hosted or Actions identity keeps its scope, an API-key-only runner is any owner's to widen, and a subscription
+ * runner only its enroller's. Display only: the write judges it again on the stored row.
+ */
+function canWidenOf(runner: RunnerRecord, reader: RunnerReader): boolean {
+  if (runner.revokedAt !== null || isRunnerScopeFixed(runner)) {
+    return false;
+  }
+  if (!runnerTakesSubscription(runner.capabilities)) {
+    return true;
+  }
+  return runner.enrolledBy === null ? reader.soleOwner : runner.enrolledBy === reader.actor;
 }
 
 /**
@@ -196,6 +222,7 @@ export function runnerDtoOf(
     // The enroller's display name only, and only while they own the account; their id never leaves (#804 condition 2).
     enrolledByName: runner.enrolledBy === null ? null : (reader.ownerNames.get(runner.enrolledBy) ?? null),
     enroller: enrollerStateOf(runner, claimable),
+    canWiden: canWidenOf(runner, reader),
     unattributedProjects: unattributed.get(runner.id) ?? 0,
   };
 }
@@ -259,7 +286,7 @@ async function currentRunnerDtoOf(
  * another account is 404 `runner-not-found`, the same as one that does not exist; an allowed-projects list names
  * the account's own active projects only. Every change is an `audit_events` row in the change's batch.
  */
-export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
+export function createAccountRunnerRoutes(notices: NoticePushOptions = {}): Hono<WorkerHonoEnv<ApiEnv>> {
   return (
     new Hono<WorkerHonoEnv<ApiEnv>>()
       .post('/:id/runners/enrolment-code', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
@@ -490,7 +517,7 @@ export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         }
         // R-SCOPE-4 (C12 row 6): a hosted or Actions identity serves exactly what the server gave it; its scope is not
         // the owner's to widen, nor to touch at all.
-        if (runner.hosted || runner.isolation === 'actions-ephemeral') {
+        if (isRunnerScopeFixed(runner)) {
           return invalid(
             c,
             'runner-scope-fixed',
@@ -512,6 +539,11 @@ export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
           projectScope: runner.projectScope,
           allowedProjects: runner.allowedProjects,
         };
+        // #1085: what the runner serves now, so a widening to `all` tells the owners only of what it adds.
+        const servedBefore =
+          input.value.projectScope === 'all' && runner.projectScope !== 'all'
+            ? new Set((await runners.servedProjectsOf(account.id, runner.id)).map((row) => row.slug))
+            : null;
         // The runner's live jobs in projects the new scope no longer serves are cancelled in the same batch (#490 review,
         // R-SCOPE-5, #794) — judged by the claim's own term, so `selected`→`all` under D3 cancels what it drops too. A
         // no-op writes, audits and cancels nothing.
@@ -538,6 +570,18 @@ export function createAccountRunnerRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
             status: 403,
             detail:
               'Only the owner who enrolled this runner can add projects to it: its sign-in may be their subscription',
+          });
+        }
+        if (written === 'changed' && servedBefore !== null) {
+          await noticeOwnersOfAllScopeRunner(c, notices, {
+            accountId: account.id,
+            runnerId: runner.id,
+            trigger: 'rescoped',
+            newlyServed: async () =>
+              (await runners.servedProjectsOf(account.id, runner.id))
+                .map((row) => row.slug)
+                .filter((slug) => !servedBefore.has(slug)),
+            at: now.toISOString(),
           });
         }
         return c.json(await currentRunnerDtoOf(c, runners, account, runner, now));
