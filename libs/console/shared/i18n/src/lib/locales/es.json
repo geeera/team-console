@@ -2763,6 +2763,103 @@
         "update": "Cómo actualizar",
         "pickProjects": "Elegir proyectos"
       },
+      "check": {
+        "heading": "Comprobación del runner",
+        "idle": "Comprobaremos que el runner puede iniciar Claude. Suele tardar hasta un minuto, a veces hasta tres, y no cambia nada en la máquina.",
+        "start": "Comprobar",
+        "again": "Comprobar de nuevo",
+        "busy": "Comprobando…",
+        "starting": "Iniciando la comprobación…",
+        "queued": "Esperando a que el runner tome la comprobación…",
+        "queuedSub": "Suele tardar hasta 10 segundos. Puede cerrar esta ventana: la comprobación no cambia nada en la máquina.",
+        "queuedSlow": "El runner aún no ha tomado la comprobación. Esperaremos hasta dos minutos más. Puede cerrar la ventana.",
+        "running": "Iniciando Claude en el runner…",
+        "runningSub": "Tardará hasta 30 segundos. Puede cerrar esta ventana: la comprobación no cambia nada en la máquina.",
+        "passed": {
+          "title": "Comprobación superada",
+          "bodyMac": "Claude Code {{version}} se inicia en el runner con el usuario de los jobs y se encontró el inicio de sesión en Claude.",
+          "bodyLinux": "Claude Code {{version}} se inicia en el contenedor del runner y se encontró la clave de API.",
+          "note": "Si el inicio de sesión sigue siendo válido se verá en el primer job: la comprobación no contacta con Claude por la red."
+        },
+        "offline": {
+          "title": "El runner no respondió a la comprobación",
+          "offline": "El runner no está conectado ahora mismo.",
+          "notPickedUp": "El runner no tomó la comprobación en dos minutos y medio. Lo más probable es que su servicio se haya detenido, la máquina esté suspendida o tenga una versión del runner que no admite la comprobación.",
+          "lost": "El runner tomó la comprobación, pero no envió el resultado. Lo más probable es que su servicio se haya reiniciado.",
+          "fix": "Revise el runner en la máquina:",
+          "update": "Si la máquina tiene una versión antigua del runner, actualícela:"
+        },
+        "claude": {
+          "title": "Claude Code no se inicia en el runner",
+          "notConfigured": "setup no encontró Claude Code para este runner.",
+          "notExecutable": "Claude Code se encontró, pero no se inicia con el usuario de los jobs.",
+          "failed": "Claude Code se inició y terminó con un error.",
+          "unrecognised": "Claude Code respondió de forma distinta a la esperada.",
+          "fixMac": "Instale Claude Code para todo el sistema y repita el paso de setup que lo busca:",
+          "fixLinux": "Claude Code forma parte de la imagen del runner. Obtenga los comandos de nuevo en «Conectar runner» y ejecute ambos: así el runner pasará a una imagen correcta.",
+          "linuxLink": "Guía: Linux"
+        },
+        "credential": {
+          "titleMac": "Falta el inicio de sesión en Claude",
+          "titleLinux": "Falta la clave de API",
+          "missingMac": "No hay un inicio de sesión en Claude guardado para el runner. Entonces los jobs dependen del inicio de sesión en Claude del propio Mac, que la consola no ve ni comprueba. Guarde un inicio de sesión para el runner para que los jobs se inicien con fiabilidad.",
+          "missingLinux": "No hay una clave de API de Anthropic guardada en el runner. Sin ella los jobs no se iniciarán.",
+          "unreadableMac": "El runner no pudo leer el inicio de sesión en Claude guardado.",
+          "unreadableLinux": "El runner no pudo leer la clave de API guardada.",
+          "notAllowedMac": "El inicio de sesión guardado no sirve para este runner.",
+          "notAllowedLinux": "La clave guardada no sirve para este runner.",
+          "fixMac": "Inicie sesión de nuevo: el comando abre el inicio de sesión en Claude en el navegador y comprueba el runner.",
+          "fixMacReplace": "Inicie sesión de nuevo: el comando abre el inicio de sesión en Claude en el navegador, sustituye el inicio de sesión guardado del runner por el nuevo y comprueba el runner. Antes, revoque el token anterior en claude.ai.",
+          "fixLinux": "Guarde la clave de nuevo: ejecute otra vez la línea de conexión, añadiendo --replace-credential después de setup."
+        },
+        "timeout": {
+          "title": "Claude no respondió en 30 segundos",
+          "body": "Puede que la máquina esté ocupada ahora. Inténtelo de nuevo en un minuto."
+        },
+        "host": {
+          "title": "La máquina no está lista para los jobs",
+          "bodyMac": "El runner no pudo preparar un usuario independiente para el job ni limpiar después. Revise el runner en la máquina:",
+          "bodyLinux": "El runner no pudo iniciar ni eliminar el contenedor del job. Revise los servicios en la máquina:"
+        },
+        "unknown": {
+          "body": "El runner informó de un problema que esta versión de la consola no conoce. Actualice la página y vuelva a comprobar."
+        },
+        "gaveUp": {
+          "title": "La consola dejó de esperar el resultado",
+          "body": "La comprobación lleva más de cuatro minutos. Pulse «Comprobar de nuevo»: si sigue en curso, la consola la mostrará en lugar de iniciar otra."
+        },
+        "paused": {
+          "title": "Runner en pausa",
+          "body": "El runner está en pausa, por ejemplo por el límite de la suscripción. Compruébelo cuando termine la pausa."
+        },
+        "revoked": {
+          "title": "Runner revocado",
+          "body": "El runner ya no está conectado a la cuenta: no hay nada que comprobar."
+        },
+        "unsupported": {
+          "title": "Este runner no se puede comprobar",
+          "body": "La comprobación solo funciona para runners en sus propias máquinas."
+        },
+        "outdated": {
+          "title": "Esta versión del runner no admite la comprobación",
+          "body": "Esto no afecta a los jobs. La comprobación estará disponible cuando actualice el runner."
+        },
+        "rateLimited": "Demasiadas comprobaciones en una hora. Podrá comprobar de nuevo a las {{time}}.",
+        "region": {
+          "toolchain": "Comando de instalación de Claude Code",
+          "setup": "Comando para repetir el paso de setup"
+        },
+        "copyAria": {
+          "toolchain": "Copiar el comando de instalación de Claude Code",
+          "setup": "Copiar el comando para repetir el paso de setup"
+        },
+        "live": {
+          "started": "Comprobando el runner.",
+          "passed": "Comprobación superada: Claude Code {{version}} se inicia en el runner.",
+          "passedNoVersion": "Comprobación superada: Claude Code se inicia en el runner.",
+          "failed": "Comprobación no superada: {{title}}."
+        }
+      },
       "rejected": {
         "title": "Solicitud rechazada",
         "body": "La máquina no se conectó y Terminal dirá que la solicitud fue rechazada. Si era su máquina, empiece de nuevo: la consola mostrará un comando nuevo."
@@ -2789,7 +2886,8 @@
         "command": "El comando está listo. Cópielo en Terminal.",
         "bound": "La máquina {{host}} solicita conectarse. Compare el código {{fingerprint}} con Terminal.",
         "approved": "Confirmado. Esperando a que el runner se conecte.",
-        "online": "El Runner {{name}} está en línea."
+        "online": "El Runner {{name}} está en línea.",
+        "onlineChecking": "El runner {{name}} está en línea. Comprobando que Claude se inicia."
       },
       "fingerprintDash": "guion",
       "newTab": "(se abre en una pestaña nueva)",
