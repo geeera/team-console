@@ -235,6 +235,20 @@ select {
 }
 
 /*
+ * Skin-only marks (#1183, ADR 0012): a screen adopts «Пульт» by markup, so a role glyph or an ink stamp sits in the
+ * template in both skins and the skin decides which one is drawn. Paper Desk keeps its look; `display: none` also takes
+ * the hidden twin out of the accessibility tree, so a word is never read twice. `!important` for the same reason as
+ * `.tc-tap-target` below: a component's own `display` would otherwise outrank a global class.
+ */
+.tc-pult-only:not([data-skin='pult'] *) {
+  display: none !important;
+}
+
+[data-skin='pult'] .tc-paper-only {
+  display: none !important;
+}
+
+/*
  * A tappable inline element that is not a kit primitive (a plain link or bespoke button): the UX spec (§5)
  * asks for a 44px tap target on the phone. Add this alongside the element's own classes instead of a
  * per-page media query so every screen that needs it reads the same rule.

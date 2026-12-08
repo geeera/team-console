@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { IconSize } from '../icon/icon';
 
 /** A circle as a closed path, so every glyph is one `d` string and `Icon`'s stroke rules apply unchanged. */
@@ -21,10 +21,31 @@ const GLYPHS = {
 export type TeamGlyphName = keyof typeof GLYPHS;
 export const TEAM_GLYPH_NAMES = Object.keys(GLYPHS) as readonly TeamGlyphName[];
 
+/** The six role hue families (`--role-*`, tokens.css 11b): intake, plan, build, check, guard, ship. */
+export type TeamFamily = 'intake' | 'plan' | 'build' | 'check' | 'guard' | 'ship';
+
+/** Which family each stage belongs to: one hue per family across the graph and every screen that names a role. */
+export const TEAM_GLYPH_FAMILY: Readonly<Record<TeamGlyphName, TeamFamily>> = {
+  you: 'intake',
+  pm: 'intake',
+  queue: 'plan',
+  orchestrator: 'plan',
+  developers: 'build',
+  qa: 'check',
+  review: 'check',
+  security: 'guard',
+  merge: 'ship',
+};
+
+/** The family's hue as a CSS value, for a `[style.--role-hue]` binding a stylesheet then reads. */
+export function roleHueOf(family: TeamFamily): string {
+  return `var(--role-${family})`;
+}
+
 /**
  * The nine stage glyphs of the team graph (you, PM, queue, orchestrator, developers, QA, review, security, merge).
- * Drawn with `currentColor` like `Icon`, so a node sets the role hue by colouring its parent. Decorative unless
- * given a `label`.
+ * Drawn with `currentColor` like `Icon`, so a node sets the role hue by colouring its parent; `hued` colours it with
+ * its own family's hue instead (#1183). Decorative unless given a `label`.
  */
 @Component({
   selector: 'tc-team-glyph',
@@ -40,12 +61,16 @@ export const TEAM_GLYPH_NAMES = Object.keys(GLYPHS) as readonly TeamGlyphName[];
     '[attr.role]': 'label() ? "img" : null',
     '[attr.aria-label]': 'label() || null',
     '[attr.aria-hidden]': 'label() ? null : "true"',
+    '[style.color]': 'hued() ? hue() : null',
   },
 })
 export class TeamGlyph {
   readonly name = input.required<TeamGlyphName>();
   readonly size = input<IconSize>('md');
   readonly label = input<string>('');
+  /** Draw in the stage's family hue rather than the surrounding text colour. */
+  readonly hued = input(false, { transform: booleanAttribute });
 
   protected readonly path = computed(() => GLYPHS[this.name()]);
+  protected readonly hue = computed(() => roleHueOf(TEAM_GLYPH_FAMILY[this.name()]));
 }
