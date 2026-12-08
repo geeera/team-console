@@ -149,6 +149,38 @@ describe('localIssueThreads (GITHUB_MOCK + GITHUB_FAKE_ORIGIN, #114)', () => {
     expect(accepts).toHaveLength(calls);
   });
 
+  it.each([
+    ['unset', undefined],
+    ['dev', 'dev'],
+    ['stage', 'stage'],
+    ['production', 'production'],
+    ['Local', 'Local'],
+  ])('reads trees and blobs from the mock alone when ENVIRONMENT is %s (#1173)', async (_, environment) => {
+    const env = { ...localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' }), ENVIRONMENT: environment };
+    const asked: string[] = [];
+    const fake: FetchLike = async (input) => {
+      asked.push(input);
+      return answer(200, { tree: [{ path: 'x', sha: 'y' }] });
+    };
+    const mock: FetchLike = async () => answer(404, { message: 'Not Found' });
+    const fetch = localIssueThreads(env as Parameters<typeof localIssueThreads>[0], mock, fake);
+    expect(fetch).toBe(mock);
+    const repo = 'https://api.github.com/repos/o/r';
+    expect((await fetch(`${repo}/git/trees/${'c'.repeat(40)}`, {})).status).toBe(404);
+    expect((await fetch(`${repo}/git/blobs/${'d'.repeat(40)}`, {})).status).toBe(404);
+    expect(asked).toEqual([]);
+  });
+
+  it('falls back to the mock only on the fake’s 404; another fake failure is not hidden (#1173)', async () => {
+    const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
+    const fake: FetchLike = async () => answer(500, { message: 'boom' });
+    const mock: FetchLike = async () => answer(404, { message: 'Not Found' });
+    const fetch = localIssueThreads(env, mock, fake);
+    expect((await fetch(`https://api.github.com/repos/o/r/git/blobs/${'d'.repeat(40)}`, {})).status).toBe(
+      500,
+    );
+  });
+
   it('keeps the mock answer when the mock refuses the token for a tree (#1173)', async () => {
     const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
     const fake: FetchLike = async () => answer(200, { tree: [] });
