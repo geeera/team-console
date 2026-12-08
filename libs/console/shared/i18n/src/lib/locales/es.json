@@ -1962,7 +1962,8 @@
       "body": "Los tokens, las primitivas y Storybook están listos. El equipo recomienda aprobar y cerrar la tarea.",
       "meta": "Hace 2 horas · Team Console",
       "minimalTitle": "Solo título y texto",
-      "minimalBody": "Sin cabecera, acciones ni firma, los bloques se ocultan solos."
+      "minimalBody": "Sin cabecera, acciones ni firma, los bloques se ocultan solos.",
+      "running": "El equipo está trabajando · paso 3 de 20"
     },
     "chip": {
       "draft": "Borrador",
@@ -2131,7 +2132,9 @@
       "receiptVerb": "Usted: aprobado"
     },
     "seal": {
-      "label": "Privado"
+      "label": "Privado",
+      "approved": "Aprobado",
+      "accepted": "Aceptado"
     },
     "paperNote": {
       "text": "Actualizado a v1.2"

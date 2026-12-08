@@ -69,7 +69,7 @@
   --space-16: 64px;
 }
 
-/* 3 · radii — 6 / 10 / 16. #1145: a surface you put content on (card, tile, list, panel) is --r-lg; a thing inside it
+/* 3 · radii — 6 / 10 / 16. #1145: a surface you put content on (card, tile, list, panel) is --r-surface; a thing inside it
  *     (row highlight, control, picker) --r-md; chips and counts --r-pill; --r-sheet for sheets only */
 :root {
   --r-xs: 4px;
@@ -79,6 +79,8 @@
   --r-sheet: 26px;
   --r-pill: 999px;
   --r-round: 50%;
+  /* #1181: the radius a surface reads (card, tile, list, panel, dialog); «Пульт» makes it crisper in 11d */
+  --r-surface: var(--r-lg);
 }
 
 /* 4 · sizes and layout */
@@ -279,6 +281,9 @@
   --shadow-1: 0 1px 2px rgba(60, 45, 20, 0.07), 0 0 0 0.5px rgba(60, 45, 20, 0.03);
   --shadow-2: 0 8px 24px -8px rgba(60, 45, 20, 0.22);
   --shadow-3: 0 -12px 40px -12px rgba(60, 45, 20, 0.28);
+  /* #1181: an ink mark's glow in its own colour (Seal «ink»), a text-shadow: only on a dark surface — 10, 11c, the
+     monitor. `currentColor` stays a keyword in a custom property, so it resolves to the mark's colour where it is read. */
+  --ink-glow: none;
 
   color-scheme: light;
 }
@@ -317,6 +322,7 @@
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
   --shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.7);
+  --ink-glow: 0 0 var(--space-2) currentColor;
 
   color-scheme: dark;
 }
@@ -355,6 +361,7 @@
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
     --shadow-3: 0 -12px 40px -12px rgba(0, 0, 0, 0.7);
+    --ink-glow: 0 0 var(--space-2) currentColor;
 
     color-scheme: dark;
   }
@@ -460,6 +467,7 @@
   --role-guard: var(--night-guard);
   --role-ship: var(--night-ship);
   --focus: var(--night-text);
+  --ink-glow: 0 0 var(--space-2) currentColor;
 
   background-color: var(--night-bg);
   color: var(--night-text);
@@ -637,6 +645,11 @@
 
     color-scheme: dark;
   }
+}
+
+/* #1181: instrument surfaces are crisper than paper (--r-lg there). */
+[data-skin='pult'] {
+  --r-surface: var(--r-md);
 }
 
 /* The derived mixes read --text, --surface, --accent… so they are declared again on the skin's element, where the

@@ -11,7 +11,7 @@
   isolation: isolate;
   padding: var(--space-5) var(--space-6);
   border: var(--border-w) solid var(--night-border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-surface);
   box-shadow: var(--shadow-2);
 }
 

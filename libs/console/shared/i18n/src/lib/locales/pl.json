@@ -1962,7 +1962,8 @@
       "body": "Tokeny, prymitywy i Storybook są gotowe. Zespół zaleca zatwierdzić i zamknąć zadanie.",
       "meta": "2 godz. temu · Team Console",
       "minimalTitle": "Tylko nagłówek i tekst",
-      "minimalBody": "Bez nagłówka, akcji i podpisu bloki chowają się same."
+      "minimalBody": "Bez nagłówka, akcji i podpisu bloki chowają się same.",
+      "running": "Zespół pracuje · krok 3 z 20"
     },
     "chip": {
       "draft": "Szkic",
@@ -2131,7 +2132,9 @@
       "receiptVerb": "Zatwierdzono"
     },
     "seal": {
-      "label": "Prywatny"
+      "label": "Prywatny",
+      "approved": "Zatwierdzono",
+      "accepted": "Przyjęto"
     },
     "paperNote": {
       "text": "Zaktualizowano do v1.2"

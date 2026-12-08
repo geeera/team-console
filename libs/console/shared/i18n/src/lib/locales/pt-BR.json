@@ -1962,7 +1962,8 @@
       "body": "Tokens, primitivos e Storybook estão prontos. A equipe recomenda aprovar e fechar a tarefa.",
       "meta": "2 horas atrás · Team Console",
       "minimalTitle": "Só título e texto",
-      "minimalBody": "Sem cabeçalho, ações e legenda, os blocos se ocultam sozinhos."
+      "minimalBody": "Sem cabeçalho, ações e legenda, os blocos se ocultam sozinhos.",
+      "running": "A equipe está trabalhando · etapa 3 de 20"
     },
     "chip": {
       "draft": "Rascunho",
@@ -2131,7 +2132,9 @@
       "receiptVerb": "Você: aprovado"
     },
     "seal": {
-      "label": "Privado"
+      "label": "Privado",
+      "approved": "Aprovado",
+      "accepted": "Aceito"
     },
     "paperNote": {
       "text": "Atualizado para v1.2"
