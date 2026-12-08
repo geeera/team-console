@@ -1043,14 +1043,14 @@ none, so a spec for such a target uses `request`); with the token set the run ke
 `tools/workspace-checks` fails on any workflow job with the token or a `BASE_URL` that uploads an artifact.
 Worker tests run in workerd through `@cloudflare/vitest-plugin` (the renamed, no longer updated
 `@cloudflare/vitest-pool-workers`; `SELF.fetch`, an isolated in-memory D1 migrated in `src/test-setup.ts`);
-`apps/api/test-assets` stands in for the Angular build. `wrangler`, `@cloudflare/vitest-plugin`, every
-`wranglerVersion` in `.github/workflows/` and `compatibility_date` move together: one wrangler and one
-miniflare/workerd for dev, Docker, the e2e stack, the Worker tests and the deploy (#264). Today wrangler 4.130.0
-(the first release where a dropped dev-proxy connection no longer kills the dev server, #230) with
-`@cloudflare/vitest-plugin` 1.1.6, the release built on it. A bump takes the plugin release whose miniflare equals
-the new wrangler's (from 1.9.0 the plugin ships no wrangler of its own); `tools/workspace-checks`
-`wrangler-alignment.spec.ts` fails on a second wrangler, miniflare or workerd in the lockfile and on a workflow pin
-that differs from the root devDependency. Keep miniflare nested under `wrangler` (not hoisted to the root): with
-a root `node_modules/miniflare` the pruned Docker runtime tree reports the `miniflare.sharp|undici` overrides as
-invalid and the `runtime-image` job fails (#264). Code that needs Miniflare's types imports `miniflare`, which
-`tsconfig.base.json` maps to that nested copy.
+`apps/api/test-assets` stands in for the Angular build. `wrangler`, `@cloudflare/vitest-plugin` and every
+`wranglerVersion` in `.github/workflows/` move together: one wrangler and one
+miniflare/workerd for dev, Docker, the e2e stack, the Worker tests and the deploy (#264). Today wrangler 4.172.0 with
+`@cloudflare/vitest-plugin` 1.11.0, the release built on it (the first line whose miniflare ships a patched `ws`,
+#1130; wrangler 4.130.0 or later is required, where a dropped dev-proxy connection no longer kills the dev server,
+#230). A bump takes the plugin release whose miniflare equals the new wrangler's (from 1.9.0 the plugin ships no
+wrangler of its own); `tools/workspace-checks` `wrangler-alignment.spec.ts` fails on a second wrangler, miniflare or
+workerd in the lockfile and on a workflow pin that differs from the root devDependency. `compatibility_date` changes
+runtime behaviour and is raised on its own, never as a side effect of a bump. `miniflare` is hoisted to the root
+`node_modules` (`tsconfig.base.json` maps the import there); the Docker runtime tree is pruned with
+`--legacy-peer-deps` so wrangler's optional `vitest` peer stays out of the image.

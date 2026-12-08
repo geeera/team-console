@@ -869,7 +869,7 @@ describe('runtime tree check', () => {
       it('runs in the Dockerfile after `npm prune` and before the check', () => {
         const dockerfile = readFileSync(join(import.meta.dirname, '../../Dockerfile'), 'utf8');
         const steps = [
-          '&& npm prune --no-audit --no-fund',
+          '&& npm prune --legacy-peer-deps --no-audit --no-fund',
           '&& node /tmp/check-runtime-tree.mjs --prune-unneeded /app',
           '&& node /tmp/check-runtime-tree.mjs /tmp/workspace-lock.json /app',
         ].map((step) => dockerfile.indexOf(step));

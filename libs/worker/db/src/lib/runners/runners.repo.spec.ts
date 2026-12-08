@@ -534,8 +534,9 @@ describe('RunnersRepo', () => {
         .bind(runner.id)
         .run();
 
+      // A split statement may keep the comment above it, so match the start of a line, not of the query.
       const backfill = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0046_'))?.queries.find((query) =>
-        query.trimStart().startsWith('UPDATE runners'),
+        /^UPDATE runners\b/m.test(query),
       );
       if (backfill === undefined) {
         throw new Error('the backfill of migration 0046 is missing');
