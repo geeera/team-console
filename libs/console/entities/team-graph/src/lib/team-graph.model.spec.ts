@@ -3,6 +3,7 @@ import { teamGraphFixture } from './team-graph.fixture';
 import {
   isTeamGraphLive,
   mergedBetween,
+  nodeOfRole,
   TEAM_GRAPH_NODES,
   teamGraphViewOf,
   type TeamGraphInput,
@@ -264,5 +265,19 @@ describe('isTeamGraphLive', () => {
     expect(isTeamGraphLive(teamGraphFixture())).toBe(false);
     expect(isTeamGraphLive(teamGraphFixture({ window: 'run' }))).toBe(true);
     expect(isTeamGraphLive(teamGraphFixture({ roles: { pm: { queued: 1 } } }))).toBe(true);
+  });
+});
+
+describe('nodeOfRole', () => {
+  it('finds the stage each team role works at', () => {
+    expect(nodeOfRole('pm')).toBe('pm');
+    expect(nodeOfRole('dev-heavy')).toBe('developers');
+    expect(nodeOfRole('reviewer')).toBe('review');
+    expect(nodeOfRole('security')).toBe('security');
+  });
+
+  it('has no stage for a helper role', () => {
+    expect(nodeOfRole('architect')).toBeNull();
+    expect(nodeOfRole('scribe')).toBeNull();
   });
 });

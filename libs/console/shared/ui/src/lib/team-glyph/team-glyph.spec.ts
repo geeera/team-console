@@ -1,14 +1,15 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TEAM_GLYPH_NAMES, TeamGlyph, type TeamGlyphName } from './team-glyph';
+import { roleHueOf, TEAM_GLYPH_FAMILY, TEAM_GLYPH_NAMES, TeamGlyph, type TeamGlyphName } from './team-glyph';
 
 @Component({
   imports: [TeamGlyph],
-  template: `<tc-team-glyph [name]="name()" [label]="label()" />`,
+  template: `<tc-team-glyph [name]="name()" [label]="label()" [hued]="hued()" />`,
 })
 class Host {
   readonly name = signal<TeamGlyphName>('you');
   readonly label = signal('');
+  readonly hued = signal(false);
 }
 
 describe('TeamGlyph', () => {
@@ -40,5 +41,25 @@ describe('TeamGlyph', () => {
     expect(glyph.getAttribute('aria-hidden')).toBeNull();
     expect(glyph.getAttribute('role')).toBe('img');
     expect(glyph.getAttribute('aria-label')).toBe('QA');
+  });
+
+  it('puts every stage in one of the six hue families', () => {
+    expect(Object.keys(TEAM_GLYPH_FAMILY).sort()).toEqual([...TEAM_GLYPH_NAMES].sort());
+    expect(new Set(Object.values(TEAM_GLYPH_FAMILY))).toEqual(
+      new Set(['intake', 'plan', 'build', 'check', 'guard', 'ship']),
+    );
+    expect(roleHueOf('guard')).toBe('var(--role-guard)');
+  });
+
+  it('follows the text colour unless hued, then takes its family hue', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.name.set('security');
+    await fixture.whenStable();
+    const glyph = (fixture.nativeElement as HTMLElement).querySelector('tc-team-glyph') as HTMLElement;
+    expect(glyph.style.color).toBe('');
+
+    fixture.componentInstance.hued.set(true);
+    await fixture.whenStable();
+    expect(glyph.style.color).toBe('var(--role-guard)');
   });
 });
