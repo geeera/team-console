@@ -269,6 +269,8 @@ export class CapacityCard {
     }));
   });
 
+  protected readonly srPeak = computed(() => this.format().rankedSummary(this.peakRows()));
+
   private readonly outcomeTotal = computed(() =>
     ANALYTICS_OUTCOMES.reduce((sum, outcome) => sum + this.capacity().outcomes[outcome], 0),
   );

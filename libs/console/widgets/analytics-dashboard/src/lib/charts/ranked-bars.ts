@@ -11,10 +11,28 @@ export interface RankedBarRow {
   readonly tip?: readonly TipRow[];
 }
 
+/** The row with the longest bar, the first of a tie; `null` when no row has one (#1221). */
+export function rankedLeaderOf(rows: readonly RankedBarRow[]): RankedBarRow | null {
+  return rows.reduce<RankedBarRow | null>(
+    (leader, row) => (row.share > 0 && row.share > (leader?.share ?? 0) ? row : leader),
+    null,
+  );
+}
+
+/** What the tooltip adds to a row for a screen reader: its facts other than the value already read (#1221). */
+export function rankedTipTextOf(row: RankedBarRow): string {
+  return (row.tip ?? [])
+    .filter((tip) => tip.value !== row.valueText)
+    .map((tip) => `${tip.label}: ${tip.value}`)
+    .join(', ');
+}
+
 /**
  * A ranked list with a bar per row (who sent work back, QA first time by model, spend by model; #783). The name and
- * the value are read as written and the bar only repeats the value. Every row is a keyboard stop with its tooltip
- * (#1221); `isPickable` makes the rows buttons that emit `picked` with their index (a project of «По проектам»).
+ * the value are read as written and the bar only repeats the value. Every row is a keyboard stop with its tooltip,
+ * and a screen reader hears the tooltip's other facts after the value (#1221); the list's summary is the card's
+ * (`AnalyticsFormat.rankedSummary`). `isPickable` makes the rows buttons that emit `picked` with their index (a project
+ * of «По проектам»).
  */
 @Component({
   selector: 'tc-ranked-bars',
@@ -61,6 +79,9 @@ export interface RankedBarRow {
         ></span>
       </span>
       <span class="rank__value">{{ row.valueText }}</span>
+      @if (tipTextOf(row); as more) {
+        <span class="tc-sr-only">, {{ more }}</span>
+      }
     </ng-template>
     <tc-chart-tip [tip]="tip()" />
   `,
@@ -164,6 +185,17 @@ export interface RankedBarRow {
         transform: scaleX(0);
       }
     }
+
+    /* The duration tokens already collapse under reduced motion; the bars also stand still from the first frame. */
+    @media (prefers-reduced-motion: reduce) {
+      :host-context(:root:not([data-motion='full'])) .rank__bar {
+        animation: none;
+      }
+    }
+
+    :host-context(:root[data-motion='reduce']) .rank__bar {
+      animation: none;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -177,6 +209,7 @@ export class RankedBars {
   readonly picked = output<number>();
 
   protected readonly tip = signal<ChartTipView | null>(null);
+  protected readonly tipTextOf = rankedTipTextOf;
 
   protected showTip(event: Event, row: RankedBarRow): void {
     this.tip.set(

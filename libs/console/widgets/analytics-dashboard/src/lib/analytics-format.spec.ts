@@ -28,6 +28,15 @@ describe('AnalyticsFormat', () => {
     expect(en.percent(0.21)).toBe('21%');
   });
 
+  it('sums up a ranked list by its leader, and says nothing when no row has a bar (#1221)', () => {
+    const rows = [
+      { name: 'QA', share: 0.25, valueText: '1 %' },
+      { name: 'Ревью', share: 1, valueText: '4 %' },
+    ];
+    expect(ru.rankedSummary(rows)).toBe('analytics.srRanked(name=Ревью,value=4 %)');
+    expect(ru.rankedSummary(rows.map((row) => ({ ...row, share: 0 })))).toBe('');
+  });
+
   it('turns hours into days', () => {
     expect(en.days(43.2)).toBe('analytics.unit.days(n=1.8)');
   });

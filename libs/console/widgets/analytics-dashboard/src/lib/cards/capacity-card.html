@@ -85,6 +85,9 @@
       <figcaption>
         <h3 class="block__title">{{ peakTitle() }}</h3>
         <p class="block__sub">{{ format().translate('analytics.capacity.peakSub') }}</p>
+        @if (srPeak(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
       </figcaption>
       @if (peakRows().length > 0) {
       <tc-ranked-bars tone="build" [label]="peakTitle()" [rows]="peakRows()" />
