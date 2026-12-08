@@ -245,9 +245,11 @@ describe('Paper Desk — untouched by the skin', () => {
     const semantic = /^--(bg|surface|text|border|accent|danger|focus|role|hover|pressed|skeleton)/;
     for (const rule of ALL_RULES) {
       const touchesSemantic = Object.keys(rule.tokens).some((name) => semantic.test(name));
-      const isSkin = rule.selectors.every((selector) => selector.includes("[data-skin='pult']"));
-      const isPaper = rule.selectors.every((selector) => !selector.includes('data-skin'));
-      expect(isSkin || isPaper || !touchesSemantic).toBe(true);
+      // Judged per selector: `.tc-night` shares its block with the skin-gated plain monitor (#1182).
+      const isSkinOrPaper = rule.selectors.every(
+        (selector) => selector.includes("[data-skin='pult']") || !selector.includes('data-skin'),
+      );
+      expect(isSkinOrPaper || !touchesSemantic).toBe(true);
     }
   });
 });

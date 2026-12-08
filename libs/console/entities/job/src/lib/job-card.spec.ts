@@ -47,6 +47,15 @@ describe('JobCard', () => {
     expect(text(root, 'job-events-none')).toContain('ещё не прислал');
   });
 
+  it('marks only a running job as live work (#1182)', () => {
+    const card = (root: HTMLElement) => root.querySelector('[data-testid="job-card"]') as HTMLElement;
+    expect(card(render()).classList).toContain('tc-status-card--live');
+    TestBed.resetTestingModule();
+    expect(card(render((host) => host.job.set(queuedJobFixture()))).classList).not.toContain(
+      'tc-status-card--live',
+    );
+  });
+
   it('says a queued job waits for a runner', () => {
     const root = render((host) => host.job.set(queuedJobFixture()));
     expect(text(root, 'job-state')).toBe('В очереди');

@@ -5,7 +5,13 @@ import { StatusCard, type StatusCardTone } from './status-card';
 @Component({
   imports: [StatusCard],
   template: `
-    <section tc-status-card [tone]="tone()" [loading]="loading()" [live]="live()" loadingLabel="Checking notifications…">
+    <section
+      tc-status-card
+      [tone]="tone()"
+      [loading]="loading()"
+      [live]="live()"
+      loadingLabel="Checking notifications…"
+    >
       <h3 tc-status-card-title>Notifications are on</h3>
       <p tc-status-card-body>Since 2 October</p>
     </section>

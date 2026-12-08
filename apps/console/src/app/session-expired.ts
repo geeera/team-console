@@ -22,23 +22,23 @@ import { Button, Monitor, StateBlock } from '@console/shared/ui';
     <main class="tc-session-expired tc-page-grid" data-testid="session-expired">
       <h1 class="tc-sr-only">{{ 'app.session.expiredTitle' | transloco }}</h1>
       <div tc-monitor paper="plain" class="tc-session-expired__panel">
-      <tc-state-block
-        kind="error"
-        [title]="'app.session.expiredTitle' | transloco"
-        [description]="'app.session.expiredHint' | transloco"
-      >
-        <button
-          tc-button
-          tc-state-action
-          type="button"
-          variant="primary"
-          data-testid="session-sign-in"
-          #signIn
-          (click)="session.signIn()"
+        <tc-state-block
+          kind="error"
+          [title]="'app.session.expiredTitle' | transloco"
+          [description]="'app.session.expiredHint' | transloco"
         >
-          {{ 'app.session.signIn' | transloco }}
-        </button>
-      </tc-state-block>
+          <button
+            tc-button
+            tc-state-action
+            type="button"
+            variant="primary"
+            data-testid="session-sign-in"
+            #signIn
+            (click)="session.signIn()"
+          >
+            {{ 'app.session.signIn' | transloco }}
+          </button>
+        </tc-state-block>
       </div>
     </main>
   `,

@@ -16,7 +16,8 @@
 } @case ('ready') { @if (isAllProjects() && waiting().length > 0) {
 <!-- #1182: under «Пульт» the lead is a one-line monitor with the count; Paper Desk keeps the plain line. -->
 <p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
-  <tc-live-dot class="tc-pult-only" />{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}
+  <tc-live-dot class="tc-pult-only" />{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount()
+  } }}
 </p>
 } @else if (isAllProjects() && attentionCount() > 0) {
 <p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
@@ -217,10 +218,11 @@
           data-testid="receipt-seal"
           [label]="'questions.accepted' | transloco"
         />
-      <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
-        ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ statusOf(row.answer.command)
-        }}</tc-chip
-      ></span>
+        <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
+          ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ statusOf(row.answer.command)
+          }}</tc-chip
+        ></span
+      >
       <span tc-receipt-detail dir="auto" [class.questions__receipt-fallback]="!row.item.context?.summary"
         >{{ row.item.context?.summary || row.item.title }}</span
       >

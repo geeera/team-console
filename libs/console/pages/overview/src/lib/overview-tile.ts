@@ -67,7 +67,12 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
     @let row = project();
     <a class="ov" [routerLink]="boardUrl()" data-testid="overview-row" [attr.data-project]="row.slug">
       <span class="ov__top" [style.--ov-hue]="hueColor()">
-        <span class="ov__hue tc-pult-only" aria-hidden="true" data-testid="hue" [attr.data-hue]="hue()"></span>
+        <span
+          class="ov__hue tc-pult-only"
+          aria-hidden="true"
+          data-testid="hue"
+          [attr.data-hue]="hue()"
+        ></span>
         <span class="ov__name">{{ row.name }}</span>
         @if (row.kind === 'read') {
           <tc-team-glyph class="ov__glyph tc-pult-only" name="orchestrator" size="sm" />
