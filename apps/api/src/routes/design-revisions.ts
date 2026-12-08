@@ -10,13 +10,22 @@ import {
   designRevisionWordsOf,
   isDesignTarget,
   isUlid,
+  roleOfJobKind,
   type DesignRevisionDto,
   type DesignRevisionListDto,
 } from '@shared/contracts';
 import { designRevisionRequestComment } from '@shared/owner-grammar';
 import { findSecretInText } from '@shared/redaction';
 import { errorFieldsOf, newUlid, problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { DesignRevisionsRepo, type DesignRevisionRecord } from '@worker/db';
+import {
+  DesignRevisionsRepo,
+  JobsRepo,
+  currentResolvedViewOf,
+  roleEnqueueLimitsOf,
+  type DesignRevisionRecord,
+  type ProjectRow,
+} from '@worker/db';
+import { dispatchActionsJob } from '../actions/dispatch';
 import type { Identity } from '../auth/auth.types';
 import { holdsItem } from '../auth/policy';
 import { isOwnerIdentity, ownerOnlyRefusal } from '../auth/owner-only.middleware';
@@ -332,6 +341,7 @@ async function create(c: Context, github: ApiGitHub): Promise<Response> {
       error: errorFieldsOf(error),
     });
   }
+  await queueDesigner(c, github, project, { id, issue, round: input.value.round }, fields);
   logger.info('design revision created', fields);
   const record = await revisions.find(project.slug, issue, id);
   if (record === null) {
@@ -339,6 +349,69 @@ async function create(c: Context, github: ApiGitHub): Promise<Response> {
   }
   c.header('Cache-Control', 'no-store');
   return c.json(dtoOf(record), 201);
+}
+
+/** One `design-revision` job per revision: the dedupe key keeps a retry of the same revision from queueing twice. */
+export function designRevisionDedupeKeyOf(slug: string, revision: string): string {
+  return `design-revision:${slug}:${revision}`;
+}
+
+/**
+ * Queues the project's `ui-designer` to apply the revision (#1172, #780 S7): a `design-revision` job holding the issue,
+ * its payload the revision's id and round (ids only; the job reads the revision's text from the route). The request
+ * comment is already on the issue, so the revision stands even when no job can be queued (the role is switched off,
+ * Actions on a subscription): the owner sees it waiting and may withdraw it. Never an error to the owner's save.
+ */
+async function queueDesigner(
+  c: Context,
+  github: ApiGitHub,
+  project: ProjectRow,
+  revision: { readonly id: string; readonly issue: number; readonly round: string },
+  fields: Readonly<Record<string, string | number>>,
+): Promise<void> {
+  const logger = c.get('logger');
+  const role = roleOfJobKind('design-revision', null);
+  const limits = roleEnqueueLimitsOf(await currentResolvedViewOf(c.env.DB, project.slug), role, null);
+  if (!limits.enabled) {
+    logger.warn('design revision not queued', { ...fields, reason: 'role-disabled' });
+    return;
+  }
+  const now = new Date(github.now());
+  const at = now.toISOString();
+  const jobId = newUlid(now.getTime());
+  const jobs = new JobsRepo(c.env.DB);
+  const outcome = await jobs.enqueue(
+    {
+      id: jobId,
+      accountId: project.account_id,
+      projectSlug: project.slug,
+      kind: 'design-revision',
+      role,
+      payload: { items: [revision.issue], revision: revision.id, round: revision.round },
+      priority: 1,
+      requestedBy: 'owner',
+      dedupeKey: designRevisionDedupeKeyOf(project.slug, revision.id),
+      needsLocal: false,
+      maxMinutes: limits.maxMinutes,
+      at,
+    },
+    jobAuditOf(c, project.account_id, at, 'job.dispatched', jobId, {
+      kind: 'design-revision',
+      role,
+      items: [revision.issue],
+      revision: revision.id,
+      slug: project.slug,
+    }),
+  );
+  if (outcome !== 'ok') {
+    logger.warn('design revision not queued', { ...fields, reason: outcome });
+    return;
+  }
+  const queued = await jobs.findInProject(project.slug, jobId);
+  if (queued?.dispatch === 'actions') {
+    await dispatchActionsJob({ env: c.env, github, logger }, jobId);
+  }
+  logger.info('design revision queued', { ...fields, job: jobId });
 }
 
 async function withdraw(c: Context): Promise<Response> {

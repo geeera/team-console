@@ -2907,7 +2907,8 @@
       "import": "Importação",
       "digest": "Resumo",
       "orchestrate": "Etapa da equipe",
-      "task": "Tarefa de desenvolvimento"
+      "task": "Tarefa de desenvolvimento",
+      "design-revision": "Revisão de design"
     },
     "state": {
       "queued": "Na fila",

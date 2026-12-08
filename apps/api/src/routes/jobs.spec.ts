@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import {
   JOB_KINDS,
   OWNER_ACCOUNT_ID,
+  QUEUED_BY_CONSOLE_KINDS,
   isJobKindBeforeCutover,
   type JobDto,
   type JobListDto,
@@ -56,7 +57,11 @@ describe('POST /api/v1/projects/:slug/jobs (Run now)', () => {
   });
 
   // #775 (SECURITY Q8): one GitHub project per kind, so a slot's dedupe key never answers for another kind.
-  it.each(JOB_KINDS.map((kind) => [kind, isJobKindBeforeCutover(kind)] as const))(
+  it.each(
+    JOB_KINDS.filter((kind) => !QUEUED_BY_CONSOLE_KINDS.includes(kind)).map(
+      (kind) => [kind, isJobKindBeforeCutover(kind)] as const,
+    ),
+  )(
     'on a project still on GitHub Issues, %s is enqueued only when the allow-list names it (%s)',
     async (kind, isAllowed) => {
       const github = await seedGitHubProject();
@@ -80,6 +85,21 @@ describe('POST /api/v1/projects/:slug/jobs (Run now)', () => {
           kind,
         });
       }
+    },
+  );
+
+  // #1172: a design-revision job is queued by the revision route with its target; Run now has none to give it.
+  it.each(QUEUED_BY_CONSOLE_KINDS.map((kind) => [kind]))(
+    'refuses %s from Run now and writes no job',
+    async (kind) => {
+      const project = await seedTrackerProject();
+      const response = await send('POST', `/api/v1/projects/${project.slug}/jobs`, { kind });
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ field: 'kind' });
+      const written = await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE project_slug = ?1`)
+        .bind(project.slug)
+        .first<number>('n');
+      expect(written).toBe(0);
     },
   );
 

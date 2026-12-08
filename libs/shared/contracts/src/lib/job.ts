@@ -24,6 +24,8 @@ export const JOB_KINDS = [
   // A console run's step and one developer item of it (#633, ADR 0010); `job_kinds` (migration 0045) holds the same.
   'orchestrate',
   'task',
+  // #1172 (#780 S7): the `ui-designer` applies one design revision of the owner's; queued by the revision itself.
+  'design-revision',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 export const isJobKind = (value: unknown): value is JobKind =>
@@ -46,6 +48,8 @@ export const JOB_KINDS_BEFORE_CUTOVER: readonly JobKind[] = [
   // team-console runs its console runs on the GitHub tracker until #437.
   'orchestrate',
   'task',
+  // Commits to the design PR through the plugin and answers on the revision routes, which need no cut-over.
+  'design-revision',
 ];
 export const isJobKindBeforeCutover = (kind: JobKind): boolean => JOB_KINDS_BEFORE_CUTOVER.includes(kind);
 
@@ -108,6 +112,8 @@ export function roleOfJobKind(kind: JobKind, payloadRole: string | null): string
       return 'pm';
     case 'audit':
       return 'security';
+    case 'design-revision':
+      return 'ui-designer';
   }
 }
 
@@ -246,6 +252,12 @@ export interface CreateJobInput {
   readonly role: string | null;
 }
 
+/**
+ * Kinds the console queues from a record of its own (#1172: a design revision names the revision it applies); Run now
+ * would start one with nothing to act on, so `POST …/jobs` refuses them.
+ */
+export const QUEUED_BY_CONSOLE_KINDS: readonly JobKind[] = ['design-revision'];
+
 function itemNumbers(value: unknown): number[] {
   if (value === undefined) {
     return [];
@@ -281,8 +293,12 @@ export function checkCreateJobInput(body: unknown): InputCheck<CreateJobInput> {
     if (role !== null && (typeof role !== 'string' || !/^[a-z-]{2,32}$/.test(role))) {
       throw new InputError('role', 'role must be a role name');
     }
+    const kind = oneOf('kind', fields['kind'], isJobKind);
+    if (QUEUED_BY_CONSOLE_KINDS.includes(kind)) {
+      throw new InputError('kind', `a ${kind} job is queued by the console, not by Run now`);
+    }
     return {
-      kind: oneOf('kind', fields['kind'], isJobKind),
+      kind,
       items: itemNumbers(fields['items']),
       needsLocal,
       maxMinutes,
@@ -343,6 +359,24 @@ export interface ReviewTargetDto {
 
 const GIT_SHA = /^[0-9a-f]{40}$/;
 
+/** What a `design-revision` job applies (#1172): ids only; the job reads the revision itself from its route. */
+export interface DesignRevisionTargetDto {
+  readonly revision: string;
+  readonly round: string;
+}
+
+const DESIGN_ROUND = /^v[1-9][0-9]{0,2}$/;
+
+export function isDesignRevisionTargetDto(value: unknown): value is DesignRevisionTargetDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    isUlid(value['revision']) &&
+    typeof value['round'] === 'string' &&
+    DESIGN_ROUND.test(value['round'])
+  );
+}
+
 export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
   return (
     isRecord(value) &&
@@ -385,6 +419,8 @@ export interface JobDto {
   readonly result: Readonly<Record<string, unknown>> | null;
   /** Present on a `review` job only (#1102), absent on every other kind; older clients ignore it. */
   readonly review?: ReviewTargetDto;
+  /** Present on a `design-revision` job only (#1172): the revision it applies; absent on every other kind. */
+  readonly designRevision?: DesignRevisionTargetDto;
 }
 
 /**
@@ -479,7 +515,9 @@ export function isJobDto(value: unknown): value is JobDto {
     isNullable(value['startedAt'], isTimestamp) &&
     isNullable(value['finishedAt'], isTimestamp) &&
     isNullable(value['result'], isRecord) &&
-    (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review'])))
+    (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review']))) &&
+    (value['designRevision'] === undefined ||
+      (value['kind'] === 'design-revision' && isDesignRevisionTargetDto(value['designRevision'])))
   );
 }
 

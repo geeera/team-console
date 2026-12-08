@@ -3,11 +3,13 @@ import {
   checkCreateJobInput,
   checkRunnerPolicy,
   isJobKindBeforeCutover,
+  isDesignRevisionTargetDto,
   isJobState,
   isReviewTargetDto,
   isUlid,
   roleOfJobKind,
   runnerIdsOfPolicy,
+  type DesignRevisionTargetDto,
   type JobDto,
   type JobEventListDto,
   type JobKind,
@@ -87,9 +89,19 @@ function reviewTargetOf(job: JobRecord): ReviewTargetDto | undefined {
   return isReviewTargetDto(target) ? target : undefined;
 }
 
+/** What a `design-revision` job applies (#1172), from the payload the revision route wrote; ids only. */
+function designRevisionTargetOf(job: JobRecord): DesignRevisionTargetDto | undefined {
+  if (job.kind !== 'design-revision') {
+    return undefined;
+  }
+  const target = { revision: job.payload['revision'], round: job.payload['round'] };
+  return isDesignRevisionTargetDto(target) ? target : undefined;
+}
+
 export function jobDtoOf(job: JobRecord): JobDto {
   const items = job.payload['items'];
   const review = reviewTargetOf(job);
+  const designRevision = designRevisionTargetOf(job);
   return {
     id: job.id,
     projectSlug: job.projectSlug,
@@ -111,6 +123,7 @@ export function jobDtoOf(job: JobRecord): JobDto {
     finishedAt: job.finishedAt,
     result: job.result,
     ...(review === undefined ? {} : { review }),
+    ...(designRevision === undefined ? {} : { designRevision }),
   };
 }
 

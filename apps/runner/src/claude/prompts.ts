@@ -33,6 +33,7 @@ const KIND_LAUNCH: Readonly<Record<JobKind, KindLaunch>> = {
   digest: { skill: 'digest', subagents: true },
   orchestrate: { skill: 'orchestrate', subagents: false },
   task: { skill: 'task', subagents: false },
+  'design-revision': { skill: 'design-revision', subagents: false },
 };
 
 const KIND_NAME = /^[a-z][a-z0-9-]{0,31}$/;

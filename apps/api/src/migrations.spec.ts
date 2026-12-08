@@ -138,6 +138,7 @@ describe('migrations on a fresh D1', () => {
       '0059_pull_request_times.sql',
       '0060_design_revisions.sql',
       '0061_run_index_owner_comment.sql',
+      '0062_job_kind_design_revision.sql',
     ]);
   });
 
