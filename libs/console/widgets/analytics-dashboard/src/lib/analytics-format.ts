@@ -8,6 +8,7 @@ import {
   type AnalyticsRunnerLoadDto,
   type TeamModel,
 } from '@shared/contracts';
+import { rankedLeaderOf, type RankedBarRow } from './charts/ranked-bars';
 
 /** A translate function as `TranslocoService.translate` is one: the seam that keeps the wording pure and testable. */
 export type Translate = (key: string, params?: Readonly<Record<string, unknown>>) => string;
@@ -178,6 +179,14 @@ export class AnalyticsFormat {
       text: `${ARROWS[delta.direction]} ${amount} · ${word}`,
       sr: this.t('analytics.delta.sr', { word, delta: amount, compare: this.compare(range) }),
     };
+  }
+
+  /** A ranked list's screen-reader summary: its leader and value; empty when no row has a bar (#1221). */
+  rankedSummary(rows: readonly RankedBarRow[]): string {
+    const leader = rankedLeaderOf(rows);
+    return leader === null
+      ? ''
+      : this.t('analytics.srRanked', { name: leader.name, value: leader.valueText });
   }
 
   /** A model id as the team settings name it («Opus 5.5»); an id outside the allow-list as it is. */

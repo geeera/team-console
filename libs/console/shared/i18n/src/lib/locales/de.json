@@ -4174,6 +4174,7 @@
       "firstPass": "QA beim ersten Mal",
       "open": "{{label}}: zeigen, woraus sich die Zahl ergibt"
     },
+    "srRanked": "Am höchsten: {{name}}, {{value}}.",
     "stamp": "Gemergt",
     "delta": {
       "more": "mehr",

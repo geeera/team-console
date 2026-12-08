@@ -163,6 +163,9 @@ export class SpendCard {
     return rows.map((row) => this.rankRowOf(row, this.projectName(row.key), max));
   });
 
+  protected readonly srModels = computed(() => this.format().rankedSummary(this.modelRows()));
+  protected readonly srProjects = computed(() => this.format().rankedSummary(this.projectRows()));
+
   protected readonly costPerItem = computed(() => {
     const value = this.cost()?.costPerItem.value ?? null;
     return value === null ? '—' : this.format().usdCents(value);

@@ -349,6 +349,18 @@ describe('AnalyticsDashboard', () => {
     expect(root.querySelector('tc-quality-card tc-ranked-bars .tip')?.textContent).toContain('QA');
   });
 
+  it('gives each ranked list a screen-reader summary and reads a row’s tooltip facts after its value (#1221)', async () => {
+    const { root } = await render();
+    const quality = root.querySelector('tc-quality-card');
+    const summaries = [...(quality?.querySelectorAll('figcaption .tc-sr-only') ?? [])].map(
+      (node) => node.textContent?.trim() ?? '',
+    );
+    expect(summaries.filter((line) => line.startsWith('Больше всего — '))).toHaveLength(2);
+    const firstPass = quality?.querySelectorAll('tc-ranked-bars')[1];
+    const row = firstPass?.querySelector('.rank__row');
+    expect(row?.querySelector('.tc-sr-only')?.textContent).toMatch(/, PR: \d+/);
+  });
+
   describe('drill-down', () => {
     const settle = async (fixture: { detectChanges: () => void; whenStable: () => Promise<unknown> }) => {
       fixture.detectChanges();
@@ -537,6 +549,22 @@ describe('AnalyticsDashboard', () => {
       const options = sheetOpen.mock.calls[0]?.[1] as { title: string; autoFocus: string };
       expect(options.title).toContain('Задачи, влитые');
       expect(options.autoFocus).toBe('.tc-sheet__close');
+    });
+
+    it('keeps the new drill when the sheet it replaces closes at once (#1221)', async () => {
+      const { root, fixture } = await render('owner', () => undefined, true);
+      sheetOpen.mockImplementation(() => {
+        const closed = new Subject<unknown>();
+        return { closed, close: () => closed.next(undefined) };
+      });
+      const bars = root.querySelectorAll<SVGRectElement>('tc-stage-bars .chart-hit');
+      bars[0]?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      bars[1]?.dispatchEvent(new MouseEvent('click'));
+      await settle(fixture);
+      expect(sheetOpen).toHaveBeenCalledTimes(2);
+      const options = sheetOpen.mock.calls[1]?.[1] as { data: { view: () => unknown } };
+      expect(options.data.view()).not.toBeNull();
     });
   });
 });

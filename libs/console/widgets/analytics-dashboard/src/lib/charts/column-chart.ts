@@ -1,15 +1,7 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input } from '@angular/core';
 import { columnsOf } from './chart-geometry';
-import { ChartTip, tipAt, type ChartTipView, type ChartTone, type TipRow } from './chart-tip';
+import { PickableMarks } from './pickable-marks';
+import { ChartTip, tipAt, type ChartTone, type TipRow } from './chart-tip';
 
 export interface ColumnChartColumn {
   readonly label: string;
@@ -102,7 +94,7 @@ const WIDTH = { mac: 600, phone: 300 } as const;
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ColumnChart {
+export class ColumnChart extends PickableMarks {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly label = input.required<string>();
@@ -113,7 +105,6 @@ export class ColumnChart {
   /** A narrower plot (a third of a card on a Mac). */
   readonly width = input<number | null>(null);
 
-  protected readonly tip = signal<ChartTipView | null>(null);
   protected readonly widthOf = computed(() => this.width() ?? (this.isCompact() ? WIDTH.phone : WIDTH.mac));
   protected readonly geometry = computed(() =>
     columnsOf(
@@ -121,20 +112,6 @@ export class ColumnChart {
       { width: this.widthOf(), height: this.height(), top: 22, bottom: 26, maxColW: 24 },
     ),
   );
-
-  /** Pick a column to see what is behind it: the columns become buttons that emit their index. */
-  readonly isPickable = input(false);
-  readonly picked = output<number>();
-
-  protected pick(index: number, event?: Event): void {
-    if (!this.isPickable()) {
-      return;
-    }
-    // Space would scroll the page; Enter on an SVG mark would do nothing else either.
-    event?.preventDefault();
-    this.tip.set(null);
-    this.picked.emit(index);
-  }
 
   protected showTip(event: Event, column: ColumnChartColumn): void {
     this.tip.set(tipAt(event, this.host.nativeElement, column.label, column.tip));

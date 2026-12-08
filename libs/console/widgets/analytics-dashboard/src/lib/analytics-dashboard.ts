@@ -198,6 +198,8 @@ export class AnalyticsDashboard {
     }
     const active = document.activeElement;
     this.trigger = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
+    // Before the new slice: the old sheet's close clears the drill, and must not clear the one opened next (#1221).
+    this.dropSheet();
     void this.drill.open({ project: data.scope.project, range: data.range }, slice);
     if (this.isPhone()) {
       this.openSheet();
@@ -238,8 +240,14 @@ export class AnalyticsDashboard {
     this.closeDrill();
   }
 
+  /** Closes the sheet without letting its `closed` clear the drill. */
+  private dropSheet(): void {
+    const ref = this.sheetRef;
+    this.sheetRef = null;
+    ref?.close();
+  }
+
   private openSheet(): void {
-    this.sheetRef?.close();
     const view = this.drillView;
     const data: AnalyticsDrillSheetData = {
       view,
