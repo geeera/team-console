@@ -58,7 +58,6 @@ export const DESIGN_TEXT_COLORS = [
   'success-text',
   'warning-text',
   'danger-text',
-  'receipt-text',
 ] as const;
 export type DesignTextColor = (typeof DESIGN_TEXT_COLORS)[number];
 
