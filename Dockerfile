@@ -35,13 +35,15 @@ RUN npx nx run-many -t build
 # Before the check, `--prune-unneeded` removes the optional packages that only packages absent here depend on
 # (#1012): `npm prune` keeps what sharp's skipped freebsd and webcontainers wasm32 builds depend on
 # (@img/sharp-wasm32, its @emnapi/runtime and tslib; about 9.5 MB), which npm itself then calls extraneous.
+# `--legacy-peer-deps` (#1130): without it the prune keeps the optional `vitest` peer of wrangler's
+# @cloudflare/workers-utils, because the workspace installs vitest, and with it vite, jsdom and sass (about 130 MB).
 # Last, npm's hidden lockfile goes (#1005): node_modules/.package-lock.json is npm's cache of the tree it has just
 # been checked against, and nothing in the image runs npm.
 FROM deps AS runtime-deps
 COPY tools/runtime-image/runtime-package.mjs tools/runtime-image/check-runtime-tree.mjs /tmp/
 RUN cp package-lock.json /tmp/workspace-lock.json \
   && node /tmp/runtime-package.mjs \
-  && npm prune --no-audit --no-fund \
+  && npm prune --legacy-peer-deps --no-audit --no-fund \
   && node /tmp/check-runtime-tree.mjs --prune-unneeded /app \
   && node /tmp/check-runtime-tree.mjs /tmp/workspace-lock.json /app \
   && npm ls --all > /tmp/npm-ls.txt \

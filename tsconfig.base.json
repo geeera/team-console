@@ -24,7 +24,7 @@
     "exactOptionalPropertyTypes": true,
     "resolveJsonModule": true,
     "paths": {
-      "miniflare": ["./node_modules/wrangler/node_modules/miniflare"],
+      "miniflare": ["./node_modules/miniflare"],
       "@console/shared/config": ["./libs/console/shared/config/src/index.ts"],
       "@console/shared/i18n": ["./libs/console/shared/i18n/src/index.ts"],
       "@console/shared/api": ["./libs/console/shared/api/src/index.ts"],
