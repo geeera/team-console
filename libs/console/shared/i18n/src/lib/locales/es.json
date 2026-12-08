@@ -2450,11 +2450,11 @@
       "hint": "El runner nunca ve los jobs de otros proyectos, aunque la asignación lo nombre.",
       "title": "Proyectos del runner",
       "edit": "Proyectos",
-      "editAria": "Cambiar los proyectos del Runner {{name}}",
+      "editAria": "Cambiar los proyectos del runner {{name}}",
       "narrowing": "Se cancelarán los jobs actuales del runner en {{projects}}.",
       "save": "Guardar",
       "busy": "Guardando…",
-      "saved": "Proyectos del Runner {{name}} guardados. Se aplican desde el siguiente job; no hace falta reiniciar."
+      "saved": "Proyectos del runner {{name}} guardados. Se aplican desde el siguiente job; no hace falta reiniciar."
     },
     "enrol": {
       "open": "Conectar runner",
@@ -2484,7 +2484,7 @@
     },
     "revoke": {
       "open": "Revocar",
-      "aria": "Revocar el Runner {{name}}",
+      "aria": "Revocar el runner {{name}}",
       "title": "¿Revocar el runner «{{name}}»?",
       "message": "Esta acción no se puede deshacer.",
       "itemKey": "La consola deja de aceptar la clave de este runner.",
@@ -2598,7 +2598,7 @@
     },
     "suspect": {
       "open": "Quitar marca",
-      "aria": "Quitar la marca de sospecha del Runner {{name}}",
+      "aria": "Quitar la marca de sospecha del runner {{name}}",
       "title": "¿Quitar la marca del runner «{{name}}»?",
       "message": "Quítela solo si sabe de dónde procedían esas conexiones.",
       "itemYours": "Por ejemplo, si se mudó, cambió de red o ejecutó el runner un momento en una segunda máquina.",
@@ -2606,7 +2606,7 @@
       "itemRevoke": "Si las conexiones no eran suyas, revoque el runner en lugar de quitar la marca.",
       "confirm": "Quitar marca",
       "busy": "Quitando…",
-      "done": "Se quitó la marca del Runner {{name}}"
+      "done": "Se quitó la marca del runner {{name}}"
     },
     "pending": {
       "title": "Códigos sin usar",
@@ -2632,20 +2632,20 @@
       "selectedHint": "El runner toma jobs únicamente de los proyectos marcados. Un proyecto nuevo hay que añadirlo manualmente.",
       "title": "Proyectos del runner",
       "edit": "Proyectos",
-      "editAria": "Cambiar los proyectos del Runner {{name}}",
+      "editAria": "Cambiar los proyectos del runner {{name}}",
       "allOwners": "Esta cuenta tiene varios propietarios. Con esta regla, un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos».",
       "allOwnersUnknown": "Si la cuenta tiene otros propietarios, con esta regla un runner con sesión iniciada con suscripción de Claude toma solo sus proyectos. Toma los de otros propietarios únicamente si usted los marca en «Solo los elegidos»."
     },
     "enroller": {
       "open": "Reclamar como mío",
-      "aria": "Reclamar el Runner {{name}} como mío",
+      "aria": "Reclamar el runner {{name}} como mío",
       "title": "¿Reclamar el runner «{{name}}» como suyo?",
       "message": "La consola registra que usted conectó este runner. Después no se puede cambiar.",
       "itemOnlyYou": "Solo usted podrá añadirle proyectos, incluso cuando se unan otros propietarios a la cuenta.",
       "itemAudit": "La acción queda en el registro de auditoría de la cuenta.",
       "confirm": "Reclamar",
       "busy": "Reclamando…",
-      "done": "El Runner {{name}} es suyo"
+      "done": "El runner {{name}} es suyo"
     },
     "wizard": {
       "step": "Paso {{n}} de 4 · {{name}}",
@@ -2789,7 +2789,7 @@
         "command": "El comando está listo. Cópielo en Terminal.",
         "bound": "La máquina {{host}} solicita conectarse. Compare el código {{fingerprint}} con Terminal.",
         "approved": "Confirmado. Esperando a que el runner se conecte.",
-        "online": "El Runner {{name}} está en línea.",
+        "online": "El runner {{name}} está en línea.",
         "onlineChecking": "El runner {{name}} está en línea. Comprobando que Claude se inicia."
       },
       "fingerprintDash": "guion",
@@ -3800,7 +3800,7 @@
       "missing": "{{branch}} no tiene team-console-runner.yml.",
       "ok": "El archivo coincide con la versión de la consola.",
       "outdated": "Hay una nueva versión del runner: {{old}} → {{new}}. Los jobs siguen usando la anterior.",
-      "unsupported": "El Runner {{old}} ya no es compatible. Actualice el archivo o los jobs no se iniciarán.",
+      "unsupported": "El runner {{old}} ya no es compatible. Actualice el archivo o los jobs no se iniciarán.",
       "modified": "El archivo de {{branch}} difiere de la versión de la consola. La consola no puede responder por un archivo modificado.",
       "unknown": "No se pudo comprobar el archivo de {{branch}}.",
       "noPermission": "La consola podrá abrir el PR cuando la aplicación tenga sus permisos (paso 2). O añada el archivo usted mismo.",
