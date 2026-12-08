@@ -5,8 +5,9 @@ import { seed } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
 /**
- * The «Вид» setting (#1179, #1160 M2): «Пульт» is chosen per device in Settings › App, lands on <html> as `data-skin`
- * before the first paint, survives a reload, and reaches portalled sheets. Nothing is sent to the Worker.
+ * The «Вид» setting (#1179, #1160 M2): the skin is chosen per device in Settings › App, settles on <html> as
+ * `data-skin` before the first paint, survives a reload, and reaches portalled sheets. «Пульт» is the default for a
+ * device with no saved choice (#1253); a saved Paper Desk is kept. Nothing is sent to the Worker.
  */
 
 const SLUG = 'team-console';
@@ -19,7 +20,41 @@ test.beforeAll(async ({ stack }, testInfo) => {
   await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
 });
 
-test('switches on and off in Settings, survives a reload, and is applied before the first paint', async ({
+/** The device's stored UI state, or null when it has none. */
+const storedState = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('tc.state.v1') ?? 'null') as { skin?: string } | null);
+
+test('a device with no saved choice opens in «Пульт», theme-color included (#1253)', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.getByRole('group', { name: ru('settings.skin.choose') })).toBeVisible();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expect(choice(page, 'pult')).toBeChecked();
+  expect((await storedState(page))?.skin, 'the default is not written as a choice').toBeUndefined();
+
+  const colours = await page.evaluate(() => {
+    const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const tag = (scheme: string) =>
+      document.querySelector<HTMLMetaElement>(
+        `meta[name="theme-color"][media="(prefers-color-scheme: ${scheme})"]`,
+      )?.content;
+    return { tags: [tag('light'), tag('dark')], pult: [read('--pult-day-bg'), read('--night-bg')] };
+  });
+  expect(colours.tags).toEqual(colours.pult);
+  await expectAccessible(page, 'Settings in the default «Пульт»');
+
+  // A device that stored other UI state before #1253 but never chose a skin follows the default too.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'tc.state.v1',
+      JSON.stringify({ version: 1, activeSlug: 'team-console', pinned: [], collapsed: true, projects: {} }),
+    ),
+  );
+  await page.reload();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expect(choice(page, 'pult')).toBeChecked();
+});
+
+test('a saved Paper Desk is kept and applied before the first paint; switching back saves «Пульт»', async ({
   page,
 }) => {
   const writes: string[] = [];
@@ -30,48 +65,45 @@ test('switches on and off in Settings, survives a reload, and is applied before 
   });
 
   await page.goto('/settings');
-  await expect(page.getByRole('group', { name: ru('settings.skin.choose') })).toBeVisible();
-  await expect(choice(page, 'classic')).toBeChecked();
+  await choice(page, 'classic').check();
   await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  expect((await storedState(page))?.skin).toBe('classic');
+  await expectAccessible(page, 'Settings with Paper Desk');
 
-  await choice(page, 'pult').check();
-  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
-  await expectAccessible(page, 'Settings with «Пульт»');
-
-  // Records whether the attribute was set while the parser was still in <head>, before <body> existed.
+  // Records whether the markup's «Пульт» was taken off while the parser was still in <head>, before <body> existed.
   await page.addInitScript(() => {
-    const original = Element.prototype.setAttribute;
-    Element.prototype.setAttribute = function (name: string, value: string): void {
+    const original = Element.prototype.removeAttribute;
+    Element.prototype.removeAttribute = function (name: string): void {
       if (name === 'data-skin' && this === document.documentElement) {
-        const state = window as unknown as { skinSetInHead?: boolean };
-        // Only the first write counts: the app's own applier writes again later, with <body> in place.
-        state.skinSetInHead ??= document.body === null;
+        const state = window as unknown as { skinRemovedInHead?: boolean };
+        // Only the first call counts: the app's own applier runs again later, with <body> in place.
+        state.skinRemovedInHead ??= document.body === null;
       }
-      original.call(this, name, value);
+      original.call(this, name);
     };
   });
   await page.reload();
-  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
-  expect(await page.evaluate(() => (window as unknown as { skinSetInHead?: boolean }).skinSetInHead)).toBe(
-    true,
-  );
-  await expect(choice(page, 'pult')).toBeChecked();
-
-  await choice(page, 'classic').check();
   await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
-  await page.reload();
-  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
+  expect(
+    await page.evaluate(() => (window as unknown as { skinRemovedInHead?: boolean }).skinRemovedInHead),
+  ).toBe(true);
   await expect(choice(page, 'classic')).toBeChecked();
+
+  await choice(page, 'pult').check();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  expect((await storedState(page))?.skin, 'an explicit «Пульт» is stored like any choice').toBe('pult');
+  await page.reload();
+  await expect(html(page)).toHaveAttribute('data-skin', 'pult');
+  await expect(choice(page, 'pult')).toBeChecked();
 
   expect(writes, 'the skin is device-local and never sent to the Worker').toEqual([]);
 });
 
 test('a sheet portalled under <body> follows the skin', async ({ page }, testInfo) => {
   await page.goto('/settings');
-  await choice(page, 'pult').check();
   await expect(html(page)).toHaveAttribute('data-skin', 'pult');
 
-  // The choice is in storage, so the new page starts in «Пульт».
+  // The default holds on the next page too, so it starts in «Пульт».
   await page.goto(`/p/${SLUG}/board`);
   // The token layer is #1178; a probe remaps one token on the same selector it will use, so the sheet's colour proves
   // the attribute reaches the overlay.
@@ -137,7 +169,7 @@ test('the browser chrome and the iOS status bar take the skin’s page colour pe
   const pult = await themeColors();
   expect([pult.light, pult.dark]).toEqual([pult.pult.light, pult.pult.dark]);
 
-  // A reload starts in «Пульт» from skin-init.js; the app brings the tags in step on boot.
+  // A reload starts in «Пульт» from the markup; the app brings the tags in step on boot.
   await page.reload();
   await expect.poll(async () => (await themeColors()).dark).toBe(pult.pult.dark);
   await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute(

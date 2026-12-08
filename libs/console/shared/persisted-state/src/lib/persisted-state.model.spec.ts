@@ -125,8 +125,8 @@ describe('scrollKeyOf', () => {
 });
 
 describe('skin (#1179)', () => {
-  it('defaults to the classic look', () => {
-    expect(DEFAULT_SKIN).toBe('classic');
+  it('defaults to «Пульт» (#1253) and stores no skin until one is chosen', () => {
+    expect(DEFAULT_SKIN).toBe('pult');
     expect(emptyPersistedState().skin).toBeUndefined();
   });
 

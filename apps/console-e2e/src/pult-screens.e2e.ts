@@ -7,7 +7,7 @@ import { apiClient, seed } from './support/stack';
 
 /**
  * The screens that adopt «Пульт» (#1182, #1160 M5): All projects, the board's team line, Needs you and the expired
- * session. With the skin on they show the signature (the hero monitor, hue dots, the ink «Принято», the monitor
+ * session. With the skin on they show the signature (the hero monitor, hue dots, the ink «Принято», the framed
  * panel) and pass axe in both schemes; with Paper Desk the same pages show none of it. Desktop and iPhone.
  */
 
@@ -100,7 +100,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, `Needs you with a «Принято» receipt (${colorScheme})`);
     });
 
-    test('the expired session: a centred monitor panel on the grid', async ({ page }) => {
+    test('the expired session: a centred panel on the grid', async ({ page }) => {
       await page.goto('/settings');
       await turnOnPult(page);
       await page.route('**/api/**', (route: Route) =>
@@ -112,8 +112,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto('/overview');
       const screen = page.getByTestId('session-expired');
       await expect(screen.getByRole('alert')).toBeVisible();
-      await expect(screen.locator('[tc-monitor]')).toHaveClass(/tc-monitor--plain/);
-      await expect(screen.locator('[tc-monitor]')).toHaveCSS('border-top-style', 'solid');
+      // Not the Monitor: this eager screen keeps it out of the initial bundle (#1260).
+      await expect(screen.locator('[tc-monitor]')).toHaveCount(0);
+      await expect(screen.getByTestId('session-expired-panel')).toHaveCSS('border-top-style', 'solid');
       await expect
         .poll(() => screen.evaluate((main) => getComputedStyle(main, '::before').backgroundImage))
         .toContain('linear-gradient');
@@ -136,4 +137,16 @@ test('Paper Desk shows none of it', async ({ page }) => {
   await expect(lead).toBeVisible();
   await expect(lead).toHaveCSS('border-top-style', 'none');
   await expect(lead).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  await page.route('**/api/**', (route: Route) =>
+    route.fulfill({
+      status: 302,
+      headers: { Location: 'https://geeera.cloudflareaccess.com/cdn-cgi/access/login/x' },
+    }),
+  );
+  await page.goto('/overview');
+  const panel = page.getByTestId('session-expired-panel');
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel).toHaveCSS('border-top-style', 'none');
+  await expectAccessible(page, 'Session expired in Paper Desk');
 });

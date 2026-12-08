@@ -269,14 +269,27 @@ describe('PersistedStateStore', () => {
   });
 
   describe('skin (#1179)', () => {
-    it('is classic until the owner chooses', () => {
-      expect(setup().store.skin()).toBe('classic');
+    it('is «Пульт» until the owner chooses (#1253)', () => {
+      expect(setup().store.skin()).toBe('pult');
+    });
+
+    it('keeps a stored classic look', () => {
+      const stored = memoryPersistedStateStorage(
+        JSON.stringify({ ...emptyPersistedState(), skin: 'classic' }),
+      );
+      expect(setup(stored).store.skin()).toBe('classic');
     });
 
     it('writes a choice at once, so the pre-paint script sees it on the next load', () => {
       const { store, storage } = setup();
+      store.setSkin('classic');
+      expect(store.skin()).toBe('classic');
+      expect(parsePersistedState(storage.read()).skin).toBe('classic');
+    });
+
+    it('stores a choice of the default too, so a later default never overrides it', () => {
+      const { store, storage } = setup();
       store.setSkin('pult');
-      expect(store.skin()).toBe('pult');
       expect(parsePersistedState(storage.read()).skin).toBe('pult');
     });
 

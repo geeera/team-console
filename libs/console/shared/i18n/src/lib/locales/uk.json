@@ -312,7 +312,7 @@
     "opensGitHub": "(відкриється в новій вкладці)",
     "openTask": "Відкрити завдання {{key}}",
     "openTaskHistory": "Історія завдання",
-    "accepted": "Прийнято"
+    "accepted": "Отримано"
   },
   "answer": {
     "command": {
@@ -2142,7 +2142,7 @@
     "seal": {
       "label": "Приватний",
       "approved": "Схвалено",
-      "accepted": "Прийнято"
+      "accepted": "Отримано"
     },
     "paperNote": {
       "text": "Оновлено до v1.2"

@@ -53,6 +53,15 @@ describe('GET /manifest.webmanifest', () => {
     },
   );
 
+  // #1253: the default skin is «Пульт», so the splash and the install chrome take its day page and accent colours
+  // (--pult-day-bg, --pult-day-accent in the console's tokens.css).
+  it.each(ENVIRONMENTS)('paints the %s app in the default skin’s colours', async (environment) => {
+    expect(await manifestOf(environment)).toMatchObject({
+      background_color: '#eef2f6',
+      theme_color: '#1f6f43',
+    });
+  });
+
   it.each(ENVIRONMENTS)('lists only icons the %s assets actually serve', async (environment) => {
     const manifest = await manifestOf(environment);
     for (const { src } of manifest['icons'] as readonly { src: string }[]) {

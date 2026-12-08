@@ -142,6 +142,49 @@ async function reduceMotion(page: Page): Promise<() => Promise<void>> {
 }
 
 /**
+ * «Пульт»'s decorative layers: the instrument grid behind a page and a monitor, and the monitor's colour field
+ * (base.css, monitor.css). Each is a `::before`/`::after` behind the content, and axe answers every text above one
+ * with `incomplete: pseudoContent`, so under «Пульт» it measured no contrast at all (#1253). They are taken off for the
+ * scan: the text is then measured on the solid token colour under it, and the lines themselves are pinned at 4.5:1
+ * against every text token in pult-contrast.spec.ts. Only these layers: any other pseudo-element still counts.
+ */
+const DECORATIVE_LAYERS = '.tc-page-grid::before, .tc-monitor::before, .tc-monitor::after';
+
+/** Inserted through the CSSOM, which the app's CSP allows (an injected `<style>` it would refuse); returns an undo. */
+async function withoutDecorativeLayers(page: Page): Promise<() => Promise<void>> {
+  const inserted = await page.evaluate((selector) => {
+    if (document.querySelector('.tc-page-grid, .tc-monitor') === null) {
+      return 'none';
+    }
+    const sheets = Array.from(document.styleSheets);
+    const sheet = sheets.findIndex((candidate) => {
+      try {
+        return candidate.cssRules.length >= 0;
+      } catch {
+        // A cross-origin sheet's rules are unreadable; another sheet takes the rule.
+        return false;
+      }
+    });
+    const target = sheets[sheet];
+    if (target === undefined) {
+      return null;
+    }
+    const rule = target.insertRule(`${selector} { content: none !important; }`, target.cssRules.length);
+    return { sheet, rule };
+  }, DECORATIVE_LAYERS);
+  if (inserted === null) {
+    // Without the rule every text over a layer is `incomplete` again and the scan would pass blind.
+    throw new Error('axe: no readable style sheet to take the decorative layers off before the scan');
+  }
+  if (inserted === 'none') {
+    return async () => undefined;
+  }
+  return async () => {
+    await page.evaluate(({ sheet, rule }) => document.styleSheets[sheet]?.deleteRule(rule), inserted);
+  };
+}
+
+/**
  * One axe pass over a page that stood still for all of it. Before each scan every finite animation is finished
  * (#971: finished, not waited for) and an endless one fails the gate by name. An animation that starts while axe
  * runs — a poll's new row fading in — would be measured mid-fade, or skipped while still transparent, so that scan
@@ -153,7 +196,13 @@ async function stillScan(page: Page): Promise<AxeResults> {
     await domIdle(page, DOM_QUIET_MS, DOM_IDLE_TIMEOUT_MS);
     await finishAnimations(page, 'fail');
     const watch = await page.evaluateHandle(watchMotion);
-    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const restore = await withoutDecorativeLayers(page);
+    let results: AxeResults;
+    try {
+      results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    } finally {
+      await restore();
+    }
     moved = await watch.evaluate((motion) => motion.stop());
     await watch.dispose();
     if (moved.length === 0) {

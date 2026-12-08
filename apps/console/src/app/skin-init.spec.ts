@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 /**
  * `public/skin-init.js` runs before the app (#1179) and cannot import the model, so this runs the real file against
- * the model's own key and version: a change to either one fails here instead of flashing Paper Desk on «Пульт».
+ * the model's own key and version: a change to either one fails here instead of flashing «Пульт» on a device that chose Paper Desk.
  */
 const script = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'skin-init.js'), 'utf8');
 
@@ -16,34 +16,37 @@ function run(): void {
 describe('skin-init.js', () => {
   const root = document.documentElement;
 
+  // index.html ships the default («Пульт», #1253) in the markup; the script runs against that.
+  beforeEach(() => root.setAttribute('data-skin', 'pult'));
+
   afterEach(() => {
     root.removeAttribute('data-skin');
     localStorage.clear();
     vi.restoreAllMocks();
   });
 
-  it('sets data-skin for a stored «Пульт»', () => {
+  it('takes «Пульт» off for a device that chose the classic look', () => {
     localStorage.setItem(
       PERSISTED_STATE_KEY,
-      JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'pult' }),
+      JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'classic' }),
     );
     run();
-    expect(root.getAttribute('data-skin')).toBe('pult');
+    expect(root.hasAttribute('data-skin')).toBe(false);
   });
 
   it.each([
     ['nothing stored', null],
-    ['the classic look', JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'classic' })],
+    ['a stored «Пульт»', JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'pult' })],
     ['no skin yet', JSON.stringify({ version: PERSISTED_STATE_VERSION })],
     ['an unknown skin', JSON.stringify({ version: PERSISTED_STATE_VERSION, skin: 'neon' })],
-    ['another version', JSON.stringify({ version: PERSISTED_STATE_VERSION + 1, skin: 'pult' })],
+    ['another version', JSON.stringify({ version: PERSISTED_STATE_VERSION + 1, skin: 'classic' })],
     ['garbage', '{not json'],
-  ])('leaves <html> alone for %s', (_name, stored) => {
+  ])('keeps the default «Пульт» for %s', (_name, stored) => {
     if (stored !== null) {
       localStorage.setItem(PERSISTED_STATE_KEY, stored);
     }
     run();
-    expect(root.hasAttribute('data-skin')).toBe(false);
+    expect(root.getAttribute('data-skin')).toBe('pult');
   });
 
   it('never throws when storage is unavailable', () => {
@@ -51,6 +54,6 @@ describe('skin-init.js', () => {
       throw new Error('SecurityError');
     });
     expect(run).not.toThrow();
-    expect(root.hasAttribute('data-skin')).toBe(false);
+    expect(root.getAttribute('data-skin')).toBe('pult');
   });
 });

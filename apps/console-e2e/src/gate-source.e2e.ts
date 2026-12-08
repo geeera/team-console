@@ -3,7 +3,7 @@ import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seedConsoleProjects } from './support/console-project';
-import { expectAccessibleInPult } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
 import type { Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1, sqlText } from './support/tracker-seed';
@@ -239,6 +239,7 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
   page,
   stack,
 }, testInfo) => {
+  await startOnPaperDesk(page);
   await prepared(stack, testInfo.workerIndex);
   const runner = await seedRunner(testInfo.workerIndex, 'mac-mini', ['qa', 'reviewer', 'security']);
   const job = idOf('JB');

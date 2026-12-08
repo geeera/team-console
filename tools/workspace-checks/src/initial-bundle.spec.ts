@@ -87,7 +87,7 @@ describe('initial bundle (#123)', () => {
     expect(inline).toEqual([]);
   });
 
-  it('fails the build over a 500 kB initial bundle and warns over 490 kB and 4 kB per-component styles', () => {
+  it('fails the build over a 500 kB initial bundle and warns over 495 kB (#1260) and 4 kB per-component styles', () => {
     const project: unknown = JSON.parse(read('apps/console/project.json'));
 
     expect(project).toMatchObject({
@@ -96,7 +96,7 @@ describe('initial bundle (#123)', () => {
           configurations: {
             production: {
               budgets: expect.arrayContaining([
-                expect.objectContaining({ type: 'initial', maximumWarning: '490kb', maximumError: '500kb' }),
+                expect.objectContaining({ type: 'initial', maximumWarning: '495kb', maximumError: '500kb' }),
                 expect.objectContaining({ type: 'anyComponentStyle', maximumWarning: '4kb' }),
               ]),
             },
