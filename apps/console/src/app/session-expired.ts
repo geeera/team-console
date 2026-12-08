@@ -8,20 +8,22 @@ import {
 } from '@angular/core';
 import { AccessSession } from '@console/shared/api';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Monitor, StateBlock } from '@console/shared/ui';
+import { Button, StateBlock } from '@console/shared/ui';
 
 /**
  * What the app shows instead of its screens once Cloudflare Access wants a new login (#284): every API call would
  * fail, so the screens' own "something went wrong" states would only mislead. One button, a full-page sign-in.
- * Under «Пульт» (#1182) it is a centred monitor panel on the instrument grid; Paper Desk keeps the plain block.
+ * Under «Пульт» (#1182) it is a centred panel on the instrument grid; Paper Desk keeps the plain block. The panel is
+ * drawn from the skin's surface tokens, not the Monitor: this screen is eager (once Access has expired, lazy chunks
+ * fail to load), and the Monitor would sit in the initial bundle for this one screen (#1260).
  */
 @Component({
   selector: 'tc-session-expired',
-  imports: [Button, Monitor, StateBlock, TranslocoPipe],
+  imports: [Button, StateBlock, TranslocoPipe],
   template: `
     <main class="tc-session-expired tc-page-grid" data-testid="session-expired">
       <h1 class="tc-sr-only">{{ 'app.session.expiredTitle' | transloco }}</h1>
-      <div tc-monitor paper="plain" class="tc-session-expired__panel">
+      <div class="tc-session-expired__panel" data-testid="session-expired-panel">
         <tc-state-block
           kind="error"
           [title]="'app.session.expiredTitle' | transloco"
@@ -53,6 +55,22 @@ import { Button, Monitor, StateBlock } from '@console/shared/ui';
 
     .tc-session-expired__panel {
       max-inline-size: 100%;
+    }
+
+    /* A solid surface over the grid, so the text sits on a colour axe can measure (#146). */
+    :host-context([data-skin='pult']) .tc-session-expired__panel {
+      padding: var(--space-5) var(--space-6);
+      border: var(--border-w) solid var(--border-strong);
+      border-radius: var(--r-surface);
+      background: var(--surface);
+      box-shadow: var(--shadow-2);
+    }
+
+    /* --bp-phone-max */
+    @media (max-width: 519.98px) {
+      :host-context([data-skin='pult']) .tc-session-expired__panel {
+        padding: var(--space-4);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
