@@ -2,7 +2,17 @@ import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DESIGN_DOC_MAX_BYTES, DESIGN_LANGS, parseDesignDoc, type DesignLang } from '@shared/contracts';
+import {
+  DESIGN_COMPONENTS,
+  DESIGN_DEVICE_SIZE,
+  DESIGN_DOC_MAX_BYTES,
+  DESIGN_DOC_SCHEMA,
+  DESIGN_ICONS,
+  DESIGN_LANGS,
+  DESIGN_TOKENS,
+  parseDesignDoc,
+  type DesignLang,
+} from '@shared/contracts';
 import { applyRevision, designFileTextOf } from './apply-revision';
 import { checkFile, filesOf } from './check-files';
 import {
@@ -27,6 +37,7 @@ const USAGE = [
   'usage: tc-design check <design.json | glob>...',
   '       tc-design apply <design.json> <revision.json>',
   '       tc-design shoot <design.json> --renderer <renderer.html> [--lang <lang>]',
+  '       tc-design registry',
 ].join('\n');
 
 /** A revision as `GET …/revisions/:id` answers it is bounded by the route's own limits; a file far past it is not one. */
@@ -64,6 +75,7 @@ function reasonText(reason: { code: string; path: string; detail: string }): str
  * - `apply <design.json> <revision.json>`: the revision's ops written into the file; 0 when all applied, 3 when some
  *   no longer fit (the rest is written and the misses listed), 1 when the design or the revision is invalid.
  * - `shoot <design.json> --renderer <page>`: every frame in each theme into the file's folder, then `screens.json`.
+ * - `registry`: the components, props, slots, icons and token names a document may use, as JSON.
  * Every command answers 2 on a usage error.
  */
 export async function runCli(args: readonly string[], io: CliIo): Promise<number> {
@@ -76,6 +88,10 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
         return apply(rest, io);
       case 'shoot':
         return await shoot(rest, io);
+      case 'registry':
+        if (rest.length > 0) throw new UsageError(USAGE);
+        io.out(registryText());
+        return 0;
       default:
         throw new UsageError(USAGE);
     }
@@ -86,6 +102,30 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     }
     throw error;
   }
+}
+
+/**
+ * What a designer may write, straight from the contract the check enforces, so no copy of it drifts: the
+ * component specs without their read-only `tokens`, and every token name by kind.
+ */
+export function registryText(): string {
+  const components = Object.fromEntries(
+    Object.entries(DESIGN_COMPONENTS).map(([name, spec]) => [
+      name,
+      { source: spec.source, acceptsChildren: spec.acceptsChildren, slots: spec.slots, props: spec.props },
+    ]),
+  );
+  return JSON.stringify(
+    {
+      schema: DESIGN_DOC_SCHEMA,
+      devices: DESIGN_DEVICE_SIZE,
+      tokens: DESIGN_TOKENS,
+      icons: DESIGN_ICONS,
+      components,
+    },
+    null,
+    2,
+  );
 }
 
 function check(patterns: readonly string[], io: CliIo): number {

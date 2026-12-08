@@ -86,3 +86,25 @@ describe('tc-design check', () => {
     expect(err[0]).toMatch(/^usage: tc-design check/);
   });
 });
+
+describe('tc-design registry', () => {
+  it('prints the components and token names the check enforces, as JSON', async () => {
+    expect(await run('registry')).toBe(0);
+    const registry = JSON.parse(out.join('\n')) as {
+      schema: string;
+      tokens: Record<string, string[]>;
+      components: Record<string, { props: Record<string, unknown>; slots: string[] }>;
+      devices: Record<string, { w: number; h: number }>;
+    };
+    expect(registry.schema).toBe('tc-design/v1');
+    expect(registry.tokens['space']).toContain('space-4');
+    expect(registry.tokens['textColor']).toContain('text-2');
+    expect(Object.keys(registry.components)).toContain('Button');
+    expect(registry.components['Chip']?.props).toHaveProperty('tone');
+    expect(Object.keys(registry.devices)).toEqual(['mac', 'phone']);
+  });
+
+  it('takes no arguments', async () => {
+    expect(await run('registry', 'extra')).toBe(2);
+  });
+});

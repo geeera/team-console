@@ -12,6 +12,7 @@ node dist/tools/tc-design/tc-design.mjs check 'docs/design/**/design.json'
 ```
 node dist/tools/tc-design/tc-design.mjs apply docs/design/781-team/v4/design.json revision.json
 node dist/tools/tc-design/tc-design.mjs shoot docs/design/781-team/v4/design.json --renderer renderer.html [--lang ru]
+node dist/tools/tc-design/tc-design.mjs registry   # components, props, slots, icons and token names, as JSON
 npx nx run tc-design:vendor                 # dist/tools/tc-design/vendor/: tc-design.mjs, renderer.html, SOURCE.json
 ```
 
@@ -26,6 +27,8 @@ npx nx run tc-design:vendor                 # dist/tools/tc-design/vendor/: tc-d
   the page and its host are served on `http://tc-design.invalid` and every other request is refused. Shots of
   frames that are gone are removed; no other file of the folder is touched. More than 38 shots is refused (the
   board lists 40 files per issue).
+- **registry** prints what a document may name, straight from the contract the check enforces, so the designer
+  never works from a copy that drifted.
 - **vendor** builds what the plugin's designer step copies, with each file's sha256 and the commit.
 
 - Arguments are paths or globs (quote a glob; the tool expands it). A glob that matches nothing passes; a named path
