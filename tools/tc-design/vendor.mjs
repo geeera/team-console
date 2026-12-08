@@ -23,6 +23,14 @@ if (typeof page.html !== 'string' || !page.html.startsWith('<!doctype html>')) {
 const renderer = Buffer.from(page.html, 'utf8');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceRoot, encoding: 'utf8' }).trim();
+// The instance's own repository (#106: never a literal): GITHUB_REPOSITORY in CI, else the origin remote.
+const remote = execFileSync('git', ['remote', 'get-url', 'origin'], {
+  cwd: workspaceRoot,
+  encoding: 'utf8',
+}).trim();
+const repository =
+  process.env.GITHUB_REPOSITORY ?? /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(remote)?.[1];
+if (repository === undefined) throw new Error(`cannot tell the repository from the origin remote ${remote}`);
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'tc-design.mjs'), cli);
@@ -31,7 +39,7 @@ writeFileSync(
   join(out, 'SOURCE.json'),
   `${JSON.stringify(
     {
-      repository: 'geeera/team-console',
+      repository,
       commit,
       files: { 'tc-design.mjs': sha256(cli), 'renderer.html': sha256(renderer) },
     },
