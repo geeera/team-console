@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { blockingViolations } from './support/axe';
 import { expect, requireLocalStack, test } from './support/fixtures';
+import { startOnPaperDesk } from './support/skin';
 import { seed } from './support/stack';
 
 /**
@@ -64,33 +65,41 @@ test.describe('question card', () => {
     await seed(stack, ['geeera/team-console']);
   });
 
-  for (const colorScheme of ['light', 'dark'] as const) {
-    test(`low-contrast card text fails the gate (${colorScheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme });
-      await page.goto('/p/team-console/questions');
-      await expect(page.locator('li[data-number="72"] tc-card')).toBeVisible();
-      await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
-      expect(await blockingViolations(page)).toEqual([]);
+  // «Пульт» (the default, #1253) draws its grid as a pseudo-element behind every text: the gate must measure through it.
+  for (const skin of ['«Пульт»', 'Paper Desk'] as const) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`low-contrast card text fails the gate (${skin}, ${colorScheme})`, async ({ page }) => {
+        if (skin === 'Paper Desk') {
+          await startOnPaperDesk(page);
+        }
+        await page.emulateMedia({ colorScheme });
+        await page.goto('/p/team-console/questions');
+        await expect(page.locator('li[data-number="72"] tc-card')).toBeVisible();
+        await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+        expect(await blockingViolations(page)).toEqual([]);
 
-      // The card's second surface as its title colour: about 1.05:1 on the card in either theme. Set through the
-      // CSSOM, which the app's CSP allows (an injected <style> it would refuse).
-      await page
-        .locator('li[data-number="72"] tc-card [tc-card-title]')
-        .evaluate((title: HTMLElement) => title.style.setProperty('color', 'var(--surface-2)', 'important'));
-      const violations = await blockingViolations(page);
+        // The card's second surface as its title colour: about 1.05:1 on the card in either theme. Set through the
+        // CSSOM, which the app's CSP allows (an injected <style> it would refuse).
+        await page
+          .locator('li[data-number="72"] tc-card [tc-card-title]')
+          .evaluate((title: HTMLElement) =>
+            title.style.setProperty('color', 'var(--surface-2)', 'important'),
+          );
+        const violations = await blockingViolations(page);
 
-      const contrast = violations.filter((violation) => violation.id === 'color-contrast');
-      expect(contrast).toHaveLength(1);
-      // axe's selector for the node it flagged is the card title itself.
-      const flagged = await Promise.all(
-        (contrast[0]?.targets ?? []).map((target) =>
-          page
-            .locator(target)
-            .evaluate((node) => node.matches('li[data-number="72"] tc-card [tc-card-title]')),
-        ),
-      );
-      expect(flagged).toContain(true);
-    });
+        const contrast = violations.filter((violation) => violation.id === 'color-contrast');
+        expect(contrast).toHaveLength(1);
+        // axe's selector for the node it flagged is the card title itself.
+        const flagged = await Promise.all(
+          (contrast[0]?.targets ?? []).map((target) =>
+            page
+              .locator(target)
+              .evaluate((node) => node.matches('li[data-number="72"] tc-card [tc-card-title]')),
+          ),
+        );
+        expect(flagged).toContain(true);
+      });
+    }
   }
 });
 
