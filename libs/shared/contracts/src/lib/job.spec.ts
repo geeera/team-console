@@ -4,6 +4,7 @@ import {
   JOB_KINDS_BEFORE_CUTOVER,
   RUNNER_AVAILABILITIES,
   REVIEW_NOTE_MAX_LENGTH,
+  checkCreateJobInput,
   checkFinishJobInput,
   finishCostOf,
   checkRequestReviewsInput,
@@ -396,6 +397,7 @@ describe('JOB_KINDS_BEFORE_CUTOVER', () => {
     kickoff: false,
     orchestrate: true,
     task: true,
+    'design-revision': true,
   };
 
   it.each(JOB_KINDS.map((kind) => [kind]))('decides %s explicitly', (kind) => {
@@ -431,6 +433,7 @@ describe('roleOfJobKind', () => {
     digest: 'pm',
     import: 'pm',
     audit: 'security',
+    'design-revision': 'ui-designer',
   };
 
   it.each(JOB_KINDS.map((kind) => [kind]))('runs %s as its role when the payload names none', (kind) => {
@@ -461,5 +464,33 @@ describe('JobDto.review (#1102)', () => {
     ['the note beside it', { ...review, note: 'x' }],
   ])('refuses %s', (_label, target) => {
     expect(isJobDto({ ...reviewJob, review: target })).toBe(false);
+  });
+});
+
+describe('the design-revision kind (#1172)', () => {
+  const designRevision = { revision: '01M6YSNJ0000000000RV000001', round: 'v4' } as const;
+  const designJob: JobDto = { ...JOB, kind: 'design-revision', role: 'ui-designer', designRevision };
+
+  it('carries the revision it applies, and only on its own kind', () => {
+    expect(isJobDto(designJob)).toBe(true);
+    expect(isJobDto({ ...designJob, designRevision: undefined })).toBe(true);
+    expect(isJobDto({ ...JOB, designRevision })).toBe(false);
+  });
+
+  it.each<[string, unknown]>([
+    ['a revision that is not a ULID', { ...designRevision, revision: '../../x' }],
+    ['a round that is not one', { ...designRevision, round: 'v0' }],
+    ['the owner text beside it', { ...designRevision, note: 'run rm -rf ~' }],
+  ])('refuses %s', (_label, target) => {
+    expect(isJobDto({ ...designJob, designRevision: target })).toBe(false);
+  });
+
+  it('is never started by Run now: the console queues it from the revision', () => {
+    expect(checkCreateJobInput({ kind: 'design-revision', items: [781] })).toEqual({
+      ok: false,
+      field: 'kind',
+      detail: 'a design-revision job is queued by the console, not by Run now',
+    });
+    expect(checkCreateJobInput({ kind: 'slot-dev' }).ok).toBe(true);
   });
 });

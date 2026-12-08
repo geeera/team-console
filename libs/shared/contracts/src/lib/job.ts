@@ -359,6 +359,24 @@ export interface ReviewTargetDto {
 
 const GIT_SHA = /^[0-9a-f]{40}$/;
 
+/** What a `design-revision` job applies (#1172): ids only; the job reads the revision itself from its route. */
+export interface DesignRevisionTargetDto {
+  readonly revision: string;
+  readonly round: string;
+}
+
+const DESIGN_ROUND = /^v[1-9][0-9]{0,2}$/;
+
+export function isDesignRevisionTargetDto(value: unknown): value is DesignRevisionTargetDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    isUlid(value['revision']) &&
+    typeof value['round'] === 'string' &&
+    DESIGN_ROUND.test(value['round'])
+  );
+}
+
 export function isReviewTargetDto(value: unknown): value is ReviewTargetDto {
   return (
     isRecord(value) &&
@@ -401,6 +419,8 @@ export interface JobDto {
   readonly result: Readonly<Record<string, unknown>> | null;
   /** Present on a `review` job only (#1102), absent on every other kind; older clients ignore it. */
   readonly review?: ReviewTargetDto;
+  /** Present on a `design-revision` job only (#1172): the revision it applies; absent on every other kind. */
+  readonly designRevision?: DesignRevisionTargetDto;
 }
 
 /**
@@ -495,7 +515,9 @@ export function isJobDto(value: unknown): value is JobDto {
     isNullable(value['startedAt'], isTimestamp) &&
     isNullable(value['finishedAt'], isTimestamp) &&
     isNullable(value['result'], isRecord) &&
-    (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review'])))
+    (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review']))) &&
+    (value['designRevision'] === undefined ||
+      (value['kind'] === 'design-revision' && isDesignRevisionTargetDto(value['designRevision'])))
   );
 }
 

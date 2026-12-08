@@ -245,6 +245,14 @@ describe('POST …/designs/:issue/revisions', () => {
         requested_by: 'owner',
       },
     ]);
+    const listed = await send('GET', `/api/v1/projects/${h.slug}/jobs`);
+    const [job] = ((await listed.json()) as { jobs: JobDto[] }).jobs;
+    expect(job).toMatchObject({
+      kind: 'design-revision',
+      role: 'ui-designer',
+      items: [ISSUE],
+      designRevision: { revision: revision.id, round: 'v3' },
+    });
   });
 
   it('keeps the revision when the ui-designer role is switched off, and queues nothing', async () => {
