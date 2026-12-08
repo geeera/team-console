@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { enrolRunner } from './support/runner';
+import { turnOnPult } from './support/skin';
 import { apiClient, seed } from './support/stack';
 
 /**
@@ -14,14 +15,11 @@ const SLUG = 'team-console';
 const ISSUE = 90002;
 const html = (page: Page) => page.locator('html');
 
-async function chooseSkin(page: Page, skin: 'classic' | 'pult'): Promise<void> {
+/** Paper Desk chosen in Settings, so the check holds whatever the default skin is (#1253). */
+async function choosePaper(page: Page): Promise<void> {
   await page.goto('/settings');
-  await page.getByTestId(`skin-${skin}`).getByRole('radio').check();
-  if (skin === 'pult') {
-    await expect(html(page)).toHaveAttribute('data-skin', 'pult');
-  } else {
-    await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
-  }
+  await page.getByTestId('skin-classic').getByRole('radio').check();
+  await expect(html(page)).not.toHaveAttribute('data-skin', /.*/);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -43,8 +41,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme });
 
     test('All projects: the hero monitor over the tiles, each tile with its hue dot', async ({ page }) => {
-      await chooseSkin(page, 'pult');
       await page.goto('/overview');
+      await turnOnPult(page);
       const hero = page.getByTestId('overview-hero');
       await expect(hero).toBeVisible();
       await expect(hero).toHaveClass(/tc-night/);
@@ -58,8 +56,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
 
     test('Board: the team line is a monitor leading to «Команда»; ids in the mono face', async ({ page }) => {
-      await chooseSkin(page, 'pult');
       await page.goto(`/p/${SLUG}/board?tab=runs`);
+      await turnOnPult(page);
       const line = page.getByTestId('runs').getByTestId('run-board-line');
       await expect(line).toBeVisible();
       await expect(line).toHaveCSS('border-top-style', 'solid');
@@ -76,8 +74,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('Needs you: the count in a monitor line; an answered item is stamped «Принято», not dimmed', async ({
       page,
     }) => {
-      await chooseSkin(page, 'pult');
       await page.goto('/needs-you');
+      await turnOnPult(page);
       const lead = page.getByTestId('lead');
       await expect(lead).toBeVisible();
       await expect(lead).toHaveCSS('border-top-style', 'solid');
@@ -103,7 +101,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
 
     test('the expired session: a centred monitor panel on the grid', async ({ page }) => {
-      await chooseSkin(page, 'pult');
+      await page.goto('/settings');
+      await turnOnPult(page);
       await page.route('**/api/**', (route: Route) =>
         route.fulfill({
           status: 302,
@@ -124,7 +123,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 test('Paper Desk shows none of it', async ({ page }) => {
-  await chooseSkin(page, 'classic');
+  await choosePaper(page);
   await page.goto('/overview');
   await expect(page.locator(`[data-card-slug="${SLUG}"]`)).toBeVisible();
   await expect(page.getByTestId('overview-hero')).toBeHidden();

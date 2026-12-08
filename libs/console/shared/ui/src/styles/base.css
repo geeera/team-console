@@ -577,15 +577,6 @@ select {
 }
 
 /*
- * Pieces only «Пульт» shows (#1182): a screen marks its signature additions (the overview's hero, a tile's hue dot, the
- * ink «Принято») with `tc-pult-only`, so Paper Desk renders as it did before them. The skin may sit on any ancestor
- * (a preview wrapper), so the test is "not inside the skin" rather than a rule on :root.
- */
-.tc-pult-only:not([data-skin='pult'] *) {
-  display: none !important;
-}
-
-/*
  * A plain monitor (`<… tc-monitor paper="plain">`, #1182) is a monitor under «Пульт» only: in Paper Desk it draws
  * nothing of its own (no ink, frame, colour field or grid), so wrapping an existing line leaves that screen unchanged.
  * Specificity beats the component's :host rules on purpose.
