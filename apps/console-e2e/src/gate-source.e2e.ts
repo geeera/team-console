@@ -3,6 +3,7 @@ import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seedConsoleProjects } from './support/console-project';
+import { expectAccessibleInPult } from './support/skin';
 import type { Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1, sqlText } from './support/tracker-seed';
@@ -278,6 +279,16 @@ test('a pull request’s page shows the gate, the shadow compare and the verdict
   expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   await expect(verdicts.getByTestId('verdict-missing')).toHaveCount(2);
   await expectAccessible(page, 'Pull request gate and verdicts');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // #1183: «Пульт» stamps the approval in ink and leads every role row with its glyph; Paper Desk keeps the chip.
+  await expect(verdicts.getByTestId('verdict-seal')).toBeHidden();
+  await expectAccessibleInPult(page, 'Pull request gate and verdicts', () =>
+    verdicts.getByTestId('verdict-seal'),
+  );
+  await expect(verdicts.getByTestId('verdict-seal')).toHaveText(ru('gate.verdicts.approved'));
+  await expect(verdicts.getByTestId('verdict-value')).toBeHidden();
+  await expect(gate.getByTestId('gate-requirements').locator('tc-team-glyph')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.getByTestId('pr-back').click();
