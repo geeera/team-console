@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 
 /**
  * How a team command ended when it did not do what was asked, shared by every command of the Commands panel (#114
@@ -122,23 +121,27 @@ export function textOf(failure: CommandFailure, name: string): string | null {
   return typeof value === 'string' ? value : null;
 }
 
+// Commands set no timeout of their own: an rxjs timeout reads as any other unexpected error.
+const COMMAND_FAILURES: HttpFailureTable<CommandFailureKind> = {
+  unexpected: 'unknown',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  bySlug: {
+    ...BY_PROBLEM,
+    'routine-not-configured': ({ extensions }) =>
+      extensions['step'] === 'token'
+        ? 'bad-token'
+        : extensions['step'] === 'routine'
+          ? 'bad-routine'
+          : 'not-configured',
+  },
+  otherwise: 'unknown',
+};
+
 /** The failure behind an error of a command request; branches on the problem `type` only. */
 export function commandFailureOf(error: unknown): CommandFailure {
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'unknown', retryAfter: null, extensions: {} };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 but the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', retryAfter: null, extensions: {} };
-  }
-  const problem = httpProblemOf(error);
-  if (problem.status === 0) {
-    return { kind: 'offline', retryAfter: null, extensions: {} };
-  }
-  let kind: CommandFailureKind = (problem.slug !== null ? BY_PROBLEM[problem.slug] : undefined) ?? 'unknown';
-  if (problem.slug === 'routine-not-configured') {
-    const step = problem.extensions['step'];
-    kind = step === 'token' ? 'bad-token' : step === 'routine' ? 'bad-routine' : 'not-configured';
-  }
-  return { kind, retryAfter: problem.retryAfterSeconds, extensions: problem.extensions };
+  const { kind, problem } = httpFailureOf(error, COMMAND_FAILURES);
+  return problem === null || kind === 'offline'
+    ? { kind, retryAfter: null, extensions: {} }
+    : { kind, retryAfter: problem.retryAfterSeconds, extensions: problem.extensions };
 }

@@ -4183,6 +4183,7 @@
       "firstPass": "QA de primeira",
       "open": "{{label}}: ver do que este número é feito"
     },
+    "srRanked": "Maior valor: {{name}}, {{value}}.",
     "stamp": "Mesclado",
     "delta": {
       "more": "mais",

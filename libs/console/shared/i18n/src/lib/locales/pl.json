@@ -4183,6 +4183,7 @@
       "firstPass": "QA za pierwszym razem",
       "open": "{{label}}: pokaż, z czego składa się liczba"
     },
+    "srRanked": "Najwięcej: {{name}}, {{value}}.",
     "stamp": "Scalono",
     "delta": {
       "more": "więcej",

@@ -6,6 +6,12 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
  * group. An optional `[tc-segmented-hint]` line under the segments says what the chosen value means; point each
  * input's `aria-describedby` at it.
  *
+ * `off` (after `Switch`'s rule) makes the whole group unavailable for a moment, e.g. while the chosen value is being
+ * saved: the radios stay focusable and keep their checked state, but a click or an arrow key no longer changes the
+ * choice. A native `disabled` would drop the focused radio out of the tab order and lose the user's place. As with
+ * the hint's `aria-describedby`, the caller binds `aria-disabled="true"` on each input while `off` holds, and
+ * `aria-busy` on the group when `off` means "saving".
+ *
  * ```html
  * <fieldset tc-segmented [legend]="t('task.kind')">
  *   <label tc-segment><input type="radio" name="kind" value="feature" checked /> Feature</label>
@@ -27,6 +33,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
     class: 'tc-segmented',
     '[class.tc-segmented--stack-phone]': 'stackOnPhone()',
     '[class.tc-segmented--wrap]': 'wrap()',
+    '[class.tc-segmented--off]': 'off()',
+    '(click)': 'onClick($event)',
   },
 })
 export class SegmentedRadio {
@@ -41,6 +49,15 @@ export class SegmentedRadio {
    * every name into one line, where the longest would be cut.
    */
   readonly wrap = input(false, { transform: booleanAttribute });
+  /** Unavailable for now but still focusable; see the class doc. */
+  readonly off = input(false, { transform: booleanAttribute });
+
+  /** A cancelled click undoes the radio's check before `change` fires, so no value accessor ever sees it. */
+  protected onClick(event: MouseEvent): void {
+    if (this.off() && event.target instanceof HTMLInputElement && event.target.type === 'radio') {
+      event.preventDefault();
+    }
+  }
 }
 
 /** One segment: a native radio, visually hidden but focusable, and its words; the whole segment is the tap target. */

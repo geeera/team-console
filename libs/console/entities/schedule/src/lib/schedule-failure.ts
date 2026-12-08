@@ -1,6 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
-import { TimeoutError } from 'rxjs';
+import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
 
 /**
  * Why a schedule call did not succeed (#1037), branched on the status and the problem slug, never on the Worker's text:
@@ -31,33 +29,21 @@ export type ScheduleResult<T> =
 
 export const SCHEDULE_CALL_TIMEOUT_MS = 15_000;
 
+const SCHEDULE_FAILURES: HttpFailureTable<ScheduleFailureKind> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: {
+    403: 'forbidden',
+    404: 'not-found',
+    422: kindBySlug({ 'schedule-consent-required': 'consent-required' }, 'invalid'),
+  },
+  otherwise: 'error',
+};
+
 export function scheduleFailureOf(error: unknown): ScheduleFailure {
-  if (error instanceof TimeoutError) {
-    return { kind: 'timeout', field: null };
-  }
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'error', field: null };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', field: null };
-  }
-  const problem = httpProblemOf(error);
-  switch (problem.status) {
-    case 0:
-      return { kind: 'offline', field: null };
-    case 403:
-      return { kind: 'forbidden', field: null };
-    case 404:
-      return { kind: 'not-found', field: null };
-    case 422:
-      return problem.slug === 'schedule-consent-required'
-        ? { kind: 'consent-required', field: null }
-        : {
-            kind: 'invalid',
-            field: typeof problem.extensions['field'] === 'string' ? problem.extensions['field'] : null,
-          };
-    default:
-      return { kind: 'error', field: null };
-  }
+  const { kind, problem } = httpFailureOf(error, SCHEDULE_FAILURES);
+  const field = problem?.extensions['field'];
+  return { kind, field: kind === 'invalid' && typeof field === 'string' ? field : null };
 }

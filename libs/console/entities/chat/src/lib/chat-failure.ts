@@ -1,6 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
-import { TimeoutError } from 'rxjs';
+import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
 
 /**
  * Why a chat call did not succeed, as the thread and the composer word it (#17, `routes/chat.ts`):
@@ -42,51 +40,37 @@ export type ChatResult<T> =
 /** A call with no answer in this long is reported as `timeout`; the message stays on screen as "not sent". */
 export const CHAT_CALL_TIMEOUT_MS = 20_000;
 
-const NO_DETAILS = { slug: null, field: null, retryAfterSeconds: null } as const;
+const refusedKindOf = kindBySlug<ChatFailureKind>({ 'chat-key-reused': 'key-reused' }, 'invalid');
+
+const CHAT_FAILURES: HttpFailureTable<ChatFailureKind> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: {
+    403: 'forbidden',
+    404: 'not-found',
+    409: kindBySlug({ 'chat-nothing-pending': 'nothing-pending', 'role-disabled': 'role-disabled' }, 'error'),
+    413: refusedKindOf,
+    422: refusedKindOf,
+    429: 'rate-limited',
+  },
+  otherwise: 'error',
+};
 
 /** Branches on the status and the problem slug only, never on `title` or `detail`. */
 export function chatFailureOf(error: unknown): ChatFailure {
-  if (error instanceof TimeoutError) {
-    return { kind: 'timeout', ...NO_DETAILS };
+  const { kind, problem } = httpFailureOf(error, CHAT_FAILURES);
+  if (problem === null) {
+    return { kind, slug: null, field: null, retryAfterSeconds: null };
   }
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'error', ...NO_DETAILS };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', ...NO_DETAILS };
-  }
-  const problem = httpProblemOf(error);
   const field = problem.extensions['field'];
-  const failure = (kind: ChatFailureKind): ChatFailure => ({
+  return {
     kind,
     slug: problem.slug,
     field: typeof field === 'string' ? field : null,
     retryAfterSeconds: problem.retryAfterSeconds,
-  });
-  switch (problem.status) {
-    case 0:
-      return failure('offline');
-    case 403:
-      return failure('forbidden');
-    case 404:
-      return failure('not-found');
-    case 409:
-      return failure(
-        problem.slug === 'chat-nothing-pending'
-          ? 'nothing-pending'
-          : problem.slug === 'role-disabled'
-            ? 'role-disabled'
-            : 'error',
-      );
-    case 413:
-    case 422:
-      return failure(problem.slug === 'chat-key-reused' ? 'key-reused' : 'invalid');
-    case 429:
-      return failure('rate-limited');
-    default:
-      return failure('error');
-  }
+  };
 }
 
 /**

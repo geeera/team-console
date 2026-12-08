@@ -60,6 +60,9 @@
     <figure class="block">
       <figcaption>
         <h3 class="block__title">{{ format().translate('analytics.quality.whoReturned') }}</h3>
+        @if (srRoles(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
       </figcaption>
       <tc-ranked-bars
         tone="check"
@@ -71,6 +74,9 @@
       <figcaption>
         <h3 class="block__title">{{ format().translate('analytics.quality.firstPassTitle') }}</h3>
         <p class="block__sub">{{ format().translate('analytics.quality.firstPassSub') }}</p>
+        @if (srFirstPass(); as sr) {
+        <p class="tc-sr-only">{{ sr }}</p>
+        }
       </figcaption>
       <p class="figure">{{ firstPassValue() }}</p>
       <tc-ranked-bars

@@ -1,6 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf, isAccessSessionExpired } from '@console/shared/api';
-import { TimeoutError } from 'rxjs';
+import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
 
 /**
  * Why an orchestration call did not succeed (#1042, routes of ADR 0010), branched on the status and the problem slug:
@@ -45,37 +43,26 @@ const CONFLICTS: Readonly<Record<string, OrchestrationFailureKind>> = {
   'job-exists': 'exists',
 };
 
+const ORCHESTRATION_FAILURES: HttpFailureTable<OrchestrationFailureKind> = {
+  timeout: 'timeout',
+  unexpected: 'error',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: {
+    403: 'forbidden',
+    404: 'not-found',
+    409: kindBySlug<OrchestrationFailureKind>(CONFLICTS, 'error'),
+    413: 'invalid',
+    422: 'invalid',
+    429: 'rate-limited',
+  },
+  otherwise: 'error',
+};
+
 /** Never branches on `title` or `detail`: those are the Worker's English, not the owner's words. */
 export function orchestrationFailureOf(error: unknown): OrchestrationFailure {
-  if (error instanceof TimeoutError) {
-    return { kind: 'timeout', slug: null };
-  }
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'error', slug: null };
-  }
-  // Before the status-0 check: Access's redirect arrives as an opaque status 0 while the network works (#367).
-  if (isAccessSessionExpired(error, error.error)) {
-    return { kind: 'session-expired', slug: null };
-  }
-  const problem = httpProblemOf(error);
-  const failure = (kind: OrchestrationFailureKind): OrchestrationFailure => ({ kind, slug: problem.slug });
-  switch (problem.status) {
-    case 0:
-      return failure('offline');
-    case 403:
-      return failure('forbidden');
-    case 404:
-      return failure('not-found');
-    case 409:
-      return failure((problem.slug === null ? undefined : CONFLICTS[problem.slug]) ?? 'error');
-    case 413:
-    case 422:
-      return failure('invalid');
-    case 429:
-      return failure('rate-limited');
-    default:
-      return failure('error');
-  }
+  const { kind, problem } = httpFailureOf(error, ORCHESTRATION_FAILURES);
+  return { kind, slug: problem?.slug ?? null };
 }
 
 const FAILURE_KEYS: Readonly<Record<OrchestrationFailureKind, string>> = {

@@ -4183,6 +4183,7 @@
       "firstPass": "QA a la primera",
       "open": "{{label}}: ver de qué se compone la cifra"
     },
+    "srRanked": "El valor más alto: {{name}}, {{value}}.",
     "stamp": "Fusionado",
     "delta": {
       "more": "más",
