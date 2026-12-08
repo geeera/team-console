@@ -63,7 +63,10 @@ export function applyRevision(docText: string, revisionText: string): RevisionAp
   const parsedDoc = parseDesignDoc(docText);
   if (!parsedDoc.ok) {
     const { code, path, detail } = parsedDoc.reason;
-    return { ok: false, detail: `the design is invalid: ${code}${path === '' ? '' : ` at ${path}`}: ${detail}` };
+    return {
+      ok: false,
+      detail: `the design is invalid: ${code}${path === '' ? '' : ` at ${path}`}: ${detail}`,
+    };
   }
   const raw = parsedJson(revisionText);
   if (!raw.ok || !isRecord(raw.value)) {
@@ -82,13 +85,19 @@ export function applyRevision(docText: string, revisionText: string): RevisionAp
   }
   const { round, ops, comments, note } = input.value;
   if (round !== parsedDoc.doc.round) {
-    return { ok: false, detail: `the revision is for round ${round}, the design is round ${parsedDoc.doc.round}` };
+    return {
+      ok: false,
+      detail: `the revision is for round ${round}, the design is round ${parsedDoc.doc.round}`,
+    };
   }
   const replayed = replayDesignOps(parsedDoc.doc, ops);
   const checked = checkDesignDoc(replayed.doc);
   if (!checked.ok) {
     const { code, path, detail } = checked.reason;
-    return { ok: false, detail: `the revised design is invalid: ${code}${path === '' ? '' : ` at ${path}`}: ${detail}` };
+    return {
+      ok: false,
+      detail: `the revised design is invalid: ${code}${path === '' ? '' : ` at ${path}`}: ${detail}`,
+    };
   }
   const words = wordsOf(revision['words'], ops.length, comments.length);
   const line = (index: number): RevisionLine => ({ index, words: words(index) });

@@ -106,7 +106,17 @@ describe('tc-design apply', () => {
   });
 
   it('keeps what fits and lists what no longer does, never dropping an op silently', async () => {
-    put('rev.json', JSON.stringify(revision({ ops: [{ op: 'delete', id: 'c6' }, { op: 'delete', id: 'gone' }] })));
+    put(
+      'rev.json',
+      JSON.stringify(
+        revision({
+          ops: [
+            { op: 'delete', id: 'c6' },
+            { op: 'delete', id: 'gone' },
+          ],
+        }),
+      ),
+    );
     expect(await run('apply', DESIGN, 'rev.json')).toBe(3);
     expect(JSON.stringify(docAt(DESIGN))).not.toContain('"id":"c6"');
     // Words no longer line up with the ops, so each op is named by its place.
@@ -123,7 +133,11 @@ describe('tc-design apply', () => {
   it.each([
     ['another round', { round: 'v3' }, 'the revision is for round v3, the design is round v4'],
     ['an unknown op', { ops: [{ op: 'run', id: 't1', command: 'rm -rf /' }] }, 'invalid at ops[0].op'],
-    ['an extra member on an op', { ops: [{ op: 'delete', id: 't1', path: '/etc' }] }, 'invalid at ops[0].path'],
+    [
+      'an extra member on an op',
+      { ops: [{ op: 'delete', id: 't1', path: '/etc' }] },
+      'invalid at ops[0].path',
+    ],
     ['a node id that is a path', { ops: [{ op: 'delete', id: '../../x' }] }, 'invalid at ops[0].id'],
     ['a markup text', { ops: [{ op: 'setText', id: 't1', text: '<script>x</script>' }] }, 'ops[0].text'],
   ])('refuses %s and writes nothing', async (_name, over, detail) => {
@@ -166,10 +180,34 @@ describe('tc-design shoot', () => {
       'png:mac-01-f781-mac-light.png',
     );
     expect(JSON.parse(readFileSync(join(folder, 'screens.json'), 'utf8'))).toEqual([
-      { file: 'mac-01-f781-mac-light.png', title: 'Идёт прогон', device: 'mac', theme: 'light', state: 'running' },
-      { file: 'mac-01-f781-mac-dark.png', title: 'Идёт прогон', device: 'mac', theme: 'dark', state: 'running' },
-      { file: 'phone-02-f781-phone-light.png', title: 'Идёт прогон', device: 'phone', theme: 'light', state: 'running' },
-      { file: 'phone-02-f781-phone-dark.png', title: 'Идёт прогон', device: 'phone', theme: 'dark', state: 'running' },
+      {
+        file: 'mac-01-f781-mac-light.png',
+        title: 'Идёт прогон',
+        device: 'mac',
+        theme: 'light',
+        state: 'running',
+      },
+      {
+        file: 'mac-01-f781-mac-dark.png',
+        title: 'Идёт прогон',
+        device: 'mac',
+        theme: 'dark',
+        state: 'running',
+      },
+      {
+        file: 'phone-02-f781-phone-light.png',
+        title: 'Идёт прогон',
+        device: 'phone',
+        theme: 'light',
+        state: 'running',
+      },
+      {
+        file: 'phone-02-f781-phone-dark.png',
+        title: 'Идёт прогон',
+        device: 'phone',
+        theme: 'dark',
+        state: 'running',
+      },
     ]);
   });
 

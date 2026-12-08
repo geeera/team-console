@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, type DesignRevisionDto, type DesignRevisionListDto } from '@shared/contracts';
+import { TEAM_CONFIG_SCHEMA, type DesignRevisionDto, type DesignRevisionListDto } from '@shared/contracts';
 import { commandLines, designRevisionMarkerOf } from '@shared/owner-grammar';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
+import { seedRunningDesignerJob } from '../testing/design-revision-kit';
 import { json, localEnv, seedProject, stubGitHub, type GitHubCall } from '../testing/github-kit';
 import { OWNER, fakeGitHub, resetOwnerConnections, seedConnection } from '../testing/owner-kit';
 import { seedAccountProject, seedSessionUser, sendAsSession } from '../testing/session-kit';
@@ -170,25 +171,6 @@ const writes = (h: Harness): string[] =>
     .filter((c) => c.method !== 'GET' && !c.url.pathname.startsWith('/app/'))
     .map((c) => `${c.method} ${c.url.pathname}`);
 
-/** A running job of the project, as the runner holds it (the stand-in token names its id). */
-async function runningJob(slug: string, jobId: string): Promise<void> {
-  const runnerId = `01M6YSNJ0000000000RN${jobId.slice(-6)}`;
-  await env.DB.prepare(
-    `INSERT INTO runners (id, account_id, name, public_key_jwk, isolation, version, enrolled_at)
-     VALUES (?1, ?2, 'r', ?3, 'user', '0.1.0', '2026-12-07T08:00:00.000Z')`,
-  )
-    .bind(runnerId, OWNER_ACCOUNT_ID, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x'.repeat(43) }))
-    .run();
-  await env.DB.prepare(
-    `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, runner_id, lease_until,
-       token_hash, created_at)
-     VALUES (?1, ?2, ?3, 'task', 'ui-designer', 'owner', 'running', ?4, '2099-01-01T00:00:00.000Z', ?5,
-       '2026-12-07T08:00:00.000Z')`,
-  )
-    .bind(jobId, OWNER_ACCOUNT_ID, slug, runnerId, 'f'.repeat(58) + jobId.slice(-6))
-    .run();
-}
-
 async function auditKinds(target: string): Promise<string[]> {
   const { results } = await env.DB.prepare(
     'SELECT kind, details FROM audit_events WHERE target = ?1 ORDER BY id',
@@ -236,6 +218,50 @@ describe('POST …/designs/:issue/revisions', () => {
     expect(commandLines(body, true)).toEqual([]);
     expect(revision.requestUrl).toMatch(/^https:\/\/github\.com\//);
     expect(await auditKinds(revision.id)).toEqual(['design-revision.created']);
+  });
+
+  it('queues one design-revision job of the ui-designer holding the issue, its payload ids only (#1172)', async () => {
+    const h = await harness();
+    const revision = await created(h);
+    const { results } = await env.DB.prepare(
+      `SELECT kind, role, state, payload, dedupe_key, requested_by FROM jobs WHERE project_slug = ?1`,
+    )
+      .bind(h.slug)
+      .all<{
+        kind: string;
+        role: string;
+        state: string;
+        payload: string;
+        dedupe_key: string;
+        requested_by: string;
+      }>();
+    expect(results).toEqual([
+      {
+        kind: 'design-revision',
+        role: 'ui-designer',
+        state: 'queued',
+        payload: JSON.stringify({ items: [ISSUE], revision: revision.id, round: 'v3' }),
+        dedupe_key: `design-revision:${h.slug}:${revision.id}`,
+        requested_by: 'owner',
+      },
+    ]);
+  });
+
+  it('keeps the revision when the ui-designer role is switched off, and queues nothing', async () => {
+    const h = await harness();
+    const saved = await send(
+      'PUT',
+      `/api/v1/projects/${h.slug}/team-config`,
+      { config: { schema: TEAM_CONFIG_SCHEMA, roles: { 'ui-designer': { enabled: false } } } },
+      { ifMatch: '"0"' },
+    );
+    expect(saved.status).toBe(200);
+    const revision = await created(h);
+    expect(revision.state).toBe('open');
+    const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs WHERE project_slug = ?1')
+      .bind(h.slug)
+      .first<{ n: number }>();
+    expect(row?.n).toBe(0);
   });
 
   it('409 design-moved when the console read another head or round; nothing stored or written', async () => {
@@ -351,7 +377,7 @@ describe('GET, withdraw and the job’s outcome', () => {
     const h = await harness();
     const revision = await created(h);
     const job = { ...jobActor('ui-designer', jobUlid(), [ISSUE]) };
-    await runningJob(h.slug, job.jobId ?? '');
+    await seedRunningDesignerJob(h.slug, job.jobId ?? '', 'task');
     const read = await send('GET', `${revisionsPath(h)}/${revision.id}`, undefined, { job });
     expect(read.status).toBe(200);
     await expect(read.json()).resolves.toMatchObject({ words: revision.words });
@@ -384,7 +410,7 @@ describe('GET, withdraw and the job’s outcome', () => {
     expect(notRunning.status).toBe(409);
     expect(await slugOf(notRunning)).toBe('job-finished');
 
-    await runningJob(h.slug, job.jobId ?? '');
+    await seedRunningDesignerJob(h.slug, job.jobId ?? '', 'task');
     const secret = await send('POST', path, { question: { text: 'ghp_' + 'c'.repeat(36) } }, { job });
     expect(secret.status).toBe(422);
     expect(await slugOf(secret)).toBe('body-secret');
@@ -397,7 +423,7 @@ describe('GET, withdraw and the job’s outcome', () => {
     const h = await harness();
     const revision = await created(h);
     const job = jobActor('ui-designer', jobUlid(), [ISSUE + 1]);
-    await runningJob(h.slug, job.jobId ?? '');
+    await seedRunningDesignerJob(h.slug, job.jobId ?? '', 'task');
     const response = await send(
       'POST',
       `${revisionsPath(h)}/${revision.id}/outcome`,

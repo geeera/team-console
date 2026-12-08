@@ -31,6 +31,19 @@
         ],
         "parallel": false
       }
+    },
+    "vendor": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "build",
+        {
+          "projects": ["design-renderer"],
+          "target": "page"
+        }
+      ],
+      "options": {
+        "commands": ["node tools/tc-design/vendor.mjs"]
+      }
     }
   }
 }
