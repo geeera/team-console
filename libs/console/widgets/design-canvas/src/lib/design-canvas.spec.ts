@@ -23,6 +23,7 @@ import {
 } from '@shared/contracts';
 import { of } from 'rxjs';
 import { DesignCanvas, LIVE_FRAME_BUDGET } from './design-canvas';
+import { IMAGE_LOAD_LIMIT } from './image-load-queue';
 
 @Component({
   selector: 'tc-canvas-host',
@@ -160,6 +161,39 @@ describe('DesignCanvas', () => {
     });
     await key(one('[data-stop="f:781"]'), 'End');
     expect(one('[data-stop="f:781"]')?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('moves to the next stop from where a wheel move of the same frame left the camera (#1234)', async () => {
+    const { answer, settle, one } = await setup();
+    await answer();
+    const world = (): { x: number; y: number; k: number } => {
+      const match = /translate3d\((-?[\d.e+-]+)px, (-?[\d.e+-]+)px, 0\) scale\(([\d.e+-]+)\)/.exec(
+        one('.dc__world')?.style.transform ?? '',
+      );
+      if (match === null) throw new Error('the world has no camera transform');
+      return { x: Number(match[1]), y: Number(match[2]), k: Number(match[3]) };
+    };
+    const before = world();
+    // The wheel throws the board far past the next stop; the arrow comes before that move has drawn.
+    one('[data-testid="canvas"]')?.dispatchEvent(
+      new WheelEvent('wheel', { deltaX: 20000, deltaY: 30, bubbles: true, cancelable: true }),
+    );
+    one('[data-stop="f:781"]')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+    );
+    await settle();
+
+    const after = world();
+    const slot = one('[data-stop="781:v2:running:mac"]')?.closest<HTMLElement>('tc-canvas-slot') ?? null;
+    // A stop out of view is not drawn at all.
+    expect(slot).not.toBeNull();
+    const left = Number.parseFloat(slot?.style.left ?? 'NaN');
+    const width = Number.parseFloat(slot?.style.width ?? 'NaN');
+    const view = { x: -after.x / after.k, w: 1440 / after.k };
+    expect(left).toBeGreaterThanOrEqual(view.x);
+    expect(left + width).toBeLessThanOrEqual(view.x + view.w);
+    // The wheel's own move along the other axis is kept, not dropped.
+    expect(after.y).toBeCloseTo(before.y - 30);
   });
 
   it('opens Правка (#1171) on a live frame once its document is drawn, and closes back to the board', async () => {
@@ -314,6 +348,21 @@ describe('DesignCanvas', () => {
         .map((f) => f.getAttribute('data-stamp')),
     ).toEqual(['merged']);
     expect(frames.map((frame) => frame.style.left)).toEqual(before);
+  });
+
+  it(`loads at most ${IMAGE_LOAD_LIMIT} images at once and the next as one finishes (spec §0 Q7)`, async () => {
+    const { answer, all, settle } = await setup();
+    await answer();
+    const images = all('tc-canvas-slot img');
+    const loading = (): HTMLElement[] => images.filter((image) => image.hasAttribute('src'));
+    expect(images.length).toBeGreaterThan(IMAGE_LOAD_LIMIT);
+    expect(loading()).toHaveLength(IMAGE_LOAD_LIMIT);
+
+    loading()[0]?.dispatchEvent(new Event('load'));
+    loading()[1]?.dispatchEvent(new Event('error'));
+    await settle();
+
+    expect(loading()).toHaveLength(Math.min(images.length, IMAGE_LOAD_LIMIT + 2));
   });
 
   it('marks a screen that failed to load and offers a retry', async () => {

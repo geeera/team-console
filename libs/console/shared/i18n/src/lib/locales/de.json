@@ -845,59 +845,15 @@
   },
   "artifacts": {
     "title": "Artefakte",
-    "loading": "Artefakte werden geladen…",
-    "listLabel": "Gefundene Artefakte",
-    "search": "Nach Titel suchen",
-    "typeFilter": "Artefakttyp",
-    "shown": "{{n}} von {{total}} angezeigt",
-    "type": {
-      "all": "Alle",
-      "decision": "Entscheidungen",
-      "design": "Entwürfe",
-      "demo": "Demos"
-    },
-    "typeOne": {
-      "decision": "Entscheidung",
-      "design": "Entwurf",
-      "demo": "Demo"
-    },
-    "source": {
-      "file": "Datei",
-      "issue": "Aufgabe",
-      "config": "Link aus project.yml"
-    },
-    "state": {
-      "open": "offen",
-      "closed": "geschlossen"
-    },
-    "opensGitHub": "(öffnet auf GitHub)",
     "checkAgain": "Erneut prüfen",
     "loadedAt": "Aktualisiert um {{time}}",
-    "empty": {
-      "title": "Noch keine Artefakte",
-      "hint": "Hier erscheinen Entscheidungen, Entwürfe und Demos, sobald das Team sie erstellt."
-    },
     "designs": {
-      "loading": "Entwürfe werden geladen…",
       "empty": {
-        "title": "Noch keine Entwürfe",
-        "hint": "Sobald der Designer einer Aufgabe Screens anhängt, erscheinen sie hier."
+        "title": "Noch keine Entwürfe"
       }
-    },
-    "noMatch": {
-      "title": "Nichts gefunden",
-      "hint": "Ändern Sie die Suche oder wählen Sie einen anderen Typ.",
-      "clear": "Filter zurücksetzen"
     },
     "partial": {
       "title": "Nicht alles wird angezeigt",
-      "decision": "Entscheidungen konnten nicht geladen werden.",
-      "design": "Entwürfe konnten nicht geladen werden.",
-      "demo": "Demos konnten nicht geladen werden.",
-      "decision-titles": "Einige Entscheidungen werden mit dem Dateinamen angezeigt.",
-      "design-files": "Nicht alle Dateien aus docs/design werden angezeigt: Es sind mehr, als die Konsole auf einmal liest.",
-      "design-issues": "Nicht alle Aufgaben mit Entwürfen werden angezeigt: Unter einem Label gibt es mehr als die 100 Aufgaben, die die Konsole auf einmal liest.",
-      "demo-issues": "Nicht alle Demo-Aufgaben werden angezeigt: Unter dem Label gibt es mehr als die 100 Aufgaben, die die Konsole auf einmal liest.",
       "hint": "Tippen Sie auf „Erneut prüfen“, um es noch einmal zu versuchen."
     },
     "error": {

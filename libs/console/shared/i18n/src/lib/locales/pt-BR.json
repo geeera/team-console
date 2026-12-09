@@ -845,59 +845,15 @@
   },
   "artifacts": {
     "title": "Artefatos",
-    "loading": "Carregando artefatos…",
-    "listLabel": "Artefatos encontrados",
-    "search": "Buscar por título",
-    "typeFilter": "Tipo de artefato",
-    "shown": "Mostrando {{n}} de {{total}}",
-    "type": {
-      "all": "Todos",
-      "decision": "Decisões",
-      "design": "Design",
-      "demo": "Demos"
-    },
-    "typeOne": {
-      "decision": "Decisão",
-      "design": "Design",
-      "demo": "Demo"
-    },
-    "source": {
-      "file": "Arquivo",
-      "issue": "Issue",
-      "config": "Link do project.yml"
-    },
-    "state": {
-      "open": "aberta",
-      "closed": "fechada"
-    },
-    "opensGitHub": "(abre no GitHub)",
     "checkAgain": "Verificar de novo",
     "loadedAt": "Atualizado às {{time}}",
-    "empty": {
-      "title": "Ainda não há artefatos",
-      "hint": "Decisões, designs e demos aparecem aqui quando a equipe os cria."
-    },
     "designs": {
-      "loading": "Carregando designs…",
       "empty": {
-        "title": "Ainda não há designs",
-        "hint": "Quando o designer anexar telas a uma issue, elas aparecem aqui."
+        "title": "Ainda não há designs"
       }
-    },
-    "noMatch": {
-      "title": "Nada encontrado",
-      "hint": "Altere a busca ou escolha outro tipo.",
-      "clear": "Limpar filtro"
     },
     "partial": {
       "title": "Nem tudo está sendo mostrado",
-      "decision": "Não foi possível carregar as decisões.",
-      "design": "Não foi possível carregar os designs.",
-      "demo": "Não foi possível carregar as demos.",
-      "decision-titles": "Algumas decisões aparecem pelo nome do arquivo.",
-      "design-files": "Nem todos os arquivos de docs/design são mostrados: há mais do que o console lê de uma vez.",
-      "design-issues": "Nem todas as issues de design são mostradas: um rótulo tem mais de 100 issues, o limite que o console lê de uma vez.",
-      "demo-issues": "Nem todas as issues de demo são mostradas: o rótulo tem mais de 100 issues, o limite que o console lê de uma vez.",
       "hint": "Use “Verificar de novo” para tentar outra vez."
     },
     "error": {

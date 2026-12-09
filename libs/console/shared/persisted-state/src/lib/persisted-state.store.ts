@@ -1,7 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
-  ArtifactFilter,
   DEFAULT_SKIN,
   DEFAULT_TEAM_VIEW,
   emptyProjectUiState,
@@ -96,21 +95,6 @@ export class PersistedStateStore {
         immediate: true,
       },
     );
-  }
-
-  /** The Artifacts filter of a project; empty fields are dropped, so a cleared filter is `{}`. */
-  setArtifactFilter(slug: string, filter: ArtifactFilter): void {
-    const next: ArtifactFilter = {
-      ...(filter.type ? { type: filter.type } : {}),
-      ...(filter.q ? { q: filter.q } : {}),
-    };
-    this.updateProject(slug, (project) => {
-      const before = project.artifactFilter ?? {};
-      if (before.type === next.type && before.q === next.q) {
-        return project;
-      }
-      return { ...project, artifactFilter: next };
-    });
   }
 
   /** The board's last tab on a narrow screen (#275), so the project opens on it again. */

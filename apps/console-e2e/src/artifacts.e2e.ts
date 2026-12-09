@@ -82,6 +82,33 @@ test.describe('the Artifacts canvas', () => {
     await expect(page.getByTestId('canvas-announce')).toHaveText(ru('canvas.a11y.fitAll'));
   });
 
+  test('a pan moves the grid by transform only, so its background never paints again (#1234)', async ({
+    page,
+  }) => {
+    await openCanvasAt(page, 'team-console', DESIGN_ISSUE);
+    await animationsSettled(page);
+    const grid = page.locator('.dc__grid');
+    const gridStyle = () =>
+      grid.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { position: style.backgroundPosition, size: style.backgroundSize, transform: style.transform };
+      });
+    const before = await gridStyle();
+    expect(await grid.evaluate((element) => getComputedStyle(element).willChange)).toBe('transform');
+
+    const box = await page.getByTestId('canvas').boundingBox();
+    if (box === null) throw new Error('the canvas has no box');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 37, box.y + box.height / 2 - 23, { steps: 8 });
+    await expect.poll(async () => (await gridStyle()).transform).not.toBe(before.transform);
+    const during = await gridStyle();
+    await page.mouse.up();
+
+    expect(during.position).toBe(before.position);
+    expect(during.size).toBe(before.size);
+  });
+
   test('a screenshot opens the design viewer on that screen, and Esc gives the focus back', async ({
     page,
   }) => {

@@ -845,59 +845,15 @@
   },
   "artifacts": {
     "title": "Artefakty",
-    "loading": "Ładowanie artefaktów…",
-    "listLabel": "Znalezione artefakty",
-    "search": "Szukaj po nazwie",
-    "typeFilter": "Typ artefaktu",
-    "shown": "Pokazano {{n}} z {{total}}",
-    "type": {
-      "all": "Wszystkie",
-      "decision": "Decyzje",
-      "design": "Makiety",
-      "demo": "Demo"
-    },
-    "typeOne": {
-      "decision": "Decyzja",
-      "design": "Makieta",
-      "demo": "Demo"
-    },
-    "source": {
-      "file": "Plik",
-      "issue": "Zadanie",
-      "config": "Link z project.yml"
-    },
-    "state": {
-      "open": "otwarte",
-      "closed": "zamknięte"
-    },
-    "opensGitHub": "(otworzy się na GitHubie)",
     "checkAgain": "Sprawdź ponownie",
     "loadedAt": "Zaktualizowano o {{time}}",
-    "empty": {
-      "title": "Brak artefaktów",
-      "hint": "Pojawią się tu decyzje, makiety i demo, gdy zespół je utworzy."
-    },
     "designs": {
-      "loading": "Ładowanie makiet…",
       "empty": {
-        "title": "Brak makiet",
-        "hint": "Gdy projektant dołączy ekrany do zadania, pojawią się tutaj."
+        "title": "Brak makiet"
       }
-    },
-    "noMatch": {
-      "title": "Nic nie znaleziono",
-      "hint": "Zmień zapytanie lub wybierz inny typ.",
-      "clear": "Wyczyść filtr"
     },
     "partial": {
       "title": "Pokazano tylko część",
-      "decision": "Nie można załadować decyzji.",
-      "design": "Nie można załadować makiet.",
-      "demo": "Nie można załadować dem.",
-      "decision-titles": "Część decyzji pokazano według nazwy pliku.",
-      "design-files": "Nie wszystkie pliki z docs/design są pokazane: jest ich więcej, niż konsola czyta naraz.",
-      "design-issues": "Pokazano tylko część zadań z makietami: pod jedną etykietą jest ich ponad 100, a tyle konsola czyta naraz.",
-      "demo-issues": "Pokazano tylko część zadań demo: pod etykietą jest ich ponad 100, a tyle konsola czyta naraz.",
       "hint": "Naciśnij „Sprawdź ponownie”, aby spróbować jeszcze raz."
     },
     "error": {
