@@ -211,6 +211,47 @@ describe('OverviewTile actions on the footer line (#1145 X8)', () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
+  it('moves its watch to the new actions when one actions block is swapped for another (#1293)', async () => {
+    @Component({
+      imports: [OverviewTile],
+      template: `
+        <tc-overview-tile [project]="row" [now]="now">
+          @if (variant() === 'first') {
+            <div tc-tile-actions data-variant="first"><button type="button">Commands</button></div>
+          } @else {
+            <div tc-tile-actions data-variant="second"><button type="button">Resume</button></div>
+          }
+        </tc-overview-tile>
+      `,
+    })
+    class SwapHost {
+      readonly row = project('2026-10-16');
+      readonly now = NOW;
+      readonly variant = signal<'first' | 'second'>('first');
+    }
+
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(SwapHost);
+    await settleChildren(fixture);
+    const tile = (fixture.nativeElement as HTMLElement).querySelector('tc-overview-tile') as HTMLElement;
+    const first = tile.querySelector('[tc-tile-actions][data-variant="first"]');
+    expect(first).not.toBeNull();
+    expect(observed).toEqual([first]);
+
+    fixture.componentInstance.variant.set('second');
+    await settleChildren(fixture);
+    const second = tile.querySelector('[tc-tile-actions][data-variant="second"]');
+    expect(second).not.toBeNull();
+    expect(tile.querySelector('[data-variant="first"]')).toBeNull();
+    expect(unobserved).toEqual([first]);
+    expect(observed).toEqual([first, second]);
+    expect(tile.style.getPropertyValue(ACTIONS_WIDTH)).toMatch(/^\d+(\.\d+)?px$/);
+
+    fixture.destroy();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
   /** Renders, then lets the tile's MutationObserver (a microtask) see the new children. */
   async function settleChildren(fixture: ComponentFixture<unknown>): Promise<void> {
     await fixture.whenStable();

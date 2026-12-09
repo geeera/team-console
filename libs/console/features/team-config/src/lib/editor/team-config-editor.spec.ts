@@ -130,6 +130,23 @@ describe('TeamConfigEditor', () => {
     expect(testId(el, 'access-runners')).not.toBeNull();
   });
 
+  it('holds the reviewer context under a subscription: off with its reason, a click changes nothing (#1293)', async () => {
+    const { fixture, el } = await open(teamConfigViewOf({ ...stored, access: { source: 'subscription' } }));
+    const group = testId(el, 'cost-context') as HTMLElement;
+    expect(group.classList).toContain('tc-segmented--off');
+    const radios = [...group.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+    const before = radios.map((radio) => radio.checked);
+    const other = radios.find((radio) => !radio.checked) as HTMLInputElement;
+    expect(other.getAttribute('aria-disabled')).toBe('true');
+    expect(other.getAttribute('aria-describedby')).toBe('tc-team-cost-off tc-team-context-hint');
+    expect(other.disabled).toBe(false);
+
+    other.click();
+    await settle(fixture);
+    expect(radios.map((radio) => radio.checked)).toEqual(before);
+    expect(testId(el, 'save-bar')).toBeNull();
+  });
+
   it('shows the Batch API off with its reason and the unsupported status (#689)', async () => {
     const { el, t } = await open(teamConfigViewOf(stored));
     const toggle = testId(el, 'cost-batch-api') as HTMLElement;

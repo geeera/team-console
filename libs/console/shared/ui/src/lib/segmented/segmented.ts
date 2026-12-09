@@ -8,7 +8,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
  *
  * `off` (after `Switch`'s rule) makes the whole group unavailable for a moment, e.g. while the chosen value is being
  * saved: the radios stay focusable and keep their checked state, but a click or an arrow key no longer changes the
- * choice. A native `disabled` would drop the focused radio out of the tab order and lose the user's place. As with
+ * choice, and an arrow key no longer moves focus either (a Space on the radio it landed on would pick it once the
+ * group is back on). A native `disabled` would drop the focused radio out of the tab order and lose the user's place. As with
  * the hint's `aria-describedby`, the caller binds `aria-disabled="true"` on each input while `off` holds, and
  * `aria-busy` on the group when `off` means "saving".
  *
@@ -35,6 +36,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
     '[class.tc-segmented--wrap]': 'wrap()',
     '[class.tc-segmented--off]': 'off()',
     '(click)': 'onClick($event)',
+    '(keydown)': 'onKeydown($event)',
   },
 })
 export class SegmentedRadio {
@@ -58,7 +60,21 @@ export class SegmentedRadio {
       event.preventDefault();
     }
   }
+
+  /** Arrow keys are the radio group's own navigation; while off, focus and choice both stay where they are. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (
+      this.off() &&
+      ARROW_KEYS.has(event.key) &&
+      event.target instanceof HTMLInputElement &&
+      event.target.type === 'radio'
+    ) {
+      event.preventDefault();
+    }
+  }
 }
+
+const ARROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /** One segment: a native radio, visually hidden but focusable, and its words; the whole segment is the tap target. */
 @Component({

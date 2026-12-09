@@ -527,7 +527,12 @@
       <span class="team__strong">{{ valueText('cost.reviewer_context', draft.cost.reviewer_context) }}</span>
     </p>
     } @else {
-    <fieldset tc-segmented [legend]="'teamConfig.field.cost.reviewer_context' | transloco">
+    <fieldset
+      tc-segmented
+      data-testid="cost-context"
+      [legend]="'teamConfig.field.cost.reviewer_context' | transloco"
+      [off]="isSubscription()"
+    >
       @for (context of contexts; track context) {
       <label tc-segment>
         <input
@@ -536,10 +541,9 @@
           [attr.data-control]="context === contexts[0] ? 'cost.reviewer_context' : null"
           [attr.data-testid]="'context-' + context"
           [attr.aria-disabled]="isSubscription() ? 'true' : null"
-          aria-describedby="tc-team-context-hint"
+          [attr.aria-describedby]="isSubscription() ? 'tc-team-cost-off tc-team-context-hint' : 'tc-team-context-hint'"
           [value]="context"
           [checked]="draft.cost.reviewer_context === context"
-          (click)="isSubscription() && $event.preventDefault()"
           (change)="edit('cost.reviewer_context', context)"
         />
         {{ 'teamConfig.rules.cost.context.' + context | transloco }}
