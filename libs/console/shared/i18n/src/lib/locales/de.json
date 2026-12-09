@@ -38,6 +38,8 @@
     "loading": "Projekte werden geladen …",
     "loadFailed": "Projekte konnten nicht geladen werden",
     "loadFailedHint": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "screenFailed": "Der Bildschirm konnte nicht geöffnet werden",
+    "screenFailedHint": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "noProjects": "Noch keine Projekte",
     "noProjectsHint": "Fügen Sie auf dem Bildschirm „Alle Projekte“ ein Repository hinzu — sein Bereich erscheint dann hier.",
     "skip": "Zum Inhalt springen",

@@ -7,3 +7,4 @@ export * from './lib/install-prompt';
 export * from './lib/install-prompt-capture';
 export * from './lib/lazy-initializer';
 export * from './lib/platform';
+export * from './lib/route-chunk-recovery';

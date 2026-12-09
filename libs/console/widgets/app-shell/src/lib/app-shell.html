@@ -152,7 +152,20 @@
 }
 
 <main #main id="tc-main" class="shell__main m-route tc-page-grid" tabindex="-1">
+  @if (chunks.failed()) {
+  <!-- The screen's code did not load, even after one automatic reload: a manual reload is the only way on. -->
+  <tc-state-block
+    kind="error"
+    [title]="'shell.screenFailed' | transloco"
+    [description]="'shell.screenFailedHint' | transloco"
+  >
+    <button tc-button tc-state-action type="button" data-testid="screen-reload" (click)="chunks.reload()">
+      {{ 'ui.error.retry' | transloco }}
+    </button>
+  </tc-state-block>
+  } @else {
   <router-outlet />
+  }
 </main>
 
 <!-- Every toast follows a user action, which comes after the first idle moment. -->

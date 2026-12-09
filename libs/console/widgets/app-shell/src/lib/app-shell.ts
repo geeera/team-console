@@ -26,7 +26,7 @@ import {
   TranslocoService,
 } from '@console/shared/i18n';
 import { PersistedStateStore, scrollKeyOf } from '@console/shared/persisted-state';
-import { AppBadge } from '@console/shared/platform';
+import { AppBadge, RouteChunkRecovery } from '@console/shared/platform';
 import { EnvironmentMark } from '@console/entities/app-info';
 import {
   BREAKPOINTS,
@@ -97,6 +97,8 @@ export class AppShell {
   private readonly errorHandler = inject(ErrorHandler);
 
   protected readonly projects = inject(ProjectsStore);
+  /** A screen whose code did not load even after one automatic reload (#1316). */
+  protected readonly chunks = inject(RouteChunkRecovery);
   protected readonly needsYou = inject(NeedsYouCounts);
   /** The notice inbox, once its chunk has loaded (#123: it stays out of the initial bundle, like the projects sheet). */
   private readonly notices = signal<LoadedNotices | null>(null);

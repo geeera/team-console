@@ -14,6 +14,7 @@ import { SkinApplier, ThemeColorSync } from '@console/features/skin-setting';
 import { provideConsoleApi } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
 import { provideConsoleAppI18n } from '@console/shared/i18n';
+import { provideRouteChunkRecovery } from '@console/shared/platform';
 import { provideAppUpdates } from './app-updates';
 import { appRoutes } from './app.routes';
 import { buildInfo } from './build-info';
@@ -30,6 +31,8 @@ export const appConfig: ApplicationConfig = {
     provideServiceWorker('ngsw-worker.js', serviceWorkerOptions(!isDevMode())),
     // New deploys reach a PWA that is never closed, and a broken worker heals itself (#306).
     provideAppUpdates(),
+    // A screen whose chunk did not load (often right after an update) reloads once instead of staying blank (#1316).
+    provideRouteChunkRecovery(),
     // A tapped notification opens its item inside the running app too (#36); only Worker-built targets.
     providePushTaps(),
     // The install card's one offer per launch counts screens from the first navigation (#761).

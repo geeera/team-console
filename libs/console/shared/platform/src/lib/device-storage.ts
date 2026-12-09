@@ -1,7 +1,8 @@
 /**
- * `localStorage` for one device-local choice, never sent anywhere. Storage may be unavailable (private browsing, a
- * full quota, a blocked origin): every call then reports a warning under `owner` and answers "nothing stored", so
- * the caller keeps the choice in memory until the app closes, which is the honest fallback.
+ * `localStorage` for one device-local choice, never sent anywhere (or `sessionStorage`, for a mark that must not
+ * outlive the tab). Storage may be unavailable (private browsing, a full quota, a blocked origin): every call then
+ * reports a warning under `owner` and answers "nothing stored", so the caller keeps the choice in memory until the
+ * app closes, which is the honest fallback.
  */
 export interface DeviceStorage {
   read(key: string): string | null;
@@ -10,10 +11,14 @@ export interface DeviceStorage {
   remove(key: string): void;
 }
 
-export function deviceStorageOf(view: Window | null | undefined, owner: string): DeviceStorage {
+export function deviceStorageOf(
+  view: Window | null | undefined,
+  owner: string,
+  area: 'local' | 'session' = 'local',
+): DeviceStorage {
   const storage = (() => {
     try {
-      return view?.localStorage ?? null;
+      return (area === 'session' ? view?.sessionStorage : view?.localStorage) ?? null;
     } catch (error: unknown) {
       // Reading `localStorage` itself throws where storage is blocked.
       console.warn(`${owner}: storage unavailable`, error);
