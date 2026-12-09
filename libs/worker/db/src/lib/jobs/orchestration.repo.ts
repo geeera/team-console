@@ -501,9 +501,10 @@ export class OrchestrationRepo {
   }
 
   /**
-   * The owner commented on GitHub on the project at `at` (#1131): kept as the latest such time, so a comment written
-   * while a step runs still counts as an answer when that step finishes waiting for the owner. Only a project with a
-   * `team_state` row, which every project with a run has.
+   * The owner commented on GitHub on the project at `at`, when the comment was written rather than received (#1131,
+   * #1211): kept as the latest such time, so a comment written while a step is live still counts as an answer when
+   * that step finishes waiting for the owner. Only a project with a `team_state` row, which every project with a run
+   * has.
    */
   async recordOwnerComment(projectSlug: string, at: string): Promise<void> {
     await this.db

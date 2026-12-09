@@ -496,6 +496,54 @@ describe('OrchestrationRepo.cancelQueued (#1263)', () => {
 
 // #1131: the cap count runs inside every children insert; the 0061 expression index keeps it a seek, not a scan of
 // the project's jobs. The planner matches the index only on the exact expression, so this asks it about the real SQL.
+describe('OrchestrationRepo.recordOwnerComment (#1131, #1211)', () => {
+  const commentedAtOf = async (slug: string): Promise<string | null | undefined> =>
+    (
+      await env.DB.prepare('SELECT owner_commented_at AS at FROM team_state WHERE project_slug = ?1')
+        .bind(slug)
+        .first<{ at: string | null }>()
+    )?.at;
+
+  it('keeps the latest time whatever order the comments arrive in, GitHub’s format and ours compared as times', async () => {
+    const slug = await project();
+    await started(slug);
+    await repo.recordOwnerComment(slug, '2026-11-26T10:05:00Z');
+    await repo.recordOwnerComment(slug, T0);
+    expect(await commentedAtOf(slug), 'an older comment arriving late').toBe('2026-11-26T10:05:00Z');
+    await repo.recordOwnerComment(slug, '2026-11-26T10:05:00.001Z');
+    expect(await commentedAtOf(slug)).toBe('2026-11-26T10:05:00.001Z');
+  });
+
+  it('writes nothing for a project without a team_state row', async () => {
+    const slug = await project();
+    await repo.recordOwnerComment(slug, T1);
+    expect(await commentedAtOf(slug)).toBeUndefined();
+  });
+
+  it('refuses a time that is not ISO 8601 UTC (migration 0061)', async () => {
+    const slug = await project();
+    await started(slug);
+    await expect(repo.recordOwnerComment(slug, '2026-11-26 10:05:00')).rejects.toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(await commentedAtOf(slug)).toBeNull();
+  });
+
+  it('is an answer after `since` only when strictly later, and only for its own project', async () => {
+    const slug = await project();
+    const other = await project();
+    await started(slug);
+    await started(other);
+    await repo.recordOwnerComment(other, T1);
+    expect(await repo.ownerAnsweredSince(slug, `acme/${slug}`, T0), 'another project’s comment').toBe(false);
+
+    await repo.recordOwnerComment(slug, T0);
+    expect(await repo.ownerAnsweredSince(slug, `acme/${slug}`, T0), 'at `since` itself').toBe(false);
+    await repo.recordOwnerComment(slug, T1);
+    expect(await repo.ownerAnsweredSince(slug, `acme/${slug}`, T0)).toBe(true);
+  });
+});
+
 describe('the run-wide cap count (#1127, #1131)', () => {
   it('seeks the run through jobs_project_payload_run', async () => {
     const condition = runChildrenFit(ulid('RP'), 1, 100);

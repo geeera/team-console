@@ -67,14 +67,20 @@ async function waitingRun(slug: string, next: string | null, accountId = OWNER_A
 }
 
 /**
- * Ends the run's live step (claimed at T0) with `next`, and wakes the run as the finish route does. A runner-less step
- * goes from queued to finished here: what matters to the wake is that it was live, and since when.
+ * Ends the run's live step (queued at T0, claimed at `claimedAt`) with `next`, and wakes the run as the finish route
+ * does. A runner-less step goes from queued to finished here: what matters to the wake is that it was live, and since
+ * when.
  */
-async function finishStep(next: string): Promise<void> {
+async function finishStep(next: string, claimedAt = T0): Promise<void> {
   await env.DB.prepare(
     `UPDATE jobs SET state = 'finished', claimed_at = ?2, finished_at = ?3, result = ?4 WHERE id = ?1`,
   )
-    .bind(STEP_ID, T0, new Date().toISOString(), JSON.stringify({ summary: 'step', metrics: { next } }))
+    .bind(
+      STEP_ID,
+      claimedAt,
+      new Date().toISOString(),
+      JSON.stringify({ summary: 'step', metrics: { next } }),
+    )
     .run();
   await wakeOrchestration(env.DB, SLUG, 'finish', new Date());
 }
@@ -86,6 +92,13 @@ async function stepCount(slug: string): Promise<number> {
     .bind(slug)
     .first<{ n: number }>();
   return row?.n ?? 0;
+}
+
+async function ownerCommentedAt(slug: string): Promise<string | null> {
+  const row = await env.DB.prepare('SELECT owner_commented_at AS at FROM team_state WHERE project_slug = ?1')
+    .bind(slug)
+    .first<{ at: string | null }>();
+  return row?.at ?? null;
 }
 
 async function wakeCauses(slug: string): Promise<unknown[]> {
@@ -165,11 +178,62 @@ describe('an owner comment on GitHub (#1128)', () => {
   it('counts a comment written while the step ran as the answer that step then asks for', async () => {
     await connectOwner();
     await startedRun(SLUG);
-    expect((await comment()).response.ok).toBe(true);
+    expect((await comment({ createdAt: '2026-12-03T10:00:30Z' })).response.ok).toBe(true);
     expect(await stepCount(SLUG), 'a live step: nothing to wake yet').toBe(1);
 
     await finishStep('owner');
     expect(await stepCount(SLUG)).toBe(2);
+  });
+
+  // #1211: a step waits in the queue before a runner claims it; an answer given then wakes nothing (the step is live)
+  // and must still count when that step asks the owner.
+  it('counts a comment written after the step was queued and before it was claimed', async () => {
+    await connectOwner();
+    await startedRun(SLUG);
+    const commentedAt = '2026-12-03T10:01:00Z';
+    await deliver(issueCommentEvent({ createdAt: commentedAt }), {
+      event: 'issue_comment',
+      now: () => new Date('2026-12-03T10:01:02.000Z'),
+    });
+    expect(await stepCount(SLUG), 'a queued step: nothing to wake yet').toBe(1);
+
+    await finishStep('owner', '2026-12-03T10:02:00.000Z');
+    expect(await stepCount(SLUG)).toBe(2);
+  });
+
+  // #1211: the comment's own `created_at` is when the owner answered; the receipt time moves with redeliveries.
+  it('records when the comment was written, not when it arrived', async () => {
+    await connectOwner();
+    await startedRun(SLUG);
+    await deliver(issueCommentEvent({ createdAt: '2026-12-03T10:01:00Z' }), {
+      event: 'issue_comment',
+      now: () => new Date('2026-12-03T11:30:00.000Z'),
+    });
+    expect(await ownerCommentedAt(SLUG)).toBe('2026-12-03T10:01:00.000Z');
+  });
+
+  it('does not count a comment written before the step was queued, however late it arrives', async () => {
+    await connectOwner();
+    await startedRun(SLUG);
+    await deliver(issueCommentEvent({ createdAt: '2026-12-03T09:59:00Z' }), {
+      event: 'issue_comment',
+      now: () => new Date('2026-12-03T10:01:00.000Z'),
+    });
+    await finishStep('owner', '2026-12-03T10:02:00.000Z');
+    expect(await stepCount(SLUG)).toBe(1);
+  });
+
+  it.each<[string, (comment: Record<string, unknown>) => void]>([
+    ['has no created_at', (body) => delete body['created_at']],
+    ['has an unreadable created_at', (body) => (body['created_at'] = 'yesterday')],
+    ['says it was written after it arrived', (body) => (body['created_at'] = '2026-12-03T12:00:00Z')],
+  ])('records the receipt time for a comment that %s', async (_, edit) => {
+    await connectOwner();
+    await startedRun(SLUG);
+    const event = issueCommentEvent();
+    edit(event['comment'] as Record<string, unknown>);
+    await deliver(event, { event: 'issue_comment', now: () => new Date('2026-12-03T10:05:00.000Z') });
+    expect(await ownerCommentedAt(SLUG)).toBe('2026-12-03T10:05:00.000Z');
   });
 
   it('leaves the run waiting when nobody answered while the step ran', async () => {

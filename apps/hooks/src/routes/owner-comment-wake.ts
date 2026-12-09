@@ -2,7 +2,7 @@ import { OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { errorFieldsOf, type Logger } from '@worker/core';
 import { OrchestrationRepo, OwnerConnectionsRepo, type ProjectRow } from '@worker/db';
 import { wakeAfter } from '@worker/orchestration';
-import { commentAuthorIdOf, type Envelope, type JsonObject } from '../github/payload';
+import { commentAuthorIdOf, commentOf, type Envelope, type JsonObject } from '../github/payload';
 
 /**
  * #1128 (owner decision 2026-12-03): a comment the owner writes on GitHub itself is an answer, as one given in the
@@ -31,9 +31,22 @@ export async function wakeOnOwnerComment(
     return;
   }
   try {
-    await new OrchestrationRepo(db).recordOwnerComment(project.slug, now.toISOString());
+    await new OrchestrationRepo(db).recordOwnerComment(project.slug, commentedAtOf(payload, now));
   } catch (error: unknown) {
     logger.error('owner comment not recorded', { slug: project.slug, error: errorFieldsOf(error) });
   }
   await wakeAfter(db, logger, project.slug, 'answer', now);
+}
+
+/**
+ * When the owner wrote the comment (#1211): its `created_at`, the fact itself, which a redelivery or a slow queue does
+ * not move as it moves the receipt time. The receipt time stands in only for a payload without a readable
+ * `created_at`, and caps one ahead of it (clock skew), since a comment cannot be written after it arrived.
+ */
+export function commentedAtOf(payload: JsonObject, receivedAt: Date): string {
+  const createdAt = commentOf(payload)?.createdAt ?? null;
+  const writtenMs = createdAt === null ? Number.NaN : Date.parse(createdAt);
+  return Number.isNaN(writtenMs) || writtenMs > receivedAt.getTime()
+    ? receivedAt.toISOString()
+    : new Date(writtenMs).toISOString();
 }

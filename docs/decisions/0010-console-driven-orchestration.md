@@ -211,8 +211,8 @@ rest is the architect addendum on #1035, a team decision.
 3. **Decision order** (`wakeDecisionOf`): no run → end; anything live → wait; paused → hold; newest step `done` →
    end; the step cap → end; a wait reason → wait unless the cause releases it; otherwise a step. An answer releases
    `owner` and `item-not-workable` only (it is about an item, not a broken step); resume and Continue release every reason. A `finish` whose
-   step said `owner` or `blocked` also steps once when the owner answered after that step was claimed (`ownerAnsweredSince`), so
-   an answer given while the step ran is not lost.
+   step said `owner` or `blocked` also steps once when the owner answered after that step was queued (`ownerAnsweredSince`, #1211), so
+   an answer given while the step waited or ran is not lost.
 4. **What the owner sees.** `OrchestrationDto.waitReason` (set exactly while `state = 'waiting-owner'`) and
    `NeedsYouProjectDto.orchestrationWait {runId, steps, reason, since}` — D1 only, absent while paused (the pause
    has its own row) and for a caller without `canManage`; GET, Needs you and the wake share `waitReasonOf`. The
