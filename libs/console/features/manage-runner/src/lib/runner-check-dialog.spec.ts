@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { signal } from '@angular/core';
+import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   RunnersApi,
@@ -151,5 +151,65 @@ describe('RunnerCheckDialog (#1062)', () => {
     expect(find('runner-check')?.getAttribute('aria-busy')).toBe('true');
     (find('runner-check-close') as HTMLButtonElement).click();
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('closing the runner card check sheet mid-check (#1062)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    [
+      '«Закрыть»',
+      (): void => document.querySelector<HTMLElement>('[data-testid="runner-check-close"]')?.click(),
+    ],
+    [
+      'Escape',
+      (): void => {
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+        );
+      },
+    ],
+  ])('stops the polling when closed with %s', async (_way, dismiss) => {
+    vi.useFakeTimers();
+    const api = {
+      startCheck: vi.fn(async () => ({ ok: true, value: runnerCheckFixture() })),
+      check: vi.fn(async () => ({ ok: true, value: runnerCheckFixture() })),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideConsoleI18n(),
+        { provide: RunnersApi, useValue: api },
+        { provide: NetworkStatus, useValue: { online: signal(true) } },
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+    const closed = vi.fn();
+    void TestBed.inject(ManageRunner)
+      .check({ accountId: OWNER_ACCOUNT_ID, runner: runnerFixture() })
+      .then(closed);
+    const settle = async (ms: number): Promise<void> => {
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(ms);
+      TestBed.tick();
+    };
+    await settle(0);
+    await settle(2_000);
+    await settle(2_000);
+    expect(api.check).toHaveBeenCalledTimes(2);
+
+    dismiss();
+    await settle(0);
+    expect(closed).toHaveBeenCalled();
+
+    // Neither the timer nor the wake-ups of the shared poll may read for a closed sheet.
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+    await settle(60_000);
+    expect(api.check).toHaveBeenCalledTimes(2);
   });
 });

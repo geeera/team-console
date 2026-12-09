@@ -30,10 +30,11 @@ export interface VisiblePoll {
 }
 
 /**
- * The timers of a poll the console shows (#1261): the first run one `delayMs` away (now with `runAtStart`), then again `delayMs` after each
- * run ends, at the page's visibility at that moment; one run at once when the page is shown again (and, with
- * `wakeOnOnline`, when the network comes back), however many events arrive; nothing before `holdUntil`. It knows
- * nothing of what is read. `tick` must not reject: a failed read is the caller's state to keep, not the poller's.
+ * The timers of a poll the console shows (#1261): the first run one `delayMs` away (now with `runAtStart`), then
+ * again `delayMs` after each run ends, at the page's visibility at that moment; one run at once when the page is shown
+ * again (and, with `wakeOnOnline`, when the network comes back), however many events arrive; nothing before
+ * `holdUntil`. It knows nothing of what is read. `tick` must not reject: a failed read is the caller's state to keep,
+ * not the poller's.
  */
 export function startVisiblePoll(
   document: Document,

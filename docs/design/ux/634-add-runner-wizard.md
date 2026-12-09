@@ -695,10 +695,10 @@ C7 unsupported and C8 neutral; C7 revoked warning. None uses `danger`.
 
 ### 12.6 Copy (ru is the reference, «вы»; en follows ru, the developer writes it, as §8)
 
-New keys under `runners.wizard.check.*`, plus `runners.wizard.live.onlineChecking`. Reused: `runners.wizard.slow.log`,
+New keys under `runners.check.*`, plus `runners.wizard.live.onlineChecking`. Reused: `runners.wizard.slow.log`,
 `runners.wizard.online.update`, `runners.wizard.newTab`, `runners.wizard.offlineReason`, `runners.enrol.copy`,
 `.copied`, `.copyFailed`. `{launcher}` is `RUNNER_INSTALLED_LAUNCHER`; commands are built from constants in
-`add-runner.model.ts`, never from translations.
+`runner-host.ts`, never from translations.
 
 | Key | ru |
 |---|---|
