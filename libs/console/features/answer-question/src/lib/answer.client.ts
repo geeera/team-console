@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ItemsApi, type TrackerFailure, type TrackerFailureKind } from '@console/entities/item';
 import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
