@@ -125,8 +125,8 @@ export interface WakeInput {
   readonly tail: readonly StepOutcome[];
   readonly cause: WakeCause;
   /**
-   * The owner answered after the newest step was claimed: its `next: owner` (or `blocked`) was asked of an answer
-   * already given.
+   * The owner answered after the newest step was queued (#1211): its `next: owner` (or `blocked`) was asked of an
+   * answer already given.
    */
   readonly answeredSinceStep: boolean;
 }
@@ -265,14 +265,14 @@ export async function wakeOrchestration(
   const lastStep = steps[0] ?? null;
   const tail = steps.map(stepOutcomeOf);
   const project = await new ProjectsRepo(db).findActiveBySlug(slug);
-  // Only a finish can follow an answer given while the step ran; every other cause judges the run as it stands.
-  const claimedAt = lastStep?.claimedAt ?? null;
+  // Only a finish can follow an answer given while the step was live; every other cause judges the run as it stands.
+  // Live since it was queued, not claimed (#1211): an answer's own wake finds a queued step live too and does nothing.
   const answeredSinceStep =
     cause === 'finish' &&
     (tail[0] === 'owner' || tail[0] === 'blocked') &&
     project !== null &&
-    claimedAt !== null &&
-    (await repo.ownerAnsweredSince(slug, project.repo, claimedAt));
+    lastStep !== null &&
+    (await repo.ownerAnsweredSince(slug, project.repo, lastStep.createdAt));
   const { decision, reason } = wakeDecisionOf({
     runId,
     steps: run.steps,
