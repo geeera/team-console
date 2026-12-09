@@ -18,3 +18,22 @@ export function analyticsRowLinkOf(row: AnalyticsRowDto): readonly string[] | nu
   }
   return row.prNumber === null ? null : ['/p', row.project, 'prs', String(row.prNumber)];
 }
+
+/** A route with its query, for `[routerLink]` and `[queryParams]`. */
+export interface AnalyticsRunLink {
+  readonly path: readonly string[];
+  readonly queryParams: Readonly<Record<string, string>>;
+}
+
+/**
+ * The run view of the run that built a row (#1228, #1242): the view as it opens today for the run it shows, else that
+ * older run through `?run=`; `null` for a row built outside a run.
+ */
+export function analyticsRunLinkOf(row: AnalyticsRowDto): AnalyticsRunLink | null {
+  const run = row.run;
+  if (run === null) {
+    return null;
+  }
+  const path = ['/p', row.project, 'run'];
+  return { path, queryParams: run.isLatest ? {} : { run: run.id } };
+}

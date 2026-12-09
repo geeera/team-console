@@ -3169,7 +3169,20 @@
       "again": "Team erneut starten"
     },
     "member": "Den Lauf hat der Kontoinhaber gestartet. Sie können ihn verfolgen, aber nicht steuern.",
-    "refresh": "Aktualisieren"
+    "refresh": "Aktualisieren",
+    "history": {
+      "title": "Frühere Läufe",
+      "steps": "Schritte: {{n}}",
+      "error": "Die früheren Läufe konnten nicht geladen werden."
+    },
+    "past": {
+      "title": "Lauf vom {{time}}",
+      "back": "Zum aktuellen Lauf",
+      "latest": "Das ist der letzte Lauf des Projekts.",
+      "noEnding": "Wie ein Lauf endete, wird nur für den letzten festgehalten.",
+      "notFound": "Diesen Lauf gibt es in dem Projekt nicht.",
+      "tasks": "Aufgaben des Laufs"
+    }
   },
   "quickTask": {
     "new": "Neue Aufgabe",
@@ -4440,7 +4453,8 @@
         "failed": "Fehler",
         "lost": "Verloren",
         "cancelled": "Abgebrochen"
-      }
+      },
+      "cellsHint": "Mit den Pfeiltasten wählen Sie eine Stunde, Enter öffnet ihre Jobs."
     },
     "drill": {
       "title": {
@@ -4450,7 +4464,9 @@
         "first-pass-qa": "PRs mit QA-Urteil, gemergt {{when}}",
         "cost": "Was die PRs gekostet haben, gemergt {{when}}",
         "jobs": "Jobs, eingereiht {{when}}",
-        "sprint": "Erledigt in Sprint {{n}}"
+        "sprint": "Erledigt in Sprint {{n}}",
+        "outcomes": "Läufe mit Ergebnis „{{outcome}}“ {{when}}",
+        "load": "Jobs auf {{runner}}: {{day}} gegen {{hour}}, {{when}}"
       },
       "whenRange": {
         "7d": "in den letzten 7 Tagen",
@@ -4478,7 +4494,9 @@
       "ran": "lief {{time}}",
       "run": "Lauf",
       "openRun": "Lauf öffnen: {{name}}",
-      "allByCost": "Alle PRs nach Kosten"
+      "allByCost": "Alle PRs nach Kosten",
+      "truncated": "Angezeigt: {{n}} von {{total}}. Die frühesten Aufgaben des Sprints werden hier nicht geladen.",
+      "truncatedSome": "Nicht alle Aufgaben des Sprints werden angezeigt: Die frühesten werden hier nicht geladen."
     },
     "empty": {
       "title": "Noch nichts zu zählen",

@@ -43,7 +43,7 @@ import { DeliveryCard } from './cards/delivery-card';
 import { QualityCard } from './cards/quality-card';
 import { SpendCard } from './cards/spend-card';
 import { AnalyticsDrillList } from './drill/drill-list';
-import { drillRowsOf, drillTitleOf } from './drill/drill-rows';
+import { drillNoteOf, drillRowsOf, drillTitleOf } from './drill/drill-rows';
 import { AnalyticsDrillSheet, type AnalyticsDrillSheetData, type DrillView } from './drill/drill-sheet';
 import { AnalyticsMonitor } from './monitor/analytics-monitor';
 
@@ -173,6 +173,14 @@ export class AnalyticsDashboard {
       hasMore,
       isLoadingMore: this.drill.isLoadingMore(),
       moreFailed: status === 'ready' && this.drill.failure() !== null,
+      note:
+        status === 'ready'
+          ? drillNoteOf(slice, data, format, {
+              truncated: this.drill.truncated(),
+              hasMore,
+              shown: rows.length,
+            })
+          : '',
     };
   });
   /** The Mac's panel; the phone shows the same view in a sheet. */

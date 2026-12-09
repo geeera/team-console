@@ -12,8 +12,21 @@ import { ANALYTICS_TOP_ROWS } from './analytics.fixture';
 const ALL: AnalyticsRequest = { project: null, range: '30d' };
 const [FIRST, SECOND, THIRD] = ANALYTICS_TOP_ROWS;
 
-function page(rows: AnalyticsItemsDto['rows'], next: string | null): AnalyticsItemsResult {
-  return { ok: true, value: { metric: 'cost', bucket: 1, sprint: null, costVisible: true, rows, next } };
+function page(rows: AnalyticsItemsDto['rows'], next: string | null, truncated = false): AnalyticsItemsResult {
+  return {
+    ok: true,
+    value: {
+      metric: 'cost',
+      bucket: 1,
+      sprint: null,
+      outcome: null,
+      slot: null,
+      truncated,
+      costVisible: true,
+      rows,
+      next,
+    },
+  };
 }
 
 describe('AnalyticsDrillStore', () => {
@@ -57,6 +70,8 @@ describe('AnalyticsDrillStore', () => {
       metric: 'cost',
       bucket: 1,
       sprint: null,
+      outcome: null,
+      slot: null,
       after: null,
     });
     expect(store.status()).toBe('ready');
@@ -74,6 +89,28 @@ describe('AnalyticsDrillStore', () => {
     const request = answer(page([], null));
     await open;
     expect(request).toMatchObject({ project: 'team-console', range: '30d', sprint: 14, bucket: null });
+  });
+
+  it('passes an outcome and a load cell on, and says when a sprint was cut short (#1242)', async () => {
+    const store = setup();
+    const outcome = store.open(ALL, { metric: 'outcomes', bucket: null, outcome: 'lost' });
+    expect(answer(page([], null))).toMatchObject({ metric: 'outcomes', outcome: 'lost', slot: null });
+    await outcome;
+    const slot = { runner: 'r1', day: 3, hour: 14 };
+    const load = store.open(ALL, { metric: 'load', bucket: null, slot });
+    expect(answer(page([], null))).toMatchObject({ metric: 'load', outcome: null, slot });
+    await load;
+    expect(store.truncated()).toBe(false);
+    const sprint = store.open(ALL, {
+      metric: 'lead-time',
+      bucket: null,
+      sprint: { project: 'team-console', number: 14 },
+    });
+    answer(page([], null, true));
+    await sprint;
+    expect(store.truncated()).toBe(true);
+    store.close();
+    expect(store.truncated()).toBe(false);
   });
 
   it('appends the next page by its cursor and stops on the last one', async () => {

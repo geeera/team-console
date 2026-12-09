@@ -1,6 +1,6 @@
 import { ANALYTICS_TOP_ROWS, analyticsFixture, analyticsJobRow } from '@console/entities/analytics';
 import { AnalyticsFormat, type Translate } from '../analytics-format';
-import { drillRowOf, drillRowsOf, drillTitleOf } from './drill-rows';
+import { drillNoteOf, drillRowOf, drillRowsOf, drillTitleOf } from './drill-rows';
 
 /** Echoes the key and its params, so the spec reads which copy was asked for. */
 const t: Translate = (key, params) =>
@@ -49,14 +49,17 @@ describe('drillRowOf', () => {
 });
 
 describe('drillRowOf: runs and jobs (#1228)', () => {
-  it('links to the run view only when the run is the one it shows today', () => {
+  it('links to the run view as it is today, an older run by ?run= (#1242), and nowhere outside a run', () => {
     if (ITEM === undefined || PR === undefined) {
       throw new Error('fixture');
     }
     const latest = drillRowOf(ITEM, format, null);
-    expect(latest.runLink).toEqual(['/p', 'team-console', 'run']);
+    expect(latest.runLink).toEqual({ path: ['/p', 'team-console', 'run'], queryParams: {} });
     expect(latest.runLabel).toBe('analytics.drill.openRun(name=TC-1092)');
-    expect(drillRowOf(PR, format, null).runLink).toBeNull();
+    expect(drillRowOf(PR, format, null).runLink).toEqual({
+      path: ['/p', 'team-console', 'run'],
+      queryParams: { run: '01JR0000000000000000000001' },
+    });
     expect(drillRowOf({ ...ITEM, run: null }, format, null).runLink).toBeNull();
   });
 
@@ -112,6 +115,19 @@ describe('drillTitleOf', () => {
     );
   });
 
+  it('names the outcome, and the runner, weekday and hour of a load cell (#1242)', () => {
+    const data = analyticsFixture();
+    expect(drillTitleOf({ metric: 'outcomes', bucket: null, outcome: 'failed' }, data, format)).toBe(
+      'analytics.drill.title.outcomes(outcome=analytics.capacity.outcome.failed,when=analytics.drill.whenRange.30d)',
+    );
+    const runner = data.capacity.runners[0];
+    expect(
+      drillTitleOf({ metric: 'load', bucket: null, slot: { runner: 'r1', day: 0, hour: 9 } }, data, format),
+    ).toBe(
+      `analytics.drill.title.load(runner=${runner?.name ?? ''},day=${format.weekdays()[0] ?? ''},hour=${format.hour(9)},when=analytics.drill.whenRange.30d)`,
+    );
+  });
+
   it('names a sprint, and its project on the account scope (#1228)', () => {
     const slice = {
       metric: 'lead-time',
@@ -123,6 +139,33 @@ describe('drillTitleOf', () => {
     );
     expect(drillTitleOf(slice, analyticsFixture('project'), format)).toBe(
       'analytics.drill.title.sprint(n=14)',
+    );
+  });
+});
+
+describe('drillNoteOf (#1242)', () => {
+  const sprint = {
+    metric: 'lead-time',
+    bucket: null,
+    sprint: { project: 'team-console', number: 4 },
+  } as const;
+
+  it("says how many of the sprint's done items the cut list shows, once the last page is in", () => {
+    const data = analyticsFixture();
+    const total = data.delivery?.sprints.find((s) => s.number === 4)?.done;
+    expect(total).toBeDefined();
+    expect(drillNoteOf(sprint, data, format, { truncated: true, hasMore: false, shown: 200 })).toBe(
+      `analytics.drill.truncated(n=200,total=${String(total)})`,
+    );
+    expect(drillNoteOf(sprint, data, format, { truncated: true, hasMore: true, shown: 50 })).toBe('');
+    expect(drillNoteOf(sprint, data, format, { truncated: false, hasMore: false, shown: 3 })).toBe('');
+  });
+
+  it('says only that some are left out when the analytics no longer show the sprint', () => {
+    const data = analyticsFixture();
+    const gone = { ...sprint, sprint: { project: 'team-console', number: 999 } };
+    expect(drillNoteOf(gone, data, format, { truncated: true, hasMore: false, shown: 200 })).toBe(
+      'analytics.drill.truncatedSome',
     );
   });
 });

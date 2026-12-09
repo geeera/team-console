@@ -1,4 +1,9 @@
-import { ANALYTICS_PATH, analyticsRowLinkOf, projectAnalyticsLinkOf } from './analytics-link';
+import {
+  ANALYTICS_PATH,
+  analyticsRowLinkOf,
+  analyticsRunLinkOf,
+  projectAnalyticsLinkOf,
+} from './analytics-link';
 import { ANALYTICS_TOP_ROWS } from './analytics.fixture';
 
 describe('projectAnalyticsLinkOf', () => {
@@ -20,5 +25,28 @@ describe('analyticsRowLinkOf', () => {
 
   it('has nowhere to go with neither number', () => {
     expect(item && analyticsRowLinkOf({ ...item, itemNumber: null, prNumber: null })).toBeNull();
+  });
+});
+
+describe('analyticsRunLinkOf (#1242)', () => {
+  const [item] = ANALYTICS_TOP_ROWS;
+  const RUN = '01JR0000000000000000000001';
+
+  it('opens the run view as it is today for the run it shows', () => {
+    expect(item && analyticsRunLinkOf({ ...item, run: { id: RUN, isLatest: true } })).toEqual({
+      path: ['/p', 'team-console', 'run'],
+      queryParams: {},
+    });
+  });
+
+  it('opens an older run through ?run=', () => {
+    expect(item && analyticsRunLinkOf({ ...item, run: { id: RUN, isLatest: false } })).toEqual({
+      path: ['/p', 'team-console', 'run'],
+      queryParams: { run: RUN },
+    });
+  });
+
+  it('has no run view for a row built outside a run', () => {
+    expect(item && analyticsRunLinkOf({ ...item, run: null })).toBeNull();
   });
 });

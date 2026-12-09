@@ -3169,7 +3169,20 @@
       "again": "Iniciar el equipo de nuevo"
     },
     "member": "La ejecución la inició el propietario de la cuenta. Puede seguirla, pero no controlarla.",
-    "refresh": "Actualizar"
+    "refresh": "Actualizar",
+    "history": {
+      "title": "Ejecuciones anteriores",
+      "steps": "pasos: {{n}}",
+      "error": "No se pudieron cargar las ejecuciones anteriores."
+    },
+    "past": {
+      "title": "Ejecución del {{time}}",
+      "back": "Volver a la ejecución actual",
+      "latest": "Es la última ejecución del proyecto.",
+      "noEnding": "Cómo terminó una ejecución solo se registra para la última.",
+      "notFound": "Este proyecto no tiene esa ejecución.",
+      "tasks": "Tareas de la ejecución"
+    }
   },
   "quickTask": {
     "new": "Nueva tarea",
@@ -4440,7 +4453,8 @@
         "failed": "Error",
         "lost": "Perdido",
         "cancelled": "Cancelado"
-      }
+      },
+      "cellsHint": "Las flechas eligen una hora; Intro abre sus trabajos."
     },
     "drill": {
       "title": {
@@ -4450,7 +4464,9 @@
         "first-pass-qa": "PR con veredicto de QA fusionados {{when}}",
         "cost": "Lo que costaron los PR fusionados {{when}}",
         "jobs": "Trabajos puestos en cola {{when}}",
-        "sprint": "Hecho en el sprint {{n}}"
+        "sprint": "Hecho en el sprint {{n}}",
+        "outcomes": "Ejecuciones con resultado «{{outcome}}» {{when}}",
+        "load": "Trabajos en {{runner}}: {{day}} hacia las {{hour}}, {{when}}"
       },
       "whenRange": {
         "7d": "en los últimos 7 días",
@@ -4478,7 +4494,9 @@
       "ran": "duró {{time}}",
       "run": "Ejecución",
       "openRun": "Abrir la ejecución: {{name}}",
-      "allByCost": "Todos los PR por coste"
+      "allByCost": "Todos los PR por coste",
+      "truncated": "Mostrando {{n}} de {{total}}: las tareas más antiguas del sprint no se cargan aquí.",
+      "truncatedSome": "No se muestran todas las tareas del sprint: las más antiguas no se cargan aquí."
     },
     "empty": {
       "title": "Aún no hay nada que contar",
