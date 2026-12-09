@@ -10,7 +10,7 @@ import {
 } from '@shared/contracts';
 import { WORKSPACE_ROOT } from './stack/workspace';
 import { animationsSettled } from './support/axe';
-import { canvasShot, isPhoneViewport, openCanvasAt } from './support/design-canvas';
+import { canvasShot, isPhoneViewport, jumpToFeature } from './support/design-canvas';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
@@ -83,7 +83,7 @@ const save = (page: Page) => editor(page).getByTestId('design-edit-save');
  * live document is drawn the screen opens the viewer at its snapshot, so the frame must be on the board first.
  */
 async function openEditor(page: Page): Promise<void> {
-  await openCanvasAt(page, SLUG, ISSUE);
+  await jumpToFeature(page, SLUG, ISSUE);
   const shot = canvasShot(page, ISSUE, isPhoneViewport(page) ? 'phone' : 'mac');
   await expect(shot.locator('tc-design-renderer-frame')).toBeAttached();
   await shot.focus();

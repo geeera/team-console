@@ -23,6 +23,8 @@
  * result and its date here, and change the rule if GitHub differs.
  */
 
+import { base64Of, sha1Hex } from '../lib/encoding';
+
 export interface FakeUser {
   readonly login: string;
   readonly id: number;
@@ -172,19 +174,6 @@ interface FakeCommitFile {
   readonly path: string;
   readonly sha: string;
   readonly bytes: Uint8Array;
-}
-
-async function sha1Of(text: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function base64Of(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 /** GitHub's second-precision timestamps. */
@@ -374,7 +363,7 @@ export class FakeGitHubOAuth {
       await Promise.all(
         Object.entries(files).map(async ([path, text]) => ({
           path,
-          sha: await sha1Of(`blob:${key}:${path}`),
+          sha: await sha1Hex(`blob:${key}:${path}`),
           bytes: new TextEncoder().encode(text),
         })),
       ),
