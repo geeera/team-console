@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { AnalyticsDto } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, type AnalyticsDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { startOnPaperDesk, turnOnPult } from './support/skin';
@@ -59,14 +59,28 @@ async function keepAnalyticsAnswers(page: Page): Promise<Map<string, AnalyticsDt
   return answers;
 }
 
-test.describe.configure({ mode: 'serial' });
+/** One finished job: with none, the account has no history and `/analytics` shows its empty state (#783). */
+const jobSql = `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
+  VALUES (${[
+    '01E2E1257JB000000000000001',
+    OWNER_ACCOUNT_ID,
+    SLUG,
+    'orchestrate',
+    'orchestrator',
+    'owner',
+    'finished',
+    iso(20 * DAY_MS),
+  ]
+    .map(sqlText)
+    .join(', ')});`;
 
-test.beforeAll(async ({ stack }, workerInfo) => {
+test.beforeEach(async ({ stack }, testInfo) => {
   requireLocalStack(stack);
   await seed(stack, [`geeera/${SLUG}`]);
   await localD1(
-    workerInfo.workerIndex,
+    testInfo.workerIndex,
     [
+      jobSql,
       pullSql(501, MINUTE_MS),
       pullSql(502, MINUTE_MS),
       pullSql(503, 10 * DAY_MS),

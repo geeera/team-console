@@ -33,6 +33,11 @@ describe('overviewMergedOf', () => {
     });
   });
 
+  it('is null for an account with no job yet, as /analytics shows its empty state there', () => {
+    const empty = { ...read('30d', merged(3, [3])), historyFrom: null };
+    expect(overviewMergedOf(read('7d', merged(1, [1])), empty)).toBeNull();
+  });
+
   it('is null when a read cannot say: no buckets, an unknown total, or the wrong range', () => {
     const week = read('7d', merged(1, [0, 1]));
     const month = read('30d', merged(5, [5]));
