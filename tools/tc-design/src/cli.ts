@@ -1,6 +1,17 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   DESIGN_COMPONENTS,
@@ -159,6 +170,10 @@ function check(patterns: readonly string[], io: CliIo): number {
 function apply(args: readonly string[], io: CliIo): number {
   if (args.length !== 2) throw new UsageError(USAGE);
   const [designFile, revisionFile] = args as [string, string];
+  if (!isPlainOrAbsent(resolve(io.cwd, designFile))) {
+    io.out(`FAIL  ${designFile}: not a plain file (a link or a hard link); apply never writes through one`);
+    return 1;
+  }
   const docText = readBounded(io.cwd, designFile, DESIGN_DOC_MAX_BYTES, 'design');
   const revisionText = readBounded(io.cwd, revisionFile, REVISION_MAX_BYTES, 'revision');
   const result = applyRevision(docText, revisionText);
@@ -167,7 +182,8 @@ function apply(args: readonly string[], io: CliIo): number {
     return 1;
   }
   if (result.applied.length > 0) {
-    writeFileSync(resolve(io.cwd, designFile), designFileTextOf(result.doc));
+    const path = resolve(io.cwd, designFile);
+    writeOwnFile(realpathSync(dirname(path)), basename(path), designFileTextOf(result.doc));
   }
   for (const line of result.applied) {
     io.out(`applied      ops[${String(line.index)}] ${JSON.stringify(line.words)}`);
@@ -227,23 +243,64 @@ async function shoot(args: readonly string[], io: CliIo): Promise<number> {
     return 1;
   }
   const rendererHtml = readBounded(io.cwd, options.renderer, RENDERER_MAX_BYTES, 'renderer page');
-  const folder = dirname(resolve(io.cwd, options.design));
+  // The real folder, and every name shoot writes checked before anything is drawn: a link or hard link checked in
+  // under a shot's name would aim the write outside the round (#1266).
+  const folder = realpathSync(dirname(resolve(io.cwd, options.design)));
+  const targets = [...shots.map((shot) => shot.file), SCREENS_FILE];
+  const unsafe = targets.filter((name) => !isPlainOrAbsent(join(folder, name)));
+  if (unsafe.length > 0) {
+    io.out(
+      `FAIL  ${options.design}: ${unsafe.join(', ')} ${unsafe.length === 1 ? 'is' : 'are'} not a plain file of ` +
+        'the round (a link, a hard link or a folder); shoot never writes through one',
+    );
+    return 1;
+  }
   const renderer = await (io.renderer ?? defaultRenderer(io.cwd))(rendererHtml, options.lang);
   try {
     for (const shot of shots) {
-      writeFileSync(join(folder, shot.file), await renderer.render(parsed.doc, shot));
+      writeOwnFile(folder, shot.file, await renderer.render(parsed.doc, shot));
       io.out(`shot  ${shot.file}`);
     }
   } finally {
     await renderer.close();
   }
   for (const file of staleShotsOf(readdirSync(folder), shots)) {
+    // rm of a link removes the link only, never its target.
     rmSync(join(folder, file));
     io.out(`gone  ${file}`);
   }
-  writeFileSync(join(folder, 'screens.json'), screensJsonOf(shots));
+  writeOwnFile(folder, SCREENS_FILE, screensJsonOf(shots));
   io.out(`tc-design: ${String(shots.length)} screenshots and screens.json`);
   return 0;
+}
+
+const SCREENS_FILE = 'screens.json';
+
+function isPlainOrAbsent(path: string): boolean {
+  try {
+    const info = lstatSync(path);
+    return info.isFile() && info.nlink === 1;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return true;
+    throw error;
+  }
+}
+
+/** Writes a file shoot owns directly in the real round folder; `O_NOFOLLOW` refuses a link planted since the check. */
+function writeOwnFile(folder: string, name: string, data: Uint8Array | string): void {
+  const path = join(folder, name);
+  if (!isPlainOrAbsent(path)) throw new Error(`tc-design: ${name} is not a plain file of the round`);
+  const fd = openSync(
+    path,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
+    0o644,
+  );
+  try {
+    const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : data;
+    for (let done = 0; done < bytes.length;) done += writeSync(fd, bytes, done);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /**

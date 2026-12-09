@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { DESIGN_RENDERER_PATH } from '@shared/contracts';
+import { DESIGN_RENDERER_PATH, designRendererPolicyOf } from '@shared/contracts';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import type { ApiEnv } from '../env';
 
@@ -31,26 +31,6 @@ function isRendererPage(value: unknown): value is RendererPage {
     typeof page['scriptHash'] === 'string' &&
     SCRIPT_HASH.test(page['scriptHash'])
   );
-}
-
-export function rendererPolicyOf(scriptHash: string): string {
-  return [
-    "default-src 'none'",
-    `script-src ${scriptHash}`,
-    // Angular adds component styles as <style> elements at run time; nothing can load through it (no network).
-    "style-src 'unsafe-inline'",
-    'font-src data:',
-    'img-src data:',
-    "connect-src 'none'",
-    "frame-src 'none'",
-    "worker-src 'none'",
-    "manifest-src 'none'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'none'",
-    "frame-ancestors 'self'",
-    'sandbox allow-scripts',
-  ].join('; ');
 }
 
 // Per isolate: the page changes only with a deploy, and its hash makes the ETag.
@@ -97,7 +77,7 @@ async function servePage(c: WorkerContext<ApiEnv>): Promise<Response> {
   const page = read.page;
   const etag = await etagOf(page.html);
   const headers = {
-    'Content-Security-Policy': rendererPolicyOf(page.scriptHash),
+    'Content-Security-Policy': designRendererPolicyOf(page.scriptHash),
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-cache',
     ETag: etag,

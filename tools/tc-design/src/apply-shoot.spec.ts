@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseDesignDoc, type DesignDocument, type DesignLang } from '@shared/contracts';
@@ -236,6 +245,54 @@ describe('tc-design shoot', () => {
     put(DESIGN, design.replace('"component": "Stats"', '"component": "Foo"'));
     expect(await run('shoot', DESIGN, '--renderer', 'renderer.html')).toBe(1);
     expect(drawn).toEqual([]);
+  });
+
+  describe('never writes through a link (#1266)', () => {
+    const ROUND = 'docs/design/781-team/v4';
+    let victim: string;
+    beforeEach(() => {
+      put('renderer.html', '<!doctype html>');
+      victim = join(cwd, 'outside.txt');
+      writeFileSync(victim, 'keep');
+    });
+
+    it.each(['screens.json', 'mac-01-f781-mac-light.png', 'phone-02-f781-phone-dark.png'])(
+      'refuses a symlinked %s before drawing anything',
+      async (name) => {
+        symlinkSync(victim, join(cwd, ROUND, name));
+        expect(await run('shoot', DESIGN, '--renderer', 'renderer.html')).toBe(1);
+        expect(out.at(-1)).toContain(`${name} is not a plain file of the round`);
+        expect(drawn).toEqual([]);
+        expect(readFileSync(victim, 'utf8')).toBe('keep');
+      },
+    );
+
+    it('refuses a hard link and a folder under a name shoot writes', async () => {
+      linkSync(victim, join(cwd, ROUND, 'screens.json'));
+      mkdirSync(join(cwd, ROUND, 'mac-01-f781-mac-dark.png'));
+      expect(await run('shoot', DESIGN, '--renderer', 'renderer.html')).toBe(1);
+      expect(out.at(-1)).toContain('mac-01-f781-mac-dark.png, screens.json are not a plain file');
+      expect(readFileSync(victim, 'utf8')).toBe('keep');
+    });
+
+    it('writes into the real folder when the round is reached through a linked parent', async () => {
+      symlinkSync(join(cwd, 'docs'), join(cwd, 'alias'));
+      expect(await run('shoot', 'alias/design/781-team/v4/design.json', '--renderer', 'renderer.html')).toBe(
+        0,
+      );
+      expect(readdirSync(join(cwd, ROUND))).toContain('screens.json');
+    });
+
+    it('apply refuses a symlinked design.json', async () => {
+      const real = join(cwd, 'real.design.json');
+      writeFileSync(real, design);
+      rmSync(join(cwd, DESIGN));
+      symlinkSync(real, join(cwd, DESIGN));
+      put('revision.json', JSON.stringify(revision()));
+      expect(await run('apply', DESIGN, 'revision.json')).toBe(1);
+      expect(out.at(-1)).toContain('not a plain file');
+      expect(readFileSync(real, 'utf8')).toBe(design);
+    });
   });
 
   it.each([

@@ -16,6 +16,31 @@ import { LANGUAGES, type Language } from './languages';
 
 /** The renderer's page on the console origin; the console frames nothing else of its own origin. */
 export const DESIGN_RENDERER_PATH = '/design-renderer/';
+
+/**
+ * The renderer page's Content-Security-Policy, for its one inline script named by `scriptHash` (`'sha256-…'`): no
+ * network at all, framed only by its own origin's host, and sandboxed even when opened directly. The api Worker
+ * serves the page with it, and `tc-design shoot` (#1266) renders the same page under the same policy.
+ */
+export function designRendererPolicyOf(scriptHash: string): string {
+  return [
+    "default-src 'none'",
+    `script-src ${scriptHash}`,
+    // Angular adds component styles as <style> elements at run time; nothing can load through it (no network).
+    "style-src 'unsafe-inline'",
+    'font-src data:',
+    'img-src data:',
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "worker-src 'none'",
+    "manifest-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self'",
+    'sandbox allow-scripts',
+  ].join('; ');
+}
 export const DESIGN_PROTOCOL_VERSION = 1;
 /** Matches the document's node cap (addendum §1): one box per node at most. */
 export const DESIGN_BOXES_MAX = 4000;
