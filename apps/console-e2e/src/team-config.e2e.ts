@@ -369,6 +369,19 @@ test('choosing the subscription needs its warning ticked; with an API key it is 
     // Under a subscription the cost levers are off with their reason.
     await expect(page.getByTestId('cost-prompt-caching')).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByTestId('cost-off')).toHaveText(ru('teamConfig.rules.cost.subOnly'));
+    // The reviewer context is held too (#1293): arrows keep focus on the chosen radio, so a Space picks nothing.
+    const diff = page.getByTestId('context-diff');
+    const [chosen, other] = (await diff.isChecked())
+      ? [diff, page.getByTestId('context-repo')]
+      : [page.getByTestId('context-repo'), diff];
+    await expect(chosen).toHaveAttribute('aria-disabled', 'true');
+    await chosen.focus();
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Space']) {
+      await page.keyboard.press(key);
+      await expect(chosen).toBeFocused();
+    }
+    await expect(chosen).toBeChecked();
+    await expect(other).not.toBeChecked();
     expect((await stored(api)).resolved.access.source).toBe('api_key');
   } finally {
     await api.dispose();
