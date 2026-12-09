@@ -18,7 +18,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import type { NoticesStore } from '@console/entities/notice';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore, spaceLocationOf } from '@console/entities/project';
-import { ProjectSwitcher } from '@console/features/project-switcher';
 import {
   LocalNumberPipe,
   localNumberOf,
@@ -39,11 +38,11 @@ import {
   List,
   ListRow,
   StateBlock,
-  ToastOutlet,
   TopBar,
   TopBarActions,
 } from '@console/shared/ui';
 import { filter, map } from 'rxjs';
+import { ProjectSwitcher, ToastOutlet } from './deferred-ui';
 import { restoreScroll, type ScrollRestore } from './scroll-restore';
 import { shellAreaOf } from './shell-location';
 
