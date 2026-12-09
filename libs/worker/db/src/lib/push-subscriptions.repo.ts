@@ -97,7 +97,10 @@ function toPushSubscription(row: Row): PushSubscriptionRow {
 export class PushSubscriptionsRepo {
   constructor(private readonly db: D1Database) {}
 
-  /** Every device of every user, newest first: the webhook fan-out to the environment (`PushSender.sendToAll`). */
+  /**
+   * Every device of every user, newest first. The store contract's `list`; no fan-out sends to it (#1209): every
+   * sender lists its own recipients' devices (`listForUsers`, `listOf`) through `pushStoreOver`.
+   */
   async list(): Promise<PushSubscriptionRow[]> {
     const { results } = await this.db
       .prepare(`SELECT ${COLUMNS} FROM push_subscriptions ORDER BY created_at DESC, endpoint`)
