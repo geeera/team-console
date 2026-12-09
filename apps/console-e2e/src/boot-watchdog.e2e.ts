@@ -74,20 +74,16 @@ async function holdMainBundle(page: Page, pathname: string): Promise<HeldFetches
   };
 }
 
-/** Navigations of the page's own frame from now on: the test's reload, then any the watchdog makes. */
-function countLoads(page: Page): () => number {
-  let loads = 0;
-  page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) {
-      loads += 1;
-    }
-  });
-  return () => loads;
-}
-
-function notesOf(page: Page): string[] {
+/**
+ * The page's console from now on. The watchdog notes each reload right before it makes it, and nothing else reloads
+ * these pages, so its notes count its reloads; `framenavigated` would also count the router's history updates.
+ */
+function notesOf(page: Page, onNote: (note: string) => void = () => undefined): string[] {
   const notes: string[] = [];
-  page.on('console', (message) => notes.push(message.text()));
+  page.on('console', (message) => {
+    notes.push(message.text());
+    onNote(message.text());
+  });
   return notes;
 }
 
@@ -103,11 +99,9 @@ test.describe('a start stuck under the service worker', () => {
     await openInstalled(page, '/overview');
     const main = await evictMainBundle(page);
     const held = await holdMainBundle(page, main);
-    const loads = countLoads(page);
-    const notes = notesOf(page);
     // The stall clears with the watchdog's reload, as a fresh load would find it gone.
-    page.on('framenavigated', (frame) => {
-      if (frame === page.mainFrame() && loads() === 2) {
+    const notes = notesOf(page, (note) => {
+      if (note === WATCHDOG_RELOAD) {
         void held.release();
       }
     });
@@ -117,8 +111,10 @@ test.describe('a start stuck under the service worker', () => {
 
     await expect(page.locator('tc-root[ng-version]')).toHaveCount(1, { timeout: 30_000 });
     expect(held.count(), 'the first start hung on the main bundle').toBe(1);
-    expect(loads(), "the test's reload and exactly one by the watchdog").toBe(2);
-    expect(notes.filter((note) => note === WATCHDOG_RELOAD)).toHaveLength(1);
+    expect(
+      notes.filter((note) => note === WATCHDOG_RELOAD),
+      'exactly one reload',
+    ).toHaveLength(1);
     expect(await markOf(page), 'the start spends the mark').toBeNull();
     await expect(page.getByTestId('boot-failed')).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe('/overview');
@@ -134,14 +130,17 @@ test.describe('a start stuck under the service worker', () => {
     await openInstalled(page, '/overview');
     const main = await evictMainBundle(page);
     const held = await holdMainBundle(page, main);
-    const loads = countLoads(page);
+    const notes = notesOf(page);
 
     await page.reload({ waitUntil: 'commit' });
 
     const failed = page.getByTestId('boot-failed');
     await expect(failed).toBeVisible({ timeout: 30_000 });
     await expect(failed).toContainText(ru('shell.screenFailed'));
-    expect(loads(), "the test's reload and exactly one by the watchdog").toBe(2);
+    expect(
+      notes.filter((note) => note === WATCHDOG_RELOAD),
+      'exactly one reload',
+    ).toHaveLength(1);
     expect(await markOf(page)).toBe('/overview');
     await expectAccessible(page, 'the boot error');
 
