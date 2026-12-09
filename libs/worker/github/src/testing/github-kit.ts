@@ -1,3 +1,4 @@
+import { base64Of } from '../lib/encoding';
 import type { FetchLike } from '../lib/transport';
 import { INSTALLATION_LOOKUP, mintScopeOf, repositoryOwners } from './mint-scope';
 
@@ -6,14 +7,6 @@ import { INSTALLATION_LOOKUP, mintScopeOf, repositoryOwners } from './mint-scope
 export interface AppKey {
   readonly pem: string;
   readonly publicKey: CryptoKey;
-}
-
-function base64Of(bytes: ArrayBuffer): string {
-  let binary = '';
-  for (const byte of new Uint8Array(bytes)) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 export async function generateAppKey(): Promise<AppKey> {

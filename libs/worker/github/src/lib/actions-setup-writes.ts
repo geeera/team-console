@@ -1,4 +1,5 @@
 import { ACTIONS_SETUP_BRANCH_PREFIX } from '@shared/actions-workflow';
+import { base64Of } from './encoding';
 import { GitHubError, githubUnexpectedError, mapGitHubResponse } from './errors';
 import { RUNNER_WORKFLOW_PATH } from './actions-setup-pull';
 import { githubContentsPath, githubPath, type GitHubPath } from './github-path';
@@ -76,14 +77,6 @@ async function send(
 async function refused(response: Response, options: ActionsSetupWriteOptions): Promise<GitHubError> {
   await discardBody(response);
   return mapGitHubResponse(response, options.now?.() ?? Date.now());
-}
-
-function base64Of(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 export interface SetupBranchRequest {

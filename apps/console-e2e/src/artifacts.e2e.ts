@@ -6,6 +6,7 @@ import {
   canvasShot,
   isPhoneViewport,
   openCanvasAt,
+  openCanvasJump,
   openDesignFromCanvas,
 } from './support/design-canvas';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
@@ -56,17 +57,7 @@ test.describe('the Artifacts canvas', () => {
     await page.goto('/p/team-console/artifacts');
     await expect(canvasFrame(page, DESIGN_ISSUE)).toBeVisible();
     const historyLength = await page.evaluate(() => history.length);
-    if (isPhoneViewport(page)) {
-      await page
-        .locator('.dc__bar')
-        .getByRole('button', { name: ru('canvas.find') })
-        .click();
-    } else {
-      await page.getByTestId('canvas').focus();
-      await page.keyboard.press('j');
-    }
-    const field = page.getByTestId('canvas-jump').getByRole('combobox');
-    await expect(field).toBeFocused();
+    const field = await openCanvasJump(page);
     await field.fill('нет такого');
     await expect(page.getByTestId('canvas-jump')).toContainText(ru('canvas.jumpNone', { q: 'нет такого' }));
     await field.fill(String(DESIGN_ISSUE));

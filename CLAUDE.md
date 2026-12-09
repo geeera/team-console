@@ -206,7 +206,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `revision-withdrawn`); a claimed or running one keeps its lease and its answer meets 409 `design-revision-closed`.
   A job reads (`GET …/revisions[/:id]`) and answers (`POST …/outcome`) only an issue its payload holds (403
   `design-revision-role`, `item-not-held`); the answer is judged again in the UPDATE against the running job and its
-  token. Revision text never reaches a job payload, a log or an audit row.
+  token. Revision text never reaches a job payload, a log or an audit row. The runner maps the kind to the plugin's
+  `design-revision` skill (`apps/runner/src/claude/prompts.ts`).
+- Member read-only Правка (#1173): a member of the project's account sees the board and the live frame and may select
+  layers, but gets no inspector edits, comment field or save, and the editor never reads revisions (a member's read is
+  403). `canWrite` comes from `injectCanWriteProject` (`@console/entities/runner`, shared with the PM chat):
+  `ArtifactsSectionPage` → `DesignCanvas` → `DesignEditor`. Only a role known to be `member` hides the writes; the
+  Worker's 403 is the backstop.
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
@@ -777,8 +783,13 @@ fixtures that `libs/shared/owner-grammar/fixtures/generate.py` writes from the v
 under the D1 lease; an unusable row → 403 `github-owner-not-connected` with `connectUrl`), routes in
 `routes/github-connection.ts` (refused for the service identity), AES-GCM helpers (`importMasterKey`,
 `sealText`/`openText`) in `@worker/core`; `assertRepoOwnedBy` (409 `github-owner-mismatch`) in `@worker/github`. Locally,
-`npx nx serve fake-github` (`tools/fake-github`, the fake from `@worker/github/testing`) + `--var
-GITHUB_FAKE_ORIGIN:http://127.0.0.1:9999` (honoured only with `ENVIRONMENT=local`) runs the flow without GitHub. The
+`npx nx run api:fake-github` (`apps/api/fake-github`, the fake from `@worker/github/testing`) + `--var
+GITHUB_FAKE_ORIGIN:http://127.0.0.1:9999` (honoured only with `ENVIRONMENT=local`) runs the flow without GitHub. To
+stand in for a job's push (#1173), `POST /_fake/commit {repo, sha, files: {path: text}}` gives the fake only the files
+that commit changed; the local api (`localIssueThreads`, `apps/api/src/github.ts`) lays them over the mock's
+`git/trees/{sha}` and takes a blob the mock does not know from the fake, so every other file and a refused token keep
+the mock's answer. Move the pull request's head with `/_fake/pulls` and bump the project's `cache_epoch` (what the push
+webhook would do). The
 registry (#15) is `routes/project-registry.ts` + `src/projects/`: adding validates repo format → app installed → repo
 owner (the connected account's login and pinned id, through `OwnerConnectionSource` over the #59 connection) →
 `project.yml` before the one D1 write; refusals are problems with a `step` extension member (`problem(c, { …,

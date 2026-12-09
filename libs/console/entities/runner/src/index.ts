@@ -5,6 +5,7 @@ export * from './lib/runner-check.model';
 export * from './lib/runner-check-view';
 export * from './lib/runner-host';
 export * from './lib/runners.store';
+export * from './lib/project-write-access';
 export * from './lib/enrolment-watch';
 export * from './lib/runner-check-watch';
 export * from './lib/runner-check-flow';

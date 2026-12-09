@@ -4,6 +4,7 @@ import {
   INSTALLATION_PERMISSIONS,
   type GitHubAppCredentials,
 } from './app-auth';
+import { base64Of, sha1Hex } from './encoding';
 import { SCOPED_MINT_KINDS, SCOPED_MINT_PERMISSIONS, type ScopedMintKind } from './scoped-mint';
 import type { OwnerAccount } from './token-source';
 import { GITHUB_API_ORIGIN, type FetchLike } from './transport';
@@ -135,25 +136,11 @@ export function isGitHubMockEnabled(env: {
   return env.ENVIRONMENT === 'local' && env.GITHUB_MOCK === 'true';
 }
 
-function base64Of(bytes: ArrayBuffer | Uint8Array): string {
-  let binary = '';
-  for (const byte of new Uint8Array(bytes)) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
-}
-
 function bytesOfBase64Url(value: string): Uint8Array {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
   return Uint8Array.from(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4)), (char) =>
     char.charCodeAt(0),
   );
-}
-
-/** A 40-hex object name for the mock's trees and blobs (SHA-1 of a label, never of real content). */
-async function sha1Hex(label: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(label));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
+import { ru } from './i18n';
 
 /** The phone layout starts below 520 px (`BREAKPOINTS.phone`). */
 export function isPhoneViewport(page: Page): boolean {
@@ -20,6 +21,35 @@ export function canvasShot(page: Page, issue: number, device: 'mac' | 'phone'): 
 export async function openCanvasAt(page: Page, slug: string, issue: number): Promise<void> {
   await page.goto(`/p/${slug}/artifacts?f=${issue}`);
   await expect(canvasFrame(page, issue)).toBeVisible();
+}
+
+/**
+ * Opens the canvas's jump field as the owner does, J on the Mac and «Найти» on the iPhone, and returns it focused.
+ * The canvas must have its frames already.
+ */
+export async function openCanvasJump(page: Page): Promise<Locator> {
+  if (isPhoneViewport(page)) {
+    await page
+      .locator('.dc__bar')
+      .getByRole('button', { name: ru('canvas.find') })
+      .click();
+  } else {
+    await page.getByTestId('canvas').focus();
+    await page.keyboard.press('j');
+  }
+  const field = page.getByTestId('canvas-jump').getByRole('combobox');
+  await expect(field).toBeFocused();
+  return field;
+}
+
+/** Opens the canvas and jumps to a feature through the jump field; its heading takes the focus. */
+export async function jumpToFeature(page: Page, slug: string, issue: number): Promise<void> {
+  await page.goto(`/p/${slug}/artifacts`);
+  await expect(canvasFrame(page, issue)).toBeVisible();
+  const field = await openCanvasJump(page);
+  await field.fill(String(issue));
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`[data-stop="f:${issue}"]`)).toBeFocused();
 }
 
 /**
