@@ -709,6 +709,9 @@ jobs:
       - name: e2e (${{ matrix.name }})
         env:
           WRANGLER_SEND_METRICS: 'false'
+          # The image runs as root while GitHub mounts HOME at /github/home (owned by pwuser): Firefox refuses to start
+          # as root in another user's HOME, so it gets root's own, as Playwright's CI guide sets it.
+          HOME: /root
         # `matrix.shard` is unset (empty string) for the unsharded projects.
         # `shell: bash` because the Playwright container defaults steps to `sh`, which has neither `pipefail` nor
         # array syntax.
