@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { parseDesignDoc, type DesignDocument, type DesignLang } from '@shared/contracts';
 import { runCli } from './cli';
 import { SHOTS_MAX, hostPageOf, screensJsonOf, shotsOf, staleShotsOf, type Shot } from './shoot';
@@ -281,6 +281,75 @@ describe('tc-design shoot', () => {
         0,
       );
       expect(readdirSync(join(cwd, ROUND))).toContain('screens.json');
+    });
+
+    describe('a repository reached through a link above or at its root (#1282)', () => {
+      let elsewhere: string;
+      beforeEach(() => {
+        mkdirSync(join(cwd, '.git'));
+        elsewhere = mkdtempSync(join(tmpdir(), 'tc-design-elsewhere-'));
+      });
+      afterEach(() => rmSync(elsewhere, { recursive: true, force: true }));
+
+      it('is shot when a folder above the root is the link (macOS /tmp)', async () => {
+        symlinkSync(dirname(cwd), join(elsewhere, 'tmp'));
+        const doc = join(elsewhere, 'tmp', basename(cwd), DESIGN);
+        expect(await run('shoot', doc, '--renderer', join(cwd, 'renderer.html'))).toBe(0);
+        expect(readdirSync(join(cwd, ROUND))).toContain('screens.json');
+      });
+
+      it('is shot and applied to when the root itself is the link', async () => {
+        symlinkSync(cwd, join(elsewhere, 'repolink'));
+        const doc = join(elsewhere, 'repolink', DESIGN);
+        expect(await run('shoot', doc, '--renderer', join(cwd, 'renderer.html'))).toBe(0);
+        expect(readdirSync(join(cwd, ROUND))).toContain('screens.json');
+        put('revision.json', JSON.stringify(revision()));
+        expect(await run('apply', doc, join(cwd, 'revision.json'))).toBe(0);
+        expect(docAt(DESIGN)).not.toEqual(JSON.parse(design));
+      });
+
+      it('is refused when the linked root sits inside another repository', async () => {
+        mkdirSync(join(elsewhere, '.git'));
+        symlinkSync(cwd, join(elsewhere, 'repolink'));
+        const doc = join(elsewhere, 'repolink', DESIGN);
+        expect(await run('shoot', doc, '--renderer', join(cwd, 'renderer.html'))).toBe(1);
+        expect(out.at(-1)).toContain('reached through a link');
+        expect(drawn).toEqual([]);
+      });
+
+      it.each([
+        [
+          'above the root',
+          (other: string) => [relative(join(cwd, 'docs/design'), dirname(other)), basename(other)],
+        ],
+        ['to the filesystem root', (other: string) => ['/', other.slice(1)]],
+      ])('is refused through a link %s down into another checkout', async (_, linkOf) => {
+        const other = join(elsewhere, 'other');
+        mkdirSync(join(other, '.git'), { recursive: true });
+        mkdirSync(join(other, ROUND), { recursive: true });
+        writeFileSync(join(other, DESIGN), design);
+        const [target, down] = linkOf(other) as [string, string];
+        symlinkSync(target, join(cwd, 'docs/design/up'));
+        const doc = join(cwd, 'docs/design/up', down, DESIGN);
+        expect(await run('shoot', doc, '--renderer', 'renderer.html')).toBe(1);
+        expect(out.at(-1)).toContain('reached through a link');
+        put('revision.json', JSON.stringify(revision()));
+        expect(await run('apply', doc, 'revision.json')).toBe(1);
+        expect(drawn).toEqual([]);
+        expect(readdirSync(join(other, ROUND))).toEqual(['design.json']);
+        expect(readFileSync(join(other, DESIGN), 'utf8')).toBe(design);
+      });
+
+      it('is refused through a link inside docs/design back to the root', async () => {
+        symlinkSync('../..', join(cwd, 'docs/design/back'));
+        const doc = join(cwd, 'docs/design/back', DESIGN);
+        expect(await run('shoot', doc, '--renderer', 'renderer.html')).toBe(1);
+        expect(out.at(-1)).toContain('reached through a link');
+        put('revision.json', JSON.stringify(revision()));
+        expect(await run('apply', doc, 'revision.json')).toBe(1);
+        expect(drawn).toEqual([]);
+        expect(readFileSync(join(cwd, DESIGN), 'utf8')).toBe(design);
+      });
     });
 
     describe('a round whose folder resolves outside the repository', () => {
