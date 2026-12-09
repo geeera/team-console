@@ -123,8 +123,10 @@ test('«Пульт»: the hero shows merged today and in 30 days from the overvi
   await expect(figure('hero-merged-month')).toHaveText(String(MERGED_IN_MONTH));
 
   // One read for the page, in the device's zone; the hero makes none of its own.
+  // The browser's own name for the configured zone (Chromium says Europe/Kiev).
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   const shown = answers.at(-1);
-  expect(shown?.url.searchParams.get('tz')).toBe('Europe/Kyiv');
+  expect(shown?.url.searchParams.get('tz')).toBe(zone);
   expect(shown?.body.merged?.month).toBe(MERGED_IN_MONTH);
   await expect(figure('hero-merged-today')).toHaveText(String(shown?.body.merged?.today));
   expect(analyticsReads).toEqual([]);
@@ -132,7 +134,7 @@ test('«Пульт»: the hero shows merged today and in 30 days from the overvi
   // The same numbers `/analytics` gives for every project the owner sees in that zone. Two reads a moment apart can
   // straddle midnight, so the pair is read again until both name the same day.
   await expect(async () => {
-    const tz = 'tz=Europe/Kyiv';
+    const tz = `tz=${encodeURIComponent(zone)}`;
     const overview = (await (await page.request.get(`/api/v1/overview?${tz}`)).json()) as OverviewDto;
     const week = (await (await page.request.get(`/api/v1/analytics?range=7d&${tz}`)).json()) as AnalyticsDto;
     const month = (await (
