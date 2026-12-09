@@ -1,4 +1,4 @@
-import type { HttpProblem } from '@console/shared/api';
+import { retryAtOf, type HttpProblem } from '@console/shared/api';
 import { refusedSetupSteps, type SetupStep } from '@console/entities/project';
 import {
   PERMISSION_NOT_ACCEPTED_PROBLEM,
@@ -30,9 +30,6 @@ export type AddOutcome =
   /** 422 on the request itself: shown on the field, like a client-side format error. */
   | { readonly kind: 'invalid' };
 
-// Without Retry-After the Worker's own default applies; GitHub's docs say to wait at least a minute.
-const DEFAULT_RETRY_SECONDS = 60;
-
 function stringMember(problem: HttpProblem, key: string): unknown {
   return problem.extensions[key];
 }
@@ -52,10 +49,8 @@ export function addOutcomeOf(
       return { kind: 'exists' };
     case 'github-owner-not-connected':
       return { kind: 'not-connected' };
-    case 'github-rate-limit': {
-      const seconds = problem.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
-      return { kind: 'unavailable', reason: 'rate', retryAt: new Date(now + seconds * 1000).toISOString() };
-    }
+    case 'github-rate-limit':
+      return { kind: 'unavailable', reason: 'rate', retryAt: retryAtOf(problem, now) };
     case 'github-auth':
       return { kind: 'unavailable', reason: 'auth' };
     case PERMISSION_NOT_ACCEPTED_PROBLEM:

@@ -1,9 +1,13 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ENVIRONMENT_STATUS_URL, type EnvironmentStatusDto } from '@shared/environment';
-import { EnvironmentStatusStore, ProjectEnvironmentStatuses } from './environment-status.store';
+import {
+  environmentProblemOf,
+  EnvironmentStatusStore,
+  ProjectEnvironmentStatuses,
+} from './environment-status.store';
 
 const ANSWER: EnvironmentStatusDto = {
   environment: 'dev',
@@ -166,5 +170,17 @@ describe('ProjectEnvironmentStatuses (#750)', () => {
     );
     expect(statuses.of('storify').problem()).toEqual({ kind: 'not-found' });
     expect(statuses.of('storify').snapshot()).toBeNull();
+  });
+});
+
+describe('environmentProblemOf', () => {
+  it('maps a 404 to not-found, whatever the slug', () => {
+    const error = new HttpErrorResponse({
+      status: 404,
+      statusText: 'Not Found',
+      url: ENVIRONMENT_STATUS_URL,
+    });
+
+    expect(environmentProblemOf(error)).toEqual({ kind: 'not-found' });
   });
 });

@@ -26,7 +26,6 @@ export type PushTestOutcome =
 
 export type TurnOffResult = 'off' | 'failed';
 
-// An expired Access session reads as `server`: the app root replaces Settings with «Сессия истекла» (#1254).
 const PUSH_FAILURES: HttpFailureTable<Exclude<PushFailure, 'device'>> = {
   sessionExpired: 'server',
   offline: 'offline',

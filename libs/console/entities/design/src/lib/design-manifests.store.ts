@@ -20,7 +20,6 @@ export const DESIGN_MANIFEST_TTL_MS = 60_000;
 
 const LOADING: DesignManifestState = { kind: 'loading' };
 
-// An expired Access session is `unavailable`: the app root replaces the screen with «Сессия истекла» (#1254).
 const DESIGN_FAILURES: HttpFailureTable<DesignFailure> = {
   sessionExpired: 'unavailable',
   offline: 'offline',

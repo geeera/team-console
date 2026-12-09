@@ -1,7 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { NeedsYouDto } from '@shared/contracts';
+import { throwError } from 'rxjs';
 import { ANSWERED_ITEMS_STORAGE, AnsweredItems } from './answered-items';
 import { countNeedsYouBySlug, NEEDS_YOU_REFRESH_MS, NEEDS_YOU_URL, NeedsYouCounts } from './needs-you-counts';
 import { PROJECTS_URL, ProjectsStore } from './projects.store';
@@ -66,14 +68,17 @@ describe('countNeedsYouBySlug', () => {
 describe('NeedsYouCounts', () => {
   let counts: NeedsYouCounts;
   let http: HttpTestingController;
+  const handleError = vi.fn();
 
   beforeEach(() => {
+    handleError.mockReset();
     vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ANSWERED_ITEMS_STORAGE, useValue: { read: () => null, write: () => undefined } },
+        { provide: ErrorHandler, useValue: { handleError } },
       ],
     });
     counts = TestBed.inject(NeedsYouCounts);
@@ -174,6 +179,117 @@ describe('NeedsYouCounts', () => {
     await expect(second).resolves.toBeUndefined();
 
     expect(counts.countOf('a')).toBe(1);
+  });
+
+  describe('on a failed refresh', () => {
+    const settle = async (): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    const startVisible = async (): Promise<() => void> => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      const stop = counts.start();
+      http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }]);
+      await settle();
+      return stop;
+    };
+    const nextPoll = async (): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(NEEDS_YOU_REFRESH_MS);
+    };
+
+    it('keeps the last counts when offline and polls again a minute later', async () => {
+      const stop = await startVisible();
+
+      await nextPoll();
+      http.expectOne(NEEDS_YOU_URL).error(new ProgressEvent('error'), { status: 0, statusText: '' });
+      await settle();
+      expect(counts.countOf('a')).toBe(1);
+
+      await nextPoll();
+      http.expectOne(NEEDS_YOU_URL).flush([]);
+      await settle();
+      expect(counts.countOf('a')).toBe(0);
+      expect(handleError).not.toHaveBeenCalled();
+      stop();
+    });
+
+    it('keeps the last counts on a 5xx and polls again a minute later', async () => {
+      const stop = await startVisible();
+
+      await nextPoll();
+      http
+        .expectOne(NEEDS_YOU_URL)
+        .flush(
+          { type: 'about:blank', title: 'Bad Gateway', status: 502 },
+          { status: 502, statusText: 'Bad Gateway' },
+        );
+      await settle();
+      expect(counts.countOf('a')).toBe(1);
+
+      await nextPoll();
+      http.expectOne(NEEDS_YOU_URL).flush([]);
+      await settle();
+      expect(handleError).not.toHaveBeenCalled();
+      stop();
+    });
+
+    it('keeps the last counts on a 429 and skips polls until its Retry-After has passed', async () => {
+      const stop = await startVisible();
+
+      await nextPoll();
+      http
+        .expectOne(NEEDS_YOU_URL)
+        .flush(
+          { type: 'about:blank', title: 'Too Many Requests', status: 429 },
+          { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '150' } },
+        );
+      await settle();
+      expect(counts.countOf('a')).toBe(1);
+
+      await nextPoll();
+      await nextPoll();
+      http.expectNone(NEEDS_YOU_URL);
+
+      await nextPoll();
+      http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }, { project: 'a' }]);
+      await settle();
+      expect(counts.countOf('a')).toBe(2);
+
+      await nextPoll();
+      http.expectOne(NEEDS_YOU_URL).flush([]);
+      await settle();
+      stop();
+    });
+
+    it('keeps the last counts and stops polling once the Access session has expired', async () => {
+      await startVisible();
+
+      await nextPoll();
+      http.expectOne(NEEDS_YOU_URL).flush('<html>login</html>', {
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: { 'Content-Type': 'text/html' },
+      });
+      await settle();
+      expect(counts.countOf('a')).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(NEEDS_YOU_REFRESH_MS * 3);
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectNone(NEEDS_YOU_URL);
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('reports a failure that is not an HTTP answer and keeps the last counts', async () => {
+      const first = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }]);
+      await first;
+      const bug = new TypeError('broken');
+      vi.spyOn(TestBed.inject(HttpClient), 'get').mockReturnValue(throwError(() => bug));
+
+      await expect(counts.refresh()).resolves.toBeUndefined();
+
+      expect(handleError).toHaveBeenCalledWith(bug);
+      expect(counts.countOf('a')).toBe(1);
+    });
   });
 
   it('start() refreshes now, on return to the foreground and every minute while visible', async () => {

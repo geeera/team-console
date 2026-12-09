@@ -59,7 +59,6 @@ const SNOOZE_TICK_MS = 30_000;
 
 export type OverviewFailure = 'rate-limited' | 'offline' | 'unavailable';
 
-// An expired Access session is `unavailable`: the app root replaces the page with «Сессия истекла» (#1254).
 const OVERVIEW_FAILURES: HttpFailureTable<OverviewFailure> = {
   sessionExpired: 'unavailable',
   offline: 'offline',
