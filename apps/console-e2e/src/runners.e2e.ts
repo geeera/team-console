@@ -448,6 +448,15 @@ test('under «Пульт» an online runner is live and an offline one is dashed
   );
   await expect(gone).toHaveCSS('border-top-style', 'dashed');
   await expect(live).toHaveCSS('border-top-style', 'solid');
+  // #1259: the offline card's presence, mark and dashed edge are in warning ink, in each scheme.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    const warning = await tokenColorOf(page, 'var(--warning-text)');
+    await expect(gone.getByTestId('runner-presence')).toHaveCSS('color', warning);
+    await expect(gone).toHaveCSS('border-top-color', warning);
+    await expect(live.getByTestId('runner-presence')).not.toHaveCSS('color', warning);
+  }
 });
 
 // #827 (owner decision (a)): a runner enrolled before enrollers were recorded says so, and the account's sole owner

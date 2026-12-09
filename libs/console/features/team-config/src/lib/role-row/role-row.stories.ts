@@ -65,3 +65,10 @@ export const ReadOnly: Story = { args: { teamRole: 'qa', readOnly: true, setting
 export const WithError: Story = {
   args: { teamRole: 'dev', settings: PRESET.dev, modelError: 'Проверьте поле «Разработчик · модель».' },
 };
+/** #1183, #1259 under «Пульт»: a helper role's own glyph, and the hue dot right before the model it marks. */
+export const PultHelper: Story = { globals: { skin: 'pult', theme: 'light' } };
+export const PultHelperNight: Story = { globals: { skin: 'pult', theme: 'dark' } };
+export const PultStage: Story = {
+  globals: { skin: 'pult', theme: 'light' },
+  args: { teamRole: 'reviewer', settings: PRESET.reviewer },
+};

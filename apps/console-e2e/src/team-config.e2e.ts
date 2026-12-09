@@ -287,7 +287,7 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
   }
 });
 
-test('under «Пульт» each role with a stage shows its glyph and a hue dot on its model (#1183)', async ({
+test('under «Пульт» every role shows its glyph and a hue dot beside its model (#1183, #1259)', async ({
   page,
   stack,
 }, testInfo) => {
@@ -300,8 +300,20 @@ test('under «Пульт» each role with a stage shows its glyph and a hue dot 
     await expectAccessibleInPult(page, 'Settings › Team', () =>
       page.getByTestId('role-qa').getByTestId('role-glyph'),
     );
-    await expect(qa.getByTestId('role-model').locator('.role-row__hue')).toBeVisible();
-    await expect(page.getByTestId('role-architect').getByTestId('role-glyph')).toHaveCount(0);
+    const dot = qa.getByTestId('role-model').locator('.role-row__hue');
+    await expect(dot).toBeVisible();
+    // #1259: the dot marks the value, so it sits right before it rather than at the far edge of the picker.
+    const dotBox = await dot.boundingBox();
+    const valueBox = await qa.getByTestId('role-model').locator('.tc-picker__value').boundingBox();
+    expect(dotBox).not.toBeNull();
+    expect(valueBox).not.toBeNull();
+    if (dotBox !== null && valueBox !== null) {
+      const gap = valueBox.x - (dotBox.x + dotBox.width);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(16);
+    }
+    // #1259: a helper role has a glyph of its own too.
+    await expect(page.getByTestId('role-architect').getByTestId('role-glyph')).toBeVisible();
   } finally {
     await api.dispose();
   }

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
+import { expectAccessibleInPult, pseudoBackgroundOf, startOnPaperDesk, tokenColorOf } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
 import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -67,9 +67,66 @@ test('opens the task with its fields, details and history, focused on the title'
   await expect(page.getByTestId('task-history')).toContainText(ru('item.ev.created'));
   await expectAccessible(page, 'task loaded');
 
-  // #1183: the author's stage glyph is «Пульт»'s alone; Paper Desk keeps the row as it was.
-  await expect(page.getByTestId('task-from-glyph')).toBeHidden();
-  await expectAccessibleInPult(page, 'task loaded', () => page.getByTestId('task-from-glyph'));
+  // #1259: no role has touched a new task, so «Исполнитель» names nobody and «Автор» carries no glyph.
+  await expect(page.getByTestId('task-assignee')).toHaveText(ru('item.noAssignee'));
+  await expect(page.getByTestId('task-from-glyph')).toHaveCount(0);
+  await expectAccessibleInPult(page, 'task loaded', () => page.getByTestId('task-assignee'));
+});
+
+// #1259: «Исполнитель» is the role a runner holds on the task now, with its glyph under «Пульт»; History's dots take
+// their author's family hue. The running job is added to the real jobs answer, since a local stack runs no runner.
+test('names the role working the task with its glyph, and hues the History dots under «Пульт»', async ({
+  page,
+}) => {
+  await page.route(`**/api/v1/projects/${SLUG}/jobs?*`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { jobs: unknown[] };
+    const now = new Date().toISOString();
+    const running = {
+      id: '01M6YSNJ00000000000001259A',
+      projectSlug: SLUG,
+      kind: 'task',
+      role: 'reviewer',
+      state: 'running',
+      items: [number],
+      priority: 1,
+      requestedBy: 'owner',
+      needsLocal: false,
+      dispatch: 'pull',
+      runnerId: null,
+      attempt: 1,
+      maxMinutes: 90,
+      createdAt: now,
+      claimedAt: now,
+      leaseUntil: now,
+      startedAt: now,
+      finishedAt: null,
+      result: null,
+    };
+    await route.fulfill({ response, json: { ...body, jobs: [running, ...body.jobs] } });
+  });
+  await startOnPaperDesk(page);
+  await openTask(page);
+  await expect(page.getByTestId('task-assignee')).toHaveText(ru('teamConfig.role.name.reviewer'));
+  await expect(page.getByTestId('task-assignee-when')).toHaveText(ru('item.assigneeNow'));
+  await expect(page.getByTestId('task-assignee-glyph')).toBeHidden();
+
+  await expectAccessibleInPult(page, 'task with a role at work', () =>
+    page.getByTestId('task-assignee-glyph'),
+  );
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    await expect(page.getByTestId('task-assignee-glyph')).toHaveCSS(
+      'color',
+      await tokenColorOf(page, 'var(--role-check)'),
+    );
+    // The owner created the task: its History dot is in the intake hue, «you»'s family.
+    const created = page.getByTestId('task-history').locator('li').first();
+    expect(await pseudoBackgroundOf(created, '::before')).toBe(
+      await tokenColorOf(page, 'var(--role-intake)'),
+    );
+  }
 });
 
 test('edits the title and details together and records it in History', async ({ page }) => {
