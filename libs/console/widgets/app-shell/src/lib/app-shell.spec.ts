@@ -3,12 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DOCUMENT } from '@angular/common';
 import { ApplicationInitStatus, Component } from '@angular/core';
-import {
-  ComponentFixture,
-  DeferBlockBehavior,
-  DeferBlockState,
-  TestBed,
-} from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { HEALTH_URL } from '@console/entities/app-info';
 import { NEEDS_YOU_URL, PROJECTS_URL, ProjectsStore } from '@console/entities/project';
@@ -75,7 +70,8 @@ describe('AppShell', () => {
     }
     await TestBed.configureTestingModule({
       imports: [AppShell],
-      deferBlockBehavior: options.manualDefer === true ? DeferBlockBehavior.Manual : DeferBlockBehavior.Playthrough,
+      deferBlockBehavior:
+        options.manualDefer === true ? DeferBlockBehavior.Manual : DeferBlockBehavior.Playthrough,
       providers: [
         provideRouter(
           [
