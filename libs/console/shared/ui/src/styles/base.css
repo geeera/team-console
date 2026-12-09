@@ -294,6 +294,7 @@ select {
    can draw it. The same title, hint and reload as the screen error state, on tokens alone. */
 .tc-boot-failed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-3);
   max-width: var(--log-max);
