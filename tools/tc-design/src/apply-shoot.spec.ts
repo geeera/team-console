@@ -297,7 +297,7 @@ describe('tc-design shoot', () => {
 
       it('is never shot into, nor cleaned up', async () => {
         expect(await run('shoot', DESIGN, '--renderer', 'renderer.html')).toBe(1);
-        expect(out.at(-1)).toContain('resolves outside the repository');
+        expect(out.at(-1)).toContain('reached through a link');
         expect(drawn).toEqual([]);
         expect(readdirSync(elsewhere).sort()).toEqual(['design.json', 'mac-09-old-dark.png']);
       });
@@ -308,12 +308,22 @@ describe('tc-design shoot', () => {
         expect(readFileSync(join(elsewhere, 'design.json'), 'utf8')).toBe(design);
       });
 
+      it('is refused even when the linked folder is itself a repository', async () => {
+        mkdirSync(join(elsewhere, '.git'));
+        expect(await run('shoot', DESIGN, '--renderer', 'renderer.html')).toBe(1);
+        put('revision.json', JSON.stringify(revision()));
+        expect(await run('apply', DESIGN, 'revision.json')).toBe(1);
+        expect(drawn).toEqual([]);
+        expect(readFileSync(join(elsewhere, 'design.json'), 'utf8')).toBe(design);
+      });
+
       it('is refused when a parent such as docs/design is the link', async () => {
         rmSync(join(cwd, ROUND));
         mkdirSync(join(elsewhere, '781-team', 'v4'), { recursive: true });
         writeFileSync(join(elsewhere, '781-team', 'v4', 'design.json'), design);
         rmSync(join(cwd, 'docs/design'), { recursive: true });
         symlinkSync(elsewhere, join(cwd, 'docs/design'));
+        mkdirSync(join(elsewhere, '.git'));
         expect(await run('shoot', DESIGN, '--renderer', 'renderer.html')).toBe(1);
         expect(drawn).toEqual([]);
       });

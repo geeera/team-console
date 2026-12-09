@@ -286,32 +286,33 @@ async function shoot(args: readonly string[], io: CliIo): Promise<number> {
 const SCREENS_FILE = 'screens.json';
 
 /**
- * The repository the design file sits in, found lexically (the nearest folder above it, by name, holding `.git`),
- * else the cwd: lexically, so a linked round or `docs/design` cannot move the root along with it.
- */
-function lexicalRootOf(cwd: string, path: string): string {
-  for (let dir = dirname(path); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.git'))) return dir;
-    if (dirname(dir) === dir) return resolve(cwd);
-  }
-}
-
-/**
- * Why a design file may not be read or written in place, or null: it must be a plain file whose real folder is inside
- * the real repository. A committed link (the round, `docs/design` or `design.json` itself) pointing elsewhere, say at
- * another checkout on the same runner, would otherwise be rendered, rewritten and cleaned up there (#1266).
+ * Why a design file may not be read or written in place, or null. It must be a plain file, and its folder must be
+ * reached from the repository without a link: walking up by name, no folder below the first one holding `.git` may
+ * be a link, or a committed link (the round, `docs/design`) would carry the root along with it into another
+ * checkout on the same runner, and that checkout's design would be rendered, rewritten and cleaned up (#1266).
+ * Outside a repository the real folder must sit inside the real cwd.
  */
 function roundEscapeOf(cwd: string, designFile: string): string | null {
   const path = resolve(cwd, designFile);
   if (!isPlainOrAbsent(path))
     return 'not a plain file (a link, a hard link or a folder); never read or written through';
   if (!existsSync(path)) return null;
-  const root = realpathSync(lexicalRootOf(cwd, path));
-  const folder = realpathSync(dirname(path));
-  if (folder !== root && !folder.startsWith(`${root}${sep}`)) {
-    return 'its folder resolves outside the repository (a linked round or design folder); refused';
+  const outside = 'its folder is reached through a link (a linked round or design folder); refused';
+  for (let dir = dirname(path); ; dir = dirname(dir)) {
+    if (lstatSync(dir).isSymbolicLink()) break;
+    if (existsSync(join(dir, '.git'))) return null;
+    if (dirname(dir) === dir) break;
   }
-  return null;
+  const below = (folder: string, root: string): boolean =>
+    folder === root || folder.startsWith(`${root}${sep}`);
+  const hasRepository = (() => {
+    for (let dir = dirname(path); dirname(dir) !== dir; dir = dirname(dir)) {
+      if (existsSync(join(dir, '.git'))) return true;
+    }
+    return false;
+  })();
+  if (hasRepository) return outside;
+  return below(realpathSync(dirname(path)), realpathSync(cwd)) ? null : outside;
 }
 
 function isPlainOrAbsent(path: string): boolean {
