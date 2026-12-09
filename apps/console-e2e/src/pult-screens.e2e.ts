@@ -15,20 +15,6 @@ const SLUG = 'team-console';
 const ISSUE = 90002;
 const html = (page: Page) => page.locator('html');
 
-/** Every project's sprint read as 10 done of 20, so the hero shows the two-number figure that wrapped (#1260). */
-async function seedSprintFigures(page: Page): Promise<void> {
-  await page.route('**/api/v1/overview', async (route: Route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { projects: { sprint: unknown }[] };
-    const sprint = { number: 1, title: 'Sprint', dueOn: '2026-12-31', planned: 20, shipped: 10 };
-    const projects = body.projects.map((project, index) => ({
-      ...project,
-      sprint: index === 0 ? sprint : null,
-    }));
-    await route.fulfill({ response, json: { ...body, projects } });
-  });
-}
-
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ stack }) => {
@@ -48,30 +34,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme });
 
     test('All projects: the hero monitor over the tiles, each tile with its hue dot', async ({ page }) => {
-      await seedSprintFigures(page);
       await page.goto('/overview');
       await turnOnPult(page);
       const hero = page.getByTestId('overview-hero');
       await expect(hero).toBeVisible();
       await expect(hero).toHaveClass(/tc-night/);
       await expect(hero.getByRole('heading', { name: ru('overview.hero.title') })).toBeVisible();
-      for (const stat of ['hero-running', 'hero-waiting', 'hero-shipped']) {
+      // #1257: the merged figures replace «сделано в спринтах»; overview-merged.e2e.ts checks their numbers.
+      for (const stat of ['hero-running', 'hero-waiting', 'hero-merged-today', 'hero-merged-month']) {
         await expect(hero.getByTestId(stat)).toBeVisible();
       }
-      // One line on the phone too (#1260): the figure is no taller than its line and stays inside the hero.
-      const shipped = hero.getByTestId('hero-shipped').locator('dd');
-      await expect(shipped).toHaveText(ru('overview.hero.shippedOf', { done: '10', total: '20' }));
-      const fit = await shipped.evaluate((dd) => {
-        const box = dd.getBoundingClientRect();
-        const heroBox = dd.closest('[data-testid="overview-hero"]')?.getBoundingClientRect();
-        return {
-          height: box.height,
-          lineHeight: parseFloat(getComputedStyle(dd).lineHeight),
-          inside: heroBox !== undefined && box.right <= heroBox.right,
-        };
-      });
-      expect(fit.height).toBeLessThan(fit.lineHeight * 1.5);
-      expect(fit.inside).toBe(true);
       const tile = page.locator(`[data-card-slug="${SLUG}"]`);
       await expect(tile.getByTestId('hue')).toBeVisible();
       await expectAccessible(page, `All projects in «Пульт» (${colorScheme})`);
