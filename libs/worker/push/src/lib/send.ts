@@ -149,7 +149,17 @@ export class PushSender {
     message: PushNotification,
     options: PushSendOptions = {},
   ): Promise<PushSendResult> {
-    const concurrency = checkedConcurrency(options);
+    return this.fanOut(store, devices, message, options, checkedConcurrency(options));
+  }
+
+  /** The fan-out proper; callers have already run {@link checkedConcurrency}, so it is not repeated per call. */
+  private async fanOut(
+    store: PushDeliveryStore,
+    devices: readonly StoredPushSubscription[],
+    message: PushNotification,
+    options: PushSendOptions,
+    concurrency: number,
+  ): Promise<PushSendResult> {
     const started = this.now();
     const deadlineAt = options.deadlineMs === undefined ? undefined : started + options.deadlineMs;
     const plaintext = new TextEncoder().encode(
@@ -201,9 +211,9 @@ export class PushSender {
     message: PushNotification,
     options: PushSendOptions = {},
   ): Promise<PushSendResult> {
-    checkedConcurrency(options);
+    const concurrency = checkedConcurrency(options);
     const devices = userIds.length === 0 ? [] : await store.listForUsers(userIds);
-    return this.sendToDevices(store, devices, message, options);
+    return this.fanOut(store, devices, message, options, concurrency);
   }
 
   /**

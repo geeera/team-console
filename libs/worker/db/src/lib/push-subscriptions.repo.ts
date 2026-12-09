@@ -91,9 +91,9 @@ function toPushSubscription(row: Row): PushSubscriptionRow {
 
 /**
  * The users' devices (#11, per user since #793). There is no environment-wide list on purpose (#1286): every read is
- * scoped to a user (`listOf`) or to given users (`listForUsers`), so no fan-out can reach every stored device. Every write is one statement or one D1 batch (a transaction), so a
- * subscribe that arrives while a send prunes cannot leave a user with more than `max` rows or resurrect a pruned one
- * with stale keys.
+ * scoped to a user (`listOf`) or to given users (`listForUsers`), so no fan-out can reach every stored device. Every
+ * write is one statement or one D1 batch (a transaction), so a subscribe that arrives while a send prunes cannot
+ * leave a user with more than `max` rows or resurrect a pruned one with stale keys.
  */
 export class PushSubscriptionsRepo {
   constructor(private readonly db: D1Database) {}

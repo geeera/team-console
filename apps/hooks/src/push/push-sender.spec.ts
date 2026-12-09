@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { PUSH_LANGUAGES } from '@shared/contracts';
 import { createLogger } from '@worker/core';
-import { PushSubscriptionsRepo } from '@worker/db';
+import { AccountsRepo, PushSubscriptionsRepo } from '@worker/db';
 import { testNotification } from '@worker/push';
 import { FakePushService } from '@worker/push/testing';
 import type { HooksEnv } from '../env';
@@ -78,6 +78,18 @@ describe('webPushSenders — sendToAccount (#1209)', () => {
     expect(result).toEqual({ sent: 2, pruned: 0, failed: 1 });
     expect(service.deliveriesTo(ru)).toHaveLength(1);
     expect(service.deliveriesTo(en)).toHaveLength(1);
+  });
+
+  it('runs no query at all for an empty account id', async () => {
+    const service = new FakePushService();
+    const membersOf = vi.spyOn(AccountsRepo.prototype, 'membersOf');
+    const listForUsers = vi.spyOn(PushSubscriptionsRepo.prototype, 'listForUsers');
+
+    const result = await (await senderOver(service)).sendToAccount('', copies);
+
+    expect(result).toEqual({ sent: 0, pruned: 0, failed: 0 });
+    expect(membersOf).not.toHaveBeenCalled();
+    expect(listForUsers).not.toHaveBeenCalled();
   });
 
   it.each([

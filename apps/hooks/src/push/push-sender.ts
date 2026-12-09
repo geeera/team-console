@@ -33,6 +33,9 @@ export function webPushSenders(baseFetch: FetchLike): NotificationSenderFactory 
     const store = new PushSubscriptionsRepo(env.DB);
     return {
       sendToAccount: async (accountId, notifications) => {
+        if (accountId === '') {
+          return { sent: 0, pruned: 0, failed: 0 };
+        }
         // Fail closed: an unknown account has no members and a user-less row matches no member, so nothing is sent.
         const memberIds = (await new AccountsRepo(env.DB).membersOf(accountId)).map(
           (member) => member.userId,
