@@ -67,14 +67,15 @@ async function waitingRun(slug: string, next: string | null, accountId = OWNER_A
 }
 
 /**
- * Ends the run's live step (claimed at T0) with `next`, and wakes the run as the finish route does. A runner-less step
- * goes from queued to finished here: what matters to the wake is that it was live, and since when.
+ * Ends the run's live step (queued at T0, claimed at `claimedAt`) with `next`, and wakes the run as the finish route
+ * does. A runner-less step goes from queued to finished here: what matters to the wake is that it was live, and since
+ * when.
  */
-async function finishStep(next: string): Promise<void> {
+async function finishStep(next: string, claimedAt = T0): Promise<void> {
   await env.DB.prepare(
     `UPDATE jobs SET state = 'finished', claimed_at = ?2, finished_at = ?3, result = ?4 WHERE id = ?1`,
   )
-    .bind(STEP_ID, T0, new Date().toISOString(), JSON.stringify({ summary: 'step', metrics: { next } }))
+    .bind(STEP_ID, claimedAt, new Date().toISOString(), JSON.stringify({ summary: 'step', metrics: { next } }))
     .run();
   await wakeOrchestration(env.DB, SLUG, 'finish', new Date());
 }
@@ -169,6 +170,22 @@ describe('an owner comment on GitHub (#1128)', () => {
     expect(await stepCount(SLUG), 'a live step: nothing to wake yet').toBe(1);
 
     await finishStep('owner');
+    expect(await stepCount(SLUG)).toBe(2);
+  });
+
+  // #1211: a step waits in the queue before a runner claims it; an answer given then wakes nothing (the step is live)
+  // and must still count when that step asks the owner.
+  it('counts a comment written after the step was queued and before it was claimed', async () => {
+    await connectOwner();
+    await startedRun(SLUG);
+    const commentedAt = '2026-12-03T10:01:00Z';
+    await deliver(issueCommentEvent({ createdAt: commentedAt }), {
+      event: 'issue_comment',
+      now: () => new Date('2026-12-03T10:01:02.000Z'),
+    });
+    expect(await stepCount(SLUG), 'a queued step: nothing to wake yet').toBe(1);
+
+    await finishStep('owner', '2026-12-03T10:02:00.000Z');
     expect(await stepCount(SLUG)).toBe(2);
   });
 
