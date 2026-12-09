@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AccountMembershipDto } from '@shared/contracts';
 import { injectCanWriteProject } from './project-write-access';
-import { RunnersApi, type RunnerResult } from './runners.api';
+import type { RunnerResult } from './runner-failure';
+import { RunnersApi } from './runners.api';
 import { RunnersStore } from './runners.store';
 
 const OWNER: AccountMembershipDto = {

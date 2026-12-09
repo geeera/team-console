@@ -55,6 +55,7 @@ export class ChatSectionPage {
     { equal: (a, b) => a?.slug === b?.slug && a?.name === b?.name && a?.accountId === b?.accountId },
   );
 
+  // Also reads the runners the paused line below comes from.
   protected readonly canWrite = injectCanWriteProject(this.project);
 
   /** The project's runners all paused on a limit: until when, in the reader's language. A member reads no runners. */

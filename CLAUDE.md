@@ -783,7 +783,7 @@ fixtures that `libs/shared/owner-grammar/fixtures/generate.py` writes from the v
 under the D1 lease; an unusable row → 403 `github-owner-not-connected` with `connectUrl`), routes in
 `routes/github-connection.ts` (refused for the service identity), AES-GCM helpers (`importMasterKey`,
 `sealText`/`openText`) in `@worker/core`; `assertRepoOwnedBy` (409 `github-owner-mismatch`) in `@worker/github`. Locally,
-`npx nx serve fake-github` (`tools/fake-github`, the fake from `@worker/github/testing`) + `--var
+`npx nx run api:fake-github` (`apps/api/fake-github`, the fake from `@worker/github/testing`) + `--var
 GITHUB_FAKE_ORIGIN:http://127.0.0.1:9999` (honoured only with `ENVIRONMENT=local`) runs the flow without GitHub. To
 stand in for a job's push (#1173), `POST /_fake/commit {repo, sha, files: {path: text}}` gives the fake only the files
 that commit changed; the local api (`localIssueThreads`, `apps/api/src/github.ts`) lays them over the mock's

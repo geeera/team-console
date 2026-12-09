@@ -9,7 +9,7 @@ import { RunnersStore } from './runners.store';
  * Call in an injection context.
  */
 export function injectCanWriteProject(
-  project: () => { readonly accountId?: string } | null,
+  project: () => { readonly accountId?: string | undefined } | null,
 ): Signal<boolean> {
   const runners = inject(RunnersStore);
 
