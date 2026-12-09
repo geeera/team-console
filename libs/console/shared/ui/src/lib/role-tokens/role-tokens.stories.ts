@@ -4,12 +4,12 @@ import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/sto
 import { TeamGlyph } from '../team-glyph/team-glyph';
 
 const FAMILIES = [
-  ['intake', 'you', 'pm'],
-  ['plan', 'queue', 'orchestrator'],
-  ['build', 'developers'],
+  ['intake', 'you', 'pm', 'analyst'],
+  ['plan', 'queue', 'orchestrator', 'architect', 'ux-designer'],
+  ['build', 'developers', 'ui-designer'],
   ['check', 'qa', 'review'],
   ['guard', 'security'],
-  ['ship', 'merge'],
+  ['ship', 'merge', 'devops', 'scribe'],
 ] as const;
 
 const swatch = (token: string): string => `
@@ -19,7 +19,7 @@ const swatch = (token: string): string => `
   </div>
 `;
 
-/** The hues as text on the theme's three surfaces, with the glyph of each stage: how a node label reads. */
+/** The hues as text on the theme's three surfaces, with the glyph of each stage and helper role: how a node label reads. */
 const roles = `
   <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4)">
     ${['--surface', '--surface-2', '--bg-sunken']

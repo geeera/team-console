@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
 import type { HistoryEntry } from '@console/entities/item';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { RouterLink } from '@angular/router';
-import { Button } from '@console/shared/ui';
-import { actorHueOf } from './task-actor';
+import { Button, glyphHueOf } from '@console/shared/ui';
+import type { ActorDto } from '@shared/contracts';
+import { actorGlyphOf } from './task-actor';
 import type { TaskNames } from './task-names';
 
 /** History shows the newest this many entries; "Show earlier: N" opens the rest. */
@@ -66,7 +67,7 @@ export class TaskHistory {
   /** The project, for the linked pull request's console page (#1106); `null` shows the line alone. */
   readonly slug = input<string | null>(null);
 
-  protected readonly hueOf = actorHueOf;
+  protected readonly hueOf = (actor: ActorDto): string | null => glyphHueOf(actorGlyphOf(actor));
   protected readonly isFull = signal(false);
   protected readonly shown = computed(() => {
     const all = this.history();

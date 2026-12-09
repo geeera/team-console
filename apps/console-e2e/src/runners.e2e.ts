@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:cryp
 import type { APIRequestContext, Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, isRunnerId, type RunnerListDto, type RunnerPolicyDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
@@ -448,6 +448,15 @@ test('under «Пульт» an online runner is live and an offline one is dashed
   );
   await expect(gone).toHaveCSS('border-top-style', 'dashed');
   await expect(live).toHaveCSS('border-top-style', 'solid');
+  // #1259: the offline card's presence, mark and dashed edge are in warning ink, in each scheme.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    const warning = await tokenColorOf(page, 'var(--warning-text)');
+    await expect(gone.getByTestId('runner-presence')).toHaveCSS('color', warning);
+    await expect(gone).toHaveCSS('border-top-color', warning);
+    await expect(live.getByTestId('runner-presence')).not.toHaveCSS('color', warning);
+  }
 });
 
 // #827 (owner decision (a)): a runner enrolled before enrollers were recorded says so, and the account's sole owner

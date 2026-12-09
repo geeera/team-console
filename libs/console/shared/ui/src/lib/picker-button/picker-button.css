@@ -31,7 +31,9 @@
   text-underline-offset: var(--space-1);
 }
 
+/* In a picker wider than its content the chevron goes to the end, and a projected mark stays beside the value. */
 .tc-picker__chevron {
+  margin-inline-start: auto;
   color: var(--text-2);
 }
 

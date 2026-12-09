@@ -165,10 +165,24 @@
         <span>{{ 'item.none' | transloco }}</span>
         }
       </div>
-      <div tc-ledger-row [label]="'item.from' | transloco">
-        @if (actorGlyph(item.createdBy); as glyph) {
-        <tc-team-glyph class="tc-pult-only" size="sm" hued data-testid="task-from-glyph" [name]="glyph" />
+      <div tc-ledger-row [label]="'item.assignee' | transloco">
+        @if (assignee(); as assignee) {
+        <tc-team-glyph
+          class="tc-pult-only"
+          size="sm"
+          hued
+          data-testid="task-assignee-glyph"
+          [name]="glyphOf(assignee.role)"
+        />
+        <span data-testid="task-assignee">{{ 'teamConfig.role.name.' + assignee.role | transloco }}</span>
+        <small class="tc-task-screen__small" data-testid="task-assignee-when"
+          >{{ (assignee.isWorking ? 'item.assigneeNow' : 'item.assigneeLast') | transloco }}</small
+        >
+        } @else {
+        <span data-testid="task-assignee">{{ 'item.noAssignee' | transloco }}</span>
         }
+      </div>
+      <div tc-ledger-row [label]="'item.from' | transloco">
         <span
           >{{ 'item.created' | transloco: { who: names.who(item.createdBy), date: (item.createdAt | localDay)
           } }}</span

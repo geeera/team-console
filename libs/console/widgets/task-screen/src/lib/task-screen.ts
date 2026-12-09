@@ -23,15 +23,23 @@ import {
   type FailedWrite,
   type HistoryEntry,
 } from '@console/entities/item';
+import { JobsApi } from '@console/entities/job';
 import { SprintTierIcon } from '@console/entities/sprint';
+import { glyphOfRole } from '@console/entities/team-graph';
 import { ItemComment } from '@console/features/comment-item';
 import { ItemEdit, ItemFieldPicker, ItemReopen } from '@console/features/edit-item';
 import { ItemSprintPicker } from '@console/features/move-item';
 import { NetworkStatus } from '@console/shared/api';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Chip, Icon, IconButton, Ledger, LedgerRow, TeamGlyph } from '@console/shared/ui';
-import { currentSprintOf, type AskDto, type ItemDto, type TrackerSprintDto } from '@shared/contracts';
-import { actorGlyphOf } from './task-actor';
+import {
+  currentSprintOf,
+  type AskDto,
+  type ItemDto,
+  type JobDto,
+  type TrackerSprintDto,
+} from '@shared/contracts';
+import { assigneeOf } from './task-assignee';
 import { decisionItemOf, TaskDecision } from './task-decision';
 import { TaskHistory } from './task-history';
 import { TaskNames } from './task-names';
@@ -41,10 +49,13 @@ export type TaskScreenPresentation = 'pane' | 'page';
 
 type LoadState = TaskLoadState | 'ready';
 
+/** The project's newest jobs the «Исполнитель» row reads (the API's page maximum): the live ones and recent history. */
+export const ASSIGNEE_JOBS_LIMIT = 100;
+
 /**
  * The task screen (#409 §2.1, §3, §5): `/p/:slug/t/:n`, a pane beside the board on a Mac and a page on the iPhone.
  * Title (h1, focused on open) with Edit; the field ledger with Status ▾ and Kind ▾ (pick saves), sprint, queue,
- * tier, labels, author and the old GitHub link; Details; History (events and comments, oldest first, newest last)
+ * tier, labels, who works it (#1259), author and the old GitHub link; Details; History (events and comments, oldest first, newest last)
  * and the comment box. Offline after load it keeps what it showed with a stale note, and every write control says
  * why it is off. A failed write is a block at the top with Try again (same idempotency key).
  */
@@ -85,6 +96,7 @@ type LoadState = TaskLoadState | 'ready';
 })
 export class TaskScreen {
   private readonly api = inject(ItemsApi);
+  private readonly jobsApi = inject(JobsApi);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
@@ -103,12 +115,15 @@ export class TaskScreen {
   protected readonly history = signal<readonly HistoryEntry[]>([]);
   protected readonly sprints = signal<readonly TrackerSprintDto[]>([]);
   protected readonly asks = signal<readonly AskDto[]>([]);
+  protected readonly jobs = signal<readonly JobDto[]>([]);
   protected readonly loadedAt = signal<string | null>(null);
   protected readonly isEditing = signal(false);
   protected readonly failedWrite = signal<FailedWrite | null>(null);
 
   protected readonly names = new TaskNames(this.transloco, () => this.sprints());
-  protected readonly actorGlyph = actorGlyphOf;
+  protected readonly glyphOf = glyphOfRole;
+  /** The «Исполнитель» row (#1259): the role on the task now, else the last one; derived, never stored. */
+  protected readonly assignee = computed(() => assigneeOf(this.number(), this.jobs(), this.history()));
   protected readonly loadState = computed<TaskLoadState | null>(() => {
     const state = this.state();
     return state === 'ready' ? null : state;
@@ -199,13 +214,16 @@ export class TaskScreen {
   private async loadHistory(): Promise<void> {
     const slug = this.slug();
     const number = this.number();
-    const [events, comments, decisions, asks] = await Promise.all([
+    const [events, comments, decisions, asks, jobs] = await Promise.all([
       this.api.events(slug, number),
       this.api.comments(slug, number),
       this.api.decisions(slug, number),
       this.api.asks(slug, number),
+      this.jobsApi.list(slug, ASSIGNEE_JOBS_LIMIT),
     ]);
     this.asks.set(asks.ok ? asks.value : []);
+    // A failed jobs read leaves the row to History alone: it names the last role, never a wrong current one.
+    this.jobs.set(jobs.ok ? jobs.value.jobs : []);
     if (events.ok && comments.ok) {
       this.history.set(historyOf(events.value, comments.value, decisions.ok ? decisions.value : []));
     }
