@@ -48,9 +48,9 @@ const CLAIM_STALE_KINDS: readonly RunnerFailureKind[] = ['enroller-set', 'revoke
 
 /**
  * A runner's own actions on Settings › Runners (#464): which projects it may serve, clearing its suspect mark and
- * withdrawing a pending enrolment code (#492), claiming it as its enroller (#827), checking it (#1062), and revoke. Revoking is final
- * (threat model C4: a revoked key is never trusted again) and cancels the jobs it holds, so it asks first with a
- * danger confirmation; a refusal keeps the dialog open with the reason and Try again.
+ * withdrawing a pending enrolment code (#492), claiming it as its enroller (#827), checking it (#1062), and revoke.
+ * Revoking is final (threat model C4: a revoked key is never trusted again) and cancels the jobs it holds, so it asks
+ * first with a danger confirmation; a refusal keeps the dialog open with the reason and Try again.
  */
 @Injectable({ providedIn: 'root' })
 export class ManageRunner {
