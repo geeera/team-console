@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { problemTypeOf } from '@shared/contracts';
 import { DESIGN_MANIFEST_TTL_MS, DesignManifests } from './design-manifests.store';
 import { MANIFEST } from './design.model.spec';
 
@@ -156,5 +157,34 @@ describe('DesignManifests', () => {
     await settle();
     expect(state()).toEqual({ kind: 'failed', failure: 'unavailable' });
     expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('an expired Access session is unavailable, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
+    const state = store.stateOf('tc', 3);
+    http
+      .expectOne('/api/v1/projects/tc/designs/3')
+      .flush('<html>login</html>', {
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: { 'Content-Type': 'text/html' },
+      });
+    await settle();
+    expect(state()).toEqual({ kind: 'failed', failure: 'unavailable' });
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
+  it('reads no answer as offline and GitHub’s rate limit by its slug under any status', async () => {
+    const offline = store.stateOf('tc', 4);
+    http.expectOne('/api/v1/projects/tc/designs/4').error(new ProgressEvent('error'));
+    const limited = store.stateOf('tc', 5);
+    http
+      .expectOne('/api/v1/projects/tc/designs/5')
+      .flush(
+        { type: problemTypeOf('github-rate-limit'), title: 'x', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await settle();
+    expect(offline()).toEqual({ kind: 'failed', failure: 'offline' });
+    expect(limited()).toEqual({ kind: 'failed', failure: 'rate-limited' });
   });
 });

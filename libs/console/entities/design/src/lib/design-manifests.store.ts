@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, inject, Injectable, signal, type Signal, type WritableSignal } from '@angular/core';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import type { DesignManifest } from './design.model';
 import { DesignsApi, UnexpectedDesignResponse } from './designs.api';
 
@@ -19,6 +19,15 @@ export type DesignManifestState =
 export const DESIGN_MANIFEST_TTL_MS = 60_000;
 
 const LOADING: DesignManifestState = { kind: 'loading' };
+
+// An expired Access session is `unavailable`: the app root replaces the screen with «Сессия истекла» (#1254).
+const DESIGN_FAILURES: HttpFailureTable<DesignFailure> = {
+  sessionExpired: 'unavailable',
+  offline: 'offline',
+  bySlug: { 'github-rate-limit': 'rate-limited' },
+  byStatus: { 403: 'no-access', 404: 'no-access', 429: 'rate-limited' },
+  otherwise: 'unavailable',
+};
 
 interface Entry {
   readonly state: WritableSignal<DesignManifestState>;
@@ -134,13 +143,6 @@ export class DesignManifests {
       }
       return 'unavailable';
     }
-    const problem = httpProblemOf(error);
-    if (problem.slug === 'github-rate-limit' || problem.status === 429) {
-      return 'rate-limited';
-    }
-    if (problem.status === 403 || problem.status === 404) {
-      return 'no-access';
-    }
-    return problem.status === 0 ? 'offline' : 'unavailable';
+    return httpFailureOf(error, DESIGN_FAILURES).kind;
   }
 }
