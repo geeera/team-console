@@ -459,7 +459,7 @@ select {
   content: '';
   position: absolute;
   inset: var(--selected-inset);
-  z-index: -1;
+  z-index: calc(var(--z-raised) * -1);
   border-radius: calc(var(--r-md) - var(--selected-inset));
   opacity: 0;
   transition:

@@ -196,11 +196,13 @@ describe('Lanes and Lane', () => {
       expect(group.classList).toContain('tc-lanes__switch--fade-end');
       expect(group.classList).not.toContain('tc-lanes__switch--fade-start');
 
-      group.scrollLeft = 200;
+      // jsdom keeps scrollLeft at 0; a writable value stands in for the browser's.
+      Object.defineProperty(group, 'scrollLeft', { configurable: true, writable: true, value: 200 });
       group.dispatchEvent(new Event('scroll'));
       await settle();
       expect(group.classList).toContain('tc-lanes__switch--fade-start');
       expect(group.classList).not.toContain('tc-lanes__switch--fade-end');
+      expect(group.scrollLeft, 'the scroll is not snapped back to the selected lane').toBe(200);
     });
 
     it('opens on the first lane with items, and every cell is its own Tab stop', async () => {

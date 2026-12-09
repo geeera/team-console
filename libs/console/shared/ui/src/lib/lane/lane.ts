@@ -13,6 +13,7 @@ import {
   numberAttribute,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -155,7 +156,8 @@ export class Lanes {
       if (left !== switcher.scrollLeft) {
         switcher.scrollLeft = left;
       }
-      this.onSwitcherScroll();
+      // Untracked: the fade it updates must not re-run this, or a sideways scroll would snap back to the selection.
+      untracked(() => this.onSwitcherScroll());
     });
   }
 
