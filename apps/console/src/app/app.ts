@@ -9,8 +9,7 @@ import { SessionExpired } from './session-expired';
 import { UpdateBanner } from './update-banner';
 import { UpdatedNote } from './updated-note';
 
-// The update banner and note show on few launches: they load once the page is idle, out of the initial bundle (#1213).
-// `AppUpdates` itself stays eager, since healing a broken service worker cannot wait for a chunk.
+// `AppUpdates` stays eager, unlike its banner and note: healing a broken service worker cannot wait for a chunk.
 @Component({
   imports: [AppShell, SessionExpired, UpdateBanner, UpdatedNote],
   selector: 'tc-root',

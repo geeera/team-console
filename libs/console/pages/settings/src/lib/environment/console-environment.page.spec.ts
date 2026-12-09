@@ -14,6 +14,7 @@ import {
 } from '@console/entities/environment';
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { documentWithLocation } from '@console/shared/utils';
 import { ENVIRONMENT_STATUS_URL, consoleRowsOf, type EnvironmentStatusDto } from '@shared/environment';
 import { adminRoutes } from '../admin.routes';
 import { settingsRoutes } from '../settings.routes';
@@ -275,26 +276,12 @@ describe('ConsoleEnvironmentPage (#104, at /admin since #750)', () => {
     expect(text('[data-testid="env-guide"] h1')).toBe('Такой настройки в production нет');
   });
 
-  /**
-   * jsdom's own `Location` refuses a redefined `reload` (non-configurable), so the double is a standalone object:
-   * this page only ever calls `location.reload()`, never reads from it.
-   */
   function documentWithReloadSpy(): {
     readonly document: Document;
     readonly reload: ReturnType<typeof vi.fn>;
   } {
     const reload = vi.fn();
-    const location = { reload } as unknown as Document['location'];
-    const documentProxy = new Proxy(document, {
-      get: (target, prop) => {
-        if (prop === 'location') {
-          return location;
-        }
-        const value = Reflect.get(target, prop, target);
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-    });
-    return { document: documentProxy, reload };
+    return { document: documentWithLocation({ reload }), reload };
   }
 
   it('shows a readable error, never raw env.* keys, when the copy chunk cannot load; Try again recovers', async () => {

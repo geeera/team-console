@@ -1,12 +1,14 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { DOCUMENT } from '@angular/common';
 import { ApplicationInitStatus, Component } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { HEALTH_URL } from '@console/entities/app-info';
 import { NEEDS_YOU_URL, PROJECTS_URL, ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { documentWithLocation } from '@console/shared/utils';
 import {
   emptyPersistedState,
   memoryPersistedStateStorage,
@@ -49,13 +51,27 @@ describe('AppShell', () => {
   /** What `GET /api/v1/notices` answers: a list, or a status (403 = a member, the default). */
   type NoticesAnswer = AccountNoticeListDto | number;
 
+  /** `document`: the shell's own (to observe a reload); `manualDefer`: the spec drives the `@defer` blocks. */
+  interface SetupOptions {
+    readonly document?: Document;
+    readonly manualDefer?: boolean;
+  }
+
   async function setup(
     wide: boolean,
     stored = JSON.stringify(emptyPersistedState()),
     notices: NoticesAnswer = 403,
+    options: SetupOptions = {},
   ) {
+    if (options.document !== undefined) {
+      TestBed.overrideComponent(AppShell, {
+        add: { providers: [{ provide: DOCUMENT, useValue: options.document }] },
+      });
+    }
     await TestBed.configureTestingModule({
       imports: [AppShell],
+      deferBlockBehavior:
+        options.manualDefer === true ? DeferBlockBehavior.Manual : DeferBlockBehavior.Playthrough,
       providers: [
         provideRouter(
           [
@@ -215,6 +231,21 @@ describe('AppShell', () => {
     expect(nav.textContent).toContain('Настройки');
     expect(nav.querySelector('tc-chip .tc-sr-only')?.textContent).toBe('Ждут вас: 2');
     expect(root().querySelector('header')).toBeNull();
+  });
+
+  it('wide: a switcher chunk that fails to load offers a reload instead of loading forever', async () => {
+    const reload = vi.fn();
+    await setup(true, undefined, 403, { document: documentWithLocation({ reload }), manualDefer: true });
+    const [switcher] = await fixture.getDeferBlocks();
+    await switcher?.render(DeferBlockState.Error);
+    const projects = root().querySelector('.shell__projects') as HTMLElement;
+
+    expect(projects.textContent).toContain('Не удалось загрузить проекты');
+    expect(projects.querySelector('tc-project-switcher')).toBeNull();
+
+    projects.querySelector<HTMLButtonElement>('[data-testid="sidebar-switcher-reload"]')?.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('phone: a top bar whose title opens the projects sheet', async () => {
