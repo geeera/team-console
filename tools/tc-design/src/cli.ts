@@ -290,6 +290,8 @@ const SCREENS_FILE = 'screens.json';
  * reached from the repository without a link: walking up by name, no folder below the first one holding `.git` may
  * be a link, or a committed link (the round, `docs/design`) would carry the root along with it into another
  * checkout on the same runner, and that checkout's design would be rendered, rewritten and cleaned up (#1266).
+ * Links above the root (macOS `/tmp`) are not the round's business. The root itself may be a link (`/x/repolink`)
+ * only when no repository sits above it: inside one, it is a committed link to another checkout (#1282).
  * Outside a repository the real folder must sit inside the real cwd.
  */
 function roundEscapeOf(cwd: string, designFile: string): string | null {
@@ -299,20 +301,22 @@ function roundEscapeOf(cwd: string, designFile: string): string | null {
   if (!existsSync(path)) return null;
   const outside = 'its folder is reached through a link (a linked round or design folder); refused';
   for (let dir = dirname(path); ; dir = dirname(dir)) {
-    if (lstatSync(dir).isSymbolicLink()) break;
-    if (existsSync(join(dir, '.git'))) return null;
-    if (dirname(dir) === dir) break;
+    const isLink = lstatSync(dir).isSymbolicLink();
+    if (existsSync(join(dir, '.git'))) return isLink && hasRepositoryAbove(dir) ? outside : null;
+    if (isLink || dirname(dir) === dir) break;
   }
+  if (hasRepositoryAbove(path)) return outside;
   const below = (folder: string, root: string): boolean =>
     folder === root || folder.startsWith(`${root}${sep}`);
-  const hasRepository = (() => {
-    for (let dir = dirname(path); dirname(dir) !== dir; dir = dirname(dir)) {
-      if (existsSync(join(dir, '.git'))) return true;
-    }
-    return false;
-  })();
-  if (hasRepository) return outside;
   return below(realpathSync(dirname(path)), realpathSync(cwd)) ? null : outside;
+}
+
+/** Whether a folder above `path`, by name, holds `.git` (the filesystem root is never one). */
+function hasRepositoryAbove(path: string): boolean {
+  for (let dir = dirname(path); dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return true;
+  }
+  return false;
 }
 
 function isPlainOrAbsent(path: string): boolean {
