@@ -1,14 +1,4 @@
-import {
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  Injectable,
-  provideEnvironmentInitializer,
-  signal,
-  untracked,
-  type EnvironmentProviders,
-} from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { AccessSession } from '@console/shared/api';
 import { INSTALL_CARD_PATHS, InstallPrompt } from '@console/shared/platform';
@@ -50,7 +40,7 @@ export class InstallOffer {
 
   constructor() {
     const router = inject(Router);
-    // Created after the first navigation (a spec, or no provideInstallOffer): the screen it is on is the landing one.
+    // Created after the first navigation (a spec, or `provideInstallOffer` once its chunk is in): the screen it is on is the landing one.
     if (router.navigated) {
       this.onScreen(screenOf(router.url));
     }
@@ -164,11 +154,4 @@ export class InstallOffer {
       this.phase.set('over');
     }
   }
-}
-
-/** Starts counting screens with the app, so the landing screen is the first one the router reaches. */
-export function provideInstallOffer(): EnvironmentProviders {
-  return provideEnvironmentInitializer(() => {
-    inject(InstallOffer);
-  });
 }
