@@ -18,7 +18,8 @@
     "src/**/*.test.jsx",
     "src/**/*.spec.jsx",
     "src/**/*.d.ts",
-    ".storybook/*.ts"
+    ".storybook/*.ts",
+    "src/testing/**/*.ts"
   ],
   "files": ["src/test-setup.ts"]
 }
