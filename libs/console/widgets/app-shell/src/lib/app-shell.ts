@@ -252,6 +252,10 @@ export class AppShell {
     void this.projects.load();
   }
 
+  protected reload(): void {
+    this.document.location.reload();
+  }
+
   protected onScroll(): void {
     // One store write per frame at most; the store debounces the storage write on top of that.
     if (this.scrollFrame !== null) {
