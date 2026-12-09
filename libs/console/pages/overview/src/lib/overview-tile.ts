@@ -166,17 +166,40 @@ export class OverviewTile {
   constructor() {
     const destroyRef = inject(DestroyRef);
     // The footer reserves the actions' width so its chips never run under the button; the width follows the locale.
+    // A consumer may project the actions later (an `@if`) or swap them, so the tile follows its children too (#1246).
     afterNextRender(() => {
-      const host = this.host.nativeElement;
-      const actions = host.querySelector<HTMLElement>(':scope > [tc-tile-actions]');
-      if (actions === null || typeof ResizeObserver === 'undefined') {
+      if (typeof ResizeObserver === 'undefined') {
         return;
       }
-      const observer = new ResizeObserver(() => {
-        host.style.setProperty(ACTIONS_WIDTH, `${actions.getBoundingClientRect().width}px`);
+      const host = this.host.nativeElement;
+      let watched: HTMLElement | null = null;
+      const sizes = new ResizeObserver(() => {
+        if (watched !== null) {
+          host.style.setProperty(ACTIONS_WIDTH, `${watched.getBoundingClientRect().width}px`);
+        }
       });
-      observer.observe(actions);
-      destroyRef.onDestroy(() => observer.disconnect());
+      const follow = (): void => {
+        const actions = host.querySelector<HTMLElement>(':scope > [tc-tile-actions]');
+        if (actions === watched) {
+          return;
+        }
+        if (watched !== null) {
+          sizes.unobserve(watched);
+        }
+        watched = actions;
+        if (actions === null) {
+          host.style.removeProperty(ACTIONS_WIDTH);
+        } else {
+          sizes.observe(actions);
+        }
+      };
+      follow();
+      const children = new MutationObserver(follow);
+      children.observe(host, { childList: true });
+      destroyRef.onDestroy(() => {
+        children.disconnect();
+        sizes.disconnect();
+      });
     });
   }
 
