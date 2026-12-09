@@ -5,7 +5,7 @@ import { WORKSPACE_ROOT } from '../stack/local-stack';
 
 type Copy = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
-function catalogue(lang: Language): Copy {
+function catalogueRootOf(lang: Language): unknown {
   const main: unknown = JSON.parse(
     readFileSync(join(WORKSPACE_ROOT, `libs/console/shared/i18n/src/lib/locales/${lang}.json`), 'utf8'),
   );
@@ -13,7 +13,28 @@ function catalogue(lang: Language): Copy {
   const env: unknown = JSON.parse(
     readFileSync(join(WORKSPACE_ROOT, `libs/console/entities/environment/src/lib/copy/${lang}.json`), 'utf8'),
   );
-  const root: unknown = { ...(main as Record<string, unknown>), env };
+  return { ...(main as Record<string, unknown>), env };
+}
+
+/** Every key path of `lang`'s catalogue, a plural's parent included: what the UI shows when a lookup misses. */
+export function catalogueKeysOf(lang: Language): ReadonlySet<string> {
+  const keys = new Set<string>();
+  const walk = (node: unknown, path: string): void => {
+    if (path !== '') {
+      keys.add(path);
+    }
+    if (typeof node === 'object' && node !== null) {
+      for (const [name, child] of Object.entries(node)) {
+        walk(child, path === '' ? name : `${path}.${name}`);
+      }
+    }
+  };
+  walk(catalogueRootOf(lang), '');
+  return keys;
+}
+
+function catalogue(lang: Language): Copy {
+  const root = catalogueRootOf(lang);
   return (key, params = {}) => {
     let node: unknown = root;
     for (const part of key.split('.')) {
