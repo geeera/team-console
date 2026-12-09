@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Locator, Page, TestInfo } from '@playwright/test';
+import { contrast } from '@console/shared/ui/testing';
 import { OWNER_ACCOUNT_ID, type AnalyticsDto, type AnalyticsItemsDto } from '@shared/contracts';
 import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
@@ -310,19 +311,6 @@ async function newestMergeBar(page: Page, answers: readonly string[]): Promise<L
   const bars = leadBars(page);
   await expect(bars).toHaveCount(buckets.length);
   return bars.nth(newest);
-}
-
-/** WCAG 2.x contrast of two computed `rgb(…)` colours. */
-function contrastOf(a: string, b: string): number {
-  const luminance = (color: string): number => {
-    const [r = 0, g = 0, bl = 0] = (color.match(/\d+(\.\d+)?/g) ?? []).map(Number).map((channel) => {
-      const c = channel / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
 }
 
 /** The drill-down's title for one bucket: «Задачи, влитые <day>». */
@@ -645,6 +633,6 @@ test('a project with nothing counted yet shows the empty state', async ({ page, 
     const style = getComputedStyle(link);
     return [style.color, style.backgroundColor];
   });
-  expect(contrastOf(ink, fill), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(ink, fill), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
   await expectAccessible(page, 'Analytics, empty');
 });
