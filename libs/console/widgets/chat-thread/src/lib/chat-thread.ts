@@ -50,7 +50,16 @@ interface ScrollAnchor {
  */
 @Component({
   selector: 'tc-chat-thread',
-  imports: [Button, ChatMessageRow, ChatWakeLine, PinnedColumn, SendMessage, Spinner, StateBlock, TranslocoPipe],
+  imports: [
+    Button,
+    ChatMessageRow,
+    ChatWakeLine,
+    PinnedColumn,
+    SendMessage,
+    Spinner,
+    StateBlock,
+    TranslocoPipe,
+  ],
   providers: [ChatStore],
   templateUrl: './chat-thread.html',
   styleUrl: './chat-thread.css',

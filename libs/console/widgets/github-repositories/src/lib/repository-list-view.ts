@@ -21,7 +21,16 @@ import {
 } from '@console/entities/installation-repository';
 import { projectSetupRouteOf } from '@console/entities/project';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Button, Callout, Icon, IconBadge, List, ListRow, staggerIndex, StateBlock } from '@console/shared/ui';
+import {
+  Button,
+  Callout,
+  Icon,
+  IconBadge,
+  List,
+  ListRow,
+  staggerIndex,
+  StateBlock,
+} from '@console/shared/ui';
 import type { InstallationRepositoryDto } from '@shared/contracts';
 
 /** What a repository row shows while or after an add from this screen (in memory only). */
