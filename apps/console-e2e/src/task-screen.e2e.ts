@@ -105,15 +105,14 @@ test('names the role working the task with its glyph, and hues the History dots 
     };
     await route.fulfill({ response, json: { ...body, jobs: [running, ...body.jobs] } });
   });
-  await startOnPaperDesk(page);
+  // «Пульт» is the default skin (#1253): no switch and reload, which raced the console's own state write.
   await openTask(page);
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'pult');
   await expect(page.getByTestId('task-assignee')).toHaveText(ru('teamConfig.role.name.reviewer'));
   await expect(page.getByTestId('task-assignee-when')).toHaveText(ru('item.assigneeNow'));
-  await expect(page.getByTestId('task-assignee-glyph')).toBeHidden();
+  await expect(page.getByTestId('task-assignee-glyph')).toBeVisible();
+  await expect(page.getByTestId('task-from-glyph')).toHaveCount(0);
 
-  await expectAccessibleInPult(page, 'task with a role at work', () =>
-    page.getByTestId('task-assignee-glyph'),
-  );
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
