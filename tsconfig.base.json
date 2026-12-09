@@ -29,6 +29,7 @@
       "@console/shared/i18n": ["./libs/console/shared/i18n/src/index.ts"],
       "@console/shared/api": ["./libs/console/shared/api/src/index.ts"],
       "@console/shared/ui": ["./libs/console/shared/ui/src/index.ts"],
+      "@console/shared/ui/testing": ["./libs/console/shared/ui/src/testing/index.ts"],
       "@console/entities/app-info": ["./libs/console/entities/app-info/src/index.ts"],
       "@console/entities/environment": ["./libs/console/entities/environment/src/index.ts"],
       "@shared/contracts": ["./libs/shared/contracts/src/index.ts"],
