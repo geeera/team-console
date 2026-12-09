@@ -161,13 +161,11 @@ describe('DesignManifests', () => {
 
   it('an expired Access session is unavailable, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
     const state = store.stateOf('tc', 3);
-    http
-      .expectOne('/api/v1/projects/tc/designs/3')
-      .flush('<html>login</html>', {
-        status: 401,
-        statusText: 'Unauthorized',
-        headers: { 'Content-Type': 'text/html' },
-      });
+    http.expectOne('/api/v1/projects/tc/designs/3').flush('<html>login</html>', {
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: { 'Content-Type': 'text/html' },
+    });
     await settle();
     expect(state()).toEqual({ kind: 'failed', failure: 'unavailable' });
     expect(handleError).not.toHaveBeenCalled();

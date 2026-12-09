@@ -72,13 +72,11 @@ describe('BudgetResume (#684, shared with Settings › Team #688)', () => {
 
   it('an expired Access session is failed, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
     const result = resume.resume('acme');
-    http
-      .expectOne(teamResumeUrl('acme'))
-      .flush('<html>login</html>', {
-        status: 401,
-        statusText: 'Unauthorized',
-        headers: { 'Content-Type': 'text/html' },
-      });
+    http.expectOne(teamResumeUrl('acme')).flush('<html>login</html>', {
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: { 'Content-Type': 'text/html' },
+    });
     expect(await result).toEqual({ ok: false, failure: 'failed' });
   });
 
