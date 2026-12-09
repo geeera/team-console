@@ -46,7 +46,12 @@ import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf } from './jobs';
-import { orchestrationDtoOf, orchestrationRunDtoOf, pastRunDtoOf, runHistoryDtoOf } from './orchestration-run';
+import {
+  orchestrationDtoOf,
+  orchestrationRunDtoOf,
+  pastRunDtoOf,
+  runHistoryDtoOf,
+} from './orchestration-run';
 import { runPaused } from './team-commands';
 
 type Context = WorkerContext<ApiEnv>;
@@ -158,7 +163,9 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     })
     .get('/:slug/orchestration/runs/:run', trackerAccess(`GET ${P}/orchestration/runs/:run`), async (c) => {
       const runId = c.req.param('run');
-      const story = isUlid(runId) ? await pastRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runId) : null;
+      const story = isUlid(runId)
+        ? await pastRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runId)
+        : null;
       if (story === null) {
         return runNotFound(c);
       }

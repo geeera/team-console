@@ -691,7 +691,9 @@ export class OrchestrationRepo {
       .bind(projectSlug, limit)
       .all<{ run_id: unknown; started_at: string; steps: number }>();
     return results.flatMap((row) =>
-      typeof row.run_id === 'string' ? [{ runId: row.run_id, startedAt: row.started_at, steps: row.steps }] : [],
+      typeof row.run_id === 'string'
+        ? [{ runId: row.run_id, startedAt: row.started_at, steps: row.steps }]
+        : [],
     );
   }
 
