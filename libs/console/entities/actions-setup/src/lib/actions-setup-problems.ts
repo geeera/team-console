@@ -1,13 +1,10 @@
-import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
+import { httpFailureOf, kindBySlug, retryAtOf, type HttpFailureTable } from '@console/shared/api';
 import {
   ACTIONS_SETUP_PR_PROVENANCES,
   isGitHubUiUrl,
   type ActionsSetupPrDto,
   type ActionsSetupPrProvenance,
 } from '@shared/contracts';
-
-/** A retry time when a 429 names none. */
-const DEFAULT_RETRY_SECONDS = 60;
 
 /**
  * Why `GET …/actions-setup` (or the file read) gave no answer, from the status and problem slug only (never `detail`):
@@ -18,7 +15,7 @@ const DEFAULT_RETRY_SECONDS = 60;
  * - `unverified` — 422 `dispatch-repository-unverified`;
  * - `rate` — 429, with the time a re-check is allowed again;
  * - `offline` — no answer; `failed` — anything else (5xx, a timeout, an answer outside its contract, an expired
- *   Access session: the app root replaces the screen with «Сессия истекла», #1254).
+ *   Access session).
  */
 export type ActionsCheckProblem =
   | { readonly kind: 'forbidden' }
@@ -47,7 +44,7 @@ const ACTIONS_CHECK_FAILURES: HttpFailureTable<ActionsCheckProblem['kind']> = {
 
 export function actionsCheckProblemOf(error: unknown, now: number = Date.now()): ActionsCheckProblem {
   const { kind, problem } = httpFailureOf(error, ACTIONS_CHECK_FAILURES);
-  return kind === 'rate' ? { kind, retryAt: retryAtOf(problem?.retryAfterSeconds ?? null, now) } : { kind };
+  return kind === 'rate' ? { kind, retryAt: retryAtOf(problem, now) } : { kind };
 }
 
 /**
@@ -114,14 +111,10 @@ export function workflowPrRefusalOf(error: unknown, now: number = Date.now()): W
     case 'downgrade':
       return { kind, pins: wordsOf(extensions['pins']) };
     case 'rate':
-      return { kind, retryAt: retryAtOf(problem?.retryAfterSeconds ?? null, now) };
+      return { kind, retryAt: retryAtOf(problem, now) };
     default:
       return { kind };
   }
-}
-
-function retryAtOf(seconds: number | null, now: number): string {
-  return new Date(now + (seconds ?? DEFAULT_RETRY_SECONDS) * 1000).toISOString();
 }
 
 /** Permission and pin names are short identifiers; anything else is left out rather than shown. */

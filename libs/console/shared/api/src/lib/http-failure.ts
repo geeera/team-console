@@ -42,6 +42,10 @@ export interface HttpFailureTable<K extends string> {
   readonly timeout?: K;
   /** Anything thrown that is not an HTTP answer; omitted, it is a programming error and is rethrown. */
   readonly unexpected?: K;
+  /**
+   * Cloudflare Access wants a new login. Pick the entity's generic failure, never `offline`: the app root replaces
+   * the screen with «Сессия истекла» anyway (#1254), so this kind only has to be harmless underneath.
+   */
   readonly sessionExpired: K;
   /** Status 0: no answer arrived (offline, aborted, blocked). Such an answer carries no body to read a slug from. */
   readonly offline: K;

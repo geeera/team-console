@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, inject, Injectable, signal } from '@angular/core';
-import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
+import { httpFailureOf, retryAtOf, type HttpFailureTable } from '@console/shared/api';
 import { isGitHubPageUrl, type InstallationRepositoryDto } from '@shared/contracts';
 import {
   InstallationRepositoriesApi,
@@ -22,12 +22,8 @@ export type RepositoriesProblem =
 
 export type RepositoriesStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-// Without Retry-After the Worker's own default applies; GitHub's docs say to wait at least a minute.
-const DEFAULT_RETRY_SECONDS = 60;
-
 type RepositoriesProblemKind = RepositoriesProblem['kind'];
 
-// An expired Access session reads as `github`: the app root replaces the screen with «Сессия истекла» (#1254).
 const REPOSITORIES_FAILURES: HttpFailureTable<RepositoriesProblemKind> = {
   unexpected: 'github',
   sessionExpired: 'github',
@@ -47,8 +43,7 @@ export function repositoriesProblemOf(error: unknown, now: number = Date.now()):
   const { kind, problem } = httpFailureOf(error, REPOSITORIES_FAILURES);
   switch (kind) {
     case 'rate': {
-      const seconds = problem?.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
-      return { kind, retryAt: new Date(now + seconds * 1000).toISOString() };
+      return { kind, retryAt: retryAtOf(problem, now) };
     }
     case 'not-installed': {
       const installUrl = problem?.extensions['installUrl'];

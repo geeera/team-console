@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, ErrorHandler, inject, Injectable, signal } from '@angular/core';
+import { httpFailureOf, retryAtOf, type HttpFailureTable } from '@console/shared/api';
 import type { NeedsYouItemDto } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 import { ProjectsStore } from './projects.store';
@@ -9,6 +10,25 @@ import { AnsweredItems } from './answered-items';
 export const NEEDS_YOU_URL = '/api/v1/needs-you';
 /** Badges are a hint, not a feed: one poll a minute while the app is visible is enough. */
 export const NEEDS_YOU_REFRESH_MS = 60_000;
+
+/**
+ * Why a refresh got no counts. Every kind keeps the last counts: a stale badge beats a flickering one, and a badge
+ * never shows an error of its own.
+ * - `rate` — 429: polls skip until its Retry-After (or a minute) has passed;
+ * - `session-expired` — polling stops until the next `start()`: every poll would fail the same way, and the app root
+ *   already shows «Сессия истекла»;
+ * - `offline`, `unavailable` — no answer, or any other answer (not deployed yet, 5xx): the next poll tries again;
+ * - `unexpected` — not an HTTP failure, a bug: reported to the `ErrorHandler`, then treated as `unavailable`.
+ */
+export type NeedsYouFailure = 'rate' | 'session-expired' | 'offline' | 'unavailable' | 'unexpected';
+
+const NEEDS_YOU_FAILURES: HttpFailureTable<NeedsYouFailure> = {
+  unexpected: 'unexpected',
+  sessionExpired: 'session-expired',
+  offline: 'offline',
+  byStatus: { 429: 'rate' },
+  otherwise: 'unavailable',
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,9 +82,9 @@ function countRefs(refs: readonly NeedsYouRef[]): ReadonlyMap<string, number> {
 }
 
 /**
- * Open "needs you" items per project slug, for the switcher badges. A failed refresh keeps the last
- * counts (a stale badge beats a flickering one) and never surfaces as a UI error. Items the owner has
- * answered from this device are not counted while GitHub still lists them (`AnsweredItems`).
+ * Open "needs you" items per project slug, for the switcher badges. A failed refresh keeps the last counts
+ * (`NeedsYouFailure`). Items the owner has answered from this device are not counted while GitHub still lists them
+ * (`AnsweredItems`).
  */
 @Injectable({ providedIn: 'root' })
 export class NeedsYouCounts {
@@ -73,8 +93,12 @@ export class NeedsYouCounts {
   private readonly projects = inject(ProjectsStore);
 
   private readonly answered = inject(AnsweredItems);
+  private readonly errors = inject(ErrorHandler);
 
   private inFlight: Promise<void> | null = null;
+  /** Epoch ms before which polls are skipped after a 429; null when not rate-limited. */
+  private pollsResumeAt: number | null = null;
+  private stopPolling: (() => void) | null = null;
   private readonly refs = signal<readonly NeedsYouRef[]>([]);
 
   /** When the last refresh succeeded (epoch ms); null until the first one, so nothing reads 0 before it knows. */
@@ -104,13 +128,39 @@ export class NeedsYouCounts {
         const body = await firstValueFrom(this.http.get<unknown>(NEEDS_YOU_URL));
         this.refs.set(needsYouRefsOf(body));
         this.refreshedAt.set(Date.now());
-      } catch {
-        // Unavailable (not yet deployed, offline, rate-limited): keep what we have; the shell shows no error for a badge.
+        this.pollsResumeAt = null;
+      } catch (error: unknown) {
+        this.onFailure(error);
       } finally {
         this.inFlight = null;
       }
     })();
     return this.inFlight;
+  }
+
+  private onFailure(error: unknown): void {
+    const { kind, problem } = httpFailureOf(error, NEEDS_YOU_FAILURES);
+    switch (kind) {
+      case 'rate':
+        this.pollsResumeAt = Date.parse(retryAtOf(problem, Date.now()));
+        return;
+      case 'session-expired':
+        this.stopPolling?.();
+        return;
+      case 'unexpected':
+        this.errors.handleError(error);
+        return;
+      case 'offline':
+      case 'unavailable':
+        return;
+    }
+  }
+
+  private poll(): void {
+    if (this.pollsResumeAt !== null && Date.now() < this.pollsResumeAt) {
+      return;
+    }
+    void this.refresh();
   }
 
   /**
@@ -127,24 +177,30 @@ export class NeedsYouCounts {
     };
     const startTimer = (): void => {
       stopTimer();
-      timer = setInterval(() => void this.refresh(), NEEDS_YOU_REFRESH_MS);
+      timer = setInterval(() => this.poll(), NEEDS_YOU_REFRESH_MS);
     };
     const onVisibility = (): void => {
       if (this.document.visibilityState === 'visible') {
-        void this.refresh();
+        this.poll();
         startTimer();
       } else {
         stopTimer();
       }
     };
+    const stop = (): void => {
+      stopTimer();
+      this.document.removeEventListener('visibilitychange', onVisibility);
+      if (this.stopPolling === stop) {
+        this.stopPolling = null;
+      }
+    };
+    this.stopPolling?.();
+    this.stopPolling = stop;
     this.document.addEventListener('visibilitychange', onVisibility);
     void this.refresh();
     if (this.document.visibilityState === 'visible') {
       startTimer();
     }
-    return () => {
-      stopTimer();
-      this.document.removeEventListener('visibilitychange', onVisibility);
-    };
+    return stop;
   }
 }

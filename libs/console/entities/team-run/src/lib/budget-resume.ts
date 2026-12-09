@@ -29,7 +29,6 @@ export function budgetMonthOf(month: string, lang: string): string {
   return new Intl.DateTimeFormat(intlLocaleOf(lang), { month: 'long', timeZone: 'UTC' }).format(at);
 }
 
-// An expired Access session is `failed`: the app root closes the dialog and shows «Сессия истекла» (#1254).
 const BUDGET_FAILURES: HttpFailureTable<BudgetActionFailure> = {
   sessionExpired: 'failed',
   offline: 'offline',

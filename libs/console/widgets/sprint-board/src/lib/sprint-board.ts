@@ -175,8 +175,6 @@ export function laneNameOf(status: string, translate: (key: string) => string): 
 export type BoardFailure =
   'rate-limited' | 'not-installed' | 'permission-not-accepted' | 'offline' | 'unavailable';
 
-// An expired Access session is `unavailable`, with no automatic retry: the app root replaces the board with
-// «Сессия истекла» (#1254), as the tracker read's own `session-expired` already does.
 const BOARD_FAILURES: HttpFailureTable<BoardFailure> = {
   sessionExpired: 'unavailable',
   offline: 'offline',

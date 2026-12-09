@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, inject, Injectable, signal } from '@angular/core';
-import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
+import { httpFailureOf, retryAtOf, type HttpFailureTable } from '@console/shared/api';
 import {
   ENVIRONMENT_STATUS_PROJECT_PARAM,
   ENVIRONMENT_STATUS_URL,
@@ -54,9 +54,6 @@ export type EnvironmentProblem =
   | { readonly kind: 'not-found' }
   | { readonly kind: 'rate'; readonly retryAt: string };
 
-const DEFAULT_RETRY_SECONDS = 60;
-
-// An expired Access session reads as `failed`: the app root replaces the screen with «Сессия истекла» (#1254).
 const ENVIRONMENT_FAILURES: HttpFailureTable<EnvironmentProblem['kind']> = {
   unexpected: 'failed',
   sessionExpired: 'failed',
@@ -70,8 +67,7 @@ export function environmentProblemOf(error: unknown, now: number = Date.now()): 
   if (kind !== 'rate') {
     return { kind };
   }
-  const seconds = problem?.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
-  return { kind, retryAt: new Date(now + seconds * 1000).toISOString() };
+  return { kind, retryAt: retryAtOf(problem, now) };
 }
 
 export type EnvironmentLoadState = 'idle' | 'loading' | 'ready' | 'error';
