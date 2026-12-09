@@ -987,7 +987,7 @@
       "openOnGitHub": "Abrir no GitHub"
     },
     "link": {
-      "issue": "Tarefa #{{n}}",
+      "issue": "Issue #{{n}}",
       "designPr": "PR #{{n}} · design",
       "pr": "PR #{{n}}",
       "mergedPr": "PR #{{n}} · mesclado",
@@ -1011,7 +1011,7 @@
     "partial": {
       "tree": "O GitHub enviou a lista de arquivos incompleta.",
       "feature-files": "Alguns designs têm mais arquivos do que o console lê de uma vez: o resto está no GitHub.",
-      "design-issues": "Nem todas as tarefas com design aparecem: o rótulo tem mais do que o console lê de uma vez.",
+      "design-issues": "Nem todas as issues de design aparecem: o rótulo tem mais do que o console lê de uma vez.",
       "pr-heads": "Alguns designs aguardando aprovação aparecem pelo branch principal, não pelo PR.",
       "screens": "Legendas e designs ao vivo não foram lidos para alguns designs: os nomes dos arquivos aparecem no lugar.",
       "decisions": "Algumas decisões não foram lidas."
@@ -1968,7 +1968,7 @@
       "seal": "Para lançamento · 16/10",
       "kind": "Pergunta",
       "title": "Aprovar o design kit e os tokens do Paper Desk?",
-      "body": "Tokens, primitivos e Storybook estão prontos. A equipe recomenda aprovar e fechar a tarefa.",
+      "body": "Tokens, primitivos e Storybook estão prontos. A equipe recomenda aprovar e fechar a issue.",
       "meta": "2 horas atrás · Team Console",
       "minimalTitle": "Só título e texto",
       "minimalBody": "Sem cabeçalho, ações e legenda, os blocos se ocultam sozinhos.",
@@ -2039,7 +2039,7 @@
       "confirmedArchived": "Projeto arquivado",
       "confirmedKept": "Mantido como está",
       "confirmTitle": "Arquivar o projeto?",
-      "confirmMessage": "O projeto sai da lista e de “Precisa da sua atenção”. As tarefas no GitHub não serão afetadas.",
+      "confirmMessage": "O projeto sai da lista e de “Precisa da sua atenção”. As issues no GitHub não serão afetadas.",
       "archiveFailing": "Arquivar com erro…",
       "note": "A instalação do aplicativo e a rotina continuam.",
       "busy": "Arquivando…",
@@ -2061,7 +2061,7 @@
       "dateSame": "A data não mudou",
       "dateHint": "O freeze termina em {{date}}",
       "dateOk": "Reagendar para {{date}}",
-      "dateWarning": "O freeze começa imediatamente: novas tarefas não serão mais assumidas.",
+      "dateWarning": "O freeze começa imediatamente: issues novas não serão mais assumidas.",
       "dateConflict": "A data da demo foi alterada enquanto o diálogo estava aberto (agora {{date}}). Confira e reagende de novo.",
       "dateDone": "Demo reagendada",
       "runOpen": "Executar agora…",
@@ -2085,7 +2085,7 @@
       "longCurrent": "Atual: Sprint 02",
       "longNext": "Próximo: Sprint 03",
       "longBacklog": "Backlog, sem sprint",
-      "longHint": "O PM move a tarefa dentro dos limites do sprint. Se não houver espaço, ele diz o que teria de sair.",
+      "longHint": "O PM move a issue dentro dos limites do sprint. Se não houver espaço, ele diz o que teria de sair.",
       "longSend": "Pedir ao PM",
       "longSent": "Pedido enviado",
       "fullTitle": "Design em tela cheia",
@@ -2168,7 +2168,7 @@
       "longMeta": "14:05 · registrado como proprietário · https://example.com/runs/1234567890/very/long/run/log/path/that/should/wrap"
     },
     "lane": {
-      "aria": "Tarefas por status",
+      "aria": "Issues por status",
       "progress": "Em curso",
       "qa": "QA",
       "done": "Concluído",
@@ -2184,7 +2184,7 @@
       "show": "Mostrar"
     },
     "tooltip": {
-      "list": "Tarefas",
+      "list": "Issues",
       "title": "Salvamento automático no editor de histórias",
       "tip": "Complexidade: pesado"
     },
@@ -2266,7 +2266,7 @@
     },
     "tabs": {
       "aria": "Seções do quadro",
-      "tasks": "Tarefas 20",
+      "tasks": "Issues 20",
       "pulls": "PRs 4",
       "runs": "Execuções 5",
       "dialogs": "Diálogos se ajustam à tela",

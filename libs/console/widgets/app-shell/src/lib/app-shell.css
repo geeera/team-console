@@ -96,7 +96,8 @@
 .shell__switch {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  /* The chevron sits close to the name: on a phone every pixel of the bar goes to the title (#1219). */
+  gap: var(--space-1);
   min-width: 0;
   /* A button sizes to its content: without the cap a long project name pushes past the bar instead of ending in "…". */
   max-width: 100%;

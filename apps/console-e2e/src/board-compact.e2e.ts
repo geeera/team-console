@@ -289,10 +289,11 @@ for (const lang of LANGUAGES) {
     await page.goto('/needs-you');
     await expect(page.getByTestId('new-task-open')).toBeVisible();
     await expect(page.getByTestId('environment-mark')).toBeVisible();
-    expect(
-      await page.evaluate(wrappedLabelsOf, { root: 'header.shell__bar', skip: '' }),
-      'the top bar',
-    ).toEqual([]);
+    const bar = { root: 'header.shell__bar', skip: '' };
+    expect(await page.evaluate(wrappedLabelsOf, bar), 'the top bar').toEqual([]);
+    // #1219: headroom, not an exact fit — wider type (CI's Linux fonts, a future copy change) must not cut it.
+    await page.addStyleTag({ content: WIDE_TYPE });
+    expect(await page.evaluate(wrappedLabelsOf, bar), 'the top bar with wider type').toEqual([]);
   });
 }
 

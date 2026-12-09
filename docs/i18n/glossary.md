@@ -6,7 +6,7 @@ matching loanword too, in its own spelling. Register is formal address (see `REA
 
 | Term (ru) | en | uk |
 |---|---|---|
-| Ждут вас (the needs-you list) | Needs you | Чекають на вас |
+| Ждут вас (the needs-you list) | Needs you | Чекають вас |
 | Прогон (a team run) | Run / Team run | Запуск / Запуск команди |
 | Раннер | Runner | Раннер |
 | Проект | Project | Проєкт |

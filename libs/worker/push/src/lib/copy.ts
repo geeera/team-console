@@ -89,7 +89,7 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   uk: {
     questionTitle: (project) => `${project} · потрібна ваша відповідь`,
     testTitle: 'Тестове сповіщення',
-    testBody: 'Працює. Натисніть, щоб відкрити «Чекають на вас».',
+    testBody: 'Працює. Натисніть, щоб відкрити «Чекають вас».',
     runnerScopeTitle: 'Новий проєкт на спільних раннерах',
     runnerScopeBody: (project) => `Проєкт «${project}»: подробиці в консолі.`,
     runnerWidenedTitle: 'Раннер отримав доступ до всіх проєктів',

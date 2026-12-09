@@ -35,6 +35,12 @@
   padding: 0 var(--space-2);
 }
 
+/* A button title (the shell's project switcher) pads itself for its hover and focus ring: a second inset here only
+   took width the title needs on a phone (#1219). */
+.tc-top-bar__title:has(> button[tc-top-bar-title]) {
+  padding-inline: 0;
+}
+
 .tc-top-bar__title ::ng-deep [tc-top-bar-title] {
   margin: 0;
   font: var(--type-card-title);
