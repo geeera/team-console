@@ -123,3 +123,16 @@ test.describe('on a Brazilian Portuguese device', () => {
     await expectSettingsIn(page, 'pt-BR');
   });
 });
+
+// #1219: the console ships Brazilian Portuguese only, so a Portuguese device in another variant (or with no
+// region at all) starts in it rather than falling back to English.
+for (const locale of ['pt-PT', 'pt']) {
+  test.describe(`on a ${locale} device`, () => {
+    test.use({ locale });
+
+    test('the first launch starts in Brazilian Portuguese', async ({ page }) => {
+      await page.goto('/settings');
+      await expectSettingsIn(page, 'pt-BR');
+    });
+  });
+}
