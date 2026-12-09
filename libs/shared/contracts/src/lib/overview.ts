@@ -51,9 +51,20 @@ export interface OverviewProjectFailedDto {
 
 export type OverviewProjectDto = OverviewProjectReadDto | OverviewProjectFailedDto;
 
-/** `GET /api/v1/overview`: every active project in registry order. */
+/**
+ * The «Пульт» hero's merged figures (#1257, #1299): PRs merged today and over the last 30 days in the request's zone
+ * (`?tz=`), every project of the scope. The same counts `/analytics` gives as the last `7d` bucket and the `30d` total.
+ */
+export interface OverviewMergedDto {
+  readonly today: number;
+  readonly month: number;
+}
+
+/** `GET /api/v1/overview[?tz=]`: every active project in registry order. */
 export interface OverviewDto {
   readonly projects: readonly OverviewProjectDto[];
+  /** `null` for a scope with no job yet, where `/analytics` shows its empty state instead of numbers. */
+  readonly merged: OverviewMergedDto | null;
   /** ISO 8601: when the Worker answered. */
   readonly checkedAt: string;
 }

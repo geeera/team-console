@@ -318,6 +318,8 @@ export type {
   AnalyticsSprintRecord,
   AnalyticsVerdictRecord,
   AnalyticsWindow,
+  MergedCounts,
+  MergedCountWindow,
 } from './lib/analytics/analytics.repo';
 export { DesignRevisionsRepo } from './lib/design-revisions/design-revisions.repo';
 export type {

@@ -125,6 +125,21 @@ export interface AnalyticsWindow {
   readonly to: string;
 }
 
+/** The windows of the overview's merged summary (#1299): today lies inside the month, and both end at `to`. */
+export interface MergedCountWindow {
+  readonly slugs: readonly string[];
+  readonly monthFrom: string;
+  readonly todayFrom: string;
+  readonly to: string;
+}
+
+export interface MergedCounts {
+  readonly today: number;
+  readonly month: number;
+  /** As `AnalyticsFacts.historyFrom`: with none, the account has nothing to count yet. */
+  readonly historyFrom: string | null;
+}
+
 export interface AnalyticsSprintChoice {
   readonly number: number;
   readonly title: string;
@@ -149,6 +164,9 @@ const LINKS_CTE = `links AS (
    WHERE i.project_slug IN (${SCOPED}))`;
 
 const MERGED_AT_SQL = `COALESCE(p.merged_at, l.item_closed_at, p.updated_at)`;
+
+/** The scope's first job ever: an account without one has nothing to count yet. */
+const HISTORY_SQL = `SELECT MIN(created_at) AS first FROM jobs WHERE project_slug IN (${SCOPED})`;
 
 /**
  * The sprints the throughput chart shows: the ones the period overlaps, and always each project's four latest. The items
@@ -262,6 +280,34 @@ export class AnalyticsRepo {
       : { number: row.number, title: row.title, createdAt: row.created_at, closedAt: row.closed_at };
   }
 
+  /**
+   * Merged PRs of the scope today and over the month (#1299), counted with the facts read's own join and merge time,
+   * so they are the counts `kpis.merged` makes of those PRs. Two statements, one batch.
+   */
+  async mergedCountsOf(window: MergedCountWindow): Promise<MergedCounts> {
+    const slugs = JSON.stringify(window.slugs);
+    const [counts, history] = await this.db.batch<Record<string, unknown>>([
+      this.db
+        .prepare(
+          `WITH ${LINKS_CTE}
+           SELECT COUNT(*) AS month, COALESCE(SUM(CASE WHEN m.merged_at >= ?4 THEN 1 ELSE 0 END), 0) AS today
+             FROM (SELECT ${MERGED_AT_SQL} AS merged_at
+                     FROM pull_requests p
+                     LEFT JOIN links l ON l.project_slug = p.project_slug AND l.pr_number = p.number AND l.place = 1
+                    WHERE p.project_slug IN (${SCOPED}) AND p.state = 'merged'
+                      AND ${MERGED_AT_SQL} >= ?2 AND ${MERGED_AT_SQL} < ?3) m`,
+        )
+        .bind(slugs, window.monthFrom, window.to, window.todayFrom),
+      this.db.prepare(HISTORY_SQL).bind(slugs),
+    ]);
+    const row = counts?.results[0] as { month: number; today: number } | undefined;
+    return {
+      today: row?.today ?? 0,
+      month: row?.month ?? 0,
+      historyFrom: (history?.results[0] as { first: string | null } | undefined)?.first ?? null,
+    };
+  }
+
   /** Every fact the model needs for `window`, in one batch of `ANALYTICS_QUERY_BUDGET` statements. */
   async factsOf(window: AnalyticsWindow, loadedAt: string): Promise<AnalyticsFacts> {
     const slugs = JSON.stringify(window.slugs);
@@ -358,9 +404,7 @@ export class AnalyticsRepo {
             WHERE p.slug IN (${SCOPED})`,
         )
         .bind(slugs),
-      this.db
-        .prepare(`SELECT MIN(created_at) AS first FROM jobs WHERE project_slug IN (${SCOPED})`)
-        .bind(slugs),
+      this.db.prepare(HISTORY_SQL).bind(slugs),
     ]);
     const scope = (access?.results ?? []) as unknown as ScopeRow[];
     const accessSources = Object.fromEntries(scope.map((row) => [row.slug, row.access_source]));

@@ -1264,7 +1264,8 @@
       "waiting": "чекають на вас",
       "mergedToday": "влито сьогодні",
       "mergedMonth": "за 30 днів",
-      "unknown": "немає даних"
+      "unknown": "немає даних",
+      "announce": "Стан команд: у роботі {{running}}, чекають на вас {{waiting}}, влито сьогодні {{today}}, за 30 днів {{month}}"
     }
   },
   "settings": {

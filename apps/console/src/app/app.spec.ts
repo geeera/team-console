@@ -232,11 +232,7 @@ describe('App', () => {
       );
     http
       .match((request) => request.url.endsWith('/overview'))
-      .forEach((request) => request.flush({ projects: [], checkedAt: '2026-10-05T12:00:00Z' }));
-    // The «Пульт» hero reads its merged figures from /analytics (#1257); not what this test looks at.
-    http
-      .match((request) => request.url === '/api/v1/analytics')
-      .forEach((request) => request.flush({}, { status: 503, statusText: 'Service Unavailable' }));
+      .forEach((request) => request.flush({ projects: [], merged: null, checkedAt: '2026-10-05T12:00:00Z' }));
   });
 
   // The chat tab is on since #17 (`CHAT_TAB_ENABLED`, #203): the deep link of a `pm-reply` push opens the thread.

@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Dialog } from '@angular/cdk/dialog';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -26,7 +27,6 @@ import {
   UnexpectedOverviewResponse,
   type OverviewProject,
 } from '@console/entities/project';
-import { AnalyticsApi } from '@console/entities/analytics';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
@@ -50,8 +50,7 @@ import {
   type CommandsProject,
 } from '@console/widgets/commands-panel';
 import { GitHubRepositoriesBlock } from '@console/widgets/github-repositories';
-import { NOT_SNOOZED, type SnoozeDto } from '@shared/contracts';
-import { overviewMergedOf, type OverviewMergedState } from './overview-merged';
+import { NOT_SNOOZED, type OverviewMergedDto, type SnoozeDto } from '@shared/contracts';
 import { OVERVIEW_PENDING_PROBLEM, OverviewTile } from './overview-tile';
 
 /** A snooze that ends while the page is open loses its line within this. */
@@ -69,7 +68,12 @@ const OVERVIEW_FAILURES: HttpFailureTable<OverviewFailure> = {
 
 type OverviewState =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'ready'; readonly projects: readonly OverviewProject[] }
+  | {
+      readonly kind: 'ready';
+      readonly projects: readonly OverviewProject[];
+      /** The hero's merged figures (#1299), from the same read; `null` when there is nothing to count yet. */
+      readonly merged: OverviewMergedDto | null;
+    }
   | { readonly kind: 'failed'; readonly failure: OverviewFailure };
 
 /** The «Пульт» hero's figures from the overview read (#1182): teams at work, items waiting for the owner. */
@@ -118,7 +122,7 @@ interface TileRow {
 })
 export class OverviewPage {
   private readonly api = inject(OverviewApi);
-  private readonly analytics = inject(AnalyticsApi);
+  private readonly announcer = inject(LiveAnnouncer);
   private readonly persisted = inject(PersistedStateStore);
   private readonly answered = inject(AnsweredItems);
   private readonly errors = inject(ErrorHandler);
@@ -141,18 +145,16 @@ export class OverviewPage {
   /** A reload keeps the rows on screen; only the action shows it is busy. */
   protected readonly reloading = signal(false);
   private loadToken = 0;
-  /** «влито сегодня» and «за 30 дней» (#1257): read from `/analytics` only while the hero can be seen. */
-  protected readonly merged = signal<OverviewMergedState>({ kind: 'loading' });
   private readonly isPult = computed(() => this.persisted.skin() === 'pult');
-  private mergedToken = 0;
-  protected readonly mergedToday = computed(() => {
-    const merged = this.merged();
-    return merged.kind === 'ready' ? merged.merged.today : null;
+  /** «влито сегодня» and «за 30 дней» (#1257): the overview read's own summary (#1299), no read of their own. */
+  private readonly merged = computed(() => {
+    const state = this.state();
+    return state.kind === 'ready' ? state.merged : null;
   });
-  protected readonly mergedMonth = computed(() => {
-    const merged = this.merged();
-    return merged.kind === 'ready' ? merged.merged.month : null;
-  });
+  protected readonly mergedToday = computed(() => this.merged()?.today ?? null);
+  protected readonly mergedMonth = computed(() => this.merged()?.month ?? null);
+  /** What the hero last said to a screen reader: a reload with the same figures stays quiet. */
+  private announcedHero: string | null = null;
 
   private readonly rows = computed<TileRow[]>(() => {
     const state = this.state();
@@ -217,22 +219,9 @@ export class OverviewPage {
         untracked(() => void this.load());
       }
     });
-    // Paper Desk has no hero, so it never pays for the two analytics reads; switching to «Пульт» reads them then.
-    let mergedFor: string | null = null;
-    effect(() => {
-      if (!this.isPult() || this.projects.status() !== 'ready' || !this.projects.hasProjects()) {
-        return;
-      }
-      const slugs = [...this.projects.activeSlugs()].sort().join(' ');
-      if (slugs !== mergedFor) {
-        mergedFor = slugs;
-        untracked(() => void this.loadMerged());
-      }
-    });
     const tick = setInterval(() => this.now.set(Date.now()), SNOOZE_TICK_MS);
     inject(DestroyRef).onDestroy(() => {
       this.loadToken += 1;
-      this.mergedToken += 1;
       clearInterval(tick);
     });
     effect(() => {
@@ -264,9 +253,6 @@ export class OverviewPage {
   protected async reload(): Promise<void> {
     if (this.state().kind !== 'ready') {
       this.state.set({ kind: 'loading' });
-    }
-    if (this.isPult()) {
-      void this.loadMerged();
     }
     await this.load();
     this.restoreRetryFocus();
@@ -357,9 +343,10 @@ export class OverviewPage {
     const token = ++this.loadToken;
     this.reloading.set(true);
     try {
-      const projects = await this.api.load();
+      const { projects, merged } = await this.api.load();
       if (token === this.loadToken) {
-        this.state.set({ kind: 'ready', projects });
+        this.state.set({ kind: 'ready', projects, merged });
+        this.announceHero();
         // The overview is the fresher read: the sidebar's bell follows it, and so do the cards.
         for (const project of projects) {
           if (project.kind === 'read') {
@@ -379,23 +366,25 @@ export class OverviewPage {
   }
 
   /**
-   * The same reads `/analytics` makes for every project the caller sees, so the Worker's scoping and its 5-minute cache
-   * apply as they are. A failed read leaves the two figures unknown; the rest of the page does not depend on them.
+   * The hero's figures arrive with the page, inside a region that did not exist a moment before, so a screen reader
+   * would not hear them: they are said once through the shared live announcer, politely, and again only when changed.
    */
-  private async loadMerged(): Promise<void> {
-    const token = ++this.mergedToken;
-    if (this.merged().kind === 'failed') {
-      this.merged.set({ kind: 'loading' });
-    }
-    const [week, month] = await Promise.all([
-      this.analytics.get({ project: null, range: '7d' }),
-      this.analytics.get({ project: null, range: '30d' }),
-    ]);
-    if (token !== this.mergedToken) {
+  private announceHero(): void {
+    if (!this.isPult()) {
       return;
     }
-    const merged = week.ok && month.ok ? overviewMergedOf(week.value, month.value) : null;
-    this.merged.set(merged === null ? { kind: 'failed' } : { kind: 'ready', merged });
+    const unknown = this.transloco.translate('overview.hero.unknown');
+    const { running, waiting } = this.pulse();
+    const text = this.transloco.translate('overview.hero.announce', {
+      running,
+      waiting,
+      today: this.mergedToday() ?? unknown,
+      month: this.mergedMonth() ?? unknown,
+    });
+    if (text !== this.announcedHero) {
+      this.announcedHero = text;
+      void this.announcer.announce(text, 'polite');
+    }
   }
 
   private failureOf(error: unknown): OverviewFailure {

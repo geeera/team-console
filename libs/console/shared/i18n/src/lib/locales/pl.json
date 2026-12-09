@@ -1264,7 +1264,8 @@
       "waiting": "do odpowiedzi",
       "mergedToday": "scalone dziś",
       "mergedMonth": "ostatnie 30 dni",
-      "unknown": "brak danych"
+      "unknown": "brak danych",
+      "announce": "Puls zespołów: w pracy {{running}}, do odpowiedzi {{waiting}}, scalone dziś {{today}}, ostatnie 30 dni {{month}}"
     }
   },
   "settings": {

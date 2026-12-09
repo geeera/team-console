@@ -1264,7 +1264,8 @@
       "waiting": "ждут вас",
       "mergedToday": "влито сегодня",
       "mergedMonth": "за 30 дней",
-      "unknown": "нет данных"
+      "unknown": "нет данных",
+      "announce": "Пульс команд: в работе {{running}}, ждут вас {{waiting}}, влито сегодня {{today}}, за 30 дней {{month}}"
     }
   },
   "settings": {

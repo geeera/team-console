@@ -1,10 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { deviceTimezoneOf } from '@console/shared/utils';
 import {
   isSnoozeDto,
   isTeamRunState,
   problemSlugOf,
   type OverviewDto,
+  type OverviewMergedDto,
   type OverviewProjectDto,
   type OverviewSprintDto,
   type OverviewTeamState,
@@ -12,7 +14,7 @@ import {
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 
-/** `GET /api/v1/overview` (#27): every active project's row in one request. */
+/** `GET /api/v1/overview` (#27): every active project's row in one request, `?tz=` for the merged figures (#1299). */
 export const OVERVIEW_URL = '/api/v1/overview';
 
 const DUE_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,10 +68,15 @@ function isOverviewProject(value: unknown): value is OverviewProjectDto {
   );
 }
 
+function isMerged(value: unknown): value is OverviewMergedDto | null {
+  return value === null || (isRecord(value) && isCount(value['today']) && isCount(value['month']));
+}
+
 export function isOverviewDto(value: unknown): value is OverviewDto {
   return (
     isRecord(value) &&
     typeof value['checkedAt'] === 'string' &&
+    isMerged(value['merged']) &&
     Array.isArray(value['projects']) &&
     value['projects'].every(isOverviewProject)
   );
@@ -117,6 +124,12 @@ function overviewProjectOf(dto: OverviewProjectDto): OverviewProject {
   };
 }
 
+/** The overview as the page shows it: the rows, and the hero's merged figures (`null`: nothing to count yet). */
+export interface Overview {
+  readonly projects: readonly OverviewProject[];
+  readonly merged: OverviewMergedDto | null;
+}
+
 /** The response did not have the overview's shape; nothing of it is shown. */
 export class UnexpectedOverviewResponse extends Error {
   constructor() {
@@ -130,11 +143,13 @@ export class UnexpectedOverviewResponse extends Error {
 export class OverviewApi {
   private readonly http = inject(HttpClient);
 
-  async load(): Promise<OverviewProject[]> {
-    const body = await firstValueFrom(this.http.get<unknown>(OVERVIEW_URL));
+  /** `timezone` is the device's, so «today» is the owner's day; without one the Worker counts in UTC. */
+  async load(timezone: string | null = deviceTimezoneOf()): Promise<Overview> {
+    const params: Record<string, string> = timezone === null ? {} : { tz: timezone };
+    const body = await firstValueFrom(this.http.get<unknown>(OVERVIEW_URL, { params }));
     if (!isOverviewDto(body)) {
       throw new UnexpectedOverviewResponse();
     }
-    return body.projects.map(overviewProjectOf);
+    return { projects: body.projects.map(overviewProjectOf), merged: body.merged };
   }
 }
