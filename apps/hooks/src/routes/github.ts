@@ -84,16 +84,21 @@ const EPOCH_EVENTS: ReadonlySet<string> = new Set([
 const DELIVERY_ID = /^[A-Za-z0-9-]{1,64}$/;
 const EVENT_NAME = /^[a-z_]{1,64}$/;
 
+/** What one event pushes, and whose devices it may reach: the project's account (`projects.account_id`, #1209). */
+interface EventPush {
+  readonly accountId: string;
+  readonly messages: readonly PushNotification[];
+}
+
 interface Outcome {
   readonly httpStatus: 200 | 202;
   readonly ack: WebhookAck;
-  readonly messages: readonly PushNotification[];
+  readonly push?: EventPush;
 }
 
 const ignored = (reason: IgnoredReason): Outcome => ({
   httpStatus: 200,
   ack: { status: 'ignored', reason },
-  messages: [],
 });
 
 function mappedProjectOf(row: ProjectRow, language: PushLanguage): MappedProject {
@@ -121,34 +126,27 @@ function parseJsonObject(bytes: ArrayBuffer): JsonObject | null {
 async function fanOut(
   senders: NotificationSenderFactory,
   env: HooksEnv,
-  messages: readonly PushNotification[],
+  push: EventPush,
   deliveryId: string,
   logger: Logger,
 ): Promise<void> {
   const sender = senders(env, logger);
   if (sender === null) {
-    logger.info('webhook fan-out', { sent: 0, pruned: 0, failed: messages.length, deliveryId });
+    // No device was attempted; `configuredPushSender` has logged which setting is unusable.
+    logger.info('webhook fan-out', { sent: 0, pruned: 0, failed: 0, deliveryId });
     return;
   }
-  let sent = 0;
-  let pruned = 0;
-  let failed = 0;
-  for (const message of messages) {
-    try {
-      const result = await sender.sendToAll(message);
-      sent += result.sent;
-      pruned += result.pruned;
-      failed += result.failed;
-    } catch (error: unknown) {
-      // Only the error's name: a push endpoint in a message is a capability URL.
-      failed += 1;
-      logger.error('push fan-out failed', {
-        deliveryId,
-        error: error instanceof Error ? error.name : 'unknown',
-      });
-    }
+  try {
+    // `failed` counts devices (#1209): a copy is only ever sent to the devices of its own language.
+    const { sent, pruned, failed } = await sender.sendToAccount(push.accountId, push.messages);
+    logger.info('webhook fan-out', { sent, pruned, failed, deliveryId });
+  } catch (error: unknown) {
+    // Reading the recipients failed before any device was tried. Only the error's name: no endpoint is logged.
+    logger.error('push fan-out failed', {
+      deliveryId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
   }
-  logger.info('webhook fan-out', { sent, pruned, failed, deliveryId });
 }
 
 async function pruneDeliveries(deliveries: WebhookDeliveriesRepo, now: Date, logger: Logger): Promise<void> {
@@ -203,9 +201,7 @@ async function handleInstallation(
     for (const repo of repositoriesOf(payload, 'repositories_added')) {
       restored += (await projects.clearAccessLost(repo, installationId, accountId)).length;
     }
-    return restored === 0
-      ? ignored('unregistered')
-      : { httpStatus: 200, ack: { status: 'updated' }, messages: [] };
+    return restored === 0 ? ignored('unregistered') : { httpStatus: 200, ack: { status: 'updated' } };
   } else if (event === 'installation' && envelope.action === 'deleted') {
     lost = await projects.markInstallationLost(installationId, accountId, receivedAt);
   } else {
@@ -214,7 +210,8 @@ async function handleInstallation(
   if (lost.length === 0) {
     return ignored('unregistered');
   }
-  // One copy per language: each device is sent the one in its own language (`webPushSenders`).
+  // One copy per language: each device is sent the one in its own language (`webPushSenders`). Every lost row is of
+  // `accountId` (the queries above filter by it), so the push reaches that account's members only.
   const messages = lost.flatMap((row) =>
     PUSH_LANGUAGES.map((language) =>
       linkNotificationOf(mappedProjectOf(row, language), 'access-lost', settingsLinkOf(row.slug), {
@@ -222,7 +219,7 @@ async function handleInstallation(
       }),
     ),
   );
-  return { httpStatus: 202, ack: { status: 'queued' }, messages };
+  return { httpStatus: 202, ack: { status: 'queued' }, push: { accountId, messages } };
 }
 
 function bumpsEpoch(event: string, envelope: Envelope, payload: JsonObject): boolean {
@@ -375,7 +372,7 @@ async function handleRepositoryEvent(
     }
     await wakeOnOwnerComment(db, environment, row, envelope, payload, new Date(nowMs), logger);
     if (await markRequestHandled(db, row.slug, envelope, payload)) {
-      return { httpStatus: 200, ack: { status: 'request-handled' }, messages: [] };
+      return { httpStatus: 200, ack: { status: 'request-handled' } };
     }
   }
   const snooze = { isSnoozed: isSnoozedAt(row, nowMs), allowsUrgent: row.snooze_allows_urgent !== 0 };
@@ -391,7 +388,7 @@ async function handleRepositoryEvent(
     }
     messages.push(mapped.notification);
   }
-  return { httpStatus: 202, ack: { status: 'queued' }, messages };
+  return { httpStatus: 202, ack: { status: 'queued' }, push: { accountId: row.account_id, messages } };
 }
 
 function reject(c: WorkerContext<HooksEnv>, status: string, init: Parameters<typeof problem>[1]): Response {
@@ -450,7 +447,7 @@ export function githubWebhookRoutes(deps: GitHubWebhookDeps): Hono<WorkerHonoEnv
       return c.json(outcome.ack, outcome.httpStatus);
     };
     if (event === 'ping') {
-      return answer({ httpStatus: 200, ack: { status: 'pong' }, messages: [] }, '');
+      return answer({ httpStatus: 200, ack: { status: 'pong' } }, '');
     }
     if (!HANDLED_EVENTS.has(event)) {
       return answer(ignored('unhandled-event'), '');
@@ -472,7 +469,7 @@ export function githubWebhookRoutes(deps: GitHubWebhookDeps): Hono<WorkerHonoEnv
       receivedAt: receivedAt.toISOString(),
     });
     if (!record.fresh) {
-      return answer({ httpStatus: 200, ack: { status: 'duplicate' }, messages: [] }, repo);
+      return answer({ httpStatus: 200, ack: { status: 'duplicate' } }, repo);
     }
     if (record.rowId % PRUNE_EVERY === 0) {
       c.executionCtx.waitUntil(pruneDeliveries(deliveries, receivedAt, logger));
@@ -504,8 +501,8 @@ export function githubWebhookRoutes(deps: GitHubWebhookDeps): Hono<WorkerHonoEnv
       }
       throw error;
     }
-    if (outcome.messages.length > 0) {
-      c.executionCtx.waitUntil(fanOut(deps.senders, c.env, outcome.messages, deliveryId, logger));
+    if (outcome.push !== undefined && outcome.push.messages.length > 0) {
+      c.executionCtx.waitUntil(fanOut(deps.senders, c.env, outcome.push, deliveryId, logger));
     }
     return answer(outcome, repo);
   });
