@@ -283,6 +283,40 @@ test('the designer asks a question instead; the owner sees «Есть вопро
   }
 });
 
+test('Правка is modal: Tab stays inside, the shell is inert, Escape gives focus back to the frame', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Правка edits on a Mac');
+  // #1315: the shell under the full-screen layer stayed in the Tab order and the AT tree.
+  await openEditor(page);
+  await expect(editor(page)).toHaveAttribute('role', 'dialog');
+  await expect(editor(page)).toHaveAttribute('aria-modal', 'true');
+  await expect(editor(page).getByRole('heading', { level: 2 })).toBeFocused();
+  const isShellInert = () =>
+    page.evaluate(() => document.querySelector('nav.shell__sidebar')?.closest('[inert]') != null);
+  expect(await isShellInert()).toBe(true);
+
+  // Past the last control and round again: focus never leaves the editor.
+  const isInEditor = () =>
+    page.evaluate(() =>
+      document.querySelector('[data-testid="design-editor"]')?.contains(document.activeElement),
+    );
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press('Tab');
+    expect(await isInEditor(), `Tab ${step + 1}`).toBe(true);
+  }
+  for (let step = 0; step < 5; step += 1) {
+    await page.keyboard.press('Shift+Tab');
+    expect(await isInEditor(), `Shift+Tab ${step + 1}`).toBe(true);
+  }
+
+  await editor(page).getByRole('heading', { level: 2 }).focus();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toHaveCount(0);
+  expect(await isShellInert()).toBe(false);
+  await expect(canvasShot(page, ISSUE, 'mac')).toBeFocused();
+});
+
 test('the iPhone looks, selects and comments; the renderer asks for nothing but its own page', async ({
   page,
 }, testInfo) => {

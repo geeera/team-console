@@ -21,7 +21,7 @@ import {
 } from '@console/entities/design-board';
 import { DesignRendererFrame, type DesignTextEdit } from '@console/entities/design';
 import { TranslocoService } from '@console/shared/i18n';
-import { Button, ConfirmFailure, Icon, isPhoneSignal, Sheet } from '@console/shared/ui';
+import { Button, ConfirmFailure, Icon, isPhoneSignal, ModalLayer, Sheet } from '@console/shared/ui';
 import {
   DESIGN_ALIGNS,
   DESIGN_JUSTIFIES,
@@ -62,6 +62,7 @@ const STACK_CONTROLS: readonly LayoutControl[] = [
 ];
 const GRID_CONTROLS = STACK_CONTROLS.filter((control) => !['dir', 'justify', 'wrap'].includes(control.key));
 const SHORT_SHA = 7;
+let nextEditorId = 0;
 
 /**
  * Правка of one live frame (#1171, #780 S6; addendum §3–§7): the layers as an ARIA tree, the frame drawn by the
@@ -77,10 +78,17 @@ const SHORT_SHA = 7;
   selector: 'tc-design-editor',
   imports: [Button, DesignRendererFrame, Icon],
   providers: [DesignEditSession],
+  // A full-screen layer over the shell (#1315): modal, so the hidden shell is out of the Tab order and the AT tree.
+  hostDirectives: [ModalLayer],
   templateUrl: './design-editor.html',
   styleUrl: './design-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'de', '[class.de--phone]': 'isPhone()', '(keydown)': 'onKey($event)' },
+  host: {
+    class: 'de',
+    '[class.de--phone]': 'isPhone()',
+    '[attr.aria-labelledby]': 'titleId',
+    '(keydown)': 'onKey($event)',
+  },
 })
 export class DesignEditor {
   readonly slug = input.required<string>();
@@ -91,6 +99,7 @@ export class DesignEditor {
   readonly canWrite = input(true);
   readonly closed = output();
 
+  protected readonly titleId = `de-title-${nextEditorId++}`;
   protected readonly session = inject(DesignEditSession);
   private readonly board = inject(DesignBoardStore);
   protected readonly revisions = inject(DesignRevisionsStore);
