@@ -37,7 +37,12 @@
 } @case ('CountBadge') {
 <tc-count-badge [count]="num(c, 'count', 0)" [text]="countText(c)" [label]="str(c, 'label')" />
 } @case ('Card') {
-<tc-card [stamp]="stampOf(c)" [seal]="str(c, 'seal') || null" [flush]="bool(c, 'flush')">
+<tc-card
+  [stamp]="stampOf(c)"
+  [seal]="str(c, 'seal') || null"
+  [flush]="bool(c, 'flush')"
+  [live]="bool(c, 'live')"
+>
   @if (slot(c, 'kind').length > 0) {
   <span tc-card-kind
     ><ng-container *ngTemplateOutlet="nodes; context: { $implicit: slot(c, 'kind') }"
@@ -88,6 +93,7 @@
   [tone]="pick(c, 'tone', 'neutral')"
   [loading]="bool(c, 'loading')"
   [loadingLabel]="str(c, 'loadingLabel')"
+  [live]="bool(c, 'live')"
 >
   <ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" />
 </div>
@@ -129,7 +135,12 @@
 } @case ('PaperNote') {
 <tc-paper-note><ng-container *ngTemplateOutlet="nodes; context: { $implicit: children(c) }" /></tc-paper-note>
 } @case ('Seal') {
-<tc-seal [icon]="icon(c, 'icon') ?? 'check'" [label]="str(c, 'label')" />
+<tc-seal
+  [icon]="sealIcon(c)"
+  [tone]="pick(c, 'tone', 'wax')"
+  [ink]="pick(c, 'ink', 'success')"
+  [label]="str(c, 'label')"
+/>
 } @case ('TopBar') {
 <div tc-top-bar [sticky]="false">
   @if (slot(c, 'leading').length > 0) {

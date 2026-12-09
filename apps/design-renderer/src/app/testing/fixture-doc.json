@@ -157,6 +157,16 @@
                 }
               },
               {
+                "id": "n-seal-ink",
+                "type": "component",
+                "component": "Seal",
+                "props": {
+                  "tone": "ink",
+                  "ink": "danger",
+                  "label": "Отклонено"
+                }
+              },
+              {
                 "id": "n-switch",
                 "type": "component",
                 "component": "Switch",
@@ -183,7 +193,8 @@
             "component": "Card",
             "props": {
               "stamp": "positive",
-              "flush": false
+              "flush": false,
+              "live": true
             },
             "slots": {
               "kind": [
@@ -697,6 +708,16 @@
                 }
               },
               {
+                "id": "n-seal-ink-mac",
+                "type": "component",
+                "component": "Seal",
+                "props": {
+                  "tone": "ink",
+                  "ink": "danger",
+                  "label": "Отклонено"
+                }
+              },
+              {
                 "id": "n-switch-mac",
                 "type": "component",
                 "component": "Switch",
@@ -723,7 +744,8 @@
             "component": "Card",
             "props": {
               "stamp": "positive",
-              "flush": false
+              "flush": false,
+              "live": true
             },
             "slots": {
               "kind": [

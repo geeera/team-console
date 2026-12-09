@@ -605,10 +605,10 @@ select {
  */
 [data-skin='pult'] .tc-card.tc-card--live,
 [data-skin='pult'] .tc-status-card.tc-status-card--live {
-  border-color: var(--accent);
+  border-color: var(--live-edge);
   box-shadow:
     var(--shadow-1),
-    0 0 var(--space-5) calc(var(--space-2) * -1) var(--accent);
+    0 0 var(--space-5) calc(var(--space-2) * -1) var(--live-edge);
   transition-property: border-color, box-shadow;
   transition-duration: var(--dur-base);
   transition-timing-function: var(--ease-standard);

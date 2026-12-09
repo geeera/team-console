@@ -146,8 +146,8 @@ export const DESIGN_COMPONENTS = {
     source: 'kit',
     acceptsChildren: true,
     slots: ['kind', 'number', 'title', 'meta', 'action'],
-    props: { stamp: enumOf('positive', 'negative', 'neutral'), seal: TEXT, flush: BOOL },
-    tokens: ['--surface', '--border', '--r-surface', '--shadow-1', '--pad-card'],
+    props: { stamp: enumOf('positive', 'negative', 'neutral'), seal: TEXT, flush: BOOL, live: BOOL },
+    tokens: ['--surface', '--border', '--r-surface', '--shadow-1', '--pad-card', '--live-edge'],
   },
   Callout: {
     source: 'kit',
@@ -167,8 +167,13 @@ export const DESIGN_COMPONENTS = {
     source: 'kit',
     acceptsChildren: true,
     slots: NONE,
-    props: { tone: enumOf('neutral', 'success', 'warning', 'danger'), loading: BOOL, loadingLabel: TEXT },
-    tokens: ['--surface', '--border', '--r-surface', '--pad-card'],
+    props: {
+      tone: enumOf('neutral', 'success', 'warning', 'danger'),
+      loading: BOOL,
+      loadingLabel: TEXT,
+      live: BOOL,
+    },
+    tokens: ['--surface', '--border', '--r-surface', '--pad-card', '--live-edge'],
   },
   StateBlock: {
     source: 'kit',
@@ -209,8 +214,13 @@ export const DESIGN_COMPONENTS = {
     source: 'kit',
     acceptsChildren: false,
     slots: NONE,
-    props: { icon: ICON, label: TEXT },
-    tokens: ['--seal-size', '--success-text'],
+    props: {
+      icon: ICON,
+      label: TEXT,
+      tone: enumOf('wax', 'ink'),
+      ink: enumOf('success', 'warning', 'danger', 'neutral'),
+    },
+    tokens: ['--chip-h', '--accent-soft', '--success-text', '--warning-text', '--danger-text', '--ink-glow'],
   },
   TopBar: {
     source: 'kit',

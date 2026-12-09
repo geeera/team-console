@@ -2142,7 +2142,10 @@
     "seal": {
       "label": "Privat",
       "approved": "Freigegeben",
-      "accepted": "Erhalten"
+      "accepted": "Erhalten",
+      "rework": "Nacharbeit",
+      "rejected": "Abgelehnt",
+      "unjudged": "Nicht bewertet"
     },
     "paperNote": {
       "text": "Auf v1.2 aktualisiert"
