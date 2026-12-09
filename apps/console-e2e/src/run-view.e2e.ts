@@ -175,3 +175,57 @@ test('reflows at 320 px with no horizontal scroll (UX spec #1036 §6)', async ({
     await api.dispose();
   }
 });
+
+test('an earlier run opens by ?run= from «Прошлые прогоны», read-only, and leads back to the live run (#1242)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await seed(stack, ['geeera/team-console']);
+  const api = await apiClient(stack);
+  try {
+    const runner = await enrolRunner(api, SLUG);
+    expect(await claimStatus(api, runner)).toBe(204);
+    // Two runs, each stopped while its first step waits: the first is now an earlier run with no recorded ending.
+    for (let run = 0; run < 2; run += 1) {
+      expect((await api.post(`${ORCHESTRATION}/start`, { data: {} })).status()).toBe(201);
+      expect((await api.post(`${ORCHESTRATION}/stop`, { data: {} })).status()).toBe(200);
+    }
+
+    await page.goto(RUN);
+    const view = page.getByTestId('run-view');
+    await view
+      .getByTestId('run-view-switch')
+      .getByRole('radio', { name: ru('teamGraph.view.steps') })
+      .click();
+    const history = view.getByTestId('run-history');
+    await expect(history.getByRole('heading', { level: 2 })).toHaveText(ru('run.history.title'));
+    const links = history.getByTestId('run-history-link');
+    await expect(links).toHaveCount(1);
+    await expect(links.first()).toContainText(ru('run.history.steps', { n: 1 }));
+    await expectAccessible(page, 'Run view, earlier runs');
+
+    await links.first().click();
+    await expect(page).toHaveURL(new RegExp(`${RUN}\\?run=[0-9A-Z]{26}$`));
+    const past = page.getByTestId('past-run');
+    await expect(past.getByRole('heading', { level: 1 })).toContainText(
+      ru('run.past.title', { time: '' }).trim(),
+    );
+    await expect(past.getByTestId('past-run-steps').locator('tc-run-step')).toHaveCount(1);
+    await expect(past.getByTestId('past-run-tally')).toContainText(ru('run.past.noEnding'));
+    await expect(past.getByRole('button', { name: ru('orchestration.start') })).toHaveCount(0);
+    if (testInfo.project.name === 'desktop') {
+      await expect(page.locator('tc-run-section-page tc-board-section-page')).toHaveCount(1);
+    }
+    await expectAccessible(page, 'Past run view');
+
+    await past.getByTestId('past-run-back').click();
+    await expect(page).toHaveURL(new RegExp(`${RUN}$`));
+    await expect(page.getByTestId('run-view')).toBeVisible();
+
+    // An id that is no run of the project says so instead of an error.
+    await page.goto(`${RUN}?run=01M6YSNJ00000000000000Z999`);
+    await expect(page.getByTestId('past-run-not-found')).toContainText(ru('run.past.notFound'));
+  } finally {
+    await api.dispose();
+  }
+});

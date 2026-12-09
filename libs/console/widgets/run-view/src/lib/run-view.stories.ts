@@ -5,6 +5,7 @@ import {
   idleOrchestrationFixture,
   OrchestrationApi,
   orchestrationRunFixture,
+  runHistoryFixture,
   runJobFixture,
   runningOrchestrationFixture,
   runStepFixture,
@@ -62,6 +63,7 @@ function withFakes(fakes: Fakes) {
               : fakes.read;
           },
           get: async () => ({ ok: true, value: run?.orchestration ?? idleOrchestrationFixture() }),
+          getRuns: async () => ({ ok: true, value: { runs: runHistoryFixture() } }),
           start: async () => ({ ok: true, value: runningOrchestrationFixture() }),
           stop: async () => ({ ok: true, value: idleOrchestrationFixture() }),
         },
