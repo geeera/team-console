@@ -96,7 +96,9 @@ describe('stopOrphaned', () => {
     expect({ code, signal }).toEqual({ code: null, signal: 'SIGKILL' });
     expect(output.stderr()).toContain('Miniflare did not stop within 200 ms');
     await vi.waitFor(() => expect(groupOf(server.pid ?? 0)).toEqual([]), { timeout: 5_000, interval: 20 });
-    expect(isAlive(forkPid)).toBe(false);
+    // The killed fork lost its parent with it, so it stays a zombie (signal 0 still answers) until init reaps it,
+    // on init's schedule, not ours (#959: dev CI 47847948207 failed here with the group already empty).
+    await vi.waitFor(() => expect(isAlive(forkPid)).toBe(false), { timeout: 5_000, interval: 20 });
   });
 
   it('exits 1 without killing anything when the stop settles', async () => {

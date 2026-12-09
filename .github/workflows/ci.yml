@@ -623,21 +623,19 @@ jobs:
   # smaller `iphone-webkit` project (the demo path only) stays quick. Each shard rebuilds the app itself — no
   # cross-job cache — so this costs more total minutes than the single job did, in exchange for reliably finishing
   # instead of hitting the timeout (#404: a cancelled run at 20 min wasted the full 20 min for nothing).
-  # #404 follow-up: even with the browser binary cached, `iphone-webkit` kept failing "browser install failed
-  # after 2 attempts" — the cache only skips the binary download; `playwright install-deps` still apt-get installs
-  # ~140 MB of OS libraries (gstreamer, codecs, fonts) from the Ubuntu mirror every run, which is what was timing
-  # out, and the bounded `timeout 5m` left the child apt-get running so the retry immediately hit a held dpkg
-  # lock. `iphone-webkit` now runs inside Microsoft's own Playwright image, which ships that browser and every
-  # OS dependency already installed (pulled straight from MCR, not through apt) — no install-deps, no apt mirror,
-  # no retry loop needed for this shard. `iphone`/`desktop` (chromium) are untouched: that shard was never the
-  # one timing out, and keeping it on the bare runner avoids the extra minutes a container pull would add there.
+  # #404 follow-up / #959: every shard runs inside Microsoft's own Playwright image, which ships all three browsers
+  # and every OS dependency (pulled from MCR, not through apt). The chromium/firefox shards used to stay on the bare
+  # runner with `playwright install-deps`, and on the Ubuntu 26.04 runner image that apt step pulled ~20-35 MB of
+  # fonts from an Azure mirror that intermittently crawls at ~50 kB/s: 13 shards in 12 runs (2026-12-07..09) failed
+  # "browser install failed after 2 attempts". The retry could never help either: `timeout` killed `npx`, not the
+  # `sudo apt-get` under it, so attempt 2 always waited on the dpkg lock that orphan still held. Container init
+  # costs ~25 s, about what a good apt run took.
   # The suite kept growing past this: `iphone`/`desktop` were at ~12-15 min against the 15 min timeout (one PR's
   # `iphone` shard was cancelled at the limit with every executed test passing). Each of those two chromium
   # projects was Playwright-sharded 1/2 + 2/2 (matrix `name` iphone-1/iphone-2, desktop-1/desktop-2) so the
   # ~223 tests each run split two ways instead of growing the single job past budget again; `iphone-webkit`
-  # (10 tests, already quick) stays a single unsharded shard in its own container. `project`/`browser`/`shard`
-  # stay separate matrix fields from the display `name` so the cache key (keyed on `browser`) and the `--project`/
-  # `--shard` flags below don't have to parse the display name back apart.
+  # (10 tests, already quick) stays a single unsharded shard. `project`/`shard` stay separate matrix fields from
+  # the display `name` so the `--project`/`--shard` flags below don't have to parse the display name back apart.
   #
   # #776: the suite grew again this chunk (team-config, team-config-history, environment-setup,
   # entitled-concurrency, team-state-panel) and `desktop-1`/`desktop-2` were measured at 8-15 min against the
@@ -660,41 +658,35 @@ jobs:
         include:
           - name: iphone-1
             project: iphone
-            browser: chromium
             shard: '1/3'
           - name: iphone-2
             project: iphone
-            browser: chromium
             shard: '2/3'
           - name: iphone-3
             project: iphone
-            browser: chromium
             shard: '3/3'
           - name: desktop-1
             project: desktop
-            browser: chromium
             shard: '1/3'
           - name: desktop-2
             project: desktop
-            browser: chromium
             shard: '2/3'
           - name: desktop-3
             project: desktop
-            browser: chromium
             shard: '3/3'
           - name: desktop-firefox
             project: desktop-firefox
-            browser: firefox
           - name: iphone-webkit
             project: iphone-webkit
-            browser: webkit
-            # Digest of mcr.microsoft.com/playwright:v1.63.0-noble, matching package.json's @playwright/test pin
-            # exactly (the image's Playwright version must match the npm package's or the browser revision
-            # mismatches). Pinned by digest, not tag, same as the action pins below.
-            container: mcr.microsoft.com/playwright@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
     runs-on: ubuntu-latest
-    # Empty string for the chromium shards is the documented way to make this a no-op for the rest of the matrix.
-    container: ${{ matrix.container }}
+    container:
+      # Digest of mcr.microsoft.com/playwright:v1.63.0-noble, matching package.json's @playwright/test pin exactly
+      # (the image's Playwright version must match the npm package's or the browser revision mismatches). Pinned by
+      # digest, not tag, same as the action pins below.
+      image: mcr.microsoft.com/playwright@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      # Playwright's Docker guidance: `--ipc=host` so Chromium does not run out of /dev/shm and crash; `--init` so
+      # PID 1 reaps zombies, which the stack's process-group sweep would otherwise list as live members.
+      options: --ipc=host --init
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -711,76 +703,18 @@ jobs:
       - name: Build the app under test
         run: npx nx build api
 
-      # #404: this step alone hung twice until the job's 15 min timeout (apt mirror stalls fetching system
-      # deps). The browser binary is cached by Playwright version (package-lock.json) so a cache hit only
-      # needs `install-deps` (apt), not the binary download; a bounded per-attempt timeout plus one retry
-      # absorbs a single slow/flaky mirror without burning the whole job timeout on a hang.
-      # `iphone-webkit` skips this: it runs in the Microsoft Playwright image (see the `container:` on this
-      # job above), which already has the webkit binary and every OS dep baked in — nothing to cache or
-      # apt-get here, and that is the shard this step kept failing for (chromium's deps are mostly already on
-      # the `ubuntu-latest` image, so its own install-deps stays fast).
-      # #148: keyed on the installed @playwright/test version (read from the lockfile, which `npm ci` just
-      # installed exactly), not on the whole lockfile: an unrelated dependency bump no longer drops the
-      # browsers, and a hit can only hold the revision that exact version downloads. OS and arch are in the key
-      # because the binaries differ per platform.
-      - name: Read the installed Playwright version
-        if: matrix.project != 'iphone-webkit'
-        id: playwright-version
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./node_modules/@playwright/test/package.json').version")
-          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected Playwright version '${version}'"; exit 1; }
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-
-      - name: Cache Playwright browser binaries
-        if: matrix.project != 'iphone-webkit'
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.playwright-version.outputs.version }}-${{ matrix.browser }}
-
-      # #808: `install-deps`/`install --with-deps` shells out to `apt-get install`, which fails immediately
-      # (rather than waiting) when another process — the runner's own unattended-upgrades, typically — holds
-      # `/var/lib/dpkg/lock-frontend`. `DPkg::Lock::Timeout` makes every apt-get invocation on this runner
-      # (including the one inside playwright's install-deps, which takes no apt flags of its own) wait up to
-      # two minutes for the lock instead of failing on contention; the retry loop below still absorbs anything
-      # that outlasts that wait or fails for an unrelated reason.
-      - name: Make apt wait for the dpkg lock instead of failing on contention
-        if: matrix.project != 'iphone-webkit'
-        run: echo 'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout
-
-      - name: Install the browser
-        if: matrix.project != 'iphone-webkit'
-        timeout-minutes: 11
-        run: |
-          set -euo pipefail
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            cmd=(npx playwright install-deps ${{ matrix.browser }})
-          else
-            cmd=(npx playwright install --with-deps ${{ matrix.browser }})
-          fi
-          for attempt in 1 2; do
-            echo "::group::browser install attempt ${attempt}"
-            if timeout 5m "${cmd[@]}"; then
-              echo "::endgroup::"
-              exit 0
-            fi
-            echo "::endgroup::"
-            echo "::warning::browser install attempt ${attempt} timed out or failed"
-          done
-          echo "::error::browser install failed after 2 attempts"
-          exit 1
-
       - name: Typecheck the suite
         run: npx tsc -p apps/console-e2e/tsconfig.json --noEmit
 
       - name: e2e (${{ matrix.name }})
         env:
           WRANGLER_SEND_METRICS: 'false'
-        # `matrix.shard` is unset (empty string) for iphone-webkit, which runs unsharded.
-        # `shell: bash` because iphone-webkit's container (mcr.microsoft.com/playwright) defaults steps to
-        # `sh`, which has neither `pipefail` nor array syntax; the bare runner defaults to bash already.
+          # The image runs as root while GitHub mounts HOME at /github/home (owned by pwuser): Firefox refuses to start
+          # as root in another user's HOME, so it gets root's own, as Playwright's CI guide sets it.
+          HOME: /root
+        # `matrix.shard` is unset (empty string) for the unsharded projects.
+        # `shell: bash` because the Playwright container defaults steps to `sh`, which has neither `pipefail` nor
+        # array syntax.
         shell: bash
         run: |
           set -euo pipefail
