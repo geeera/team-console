@@ -1,4 +1,5 @@
 import type { StoryObj } from '@storybook/angular';
+import { componentWrapperDecorator } from '@storybook/angular';
 
 /**
  * Every primitive shows the same three extra states, so the file for each one stays about
@@ -13,3 +14,10 @@ export const phoneViewport = {
 /** The «Пульт» skin (#1160) in its day and night schemes; the scheme follows the theme toolbar. */
 export const pultDay = { globals: { skin: 'pult', theme: 'light' } } satisfies Partial<StoryObj>;
 export const pultNight = { globals: { skin: 'pult', theme: 'dark' } } satisfies Partial<StoryObj>;
+
+/**
+ * A fullscreen story is a whole page, so axe expects exactly one `<main>` (`landmark-one-main`) and every block in a
+ * landmark (`region`). A story that shows only a page chrome (a header) gets the empty `<main>` the page would have
+ * beside it; keep a `<header>` or `<aside>` outside it, or axe flags it as nested (`landmark-banner-is-top-level`).
+ */
+export const withMainLandmark = componentWrapperDecorator((story) => `${story}<main></main>`);

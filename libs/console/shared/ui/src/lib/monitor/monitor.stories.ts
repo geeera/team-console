@@ -32,7 +32,7 @@ const styles = `
 `;
 
 const screen = `
-  <div class="page tc-page-grid">
+  <main class="page tc-page-grid">
     <h1 class="page__title">{{ 'stories.monitor.pageTitle' | transloco }}</h1>
     <section tc-monitor class="hero" aria-labelledby="monitor-hero">
       <h2 class="hero__title" id="monitor-hero"><tc-live-dot />{{ 'stories.monitor.heroTitle' | transloco }}</h2>
@@ -55,7 +55,7 @@ const screen = `
       <p class="page__note">{{ 'stories.monitor.plainNote' | transloco }}</p>
     </div>
     <p class="page__note">{{ 'stories.monitor.pageNote' | transloco }}</p>
-  </div>
+  </main>
 `;
 
 const meta: Meta<Monitor> = {

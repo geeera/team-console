@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, reducedMotion, withMainLandmark } from '../../../.storybook/stories';
 import { Button, IconButton } from '../button/button';
 import { Icon } from '../icon/icon';
 import { TopBar } from './top-bar';
@@ -18,7 +18,7 @@ const bar = `
 const meta: Meta<TopBar> = {
   title: 'Kit/Top bar',
   component: TopBar,
-  decorators: [moduleMetadata({ imports: [TopBar, IconButton, Icon, TranslocoPipe] })],
+  decorators: [moduleMetadata({ imports: [TopBar, IconButton, Icon, TranslocoPipe] }), withMainLandmark],
   parameters: { layout: 'fullscreen' },
   render: () => ({ template: bar }),
 };
