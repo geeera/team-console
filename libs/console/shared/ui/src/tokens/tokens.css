@@ -388,7 +388,10 @@
   /* #688: a locked switch's track — on, but dimmer than an interactive one so the lock reads as the reason. */
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
   /* An answered item's receipt: quieter than live text in Paper Desk; «Пульт» keeps it at full strength (#1182). */
-  --receipt-text: var(--text-2);
+  --receipt-text: var(
+    --text-2
+  ); /* Running work's edge and glow (Card, StatusCard `live`, #1252); the glow itself is a «Пульт» rule in base.css. */
+  --live-edge: var(--accent);
 }
 
 /* 11b · role hues (#781, approved by the owner on 2026-12-03 with the «Пульт» direction) — one hue per family of the team graph:
@@ -672,6 +675,7 @@
   --skeleton: color-mix(in oklab, var(--text) 9%, transparent);
   --switch-locked-track: color-mix(in oklab, var(--accent) 45%, var(--bg-sunken));
   --receipt-text: var(--text);
+  --live-edge: var(--accent);
 }
 
 /* 11e · chart series (#783, approved with the «Пульт» direction on 2026-12-03) — the analytics charts' categorical slots

@@ -20,6 +20,23 @@
 
 /* «Пульт» ink (#1181): the word in a double frame, pressed in at a tilt. --dur-base collapses under reduced motion, so
    the press becomes an instant appearance; the glow is static and only lights on a dark surface (--ink-glow). */
+/* The ink's colour is a hook (#1252): a state's text token, so contrast and the «Пульт» remap come with it. */
+:host {
+  --seal-ink: var(--success-text);
+}
+
+:host([data-ink='warning']) {
+  --seal-ink: var(--warning-text);
+}
+
+:host([data-ink='danger']) {
+  --seal-ink: var(--danger-text);
+}
+
+:host([data-ink='neutral']) {
+  --seal-ink: var(--text-2);
+}
+
 :host(.tc-seal--ink) {
   display: inline-flex;
   align-items: center;
@@ -32,7 +49,7 @@
   border-radius: var(--r-sm);
   background: none;
   box-shadow: none;
-  color: var(--success-text);
+  color: var(--seal-ink);
   font-family: var(--font-display);
   font-size: var(--fs-sm);
   font-weight: var(--fw-bold);

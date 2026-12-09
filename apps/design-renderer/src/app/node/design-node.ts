@@ -200,6 +200,11 @@ export class DesignNodeView {
     return typeof value === 'string' && value !== '' ? (value as IconName) : null;
   }
 
+  /** A wax seal needs a glyph (`check` when none is given); an ink seal is the word alone unless one is named. */
+  protected sealIcon(node: DesignComponentNode): IconName | null {
+    return this.icon(node, 'icon') ?? (node.props['tone'] === 'ink' ? null : 'check');
+  }
+
   protected stampOf(node: DesignComponentNode): 'positive' | 'negative' | 'neutral' | null {
     const value = node.props['stamp'];
     return value === 'positive' || value === 'negative' || value === 'neutral' ? value : null;

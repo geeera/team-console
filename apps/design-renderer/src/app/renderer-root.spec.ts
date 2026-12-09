@@ -96,6 +96,13 @@ describe('RendererRoot (#780 S3)', () => {
     expect(root.textContent).toContain('Команда');
     expect(root.querySelector('[tc-button]')?.textContent).toContain('Открыть');
     expect(root.querySelector('tc-chip')?.textContent).toContain('Идёт');
+    const ink = root.querySelector('[data-node="n-seal-ink"] tc-seal');
+    expect(ink?.classList.contains('tc-seal--ink')).toBe(true);
+    expect(ink?.getAttribute('data-ink')).toBe('danger');
+    expect(ink?.querySelector('tc-icon')).toBeNull();
+    expect(root.querySelector('[data-node="n-card"] tc-card')?.classList.contains('tc-card--live')).toBe(
+      true,
+    );
     const rendered = channel.posted.find((message) => message.kind === 'tc-design:rendered');
     expect(rendered).toMatchObject({ kind: 'tc-design:rendered', seq: 1 });
   });

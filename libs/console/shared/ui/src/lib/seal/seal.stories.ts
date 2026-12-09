@@ -12,11 +12,12 @@ const meta: Meta<Seal> = {
   argTypes: {
     icon: { control: 'select', options: ['lock', 'check', 'clock'] },
     tone: { control: 'inline-radio', options: ['wax', 'ink'] },
+    ink: { control: 'inline-radio', options: ['success', 'warning', 'danger', 'neutral'] },
   },
-  args: { icon: 'lock', tone: 'wax' },
+  args: { icon: 'lock', tone: 'wax', ink: 'success' },
   render: (args) => ({
     props: args,
-    template: `<tc-seal [icon]="icon" [tone]="tone" [label]="'stories.seal.label' | transloco" />`,
+    template: `<tc-seal [icon]="icon" [tone]="tone" [ink]="ink" [label]="'stories.seal.label' | transloco" />`,
   }),
 };
 
@@ -70,3 +71,31 @@ export const InkReducedMotion: Story = {
   render: Ink.render,
 };
 export const InkPhone: Story = { ...phoneViewport, render: Ink.render };
+
+/**
+ * #1252: an ink stamp in each state's colour — the `ink` hook reads the state text tokens, so every pair keeps the
+ * kit's contrast and follows the «Пульт» remap. The word still says the verdict; colour only repeats it.
+ */
+const inks = `
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-width: var(--pane-w)">
+    <span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3)">
+      <tc-seal tone="ink" [label]="'stories.seal.approved' | transloco" />
+      <tc-seal tone="ink" ink="warning" [label]="'stories.seal.rework' | transloco" />
+      <tc-seal tone="ink" ink="danger" [label]="'stories.seal.rejected' | transloco" />
+      <tc-seal tone="ink" ink="neutral" [label]="'stories.seal.unjudged' | transloco" />
+    </span>
+    <section tc-monitor>
+      <span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3)">
+        <tc-seal tone="ink" [label]="'stories.seal.approved' | transloco" />
+        <tc-seal tone="ink" ink="warning" [label]="'stories.seal.rework' | transloco" />
+        <tc-seal tone="ink" ink="danger" [label]="'stories.seal.rejected' | transloco" />
+        <tc-seal tone="ink" ink="neutral" [label]="'stories.seal.unjudged' | transloco" />
+      </span>
+    </section>
+  </div>
+`;
+
+export const InkColours: Story = { render: () => ({ template: inks }) };
+export const InkColoursDark: Story = { ...darkTheme, render: InkColours.render };
+export const InkColoursPultDay: Story = { ...pultDay, render: InkColours.render };
+export const InkColoursPultNight: Story = { ...pultNight, render: InkColours.render };

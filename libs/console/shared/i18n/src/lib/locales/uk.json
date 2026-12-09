@@ -2142,7 +2142,10 @@
     "seal": {
       "label": "Приватний",
       "approved": "Схвалено",
-      "accepted": "Отримано"
+      "accepted": "Отримано",
+      "rework": "На доопрацювання",
+      "rejected": "Відхилено",
+      "unjudged": "Не оцінено"
     },
     "paperNote": {
       "text": "Оновлено до v1.2"
