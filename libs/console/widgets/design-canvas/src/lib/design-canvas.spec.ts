@@ -162,6 +162,39 @@ describe('DesignCanvas', () => {
     expect(one('[data-stop="f:781"]')?.getAttribute('tabindex')).toBe('-1');
   });
 
+  it('moves to the next stop from where a wheel move of the same frame left the camera (#1234)', async () => {
+    const { answer, settle, one } = await setup();
+    await answer();
+    const world = (): { x: number; y: number; k: number } => {
+      const match = /translate3d\((-?[\d.e+-]+)px, (-?[\d.e+-]+)px, 0\) scale\(([\d.e+-]+)\)/.exec(
+        one('.dc__world')?.style.transform ?? '',
+      );
+      if (match === null) throw new Error('the world has no camera transform');
+      return { x: Number(match[1]), y: Number(match[2]), k: Number(match[3]) };
+    };
+    const before = world();
+    // The wheel throws the board far past the next stop; the arrow comes before that move has drawn.
+    one('[data-testid="canvas"]')?.dispatchEvent(
+      new WheelEvent('wheel', { deltaX: 20000, deltaY: 30, bubbles: true, cancelable: true }),
+    );
+    one('[data-stop="f:781"]')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+    );
+    await settle();
+
+    const after = world();
+    const slot = one('[data-stop="781:v2:running:mac"]')?.closest<HTMLElement>('tc-canvas-slot') ?? null;
+    // A stop out of view is not drawn at all.
+    expect(slot).not.toBeNull();
+    const left = Number.parseFloat(slot?.style.left ?? 'NaN');
+    const width = Number.parseFloat(slot?.style.width ?? 'NaN');
+    const view = { x: -after.x / after.k, w: 1440 / after.k };
+    expect(left).toBeGreaterThanOrEqual(view.x);
+    expect(left + width).toBeLessThanOrEqual(view.x + view.w);
+    // The wheel's own move along the other axis is kept, not dropped.
+    expect(after.y).toBeCloseTo(before.y - 30);
+  });
+
   it('opens Правка (#1171) on a live frame once its document is drawn, and closes back to the board', async () => {
     const { answer, http, key, one, settle } = await setup();
     await answer();
