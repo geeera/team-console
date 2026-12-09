@@ -1,5 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
-import { PROBLEM_TYPE_PREFIX, PUSH_LANGUAGES } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, PROBLEM_TYPE_PREFIX, PUSH_LANGUAGES } from '@shared/contracts';
 import {
   installationEvent,
   installationRepositoriesEvent,
@@ -26,6 +26,7 @@ import {
   repoIdOf,
   resetDatabase,
   seedAccount,
+  seedMember,
   seedProject,
   signatureOf,
 } from '../testing/webhook-kit';
@@ -577,9 +578,8 @@ describe('POST /hooks/github — own writes and pushes', () => {
     expect(logs).toContainEqual(
       expect.objectContaining({ message: 'push misconfigured', invalid: ['privateKey'] }),
     );
-    expect(logs).toContainEqual(
-      expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: PUSH_LANGUAGES.length }),
-    );
+    // No device was attempted, so none failed (#1209: `failed` counts devices).
+    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: 0 }));
   });
 
   it('sends each event in the language its device stored: one copy per language, none to another language’s device (#782)', async () => {
@@ -635,20 +635,29 @@ describe('POST /hooks/github — own writes and pushes', () => {
     expect(sender.messages).toEqual([]);
   });
 
-  it('still answers 202 when sendToAll throws, and logs {sent, pruned, deliveryId} (row 10)', async () => {
+  it('still answers 202 when the fan-out throws, and logs the error by name with the deliveryId (row 10)', async () => {
     const deliveryId = nextDeliveryId();
-    const sender = new RecordingPushSender(new Error('push service down'));
-    const { response, logs } = await deliver(question(), { pushSender: sender, deliveryId });
+    const sender = new RecordingPushSender(new TypeError('push service down'));
+    const { response, logs, rawLogs } = await deliver(question(), { pushSender: sender, deliveryId });
 
     expect(response.status).toBe(202);
     expect(logs).toContainEqual(
-      expect.objectContaining({
-        message: 'webhook fan-out',
-        sent: 0,
-        pruned: 0,
-        failed: PUSH_LANGUAGES.length,
-        deliveryId,
-      }),
+      expect.objectContaining({ message: 'push fan-out failed', error: 'TypeError', deliveryId }),
+    );
+    expect(rawLogs.join('\n')).not.toContain('push service down');
+  });
+
+  it('counts failed devices, not per-language copies (#1209)', async () => {
+    const service = new FakePushService();
+    const endpoints = [await subscribeFakeDevice(service, 'ru'), await subscribeFakeDevice(service, 'en')];
+    for (const endpoint of endpoints) {
+      service.next(endpoint, 'unavailable');
+    }
+
+    const { logs } = await deliver(question(), { pushFetch: service.fetch });
+
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: endpoints.length }),
     );
   });
 
@@ -813,6 +822,68 @@ describe('POST /hooks/github — pull_requests sync (#463)', () => {
     });
     expect(response.status).toBeLessThan(300);
     expect(await pullCount()).toBe(0);
+  });
+});
+
+describe('POST /hooks/github — push recipients are the project’s account (#1209)', () => {
+  it('pushes account A’s event to A’s members only: never B’s, never a device without a user', async () => {
+    const service = new FakePushService();
+    const accountB = await seedAccount();
+    await seedProject('theirs', 'other/theirs', { installationId: 999, accountId: accountB });
+    const memberB = await seedMember(accountB, 'member');
+    const ownersDevice = await subscribeFakeDevice(service);
+    const bDevice = await subscribeFakeDevice(service, 'ru', memberB);
+    const userlessDevice = await subscribeFakeDevice(service, 'ru', null);
+
+    const forA = await deliver(question(), { pushFetch: service.fetch });
+    expect(forA.response.status).toBe(202);
+    expect(service.deliveriesTo(ownersDevice)).toHaveLength(1);
+    expect(service.deliveriesTo(bDevice)).toEqual([]);
+    expect(service.deliveriesTo(userlessDevice)).toEqual([]);
+
+    // And the other way round: B's event reaches B's member (a `member`, not only an owner) and not A's owner.
+    const forB = await deliver(
+      issuesEvent('opened', { labels: ['kind:question'], repo: 'other/theirs', installationId: 999 }),
+      { pushFetch: service.fetch },
+    );
+    expect(forB.response.status).toBe(202);
+    expect(service.deliveriesTo(bDevice)).toHaveLength(1);
+    expect(service.deliveriesTo(ownersDevice)).toHaveLength(1);
+    expect(service.deliveriesTo(userlessDevice)).toEqual([]);
+    const titles = service
+      .deliveriesTo(bDevice)
+      .map((delivery) => (delivery.payload as { notification: { title: string } }).notification.title);
+    expect(titles.join()).not.toContain('Storify');
+  });
+
+  it('sends nothing for a project whose account has no members to resolve (fail closed)', async () => {
+    const service = new FakePushService();
+    const lonely = await seedAccount();
+    await seedProject('lonely', 'other/lonely', { installationId: 4545, accountId: lonely });
+    const ownersDevice = await subscribeFakeDevice(service);
+    const userlessDevice = await subscribeFakeDevice(service, 'ru', null);
+
+    const { response, logs } = await deliver(
+      issuesEvent('opened', { labels: ['kind:question'], repo: 'other/lonely', installationId: 4545 }),
+      { pushFetch: service.fetch },
+    );
+
+    expect(response.status).toBe(202);
+    expect(service.deliveriesTo(ownersDevice)).toEqual([]);
+    expect(service.deliveriesTo(userlessDevice)).toEqual([]);
+    expect(logs).toContainEqual(
+      expect.objectContaining({ message: 'webhook push skipped', reason: 'no-devices', recipients: 0 }),
+    );
+    expect(logs).toContainEqual(expect.objectContaining({ message: 'webhook fan-out', sent: 0, failed: 0 }));
+  });
+
+  it('addresses an installation’s "access lost" push to the installation’s account', async () => {
+    const sender = new RecordingPushSender();
+    await deliver(installationRepositoriesEvent('removed', ['geeera/storify']), {
+      event: 'installation_repositories',
+      pushSender: sender,
+    });
+    expect(sender.accountIds).toEqual([OWNER_ACCOUNT_ID]);
   });
 });
 
