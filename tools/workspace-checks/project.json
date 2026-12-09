@@ -4,5 +4,22 @@
   "projectType": "library",
   "sourceRoot": "tools/workspace-checks/src",
   "tags": ["type:tool", "scope:tooling"],
-  "implicitDependencies": ["*"]
+  "implicitDependencies": ["*"],
+  "targets": {
+    "test": {
+      "inputs": [
+        "...",
+        "{workspaceRoot}/tools/fonts/**/*",
+        {
+          "externalDependencies": [
+            "vitest",
+            "prettier",
+            "@fontsource/source-code-pro",
+            "@fontsource/source-sans-3",
+            "@fontsource/source-serif-4"
+          ]
+        }
+      ]
+    }
+  }
 }
