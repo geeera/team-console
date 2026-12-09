@@ -6,7 +6,8 @@ import { provideRouter } from '@angular/router';
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
-import type { ItemDto } from '@shared/contracts';
+import { jobFixture } from '@console/entities/job';
+import type { ItemDto, JobDto } from '@shared/contracts';
 import { TaskScreen } from './task-screen';
 
 const BASE = '/api/v1/projects/team-console';
@@ -72,7 +73,11 @@ function setup(online = true) {
   return { fixture, root: fixture.nativeElement as HTMLElement, http: TestBed.inject(HttpTestingController) };
 }
 
-async function answerLoad(http: HttpTestingController, item: ItemDto | null): Promise<void> {
+async function answerLoad(
+  http: HttpTestingController,
+  item: ItemDto | null,
+  jobs: readonly JobDto[] = [],
+): Promise<void> {
   const read = http.expectOne(`${BASE}/items/7`);
   if (item === null) {
     read.flush({ type: 'x', title: 'x', status: 404 }, { status: 404, statusText: 'Not Found' });
@@ -103,6 +108,7 @@ async function answerLoad(http: HttpTestingController, item: ItemDto | null): Pr
     });
   http.expectOne((r) => r.url === `${BASE}/items/7/decisions`).flush({ decisions: [], next: null });
   http.expectOne((r) => r.url === `${BASE}/items/7/asks`).flush({ asks: [], next: null });
+  http.expectOne((r) => r.url === `${BASE}/jobs`).flush({ jobs, nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
   await settle();
 }
 
@@ -126,6 +132,24 @@ describe('TaskScreen', () => {
     ).toContain('#7');
     expect(root.querySelector('[data-testid="task-history"]')?.textContent).toContain('Repro on 3G');
     expect(root.querySelector('[data-testid="comment-field"]')).not.toBeNull();
+  });
+
+  it('names who works the task from its jobs and History, never «Автор» (#1259)', async () => {
+    const { fixture, root, http } = setup();
+    await answerLoad(http, ITEM, [jobFixture({ role: 'reviewer', items: [7] })]);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="task-assignee"]')?.textContent?.trim()).toBe('Ревьюер');
+    expect(root.querySelector('[data-testid="task-assignee-when"]')?.textContent?.trim()).toBe('в работе сейчас');
+    expect(root.querySelector('[data-testid="task-assignee-glyph"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="task-from-glyph"]')).toBeNull();
+  });
+
+  it('names the last role when no job holds the task: the dev who commented', async () => {
+    const { fixture, root, http } = setup();
+    await answerLoad(http, ITEM);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="task-assignee"]')?.textContent?.trim()).toBe('Разработчик');
+    expect(root.querySelector('[data-testid="task-assignee-when"]')?.textContent?.trim()).toBe('последний шаг');
   });
 
   it('says there is no such task and links the board', async () => {

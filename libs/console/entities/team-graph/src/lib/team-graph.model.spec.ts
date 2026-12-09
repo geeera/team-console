@@ -4,6 +4,9 @@ import {
   isTeamGraphLive,
   mergedBetween,
   nodeOfRole,
+  glyphOfRole,
+  HELPER_ROLES,
+  NODE_ROLES,
   TEAM_GRAPH_NODES,
   teamGraphViewOf,
   type TeamGraphInput,
@@ -265,6 +268,26 @@ describe('isTeamGraphLive', () => {
     expect(isTeamGraphLive(teamGraphFixture())).toBe(false);
     expect(isTeamGraphLive(teamGraphFixture({ window: 'run' }))).toBe(true);
     expect(isTeamGraphLive(teamGraphFixture({ roles: { pm: { queued: 1 } } }))).toBe(true);
+  });
+});
+
+describe('glyphOfRole', () => {
+  it('names a stage role by its stage and a helper by its own glyph (#1259)', () => {
+    expect(glyphOfRole('dev-heavy')).toBe('developers');
+    expect(glyphOfRole('reviewer')).toBe('review');
+    expect(glyphOfRole('architect')).toBe('architect');
+    expect(glyphOfRole('ui-designer')).toBe('ui-designer');
+  });
+
+  it('agrees with the graph: a stage role gets the node that lists it', () => {
+    for (const node of TEAM_GRAPH_NODES) {
+      for (const role of NODE_ROLES[node]) {
+        expect(glyphOfRole(role)).toBe(node);
+      }
+    }
+    for (const role of HELPER_ROLES) {
+      expect(nodeOfRole(role)).toBeNull();
+    }
   });
 });
 

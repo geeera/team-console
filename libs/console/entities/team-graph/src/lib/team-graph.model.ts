@@ -6,7 +6,7 @@ import type {
   TeamModel,
   TeamRole,
 } from '@shared/contracts';
-import { TEAM_GLYPH_FAMILY, type TeamFamily } from '@console/shared/ui';
+import { TEAM_GLYPH_FAMILY, type TeamFamily, type TeamGlyphName } from '@console/shared/ui';
 
 /**
  * The team graph's view model (#781 S3, UX spec §2–§4): the fixed stages in flow order, what each one is doing now
@@ -33,14 +33,16 @@ export type TeamGraphFamily = TeamFamily;
 
 export const DEVELOPER_TIERS: readonly TeamRole[] = ['dev', 'dev-light', 'dev-heavy'];
 /** The quiet «Помогают» row under the flow. */
-export const HELPER_ROLES: readonly TeamRole[] = [
+export const HELPER_ROLES = [
   'architect',
   'ux-designer',
   'ui-designer',
   'devops',
   'analyst',
   'scribe',
-];
+] as const satisfies readonly TeamRole[];
+export type HelperRole = (typeof HELPER_ROLES)[number];
+const isHelperRole = (role: TeamRole): role is HelperRole => (HELPER_ROLES as readonly TeamRole[]).includes(role);
 
 export const NODE_ROLES: Readonly<Record<TeamGraphNodeId, readonly TeamRole[]>> = {
   you: [],
@@ -57,6 +59,23 @@ export const NODE_ROLES: Readonly<Record<TeamGraphNodeId, readonly TeamRole[]>> 
 /** The stage a role works at (#1183: its glyph and hue on the screens that name it); `null` for a helper. */
 export function nodeOfRole(role: TeamRole): TeamGraphNodeId | null {
   return TEAM_GRAPH_NODES.find((node) => NODE_ROLES[node].includes(role)) ?? null;
+}
+
+/** Each stage role's node, as a record so a new role that is neither a stage's nor a helper fails to compile. */
+const STAGE_OF_ROLE: Readonly<Record<Exclude<TeamRole, HelperRole>, TeamGraphNodeId>> = {
+  pm: 'pm',
+  orchestrator: 'orchestrator',
+  dev: 'developers',
+  'dev-light': 'developers',
+  'dev-heavy': 'developers',
+  qa: 'qa',
+  reviewer: 'review',
+  security: 'security',
+};
+
+/** The glyph that names a role on every screen (#1259): its stage's, or a helper's own. */
+export function glyphOfRole(role: TeamRole): TeamGlyphName {
+  return isHelperRole(role) ? role : STAGE_OF_ROLE[role];
 }
 
 export const NODE_NEXT: Readonly<Record<TeamGraphNodeId, readonly TeamGraphNodeId[]>> = {
