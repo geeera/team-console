@@ -21,6 +21,7 @@ describe('contrast', () => {
 
   it('does not depend on the order of the colours', () => {
     expect(contrast('#ffffff', '#000000')).toBe(contrast('#000000', '#ffffff'));
+    expect(contrast('#FFFFFF', '#000000')).toBe(21);
   });
 
   // Reference values of the WebAIM contrast checker.
@@ -56,6 +57,7 @@ describe('blend', () => {
 
   it('mixes the channels source-over', () => {
     expect(blend('#000000', '#ffffff', 0.5)).toBe('#808080');
+    expect(blend('#c86400', '#000000', 0.1)).toBe('#140a00');
   });
 
   it.each([-0.1, 1.1, Number.NaN])('refuses opacity %s', (opacity) => {
