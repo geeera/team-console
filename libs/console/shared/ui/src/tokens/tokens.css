@@ -155,6 +155,7 @@
   --stat-min-w: 9rem; /* a status tile; rem, so 200% text drops a column instead of clipping */
   --segment-min-w: 7.5rem; /* #782: the least a wrapped segment is wide: the longest language name fits */
   --lane-cell-h: 48px; /* a cell of the phone's one-row lane switcher, label above count */
+  --selected-inset: 3px; /* #1145 T5: the gap between a choice track's edge and its raised chosen chip */
   --card-min-w: 448px; /* a decision card in a grid (#276); 448, not 480, so two fit in a 1280 px window (#766) */
   --cards-max: 1064px; /* two such cards, the list gap and the page padding */
   --dialog-max-w: 440px;
@@ -391,6 +392,11 @@
   --receipt-text: var(--text-2);
   /* Running work's edge and glow (Card, StatusCard `live`, #1252); the glow itself is a «Пульт» rule in base.css. */
   --live-edge: var(--accent);
+  /* #1145 T5 (owner, 2026-12-09: «raised paper»): a chosen tab, segment, lane or open picker is a paper chip with a
+     hairline, lifted off a sunken track. Never an ink fill, which turned into a near-white slab in dark (F-C3). */
+  --selected-bg: var(--surface);
+  --selected-border: var(--border-strong);
+  --selected-shadow: var(--shadow-1);
 }
 
 /* 11b · role hues (#781, approved by the owner on 2026-12-03 with the «Пульт» direction) — one hue per family of the team graph:
@@ -676,6 +682,9 @@
   --receipt-text: var(--text);
   /* Not a duplicate of 11: a custom property inherits its computed value, so the root's var(--accent) would not follow the remap. */
   --live-edge: var(--accent);
+  --selected-bg: var(--surface);
+  --selected-border: var(--border-strong);
+  --selected-shadow: var(--shadow-1);
 }
 
 /* 11e · chart series (#783, approved with the «Пульт» direction on 2026-12-03) — the analytics charts' categorical slots

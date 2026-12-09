@@ -17,11 +17,6 @@
   cursor: pointer;
 }
 
-/* #1145 S3: in a ledger row the picker takes the row's block padding, so a picked row is as tall as a plain one. */
-:host-context(.tc-ledger__value) {
-  margin-block: calc(-1 * var(--space-2));
-}
-
 .tc-picker__value {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -46,13 +41,16 @@
   outline-offset: calc(-1 * var(--focus-w));
 }
 
+/* #1145 T5: open, the picker is raised paper like a chosen tab, so it reads as the thing its menu belongs to. */
 :host([aria-expanded='true']) {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--selected-bg);
+  box-shadow:
+    0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
 }
 
 :host([aria-expanded='true']) .tc-picker__chevron {
-  color: var(--bg);
+  color: var(--text);
 }
 
 :host([aria-disabled='true']) {

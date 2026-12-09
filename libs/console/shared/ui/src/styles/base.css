@@ -387,6 +387,67 @@ select {
 }
 
 /*
+ * #1145 T5: a choice strip (Tabs, SegmentedRadio, the lane switcher) is a sunken track; the chosen cell is raised
+ * paper, the same language as the Mac section tabs. The chip is drawn inset on ::before, so a cell keeps its full
+ * height as the tap target and the strip stays one control high. Global: three kit components share it.
+ */
+.tc-track {
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+}
+
+.tc-track__cell {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  color: var(--text-2);
+}
+
+.tc-track__cell::before {
+  content: '';
+  position: absolute;
+  inset: var(--selected-inset);
+  z-index: -1;
+  border-radius: calc(var(--r-md) - var(--selected-inset));
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.tc-track__cell:hover {
+  color: var(--text);
+}
+
+.tc-track__cell:hover::before {
+  opacity: 1;
+  background: var(--hover);
+}
+
+.tc-track__cell:is([aria-selected='true'], [aria-pressed='true'], :has(> input:checked)) {
+  color: var(--text);
+}
+
+.tc-track__cell:is([aria-selected='true'], [aria-pressed='true'], :has(> input:checked))::before {
+  opacity: 1;
+  background: var(--selected-bg);
+  box-shadow:
+    0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-track__cell::before {
+    transition: none;
+  }
+}
+
+:root[data-motion='reduce'] .tc-track__cell::before {
+  transition: none;
+}
+
+/*
  * #107: the ochre ink dot in the corner of a `tc-button` or `tc-icon-button` with `dot` — an unsent draft waits
  * behind it. Global because both buttons draw the same mark; the button's accessible name says it in words.
  */

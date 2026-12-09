@@ -1,9 +1,11 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   contentChildren,
+  ElementRef,
   forwardRef,
   inject,
   input,
@@ -11,6 +13,7 @@ import {
   numberAttribute,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { map, switchMap } from 'rxjs';
@@ -26,8 +29,9 @@ type LaneDirection = 'forward' | 'backward';
 
 /**
  * Lanes of a board: stacked on wider screens. On a narrow screen (`compactBelow`, the phone by default), with two or
- * more lanes, a one-row switcher sits on top — one equal cell per lane, its name above its count, never a second
- * row — and only the selected lane is shown, at its own height, so whatever follows the board starts right under it.
+ * more lanes, a one-row switcher sits on top — one cell per lane as wide as its name, the name above its count, never
+ * a second row: what does not fit scrolls sideways under a fade, and the selected lane is kept in view (#1145 X5) —
+ * and only the selected lane is shown, at its own height, so whatever follows the board starts right under it.
  * The switcher is a named group of toggle buttons (`aria-pressed`, #275 §6); a lane with nothing in it is dimmed and
  * still focusable.
  *
@@ -47,10 +51,18 @@ type LaneDirection = 'forward' | 'backward';
   imports: [Roll],
   template: `
     @if (tabbed()) {
-      <div class="tc-lanes__switch" role="group" [attr.aria-label]="label()">
+      <div
+        #switcher
+        class="tc-lanes__switch tc-track"
+        role="group"
+        [class.tc-lanes__switch--fade-start]="fade().start"
+        [class.tc-lanes__switch--fade-end]="fade().end"
+        [attr.aria-label]="label()"
+        (scroll)="onSwitcherScroll()"
+      >
         @for (lane of lanes(); track lane.laneKey(); let index = $index) {
           <button
-            class="tc-lanes__cell"
+            class="tc-lanes__cell tc-track__cell"
             type="button"
             [class.tc-lanes__cell--empty]="lane.count() === 0"
             [id]="lane.tabId"
@@ -72,6 +84,7 @@ type LaneDirection = 'forward' | 'backward';
   host: {
     class: 'tc-lanes',
     '[class.tc-lanes--tabbed]': 'tabbed()',
+    '(window:resize)': 'onSwitcherScroll()',
     // With the switcher, its group carries the name; the wrapper then has no role.
     '[attr.role]': 'tabbed() ? null : "group"',
     '[attr.aria-label]': 'tabbed() ? null : label()',
@@ -122,6 +135,43 @@ export class Lanes {
   /** Set only by a switch, so the first render and a refresh show the lane without motion. */
   readonly direction = signal<LaneDirection | null>(null);
 
+  private readonly switcher = viewChild<ElementRef<HTMLElement>>('switcher');
+  /** Which edges of the switcher hide more cells, so only those fade. */
+  protected readonly fade = signal({ start: false, end: false });
+
+  constructor() {
+    // The selected cell is kept whole in view, after a tap and when a parent picks the lane; only sideways, so the
+    // page itself never scrolls (scrollIntoView would move it to a switcher below the fold).
+    afterRenderEffect(() => {
+      const switcher = this.switcher()?.nativeElement;
+      const key = this.activeKey();
+      const cell = this.lanes().find((lane) => lane.laneKey() === key);
+      const button = cell === undefined ? null : switcher?.querySelector<HTMLElement>(`#${cell.tabId}`);
+      if (switcher === undefined || button === null || button === undefined) {
+        return;
+      }
+      const left = scrollToShow(switcher.scrollLeft, switcher.clientWidth, button.offsetLeft, button.offsetWidth);
+      if (left !== switcher.scrollLeft) {
+        switcher.scrollTo({ left });
+      }
+      this.onSwitcherScroll();
+    });
+  }
+
+  protected onSwitcherScroll(): void {
+    const switcher = this.switcher()?.nativeElement;
+    if (switcher === undefined) {
+      return;
+    }
+    // One pixel of slack: scroll positions are fractional on a zoomed or high-density screen.
+    const start = switcher.scrollLeft > 1;
+    const end = switcher.scrollLeft + switcher.clientWidth < switcher.scrollWidth - 1;
+    const current = this.fade();
+    if (current.start !== start || current.end !== end) {
+      this.fade.set({ start, end });
+    }
+  }
+
   protected select(index: number): void {
     const lanes = this.lanes();
     const target = lanes[index];
@@ -135,6 +185,20 @@ export class Lanes {
     this.direction.set(index > from ? 'forward' : 'backward');
     this.selected.set(target.laneKey());
   }
+}
+
+/**
+ * The scroll position that shows a cell at `offset` (`width` wide) whole in a scroller showing `viewport` from `left`;
+ * `left` itself when the cell is already whole in view.
+ */
+export function scrollToShow(left: number, viewport: number, offset: number, width: number): number {
+  if (offset < left) {
+    return offset;
+  }
+  if (offset + width > left + viewport) {
+    return Math.min(offset, offset + width - viewport);
+  }
+  return left;
 }
 
 /**
