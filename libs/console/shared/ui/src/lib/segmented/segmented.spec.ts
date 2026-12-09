@@ -164,6 +164,33 @@ describe('SegmentedRadio', () => {
       expect(fixture.componentInstance.changes).toBe(0);
     });
 
+    it('swallows the arrow keys a radio group moves by, and nothing else', async () => {
+      const { root, radios } = await renderOff();
+      const press = (key: string): boolean =>
+        radios[0]?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) ??
+        true;
+
+      expect(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map(press)).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(press('Tab')).toBe(true);
+      expect(press(' ')).toBe(true);
+      expect(root.querySelector('fieldset')?.classList).toContain('tc-segmented--off');
+    });
+
+    it('leaves the arrow keys to the browser once it is back on', async () => {
+      const { fixture, radios } = await renderOff();
+      fixture.componentInstance.off.set(false);
+      await fixture.whenStable();
+
+      const event = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+      radios[0]?.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
     it('answers again once it is back on', async () => {
       const { fixture, root, radios } = await renderOff();
       fixture.componentInstance.off.set(false);
