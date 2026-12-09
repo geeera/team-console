@@ -227,6 +227,14 @@ describe('PushStore', () => {
       expect(store.view()).toBe('off');
     });
 
+    it('an Access redirect is an expired session, not offline, though it also arrives as status 0 (#1254)', async () => {
+      const { store, api } = setUp();
+      api.publicKey.mockRejectedValue(new HttpErrorResponse({ status: 0, responseType: 'opaqueredirect' }));
+      await store.enable('ru');
+      // The app root shows «Сессия истекла» over Settings; the card never claims the network is gone.
+      expect(store.failure()).toBe('server');
+    });
+
     it('blames the browser when it fails after the permission was granted', async () => {
       const { store, device } = setUp();
       device.granted = 'granted';
@@ -284,6 +292,13 @@ describe('PushStore', () => {
       api.sendTest.mockRejectedValue(httpError(429, { 'Retry-After': '17' }));
       await store.sendTest('ru');
       expect(store.testOutcome()).toEqual({ kind: 'wait', seconds: 17 });
+    });
+
+    it('fails, with no wait, when the Access session expired (#1254)', async () => {
+      const { store, api } = setUp();
+      api.sendTest.mockRejectedValue(new HttpErrorResponse({ status: 0, responseType: 'opaqueredirect' }));
+      await store.sendTest('ru');
+      expect(store.testOutcome()).toEqual({ kind: 'failed' });
     });
 
     it('fails when the Worker errs or nothing was delivered', async () => {

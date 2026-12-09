@@ -1,12 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
 import {
   ACTIONS_SETUP_PR_PROVENANCES,
   isGitHubUiUrl,
   type ActionsSetupPrDto,
   type ActionsSetupPrProvenance,
 } from '@shared/contracts';
-import { TimeoutError } from 'rxjs';
 
 /** A retry time when a 429 names none. */
 const DEFAULT_RETRY_SECONDS = 60;
@@ -19,7 +17,8 @@ const DEFAULT_RETRY_SECONDS = 60;
  * - `misconfigured` — 503 `console-origin-misconfigured`: the console's own configuration, not the customer's repo;
  * - `unverified` — 422 `dispatch-repository-unverified`;
  * - `rate` — 429, with the time a re-check is allowed again;
- * - `offline` — no answer; `failed` — anything else (5xx, a timeout, an answer outside its contract).
+ * - `offline` — no answer; `failed` — anything else (5xx, a timeout, an answer outside its contract, an expired
+ *   Access session: the app root replaces the screen with «Сессия истекла», #1254).
  */
 export type ActionsCheckProblem =
   | { readonly kind: 'forbidden' }
@@ -31,29 +30,24 @@ export type ActionsCheckProblem =
   | { readonly kind: 'offline' }
   | { readonly kind: 'failed' };
 
+const ACTIONS_CHECK_FAILURES: HttpFailureTable<ActionsCheckProblem['kind']> = {
+  unexpected: 'failed',
+  sessionExpired: 'failed',
+  offline: 'offline',
+  byStatus: {
+    403: 'forbidden',
+    404: 'not-found',
+    422: kindBySlug({ 'dispatch-repository-unverified': 'unverified' }, 'failed'),
+    429: 'rate',
+    502: kindBySlug({ 'github-unavailable': 'github' }, 'failed'),
+    503: kindBySlug({ 'console-origin-misconfigured': 'misconfigured' }, 'failed'),
+  },
+  otherwise: 'failed',
+};
+
 export function actionsCheckProblemOf(error: unknown, now: number = Date.now()): ActionsCheckProblem {
-  if (error instanceof TimeoutError || !(error instanceof HttpErrorResponse)) {
-    return { kind: 'failed' };
-  }
-  const problem = httpProblemOf(error);
-  switch (problem.status) {
-    case 0:
-      return { kind: 'offline' };
-    case 403:
-      return { kind: 'forbidden' };
-    case 404:
-      return { kind: 'not-found' };
-    case 429:
-      return { kind: 'rate', retryAt: retryAtOf(problem.retryAfterSeconds, now) };
-    case 502:
-      return problem.slug === 'github-unavailable' ? { kind: 'github' } : { kind: 'failed' };
-    case 503:
-      return problem.slug === 'console-origin-misconfigured' ? { kind: 'misconfigured' } : { kind: 'failed' };
-    case 422:
-      return problem.slug === 'dispatch-repository-unverified' ? { kind: 'unverified' } : { kind: 'failed' };
-    default:
-      return { kind: 'failed' };
-  }
+  const { kind, problem } = httpFailureOf(error, ACTIONS_CHECK_FAILURES);
+  return kind === 'rate' ? { kind, retryAt: retryAtOf(problem?.retryAfterSeconds ?? null, now) } : { kind };
 }
 
 /**
@@ -84,44 +78,45 @@ export type WorkflowPrRefusal =
   | { readonly kind: 'offline' }
   | { readonly kind: 'failed' };
 
+type WorkflowPrRefusalKind = WorkflowPrRefusal['kind'];
+
+// A slug means the same under any status; an expired Access session is `failed` (the app root takes over, #1254).
+const WORKFLOW_PR_REFUSALS: HttpFailureTable<WorkflowPrRefusalKind> = {
+  unexpected: 'failed',
+  sessionExpired: 'failed',
+  offline: 'offline',
+  bySlug: {
+    'actions-setup-pr-open': 'pr-open',
+    'actions-setup-branch-exists': 'branch-exists',
+    'actions-setup-pr-tampered': 'tampered',
+    'actions-permission-missing': 'permission-missing',
+    'actions-setup-ready': 'ready',
+    'actions-setup-downgrade': 'downgrade',
+    'github-write-disabled': 'write-disabled',
+    'console-origin-misconfigured': 'misconfigured',
+    'dispatch-repository-unverified': 'unverified',
+  },
+  byStatus: { 403: 'forbidden', 404: 'not-found', 429: 'rate' },
+  otherwise: 'failed',
+};
+
 export function workflowPrRefusalOf(error: unknown, now: number = Date.now()): WorkflowPrRefusal {
-  if (error instanceof TimeoutError || !(error instanceof HttpErrorResponse)) {
-    return { kind: 'failed' };
-  }
-  const problem = httpProblemOf(error);
-  const extensions = problem.extensions;
+  const { kind, problem } = httpFailureOf(error, WORKFLOW_PR_REFUSALS);
+  const extensions = problem?.extensions ?? {};
   const link = isGitHubUiUrl(extensions['link']) ? extensions['link'] : null;
-  switch (problem.slug) {
-    case 'actions-setup-pr-open':
-      return { kind: 'pr-open', pr: prOf(extensions) };
-    case 'actions-setup-branch-exists':
-      return { kind: 'branch-exists', link };
-    case 'actions-setup-pr-tampered':
-      return { kind: 'tampered' };
-    case 'actions-permission-missing':
-      return { kind: 'permission-missing', permissions: wordsOf(extensions['permissions']), link };
-    case 'actions-setup-ready':
-      return { kind: 'ready' };
-    case 'actions-setup-downgrade':
-      return { kind: 'downgrade', pins: wordsOf(extensions['pins']) };
-    case 'github-write-disabled':
-      return { kind: 'write-disabled' };
-    case 'console-origin-misconfigured':
-      return { kind: 'misconfigured' };
-    case 'dispatch-repository-unverified':
-      return { kind: 'unverified' };
-  }
-  switch (problem.status) {
-    case 0:
-      return { kind: 'offline' };
-    case 403:
-      return { kind: 'forbidden' };
-    case 404:
-      return { kind: 'not-found' };
-    case 429:
-      return { kind: 'rate', retryAt: retryAtOf(problem.retryAfterSeconds, now) };
+  switch (kind) {
+    case 'pr-open':
+      return { kind, pr: prOf(extensions) };
+    case 'branch-exists':
+      return { kind, link };
+    case 'permission-missing':
+      return { kind, permissions: wordsOf(extensions['permissions']), link };
+    case 'downgrade':
+      return { kind, pins: wordsOf(extensions['pins']) };
+    case 'rate':
+      return { kind, retryAt: retryAtOf(problem?.retryAfterSeconds ?? null, now) };
     default:
-      return { kind: 'failed' };
+      return { kind };
   }
 }
 

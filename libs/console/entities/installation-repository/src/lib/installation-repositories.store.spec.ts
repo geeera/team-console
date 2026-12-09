@@ -30,6 +30,12 @@ describe('repositoriesProblemOf', () => {
     ['an unexpected answer', problem(502, 'github-unexpected'), { kind: 'github' }],
     ['the app credential', problem(503, 'github-auth'), { kind: 'auth' }],
     ['no response', new HttpErrorResponse({ status: 0 }), { kind: 'offline' }],
+    // #1254: the app root shows «Сессия истекла»; the block never claims the network is gone.
+    [
+      'an Access redirect (expired session)',
+      new HttpErrorResponse({ status: 0, responseType: 'opaqueredirect' }),
+      { kind: 'github' },
+    ],
     ['a bug, not HTTP', new Error('x'), { kind: 'github' }],
   ])('maps %s', (_label, error, expected) => {
     expect(repositoriesProblemOf(error, NOW)).toEqual(expected);

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { intlLocaleOf, localUsdOf, TranslocoService } from '@console/shared/i18n';
 import { ConfirmFailure, Sheet, Toaster } from '@console/shared/ui';
 import { firstValueFrom } from 'rxjs';
@@ -29,15 +29,18 @@ export function budgetMonthOf(month: string, lang: string): string {
   return new Intl.DateTimeFormat(intlLocaleOf(lang), { month: 'long', timeZone: 'UTC' }).format(at);
 }
 
+// An expired Access session is `failed`: the app root closes the dialog and shows «Сессия истекла» (#1254).
+const BUDGET_FAILURES: HttpFailureTable<BudgetActionFailure> = {
+  sessionExpired: 'failed',
+  offline: 'offline',
+  bySlug: { 'team-config-stale': 'stale' },
+  byStatus: { 403: 'forbidden', 412: 'stale' },
+  otherwise: 'failed',
+};
+
+/** A non-HTTP error is a programming error and is rethrown. */
 export function budgetFailureOf(error: unknown): BudgetActionFailure {
-  const problem = httpProblemOf(error);
-  if (problem.status === 0) {
-    return 'offline';
-  }
-  if (problem.status === 403) {
-    return 'forbidden';
-  }
-  return problem.status === 412 || problem.slug === 'team-config-stale' ? 'stale' : 'failed';
+  return httpFailureOf(error, BUDGET_FAILURES).kind;
 }
 
 /** The labels every budget dialog shares: Cancel, Try again, the busy line and the generic failure. */
@@ -89,9 +92,8 @@ export class BudgetResume {
       return { ok: true };
     } catch (error: unknown) {
       // Resumed meanwhile (another device, or a raised budget): what the owner asked for already holds.
-      return httpProblemOf(error).slug === 'team-not-paused'
-        ? { ok: true }
-        : { ok: false, failure: budgetFailureOf(error) };
+      const { kind, problem } = httpFailureOf(error, BUDGET_FAILURES);
+      return problem?.slug === 'team-not-paused' ? { ok: true } : { ok: false, failure: kind };
     }
   }
 

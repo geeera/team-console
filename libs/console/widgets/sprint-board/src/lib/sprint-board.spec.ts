@@ -902,6 +902,19 @@ describe('SprintBoard', () => {
     expect(block.textContent).toContain(copy);
   });
 
+  it('an expired Access session is unavailable, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
+    const { root, settle } = await render();
+    http.expectOne(projectSprintUrl(TC.slug)).flush('<html>login</html>', {
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: { 'Content-Type': 'text/html' },
+    });
+    await settle();
+
+    const block = root.querySelector('[data-testid="load-error"]') as HTMLElement;
+    expect(block.getAttribute('data-failure')).toBe('unavailable');
+  });
+
   it("#366: not installed links to the project's setup page before Retry", async () => {
     const { root, settle } = await render();
     http
