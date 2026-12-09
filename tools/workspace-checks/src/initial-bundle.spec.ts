@@ -23,6 +23,13 @@ const STAR_ONLY_BARRELS = [
   'libs/console/entities/push/src/index.ts',
   // #1037: named re-exports here put ~30 kB of contracts only lazy pages use into the shell's chunk.
   'libs/shared/contracts/src/index.ts',
+  // #1213: the shell reaches these too; their named re-exports held ~10 kB that only lazy chunks use.
+  'libs/shared/owner-grammar/src/index.ts',
+  'libs/console/shared/platform/src/index.ts',
+  'libs/console/shared/api/src/index.ts',
+  'libs/console/shared/persisted-state/src/index.ts',
+  'libs/console/entities/app-info/src/index.ts',
+  'libs/console/features/install-app/src/index.ts',
 ];
 
 /** Shipped sources: every `src/` under apps/ and libs/, without specs, stories, e2e specs and test setup. */
@@ -87,7 +94,7 @@ describe('initial bundle (#123)', () => {
     expect(inline).toEqual([]);
   });
 
-  it('fails the build over a 500 kB initial bundle and warns over 495 kB (#1260) and 4 kB per-component styles', () => {
+  it('fails the build over a 500 kB initial bundle and warns over 470 kB (#1213) and 4 kB per-component styles', () => {
     const project: unknown = JSON.parse(read('apps/console/project.json'));
 
     expect(project).toMatchObject({
@@ -96,7 +103,7 @@ describe('initial bundle (#123)', () => {
           configurations: {
             production: {
               budgets: expect.arrayContaining([
-                expect.objectContaining({ type: 'initial', maximumWarning: '495kb', maximumError: '500kb' }),
+                expect.objectContaining({ type: 'initial', maximumWarning: '470kb', maximumError: '500kb' }),
                 expect.objectContaining({ type: 'anyComponentStyle', maximumWarning: '4kb' }),
               ]),
             },

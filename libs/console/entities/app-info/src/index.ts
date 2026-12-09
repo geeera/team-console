@@ -1,3 +1,3 @@
-export { AppInfoStore } from './lib/app-info.store';
-export { DeploymentStore, HEALTH_URL } from './lib/deployment.store';
-export { EnvironmentMark } from './lib/environment-mark';
+export * from './lib/app-info.store';
+export * from './lib/deployment.store';
+export * from './lib/environment-mark';

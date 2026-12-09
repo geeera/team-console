@@ -1,11 +1,4 @@
-import {
-  DestroyRef,
-  type EnvironmentProviders,
-  inject,
-  Injectable,
-  makeEnvironmentProviders,
-  provideEnvironmentInitializer,
-} from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Router, type UrlTree } from '@angular/router';
 import { SwPush } from '@angular/service-worker';
 import { pushTargetOf, type PushTarget } from './push-target';
@@ -64,14 +57,4 @@ export class PushTaps {
     }
     return this.router.createUrlTree(['/p', target.slug, 'questions'], { fragment: String(target.number) });
   }
-}
-
-/** Starts `PushTaps` with the app; registered once in the app config. */
-export function providePushTaps(): EnvironmentProviders {
-  return makeEnvironmentProviders([
-    provideEnvironmentInitializer(() => {
-      const stop = inject(PushTaps).start();
-      inject(DestroyRef).onDestroy(stop);
-    }),
-  ]);
 }
