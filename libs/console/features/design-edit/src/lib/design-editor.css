@@ -21,6 +21,8 @@
 .de__title {
   flex: 1;
   margin: 0;
+  /* Focused on open as a sheet's title is (#1315): a place to start reading, not a control. */
+  outline: none;
   font-size: var(--fs-md);
   overflow: hidden;
   text-overflow: ellipsis;

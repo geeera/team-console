@@ -32,6 +32,7 @@ export * from './lib/menu/menu';
 export * from './lib/monitor/monitor';
 export * from './lib/motion/leave';
 export * from './lib/meter/meter';
+export * from './lib/modal-layer/modal-layer';
 export * from './lib/list/list';
 export * from './lib/paper-note/paper-note';
 export * from './lib/picker-button/picker-button';

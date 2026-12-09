@@ -1,6 +1,8 @@
 @let frame = session.frame();
 <header class="de__bar">
-  <h2 class="de__title" dir="auto">{{ t('designEdit.title', { frame: frame?.name ?? '' }) }}</h2>
+  <h2 class="de__title" dir="auto" tabindex="-1" cdkFocusInitial [id]="titleId">
+    {{ t('designEdit.title', { frame: frame?.name ?? '' }) }}
+  </h2>
   @if (canEdit()) {
   <button tc-button variant="quiet" size="sm" type="button" [disabled]="!session.canUndo()" (click)="undo()">
     {{ t('designEdit.undo') }}
