@@ -9,7 +9,11 @@ const RGB = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/
 function channels(color: string): [number, number, number] {
   const hex = HEX.exec(color);
   if (hex) {
-    return [hex[1], hex[2], hex[3]].map((pair) => Number.parseInt(pair ?? '', 16)) as [number, number, number];
+    return [hex[1], hex[2], hex[3]].map((pair) => Number.parseInt(pair ?? '', 16)) as [
+      number,
+      number,
+      number,
+    ];
   }
   const rgb = RGB.exec(color.trim());
   if (rgb) {
