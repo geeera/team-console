@@ -146,6 +146,10 @@ export const NO_WEBRTC_SCRIPT = `for (const name of ['RTCPeerConnection', 'webki
 export const SHOOT_LAUNCH_ARGS = [
   '--force-webrtc-ip-handling-policy',
   '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+  // A proxy that answers nothing: the routes fulfil or abort every request first, so only traffic that slips past
+  // them (a WebRTC relay over TCP) would ever reach it, and it goes nowhere.
+  '--proxy-server=http://127.0.0.1:9',
+  '--proxy-bypass-list=<-loopback>',
 ] as const;
 
 /**
@@ -238,9 +242,22 @@ async function fontsReady(page: PwPage): Promise<void> {
   const main = page.mainFrame();
   const frame = page.frames().find((candidate) => candidate.parentFrame() === main);
   if (frame === undefined) throw new Error('the renderer frame is gone');
-  await frame.evaluate(
-    'document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.fonts.status)))))',
-  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => {
+      fail(new Error(`timed out after ${String(RENDER_TIMEOUT_MS)} ms waiting for the renderer's fonts`));
+    }, RENDER_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([
+      frame.evaluate(
+        'document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.fonts.status)))))',
+      ),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 interface RenderAnswer {

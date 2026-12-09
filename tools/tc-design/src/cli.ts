@@ -1,6 +1,7 @@
 import {
   closeSync,
   constants,
+  existsSync,
   lstatSync,
   openSync,
   readdirSync,
@@ -11,7 +12,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   DESIGN_COMPONENTS,
@@ -170,8 +171,9 @@ function check(patterns: readonly string[], io: CliIo): number {
 function apply(args: readonly string[], io: CliIo): number {
   if (args.length !== 2) throw new UsageError(USAGE);
   const [designFile, revisionFile] = args as [string, string];
-  if (!isPlainOrAbsent(resolve(io.cwd, designFile))) {
-    io.out(`FAIL  ${designFile}: not a plain file (a link or a hard link); apply never writes through one`);
+  const escape = roundEscapeOf(io.cwd, designFile);
+  if (escape !== null) {
+    io.out(`FAIL  ${designFile}: ${escape}`);
     return 1;
   }
   const docText = readBounded(io.cwd, designFile, DESIGN_DOC_MAX_BYTES, 'design');
@@ -229,6 +231,11 @@ function shootArgsOf(args: readonly string[]): { design: string; renderer: strin
 
 async function shoot(args: readonly string[], io: CliIo): Promise<number> {
   const options = shootArgsOf(args);
+  const escape = roundEscapeOf(io.cwd, options.design);
+  if (escape !== null) {
+    io.out(`FAIL  ${options.design}: ${escape}`);
+    return 1;
+  }
   const parsed = parseDesignDoc(readBounded(io.cwd, options.design, DESIGN_DOC_MAX_BYTES, 'design'));
   if (!parsed.ok) {
     io.out(`FAIL  ${options.design}: ${reasonText(parsed.reason)}`);
@@ -265,7 +272,9 @@ async function shoot(args: readonly string[], io: CliIo): Promise<number> {
     await renderer.close();
   }
   for (const file of staleShotsOf(readdirSync(folder), shots)) {
-    // rm of a link removes the link only, never its target.
+    const info = lstatSync(join(folder, file));
+    // unlink of a link removes the link only, never its target; anything else under a shot's name is left alone.
+    if (!info.isFile() && !info.isSymbolicLink()) continue;
     rmSync(join(folder, file));
     io.out(`gone  ${file}`);
   }
@@ -275,6 +284,35 @@ async function shoot(args: readonly string[], io: CliIo): Promise<number> {
 }
 
 const SCREENS_FILE = 'screens.json';
+
+/**
+ * The repository the design file sits in, found lexically (the nearest folder above it, by name, holding `.git`),
+ * else the cwd: lexically, so a linked round or `docs/design` cannot move the root along with it.
+ */
+function lexicalRootOf(cwd: string, path: string): string {
+  for (let dir = dirname(path); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) return dir;
+    if (dirname(dir) === dir) return resolve(cwd);
+  }
+}
+
+/**
+ * Why a design file may not be read or written in place, or null: it must be a plain file whose real folder is inside
+ * the real repository. A committed link (the round, `docs/design` or `design.json` itself) pointing elsewhere, say at
+ * another checkout on the same runner, would otherwise be rendered, rewritten and cleaned up there (#1266).
+ */
+function roundEscapeOf(cwd: string, designFile: string): string | null {
+  const path = resolve(cwd, designFile);
+  if (!isPlainOrAbsent(path))
+    return 'not a plain file (a link, a hard link or a folder); never read or written through';
+  if (!existsSync(path)) return null;
+  const root = realpathSync(lexicalRootOf(cwd, path));
+  const folder = realpathSync(dirname(path));
+  if (folder !== root && !folder.startsWith(`${root}${sep}`)) {
+    return 'its folder resolves outside the repository (a linked round or design folder); refused';
+  }
+  return null;
+}
 
 function isPlainOrAbsent(path: string): boolean {
   try {
