@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type Route, type TestInfo } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -77,6 +77,29 @@ export async function openInstalled(page: Page, path: string): Promise<void> {
  */
 export async function expectAppStarted(page: Page): Promise<void> {
   await expect(page.locator('tc-root[ng-version]')).toHaveCount(1);
+}
+
+/**
+ * Evidence for #1316, whose cause was never caught locally: on a failed test, the worker's own debug page — its
+ * versions, clients, idle-queue tasks and last errors at that moment — goes into the report and the job log. A run
+ * that passes reads nothing.
+ */
+export async function attachWorkerState(page: Page, testInfo: TestInfo): Promise<void> {
+  if (testInfo.status === testInfo.expectedStatus) {
+    return;
+  }
+  let body: string;
+  try {
+    body = await page.evaluate(async () => {
+      // A worker that is itself stuck must not use up the hook's time.
+      const response = await fetch('/ngsw/state', { signal: AbortSignal.timeout(5_000) });
+      return `HTTP ${response.status}\n${await response.text()}`;
+    });
+  } catch (error: unknown) {
+    body = `could not read /ngsw/state: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  await testInfo.attach('ngsw-state', { body, contentType: 'text/plain' });
+  console.log(`[ngsw/state] ${testInfo.titlePath.join(' › ')}\n${body}`);
 }
 
 interface NgswManifest {
