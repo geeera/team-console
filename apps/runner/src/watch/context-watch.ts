@@ -66,7 +66,10 @@ function levelOf(previous: ContextLevel, tokens: number, limit: number): Context
 }
 
 /** The next state after one line; the same object when the line says nothing about the context. */
-export function contextStateOf(previous: ContextState, line: Pick<StreamLine, 'usage' | 'compaction'>): ContextState {
+export function contextStateOf(
+  previous: ContextState,
+  line: Pick<StreamLine, 'usage' | 'compaction'>,
+): ContextState {
   let next = previous;
   if (line.compaction !== null) {
     // A compaction is counted; the fill it leaves shows on the next request's usage.

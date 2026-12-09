@@ -87,7 +87,9 @@ export const WATCH_BOUNDS = {
   maxRestarts: { min: 0, max: 5 },
 } as const satisfies Record<keyof WatchSettings, { readonly min: number; readonly max: number }>;
 
-export const watchSettingsOf = (config: { readonly watch?: WatchSettings | undefined }): Required<WatchSettings> => ({
+export const watchSettingsOf = (config: {
+  readonly watch?: WatchSettings | undefined;
+}): Required<WatchSettings> => ({
   ...WATCH_DEFAULTS,
   ...config.watch,
 });

@@ -25,6 +25,7 @@ export const CONTEXT_NOTICE_STEP = 50_000;
 const WARN: ReadonlySet<WatchNotice['watch']> = new Set(['restart-cap', 'restart-unavailable']);
 
 export function watchEventOf(notice: WatchNotice): JobEventInput {
-  const level = WARN.has(notice.watch) || (notice.watch === 'handoff' && notice.outcome === 'fallback') ? 'warn' : 'info';
+  const level =
+    WARN.has(notice.watch) || (notice.watch === 'handoff' && notice.outcome === 'fallback') ? 'warn' : 'info';
   return { level, kind: 'notice', payload: { ...notice } };
 }

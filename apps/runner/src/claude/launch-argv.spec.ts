@@ -21,10 +21,15 @@ describe('claudeLaunchArgv on a resume (#1320)', () => {
     const at = resume.indexOf('--resume');
     expect(resume.slice(at, at + 2)).toEqual(['--resume', SESSION]);
     const without = [...resume.slice(0, at), ...resume.slice(at + 2)];
-    expect(without).toEqual(
-      launch.map((arg) => (arg === 'P' ? 'H' : arg === '400' ? '3' : arg)),
-    );
-    for (const control of ['--settings', '--setting-sources', '--strict-mcp-config', '--mcp-config', '--disallowedTools', '--model']) {
+    expect(without).toEqual(launch.map((arg) => (arg === 'P' ? 'H' : arg === '400' ? '3' : arg)));
+    for (const control of [
+      '--settings',
+      '--setting-sources',
+      '--strict-mcp-config',
+      '--mcp-config',
+      '--disallowedTools',
+      '--model',
+    ]) {
       expect(resume).toContain(control);
     }
   });

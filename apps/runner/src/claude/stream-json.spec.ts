@@ -112,13 +112,22 @@ describe('stream-json for the context watcher (#1320)', () => {
         ...extra,
       }),
     );
-  const usage = { input_tokens: 12, cache_creation_input_tokens: 3_000, cache_read_input_tokens: 40_000, output_tokens: 1 };
+  const usage = {
+    input_tokens: 12,
+    cache_creation_input_tokens: 3_000,
+    cache_read_input_tokens: 40_000,
+    output_tokens: 1,
+  };
 
   it.each<[string, string, string | null]>([
     ['init', JSON.stringify({ type: 'system', subtype: 'init', session_id: SESSION }), SESSION],
     ['a result', JSON.stringify({ type: 'result', result: 'ok', session_id: SESSION }), SESSION],
     ['a user line', JSON.stringify({ type: 'user', session_id: SESSION, message: {} }), SESSION],
-    ['an id of another shape', JSON.stringify({ type: 'system', subtype: 'init', session_id: '--model x' }), null],
+    [
+      'an id of another shape',
+      JSON.stringify({ type: 'system', subtype: 'init', session_id: '--model x' }),
+      null,
+    ],
     ['no id', JSON.stringify({ type: 'system', subtype: 'init' }), null],
   ])('reads the session id of %s, UUID-shaped only', (_label, line, expected) => {
     expect(parseStreamLine(line).sessionId).toBe(expected);
@@ -126,7 +135,8 @@ describe('stream-json for the context watcher (#1320)', () => {
 
   it('gives the result the session it closes', () => {
     expect(
-      parseStreamLine(JSON.stringify({ type: 'result', result: 'ok', session_id: SESSION })).result?.sessionId,
+      parseStreamLine(JSON.stringify({ type: 'result', result: 'ok', session_id: SESSION })).result
+        ?.sessionId,
     ).toBe(SESSION);
   });
 
@@ -163,15 +173,19 @@ describe('stream-json for the context watcher (#1320)', () => {
   });
 
   it('marks a main-loop tool result, and neither a subagent’s nor a prompt', () => {
-    const toolResult = { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'x' }] };
+    const toolResult = {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'x' }],
+    };
     const line = (extra: Record<string, unknown>) =>
       parseStreamLine(JSON.stringify({ type: 'user', session_id: SESSION, message: toolResult, ...extra }));
     expect(line({ parent_tool_use_id: null }).toolResult).toBe(true);
     expect(line({}).toolResult).toBe(true);
     expect(line({ parent_tool_use_id: 'toolu_9' }).toolResult).toBe(false);
     expect(
-      parseStreamLine(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'hi' }] } }))
-        .toolResult,
+      parseStreamLine(
+        JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'hi' }] } }),
+      ).toolResult,
     ).toBe(false);
     // The tool's output never becomes an event.
     expect(line({}).events).toEqual([]);

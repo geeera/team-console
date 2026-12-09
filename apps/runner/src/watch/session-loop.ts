@@ -270,12 +270,20 @@ export async function runSessions(
         : fallbackHandoffOf({
             ...plan.job,
             sessions: watch.restarts + 1,
-            elapsedMinutes: Math.max(0, Math.floor((deps.now().getTime() - plan.startedAt.getTime()) / 60_000)),
+            elapsedMinutes: Math.max(
+              0,
+              Math.floor((deps.now().getTime() - plan.startedAt.getTime()) / 60_000),
+            ),
             contextTokens: watch.context.tokens,
             tools: session.tools,
           }),
     );
-    notice({ watch: 'handoff', outcome: complete ? 'session' : 'fallback', bytes, tokens: watch.context.tokens });
+    notice({
+      watch: 'handoff',
+      outcome: complete ? 'session' : 'fallback',
+      bytes,
+      tokens: watch.context.tokens,
+    });
     watch.restarts += 1;
     transition('restarting');
     notice({ watch: 'restart', n: watch.restarts, sessions: watch.restarts + 1 });
@@ -301,7 +309,11 @@ export async function runSessions(
       watch.contextTokensMax = Math.max(watch.contextTokensMax, after.maxTokens);
       if (after.compactions !== before.compactions && parsed.compaction !== null) {
         watch.compactions += 1;
-        notice({ watch: 'compaction', trigger: parsed.compaction.trigger, preTokens: parsed.compaction.preTokens });
+        notice({
+          watch: 'compaction',
+          trigger: parsed.compaction.trigger,
+          preTokens: parsed.compaction.preTokens,
+        });
         deps.report(watch.dto());
       }
       const step = Math.floor(after.tokens / CONTEXT_NOTICE_STEP);
@@ -325,7 +337,9 @@ export async function runSessions(
     const streamed = await streamProcess(running, deps.push, observe);
     // A session that ended by itself finished its turn: the job is done, whatever its fill.
     const end: SessionEnd =
-      seen.killed && seen.sessionId !== null ? { kind: 'handoff', sessionId: seen.sessionId } : { kind: 'finish' };
+      seen.killed && seen.sessionId !== null
+        ? { kind: 'handoff', sessionId: seen.sessionId }
+        : { kind: 'finish' };
     return { ...streamed, end, tools };
   }
 
@@ -356,7 +370,11 @@ export async function runSessions(
   }
 
   async function runHandoffTurn(sessionId: string): Promise<StreamedProcess> {
-    const running = await deps.launch({ prompt: HANDOFF_PROMPT, maxTurns: HANDOFF_MAX_TURNS, resume: sessionId });
+    const running = await deps.launch({
+      prompt: HANDOFF_PROMPT,
+      maxTurns: HANDOFF_MAX_TURNS,
+      resume: sessionId,
+    });
     const timer = setTimeout(() => {
       deps.kill(running).catch(deps.reportError);
     }, plan.handoffTurnMs ?? HANDOFF_TURN_MS);

@@ -56,7 +56,14 @@ const JOB_WATCH_KEYS = [
   'at',
 ] as const;
 
-const COUNT_KEYS = ['contextTokens', 'contextLimit', 'sessions', 'restarts', 'nudges', 'compactions'] as const;
+const COUNT_KEYS = [
+  'contextTokens',
+  'contextLimit',
+  'sessions',
+  'restarts',
+  'nudges',
+  'compactions',
+] as const;
 
 /** Every member present, no other: an unknown member is refused rather than stored. */
 export function checkJobWatch(body: unknown): InputCheck<JobWatchDto> {
@@ -79,7 +86,10 @@ export function checkJobWatch(body: unknown): InputCheck<JobWatchDto> {
       }
     }
     if (fields['silentForSeconds'] !== null && !isCount(fields['silentForSeconds'])) {
-      throw new InputError('silentForSeconds', 'silentForSeconds must be null or a non-negative whole number');
+      throw new InputError(
+        'silentForSeconds',
+        'silentForSeconds must be null or a non-negative whole number',
+      );
     }
     if (typeof fields['at'] !== 'string' || fields['at'].length > 40 || !isTimestamp(fields['at'])) {
       throw new InputError('at', 'at must be an ISO instant');
