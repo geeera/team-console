@@ -1,7 +1,7 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import { createHooksApp } from '../app';
 import type { HooksEnv } from '../env';
-import { OWNER_ACCOUNT_ID, PUSH_MAX_SUBSCRIPTIONS } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, PUSH_MAX_SUBSCRIPTIONS, type MemberRole } from '@shared/contracts';
 import { InstallationsRepo, PushSubscriptionsRepo } from '@worker/db';
 import {
   decodeBase64Url,
@@ -37,6 +37,8 @@ export async function signatureOf(body: string | Uint8Array, secret: string): Pr
 /** Records what the Worker would push instead of sending it; `failWith` makes every send throw. */
 export class RecordingPushSender implements NotificationSender {
   readonly messages: PushNotification[] = [];
+  /** The account each event was addressed to, once per event. */
+  readonly accountIds: string[] = [];
   readonly senders: NotificationSenderFactory = () => this;
 
   constructor(private readonly failWith?: Error) {}
@@ -46,12 +48,14 @@ export class RecordingPushSender implements NotificationSender {
     return this.messages.filter((message) => message.notification.lang === language);
   }
 
-  sendToAll(notification: PushNotification): Promise<PushSendResult> {
-    this.messages.push(notification);
+  sendToAccount(accountId: string, notifications: readonly PushNotification[]): Promise<PushSendResult> {
+    this.accountIds.push(accountId);
+    this.messages.push(...notifications);
     if (this.failWith !== undefined) {
       return Promise.reject(this.failWith);
     }
-    return Promise.resolve({ sent: 1, pruned: 0, failed: 0 });
+    // One device per copy, as if every language had exactly one.
+    return Promise.resolve({ sent: notifications.length, pruned: 0, failed: 0 });
   }
 }
 
@@ -81,11 +85,44 @@ export function testVapidBindings(): Promise<{ VAPID_PUBLIC_KEY: string; VAPID_P
   return vapidPair;
 }
 
-/** Registers a device of the fake push service as the owner's subscription, like `PUT /api/v1/push/subscriptions`. */
+let memberCounter = 0;
+
+/** A user who is a member of `accountId` (`owner` unless said otherwise); returns the user id. */
+export async function seedMember(accountId: string, role: MemberRole = 'owner'): Promise<string> {
+  memberCounter += 1;
+  return ensureMember(accountId, `01M6YSNJ0000000000HM${String(memberCounter).padStart(6, '0')}`, role);
+}
+
+/** The owner account's member whose devices the single-account specs subscribe. */
+export const OWNER_MEMBER_ID = '01M6YSNJ0000000000HM000000';
+
+/** Creates the user and the membership unless they exist (`users` refuses a replace, so no `OR IGNORE`). */
+async function ensureMember(accountId: string, userId: string, role: MemberRole): Promise<string> {
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+       SELECT ?1, 'github', ?2, ?3, '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z'
+       WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ?1)`,
+    ).bind(userId, String(912_000 + Number(userId.slice(-6))), `hooks-user-${userId.slice(-6)}`),
+    env.DB.prepare(
+      `INSERT INTO account_members (account_id, user_id, role, invited_by, joined_at)
+       SELECT ?1, ?2, ?3, NULL, '2026-10-01T00:00:00Z'
+       WHERE NOT EXISTS (SELECT 1 FROM account_members WHERE account_id = ?1 AND user_id = ?2)`,
+    ).bind(accountId, userId, role),
+  ]);
+  return userId;
+}
+
+/**
+ * Registers a device of the fake push service as `userId`'s subscription (the owner account's member by default),
+ * like `PUT /api/v1/push/subscriptions`. `null`: a row with no user yet (0050), which no webhook push reaches.
+ */
 export async function subscribeFakeDevice(
   service: FakePushService,
   language: PushLanguage = 'ru',
+  userId?: string | null,
 ): Promise<string> {
+  const owner = userId === undefined ? await ensureMember(OWNER_ACCOUNT_ID, OWNER_MEMBER_ID, 'owner') : userId;
   const subscription = await service.subscribe();
   await new PushSubscriptionsRepo(env.DB).upsert(
     {
@@ -93,8 +130,7 @@ export async function subscribeFakeDevice(
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth,
       userAgent: null,
-      // The environment owner's device before they have a user row (0050); `sendToAll` reads every row regardless.
-      owner: { userId: null, adoptsUserless: true },
+      owner: owner === null ? { userId: null, adoptsUserless: true } : { userId: owner, adoptsUserless: false },
       language,
     },
     new Date().toISOString(),
