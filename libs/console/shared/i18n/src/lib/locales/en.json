@@ -845,59 +845,15 @@
   },
   "artifacts": {
     "title": "Artifacts",
-    "loading": "Loading artifacts…",
-    "listLabel": "Artifacts found",
-    "search": "Search by title",
-    "typeFilter": "Artifact type",
-    "shown": "Showing {{n}} of {{total}}",
-    "type": {
-      "all": "All",
-      "decision": "Decisions",
-      "design": "Design",
-      "demo": "Demos"
-    },
-    "typeOne": {
-      "decision": "Decision",
-      "design": "Design",
-      "demo": "Demo"
-    },
-    "source": {
-      "file": "File",
-      "issue": "Issue",
-      "config": "Link from project.yml"
-    },
-    "state": {
-      "open": "open",
-      "closed": "closed"
-    },
-    "opensGitHub": "(opens on GitHub)",
     "checkAgain": "Check again",
     "loadedAt": "Updated at {{time}}",
-    "empty": {
-      "title": "No artifacts yet",
-      "hint": "Decisions, designs and demos show up here once the team creates them."
-    },
     "designs": {
-      "loading": "Loading designs…",
       "empty": {
-        "title": "No designs yet",
-        "hint": "Once the designer attaches screens to an issue, they show up here."
+        "title": "No designs yet"
       }
-    },
-    "noMatch": {
-      "title": "Nothing found",
-      "hint": "Change the search or pick another type.",
-      "clear": "Clear filter"
     },
     "partial": {
       "title": "Not everything is shown",
-      "decision": "Couldn't load the decisions.",
-      "design": "Couldn't load the designs.",
-      "demo": "Couldn't load the demos.",
-      "decision-titles": "Some decisions are shown by file name.",
-      "design-files": "Not every file in docs/design is shown: there are more than the console reads at once.",
-      "design-issues": "Not every design issue is shown: a label has more than the 100 issues the console reads at once.",
-      "demo-issues": "Not every demo issue is shown: the label has more than the 100 issues the console reads at once.",
       "hint": "Press “Check again” to retry."
     },
     "error": {

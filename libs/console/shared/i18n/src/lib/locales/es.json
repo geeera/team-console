@@ -845,59 +845,15 @@
   },
   "artifacts": {
     "title": "Artefactos",
-    "loading": "Cargando artefactos…",
-    "listLabel": "Artefactos encontrados",
-    "search": "Buscar por título",
-    "typeFilter": "Tipo de artefacto",
-    "shown": "Mostrando {{n}} de {{total}}",
-    "type": {
-      "all": "Todos",
-      "decision": "Decisiones",
-      "design": "Diseño",
-      "demo": "Demos"
-    },
-    "typeOne": {
-      "decision": "Decisión",
-      "design": "Diseño",
-      "demo": "Demo"
-    },
-    "source": {
-      "file": "Archivo",
-      "issue": "Tarea",
-      "config": "Enlace de project.yml"
-    },
-    "state": {
-      "open": "abierta",
-      "closed": "cerrada"
-    },
-    "opensGitHub": "(se abre en GitHub)",
     "checkAgain": "Volver a comprobar",
     "loadedAt": "Actualizado a las {{time}}",
-    "empty": {
-      "title": "Aún no hay artefactos",
-      "hint": "Aquí aparecerán las decisiones, los diseños y las demos cuando el equipo los cree."
-    },
     "designs": {
-      "loading": "Cargando diseños…",
       "empty": {
-        "title": "Aún no hay diseños",
-        "hint": "Cuando el diseñador adjunte pantallas a una tarea, aparecerán aquí."
+        "title": "Aún no hay diseños"
       }
-    },
-    "noMatch": {
-      "title": "No se encontró nada",
-      "hint": "Cambie la búsqueda o elija otro tipo.",
-      "clear": "Quitar filtro"
     },
     "partial": {
       "title": "No se muestra todo",
-      "decision": "No se pudieron cargar las decisiones.",
-      "design": "No se pudieron cargar los diseños.",
-      "demo": "No se pudieron cargar las demos.",
-      "decision-titles": "Algunas decisiones se muestran por nombre de archivo.",
-      "design-files": "No se muestran todos los archivos de docs/design: hay más de los que la consola lee de una vez.",
-      "design-issues": "No se muestran todas las tareas con diseños: una etiqueta tiene más de 100 y es lo máximo que la consola lee de una vez.",
-      "demo-issues": "No se muestran todas las tareas de demo: la etiqueta tiene más de 100 y es lo máximo que la consola lee de una vez.",
       "hint": "Pulse «Volver a comprobar» para reintentarlo."
     },
     "error": {
