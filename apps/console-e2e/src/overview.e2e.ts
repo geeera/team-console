@@ -73,16 +73,20 @@ test.describe('with two active projects', () => {
 
   /** The stack's own overview, with the first project's sprint moved to the day asked for. */
   async function moveDemo(page: Page, dueOn: string): Promise<void> {
-    await page.route(`**${OVERVIEW}`, async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as OverviewDto;
-      const projects = body.projects.map((project) =>
-        project.kind === 'read' && project.slug === 'team-console' && project.sprint !== null
-          ? { ...project, sprint: { ...project.sprint, dueOn } }
-          : project,
-      );
-      await route.fulfill({ response, json: { ...body, projects } });
-    });
+    // The read carries the device's `?tz=` (#1299): matched by path, not by the whole address.
+    await page.route(
+      (url) => url.pathname === OVERVIEW,
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as OverviewDto;
+        const projects = body.projects.map((project) =>
+          project.kind === 'read' && project.slug === 'team-console' && project.sprint !== null
+            ? { ...project, sprint: { ...project.sprint, dueOn } }
+            : project,
+        );
+        await route.fulfill({ response, json: { ...body, projects } });
+      },
+    );
   }
 
   test('#359: the card counts the days to the demo and its meter fills from empty', async ({
@@ -159,25 +163,28 @@ test.describe('with two active projects', () => {
 
   test('a project that cannot be read shows why in its own tile; the other still loads', async ({ page }) => {
     // The Worker's per-project failure (#27 spec in apps/api) as the client receives it.
-    await page.route(OVERVIEW, async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as OverviewDto;
-      const projects = body.projects.map((project) =>
-        project.slug === 'private-product'
-          ? {
-              kind: 'failed' as const,
-              slug: project.slug,
-              name: project.name,
-              problem: {
-                type: 'github-app-not-installed',
-                title: 'The console app is not installed on this repository',
-                status: 409,
-              },
-            }
-          : project,
-      );
-      await route.fulfill({ response, json: { ...body, projects } });
-    });
+    await page.route(
+      (url) => url.pathname === OVERVIEW,
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as OverviewDto;
+        const projects = body.projects.map((project) =>
+          project.slug === 'private-product'
+            ? {
+                kind: 'failed' as const,
+                slug: project.slug,
+                name: project.name,
+                problem: {
+                  type: 'github-app-not-installed',
+                  title: 'The console app is not installed on this repository',
+                  status: 409,
+                },
+              }
+            : project,
+        );
+        await route.fulfill({ response, json: { ...body, projects } });
+      },
+    );
     await openOverview(page);
 
     await expect(tileOf(page, 'private-product').getByTestId('problem')).toHaveText(

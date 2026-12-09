@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
-import { isTimezone, type OverviewDto, type OverviewMergedDto, type OverviewProjectDto } from '@shared/contracts';
+import {
+  isTimezone,
+  type OverviewDto,
+  type OverviewMergedDto,
+  type OverviewProjectDto,
+} from '@shared/contracts';
 import { mergedWindowOf } from '@worker/analytics';
 import { problem, type Logger, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { AnalyticsRepo, snoozeOf, type ProjectRow } from '@worker/db';

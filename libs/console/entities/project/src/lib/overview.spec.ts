@@ -1,5 +1,8 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import type { OverviewProjectReadDto } from '@shared/contracts';
-import { isOverviewDto } from './overview';
+import { isOverviewDto, OVERVIEW_URL, OverviewApi } from './overview';
 
 const row: OverviewProjectReadDto = {
   kind: 'read',
@@ -13,7 +16,11 @@ const row: OverviewProjectReadDto = {
   snooze: { snoozed: false },
 };
 
-const bodyOf = (project: unknown) => ({ projects: [project], checkedAt: '2026-10-01T12:00:00Z' });
+const bodyOf = (project: unknown, merged: unknown = null) => ({
+  projects: [project],
+  merged,
+  checkedAt: '2026-10-01T12:00:00Z',
+});
 
 describe('isOverviewDto: the snooze of a read row (#222)', () => {
   it.each([
@@ -39,5 +46,45 @@ describe('isOverviewDto: the snooze of a read row (#222)', () => {
   it('asks no snooze of a project that could not be read', () => {
     const failed = { kind: 'failed', slug: 'b', name: 'B', problem: { type: 'x', title: 'x', status: 502 } };
     expect(isOverviewDto(bodyOf(failed))).toBe(true);
+  });
+});
+
+describe('isOverviewDto: the hero’s merged figures (#1299)', () => {
+  it.each([null, { today: 0, month: 0 }, { today: 2, month: 41 }])('accepts %j', (merged) => {
+    expect(isOverviewDto(bodyOf(row, merged))).toBe(true);
+  });
+
+  it.each([undefined, {}, { today: -1, month: 3 }, { today: 1.5, month: 3 }, { today: '2', month: 3 }])(
+    'refuses %j',
+    (merged) => {
+      expect(isOverviewDto(bodyOf(row, merged))).toBe(false);
+    },
+  );
+});
+
+describe('OverviewApi.load (#1299)', () => {
+  function setup(): { api: OverviewApi; http: HttpTestingController } {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { api: TestBed.inject(OverviewApi), http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('asks in the device’s zone and returns the rows with the merged figures', async () => {
+    const { api, http } = setup();
+    const loaded = api.load('Europe/Kyiv');
+    const request = http.expectOne((candidate) => candidate.url === OVERVIEW_URL);
+    expect(request.request.params.get('tz')).toBe('Europe/Kyiv');
+    request.flush(bodyOf(row, { today: 2, month: 9 }));
+    const overview = await loaded;
+    expect(overview.merged).toEqual({ today: 2, month: 9 });
+    expect(overview.projects.map((project) => project.slug)).toEqual(['alpha']);
+  });
+
+  it('leaves the zone to the Worker (UTC) when the device has none', async () => {
+    const { api, http } = setup();
+    const loaded = api.load(null);
+    const request = http.expectOne((candidate) => candidate.url === OVERVIEW_URL);
+    expect(request.request.params.has('tz')).toBe(false);
+    request.flush(bodyOf(row));
+    expect((await loaded).merged).toBeNull();
   });
 });

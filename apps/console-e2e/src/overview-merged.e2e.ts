@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { OWNER_ACCOUNT_ID, type AnalyticsDto } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, type AnalyticsDto, type OverviewDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { startOnPaperDesk, turnOnPult } from './support/skin';
@@ -8,18 +8,23 @@ import { localD1, sqlText } from './support/tracker-seed';
 
 /**
  * The «Пульт» hero's «влито сегодня · за 30 дней» on All projects (#1257), on the real local stack, desktop and
- * iPhone. Merged PRs are seeded in D1 as the mirror holds them; the hero shows what the two `/analytics` reads it
- * made say, and the 30-day figure is the «Влито» tile of `/analytics` itself. Paper Desk has no hero and reads none.
+ * iPhone. Merged PRs are seeded in D1 as the mirror holds them; the figures come with the one overview read (#1299)
+ * and say what `/analytics` says for the same zone: the last 7d bucket and the 30d «Влито». No skin reads analytics.
  */
 
 const SLUG = 'team-console';
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-/** Merged within the last 30 days: two a minute ago (today), two ten days ago. One 40 days ago counts in neither. */
+/**
+ * Merged within the last 30 days: two a minute ago, two ten days ago. One 40 days ago counts in neither. The month is
+ * 4 at any hour; "a minute ago" is yesterday in the first minute after local midnight, so today's figure is checked
+ * against the instants seeded and the day `/analytics` names, never assumed to be 2 (#1299).
+ */
 const MERGED_IN_MONTH = 4;
-const MERGED_TODAY = 2;
+const MERGED_AGO = [MINUTE_MS, MINUTE_MS, 10 * DAY_MS, 10 * DAY_MS, 40 * DAY_MS] as const;
 
-const iso = (msAgo: number): string => new Date(Date.now() - msAgo).toISOString();
+let seededAt = 0;
+const iso = (msAgo: number): string => new Date(seededAt - msAgo).toISOString();
 
 function pullSql(number: number, mergedAgo: number): string {
   const cells = [
@@ -44,15 +49,15 @@ function pullSql(number: number, mergedAgo: number): string {
        ci_state, ci_stale, head_fork, updated_at, synced_at, opened_at, merged_at) VALUES (${cells.join(', ')});`;
 }
 
-/** The `/analytics` answers of the page by range, kept as they pass (#1221: never read a body after render). */
-async function keepAnalyticsAnswers(page: Page): Promise<Map<string, AnalyticsDto>> {
-  const answers = new Map<string, AnalyticsDto>();
+/** The overview answers of the page, kept as they pass (#1221: never read a body after render). */
+async function keepOverviewAnswers(page: Page): Promise<{ url: URL; body: OverviewDto }[]> {
+  const answers: { url: URL; body: OverviewDto }[] = [];
   await page.route(
-    (url) => url.pathname === '/api/v1/analytics',
+    (url) => url.pathname === '/api/v1/overview',
     async (route) => {
       const response = await route.fetch();
-      const body = (await response.json()) as AnalyticsDto;
-      answers.set(new URL(route.request().url()).searchParams.get('range') ?? '', body);
+      const body = (await response.json()) as OverviewDto;
+      answers.push({ url: new URL(route.request().url()), body });
       await route.fulfill({ response, json: body });
     },
   );
@@ -60,7 +65,8 @@ async function keepAnalyticsAnswers(page: Page): Promise<Map<string, AnalyticsDt
 }
 
 /** One finished job: with none, the account has no history and `/analytics` shows its empty state (#783). */
-const jobSql = `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
+const jobSql =
+  (): string => `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
   VALUES (${[
     '01E2E1257JB000000000000001',
     OWNER_ACCOUNT_ID,
@@ -76,24 +82,33 @@ const jobSql = `INSERT INTO jobs (id, account_id, project_slug, kind, role, requ
 
 test.beforeEach(async ({ stack }, testInfo) => {
   requireLocalStack(stack);
+  seededAt = Date.now();
   await seed(stack, [`geeera/${SLUG}`]);
   await localD1(
     testInfo.workerIndex,
-    [
-      jobSql,
-      pullSql(501, MINUTE_MS),
-      pullSql(502, MINUTE_MS),
-      pullSql(503, 10 * DAY_MS),
-      pullSql(504, 10 * DAY_MS),
-      pullSql(505, 40 * DAY_MS),
-    ].join('\n'),
+    [jobSql(), ...MERGED_AGO.map((ago, index) => pullSql(501 + index, ago))].join('\n'),
   );
 });
 
-test('«Пульт»: the hero shows merged today and in 30 days, as /analytics counts them', async ({
+/** How many seeded PRs fall inside a bucket `/analytics` names. */
+function seededIn(bucket: { readonly from: string; readonly to: string } | undefined): number {
+  if (bucket === undefined) {
+    return -1;
+  }
+  const [from, to] = [Date.parse(bucket.from), Date.parse(bucket.to)];
+  return MERGED_AGO.filter((ago) => seededAt - ago >= from && seededAt - ago < to).length;
+}
+
+test('«Пульт»: the hero shows merged today and in 30 days from the overview read, as /analytics counts them', async ({
   page,
 }, testInfo) => {
-  const answers = await keepAnalyticsAnswers(page);
+  const analyticsReads: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/analytics') {
+      analyticsReads.push(request.url());
+    }
+  });
+  const answers = await keepOverviewAnswers(page);
   await page.goto('/overview');
   await turnOnPult(page);
   const hero = page.getByTestId('overview-hero');
@@ -107,14 +122,29 @@ test('«Пульт»: the hero shows merged today and in 30 days, as /analytics 
   );
   await expect(figure('hero-merged-month')).toHaveText(String(MERGED_IN_MONTH));
 
-  // The same numbers as the reads the page made: every project the owner sees, in the device's zone.
-  const week = answers.get('7d');
-  const month = answers.get('30d');
-  expect(week?.scope.project).toBeNull();
-  expect(month?.kpis.merged.value).toBe(MERGED_IN_MONTH);
-  expect(week?.kpis.merged.spark.at(-1)).toBe(MERGED_TODAY);
-  await expect(figure('hero-merged-today')).toHaveText(String(week?.kpis.merged.spark.at(-1)));
-  expect(answers.size).toBe(2);
+  // One read for the page, in the device's zone; the hero makes none of its own.
+  const shown = answers.at(-1);
+  expect(shown?.url.searchParams.get('tz')).toBe('Europe/Kyiv');
+  expect(shown?.body.merged?.month).toBe(MERGED_IN_MONTH);
+  await expect(figure('hero-merged-today')).toHaveText(String(shown?.body.merged?.today));
+  expect(analyticsReads).toEqual([]);
+
+  // The same numbers `/analytics` gives for every project the owner sees in that zone. Two reads a moment apart can
+  // straddle midnight, so the pair is read again until both name the same day.
+  await expect(async () => {
+    const tz = 'tz=Europe/Kyiv';
+    const overview = (await (await page.request.get(`/api/v1/overview?${tz}`)).json()) as OverviewDto;
+    const week = (await (await page.request.get(`/api/v1/analytics?range=7d&${tz}`)).json()) as AnalyticsDto;
+    const month = (await (
+      await page.request.get(`/api/v1/analytics?range=30d&${tz}`)
+    ).json()) as AnalyticsDto;
+    expect(week.scope.project).toBeNull();
+    expect(overview.merged).toEqual({
+      today: week.kpis.merged.spark.at(-1),
+      month: month.kpis.merged.value,
+    });
+    expect(overview.merged?.today).toBe(seededIn(week.buckets.at(-1)));
+  }).toPass({ timeout: 15_000 });
 
   // Each figure is one line inside the hero on the phone too, with four figures sharing its width.
   for (const id of ['hero-running', 'hero-waiting', 'hero-merged-today', 'hero-merged-month']) {
@@ -139,7 +169,7 @@ test('«Пульт»: the hero shows merged today and in 30 days, as /analytics 
   await expect(page.locator('[data-kpi="merged"] .mon__value')).toHaveText(String(MERGED_IN_MONTH));
 });
 
-test('Paper Desk: no hero, and no analytics read for it', async ({ page }) => {
+test('Paper Desk: no hero, and no analytics read', async ({ page }) => {
   await startOnPaperDesk(page);
   const reads: string[] = [];
   page.on('request', (request) => {

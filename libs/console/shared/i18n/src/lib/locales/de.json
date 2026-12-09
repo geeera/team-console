@@ -1264,7 +1264,8 @@
       "waiting": "warten auf Sie",
       "mergedToday": "heute gemergt",
       "mergedMonth": "letzte 30 Tage",
-      "unknown": "keine Daten"
+      "unknown": "keine Daten",
+      "announce": "Puls der Teams: bei der Arbeit {{running}}, warten auf Sie {{waiting}}, heute gemergt {{today}}, letzte 30 Tage {{month}}"
     }
   },
   "settings": {

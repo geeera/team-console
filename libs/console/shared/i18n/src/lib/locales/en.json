@@ -1264,7 +1264,8 @@
       "waiting": "need you",
       "mergedToday": "merged today",
       "mergedMonth": "last 30 days",
-      "unknown": "no data"
+      "unknown": "no data",
+      "announce": "Team pulse: at work {{running}}, need you {{waiting}}, merged today {{today}}, last 30 days {{month}}"
     }
   },
   "settings": {

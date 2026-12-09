@@ -1264,7 +1264,8 @@
       "waiting": "esperan su respuesta",
       "mergedToday": "fusionado hoy",
       "mergedMonth": "últimos 30 días",
-      "unknown": "sin datos"
+      "unknown": "sin datos",
+      "announce": "Pulso de los equipos: trabajando {{running}}, esperan su respuesta {{waiting}}, fusionado hoy {{today}}, últimos 30 días {{month}}"
     }
   },
   "settings": {

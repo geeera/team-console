@@ -298,9 +298,7 @@ export class AnalyticsRepo {
                       AND ${MERGED_AT_SQL} >= ?2 AND ${MERGED_AT_SQL} < ?3) m`,
         )
         .bind(slugs, window.monthFrom, window.to, window.todayFrom),
-      this.db
-        .prepare(HISTORY_SQL)
-        .bind(slugs),
+      this.db.prepare(HISTORY_SQL).bind(slugs),
     ]);
     const row = counts?.results[0] as { month: number; today: number } | undefined;
     return {
@@ -406,9 +404,7 @@ export class AnalyticsRepo {
             WHERE p.slug IN (${SCOPED})`,
         )
         .bind(slugs),
-      this.db
-        .prepare(HISTORY_SQL)
-        .bind(slugs),
+      this.db.prepare(HISTORY_SQL).bind(slugs),
     ]);
     const scope = (access?.results ?? []) as unknown as ScopeRow[];
     const accessSources = Object.fromEntries(scope.map((row) => [row.slug, row.access_source]));
