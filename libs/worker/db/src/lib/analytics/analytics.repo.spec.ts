@@ -341,3 +341,50 @@ describe('AnalyticsRepo.sprintOf', () => {
     });
   });
 });
+
+describe('AnalyticsRepo.mergedCountsOf (#1299)', () => {
+  const counted = {
+    monthFrom: '2026-11-04T00:00:00.000Z',
+    todayFrom: '2026-12-03T00:00:00.000Z',
+    to: '2026-12-04T00:00:00.000Z',
+  };
+
+  it('counts merged PRs today and over the month, by the facts read’s merge time', async () => {
+    const slug = await seedGitHubProject();
+    await seedJob(slug, { kind: 'audit', role: 'security' });
+    await seedPull(slug, 1, { state: 'merged', mergedAt: '2026-12-03T08:00:00.000Z' });
+    // No merged_at: the mirror's update stands in, as in the facts read.
+    await seedPull(slug, 2, { state: 'merged', mergedAt: null, updatedAt: '2026-12-03T09:00:00.000Z' });
+    await seedPull(slug, 3, { state: 'merged', mergedAt: '2026-11-20T10:00:00.000Z' });
+    await seedPull(slug, 4, { state: 'open', updatedAt: '2026-12-03T09:00:00.000Z' });
+    // The window's edges: the month's first instant counts, its end does not.
+    await seedPull(slug, 5, { state: 'merged', mergedAt: counted.monthFrom });
+    await seedPull(slug, 6, { state: 'merged', mergedAt: counted.to });
+    await seedPull(slug, 7, { state: 'merged', mergedAt: '2026-11-03T23:59:59.999Z' });
+
+    const counts = await new AnalyticsRepo(env.DB).mergedCountsOf({ slugs: [slug], ...counted });
+    expect(counts).toEqual({ today: 2, month: 4, historyFrom: '2026-12-01T10:00:00.000Z' });
+
+    // The facts read of the same window holds exactly those PRs.
+    const facts = await new AnalyticsRepo(env.DB).factsOf(
+      { slugs: [slug], from: counted.monthFrom, to: counted.to },
+      LOADED_AT,
+    );
+    expect(facts.pulls).toHaveLength(counts.month);
+    expect(facts.pulls.filter((pull) => pull.mergedAt >= counted.todayFrom)).toHaveLength(counts.today);
+  });
+
+  it('reads only the slugs it is given', async () => {
+    const mine = await seedGitHubProject();
+    const theirs = await seedGitHubProject();
+    await seedJob(theirs, { kind: 'audit', role: 'security' });
+    await seedPull(theirs, 1, { state: 'merged', mergedAt: '2026-12-03T08:00:00.000Z' });
+    const counts = await new AnalyticsRepo(env.DB).mergedCountsOf({ slugs: [mine], ...counted });
+    expect(counts).toEqual({ today: 0, month: 0, historyFrom: null });
+  });
+
+  it('answers zeros and no history for an empty scope', async () => {
+    const counts = await new AnalyticsRepo(env.DB).mergedCountsOf({ slugs: [], ...counted });
+    expect(counts).toEqual({ today: 0, month: 0, historyFrom: null });
+  });
+});

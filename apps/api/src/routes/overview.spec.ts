@@ -1,5 +1,11 @@
 import { env } from 'cloudflare:test';
-import type { OverviewDto, OverviewProjectDto, OverviewProjectReadDto } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  type AnalyticsDto,
+  type OverviewDto,
+  type OverviewProjectDto,
+  type OverviewProjectReadDto,
+} from '@shared/contracts';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
 import {
@@ -75,8 +81,8 @@ async function seedRepos(repos: Readonly<Record<string, Repo>>): Promise<void> {
   }
 }
 
-async function overview(github: ApiGitHub): Promise<OverviewDto> {
-  const response = await fetchApi(PATH, localEnv(), { github });
+async function overview(github: ApiGitHub, query = ''): Promise<OverviewDto> {
+  const response = await fetchApi(`${PATH}${query}`, localEnv(), { github });
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('no-store');
   return response.json();
@@ -106,6 +112,8 @@ describe('GET /api/v1/overview', () => {
 
     expect(body.checkedAt).toBe(new Date(NOW).toISOString());
     expect(body.projects.map((row) => row.slug)).toEqual(['alpha', 'beta']);
+    // No job yet: nothing to count, as `/analytics` shows its empty state (#1299).
+    expect(body.merged).toBeNull();
     expect(read(body.projects[0])).toEqual({
       kind: 'read',
       slug: 'alpha',
@@ -390,5 +398,78 @@ describe('GET /api/v1/overview', () => {
         .slice(before)
         .map((call) => call.url.pathname.split('/').slice(4).join('/')),
     ).toEqual([]);
+  });
+
+  describe('merged summary (#1299)', () => {
+    const SLUG = 'merged-gamma';
+    const REPO = `geeera/${SLUG}`;
+
+    // Storage is shared across the file's cases: the next case's `resetProjects` needs these rows gone first.
+    afterEach(async () => {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM pull_requests WHERE project_slug = ?1').bind(SLUG),
+        env.DB.prepare('DELETE FROM jobs WHERE project_slug = ?1').bind(SLUG),
+      ]);
+    });
+
+    async function seedMergedWorld(): Promise<void> {
+      await seedProject(SLUG, REPO);
+      const pull = (number: number, mergedAt: string): D1PreparedStatement =>
+        env.DB.prepare(
+          `INSERT INTO pull_requests (project_slug, external_id, number, title, head_ref, head_sha, base_ref, state,
+             url, updated_at, synced_at, merged_at)
+           VALUES (?1, ?2, ?3, 'PR', 'feature/x', ?4, 'dev', 'merged', 'https://github.com/o/r/pull/1', ?5, ?5, ?5)`,
+        ).bind(SLUG, `${SLUG}-${String(number)}`, number, 'a'.repeat(40), mergedAt);
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, state, created_at)
+           VALUES ('01M6YSNJ0000000000QVMG0001', ?1, ?2, 'orchestrate', 'orchestrator', 'owner', 'finished', ?3)`,
+        ).bind(OWNER_ACCOUNT_ID, SLUG, '2026-09-20T10:00:00.000Z'),
+        // NOW is 15:00 in Kyiv (UTC+3), whose day began at 21:00 UTC: 501 is today there, yesterday in UTC.
+        pull(501, '2026-09-30T22:00:00.000Z'),
+        pull(502, '2026-10-01T06:00:00.000Z'),
+        pull(503, '2026-09-15T10:00:00.000Z'),
+        // Older than 30 days: neither figure.
+        pull(504, '2026-08-01T10:00:00.000Z'),
+      ]);
+    }
+
+    async function analytics(range: '7d' | '30d', timezone: string): Promise<AnalyticsDto> {
+      const response = await fetchApi(`/api/v1/analytics?range=${range}&tz=${timezone}`, localEnv(), {
+        github: githubOf(stubGitHub(overviewGitHub({}))),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    }
+
+    it('counts the scope’s merged PRs today and over 30 days in the request’s zone', async () => {
+      await seedMergedWorld();
+      const github = githubOf(stubGitHub(overviewGitHub({ [REPO]: activeRepo() })));
+      expect((await overview(github, '?tz=Europe/Kyiv')).merged).toEqual({ today: 2, month: 3 });
+      // No `tz` reads UTC, as `/analytics` does.
+      expect((await overview(github)).merged).toEqual({ today: 1, month: 3 });
+    });
+
+    it('says what `/analytics` says: the last 7d bucket and the 30d «Влито»', async () => {
+      await seedMergedWorld();
+      const github = githubOf(stubGitHub(overviewGitHub({ [REPO]: activeRepo() })));
+      for (const timezone of ['Europe/Kyiv', 'UTC', 'America/Los_Angeles']) {
+        const { merged } = await overview(github, `?tz=${timezone}`);
+        const week = await analytics('7d', timezone);
+        const month = await analytics('30d', timezone);
+        expect(merged, timezone).toEqual({
+          today: week.kpis.merged.spark.at(-1),
+          month: month.kpis.merged.value,
+        });
+      }
+    });
+
+    it('refuses an unknown zone rather than reading it as UTC', async () => {
+      const response = await fetchApi(`${PATH}?tz=Mars/Olympus`, localEnv(), {
+        github: githubOf(stubGitHub(overviewGitHub({}))),
+      });
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ field: 'tz' });
+    });
   });
 });

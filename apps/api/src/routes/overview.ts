@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
-import type { OverviewDto, OverviewProjectDto } from '@shared/contracts';
-import type { Logger, WorkerContext, WorkerHonoEnv } from '@worker/core';
-import { snoozeOf, type ProjectRow } from '@worker/db';
+import { isTimezone, type OverviewDto, type OverviewMergedDto, type OverviewProjectDto } from '@shared/contracts';
+import { mergedWindowOf } from '@worker/analytics';
+import { problem, type Logger, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { AnalyticsRepo, snoozeOf, type ProjectRow } from '@worker/db';
 import { InvalidRepoNameError, parseRepoName } from '@worker/github';
 import { buildOverviewRow } from '@worker/read-models';
 import type { ApiEnv } from '../env';
@@ -104,6 +105,27 @@ async function overviewRowOf(context: RowContext, row: ProjectRow): Promise<Over
 }
 
 /**
+ * The hero's merged figures (#1299): one D1 batch over the analytics read model's own `7d` / `30d` periods, never the
+ * full analytics read, so they cost the overview no GitHub subrequest and stay one answer for one moment.
+ */
+async function mergedOf(
+  db: D1Database,
+  rows: readonly ProjectRow[],
+  timezone: string,
+  now: Date,
+): Promise<OverviewMergedDto | null> {
+  const window = mergedWindowOf({ timezone, now });
+  const iso = (instant: number): string => new Date(instant).toISOString();
+  const counts = await new AnalyticsRepo(db).mergedCountsOf({
+    slugs: rows.map((row) => row.slug),
+    monthFrom: iso(window.monthFrom),
+    todayFrom: iso(window.todayFrom),
+    to: iso(window.end),
+  });
+  return counts.historyFrom === null ? null : { today: counts.today, month: counts.month };
+}
+
+/**
  * `GET /api/v1/overview` (#27): one row per active project of the request's scope (ADR 0008 decision 2, #466) — the
  * team running, paused or failing, the current sprint
  * with its demo day and done / total, what waits for the owner, the security setup — in one request.
@@ -114,10 +136,23 @@ async function overviewRowOf(context: RowContext, row: ProjectRow): Promise<Over
  * project, whose lists fit one page. The request never passes
  * `OVERVIEW_GITHUB_BUDGET`: a project the budget cannot finish is answered as its own `github-request-budget` row,
  * and what was read is cached, so the next request goes on from there. Any other failure is also confined to its
- * row — a rate limit included, since cached projects can still be shown.
+ * row — a rate limit included, since cached projects can still be shown. `merged` (#1299) counts the scope's merged PRs
+ * today and over 30 days in `?tz=`, from D1 alone.
  */
 export function createOverviewRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>().get('/', async (c) => {
+    // As `/analytics`: an absent `tz` is UTC, an unknown one is refused rather than read as UTC.
+    const timezone = c.req.query('tz') ?? 'UTC';
+    if (!isTimezone(timezone)) {
+      c.get('logger').info('overview query refused', { field: 'tz' });
+      return problem(c, {
+        type: 'overview-invalid',
+        title: 'Invalid request',
+        status: 422,
+        detail: 'tz must be an IANA time zone such as Europe/Kyiv',
+        extensions: { field: 'tz' },
+      });
+    }
     const active = await scopedProjectsOf(c);
     const context: RowContext = {
       c,
@@ -125,8 +160,12 @@ export function createOverviewRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
       budget: new SubrequestBudget(OVERVIEW_GITHUB_BUDGET),
       logger: c.get('logger'),
     };
-    const projects = await mapInOrder(active, OVERVIEW_CONCURRENCY, (row) => overviewRowOf(context, row));
-    const body: OverviewDto = { projects, checkedAt: new Date(github.now()).toISOString() };
+    const now = new Date(github.now());
+    const [projects, merged] = await Promise.all([
+      mapInOrder(active, OVERVIEW_CONCURRENCY, (row) => overviewRowOf(context, row)),
+      mergedOf(c.env.DB, active, timezone, now),
+    ]);
+    const body: OverviewDto = { projects, merged, checkedAt: new Date(github.now()).toISOString() };
     c.header('Cache-Control', 'no-store');
     return c.json(body);
   });
