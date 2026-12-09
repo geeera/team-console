@@ -38,6 +38,8 @@
     "loading": "Loading projects…",
     "loadFailed": "Couldn't load projects",
     "loadFailedHint": "Check your connection and try again.",
+    "screenFailed": "Couldn't open this screen",
+    "screenFailedHint": "Check your connection and try again.",
     "noProjects": "No projects yet",
     "noProjectsHint": "Add a repository on All projects and its space appears here.",
     "skip": "Skip to content",

@@ -8,6 +8,12 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { HEALTH_URL } from '@console/entities/app-info';
 import { NEEDS_YOU_URL, PROJECTS_URL, ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import {
+  CHUNK_RECOVERY_PLATFORM,
+  CHUNK_RELOAD_MARK_KEY,
+  RouteChunkRecovery,
+  type ChunkRecoveryPlatform,
+} from '@console/shared/platform';
 import { documentWithLocation } from '@console/shared/utils';
 import {
   emptyPersistedState,
@@ -55,6 +61,8 @@ describe('AppShell', () => {
   interface SetupOptions {
     readonly document?: Document;
     readonly manualDefer?: boolean;
+    /** Where a screen whose chunk failed reloads to, and the tab's mark of the reload already spent (#1316). */
+    readonly chunkPlatform?: ChunkRecoveryPlatform;
   }
 
   async function setup(
@@ -76,6 +84,11 @@ describe('AppShell', () => {
         provideRouter(
           [
             { path: 'p/:slug/:section', component: Tall },
+            {
+              path: 'broken',
+              loadComponent: () =>
+                Promise.reject(new TypeError('Failed to fetch dynamically imported module: /chunk-x.js')),
+            },
             { path: '**', component: Tall },
           ],
           withComponentInputBinding(),
@@ -88,6 +101,9 @@ describe('AppShell', () => {
           provide: BreakpointObserver,
           useValue: { isMatched: () => !wide, observe: () => of({ matches: !wide, breakpoints: {} }) },
         },
+        ...(options.chunkPlatform === undefined
+          ? []
+          : [{ provide: CHUNK_RECOVERY_PLATFORM, useValue: options.chunkPlatform }]),
       ],
     }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -246,6 +262,38 @@ describe('AppShell', () => {
     projects.querySelector<HTMLButtonElement>('[data-testid="sidebar-switcher-reload"]')?.click();
 
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a screen that did not load even after its automatic reload shows an error state with a reload (#1316)', async () => {
+    const load = vi.fn<(url: string) => void>();
+    const spent = new Map([[CHUNK_RELOAD_MARK_KEY, '/broken']]);
+    await setup(true, undefined, 403, {
+      chunkPlatform: {
+        storage: {
+          read: (key) => spent.get(key) ?? null,
+          write: () => true,
+          remove: (key) => void spent.delete(key),
+        },
+        load,
+      },
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    TestBed.inject(RouteChunkRecovery).start();
+    const main = root().querySelector('main') as HTMLElement;
+
+    await router.navigateByUrl('/broken').catch(() => false);
+    await fixture.whenStable();
+
+    expect(main.textContent).toContain('Не удалось открыть экран');
+    expect(main.querySelector('router-outlet')).toBeNull();
+    main.querySelector<HTMLButtonElement>('[data-testid="screen-reload"]')?.click();
+    expect(load).toHaveBeenCalledExactlyOnceWith('/broken');
+
+    await router.navigateByUrl('/elsewhere');
+    await fixture.whenStable();
+    expect(main.textContent).not.toContain('Не удалось открыть экран');
+    expect(main.querySelector('router-outlet')).not.toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('phone: a top bar whose title opens the projects sheet', async () => {

@@ -38,6 +38,8 @@
     "loading": "Cargando proyectos…",
     "loadFailed": "No se pudieron cargar los proyectos",
     "loadFailedHint": "Compruebe la conexión e inténtelo de nuevo.",
+    "screenFailed": "No se pudo abrir la pantalla",
+    "screenFailedHint": "Compruebe la conexión e inténtelo de nuevo.",
     "noProjects": "Aún no hay proyectos",
     "noProjectsHint": "Añada un repositorio en «Todos los proyectos» y su espacio aparecerá aquí.",
     "skip": "Ir al contenido",

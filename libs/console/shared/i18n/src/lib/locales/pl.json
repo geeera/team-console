@@ -38,6 +38,8 @@
     "loading": "Wczytywanie projektów…",
     "loadFailed": "Nie udało się wczytać projektów",
     "loadFailedHint": "Należy sprawdzić połączenie i spróbować ponownie.",
+    "screenFailed": "Nie udało się otworzyć ekranu",
+    "screenFailedHint": "Należy sprawdzić połączenie i spróbować ponownie.",
     "noProjects": "Brak projektów",
     "noProjectsHint": "Przestrzeń projektu pojawi się tu po dodaniu repozytorium na ekranie „Wszystkie projekty”.",
     "skip": "Przejdź do treści",

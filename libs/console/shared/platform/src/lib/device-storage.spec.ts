@@ -3,6 +3,7 @@ import { deviceStorageOf } from './device-storage';
 describe('deviceStorageOf', () => {
   afterEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -13,6 +14,14 @@ describe('deviceStorageOf', () => {
     expect(storage.read('tc.x.v1')).toBe('a');
     storage.remove('tc.x.v1');
     expect(storage.read('tc.x.v1')).toBeNull();
+  });
+
+  it('keeps a session mark in sessionStorage only', () => {
+    const storage = deviceStorageOf(window, 'test', 'session');
+
+    expect(storage.write('tc.x.v1', 'a')).toBe(true);
+    expect(sessionStorage.getItem('tc.x.v1')).toBe('a');
+    expect(localStorage.getItem('tc.x.v1')).toBeNull();
   });
 
   it('answers "nothing stored" with a warning where storage itself throws', () => {
