@@ -1262,8 +1262,9 @@
       "title": "Стан команд",
       "running": "у роботі",
       "waiting": "чекають на вас",
-      "shipped": "зроблено в спринтах",
-      "shippedOf": "{{done}} з {{total}}"
+      "mergedToday": "влито сьогодні",
+      "mergedMonth": "за 30 днів",
+      "unknown": "немає даних"
     }
   },
   "settings": {

@@ -1262,8 +1262,9 @@
       "title": "Puls zespołów",
       "running": "w pracy",
       "waiting": "do odpowiedzi",
-      "shipped": "zrobione w sprintach",
-      "shippedOf": "{{done}} z {{total}}"
+      "mergedToday": "scalone dziś",
+      "mergedMonth": "ostatnie 30 dni",
+      "unknown": "brak danych"
     }
   },
   "settings": {

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ANALYTICS_URL, analyticsFixture } from '@console/entities/analytics';
 import {
   ANSWERED_ITEMS_STORAGE,
   AnsweredItems,
@@ -12,9 +13,15 @@ import {
   ProjectsStore,
 } from '@console/entities/project';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
+import {
+  memoryPersistedStateStorage,
+  PERSISTED_STATE_STORAGE,
+  PersistedStateStore,
+  type Skin,
+} from '@console/shared/persisted-state';
 import { Sheet } from '@console/shared/ui';
 import { CommandsSheet } from '@console/widgets/commands-panel';
-import type { OverviewDto, OverviewProjectDto, ProjectDto } from '@shared/contracts';
+import type { AnalyticsDto, OverviewDto, OverviewProjectDto, ProjectDto } from '@shared/contracts';
 import { firstValueFrom, of } from 'rxjs';
 import { OverviewPage } from './overview.page';
 
@@ -79,7 +86,10 @@ describe('OverviewPage', () => {
   let http: HttpTestingController;
   let sheet: { open: ReturnType<typeof vi.fn> };
 
-  async function render(list: ProjectDto[], { phone = false }: { phone?: boolean } = {}) {
+  async function render(
+    list: ProjectDto[],
+    { phone = false, skin = 'pult' }: { phone?: boolean; skin?: Skin } = {},
+  ) {
     sheet = { open: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [OverviewPage],
@@ -89,6 +99,7 @@ describe('OverviewPage', () => {
         provideHttpClientTesting(),
         provideConsoleI18n(),
         { provide: ANSWERED_ITEMS_STORAGE, useValue: { read: () => null, write: () => undefined } },
+        { provide: PERSISTED_STATE_STORAGE, useValue: memoryPersistedStateStorage() },
         { provide: Sheet, useValue: sheet },
         {
           provide: BreakpointObserver,
@@ -101,6 +112,7 @@ describe('OverviewPage', () => {
     const ready = TestBed.inject(ProjectsStore).ready();
     http.expectOne(PROJECTS_URL).flush(list);
     await ready;
+    TestBed.inject(PersistedStateStore).setSkin(skin);
     const fixture = TestBed.createComponent(OverviewPage);
     await fixture.whenStable();
     return { root: fixture.nativeElement as HTMLElement, fixture };
@@ -195,19 +207,98 @@ describe('OverviewPage', () => {
     expect(root.querySelector('[data-testid="count"]')?.textContent?.trim()).toBe('3 projects');
   });
 
-  it('sums the «Пульт» hero from the same read: teams at work, items waiting, sprint work done (#1182)', async () => {
+  const analyticsReads = () => http.match((request) => request.url === ANALYTICS_URL);
+
+  /** The two reads the hero makes (#1257), answered with `today` in the 7-day read's last bucket and `month` in 30 days. */
+  async function answerMerged(
+    fixture: { whenStable: () => Promise<unknown> },
+    { today, month }: { today: number; month: number },
+  ): Promise<void> {
+    const reads = analyticsReads();
+    expect(reads.map((read) => read.request.params.get('range')).sort()).toEqual(['30d', '7d']);
+    const base = analyticsFixture('owner');
+    for (const read of reads) {
+      expect(read.request.params.has('project')).toBe(false);
+      const isWeek = read.request.params.get('range') === '7d';
+      const body: AnalyticsDto = {
+        ...base,
+        range: isWeek ? '7d' : '30d',
+        period: { ...base.period, bucketDays: isWeek ? 1 : 6 },
+        kpis: {
+          ...base.kpis,
+          merged: {
+            value: isWeek ? 40 : month,
+            previous: null,
+            delta: null,
+            spark: isWeek ? [9, 9, 9, 9, 9, 9, today] : [month],
+          },
+        },
+      };
+      read.flush(body);
+    }
+    await settle(fixture);
+  }
+
+  it('sums the «Пульт» hero: teams at work and items waiting from the overview, merged from /analytics (#1182, #1257)', async () => {
     const { root, fixture } = await render([projectDto('alpha'), projectDto('quiet'), projectDto('broken')]);
     await answer(fixture, { projects: [alpha, quietOne, broken], checkedAt: '2026-10-01T12:00:00Z' });
 
     const hero = root.querySelector('[data-testid="overview-hero"]') as HTMLElement;
     expect(hero.classList).toContain('tc-pult-only');
     const figure = (id: string) => hero.querySelector(`[data-testid="${id}"] dd`)?.textContent?.trim();
+    const label = (id: string) => hero.querySelector(`[data-testid="${id}"] dt`)?.textContent?.trim();
     expect(figure('hero-running')).toBe('1');
     expect(figure('hero-waiting')).toBe('2');
-    expect(figure('hero-shipped')).toBe('3 из 8');
+    expect(label('hero-merged-today')).toBe('влито сегодня');
+    expect(label('hero-merged-month')).toBe('за 30 дней');
+    // Until /analytics answers, the merged figures are a dash marked busy.
+    expect(figure('hero-merged-today')).toBe('—');
+    expect(hero.querySelector('[data-testid="hero-merged-today"] dd')?.getAttribute('aria-busy')).toBe(
+      'true',
+    );
+
+    await answerMerged(fixture, { today: 3, month: 1234 });
+    expect(figure('hero-merged-today')).toBe('3');
+    expect(figure('hero-merged-month')).toBe('1\u00a0234');
+    expect(hero.textContent).not.toContain('спринтах');
     expect(tile(root, 'alpha').querySelector('[data-testid="hue"]')?.getAttribute('data-hue')).toMatch(
       /^(intake|plan|build|check|guard|ship)$/,
     );
+  });
+
+  it('says the merged figures are unknown when /analytics fails, and keeps the rest of the page (#1257)', async () => {
+    const { root, fixture } = await render([projectDto('alpha')]);
+    await answer(fixture, { projects: [alpha], checkedAt: '2026-10-01T12:00:00Z' });
+    for (const read of analyticsReads()) {
+      read.flush({ type: 'boom' }, { status: 500, statusText: 'Server Error' });
+    }
+    await settle(fixture);
+
+    const hero = root.querySelector('[data-testid="overview-hero"]') as HTMLElement;
+    const unknown = hero.querySelectorAll('[data-testid="hero-merged-unknown"]');
+    expect(unknown).toHaveLength(2);
+    expect(unknown[0]?.querySelector('.tc-sr-only')?.textContent?.trim()).toBe('нет данных');
+    expect(hero.querySelector('[data-testid="hero-running"] dd')?.textContent?.trim()).toBe('1');
+    expect(root.querySelector('[data-testid="load-error"]')).toBeNull();
+  });
+
+  it('reads no analytics under Paper Desk, and reads them once «Пульт» is switched on (#1257)', async () => {
+    const { root, fixture } = await render([projectDto('alpha')], { skin: 'classic' });
+    await answer(fixture, { projects: [alpha], checkedAt: '2026-10-01T12:00:00Z' });
+    expect(analyticsReads()).toHaveLength(0);
+
+    TestBed.inject(PersistedStateStore).setSkin('pult');
+    await fixture.whenStable();
+    await answerMerged(fixture, { today: 0, month: 7 });
+    const figure = (id: string) => root.querySelector(`[data-testid="${id}"] dd`)?.textContent?.trim();
+    expect(figure('hero-merged-today')).toBe('0');
+    expect(figure('hero-merged-month')).toBe('7');
+    // Back and forth is no new read: the figures already on the page stay.
+    TestBed.inject(PersistedStateStore).setSkin('classic');
+    await fixture.whenStable();
+    TestBed.inject(PersistedStateStore).setSkin('pult');
+    await fixture.whenStable();
+    expect(analyticsReads()).toHaveLength(0);
   });
 
   it('keeps a failing or unknown team with no questions out of the quiet group (#170)', async () => {

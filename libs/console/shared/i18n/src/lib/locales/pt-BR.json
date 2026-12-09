@@ -1262,8 +1262,9 @@
       "title": "Pulso das equipes",
       "running": "trabalhando",
       "waiting": "aguardando você",
-      "shipped": "feito nas sprints",
-      "shippedOf": "{{done}} de {{total}}"
+      "mergedToday": "mesclado hoje",
+      "mergedMonth": "últimos 30 dias",
+      "unknown": "sem dados"
     }
   },
   "settings": {

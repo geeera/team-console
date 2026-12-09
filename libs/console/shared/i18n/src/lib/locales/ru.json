@@ -1262,8 +1262,9 @@
       "title": "Пульс команд",
       "running": "в работе",
       "waiting": "ждут вас",
-      "shipped": "сделано в спринтах",
-      "shippedOf": "{{done}} из {{total}}"
+      "mergedToday": "влито сегодня",
+      "mergedMonth": "за 30 дней",
+      "unknown": "нет данных"
     }
   },
   "settings": {

@@ -1262,8 +1262,9 @@
       "title": "Puls der Teams",
       "running": "bei der Arbeit",
       "waiting": "warten auf Sie",
-      "shipped": "erledigt in Sprints",
-      "shippedOf": "{{done}} von {{total}}"
+      "mergedToday": "heute gemergt",
+      "mergedMonth": "letzte 30 Tage",
+      "unknown": "keine Daten"
     }
   },
   "settings": {
