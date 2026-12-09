@@ -3,6 +3,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { en, ru } from './support/i18n';
 import { seed } from './support/stack';
 import {
+  attachWorkerState,
   BUILD_MARKER,
   expectAppStarted,
   leaveAndReturn,
@@ -32,6 +33,8 @@ test.describe('PWA updates', () => {
   test.setTimeout(90_000);
 
   let deploys: Deploys;
+
+  test.afterEach(async ({ page }, testInfo) => attachWorkerState(page, testInfo));
 
   test.beforeEach(async ({ context, stack }, testInfo) => {
     requireLocalStack(stack);
