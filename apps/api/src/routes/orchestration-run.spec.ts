@@ -348,6 +348,7 @@ function record(overrides: Partial<JobRecord>): JobRecord {
     finishedAt: AT,
     result: { summary: 'ok', metrics: { next: 'review' } },
     teamConfigRevision: null,
+    watch: null,
     ...overrides,
   };
 }

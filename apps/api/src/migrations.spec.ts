@@ -139,6 +139,7 @@ describe('migrations on a fresh D1', () => {
       '0060_design_revisions.sql',
       '0061_run_index_owner_comment.sql',
       '0062_job_kind_design_revision.sql',
+      '0063_job_watch.sql',
     ]);
   });
 
@@ -176,6 +177,33 @@ describe('migrations on a fresh D1', () => {
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
     ]);
+  });
+
+  // #1320: the runner's watch report on a live job, one small JSON object, numbers and enums only.
+  describe('0063 job watch', () => {
+    const JOB = '01M6YSNJ00000000000063J001';
+    const AT = '2026-12-09T10:00:00.000Z';
+
+    it('takes null or a small JSON object and refuses anything else', async () => {
+      const slug = `s63-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.batch([
+        env.DB.prepare(
+          'INSERT INTO projects (slug, repo, display_name, cache_epoch, added_at, account_id) VALUES (?1, ?2, ?1, 0, ?3, ?4)',
+        ).bind(slug, `acme/${slug}`, AT, OWNER_ACCOUNT_ID),
+        env.DB.prepare(
+          `INSERT INTO jobs (id, account_id, project_slug, kind, role, requested_by, created_at)
+           VALUES (?1, ?2, ?3, 'task', 'dev', 'owner', ?4)`,
+        ).bind(JOB, OWNER_ACCOUNT_ID, slug, AT),
+      ]);
+      const set = (value: string | null) =>
+        env.DB.prepare('UPDATE jobs SET watch = ?2 WHERE id = ?1').bind(JOB, value).run();
+      await set(JSON.stringify({ v: 1, state: 'ok', contextTokens: 1200 }));
+      await set(null);
+      await expect(set('not json')).rejects.toThrow(/CHECK/);
+      await expect(set('[1,2]')).rejects.toThrow(/CHECK/);
+      await expect(set('"ok"')).rejects.toThrow(/CHECK/);
+      await expect(set(JSON.stringify({ pad: 'x'.repeat(1100) }))).rejects.toThrow(/CHECK/);
+    });
   });
 
   // #1131: a run's jobs are sought by the run id, and the owner's latest GitHub comment is kept on the team state.
@@ -1917,7 +1945,10 @@ describe('the 0045 job kinds and jobs rebuild', () => {
 
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
 
-    expect((await db.prepare('SELECT * FROM jobs ORDER BY id').all()).results).toEqual(jobsBefore.results);
+    // 0063 (applied here too) adds the empty `watch` column to every row and changes nothing else.
+    expect((await db.prepare('SELECT * FROM jobs ORDER BY id').all()).results).toEqual(
+      jobsBefore.results.map((row) => ({ ...row, watch: null })),
+    );
     expect((await db.prepare('SELECT * FROM job_events ORDER BY id').all()).results).toEqual(
       eventsBefore.results,
     );

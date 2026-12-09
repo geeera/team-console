@@ -1,5 +1,6 @@
 import { isUlid } from './account';
 import { isCount, isDisplayName, isNullable, isString, isTimestamp } from './guards';
+import { isJobWatchDto, type JobWatchDto } from './job-watch';
 import type { RunnerScopeDto } from './runner';
 import type { ResolvedTeamConfigDto } from './team-config';
 import { InputError, checked, isRecord, oneOf, record, text, type InputCheck } from './tracker/inputs';
@@ -421,6 +422,11 @@ export interface JobDto {
   readonly review?: ReviewTargetDto;
   /** Present on a `design-revision` job only (#1172): the revision it applies; absent on every other kind. */
   readonly designRevision?: DesignRevisionTargetDto;
+  /**
+   * The runner's last watch report (#1320, `jobs.watch`): absent until a runner sent one. Optional and nullable so a
+   * console reading an older or newer API still parses the job.
+   */
+  readonly watch?: JobWatchDto | null;
 }
 
 /**
@@ -517,7 +523,8 @@ export function isJobDto(value: unknown): value is JobDto {
     isNullable(value['result'], isRecord) &&
     (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review']))) &&
     (value['designRevision'] === undefined ||
-      (value['kind'] === 'design-revision' && isDesignRevisionTargetDto(value['designRevision'])))
+      (value['kind'] === 'design-revision' && isDesignRevisionTargetDto(value['designRevision']))) &&
+    (value['watch'] === undefined || isNullable(value['watch'], isJobWatchDto))
   );
 }
 
