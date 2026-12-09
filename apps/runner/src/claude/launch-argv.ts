@@ -1,3 +1,5 @@
+import { SESSION_ID } from './stream-json';
+
 /**
  * The argv the runner launches the Claude CLI with (#639). Repository-carried config must not run code the agent did
  * not choose to run:
@@ -31,6 +33,11 @@ export interface LaunchArgvInput {
   readonly maxTurns?: number | undefined;
   /** Tools the session never gets; absent or empty leaves the CLI's set. */
   readonly disallowedTools?: readonly string[] | undefined;
+  /**
+   * The session to continue (#1320): its id as the stream gave it, never from the console or a file. The CLI restores
+   * no flag on a resume, so every control above is passed again exactly as on the first launch.
+   */
+  readonly resume?: string | undefined;
 }
 
 export function claudeLaunchArgv({
@@ -39,7 +46,11 @@ export function claudeLaunchArgv({
   settingsPath,
   maxTurns,
   disallowedTools = [],
+  resume,
 }: LaunchArgvInput): string[] {
+  if (resume !== undefined && !SESSION_ID.test(resume)) {
+    throw new RangeError('resume must be a session id');
+  }
   if (maxTurns !== undefined && (!Number.isSafeInteger(maxTurns) || maxTurns < 1)) {
     throw new RangeError('maxTurns must be a positive whole number');
   }
@@ -50,6 +61,7 @@ export function claudeLaunchArgv({
   return [
     '-p',
     prompt,
+    ...(resume === undefined ? [] : ['--resume', resume]),
     '--output-format',
     'stream-json',
     '--verbose',

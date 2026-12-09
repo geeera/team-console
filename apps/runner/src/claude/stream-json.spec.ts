@@ -42,6 +42,7 @@ describe('stream-json parser', () => {
       turns: 9,
       durationMs: 1200,
       usage: null,
+      sessionId: null,
     });
   });
 
@@ -96,6 +97,97 @@ describe('stream-json parser', () => {
     ]);
     expect(parseStreamLine('   ').events).toEqual([]);
     expect(parseStreamLine(JSON.stringify({ type: 'user', message: {} })).events).toEqual([]);
+  });
+});
+
+describe('stream-json for the context watcher (#1320)', () => {
+  const SESSION = '0b6f2a52-6c1e-4d0e-9a3b-2f1c8d7e6a51';
+  const assistant = (extra: Record<string, unknown>, message: Record<string, unknown> = {}) =>
+    parseStreamLine(
+      JSON.stringify({
+        type: 'assistant',
+        session_id: SESSION,
+        parent_tool_use_id: null,
+        message: { id: 'msg_1', content: [{ type: 'tool_use', name: 'Bash', input: {} }], ...message },
+        ...extra,
+      }),
+    );
+  const usage = { input_tokens: 12, cache_creation_input_tokens: 3_000, cache_read_input_tokens: 40_000, output_tokens: 1 };
+
+  it.each<[string, string, string | null]>([
+    ['init', JSON.stringify({ type: 'system', subtype: 'init', session_id: SESSION }), SESSION],
+    ['a result', JSON.stringify({ type: 'result', result: 'ok', session_id: SESSION }), SESSION],
+    ['a user line', JSON.stringify({ type: 'user', session_id: SESSION, message: {} }), SESSION],
+    ['an id of another shape', JSON.stringify({ type: 'system', subtype: 'init', session_id: '--model x' }), null],
+    ['no id', JSON.stringify({ type: 'system', subtype: 'init' }), null],
+  ])('reads the session id of %s, UUID-shaped only', (_label, line, expected) => {
+    expect(parseStreamLine(line).sessionId).toBe(expected);
+  });
+
+  it('gives the result the session it closes', () => {
+    expect(
+      parseStreamLine(JSON.stringify({ type: 'result', result: 'ok', session_id: SESSION })).result?.sessionId,
+    ).toBe(SESSION);
+  });
+
+  it('reads a main-loop request size as input + cache creation + cache read, never the output placeholder', () => {
+    expect(assistant({}, { usage }).usage).toEqual({
+      messageId: 'msg_1',
+      contextTokens: 43_012,
+      inputTokens: 12,
+      cacheCreationInputTokens: 3_000,
+      cacheReadInputTokens: 40_000,
+    });
+    expect(assistant({}, { usage }).tools).toEqual(['Bash']);
+  });
+
+  it('counts a subagent’s messages for nothing: their context is their own', () => {
+    const sub = assistant({ parent_tool_use_id: 'toolu_1' }, { usage });
+    expect(sub.usage).toBeNull();
+    expect(sub.tools).toEqual([]);
+    expect(sub.events).toEqual([{ level: 'info', kind: 'log', payload: { tool: 'Bash' } }]);
+  });
+
+  it('gives parallel tool calls the one message id they share, so the watcher can count them once', () => {
+    const first = assistant({}, { usage });
+    const second = assistant({}, { usage, content: [{ type: 'tool_use', name: 'Read', input: {} }] });
+    expect(first.usage?.messageId).toBe(second.usage?.messageId);
+  });
+
+  it.each<[string, unknown]>([
+    ['no usage', undefined],
+    ['usage of no counts', { output_tokens: 5 }],
+    ['usage that is no object', 'big'],
+  ])('reads no request size from a message with %s', (_label, value) => {
+    expect(assistant({}, value === undefined ? {} : { usage: value }).usage).toBeNull();
+  });
+
+  it('marks a main-loop tool result, and neither a subagent’s nor a prompt', () => {
+    const toolResult = { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'x' }] };
+    const line = (extra: Record<string, unknown>) =>
+      parseStreamLine(JSON.stringify({ type: 'user', session_id: SESSION, message: toolResult, ...extra }));
+    expect(line({ parent_tool_use_id: null }).toolResult).toBe(true);
+    expect(line({}).toolResult).toBe(true);
+    expect(line({ parent_tool_use_id: 'toolu_9' }).toolResult).toBe(false);
+    expect(
+      parseStreamLine(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'hi' }] } }))
+        .toolResult,
+    ).toBe(false);
+    // The tool's output never becomes an event.
+    expect(line({}).events).toEqual([]);
+  });
+
+  it.each<[string, unknown, { trigger: string; preTokens: number | null }]>([
+    ['an auto compaction', { trigger: 'auto', pre_tokens: 367_000 }, { trigger: 'auto', preTokens: 367_000 }],
+    ['a manual one', { trigger: 'manual', pre_tokens: 120_000 }, { trigger: 'manual', preTokens: 120_000 }],
+    ['an unknown trigger', { trigger: 'other', pre_tokens: 'x' }, { trigger: 'unknown', preTokens: null }],
+    ['no metadata', undefined, { trigger: 'unknown', preTokens: null }],
+  ])('reads %s from compact_boundary', (_label, metadata, expected) => {
+    const parsed = parseStreamLine(
+      JSON.stringify({ type: 'system', subtype: 'compact_boundary', compact_metadata: metadata }),
+    );
+    expect(parsed.compaction).toEqual(expected);
+    expect(parsed.events).toEqual([]);
   });
 });
 

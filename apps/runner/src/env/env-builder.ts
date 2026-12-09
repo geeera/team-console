@@ -62,6 +62,11 @@ export interface JobEnvInput {
   readonly projectSlug: string;
   readonly consoleUrl: string;
   readonly socketPath: string;
+  /**
+   * `TC_HANDOFF_FILE` (#1320): where a restarted session finds its predecessor's handoff. Set on every launch so the
+   * env is stable; the file exists only after a restart. A path, never content.
+   */
+  readonly handoffFile: string;
   readonly home: string;
   readonly tmp: string;
   readonly toolchainPath: string;
@@ -89,6 +94,7 @@ export function buildJobEnv(input: JobEnvInput): JobEnv {
     TC_JOB_ID: input.jobId,
     TC_PROJECT: input.projectSlug,
     TC_CONSOLE_URL: input.consoleUrl,
+    TC_HANDOFF_FILE: input.handoffFile,
     HOME: input.home,
     TMPDIR: input.tmp,
     PATH: input.toolchainPath,
