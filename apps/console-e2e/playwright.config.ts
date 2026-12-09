@@ -66,5 +66,12 @@ export default defineConfig({
       testMatch: ['**/demo-path.e2e.ts', '**/design-renderer.e2e.ts'],
       use: { ...iphone, viewport: iphoneViewport },
     },
+    {
+      // Firefox holds the arrow keys of a segmented control that is `off` (#1293, #1300): one test, not the suite.
+      name: 'desktop-firefox',
+      testMatch: '**/team-config.e2e.ts',
+      grep: /choosing the subscription needs its warning ticked/,
+      use: { browserName: 'firefox', viewport: { width: 1440, height: 900 } },
+    },
   ],
 });

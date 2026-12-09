@@ -348,9 +348,15 @@ test('choosing the subscription needs its warning ticked; with an API key it is 
 }, testInfo) => {
   const api = await prepared(stack, testInfo.workerIndex);
   try {
-    // Start on an API key, so choosing the subscription is the change.
+    // Start on an API key, so choosing the subscription is the change; the context starts on the non-default `repo`.
     const start = await api.put(API, {
-      data: { config: { schema: TEAM_CONFIG_SCHEMA, access: { source: 'api_key' } } },
+      data: {
+        config: {
+          schema: TEAM_CONFIG_SCHEMA,
+          access: { source: 'api_key' },
+          cost: { reviewer_context: 'repo' },
+        },
+      },
       headers: { 'If-Match': '"0"' },
     });
     expect(start.status(), await start.text()).toBe(200);
@@ -369,19 +375,20 @@ test('choosing the subscription needs its warning ticked; with an API key it is 
     // Under a subscription the cost levers are off with their reason.
     await expect(page.getByTestId('cost-prompt-caching')).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByTestId('cost-off')).toHaveText(ru('teamConfig.rules.cost.subOnly'));
-    // The reviewer context is held too (#1293): arrows keep focus on the chosen radio, so a Space picks nothing.
-    const diff = page.getByTestId('context-diff');
-    const [chosen, other] = (await diff.isChecked())
-      ? [diff, page.getByTestId('context-repo')]
-      : [page.getByTestId('context-repo'), diff];
+    // The reviewer context is held too (#1293): an arrow key neither moves focus nor the choice, so the Space after
+    // it has nothing to pick (on a radio the arrow moved to, it would).
+    const chosen = page.getByTestId('context-repo');
+    const other = page.getByTestId('context-diff');
+    await expect(chosen).toBeChecked();
     await expect(chosen).toHaveAttribute('aria-disabled', 'true');
     await chosen.focus();
-    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Space']) {
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
       await page.keyboard.press(key);
+      await page.keyboard.press('Space');
       await expect(chosen).toBeFocused();
+      await expect(chosen).toBeChecked();
+      await expect(other).not.toBeChecked();
     }
-    await expect(chosen).toBeChecked();
-    await expect(other).not.toBeChecked();
     expect((await stored(api)).resolved.access.source).toBe('api_key');
   } finally {
     await api.dispose();
