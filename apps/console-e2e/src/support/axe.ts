@@ -70,7 +70,8 @@ const MAX_SCANS = 5;
  * `.overview__count`, … reproduced by holding the route's chunk back 300 ms); held back longer, axe passed a page
  * that had not arrived at all. Before the shell renders there is no `.m-route` yet, so on an app page (`tc-root`)
  * the shell itself is awaited too, or the check would pass on nothing. The signed-out screen
- * (`tc-session-expired`) has no shell, and a page that is not the app has nothing to wait for.
+ * (`tc-session-expired`) and the boot watchdog's error (`.tc-boot-failed`, the app never started, #1316) have no shell,
+ * and a page that is not the app has nothing to wait for.
  */
 async function routesMounted(page: Page, timeoutMs: number): Promise<void> {
   try {
@@ -78,7 +79,8 @@ async function routesMounted(page: Page, timeoutMs: number): Promise<void> {
       () => {
         if (
           document.querySelector('tc-root') !== null &&
-          document.querySelector('tc-session-expired') === null
+          document.querySelector('tc-session-expired') === null &&
+          document.querySelector('.tc-boot-failed') === null
         ) {
           if (document.querySelector('#tc-main') === null) {
             return false;

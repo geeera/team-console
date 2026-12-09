@@ -293,6 +293,39 @@ select {
   font: var(--type-page-title);
 }
 
+/* The boot watchdog's error (apps/console/public/boot-watchdog.js, #1316): the app never started, so no component
+   can draw it. The same title, hint and reload as the screen error state, on tokens alone. */
+.tc-boot-failed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: var(--log-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+.tc-boot-failed__title {
+  margin: 0;
+  font: var(--type-section-title);
+}
+
+.tc-boot-failed__hint {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--text-2);
+}
+
+.tc-boot-failed__reload {
+  min-height: var(--control-h-touch);
+  padding: 0 var(--space-4);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
 /* The CDK overlay container hosts sheets and dialogs; the scrim is our own backdrop class. */
 .cdk-overlay-container {
   z-index: var(--z-overlay);

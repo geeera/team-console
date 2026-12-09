@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import {
+  attachWorkerState,
   BUILD_MARKER,
   expectAppStarted,
   leaveAndReturn,
@@ -29,6 +30,8 @@ test.describe('after an update', () => {
   test.use({ serviceWorkers: 'allow' });
   // Installing the worker waits for a stable app (up to 30 s) before a version can even be found.
   test.setTimeout(90_000);
+
+  test.afterEach(async ({ page }, testInfo) => attachWorkerState(page, testInfo));
 
   test('a screen chunk cut off on the new build loads again by itself, once', async ({
     page,
