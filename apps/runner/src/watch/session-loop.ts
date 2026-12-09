@@ -152,10 +152,14 @@ class UsageTotals {
     for (const [name, value] of this.sums) {
       metrics[name] = value;
     }
-    metrics['contextTokensMax'] = watch.contextTokensMax;
-    metrics['sessions'] = watch.restarts + 1;
-    metrics['restarts'] = watch.restarts;
-    metrics['compactions'] = watch.compactions;
+    // A job the watcher never acted on finishes with the metrics it always had; the counts come with a restart or a
+    // compaction, which is what the run view shows (S3).
+    if (watch.restarts > 0 || watch.compactions > 0) {
+      metrics['contextTokensMax'] = watch.contextTokensMax;
+      metrics['sessions'] = watch.restarts + 1;
+      metrics['restarts'] = watch.restarts;
+      metrics['compactions'] = watch.compactions;
+    }
     return metrics;
   }
 }
