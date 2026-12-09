@@ -29,7 +29,7 @@
     </button>
   </tc-state-block>
   } @else {
-  <!-- #1182: the «Пульт» hero; Paper Desk keeps the page as it was. Figures from the same overview read. -->
+  <!-- #1182: the «Пульт» hero; Paper Desk keeps the page as it was. Merged figures come from /analytics (#1257). -->
   <section
     tc-monitor
     class="overview__hero tc-pult-only"
@@ -48,12 +48,13 @@
         <dt>{{ 'overview.hero.waiting' | transloco }}</dt>
         <dd>{{ pulse().waiting | localNumber }}</dd>
       </div>
-      <div class="overview__hero-stat" data-testid="hero-shipped">
-        <dt>{{ 'overview.hero.shipped' | transloco }}</dt>
-        <dd>
-          {{ 'overview.hero.shippedOf' | transloco: { done: (pulse().shipped | localNumber), total:
-          (pulse().planned | localNumber) } }}
-        </dd>
+      <div class="overview__hero-stat" data-testid="hero-merged-today">
+        <dt>{{ 'overview.hero.mergedToday' | transloco }}</dt>
+        <ng-container *ngTemplateOutlet="mergedFigure; context: { $implicit: mergedToday() }" />
+      </div>
+      <div class="overview__hero-stat" data-testid="hero-merged-month">
+        <dt>{{ 'overview.hero.mergedMonth' | transloco }}</dt>
+        <ng-container *ngTemplateOutlet="mergedFigure; context: { $implicit: mergedMonth() }" />
       </div>
     </dl>
   </section>
@@ -150,4 +151,17 @@
       </div>
     </tc-overview-tile>
   </li>
+</ng-template>
+
+<!-- A merged figure: the number, or a dash while it loads and when /analytics could not answer. -->
+<ng-template #mergedFigure let-value>
+  @if (value !== null) {
+  <dd>{{ value | localNumber }}</dd>
+  } @else if (merged().kind === 'loading') {
+  <dd aria-busy="true">—</dd>
+  } @else {
+  <dd data-testid="hero-merged-unknown">
+    <span aria-hidden="true">—</span><span class="tc-sr-only">{{ 'overview.hero.unknown' | transloco }}</span>
+  </dd>
+  }
 </ng-template>

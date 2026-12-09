@@ -1262,8 +1262,9 @@
       "title": "Team pulse",
       "running": "at work",
       "waiting": "need you",
-      "shipped": "done in sprints",
-      "shippedOf": "{{done}} of {{total}}"
+      "mergedToday": "merged today",
+      "mergedMonth": "last 30 days",
+      "unknown": "no data"
     }
   },
   "settings": {

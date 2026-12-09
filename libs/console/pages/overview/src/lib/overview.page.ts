@@ -26,9 +26,11 @@ import {
   UnexpectedOverviewResponse,
   type OverviewProject,
 } from '@console/entities/project';
+import { AnalyticsApi } from '@console/entities/analytics';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
+import { PersistedStateStore } from '@console/shared/persisted-state';
 import {
   Banner,
   Button,
@@ -49,6 +51,7 @@ import {
 } from '@console/widgets/commands-panel';
 import { GitHubRepositoriesBlock } from '@console/widgets/github-repositories';
 import { NOT_SNOOZED, type SnoozeDto } from '@shared/contracts';
+import { overviewMergedOf, type OverviewMergedState } from './overview-merged';
 import { OVERVIEW_PENDING_PROBLEM, OverviewTile } from './overview-tile';
 
 /** A snooze that ends while the page is open loses its line within this. */
@@ -70,12 +73,10 @@ type OverviewState =
   | { readonly kind: 'ready'; readonly projects: readonly OverviewProject[] }
   | { readonly kind: 'failed'; readonly failure: OverviewFailure };
 
-/** The «Пульт» hero's figures (#1182): teams at work, items waiting for the owner, sprint work done of planned. */
+/** The «Пульт» hero's figures from the overview read (#1182): teams at work, items waiting for the owner. */
 export interface OverviewPulse {
   readonly running: number;
   readonly waiting: number;
-  readonly shipped: number;
-  readonly planned: number;
 }
 
 interface TileRow {
@@ -118,6 +119,8 @@ interface TileRow {
 })
 export class OverviewPage {
   private readonly api = inject(OverviewApi);
+  private readonly analytics = inject(AnalyticsApi);
+  private readonly persisted = inject(PersistedStateStore);
   private readonly answered = inject(AnsweredItems);
   private readonly errors = inject(ErrorHandler);
   protected readonly projects = inject(ProjectsStore);
@@ -139,6 +142,18 @@ export class OverviewPage {
   /** A reload keeps the rows on screen; only the action shows it is busy. */
   protected readonly reloading = signal(false);
   private loadToken = 0;
+  /** «влито сегодня» and «за 30 дней» (#1257): read from `/analytics` only while the hero can be seen. */
+  protected readonly merged = signal<OverviewMergedState>({ kind: 'loading' });
+  private readonly isPult = computed(() => this.persisted.skin() === 'pult');
+  private mergedToken = 0;
+  protected readonly mergedToday = computed(() => {
+    const merged = this.merged();
+    return merged.kind === 'ready' ? merged.merged.today : null;
+  });
+  protected readonly mergedMonth = computed(() => {
+    const merged = this.merged();
+    return merged.kind === 'ready' ? merged.merged.month : null;
+  });
 
   private readonly rows = computed<TileRow[]>(() => {
     const state = this.state();
@@ -166,13 +181,11 @@ export class OverviewPage {
 
   protected readonly count = computed(() => this.rows().length);
   protected readonly pulse = computed<OverviewPulse>(() => {
-    const pulse = { running: 0, waiting: 0, shipped: 0, planned: 0 };
+    const pulse = { running: 0, waiting: 0 };
     for (const { project, waiting } of this.rows()) {
       pulse.waiting += waiting;
-      if (project.kind === 'read') {
-        pulse.running += project.team === 'running' ? 1 : 0;
-        pulse.shipped += project.sprint?.shipped ?? 0;
-        pulse.planned += project.sprint?.planned ?? 0;
+      if (project.kind === 'read' && project.team === 'running') {
+        pulse.running += 1;
       }
     }
     return pulse;
@@ -205,9 +218,22 @@ export class OverviewPage {
         untracked(() => void this.load());
       }
     });
+    // Paper Desk has no hero, so it never pays for the two analytics reads; switching to «Пульт» reads them then.
+    let mergedFor: string | null = null;
+    effect(() => {
+      if (!this.isPult() || this.projects.status() !== 'ready' || !this.projects.hasProjects()) {
+        return;
+      }
+      const slugs = [...this.projects.activeSlugs()].sort().join(' ');
+      if (slugs !== mergedFor) {
+        mergedFor = slugs;
+        untracked(() => void this.loadMerged());
+      }
+    });
     const tick = setInterval(() => this.now.set(Date.now()), SNOOZE_TICK_MS);
     inject(DestroyRef).onDestroy(() => {
       this.loadToken += 1;
+      this.mergedToken += 1;
       clearInterval(tick);
     });
     effect(() => {
@@ -239,6 +265,9 @@ export class OverviewPage {
   protected async reload(): Promise<void> {
     if (this.state().kind !== 'ready') {
       this.state.set({ kind: 'loading' });
+    }
+    if (this.isPult()) {
+      void this.loadMerged();
     }
     await this.load();
     this.restoreRetryFocus();
@@ -348,6 +377,26 @@ export class OverviewPage {
         this.reloading.set(false);
       }
     }
+  }
+
+  /**
+   * The same reads `/analytics` makes for every project the caller sees, so the Worker's scoping and its 5-minute cache
+   * apply as they are. A failed read leaves the two figures unknown; the rest of the page does not depend on them.
+   */
+  private async loadMerged(): Promise<void> {
+    const token = ++this.mergedToken;
+    if (this.merged().kind === 'failed') {
+      this.merged.set({ kind: 'loading' });
+    }
+    const [week, month] = await Promise.all([
+      this.analytics.get({ project: null, range: '7d' }),
+      this.analytics.get({ project: null, range: '30d' }),
+    ]);
+    if (token !== this.mergedToken) {
+      return;
+    }
+    const merged = week.ok && month.ok ? overviewMergedOf(week.value, month.value) : null;
+    this.merged.set(merged === null ? { kind: 'failed' } : { kind: 'ready', merged });
   }
 
   private failureOf(error: unknown): OverviewFailure {
