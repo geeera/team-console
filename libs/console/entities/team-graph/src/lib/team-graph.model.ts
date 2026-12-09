@@ -42,7 +42,8 @@ export const HELPER_ROLES = [
   'scribe',
 ] as const satisfies readonly TeamRole[];
 export type HelperRole = (typeof HELPER_ROLES)[number];
-const isHelperRole = (role: TeamRole): role is HelperRole => (HELPER_ROLES as readonly TeamRole[]).includes(role);
+const isHelperRole = (role: TeamRole): role is HelperRole =>
+  (HELPER_ROLES as readonly TeamRole[]).includes(role);
 
 export const NODE_ROLES: Readonly<Record<TeamGraphNodeId, readonly TeamRole[]>> = {
   you: [],

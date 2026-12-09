@@ -1,6 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { glyphHueOf, roleHueOf, TEAM_GLYPH_FAMILY, TEAM_GLYPH_NAMES, TeamGlyph, type TeamGlyphName } from './team-glyph';
+import {
+  glyphHueOf,
+  roleHueOf,
+  TEAM_GLYPH_FAMILY,
+  TEAM_GLYPH_NAMES,
+  TeamGlyph,
+  type TeamGlyphName,
+} from './team-glyph';
 
 @Component({
   imports: [TeamGlyph],

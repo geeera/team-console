@@ -29,7 +29,13 @@ describe('assigneeOf', () => {
   it('counts a claimed job as working, the newest when several roles hold it', () => {
     const jobs = [
       jobFixture({ role: 'dev', items: [N], startedAt: '2026-11-11T09:00:00.000Z' }),
-      jobFixture({ role: 'reviewer', items: [N], state: 'claimed', startedAt: null, claimedAt: '2026-11-11T09:30:00.000Z' }),
+      jobFixture({
+        role: 'reviewer',
+        items: [N],
+        state: 'claimed',
+        startedAt: null,
+        claimedAt: '2026-11-11T09:30:00.000Z',
+      }),
     ];
     expect(assigneeOf(N, jobs, [])).toEqual({ role: 'reviewer', isWorking: true });
   });

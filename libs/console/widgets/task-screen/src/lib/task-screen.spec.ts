@@ -108,7 +108,9 @@ async function answerLoad(
     });
   http.expectOne((r) => r.url === `${BASE}/items/7/decisions`).flush({ decisions: [], next: null });
   http.expectOne((r) => r.url === `${BASE}/items/7/asks`).flush({ asks: [], next: null });
-  http.expectOne((r) => r.url === `${BASE}/jobs`).flush({ jobs, nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
+  http
+    .expectOne((r) => r.url === `${BASE}/jobs`)
+    .flush({ jobs, nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
   await settle();
 }
 
@@ -139,7 +141,9 @@ describe('TaskScreen', () => {
     await answerLoad(http, ITEM, [jobFixture({ role: 'reviewer', items: [7] })]);
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="task-assignee"]')?.textContent?.trim()).toBe('Ревьюер');
-    expect(root.querySelector('[data-testid="task-assignee-when"]')?.textContent?.trim()).toBe('в работе сейчас');
+    expect(root.querySelector('[data-testid="task-assignee-when"]')?.textContent?.trim()).toBe(
+      'в работе сейчас',
+    );
     expect(root.querySelector('[data-testid="task-assignee-glyph"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="task-from-glyph"]')).toBeNull();
   });
@@ -149,7 +153,9 @@ describe('TaskScreen', () => {
     await answerLoad(http, ITEM);
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="task-assignee"]')?.textContent?.trim()).toBe('Разработчик');
-    expect(root.querySelector('[data-testid="task-assignee-when"]')?.textContent?.trim()).toBe('последний шаг');
+    expect(root.querySelector('[data-testid="task-assignee-when"]')?.textContent?.trim()).toBe(
+      'последний шаг',
+    );
   });
 
   it('says there is no such task and links the board', async () => {

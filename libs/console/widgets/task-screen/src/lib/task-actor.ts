@@ -12,4 +12,3 @@ export function actorGlyphOf(actor: ActorDto): TeamGlyphName | null {
   }
   return actor.kind === 'job' && isTeamRole(actor.name) ? glyphOfRole(actor.name) : null;
 }
-

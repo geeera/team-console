@@ -1,15 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
-import {
-  Button,
-  Chip,
-  Icon,
-  glyphHueOf,
-  PickerButton,
-  Switch,
-  TeamGlyph,
-} from '@console/shared/ui';
+import { Button, Chip, Icon, glyphHueOf, PickerButton, Switch, TeamGlyph } from '@console/shared/ui';
 import type { TeamRole, TeamRoleSettings } from '@shared/contracts';
 import { controlIdOf } from '../team-fields';
 import { hasNoSwitch, isNeverOff, modelKeyOf } from '@console/entities/team-config';

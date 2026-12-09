@@ -16,7 +16,10 @@ interface Touch {
 }
 
 const newestOf = (touches: readonly Touch[]): Touch | null =>
-  touches.reduce<Touch | null>((newest, touch) => (newest === null || touch.at > newest.at ? touch : newest), null);
+  touches.reduce<Touch | null>(
+    (newest, touch) => (newest === null || touch.at > newest.at ? touch : newest),
+    null,
+  );
 
 /**
  * Who works the task, derived from data the console already has (owner decision 2026-12-09: no stored assignee).

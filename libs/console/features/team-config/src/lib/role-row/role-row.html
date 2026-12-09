@@ -30,9 +30,8 @@
 <div class="role-row__model">
   @if (readOnly()) {
   <span class="role-row__value" data-testid="role-model">
-    <span class="role-row__hue tc-pult-only" aria-hidden="true"></span> {{
-    'teamConfig.model.' + modelKey() | transloco }} · {{ 'teamConfig.effort.' + settings().effort | transloco
-    }}
+    <span class="role-row__hue tc-pult-only" aria-hidden="true"></span> {{ 'teamConfig.model.' + modelKey() |
+    transloco }} · {{ 'teamConfig.effort.' + settings().effort | transloco }}
   </span>
   } @else {
   <button
