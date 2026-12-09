@@ -151,7 +151,14 @@ export class Lanes {
       if (switcher === undefined || button === null || button === undefined) {
         return;
       }
-      const left = scrollToShow(switcher.scrollLeft, switcher.clientWidth, button.offsetLeft, button.offsetWidth);
+      // The scroll padding is the fade's width, so the selected cell lands clear of the fade.
+      const clearance = parseFloat(getComputedStyle(switcher).scrollPaddingInlineStart) || 0;
+      const left = scrollToShow(
+        switcher.scrollLeft,
+        switcher.clientWidth,
+        button.offsetLeft - clearance,
+        button.offsetWidth + clearance * 2,
+      );
       // A plain assignment follows the switcher's CSS scroll-behavior: smooth, or instant under reduced motion.
       if (left !== switcher.scrollLeft) {
         switcher.scrollLeft = left;
@@ -196,10 +203,10 @@ export class Lanes {
  */
 export function scrollToShow(left: number, viewport: number, offset: number, width: number): number {
   if (offset < left) {
-    return offset;
+    return Math.max(offset, 0);
   }
   if (offset + width > left + viewport) {
-    return Math.min(offset, offset + width - viewport);
+    return Math.max(Math.min(offset, offset + width - viewport), 0);
   }
   return left;
 }

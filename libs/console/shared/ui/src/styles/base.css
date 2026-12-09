@@ -413,7 +413,9 @@ select {
 .tc-icon-badge--sm {
   width: var(--chip-h);
   height: var(--chip-h);
+  /* Top of the line box plus a margin of half the overflow: the tile centres on its text line, not the baseline. */
   margin-block: calc((1lh - var(--chip-h)) / 2);
+  vertical-align: top;
   border-radius: var(--r-xs);
 }
 

@@ -377,4 +377,8 @@ describe('scrollToShow (#1145 X5)', () => {
   it('shows the start of a cell wider than the scroller', () => {
     expect(scrollToShow(0, 100, 50, 160)).toBe(50);
   });
+
+  it('never scrolls before the start when a clearance pushes the cell past it', () => {
+    expect(scrollToShow(40, 358, -32, 144)).toBe(0);
+  });
 });

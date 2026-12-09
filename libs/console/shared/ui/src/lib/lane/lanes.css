@@ -17,6 +17,7 @@
   position: relative;
   display: flex;
   overflow-x: auto;
+  scroll-padding-inline: var(--space-8);
   overscroll-behavior-x: contain;
   scroll-behavior: smooth;
   scrollbar-width: none;
