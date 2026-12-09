@@ -1,6 +1,18 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   DESIGN_COMPONENTS,
@@ -159,6 +171,11 @@ function check(patterns: readonly string[], io: CliIo): number {
 function apply(args: readonly string[], io: CliIo): number {
   if (args.length !== 2) throw new UsageError(USAGE);
   const [designFile, revisionFile] = args as [string, string];
+  const escape = roundEscapeOf(io.cwd, designFile);
+  if (escape !== null) {
+    io.out(`FAIL  ${designFile}: ${escape}`);
+    return 1;
+  }
   const docText = readBounded(io.cwd, designFile, DESIGN_DOC_MAX_BYTES, 'design');
   const revisionText = readBounded(io.cwd, revisionFile, REVISION_MAX_BYTES, 'revision');
   const result = applyRevision(docText, revisionText);
@@ -167,7 +184,8 @@ function apply(args: readonly string[], io: CliIo): number {
     return 1;
   }
   if (result.applied.length > 0) {
-    writeFileSync(resolve(io.cwd, designFile), designFileTextOf(result.doc));
+    const path = resolve(io.cwd, designFile);
+    writeOwnFile(realpathSync(dirname(path)), basename(path), designFileTextOf(result.doc));
   }
   for (const line of result.applied) {
     io.out(`applied      ops[${String(line.index)}] ${JSON.stringify(line.words)}`);
@@ -213,6 +231,11 @@ function shootArgsOf(args: readonly string[]): { design: string; renderer: strin
 
 async function shoot(args: readonly string[], io: CliIo): Promise<number> {
   const options = shootArgsOf(args);
+  const escape = roundEscapeOf(io.cwd, options.design);
+  if (escape !== null) {
+    io.out(`FAIL  ${options.design}: ${escape}`);
+    return 1;
+  }
   const parsed = parseDesignDoc(readBounded(io.cwd, options.design, DESIGN_DOC_MAX_BYTES, 'design'));
   if (!parsed.ok) {
     io.out(`FAIL  ${options.design}: ${reasonText(parsed.reason)}`);
@@ -227,23 +250,96 @@ async function shoot(args: readonly string[], io: CliIo): Promise<number> {
     return 1;
   }
   const rendererHtml = readBounded(io.cwd, options.renderer, RENDERER_MAX_BYTES, 'renderer page');
-  const folder = dirname(resolve(io.cwd, options.design));
+  // The real folder, and every name shoot writes checked before anything is drawn: a link or hard link checked in
+  // under a shot's name would aim the write outside the round (#1266).
+  const folder = realpathSync(dirname(resolve(io.cwd, options.design)));
+  const targets = [...shots.map((shot) => shot.file), SCREENS_FILE];
+  const unsafe = targets.filter((name) => !isPlainOrAbsent(join(folder, name)));
+  if (unsafe.length > 0) {
+    io.out(
+      `FAIL  ${options.design}: ${unsafe.join(', ')} ${unsafe.length === 1 ? 'is' : 'are'} not a plain file of ` +
+        'the round (a link, a hard link or a folder); shoot never writes through one',
+    );
+    return 1;
+  }
   const renderer = await (io.renderer ?? defaultRenderer(io.cwd))(rendererHtml, options.lang);
   try {
     for (const shot of shots) {
-      writeFileSync(join(folder, shot.file), await renderer.render(parsed.doc, shot));
+      writeOwnFile(folder, shot.file, await renderer.render(parsed.doc, shot));
       io.out(`shot  ${shot.file}`);
     }
   } finally {
     await renderer.close();
   }
   for (const file of staleShotsOf(readdirSync(folder), shots)) {
+    const info = lstatSync(join(folder, file));
+    // unlink of a link removes the link only, never its target; anything else under a shot's name is left alone.
+    if (!info.isFile() && !info.isSymbolicLink()) continue;
     rmSync(join(folder, file));
     io.out(`gone  ${file}`);
   }
-  writeFileSync(join(folder, 'screens.json'), screensJsonOf(shots));
+  writeOwnFile(folder, SCREENS_FILE, screensJsonOf(shots));
   io.out(`tc-design: ${String(shots.length)} screenshots and screens.json`);
   return 0;
+}
+
+const SCREENS_FILE = 'screens.json';
+
+/**
+ * Why a design file may not be read or written in place, or null. It must be a plain file, and its folder must be
+ * reached from the repository without a link: walking up by name, no folder below the first one holding `.git` may
+ * be a link, or a committed link (the round, `docs/design`) would carry the root along with it into another
+ * checkout on the same runner, and that checkout's design would be rendered, rewritten and cleaned up (#1266).
+ * Outside a repository the real folder must sit inside the real cwd.
+ */
+function roundEscapeOf(cwd: string, designFile: string): string | null {
+  const path = resolve(cwd, designFile);
+  if (!isPlainOrAbsent(path))
+    return 'not a plain file (a link, a hard link or a folder); never read or written through';
+  if (!existsSync(path)) return null;
+  const outside = 'its folder is reached through a link (a linked round or design folder); refused';
+  for (let dir = dirname(path); ; dir = dirname(dir)) {
+    if (lstatSync(dir).isSymbolicLink()) break;
+    if (existsSync(join(dir, '.git'))) return null;
+    if (dirname(dir) === dir) break;
+  }
+  const below = (folder: string, root: string): boolean =>
+    folder === root || folder.startsWith(`${root}${sep}`);
+  const hasRepository = (() => {
+    for (let dir = dirname(path); dirname(dir) !== dir; dir = dirname(dir)) {
+      if (existsSync(join(dir, '.git'))) return true;
+    }
+    return false;
+  })();
+  if (hasRepository) return outside;
+  return below(realpathSync(dirname(path)), realpathSync(cwd)) ? null : outside;
+}
+
+function isPlainOrAbsent(path: string): boolean {
+  try {
+    const info = lstatSync(path);
+    return info.isFile() && info.nlink === 1;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return true;
+    throw error;
+  }
+}
+
+/** Writes a file shoot owns directly in the real round folder; `O_NOFOLLOW` refuses a link planted since the check. */
+function writeOwnFile(folder: string, name: string, data: Uint8Array | string): void {
+  const path = join(folder, name);
+  if (!isPlainOrAbsent(path)) throw new Error(`tc-design: ${name} is not a plain file of the round`);
+  const fd = openSync(
+    path,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
+    0o644,
+  );
+  try {
+    const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : data;
+    for (let done = 0; done < bytes.length;) done += writeSync(fd, bytes, done);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /**

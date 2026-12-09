@@ -1,13 +1,16 @@
+import { createHash } from 'node:crypto';
 import {
   DESIGN_FILE_LIMIT,
   DESIGN_PROTOCOL_VERSION,
   DESIGN_THEMES,
   designFrameSize,
+  designRendererPolicyOf,
   type DesignDocument,
   type DesignFrame,
   type DesignLang,
   type DesignSize,
   type DesignTheme,
+  DESIGN_RENDERER_PATH,
 } from '@shared/contracts';
 
 /** One screenshot of one frame in one theme: the fallback the board and the #277 viewer show (addendum §1, D6). */
@@ -97,7 +100,57 @@ export interface FrameRenderer {
 /** A name that resolves nowhere (RFC 2606): every request of the page is answered or refused by the route below. */
 export const SHOOT_ORIGIN = 'http://tc-design.invalid';
 const RENDER_TIMEOUT_MS = 30_000;
-const SETTLE_MS = 250;
+
+/** The CSP source of an inline script: `'sha256-<base64>'` of its exact text (as the renderer build names it). */
+export function scriptHashOf(code: string): string {
+  return `'sha256-${createHash('sha256').update(code, 'utf8').digest('base64')}'`;
+}
+
+const INLINE_SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi;
+
+/**
+ * The renderer page's policy, as the api Worker serves it (#1266): the page is self-contained with exactly one inline
+ * script, named by its hash. A page with another shape is refused rather than run under a looser policy.
+ */
+export function rendererPolicyOfPage(html: string): string {
+  const scripts = [...html.matchAll(INLINE_SCRIPT)];
+  if (scripts.length !== 1 || /<script\b[^>]*\bsrc=/i.test(html)) {
+    throw new Error('the renderer page must carry exactly one inline script and no script file');
+  }
+  return designRendererPolicyOf(scriptHashOf(scripts[0]?.[1] ?? ''));
+}
+
+/** The host page's policy: its own inline script, the renderer frame of the shoot origin, and no network at all. */
+export function hostPolicyOf(hostHtml: string): string {
+  const script = [...hostHtml.matchAll(INLINE_SCRIPT)][0]?.[1] ?? '';
+  return [
+    "default-src 'none'",
+    `script-src ${scriptHashOf(script)}`,
+    "style-src 'unsafe-inline'",
+    `frame-src ${SHOOT_ORIGIN}${DESIGN_RENDERER_PATH}`,
+    "connect-src 'none'",
+    "img-src 'none'",
+    "font-src 'none'",
+    "worker-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+
+/**
+ * CSP has no directive Chromium enforces for WebRTC, so the peer-connection APIs are removed from every frame before
+ * any page script runs, and the browser is launched with non-proxied UDP off (`SHOOT_LAUNCH_ARGS`).
+ */
+export const NO_WEBRTC_SCRIPT = `for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCSessionDescription', 'RTCIceCandidate', 'WebTransport']) { try { delete globalThis[name]; } catch {} }`;
+export const SHOOT_LAUNCH_ARGS = [
+  '--force-webrtc-ip-handling-policy',
+  '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+  // A proxy that answers nothing: the routes fulfil or abort every request first, so only traffic that slips past
+  // them (a WebRTC relay over TCP) would ever reach it, and it goes nowhere.
+  '--proxy-server=http://127.0.0.1:9',
+  '--proxy-bypass-list=<-loopback>',
+] as const;
 
 /**
  * The host page: one sandboxed frame of the renderer at the shot's size, exactly as the console frames it (no
@@ -119,19 +172,33 @@ window.__tcRender = (message) => frame.contentWindow.postMessage(message, '*');
 /** The parts of Playwright `shoot` uses, typed here so the bundle does not carry Playwright's types or code. */
 interface PwRoute {
   request(): { url(): string };
-  fulfill(response: { status: number; contentType: string; body: string }): Promise<void>;
+  fulfill(response: {
+    status: number;
+    contentType: string;
+    body: string;
+    headers: Record<string, string>;
+  }): Promise<void>;
   abort(): Promise<void>;
 }
-interface PwPage {
-  route(url: string, handler: (route: PwRoute) => Promise<void>): Promise<void>;
-  goto(url: string): Promise<unknown>;
-  waitForFunction(fn: string, arg?: unknown, options?: { timeout: number }): Promise<unknown>;
+interface PwWebSocketRoute {
+  close(options?: { code?: number; reason?: string }): Promise<void>;
+}
+interface PwFrame {
+  parentFrame(): PwFrame | null;
   evaluate(fn: string): Promise<unknown>;
-  waitForTimeout(ms: number): Promise<void>;
+}
+interface PwPage {
+  goto(url: string): Promise<unknown>;
+  evaluate(fn: string): Promise<unknown>;
+  mainFrame(): PwFrame;
+  frames(): PwFrame[];
   screenshot(options: { type: 'png' }): Promise<Uint8Array>;
   close(): Promise<void>;
 }
 interface PwContext {
+  route(url: string, handler: (route: PwRoute) => Promise<void>): Promise<void>;
+  routeWebSocket(url: RegExp, handler: (ws: PwWebSocketRoute) => Promise<void>): Promise<void>;
+  addInitScript(script: { content: string }): Promise<void>;
   newPage(): Promise<PwPage>;
   close(): Promise<void>;
 }
@@ -145,7 +212,52 @@ interface PwBrowser {
   close(): Promise<void>;
 }
 export interface PwChromium {
-  launch(options: { headless: boolean }): Promise<PwBrowser>;
+  launch(options: { headless: boolean; args: readonly string[] }): Promise<PwBrowser>;
+}
+
+const POLL_MS = 25;
+
+/**
+ * Polls an expression with `page.evaluate` (the DevTools protocol, outside the page's CSP) until it is true:
+ * `waitForFunction` evaluates a string predicate in the page, which the host's `script-src` rightly refuses.
+ */
+async function waitUntil(page: PwPage, expression: string, what: string): Promise<void> {
+  const deadline = Date.now() + RENDER_TIMEOUT_MS;
+  while ((await page.evaluate(expression)) !== true) {
+    if (Date.now() > deadline)
+      throw new Error(`timed out after ${String(RENDER_TIMEOUT_MS)} ms waiting for ${what}`);
+    await new Promise((done) => setTimeout(done, POLL_MS));
+  }
+}
+
+function securityHeadersOf(policy: string): Record<string, string> {
+  return { 'content-security-policy': policy, 'referrer-policy': 'no-referrer' };
+}
+
+/**
+ * Waits until the renderer frame's fonts have loaded (`document.fonts.ready`) and two animation frames have painted.
+ * The frame's document is opaque to the host page, but Playwright evaluates inside the frame itself.
+ */
+async function fontsReady(page: PwPage): Promise<void> {
+  const main = page.mainFrame();
+  const frame = page.frames().find((candidate) => candidate.parentFrame() === main);
+  if (frame === undefined) throw new Error('the renderer frame is gone');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => {
+      fail(new Error(`timed out after ${String(RENDER_TIMEOUT_MS)} ms waiting for the renderer's fonts`));
+    }, RENDER_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([
+      frame.evaluate(
+        'document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.fonts.status)))))',
+      ),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 interface RenderAnswer {
@@ -165,7 +277,8 @@ export async function playwrightRenderer(
   rendererHtml: string,
   lang: DesignLang,
 ): Promise<FrameRenderer> {
-  const browser = await chromium.launch({ headless: true });
+  const rendererPolicy = rendererPolicyOfPage(rendererHtml);
+  const browser = await chromium.launch({ headless: true, args: SHOOT_LAUNCH_ARGS });
   let seq = 0;
   return {
     async render(doc, shot) {
@@ -177,20 +290,37 @@ export async function playwrightRenderer(
         javaScriptEnabled: true,
       });
       try {
-        const page = await context.newPage();
-        await page.route('**/*', async (route) => {
+        const hostHtml = hostPageOf(shot.size);
+        const hostPolicy = hostPolicyOf(hostHtml);
+        // On the context, so every page and frame of it is covered; WebSockets are never let out, CSP aside.
+        await context.route('**/*', async (route) => {
           const url = new URL(route.request().url());
           if (url.origin !== SHOOT_ORIGIN) return route.abort();
           if (url.pathname === '/') {
-            return route.fulfill({ status: 200, contentType: 'text/html', body: hostPageOf(shot.size) });
+            return route.fulfill({
+              status: 200,
+              contentType: 'text/html',
+              body: hostHtml,
+              headers: securityHeadersOf(hostPolicy),
+            });
           }
-          if (url.pathname === '/design-renderer/') {
-            return route.fulfill({ status: 200, contentType: 'text/html', body: rendererHtml });
+          if (url.pathname === DESIGN_RENDERER_PATH) {
+            return route.fulfill({
+              status: 200,
+              contentType: 'text/html',
+              body: rendererHtml,
+              headers: securityHeadersOf(rendererPolicy),
+            });
           }
           return route.abort();
         });
+        await context.routeWebSocket(/.*/, async (ws) =>
+          ws.close({ code: 1008, reason: 'no network while shooting' }),
+        );
+        await context.addInitScript({ content: NO_WEBRTC_SCRIPT });
+        const page = await context.newPage();
         await page.goto(`${SHOOT_ORIGIN}/`);
-        await page.waitForFunction('window.__tc.ready === true', undefined, { timeout: RENDER_TIMEOUT_MS });
+        await waitUntil(page, 'window.__tc.ready === true', 'the renderer page to be ready');
         seq += 1;
         const message = {
           kind: 'tc-design:render',
@@ -204,9 +334,7 @@ export async function playwrightRenderer(
           mode: 'view',
         };
         await page.evaluate(`window.__tcRender(${JSON.stringify(message)})`);
-        await page.waitForFunction(`window.__tc.answers[${String(seq)}] !== undefined`, undefined, {
-          timeout: RENDER_TIMEOUT_MS,
-        });
+        await waitUntil(page, `window.__tc.answers[${String(seq)}] !== undefined`, 'the renderer to answer');
         const answer = (await page.evaluate(`window.__tc.answers[${String(seq)}]`)) as RenderAnswer;
         if (answer.kind !== 'tc-design:rendered') {
           throw new Error(
@@ -214,9 +342,7 @@ export async function playwrightRenderer(
               `${answer.value ? ` “${answer.value}”` : ''}${answer.detail ? `: ${answer.detail}` : ''}`,
           );
         }
-        // The frame's document is opaque to the host, so its fonts cannot be awaited; they are data: URIs that decode
-        // within a frame or two of the answer.
-        await page.waitForTimeout(SETTLE_MS);
+        await fontsReady(page);
         return await page.screenshot({ type: 'png' });
       } finally {
         await context.close();
