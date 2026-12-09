@@ -47,6 +47,19 @@ describe('answerFailureOf', () => {
     ).toBeNull();
   });
 
+  it('reads Retry-After the shared way: an HTTP-date, a cap at an hour, and "retry now" as none (#1254)', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T10:00:00Z') });
+    try {
+      const retryAfterOf = (value: string) =>
+        answerFailureOf(problemError('answer-in-progress', 409, { 'Retry-After': value })).retryAfter;
+      expect(retryAfterOf('Wed, 09 Dec 2026 10:00:30 GMT')).toBe(30);
+      expect(retryAfterOf('86400')).toBe(3600);
+      expect(retryAfterOf('0')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a network failure is offline; a non-HTTP error is unknown', () => {
     expect(answerFailureOf(new HttpErrorResponse({ status: 0 })).kind).toBe('offline');
     expect(answerFailureOf(new Error('boom')).kind).toBe('unknown');

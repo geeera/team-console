@@ -57,6 +57,18 @@ describe('EnvironmentStatusStore', () => {
     expect(store.snapshot()).toEqual(ANSWER);
   });
 
+  it('an expired Access session is failed, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
+    await answer((request) =>
+      request.flush('<html>login</html>', {
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    );
+    expect(store.problem()).toEqual({ kind: 'failed' });
+    expect(handleError).not.toHaveBeenCalled();
+  });
+
   it('drops everything on 403: nothing stays on screen for a session that is not the owner', async () => {
     await answer((request) => request.flush(ANSWER));
     await answer((request) =>

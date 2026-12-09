@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, inject, Injectable, signal } from '@angular/core';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import {
   ENVIRONMENT_STATUS_PROJECT_PARAM,
   ENVIRONMENT_STATUS_URL,
@@ -56,25 +56,22 @@ export type EnvironmentProblem =
 
 const DEFAULT_RETRY_SECONDS = 60;
 
+// An expired Access session reads as `failed`: the app root replaces the screen with «Сессия истекла» (#1254).
+const ENVIRONMENT_FAILURES: HttpFailureTable<EnvironmentProblem['kind']> = {
+  unexpected: 'failed',
+  sessionExpired: 'failed',
+  offline: 'offline',
+  byStatus: { 403: 'forbidden', 404: 'not-found', 429: 'rate' },
+  otherwise: 'failed',
+};
+
 export function environmentProblemOf(error: unknown, now: number = Date.now()): EnvironmentProblem {
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'failed' };
+  const { kind, problem } = httpFailureOf(error, ENVIRONMENT_FAILURES);
+  if (kind !== 'rate') {
+    return { kind };
   }
-  const problem = httpProblemOf(error);
-  if (problem.status === 0) {
-    return { kind: 'offline' };
-  }
-  if (problem.status === 403) {
-    return { kind: 'forbidden' };
-  }
-  if (problem.status === 404) {
-    return { kind: 'not-found' };
-  }
-  if (problem.status === 429) {
-    const seconds = problem.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
-    return { kind: 'rate', retryAt: new Date(now + seconds * 1000).toISOString() };
-  }
-  return { kind: 'failed' };
+  const seconds = problem?.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
+  return { kind, retryAt: new Date(now + seconds * 1000).toISOString() };
 }
 
 export type EnvironmentLoadState = 'idle' | 'loading' | 'ready' | 'error';

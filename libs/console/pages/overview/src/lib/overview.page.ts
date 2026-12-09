@@ -27,7 +27,7 @@ import {
   type OverviewProject,
 } from '@console/entities/project';
 import { TeamStatusStore } from '@console/entities/team-run';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Banner,
@@ -55,6 +55,15 @@ import { OVERVIEW_PENDING_PROBLEM, OverviewTile } from './overview-tile';
 const SNOOZE_TICK_MS = 30_000;
 
 export type OverviewFailure = 'rate-limited' | 'offline' | 'unavailable';
+
+// An expired Access session is `unavailable`: the app root replaces the page with «Сессия истекла» (#1254).
+const OVERVIEW_FAILURES: HttpFailureTable<OverviewFailure> = {
+  sessionExpired: 'unavailable',
+  offline: 'offline',
+  bySlug: { 'github-rate-limit': 'rate-limited' },
+  byStatus: { 429: 'rate-limited' },
+  otherwise: 'unavailable',
+};
 
 type OverviewState =
   | { readonly kind: 'loading' }
@@ -349,10 +358,6 @@ export class OverviewPage {
       }
       return 'unavailable';
     }
-    const problem = httpProblemOf(error);
-    if (problem.slug === 'github-rate-limit' || problem.status === 429) {
-      return 'rate-limited';
-    }
-    return problem.status === 0 ? 'offline' : 'unavailable';
+    return httpFailureOf(error, OVERVIEW_FAILURES).kind;
   }
 }

@@ -1,6 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { Platform, type WebPushSupport } from '@console/shared/platform';
 import {
   PUSH_TEST_INTERVAL_S,
@@ -27,24 +26,37 @@ export type PushTestOutcome =
 
 export type TurnOffResult = 'off' | 'failed';
 
+// An expired Access session reads as `server`: the app root replaces Settings with «Сессия истекла» (#1254).
+const PUSH_FAILURES: HttpFailureTable<Exclude<PushFailure, 'device'>> = {
+  sessionExpired: 'server',
+  offline: 'offline',
+  otherwise: 'server',
+};
+
 /** A Worker answer as the owner reads it; anything that is not an answer is a bug and is thrown on. */
 function failureOf(error: unknown): PushFailure {
   if (error instanceof UnexpectedPushResponse) {
     return 'server';
   }
-  return httpProblemOf(error).status === 0 ? 'offline' : 'server';
+  return httpFailureOf(error, PUSH_FAILURES).kind;
 }
 
+type TestFailureKind = 'wait' | 'failed';
+
+const PUSH_TEST_FAILURES: HttpFailureTable<TestFailureKind> = {
+  sessionExpired: 'failed',
+  offline: 'failed',
+  byStatus: { 429: 'wait' },
+  otherwise: 'failed',
+};
+
 function testOutcomeOf(error: unknown): PushTestOutcome {
-  if (!(error instanceof HttpErrorResponse)) {
-    if (error instanceof UnexpectedPushResponse) {
-      return { kind: 'failed' };
-    }
-    throw error;
+  if (error instanceof UnexpectedPushResponse) {
+    return { kind: 'failed' };
   }
-  const problem = httpProblemOf(error);
-  return problem.status === 429
-    ? { kind: 'wait', seconds: problem.retryAfterSeconds ?? PUSH_TEST_INTERVAL_S }
+  const { kind, problem } = httpFailureOf(error, PUSH_TEST_FAILURES);
+  return kind === 'wait'
+    ? { kind: 'wait', seconds: problem?.retryAfterSeconds ?? PUSH_TEST_INTERVAL_S }
     : { kind: 'failed' };
 }
 
