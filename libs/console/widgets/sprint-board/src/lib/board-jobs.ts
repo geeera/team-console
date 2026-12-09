@@ -262,10 +262,10 @@ export function isolatedName(name: string): string {
       gap: var(--space-3);
     }
 
-    /* #1145 T3: a sub-heading under the column's kicker, not a serif title that outranks it. */
+    /* #1246: the column's top level, one step above the 14px card titles and list headers under it. */
     .board-jobs__heading {
       margin: 0;
-      font: var(--type-row-title);
+      font: var(--type-card-title);
     }
 
     .board-jobs__heading:focus {

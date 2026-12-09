@@ -1,4 +1,4 @@
-import { ApplicationInitStatus, Component, type ComponentRef } from '@angular/core';
+import { ApplicationInitStatus, Component, signal, type ComponentRef } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { OverviewProject } from '@console/entities/project';
@@ -125,10 +125,12 @@ describe('OverviewTile actions on the footer line (#1145 X8)', () => {
 
   const realObserver = globalThis.ResizeObserver;
   const observed: Element[] = [];
+  const unobserved: Element[] = [];
   const disconnect = vi.fn();
 
   beforeEach(() => {
     observed.length = 0;
+    unobserved.length = 0;
     disconnect.mockClear();
     globalThis.ResizeObserver = class {
       constructor(private readonly callback: ResizeObserverCallback) {}
@@ -136,8 +138,8 @@ describe('OverviewTile actions on the footer line (#1145 X8)', () => {
         observed.push(target);
         this.callback([], this as unknown as ResizeObserver);
       }
-      unobserve(): void {
-        /* not needed by the tile */
+      unobserve(target: Element): void {
+        unobserved.push(target);
       }
       disconnect(): void {
         disconnect();
@@ -167,6 +169,53 @@ describe('OverviewTile actions on the footer line (#1145 X8)', () => {
     await renderBare();
     expect(observed).toEqual([]);
   });
+
+  it('reserves room for actions projected after the first render, and frees it when they go (#1246)', async () => {
+    @Component({
+      imports: [OverviewTile],
+      template: `
+        <tc-overview-tile [project]="row" [now]="now">
+          @if (withActions()) {
+            <div tc-tile-actions><button type="button">Commands</button></div>
+          }
+        </tc-overview-tile>
+      `,
+    })
+    class LateHost {
+      readonly row = project('2026-10-16');
+      readonly now = NOW;
+      readonly withActions = signal(false);
+    }
+
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(LateHost);
+    await fixture.whenStable();
+    const tile = (fixture.nativeElement as HTMLElement).querySelector('tc-overview-tile') as HTMLElement;
+    expect(observed).toEqual([]);
+    expect(tile.style.getPropertyValue(ACTIONS_WIDTH)).toBe('');
+
+    fixture.componentInstance.withActions.set(true);
+    await settleChildren(fixture);
+    const actions = tile.querySelector('[tc-tile-actions]');
+    expect(actions).not.toBeNull();
+    expect(observed).toEqual([actions]);
+    expect(tile.style.getPropertyValue(ACTIONS_WIDTH)).toMatch(/^\d+(\.\d+)?px$/);
+
+    fixture.componentInstance.withActions.set(false);
+    await settleChildren(fixture);
+    expect(unobserved).toEqual([actions]);
+    expect(tile.style.getPropertyValue(ACTIONS_WIDTH)).toBe('');
+
+    fixture.destroy();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  /** Renders, then lets the tile's MutationObserver (a microtask) see the new children. */
+  async function settleChildren(fixture: ComponentFixture<unknown>): Promise<void> {
+    await fixture.whenStable();
+    await Promise.resolve();
+  }
 
   async function renderBare(): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
