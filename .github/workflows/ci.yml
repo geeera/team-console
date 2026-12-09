@@ -682,6 +682,9 @@ jobs:
             project: desktop
             browser: chromium
             shard: '3/3'
+          - name: desktop-firefox
+            project: desktop-firefox
+            browser: firefox
           - name: iphone-webkit
             project: iphone-webkit
             browser: webkit

@@ -9,9 +9,9 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
  * `off` (after `Switch`'s rule) makes the whole group unavailable for a moment, e.g. while the chosen value is being
  * saved: the radios stay focusable and keep their checked state, but a click or an arrow key no longer changes the
  * choice, and an arrow key no longer moves focus either (a Space on the radio it landed on would pick it once the
- * group is back on). A native `disabled` would drop the focused radio out of the tab order and lose the user's place. As with
- * the hint's `aria-describedby`, the caller binds `aria-disabled="true"` on each input while `off` holds, and
- * `aria-busy` on the group when `off` means "saving".
+ * group is back on). A native `disabled` would drop the focused radio out of the tab order and lose the user's
+ * place. As with the hint's `aria-describedby`, the caller binds `aria-disabled="true"` on each input while `off`
+ * holds, and `aria-busy` on the group when `off` means "saving".
  *
  * ```html
  * <fieldset tc-segmented [legend]="t('task.kind')">

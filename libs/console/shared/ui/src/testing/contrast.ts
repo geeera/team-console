@@ -6,14 +6,21 @@
 const HEX = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
 const RGB = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i;
 
-function channels(color: string): [number, number, number] {
+type Rgb = readonly [r: number, g: number, b: number];
+
+/** The three channel groups a colour pattern captured; a missing group is a bug in the pattern, not in the input. */
+function rgbOf(match: RegExpExecArray, parse: (raw: string) => number): Rgb {
+  const [, r, g, b] = match;
+  if (r === undefined || g === undefined || b === undefined) {
+    throw new Error(`${match.input} matched without three channels`);
+  }
+  return [parse(r), parse(g), parse(b)];
+}
+
+function channels(color: string): Rgb {
   const hex = HEX.exec(color);
   if (hex) {
-    return [hex[1], hex[2], hex[3]].map((pair) => Number.parseInt(pair ?? '', 16)) as [
-      number,
-      number,
-      number,
-    ];
+    return rgbOf(hex, (pair) => Number.parseInt(pair, 16));
   }
   const rgb = RGB.exec(color.trim());
   if (rgb) {
@@ -21,7 +28,7 @@ function channels(color: string): [number, number, number] {
     if (rgb[4] !== undefined && Number(rgb[4]) !== 1) {
       throw new Error(`${color} is not opaque; blend it over its ground first`);
     }
-    const values = [rgb[1], rgb[2], rgb[3]].map(Number) as [number, number, number];
+    const values = rgbOf(rgb, Number);
     if (values.some((channel) => channel > 255)) {
       throw new Error(`${color} has a channel above 255`);
     }
@@ -30,13 +37,16 @@ function channels(color: string): [number, number, number] {
   throw new Error(`${color} is not a #rrggbb or opaque rgb() colour`);
 }
 
+/** sRGB channel (0..255) to linear light, per WCAG 2.x. */
+function linear(channel: number): number {
+  const c = channel / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
 /** WCAG 2.x relative luminance, 0 (black) to 1 (white). */
 export function luminance(color: string): number {
-  const [r, g, b] = channels(color).map((channel) => {
-    const c = channel / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const [r, g, b] = channels(color);
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
 /** WCAG 2.x contrast ratio of two colours, 1 to 21; the order of the arguments does not matter. */
@@ -50,9 +60,9 @@ export function blend(top: string, bottom: string, opacity: number): string {
   if (!(opacity >= 0 && opacity <= 1)) {
     throw new Error(`opacity ${String(opacity)} is outside 0..1`);
   }
-  const under = channels(bottom);
-  const mixed = channels(top).map((channel, i) =>
-    Math.round(channel * opacity + (under[i] ?? 0) * (1 - opacity)),
-  );
+  const [tr, tg, tb] = channels(top);
+  const [br, bg, bb] = channels(bottom);
+  const mix = (over: number, under: number): number => Math.round(over * opacity + under * (1 - opacity));
+  const mixed = [mix(tr, br), mix(tg, bg), mix(tb, bb)];
   return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }

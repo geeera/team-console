@@ -23,7 +23,6 @@ const valid: PersistedStateV1 = {
       lastPath: 'artifacts?type=decisions',
       scroll: {},
       chatDraft: '',
-      artifactFilter: { type: 'decisions' },
       boardTab: 'prs',
       boardFolders: ['sprint:12', 'backlog'],
     },
@@ -60,19 +59,27 @@ describe('parsePersistedState', () => {
       { ...valid, projects: { x: { lastPath: '', scroll: { a: '1' }, chatDraft: '' } } },
     ],
     [
-      'an artifact filter of the wrong shape',
-      {
-        ...valid,
-        projects: { x: { lastPath: '', scroll: {}, chatDraft: '', artifactFilter: { type: 1 } } },
-      },
-    ],
-    [
       'boardFolders that is not a string array',
       { ...valid, projects: { x: { lastPath: '', scroll: {}, chatDraft: '', boardFolders: ['ok', 2] } } },
     ],
   ])('discards a wrong shape: %s', (_name, value) => {
     expect(isPersistedStateV1(value)).toBe(false);
     expect(parsePersistedState(JSON.stringify(value))).toEqual(emptyPersistedState());
+  });
+
+  it.each<[string, unknown]>([
+    ['a filter', { type: 'decisions', q: 'lanes' }],
+    ['a filter of a shape the console once rejected', { type: 1 }],
+  ])('drops a retired artifactFilter (%s) and keeps the rest of the project', (_name, artifactFilter) => {
+    const stored = {
+      ...valid,
+      projects: { ...valid.projects, sheltrix: { ...valid.projects['sheltrix'], artifactFilter } },
+    };
+
+    const state = parsePersistedState(JSON.stringify(stored));
+
+    expect(state).toEqual(valid);
+    expect(state.projects['sheltrix']).not.toHaveProperty('artifactFilter');
   });
 
   it('keeps unknown slugs (pruning is the store’s job, against the project list)', () => {

@@ -39,6 +39,7 @@ import { type DesignBoardDecisionDto, type DesignStamp, type DesignTheme } from 
 import { CanvasDetails } from './canvas-details';
 import { CanvasFrame } from './canvas-frame';
 import { CanvasSlot } from './canvas-slot';
+import { ImageLoadQueue } from './image-load-queue';
 import {
   cameraFor,
   cameraShowing,
@@ -115,6 +116,8 @@ function shotIdOf(shot: BoardShot): string {
   templateUrl: './design-canvas.html',
   styleUrl: './design-canvas.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // One queue per board: its screens share the six image loads (spec §0 Q7).
+  providers: [{ provide: ImageLoadQueue, useFactory: () => new ImageLoadQueue() }],
   host: {
     class: 'dc',
     '[class.dc--phone]': 'isPhone()',
@@ -210,11 +213,22 @@ export class DesignCanvas {
     const { x, y, k } = this.camera();
     return `translate3d(${x}px, ${y}px, 0) scale(${k})`;
   });
+  /**
+   * The grid is a layer one cell larger than the viewport on every side, moved by `transform` within one cell: a pan
+   * only moves it on the compositor, and only a zoom (a new cell size) paints it again.
+   */
   protected readonly gridStyle = computed(() => {
     const { x, y, k } = this.camera();
+    const { w, h } = this.size();
     // The grid coarsens on a far zoom so it never turns into noise.
     const step = 48 * k * (k < 0.25 ? 4 : 1);
-    return { size: `${step}px ${step}px`, position: `${x}px ${y}px` };
+    const offset = (value: number): number => (((value % step) + step) % step) - step;
+    return {
+      size: `${step}px ${step}px`,
+      w: w + 2 * step,
+      h: h + 2 * step,
+      transform: `translate3d(${offset(x)}px, ${offset(y)}px, 0)`,
+    };
   });
   private readonly view = computed(() => viewOf(this.camera(), this.size()));
   /** The frames whose screens draw: in view, with half a screen to spare. */
@@ -533,7 +547,7 @@ export class DesignCanvas {
   protected zoomBy(factor: number): void {
     const { w, h } = this.size();
     this.startFlight();
-    this.camera.set(zoomedAt(this.camera(), factor, w / 2, h / 2));
+    this.setCamera((camera) => zoomedAt(camera, factor, w / 2, h / 2));
   }
 
   protected toggleJump(): void {
@@ -593,7 +607,6 @@ export class DesignCanvas {
       return;
     }
     if (target.closest('.dc__viewport') === null) return;
-    const camera = this.camera();
     switch (event.key) {
       case '+':
       case '=':
@@ -603,7 +616,7 @@ export class DesignCanvas {
         this.zoomBy(1 / ZOOM_STEP);
         break;
       case '0':
-        this.zoomBy(1 / camera.k);
+        this.zoomBy(1 / this.latestCamera().k);
         break;
       case '1':
         this.fitAll();
@@ -620,16 +633,16 @@ export class DesignCanvas {
         this.minimapOn.update((on) => !on);
         break;
       case 'ArrowLeft':
-        this.camera.set({ ...camera, x: camera.x + PAN_STEP });
+        this.setCamera((camera) => ({ ...camera, x: camera.x + PAN_STEP }));
         break;
       case 'ArrowRight':
-        this.camera.set({ ...camera, x: camera.x - PAN_STEP });
+        this.setCamera((camera) => ({ ...camera, x: camera.x - PAN_STEP }));
         break;
       case 'ArrowUp':
-        this.camera.set({ ...camera, y: camera.y + PAN_STEP });
+        this.setCamera((camera) => ({ ...camera, y: camera.y + PAN_STEP }));
         break;
       case 'ArrowDown':
-        this.camera.set({ ...camera, y: camera.y - PAN_STEP });
+        this.setCamera((camera) => ({ ...camera, y: camera.y - PAN_STEP }));
         break;
       case 'Escape':
         this.selectedIssue.set(null);
@@ -676,7 +689,7 @@ export class DesignCanvas {
     const target = stops[next];
     if (target !== undefined) {
       this.focusKey.set(target.key);
-      this.camera.set(cameraShowing(this.camera(), this.size(), target.rect, 24));
+      this.setCamera((camera) => cameraShowing(camera, this.size(), target.rect, 24));
       this.focusStop(target.key);
     }
     return true;
@@ -704,7 +717,7 @@ export class DesignCanvas {
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     if (this.pointers.size === 1) {
-      this.drag = { x: event.clientX, y: event.clientY, camera: this.camera(), moved: false };
+      this.drag = { x: event.clientX, y: event.clientY, camera: this.latestCamera(), moved: false };
       return;
     }
     const [a, b] = [...this.pointers.values()];
@@ -712,7 +725,7 @@ export class DesignCanvas {
       const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
       this.pinch = {
         distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
-        camera: this.camera(),
+        camera: this.latestCamera(),
         cx: (a.x + b.x) / 2 - box.left,
         cy: (a.y + b.y) / 2 - box.top,
       };
@@ -756,7 +769,7 @@ export class DesignCanvas {
     if (this.board() === null) return;
     event.preventDefault();
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const camera = this.pendingCamera ?? this.camera();
+    const camera = this.latestCamera();
     if (event.ctrlKey || event.metaKey) {
       this.moveCamera(
         zoomedAt(camera, Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top),
@@ -772,7 +785,7 @@ export class DesignCanvas {
     const { scale } = this.minimap();
     const bx = (event.clientX - box.left) / scale;
     const by = (event.clientY - box.top) / scale;
-    const { k } = this.camera();
+    const { k } = this.latestCamera();
     const { w, h } = this.size();
     this.moveCamera({ k, x: w / 2 - bx * k, y: h / 2 - by * k });
   }
@@ -786,6 +799,25 @@ export class DesignCanvas {
       if (this.pendingCamera !== null) this.camera.set(this.pendingCamera);
       this.pendingCamera = null;
     });
+  }
+
+  /** The camera with any pointer or wheel move still waiting for its frame. */
+  private latestCamera(): Camera {
+    return this.pendingCamera ?? this.camera();
+  }
+
+  /**
+   * A key's move lands at once, on top of a wheel or drag move still waiting for its frame: that move is taken in, not
+   * dropped, and its frame no longer overwrites this one.
+   */
+  private setCamera(update: (camera: Camera) => Camera): void {
+    const camera = update(this.latestCamera());
+    this.pendingCamera = null;
+    if (this.frameRequest !== null) {
+      cancelAnimationFrame(this.frameRequest);
+      this.frameRequest = null;
+    }
+    this.camera.set(camera);
   }
 
   // ───────────── camera moves ─────────────
@@ -834,7 +866,7 @@ export class DesignCanvas {
 
   private fly(rect: Rect, pad = this.pad()): void {
     this.startFlight();
-    this.camera.set(cameraFor(rect, this.size(), pad));
+    this.setCamera(() => cameraFor(rect, this.size(), pad));
   }
 
   /** The camera eases to its target (`--dur-slow`, a frame under reduced motion); a drag cancels nothing. */

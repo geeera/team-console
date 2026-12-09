@@ -9,6 +9,7 @@ import {
   type DesignBoardScreenDto,
   type DesignSize,
 } from '@shared/contracts';
+import { QueuedImage } from './image-load-queue';
 
 type LiveShot = Extract<BoardShot, { kind: 'live' }>;
 
@@ -19,13 +20,14 @@ function sizeOf(shot: LiveShot): DesignSize {
 
 /**
  * One slot of a frame (spec B4): a screenshot through the design file route, or a live frame through the sandboxed
- * renderer (#780 S3) scaled into the slot, its snapshot shown until the document arrives or when it fails. The shot
- * is a stop of the board's roving tab order; the canvas owns the keys. A screen that did not load says so and offers a
- * retry; one over the size cap links to the file on GitHub (spec C3).
+ * renderer (#780 S3) scaled into the slot, its snapshot shown until the document arrives or when it fails. Images
+ * load through the board's `ImageLoadQueue`, six at a time. The shot is a stop of the board's roving tab order; the
+ * canvas owns the keys. A screen that did not load says so and offers a retry; one over the size cap links to the
+ * file on GitHub (spec C3).
  */
 @Component({
   selector: 'tc-canvas-slot',
-  imports: [DesignRendererFrame, TranslocoPipe],
+  imports: [DesignRendererFrame, QueuedImage, TranslocoPipe],
   templateUrl: './canvas-slot.html',
   styleUrl: './canvas-slot.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

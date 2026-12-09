@@ -109,7 +109,9 @@
       class="dc__grid"
       aria-hidden="true"
       [style.background-size]="gridStyle().size"
-      [style.background-position]="gridStyle().position"
+      [style.width.px]="gridStyle().w"
+      [style.height.px]="gridStyle().h"
+      [style.transform]="gridStyle().transform"
     ></div>
 
     @if (layout(); as layout) {

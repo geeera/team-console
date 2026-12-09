@@ -1,4 +1,4 @@
-import baseConfig from '../../eslint.config.mjs';
+import baseConfig, { testCodeFiles, testingRestrictedImports } from '../../eslint.config.mjs';
 
 /**
  * Threat model C6 (#481): the hooks Worker verifies signatures and holds no GitHub App credentials, so it never
@@ -27,6 +27,20 @@ export default [
     files: ['**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', hooksRestrictedImports],
+    },
+  },
+  {
+    // The rule takes one option set per file, so production files repeat the root test-only guard (#1297).
+    files: ['**/*.ts'],
+    ignores: testCodeFiles,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          ...hooksRestrictedImports,
+          patterns: [...hooksRestrictedImports.patterns, ...testingRestrictedImports.patterns],
+        },
+      ],
     },
   },
 ];

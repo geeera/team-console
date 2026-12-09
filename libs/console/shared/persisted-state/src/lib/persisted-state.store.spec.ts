@@ -126,21 +126,6 @@ describe('PersistedStateStore', () => {
     expect(store.projects()).toEqual({});
   });
 
-  it('keeps the artifacts filter per project and empties it once cleared', () => {
-    const { store, storage } = setup();
-
-    store.setArtifactFilter('a', { type: 'design', q: 'lanes' });
-    vi.advanceTimersByTime(PERSISTED_STATE_WRITE_DELAY_MS);
-    expect(parsePersistedState(storage.read()).projects['a']?.artifactFilter).toEqual({
-      type: 'design',
-      q: 'lanes',
-    });
-
-    store.setArtifactFilter('a', { q: '' });
-    vi.advanceTimersByTime(PERSISTED_STATE_WRITE_DELAY_MS);
-    expect(store.projectState('a')?.artifactFilter).toEqual({});
-  });
-
   it('keeps the board tab per project', () => {
     const { store, storage } = setup();
 

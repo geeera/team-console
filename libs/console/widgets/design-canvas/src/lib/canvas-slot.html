@@ -1,7 +1,7 @@
 @if (front(); as front) { @if (slot().back; as back) {
 <span class="cs__shot cs__shot--back" aria-hidden="true">
   @if (imageOf(back); as image) {
-  <img alt="" loading="lazy" decoding="async" [src]="srcOf(image)" />
+  <img alt="" decoding="async" [tcQueuedSrc]="srcOf(image)" />
   }
 </span>
 }
@@ -22,13 +22,7 @@
   } @else if (isFailed(front.screen)) {
   <span class="cs__note">{{ 'canvas.image.failed' | transloco }}</span>
   } @else {
-  <img
-    alt=""
-    loading="lazy"
-    decoding="async"
-    [src]="srcOf(front.screen)"
-    (error)="markFailed(front.screen)"
-  />
+  <img alt="" decoding="async" [tcQueuedSrc]="srcOf(front.screen)" (error)="markFailed(front.screen)" />
   } } @else { @if (drawsLive() && liveSize(); as size) {
   <span
     class="cs__live"
@@ -46,7 +40,7 @@
     />
   </span>
   } @else if (front.snapshot; as snapshot) {
-  <img alt="" loading="lazy" decoding="async" [src]="srcOf(snapshot)" />
+  <img alt="" decoding="async" [tcQueuedSrc]="srcOf(snapshot)" />
   } @else {
   <span class="cs__skeleton" aria-hidden="true"></span>
   } @if (liveFailed()) {

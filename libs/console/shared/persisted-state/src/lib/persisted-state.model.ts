@@ -32,11 +32,6 @@ export function isTeamView(value: unknown): value is TeamView {
   return (TEAM_VIEWS as readonly unknown[]).includes(value);
 }
 
-export interface ArtifactFilter {
-  readonly type?: string;
-  readonly q?: string;
-}
-
 /**
  * An unsaved edit or an unsent comment on one task (#435), kept on the device so an Access re-login or an iOS
  * eviction never loses it. `edit` holds the title and details as typed; `savedAt` is when it was last typed.
@@ -71,7 +66,6 @@ export interface ProjectUiState {
   /** Scroll top of the document (the one scroll, #274) per screen, keyed by `scrollKeyOf(lastPath)`. */
   readonly scroll: Readonly<Record<string, number>>;
   readonly chatDraft: string;
-  readonly artifactFilter?: ArtifactFilter;
   readonly boardTab?: string;
   /** Open board folders (#562), keyed like `BoardFolders.trackOf`: `sprint:12`, `backlog`. */
   readonly boardFolders?: readonly string[];
@@ -123,16 +117,6 @@ function isScrollMap(value: unknown): value is Record<string, number> {
   );
 }
 
-function isArtifactFilter(value: unknown): value is ArtifactFilter {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return (
-    (value['type'] === undefined || typeof value['type'] === 'string') &&
-    (value['q'] === undefined || typeof value['q'] === 'string')
-  );
-}
-
 function isTaskDraft(value: unknown): value is TaskDraft {
   if (!isRecord(value) || typeof value['savedAt'] !== 'string') {
     return false;
@@ -179,7 +163,6 @@ export function isProjectUiState(value: unknown): value is ProjectUiState {
     typeof value['lastPath'] === 'string' &&
     isScrollMap(value['scroll']) &&
     typeof value['chatDraft'] === 'string' &&
-    (value['artifactFilter'] === undefined || isArtifactFilter(value['artifactFilter'])) &&
     (value['boardTab'] === undefined || typeof value['boardTab'] === 'string') &&
     (value['boardFolders'] === undefined || isStringArray(value['boardFolders'])) &&
     (value['taskDrafts'] === undefined || isTaskDrafts(value['taskDrafts']))
@@ -220,5 +203,24 @@ export function parsePersistedState(raw: string | null): PersistedStateV1 {
     // Not JSON at all (a truncated write, another app's value): nothing to restore.
     return emptyPersistedState();
   }
-  return isPersistedStateV1(parsed) ? parsed : emptyPersistedState();
+  return isPersistedStateV1(parsed) ? withoutRetiredKeys(parsed) : emptyPersistedState();
+}
+
+/**
+ * Project keys a device may still hold from an older console and nothing reads any more: `artifactFilter` went with
+ * the Artifacts list (#1234). They are dropped on read, whatever their shape, so the next write leaves them behind and
+ * an old value never resets the rest of the state.
+ */
+const RETIRED_PROJECT_KEYS: readonly string[] = ['artifactFilter'];
+
+function withoutRetiredKeys(state: PersistedStateV1): PersistedStateV1 {
+  const projects = Object.fromEntries(
+    Object.entries(state.projects).map(([slug, project]) => {
+      const kept = Object.fromEntries(
+        Object.entries(project).filter(([key]) => !RETIRED_PROJECT_KEYS.includes(key)),
+      ) as unknown as ProjectUiState;
+      return [slug, kept];
+    }),
+  );
+  return { ...state, projects };
 }

@@ -5,5 +5,5 @@
     "declaration": true
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "vitest.config.mts"]
+  "exclude": ["src/**/*.spec.ts", "vitest.config.mts", "src/testing/**"]
 }

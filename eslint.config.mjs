@@ -57,6 +57,36 @@ export const moduleBoundaries = {
   depConstraints: [...layerConstraints, ...scopeConstraints, ...sandboxConstraints],
 };
 
+/**
+ * #1297: the `…/testing` entry points (`@console/shared/ui/testing`, `@worker/github/testing`, …) and relative
+ * `testing` modules hold fakes and spec helpers that tsconfig.lib leaves out of the lib output, so production code
+ * must never import them. One regex covers every alias, present and future, and Angular's `…/testing` modules too.
+ */
+export const testingRestrictedImports = {
+  patterns: [
+    {
+      regex: '(^|/)testing(/|$)',
+      message:
+        'Test-only entry point (#1297): import it from specs, e2e, stories or other testing code only.',
+    },
+  ],
+};
+
+/** Files that may import test-only entry points; globs are relative to the project being linted. */
+export const testCodeFiles = [
+  '**/*.spec.ts',
+  '**/*.spec.tsx',
+  '**/*.spec-helpers.ts',
+  '**/*.e2e.ts',
+  '**/*.stories.ts',
+  '**/src/testing/**',
+  '**/src/lib/testing.ts',
+  '**/test-setup.ts',
+  '**/.storybook/**',
+  // apps/api's fake GitHub, Push and Routines Workers exist only for local and e2e runs.
+  '**/fake-*/**',
+];
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -77,6 +107,13 @@ export default [
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs', '**/*.mts', '**/*.cts'],
     rules: {
       '@nx/enforce-module-boundaries': ['error', moduleBoundaries],
+    },
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],
+    ignores: testCodeFiles,
+    rules: {
+      'no-restricted-imports': ['error', testingRestrictedImports],
     },
   },
   {
