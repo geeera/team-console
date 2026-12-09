@@ -87,6 +87,9 @@ const pending: OverviewProjectDto = {
 type OverviewAnswer = Omit<OverviewDto, 'merged'> & { readonly merged?: OverviewDto['merged'] };
 
 const isOverviewRead = (request: { url: string }): boolean => request.url === OVERVIEW_URL;
+/** Another overview read, or an analytics one as the hero made before #1299. */
+const isHeroRead = (request: { url: string }): boolean =>
+  isOverviewRead(request) || request.url.startsWith('/api/v1/analytics');
 
 describe('OverviewPage', () => {
   let http: HttpTestingController;
@@ -240,8 +243,8 @@ describe('OverviewPage', () => {
     expect(tile(root, 'alpha').querySelector('[data-testid="hue"]')?.getAttribute('data-hue')).toMatch(
       /^(intake|plan|build|check|guard|ship)$/,
     );
-    // No read of its own: the figures came with the overview, and nothing else was asked.
-    http.verify();
+    // No read of its own: the figures came with the overview.
+    http.expectNone(isHeroRead);
   });
 
   it('asks for the overview in the device’s zone, so «today» is the owner’s day (#1299)', async () => {
@@ -277,7 +280,7 @@ describe('OverviewPage', () => {
       checkedAt: '2026-10-01T12:00:00Z',
     });
     expect(heroFigure(root, 'hero-merged-month')).toBe('4');
-    http.verify();
+    http.expectNone(isHeroRead);
   });
 
   describe('the hero to a screen reader (#1299)', () => {

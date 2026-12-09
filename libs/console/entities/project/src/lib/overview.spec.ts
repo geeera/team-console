@@ -54,7 +54,11 @@ describe('isOverviewDto: the hero’s merged figures (#1299)', () => {
     expect(isOverviewDto(bodyOf(row, merged))).toBe(true);
   });
 
-  it.each([undefined, {}, { today: -1, month: 3 }, { today: 1.5, month: 3 }, { today: '2', month: 3 }])(
+  it('refuses a body without them', () => {
+    expect(isOverviewDto({ projects: [row], checkedAt: '2026-10-01T12:00:00Z' })).toBe(false);
+  });
+
+  it.each([{}, { today: -1, month: 3 }, { today: 1.5, month: 3 }, { today: '2', month: 3 }])(
     'refuses %j',
     (merged) => {
       expect(isOverviewDto(bodyOf(row, merged))).toBe(false);
