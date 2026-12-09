@@ -32,7 +32,10 @@ export default meta;
 type Story = StoryObj<TeamGlyph>;
 
 export const Single: Story = {};
-/** Each stage `hued`: its family's colour, the way the team graph and the «Пульт» screens draw a role. */
+/**
+ * Each glyph `hued`: the nine stages, then the six helper roles (#1259), each in its family's colour, the way the team
+ * graph and the «Пульт» screens draw a role.
+ */
 export const AllStages: Story = { render: () => ({ template: sheet('xl') }) };
 export const Small: Story = { render: () => ({ template: sheet('sm') }) };
 export const Dark: Story = { ...AllStages, ...darkTheme };

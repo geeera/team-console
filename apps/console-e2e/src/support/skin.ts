@@ -60,3 +60,23 @@ export async function expectAccessibleInPult(
     await expectAccessible(page, `${screen}, «Пульт» ${colorScheme === 'light' ? 'день' : 'ночь'}`);
   }
 }
+
+/**
+ * A token's colour as the page computes it now (`var(--warning-text)` → `rgb(…)`), in the skin and scheme the page has,
+ * so a test compares the colour a mark is drawn in with the token it should take rather than a hex copied from CSS.
+ */
+export async function tokenColorOf(page: Page, value: string): Promise<string> {
+  return page.evaluate((color) => {
+    const probe = document.createElement('span');
+    probe.style.color = color;
+    document.body.append(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+    return computed;
+  }, value);
+}
+
+/** The background a pseudo-element is drawn with (`::before` dots), which `toHaveCSS` cannot read. */
+export async function pseudoBackgroundOf(target: Locator, pseudo: '::before' | '::after'): Promise<string> {
+  return target.evaluate((element, which) => getComputedStyle(element, which).backgroundColor, pseudo);
+}

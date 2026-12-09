@@ -1,6 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { roleHueOf, TEAM_GLYPH_FAMILY, TEAM_GLYPH_NAMES, TeamGlyph, type TeamGlyphName } from './team-glyph';
+import {
+  glyphHueOf,
+  roleHueOf,
+  TEAM_GLYPH_FAMILY,
+  TEAM_GLYPH_NAMES,
+  TeamGlyph,
+  type TeamGlyphName,
+} from './team-glyph';
 
 @Component({
   imports: [TeamGlyph],
@@ -13,9 +20,25 @@ class Host {
 }
 
 describe('TeamGlyph', () => {
-  it('has the nine stage glyphs', () => {
+  it('has the nine stage glyphs and the six helper-role glyphs', () => {
     expect([...TEAM_GLYPH_NAMES].sort()).toEqual(
-      ['developers', 'merge', 'orchestrator', 'pm', 'qa', 'queue', 'review', 'security', 'you'].sort(),
+      [
+        'developers',
+        'merge',
+        'orchestrator',
+        'pm',
+        'qa',
+        'queue',
+        'review',
+        'security',
+        'you',
+        'architect',
+        'ux-designer',
+        'ui-designer',
+        'devops',
+        'analyst',
+        'scribe',
+      ].sort(),
     );
   });
 
@@ -43,12 +66,31 @@ describe('TeamGlyph', () => {
     expect(glyph.getAttribute('aria-label')).toBe('QA');
   });
 
-  it('puts every stage in one of the six hue families', () => {
+  it('puts every glyph in one of the six hue families', () => {
     expect(Object.keys(TEAM_GLYPH_FAMILY).sort()).toEqual([...TEAM_GLYPH_NAMES].sort());
     expect(new Set(Object.values(TEAM_GLYPH_FAMILY))).toEqual(
       new Set(['intake', 'plan', 'build', 'check', 'guard', 'ship']),
     );
     expect(roleHueOf('guard')).toBe('var(--role-guard)');
+  });
+
+  it('gives every glyph its own drawing (#1259)', async () => {
+    const fixture = TestBed.createComponent(Host);
+    const paths = new Set<string | null | undefined>();
+    for (const name of TEAM_GLYPH_NAMES) {
+      fixture.componentInstance.name.set(name);
+      await fixture.whenStable();
+      paths.add((fixture.nativeElement as HTMLElement).querySelector('path')?.getAttribute('d'));
+    }
+    expect(paths.size).toBe(TEAM_GLYPH_NAMES.length);
+  });
+
+  it('maps a glyph to its family hue, and no glyph to none', () => {
+    expect(glyphHueOf('developers')).toBe('var(--role-build)');
+    expect(glyphHueOf('you')).toBe('var(--role-intake)');
+    expect(glyphHueOf('architect')).toBe('var(--role-plan)');
+    expect(glyphHueOf('devops')).toBe('var(--role-ship)');
+    expect(glyphHueOf(null)).toBeNull();
   });
 
   it('follows the text colour unless hued, then takes its family hue', async () => {

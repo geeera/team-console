@@ -1,7 +1,5 @@
 <div class="role-row__name">
-  @if (glyph(); as glyph) {
-  <tc-team-glyph class="tc-pult-only" hued data-testid="role-glyph" [name]="glyph" />
-  }
+  <tc-team-glyph class="tc-pult-only" hued data-testid="role-glyph" [name]="glyph()" />
   <span class="role-row__title" [id]="nameId()">{{ 'teamConfig.role.name.' + teamRole() | transloco }}</span>
   @if (isOverridden()) {
   <tc-chip tone="success" data-testid="role-override">{{ 'teamConfig.role.override' | transloco }}</tc-chip>
@@ -32,9 +30,8 @@
 <div class="role-row__model">
   @if (readOnly()) {
   <span class="role-row__value" data-testid="role-model">
-    @if (hue() !== null) {<span class="role-row__hue tc-pult-only" aria-hidden="true"></span>} {{
-    'teamConfig.model.' + modelKey() | transloco }} · {{ 'teamConfig.effort.' + settings().effort | transloco
-    }}
+    <span class="role-row__hue tc-pult-only" aria-hidden="true"></span> {{ 'teamConfig.model.' + modelKey() |
+    transloco }} · {{ 'teamConfig.effort.' + settings().effort | transloco }}
   </span>
   } @else {
   <button
@@ -50,9 +47,7 @@
     [attr.aria-describedby]="modelDescribedBy()"
     (click)="pickModel.emit()"
   >
-    <span aria-hidden="true"
-      >@if (hue() !== null) {<span class="role-row__hue role-row__hue--picker tc-pult-only"></span>}</span
-    >
+    <span class="role-row__hue role-row__hue--picker tc-pult-only" aria-hidden="true"></span>
   </button>
   }
 </div>

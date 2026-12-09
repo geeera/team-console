@@ -72,6 +72,10 @@
 .role-row__limits-button {
   width: 100%;
   min-height: var(--control-h);
+}
+
+/* #1259: the picker's chevron takes the free space, so the hue dot stays beside the value it marks. */
+.role-row__limits-button {
   justify-content: space-between;
 }
 

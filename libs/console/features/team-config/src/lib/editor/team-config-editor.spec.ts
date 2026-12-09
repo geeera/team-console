@@ -100,15 +100,16 @@ describe('TeamConfigEditor', () => {
     expect(testId(el, 'preset-line')?.textContent).toContain('1');
   });
 
-  it('gives a role with a stage its glyph and model hue, and a helper role neither', async () => {
+  it('gives every role its glyph and model hue, a helper role its own (#1259)', async () => {
     const { el } = await open(teamConfigViewOf(stored));
     const qa = testId(el, 'role-qa') as HTMLElement;
     expect(qa.style.getPropertyValue('--role-hue')).toBe('var(--role-check)');
     expect(testId(qa, 'role-glyph')?.classList.contains('tc-pult-only')).toBe(true);
     expect(qa.querySelector('[data-testid="role-model"] .role-row__hue')).not.toBeNull();
     const architect = testId(el, 'role-architect') as HTMLElement;
-    expect(testId(architect, 'role-glyph')).toBeNull();
-    expect(architect.querySelector('.role-row__hue')).toBeNull();
+    expect(architect.style.getPropertyValue('--role-hue')).toBe('var(--role-plan)');
+    expect(testId(architect, 'role-glyph')?.classList.contains('tc-pult-only')).toBe(true);
+    expect(architect.querySelector('[data-testid="role-model"] .role-row__hue')).not.toBeNull();
   });
 
   it('shows a member every value as text: no switch, no input, no save bar, the read-only note', async () => {
