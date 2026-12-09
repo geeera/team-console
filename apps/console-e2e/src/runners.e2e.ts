@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:cryp
 import type { APIRequestContext, Page } from '@playwright/test';
 import { OWNER_ACCOUNT_ID, isRunnerId, type RunnerListDto, type RunnerPolicyDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
-import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
+import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './support/skin';
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
