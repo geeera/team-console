@@ -16,7 +16,7 @@ const page = `
     {{ 'stories.pinnedColumn.header' | transloco }}
   </header>
   <div style="display: flex; gap: var(--space-4); padding: 0 var(--space-4)">
-    <div style="flex: 1">${rows('stories.pinnedColumn.page')}</div>
+    <main style="flex: 1">${rows('stories.pinnedColumn.page')}</main>
     <aside
       tcPinnedColumn
       style="position: sticky; top: 0; align-self: flex-start; width: var(--pane-w); display: flex;

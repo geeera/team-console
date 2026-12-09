@@ -183,6 +183,19 @@ describe.each([
     const ground = blend(hex(night, hue), hex(night, on), opacity);
     expect(contrast(hex(night, text), ground)).toBeGreaterThanOrEqual(4.5);
   });
+
+  // #1233: the pairs above only say "≥ 4.5"; this pins how much room the 0.14 field leaves, so raising the opacity or
+  // brightening a hue shows as a drop here before it reaches the limit.
+  it('keeps the worst text over the field at 5.5:1 or better', () => {
+    const ratios = [...TEXTS, ...ROLES.map((role) => `role-${role}`)].flatMap((text) =>
+      hues.flatMap((hue) =>
+        ['night-bg', 'night-surface'].map((on) =>
+          contrast(hex(night, text), blend(hex(night, hue), hex(night, on), opacity)),
+        ),
+      ),
+    );
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(5.5);
+  });
 });
 
 // `tc-night` (11c) is the ink canvas in every theme and skin: whatever the page around it is, a control inside reads
