@@ -115,7 +115,9 @@
   --icon-size-xl: 32px;
   --icon-button-size: var(--control-h);
   --avatar-size: 28px;
-  --icon-badge: var(--avatar-size); /* #1145 T6: the one icon-in-a-box size (IconBadge, a status card's mark) */
+  --icon-badge: var(
+    --avatar-size
+  ); /* #1145 T6: the one icon-in-a-box size (IconBadge, a status card's mark) */
   --app-tile: 40px; /* #761: the app icon as the Home Screen shows it; the small tile is --avatar-size */
   --chip-h: 22px;
   --count-h: 20px;

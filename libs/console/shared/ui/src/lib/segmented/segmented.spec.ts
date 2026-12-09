@@ -260,8 +260,8 @@ describe('SegmentedRadio stacking', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.tc-segmented__options')?.classList).toContain('tc-track');
-    expect([...root.querySelectorAll('label')].every((label) => label.classList.contains('tc-track__cell'))).toBe(
-      true,
-    );
+    expect(
+      [...root.querySelectorAll('label')].every((label) => label.classList.contains('tc-track__cell')),
+    ).toBe(true);
   });
 });

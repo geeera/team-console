@@ -122,7 +122,9 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-empty"]')?.textContent).toContain('Здесь пока пусто');
     expect(root.querySelector('tc-send-message')).not.toBeNull();
     // #1145 F-E7: a neutral glyph, not the done tick, and the thread fills the screen so the composer sits low.
-    expect(root.querySelector('[data-testid="chat-empty"]')?.classList).toContain('tc-state-block--custom-icon');
+    expect(root.querySelector('[data-testid="chat-empty"]')?.classList).toContain(
+      'tc-state-block--custom-icon',
+    );
     expect(root.querySelector('[data-testid="chat-thread"]')?.classList).toContain('thread--empty');
 
     host.canWrite.set(false);

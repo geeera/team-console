@@ -18,7 +18,9 @@ const meta: Meta<Chip> = {
   title: 'Kit/Chip',
   component: Chip,
   decorators: [moduleMetadata({ imports: [Chip, TranslocoPipe] })],
-  argTypes: { tone: { control: 'select', options: ['neutral', 'accent', 'success', 'warning', 'danger', 'demo'] } },
+  argTypes: {
+    tone: { control: 'select', options: ['neutral', 'accent', 'success', 'warning', 'danger', 'demo'] },
+  },
   args: { tone: 'success', dot: true },
   render: (args) => ({
     props: args,
