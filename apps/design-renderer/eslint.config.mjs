@@ -27,6 +27,12 @@ export default [
     },
   },
   {
+    // Plain Node script: it imports the shared hash by path, because the `@shared/*` alias does not resolve under
+    // `node`, and the boundaries rule cannot follow a relative import into a lib.
+    files: ['scripts/*.mjs'],
+    rules: { '@nx/enforce-module-boundaries': 'off' },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   DESIGN_FILE_LIMIT,
   DESIGN_PROTOCOL_VERSION,
@@ -12,6 +11,7 @@ import {
   type DesignTheme,
   DESIGN_RENDERER_PATH,
 } from '@shared/contracts';
+import { scriptHashOf } from '@shared/script-hash';
 
 /** One screenshot of one frame in one theme: the fallback the board and the #277 viewer show (addendum §1, D6). */
 export interface Shot {
@@ -100,11 +100,6 @@ export interface FrameRenderer {
 /** A name that resolves nowhere (RFC 2606): every request of the page is answered or refused by the route below. */
 export const SHOOT_ORIGIN = 'http://tc-design.invalid';
 const RENDER_TIMEOUT_MS = 30_000;
-
-/** The CSP source of an inline script: `'sha256-<base64>'` of its exact text (as the renderer build names it). */
-export function scriptHashOf(code: string): string {
-  return `'sha256-${createHash('sha256').update(code, 'utf8').digest('base64')}'`;
-}
 
 const INLINE_SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi;
 
