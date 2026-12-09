@@ -174,6 +174,8 @@ test.describe('with two active projects', () => {
       'GET /api/v1/projects',
       'GET /api/v1/needs-you',
       'GET /api/v1/overview',
+      // The «Пульт» hero's merged figures, from the analytics read model over 7 and 30 days (#1257).
+      'GET /api/v1/analytics',
       // "Available on GitHub" on All projects (#194): the connection, then the installation's repositories.
       'GET /api/v1/github/connection',
       'GET /api/v1/github/installation/repositories',
@@ -204,12 +206,14 @@ test.describe('with two active projects', () => {
       statusCodes.filter((code) => code !== 200),
       'team status answers other than 200',
     ).toEqual([]);
-    // The design file route names the screen in `?path=` (#277); it is still a bodiless read.
+    // The design file route names the screen in `?path=` (#277), and the analytics read its `range` and `tz` (#1257);
+    // both are still bodiless reads.
     expect(
       sent.filter((request) => {
         const url = new URL(request.url());
         const isDesignFile = url.pathname.endsWith('/file') && designRead.test(`GET ${url.pathname}`);
-        return request.postDataBuffer() !== null || (url.search !== '' && !isDesignFile);
+        const isAnalytics = url.pathname === '/api/v1/analytics' && request.method() === 'GET';
+        return request.postDataBuffer() !== null || (url.search !== '' && !isDesignFile && !isAnalytics);
       }),
       'requests with a body or a query',
     ).toEqual([]);
