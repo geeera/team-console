@@ -22,7 +22,10 @@ async function senderOver(service: FakePushService): Promise<NotificationSender>
     ...(await testVapidBindings()),
     VAPID_SUBJECT: 'https://github.com/geeera/team-console',
   } as HooksEnv;
-  const sender = webPushSenders(service.fetch)(bindings, createLogger({ service: 'hooks' }, () => undefined));
+  const sender = webPushSenders(service.fetch)(
+    bindings,
+    createLogger({ service: 'hooks' }, () => undefined),
+  );
   if (sender === null) {
     throw new Error('push is configured in this spec');
   }

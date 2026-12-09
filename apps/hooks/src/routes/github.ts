@@ -201,9 +201,7 @@ async function handleInstallation(
     for (const repo of repositoriesOf(payload, 'repositories_added')) {
       restored += (await projects.clearAccessLost(repo, installationId, accountId)).length;
     }
-    return restored === 0
-      ? ignored('unregistered')
-      : { httpStatus: 200, ack: { status: 'updated' } };
+    return restored === 0 ? ignored('unregistered') : { httpStatus: 200, ack: { status: 'updated' } };
   } else if (event === 'installation' && envelope.action === 'deleted') {
     lost = await projects.markInstallationLost(installationId, accountId, receivedAt);
   } else {

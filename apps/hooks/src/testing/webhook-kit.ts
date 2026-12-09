@@ -122,7 +122,8 @@ export async function subscribeFakeDevice(
   language: PushLanguage = 'ru',
   userId?: string | null,
 ): Promise<string> {
-  const owner = userId === undefined ? await ensureMember(OWNER_ACCOUNT_ID, OWNER_MEMBER_ID, 'owner') : userId;
+  const owner =
+    userId === undefined ? await ensureMember(OWNER_ACCOUNT_ID, OWNER_MEMBER_ID, 'owner') : userId;
   const subscription = await service.subscribe();
   await new PushSubscriptionsRepo(env.DB).upsert(
     {
@@ -130,7 +131,8 @@ export async function subscribeFakeDevice(
       p256dh: subscription.keys.p256dh,
       auth: subscription.keys.auth,
       userAgent: null,
-      owner: owner === null ? { userId: null, adoptsUserless: true } : { userId: owner, adoptsUserless: false },
+      owner:
+        owner === null ? { userId: null, adoptsUserless: true } : { userId: owner, adoptsUserless: false },
       language,
     },
     new Date().toISOString(),
