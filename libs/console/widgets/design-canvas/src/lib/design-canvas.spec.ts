@@ -23,6 +23,7 @@ import {
 } from '@shared/contracts';
 import { of } from 'rxjs';
 import { DesignCanvas, LIVE_FRAME_BUDGET } from './design-canvas';
+import { IMAGE_LOAD_LIMIT } from './image-load-queue';
 
 @Component({
   selector: 'tc-canvas-host',
@@ -347,6 +348,21 @@ describe('DesignCanvas', () => {
         .map((f) => f.getAttribute('data-stamp')),
     ).toEqual(['merged']);
     expect(frames.map((frame) => frame.style.left)).toEqual(before);
+  });
+
+  it(`loads at most ${IMAGE_LOAD_LIMIT} images at once and the next as one finishes (spec §0 Q7)`, async () => {
+    const { answer, all, settle } = await setup();
+    await answer();
+    const images = all('tc-canvas-slot img');
+    const loading = (): HTMLElement[] => images.filter((image) => image.hasAttribute('src'));
+    expect(images.length).toBeGreaterThan(IMAGE_LOAD_LIMIT);
+    expect(loading()).toHaveLength(IMAGE_LOAD_LIMIT);
+
+    loading()[0]?.dispatchEvent(new Event('load'));
+    loading()[1]?.dispatchEvent(new Event('error'));
+    await settle();
+
+    expect(loading()).toHaveLength(Math.min(images.length, IMAGE_LOAD_LIMIT + 2));
   });
 
   it('marks a screen that failed to load and offers a retry', async () => {
