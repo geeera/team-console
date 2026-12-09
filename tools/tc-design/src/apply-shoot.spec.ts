@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { parseDesignDoc, type DesignDocument, type DesignLang } from '@shared/contracts';
 import { runCli } from './cli';
 import { SHOTS_MAX, hostPageOf, screensJsonOf, shotsOf, staleShotsOf, type Shot } from './shoot';
@@ -315,6 +315,29 @@ describe('tc-design shoot', () => {
         expect(await run('shoot', doc, '--renderer', join(cwd, 'renderer.html'))).toBe(1);
         expect(out.at(-1)).toContain('reached through a link');
         expect(drawn).toEqual([]);
+      });
+
+      it.each([
+        [
+          'above the root',
+          (other: string) => [relative(join(cwd, 'docs/design'), dirname(other)), basename(other)],
+        ],
+        ['to the filesystem root', (other: string) => ['/', other.slice(1)]],
+      ])('is refused through a link %s down into another checkout', async (_, linkOf) => {
+        const other = join(elsewhere, 'other');
+        mkdirSync(join(other, '.git'), { recursive: true });
+        mkdirSync(join(other, ROUND), { recursive: true });
+        writeFileSync(join(other, DESIGN), design);
+        const [target, down] = linkOf(other) as [string, string];
+        symlinkSync(target, join(cwd, 'docs/design/up'));
+        const doc = join(cwd, 'docs/design/up', down, DESIGN);
+        expect(await run('shoot', doc, '--renderer', 'renderer.html')).toBe(1);
+        expect(out.at(-1)).toContain('reached through a link');
+        put('revision.json', JSON.stringify(revision()));
+        expect(await run('apply', doc, 'revision.json')).toBe(1);
+        expect(drawn).toEqual([]);
+        expect(readdirSync(join(other, ROUND))).toEqual(['design.json']);
+        expect(readFileSync(join(other, DESIGN), 'utf8')).toBe(design);
       });
 
       it('is refused through a link inside docs/design back to the root', async () => {

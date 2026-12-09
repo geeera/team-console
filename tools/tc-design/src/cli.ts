@@ -287,11 +287,11 @@ const SCREENS_FILE = 'screens.json';
 
 /**
  * Why a design file may not be read or written in place, or null. It must be a plain file, and its folder must be
- * reached from the repository without a link: walking up by name, no folder below the first one holding `.git` may
- * be a link, or a committed link (the round, `docs/design`) would carry the root along with it into another
- * checkout on the same runner, and that checkout's design would be rendered, rewritten and cleaned up (#1266).
- * Links above the root (macOS `/tmp`) are not the round's business. The root itself may be a link (`/x/repolink`)
- * only when no repository sits above it: inside one, it is a committed link to another checkout (#1282).
+ * reached without a link from every repository on its path: walking up by name, no folder holding `.git` may sit
+ * above a link. A committed link (the round, `docs/design`, `docs/design/up -> ../../..`) would otherwise carry the
+ * walk into another checkout on the same runner, whose design would be rendered, rewritten and cleaned up (#1266).
+ * So links above the outermost repository (macOS `/tmp`) and a root that is itself a link (`/x/repolink`) are
+ * accepted, while a linked root inside another repository is refused (#1282).
  * Outside a repository the real folder must sit inside the real cwd.
  */
 function roundEscapeOf(cwd: string, designFile: string): string | null {
@@ -300,23 +300,22 @@ function roundEscapeOf(cwd: string, designFile: string): string | null {
     return 'not a plain file (a link, a hard link or a folder); never read or written through';
   if (!existsSync(path)) return null;
   const outside = 'its folder is reached through a link (a linked round or design folder); refused';
+  let inRepository = false;
+  let linkBelow = false;
   for (let dir = dirname(path); ; dir = dirname(dir)) {
-    const isLink = lstatSync(dir).isSymbolicLink();
-    if (existsSync(join(dir, '.git'))) return isLink && hasRepositoryAbove(dir) ? outside : null;
-    if (isLink || dirname(dir) === dir) break;
+    // The filesystem root is never taken for a repository, as before.
+    const isRoot = dirname(dir) === dir;
+    if (!isRoot && existsSync(join(dir, '.git'))) {
+      if (linkBelow) return outside;
+      inRepository = true;
+    }
+    linkBelow ||= lstatSync(dir).isSymbolicLink();
+    if (isRoot) break;
   }
-  if (hasRepositoryAbove(path)) return outside;
+  if (inRepository) return null;
   const below = (folder: string, root: string): boolean =>
     folder === root || folder.startsWith(`${root}${sep}`);
   return below(realpathSync(dirname(path)), realpathSync(cwd)) ? null : outside;
-}
-
-/** Whether a folder above `path`, by name, holds `.git` (the filesystem root is never one). */
-function hasRepositoryAbove(path: string): boolean {
-  for (let dir = dirname(path); dirname(dir) !== dir; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.git'))) return true;
-  }
-  return false;
 }
 
 function isPlainOrAbsent(path: string): boolean {
