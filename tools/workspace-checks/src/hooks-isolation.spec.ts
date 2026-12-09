@@ -57,8 +57,8 @@ describe('hooks Worker bundle isolation (threat model C6, #481)', () => {
     'refuses an import of %s in the hooks Worker (lint)',
     async (specifier) => {
       const messages = await lintHooksImport(specifier);
-      expect(messages).toHaveLength(1);
-      expect(messages[0]).toContain('threat model C6');
+      // `@worker/github/testing` also trips the workspace test-only guard (#1297): one message per rule broken.
+      expect(messages.filter((message) => message.includes('threat model C6'))).toHaveLength(1);
     },
   );
 
