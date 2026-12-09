@@ -122,7 +122,7 @@ export function localIssueThreads(env: ApiEnv, mockFetch: FetchLike, base: Fetch
     const path = new URL(input).pathname;
     const isGet = (init.method ?? 'GET') === 'GET';
     if (isGet && (TREE_PATH.test(path) || BLOB_PATH.test(path))) {
-      return commitRead(path, input, init, mocked, fake);
+      return commitRead(path, input, init, mocked, mockFetch, fake);
     }
     const isServedByFake =
       ISSUE_THREAD_PATH.test(path) || MILESTONES_PATH.test(path) || PULLS_PATH.test(path);
@@ -140,18 +140,39 @@ export function localIssueThreads(env: ApiEnv, mockFetch: FetchLike, base: Fetch
 }
 
 /**
+ * Whether the mock lets this token read the request's repository. Its 404 for a blob it lacks looks the same as its
+ * 404 for another repository's token, so the repository itself is asked.
+ */
+async function tokenReadsRepository(
+  input: string,
+  init: RequestInit,
+  mockFetch: FetchLike,
+): Promise<boolean> {
+  const url = new URL(input);
+  const repository = `${url.origin}${url.pathname.split('/').slice(0, 4).join('/')}`;
+  const answer = await mockFetch(repository, { ...init, method: 'GET' });
+  await answer.body?.cancel();
+  return answer.ok;
+}
+
+/**
  * A tree or blob read on a local run with the fake (#1173): a commit the fake was given lays its files over the mock's
- * tree, and its blobs come from the fake; everything else keeps the mock's answer, a refused token included.
+ * tree, and its blobs come from the fake; everything else keeps the mock's answer, a refused token and another
+ * repository's token (#1273) included.
  */
 async function commitRead(
   path: string,
   input: string,
   init: RequestInit,
   mocked: Response,
+  mockFetch: FetchLike,
   fake: FetchLike,
 ): Promise<Response> {
   const isTree = TREE_PATH.test(path);
   if (isTree ? !mocked.ok : mocked.status !== 404) {
+    return mocked;
+  }
+  if (!isTree && !(await tokenReadsRepository(input, init, mockFetch))) {
     return mocked;
   }
   const accept = new Headers(init.headers).get('Accept') ?? 'application/json';

@@ -1,4 +1,4 @@
-import { GitHubError, type FetchLike, type ScopedMintAudit } from '@worker/github';
+import { GitHubError, parseRepoName, type FetchLike, type ScopedMintAudit } from '@worker/github';
 import { ApiGitHub, fakeGitHubFetch, localIssueThreads, mapGitHubError, setupWriteOf } from './github';
 import { localEnv } from './testing/github-kit';
 
@@ -121,6 +121,9 @@ describe('localIssueThreads (GITHUB_MOCK + GITHUB_FAKE_ORIGIN, #114)', () => {
           truncated: false,
         });
       }
+      if (input.endsWith('/repos/geeera/design-board')) {
+        return answer(200, {});
+      }
       return input.includes(`/git/blobs/${'f'.repeat(40)}`) ? new Response('png') : answer(404, {});
     };
     const fetch = localIssueThreads(env, mock, fake);
@@ -174,7 +177,8 @@ describe('localIssueThreads (GITHUB_MOCK + GITHUB_FAKE_ORIGIN, #114)', () => {
   it('falls back to the mock only on the fake’s 404; another fake failure is not hidden (#1173)', async () => {
     const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
     const fake: FetchLike = async () => answer(500, { message: 'boom' });
-    const mock: FetchLike = async () => answer(404, { message: 'Not Found' });
+    const mock: FetchLike = async (input) =>
+      input.endsWith('/repos/o/r') ? answer(200, {}) : answer(404, { message: 'Not Found' });
     const fetch = localIssueThreads(env, mock, fake);
     expect((await fetch(`https://api.github.com/repos/o/r/git/blobs/${'d'.repeat(40)}`, {})).status).toBe(
       500,
@@ -188,6 +192,42 @@ describe('localIssueThreads (GITHUB_MOCK + GITHUB_FAKE_ORIGIN, #114)', () => {
     const fetch = localIssueThreads(env, mock, fake);
     const tree = await fetch(`https://api.github.com/repos/o/r/git/trees/${'c'.repeat(40)}`, {});
     expect(tree.status).toBe(401);
+  });
+
+  it('keeps the mock answer when the mock refuses the token for a blob (#1273)', async () => {
+    const env = localEnv({ GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' });
+    const asked: string[] = [];
+    const fake: FetchLike = async (input) => {
+      asked.push(input);
+      return new Response('seeded');
+    };
+    const mock: FetchLike = async () => answer(401, { message: 'Bad credentials' });
+    const fetch = localIssueThreads(env, mock, fake);
+    const blob = await fetch(`https://api.github.com/repos/o/r/git/blobs/${'d'.repeat(40)}`, {});
+    expect(blob.status).toBe(401);
+    expect(asked).toEqual([]);
+  });
+
+  it('serves a fake blob only to a token of that repository (#1273)', async () => {
+    const asked: string[] = [];
+    const github = new ApiGitHub({
+      fetch: async (input) => {
+        asked.push(input);
+        return new Response('seeded');
+      },
+    });
+    const { auth, fetch } = await github.connect(
+      localEnv({ GITHUB_MOCK: 'true', GITHUB_FAKE_ORIGIN: 'http://127.0.0.1:9999' }),
+    );
+    const blob = `https://api.github.com/repos/geeera/design-board/git/blobs/${'d'.repeat(40)}`;
+    const readAs = async (repo: string): Promise<Response> => {
+      const token = await auth.tokenSourceFor(parseRepoName(repo)).getToken();
+      return fetch(blob, { headers: { Authorization: `Bearer ${token}` } });
+    };
+
+    expect((await readAs('geeera/team-console')).status).toBe(404);
+    expect(asked).toEqual([]);
+    expect(await (await readAs('geeera/design-board')).text()).toBe('seeded');
   });
 
   it('reads the milestone list from the fake once it serves the repository (#218)', async () => {
