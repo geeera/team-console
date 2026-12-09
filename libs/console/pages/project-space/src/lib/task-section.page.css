@@ -9,6 +9,8 @@
 .task-section__board {
   flex: 1;
   min-width: 0;
+  /* #1145 X3: the board beside a pane is secondary; it drops to one column below --cq-split-min (sprint-board.css). */
+  container: beside-pane / inline-size;
 }
 
 .task-section__task {

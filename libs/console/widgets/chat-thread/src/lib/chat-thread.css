@@ -45,6 +45,28 @@
   height: var(--space-px);
 }
 
+/*
+ * #1145 F-E7: an empty thread fills the screen below the header (`tcPinnedColumn` measures it), so the composer waits at
+ * the bottom where it will sit once there are messages, not right under the empty state. The body's end padding is
+ * taken off, so the page does not scroll.
+ */
+.thread--empty {
+  --thread-end-gap: var(--space-8);
+
+  grid-template-rows: 1fr auto;
+  min-height: calc(var(--tc-pinned-max-h, 0px) - var(--thread-end-gap) - var(--bottom-bar-lift, 0px));
+}
+
+@media (max-width: 519.98px) {
+  .thread--empty {
+    --thread-end-gap: var(--space-6);
+  }
+}
+
+.thread--empty .thread__log {
+  align-content: start;
+}
+
 /* Sticks to the viewport's bottom over the thread; on the phone it lifts above the tab bar (`base.css`, #192). */
 .thread__composer {
   position: sticky;

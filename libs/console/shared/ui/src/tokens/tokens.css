@@ -211,6 +211,7 @@
      Commands and task panes take width from it. Repeated in the @container queries with a comment naming them. */
   --cq-grid-min: 880px; /* Artifacts: rows turn into a grid of cards */
   --cq-wide-min: 1360px; /* the board: three columns */
+  --cq-split-min: 960px; /* #1145 X3: the board beside a task or run pane keeps two columns only from this width */
 }
 
 /* 7 · motion — quiet by default; the signature moment (the stamp) is the only long one */

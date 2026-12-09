@@ -126,6 +126,25 @@
 }
 
 /*
+ * #1145 X3: beside a task or run pane (the page's `beside-pane` container) the board is the secondary column; under
+ * `--cq-split-min` it falls back to one column (issues, then PRs and runs) instead of squeezing cards to 230 px.
+ * Without a pane there is no such container, so the 1024 px screen and the Commands pane keep two columns (#294).
+ */
+@container beside-pane (max-width: 959.98px) {
+  .board__sections:not(.tc-tabs--active) {
+    grid-template-areas: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .board__tasks,
+  .board__pulls,
+  .board__runs {
+    grid-area: auto;
+  }
+}
+
+/*
  * #766: from a 1360 px board (`--cq-wide-min`; with no task open that is a 1920 px window) the PRs and the runs get
  * a column each beside the issues instead of sharing one.
  */

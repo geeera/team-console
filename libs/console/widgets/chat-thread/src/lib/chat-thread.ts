@@ -19,7 +19,7 @@ import {
 } from '@console/entities/chat';
 import { SendMessage } from '@console/features/send-message';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Spinner, StateBlock } from '@console/shared/ui';
+import { Button, PinnedColumn, Spinner, StateBlock } from '@console/shared/ui';
 import { ChatWakeLine, type ChatPauseLine } from './chat-wake-line';
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
@@ -50,7 +50,7 @@ interface ScrollAnchor {
  */
 @Component({
   selector: 'tc-chat-thread',
-  imports: [Button, ChatMessageRow, ChatWakeLine, SendMessage, Spinner, StateBlock, TranslocoPipe],
+  imports: [Button, ChatMessageRow, ChatWakeLine, PinnedColumn, SendMessage, Spinner, StateBlock, TranslocoPipe],
   providers: [ChatStore],
   templateUrl: './chat-thread.html',
   styleUrl: './chat-thread.css',
