@@ -1,11 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Toaster } from '@console/shared/ui';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
-import { BudgetResume, budgetMoneyOf, budgetMonthOf, teamResumeUrl } from './budget-resume';
+import { BudgetResume, budgetFailureOf, budgetMoneyOf, budgetMonthOf, teamResumeUrl } from './budget-resume';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
@@ -68,6 +68,25 @@ describe('BudgetResume (#684, shared with Settings › Team #688)', () => {
     const refused = problem(403, 'owner-only');
     http.expectOne(teamResumeUrl('acme')).flush(refused.body, refused.init);
     expect(await result).toEqual({ ok: false, failure: 'forbidden' });
+  });
+
+  it('an expired Access session is failed, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
+    const result = resume.resume('acme');
+    http
+      .expectOne(teamResumeUrl('acme'))
+      .flush('<html>login</html>', {
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: { 'Content-Type': 'text/html' },
+      });
+    expect(await result).toEqual({ ok: false, failure: 'failed' });
+  });
+
+  it('reads no answer as offline and a stale config by its slug', () => {
+    expect(budgetFailureOf(new HttpErrorResponse({ status: 0 }))).toBe('offline');
+    const stale = problem(409, 'team-config-stale');
+    expect(budgetFailureOf(new HttpErrorResponse({ ...stale.init, error: stale.body }))).toBe('stale');
+    expect(budgetFailureOf(new HttpErrorResponse({ status: 412 }))).toBe('stale');
   });
 
   it('asks the one line first; backing out sends nothing', async () => {

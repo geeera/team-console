@@ -51,7 +51,7 @@ import {
 import type { ItemMove } from '@console/features/move-item';
 import { RequestChange } from '@console/features/request-change';
 import { SprintControls } from '@console/features/sprint-controls';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import {
   localDayOf,
   localNumberOf,
@@ -174,6 +174,20 @@ export function laneNameOf(status: string, translate: (key: string) => string): 
 
 export type BoardFailure =
   'rate-limited' | 'not-installed' | 'permission-not-accepted' | 'offline' | 'unavailable';
+
+// An expired Access session is `unavailable`, with no automatic retry: the app root replaces the board with
+// «Сессия истекла» (#1254), as the tracker read's own `session-expired` already does.
+const BOARD_FAILURES: HttpFailureTable<BoardFailure> = {
+  sessionExpired: 'unavailable',
+  offline: 'offline',
+  bySlug: {
+    'github-rate-limit': 'rate-limited',
+    [PERMISSION_NOT_ACCEPTED_PROBLEM]: 'permission-not-accepted',
+    'github-app-not-installed': 'not-installed',
+  },
+  byStatus: { 429: 'rate-limited' },
+  otherwise: 'unavailable',
+};
 
 type TrackerReadFailure = Extract<TrackerRead<never>, { ok: false }>['reason'];
 
@@ -874,28 +888,23 @@ export class SprintBoard {
       }
       return { failure: 'unavailable', retryAt: null, settingsUrl: null };
     }
-    const problem = httpProblemOf(error);
-    if (problem.slug === 'github-rate-limit' || problem.status === 429) {
-      return {
-        failure: 'rate-limited',
-        retryAt: Date.now() + retryDelaySeconds(problem.retryAfterSeconds) * 1000,
-        settingsUrl: null,
-      };
+    const { kind, problem } = httpFailureOf(error, BOARD_FAILURES);
+    switch (kind) {
+      case 'rate-limited':
+        return {
+          failure: kind,
+          retryAt: Date.now() + retryDelaySeconds(problem?.retryAfterSeconds ?? null) * 1000,
+          settingsUrl: null,
+        };
+      case 'permission-not-accepted':
+        return {
+          failure: kind,
+          retryAt: null,
+          settingsUrl: problem === null ? null : permissionSettingsUrlOf(problem.extensions),
+        };
+      default:
+        return { failure: kind, retryAt: null, settingsUrl: null };
     }
-    if (problem.slug === PERMISSION_NOT_ACCEPTED_PROBLEM) {
-      return {
-        failure: 'permission-not-accepted',
-        retryAt: null,
-        settingsUrl: permissionSettingsUrlOf(problem.extensions),
-      };
-    }
-    if (problem.slug === 'github-app-not-installed') {
-      return { failure: 'not-installed', retryAt: null, settingsUrl: null };
-    }
-    if (problem.status === 0) {
-      return { failure: 'offline', retryAt: null, settingsUrl: null };
-    }
-    return { failure: 'unavailable', retryAt: null, settingsUrl: null };
   }
 
   private clearRetry(): void {

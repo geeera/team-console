@@ -51,6 +51,13 @@ describe('actionsCheckProblemOf', () => {
     });
   });
 
+  it('an expired Access session is failed, not offline: the app root shows «Сессия истекла» (#1254)', () => {
+    const redirect = new HttpErrorResponse({ status: 0, responseType: 'opaqueredirect' });
+    expect(actionsCheckProblemOf(redirect, NOW)).toEqual({ kind: 'failed' });
+    expect(workflowPrRefusalOf(redirect, NOW)).toEqual({ kind: 'failed' });
+    expect(actionsCheckProblemOf(problem(401, 'access-unverified'), NOW)).toEqual({ kind: 'failed' });
+  });
+
   it('treats a timeout or a non-HTTP error as failed', () => {
     expect(actionsCheckProblemOf(new TimeoutError(), NOW)).toEqual({ kind: 'failed' });
     expect(actionsCheckProblemOf(new Error('bug'), NOW)).toEqual({ kind: 'failed' });

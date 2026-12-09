@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorHandler, inject, Injectable, signal } from '@angular/core';
-import { httpProblemOf } from '@console/shared/api';
+import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import { isGitHubPageUrl, type InstallationRepositoryDto } from '@shared/contracts';
 import {
   InstallationRepositoriesApi,
@@ -25,30 +25,37 @@ export type RepositoriesStatus = 'idle' | 'loading' | 'ready' | 'error';
 // Without Retry-After the Worker's own default applies; GitHub's docs say to wait at least a minute.
 const DEFAULT_RETRY_SECONDS = 60;
 
+type RepositoriesProblemKind = RepositoriesProblem['kind'];
+
+// An expired Access session reads as `github`: the app root replaces the screen with «Сессия истекла» (#1254).
+const REPOSITORIES_FAILURES: HttpFailureTable<RepositoriesProblemKind> = {
+  unexpected: 'github',
+  sessionExpired: 'github',
+  offline: 'offline',
+  bySlug: {
+    'github-rate-limit': 'rate',
+    'github-owner-not-connected': 'not-connected',
+    'github-app-not-installed': 'not-installed',
+    'github-auth': 'auth',
+  },
+  byStatus: { 429: 'rate' },
+  otherwise: 'github',
+};
+
 /** Maps a failed list read to its view state; anything unrecognised is "GitHub didn't respond". */
 export function repositoriesProblemOf(error: unknown, now: number = Date.now()): RepositoriesProblem {
-  if (!(error instanceof HttpErrorResponse)) {
-    return { kind: 'github' };
-  }
-  const problem = httpProblemOf(error);
-  if (problem.status === 0) {
-    return { kind: 'offline' };
-  }
-  if (problem.slug === 'github-rate-limit' || problem.status === 429) {
-    const seconds = problem.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
-    return { kind: 'rate', retryAt: new Date(now + seconds * 1000).toISOString() };
-  }
-  switch (problem.slug) {
-    case 'github-owner-not-connected':
-      return { kind: 'not-connected' };
-    case 'github-app-not-installed': {
-      const installUrl = problem.extensions['installUrl'];
-      return { kind: 'not-installed', installUrl: isGitHubPageUrl(installUrl) ? installUrl : null };
+  const { kind, problem } = httpFailureOf(error, REPOSITORIES_FAILURES);
+  switch (kind) {
+    case 'rate': {
+      const seconds = problem?.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
+      return { kind, retryAt: new Date(now + seconds * 1000).toISOString() };
     }
-    case 'github-auth':
-      return { kind: 'auth' };
+    case 'not-installed': {
+      const installUrl = problem?.extensions['installUrl'];
+      return { kind, installUrl: isGitHubPageUrl(installUrl) ? installUrl : null };
+    }
     default:
-      return { kind: 'github' };
+      return { kind };
   }
 }
 

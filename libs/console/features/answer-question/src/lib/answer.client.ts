@@ -125,14 +125,6 @@ const ANSWER_FAILURES: HttpFailureTable<AnswerFailureKind> = {
   otherwise: 'unknown',
 };
 
-function retryAfterOf(error: HttpErrorResponse): number | null {
-  const header = error.headers?.get('Retry-After') ?? null;
-  if (header === null || !/^\d{1,5}$/.test(header.trim())) {
-    return null;
-  }
-  return Number(header.trim());
-}
-
 /**
  * The failure behind an error of the answer request. Branches on the problem `type` slug only (never on `title`
  * or `detail`); an expired Access session is `session-expired`, a network failure `offline`, anything unknown
@@ -140,10 +132,9 @@ function retryAfterOf(error: HttpErrorResponse): number | null {
  * 60 s instead of posting it again.
  */
 export function answerFailureOf(error: unknown): AnswerFailure {
-  const { kind } = httpFailureOf(error, ANSWER_FAILURES);
-  // Its own Retry-After reading (delta seconds only, uncapped), not the shared one: the answer card's wait.
-  const retryAfter = error instanceof HttpErrorResponse ? retryAfterOf(error) : null;
-  return { kind, recovery: RECOVERY[kind], retryAfter };
+  const { kind, problem } = httpFailureOf(error, ANSWER_FAILURES);
+  // The shared Retry-After reading (#1254): delta or HTTP-date, capped at an hour, and "retry now" counts as none.
+  return { kind, recovery: RECOVERY[kind], retryAfter: problem?.retryAfterSeconds ?? null };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

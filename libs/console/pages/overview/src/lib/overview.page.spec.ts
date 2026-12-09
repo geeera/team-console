@@ -295,6 +295,18 @@ describe('OverviewPage', () => {
     expect(tile(root, 'alpha')).not.toBeNull();
   });
 
+  it('an expired Access session is unavailable, not offline: the app root shows «Сессия истекла» (#1254)', async () => {
+    const { root, fixture } = await render([projectDto('alpha')]);
+    http.expectOne(OVERVIEW_URL).flush('<html>login</html>', {
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: { 'Content-Type': 'text/html' },
+    });
+    await settle(fixture);
+    const block = root.querySelector('[data-testid="load-error"]') as HTMLElement;
+    expect(block.getAttribute('data-failure')).toBe('unavailable');
+  });
+
   it('reads the overview again when a project is added, keeping the tiles meanwhile (#242)', async () => {
     const { root, fixture } = await render([projectDto('alpha')]);
     await answer(fixture, { projects: [alpha], checkedAt: '2026-10-01T12:00:00Z' });
