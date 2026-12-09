@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contrast } from './contrast';
+import { contrast } from '../testing';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
