@@ -13,6 +13,7 @@ import {
   type AnalyticsGateRole,
   type AnalyticsItemsDto,
   type AnalyticsKpiDto,
+  type AnalyticsLoadSlotDto,
   type AnalyticsMetric,
   type AnalyticsOutcome,
   type AnalyticsProjectDto,
@@ -115,31 +116,36 @@ export interface AnalyticsDerived {
   readonly prOf: (project: string, number: number) => PrFact | undefined;
 }
 
-/** A job that left the queue: what «Время в очереди» counts, bucketed by when it was queued. */
-interface StartedJob extends AnalyticsJobRecord {
+/**
+ * A job with its times in minutes: how long it waited (until it started, or, never started, until it ended or the
+ * read) and how long it ran. «Время в очереди» counts only the started ones, bucketed by when they were queued.
+ */
+interface JobFact extends AnalyticsJobRecord {
   readonly queuedAt: number;
   readonly queueMinutes: number;
   readonly runMinutes: number | null;
 }
 
-function startedJobsOf(facts: AnalyticsFacts): StartedJob[] {
-  return facts.jobs.flatMap((job) => {
-    if (job.startedAt === null) {
-      return [];
-    }
-    const queuedAt = Date.parse(job.createdAt);
-    const startedAt = Date.parse(job.startedAt);
-    return [
-      {
-        ...job,
-        queuedAt,
-        queueMinutes: Math.max(0, (startedAt - queuedAt) / MINUTE_MS),
-        runMinutes:
-          job.finishedAt === null ? null : Math.max(0, (Date.parse(job.finishedAt) - startedAt) / MINUTE_MS),
-      },
-    ];
-  });
+function jobFactOf(job: AnalyticsJobRecord, loadedAt: number): JobFact {
+  const queuedAt = Date.parse(job.createdAt);
+  const startedAt = job.startedAt === null ? null : Date.parse(job.startedAt);
+  const finishedAt = job.finishedAt === null ? null : Date.parse(job.finishedAt);
+  return {
+    ...job,
+    queuedAt,
+    queueMinutes: Math.max(0, ((startedAt ?? finishedAt ?? loadedAt) - queuedAt) / MINUTE_MS),
+    runMinutes:
+      startedAt === null || finishedAt === null ? null : Math.max(0, (finishedAt - startedAt) / MINUTE_MS),
+  };
 }
+
+function startedJobsOf(facts: AnalyticsFacts): JobFact[] {
+  const loadedAt = Date.parse(facts.loadedAt);
+  return facts.jobs.flatMap((job) => (job.startedAt === null ? [] : [jobFactOf(job, loadedAt)]));
+}
+
+/** When a job counts among the outcomes: its end, or its queueing when it has none. */
+const outcomeAtOf = (job: AnalyticsJobRecord): number => Date.parse(job.finishedAt ?? job.createdAt);
 
 const prKey = (project: string, number: number): string => `${project}#${String(number)}`;
 const itemKey = (project: string, number: number): string => `${project}:${String(number)}`;
@@ -625,7 +631,7 @@ function capacityOf(
     waits.filter((wait) => match(wait.at)).map((wait) => wait.minutes);
   const outcomes: Record<AnalyticsOutcome, number> = { finished: 0, failed: 0, lost: 0, cancelled: 0 };
   for (const job of facts.jobs) {
-    if (isOutcome(job.state) && isCurrent(Date.parse(job.finishedAt ?? job.createdAt))) {
+    if (isOutcome(job.state) && isCurrent(outcomeAtOf(job))) {
       outcomes[job.state] += 1;
     }
   }
@@ -671,14 +677,13 @@ function peakOf(intervals: readonly (readonly [number, number])[]): number {
   return peak;
 }
 
-/**
- * Busy minutes per local weekday × hour, per runner, averaged over how often that hour occurs in the period (#783
- * M7): a job's run is cut at every quarter of a UTC hour, which is never inside a local hour of any zone.
- */
-function runnerLoadOf(
-  facts: AnalyticsFacts,
-  period: AnalyticsPeriod,
-): { readonly runners: AnalyticsCapacityDto['runners']; readonly peak: number } {
+/** The local clock of the period and how often each weekday × hour occurs in it. */
+interface LoadClock {
+  readonly clock: ZoneClock;
+  readonly occurrences: readonly (readonly number[])[];
+}
+
+function loadClockOf(period: AnalyticsPeriod): LoadClock {
   const clock = new ZoneClock(period.timezone, period.from, period.end);
   const occurrences = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
   for (let at = period.from; at < period.end; at += HOUR_MS) {
@@ -688,21 +693,61 @@ function runnerLoadOf(
       row[slot.hour] = (row[slot.hour] ?? 0) + 1;
     }
   }
+  return { clock, occurrences };
+}
+
+/** The part of a job's run on a runner inside the period and before the read; `null` when none. */
+function busySpanOf(
+  job: AnalyticsJobRecord,
+  period: AnalyticsPeriod,
+  loadedAt: number,
+): readonly [number, number] | null {
+  if (job.runnerId === null || job.startedAt === null) {
+    return null;
+  }
+  const stop =
+    job.finishedAt === null ? (LIVE_STATES.has(job.state) ? loadedAt : null) : Date.parse(job.finishedAt);
+  if (stop === null) {
+    return null;
+  }
+  const start = Math.max(Date.parse(job.startedAt), period.from);
+  const end = Math.min(stop, period.end, loadedAt);
+  return end > start ? [start, end] : null;
+}
+
+/** Busy minutes of `[start, end)` per local weekday × hour, cut at every quarter of a UTC hour. */
+function eachSlotOf(
+  clock: ZoneClock,
+  [start, end]: readonly [number, number],
+  visit: (weekday: number, hour: number, minutes: number) => void,
+): void {
+  for (let at = start; at < end;) {
+    const next = Math.min(end, (Math.floor(at / QUARTER_MS) + 1) * QUARTER_MS);
+    const slot = clock.slotOf(at);
+    visit(slot.weekday, slot.hour, (next - at) / MINUTE_MS);
+    at = next;
+  }
+}
+
+interface RunnerLoad {
+  readonly runners: AnalyticsCapacityDto['runners'];
+  readonly peak: number;
+  /** Runner ids in the strips' order: `ids[0]` is `r1`. Never sent: a member must not learn them. */
+  readonly ids: readonly string[];
+}
+
+/**
+ * Busy minutes per local weekday × hour, per runner, averaged over how often that hour occurs in the period (#783
+ * M7): a job's run is cut at every quarter of a UTC hour, which is never inside a local hour of any zone.
+ */
+function runnerLoadOf(facts: AnalyticsFacts, period: AnalyticsPeriod): RunnerLoad {
+  const { clock, occurrences } = loadClockOf(period);
   const loadedAt = Date.parse(facts.loadedAt);
   const byRunner = new Map<string, { busy: number[][]; total: number; intervals: [number, number][] }>();
   const all: [number, number][] = [];
   for (const job of facts.jobs) {
-    if (job.runnerId === null || job.startedAt === null) {
-      continue;
-    }
-    const stop =
-      job.finishedAt === null ? (LIVE_STATES.has(job.state) ? loadedAt : null) : Date.parse(job.finishedAt);
-    if (stop === null) {
-      continue;
-    }
-    const start = Math.max(Date.parse(job.startedAt), period.from);
-    const end = Math.min(stop, period.end, loadedAt);
-    if (end <= start) {
+    const span = busySpanOf(job, period, loadedAt);
+    if (span === null || job.runnerId === null) {
       continue;
     }
     const runner = byRunner.get(job.runnerId) ?? {
@@ -710,34 +755,68 @@ function runnerLoadOf(
       total: 0,
       intervals: [],
     };
-    for (let at = start; at < end;) {
-      const next = Math.min(end, (Math.floor(at / QUARTER_MS) + 1) * QUARTER_MS);
-      const slot = clock.slotOf(at);
-      const row = runner.busy[slot.weekday];
+    eachSlotOf(clock, span, (weekday, hour, minutes) => {
+      const row = runner.busy[weekday];
       if (row !== undefined) {
-        row[slot.hour] = (row[slot.hour] ?? 0) + (next - at) / MINUTE_MS;
+        row[hour] = (row[hour] ?? 0) + minutes;
       }
-      runner.total += (next - at) / MINUTE_MS;
-      at = next;
-    }
-    runner.intervals.push([start, end]);
-    all.push([start, end]);
+      runner.total += minutes;
+    });
+    runner.intervals.push([span[0], span[1]]);
+    all.push([span[0], span[1]]);
     byRunner.set(job.runnerId, runner);
   }
-  const runners = [...byRunner.entries()]
-    .sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]))
-    .map(([id, runner], index) => ({
-      key: `r${String(index + 1)}`,
-      name: facts.runnerNames[id] ?? null,
-      busyMinutes: runner.busy.map((row, weekday) =>
-        row.map((minutes, hour) => {
-          const seen = occurrences[weekday]?.[hour] ?? 0;
-          return seen === 0 ? 0 : round(minutes / seen, 1);
-        }),
-      ),
-      peak: peakOf(runner.intervals),
-    }));
-  return { runners, peak: peakOf(all) };
+  const ordered = [...byRunner.entries()].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+  const runners = ordered.map(([id, runner], index) => ({
+    key: `r${String(index + 1)}`,
+    name: facts.runnerNames[id] ?? null,
+    busyMinutes: runner.busy.map((row, weekday) =>
+      row.map((minutes, hour) => {
+        const seen = occurrences[weekday]?.[hour] ?? 0;
+        return seen === 0 ? 0 : round(minutes / seen, 1);
+      }),
+    ),
+    peak: peakOf(runner.intervals),
+  }));
+  return { runners, peak: peakOf(all), ids: ordered.map(([id]) => id) };
+}
+
+/** Whether `key` names a runner of the period's load strips (#1242): a load drill-down asks for one of them. */
+export function hasLoadRunner(derived: AnalyticsDerived, key: string): boolean {
+  return runnerLoadOf(derived.inputs.facts, derived.inputs.period).runners.some(
+    (runner) => runner.key === key,
+  );
+}
+
+/**
+ * The jobs behind one cell of a load strip (#1242), with the minutes each spent there over the period: the same spans
+ * and cuts as the strip, so the cell's busy time is exactly theirs.
+ */
+function loadJobsOf(
+  facts: AnalyticsFacts,
+  period: AnalyticsPeriod,
+  slot: AnalyticsLoadSlotDto,
+): { readonly job: AnalyticsJobRecord; readonly minutes: number }[] {
+  const load = runnerLoadOf(facts, period);
+  const runnerId = load.ids[load.runners.findIndex((runner) => runner.key === slot.runner)];
+  if (runnerId === undefined) {
+    return [];
+  }
+  const { clock } = loadClockOf(period);
+  const loadedAt = Date.parse(facts.loadedAt);
+  return facts.jobs.flatMap((job) => {
+    const span = job.runnerId === runnerId ? busySpanOf(job, period, loadedAt) : null;
+    if (span === null) {
+      return [];
+    }
+    let minutes = 0;
+    eachSlotOf(clock, span, (weekday, hour, part) => {
+      if (weekday === slot.day && hour === slot.hour) {
+        minutes += part;
+      }
+    });
+    return minutes > 0 ? [{ job, minutes }] : [];
+  });
 }
 
 /** The row's run as the run view can open it: `isLatest` when it is the run that view shows today. */
@@ -790,8 +869,8 @@ function rowOfItem(item: ItemFact, runOf: RunRefOf): AnalyticsRowDto {
   };
 }
 
-/** A job that left the queue (#1228), named by what it worked on when the read holds that item or PR. */
-function rowOfJob(job: StartedJob, derived: AnalyticsDerived, runOf: RunRefOf): AnalyticsRowDto {
+/** A job (#1228, #1242), named by what it worked on when the read holds that item or PR; it keeps its own model. */
+function rowOfJob(job: JobFact, derived: AnalyticsDerived, runOf: RunRefOf): AnalyticsRowDto {
   const item = job.itemNumber === null ? undefined : derived.itemOf(job.project, job.itemNumber);
   const pr = job.prNumber === null ? undefined : derived.prOf(job.project, job.prNumber);
   const prNumber = pr?.number ?? item?.pr?.number ?? job.prNumber;
@@ -835,12 +914,19 @@ export function analyticsRowsOf(
     readonly bucket: number | null;
     /** A sprint of the scope's one project: its done items, whenever they were done (#1228). */
     readonly sprint?: number | null;
+    /** How the jobs ended, for `outcomes` (#1242). */
+    readonly outcome?: AnalyticsOutcome | null;
+    /** A load strip's cell, for `load` (#1242). */
+    readonly slot?: AnalyticsLoadSlotDto | null;
     readonly offset: number;
     readonly limit: number;
   },
 ): AnalyticsItemsDto {
   const { period, facts } = derived.inputs;
   const sprint = query.sprint ?? null;
+  const outcome = query.outcome ?? null;
+  const slot = query.slot ?? null;
+  const loadedAt = Date.parse(facts.loadedAt);
   const runOf = runRefOf(facts);
   const toPrRow = (pr: PrFact): AnalyticsRowDto => rowOfPr(pr, runOf);
   const inScope = (at: number): boolean =>
@@ -881,6 +967,18 @@ export function analyticsRowsOf(
             (a, b) => b.queueMinutes - a.queueMinutes || b.queuedAt - a.queuedAt || a.id.localeCompare(b.id),
           )
           .map((job) => rowOfJob(job, derived, runOf));
+      case 'outcomes':
+        // The jobs «Чем закончились» counts for one outcome, newest end first.
+        return facts.jobs
+          .filter((job) => job.state === outcome && inScope(outcomeAtOf(job)))
+          .map((job) => ({ fact: jobFactOf(job, loadedAt), at: outcomeAtOf(job) }))
+          .sort((a, b) => b.at - a.at || a.fact.id.localeCompare(b.fact.id))
+          .map(({ fact }) => rowOfJob(fact, derived, runOf));
+      case 'load':
+        // The jobs that made one cell of a runner's strip, most of its minutes first.
+        return (slot === null ? [] : loadJobsOf(facts, period, slot))
+          .sort((a, b) => b.minutes - a.minutes || a.job.id.localeCompare(b.job.id))
+          .map(({ job }) => rowOfJob(jobFactOf(job, loadedAt), derived, runOf));
     }
   })();
   const page = rows.slice(query.offset, query.offset + query.limit);
@@ -889,10 +987,23 @@ export function analyticsRowsOf(
     metric: query.metric,
     bucket: query.bucket,
     sprint,
+    outcome,
+    slot,
+    truncated: sprint !== null && isSprintTruncated(derived, sprint),
     costVisible: true,
     rows: page,
     next: nextOffset < rows.length ? String(nextOffset) : null,
   };
+}
+
+/** The sprint's done items outnumber the ones the capped read loaded (#1242, `ANALYTICS_SPRINT_ITEMS_MAX`). */
+function isSprintTruncated(derived: AnalyticsDerived, sprint: number): boolean {
+  const project = derived.inputs.scopeProject;
+  const record = derived.inputs.facts.sprints.find(
+    (candidate) => candidate.project === project && candidate.number === sprint,
+  );
+  const loaded = derived.items.filter((item) => item.project === project && item.sprint === sprint).length;
+  return record !== undefined && record.doneKinds.length > loaded;
 }
 
 /** A member's view (#783 Q4): no money, no runner names, decided here on the Worker, never by the console. */
@@ -906,6 +1017,7 @@ export function memberViewOf(dto: AnalyticsDto): AnalyticsDto {
   };
 }
 
+/** A member's rows: no money. The model stays on PR and job rows alike (#1242): it says who built, not what it cost. */
 export function memberRowsOf(dto: AnalyticsItemsDto): AnalyticsItemsDto {
   return { ...dto, costVisible: false, rows: dto.rows.map((row) => ({ ...row, cost: null })) };
 }

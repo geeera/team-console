@@ -14,6 +14,8 @@ export interface DrillView {
   readonly hasMore: boolean;
   readonly isLoadingMore: boolean;
   readonly moreFailed: boolean;
+  /** A sprint's list cut short by the Worker's cap (#1242); empty otherwise. */
+  readonly note: string;
 }
 
 export interface AnalyticsDrillSheetData {
@@ -40,6 +42,7 @@ export interface AnalyticsDrillSheetData {
         [hasMore]="view.hasMore"
         [isLoadingMore]="view.isLoadingMore"
         [moreFailed]="view.moreFailed"
+        [note]="view.note"
         (more)="data.more()"
         (retried)="data.retry()"
       />

@@ -1,5 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { AnalyticsMetric, AnalyticsRowDto } from '@shared/contracts';
+import type {
+  AnalyticsLoadSlotDto,
+  AnalyticsMetric,
+  AnalyticsOutcome,
+  AnalyticsRowDto,
+} from '@shared/contracts';
 import { AnalyticsApi, type AnalyticsFailure, type AnalyticsRequest } from './analytics.api';
 
 /** A column of «Влито по спринтам»: a sprint of one project, also on the account scope. */
@@ -9,13 +14,15 @@ export interface AnalyticsSprintRef {
 }
 
 /**
- * One number opened for its rows: a metric over a bucket of the range (`null`: the whole range), or a sprint's done
- * items (#1228).
+ * One number opened for its rows: a metric over a bucket of the range (`null`: the whole range), a sprint's done
+ * items (#1228), the jobs that ended one way, or one cell of a runner's load strip (#1242).
  */
 export interface AnalyticsSlice {
   readonly metric: AnalyticsMetric;
   readonly bucket: number | null;
   readonly sprint?: AnalyticsSprintRef | null;
+  readonly outcome?: AnalyticsOutcome | null;
+  readonly slot?: AnalyticsLoadSlotDto | null;
 }
 
 export type AnalyticsDrillStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -37,6 +44,8 @@ export class AnalyticsDrillStore {
   readonly next = signal<string | null>(null);
   readonly failure = signal<AnalyticsFailure | null>(null);
   readonly isLoadingMore = signal(false);
+  /** The sprint's read stopped at its cap (#1242): the list ends short of the column's count. */
+  readonly truncated = signal(false);
 
   /** Reads the first page of `slice` within `request`'s scope and range. Never throws. */
   async open(request: AnalyticsRequest, slice: AnalyticsSlice): Promise<void> {
@@ -46,6 +55,7 @@ export class AnalyticsDrillStore {
     this.next.set(null);
     this.failure.set(null);
     this.isLoadingMore.set(false);
+    this.truncated.set(false);
     this.status.set('loading');
     await this.read(null);
   }
@@ -76,6 +86,7 @@ export class AnalyticsDrillStore {
     this.next.set(null);
     this.failure.set(null);
     this.isLoadingMore.set(false);
+    this.truncated.set(false);
     this.status.set('idle');
   }
 
@@ -94,6 +105,8 @@ export class AnalyticsDrillStore {
       metric: slice.metric,
       bucket: slice.bucket,
       sprint: sprint?.number ?? null,
+      outcome: slice.outcome ?? null,
+      slot: slice.slot ?? null,
       after,
     });
     if (ticket !== this.ticket) {
@@ -111,6 +124,7 @@ export class AnalyticsDrillStore {
     this.failure.set(null);
     this.rows.update((rows) => (after === null ? read.value.rows : [...rows, ...read.value.rows]));
     this.next.set(read.value.next);
+    this.truncated.set(read.value.truncated);
     this.status.set('ready');
   }
 }

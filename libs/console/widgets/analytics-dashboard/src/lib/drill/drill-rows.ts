@@ -1,5 +1,9 @@
-import { analyticsRowLinkOf, type AnalyticsSlice } from '@console/entities/analytics';
-import { projectRunRouteOf } from '@console/entities/project';
+import {
+  analyticsRowLinkOf,
+  analyticsRunLinkOf,
+  type AnalyticsRunLink,
+  type AnalyticsSlice,
+} from '@console/entities/analytics';
 import {
   isTeamRole,
   type AnalyticsDto,
@@ -25,8 +29,8 @@ export interface DrillRow {
   readonly meta: string;
   readonly stages: readonly DrillStage[] | null;
   readonly link: readonly string[] | null;
-  /** The run view, when the run that built the row is the one it shows today (#1228). */
-  readonly runLink: readonly string[] | null;
+  /** The run view of the run that built the row (#1228): as it opens today, or that older run by `?run=` (#1242). */
+  readonly runLink: AnalyticsRunLink | null;
   readonly runLabel: string;
 }
 
@@ -121,7 +125,7 @@ export function drillRowOf(
     meta: meta.join(' · '),
     stages: stagesOf(row),
     link: analyticsRowLinkOf(row),
-    runLink: row.run?.isLatest === true ? projectRunRouteOf(row.project) : null,
+    runLink: analyticsRunLinkOf(row),
     runLabel: format.translate('analytics.drill.openRun', { name: row.key === '' ? title : row.key }),
   };
 }
@@ -140,8 +144,9 @@ export function drillRowsOf(
 }
 
 /**
- * The filter in words: «Задачи, влитые 24–29 нояб.», «Во что обошлись PR, влитые за 30 дней», or «Сделано в спринте 14»
- * (with the project's name on the account scope).
+ * The filter in words: «Задачи, влитые 24–29 нояб.», «Во что обошлись PR, влитые за 30 дней», «Сделано в спринте 14»
+ * (with the project's name on the account scope), «Запуски с итогом «Ошибка» за 7 дней» or «Задания на mac-mini: пн,
+ * около 10:00, за 30 дней» (#1242).
  */
 export function drillTitleOf(slice: AnalyticsSlice, data: AnalyticsDto, format: AnalyticsFormat): string {
   const sprint = slice.sprint ?? null;
@@ -155,5 +160,45 @@ export function drillTitleOf(slice: AnalyticsSlice, data: AnalyticsDto, format: 
     bucket === undefined
       ? format.translate(`analytics.drill.whenRange.${data.range}`)
       : format.bucketSpan(bucket, data.period.bucketDays);
+  const outcome = slice.outcome ?? null;
+  if (outcome !== null) {
+    const label = format.translate(`analytics.capacity.outcome.${outcome}`);
+    return format.translate('analytics.drill.title.outcomes', { outcome: label, when });
+  }
+  const slot = slice.slot ?? null;
+  if (slot !== null) {
+    const runner = data.capacity.runners.find((candidate) => candidate.key === slot.runner);
+    return format.translate('analytics.drill.title.load', {
+      runner: runner === undefined ? slot.runner : format.runner(runner),
+      day: format.weekdays()[slot.day] ?? '',
+      hour: format.hour(slot.hour),
+      when,
+    });
+  }
   return format.translate(`analytics.drill.title.${slice.metric}`, { when });
+}
+
+/**
+ * «Показаны 120 из 340…» when a sprint's capped read left its earliest done items out (#1242): its column counts them
+ * all. Empty while more pages are left to load, or when nothing was cut.
+ */
+export function drillNoteOf(
+  slice: AnalyticsSlice,
+  data: AnalyticsDto,
+  format: AnalyticsFormat,
+  state: { readonly truncated: boolean; readonly hasMore: boolean; readonly shown: number },
+): string {
+  const sprint = slice.sprint ?? null;
+  if (!state.truncated || state.hasMore || sprint === null) {
+    return '';
+  }
+  const total = data.delivery?.sprints.find(
+    (candidate) => candidate.project === sprint.project && candidate.number === sprint.number,
+  )?.done;
+  return total === undefined
+    ? format.translate('analytics.drill.truncatedSome')
+    : format.translate('analytics.drill.truncated', {
+        n: format.number(state.shown),
+        total: format.number(total),
+      });
 }

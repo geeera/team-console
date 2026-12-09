@@ -173,6 +173,8 @@
     </ol>
   </section>
   } @if (view() === 'steps') {
+  <!-- #1242: earlier runs, each opened read-only through ?run=. -->
+  <tc-run-history [slug]="slug()" />
   <footer class="run-view__footer">
     <p class="run-view__note">
       {{ 'run.cap' | transloco: { max: max } }} @if (store.readAt(); as readAt) { {{ 'run.updatedAt' |

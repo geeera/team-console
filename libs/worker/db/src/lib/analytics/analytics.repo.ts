@@ -1,4 +1,5 @@
 import {
+  ANALYTICS_SPRINT_ITEMS_MAX,
   isItemKind,
   isItemTier,
   isJobState,
@@ -177,6 +178,17 @@ const SHOWN_SPRINTS_CTE = `ranked AS (
       FROM sprints s WHERE s.project_slug IN (${SCOPED}) AND s.created_at < ?3),
   shown AS (SELECT * FROM ranked WHERE recent <= 4 OR closed_at IS NULL OR closed_at >= ?2)`;
 
+/**
+ * Each shown sprint's newest done items, at most `?4` (#1242): a sprint of thousands must not load them all. The
+ * period's own done items are read whatever this cap says, so no KPI ever shrinks with it.
+ */
+const SPRINT_ITEMS_CTE = `sprint_items AS (
+    SELECT id FROM (
+      SELECT i.id, ROW_NUMBER() OVER (PARTITION BY i.sprint_id ORDER BY i.closed_at DESC, i.id DESC) AS place
+        FROM items i
+       WHERE i.sprint_id IN (SELECT id FROM shown) AND i.status = 'done' AND i.closed_at IS NOT NULL)
+     WHERE place <= ?4)`;
+
 interface JobRow {
   id: string;
   project_slug: string;
@@ -348,7 +360,7 @@ export class AnalyticsRepo {
         .bind(slugs, jobsFrom, window.to),
       this.db
         .prepare(
-          `WITH ${SHOWN_SPRINTS_CTE}
+          `WITH ${SHOWN_SPRINTS_CTE}, ${SPRINT_ITEMS_CTE}
            SELECT i.project_slug, i.number, i.title, i.kind, i.tier, i.approved_at, i.created_at, i.closed_at,
                   (SELECT s.number FROM sprints s WHERE s.id = i.sprint_id) AS sprint_number,
                   (SELECT MIN(e.at) FROM item_events e WHERE e.item_id = i.id
@@ -360,9 +372,9 @@ export class AnalyticsRepo {
                       AND e.kind = 'pr-linked' AND e.duplicate_of IS NULL) AS linked_at
              FROM items i
             WHERE i.project_slug IN (${SCOPED}) AND i.status = 'done' AND i.closed_at IS NOT NULL
-              AND ((i.closed_at >= ?2 AND i.closed_at < ?3) OR i.sprint_id IN (SELECT id FROM shown))`,
+              AND ((i.closed_at >= ?2 AND i.closed_at < ?3) OR i.id IN (SELECT id FROM sprint_items))`,
         )
-        .bind(slugs, window.from, window.to),
+        .bind(slugs, window.from, window.to, ANALYTICS_SPRINT_ITEMS_MAX),
       this.db
         .prepare(
           `WITH ${SHOWN_SPRINTS_CTE}

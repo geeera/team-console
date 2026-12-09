@@ -57,6 +57,9 @@ describe('AnalyticsApi.items', () => {
     metric: 'cost',
     bucket: 2,
     sprint: null,
+    outcome: null,
+    slot: null,
+    truncated: false,
     costVisible: true,
     rows: ANALYTICS_TOP_ROWS,
     next: '50',
@@ -103,6 +106,29 @@ describe('AnalyticsApi.items', () => {
     expect(request.request.params.has('bucket')).toBe(false);
     request.flush({ ...page, metric: 'lead-time', bucket: null, sprint: 14, next: null });
     expect((await read).ok).toBe(true);
+  });
+
+  it('asks for the jobs of one outcome, and for one cell of a load strip (#1242)', async () => {
+    const { api, http } = setup();
+    const base = { project: 'team-console', range: '7d', bucket: null, sprint: null, after: null } as const;
+    const outcomes = api.items({ ...base, metric: 'outcomes', outcome: 'failed' }, null);
+    const first = http.expectOne((req) => req.url === ANALYTICS_ITEMS_URL);
+    expect(first.request.params.get('outcome')).toBe('failed');
+    expect(first.request.params.has('runner')).toBe(false);
+    first.flush({ ...page, metric: 'outcomes', bucket: null, outcome: 'failed', next: null });
+    expect((await outcomes).ok).toBe(true);
+
+    const slot = { runner: 'r2', day: 0, hour: 9 };
+    const load = api.items({ ...base, metric: 'load', slot }, null);
+    const second = http.expectOne((req) => req.url === ANALYTICS_ITEMS_URL);
+    expect(['runner', 'day', 'hour'].map((name) => second.request.params.get(name))).toEqual([
+      'r2',
+      '0',
+      '9',
+    ]);
+    expect(second.request.params.has('outcome')).toBe(false);
+    second.flush({ ...page, metric: 'load', bucket: null, slot, next: null });
+    expect((await load).ok).toBe(true);
   });
 
   it('refuses rows of the wrong shape and says why a read failed', async () => {

@@ -45,7 +45,8 @@ import type { DrillRow } from './drill-rows';
                   <a
                     class="drill__run"
                     data-testid="analytics-drill-run"
-                    [routerLink]="runLink"
+                    [routerLink]="runLink.path"
+                    [queryParams]="runLink.queryParams"
                     [attr.aria-label]="row.runLabel"
                   >
                     {{ format().translate('analytics.drill.run') }}
@@ -70,6 +71,9 @@ import type { DrillRow } from './drill-rows';
               }
               {{ format().translate('analytics.drill.more') }}
             </button>
+          }
+          @if (note(); as text) {
+            <p class="drill__note" data-testid="analytics-drill-truncated">{{ text }}</p>
           }
           @if (moreFailed()) {
             <p class="drill__note" role="alert">{{ format().translate('analytics.drill.moreError') }}</p>
@@ -253,6 +257,8 @@ export class AnalyticsDrillList {
   readonly isLoadingMore = input(false);
   /** «Ещё» failed: the rows shown stay, with a line saying the rest did not load. */
   readonly moreFailed = input(false);
+  /** Said under the last page: a sprint's list cut short by the Worker's cap (#1242). */
+  readonly note = input('');
   readonly more = output();
   readonly retried = output();
 }

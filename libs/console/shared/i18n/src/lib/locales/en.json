@@ -3125,7 +3125,20 @@
       "again": "Start the team again"
     },
     "member": "The account owner started this run. You can follow it but not control it.",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "history": {
+      "title": "Earlier runs",
+      "steps": "steps: {{n}}",
+      "error": "Could not load the earlier runs."
+    },
+    "past": {
+      "title": "Run of {{time}}",
+      "back": "Back to the current run",
+      "latest": "This is the project's latest run.",
+      "noEnding": "How a run ended is recorded for the latest one only.",
+      "notFound": "This project has no such run.",
+      "tasks": "Tasks of the run"
+    }
   },
   "quickTask": {
     "new": "New task",
@@ -4396,7 +4409,8 @@
         "failed": "Failed",
         "lost": "Lost",
         "cancelled": "Cancelled"
-      }
+      },
+      "cellsHint": "Arrow keys pick an hour; Enter opens its jobs."
     },
     "drill": {
       "title": {
@@ -4406,7 +4420,9 @@
         "first-pass-qa": "PRs with a QA verdict merged {{when}}",
         "cost": "What PRs merged {{when}} cost",
         "jobs": "Jobs queued {{when}}",
-        "sprint": "Done in sprint {{n}}"
+        "sprint": "Done in sprint {{n}}",
+        "outcomes": "Runs that ended “{{outcome}}” {{when}}",
+        "load": "Jobs on {{runner}}: {{day}} around {{hour}}, {{when}}"
       },
       "whenRange": {
         "7d": "in the last 7 days",
@@ -4434,7 +4450,9 @@
       "ran": "ran {{time}}",
       "run": "Run",
       "openRun": "Open the run: {{name}}",
-      "allByCost": "All PRs by cost"
+      "allByCost": "All PRs by cost",
+      "truncated": "Showing {{n}} of {{total}}: the sprint's earliest items are not loaded here.",
+      "truncatedSome": "Not all of the sprint's items are shown: the earliest are not loaded here."
     },
     "empty": {
       "title": "Nothing to count yet",

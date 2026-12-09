@@ -225,6 +225,18 @@ const ROWS: readonly Row[] = [
     async (project) => `${P}/${project.slug}/orchestration/run`,
   ),
   accountReads(`GET ${P}/:slug/team/graph`, async (project) => `${P}/${project.slug}/team/graph`),
+  accountReads(
+    `GET ${P}/:slug/orchestration/runs`,
+    async (project) => `${P}/${project.slug}/orchestration/runs`,
+  ),
+  accountReads(`GET ${P}/:slug/orchestration/runs/:run`, async (project) => {
+    const started = await send('POST', `${P}/${project.slug}/orchestration/start`, {});
+    if (started.status !== 201) {
+      throw new Error(`starting a run answered ${String(started.status)}`);
+    }
+    const { runId } = (await started.json()) as { runId: string };
+    return `${P}/${project.slug}/orchestration/runs/${runId}`;
+  }),
   {
     route: `POST ${P}/:slug/jobs/:id/cancel`,
     setup: async (project) => ({
@@ -772,6 +784,9 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `POST ${P}/:slug/jobs/:id/cancel`,
   // #1036: the run view is the account's to read.
   `GET ${P}/:slug/orchestration/run`,
+  // #1242: so are the run history and an older run's story.
+  `GET ${P}/:slug/orchestration/runs`,
+  `GET ${P}/:slug/orchestration/runs/:run`,
   // #1153: the team graph is the account's to read.
   `GET ${P}/:slug/team/graph`,
   // #17: the chat's status is the account's to read; a message and a wake are the owner's.

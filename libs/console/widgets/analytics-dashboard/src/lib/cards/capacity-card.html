@@ -72,6 +72,9 @@
         [weekdays]="weekdays()"
         [aria]="strip.aria"
         [cellTip]="strip.cellTip"
+        [isPickable]="true"
+        [hint]="format().translate('analytics.capacity.cellsHint')"
+        (picked)="pickCell(strip.key, $event)"
       />
       }
     </div>
@@ -101,7 +104,16 @@
       <ul class="outcomes" data-testid="analytics-outcomes">
         @for (row of outcomes(); track row.outcome) {
         <li [class]="'outcome--' + row.tone">
-          <tc-icon [name]="row.icon" size="sm" /><span>{{ row.label }}</span><strong>{{ row.count }}</strong>
+          <button
+            type="button"
+            class="outcome"
+            data-testid="analytics-outcome"
+            [attr.data-outcome]="row.outcome"
+            (click)="drilled.emit({ metric: 'outcomes', bucket: null, outcome: row.outcome })"
+          >
+            <tc-icon [name]="row.icon" size="sm" /><span>{{ row.label }}</span
+            ><strong>{{ row.count }}</strong>
+          </button>
         </li>
         }
       </ul>

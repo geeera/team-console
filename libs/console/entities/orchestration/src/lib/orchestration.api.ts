@@ -2,9 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   isOrchestrationDto,
+  isOrchestrationPastRunDto,
   isOrchestrationRunDto,
+  isOrchestrationRunHistoryDto,
   type OrchestrationDto,
+  type OrchestrationPastRunDto,
   type OrchestrationRunDto,
+  type OrchestrationRunHistoryDto,
   type StopMode,
 } from '@shared/contracts';
 import { firstValueFrom, timeout, type Observable } from 'rxjs';
@@ -39,6 +43,17 @@ export class OrchestrationApi {
   /** #1036: the run view's story — the run, its steps with their children, and how the last run ended. */
   getRun(slug: string): Promise<OrchestrationResult<OrchestrationRunDto>> {
     return this.call(this.http.get<unknown>(`${orchestrationUrl(slug)}/run`), isOrchestrationRunDto);
+  }
+
+  /** #1242: the project's latest runs, newest first. */
+  getRuns(slug: string): Promise<OrchestrationResult<OrchestrationRunHistoryDto>> {
+    return this.call(this.http.get<unknown>(`${orchestrationUrl(slug)}/runs`), isOrchestrationRunHistoryDto);
+  }
+
+  /** #1242: one run's story, read-only; 404 `run-not-found` reads as `not-found`. */
+  getPastRun(slug: string, runId: string): Promise<OrchestrationResult<OrchestrationPastRunDto>> {
+    const url = `${orchestrationUrl(slug)}/runs/${encodeURIComponent(runId)}`;
+    return this.call(this.http.get<unknown>(url), isOrchestrationPastRunDto);
   }
 
   start(slug: string): Promise<OrchestrationResult<OrchestrationDto>> {

@@ -7,7 +7,9 @@ import {
   isAnalyticsItemsDto,
   type AnalyticsDto,
   type AnalyticsItemsDto,
+  type AnalyticsLoadSlotDto,
   type AnalyticsMetric,
+  type AnalyticsOutcome,
   type AnalyticsRange,
 } from '@shared/contracts';
 import { firstValueFrom, timeout } from 'rxjs';
@@ -41,6 +43,10 @@ export interface AnalyticsItemsRequest extends AnalyticsRequest {
   readonly bucket: number | null;
   /** A sprint column's done items (#1228): a sprint of `project`, never with a bucket. */
   readonly sprint: number | null;
+  /** The jobs that ended one way (#1242), with `metric=outcomes`. */
+  readonly outcome?: AnalyticsOutcome | null;
+  /** One cell of a runner's load strip (#1242), with `metric=load`. */
+  readonly slot?: AnalyticsLoadSlotDto | null;
   /** The previous page's `next`; `null` for the first page. */
   readonly after: string | null;
 }
@@ -68,6 +74,13 @@ export function analyticsItemsParamsOf(request: AnalyticsItemsRequest, timezone:
   }
   if (request.sprint !== null) {
     params = params.set('sprint', String(request.sprint));
+  }
+  if (request.outcome !== undefined && request.outcome !== null) {
+    params = params.set('outcome', request.outcome);
+  }
+  const slot = request.slot ?? null;
+  if (slot !== null) {
+    params = params.set('runner', slot.runner).set('day', String(slot.day)).set('hour', String(slot.hour));
   }
   return request.after === null ? params : params.set('after', request.after);
 }

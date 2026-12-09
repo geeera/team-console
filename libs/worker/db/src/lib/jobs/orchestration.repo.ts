@@ -110,6 +110,13 @@ export interface OrchestrationChildTally {
   readonly cancelled: number;
 }
 
+/** One run of the history (#1242). */
+export interface OrchestrationRunSummary {
+  readonly runId: string;
+  readonly startedAt: string;
+  readonly steps: number;
+}
+
 export interface ChildrenFilter {
   readonly state?: JobState;
   /** The last child id of the previous page (children are listed oldest first). */
@@ -666,6 +673,28 @@ export class OrchestrationRepo {
       .bind(projectSlug, runId)
       .first<{ moved: string | null }>();
     return row?.moved ?? null;
+  }
+
+  /**
+   * The project's runs, newest first (#1242): each run's first step and its step count, from the `orchestrate` jobs
+   * that carry `payload.run`. Seeks `jobs_project_payload_run` (0061) rather than a table of runs, which none keeps.
+   */
+  async runHistoryOf(projectSlug: string, limit: number): Promise<OrchestrationRunSummary[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT json_extract(payload, '$.run') AS run_id, MIN(created_at) AS started_at, COUNT(*) AS steps
+         FROM jobs
+         WHERE project_slug = ?1 AND kind = 'orchestrate' AND json_extract(payload, '$.run') IS NOT NULL
+         GROUP BY json_extract(payload, '$.run')
+         ORDER BY started_at DESC, run_id DESC LIMIT ?2`,
+      )
+      .bind(projectSlug, limit)
+      .all<{ run_id: unknown; started_at: string; steps: number }>();
+    return results.flatMap((row) =>
+      typeof row.run_id === 'string'
+        ? [{ runId: row.run_id, startedAt: row.started_at, steps: row.steps }]
+        : [],
+    );
   }
 
   /** A run's `task` children by how they ended or stand (#1036, the last run's card): cancelled apart from failed. */

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import {
+  ANALYTICS_SPRINT_ITEMS_MAX,
   isAnalyticsDto,
   isAnalyticsItemsDto,
   type AnalyticsDto,
@@ -441,6 +442,79 @@ describe('GET /api/v1/analytics/items', () => {
     expect(await missing.json()).toMatchObject({ field: 'sprint' });
   });
 
+  it('lists the jobs that ended one way, for the owner and a member without money (#1242)', async () => {
+    const { owner, member, slug, runnerName } = await world();
+    const query = `?project=${slug}&range=7d&tz=UTC&metric=outcomes&outcome=finished`;
+    const asOwner = (await (await itemsAs(owner, query)).json()) as AnalyticsItemsDto;
+    expect(isAnalyticsItemsDto(asOwner)).toBe(true);
+    expect(asOwner.outcome).toBe('finished');
+    // Newest end first: the orchestrator ended on 2 December, the review on 1 December.
+    expect(asOwner.rows.map((row) => [row.job?.role, row.cost])).toEqual([
+      ['orchestrator', 2],
+      ['qa', 1.25],
+    ]);
+    const response = await itemsAs(member, query);
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    const asMember = JSON.parse(text) as AnalyticsItemsDto;
+    expect(asMember.rows.map((row) => [row.job?.role, row.cost])).toEqual([
+      ['orchestrator', null],
+      ['qa', null],
+    ]);
+    expect(text).not.toContain(runnerName);
+    const failed = (await (
+      await itemsAs(owner, `?project=${slug}&range=7d&metric=outcomes&outcome=failed`)
+    ).json()) as AnalyticsItemsDto;
+    expect(failed.rows).toEqual([]);
+  });
+
+  it("lists the jobs of one cell of a runner's load strip, and refuses a runner it does not show (#1242)", async () => {
+    const { owner, member, slug, runnerName } = await world();
+    // The review ran Tuesday 1 December 10:05–10:35 UTC: Tuesday is day 1, Monday first.
+    for (const user of [owner, member]) {
+      const response = await itemsAs(
+        user,
+        `?project=${slug}&range=7d&tz=UTC&metric=load&runner=r1&day=1&hour=10`,
+      );
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      const body = JSON.parse(text) as AnalyticsItemsDto;
+      expect(isAnalyticsItemsDto(body)).toBe(true);
+      expect(body.slot).toEqual({ runner: 'r1', day: 1, hour: 10 });
+      expect(body.rows.map((row) => [row.key, row.job?.role])).toEqual([['#31', 'qa']]);
+      expect(text).not.toContain(runnerName);
+    }
+    const unknown = await itemsAs(owner, `?project=${slug}&range=7d&metric=load&runner=r2&day=1&hour=10`);
+    expect(unknown.status).toBe(422);
+    expect(await unknown.json()).toMatchObject({ field: 'runner' });
+  });
+
+  it("says when a sprint's done items outgrow the capped read (#1242)", async () => {
+    const { owner, slug } = await world();
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO sprints (project_slug, number, title, title_key, created_at, closed_at, state)
+         VALUES (?1, 3, 'Sprint 3', 'sprint 3', '2026-10-01T09:00:00.000Z', '2026-10-14T09:00:00.000Z', 'closed')`,
+      ).bind(slug),
+      env.DB.prepare(
+        `WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < ?2)
+         INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at,
+           updated_at, closed_reason, closed_at, sprint_id)
+         SELECT ?1, 100 + k, 'chore', 'done', 'Chore ' || k, 'owner', 'owner', '2026-10-01T10:00:00.000Z',
+           '2026-10-01T10:00:00.000Z', 'done', strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-02T00:00:00Z', '+' || k || ' minutes'),
+           (SELECT id FROM sprints WHERE project_slug = ?1 AND number = 3)
+         FROM n`,
+      ).bind(slug, ANALYTICS_SPRINT_ITEMS_MAX + 1),
+    ]);
+    const body = (await (
+      await itemsAs(owner, `?project=${slug}&range=7d&metric=lead-time&sprint=3`)
+    ).json()) as AnalyticsItemsDto;
+    expect(body.truncated).toBe(true);
+    expect(body.rows).toHaveLength(50);
+    const sprints = (await dtoAs(owner, `?project=${slug}&range=7d`)).delivery?.sprints ?? [];
+    expect(sprints.find((sprint) => sprint.number === 3)?.done).toBe(ANALYTICS_SPRINT_ITEMS_MAX + 1);
+  });
+
   it('refuses a sprint on the account scope, where a number names no one sprint', async () => {
     const { owner } = await world();
     const response = await itemsAs(owner, '?range=7d&metric=lead-time&sprint=2');
@@ -459,6 +533,13 @@ describe('GET /api/v1/analytics/items', () => {
     ['&metric=jobs&sprint=1', 'sprint'],
     ['&metric=lead-time&sprint=1&bucket=0', 'sprint'],
     ['&metric=lead-time&sprint=x', 'sprint'],
+    ['&metric=outcomes', 'outcome'],
+    ['&metric=outcomes&outcome=done', 'outcome'],
+    ['&metric=merged&outcome=failed', 'outcome'],
+    ['&metric=load&day=0&hour=0', 'runner'],
+    ['&metric=load&runner=r1&day=7&hour=0', 'day'],
+    ['&metric=load&runner=r1&day=0&hour=24', 'hour'],
+    ['&metric=load&runner=r1&day=0&hour=0&bucket=0', 'bucket'],
   ])('refuses `%s` with 422 on `%s`', async (query, field) => {
     const { owner, slug } = await world();
     const response = await itemsAs(owner, `?project=${slug}&range=7d${query}`);

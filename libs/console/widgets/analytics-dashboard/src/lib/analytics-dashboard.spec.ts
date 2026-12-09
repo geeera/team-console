@@ -304,9 +304,12 @@ describe('AnalyticsDashboard', () => {
       expect(strips).toHaveLength(2);
       expect(strips[0]?.querySelector('.heat__name')?.textContent).toBe('mac-mini');
       expect(strips[0]?.querySelectorAll('.heat__cell')).toHaveLength(7 * 24);
-      const stop = strips[0]?.querySelector('.heat');
-      expect(stop?.getAttribute('tabindex')).toBe('0');
-      expect(stop?.getAttribute('aria-label')).toContain('mac-mini: больше всего занят');
+      const group = strips[0]?.querySelector('.heat');
+      expect(group?.getAttribute('role')).toBe('group');
+      expect(group?.getAttribute('aria-label')).toContain('mac-mini: больше всего занят');
+      expect(group?.getAttribute('aria-label')).toContain('Стрелки выбирают час');
+      // The strip's one stop is a cell (#1242), its busiest until the reader moves.
+      expect(strips[0]?.querySelectorAll('.heat__cell[tabindex="0"]')).toHaveLength(1);
     });
 
     it("reads the peak against the plan's limit, and alone without one (#1228)", async () => {
@@ -324,7 +327,7 @@ describe('AnalyticsDashboard', () => {
       const { root } = await render();
       const outcomes = [...root.querySelectorAll('[data-testid="analytics-outcomes"] li')];
       const words = (row: Element): string =>
-        [...row.querySelectorAll(':scope > span, :scope > strong')].map((part) => part.textContent).join(' ');
+        [...row.querySelectorAll('button > span, button > strong')].map((part) => part.textContent).join(' ');
       expect(outcomes.map(words)).toEqual(['Готово 196', 'Ошибка 7', 'Потеряна 2', 'Отменена 3']);
       expect(outcomes.every((row) => row.querySelector('tc-icon') !== null)).toBe(true);
       expect(root.querySelector('tc-capacity-card')?.textContent).toMatch(/94\s%\sбез сбоев/);
@@ -379,6 +382,9 @@ describe('AnalyticsDashboard', () => {
           metric: read.request.metric,
           bucket: read.request.bucket,
           sprint: read.request.sprint,
+          outcome: read.request.outcome ?? null,
+          slot: read.request.slot ?? null,
+          truncated: false,
           costVisible: true,
           rows,
           next,
@@ -427,6 +433,36 @@ describe('AnalyticsDashboard', () => {
       await settle(fixture);
       expect(root.querySelector('[data-testid="analytics-drill"]')).toBeNull();
       expect(document.activeElement).toBe(mark);
+    });
+
+    it('opens the jobs of an outcome, and of a load cell picked by the arrows and Enter (#1242)', async () => {
+      const { root, fixture } = await render();
+      root
+        .querySelector<HTMLButtonElement>('[data-testid="analytics-outcome"][data-outcome="failed"]')
+        ?.click();
+      await settle(fixture);
+      expect(answer([], null)).toMatchObject({ metric: 'outcomes', outcome: 'failed', bucket: null });
+      await settle(fixture);
+      expect(text(root, '#tc-analytics-drill-title')).toBe('Запуски с итогом «Ошибка» за 30 дней');
+
+      const strip = root.querySelector('[data-testid="analytics-heats"] tc-heat-strip');
+      const start = strip?.querySelector<HTMLElement>('.heat__cell[tabindex="0"]');
+      const [day, hour] = (start?.dataset['cell'] ?? '').split('-').map(Number);
+      start?.focus();
+      start?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      fixture.detectChanges();
+      const moved = strip?.querySelector<HTMLElement>('.heat__cell[tabindex="0"]');
+      const expectedHour = Math.max(0, (hour ?? 0) - 1);
+      expect(moved?.dataset['cell']).toBe(`${String(day)}-${String(expectedHour)}`);
+      expect(document.activeElement).toBe(moved);
+      expect(moved?.getAttribute('role')).toBe('button');
+      moved?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle(fixture);
+      expect(answer([], null)).toMatchObject({
+        metric: 'load',
+        bucket: null,
+        slot: { runner: 'r1', day, hour: expectedHour },
+      });
     });
 
     it('returns focus to the mark on Close as well', async () => {

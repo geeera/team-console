@@ -535,6 +535,59 @@ test('a tile, a queue point and a sprint open their rows; the peak reads against
   await closed();
 });
 
+test('an outcome and an hour of the load strip open the jobs behind them (#1242)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await seedAnalytics(stack, testInfo.workerIndex);
+  const drill = (title: RegExp): Locator =>
+    isPhone(testInfo) ? page.getByRole('dialog', { name: title }) : page.getByTestId('analytics-drill');
+  const closed = async (): Promise<void> => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('analytics-drill')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const answers = await keepAnalyticsAnswers(page);
+  await page.goto(`${PAGE}?project=${API_KEY.slug}&range=30d`);
+  await loaded(page, 3);
+
+  // Every seeded job finished: «Завершено» lists them, the developer task of TC-1 among them.
+  await page.locator('[data-testid="analytics-outcome"][data-outcome="finished"]').click();
+  const outcomes = drill(
+    new RegExp(`^${ru('analytics.drill.title.outcomes', { outcome: '', when: '' }).split('«')[0]}`),
+  );
+  await expect(outcomes.getByTestId('analytics-drill-rows')).toContainText(`${API_KEY.prefix}-1`);
+  await expectAccessible(page, 'Analytics, outcomes drill-down');
+  await closed();
+
+  // The busiest hour of the first strip, found in the answer the page shows (the zone decides which cell it is).
+  const dto = JSON.parse(answers.at(-1) ?? '{}') as AnalyticsDto;
+  const week = dto.capacity?.runners[0]?.busyMinutes ?? [];
+  const busiest = week
+    .flatMap((hours, day) => hours.map((minutes, hour) => ({ day, hour, minutes })))
+    .reduce((best, cell) => (cell.minutes > best.minutes ? cell : best), { day: 0, hour: 0, minutes: 0 });
+  expect(busiest.minutes, 'a busy hour on the strip').toBeGreaterThan(0);
+  const cell = page
+    .getByTestId('analytics-heats')
+    .locator('tc-heat-strip')
+    .first()
+    .locator(`[data-cell="${String(busiest.day)}-${String(busiest.hour)}"]`);
+  await cell.focus();
+  await page.keyboard.press('Enter');
+  const load = drill(
+    new RegExp(
+      `^${ru('analytics.drill.title.load', { runner: '', day: '', hour: '', when: '' }).split('«')[0]}`,
+    ),
+  );
+  await expect(load.getByTestId('analytics-drill-rows').locator('li').first()).toBeVisible();
+  await expectAccessible(page, 'Analytics, load drill-down');
+  await closed();
+  if (!isPhone(testInfo)) {
+    await expect(cell).toBeFocused();
+  }
+});
+
 test('a member reads the numbers with no money and no runner names, on the page or on the wire', async ({
   page,
   stack,

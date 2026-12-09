@@ -46,7 +46,12 @@ import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { actionsOnSubscription } from './dispatch-problems';
 import { jobAuditOf, jobDtoOf } from './jobs';
-import { orchestrationDtoOf, orchestrationRunDtoOf } from './orchestration-run';
+import {
+  orchestrationDtoOf,
+  orchestrationRunDtoOf,
+  pastRunDtoOf,
+  runHistoryDtoOf,
+} from './orchestration-run';
 import { runPaused } from './team-commands';
 
 type Context = WorkerContext<ApiEnv>;
@@ -61,6 +66,10 @@ function invalid(c: Context, type: string, field: string, detail: string): Respo
 
 const jobNotFound = (c: Context): Response =>
   problem(c, { type: 'job-not-found', title: 'Job not found', status: 404 });
+
+/** A malformed id is as unknown as a made-up one, and another project's run as either (#1242). */
+const runNotFound = (c: Context): Response =>
+  problem(c, { type: 'run-not-found', title: 'Run not found', status: 404 });
 
 const runStopping = (c: Context): Response =>
   problem(c, {
@@ -114,6 +123,7 @@ function cutOverRefusal(c: Context, kind: 'orchestrate' | 'task'): Response | nu
  * - `POST …/orchestration/continue` (owner, #1035): ends a wait for the owner of any reason with the next step.
  * - `GET …/orchestration` (read): the run as an `OrchestrationDto`.
  * - `GET …/orchestration/run` (the account, #1036): the run view's story, `OrchestrationRunDto`.
+ * - `GET …/orchestration/runs` and `…/runs/:run` (the account, #1242): the run history, and one run's story read-only.
  * - `POST …/jobs/:id/children` (the orchestrator job, of itself): `task` jobs for `TASK_ROLES`, one per item.
  * - `GET …/jobs/:id/children` (read).
  * - `POST …/jobs/:id/cancel` (owner): the job and its queued children; the token dies in the same statement.
@@ -146,6 +156,21 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     .get('/:slug/orchestration/run', trackerAccess(`GET ${P}/orchestration/run`), async (c) => {
       c.header('Cache-Control', 'no-store');
       return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
+    })
+    .get('/:slug/orchestration/runs', trackerAccess(`GET ${P}/orchestration/runs`), async (c) => {
+      c.header('Cache-Control', 'no-store');
+      return c.json(await runHistoryDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
+    })
+    .get('/:slug/orchestration/runs/:run', trackerAccess(`GET ${P}/orchestration/runs/:run`), async (c) => {
+      const runId = c.req.param('run');
+      const story = isUlid(runId)
+        ? await pastRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runId)
+        : null;
+      if (story === null) {
+        return runNotFound(c);
+      }
+      c.header('Cache-Control', 'no-store');
+      return c.json(story);
     })
     .post(
       '/:slug/jobs/:id/children',

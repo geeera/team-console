@@ -2,6 +2,9 @@
   "metric": "jobs",
   "bucket": null,
   "sprint": null,
+  "outcome": null,
+  "slot": null,
+  "truncated": false,
   "costVisible": true,
   "rows": [
     {
@@ -21,7 +24,7 @@
       "mergedAt": "2026-12-01T11:00:00.000Z",
       "run": null,
       "job": {
-        "id": "01JB0000000000000000000158",
+        "id": "01JB0000000000000000000209",
         "role": "qa",
         "state": "finished",
         "queueMinutes": 30,
@@ -48,7 +51,7 @@
         "isLatest": true
       },
       "job": {
-        "id": "01JB0000000000000000000157",
+        "id": "01JB0000000000000000000208",
         "role": "dev",
         "state": "finished",
         "queueMinutes": 10,
@@ -75,7 +78,7 @@
         "isLatest": false
       },
       "job": {
-        "id": "01JB0000000000000000000160",
+        "id": "01JB0000000000000000000211",
         "role": "reviewer",
         "state": "failed",
         "queueMinutes": 5,
@@ -99,7 +102,7 @@
       "mergedAt": "2026-12-02T09:00:00.000Z",
       "run": null,
       "job": {
-        "id": "01JB0000000000000000000159",
+        "id": "01JB0000000000000000000210",
         "role": "orchestrator",
         "state": "finished",
         "queueMinutes": 0,

@@ -2,6 +2,9 @@
   "metric": "lead-time",
   "bucket": null,
   "sprint": null,
+  "outcome": null,
+  "slot": null,
+  "truncated": false,
   "costVisible": true,
   "rows": [
     {

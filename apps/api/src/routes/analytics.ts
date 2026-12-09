@@ -12,6 +12,7 @@ import {
   analyticsPeriodOf,
   analyticsRowsOf,
   deriveAnalytics,
+  hasLoadRunner,
   memberRowsOf,
   memberViewOf,
   type AnalyticsDerived,
@@ -191,6 +192,10 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         )
       ) {
         return invalid(c, 'sprint', 'sprint must name a sprint the analytics show');
+      }
+      // Runner keys are positional: only a strip the analytics show names a runner (#1242).
+      if (query.slot !== null && !hasLoadRunner(derived, query.slot.runner)) {
+        return invalid(c, 'runner', 'runner must name a load strip the analytics show');
       }
       const rows = analyticsRowsOf(derived, query);
       const body: AnalyticsItemsDto = read.costVisible ? rows : memberRowsOf(rows);

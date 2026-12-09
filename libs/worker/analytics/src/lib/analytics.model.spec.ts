@@ -6,6 +6,7 @@ import {
   analyticsRowsOf,
   deriveAnalytics,
   familyOfRole,
+  hasLoadRunner,
   memberRowsOf,
   memberViewOf,
   type AnalyticsScopeProject,
@@ -562,6 +563,94 @@ describe('analyticsRowsOf', () => {
   });
 });
 
+describe('analyticsRowsOf (#1242)', () => {
+  const all = { bucket: null, offset: 0, limit: 50 } as const;
+
+  it('outcomes: the jobs «Чем закончились» counts for one outcome, newest end first', () => {
+    const { derived, dto } = dtoOf();
+    const finished = analyticsRowsOf(derived, { ...all, metric: 'outcomes', outcome: 'finished' });
+    expect(isAnalyticsItemsDto(finished)).toBe(true);
+    expect(finished.outcome).toBe('finished');
+    expect(finished.rows).toHaveLength(dto.capacity.outcomes.finished);
+    expect(finished.rows.map((row) => row.job?.role)).toEqual(['orchestrator', 'qa', 'dev']);
+    const failed = analyticsRowsOf(derived, { ...all, metric: 'outcomes', outcome: 'failed' });
+    expect(failed.rows.map((row) => [row.key, row.job?.state])).toEqual([['#7', 'failed']]);
+    expect(analyticsRowsOf(derived, { ...all, metric: 'outcomes', outcome: 'lost' }).rows).toEqual([]);
+  });
+
+  it('outcomes: a job cancelled before it started is listed, its wait running until it ended', () => {
+    const facts = seededFacts();
+    const cancelled = job({
+      project: 'tc',
+      kind: 'task',
+      role: 'dev',
+      state: 'cancelled',
+      createdAt: '2026-12-02T08:00:00.000Z',
+      startedAt: null,
+      finishedAt: '2026-12-02T08:45:00.000Z',
+    });
+    const { derived, dto } = dtoOf(seededFacts({ jobs: [...facts.jobs, cancelled] }));
+    const rows = analyticsRowsOf(derived, { ...all, metric: 'outcomes', outcome: 'cancelled' }).rows;
+    expect(rows.map((row) => row.job)).toEqual([
+      { id: cancelled.id, role: 'dev', state: 'cancelled', queueMinutes: 45, runMinutes: null },
+    ]);
+    expect(dto.capacity.outcomes.cancelled).toBe(1);
+  });
+
+  it('load: the jobs behind one cell of a runner’s strip, by the same cuts as the strip', () => {
+    const { derived } = dtoOf();
+    expect(hasLoadRunner(derived, 'r1')).toBe(true);
+    expect(hasLoadRunner(derived, 'r3')).toBe(false);
+    // Monday 10:00 on r1 (mac-mini): the developer's run of TC-12, 09:10–11:10.
+    const cell = analyticsRowsOf(derived, {
+      ...all,
+      metric: 'load',
+      slot: { runner: 'r1', day: 0, hour: 10 },
+    });
+    expect(cell.slot).toEqual({ runner: 'r1', day: 0, hour: 10 });
+    expect(cell.rows.map((row) => [row.key, row.job?.role])).toEqual([['TC-12', 'dev']]);
+    // Wednesday 09:00 on r2: the orchestrator; the same hour on r1 is empty.
+    const wednesday = { ...all, metric: 'load' as const };
+    expect(
+      analyticsRowsOf(derived, { ...wednesday, slot: { runner: 'r2', day: 2, hour: 9 } }).rows.map(
+        (row) => row.job?.role,
+      ),
+    ).toEqual(['orchestrator']);
+    expect(analyticsRowsOf(derived, { ...wednesday, slot: { runner: 'r1', day: 2, hour: 9 } }).rows).toEqual(
+      [],
+    );
+    expect(analyticsRowsOf(derived, { ...wednesday, slot: { runner: 'r9', day: 0, hour: 10 } }).rows).toEqual(
+      [],
+    );
+  });
+
+  it("a sprint's rows say when the capped read left some of its done items out", () => {
+    const sprintOf = (doneKinds: AnalyticsFacts['sprints'][number]['doneKinds']) => {
+      const facts = seededFacts();
+      const sprints = facts.sprints.map((sprint) =>
+        sprint.number === 4 ? { ...sprint, doneKinds } : sprint,
+      );
+      const { derived } = dtoOf(seededFacts({ sprints }), [TC], 'tc');
+      return analyticsRowsOf(derived, { ...all, metric: 'lead-time', sprint: 4 });
+    };
+    expect(sprintOf(['bug', 'chore']).truncated).toBe(false);
+    expect(sprintOf(['bug', 'chore', 'chore', 'feature']).truncated).toBe(true);
+    const { derived } = dtoOf();
+    expect(analyticsRowsOf(derived, { ...all, metric: 'merged' }).truncated).toBe(false);
+  });
+
+  it("a member's PR and job rows keep the model: who built is no money", () => {
+    const { derived } = dtoOf();
+    const prs = memberRowsOf(analyticsRowsOf(derived, { ...all, metric: 'merged' }));
+    const jobs = memberRowsOf(analyticsRowsOf(derived, { ...all, metric: 'jobs' }));
+    expect(prs.rows.some((row) => row.model !== null)).toBe(true);
+    expect(jobs.rows.map((row) => row.model)).toEqual(
+      analyticsRowsOf(derived, { ...all, metric: 'jobs' }).rows.map((row) => row.model),
+    );
+    expect(jobs.rows.some((row) => row.model === OPUS)).toBe(true);
+  });
+});
+
 describe('familyOfRole', () => {
   it('groups the roles as the team graph does, the rest as other', () => {
     expect(['dev-heavy', 'qa', 'orchestrator', 'scribe', 'unknown'].map(familyOfRole)).toEqual([
@@ -584,6 +673,14 @@ describe('fixtures', () => {
       analyticsRowsOf(dtoOf().derived, { metric: 'lead-time', bucket: null, offset: 0, limit: 50 }),
     'analytics.jobs.json': () =>
       analyticsRowsOf(dtoOf().derived, { metric: 'jobs', bucket: null, offset: 0, limit: 50 }),
+    'analytics.outcomes.json': () =>
+      analyticsRowsOf(dtoOf().derived, {
+        metric: 'outcomes',
+        outcome: 'finished',
+        bucket: null,
+        offset: 0,
+        limit: 50,
+      }),
   } as const;
 
   it.each(Object.keys(fixtures) as (keyof typeof fixtures)[])('%s matches the model', (name) => {

@@ -3125,7 +3125,20 @@
       "again": "Uruchom zespół ponownie"
     },
     "member": "Przebieg uruchomił właściciel konta. Można go śledzić, ale nie można nim sterować.",
-    "refresh": "Odśwież"
+    "refresh": "Odśwież",
+    "history": {
+      "title": "Wcześniejsze przebiegi",
+      "steps": "kroków: {{n}}",
+      "error": "Nie udało się wczytać wcześniejszych przebiegów."
+    },
+    "past": {
+      "title": "Przebieg z {{time}}",
+      "back": "Wróć do bieżącego przebiegu",
+      "latest": "To ostatni przebieg projektu.",
+      "noEnding": "Sposób zakończenia przebiegu jest zapisywany tylko dla ostatniego.",
+      "notFound": "W tym projekcie nie ma takiego przebiegu.",
+      "tasks": "Zadania przebiegu"
+    }
   },
   "quickTask": {
     "new": "Nowe zadanie",
@@ -4396,7 +4409,8 @@
         "failed": "Błąd",
         "lost": "Utracone",
         "cancelled": "Anulowane"
-      }
+      },
+      "cellsHint": "Strzałki wybierają godzinę, Enter otwiera jej zadania."
     },
     "drill": {
       "title": {
@@ -4406,7 +4420,9 @@
         "first-pass-qa": "PR z werdyktem QA scalone {{when}}",
         "cost": "Ile kosztowały PR scalone {{when}}",
         "jobs": "Zadania dodane do kolejki {{when}}",
-        "sprint": "Zrobione w sprincie {{n}}"
+        "sprint": "Zrobione w sprincie {{n}}",
+        "outcomes": "Uruchomienia z wynikiem „{{outcome}}” {{when}}",
+        "load": "Zadania na {{runner}}: {{day}} około {{hour}}, {{when}}"
       },
       "whenRange": {
         "7d": "w ostatnich 7 dniach",
@@ -4434,7 +4450,9 @@
       "ran": "trwało {{time}}",
       "run": "Przebieg",
       "openRun": "Otwórz przebieg: {{name}}",
-      "allByCost": "Wszystkie PR według kosztu"
+      "allByCost": "Wszystkie PR według kosztu",
+      "truncated": "Pokazano {{n}} z {{total}}: najwcześniejsze zadania sprintu nie są tu wczytywane.",
+      "truncatedSome": "Nie pokazano wszystkich zadań sprintu: najwcześniejsze nie są tu wczytywane."
     },
     "empty": {
       "title": "Na razie nie ma czego liczyć",

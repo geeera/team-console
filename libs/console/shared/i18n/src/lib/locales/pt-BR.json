@@ -3125,7 +3125,20 @@
       "again": "Iniciar a equipe novamente"
     },
     "member": "O proprietário da conta iniciou esta execução. Você pode acompanhá-la, mas não controlá-la.",
-    "refresh": "Atualizar"
+    "refresh": "Atualizar",
+    "history": {
+      "title": "Execuções anteriores",
+      "steps": "etapas: {{n}}",
+      "error": "Não foi possível carregar as execuções anteriores."
+    },
+    "past": {
+      "title": "Execução de {{time}}",
+      "back": "Voltar para a execução atual",
+      "latest": "Esta é a última execução do projeto.",
+      "noEnding": "Como uma execução terminou só fica registrado para a última.",
+      "notFound": "Este projeto não tem essa execução.",
+      "tasks": "Tarefas da execução"
+    }
   },
   "quickTask": {
     "new": "Nova tarefa",
@@ -4396,7 +4409,8 @@
         "failed": "Erro",
         "lost": "Perdido",
         "cancelled": "Cancelado"
-      }
+      },
+      "cellsHint": "As setas escolhem uma hora; Enter abre os jobs dela."
     },
     "drill": {
       "title": {
@@ -4406,7 +4420,9 @@
         "first-pass-qa": "PRs com veredito de QA mesclados {{when}}",
         "cost": "Quanto custaram os PRs mesclados {{when}}",
         "jobs": "Jobs colocados na fila {{when}}",
-        "sprint": "Feito no sprint {{n}}"
+        "sprint": "Feito no sprint {{n}}",
+        "outcomes": "Execuções com resultado “{{outcome}}” {{when}}",
+        "load": "Jobs em {{runner}}: {{day}} por volta das {{hour}}, {{when}}"
       },
       "whenRange": {
         "7d": "nos últimos 7 dias",
@@ -4434,7 +4450,9 @@
       "ran": "rodou {{time}}",
       "run": "Execução",
       "openRun": "Abrir a execução: {{name}}",
-      "allByCost": "Todos os PRs por custo"
+      "allByCost": "Todos os PRs por custo",
+      "truncated": "Mostrando {{n}} de {{total}}: as tarefas mais antigas do sprint não são carregadas aqui.",
+      "truncatedSome": "Nem todas as tarefas do sprint são mostradas: as mais antigas não são carregadas aqui."
     },
     "empty": {
       "title": "Ainda não há o que contar",

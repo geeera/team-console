@@ -60,10 +60,28 @@ interface RunnerStrip {
       font-size: var(--fs-sm);
     }
 
-    .outcomes li {
+    .outcome {
       display: flex;
       align-items: center;
       gap: var(--space-2);
+      inline-size: 100%;
+      margin: 0;
+      padding: var(--space-1) var(--space-2);
+      border: 0;
+      border-radius: var(--r-sm);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .outcome:hover {
+      background: var(--bg-sunken);
+    }
+
+    .outcome:focus-visible {
+      outline: var(--focus-w) solid var(--focus);
     }
 
     .outcomes strong {
@@ -95,8 +113,19 @@ export class CapacityCard {
   readonly isTable = input(false);
   readonly isCompact = input(false);
   readonly tableToggled = output();
-  /** A queue point was picked: the dashboard opens the jobs queued in that bucket (#1228). */
+  /**
+   * A queue point was picked: the dashboard opens the jobs queued in that bucket (#1228); an outcome, or a cell of a
+   * runner's strip: the jobs that ended so, or ran there (#1242).
+   */
   readonly drilled = output<AnalyticsSlice>();
+
+  protected pickCell(runner: string, index: number): void {
+    this.drilled.emit({
+      metric: 'load',
+      bucket: null,
+      slot: { runner, day: Math.floor(index / HOURS_PER_DAY), hour: index % HOURS_PER_DAY },
+    });
+  }
 
   protected readonly capacity = computed(() => this.data().capacity);
   protected readonly weekdays = computed(() => this.format().weekdays());

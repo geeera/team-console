@@ -20,10 +20,20 @@ export const isAnalyticsRange = (value: unknown): value is AnalyticsRange =>
   (ANALYTICS_RANGES as readonly unknown[]).includes(value);
 
 /**
- * What a drill-down lists: merged PRs, done items with their stages, judged PRs, QA-judged PRs, PRs by cost, and the
- * jobs that left the queue (#1228), longest wait first.
+ * What a drill-down lists: merged PRs, done items with their stages, judged PRs, QA-judged PRs, PRs by cost, the
+ * jobs that left the queue (#1228), longest wait first, the jobs that ended one way (`outcomes`, #1242), and the jobs a
+ * runner ran in one weekday × hour of its load strip (`load`, #1242).
  */
-export const ANALYTICS_METRICS = ['merged', 'lead-time', 'rework', 'first-pass-qa', 'cost', 'jobs'] as const;
+export const ANALYTICS_METRICS = [
+  'merged',
+  'lead-time',
+  'rework',
+  'first-pass-qa',
+  'cost',
+  'jobs',
+  'outcomes',
+  'load',
+] as const;
 export type AnalyticsMetric = (typeof ANALYTICS_METRICS)[number];
 export const isAnalyticsMetric = (value: unknown): value is AnalyticsMetric =>
   (ANALYTICS_METRICS as readonly unknown[]).includes(value);
@@ -37,6 +47,8 @@ export type AnalyticsGateRole = (typeof ANALYTICS_GATE_ROLES)[number];
 
 export const ANALYTICS_OUTCOMES = ['finished', 'failed', 'lost', 'cancelled'] as const;
 export type AnalyticsOutcome = (typeof ANALYTICS_OUTCOMES)[number];
+export const isAnalyticsOutcome = (value: unknown): value is AnalyticsOutcome =>
+  (ANALYTICS_OUTCOMES as readonly unknown[]).includes(value);
 
 /** Days per bucket: one for `7d` and a sprint, six for `30d` and `90d` (equal spans, no partial week). */
 export const ANALYTICS_RANGE_DAYS: Readonly<Record<Exclude<AnalyticsRange, 'sprint'>, number>> = {
@@ -54,6 +66,11 @@ export const ANALYTICS_ROWS_LIMIT_MAX = 50;
 export const ANALYTICS_ROWS_OFFSET_MAX = 10_000;
 /** Rounds of `changes-requested` before the merge: 0, 1, 2, 3 or more. */
 export const ANALYTICS_ROUNDS_BUCKETS = 4;
+/**
+ * Done items read per sprint the throughput chart shows beyond the period's own (#1242): a sprint's drill-down past it
+ * lists its newest done items and says it has more (`truncated`), while its column still counts every one.
+ */
+export const ANALYTICS_SPRINT_ITEMS_MAX = 200;
 
 export interface AnalyticsBucketDto {
   readonly from: string;
@@ -117,6 +134,13 @@ export interface AnalyticsJobRowDto {
   readonly runMinutes: number | null;
 }
 
+/** A cell of a runner's load strip (#1242): its positional key, the local weekday (0 = Monday) and the hour. */
+export interface AnalyticsLoadSlotDto {
+  readonly runner: string;
+  readonly day: number;
+  readonly hour: number;
+}
+
 /** One row behind a number: a done item with its stages, a merged PR with its rounds and cost, or a job. */
 export interface AnalyticsRowDto {
   readonly project: string;
@@ -128,7 +152,10 @@ export interface AnalyticsRowDto {
   readonly title: string;
   readonly itemKind: ItemKind | null;
   readonly tier: ItemTier | null;
-  /** The developer's model (the item's last `task` job), `null` when no console job built it. */
+  /**
+   * The developer's model (the item's last `task` job), or a job row's own; `null` when no console job built it. A
+   * member reads it too, on PR and job rows alike: a model is no money (#1242).
+   */
   readonly model: string | null;
   /** Review rounds that ended `changes-requested`; `null` before any verdict. */
   readonly rounds: number | null;
@@ -274,6 +301,12 @@ export interface AnalyticsItemsDto {
   readonly bucket: number | null;
   /** The sprint asked for (its done items, `lead-time` only); `null` for the period or a bucket. */
   readonly sprint: number | null;
+  /** The outcome asked for (`outcomes` only). */
+  readonly outcome: AnalyticsOutcome | null;
+  /** The load strip's cell asked for (`load` only). */
+  readonly slot: AnalyticsLoadSlotDto | null;
+  /** The sprint's read stopped at `ANALYTICS_SPRINT_ITEMS_MAX` (#1242): its oldest done items are not listed. */
+  readonly truncated: boolean;
   readonly costVisible: boolean;
   readonly rows: readonly AnalyticsRowDto[];
   /** The `after` of the next page, or `null` on the last. */
@@ -292,11 +325,19 @@ export interface AnalyticsItemsQuery extends AnalyticsQuery {
   readonly bucket: number | null;
   /** A sprint column of «Влито по спринтам» (#1228): needs `project` and `metric=lead-time`, never with `bucket`. */
   readonly sprint: number | null;
+  /** How the jobs ended (#1242): with `metric=outcomes` only, and always with it. */
+  readonly outcome: AnalyticsOutcome | null;
+  /** A load strip's cell (#1242): with `metric=load` only, always with it, never with `bucket`. */
+  readonly slot: AnalyticsLoadSlotDto | null;
   readonly offset: number;
   readonly limit: number;
 }
 
 const DECIMAL = /^(0|[1-9][0-9]{0,5})$/;
+/** A runner's positional key as the load strips name it: `r1`, `r2`, … (never a runner id). */
+const RUNNER_KEY = /^r[1-9][0-9]{0,3}$/;
+const WEEKDAYS = 7;
+const HOURS = 24;
 
 function analyticsQueryOf(query: (name: string) => string | undefined): AnalyticsQuery {
   const project = query('project') ?? null;
@@ -357,13 +398,59 @@ export function checkAnalyticsItemsQuery(
         throw new InputError('sprint', 'sprint goes with metric=lead-time and no bucket');
       }
     }
+    const outcome = outcomeOf(metric, query('outcome'));
+    const slot = slotOf(metric, query);
+    if (slot !== null && bucket !== null) {
+      throw new InputError('bucket', 'a load cell is the whole period: no bucket');
+    }
     const offset = boundedInteger('after', query('after'), 0, ANALYTICS_ROWS_OFFSET_MAX);
     const limit = boundedInteger('limit', query('limit'), ANALYTICS_ROWS_LIMIT_MAX, ANALYTICS_ROWS_LIMIT_MAX);
     if (limit < 1) {
       throw new InputError('limit', `limit must be from 1 to ${String(ANALYTICS_ROWS_LIMIT_MAX)}`);
     }
-    return { ...base, metric, bucket, sprint, offset, limit };
+    return { ...base, metric, bucket, sprint, outcome, slot, offset, limit };
   });
+}
+
+function outcomeOf(metric: AnalyticsMetric, raw: string | undefined): AnalyticsOutcome | null {
+  if (metric !== 'outcomes') {
+    if (raw !== undefined) {
+      throw new InputError('outcome', 'outcome goes with metric=outcomes');
+    }
+    return null;
+  }
+  if (!isAnalyticsOutcome(raw)) {
+    throw new InputError('outcome', `outcome must be one of ${ANALYTICS_OUTCOMES.join(', ')}`);
+  }
+  return raw;
+}
+
+function slotOf(
+  metric: AnalyticsMetric,
+  query: (name: string) => string | undefined,
+): AnalyticsLoadSlotDto | null {
+  const runner = query('runner');
+  const rawDay = query('day');
+  const rawHour = query('hour');
+  if (metric !== 'load') {
+    const stray = (['runner', 'day', 'hour'] as const).find((field) => query(field) !== undefined);
+    if (stray !== undefined) {
+      throw new InputError(stray, `${stray} goes with metric=load`);
+    }
+    return null;
+  }
+  if (runner === undefined || !RUNNER_KEY.test(runner)) {
+    throw new InputError('runner', 'runner must be a load strip key such as r1');
+  }
+  if (rawDay === undefined) {
+    throw new InputError('day', 'day is required with metric=load');
+  }
+  if (rawHour === undefined) {
+    throw new InputError('hour', 'hour is required with metric=load');
+  }
+  const day = boundedInteger('day', rawDay, 0, WEEKDAYS - 1);
+  const hour = boundedInteger('hour', rawHour, 0, HOURS - 1);
+  return { runner, day, hour };
 }
 
 const isFiniteNumber = (value: unknown): value is number =>
@@ -588,12 +675,26 @@ export function isAnalyticsDto(value: unknown): value is AnalyticsDto {
   );
 }
 
+function isLoadSlot(value: unknown): value is AnalyticsLoadSlotDto {
+  return (
+    isRecord(value) &&
+    isString(value['runner']) &&
+    isCount(value['day']) &&
+    value['day'] < WEEKDAYS &&
+    isCount(value['hour']) &&
+    value['hour'] < HOURS
+  );
+}
+
 export function isAnalyticsItemsDto(value: unknown): value is AnalyticsItemsDto {
   return (
     isRecord(value) &&
     isAnalyticsMetric(value['metric']) &&
     isNullable(value['bucket'], isCount) &&
     isNullable(value['sprint'], isCount) &&
+    isNullable(value['outcome'], isAnalyticsOutcome) &&
+    isNullable(value['slot'], isLoadSlot) &&
+    typeof value['truncated'] === 'boolean' &&
     typeof value['costVisible'] === 'boolean' &&
     listOf(isAnalyticsRowDto)(value['rows']) &&
     isNullable(value['next'], isString)
