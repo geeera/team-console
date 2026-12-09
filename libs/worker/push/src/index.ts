@@ -39,15 +39,15 @@ export {
   PUSH_TTL_S,
   PushSender,
   isPushTopic,
-  pushStoreOver,
 } from './lib/send';
 export type {
   FetchLike,
   PushSendOptions,
   PushSendResult,
+  PushDeliveryStore,
   PushSenderOptions,
-  PushSubscriptionStore,
   PushUserSubscriptionStore,
+  StoredLanguagePushSubscription,
   StoredPushSubscription,
 } from './lib/send';
 export {

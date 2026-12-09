@@ -1,4 +1,4 @@
-import type { PushSubscriptionRequest } from '@shared/contracts';
+import type { PushLanguage, PushSubscriptionRequest } from '@shared/contracts';
 import { FakePushService, testVapidConfig } from '../testing';
 import { questionNotification, testNotification } from './message';
 import {
@@ -9,9 +9,9 @@ import {
   PUSH_TTL_S,
   PushSender,
   isPushTopic,
-  pushStoreOver,
   type FetchLike,
   type PushUserSubscriptionStore,
+  type StoredLanguagePushSubscription,
   type StoredPushSubscription,
 } from './send';
 import type { VapidConfig } from './vapid';
@@ -35,7 +35,8 @@ class MemoryStore implements PushUserSubscriptionStore {
     });
   }
 
-  async list(): Promise<StoredPushSubscription[]> {
+  /** Every row: the spec's own view, not part of the store contract (#1286). */
+  all(): StoredPushSubscription[] {
     return [...this.rows.values()];
   }
 
@@ -70,7 +71,7 @@ class MemoryStore implements PushUserSubscriptionStore {
   }
 }
 
-describe('PushSender.sendToAll', () => {
+describe('PushSender.sendToDevices', () => {
   let vapid: VapidConfig;
   let service: FakePushService;
   let store: MemoryStore;
@@ -109,7 +110,11 @@ describe('PushSender.sendToAll', () => {
       issueTitle: 'Payment provider',
     });
 
-    await expect(sender().sendToAll(store, message)).resolves.toEqual({ sent: 1, pruned: 0, failed: 0 });
+    await expect(sender().sendToDevices(store, store.all(), message)).resolves.toEqual({
+      sent: 1,
+      pruned: 0,
+      failed: 0,
+    });
 
     const [delivery] = service.deliveriesTo(device.endpoint);
     expect(delivery?.decryptError).toBeNull();
@@ -133,11 +138,11 @@ describe('PushSender.sendToAll', () => {
     await sender().sendToUsers(store, ['user-a'], testNotification('en'), { topic });
     expect(service.deliveriesTo(device.endpoint)[0]?.headers.topic).toBe(topic);
 
-    await expect(sender().sendToAll(store, testNotification('en'), { topic: 'has space' })).rejects.toThrow(
-      InvalidPushTopicError,
-    );
     await expect(
-      sender().sendToAll(store, testNotification('en'), { topic: 'x'.repeat(33) }),
+      sender().sendToDevices(store, store.all(), testNotification('en'), { topic: 'has space' }),
+    ).rejects.toThrow(InvalidPushTopicError);
+    await expect(
+      sender().sendToDevices(store, store.all(), testNotification('en'), { topic: 'x'.repeat(33) }),
     ).rejects.toThrow(InvalidPushTopicError);
     expect(service.deliveriesTo(device.endpoint)).toHaveLength(1);
     expect(isPushTopic('notice-digest')).toBe(true);
@@ -154,7 +159,7 @@ describe('PushSender.sendToAll', () => {
     const frozenNowMs = Date.now();
     vi.useFakeTimers({ now: frozenNowMs, toFake: ['Date'] });
 
-    await sender().sendToAll(store, testNotification('ru'));
+    await sender().sendToDevices(store, store.all(), testNotification('ru'));
 
     const jwt = service.deliveriesTo(device.endpoint)[0]?.vapid;
     expect(jwt?.signatureValid).toBe(true);
@@ -174,7 +179,7 @@ describe('PushSender.sendToAll', () => {
     service.next(gone.endpoint, 'gone');
     service.next(limited.endpoint, 'rate-limited');
 
-    await expect(sender().sendToAll(store, testNotification('en'))).resolves.toEqual({
+    await expect(sender().sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
       sent: 1,
       pruned: 1,
       failed: 1,
@@ -189,7 +194,7 @@ describe('PushSender.sendToAll', () => {
     store.add(device);
     service.next(device.endpoint, 'not-found');
 
-    await expect(sender().sendToAll(store, testNotification('en'))).resolves.toEqual({
+    await expect(sender().sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
       sent: 0,
       pruned: 1,
       failed: 0,
@@ -202,16 +207,16 @@ describe('PushSender.sendToAll', () => {
     store.add(device);
     service.next(device.endpoint, 'unavailable', 'unavailable', 'unavailable', 'unavailable', 'ok');
     for (let n = 0; n < 4; n += 1) {
-      await sender().sendToAll(store, testNotification('en'));
+      await sender().sendToDevices(store, store.all(), testNotification('en'));
     }
     expect(store.rows.get(device.endpoint)?.failures).toBe(4);
-    await sender().sendToAll(store, testNotification('en'));
+    await sender().sendToDevices(store, store.all(), testNotification('en'));
     expect(store.rows.get(device.endpoint)?.failures).toBe(0);
 
     service.next(device.endpoint, ...Array<'unavailable'>(PUSH_PRUNE_AFTER_FAILURES).fill('unavailable'));
     const results = [];
     for (let n = 0; n < PUSH_PRUNE_AFTER_FAILURES; n += 1) {
-      results.push(await sender().sendToAll(store, testNotification('en')));
+      results.push(await sender().sendToDevices(store, store.all(), testNotification('en')));
     }
     expect(results.at(-1)).toEqual({ sent: 0, pruned: 1, failed: 0 });
     expect(store.rows.size).toBe(0);
@@ -234,7 +239,7 @@ describe('PushSender.sendToAll', () => {
       },
     });
 
-    await expect(flaky.sendToAll(store, testNotification('en'))).resolves.toEqual({
+    await expect(flaky.sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
       sent: 1,
       pruned: 0,
       failed: 1,
@@ -256,7 +261,7 @@ describe('PushSender.sendToAll', () => {
       },
     });
 
-    await expect(redirecting.sendToAll(store, testNotification('en'))).resolves.toEqual({
+    await expect(redirecting.sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
       sent: 0,
       pruned: 0,
       failed: 1,
@@ -283,7 +288,7 @@ describe('PushSender.sendToAll', () => {
       },
     });
 
-    await expect(guarded.sendToAll(store, testNotification('en'))).resolves.toEqual({
+    await expect(guarded.sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
       sent: 0,
       pruned: 1,
       failed: 0,
@@ -296,7 +301,7 @@ describe('PushSender.sendToAll', () => {
     store.add(device);
     const dev = new PushSender({ vapid, fetch: service.fetch, logger, environment: 'dev' });
 
-    await dev.sendToAll(store, testNotification('ru'));
+    await dev.sendToDevices(store, store.all(), testNotification('ru'));
 
     const [delivery] = service.deliveriesTo(device.endpoint);
     expect(delivery?.payload).toMatchObject({
@@ -306,7 +311,7 @@ describe('PushSender.sendToAll', () => {
 
   it('logs the fan-out totals and duration without the private key', async () => {
     store.add(await service.subscribe());
-    await sender().sendToAll(store, testNotification('ru'));
+    await sender().sendToDevices(store, store.all(), testNotification('ru'));
     expect(lines.find((line) => line.message === 'push fan-out')?.fields).toMatchObject({
       devices: 1,
       sent: 1,
@@ -372,7 +377,7 @@ describe('PushSender.sendToUsers (#793)', () => {
     });
   });
 
-  it('prunes and counts failures exactly as sendToAll does, within the users’ devices only', async () => {
+  it('prunes and counts failures exactly as sendToDevices does, within the users’ devices only', async () => {
     const gone = await service.subscribe('web.push.apple.com');
     const limited = await service.subscribe('updates.push.services.mozilla.com');
     const bobGone = await service.subscribe('web.push.apple.com');
@@ -502,7 +507,9 @@ describe('PushSender.sendToUsers (#793)', () => {
         },
       });
 
-      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: 5_000 })).resolves.toEqual({
+      await expect(
+        timed.sendToDevices(store, store.all(), testNotification('en'), { deadlineMs: 5_000 }),
+      ).resolves.toEqual({
         sent: 1,
         pruned: 0,
         failed: 0,
@@ -516,9 +523,9 @@ describe('PushSender.sendToUsers (#793)', () => {
       });
       // Nothing was marked against the devices that were never asked.
       expect([...store.rows.values()].filter((row) => row.failures > 0)).toEqual([]);
-      await expect(timed.sendToAll(store, testNotification('en'), { deadlineMs: -1 })).rejects.toThrow(
-        RangeError,
-      );
+      await expect(
+        timed.sendToDevices(store, store.all(), testNotification('en'), { deadlineMs: -1 }),
+      ).rejects.toThrow(RangeError);
     });
 
     /** A push service that never answers: the delivery ends only when the sender's signal aborts it. */
@@ -549,7 +556,9 @@ describe('PushSender.sendToUsers (#793)', () => {
       });
 
       // 40 ms of budget against a 10 s per-device timeout: the first delivery is cut, the rest never start.
-      await expect(cut.sendToAll(store, testNotification('en'), { deadlineMs: 40 })).resolves.toEqual({
+      await expect(
+        cut.sendToDevices(store, store.all(), testNotification('en'), { deadlineMs: 40 }),
+      ).resolves.toEqual({
         sent: 0,
         pruned: 0,
         failed: 0,
@@ -583,12 +592,14 @@ describe('PushSender.sendToUsers (#793)', () => {
       });
 
       // A deadline far beyond the device timeout does not cut it; the timeout is the device's.
-      await expect(slow.sendToAll(store, testNotification('en'), { deadlineMs: 60_000 })).resolves.toEqual({
+      await expect(
+        slow.sendToDevices(store, store.all(), testNotification('en'), { deadlineMs: 60_000 }),
+      ).resolves.toEqual({
         sent: 0,
         pruned: 0,
         failed: 1,
       });
-      await expect(slow.sendToAll(store, testNotification('en'))).resolves.toEqual({
+      await expect(slow.sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
         sent: 0,
         pruned: 0,
         failed: 1,
@@ -621,26 +632,119 @@ describe('PushSender.sendToUsers (#793)', () => {
     expect(store.listedFor).toEqual([]);
     expect(service.deliveries).toEqual([]);
   });
+});
 
-  it('pushStoreOver marks and prunes on the real store while listing through the view', async () => {
-    const kept = await service.subscribe();
-    const gone = await service.subscribe('web.push.apple.com');
-    const unlisted = await service.subscribe('fcm.googleapis.com');
-    store.add(kept, ALICE);
-    store.add(gone, ALICE);
-    store.add(unlisted, BOB);
+function speaking(device: PushSubscriptionRequest, language: PushLanguage): StoredLanguagePushSubscription {
+  return { endpoint: device.endpoint, p256dh: device.keys.p256dh, auth: device.keys.auth, language };
+}
+
+describe('PushSender store errors and languages (#1286)', () => {
+  let vapid: VapidConfig;
+  let service: FakePushService;
+  const lines: { message: string; fields: unknown }[] = [];
+  const logger = {
+    info: (message: string, fields?: unknown) => lines.push({ message, fields }),
+    warn: (message: string, fields?: unknown) => lines.push({ message, fields }),
+    error: (message: string, fields?: unknown) => lines.push({ message, fields }),
+  };
+
+  beforeAll(async () => {
+    vapid = await testVapidConfig();
+  });
+
+  beforeEach(() => {
+    service = new FakePushService();
+    lines.length = 0;
+  });
+
+  const sender = (): PushSender =>
+    new PushSender({ vapid, fetch: service.fetch, logger, environment: 'production' });
+
+  it('counts each device by what reached it when the store throws mid-send, and goes on', async () => {
+    const store = new MemoryStore();
+    const first = await service.subscribe();
+    const broken = await service.subscribe();
+    const gone = await service.subscribe();
+    const last = await service.subscribe();
+    [first, broken, gone, last].forEach((device) => store.add(device));
     service.next(gone.endpoint, 'gone');
-    const view = pushStoreOver(store, async () =>
-      [...store.rows.values()].filter((row) => row.userId === ALICE),
-    );
-
-    await expect(sender().sendToAll(view, testNotification('en'))).resolves.toEqual({
-      sent: 1,
-      pruned: 1,
-      failed: 0,
+    const markSuccess = store.markSuccess.bind(store);
+    vi.spyOn(store, 'markSuccess').mockImplementation(async (endpoint, at) => {
+      if (endpoint === broken.endpoint) {
+        throw new TypeError('D1_ERROR');
+      }
+      await markSuccess(endpoint, at);
     });
-    expect(store.rows.has(gone.endpoint)).toBe(false);
-    expect(store.rows.get(kept.endpoint)?.lastSuccessAt).not.toBeNull();
-    expect(service.deliveriesTo(unlisted.endpoint)).toEqual([]);
+    vi.spyOn(store, 'removeAny').mockRejectedValue(new TypeError('D1_ERROR'));
+
+    await expect(sender().sendToDevices(store, store.all(), testNotification('en'))).resolves.toEqual({
+      // `broken` received the push although its success was not recorded; `gone` was not pruned, so it failed.
+      sent: 3,
+      pruned: 0,
+      failed: 1,
+    });
+    expect(service.deliveriesTo(last.endpoint)).toHaveLength(1);
+    expect(store.rows.get(last.endpoint)?.lastSuccessAt).not.toBeNull();
+    expect(lines.filter((line) => line.message === 'push store write failed')).toEqual([
+      { message: 'push store write failed', fields: { outcome: 'sent', error: 'TypeError' } },
+      { message: 'push store write failed', fields: { outcome: 'gone', error: 'TypeError' } },
+    ]);
+    expect(JSON.stringify(lines)).not.toContain(broken.endpoint);
+  });
+
+  it('sends each device the copy in its own language and skips a language with no copy', async () => {
+    const store = new MemoryStore();
+    const ru = await service.subscribe();
+    const en = await service.subscribe();
+    const de = await service.subscribe();
+    [ru, en, de].forEach((device) => store.add(device));
+    const devices = [speaking(ru, 'ru'), speaking(en, 'en'), speaking(de, 'de')];
+
+    await expect(
+      sender().sendInDeviceLanguages(store, devices, (language) =>
+        language === 'de' ? null : testNotification(language),
+      ),
+    ).resolves.toEqual({ sent: 2, pruned: 0, failed: 0 });
+    const langOf = (endpoint: string): unknown[] =>
+      service
+        .deliveriesTo(endpoint)
+        .map((delivery) => (delivery.payload as { notification: { lang: string } }).notification.lang);
+    expect(langOf(ru.endpoint)).toEqual(['ru']);
+    expect(langOf(en.endpoint)).toEqual(['en']);
+    expect(langOf(de.endpoint)).toEqual([]);
+  });
+
+  it('asks for no copy of a language none of the devices speaks', async () => {
+    const store = new MemoryStore();
+    const device = await service.subscribe();
+    store.add(device);
+    const messageOf = vi.fn((language: PushLanguage) => testNotification(language));
+
+    await sender().sendInDeviceLanguages(store, [speaking(device, 'en')], messageOf);
+    expect(messageOf.mock.calls).toEqual([['en']]);
+  });
+
+  it('shares one deadline across the language groups', async () => {
+    let clock = 0;
+    const store = new MemoryStore();
+    const ru = await service.subscribe();
+    const en = await service.subscribe();
+    [ru, en].forEach((device) => store.add(device));
+    // Each delivery takes the whole budget, so the second language group starts past the deadline.
+    const slow: FetchLike = async (input, init) => {
+      clock += 1_000;
+      return service.fetch(input, init);
+    };
+    const timed = new PushSender({ vapid, fetch: slow, logger, environment: 'production', now: () => clock });
+
+    await expect(
+      timed.sendInDeviceLanguages(
+        store,
+        [speaking(ru, 'ru'), speaking(en, 'en')],
+        (language) => testNotification(language),
+        { deadlineMs: 1_000 },
+      ),
+    ).resolves.toEqual({ sent: 1, pruned: 0, failed: 0 });
+    expect(service.deliveries).toHaveLength(1);
   });
 });

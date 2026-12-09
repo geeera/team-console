@@ -90,23 +90,13 @@ function toPushSubscription(row: Row): PushSubscriptionRow {
 }
 
 /**
- * The users' devices (#11, per user since #793). Every write is one statement or one D1 batch (a transaction), so a
+ * The users' devices (#11, per user since #793). There is no environment-wide list on purpose (#1286): every read is
+ * scoped to a user (`listOf`) or to given users (`listForUsers`), so no fan-out can reach every stored device. Every write is one statement or one D1 batch (a transaction), so a
  * subscribe that arrives while a send prunes cannot leave a user with more than `max` rows or resurrect a pruned one
  * with stale keys.
  */
 export class PushSubscriptionsRepo {
   constructor(private readonly db: D1Database) {}
-
-  /**
-   * Every device of every user, newest first. The store contract's `list`; no fan-out sends to it (#1209): every
-   * sender lists its own recipients' devices (`listForUsers`, `listOf`) through `pushStoreOver`.
-   */
-  async list(): Promise<PushSubscriptionRow[]> {
-    const { results } = await this.db
-      .prepare(`SELECT ${COLUMNS} FROM push_subscriptions ORDER BY created_at DESC, endpoint`)
-      .all<Row>();
-    return results.map(toPushSubscription);
-  }
 
   /** The owner's own devices, newest first: the device list and the test push of `/api/v1/push/*` (#793). */
   async listOf(owner: DeviceOwner): Promise<PushSubscriptionRow[]> {

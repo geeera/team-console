@@ -20,7 +20,6 @@ import {
   checkVapidConfig,
   cleanPushText,
   pushFetch,
-  pushStoreOver,
   testNotification,
   type FetchLike,
   type VapidConfig,
@@ -283,8 +282,9 @@ export function createPushRoutes(options: PushRoutesOptions = {}): Hono<WorkerHo
 
       const repo = new PushSubscriptionsRepo(c.env.DB);
       const sender = new PushSender({ vapid, fetch: transport, logger, now, environment });
-      const result: PushSendResultDto = await sender.sendToAll(
-        pushStoreOver(repo, () => repo.listOf(owner)),
+      const result: PushSendResultDto = await sender.sendToDevices(
+        repo,
+        await repo.listOf(owner),
         testNotification(language),
       );
       c.header('Cache-Control', 'no-store');

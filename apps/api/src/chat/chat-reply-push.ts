@@ -1,7 +1,7 @@
-import { CHAT_PUSHES_PER_HOUR, PUSH_LANGUAGES } from '@shared/contracts';
+import { CHAT_PUSHES_PER_HOUR } from '@shared/contracts';
 import type { Logger } from '@worker/core';
 import { AccountsRepo, PushSubscriptionsRepo, RateLimitsRepo, rateWindowOf } from '@worker/db';
-import { chatReplyNotification, pushStoreOver, type PushSender } from '@worker/push';
+import { chatReplyNotification, type PushSender } from '@worker/push';
 
 /** What a reply push needs: the shape `noticeDepsOf` builds for a request (#793), reused. */
 export interface ChatPushDeps {
@@ -36,7 +36,8 @@ function errorName(error: unknown): string {
 export async function pushChatReply(deps: ChatPushDeps, reply: ChatReplyPush): Promise<void> {
   try {
     const owners = await new AccountsRepo(deps.db).ownerIdsOf(reply.accountId);
-    const devices = await new PushSubscriptionsRepo(deps.db).listForUsers(owners);
+    const store = new PushSubscriptionsRepo(deps.db);
+    const devices = await store.listForUsers(owners);
     if (devices.length === 0) {
       deps.logger.info('chat reply push skipped', { reason: 'no-devices', recipients: owners.length });
       return;
@@ -46,34 +47,27 @@ export async function pushChatReply(deps: ChatPushDeps, reply: ChatReplyPush): P
       // `configuredPushSender` has logged which setting is unusable.
       return;
     }
-    const at = deps.now();
     const hit = await new RateLimitsRepo(deps.db).hit(
       `chat-push:${reply.accountId}`,
-      rateWindowOf(at, PUSH_WINDOW_SECONDS),
+      rateWindowOf(deps.now(), PUSH_WINDOW_SECONDS),
       CHAT_PUSHES_PER_HOUR,
     );
     if (!hit.allowed) {
       deps.logger.info('chat reply push dropped', { reason: 'cap', count: hit.count });
       return;
     }
-    const store = new PushSubscriptionsRepo(deps.db);
-    const deadlineAt = at + CHAT_PUSH_DEADLINE_MS;
-    for (const language of PUSH_LANGUAGES) {
-      const group = devices.filter((device) => device.language === language);
-      if (group.length === 0) {
-        continue;
-      }
-      await sender.sendToAll(
-        pushStoreOver(store, () => Promise.resolve(group)),
+    await sender.sendInDeviceLanguages(
+      store,
+      devices,
+      (language) =>
         chatReplyNotification({
           language,
           slug: reply.slug,
           projectName: reply.projectName,
           reply: reply.reply,
         }),
-        { concurrency: CHAT_PUSH_CONCURRENCY, deadlineMs: Math.max(0, deadlineAt - deps.now()) },
-      );
-    }
+      { concurrency: CHAT_PUSH_CONCURRENCY, deadlineMs: CHAT_PUSH_DEADLINE_MS },
+    );
   } catch (error: unknown) {
     deps.logger.error('chat reply push failed', { error: errorName(error) });
   }

@@ -1,6 +1,5 @@
 import {
   ACCOUNT_NOTICE_PROJECTS_MAX,
-  PUSH_LANGUAGES,
   type PushLanguage,
   type RunnerScopeServingTrigger,
   type RunnerScopeWidenedTrigger,
@@ -17,7 +16,6 @@ import {
 } from '@worker/db';
 import {
   noticeDigestNotification,
-  pushStoreOver,
   runnerScopeNotification,
   runnerWidenedNotification,
   type PushNotification,
@@ -328,9 +326,8 @@ export async function pushNoticeDigests(deps: NoticeSweepDeps): Promise<number> 
 
 /**
  * Sends `messageOf(language)` to each device in its own language, at most `NOTICE_PUSH_DEVICES_MAX` devices in all,
- * `NOTICE_PUSH_CONCURRENCY` at a time and all inside one `NOTICE_PUSH_DEADLINE_MS` deadline shared by both language
- * groups; the sender's delivery loop (pruning, failure counts, the environment prefix) is reused over a view of the
- * store.
+ * `NOTICE_PUSH_CONCURRENCY` at a time and all inside one `NOTICE_PUSH_DEADLINE_MS` deadline shared by every language
+ * group.
  */
 async function fanOut(
   deps: NoticeSweepDeps,
@@ -346,28 +343,10 @@ async function fanOut(
       skipped: devices.length - capped.length,
     });
   }
-  const store = new PushSubscriptionsRepo(deps.db);
-  const totals = { sent: 0, pruned: 0, failed: 0 };
-  // One deadline for the whole fan-out: the second language group gets what the first left of it.
-  const deadlineAt = deps.now() + NOTICE_PUSH_DEADLINE_MS;
-  for (const language of PUSH_LANGUAGES) {
-    const group = capped.filter((device) => device.language === language);
-    if (group.length === 0) {
-      continue;
-    }
-    const bounded: PushSendOptions = {
-      ...options,
-      concurrency: NOTICE_PUSH_CONCURRENCY,
-      deadlineMs: Math.max(0, deadlineAt - deps.now()),
-    };
-    const result = await sender.sendToAll(
-      pushStoreOver(store, () => Promise.resolve(group)),
-      messageOf(language),
-      bounded,
-    );
-    totals.sent += result.sent;
-    totals.pruned += result.pruned;
-    totals.failed += result.failed;
-  }
-  return totals;
+  // One deadline for the whole fan-out: a later language group gets what the earlier ones left of it.
+  return sender.sendInDeviceLanguages(new PushSubscriptionsRepo(deps.db), capped, messageOf, {
+    ...options,
+    concurrency: NOTICE_PUSH_CONCURRENCY,
+    deadlineMs: NOTICE_PUSH_DEADLINE_MS,
+  });
 }
