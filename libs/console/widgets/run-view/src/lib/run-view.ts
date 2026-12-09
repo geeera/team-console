@@ -43,6 +43,7 @@ import {
   StateBlock,
 } from '@console/shared/ui';
 import { ORCHESTRATE_MAX_STEPS, type JobEventDto, type OrchestrationRunStepDto } from '@shared/contracts';
+import { RunHistoryList } from './run-history';
 import { RunLastCard } from './run-last-card';
 import { RunStep } from './run-step';
 
@@ -67,6 +68,7 @@ import { RunStep } from './run-step';
     OrchestrationControls,
     OrchestrationWait,
     RouterLink,
+    RunHistoryList,
     RunLastCard,
     RunStep,
     ScheduleLine,

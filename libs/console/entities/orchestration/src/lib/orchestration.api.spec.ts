@@ -9,7 +9,12 @@ import {
   orchestrationFailureOf,
   type OrchestrationFailureKind,
 } from './orchestration-failure';
-import { idleOrchestrationFixture, runningOrchestrationFixture } from './orchestration.fixture';
+import {
+  idleOrchestrationFixture,
+  pastRunFixture,
+  runHistoryFixture,
+  runningOrchestrationFixture,
+} from './orchestration.fixture';
 import { isOrchestrationDto, isRunActive } from './orchestration.model';
 
 const URL = '/api/v1/projects/team-console/orchestration';
@@ -43,6 +48,27 @@ describe('OrchestrationApi', () => {
     // An idle state with a run id is not a DTO the contract accepts.
     http.expectOne({ method: 'GET', url: URL }).flush({ ...runningOrchestrationFixture(), state: 'idle' });
     expect(await malformed).toEqual({ ok: false, failure: { kind: 'error', slug: null } });
+    http.verify();
+  });
+
+  it('reads the run history and an older run by its id, and an unknown run as not-found (#1242)', async () => {
+    const { api, http } = setup();
+    const history = api.getRuns('team-console');
+    http.expectOne({ method: 'GET', url: `${URL}/runs` }).flush({ runs: runHistoryFixture() });
+    expect(await history).toEqual({ ok: true, value: { runs: runHistoryFixture() } });
+
+    const story = api.getPastRun('team-console', pastRunFixture().runId);
+    http.expectOne({ method: 'GET', url: `${URL}/runs/${pastRunFixture().runId}` }).flush(pastRunFixture());
+    expect(await story).toEqual({ ok: true, value: pastRunFixture() });
+
+    const missing = api.getPastRun('team-console', 'x/../y');
+    http
+      .expectOne({ method: 'GET', url: `${URL}/runs/x%2F..%2Fy` })
+      .flush(
+        { type: problemTypeOf('run-not-found'), title: 'x', status: 404 },
+        { status: 404, statusText: 'Not Found' },
+      );
+    expect(await missing).toEqual({ ok: false, failure: { kind: 'not-found', slug: 'run-not-found' } });
     http.verify();
   });
 

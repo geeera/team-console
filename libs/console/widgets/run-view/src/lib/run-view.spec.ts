@@ -4,10 +4,12 @@ import { provideRouter } from '@angular/router';
 import { JobsStore } from '@console/entities/job';
 import {
   idleOrchestrationFixture,
+  ORCHESTRATION_FIXTURE_IDS,
   OrchestrationApi,
   OrchestrationRunStore,
   orchestrationRunFixture,
   runJobFixture,
+  runHistoryFixture,
   runningOrchestrationFixture,
   runStepFixture,
   type OrchestrationResult,
@@ -22,7 +24,13 @@ import {
   type PersistedStateStorage,
   type TeamView,
 } from '@console/shared/persisted-state';
-import type { JobEventDto, OrchestrationRunDto, RunnerAvailability, TeamState } from '@shared/contracts';
+import type {
+  JobEventDto,
+  OrchestrationRunDto,
+  OrchestrationRunHistoryDto,
+  RunnerAvailability,
+  TeamState,
+} from '@shared/contracts';
 import { isLongSummary } from './run-summary';
 import { RunView } from './run-view';
 
@@ -49,6 +57,7 @@ interface Setup {
   readonly events?: ReadonlyMap<string, readonly JobEventDto[]>;
   /** The #1036 cases read the steps; «Схема» is the default (#1155). */
   readonly view?: TeamView;
+  readonly history?: OrchestrationRunHistoryDto;
 }
 
 async function render(options: Setup) {
@@ -60,6 +69,7 @@ async function render(options: Setup) {
       ok: true,
       value: (last?.ok === true ? last.value.orchestration : null) ?? idleOrchestrationFixture(),
     })),
+    getRuns: vi.fn(async () => ({ ok: true, value: options.history ?? { runs: [] } })),
     start: vi.fn(),
     stop: vi.fn(),
   };
@@ -355,6 +365,28 @@ describe('RunView (#1036)', () => {
     TestBed.resetTestingModule();
     const forbidden = await render({ reads: [{ ok: false, failure: { kind: 'forbidden', slug: null } }] });
     expect(forbidden.has('run-forbidden')).toBe(true);
+  });
+
+  it('lists the earlier runs under the steps, each opening its story by ?run= (#1242)', async () => {
+    const view = await render({
+      reads: [ok(orchestrationRunFixture())],
+      history: { runs: runHistoryFixture() },
+    });
+    const links = [...view.root.querySelectorAll<HTMLAnchorElement>('[data-testid="run-history-link"]')];
+    expect(links).toHaveLength(2);
+    expect(links[0]?.getAttribute('href')).toBe(
+      `/p/team-console/run?run=${ORCHESTRATION_FIXTURE_IDS.olderRun}`,
+    );
+    expect(links[1]?.textContent).toContain('20');
+  });
+
+  it('draws no history when the latest run is the only one (#1242)', async () => {
+    const view = await render({
+      reads: [ok(orchestrationRunFixture())],
+      history: { runs: runHistoryFixture().slice(0, 1) },
+    });
+    expect(view.has('run-history')).toBe(false);
+    expect(view.has('run-history-error')).toBe(false);
   });
 
   it('renders runner and model text as text, never markup', async () => {

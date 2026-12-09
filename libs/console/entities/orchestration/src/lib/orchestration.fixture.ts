@@ -1,13 +1,16 @@
 import type {
   JobDto,
   OrchestrationDto,
+  OrchestrationPastRunDto,
   OrchestrationRunDto,
   OrchestrationRunStepDto,
+  OrchestrationRunSummaryDto,
 } from '@shared/contracts';
 
 /** Ids that pass `isUlid`, for specs and stories. */
 export const ORCHESTRATION_FIXTURE_IDS = {
   run: '01M6YSNJ00000000000000R001',
+  olderRun: '01M6YSNJ00000000000000R000',
   step: '01M6YSNJ00000000000000S001',
 } as const;
 
@@ -90,4 +93,47 @@ export function orchestrationRunFixture(overrides: Partial<OrchestrationRunDto> 
     lastRun: null,
     ...overrides,
   };
+}
+
+/** An older run as `?run=` opens it (#1242): two steps, ended, its ending no longer recorded. */
+export function pastRunFixture(overrides: Partial<OrchestrationPastRunDto> = {}): OrchestrationPastRunDto {
+  return {
+    runId: ORCHESTRATION_FIXTURE_IDS.olderRun,
+    isLatest: false,
+    startedAt: '2026-11-28T09:00:00.000Z',
+    updatedAt: '2026-11-28T11:40:00.000Z',
+    steps: [
+      runStepFixture({
+        n: 2,
+        job: runJobFixture({
+          id: '01M6YSNJ00000000000000S003',
+          result: { summary: 'Готово.', metrics: { next: 'done' } },
+        }),
+        next: 'done',
+      }),
+      runStepFixture({ job: runJobFixture({ id: '01M6YSNJ00000000000000S002' }) }),
+    ],
+    children: { finished: 3, failed: 1, cancelled: 0 },
+    ending: null,
+    ...overrides,
+  };
+}
+
+/** «Прошлые прогоны» (#1242): the latest run, then two older ones. */
+export function runHistoryFixture(): readonly OrchestrationRunSummaryDto[] {
+  return [
+    { runId: ORCHESTRATION_FIXTURE_IDS.run, startedAt: FIXTURE_AT, steps: 1, isLatest: true },
+    {
+      runId: ORCHESTRATION_FIXTURE_IDS.olderRun,
+      startedAt: '2026-11-28T09:00:00.000Z',
+      steps: 2,
+      isLatest: false,
+    },
+    {
+      runId: '01M6YSNJ00000000000000Q999',
+      startedAt: '2026-11-20T09:00:00.000Z',
+      steps: 20,
+      isLatest: false,
+    },
+  ];
 }
