@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Segment, SegmentedRadio } from './segmented';
+import { Segment, SegmentedRadio, segmentsFit } from './segmented';
 
 @Component({
   imports: [Segment, SegmentedRadio],
@@ -201,5 +201,67 @@ describe('SegmentedRadio', () => {
       expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
       expect(fixture.componentInstance.changes).toBe(1);
     });
+  });
+});
+
+/** A track of segments whose words measure `words` px each, `padding` px either side, in a track `width` px wide. */
+function track(width: number, words: number[], padding = 12): HTMLElement {
+  const options = document.createElement('div');
+  Object.defineProperty(options, 'clientWidth', { value: width });
+  for (const each of words) {
+    const segment = document.createElement('label');
+    segment.className = 'tc-segment';
+    segment.style.paddingLeft = `${padding}px`;
+    segment.style.paddingRight = `${padding}px`;
+    const text = document.createElement('span');
+    text.className = 'tc-segment__text';
+    text.getBoundingClientRect = () => ({ width: each }) as DOMRect;
+    segment.append(text);
+    options.append(segment);
+  }
+  document.body.append(options);
+  return options;
+}
+
+describe('segmentsFit (#1145 F-G7)', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it('fits when the words and their padding add up to the track', () => {
+    // 3 × (100 + 24) = 372
+    expect(segmentsFit(track(372, [100, 100, 100]))).toBe(true);
+  });
+
+  it('does not fit once one long value tips the sum over, whatever the others', () => {
+    expect(segmentsFit(track(372, [60, 180, 90]))).toBe(false);
+  });
+
+  it('absorbs the half pixel a fractional layout adds', () => {
+    expect(segmentsFit(track(371.6, [100, 100, 100]))).toBe(true);
+  });
+
+  it('counts the gaps between segments', () => {
+    const options = track(372, [100, 100, 100]);
+    options.style.columnGap = '4px';
+    expect(segmentsFit(options)).toBe(false);
+  });
+});
+
+describe('SegmentedRadio stacking', () => {
+  it('does not stack while nothing measured says it must', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('fieldset')?.classList).not.toContain(
+      'tc-segmented--stacked',
+    );
+  });
+
+  it('puts every segment on the shared track, the chosen look included', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.tc-segmented__options')?.classList).toContain('tc-track');
+    expect([...root.querySelectorAll('label')].every((label) => label.classList.contains('tc-track__cell'))).toBe(
+      true,
+    );
   });
 });

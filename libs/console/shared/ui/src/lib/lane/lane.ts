@@ -151,8 +151,9 @@ export class Lanes {
         return;
       }
       const left = scrollToShow(switcher.scrollLeft, switcher.clientWidth, button.offsetLeft, button.offsetWidth);
+      // A plain assignment follows the switcher's CSS scroll-behavior: smooth, or instant under reduced motion.
       if (left !== switcher.scrollLeft) {
-        switcher.scrollTo({ left });
+        switcher.scrollLeft = left;
       }
       this.onSwitcherScroll();
     });
