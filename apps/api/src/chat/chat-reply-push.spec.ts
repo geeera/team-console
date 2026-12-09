@@ -1,7 +1,14 @@
 import { env } from 'cloudflare:test';
 import { CHAT_PUSHES_PER_HOUR, OWNER_ACCOUNT_ID } from '@shared/contracts';
 import { rateWindowOf } from '@worker/db';
-import type { PushNotification, PushSender } from '@worker/push';
+import {
+  PushSender,
+  type PushDeliveryStore,
+  type PushNotification,
+  type PushSendResult,
+  type StoredPushSubscription,
+  type VapidConfig,
+} from '@worker/push';
 import { FakePushService } from '@worker/push/testing';
 import { seedPushDevice } from '../testing/push-kit';
 import { seedMembership, seedSessionUser } from '../testing/session-kit';
@@ -15,18 +22,37 @@ interface Sent {
   readonly message: PushNotification;
 }
 
-/** A sender that records what it would send to which devices. */
+/**
+ * A real sender whose delivery records instead of sending: the per-language grouping under test is the shared one of
+ * `@worker/push`. Never reaches the network, so its VAPID config is never read.
+ */
+class RecordingSender extends PushSender {
+  constructor(private readonly sent: Sent[]) {
+    super({
+      vapid: {} as VapidConfig,
+      fetch: () => Promise.reject(new Error('a recording sender never fetches')),
+      environment: 'production',
+    });
+  }
+
+  override sendToDevices(
+    _store: PushDeliveryStore,
+    devices: readonly StoredPushSubscription[],
+    message: PushNotification,
+  ): Promise<PushSendResult> {
+    this.sent.push({ endpoints: devices.map((device) => device.endpoint), message });
+    return Promise.resolve({ sent: devices.length, pruned: 0, failed: 0 });
+  }
+}
+
+class FailingSender extends RecordingSender {
+  override sendToDevices(): Promise<PushSendResult> {
+    return Promise.reject(new TypeError('push service down'));
+  }
+}
+
 function recordingSender(sent: Sent[]): PushSender {
-  return {
-    sendToAll: async (
-      store: { list: () => Promise<readonly { endpoint: string }[]> },
-      message: PushNotification,
-    ) => {
-      const devices = await store.list();
-      sent.push({ endpoints: devices.map((device) => device.endpoint), message });
-      return { sent: devices.length, pruned: 0, failed: 0 };
-    },
-  } as unknown as PushSender;
+  return new RecordingSender(sent);
 }
 
 const NOW = Date.parse('2026-11-30T10:00:00.000Z');
@@ -115,9 +141,7 @@ describe('pushChatReply', () => {
     const sent: Sent[] = [];
     await pushChatReply(depsOf(sent, [], null), reply);
     expect(sent).toEqual([]);
-    const failing = {
-      sendToAll: () => Promise.reject(new TypeError('push service down')),
-    } as unknown as PushSender;
+    const failing = new FailingSender(sent);
     const lines: Record<string, unknown>[] = [];
     await expect(pushChatReply(depsOf(sent, lines, failing), reply)).resolves.toBeUndefined();
     expect(lines).toContainEqual(

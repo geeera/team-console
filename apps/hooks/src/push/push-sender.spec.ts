@@ -48,19 +48,36 @@ describe('webPushSenders — sendToAccount (#1209)', () => {
     const ru = await subscribeFakeDevice(service, 'ru', member);
     const en = await subscribeFakeDevice(service, 'en', member);
     const listForUsers = vi.spyOn(PushSubscriptionsRepo.prototype, 'listForUsers');
-    const list = vi.spyOn(PushSubscriptionsRepo.prototype, 'list');
 
     const result = await (await senderOver(service)).sendToAccount(account, copies);
 
     expect(result).toEqual({ sent: 2, pruned: 0, failed: 0 });
     expect(listForUsers).toHaveBeenCalledTimes(1);
-    expect(list).not.toHaveBeenCalled();
     const langOf = (endpoint: string): string[] =>
       service
         .deliveriesTo(endpoint)
         .map((delivery) => (delivery.payload as { notification: { lang: string } }).notification.lang);
     expect(langOf(ru)).toEqual(['ru']);
     expect(langOf(en)).toEqual(['en']);
+  });
+
+  it('counts only the devices that failed when the store throws mid-send (#1286)', async () => {
+    const service = new FakePushService();
+    const account = await seedAccount();
+    const member = await seedMember(account, 'member');
+    const gone = await subscribeFakeDevice(service, 'ru', member);
+    const ru = await subscribeFakeDevice(service, 'ru', member);
+    const en = await subscribeFakeDevice(service, 'en', member);
+    service.next(gone, 'gone');
+    // The prune of the gone device fails, and so does the first success write: neither device fails the group.
+    vi.spyOn(PushSubscriptionsRepo.prototype, 'removeAny').mockRejectedValue(new TypeError('D1_ERROR'));
+    vi.spyOn(PushSubscriptionsRepo.prototype, 'markSuccess').mockRejectedValueOnce(new TypeError('D1_ERROR'));
+
+    const result = await (await senderOver(service)).sendToAccount(account, copies);
+
+    expect(result).toEqual({ sent: 2, pruned: 0, failed: 1 });
+    expect(service.deliveriesTo(ru)).toHaveLength(1);
+    expect(service.deliveriesTo(en)).toHaveLength(1);
   });
 
   it.each([

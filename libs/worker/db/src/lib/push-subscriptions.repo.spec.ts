@@ -4,6 +4,7 @@ import {
   PushTestSendsRepo,
   type DeviceOwner,
   type NewPushSubscription,
+  type PushSubscriptionRow,
 } from './push-subscriptions.repo';
 
 const repo = (): PushSubscriptionsRepo => new PushSubscriptionsRepo(env.DB);
@@ -34,12 +35,27 @@ function device(n: number, overrides: DeviceOverrides = {}): NewPushSubscription
 const ENVIRONMENT_OWNER: DeviceOwner = { userId: ALICE, adoptsUserless: true };
 const ACCOUNT_OWNER: DeviceOwner = { userId: BOB, adoptsUserless: false };
 
+/**
+ * Every row as the repo maps it. The repo has no environment-wide list (#1286), so the spec asks for the user-less rows
+ * and for the devices of every user that owns one.
+ */
+async function allRows(): Promise<PushSubscriptionRow[]> {
+  const { results } = await env.DB.prepare(
+    'SELECT DISTINCT user_id FROM push_subscriptions WHERE user_id IS NOT NULL',
+  ).all<{ user_id: string }>();
+  const rows = [
+    ...(await repo().listOf({ userId: null, adoptsUserless: true })),
+    ...(await repo().listForUsers(results.map((row) => row.user_id))),
+  ];
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.endpoint.localeCompare(b.endpoint));
+}
+
 function at(minute: number): string {
   return new Date(Date.UTC(2026, 9, 1, 12, minute)).toISOString();
 }
 
 async function endpointsOf(userId: string | null): Promise<string[]> {
-  return (await repo().list())
+  return (await allRows())
     .filter((row) => row.userId === userId)
     .map((row) => row.endpoint)
     .sort();
@@ -66,7 +82,7 @@ describe('PushSubscriptionsRepo', () => {
 
   it('stores, lists and removes a subscription (round trip)', async () => {
     await expect(repo().upsert(device(1), at(0), 10)).resolves.toEqual({ kind: 'stored', evicted: 0 });
-    await expect(repo().list()).resolves.toEqual([
+    await expect(allRows()).resolves.toEqual([
       {
         endpoint: device(1).endpoint,
         p256dh: 'p256dh-1',
@@ -81,7 +97,7 @@ describe('PushSubscriptionsRepo', () => {
     ]);
     await expect(repo().removeAny(device(1).endpoint)).resolves.toBe(true);
     await expect(repo().removeAny(device(1).endpoint)).resolves.toBe(false);
-    await expect(repo().list()).resolves.toEqual([]);
+    await expect(allRows()).resolves.toEqual([]);
   });
 
   it('refreshes the keys and language of a known endpoint, keeps created_at and clears failures', async () => {
@@ -91,7 +107,7 @@ describe('PushSubscriptionsRepo', () => {
       repo().upsert(device(1, { p256dh: 'new-key', auth: 'new-auth', language: 'en' }), at(5), 10),
     ).resolves.toEqual({ kind: 'stored', evicted: 0 });
 
-    const [row] = await repo().list();
+    const [row] = await allRows();
     expect(row).toMatchObject({
       p256dh: 'new-key',
       auth: 'new-auth',
@@ -132,12 +148,12 @@ describe('PushSubscriptionsRepo', () => {
       await repo().upsert(device(n), at(n), 3);
     }
     await expect(repo().upsert(device(1), at(50), 3)).resolves.toEqual({ kind: 'stored', evicted: 0 });
-    expect(await repo().list()).toHaveLength(3);
+    expect(await allRows()).toHaveLength(3);
   });
 
   it("refuses to re-assign another user's endpoint and writes nothing (security pass on #793)", async () => {
     await repo().upsert(device(1), at(0), 10);
-    const before = await repo().list();
+    const before = await allRows();
 
     await expect(
       repo().upsert(device(1, { userId: BOB, p256dh: 'bobs-key', auth: 'bobs-auth' }), at(5), 10),
@@ -145,7 +161,7 @@ describe('PushSubscriptionsRepo', () => {
     await expect(repo().upsert(device(1, { userId: null }), at(5), 10)).resolves.toEqual({
       kind: 'owned-by-another-user',
     });
-    await expect(repo().list()).resolves.toEqual(before);
+    await expect(allRows()).resolves.toEqual(before);
   });
 
   it("lets the environment's owner alone adopt a device registered before they had a user row, never the reverse", async () => {
@@ -159,13 +175,13 @@ describe('PushSubscriptionsRepo', () => {
     await expect(repo().upsert(device(1, { userId: BOB }), at(2), 10)).resolves.toEqual({
       kind: 'owned-by-another-user',
     });
-    expect((await repo().list())[0]).toMatchObject({ userId: null, p256dh: 'p256dh-1' });
+    expect((await allRows())[0]).toMatchObject({ userId: null, p256dh: 'p256dh-1' });
 
     await expect(repo().upsert(device(1, { adoptsUserless: true }), at(2), 10)).resolves.toEqual({
       kind: 'stored',
       evicted: 0,
     });
-    expect((await repo().list())[0]).toMatchObject({ userId: ALICE, createdAt: at(0) });
+    expect((await allRows())[0]).toMatchObject({ userId: ALICE, createdAt: at(0) });
     await expect(repo().upsert(device(1, { userId: null }), at(3), 10)).resolves.toEqual({
       kind: 'owned-by-another-user',
     });
@@ -175,7 +191,7 @@ describe('PushSubscriptionsRepo', () => {
         kind: 'owned-by-another-user',
       },
     );
-    expect((await repo().list())[0]).toMatchObject({ userId: ALICE });
+    expect((await allRows())[0]).toMatchObject({ userId: ALICE });
   });
 
   it('keeps the user-less devices as a group of their own under the cap', async () => {
@@ -220,7 +236,7 @@ describe('PushSubscriptionsRepo', () => {
     await repo().upsert(device(2), at(0), 10);
 
     await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(CAROL).run();
-    expect((await repo().list()).map((row) => row.endpoint)).toEqual([device(2).endpoint]);
+    expect((await allRows()).map((row) => row.endpoint)).toEqual([device(2).endpoint]);
   });
 
   it('counts failures in a row, resets them on success, and prunes at the limit', async () => {
@@ -230,13 +246,13 @@ describe('PushSubscriptionsRepo', () => {
     await expect(repo().markFailure(endpoint, 5)).resolves.toBe(1);
     await expect(repo().markFailure(endpoint, 5)).resolves.toBe(2);
     await repo().markSuccess(endpoint, at(10));
-    expect((await repo().list())[0]).toMatchObject({ failures: 0, lastSuccessAt: at(10) });
+    expect((await allRows())[0]).toMatchObject({ failures: 0, lastSuccessAt: at(10) });
 
     for (let n = 1; n <= 4; n += 1) {
       await expect(repo().markFailure(endpoint, 5)).resolves.toBe(n);
     }
     await expect(repo().markFailure(endpoint, 5)).resolves.toBeNull();
-    await expect(repo().list()).resolves.toEqual([]);
+    await expect(allRows()).resolves.toEqual([]);
   });
 
   it('reports a failure on a row that is already gone as gone', async () => {
@@ -320,7 +336,7 @@ describe('PushSubscriptionsRepo per user (#793)', () => {
       await expect(repo().removeOf(ACCOUNT_OWNER, device(1).endpoint)).resolves.toBe(false);
       await expect(repo().removeOf(ACCOUNT_OWNER, device(3).endpoint)).resolves.toBe(false);
       await expect(repo().removeOf(ACCOUNT_OWNER, device(2).endpoint)).resolves.toBe(true);
-      expect((await repo().list()).map((row) => row.endpoint).sort()).toEqual(
+      expect((await allRows()).map((row) => row.endpoint).sort()).toEqual(
         [device(1).endpoint, device(3).endpoint].sort(),
       );
     });
@@ -329,7 +345,7 @@ describe('PushSubscriptionsRepo per user (#793)', () => {
       await expect(repo().removeOf(ENVIRONMENT_OWNER, device(2).endpoint)).resolves.toBe(false);
       await expect(repo().removeOf(ENVIRONMENT_OWNER, device(3).endpoint)).resolves.toBe(true);
       await expect(repo().removeOf(ENVIRONMENT_OWNER, device(1).endpoint)).resolves.toBe(true);
-      expect((await repo().list()).map((row) => row.endpoint)).toEqual([device(2).endpoint]);
+      expect((await allRows()).map((row) => row.endpoint)).toEqual([device(2).endpoint]);
     });
   });
 });

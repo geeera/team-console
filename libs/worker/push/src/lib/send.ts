@@ -1,6 +1,6 @@
 import { encryptNotification, vapidHeaders } from '@block65/webcrypto-web-push';
 import type { Logger } from '@worker/core';
-import type { Environment } from '@shared/contracts';
+import { PUSH_LANGUAGES, type Environment, type PushLanguage } from '@shared/contracts';
 import { forEnvironment, type PushNotification } from './message';
 import { isAllowedPushEndpoint } from './subscription';
 import type { VapidConfig } from './vapid';
@@ -14,9 +14,17 @@ export interface StoredPushSubscription {
   readonly auth: string;
 }
 
-/** Where subscriptions live (`PushSubscriptionsRepo` of `@worker/db` in the Workers). */
-export interface PushSubscriptionStore {
-  list(): Promise<readonly StoredPushSubscription[]>;
+/** A stored subscription that knows its language (#782): what {@link PushSender.sendInDeviceLanguages} groups by. */
+export interface StoredLanguagePushSubscription extends StoredPushSubscription {
+  readonly language: PushLanguage;
+}
+
+/**
+ * Where a fan-out records what happened to each device (`PushSubscriptionsRepo` of `@worker/db` in the Workers). It
+ * has no environment-wide list on purpose (#1286): every fan-out is handed its recipients' devices, so no caller can
+ * send to every stored device by accident.
+ */
+export interface PushDeliveryStore {
   markSuccess(endpoint: string, at: string): Promise<void>;
   /** Returns the failures in a row, or `null` once the row is deleted. */
   markFailure(endpoint: string, pruneAt: number): Promise<number | null>;
@@ -24,27 +32,10 @@ export interface PushSubscriptionStore {
   removeAny(endpoint: string): Promise<boolean>;
 }
 
-/** A store that also knows whose device each row is (#793): the per-user fan-out of {@link PushSender.sendToUsers}. */
-export interface PushUserSubscriptionStore extends PushSubscriptionStore {
+/** A store that also lists the devices of given users (#793): the per-user fan-out of {@link PushSender.sendToUsers}. */
+export interface PushUserSubscriptionStore extends PushDeliveryStore {
   /** The devices of these users only; a row without a user is never one of them. */
   listForUsers(userIds: readonly string[]): Promise<readonly StoredPushSubscription[]>;
-}
-
-/**
- * The same store with another `list`: what `sendToAll` fans out to is whatever `list` answers, while every mark and
- * prune still lands on the real rows. How a subset of devices (one user's, some users') is sent to without a second
- * copy of the delivery loop.
- */
-export function pushStoreOver(
-  store: PushSubscriptionStore,
-  list: () => Promise<readonly StoredPushSubscription[]>,
-): PushSubscriptionStore {
-  return {
-    list,
-    markSuccess: (endpoint, at) => store.markSuccess(endpoint, at),
-    markFailure: (endpoint, pruneAt) => store.markFailure(endpoint, pruneAt),
-    removeAny: (endpoint) => store.removeAny(endpoint),
-  };
 }
 
 export interface PushSendResult {
@@ -118,9 +109,24 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 /** `skipped`: the fan-out's deadline cut this delivery short; nothing is held against the device. */
 type Outcome = 'sent' | 'gone' | 'failed' | 'skipped';
 
+/** Refuses options no fan-out may run with, before anything is listed or sent; answers the concurrency to use. */
+function checkedConcurrency(options: PushSendOptions): number {
+  if (options.topic !== undefined && !isPushTopic(options.topic)) {
+    throw new InvalidPushTopicError();
+  }
+  const concurrency = options.concurrency ?? 1;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > PUSH_CONCURRENCY_MAX) {
+    throw new InvalidPushConcurrencyError();
+  }
+  if (options.deadlineMs !== undefined && !(Number.isFinite(options.deadlineMs) && options.deadlineMs >= 0)) {
+    throw new RangeError('push deadlineMs is a non-negative number of milliseconds');
+  }
+  return concurrency;
+}
+
 /**
- * Fan-out to every stored device, one at a time unless `concurrency` says otherwise (ECDH + AES-GCM per device; 2–3
- * devices fit the 10 ms CPU budget, ADR 0001). A device that fails never stops the others: 404/410 delete it, any
+ * Fan-out to the devices it is handed, one at a time unless `concurrency` says otherwise (ECDH + AES-GCM per device;
+ * 2–3 devices fit the 10 ms CPU budget, ADR 0001). A device that fails never stops the others: 404/410 delete it, any
  * other failure counts towards {@link PUSH_PRUNE_AFTER_FAILURES}, and a success resets the count.
  */
 export class PushSender {
@@ -132,37 +138,30 @@ export class PushSender {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  async sendToAll(
-    store: PushSubscriptionStore,
+  /**
+   * Sends `message` to exactly these devices. A store write that throws is logged by error name and the device is
+   * counted by what reached it (#1286): a delivered push stays `sent`, an unrecorded prune or failure is `failed`.
+   * The fan-out goes on, so one store hiccup never discards what the other devices already received.
+   */
+  async sendToDevices(
+    store: PushDeliveryStore,
+    devices: readonly StoredPushSubscription[],
     message: PushNotification,
     options: PushSendOptions = {},
   ): Promise<PushSendResult> {
-    if (options.topic !== undefined && !isPushTopic(options.topic)) {
-      throw new InvalidPushTopicError();
-    }
-    const concurrency = options.concurrency ?? 1;
-    if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > PUSH_CONCURRENCY_MAX) {
-      throw new InvalidPushConcurrencyError();
-    }
-    if (
-      options.deadlineMs !== undefined &&
-      !(Number.isFinite(options.deadlineMs) && options.deadlineMs >= 0)
-    ) {
-      throw new RangeError('push deadlineMs is a non-negative number of milliseconds');
-    }
+    const concurrency = checkedConcurrency(options);
     const started = this.now();
     const deadlineAt = options.deadlineMs === undefined ? undefined : started + options.deadlineMs;
     const plaintext = new TextEncoder().encode(
       JSON.stringify(forEnvironment(message, this.options.environment)),
     );
-    const subscriptions = await store.list();
     const totals = { sent: 0, pruned: 0, failed: 0, skipped: 0 };
     // A small pool over one shared cursor: each worker takes the next device until none is left or the deadline has
     // passed. The store's marks stay per device, so a worker's outcome never waits on another's.
     let next = 0;
     const worker = async (): Promise<void> => {
-      while (next < subscriptions.length) {
-        const subscription = subscriptions[next];
+      while (next < devices.length) {
+        const subscription = devices[next];
         next += 1;
         if (subscription === undefined) {
           return;
@@ -174,22 +173,14 @@ export class PushSender {
         const outcome = await this.deliver(subscription, plaintext, options.topic, deadlineAt);
         if (outcome === 'skipped') {
           totals.skipped += 1;
-        } else if (outcome === 'sent') {
-          await store.markSuccess(subscription.endpoint, new Date(this.now()).toISOString());
-          totals.sent += 1;
-        } else if (outcome === 'gone') {
-          await store.removeAny(subscription.endpoint);
-          totals.pruned += 1;
-        } else if ((await store.markFailure(subscription.endpoint, PUSH_PRUNE_AFTER_FAILURES)) === null) {
-          totals.pruned += 1;
-        } else {
-          totals.failed += 1;
+          continue;
         }
+        totals[await this.record(store, subscription.endpoint, outcome)] += 1;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(concurrency, subscriptions.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(concurrency, devices.length) }, worker));
     this.options.logger?.info('push fan-out', {
-      devices: subscriptions.length,
+      devices: devices.length,
       sent: totals.sent,
       pruned: totals.pruned,
       failed: totals.failed,
@@ -202,8 +193,7 @@ export class PushSender {
 
   /**
    * The same fan-out over the devices of `userIds` alone (#793, security pass: a notice reaches its account's owners
-   * and never another user's phone). `sendToAll` over a view of the store, so 404/410 pruning, failure counting, the
-   * TTL and the environment prefix are the same code path. No users: nothing is listed or sent.
+   * and never another user's phone). No users: nothing is listed or sent.
    */
   async sendToUsers(
     store: PushUserSubscriptionStore,
@@ -211,11 +201,66 @@ export class PushSender {
     message: PushNotification,
     options: PushSendOptions = {},
   ): Promise<PushSendResult> {
-    return this.sendToAll(
-      pushStoreOver(store, () => (userIds.length === 0 ? Promise.resolve([]) : store.listForUsers(userIds))),
-      message,
-      options,
-    );
+    checkedConcurrency(options);
+    const devices = userIds.length === 0 ? [] : await store.listForUsers(userIds);
+    return this.sendToDevices(store, devices, message, options);
+  }
+
+  /**
+   * One copy per language (#782): each device gets `messageOf(its language)`; a language whose copy is `null` is not
+   * sent. `deadlineMs` is one budget for the whole fan-out: a later language group gets what the earlier ones left.
+   * The hooks' webhook push, the chat reply push and the account notices all fan out through here (#1286).
+   */
+  async sendInDeviceLanguages(
+    store: PushDeliveryStore,
+    devices: readonly StoredLanguagePushSubscription[],
+    messageOf: (language: PushLanguage) => PushNotification | null,
+    options: PushSendOptions = {},
+  ): Promise<PushSendResult> {
+    checkedConcurrency(options);
+    const deadlineAt = options.deadlineMs === undefined ? undefined : this.now() + options.deadlineMs;
+    const totals = { sent: 0, pruned: 0, failed: 0 };
+    for (const language of PUSH_LANGUAGES) {
+      const group = devices.filter((device) => device.language === language);
+      const message = group.length === 0 ? null : messageOf(language);
+      if (message === null) {
+        continue;
+      }
+      const result = await this.sendToDevices(store, group, message, {
+        ...options,
+        ...(deadlineAt === undefined ? {} : { deadlineMs: Math.max(0, deadlineAt - this.now()) }),
+      });
+      totals.sent += result.sent;
+      totals.pruned += result.pruned;
+      totals.failed += result.failed;
+    }
+    return totals;
+  }
+
+  /** Writes one delivery's outcome to the store and answers how it counts. */
+  private async record(
+    store: PushDeliveryStore,
+    endpoint: string,
+    outcome: Exclude<Outcome, 'skipped'>,
+  ): Promise<keyof PushSendResult> {
+    try {
+      if (outcome === 'sent') {
+        await store.markSuccess(endpoint, new Date(this.now()).toISOString());
+        return 'sent';
+      }
+      if (outcome === 'gone') {
+        await store.removeAny(endpoint);
+        return 'pruned';
+      }
+      return (await store.markFailure(endpoint, PUSH_PRUNE_AFTER_FAILURES)) === null ? 'pruned' : 'failed';
+    } catch (error: unknown) {
+      // Only the error's name: the endpoint is the device's capability URL.
+      this.options.logger?.error('push store write failed', {
+        outcome,
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+      return outcome === 'sent' ? 'sent' : 'failed';
+    }
   }
 
   private async deliver(
