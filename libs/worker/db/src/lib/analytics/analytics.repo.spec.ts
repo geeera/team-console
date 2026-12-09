@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { OWNER_ACCOUNT_ID, ROLE_MODELS } from '@shared/contracts';
+import { ANALYTICS_SPRINT_ITEMS_MAX, OWNER_ACCOUNT_ID, ROLE_MODELS } from '@shared/contracts';
 import { CONFIG, projectWithRevision } from '../../testing/team-config-kit';
 import { seedGitHubProject, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
 import { jobModelOfRecord } from '../team-config/resolved-view';
@@ -312,6 +312,47 @@ describe('AnalyticsRepo.factsOf (#1228)', () => {
     const facts = await new AnalyticsRepo(env.DB).factsOf(windowOf([slug]), LOADED_AT);
     expect(facts.items.map((item) => [item.number, item.sprint])).toEqual([[1, 1]]);
     expect(facts.sprints).toEqual([expect.objectContaining({ number: 1, doneKinds: ['chore'] })]);
+  });
+});
+
+describe('AnalyticsRepo.factsOf (#1242)', () => {
+  it("caps a shown sprint's done items at its newest ANALYTICS_SPRINT_ITEMS_MAX, still counting them all", async () => {
+    const { slug } = await seedTrackerProject();
+    const before = ANALYTICS_SPRINT_ITEMS_MAX + 2;
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO sprints (project_slug, number, title, title_key, created_at, closed_at, state)
+         VALUES (?1, 1, 'Sprint 1', 'sprint 1', '2026-11-01T09:00:00.000Z', NULL, 'open')`,
+      ).bind(slug),
+      // Done before the window, one minute apart: item k closed at 2026-11-05 + k minutes.
+      env.DB.prepare(
+        `WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < ?2)
+         INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at,
+           updated_at, closed_reason, closed_at, sprint_id)
+         SELECT ?1, k, 'chore', 'done', 'Item ' || k, 'owner', 'owner', '2026-11-01T10:00:00.000Z',
+           '2026-11-01T10:00:00.000Z', 'done', strftime('%Y-%m-%dT%H:%M:%fZ', '2026-11-05T00:00:00Z', '+' || k || ' minutes'),
+           (SELECT id FROM sprints WHERE project_slug = ?1 AND number = 1)
+         FROM n`,
+      ).bind(slug, before),
+      // Three more done inside the window: the period's own, read whatever the cap says.
+      env.DB.prepare(
+        `WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < 3)
+         INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at,
+           updated_at, closed_reason, closed_at, sprint_id)
+         SELECT ?1, ?2 + k, 'bug', 'done', 'Item', 'owner', 'owner', '2026-11-01T10:00:00.000Z',
+           '2026-11-01T10:00:00.000Z', 'done', strftime('%Y-%m-%dT%H:%M:%fZ', '2026-12-01T00:00:00Z', '+' || k || ' minutes'),
+           (SELECT id FROM sprints WHERE project_slug = ?1 AND number = 1)
+         FROM n`,
+      ).bind(slug, before),
+    ]);
+    const facts = await new AnalyticsRepo(env.DB).factsOf(windowOf([slug]), LOADED_AT);
+    const numbers = facts.items.map((item) => item.number);
+    // The sprint's newest done items, the window's three among them; the five oldest are left out.
+    expect(numbers).toHaveLength(ANALYTICS_SPRINT_ITEMS_MAX);
+    expect(numbers.filter((n) => n <= 5)).toEqual([]);
+    expect(numbers).toEqual(expect.arrayContaining([6, before, before + 1, before + 2, before + 3]));
+    // The sprint itself still counts every done item.
+    expect(facts.sprints[0]?.doneKinds).toHaveLength(before + 3);
   });
 });
 

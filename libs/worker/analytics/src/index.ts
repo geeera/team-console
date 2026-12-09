@@ -3,6 +3,7 @@ export {
   analyticsRowsOf,
   deriveAnalytics,
   familyOfRole,
+  hasLoadRunner,
   memberRowsOf,
   memberViewOf,
 } from './lib/analytics.model';
