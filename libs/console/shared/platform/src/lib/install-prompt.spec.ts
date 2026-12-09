@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { InstallPrompt } from './install-prompt';
 import {
   INSTALL_PROMPT_CAPTURE,
-  InstallPrompt,
   InstallPromptCapture,
   type BeforeInstallPromptEvent,
-} from './install-prompt';
+} from './install-prompt-capture';
 import { Platform, type PlatformSignals } from './platform';
 
 const ANDROID_CHROME =

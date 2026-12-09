@@ -6,4 +6,5 @@ export * from './lib/push-device';
 export * from './lib/push.store';
 export * from './lib/push-target';
 export * from './lib/push-taps';
+export * from './lib/push-taps.providers';
 export * from './lib/question-arrival';

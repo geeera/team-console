@@ -57,7 +57,8 @@
   </tc-list>
 
   <div class="shell__projects">
-    @switch (projects.status()) { @case ('ready') { @if (projects.hasProjects()) {
+    <!-- #1213: the switcher is its own chunk, fetched beside the projects request; the initial bundle stays lean. -->
+    @defer (on immediate) { @switch (projects.status()) { @case ('ready') { @if (projects.hasProjects()) {
     <tc-project-switcher />
     } @else {
     <tc-state-block kind="empty" compact [title]="'shell.noProjects' | transloco" />
@@ -69,7 +70,9 @@
     </tc-state-block>
     } @default {
     <tc-state-block kind="loading" compact [title]="'shell.loading' | transloco" />
-    } }
+    } } } @placeholder {
+    <tc-state-block kind="loading" compact [title]="'shell.loading' | transloco" />
+    }
   </div>
 
   <tc-list plain class="shell__foot">
@@ -139,4 +142,7 @@
   <router-outlet />
 </main>
 
+<!-- #1213: the outlet and its styles load once the page is idle, before any action can raise a toast. -->
+@defer (on idle) {
 <tc-toast-outlet />
+}
