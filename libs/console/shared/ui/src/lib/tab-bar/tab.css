@@ -28,10 +28,13 @@
   outline-offset: calc(-1 * var(--focus-w));
 }
 
+/* #1145 T5: raised paper, the one selection look of the kit (Tabs, SegmentedRadio, lanes, an open picker). */
 :host([aria-current='page']) {
-  background: var(--surface);
+  background: var(--selected-bg);
   color: var(--text);
-  box-shadow: var(--shadow-1);
+  box-shadow:
+    0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
 }
 
 :host-context(.tc-tab-bar--bottom) {

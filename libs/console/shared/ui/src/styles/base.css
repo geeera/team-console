@@ -387,6 +387,57 @@ select {
 }
 
 /*
+ * #1145 S7: the one "icon in a box": a task's tier, a status card's mark, a private repository's lock. One size, one
+ * corner, a tone. `IconBadge` is the component; StatusCard's mark slot shares this rule and sets its tone itself.
+ */
+.tc-icon-badge,
+[tc-status-card-mark] {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  place-items: center;
+  width: var(--icon-badge);
+  height: var(--icon-badge);
+  border-radius: var(--r-sm);
+  background: var(--icon-badge-bg, var(--bg-sunken));
+  color: var(--icon-badge-fg, var(--text-2));
+}
+
+/* The hidden word hangs from the badge's top edge, so its text rect sits on the line rather than below it. */
+.tc-icon-badge > .tc-sr-only {
+  inset-block-start: 0;
+}
+
+/* The small badge sits in a line of text: centred on the line, it never makes the line taller. */
+.tc-icon-badge--sm {
+  width: var(--chip-h);
+  height: var(--chip-h);
+  margin-block: calc((1lh - var(--chip-h)) / 2);
+  border-radius: var(--r-xs);
+}
+
+.tc-icon-badge--accent {
+  --icon-badge-bg: var(--accent-soft);
+  --icon-badge-fg: var(--accent-text);
+}
+
+.tc-icon-badge--success {
+  --icon-badge-bg: var(--success-soft);
+  --icon-badge-fg: var(--success-text);
+}
+
+.tc-icon-badge--warning {
+  --icon-badge-bg: var(--warning-soft);
+  --icon-badge-fg: var(--warning-text);
+}
+
+.tc-icon-badge--danger {
+  --icon-badge-bg: var(--danger-soft);
+  --icon-badge-fg: var(--danger-text);
+}
+
+/*
  * #1145 T5: a choice strip (Tabs, SegmentedRadio, the lane switcher) is a sunken track; the chosen cell is raised
  * paper, the same language as the Mac section tabs. The chip is drawn inset on ::before, so a cell keeps its full
  * height as the tap target and the strip stays one control high. Global: three kit components share it.
