@@ -1,6 +1,9 @@
 import {
+  RUN_HISTORY_MAX,
   RUN_STEP_CHILDREN_MAX,
   type OrchestrationDto,
+  type OrchestrationPastRunDto,
+  type OrchestrationRunHistoryDto,
   type OrchestrationRunChildDto,
   type OrchestrationRunDto,
   type OrchestrationRunStepDto,
@@ -95,6 +98,74 @@ export function runStepsOf(
   return answered;
 }
 
+/** The run the run view shows without `?run=`: the one on now, else the last one; `null` before any. */
+async function latestRunIdOf(db: D1Database, slug: string): Promise<string | null> {
+  const teamState = new TeamStateRepo(db);
+  const [run, last] = await Promise.all([teamState.orchestrationOf(slug), teamState.lastRunOf(slug)]);
+  return run.runId ?? last?.runId ?? null;
+}
+
+/** A run's steps newest first, each with its children and their pull requests: three reads for the whole run. */
+async function storyOf(
+  repo: OrchestrationRepo,
+  slug: string,
+  runId: string,
+): Promise<{ readonly records: JobRecord[]; readonly steps: OrchestrationRunStepDto[] }> {
+  const records = await repo.stepsOfRun(slug, runId);
+  const children = await repo.childrenOfSteps(
+    slug,
+    records.map((step) => step.id),
+    RUN_STEP_CHILDREN_MAX,
+  );
+  const links = await repo.linkedPullRequestsOf(
+    slug,
+    children.filter((child) => child.kind === 'task').map((child) => child.id),
+  );
+  return { records, steps: runStepsOf(records, children, links) };
+}
+
+/** `GET …/orchestration/runs` (#1242): the project's latest runs, newest first. Three reads. */
+export async function runHistoryDtoOf(db: D1Database, slug: string): Promise<OrchestrationRunHistoryDto> {
+  const [latest, runs] = await Promise.all([
+    latestRunIdOf(db, slug),
+    new OrchestrationRepo(db).runHistoryOf(slug, RUN_HISTORY_MAX),
+  ]);
+  return { runs: runs.map((run) => ({ ...run, isLatest: run.runId === latest })) };
+}
+
+/**
+ * `GET …/orchestration/runs/:run` (#1242): one run of the project, read-only; `null` when the project has no step of
+ * that run (another project's run is as unknown as a made-up id). At most eight reads.
+ */
+export async function pastRunDtoOf(
+  db: D1Database,
+  slug: string,
+  runId: string,
+): Promise<OrchestrationPastRunDto | null> {
+  const repo = new OrchestrationRepo(db);
+  const story = await storyOf(repo, slug, runId);
+  if (story.records.length === 0) {
+    return null;
+  }
+  const teamState = new TeamStateRepo(db);
+  const [run, last, updatedAt, children] = await Promise.all([
+    teamState.orchestrationOf(slug),
+    teamState.lastRunOf(slug),
+    repo.lastMovedAtOf(slug, runId),
+    repo.childTallyOf(slug, runId),
+  ]);
+  const isLive = run.runId === runId;
+  return {
+    runId,
+    isLatest: (run.runId ?? last?.runId ?? null) === runId,
+    startedAt: story.records.at(-1)?.createdAt ?? null,
+    updatedAt,
+    steps: story.steps,
+    children,
+    ending: !isLive && last?.runId === runId ? { reason: last.reason, endedAt: last.endedAt } : null,
+  };
+}
+
 /**
  * `GET …/orchestration/run` (#1036): the run on now, or while idle the last one, as one story. Seven reads at most
  * (the run, the last-run record, steps, children, the newest move, pr links, the last run's tally), never one per step.
@@ -106,25 +177,16 @@ export async function orchestrationRunDtoOf(db: D1Database, slug: string): Promi
     new TeamStateRepo(db).lastRunOf(slug),
   ]);
   const shownRunId = orchestration.runId ?? lastRecord?.runId ?? null;
-  const [steps, updatedAt, tally] = await Promise.all([
-    shownRunId === null ? Promise.resolve([]) : repo.stepsOfRun(slug, shownRunId),
+  const [story, updatedAt, tally] = await Promise.all([
+    shownRunId === null ? Promise.resolve({ records: [], steps: [] }) : storyOf(repo, slug, shownRunId),
     shownRunId === null ? Promise.resolve(null) : repo.lastMovedAtOf(slug, shownRunId),
     lastRecord === null ? Promise.resolve(null) : repo.childTallyOf(slug, lastRecord.runId),
   ]);
-  const children = await repo.childrenOfSteps(
-    slug,
-    steps.map((step) => step.id),
-    RUN_STEP_CHILDREN_MAX,
-  );
-  const links = await repo.linkedPullRequestsOf(
-    slug,
-    children.filter((child) => child.kind === 'task').map((child) => child.id),
-  );
   return {
     orchestration,
-    startedAt: steps.at(-1)?.createdAt ?? null,
+    startedAt: story.records.at(-1)?.createdAt ?? null,
     updatedAt,
-    steps: runStepsOf(steps, children, links),
+    steps: story.steps,
     lastRun:
       lastRecord === null || tally === null
         ? null

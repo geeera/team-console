@@ -1,10 +1,15 @@
 import { env } from 'cloudflare:test';
 import {
   OWNER_ACCOUNT_ID,
+  RUN_HISTORY_MAX,
   RUN_STEP_CHILDREN_MAX,
+  isOrchestrationPastRunDto,
   isOrchestrationRunDto,
+  isOrchestrationRunHistoryDto,
   type ChildJobListDto,
+  type OrchestrationPastRunDto,
   type OrchestrationRunDto,
+  type OrchestrationRunHistoryDto,
 } from '@shared/contracts';
 import type { JobRecord } from '@worker/db';
 import { claim, finish, runnerOf, runningStep } from '../testing/orchestration-kit';
@@ -177,6 +182,143 @@ describe('GET …/orchestration/run', () => {
     const runner = await runnerOf(slug);
     const response = await sendAsRunner(runner, 'GET', `${P}/${slug}/orchestration/run`);
     expect([401, 403, 404]).toContain(response.status);
+  });
+});
+
+async function historyOf(slug: string): Promise<OrchestrationRunHistoryDto> {
+  const response = await send('GET', `${P}/${slug}/orchestration/runs`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  const body: unknown = await response.json();
+  expect(isOrchestrationRunHistoryDto(body)).toBe(true);
+  return body as OrchestrationRunHistoryDto;
+}
+
+async function pastRunOf(slug: string, runId: string): Promise<OrchestrationPastRunDto> {
+  const response = await send('GET', `${P}/${slug}/orchestration/runs/${runId}`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  const body: unknown = await response.json();
+  expect(isOrchestrationPastRunDto(body)).toBe(true);
+  return body as OrchestrationPastRunDto;
+}
+
+/** Starts a run and stops it at once: a run of one cancelled step, ended `stopped`. */
+async function stoppedRun(slug: string): Promise<string> {
+  const started = await send('POST', `${P}/${slug}/orchestration/start`, {});
+  expect(started.status).toBe(201);
+  const { runId } = (await started.json()) as { runId: string };
+  expect((await send('POST', `${P}/${slug}/orchestration/stop`, {})).status).toBe(200);
+  return runId;
+}
+
+// #1242: the run history and an older run's story, so an analytics row opens the run that built it.
+describe('GET …/orchestration/runs', () => {
+  it('is empty for a project that never ran', async () => {
+    const { slug } = await seedTrackerProject();
+    expect(await historyOf(slug)).toEqual({ runs: [] });
+  });
+
+  it('lists the runs newest first, the latest marked, at most RUN_HISTORY_MAX', async () => {
+    const { slug } = await seedTrackerProject();
+    const first = await stoppedRun(slug);
+    const second = await stoppedRun(slug);
+    const history = await historyOf(slug);
+    expect(history.runs.map((run) => [run.runId, run.steps, run.isLatest])).toEqual([
+      [second, 1, true],
+      [first, 1, false],
+    ]);
+    expect(history.runs.every((run) => run.startedAt.endsWith('Z'))).toBe(true);
+
+    for (let i = 0; i < RUN_HISTORY_MAX; i++) {
+      await stoppedRun(slug);
+    }
+    const full = await historyOf(slug);
+    expect(full.runs).toHaveLength(RUN_HISTORY_MAX);
+    expect(full.runs.map((run) => run.runId)).not.toContain(first);
+  });
+
+  it('is the account’s: a member reads it, a job of the project gets 403 owner-only', async () => {
+    const { slug } = await seedTrackerProject();
+    await stoppedRun(slug);
+    const member = await seedSessionUser('member');
+    await seedMembership(OWNER_ACCOUNT_ID, member.userId, 'member');
+    const asMember = await sendAsSession(member, 'GET', `${P}/${slug}/orchestration/runs`);
+    expect(asMember.status).toBe(200);
+    const asJob = await send('GET', `${P}/${slug}/orchestration/runs`, undefined, {
+      job: jobActor('orchestrator'),
+    });
+    expect(asJob.status).toBe(403);
+    expect(await slugOf(asJob)).toBe('owner-only');
+  });
+
+  it('answers 404 project-not-found for a user of another account', async () => {
+    const { slug } = await seedTrackerProject();
+    const stranger = await seedSessionUser('owner');
+    const response = await sendAsSession(stranger, 'GET', `${P}/${slug}/orchestration/runs`);
+    expect(response.status).toBe(404);
+    expect(await slugOf(response)).toBe('project-not-found');
+  });
+});
+
+describe('GET …/orchestration/runs/:run', () => {
+  it('reads an older run’s steps, children and tally, without an ending once a newer run ended', async () => {
+    const { slug } = await seedTrackerProject();
+    const step = await runningStep(slug);
+    expect((await step.children({ role: 'dev', items: [7] })).status).toBe(201);
+    const older = (await runOf(slug)).orchestration.runId ?? '';
+    expect((await send('POST', `${P}/${slug}/orchestration/stop`, {})).status).toBe(200);
+
+    // While it is the last run, its ending is known.
+    expect((await pastRunOf(slug, older)).ending).toMatchObject({ reason: 'stopped' });
+
+    const newer = await stoppedRun(slug);
+    const story = await pastRunOf(slug, older);
+    expect(story).toMatchObject({
+      runId: older,
+      isLatest: false,
+      children: { finished: 0, failed: 0, cancelled: 1 },
+      ending: null,
+    });
+    expect(story.startedAt).toBe(story.steps.at(-1)?.job.createdAt);
+    expect(story.updatedAt).not.toBeNull();
+    expect(story.steps.map((s) => [s.n, s.job.state])).toEqual([[1, 'cancelled']]);
+    expect(story.steps[0]?.children.map((child) => child.job.items)).toEqual([[7]]);
+    expect((await pastRunOf(slug, newer)).isLatest).toBe(true);
+  });
+
+  it('reads the run on now as latest with no ending', async () => {
+    const { slug } = await seedTrackerProject();
+    await runningStep(slug);
+    const runId = (await runOf(slug)).orchestration.runId ?? '';
+    expect(await pastRunOf(slug, runId)).toMatchObject({ runId, isLatest: true, ending: null });
+  });
+
+  it('answers 404 run-not-found for an unknown id, a malformed one and another project’s run', async () => {
+    const { slug } = await seedTrackerProject();
+    const other = (await seedTrackerProject()).slug;
+    const elsewhere = await stoppedRun(other);
+    for (const runId of ['01M6YSNJ0000000000000000RR', 'not-a-run', elsewhere]) {
+      const response = await send('GET', `${P}/${slug}/orchestration/runs/${runId}`);
+      expect(response.status).toBe(404);
+      expect(await slugOf(response)).toBe('run-not-found');
+    }
+  });
+
+  it('is the account’s: a member reads it, a job gets 403 owner-only, another account 404', async () => {
+    const { slug } = await seedTrackerProject();
+    const runId = await stoppedRun(slug);
+    const path = `${P}/${slug}/orchestration/runs/${runId}`;
+    const member = await seedSessionUser('member');
+    await seedMembership(OWNER_ACCOUNT_ID, member.userId, 'member');
+    expect((await sendAsSession(member, 'GET', path)).status).toBe(200);
+    const asJob = await send('GET', path, undefined, { job: jobActor('orchestrator') });
+    expect(asJob.status).toBe(403);
+    expect(await slugOf(asJob)).toBe('owner-only');
+    const stranger = await seedSessionUser('owner');
+    const asStranger = await sendAsSession(stranger, 'GET', path);
+    expect(asStranger.status).toBe(404);
+    expect(await slugOf(asStranger)).toBe('project-not-found');
   });
 });
 

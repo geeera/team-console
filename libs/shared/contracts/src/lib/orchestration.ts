@@ -334,7 +334,6 @@ function isRunStepDto(value: unknown): value is OrchestrationRunStepDto {
 }
 
 function isLastRunDto(value: unknown): value is OrchestrationLastRunDto {
-  const children = isRecord(value) ? value['children'] : undefined;
   return (
     isRecord(value) &&
     isUlid(value['runId']) &&
@@ -342,10 +341,7 @@ function isLastRunDto(value: unknown): value is OrchestrationLastRunDto {
     isTimestamp(value['endedAt']) &&
     isCount(value['steps']) &&
     value['steps'] <= ORCHESTRATE_MAX_STEPS &&
-    isRecord(children) &&
-    isCount(children['finished']) &&
-    isCount(children['failed']) &&
-    isCount(children['cancelled'])
+    isTallyDto(value['children'])
   );
 }
 
@@ -359,5 +355,91 @@ export function isOrchestrationRunDto(value: unknown): value is OrchestrationRun
     value['steps'].length <= ORCHESTRATE_MAX_STEPS &&
     value['steps'].every(isRunStepDto) &&
     isNullable(value['lastRun'], isLastRunDto)
+  );
+}
+
+/** Runs the run view's history lists (#1242), newest first. */
+export const RUN_HISTORY_MAX = 10;
+
+/** How a run ended, as 0056 records it for the project's last run only. */
+export interface OrchestrationRunEndingDto {
+  readonly reason: OrchestrationEndReason;
+  readonly endedAt: string;
+}
+
+/** One run of the history (#1242): when its first step was enqueued and how many steps it took. */
+export interface OrchestrationRunSummaryDto {
+  readonly runId: string;
+  readonly startedAt: string;
+  readonly steps: number;
+  /** The run the run view shows without `?run=`: the one on now, else the last. */
+  readonly isLatest: boolean;
+}
+
+/** `GET /api/v1/projects/:slug/orchestration/runs` (#1242): at most `RUN_HISTORY_MAX` runs, newest first. */
+export interface OrchestrationRunHistoryDto {
+  readonly runs: readonly OrchestrationRunSummaryDto[];
+}
+
+/**
+ * `GET /api/v1/projects/:slug/orchestration/runs/:run` (#1242): one run's story, read-only, so an analytics row of an
+ * older run opens the run that built it (`?run=`). The same steps and children as the live view's.
+ */
+export interface OrchestrationPastRunDto {
+  readonly runId: string;
+  readonly isLatest: boolean;
+  /** When its first step was enqueued. */
+  readonly startedAt: string | null;
+  /** The newest moment anything of it was enqueued, claimed, started or ended. */
+  readonly updatedAt: string | null;
+  /** Newest first. */
+  readonly steps: readonly OrchestrationRunStepDto[];
+  /** Its `task` children by outcome. */
+  readonly children: OrchestrationChildTallyDto;
+  /** Known for the project's last ended run only; `null` for an older run or the one on now. */
+  readonly ending: OrchestrationRunEndingDto | null;
+}
+
+function isTallyDto(value: unknown): value is OrchestrationChildTallyDto {
+  return (
+    isRecord(value) && isCount(value['finished']) && isCount(value['failed']) && isCount(value['cancelled'])
+  );
+}
+
+function isRunEndingDto(value: unknown): value is OrchestrationRunEndingDto {
+  return isRecord(value) && isOrchestrationEndReason(value['reason']) && isTimestamp(value['endedAt']);
+}
+
+function isRunSummaryDto(value: unknown): value is OrchestrationRunSummaryDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['runId']) &&
+    isTimestamp(value['startedAt']) &&
+    isCount(value['steps']) &&
+    typeof value['isLatest'] === 'boolean'
+  );
+}
+
+export function isOrchestrationRunHistoryDto(value: unknown): value is OrchestrationRunHistoryDto {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['runs']) &&
+    value['runs'].length <= RUN_HISTORY_MAX &&
+    value['runs'].every(isRunSummaryDto)
+  );
+}
+
+export function isOrchestrationPastRunDto(value: unknown): value is OrchestrationPastRunDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['runId']) &&
+    typeof value['isLatest'] === 'boolean' &&
+    isNullable(value['startedAt'], isTimestamp) &&
+    isNullable(value['updatedAt'], isTimestamp) &&
+    Array.isArray(value['steps']) &&
+    value['steps'].length <= ORCHESTRATE_MAX_STEPS &&
+    value['steps'].every(isRunStepDto) &&
+    isTallyDto(value['children']) &&
+    isNullable(value['ending'], isRunEndingDto)
   );
 }

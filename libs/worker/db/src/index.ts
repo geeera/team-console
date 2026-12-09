@@ -260,6 +260,7 @@ export type {
   ChildrenFilter,
   JobCancelReason,
   OrchestrationChildTally,
+  OrchestrationRunSummary,
   RunChildrenCapped,
   RunStopping,
   StartOutcome,
