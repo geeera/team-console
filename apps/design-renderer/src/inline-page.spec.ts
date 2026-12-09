@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { assertSelfContained, inlineFonts, pageOf, scriptHashOf } from '../scripts/inline-page.mjs';
+import { assertSelfContained, inlineFonts, pageOf } from '../scripts/inline-page.mjs';
+import { scriptHashOf } from '@shared/script-hash';
 
 const indexHtml = `<!doctype html><html><head><title>t</title>
 <link rel="stylesheet" href="styles-ABC.css"></head>

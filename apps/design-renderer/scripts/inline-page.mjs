@@ -8,21 +8,16 @@
 //   node apps/design-renderer/scripts/inline-page.mjs <browser build dir> <fonts dir> <out dir>
 //
 // Writes <out dir>/page.json: { html, scriptHash }. Fails on anything that would make the page reach the network.
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { scriptHashOf } from '../../../libs/shared/script-hash/src/lib/script-hash.mjs';
 
 const STYLESHEET = /<link rel="stylesheet" href="([\w.-]+\.css)"[^>]*>/;
 const MODULE_SCRIPT = /<script src="([\w.-]+\.js)" type="module"><\/script>/;
 const MODULE_PRELOAD = /<link rel="modulepreload" href="[\w.-]+\.js">/g;
 const FONT_URL = /url\((['"]?)\/fonts\/([\w.-]+\.woff2)\1\)/g;
-
-/** The CSP source for an inline script: `'sha256-<base64>'` of its exact text. */
-export function scriptHashOf(code) {
-  return `'sha256-${createHash('sha256').update(code, 'utf8').digest('base64')}'`;
-}
 
 /** Throws unless `text` cannot end its own element early and, for a stylesheet, loads nothing. */
 export function assertSelfContained(kind, text) {

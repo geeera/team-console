@@ -36,6 +36,7 @@
       "@shared/actions-workflow": ["./libs/shared/actions-workflow/src/index.ts"],
       "@shared/environment": ["./libs/shared/environment/src/index.ts"],
       "@shared/plain-text": ["./libs/shared/plain-text/src/index.ts"],
+      "@shared/script-hash": ["./libs/shared/script-hash/src/index.ts"],
       "@shared/redaction": ["./libs/shared/redaction/src/index.ts"],
       "@worker/core": ["./libs/worker/core/src/index.ts"],
       "@worker/db": ["./libs/worker/db/src/index.ts"],

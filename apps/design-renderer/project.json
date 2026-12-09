@@ -59,6 +59,7 @@
       "dependsOn": ["build"],
       "inputs": [
         "{projectRoot}/scripts/inline-page.mjs",
+        "{workspaceRoot}/libs/shared/script-hash/src/lib/script-hash.mjs",
         "{workspaceRoot}/apps/console/public/fonts/*.woff2",
         {
           "dependentTasksOutputFiles": "**/*",
