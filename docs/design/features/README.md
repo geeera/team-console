@@ -41,3 +41,4 @@ The shipped console self-hosts those three faces (#375, option a): woff2, Cyrill
 tokens use (serif 600, sans 400/600/700, mono 400), under `apps/console/public/fonts/` with the OFL text next to them.
 `@font-face` (`font-display: swap`, unicode-range) lives in the kit's `base.css`, Storybook serves the same files, the
 ngsw `assets` group caches them lazily, and `font-src 'self'` is unchanged.
+The rules, the files and `OFL.txt` are generated from `@fontsource`: [`tools/fonts`](../../../tools/fonts/README.md).
