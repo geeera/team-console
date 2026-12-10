@@ -53,6 +53,27 @@ export interface InboxItemDto {
    * author is not trusted (outsiders' bodies are never parsed into the card) or nothing readable was found.
    */
   readonly context: QuestionContextDto | null;
+  /**
+   * The body's «Questions for the owner» section in the canonical format (#1321, `ownerQuestionsOf`), as bounded plain
+   * text; `null` when the author is not trusted or the body has no valid section. Absent from a server before #1321.
+   */
+  readonly ownerQuestions?: readonly OwnerQuestionDto[] | null;
+}
+
+/**
+ * One owner question of the canonical format (#1321): numbered, with lettered options and exactly one recommended.
+ * Every text is untrusted bounded plain text, for interpolation only (as `QuestionContextDto`).
+ */
+export interface OwnerQuestionDto {
+  readonly number: number;
+  readonly text: string;
+  readonly options: readonly OwnerQuestionOptionDto[];
+}
+
+export interface OwnerQuestionOptionDto {
+  readonly letter: string;
+  readonly text: string;
+  readonly recommended: boolean;
 }
 
 /**

@@ -9,9 +9,10 @@ import type {
   QuestionDto,
   QuestionsDto,
 } from '@shared/contracts';
-import { ANSWERS, categoryOf, isTeamRecommendation, sectionOf, sectionRank } from '@shared/owner-grammar';
+import { ANSWERS, categoryOf, isTeamRecommendation, itemSectionOf, sectionRank } from '@shared/owner-grammar';
 import { withoutInvisibles } from '@shared/plain-text';
 import { INBOX_EXCLUDED_FLAGS } from './inbox';
+import { ownerQuestionsFieldOf } from './owner-questions';
 import { questionContextOf } from './question-context';
 
 /**
@@ -47,6 +48,11 @@ export interface TrackerInboxRow {
  */
 const TRUSTED_CREATORS: ReadonlySet<ActorKind> = new Set(['owner', 'job', 'system']);
 
+/** Whether a row's body may shape its card and its section (#1321); the decisions route judges by the same rule. */
+export function isTrustedCreator(kind: ActorKind): boolean {
+  return TRUSTED_CREATORS.has(kind);
+}
+
 interface ClassifiedRow {
   readonly row: TrackerInboxRow;
   readonly item: InboxItemDto;
@@ -59,11 +65,11 @@ function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
     if (INBOX_EXCLUDED_FLAGS.some((flag) => row.labels.includes(flag))) {
       continue;
     }
-    const section = sectionOf(row.labels, row.kind);
+    const authorTrusted = isTrustedCreator(row.createdByKind);
+    const section = itemSectionOf(row.labels, row.kind, row.body, authorTrusted);
     if (section === null) {
       continue;
     }
-    const authorTrusted = TRUSTED_CREATORS.has(row.createdByKind);
     const recommended = row.ask?.recommended ?? null;
     found.push({
       row,
@@ -84,6 +90,7 @@ function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
         // Fails closed: `done` or `override` is not a recommendation a batch could take.
         recommendation: isTeamRecommendation(recommended) ? recommended : null,
         context: authorTrusted ? questionContextOf(row.body) : null,
+        ...ownerQuestionsFieldOf(authorTrusted ? row.body : null),
       },
     });
   }

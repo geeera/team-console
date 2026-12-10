@@ -12,7 +12,13 @@ export type { CheckRunRecord, CheckRunsPage } from './lib/ci-state';
 export { buildInbox, buildQuestions, needsOf } from './lib/inbox';
 export type { InboxInput } from './lib/inbox';
 export { buildNeedsYou } from './lib/needs-you';
-export { buildTrackerInbox, buildTrackerQuestions, trackerInboxItemsOf } from './lib/tracker-inbox';
+export {
+  buildTrackerInbox,
+  buildTrackerQuestions,
+  isTrustedCreator,
+  trackerInboxItemsOf,
+} from './lib/tracker-inbox';
+export { OWNER_QUESTION_CARD_LIMITS, ownerQuestionsDtoOf } from './lib/owner-questions';
 export type { TrackerInboxAsk, TrackerInboxRow } from './lib/tracker-inbox';
 export {
   QUESTION_CONTEXT_HEADINGS,

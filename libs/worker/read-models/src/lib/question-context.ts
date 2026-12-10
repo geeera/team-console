@@ -103,9 +103,9 @@ function bounded(text: string, limit: number): string {
 
 /**
  * Markdown lines as display text: markup, tag-like runs and invisible characters gone, spacing tidied; `null` if
- * empty. Plain text for interpolation only — see the note at the top of the file.
+ * empty. Plain text for interpolation only — see the note at the top of the file. Shared with `owner-questions.ts`.
  */
-function plainOf(lines: readonly string[], limit: number, oneLine: boolean): string | null {
+export function plainOf(lines: readonly string[], limit: number, oneLine: boolean): string | null {
   const plain = withoutInvisibles(markdownToPlainText(lines.join('\n')))
     .replace(TAG, '')
     .split('\n')

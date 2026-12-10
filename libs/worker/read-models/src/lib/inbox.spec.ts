@@ -138,3 +138,55 @@ describe('question context (#276)', () => {
     expect(items[1]?.context).toBeNull();
   });
 });
+
+describe('owner questions (#1321)', () => {
+  const body =
+    'Groomed by the PM.\n\n## Questions for the owner\n\n**Q1. Which **storage**?**\n' +
+    '- (a) Cloudflare R2, <b>free</b> (recommended)\n- (b) SeaweedFS\n';
+  const issue = (number: number, authorAssociation: string, labels: string[]): IssueRecord => ({
+    number,
+    title: 'Pick the storage',
+    body,
+    htmlUrl: `https://github.com/geeera/edge-cases/issues/${String(number)}`,
+    state: 'open',
+    labels,
+    isPullRequest: false,
+    updatedAt: null,
+    authorAssociation,
+    authorLogin: 'someone',
+    authorType: 'User',
+  });
+  const inboxOf = (issues: IssueRecord[]) =>
+    buildInbox({ openIssues: issues, reviewerLogins: ['r'], repoFullName: 'a/b' }).items;
+
+  it('lists a team needs:owner issue with valid questions as a question, with each question and its recommendation', () => {
+    const [item] = inboxOf([issue(1, 'OWNER', ['kind:chore', 'needs:owner', 'owner:scope'])]);
+    expect(item?.section).toBe('question');
+    expect(item?.ownerQuestions).toEqual([
+      {
+        number: 1,
+        text: 'Which storage?',
+        options: [
+          { letter: 'a', text: 'Cloudflare R2, free', recommended: true },
+          { letter: 'b', text: 'SeaweedFS', recommended: false },
+        ],
+      },
+    ]);
+    expect(buildQuestions([issue(1, 'OWNER', ['needs:owner'])]).items[0]?.allowedCommands).toEqual([
+      'approve',
+      'reject',
+    ]);
+  });
+
+  it("keeps an outsider's needs:owner issue an action item and never reads its questions", () => {
+    const [item] = inboxOf([issue(2, 'NONE', ['kind:chore', 'needs:owner'])]);
+    expect(item?.section).toBe('owner');
+    expect(item?.ownerQuestions).toBeUndefined();
+  });
+
+  it('reads the questions of a kind:question issue too', () => {
+    const [item] = inboxOf([issue(3, 'MEMBER', ['kind:question'])]);
+    expect(item?.section).toBe('question');
+    expect(item?.ownerQuestions).toHaveLength(1);
+  });
+});
