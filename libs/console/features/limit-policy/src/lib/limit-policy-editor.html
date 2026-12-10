@@ -9,11 +9,11 @@
       tc-switch
       type="button"
       data-testid="limit-policy-enabled"
-      aria-labelledby="tc-limit-policy-enabled"
+      [attr.aria-label]="words().t('limits.policy.enabled')"
       [ngModel]="draft().enabled"
       (ngModelChange)="setEnabled($event)"
     ></button>
-    <span id="tc-limit-policy-enabled">{{ words().t('limits.policy.enabled') }}</span>
+    <span aria-hidden="true">{{ words().t('limits.policy.enabled') }}</span>
   </div>
   @if (!draft().enabled) {
   <p class="policy__note" data-testid="limit-policy-off">{{ words().t('limits.policy.disabled') }}</p>

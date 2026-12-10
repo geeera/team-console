@@ -18,6 +18,7 @@
 
 .tc-stepper__btn {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: var(--control-h);
   padding: 0;

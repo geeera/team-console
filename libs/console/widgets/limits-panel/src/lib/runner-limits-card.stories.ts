@@ -26,7 +26,7 @@ const meta: Meta<Args> = {
   component: RunnerLimitsCard,
   decorators: [
     applicationConfig({ providers: [provideRouter([])] }),
-    componentWrapperDecorator((story) => `<main style="max-width: 34rem">${story}</main>`),
+    componentWrapperDecorator((story) => `<main style="max-width: var(--log-max)">${story}</main>`),
   ],
   args: { now: NOW, runner: subscriptionRunnerFixture(NOW) },
 };

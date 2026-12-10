@@ -50,7 +50,7 @@ const meta: Meta = {
         },
       ],
     }),
-    componentWrapperDecorator((story) => `<main style="max-width: 40rem">${story}</main>`),
+    componentWrapperDecorator((story) => `<main style="max-width: var(--log-max)">${story}</main>`),
   ],
   render: () => ({ moduleMetadata: { imports: [LimitPolicyStory] }, template: '<tc-limit-policy-story />' }),
 };

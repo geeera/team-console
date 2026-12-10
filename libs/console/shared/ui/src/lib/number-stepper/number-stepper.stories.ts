@@ -4,7 +4,7 @@ import { NumberStepper } from './number-stepper';
 
 // The caller words the value; the stories use the «Лимиты» policy's own (#1326).
 const states = `
-  <div style="display: grid; gap: var(--space-3); justify-items: start">
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); justify-items: start">
     <tc-number-stepper [value]="4" label="Сессий" valueText="4 сессии" decreaseLabel="Меньше сессий" increaseLabel="Больше сессий" />
     <tc-number-stepper [value]="0" label="Сессий" valueText="ждать сброса" emphasis decreaseLabel="Меньше сессий" increaseLabel="Больше сессий" />
     <tc-number-stepper [value]="10" label="Сессий" valueText="10 сессий" decreaseLabel="Меньше сессий" increaseLabel="Больше сессий" />
