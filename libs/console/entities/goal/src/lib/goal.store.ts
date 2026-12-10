@@ -83,7 +83,11 @@ export class GoalStore {
       this.status.set('ready');
       return;
     }
-    const { ok: _ok, ...failure } = result;
+    const failure: GoalReadFailure = {
+      failure: result.failure,
+      retryAfterSeconds: result.retryAfterSeconds,
+      settingsUrl: result.settingsUrl,
+    };
     this.failure.set(failure);
     if (failure.failure === 'rate-limited') {
       const retryAt = Date.now() + (failure.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS) * 1000;
