@@ -78,6 +78,7 @@ export const DESIGN_ICONS = [
   'add-square',
   'paperclip',
   'pencil',
+  'flag',
 ] as const;
 export type DesignIcon = (typeof DESIGN_ICONS)[number];
 

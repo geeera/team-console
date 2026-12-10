@@ -9,7 +9,7 @@ import { ACTIONS_WIDTH, OverviewTile } from './overview-tile';
 
 const NOW = new Date(2026, 9, 13, 10, 0, 0).getTime();
 
-const project = (dueOn: string | null): OverviewProject => ({
+const project = (dueOn: string | null): Extract<OverviewProject, { kind: 'read' }> => ({
   kind: 'read',
   slug: 'alpha',
   name: 'Alpha',

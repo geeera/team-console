@@ -71,10 +71,11 @@ describe('ProjectSpacePage', () => {
       'Вопросы',
       'Чат',
       'Доска',
+      'До цели',
       'Артефакты',
       'Демо',
     ]);
-    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual(['page', null, null, null, null]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null]);
     expect(root.querySelector('nav.tc-tab-bar--bottom')).toBeNull();
   });
 
@@ -113,7 +114,7 @@ describe('ProjectSpacePage', () => {
     expect(router.url).toBe('/p/tc/chat');
     expect(root.querySelector('tc-chat-thread')).not.toBeNull();
     const tabs = Array.from(root.querySelectorAll('nav a'));
-    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null, null]);
   });
 
   it('moves the current tab with the URL', async () => {
@@ -122,7 +123,7 @@ describe('ProjectSpacePage', () => {
     const root = harness.routeNativeElement as HTMLElement;
 
     const tabs = Array.from(root.querySelectorAll('nav a'));
-    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null]);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null]);
   });
 
   it('uses the bottom tab bar on the phone', async () => {

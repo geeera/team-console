@@ -73,7 +73,7 @@ describe('isOverviewDto: the «До цели» line (#1324)', () => {
   });
 
   it('accepts a row from a Worker before #1324, read as not counted', async () => {
-    const { goal: _goal, ...older } = row;
+    const older = Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'goal'));
     expect(isOverviewDto(bodyOf(older))).toBe(true);
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const loaded = TestBed.inject(OverviewApi).load(null);
