@@ -14,8 +14,9 @@ import { RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
 import { RUNNER_ID, fakeConsole, jobFixture, json, problem, sentinels } from '../testing/fake-console';
+import { FakeClock, until } from '../testing/fake-clock';
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
-import { HANDOFF_PROMPT, RESTART_LINE } from '../watch/prompts';
+import { HANDOFF_PROMPT, RESTART_LINE, SILENT_PROMPT, STALL_PROMPT } from '../watch/prompts';
 import { runJob, type JobRunDeps } from './run-job';
 
 /**
@@ -347,6 +348,10 @@ interface ClaimReplay {
   readonly response: { readonly body: Readonly<Record<string, unknown>> & { readonly job: JobDto } };
 }
 
+const MINUTE = 60_000;
+/** Under the default 10-minute silence notice: a fake clock fires every backoff (2, 5 minutes) on its own. */
+const BELOW_SILENCE_MS = 10 * MINUTE;
+
 const replayOf = (name: 'orchestrate' | 'task'): ClaimReplay =>
   JSON.parse(
     readFileSync(resolve(import.meta.dirname, `../../fixtures/claim.${name}.json`), 'utf8'),
@@ -409,12 +414,25 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       readonly job?: Readonly<Record<string, unknown>>;
       readonly teamConfig?: unknown;
       readonly config?: Partial<RunnerConfig>;
-      /** Answers a beat once the CLI runs; `launches` is how many processes the job has started so far. */
-      readonly heartbeat?: (launches: number) => Response;
+      /**
+       * Answers a beat once the CLI runs; `launches` is how many processes the job has started so far, `state` the
+       * watch state the beat reports (#1320).
+       */
+      readonly heartbeat?: (launches: number, state: string | undefined) => Response;
       readonly heartbeatMs?: number;
       readonly shutdownAfterMs?: number;
       /** Runs the job on a backend that reports this kind (#1320: `container` only reports). */
       readonly backendKind?: 'container';
+      /**
+       * The watchers' clock (#1320 S2). By default a nudge's backoff passes at once and a silence never does; a spec
+       * that moves the clock itself passes its own.
+       */
+      readonly clock?: FakeClock;
+      /** Runs beside the job, with what the console has received so far: a spec moves the clock from here. */
+      readonly drive?: (job: {
+        readonly backend: RecordingBackend;
+        readonly events: () => JobEventInput[];
+      }) => Promise<void>;
     } = {},
   ): Promise<Replayed> {
     const { body } = replayOf(name).response;
@@ -437,7 +455,10 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         // Before the launch a refusal ends the job with nothing to kill; these specs are about a running process.
         return backend.launches.length === 0
           ? leaseHeld()
-          : (options.heartbeat?.(backend.launches.length) ?? leaseHeld());
+          : (options.heartbeat?.(
+              backend.launches.length,
+              (JSON.parse(request.body || '{}') as { watch?: { state?: string } }).watch?.state,
+            ) ?? leaseHeld());
       }
       return json(200, {});
     });
@@ -457,25 +478,36 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       options.shutdownAfterMs === undefined
         ? null
         : setTimeout(() => shutdown.abort(), options.shutdownAfterMs);
-    const report = await runJob(
-      claimed.job,
-      claimed.jobToken,
-      {
-        home: fixture.home,
-        config: runnerConfigFor(fixture.repo, options.config),
-        client,
-        backend: options.backendKind === 'container' ? reportingAs('container', backend) : backend,
-        registry: new JobRegistry(),
-        sourceEnv: { PATH: process.env['PATH'], ANTHROPIC_API_KEY: sentinels.anthropicKey },
-        log: (line) => logs.push(line),
-        now: () => new Date(),
-        shutdown: shutdown.signal,
-        limitStreak: 0,
-        flushMs: 20,
-        ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
-      },
-      claimed.teamConfig,
-    );
+    const clock = options.clock ?? new FakeClock(BELOW_SILENCE_MS);
+    const eventsOf = (): JobEventInput[] =>
+      fake.requests
+        .filter((request) => request.url.endsWith(`/jobs/${claimed.job.id}/events`))
+        .flatMap(
+          (request) => (JSON.parse(request.body ?? '{"events":[]}') as { events: JobEventInput[] }).events,
+        );
+    const [report] = await Promise.all([
+      runJob(
+        claimed.job,
+        claimed.jobToken,
+        {
+          home: fixture.home,
+          config: runnerConfigFor(fixture.repo, options.config),
+          client,
+          backend: options.backendKind === 'container' ? reportingAs('container', backend) : backend,
+          registry: new JobRegistry(),
+          sourceEnv: { PATH: process.env['PATH'], ANTHROPIC_API_KEY: sentinels.anthropicKey },
+          log: (line) => logs.push(line),
+          now: clock.now,
+          armWatchTimer: clock.arm,
+          shutdown: shutdown.signal,
+          limitStreak: 0,
+          flushMs: 20,
+          ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+        },
+        claimed.teamConfig,
+      ),
+      options.drive?.({ backend, events: eventsOf }),
+    ]);
     if (timer !== null) {
       clearTimeout(timer);
     }
@@ -518,7 +550,10 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     (argv[argv.indexOf('-p') + 1] ?? '').split('\n');
 
   it('launches the step of claim.orchestrate.json without the subagent tool and with its own job id', async () => {
-    const { report, backend, jobId, finish, events } = await replay('orchestrate');
+    // The scenario's final message has no `next:` line; without nudges the step finishes as it did before #1320 S2.
+    const { report, backend, jobId, finish, events } = await replay('orchestrate', {
+      config: { watch: { maxNudges: 0 } },
+    });
 
     expect(report).toEqual({ result: 'finished', reason: null, limit: null });
     expect(finish).toMatchObject({ result: 'finished', summary: 'Done: nothing to do' });
@@ -543,11 +578,13 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     expect(finish).toMatchObject({ result: 'finished', metrics: { exitCode: 0, next: 'owner' } });
   }, 30_000);
 
-  it('reports no next for a step whose final message has no `next:` line', async () => {
-    const { finish } = await replay('orchestrate');
+  it('reports no next for a step whose final message has no `next:` line, once its nudges are spent', async () => {
+    const { finish, backend } = await replay('orchestrate');
 
     expect(finish.result).toBe('finished');
     expect(finish.metrics).not.toHaveProperty('next');
+    expect(finish.metrics).toMatchObject({ stall: 'escalated', nudges: 2 });
+    expect(backend.launches).toHaveLength(3);
   }, 30_000);
 
   it('reports no next for a task child, whatever its final message says', async () => {
@@ -684,48 +721,58 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       30_000,
     );
   });
+  const argvValue = (argv: readonly string[], name: string): string | undefined =>
+    argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;
+  const statesOf = (bodies: readonly Record<string, unknown>[]): string[] =>
+    bodies
+      .map((body) => (body['watch'] as { state?: string } | undefined)?.state)
+      .filter((state): state is string => state !== undefined)
+      .filter((state, at, all) => at === 0 || all[at - 1] !== state);
+  const watchNotices = (events: readonly JobEventInput[]) =>
+    events
+      .filter((event) => event.kind === 'notice' && 'watch' in event.payload)
+      .map((event) => event.payload);
+
+  /** Every value a watch notice may carry (#1320 S1, S2): a number, null, or one of the enums of `WatchNotice`. */
+  const WATCH_ENUMS = new Set([
+    'context',
+    'compaction',
+    'handoff',
+    'restart',
+    'restart-cap',
+    'restart-unavailable',
+    'manual',
+    'auto',
+    'unknown',
+    'session',
+    'fallback',
+    'backend',
+    'session-id',
+    'silent',
+    'nudge',
+    'escalated',
+    'no-marker',
+  ]);
+  const isNumbersAndEnums = (payload: Readonly<Record<string, unknown>>): boolean =>
+    Object.values(payload).every(
+      (value) =>
+        value === null ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        (typeof value === 'string' && WATCH_ENUMS.has(value)),
+    );
+
   describe('the context watcher: threshold → handoff → restart (#1320)', () => {
-    const CONTEXT = { restart: 12, noMarker: 13, handoffHangs: 14, alwaysGrows: 15 } as const;
+    const CONTEXT = {
+      restart: 12,
+      noMarker: 13,
+      handoffHangs: 14,
+      alwaysGrows: 15,
+      noToolResult: 19,
+    } as const;
     const watchConfig = (maxRestarts = 3): Partial<RunnerConfig> => ({
       watch: { contextTokens: 50_000, maxRestarts },
     });
     const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-    const argvValue = (argv: readonly string[], name: string): string | undefined =>
-      argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;
-    const statesOf = (bodies: readonly Record<string, unknown>[]): string[] =>
-      bodies
-        .map((body) => (body['watch'] as { state?: string } | undefined)?.state)
-        .filter((state): state is string => state !== undefined)
-        .filter((state, at, all) => at === 0 || all[at - 1] !== state);
-    const watchNotices = (events: readonly JobEventInput[]) =>
-      events
-        .filter((event) => event.kind === 'notice' && 'watch' in event.payload)
-        .map((event) => event.payload);
-
-    /** Every value a watch notice may carry: a number, null, or one of the enums of `WatchNotice`. */
-    const WATCH_ENUMS = new Set([
-      'context',
-      'compaction',
-      'handoff',
-      'restart',
-      'restart-cap',
-      'restart-unavailable',
-      'manual',
-      'auto',
-      'unknown',
-      'session',
-      'fallback',
-      'backend',
-      'session-id',
-    ]);
-    const isNumbersAndEnums = (payload: Readonly<Record<string, unknown>>): boolean =>
-      Object.values(payload).every(
-        (value) =>
-          value === null ||
-          (typeof value === 'number' && Number.isFinite(value)) ||
-          (typeof value === 'string' && WATCH_ENUMS.has(value)),
-      );
 
     it('kills at the tool boundary, resumes for the handoff, and starts a fresh session that reads it', async () => {
       const {
@@ -822,6 +869,21 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       expect(wire).not.toContain(sentinels.anthropicKey);
       expect(wire).not.toContain('writing the handoff');
       expect(wire).not.toContain('## Scope and status');
+    }, 60_000);
+
+    it('kills at the next text-only main-loop message when the stream carries no tool-result line (S1 follow-up)', async () => {
+      const { report, backend, finish, events } = await replay('task', {
+        job: { items: [CONTEXT.noToolResult] },
+        config: watchConfig(),
+      });
+
+      expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+      // Killed, handed off and restarted: the first session never reached its own result after the 4 s wait.
+      expect(backend.launches).toHaveLength(3);
+      expect(argvValue(backend.launches[1]?.argv ?? [], '-p')).toBe(HANDOFF_PROMPT);
+      expect(backend.launches[2]?.argv).not.toContain('--resume');
+      expect(JSON.parse(finish.summary)).toMatchObject({ lastLine: RESTART_LINE, complete: true });
+      expect(watchNotices(events)).toContainEqual({ watch: 'restart', n: 1, sessions: 2 });
     }, 60_000);
 
     it('writes the runner’s fallback when the handoff turn prints no marker', async () => {
@@ -934,5 +996,205 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         durationMs: 1500,
       });
     }, 30_000);
+  });
+
+  describe('the stall watcher: nudge, backoff, escalate (#1320 S2)', () => {
+    const STALL = { noMarker: 16, recovers: 17, silent: 18 } as const;
+    const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    const backoffsOf = (clock: FakeClock): number[] => clock.armed.filter((ms) => ms < BELOW_SILENCE_MS);
+    const isLog = (event: JobEventInput, line: string): boolean =>
+      event.kind === 'log' && event.payload['line'] === line;
+    const hasNotice = (events: readonly JobEventInput[], watch: string): boolean =>
+      watchNotices(events).some((payload) => payload['watch'] === watch);
+
+    it('nudges a step that ended without `next:` twice after 2 and 5 minutes, then escalates', async () => {
+      const clock = new FakeClock(BELOW_SILENCE_MS);
+      const { report, backend, finish, events, heartbeatBodies } = await replay('orchestrate', {
+        job: { items: [STALL.noMarker] },
+        clock,
+      });
+
+      expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+      expect(backend.launches).toHaveLength(3);
+      const [first, ...nudges] = backend.launches.map((launch) => launch.argv);
+      const sessionId = argvValue(nudges[0] ?? [], '--resume');
+      expect(sessionId).toMatch(SESSION_ID);
+      for (const argv of nudges) {
+        expect(argvValue(argv, '--resume')).toBe(sessionId);
+        expect(argvValue(argv, '-p')).toBe(STALL_PROMPT);
+        expect(argvValue(argv, '--max-turns')).toBe('3');
+        // The same launch controls as the step's own launch (fact 4).
+        for (const control of [
+          '--settings',
+          '--setting-sources',
+          '--strict-mcp-config',
+          '--mcp-config',
+          '--model',
+        ]) {
+          expect(argvValue(argv, control)).toBe(argvValue(first ?? [], control));
+        }
+        expect(disallowedOf(argv)).toEqual(disallowedOf(first ?? []));
+      }
+      expect(backoffsOf(clock)).toEqual([2 * MINUTE, 5 * MINUTE]);
+
+      expect(finish.summary).toBe('CI is still running.');
+      expect(finish.metrics).not.toHaveProperty('next');
+      expect(finish.metrics).toMatchObject({ exitCode: 0, stall: 'escalated', nudges: 2 });
+      const notices = watchNotices(events);
+      expect(notices).toEqual([
+        { watch: 'nudge', n: 1, reason: 'no-marker', backoffSeconds: 120 },
+        { watch: 'nudge', n: 2, reason: 'no-marker', backoffSeconds: 300 },
+        { watch: 'escalated', reason: 'no-marker', nudges: 2 },
+      ]);
+      expect(notices.every(isNumbersAndEnums)).toBe(true);
+      expect(statesOf(heartbeatBodies)).toEqual(['ok', 'nudged', 'escalated']);
+      expect(heartbeatBodies.at(-1)?.['watch']).toMatchObject({ state: 'escalated', nudges: 2, sessions: 1 });
+      // Neither prompt nor the step's own text reaches a notice or a heartbeat.
+      const wire = JSON.stringify([notices, heartbeatBodies]);
+      expect(wire).not.toContain('Your previous turn');
+      expect(wire).not.toContain('CI is still running');
+    }, 60_000);
+
+    it('finishes with next and stall nudged when the first nudge writes the line', async () => {
+      const { backend, finish, events } = await replay('orchestrate', { job: { items: [STALL.recovers] } });
+
+      expect(backend.launches).toHaveLength(2);
+      expect(argvValue(backend.launches[1]?.argv ?? [], '-p')).toBe(STALL_PROMPT);
+      expect(finish).toMatchObject({
+        result: 'finished',
+        metrics: { next: 'review', stall: 'nudged', nudges: 1 },
+      });
+      expect(hasNotice(events, 'escalated')).toBe(false);
+    }, 60_000);
+
+    it('escalates at once with maxNudges 0', async () => {
+      const { backend, finish, events } = await replay('orchestrate', {
+        job: { items: [STALL.noMarker] },
+        config: { watch: { maxNudges: 0 } },
+      });
+
+      expect(backend.launches).toHaveLength(1);
+      expect(finish.metrics).toMatchObject({ stall: 'escalated', nudges: 0 });
+      expect(watchNotices(events)).toEqual([{ watch: 'escalated', reason: 'no-marker', nudges: 0 }]);
+    }, 60_000);
+
+    it('never nudges a task: its final message has no machine-checkable line', async () => {
+      const { backend, finish, events } = await replay('task', { job: { items: [STALL.noMarker] } });
+
+      expect(backend.launches).toHaveLength(1);
+      expect(finish.result).toBe('finished');
+      expect(finish.metrics).not.toHaveProperty('stall');
+      expect(finish.metrics).not.toHaveProperty('nudges');
+      expect(watchNotices(events)).toEqual([]);
+    }, 60_000);
+
+    it('reports a silent session at 10 minutes, kills it at 20 and resumes it with SILENT_PROMPT', async () => {
+      const clock = new FakeClock();
+      const { backend, finish, events, heartbeatBodies } = await replay('orchestrate', {
+        job: { items: [STALL.silent] },
+        clock,
+        drive: async ({ events: sent, backend: running }) => {
+          await until(
+            () => sent().some((event) => isLog(event, 'running the test suite')),
+            20_000,
+            'the line',
+          );
+          clock.advance(10 * MINUTE);
+          await until(() => hasNotice(sent(), 'silent'), 20_000, 'the silent notice');
+          // Reported, not yet killed.
+          expect(running.launches).toHaveLength(1);
+          clock.advance(10 * MINUTE);
+        },
+      });
+
+      expect(backend.launches).toHaveLength(2);
+      const resumed = backend.launches[1]?.argv ?? [];
+      expect(argvValue(resumed, '--resume')).toMatch(SESSION_ID);
+      expect(argvValue(resumed, '-p')).toBe(SILENT_PROMPT);
+      // A silence nudge continues the cut-off work under the role's own limit, not the stall nudge's 3 turns.
+      expect(argvValue(resumed, '--max-turns')).toBe(
+        argvValue(backend.launches[0]?.argv ?? [], '--max-turns'),
+      );
+      expect(finish).toMatchObject({
+        result: 'finished',
+        metrics: { next: 'review', stall: 'nudged', nudges: 1 },
+      });
+      expect(watchNotices(events)).toEqual([
+        { watch: 'silent', seconds: 600 },
+        { watch: 'nudge', n: 1, reason: 'silent', backoffSeconds: 0 },
+      ]);
+      expect(statesOf(heartbeatBodies)).toEqual(['ok', 'silent', 'nudged']);
+      expect(
+        heartbeatBodies.find((body) => (body['watch'] as { state?: string }).state === 'silent')?.['watch'],
+      ).toMatchObject({
+        silentForSeconds: 600,
+      });
+    }, 60_000);
+
+    it('kills a silent session and fails it as stalled when no nudge is left', async () => {
+      const clock = new FakeClock();
+      const { report, backend, finish, events } = await replay('orchestrate', {
+        job: { items: [STALL.silent] },
+        config: { watch: { maxNudges: 0 } },
+        clock,
+        drive: async ({ events: sent }) => {
+          await until(
+            () => sent().some((event) => isLog(event, 'running the test suite')),
+            20_000,
+            'the line',
+          );
+          clock.advance(20 * MINUTE);
+        },
+      });
+
+      expect(backend.launches).toHaveLength(1);
+      expect(report).toEqual({ result: 'failed', reason: 'stalled', limit: null });
+      expect(finish.metrics).toMatchObject({ reason: 'stalled', stall: 'escalated', nudges: 0 });
+      expect(watchNotices(events)).toContainEqual({ watch: 'escalated', reason: 'silent', nudges: 0 });
+    }, 60_000);
+
+    it('on container only reports a silence: no kill, no resume (owner decision D6)', async () => {
+      const clock = new FakeClock();
+      const { report, backend, events } = await replay('orchestrate', {
+        job: { items: [STALL.silent] },
+        clock,
+        backendKind: 'container',
+        shutdownAfterMs: 8_000,
+        drive: async ({ events: sent }) => {
+          await until(
+            () => sent().some((event) => isLog(event, 'running the test suite')),
+            20_000,
+            'the line',
+          );
+          clock.advance(10 * MINUTE);
+          await until(() => hasNotice(sent(), 'silent'), 20_000, 'the silent notice');
+          clock.advance(10 * MINUTE);
+        },
+      });
+
+      expect(backend.launches).toHaveLength(1);
+      expect(report).toEqual({ result: 'failed', reason: 'runner-shutdown', limit: null });
+      expect(watchNotices(events)).toEqual([
+        { watch: 'silent', seconds: 600 },
+        { watch: 'restart-unavailable', reason: 'backend' },
+      ]);
+    }, 60_000);
+
+    it('a refused heartbeat during the backoff ends the job with no nudge', async () => {
+      const { report, backend, finish } = await replay('orchestrate', {
+        job: { items: [STALL.noMarker] },
+        // The backoff never passes on its own here: only the refused beat (the owner's Stop) can end it.
+        clock: new FakeClock(),
+        heartbeat: (_launches, state) =>
+          state === 'nudged'
+            ? problem(409, 'job-finished')
+            : json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() }),
+        heartbeatMs: 200,
+      });
+
+      expect(backend.launches).toHaveLength(1);
+      expect(report).toEqual({ result: 'failed', reason: 'lease-lost', limit: null });
+      expect(finish.metrics).toMatchObject({ reason: 'lease-lost', stall: 'nudged', nudges: 1 });
+    }, 60_000);
   });
 });
