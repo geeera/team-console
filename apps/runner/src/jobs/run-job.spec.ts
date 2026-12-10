@@ -8,13 +8,14 @@ import {
   type JobEventInput,
   type ResolvedTeamConfigDto,
 } from '@shared/contracts';
-import type { LaunchSpec } from '../backends/backend';
+import type { IsolationBackend, LaunchSpec } from '../backends/backend';
 import { NoneBackend } from '../backends/none';
 import { RunnerClient } from '../client/runner-client';
 import type { RunnerConfig } from '../config/config';
 import { JobRegistry } from '../proxy/job-registry';
 import { RUNNER_ID, fakeConsole, jobFixture, json, problem, sentinels } from '../testing/fake-console';
 import { SCENARIO, makeRunnerHome, recordingConsole, runnerConfigFor } from '../testing/job-fixture';
+import { HANDOFF_PROMPT, RESTART_LINE } from '../watch/prompts';
 import { runJob, type JobRunDeps } from './run-job';
 
 /**
@@ -360,6 +361,18 @@ class RecordingBackend extends NoneBackend {
   }
 }
 
+/** The recording backend under another kind's name: it launches and kills exactly as `none` does. */
+function reportingAs(kind: 'container', inner: RecordingBackend): IsolationBackend {
+  return {
+    kind,
+    preflight: () => inner.preflight(),
+    prepare: (job) => inner.prepare(job),
+    launch: (sandbox, spec) => inner.launch(sandbox, spec),
+    kill: (running) => inner.kill(running),
+    cleanup: (sandbox) => inner.cleanup(sandbox),
+  };
+}
+
 describe('runJob for a console run’s step and child (#1039)', () => {
   let fixture: Awaited<ReturnType<typeof makeRunnerHome>>;
   let logs: string[];
@@ -381,6 +394,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     readonly finish: { result: string; summary: string; metrics: Record<string, unknown> };
     readonly events: readonly JobEventInput[];
     readonly heartbeats: number;
+    /** Every heartbeat body the console got, in order (#1320). */
+    readonly heartbeatBodies: readonly Record<string, unknown>[];
+    readonly logs: readonly string[];
   }
 
   /**
@@ -393,9 +409,12 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       readonly job?: Readonly<Record<string, unknown>>;
       readonly teamConfig?: unknown;
       readonly config?: Partial<RunnerConfig>;
-      readonly heartbeat?: () => Response;
+      /** Answers a beat once the CLI runs; `launches` is how many processes the job has started so far. */
+      readonly heartbeat?: (launches: number) => Response;
       readonly heartbeatMs?: number;
       readonly shutdownAfterMs?: number;
+      /** Runs the job on a backend that reports this kind (#1320: `container` only reports). */
+      readonly backendKind?: 'container';
     } = {},
   ): Promise<Replayed> {
     const { body } = replayOf(name).response;
@@ -416,7 +435,9 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       }
       if (request.url.endsWith('/heartbeat')) {
         // Before the launch a refusal ends the job with nothing to kill; these specs are about a running process.
-        return backend.launches.length === 0 ? leaseHeld() : (options.heartbeat?.() ?? leaseHeld());
+        return backend.launches.length === 0
+          ? leaseHeld()
+          : (options.heartbeat?.(backend.launches.length) ?? leaseHeld());
       }
       return json(200, {});
     });
@@ -443,7 +464,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         home: fixture.home,
         config: runnerConfigFor(fixture.repo, options.config),
         client,
-        backend,
+        backend: options.backendKind === 'container' ? reportingAs('container', backend) : backend,
         registry: new JobRegistry(),
         sourceEnv: { PATH: process.env['PATH'], ANTHROPIC_API_KEY: sentinels.anthropicKey },
         log: (line) => logs.push(line),
@@ -477,6 +498,8 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         (batch) => batch.events,
       ),
       heartbeats: fake.requests.filter((request) => request.url.endsWith('/heartbeat')).length,
+      heartbeatBodies: bodiesOf('/heartbeat') as Record<string, unknown>[],
+      logs,
     };
   }
 
@@ -660,5 +683,256 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       },
       30_000,
     );
+  });
+  describe('the context watcher: threshold → handoff → restart (#1320)', () => {
+    const CONTEXT = { restart: 12, noMarker: 13, handoffHangs: 14, alwaysGrows: 15 } as const;
+    const watchConfig = (maxRestarts = 3): Partial<RunnerConfig> => ({
+      watch: { contextTokens: 50_000, maxRestarts },
+    });
+    const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+    const argvValue = (argv: readonly string[], name: string): string | undefined =>
+      argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;
+    const statesOf = (bodies: readonly Record<string, unknown>[]): string[] =>
+      bodies
+        .map((body) => (body['watch'] as { state?: string } | undefined)?.state)
+        .filter((state): state is string => state !== undefined)
+        .filter((state, at, all) => at === 0 || all[at - 1] !== state);
+    const watchNotices = (events: readonly JobEventInput[]) =>
+      events
+        .filter((event) => event.kind === 'notice' && 'watch' in event.payload)
+        .map((event) => event.payload);
+
+    /** Every value a watch notice may carry: a number, null, or one of the enums of `WatchNotice`. */
+    const WATCH_ENUMS = new Set([
+      'context',
+      'compaction',
+      'handoff',
+      'restart',
+      'restart-cap',
+      'restart-unavailable',
+      'manual',
+      'auto',
+      'unknown',
+      'session',
+      'fallback',
+      'backend',
+      'session-id',
+    ]);
+    const isNumbersAndEnums = (payload: Readonly<Record<string, unknown>>): boolean =>
+      Object.values(payload).every(
+        (value) =>
+          value === null ||
+          (typeof value === 'number' && Number.isFinite(value)) ||
+          (typeof value === 'string' && WATCH_ENUMS.has(value)),
+      );
+
+    it('kills at the tool boundary, resumes for the handoff, and starts a fresh session that reads it', async () => {
+      const {
+        report,
+        backend,
+        finish,
+        events,
+        heartbeatBodies,
+        logs: jobLogs,
+      } = await replay('task', {
+        job: { items: [CONTEXT.restart] },
+        config: watchConfig(),
+      });
+
+      expect(report).toEqual({ result: 'finished', reason: null, limit: null });
+      expect(backend.launches).toHaveLength(3);
+      const [first, handoff, fresh] = backend.launches.map((launch) => launch.argv);
+      // The second invocation resumes the first session with the constant handoff prompt and its own turn limit.
+      const resumed = argvValue(handoff ?? [], '--resume');
+      expect(resumed).toMatch(SESSION_ID);
+      expect(argvValue(handoff ?? [], '-p')).toBe(HANDOFF_PROMPT);
+      expect(argvValue(handoff ?? [], '--max-turns')).toBe('3');
+      // Every control is passed again on the resume (fact 4).
+      for (const control of [
+        '--settings',
+        '--setting-sources',
+        '--strict-mcp-config',
+        '--mcp-config',
+        '--model',
+      ]) {
+        expect(argvValue(handoff ?? [], control)).toBe(argvValue(first ?? [], control));
+      }
+      expect(disallowedOf(handoff ?? [])).toEqual(disallowedOf(first ?? []));
+      // The third is a fresh session: no resume, the job's prompt unchanged with RESTART_LINE as its last line.
+      expect(fresh).not.toContain('--resume');
+      const firstPrompt = argvValue(first ?? [], '-p') ?? '';
+      expect(argvValue(fresh ?? [], '-p')).toBe(`${firstPrompt}\n${RESTART_LINE}`);
+      expect(new Set(backend.launches.map((launch) => launch.env['TC_HANDOFF_FILE'])).size).toBe(1);
+
+      const seen = JSON.parse(finish.summary) as Record<string, unknown>;
+      expect(seen).toMatchObject({
+        resume: null,
+        lastLine: RESTART_LINE,
+        hasSecret: false,
+        redacted: true,
+        complete: true,
+        fallback: false,
+      });
+      expect(seen['handoffFile']).toMatch(/\/sock\/handoff\.md$/);
+
+      expect(statesOf(heartbeatBodies)).toEqual(['ok', 'near-limit', 'handoff', 'restarting', 'ok']);
+      expect(heartbeatBodies.at(-1)?.['watch']).toMatchObject({
+        v: 1,
+        state: 'ok',
+        sessions: 2,
+        restarts: 1,
+        compactions: 1,
+        contextLimit: 50_000,
+        nudges: 0,
+        silentForSeconds: null,
+      });
+
+      const notices = watchNotices(events);
+      expect(notices.map((payload) => payload['watch'])).toEqual([
+        'compaction',
+        'context',
+        'handoff',
+        'restart',
+      ]);
+      expect(notices).toContainEqual({
+        watch: 'handoff',
+        outcome: 'session',
+        bytes: expect.any(Number),
+        tokens: 60_000,
+      });
+      expect(notices).toContainEqual({ watch: 'restart', n: 1, sessions: 2 });
+      expect(notices.every(isNumbersAndEnums)).toBe(true);
+
+      // The last result of each session, summed: 0.05 (the resumed session's whole total) + 0.02 (the fresh one).
+      expect(finish.metrics).toMatchObject({
+        exitCode: 0,
+        total_cost_usd: 0.07,
+        costUsd: 0.07,
+        turns: 6,
+        restarts: 1,
+        sessions: 2,
+        compactions: 1,
+        contextTokensMax: 60_000,
+        inputTokens: 100,
+      });
+
+      // The handoff and the secret it named reach no event, log or finish (sentinel).
+      const wire = JSON.stringify([events, finish, heartbeatBodies, jobLogs]);
+      expect(wire).not.toContain(sentinels.anthropicKey);
+      expect(wire).not.toContain('writing the handoff');
+      expect(wire).not.toContain('## Scope and status');
+    }, 60_000);
+
+    it('writes the runner’s fallback when the handoff turn prints no marker', async () => {
+      const { backend, finish, events } = await replay('task', {
+        job: { items: [CONTEXT.noMarker] },
+        config: watchConfig(),
+      });
+
+      expect(backend.launches).toHaveLength(3);
+      expect(JSON.parse(finish.summary)).toMatchObject({ complete: false, fallback: true, hasSecret: false });
+      expect(watchNotices(events)).toContainEqual(
+        expect.objectContaining({ watch: 'handoff', outcome: 'fallback' }),
+      );
+    }, 60_000);
+
+    it('at the cap says restart-cap and launches no further process', async () => {
+      const { report, backend, finish, events } = await replay('task', {
+        job: { items: [CONTEXT.alwaysGrows] },
+        config: watchConfig(1),
+      });
+
+      expect(report.result).toBe('finished');
+      expect(backend.launches).toHaveLength(3);
+      expect(finish.summary).toBe('Finished without a restart.');
+      expect(watchNotices(events)).toContainEqual({ watch: 'restart-cap', n: 1 });
+      expect(finish.metrics).toMatchObject({ restarts: 1, sessions: 2 });
+    }, 60_000);
+
+    it('with maxRestarts 0 never kills: the session runs on and the notice says so', async () => {
+      const { backend, events, finish } = await replay('task', {
+        job: { items: [CONTEXT.restart] },
+        config: watchConfig(0),
+      });
+
+      expect(backend.launches).toHaveLength(1);
+      expect(watchNotices(events)).toContainEqual({ watch: 'restart-cap', n: 0 });
+      expect(finish.metrics).toMatchObject({ restarts: 0, sessions: 1 });
+    }, 60_000);
+
+    it.each<[string, (launches: number) => Response | undefined, number, 'lease-lost' | 'runner-shutdown']>([
+      [
+        'a refused heartbeat (Stop, cancel)',
+        (launches) => (launches >= 2 ? problem(409, 'job-finished') : undefined),
+        200,
+        'lease-lost',
+      ],
+    ])(
+      '%s during the handoff turn ends the job with no fresh session',
+      async (_label, answer, heartbeatMs, reason) => {
+        const leaseHeld = (): Response =>
+          json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() });
+        const { report, backend, finish } = await replay('task', {
+          job: { items: [CONTEXT.handoffHangs] },
+          config: watchConfig(),
+          heartbeat: (launches) => answer(launches) ?? leaseHeld(),
+          heartbeatMs,
+        });
+
+        expect(backend.launches).toHaveLength(2);
+        expect(backend.launches[1]?.argv).toContain('--resume');
+        expect(report).toEqual({ result: 'failed', reason, limit: null });
+        expect(finish.metrics).toMatchObject({ reason, restarts: 0 });
+      },
+      60_000,
+    );
+
+    it('a runner shutdown during the handoff turn ends the job with no fresh session', async () => {
+      const { report, backend } = await replay('task', {
+        job: { items: [CONTEXT.handoffHangs] },
+        config: watchConfig(),
+        shutdownAfterMs: 2_500,
+      });
+
+      expect(backend.launches).toHaveLength(2);
+      expect(report).toEqual({ result: 'failed', reason: 'runner-shutdown', limit: null });
+    }, 60_000);
+
+    it('on container only reports: no kill, no resume (owner decision D6)', async () => {
+      const { report, backend, finish, events, heartbeatBodies } = await replay('task', {
+        job: { items: [CONTEXT.restart] },
+        config: watchConfig(),
+        backendKind: 'container',
+      });
+
+      expect(report.result).toBe('finished');
+      expect(backend.launches).toHaveLength(1);
+      expect(finish.summary).toBe('Finished without a restart.');
+      expect(watchNotices(events)).toContainEqual({ watch: 'restart-unavailable', reason: 'backend' });
+      expect(statesOf(heartbeatBodies)).toEqual(['ok', 'near-limit']);
+    }, 60_000);
+
+    it('keeps a job under the limit to one session, and reports ok with the default 300k limit', async () => {
+      const { backend, finish, heartbeatBodies, events } = await replay('task');
+
+      expect(backend.launches).toHaveLength(1);
+      expect(backend.launches[0]?.argv).not.toContain('--resume');
+      expect(statesOf(heartbeatBodies)).toEqual(['ok']);
+      expect(heartbeatBodies[0]?.['watch']).toMatchObject({
+        contextLimit: 300_000,
+        sessions: 1,
+        restarts: 0,
+      });
+      expect(watchNotices(events)).toEqual([]);
+      // A job the watcher never acted on finishes with exactly the metrics it had before #1320.
+      expect(finish.metrics).toEqual({
+        exitCode: 0,
+        costUsd: 0.0123,
+        total_cost_usd: 0.0123,
+        turns: 3,
+        durationMs: 1500,
+      });
+    }, 30_000);
   });
 });

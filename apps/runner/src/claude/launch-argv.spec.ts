@@ -7,6 +7,45 @@ import { claudeLaunchArgv, EMPTY_MCP_CONFIG, SUBAGENT_TOOLS } from './launch-arg
 
 const argv = claudeLaunchArgv({ prompt: 'P', model: 'm', settingsPath: '/s.json' });
 
+describe('claudeLaunchArgv on a resume (#1320)', () => {
+  const SESSION = '0b6f2a52-6c1e-4d0e-9a3b-2f1c8d7e6a51';
+  const controls = {
+    model: 'claude-opus-5-5',
+    settingsPath: '/r/settings/job.json',
+    disallowedTools: SUBAGENT_TOOLS,
+  };
+
+  it('differs from the launch only by --resume <id>, the prompt and --max-turns 3', () => {
+    const launch = claudeLaunchArgv({ ...controls, prompt: 'P', maxTurns: 400 });
+    const resume = claudeLaunchArgv({ ...controls, prompt: 'H', maxTurns: 3, resume: SESSION });
+    const at = resume.indexOf('--resume');
+    expect(resume.slice(at, at + 2)).toEqual(['--resume', SESSION]);
+    const without = [...resume.slice(0, at), ...resume.slice(at + 2)];
+    expect(without).toEqual(launch.map((arg) => (arg === 'P' ? 'H' : arg === '400' ? '3' : arg)));
+    for (const control of [
+      '--settings',
+      '--setting-sources',
+      '--strict-mcp-config',
+      '--mcp-config',
+      '--disallowedTools',
+      '--model',
+    ]) {
+      expect(resume).toContain(control);
+    }
+  });
+
+  it.each(['--dangerously-skip-permissions', `${SESSION} --model x`, 'latest', ''])(
+    'refuses a session id of another shape (%j)',
+    (id) => {
+      expect(() => claudeLaunchArgv({ ...controls, prompt: 'H', resume: id })).toThrow(RangeError);
+    },
+  );
+
+  it('passes no --resume on a fresh session', () => {
+    expect(claudeLaunchArgv({ ...controls, prompt: 'P' })).not.toContain('--resume');
+  });
+});
+
 describe('claudeLaunchArgv (#639)', () => {
   it('carries the strict MCP flag with an explicit empty server list', () => {
     expect(argv).toContain('--strict-mcp-config');

@@ -25,6 +25,7 @@ describe('breakpoints', () => {
   it('matches the container thresholds in tokens.css (#766)', () => {
     expect(CONTAINER_BREAKPOINTS.grid).toBe(`(min-width: ${tokenValue('cq-grid-min')})`);
     expect(CONTAINER_BREAKPOINTS.wide).toBe(`(min-width: ${tokenValue('cq-wide-min')})`);
+    expect(CONTAINER_BREAKPOINTS.split).toBe(`(min-width: ${tokenValue('cq-split-min')})`);
   });
 
   it('has one page cap and no per-section board cap (#766)', () => {

@@ -166,11 +166,12 @@ describe('RepositoryListView', () => {
     expect(row('geeera/secret-site').querySelector('.repo__private')?.textContent?.trim()).toBe('Приватный');
   });
 
-  it('the Private seal is a round mark with a hover hint, and the word stays for screen readers (#348)', async () => {
+  it('the Private mark is a small icon badge with a hover hint, and the word stays for screen readers (#348, #1145)', async () => {
     await render();
-    const seal = row('geeera/storify').querySelector('tc-seal.repo__private') as HTMLElement;
-    expect(seal.getAttribute('title')).toBe('Приватный');
-    expect(seal.querySelector('.tc-sr-only')?.textContent).toBe('Приватный');
+    const badge = row('geeera/storify').querySelector('tc-icon-badge.repo__private') as HTMLElement;
+    expect(badge.classList).toContain('tc-icon-badge--sm');
+    expect(badge.getAttribute('title')).toBe('Приватный');
+    expect(badge.querySelector('.tc-sr-only')?.textContent).toBe('Приватный');
   });
 
   describe('rows that arrive after a refresh (#348)', () => {

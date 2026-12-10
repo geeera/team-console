@@ -704,6 +704,36 @@ describe('JobsRepo heartbeat, events and finish judge the stored runner row', ()
     expect(await jobs.finish(id, r, outcome, T1, { ...audit('job.finished'), target: id })).toBe(true);
   });
 
+  const watchAt = (state: 'ok' | 'near-limit', contextTokens: number) => ({
+    v: 1 as const,
+    state,
+    contextTokens,
+    contextLimit: 300_000,
+    sessions: 1,
+    restarts: 0,
+    nudges: 0,
+    compactions: 0,
+    silentForSeconds: null,
+    at: T1,
+  });
+
+  it('keeps the watch report a beat carries, and the last one on a beat without (#1320)', async () => {
+    const { id, r } = await held('d5');
+    expect((await jobs.findById(id))?.watch).toBeNull();
+    const watch = watchAt('near-limit', 245_000);
+    expect(await jobs.heartbeat(id, r, T1, LATER, watch)).toBe(true);
+    expect((await jobs.findById(id))?.watch).toEqual(watch);
+    expect(await jobs.heartbeat(id, r, T1, LATER)).toBe(true);
+    expect((await jobs.findById(id))?.watch).toEqual(watch);
+  });
+
+  it('writes no watch report on a refused beat', async () => {
+    const { id, r } = await held('d6');
+    await env.DB.prepare(`UPDATE runners SET revoked_at = ?2 WHERE id = ?1`).bind(r, T1).run();
+    expect(await jobs.heartbeat(id, r, T1, LATER, watchAt('ok', 1))).toBe(false);
+    expect((await jobs.findById(id))?.watch).toBeNull();
+  });
+
   it('refuses every write once the project is dropped from the stored list after the claim', async () => {
     const { id, r, kept } = await held('d1');
     await allow(r, [kept]);
@@ -1945,5 +1975,39 @@ describe('RunnersRepo.availabilityOf agrees with the claim', () => {
 
   it('is none for a project that does not exist', async () => {
     expect(await runners.availabilityOf('no-such-project', T1)).toBe('none');
+  });
+});
+
+// #1324: «До цели»'s live jobs and the recent activity per item.
+describe('JobsRepo.goalJobsOf', () => {
+  it('lists live jobs with their first item, capped, and the newest activity per item since the window', async () => {
+    const slug = await project(ACCOUNT_A);
+    await enqueue(slug, ACCOUNT_A, { role: 'dev', kind: 'task', payload: { items: [12] } });
+    await enqueue(slug, ACCOUNT_A, { role: 'pm', kind: 'task', payload: {} });
+    const ended = await enqueue(slug, ACCOUNT_A, { role: 'dev', kind: 'task', payload: { items: [13] } });
+    const stale = await enqueue(slug, ACCOUNT_A, {
+      role: 'dev',
+      kind: 'task',
+      payload: { items: [14] },
+      at: OLD,
+    });
+    await env.DB.prepare(`UPDATE jobs SET state = 'finished', finished_at = ?2 WHERE id = ?1`)
+      .bind(ended, T1)
+      .run();
+    await env.DB.prepare(`UPDATE jobs SET state = 'failed', finished_at = ?2 WHERE id = ?1`)
+      .bind(stale, OLD)
+      .run();
+
+    const read = await jobs.goalJobsOf(ACCOUNT_A, slug, '2026-11-10T09:30:00.000Z', 1);
+    expect(read.live).toEqual([{ role: 'dev', kind: 'task', state: 'queued', item: 12 }]);
+    expect(read.complete).toBe(false);
+    expect([...read.activity.entries()].sort()).toEqual([
+      [12, T0],
+      [13, T1],
+    ]);
+
+    const all = await jobs.goalJobsOf(ACCOUNT_A, slug, '2026-11-10T09:30:00.000Z', 10);
+    expect(all.live.map((job) => job.item)).toEqual([12, null]);
+    expect(all.complete).toBe(true);
   });
 });

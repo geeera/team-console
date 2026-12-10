@@ -44,6 +44,24 @@ describe('PullRequestsRepo', () => {
     await seedProject('gone', null, true);
   });
 
+  // #1324: «До цели» reads the open heads to tell an item in progress from an idle one.
+  it('lists the open heads newest first, capped, and says when it left some out', async () => {
+    await repo().upsert('storify', pull(7, { headRef: 'feature/31-x' }), write);
+    await repo().upsert('storify', pull(8, { headRef: 'fix/32' }), write);
+    await repo().upsert('storify', pull(9, { state: 'merged' }), write);
+    await expect(repo().openHeadsOf('storify', 5)).resolves.toEqual({
+      heads: [
+        { number: 8, headRef: 'fix/32', item: null },
+        { number: 7, headRef: 'feature/31-x', item: null },
+      ],
+      complete: true,
+    });
+    await expect(repo().openHeadsOf('storify', 1)).resolves.toEqual({
+      heads: [{ number: 8, headRef: 'fix/32', item: null }],
+      complete: false,
+    });
+  });
+
   it('inserts a pull request with its CI unknown and stale, and reads it back', async () => {
     await expect(repo().upsert('storify', pull(7), write)).resolves.toBe(true);
     await expect(repo().find('storify', 7)).resolves.toEqual({

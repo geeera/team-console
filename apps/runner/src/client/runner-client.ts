@@ -3,6 +3,7 @@ import {
   JOB_EVENTS_MAX_PER_BATCH,
   RETRY_AFTER_MAX_SECONDS,
   RETRY_AFTER_MIN_SECONDS,
+  checkHeartbeatInput,
   isJobDto,
   isJobKind,
   isProblemDetails,
@@ -16,6 +17,7 @@ import {
   type ClaimRunnerInput,
   type FinishJobInput,
   type FinishRunnerCheckInput,
+  type HeartbeatInput,
   type HeartbeatResponse,
   type JobDto,
   type JobKind,
@@ -310,9 +312,14 @@ export class RunnerClient {
     };
   }
 
-  async heartbeat(jobId: string): Promise<HeartbeatResponse> {
+  /** `input.watch` is the context watcher's report (#1320): numbers and enums only, judged by the shared guard. */
+  async heartbeat(jobId: string, input: HeartbeatInput = {}): Promise<HeartbeatResponse> {
     assertJobId(jobId);
-    const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/heartbeat`, {});
+    const checked = checkHeartbeatInput(input);
+    if (!checked.ok) {
+      throw new RangeError(`heartbeat: ${checked.field} is not a watch report`);
+    }
+    const response = await this.send('POST', `/api/v1/runner/jobs/${jobId}/heartbeat`, checked.value);
     if (response.status !== 200) {
       throw await apiErrorOf(response, 'heartbeat');
     }

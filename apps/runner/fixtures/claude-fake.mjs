@@ -2,7 +2,7 @@
 // A stand-in for `claude -p … --output-format stream-json` (architect note on #468, decision 13). The first item number
 // in the prompt picks the scenario, so a spec chooses one through Run now's `items` and nothing else reaches the job.
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
@@ -20,10 +20,23 @@ const flag = (name) => {
 const prompt = flag('-p') ?? '';
 // A `review` job names no items (#1104): without one, its scenario is the skill it was launched for.
 const REVIEW = 11;
-const item = /#(\d+)/.exec(prompt)?.[1];
-const scenario = item !== undefined ? Number(item) : prompt.includes('skill `review`') ? REVIEW : 1;
-const pluginRoot = /at (\/\S+) \(read-only\)/.exec(prompt)?.[1] ?? '';
+// The context watcher's scenarios (#1320): a session that grows past the spec's 50k limit, then its handoff turn
+// (`--resume`, which names no item: the scenario is kept in the job's HOME) and the fresh session after it.
+const CONTEXT = { restart: 12, noMarker: 13, handoffHangs: 14, alwaysGrows: 15 };
 const home = process.env.HOME ?? '';
+const resume = flag('--resume');
+const scenarioFile = join(home, '.fake-scenario');
+const item = /#(\d+)/.exec(prompt)?.[1];
+const scenario =
+  resume !== undefined && existsSync(scenarioFile)
+    ? Number(readFileSync(scenarioFile, 'utf8'))
+    : item !== undefined
+      ? Number(item)
+      : prompt.includes('skill `review`')
+        ? REVIEW
+        : 1;
+const pluginRoot = /at (\/\S+) \(read-only\)/.exec(prompt)?.[1] ?? '';
+const sessionId = resume ?? randomUUID();
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 const say = (text) => out({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
 const result = (text, extra = {}) =>
@@ -53,7 +66,13 @@ const planted = [
   `ghs_${'G'.repeat(36)}`,
 ];
 
-out({ type: 'system', subtype: 'init', model: flag('--model'), settings: flag('--settings') !== undefined });
+out({
+  type: 'system',
+  subtype: 'init',
+  session_id: sessionId,
+  model: flag('--model'),
+  settings: flag('--settings') !== undefined,
+});
 
 switch (scenario) {
   case 1:
@@ -179,6 +198,12 @@ switch (scenario) {
   case REVIEW:
     await review();
     break;
+  case CONTEXT.restart:
+  case CONTEXT.noMarker:
+  case CONTEXT.handoffHangs:
+  case CONTEXT.alwaysGrows:
+    await contextScenario();
+    break;
   default:
     process.stderr.write('boom\n');
     process.exitCode = 3;
@@ -270,4 +295,100 @@ async function review() {
     ok ? {} : { is_error: true },
   );
   process.exitCode = ok ? 0 : 1;
+}
+
+/** A main-loop assistant message with the request size `tokens` (all of it read from the cache, as on a long run). */
+function grew(id, tokens, content = [{ type: 'text', text: `at ${String(tokens)} tokens` }]) {
+  out({
+    type: 'assistant',
+    session_id: sessionId,
+    parent_tool_use_id: null,
+    message: {
+      id,
+      content,
+      usage: {
+        input_tokens: 10,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: tokens - 10,
+        output_tokens: 1,
+      },
+    },
+  });
+}
+
+/**
+ * #1320: the first session grows past the limit, asks for a tool and prints its result, then waits to be killed (and
+ * ends by itself after a few seconds where nothing kills it: the cap, `container`). The handoff turn writes the state
+ * (with a planted secret the runner must redact), or no marker, or hangs. The fresh session reports what it was given.
+ */
+async function contextScenario() {
+  if (resume !== undefined) {
+    if (scenario === CONTEXT.handoffHangs) {
+      setInterval(() => undefined, 1000);
+      return;
+    }
+    say(`writing the handoff, which mentions ${planted[2]}`);
+    const text =
+      scenario === CONTEXT.noMarker
+        ? 'I could not finish the handoff.'
+        : `## Scope and status\nWorking on #${String(scenario)} with ${planted[2]} at hand.\n\n## Queue\n- the tests\n\nhandoff: complete`;
+    result(text, { session_id: sessionId, total_cost_usd: 0.05 });
+    return;
+  }
+  writeFileSync(scenarioFile, String(scenario));
+  const restarted = prompt.split('\n').at(-1)?.includes('TC_HANDOFF_FILE') === true;
+  if (restarted && scenario !== CONTEXT.alwaysGrows) {
+    const file = process.env.TC_HANDOFF_FILE ?? '';
+    const content = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    grew('msg_fresh', 1_000);
+    result(
+      JSON.stringify({
+        resume: flag('--resume') ?? null,
+        lastLine: prompt.split('\n').at(-1),
+        handoffFile: file,
+        hasSecret: content.includes(planted[2]),
+        redacted: content.includes('[redacted:'),
+        complete: content.trimEnd().endsWith('handoff: complete'),
+        fallback: content.includes('wrote no handoff'),
+      }),
+      {
+        session_id: sessionId,
+        total_cost_usd: 0.02,
+        usage: {
+          input_tokens: 100,
+          output_tokens: 50,
+          cache_read_input_tokens: 1_000,
+          cache_creation_input_tokens: 0,
+        },
+      },
+    );
+    return;
+  }
+  grew('msg_1', 30_000);
+  out({
+    type: 'system',
+    subtype: 'compact_boundary',
+    session_id: sessionId,
+    compact_metadata: { trigger: 'auto', pre_tokens: 31_000 },
+  });
+  // A subagent's own context counts for nothing.
+  out({
+    type: 'assistant',
+    session_id: sessionId,
+    parent_tool_use_id: 'toolu_sub',
+    message: { id: 'msg_sub', content: [], usage: { input_tokens: 900_000, output_tokens: 1 } },
+  });
+  grew('msg_2', 45_000);
+  grew('msg_3', 60_000, [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'ls' } }]);
+  out({
+    type: 'user',
+    session_id: sessionId,
+    parent_tool_use_id: null,
+    message: {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'README.md' }],
+    },
+  });
+  await new Promise((done) => setTimeout(done, 4_000));
+  result('Finished without a restart.', { session_id: sessionId });
 }

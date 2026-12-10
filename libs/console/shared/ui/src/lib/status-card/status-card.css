@@ -24,31 +24,20 @@
   gap: var(--space-3);
 }
 
-:host ::ng-deep [tc-status-card-mark] {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--avatar-size);
-  height: var(--avatar-size);
-  border-radius: var(--r-round);
-  background: var(--bg-sunken);
-  color: var(--text-2);
-}
-
+/* The mark is the kit's icon badge (`.tc-icon-badge`, base.css); the card's tone picks its colours. */
 :host(.tc-status-card--success) ::ng-deep [tc-status-card-mark] {
-  background: var(--success-soft);
-  color: var(--success-text);
+  --icon-badge-bg: var(--success-soft);
+  --icon-badge-fg: var(--success-text);
 }
 
 :host(.tc-status-card--warning) ::ng-deep [tc-status-card-mark] {
-  background: var(--warning-soft);
-  color: var(--warning-text);
+  --icon-badge-bg: var(--warning-soft);
+  --icon-badge-fg: var(--warning-text);
 }
 
 :host(.tc-status-card--danger) ::ng-deep [tc-status-card-mark] {
-  background: var(--danger-soft);
-  color: var(--danger-text);
+  --icon-badge-bg: var(--danger-soft);
+  --icon-badge-fg: var(--danger-text);
 }
 
 :host ::ng-deep [tc-status-card-who] {

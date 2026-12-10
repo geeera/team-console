@@ -24,6 +24,7 @@ export * from './lib/frame/frame';
 export * from './lib/frame/frame-src.public';
 export * from './lib/home-screen-guide/home-screen-guide';
 export * from './lib/icon/icon';
+export * from './lib/icon-badge/icon-badge';
 export * from './lib/is-phone/is-phone';
 export * from './lib/lane/lane';
 export * from './lib/ledger/ledger';

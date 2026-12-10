@@ -183,6 +183,38 @@ describe('integration: Run now → runner → fake CLI → events and finish', (
     show('verify', verify.job, verify.events);
     expect(verify.job).toMatchObject({ state: 'finished', result: { summary: 'clean' } });
 
+    // 5b. #1320: the context watcher, end to end. A session past a 50k threshold is killed at its tool boundary,
+    // resumed for its handoff, and replaced by a fresh session; the console holds the watch report and the notices.
+    await rm(configPathOf(home));
+    await writePrivateFile(
+      configPathOf(home),
+      JSON.stringify({
+        ...enrolled,
+        toolchain,
+        repositories,
+        watch: { contextTokens: 50_000, maxRestarts: 3 },
+      }),
+    );
+    const restartId = await runNow(SCENARIO.contextRestart);
+    expect(await cli(['run-once'])).toBe(EXIT_OK);
+    const restarted = await readBack(restartId);
+    show('context-restart', restarted.job, restarted.events);
+    expect(restarted.job).toMatchObject({
+      state: 'finished',
+      result: { metrics: { exitCode: 0, total_cost_usd: 0.07, sessions: 2, restarts: 1, compactions: 1 } },
+      watch: { v: 1, state: 'ok', contextLimit: 50_000, sessions: 2, restarts: 1, compactions: 1 },
+    });
+    expect(JSON.parse(String(restarted.job.result?.['summary']))).toMatchObject({
+      hasSecret: false,
+      redacted: true,
+      complete: true,
+    });
+    expect(
+      restarted.events.filter((event) => 'watch' in event.payload).map((event) => event.payload['watch']),
+    ).toEqual(['compaction', 'context', 'handoff', 'restart']);
+    expect(restarted.raw).not.toContain(sentinels.anthropicKey);
+    expect(restarted.raw).not.toContain('## Scope and status');
+
     // 6. Usage limit: failed with reason/retryAt, a paused event, and the runner claims nothing until retryAt.
     const limitId = await runNow(SCENARIO.usageLimit);
     expect(await cli(['run-once'])).toBe(EXIT_OK);

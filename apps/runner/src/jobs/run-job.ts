@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 import {
   JOB_SUMMARY_MAX_LENGTH,
   isRepoFullName,
@@ -8,10 +7,11 @@ import {
   type FinishJobInput,
   type JobEventInput,
   type JobEventsResponse,
+  type HeartbeatInput,
   type HeartbeatResponse,
 } from '@shared/contracts';
 import { redactSecrets } from '@shared/redaction';
-import type { IsolationBackend, RunningJob, Sandbox } from '../backends/backend';
+import type { ExitStatus, IsolationBackend, RunningJob, Sandbox } from '../backends/backend';
 import { detectOutcome, type LimitReason } from '../budget/detect';
 import type { RunnerPause } from '../budget/state';
 import { launchPlanOf, teamConfigNoticeOf } from '../claude/job-team-config';
@@ -19,10 +19,10 @@ import { SUBAGENT_TOOLS, claudeLaunchArgv } from '../claude/launch-argv';
 import { writeManagedSettings } from '../claude/managed-settings';
 import { refuseProjectSettingsCommands } from '../claude/project-settings';
 import { kindLaunchOf, promptOf } from '../claude/prompts';
-import { EVENT_TEXT_MAX, parseStreamLine, type StreamResult } from '../claude/stream-json';
+import type { StreamResult } from '../claude/stream-json';
 import { stepNextMetricOf } from '../claude/step-next';
 import { RunnerApiError, type ClaimedJob } from '../client/runner-client';
-import type { RunnerConfig } from '../config/config';
+import { watchSettingsOf, type RunnerConfig } from '../config/config';
 import { jobCredentialOf, type CredentialConfig } from '../env/credential';
 import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
@@ -33,6 +33,9 @@ import { startJobSocket, type JobSocket, type ProxyForwarder } from '../proxy/so
 import { EventQueue } from './event-queue';
 import { LaunchRefusal } from './refusal';
 import { RoleKeyError, type RoleKeyring } from './role-keyring';
+import { contextLimitOf } from '../watch/context-watch';
+import { handoffFileOf } from '../watch/handoff';
+import { JobWatch, runSessions, type SessionsOutcome } from '../watch/session-loop';
 
 /**
  * One claimed job from `started` to `finish` (ADR 0006 "Run", ADR 0008 decisions 3–9; architect note on #468, PR 2):
@@ -45,7 +48,8 @@ import { RoleKeyError, type RoleKeyring } from './role-keyring';
 
 export interface JobConsole extends ProxyForwarder {
   events(jobId: string, events: readonly JobEventInput[]): Promise<JobEventsResponse>;
-  heartbeat(jobId: string): Promise<HeartbeatResponse>;
+  /** `input.watch` is the context watcher's report (#1320); a beat without one keeps the console's last. */
+  heartbeat(jobId: string, input?: HeartbeatInput): Promise<HeartbeatResponse>;
   finish(jobId: string, input: FinishJobInput): Promise<void>;
 }
 
@@ -56,7 +60,7 @@ export interface JobConsole extends ProxyForwarder {
  */
 export type JobRunConfig = Pick<
   RunnerConfig,
-  'apiUrl' | 'projectScope' | 'allowedProjects' | 'repositories' | 'toolchain' | 'env'
+  'apiUrl' | 'projectScope' | 'allowedProjects' | 'repositories' | 'toolchain' | 'env' | 'watch'
 > & {
   readonly backend: RunnerIsolation;
   readonly credential?: CredentialConfig | undefined;
@@ -114,34 +118,8 @@ export interface JobReport {
 
 const HEARTBEAT_MS = 60_000;
 const FLUSH_MS = 2_000;
-const STREAM_DRAIN_MS = 2_000;
-const TEXT_TAIL = 50;
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
-
-/**
- * `costUsd`, `turns`, `durationMs` and the token counts from the CLI's `result` event, where it gave them. The cost
- * goes out under the CLI's own name too, `total_cost_usd`, which the console reconciles the project's monthly budget
- * from (#684); the tokens are kept for cost analysis (#685) and judged by no one yet.
- */
-function metricsOf(result: StreamResult | null): Record<string, number> {
-  const metrics: Record<string, number> = {};
-  for (const [name, value] of Object.entries({
-    costUsd: result?.costUsd ?? null,
-    total_cost_usd: result?.costUsd ?? null,
-    turns: result?.turns ?? null,
-    durationMs: result?.durationMs ?? null,
-    inputTokens: result?.usage?.inputTokens ?? null,
-    outputTokens: result?.usage?.outputTokens ?? null,
-    cacheReadInputTokens: result?.usage?.cacheReadInputTokens ?? null,
-    cacheCreationInputTokens: result?.usage?.cacheCreationInputTokens ?? null,
-  })) {
-    if (value !== null) {
-      metrics[name] = value;
-    }
-  }
-  return metrics;
-}
 
 function failed(summary: string, metrics: Record<string, unknown>): FinishJobInput {
   return { result: 'failed', summary: clip(summary, JOB_SUMMARY_MAX_LENGTH), metrics, acted: false };
@@ -202,13 +180,18 @@ export async function runJob(
   };
   const onShutdown = (): void => stop('runner-shutdown');
   deps.shutdown.addEventListener('abort', onShutdown);
-  const heartbeat = setInterval(() => {
-    client.heartbeat(job.id).catch((error: unknown) => {
+  // Set once the CLI is about to start; every beat from then on carries the watch state (#1320).
+  let jobWatch: JobWatch | null = null;
+  const beat = (input?: HeartbeatInput): void => {
+    client.heartbeat(job.id, input).catch((error: unknown) => {
       reportError(error);
       if (isHeartbeatRefused(error)) {
         stop('lease-lost');
       }
     });
+  };
+  const heartbeat = setInterval(() => {
+    beat(jobWatch === null ? undefined : { watch: jobWatch.dto() });
   }, deps.heartbeatMs ?? HEARTBEAT_MS);
   const armDeadline =
     deps.armDeadline ??
@@ -263,12 +246,14 @@ export async function runJob(
     const credential = await jobCredentialOf(deps.home, config.credential, config.backend, deps.sourceEnv);
     sandbox = await backend.prepare({ jobId: job.id, projectSlug: job.projectSlug });
     const socketPath = join(sandbox.socketDir, 'tc.sock');
+    const handoffFile = handoffFileOf(sandbox.socketDir);
     const { env, passedThrough } = buildJobEnv({
       jobId: job.id,
       jobToken,
       projectSlug: job.projectSlug,
       consoleUrl: config.apiUrl,
       socketPath,
+      handoffFile,
       home: sandbox.home,
       tmp: sandbox.tmp,
       toolchainPath: config.toolchain?.path ?? DEFAULT_TOOLCHAIN_PATH,
@@ -321,26 +306,57 @@ export async function runJob(
     if (stopReason !== null) {
       finish = failed(`Stopped before the launch: ${String(stopReason)}`, { reason: stopReason });
     } else {
-      const launched = await backend.launch(sandbox, {
-        command: config.toolchain?.claude ?? 'claude',
-        argv: claudeLaunchArgv({
+      const prepared = sandbox;
+      const watchSettings = watchSettingsOf(config);
+      const startedWatch = new JobWatch(contextLimitOf(plan.model, watchSettings.contextTokens), deps.now);
+      jobWatch = startedWatch;
+      const outcome = await runSessions(
+        {
           prompt: promptOf({ job, pluginRoot }),
-          model: plan.model,
-          settingsPath,
-          ...(plan.maxTurns === null ? {} : { maxTurns: plan.maxTurns }),
-          ...(kind.subagents ? {} : { disallowedTools: SUBAGENT_TOOLS }),
-        }),
-        env,
-        cwd: sandbox.clone,
-        maxMinutes: job.maxMinutes,
-        readOnly: { plugin: pluginRoot, managedSettings: settingsPath },
-      });
-      running = launched;
-      // A stop that fired while the spawn was awaited found nothing to kill; without this the job outlives it.
-      if (stopReason !== null) {
-        backend.kill(launched).catch(reportError);
-      }
-      ({ finish, limit } = await watch(launched, job.kind, events, deps, () => stopReason));
+          maxTurns: plan.maxTurns ?? undefined,
+          limit: startedWatch.limit,
+          maxRestarts: watchSettings.maxRestarts,
+          canRestart: backend.kind === 'user' || backend.kind === 'none',
+          handoffFile,
+          job: { kind: job.kind, attempt: job.attempt, items: job.items },
+          startedAt: deps.now(),
+        },
+        {
+          // Every session, resumed or fresh, is built by the one argv builder from the same controls (#639, #1320).
+          launch: async (session) => {
+            const launched = await backend.launch(prepared, {
+              command: config.toolchain?.claude ?? 'claude',
+              argv: claudeLaunchArgv({
+                prompt: session.prompt,
+                model: plan.model,
+                settingsPath,
+                ...(session.maxTurns === undefined ? {} : { maxTurns: session.maxTurns }),
+                ...(kind.subagents ? {} : { disallowedTools: SUBAGENT_TOOLS }),
+                ...(session.resume === undefined ? {} : { resume: session.resume }),
+              }),
+              env,
+              cwd: prepared.clone,
+              maxMinutes: job.maxMinutes,
+              readOnly: { plugin: pluginRoot, managedSettings: settingsPath },
+            });
+            running = launched;
+            // A stop that fired while the spawn was awaited found nothing to kill; without this the job outlives it.
+            if (stopReason !== null) {
+              backend.kill(launched).catch(reportError);
+            }
+            return launched;
+          },
+          kill: (target) => backend.kill(target),
+          push: (...pushed) => events.push(...pushed),
+          report: (watch) => beat({ watch }),
+          stopped: () => stopReason !== null,
+          reportError,
+          now: deps.now,
+          limitStreak: deps.limitStreak,
+        },
+        startedWatch,
+      );
+      ({ finish, limit } = finishOf(outcome, job.kind, events, deps, stopReason));
     }
   } catch (error: unknown) {
     if (error instanceof LaunchRefusal) {
@@ -474,85 +490,53 @@ async function readySigning(
   }
 }
 
-/** Streams the CLI into events until it exits, then says how the job ended. */
-async function watch(
-  running: RunningJob,
+/** How the job ended, from its last process and the usage summed over its sessions. */
+function finishOf(
+  outcome: SessionsOutcome,
   kind: ClaimedJob['kind'],
   events: EventQueue,
   deps: JobRunDeps,
-  stopReason: () => StopReason | null,
-): Promise<{ finish: FinishJobInput; limit: JobReport['limit'] }> {
-  const seen: { result: StreamResult | null } = { result: null };
-  const texts: string[] = [];
-  const keep = (text: string): void => {
-    if (text !== '') {
-      texts.push(clip(text, EVENT_TEXT_MAX));
-      texts.splice(0, Math.max(0, texts.length - TEXT_TAIL));
-    }
-  };
-  const stdout = createInterface({ input: running.stdout, crlfDelay: Infinity });
-  const stderr = createInterface({ input: running.stderr, crlfDelay: Infinity });
-  stdout.on('line', (line) => {
-    const parsed = parseStreamLine(line);
-    events.push(...parsed.events);
-    keep(parsed.text);
-    seen.result = parsed.result ?? seen.result;
-  });
-  stderr.on('line', (line) => {
-    if (line.trim() !== '') {
-      events.push({ level: 'warn', kind: 'log', payload: { stderr: clip(line, EVENT_TEXT_MAX) } });
-      keep(line);
-    }
-  });
-  const drained = Promise.all([
-    new Promise<void>((resolve) => stdout.once('close', resolve)),
-    new Promise<void>((resolve) => stderr.once('close', resolve)),
-  ]);
-  const status = await running.exited;
-  // A detached child can hold the pipes open; the sandbox sweep ends it, so the wait is bounded.
-  await Promise.race([drained, new Promise<void>((resolve) => setTimeout(resolve, STREAM_DRAIN_MS).unref())]);
-  stdout.close();
-  stderr.close();
-
-  const exit = { exitCode: status.exitCode, signal: status.signal };
-  const stopped = stopReason();
-  const final = seen.result;
+  stopped: StopReason | null,
+): { finish: FinishJobInput; limit: JobReport['limit'] } {
+  const { status, metrics } = outcome;
+  const exit: Pick<ExitStatus, 'exitCode' | 'signal'> = { exitCode: status.exitCode, signal: status.signal };
+  const final: StreamResult | null = outcome.result;
   if (stopped !== null) {
     return {
-      finish: failed(`Stopped: ${stopped}`, { reason: stopped, ...exit, ...metricsOf(final) }),
+      finish: failed(`Stopped: ${stopped}`, { reason: stopped, ...exit, ...metrics }),
       limit: null,
     };
   }
-  const outcome = detectOutcome({
+  const detected = detectOutcome({
     exitCode: status.exitCode,
     result: final,
-    texts,
+    texts: outcome.texts,
     limitStreak: deps.limitStreak,
     now: deps.now(),
   });
-  switch (outcome.kind) {
+  switch (detected.kind) {
     case 'success':
       return {
         finish: {
           result: 'finished',
           summary: clip(final?.text ?? '', JOB_SUMMARY_MAX_LENGTH),
-          metrics: { exitCode: 0, ...metricsOf(final), ...stepNextMetricOf(kind, final?.text ?? '') },
+          metrics: { exitCode: 0, ...metrics, ...stepNextMetricOf(kind, final?.text ?? '') },
           acted: false,
         },
         limit: null,
       };
     case 'limit': {
-      const retryAt = outcome.retryAt.toISOString();
-      events.push({ level: 'warn', kind: 'paused', payload: { reason: outcome.reason, retryAt } });
+      const retryAt = detected.retryAt.toISOString();
+      events.push({ level: 'warn', kind: 'paused', payload: { reason: detected.reason, retryAt } });
       return {
-        finish: failed(`Claude ${outcome.reason}: the runner pauses until ${retryAt}.`, {
-          reason: outcome.reason,
+        finish: failed(`Claude ${detected.reason}: the runner pauses until ${retryAt}.`, {
+          reason: detected.reason,
           retryAt,
-          pattern: outcome.pattern,
+          pattern: detected.pattern,
           ...exit,
-          ...metricsOf(final),
+          ...metrics,
         }),
-        limit: { reason: outcome.reason, retryAt },
+        limit: { reason: detected.reason, retryAt },
       };
     }
     case 'failed':
@@ -564,7 +548,7 @@ async function watch(
           {
             reason: 'exit',
             ...exit,
-            ...metricsOf(final),
+            ...metrics,
           },
         ),
         limit: null,

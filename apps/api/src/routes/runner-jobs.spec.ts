@@ -415,6 +415,65 @@ describe('the job token (R4) and the job’s life', () => {
     expect(offMatrix.status).toBe(403);
   });
 
+  describe('the heartbeat’s watch report (#1320)', () => {
+    const WATCH = {
+      v: 1,
+      state: 'near-limit',
+      contextTokens: 245_000,
+      contextLimit: 300_000,
+      sessions: 2,
+      restarts: 1,
+      nudges: 0,
+      compactions: 0,
+      silentForSeconds: null,
+      at: '2026-12-09T10:00:00.000Z',
+    };
+
+    async function heldJob(): Promise<{ runner: TestRunner; base: string; jobPath: string }> {
+      const project = await seedTrackerProject();
+      const runner = await runnerFor([project.slug]);
+      await enqueueJob(project.slug);
+      const { job } = (await claim(runner)) as ClaimResponse;
+      return {
+        runner,
+        base: `/api/v1/runner/jobs/${job.id}`,
+        jobPath: `/api/v1/projects/${project.slug}/jobs/${job.id}`,
+      };
+    }
+
+    const jobOf = async (path: string): Promise<JobDto> => (await (await send('GET', path)).json()) as JobDto;
+
+    it('stores a report and answers it on the job; a beat without one, or with no body, keeps it', async () => {
+      const { runner, base, jobPath } = await heldJob();
+      expect((await sendAsRunner(runner, 'POST', `${base}/heartbeat`, {})).status).toBe(200);
+      expect(await jobOf(jobPath)).not.toHaveProperty('watch');
+
+      expect((await sendAsRunner(runner, 'POST', `${base}/heartbeat`, { watch: WATCH })).status).toBe(200);
+      expect((await jobOf(jobPath)).watch).toEqual(WATCH);
+
+      expect((await sendAsRunner(runner, 'POST', `${base}/heartbeat`, {})).status).toBe(200);
+      expect((await sendAsRunner(runner, 'POST', `${base}/heartbeat`)).status).toBe(200);
+      expect((await jobOf(jobPath)).watch).toEqual(WATCH);
+    });
+
+    it.each<[string, unknown, string]>([
+      ['a string member', { watch: { ...WATCH, contextTokens: '245000' } }, 'watch.contextTokens'],
+      ['free text beside the report', { watch: { ...WATCH, note: 'handoff' } }, 'watch.body'],
+      ['an unknown member', { summary: 'text' }, 'body'],
+      ['a body that is not JSON', 'not json', 'body'],
+    ])('refuses %s with 422 job-heartbeat-invalid and extends nothing', async (_label, body, field) => {
+      const { runner, base, jobPath } = await heldJob();
+      const before = (await jobOf(jobPath)).leaseUntil;
+      const refused = await sendAsRunner(runner, 'POST', `${base}/heartbeat`, body);
+      expect(refused.status).toBe(422);
+      expect(await slugOf(refused)).toBe('job-heartbeat-invalid');
+      expect(((await refused.json()) as { field: string }).field).toBe(field);
+      const after = await jobOf(jobPath);
+      expect(after.leaseUntil).toBe(before);
+      expect(after).not.toHaveProperty('watch');
+    });
+  });
+
   it('heartbeats, streams redacted events, finishes, and the token dies with the job', async () => {
     const project = await seedTrackerProject();
     const runner = await runnerFor([project.slug]);

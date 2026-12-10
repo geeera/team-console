@@ -5,7 +5,9 @@ the same day adds the access source and the cost presets. Everything below that 
 is a team decision under `reference/decision-policy.md`, reversible with `/reject why`). Date: 2026-11-16.
 Amends [ADR 0006](0006-console-source-of-truth.md) decision 9 (`.product-team/project.yml` as the home of the
 review policy and caps) and extends [ADR 0008](0008-multi-tenant-console.md) decisions 5 (audit), 7 (execution
-modes and credentials), 9 (spend) and 12 (runner placement). Number 0007 is held by #386.
+modes and credentials), 9 (spend) and 12 (runner placement). Number 0007 is held by #386. Amended by
+[ADR 0013](0013-team-members.md) (2026-12-09): `team-config/v1` gains `roles.<role>.min_model` and `members`
+(decisions 2 and 6); member role holders and runner grants are rows beside the document, not part of it.
 
 ## Context
 

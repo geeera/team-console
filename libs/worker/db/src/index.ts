@@ -39,6 +39,7 @@ export type {
 } from './lib/owner-requests.repo';
 export { PullRequestsRepo } from './lib/pull-requests.repo';
 export type {
+  OpenPullHead,
   PullRequestFilter,
   PullRequestGateTarget,
   PullRequestPage,
@@ -208,6 +209,7 @@ export type {
   DispatchTargetRecord,
   EnqueueOutcome,
   FinishSpend,
+  GoalJobsRecord,
   HeldJobRecord,
   JobEventRecord,
   JobFilter,

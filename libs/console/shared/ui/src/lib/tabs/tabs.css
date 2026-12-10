@@ -9,16 +9,12 @@
   gap: var(--space-3);
 }
 
-/* A segmented control: equal cells in one row, the selected one ink-filled. */
+/* A segmented control: equal cells on a sunken track, the selected one raised (`.tc-track`, base.css). */
 .tc-tabs__list {
   display: grid;
   /* grid-columns-ok: one equal auto column per item */
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  overflow: hidden;
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
 }
 
 .tc-tabs__tab {
@@ -27,9 +23,6 @@
   padding: 0 var(--space-2);
   overflow: hidden;
   border: 0;
-  border-left: var(--border-w) solid var(--border);
-  background: none;
-  color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
@@ -37,9 +30,7 @@
   white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--dur-fast) var(--ease-standard),
-    color var(--dur-fast) var(--ease-standard);
+  transition: color var(--dur-fast) var(--ease-standard);
 }
 
 /* The optional second line ("this console"): smaller, under the label, the dot marks it beside the word. */
@@ -70,19 +61,6 @@
 :host(.tc-tabs--dense) .tc-tabs__tab {
   padding: 0 var(--space-1);
   font-size: var(--fs-xs);
-}
-
-.tc-tabs__tab:first-child {
-  border-left: 0;
-}
-
-.tc-tabs__tab:hover {
-  background: var(--surface-2);
-}
-
-.tc-tabs__tab[aria-selected='true'] {
-  background: var(--text);
-  color: var(--bg);
 }
 
 .tc-tabs__tab:focus-visible {

@@ -21,10 +21,11 @@
   color: var(--danger-text);
 }
 
+/* #1145 F-D3: the icon is one text line tall, so it centres on the first line whatever the row's height. */
 :host ::ng-deep [tc-banner-icon] {
   flex: none;
   align-self: flex-start;
-  margin-top: var(--space-px);
+  height: 1lh;
 }
 
 :host ::ng-deep [tc-banner-text] {
@@ -47,6 +48,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Beside the words, a button hangs into the padding (up to --space-2 of it), so the row stays one text line tall
+   and the icon and the words start on one line. */
+@media (min-width: 520px) {
+  :host ::ng-deep [tc-banner-actions] {
+    margin-block: max(calc((1lh - var(--control-h)) / 2), calc(-1 * var(--space-2)));
+  }
 }
 
 /* The action sits on the paper, not on the tint, so it still reads as a button. */

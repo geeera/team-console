@@ -124,6 +124,8 @@ export function jobDtoOf(job: JobRecord): JobDto {
     result: job.result,
     ...(review === undefined ? {} : { review }),
     ...(designRevision === undefined ? {} : { designRevision }),
+    // Absent until a runner reported one (#1320), so every DTO and fixture of a job without a report is unchanged.
+    ...(job.watch === null ? {} : { watch: job.watch }),
   };
 }
 

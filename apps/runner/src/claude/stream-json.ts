@@ -17,6 +17,8 @@ export interface StreamResult {
   readonly durationMs: number | null;
   /** The result's `usage` token counts; `null` when the CLI gave none of them. */
   readonly usage: StreamUsage | null;
+  /** The session the result closes (#1320); `null` when absent or not UUID-shaped. */
+  readonly sessionId: string | null;
 }
 
 /** Each count `null` when absent or not a non-negative whole number. */
@@ -27,12 +29,56 @@ export interface StreamUsage {
   readonly cacheCreationInputTokens: number | null;
 }
 
+/**
+ * The prompt size of one main-loop request (#1320): `input + cache_creation + cache_read` of its assistant message is
+ * the context in use after it. Parallel tool calls repeat one `messageId`; per-message output tokens are placeholders
+ * and are not read.
+ */
+export interface StreamContextUsage {
+  readonly messageId: string | null;
+  readonly contextTokens: number;
+  readonly inputTokens: number;
+  readonly cacheCreationInputTokens: number;
+  readonly cacheReadInputTokens: number;
+}
+
+export const COMPACTION_TRIGGERS = ['manual', 'auto', 'unknown'] as const;
+export type CompactionTrigger = (typeof COMPACTION_TRIGGERS)[number];
+
+export interface StreamCompaction {
+  readonly trigger: CompactionTrigger;
+  readonly preTokens: number | null;
+}
+
 export interface StreamLine {
   readonly events: readonly JobEventInput[];
   readonly result: StreamResult | null;
   /** Text the usage-limit detector reads (assistant text, an error, the result). */
   readonly text: string;
+  /** The line's `session_id` when UUID-shaped (#1320); any line may carry it. */
+  readonly sessionId: string | null;
+  /** A main-loop assistant message's request size; subagent messages count for nothing (their context is theirs). */
+  readonly usage: StreamContextUsage | null;
+  /** A main-loop tool result: the model's next request is in flight and no tool runs. */
+  readonly toolResult: boolean;
+  readonly compaction: StreamCompaction | null;
+  /** The main-loop tool names the line asked for, for the fallback handoff. */
+  readonly tools: readonly string[];
 }
+
+/** The shape the CLI gives session ids in; anything else is never passed back as `--resume`. */
+export const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const EMPTY = {
+  events: [],
+  result: null,
+  text: '',
+  sessionId: null,
+  usage: null,
+  toolResult: false,
+  compaction: null,
+  tools: [],
+} as const satisfies StreamLine;
 
 const truncate = (text: string): string =>
   text.length > EVENT_TEXT_MAX ? `${text.slice(0, EVENT_TEXT_MAX)}…` : text;
@@ -60,6 +106,45 @@ function usageOf(value: unknown): StreamUsage | null {
   return Object.values(usage).every((count) => count === null) ? null : usage;
 }
 
+const sessionIdOf = (value: Record<string, unknown>): string | null => {
+  const id = value['session_id'];
+  return typeof id === 'string' && SESSION_ID.test(id) ? id : null;
+};
+
+/** A message of the main conversation; a subagent's carries its parent tool call's id. */
+const isMainLoop = (value: Record<string, unknown>): boolean =>
+  value['parent_tool_use_id'] === null || value['parent_tool_use_id'] === undefined;
+
+function contextUsageOf(message: unknown): StreamContextUsage | null {
+  if (!isRecord(message) || !isRecord(message['usage'])) {
+    return null;
+  }
+  const usage = message['usage'];
+  const input = countOrNull(usage['input_tokens']);
+  const creation = countOrNull(usage['cache_creation_input_tokens']);
+  const read = countOrNull(usage['cache_read_input_tokens']);
+  if (input === null && creation === null && read === null) {
+    return null;
+  }
+  const id = message['id'];
+  return {
+    messageId: typeof id === 'string' && id.length <= 200 ? id : null,
+    contextTokens: (input ?? 0) + (creation ?? 0) + (read ?? 0),
+    inputTokens: input ?? 0,
+    cacheCreationInputTokens: creation ?? 0,
+    cacheReadInputTokens: read ?? 0,
+  };
+}
+
+function compactionOf(value: Record<string, unknown>): StreamCompaction {
+  const metadata = isRecord(value['compact_metadata']) ? value['compact_metadata'] : {};
+  const trigger = metadata['trigger'];
+  return {
+    trigger: trigger === 'manual' || trigger === 'auto' ? trigger : 'unknown',
+    preTokens: countOrNull(metadata['pre_tokens']),
+  };
+}
+
 const log = (line: string, level: JobEventInput['level'] = 'info'): JobEventInput => ({
   level,
   kind: 'log',
@@ -73,39 +158,53 @@ function contentOf(message: unknown): unknown[] {
 export function parseStreamLine(raw: string): StreamLine {
   const line = raw.trim();
   if (line === '') {
-    return { events: [], result: null, text: '' };
+    return EMPTY;
   }
   let value: unknown;
   try {
     value = JSON.parse(line);
   } catch {
     // Not stream-json (a warning the CLI printed): kept as a plain log line.
-    return { events: [log(line)], result: null, text: line };
+    return { ...EMPTY, events: [log(line)], text: line };
   }
   if (!isRecord(value)) {
-    return { events: [log(line)], result: null, text: line };
+    return { ...EMPTY, events: [log(line)], text: line };
   }
+  const sessionId = sessionIdOf(value);
   switch (value['type']) {
     case 'system':
       return {
+        ...EMPTY,
+        sessionId,
         events:
           value['subtype'] === 'init' ? [{ level: 'info', kind: 'notice', payload: { cli: 'init' } }] : [],
-        result: null,
-        text: '',
+        compaction: value['subtype'] === 'compact_boundary' ? compactionOf(value) : null,
       };
     case 'assistant': {
       const events: JobEventInput[] = [];
       const texts: string[] = [];
+      const tools: string[] = [];
       for (const part of contentOf(value['message'])) {
         if (isRecord(part) && part['type'] === 'text' && typeof part['text'] === 'string') {
           texts.push(part['text']);
           events.push(log(part['text']));
         } else if (isRecord(part) && part['type'] === 'tool_use' && typeof part['name'] === 'string') {
           events.push({ level: 'info', kind: 'log', payload: { tool: truncate(part['name']) } });
+          tools.push(part['name']);
         }
       }
-      return { events, result: null, text: texts.join('\n') };
+      const mainLoop = isMainLoop(value);
+      return {
+        ...EMPTY,
+        sessionId,
+        events,
+        text: texts.join('\n'),
+        usage: mainLoop ? contextUsageOf(value['message']) : null,
+        tools: mainLoop ? tools : [],
+      };
     }
+    case 'user':
+      return { ...EMPTY, sessionId, toolResult: isMainLoop(value) && isToolResult(value['message']) };
     case 'result': {
       const text = typeof value['result'] === 'string' ? value['result'] : '';
       const result: StreamResult = {
@@ -116,10 +215,16 @@ export function parseStreamLine(raw: string): StreamLine {
         turns: numberOrNull(value['num_turns']),
         durationMs: numberOrNull(value['duration_ms']),
         usage: usageOf(value['usage']),
+        sessionId,
       };
-      return { events: [], result, text };
+      return { ...EMPTY, sessionId, result, text };
     }
     default:
-      return { events: [], result: null, text: '' };
+      return { ...EMPTY, sessionId };
   }
+}
+
+/** A `user` message that answers a tool call (rather than a prompt): its content holds a `tool_result` block. */
+function isToolResult(message: unknown): boolean {
+  return contentOf(message).some((part) => isRecord(part) && part['type'] === 'tool_result');
 }

@@ -31,8 +31,10 @@
   border-bottom: 0;
 }
 
+/* As wide as its words (#1145 B3 follow-up): the auto margin keeps the bar's other controls at the end. */
 .tc-task-screen__back {
-  flex: 1;
+  flex: none;
+  margin-inline-end: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

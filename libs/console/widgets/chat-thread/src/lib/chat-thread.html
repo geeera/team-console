@@ -1,4 +1,10 @@
-<section class="thread" data-testid="chat-thread" [attr.aria-label]="'space.chat' | transloco">
+<section
+  tcPinnedColumn
+  class="thread"
+  data-testid="chat-thread"
+  [class.thread--empty]="isEmpty()"
+  [attr.aria-label]="'space.chat' | transloco"
+>
   @switch (store.status()) { @case ('ready') {
   <div class="thread__log" role="log">
     @if (store.hasOlder()) {
@@ -14,7 +20,13 @@
       } }
     </div>
     } @if (isEmpty()) {
-    <tc-state-block kind="empty" compact data-testid="chat-empty" [title]="'chat.empty' | transloco" />
+    <tc-state-block
+      kind="empty"
+      compact
+      icon="chat"
+      data-testid="chat-empty"
+      [title]="'chat.empty' | transloco"
+    />
     }
     <ol #list class="thread__list" data-testid="chat-messages">
       @for (message of store.messages(); track message.id) {

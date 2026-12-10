@@ -9,6 +9,8 @@ import type {
 } from '@shared/contracts';
 import {
   BUDGET_PAUSER,
+  isJobWatchDto,
+  type JobWatchDto,
   JOB_EVENTS_MAX_PER_JOB,
   JOB_MAX_ATTEMPTS,
   JOB_MAX_MINUTES_MAX,
@@ -74,6 +76,8 @@ export interface JobRecord {
   readonly result: Readonly<Record<string, unknown>> | null;
   /** The team-config revision the claim stamped (ADR 0009 d.7); `null` before a claim or for a project without one. */
   readonly teamConfigRevision: number | null;
+  /** The holding runner's last watch report (#1320, migration 0063); `null` until one arrived or when unreadable. */
+  readonly watch: JobWatchDto | null;
 }
 
 /**
@@ -229,12 +233,13 @@ export interface JobRow {
   finished_at: string | null;
   result: string | null;
   team_config_revision: number | null;
+  watch: string | null;
 }
 
 /** The columns a `JobRecord` is read from (`jobRecordOf`), for the repos that read `jobs` beside this one. */
 export const JOB_COLUMNS = `id, account_id, project_slug, kind, role, payload, priority, state, requested_by, dedupe_key, needs_local,
   parent_job_id, dispatch, runner_id, attempt, max_minutes, created_at, claimed_at, lease_until, started_at, finished_at, result,
-  team_config_revision`;
+  team_config_revision, watch`;
 const COLUMNS = JOB_COLUMNS;
 const PREFIXED_COLUMNS = COLUMNS.split(',')
   .map((column) => `j.${column.trim()}`)
@@ -377,7 +382,22 @@ function toRecord(row: JobRow): JobRecord {
     finishedAt: row.finished_at,
     result: row.result === null ? null : (JSON.parse(row.result) as Record<string, unknown>),
     teamConfigRevision: row.team_config_revision,
+    watch: watchOf(row.watch),
   };
+}
+
+/** The stored report, judged again on the way out: a row the CHECK let through but the DTO refuses reads as none. */
+function watchOf(stored: string | null): JobWatchDto | null {
+  if (stored === null) {
+    return null;
+  }
+  try {
+    const value: unknown = JSON.parse(stored);
+    return isJobWatchDto(value) ? value : null;
+  } catch {
+    // The column's CHECK keeps it valid JSON; a row that is not anyway is shown as no report.
+    return null;
+  }
 }
 
 /** Every string in an event payload through the shared list (loose), before an append-only row takes it. */
@@ -486,6 +506,19 @@ function liveItemsOf(text: string): number[] {
         (value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1,
       )
     : [];
+}
+
+/** «До цели»'s job facts (#1324): never a runner, a payload beyond the item, or any text a job wrote. */
+export interface GoalJobsRecord {
+  readonly live: readonly {
+    readonly role: string;
+    readonly kind: string;
+    readonly state: 'queued' | 'running';
+    readonly item: number | null;
+  }[];
+  /** No live job was left out by the cap. */
+  readonly complete: boolean;
+  readonly activity: ReadonlyMap<number, string>;
 }
 
 export class JobsRepo {
@@ -628,6 +661,62 @@ export class JobsRepo {
       lost: row.lost,
       items: liveItemsOf(row.items),
     }));
+  }
+
+  /**
+   * «До цели» (#1324), one read: the project's live jobs (`queued`; `claimed` or `running` read as `running`) with
+   * their first item, oldest first, at most `liveMax`; and per item, the newest instant since `since` a job of it was
+   * enqueued or ended. Ended jobs are looked for among those created up to two longest runs before `since`, so the
+   * scan stays bounded on `jobs_project`; live ones through `jobs_account_live`.
+   */
+  async goalJobsOf(
+    accountId: string,
+    projectSlug: string,
+    since: string,
+    liveMax: number,
+  ): Promise<GoalJobsRecord> {
+    const createdFrom = new Date(Date.parse(since) - 2 * JOB_MAX_MINUTES_MAX * 60_000).toISOString();
+    const [live, recent] = await this.db.batch<{
+      role?: string;
+      kind?: string;
+      state?: string;
+      item: number | null;
+      at?: string;
+    }>([
+      this.db
+        .prepare(
+          `SELECT role, kind, state, json_extract(payload, '$.items[0]') AS item FROM jobs
+           WHERE account_id = ?1 AND state IN ('queued', 'claimed', 'running') AND project_slug = ?2
+           ORDER BY created_at, id LIMIT ?3`,
+        )
+        .bind(accountId, projectSlug, liveMax + 1),
+      this.db
+        .prepare(
+          `SELECT json_extract(payload, '$.items[0]') AS item,
+             MAX(MAX(created_at, COALESCE(finished_at, created_at))) AS at FROM jobs
+           WHERE project_slug = ?1 AND created_at >= ?3
+             AND (created_at >= ?2 OR finished_at >= ?2) AND json_extract(payload, '$.items[0]') IS NOT NULL
+           GROUP BY item`,
+        )
+        .bind(projectSlug, since, createdFrom),
+    ]);
+    const liveRows = live?.results ?? [];
+    const isItem = (value: unknown): value is number =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+    return {
+      live: liveRows.slice(0, liveMax).map((row) => ({
+        role: row.role ?? '',
+        kind: row.kind ?? '',
+        state: row.state === 'queued' ? 'queued' : 'running',
+        item: isItem(row.item) ? row.item : null,
+      })),
+      complete: liveRows.length <= liveMax,
+      activity: new Map(
+        (recent?.results ?? []).flatMap((row) =>
+          isItem(row.item) && typeof row.at === 'string' ? [[row.item, row.at] as const] : [],
+        ),
+      ),
+    };
   }
 
   /**
@@ -1167,14 +1256,21 @@ export class JobsRepo {
    * Extends the lease of a job this runner holds; `false` when it holds no such live job, or its stored row no longer
    * allows the job's project or is revoked (#553).
    */
-  async heartbeat(id: string, runnerId: string, now: string, leaseUntil: string): Promise<boolean> {
+  /** `watch`, when given, replaces the stored report (#1320); a beat without one keeps the last. */
+  async heartbeat(
+    id: string,
+    runnerId: string,
+    now: string,
+    leaseUntil: string,
+    watch: JobWatchDto | null = null,
+  ): Promise<boolean> {
     const { meta } = await this.db
       .prepare(
-        `UPDATE jobs SET lease_until = ?4
+        `UPDATE jobs SET lease_until = ?4, watch = COALESCE(?5, watch)
          WHERE id = ?1 AND runner_id = ?2 AND state IN ('claimed', 'running') AND lease_until >= ?3
            AND ${RUNNER_STILL_ALLOWS_SQL}`,
       )
-      .bind(id, runnerId, now, leaseUntil)
+      .bind(id, runnerId, now, leaseUntil, watch === null ? null : JSON.stringify(watch))
       .run();
     return meta.changes === 1;
   }

@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { BREAKPOINTS, type Breakpoint } from '../../tokens/breakpoints';
-import { Lane, LaneHeadingLevel, Lanes } from './lane';
+import { Lane, LaneHeadingLevel, Lanes, scrollToShow } from './lane';
 
 interface LaneData {
   readonly key: string;
@@ -183,6 +183,28 @@ describe('Lanes and Lane', () => {
       expect(panel.querySelector('[role="heading"]')?.classList.contains('tc-sr-only')).toBe(true);
     });
 
+    it('fades only the edge that hides more lanes, as the switcher scrolls (#1145 X5)', async () => {
+      const { root, settle } = await render('phone');
+      const group = root.querySelector('.tc-lanes__switch') as HTMLElement;
+      expect(group.classList).toContain('tc-track');
+      expect(group.classList).not.toContain('tc-lanes__switch--fade-end');
+
+      Object.defineProperty(group, 'clientWidth', { configurable: true, value: 300 });
+      Object.defineProperty(group, 'scrollWidth', { configurable: true, value: 500 });
+      group.dispatchEvent(new Event('scroll'));
+      await settle();
+      expect(group.classList).toContain('tc-lanes__switch--fade-end');
+      expect(group.classList).not.toContain('tc-lanes__switch--fade-start');
+
+      // jsdom keeps scrollLeft at 0; a writable value stands in for the browser's.
+      Object.defineProperty(group, 'scrollLeft', { configurable: true, writable: true, value: 200 });
+      group.dispatchEvent(new Event('scroll'));
+      await settle();
+      expect(group.classList).toContain('tc-lanes__switch--fade-start');
+      expect(group.classList).not.toContain('tc-lanes__switch--fade-end');
+      expect(group.scrollLeft, 'the scroll is not snapped back to the selected lane').toBe(200);
+    });
+
     it('opens on the first lane with items, and every cell is its own Tab stop', async () => {
       const { cells, shown, panels, pressed } = await render('phone');
 
@@ -336,5 +358,27 @@ describe('Lanes and Lane', () => {
       expect(compact.cells()).toHaveLength(BOARD.length);
       expect(compact.shown()).toHaveLength(1);
     });
+  });
+});
+
+describe('scrollToShow (#1145 X5)', () => {
+  it('leaves a cell that is already whole in view where it is', () => {
+    expect(scrollToShow(0, 358, 100, 80)).toBe(0);
+  });
+
+  it('scrolls back to a cell cut at the start', () => {
+    expect(scrollToShow(120, 358, 90, 80)).toBe(90);
+  });
+
+  it('scrolls on just enough to show a cell cut at the end', () => {
+    expect(scrollToShow(0, 358, 320, 80)).toBe(42);
+  });
+
+  it('shows the start of a cell wider than the scroller', () => {
+    expect(scrollToShow(0, 100, 50, 160)).toBe(50);
+  });
+
+  it('never scrolls before the start when a clearance pushes the cell past it', () => {
+    expect(scrollToShow(40, 358, -32, 144)).toBe(0);
   });
 });

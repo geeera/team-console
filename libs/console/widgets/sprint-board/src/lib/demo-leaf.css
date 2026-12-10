@@ -1,41 +1,19 @@
+/* The leaf is a `demo` chip (#1145 S8); this file only lays the torn leaf over it and tears it away. */
 :host {
   position: relative;
-  display: inline-block;
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-w) solid var(--border);
-  border-top: var(--border-w-strong) solid var(--accent);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-snug);
-  font-variant-numeric: tabular-nums;
-}
-
-/* The demo day: an accent leaf. */
-:host(.tc-demo-leaf--today) {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  display: inline-flex;
 }
 
 /* The leaf being torn off lies over the new one, with the old words, then leaves upward. */
-:host(.tc-demo-leaf--tearing)::after {
-  content: attr(data-torn);
+.tc-demo-leaf__torn {
   position: absolute;
-  inset: calc(-1 * var(--border-w-strong)) calc(-1 * var(--border-w));
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-w) solid var(--border);
-  border-top: var(--border-w-strong) solid var(--accent);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
+  inset: 0;
   transform-origin: top left;
   animation: tc-leaf-tear var(--dur-slow) var(--ease-exit) both;
+}
+
+.tc-demo-leaf__torn::after {
+  content: attr(data-words);
 }
 
 @keyframes tc-leaf-tear {
@@ -51,7 +29,7 @@
 
 /* Reduced motion: no tear (the component does not plan one either); the leaf shows today's words. */
 @media (prefers-reduced-motion: reduce) {
-  :host(.tc-demo-leaf--tearing)::after {
+  .tc-demo-leaf__torn {
     display: none;
   }
 }

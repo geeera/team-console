@@ -224,6 +224,33 @@ describe.each([
   });
 });
 
+// #1145 T5 (owner, 2026-12-09): a chosen tab, segment, lane or open picker is raised paper on a sunken track, in every
+// skin and scheme. The chosen word reads on the chip, the others on the track; under «Пульт», whose control edges hold
+// 3:1, the chip's hairline holds it against the track too.
+describe.each([
+  ['Paper Desk light', root, false],
+  ['Paper Desk dark', { ...root, ...declared(PAPER_DARK) }, false],
+  ['«Пульт» day', skinTokens('day'), true],
+  ['«Пульт» night', skinTokens('night'), true],
+  ['«Пульт» night by prefers-color-scheme', skinTokens('night-auto'), true],
+] as const)('Selection in %s', (_page, tokens, holdsEdges) => {
+  it('is a paper chip: --selected-bg is --surface', () => {
+    expect(hex(tokens, 'selected-bg')).toBe(hex(tokens, 'surface'));
+  });
+
+  it('--text reads at 4.5:1 on the chosen chip', () => {
+    expect(contrast(hex(tokens, 'text'), hex(tokens, 'selected-bg'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('--text-2 reads at 4.5:1 on the track (--bg-sunken)', () => {
+    expect(contrast(hex(tokens, 'text-2'), hex(tokens, 'bg-sunken'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.runIf(holdsEdges)('--selected-border holds 3:1 on the track', () => {
+    expect(contrast(hex(tokens, 'selected-border'), hex(tokens, 'bg-sunken'))).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('«Пульт» skin — structure', () => {
   it('declares the two night selectors identically', () => {
     const [dark = {}, auto = {}] = [PULT_NIGHT, PULT_NIGHT_AUTO].map((selectors) =>

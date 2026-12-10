@@ -4,8 +4,11 @@
 </p>
 } @else if (isVisible()) {
 <aside class="push-nudge" [attr.aria-labelledby]="ids.text" data-testid="push-nudge">
-  <tc-icon class="push-nudge__icon" name="bell-off" size="sm" />
-  <p class="push-nudge__text" [id]="ids.text">{{ 'push.nudge.text' | transloco }}</p>
+  <p class="push-nudge__text" [id]="ids.text">
+    <tc-icon class="push-nudge__icon" name="bell-off" size="sm" /><span
+      >{{ 'push.nudge.text' | transloco }}</span
+    >
+  </p>
   @if (isInstall()) {
   <button
     tc-button

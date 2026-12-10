@@ -77,7 +77,7 @@ describe('SprintItemList', () => {
     const tier = rows[0]?.querySelector('[data-testid="tier"]') as HTMLElement;
     expect(link.contains(tier)).toBe(true);
     expect(tier.getAttribute('data-tier')).toBe('heavy');
-    expect(tier.classList.contains('sprint-tier-icon--heavy')).toBe(true);
+    expect(tier.classList).toContain('tc-icon-badge--warning');
     expect(tier.querySelector('tc-icon')?.getAttribute('aria-hidden')).toBe('true');
     // The link's name carries the tier; the tooltip only repeats it for sighted users.
     expect(tier.querySelector('.tc-sr-only')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(

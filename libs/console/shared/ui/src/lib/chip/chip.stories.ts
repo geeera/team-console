@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
 import { Chip } from './chip';
 
 const allTones = `
@@ -18,7 +18,9 @@ const meta: Meta<Chip> = {
   title: 'Kit/Chip',
   component: Chip,
   decorators: [moduleMetadata({ imports: [Chip, TranslocoPipe] })],
-  argTypes: { tone: { control: 'select', options: ['neutral', 'accent', 'success', 'warning', 'danger'] } },
+  argTypes: {
+    tone: { control: 'select', options: ['neutral', 'accent', 'success', 'warning', 'danger', 'demo'] },
+  },
   args: { tone: 'success', dot: true },
   render: (args) => ({
     props: args,
@@ -52,3 +54,14 @@ export const Compact: Story = {
     `,
   }),
 };
+
+/** #1145 S8: the board's demo date is a chip too — a paper leaf, sans, pill, chip height. */
+const demo = `
+  <tc-chip tone="demo">{{ 'stories.demoLeaf.in' | transloco: { n: 3 } }}</tc-chip>
+  <tc-chip tone="accent">{{ 'stories.demoLeaf.today' | transloco }}</tc-chip>
+  <tc-chip tone="success" dot>{{ 'stories.chip.active' | transloco }}</tc-chip>
+`;
+export const Demo: Story = { render: () => ({ template: demo }) };
+export const DemoDark: Story = { ...darkTheme, render: () => ({ template: demo }) };
+export const DemoPultDay: Story = { ...pultDay, render: () => ({ template: demo }) };
+export const DemoPultNight: Story = { ...pultNight, render: () => ({ template: demo }) };

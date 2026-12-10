@@ -109,6 +109,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
   Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
   authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
+- «До цели» read model (#1324 slice 1): `GET …/goal` (`routes/goal.ts`, matrix `ACCOUNT_READ`, scope `project`) answers
+  `GoalDto` (`@shared/contracts` `goal.ts`). Every rule is the pure `goalOf` + `nextItemsOf` (a port of the plugin's
+  `picker.pick` eligibility and order: a picker change is a change there) in `@worker/read-models` `lib/goal/`, fed by
+  `githubGoalFactsOf` or `trackerGoalFactsOf` (`read-models/goal-facts.ts`). Links are structured only: GitHub's
+  `sub_issues_summary` / `issue_dependencies_summary` from the list rows and one `dependencies/blocked_by` read per
+  blocked item (`GOAL_BLOCKER_READS`, cached `blocked-by-<n>`), never a body; on GitHub Issues an open PR reaches its
+  item by the picker's branch name (`feature|fix|hotfix/<n>-…`). Each source says `ok|truncated|failed` and a part it
+  fed says `complete: false` instead of a lower number; `GOAL_GITHUB_BUDGET` (30) bounds the request.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
@@ -213,6 +221,17 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   403). `canWrite` comes from `injectCanWriteProject` (`@console/entities/runner`, shared with the PM chat):
   `ArtifactsSectionPage` → `DesignCanvas` → `DesignEditor`. Only a role known to be `member` hides the writes; the
   Worker's 403 is the backstop.
+- Runner context watcher (#1320 S1, #1336, migration 0063): a job is a loop of `claude -p` sessions
+  (`apps/runner/src/watch/session-loop.ts`). Context fill comes from stream-json only (hooks stay off); over
+  `watch.contextTokens` (`config.json`, default 300k, capped at 75 % of a known model window) the session is killed by
+  `backend.kill` right after a main-loop tool result, resumed for one `HANDOFF_PROMPT` turn (`--max-turns 3`), and
+  replaced by a fresh session whose prompt is `promptOf` plus `RESTART_LINE`, at most `watch.maxRestarts` (default 3,
+  bound 5) per job. Prompts are constants (`watch/prompts.ts`), never interpolated; every resume re-passes the launch
+  controls through `claudeLaunchArgv`, the session id taken from the stream and UUID-checked. The handoff is redacted
+  into `TC_HANDOFF_FILE` (the socket dir, 0640) and never leaves the sandbox. The console gets numbers and enums only:
+  `jobs.watch` (`JobWatchDto`, written only by the holding runner's heartbeat, `JobsRepo.heartbeat`; a job's own beat
+  through its socket is forwarded without its body) and `notice` payloads with a `watch` key. `container` only reports
+  (owner decision D6). Runbook: `docs/runbooks/runner.md` «Context watcher».
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not

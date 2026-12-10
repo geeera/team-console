@@ -1,8 +1,18 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  afterNextRender,
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 /**
- * A few mutually exclusive values side by side (#107: Feature / Bug / Chore), drawn as inked segments over a native
- * radio group: the browser keeps the semantics — one Tab stop, arrow keys move the choice, the legend names the
+ * A few mutually exclusive values side by side (#107: Feature / Bug / Chore), drawn as a sunken track with the chosen
+ * value raised (#1145 T5) over a native radio group: the browser keeps the semantics — one Tab stop, arrow keys move the choice, the legend names the
  * group. An optional `[tc-segmented-hint]` line under the segments says what the chosen value means; point each
  * input's `aria-describedby` at it.
  *
@@ -12,6 +22,9 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
  * group is back on). A native `disabled` would drop the focused radio out of the tab order and lose the user's
  * place. As with the hint's `aria-describedby`, the caller binds `aria-disabled="true"` on each input while `off`
  * holds, and `aria-busy` on the group when `off` means "saving".
+ *
+ * A value is never cut (#1145 F-G7): each segment is at least as wide as its words, and when the words no longer fit
+ * side by side the group stacks into one value per row. It measures itself, so a longer locale stacks by itself.
  *
  * ```html
  * <fieldset tc-segmented [legend]="t('task.kind')">
@@ -25,7 +38,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
   selector: 'fieldset[tc-segmented]',
   template: `
     <legend class="tc-segmented__legend">{{ legend() }}</legend>
-    <div class="tc-segmented__options"><ng-content select="[tc-segment]" /></div>
+    <div class="tc-segmented__options tc-track"><ng-content select="[tc-segment]" /></div>
     <ng-content select="[tc-segmented-hint]" />
   `,
   styleUrl: './segmented.css',
@@ -35,6 +48,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
     '[class.tc-segmented--stack-phone]': 'stackOnPhone()',
     '[class.tc-segmented--wrap]': 'wrap()',
     '[class.tc-segmented--off]': 'off()',
+    '[class.tc-segmented--stacked]': 'stacked()',
     '(click)': 'onClick($event)',
     '(keydown)': 'onKeydown($event)',
   },
@@ -53,6 +67,35 @@ export class SegmentedRadio {
   readonly wrap = input(false, { transform: booleanAttribute });
   /** Unavailable for now but still focusable; see the class doc. */
   readonly off = input(false, { transform: booleanAttribute });
+
+  /** The segments' words do not fit side by side, so they stack (F-G7). A `wrap` list breaks into rows instead. */
+  protected readonly stacked = signal(false);
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const options = host.querySelector<HTMLElement>('.tc-segmented__options');
+      if (options === null || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const measure = (): void => this.stacked.set(!this.wrap() && !segmentsFit(options));
+      // The words change with the locale and the values with the caller's @for, so the words are watched too.
+      const sizes = new ResizeObserver(measure);
+      const watch = (): void => {
+        sizes.disconnect();
+        sizes.observe(options);
+        options.querySelectorAll('.tc-segment__text').forEach((text) => sizes.observe(text));
+      };
+      const children = new MutationObserver(watch);
+      children.observe(options, { childList: true });
+      watch();
+      destroyRef.onDestroy(() => {
+        children.disconnect();
+        sizes.disconnect();
+      });
+    });
+  }
 
   /** A cancelled click undoes the radio's check before `change` fires, so no value accessor ever sees it. */
   protected onClick(event: MouseEvent): void {
@@ -74,6 +117,26 @@ export class SegmentedRadio {
   }
 }
 
+/**
+ * Whether every segment's words fit side by side in `options`: the sum of the words' own widths, the segments'
+ * inline padding and the gaps, against the track's content box. Read from the words rather than the cells, so the
+ * answer is the same whether the group is stacked at the moment or not.
+ */
+export function segmentsFit(options: HTMLElement): boolean {
+  const track = getComputedStyle(options);
+  const available =
+    options.clientWidth - (parseFloat(track.paddingLeft) || 0) - (parseFloat(track.paddingRight) || 0);
+  const segments = Array.from(options.querySelectorAll<HTMLElement>('.tc-segment'));
+  const gaps = (parseFloat(track.columnGap) || 0) * Math.max(segments.length - 1, 0);
+  const needed = segments.reduce((sum, segment) => {
+    const cell = getComputedStyle(segment);
+    const words = segment.querySelector('.tc-segment__text')?.getBoundingClientRect().width ?? 0;
+    return sum + words + (parseFloat(cell.paddingLeft) || 0) + (parseFloat(cell.paddingRight) || 0);
+  }, gaps);
+  // Half a pixel of slack: layout widths are fractional.
+  return needed <= available + 0.5;
+}
+
 const ARROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /** One segment: a native radio, visually hidden but focusable, and its words; the whole segment is the tap target. */
@@ -82,6 +145,6 @@ const ARROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowL
   template: `<ng-content select="input" /><span class="tc-segment__text"><ng-content /></span>`,
   styleUrl: './segment.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-segment' },
+  host: { class: 'tc-segment tc-track__cell' },
 })
 export class Segment {}

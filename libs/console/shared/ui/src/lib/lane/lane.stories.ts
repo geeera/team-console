@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
 import { Button } from '../button/button';
 import { Chip } from '../chip/chip';
 import { List, ListRow } from '../list/list';
@@ -113,3 +113,17 @@ export const PhoneSingleLane: Story = { ...phoneViewport, render: () => ({ templ
 export const PhoneFiveLanes: Story = { ...phoneViewport, render: () => ({ template: fiveLanes }) };
 /** A wide screen stacks them; a lane can carry an action beside its heading (Done's Show). */
 export const FiveLanes: Story = { render: () => ({ template: fiveLanes }) };
+
+/** #1145 X5: five lanes on the phone scroll sideways under a fade; each cell is as wide as its name. */
+export const PhoneFiveLanesPultDay: Story = {
+  globals: { ...phoneViewport.globals, ...pultDay.globals },
+  render: () => ({ template: fiveLanes }),
+};
+export const PhoneFiveLanesPultNight: Story = {
+  globals: { ...phoneViewport.globals, ...pultNight.globals },
+  render: () => ({ template: fiveLanes }),
+};
+export const PhoneFiveLanesDark: Story = {
+  globals: { ...phoneViewport.globals, ...darkTheme.globals },
+  render: () => ({ template: fiveLanes }),
+};
