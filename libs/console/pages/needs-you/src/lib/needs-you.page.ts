@@ -16,6 +16,8 @@ import { InstallCard, InstallOffer } from '@console/features/install-app';
 import { PushNudge } from '@console/features/push-subscribe';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, isPhoneSignal, Receipt, SrOnlyOnPhone, StateBlock, TopBarAction } from '@console/shared/ui';
+import type { QuestionItem } from '@console/entities/question';
+import { AnswerQueueButton, AnswerQueueOpener } from '@console/widgets/answer-queue';
 import { QuestionList } from '@console/widgets/question-list';
 
 /**
@@ -23,11 +25,13 @@ import { QuestionList } from '@console/widgets/question-list';
  * answerable in place. With no registered project it is the shell's empty state and points to New project (#24).
  * While push is off on this device, the #36 nudge says so above the list, unless the install card (#761) has this
  * launch: one prompt per launch. "Approve team recommendations" (#220)
- * sits by the title on wider screens and above the list on the phone, where the title is for assistive tech only.
+ * sits by the title on wider screens and above the list on the phone, where the title is for assistive tech only;
+ * «Ответить по очереди» (#1323) beside it.
  */
 @Component({
   selector: 'tc-needs-you-page',
   imports: [
+    AnswerQueueButton,
     BatchApprove,
     Button,
     InstallCard,
@@ -48,6 +52,7 @@ import { QuestionList } from '@console/widgets/question-list';
           {{ 'needsYou.title' | transloco }}
         </h1>
         @if (list(); as questions) {
+          <tc-answer-queue-button [source]="questions" />
           <tc-batch-approve [items]="questions.waitingItems()" (closed)="onBatch($event)" />
         }
         @if (!isPhone()) {
@@ -72,7 +77,7 @@ import { QuestionList } from '@console/widgets/question-list';
       @if (projects.status() !== 'ready') {
         <tc-state-block kind="loading" [title]="'shell.loading' | transloco" />
       } @else if (projects.hasProjects()) {
-        <tc-question-list />
+        <tc-question-list (queueRequested)="openQueueAfter($event)" />
       } @else {
         <tc-state-block
           kind="empty"
@@ -115,6 +120,7 @@ export class NeedsYouPage {
   protected readonly projects = inject(ProjectsStore);
   protected readonly installOffer = inject(InstallOffer);
   private readonly injector = inject(Injector);
+  private readonly queue = inject(AnswerQueueOpener);
   /** New task (#107) is a button by the title on wider screens and `+` in the shell's top bar on the phone. */
   protected readonly isPhone = isPhoneSignal();
   protected readonly addProjectPath = ADD_PROJECT_PATH;
@@ -125,6 +131,14 @@ export class NeedsYouPage {
   private readonly batchReceipt = viewChild('batchReceipt', { read: ElementRef<HTMLElement> });
   /** How many the last batch approved; its receipt stays until the page is left. */
   protected readonly batchDone = signal<number | null>(null);
+
+  /** A receipt's «ответить по очереди»: the rest of the list, after the item just answered (#1323). */
+  protected openQueueAfter(answered: QuestionItem): void {
+    const list = this.list();
+    if (list !== undefined) {
+      void this.queue.openAfter(list, answered);
+    }
+  }
 
   /** The nudge or the install card went away by the owner's choice: keyboard users continue from the heading. */
   protected focusHeading(): void {

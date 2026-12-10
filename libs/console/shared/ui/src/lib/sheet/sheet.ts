@@ -147,7 +147,7 @@ export class Sheet {
    * pops it: the close guard decides, and while the sheet stays open the entry goes back. A close by any other way
    * pops the entry itself — unless the app navigated meanwhile, when the entry on top is no longer the sheet's.
    */
-  private holdHistoryEntry(ref: DialogRef<unknown>, closeGuard: SheetCloseGuard): void {
+  private holdHistoryEntry<R>(ref: DialogRef<R>, closeGuard: SheetCloseGuard): void {
     const view = this.document.defaultView;
     if (view === null) {
       return;

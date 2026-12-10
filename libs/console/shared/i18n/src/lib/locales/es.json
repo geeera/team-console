@@ -363,7 +363,8 @@
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "espera al equipo",
-      "open": "Comentario en GitHub"
+      "open": "Comentario en GitHub",
+      "moreWaiting": "Quedan {{n}} — responder uno por uno"
     },
     "confirm": {
       "goTitle": "¿Dar el go al lanzamiento?",
@@ -4772,6 +4773,26 @@
       "unread": "Meta · lectura parcial",
       "plain": "Meta",
       "aria": "{{name}}: {{line}}. Abrir «Meta»"
+    }
+  },
+  "queue": {
+    "start": "Responder uno por uno · {{n}}",
+    "title": "Uno por uno",
+    "position": "{{pos}} de {{total}}",
+    "skip": "Omitir",
+    "close": "Cerrar",
+    "announceNext": "Siguiente: {{pos}} de {{total}}, {{title}}.",
+    "goneSkipped": "El #{{n}} ya no lo espera a usted — se omite.",
+    "endAnswered": "Respondidos: {{answered}}.",
+    "endSkipped": "Respondidos: {{answered}}. Omitidos: {{skipped}} — siguen en «Pendientes».",
+    "reviewSkipped": "Revisar los omitidos",
+    "newArrived": "Mientras respondía, llegaron más: {{n}}",
+    "answerNew": "Responder también a esos",
+    "leave": {
+      "title": "¿Salir sin responder?",
+      "message": "Su elección en esta pregunta no se guardará.",
+      "ok": "Salir",
+      "stay": "Quedarse"
     }
   }
 }

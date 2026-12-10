@@ -253,6 +253,21 @@
           [routerLink]="['/p', row.item.project.slug, 't', row.item.number]"
           >{{ 'questions.openTaskHistory' | transloco }}</a
         >
+        } @if (moreWaitingOf(row); as more) {
+        <!-- #1323: the rest, one by one, starting after this item. -->
+        <span class="questions__more-waiting">
+          <button
+            tc-button
+            variant="quiet"
+            size="sm"
+            type="button"
+            data-testid="receipt-queue"
+            aria-haspopup="dialog"
+            (click)="queueRequested.emit(row.item)"
+          >
+            {{ 'answer.receipt.moreWaiting' | transloco: { n: more } }}<tc-icon name="chevron-right" size="sm" />
+          </button>
+        </span>
         }
       </span>
     </tc-receipt>

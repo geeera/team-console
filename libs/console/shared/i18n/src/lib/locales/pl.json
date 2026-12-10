@@ -363,7 +363,8 @@
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "czeka na zespół",
-      "open": "Komentarz na GitHub"
+      "open": "Komentarz na GitHub",
+      "moreWaiting": "Czeka jeszcze: {{n}} — odpowiedz po kolei"
     },
     "confirm": {
       "goTitle": "Wypuścić wydanie?",
@@ -4772,6 +4773,26 @@
       "unread": "Cel · odczyt częściowy",
       "plain": "Cel",
       "aria": "{{name}}: {{line}}. Otwórz „Cel”"
+    }
+  },
+  "queue": {
+    "start": "Odpowiedz po kolei · {{n}}",
+    "title": "Po kolei",
+    "position": "{{pos}} z {{total}}",
+    "skip": "Pomiń",
+    "close": "Zamknij",
+    "announceNext": "Dalej: {{pos}} z {{total}}, {{title}}.",
+    "goneSkipped": "#{{n}} już nie czeka na odpowiedź — pomijamy.",
+    "endAnswered": "Odpowiedziano: {{answered}}.",
+    "endSkipped": "Odpowiedziano: {{answered}}. Pominięto: {{skipped}} — zostały w „Do odpowiedzi”.",
+    "reviewSkipped": "Przejrzyj pominięte",
+    "newArrived": "W trakcie odpowiadania doszło jeszcze: {{n}}",
+    "answerNew": "Odpowiedz także na nie",
+    "leave": {
+      "title": "Wyjść bez odpowiedzi?",
+      "message": "Wybór w tym pytaniu nie zostanie zapisany.",
+      "ok": "Wyjdź",
+      "stay": "Zostań"
     }
   }
 }
