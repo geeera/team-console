@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -79,6 +80,7 @@ let nextQueueId = 0;
     AnswerQuestion,
     Button,
     Meter,
+    NgTemplateOutlet,
     QuestionCard,
     QuestionDesignPreviews,
     SheetFooter,
@@ -114,6 +116,8 @@ export class AnswerQueue {
   /** The list's read count when the queue opened: only a later read can say an item vanished or arrived. */
   private readonly openedAtLoad = this.source.loads();
   private readonly answerQuestion = viewChild(AnswerQuestion);
+  /** The card's answer row, pinned in the footer (UX §4.2, design mac-05) rather than under a long card. */
+  protected readonly answerActions = computed(() => this.answerQuestion()?.actions() ?? null);
   private isAskingToLeave = false;
   private stampTimer: ReturnType<typeof setTimeout> | null = null;
 

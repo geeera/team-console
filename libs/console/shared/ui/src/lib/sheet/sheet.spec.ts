@@ -240,6 +240,28 @@ describe('Sheet', () => {
       expect(history.length).toBe(length);
       expect(location.href).toBe(url);
     });
+
+    it('starts by dropping a mark a reload left behind, keeping the rest of the page state (slice 3b)', () => {
+      const url = location.href;
+      history.replaceState({ scroll: 120, tcSheet: 'tc-sheet-7' }, '');
+
+      TestBed.runInInjectionContext(() => new Sheet());
+
+      expect(history.state).toEqual({ scroll: 120 });
+      expect(location.href).toBe(url);
+    });
+
+    it('starts without touching a state that holds no mark', () => {
+      const state = { scroll: 40 };
+      history.replaceState(state, '');
+      const replace = vi.spyOn(history, 'replaceState');
+
+      TestBed.runInInjectionContext(() => new Sheet());
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(history.state).toEqual(state);
+      replace.mockRestore();
+    });
   });
 
   it('confirm() resolves true on Confirm and false on Cancel, focusing Cancel first', async () => {

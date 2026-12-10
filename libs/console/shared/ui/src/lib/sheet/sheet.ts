@@ -83,6 +83,23 @@ export class Sheet {
 
   constructor() {
     inject(OpenSheets).attach(() => this.closeAll());
+    this.dropOrphanedHistoryMark();
+  }
+
+  /**
+   * A reload while a sheet held its history entry leaves that entry marked, with no sheet to own it (#1323 slice 3b).
+   * The kit starts with no sheet open, so any mark found now is such an orphan: it is replaced away, so no later sheet
+   * or Back handler takes the entry for a sheet's. The entry itself stays; a page cannot remove history entries.
+   */
+  private dropOrphanedHistoryMark(): void {
+    const history = this.document.defaultView?.history;
+    const state: unknown = history?.state;
+    if (history === undefined || !isRecord(state) || !(SHEET_HISTORY_KEY in state)) {
+      return;
+    }
+    const rest: Record<string, unknown> = { ...state };
+    delete rest[SHEET_HISTORY_KEY];
+    history.replaceState(rest, '');
   }
 
   open<R = unknown, D = unknown>(content: ComponentType<unknown>, options: SheetOptions<D>): DialogRef<R> {

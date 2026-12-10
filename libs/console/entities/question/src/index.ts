@@ -32,3 +32,4 @@ export { batchCandidatesOf } from './lib/batch-candidates';
 export { plainAskOf } from './lib/question-text';
 export type { PlainAsk } from './lib/question-text';
 export type { BatchCandidates, BatchLeftOut } from './lib/batch-candidates';
+export type { AnswerQueueSource } from './lib/answer-queue-source';
