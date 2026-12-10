@@ -171,6 +171,8 @@ export const TRACKER_MATRIX = {
   [`GET ${P}/orchestration/runs/:run`]: ACCOUNT_READ('The team run history is read by the account'),
   // #1153: the team graph reads jobs, pull requests and verdicts across the project; the account's, like the run view.
   [`GET ${P}/team/graph`]: ACCOUNT_READ('The team graph is read by the account'),
+  // #1324: «До цели» reads the tracker, jobs and pull requests; no money on it, so the account's, like the graph.
+  [`GET ${P}/goal`]: ACCOUNT_READ('The goal screen is read by the account'),
   [`GET ${P}/jobs/:id/children`]: READ,
   [`POST ${P}/jobs/:id/children`]: {
     owner: false,

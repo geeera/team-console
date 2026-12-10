@@ -508,6 +508,19 @@ function liveItemsOf(text: string): number[] {
     : [];
 }
 
+/** «До цели»'s job facts (#1324): never a runner, a payload beyond the item, or any text a job wrote. */
+export interface GoalJobsRecord {
+  readonly live: readonly {
+    readonly role: string;
+    readonly kind: string;
+    readonly state: 'queued' | 'running';
+    readonly item: number | null;
+  }[];
+  /** No live job was left out by the cap. */
+  readonly complete: boolean;
+  readonly activity: ReadonlyMap<number, string>;
+}
+
 export class JobsRepo {
   /** `eventsCap`: the per-job run-log cap; the default is the product's, a spec lowers it to reach the cap path. */
   constructor(
@@ -648,6 +661,62 @@ export class JobsRepo {
       lost: row.lost,
       items: liveItemsOf(row.items),
     }));
+  }
+
+  /**
+   * «До цели» (#1324), one read: the project's live jobs (`queued`; `claimed` or `running` read as `running`) with
+   * their first item, oldest first, at most `liveMax`; and per item, the newest instant since `since` a job of it was
+   * enqueued or ended. Ended jobs are looked for among those created up to two longest runs before `since`, so the
+   * scan stays bounded on `jobs_project`; live ones through `jobs_account_live`.
+   */
+  async goalJobsOf(
+    accountId: string,
+    projectSlug: string,
+    since: string,
+    liveMax: number,
+  ): Promise<GoalJobsRecord> {
+    const createdFrom = new Date(Date.parse(since) - 2 * JOB_MAX_MINUTES_MAX * 60_000).toISOString();
+    const [live, recent] = await this.db.batch<{
+      role?: string;
+      kind?: string;
+      state?: string;
+      item: number | null;
+      at?: string;
+    }>([
+      this.db
+        .prepare(
+          `SELECT role, kind, state, json_extract(payload, '$.items[0]') AS item FROM jobs
+           WHERE account_id = ?1 AND state IN ('queued', 'claimed', 'running') AND project_slug = ?2
+           ORDER BY created_at, id LIMIT ?3`,
+        )
+        .bind(accountId, projectSlug, liveMax + 1),
+      this.db
+        .prepare(
+          `SELECT json_extract(payload, '$.items[0]') AS item,
+             MAX(MAX(created_at, COALESCE(finished_at, created_at))) AS at FROM jobs
+           WHERE project_slug = ?1 AND created_at >= ?3
+             AND (created_at >= ?2 OR finished_at >= ?2) AND json_extract(payload, '$.items[0]') IS NOT NULL
+           GROUP BY item`,
+        )
+        .bind(projectSlug, since, createdFrom),
+    ]);
+    const liveRows = live?.results ?? [];
+    const isItem = (value: unknown): value is number =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+    return {
+      live: liveRows.slice(0, liveMax).map((row) => ({
+        role: row.role ?? '',
+        kind: row.kind ?? '',
+        state: row.state === 'queued' ? 'queued' : 'running',
+        item: isItem(row.item) ? row.item : null,
+      })),
+      complete: liveRows.length <= liveMax,
+      activity: new Map(
+        (recent?.results ?? []).flatMap((row) =>
+          isItem(row.item) && typeof row.at === 'string' ? [[row.item, row.at] as const] : [],
+        ),
+      ),
+    };
   }
 
   /**
