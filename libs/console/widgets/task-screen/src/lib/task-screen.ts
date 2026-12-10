@@ -23,7 +23,8 @@ import {
   type FailedWrite,
   type HistoryEntry,
 } from '@console/entities/item';
-import { JobsApi } from '@console/entities/job';
+import { heldOf, JobHeldLine, JobsApi, LIMITS_PAGE_ROUTE, runnerLabelOf } from '@console/entities/job';
+import { RunnersStore } from '@console/entities/runner';
 import { SprintTierIcon } from '@console/entities/sprint';
 import { glyphOfRole } from '@console/entities/team-graph';
 import { ItemComment } from '@console/features/comment-item';
@@ -71,6 +72,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
     ItemFieldPicker,
     ItemReopen,
     ItemSprintPicker,
+    JobHeldLine,
     Ledger,
     LedgerRow,
     LocalDayPipe,
@@ -102,6 +104,7 @@ export class TaskScreen {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly runners = inject(RunnersStore);
 
   readonly slug = input.required<string>();
   readonly number = input.required<number>();
@@ -116,6 +119,8 @@ export class TaskScreen {
   protected readonly sprints = signal<readonly TrackerSprintDto[]>([]);
   protected readonly asks = signal<readonly AskDto[]>([]);
   protected readonly jobs = signal<readonly JobDto[]>([]);
+  /** The jobs read's `canRunNow`: the reader owns the project's account (#1326: the held line's link and runner). */
+  protected readonly ownsAccount = signal(false);
   protected readonly loadedAt = signal<string | null>(null);
   protected readonly isEditing = signal(false);
   protected readonly failedWrite = signal<FailedWrite | null>(null);
@@ -124,6 +129,27 @@ export class TaskScreen {
   protected readonly glyphOf = glyphOfRole;
   /** The «Исполнитель» row (#1259): the role on the task now, else the last one; derived, never stored. */
   protected readonly assignee = computed(() => assigneeOf(this.number(), this.jobs(), this.history()));
+  /** #1326 UX §6.2.4: why the task's queued job waits, the oldest held one first (it is claimed first). */
+  protected readonly held = computed(() => {
+    const own = this.jobs().filter((job) => job.items.includes(this.number()));
+    const holds = own.flatMap((job) => {
+      const held = heldOf(job);
+      return held === null ? [] : [held];
+    });
+    return holds.at(-1) ?? null;
+  });
+  protected readonly heldRunnerName = computed(() => {
+    const runnerId = this.held()?.runnerId ?? null;
+    return runnerId === null
+      ? ''
+      : runnerLabelOf(runnerId, new Map(this.runners.runners().map((runner) => [runner.id, runner.name])));
+  });
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
+  /** "Today" for the held line is the moment the jobs were read, not a ticking clock. */
+  protected readonly loadedMs = computed(() => {
+    const at = this.loadedAt();
+    return at === null ? Date.now() : Date.parse(at);
+  });
   protected readonly loadState = computed<TaskLoadState | null>(() => {
     const state = this.state();
     return state === 'ready' ? null : state;
@@ -224,6 +250,7 @@ export class TaskScreen {
     this.asks.set(asks.ok ? asks.value : []);
     // A failed jobs read leaves the row to History alone: it names the last role, never a wrong current one.
     this.jobs.set(jobs.ok ? jobs.value.jobs : []);
+    this.ownsAccount.set(jobs.ok && jobs.value.canRunNow);
     if (events.ok && comments.ok) {
       this.history.set(historyOf(events.value, comments.value, decisions.ok ? decisions.value : []));
     }

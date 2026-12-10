@@ -180,6 +180,16 @@
         >
         } @else {
         <span data-testid="task-assignee">{{ 'item.noAssignee' | transloco }}</span>
+        } @if (held(); as hold) {
+        <tc-job-held-line
+          class="tc-task-screen__held"
+          data-testid="task-held"
+          [held]="hold"
+          [isOwner]="ownsAccount()"
+          [runnerName]="heldRunnerName()"
+          [nowMs]="loadedMs()"
+          [limitsLink]="limitsLink"
+        />
         }
       </div>
       <div tc-ledger-row [label]="'item.from' | transloco">

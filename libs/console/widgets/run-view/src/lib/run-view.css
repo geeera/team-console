@@ -124,3 +124,13 @@
 .run-view__analytics {
   align-self: flex-start;
 }
+
+/* #1326: the summary's held line; the hourglass carries the wait, the words the meaning. */
+.run-view__held-icon {
+  color: var(--warning-text);
+}
+
+.run-view__held-link {
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+}

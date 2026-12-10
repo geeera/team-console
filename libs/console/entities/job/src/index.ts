@@ -1,5 +1,7 @@
 export * from './lib/job-failure';
 export * from './lib/job.model';
+export * from './lib/job-held.model';
+export * from './lib/job-held-line';
 export * from './lib/jobs.api';
 export * from './lib/jobs.store';
 export * from './lib/job-card';

@@ -39,6 +39,7 @@ const names = [
   'share',
   'more',
   'add-square',
+  'hourglass',
 ];
 
 const sheet = `

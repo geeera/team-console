@@ -12,6 +12,8 @@ import {
 } from '@console/shared/ui';
 import type { JobDto, JobEventDto, JobState } from '@shared/contracts';
 import { JobEventTail } from './job-event-tail';
+import { JobHeldLine } from './job-held-line';
+import { heldOf } from './job-held.model';
 import { isActionsSetupFailure, JOB_STATE_ICONS, jobSummaryOf } from './job.model';
 
 const TONES: Readonly<Record<JobState, StatusCardTone & ChipTone>> = {
@@ -37,6 +39,7 @@ let nextCardId = 0;
     Chip,
     Icon,
     JobEventTail,
+    JobHeldLine,
     Ledger,
     LedgerRow,
     LocalDayPipe,
@@ -70,6 +73,16 @@ let nextCardId = 0;
         <div tc-ledger-row [label]="'jobs.card.runner' | transloco">
           @if (job().runnerId !== null) {
             <span data-testid="job-runner" dir="auto">{{ runnerName() }}</span>
+          } @else if (held(); as hold) {
+            <!-- #1326 UX §6.2.3: a held job's «Раннер» value is why it waits. -->
+            <tc-job-held-line
+              data-testid="job-runner"
+              [held]="hold"
+              [isOwner]="isOwner()"
+              [runnerName]="heldRunnerName()"
+              [nowMs]="nowMs()"
+              [limitsLink]="limitsLink()"
+            />
           } @else if (job().state === 'queued') {
             <span data-testid="job-runner">{{ 'jobs.card.waitingForRunner' | transloco }}</span>
           } @else {
@@ -149,6 +162,14 @@ export class JobCard {
   readonly eventsFailed = input(false);
   /** Router commands of the project's Actions setup page; the caller knows the routes, an entity does not. */
   readonly actionsSetupLink = input<readonly string[] | null>(null);
+  /** #1326: the reader owns the account — the held line then names the runner and links the limits page. */
+  readonly isOwner = input(false);
+  /** The name of the runner a held job waits for (`held.runnerId`), as the caller knows the account's runners. */
+  readonly heldRunnerName = input('');
+  /** Router commands of the limits page, for the owner's «Подробнее». */
+  readonly limitsLink = input<readonly string[] | null>(null);
+  /** The moment the held line judges "today" against; the card's creation unless the caller ticks it. */
+  readonly nowMs = input(Date.now());
 
   protected readonly titleId = `tc-job-card-${nextCardId++}`;
   protected readonly tone = computed(() => TONES[this.job().state]);
@@ -158,4 +179,5 @@ export class JobCard {
   );
   protected readonly setupLinkShown = computed(() => isActionsSetupFailure(this.job()));
   protected readonly summary = computed(() => jobSummaryOf(this.job()));
+  protected readonly held = computed(() => heldOf(this.job()));
 }

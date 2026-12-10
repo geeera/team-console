@@ -3016,6 +3016,37 @@
     "member": {
       "line": "Joby może uruchamiać właściciel konta.",
       "lineNamed": "Joby może uruchamiać właściciel konta — {{owners}}."
+    },
+    "hold": {
+      "limitReset": "Oczekiwanie na reset limitu o {{time}}",
+      "limitResetDay": "Oczekiwanie na reset limitu {{day}} o {{time}}",
+      "limitUnknown": "Oczekiwanie na zwolnienie limitu Claude",
+      "policyCap": {
+        "one": "Oczekiwanie na miejsce: reguła limitów pozwala teraz na {{n}} sesję naraz, wszystkie zajęte",
+        "few": "Oczekiwanie na miejsce: reguła limitów pozwala teraz na {{n}} sesje naraz, wszystkie zajęte",
+        "many": "Oczekiwanie na miejsce: reguła limitów pozwala teraz na {{n}} sesji naraz, wszystkie zajęte",
+        "other": "Oczekiwanie na miejsce: reguła limitów pozwala teraz na {{n}} sesji naraz, wszystkie zajęte"
+      },
+      "teamCap": {
+        "one": "Oczekiwanie na miejsce: zespół wykonuje do {{n}} zadania naraz",
+        "few": "Oczekiwanie na miejsce: zespół wykonuje do {{n}} zadań naraz",
+        "many": "Oczekiwanie na miejsce: zespół wykonuje do {{n}} zadań naraz",
+        "other": "Oczekiwanie na miejsce: zespół wykonuje do {{n}} zadania naraz"
+      },
+      "planCap": {
+        "one": "Oczekiwanie na miejsce: plan konta pozwala na {{n}} job naraz",
+        "few": "Oczekiwanie na miejsce: plan konta pozwala na {{n}} joby naraz",
+        "many": "Oczekiwanie na miejsce: plan konta pozwala na {{n}} jobów naraz",
+        "other": "Oczekiwanie na miejsce: plan konta pozwala na {{n}} joba naraz"
+      },
+      "runnerCap": {
+        "one": "Oczekiwanie na miejsce na runnerze {{runner}}: do {{n}} naraz",
+        "few": "Oczekiwanie na miejsce na runnerze {{runner}}: do {{n}} naraz",
+        "many": "Oczekiwanie na miejsce na runnerze {{runner}}: do {{n}} naraz",
+        "other": "Oczekiwanie na miejsce na runnerze {{runner}}: do {{n}} naraz"
+      },
+      "slot": "Oczekiwanie na wolne miejsce",
+      "more": "Szczegóły"
     }
   },
   "orchestration": {
@@ -3169,7 +3200,26 @@
         "escalated": "Zatrzymano bez raportu"
       },
       "finished": "Sesje: {{sessions}} · restarty: {{restarts}} · przypomnienia: {{nudges}}"
-    }
+    },
+    "heldLine": {
+      "one": "{{n}} czeka na reset limitu o {{time}}",
+      "few": "{{n}} czekają na reset limitu o {{time}}",
+      "many": "{{n}} czeka na reset limitu o {{time}}",
+      "other": "{{n}} czeka na reset limitu o {{time}}"
+    },
+    "heldLineDay": {
+      "one": "{{n}} czeka na reset limitu {{day}} o {{time}}",
+      "few": "{{n}} czekają na reset limitu {{day}} o {{time}}",
+      "many": "{{n}} czeka na reset limitu {{day}} o {{time}}",
+      "other": "{{n}} czeka na reset limitu {{day}} o {{time}}"
+    },
+    "heldLineUnknown": {
+      "one": "{{n}} czeka na zwolnienie limitu Claude",
+      "few": "{{n}} czekają na zwolnienie limitu Claude",
+      "many": "{{n}} czeka na zwolnienie limitu Claude",
+      "other": "{{n}} czeka na zwolnienie limitu Claude"
+    },
+    "limitsLink": "Limity"
   },
   "quickTask": {
     "new": "Nowe zadanie",

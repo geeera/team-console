@@ -3016,6 +3016,37 @@
     "member": {
       "line": "Jobs kann nur der Kontoinhaber starten.",
       "lineNamed": "Jobs kann nur der Kontoinhaber starten – {{owners}}."
+    },
+    "hold": {
+      "limitReset": "Wartet auf das Zurücksetzen des Limits um {{time}}",
+      "limitResetDay": "Wartet auf das Zurücksetzen des Limits am {{day}} um {{time}}",
+      "limitUnknown": "Wartet, bis das Claude-Limit wieder frei ist",
+      "policyCap": {
+        "one": "Wartet auf einen Platz: Die Limit-Regel erlaubt gerade {{n}} Sitzung gleichzeitig, alle belegt",
+        "few": "Wartet auf einen Platz: Die Limit-Regel erlaubt gerade {{n}} Sitzungen gleichzeitig, alle belegt",
+        "many": "Wartet auf einen Platz: Die Limit-Regel erlaubt gerade {{n}} Sitzungen gleichzeitig, alle belegt",
+        "other": "Wartet auf einen Platz: Die Limit-Regel erlaubt gerade {{n}} Sitzungen gleichzeitig, alle belegt"
+      },
+      "teamCap": {
+        "one": "Wartet auf einen Platz: Das Team bearbeitet bis zu {{n}} Aufgabe gleichzeitig",
+        "few": "Wartet auf einen Platz: Das Team bearbeitet bis zu {{n}} Aufgaben gleichzeitig",
+        "many": "Wartet auf einen Platz: Das Team bearbeitet bis zu {{n}} Aufgaben gleichzeitig",
+        "other": "Wartet auf einen Platz: Das Team bearbeitet bis zu {{n}} Aufgaben gleichzeitig"
+      },
+      "planCap": {
+        "one": "Wartet auf einen Platz: Der Kontotarif erlaubt {{n}} Job gleichzeitig",
+        "few": "Wartet auf einen Platz: Der Kontotarif erlaubt {{n}} Jobs gleichzeitig",
+        "many": "Wartet auf einen Platz: Der Kontotarif erlaubt {{n}} Jobs gleichzeitig",
+        "other": "Wartet auf einen Platz: Der Kontotarif erlaubt {{n}} Jobs gleichzeitig"
+      },
+      "runnerCap": {
+        "one": "Wartet auf einen Platz auf {{runner}}: bis zu {{n}} gleichzeitig",
+        "few": "Wartet auf einen Platz auf {{runner}}: bis zu {{n}} gleichzeitig",
+        "many": "Wartet auf einen Platz auf {{runner}}: bis zu {{n}} gleichzeitig",
+        "other": "Wartet auf einen Platz auf {{runner}}: bis zu {{n}} gleichzeitig"
+      },
+      "slot": "Wartet auf einen freien Platz",
+      "more": "Details"
     }
   },
   "orchestration": {
@@ -3169,7 +3200,26 @@
         "escalated": "Ohne Bericht angehalten"
       },
       "finished": "Sitzungen: {{sessions}} · Neustarts: {{restarts}} · Erinnerungen: {{nudges}}"
-    }
+    },
+    "heldLine": {
+      "one": "{{n}} warten auf das Zurücksetzen des Limits um {{time}}",
+      "few": "{{n}} warten auf das Zurücksetzen des Limits um {{time}}",
+      "many": "{{n}} warten auf das Zurücksetzen des Limits um {{time}}",
+      "other": "{{n}} warten auf das Zurücksetzen des Limits um {{time}}"
+    },
+    "heldLineDay": {
+      "one": "{{n}} warten auf das Zurücksetzen des Limits am {{day}} um {{time}}",
+      "few": "{{n}} warten auf das Zurücksetzen des Limits am {{day}} um {{time}}",
+      "many": "{{n}} warten auf das Zurücksetzen des Limits am {{day}} um {{time}}",
+      "other": "{{n}} warten auf das Zurücksetzen des Limits am {{day}} um {{time}}"
+    },
+    "heldLineUnknown": {
+      "one": "{{n}} warten, bis das Claude-Limit wieder frei ist",
+      "few": "{{n}} warten, bis das Claude-Limit wieder frei ist",
+      "many": "{{n}} warten, bis das Claude-Limit wieder frei ist",
+      "other": "{{n}} warten, bis das Claude-Limit wieder frei ist"
+    },
+    "limitsLink": "Limits"
   },
   "quickTask": {
     "new": "Neue Aufgabe",

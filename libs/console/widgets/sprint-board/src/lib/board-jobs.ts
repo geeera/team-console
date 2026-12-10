@@ -9,7 +9,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { JobCard, jobFailureKeyOf, JobsStore, runnerLabelOf, type JobFailure } from '@console/entities/job';
+import {
+  JobCard,
+  jobFailureKeyOf,
+  JobsStore,
+  LIMITS_PAGE_ROUTE,
+  runnerLabelOf,
+  type JobFailure,
+} from '@console/entities/job';
 import { projectActionsRouteOf } from '@console/entities/project';
 import { OrchestrationControls, RunBoardLine } from '@console/features/orchestration';
 import { RunNow, type RunNowWait } from '@console/features/run-now';
@@ -207,6 +214,9 @@ export function isolatedName(name: string): string {
                     [events]="store.eventsOf(job.id)"
                     [eventsFailed]="store.eventFailures().has(job.id)"
                     [actionsSetupLink]="actionsSetupLink()"
+                    [isOwner]="canRun()"
+                    [heldRunnerName]="heldRunnerOf(job)"
+                    [limitsLink]="limitsLink"
                   />
                 </li>
               }
@@ -350,6 +360,7 @@ export class BoardJobs {
 
   readonly slug = input.required<string>();
   protected readonly actionsSetupLink = computed(() => projectActionsRouteOf(this.slug()));
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
   /** The project's display name, for the owner's «no runner» copy. */
   readonly projectName = input('');
   /** Runner id → name, for the runners the caller could list (none for a member of the account). */
@@ -452,6 +463,12 @@ export class BoardJobs {
 
   protected runnerOf(job: JobDto): string {
     return job.runnerId === null ? '' : runnerLabelOf(job.runnerId, this.runnerNames());
+  }
+
+  /** The runner a held job waits for (#1326), named only when the server named it (the owner). */
+  protected heldRunnerOf(job: JobDto): string {
+    const runnerId = job.held?.runnerId ?? null;
+    return runnerId === null ? '' : runnerLabelOf(runnerId, this.runnerNames());
   }
 
   protected failureKey(failure: JobFailure | null): string {

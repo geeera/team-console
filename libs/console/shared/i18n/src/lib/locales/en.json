@@ -3016,6 +3016,37 @@
     "member": {
       "line": "Only the account owner can start jobs.",
       "lineNamed": "Only the account owner can start jobs — {{owners}}."
+    },
+    "hold": {
+      "limitReset": "Waiting for the limit to reset at {{time}}",
+      "limitResetDay": "Waiting for the limit to reset on {{day}} at {{time}}",
+      "limitUnknown": "Waiting for the Claude limit to free up",
+      "policyCap": {
+        "one": "Waiting for a slot: the limits rule allows {{n}} session at once now, all busy",
+        "few": "Waiting for a slot: the limits rule allows {{n}} sessions at once now, all busy",
+        "many": "Waiting for a slot: the limits rule allows {{n}} sessions at once now, all busy",
+        "other": "Waiting for a slot: the limits rule allows {{n}} sessions at once now, all busy"
+      },
+      "teamCap": {
+        "one": "Waiting for a slot: the team runs up to {{n}} task at once",
+        "few": "Waiting for a slot: the team runs up to {{n}} tasks at once",
+        "many": "Waiting for a slot: the team runs up to {{n}} tasks at once",
+        "other": "Waiting for a slot: the team runs up to {{n}} tasks at once"
+      },
+      "planCap": {
+        "one": "Waiting for a slot: the account plan allows {{n}} job at once",
+        "few": "Waiting for a slot: the account plan allows {{n}} jobs at once",
+        "many": "Waiting for a slot: the account plan allows {{n}} jobs at once",
+        "other": "Waiting for a slot: the account plan allows {{n}} jobs at once"
+      },
+      "runnerCap": {
+        "one": "Waiting for a slot on {{runner}}: up to {{n}} at once",
+        "few": "Waiting for a slot on {{runner}}: up to {{n}} at once",
+        "many": "Waiting for a slot on {{runner}}: up to {{n}} at once",
+        "other": "Waiting for a slot on {{runner}}: up to {{n}} at once"
+      },
+      "slot": "Waiting for a free slot",
+      "more": "Details"
     }
   },
   "orchestration": {
@@ -3169,7 +3200,26 @@
         "escalated": "Stopped without a report"
       },
       "finished": "Sessions: {{sessions}} · restarts: {{restarts}} · reminders: {{nudges}}"
-    }
+    },
+    "heldLine": {
+      "one": "{{n}} waiting for the limit to reset at {{time}}",
+      "few": "{{n}} waiting for the limit to reset at {{time}}",
+      "many": "{{n}} waiting for the limit to reset at {{time}}",
+      "other": "{{n}} waiting for the limit to reset at {{time}}"
+    },
+    "heldLineDay": {
+      "one": "{{n}} waiting for the limit to reset on {{day}} at {{time}}",
+      "few": "{{n}} waiting for the limit to reset on {{day}} at {{time}}",
+      "many": "{{n}} waiting for the limit to reset on {{day}} at {{time}}",
+      "other": "{{n}} waiting for the limit to reset on {{day}} at {{time}}"
+    },
+    "heldLineUnknown": {
+      "one": "{{n}} waiting for the Claude limit to free up",
+      "few": "{{n}} waiting for the Claude limit to free up",
+      "many": "{{n}} waiting for the Claude limit to free up",
+      "other": "{{n}} waiting for the Claude limit to free up"
+    },
+    "limitsLink": "Limits"
   },
   "quickTask": {
     "new": "New task",

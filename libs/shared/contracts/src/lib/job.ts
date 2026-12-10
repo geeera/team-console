@@ -648,9 +648,12 @@ export function parseJobListDto(value: unknown): ParsedJobList | null {
   if (availability === 'limited') {
     // #1326: the reset time is a hint; an unreadable one degrades to "unknown" rather than losing the list.
     const until: unknown = value['runnerLimitedUntil'];
-    return reason === undefined && creator === undefined
-      ? { ...base, runnerAvailability: availability, runnerLimitedUntil: isTimestamp(until) ? until : null }
-      : null;
+    if (reason !== undefined || creator !== undefined) {
+      return null;
+    }
+    return until === undefined
+      ? { ...base, runnerAvailability: availability }
+      : { ...base, runnerAvailability: availability, runnerLimitedUntil: isTimestamp(until) ? until : null };
   }
   if (reason === undefined) {
     return creator === undefined ? { ...base, runnerAvailability: availability } : null;

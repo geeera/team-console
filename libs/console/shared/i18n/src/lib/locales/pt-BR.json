@@ -3016,6 +3016,37 @@
     "member": {
       "line": "Somente o proprietário da conta pode iniciar jobs.",
       "lineNamed": "Somente o proprietário da conta pode iniciar jobs — {{owners}}."
+    },
+    "hold": {
+      "limitReset": "Aguardando o limite ser redefinido às {{time}}",
+      "limitResetDay": "Aguardando o limite ser redefinido em {{day}} às {{time}}",
+      "limitUnknown": "Aguardando o limite do Claude ser liberado",
+      "policyCap": {
+        "one": "Aguardando uma vaga: a regra de limites permite agora {{n}} sessão por vez, todas ocupadas",
+        "few": "Aguardando uma vaga: a regra de limites permite agora {{n}} sessões por vez, todas ocupadas",
+        "many": "Aguardando uma vaga: a regra de limites permite agora {{n}} sessões por vez, todas ocupadas",
+        "other": "Aguardando uma vaga: a regra de limites permite agora {{n}} sessões por vez, todas ocupadas"
+      },
+      "teamCap": {
+        "one": "Aguardando uma vaga: a equipe executa até {{n}} tarefa por vez",
+        "few": "Aguardando uma vaga: a equipe executa até {{n}} tarefas por vez",
+        "many": "Aguardando uma vaga: a equipe executa até {{n}} tarefas por vez",
+        "other": "Aguardando uma vaga: a equipe executa até {{n}} tarefas por vez"
+      },
+      "planCap": {
+        "one": "Aguardando uma vaga: o plano da conta permite {{n}} job por vez",
+        "few": "Aguardando uma vaga: o plano da conta permite {{n}} jobs por vez",
+        "many": "Aguardando uma vaga: o plano da conta permite {{n}} jobs por vez",
+        "other": "Aguardando uma vaga: o plano da conta permite {{n}} jobs por vez"
+      },
+      "runnerCap": {
+        "one": "Aguardando uma vaga em {{runner}}: até {{n}} por vez",
+        "few": "Aguardando uma vaga em {{runner}}: até {{n}} por vez",
+        "many": "Aguardando uma vaga em {{runner}}: até {{n}} por vez",
+        "other": "Aguardando uma vaga em {{runner}}: até {{n}} por vez"
+      },
+      "slot": "Aguardando uma vaga livre",
+      "more": "Detalhes"
     }
   },
   "orchestration": {
@@ -3169,7 +3200,26 @@
         "escalated": "Parou sem relatório"
       },
       "finished": "Sessões: {{sessions}} · reinícios: {{restarts}} · lembretes: {{nudges}}"
-    }
+    },
+    "heldLine": {
+      "one": "{{n}} aguarda o limite ser redefinido às {{time}}",
+      "few": "{{n}} aguardam o limite ser redefinido às {{time}}",
+      "many": "{{n}} aguardam o limite ser redefinido às {{time}}",
+      "other": "{{n}} aguardam o limite ser redefinido às {{time}}"
+    },
+    "heldLineDay": {
+      "one": "{{n}} aguarda o limite ser redefinido em {{day}} às {{time}}",
+      "few": "{{n}} aguardam o limite ser redefinido em {{day}} às {{time}}",
+      "many": "{{n}} aguardam o limite ser redefinido em {{day}} às {{time}}",
+      "other": "{{n}} aguardam o limite ser redefinido em {{day}} às {{time}}"
+    },
+    "heldLineUnknown": {
+      "one": "{{n}} aguarda o limite do Claude ser liberado",
+      "few": "{{n}} aguardam o limite do Claude ser liberado",
+      "many": "{{n}} aguardam o limite do Claude ser liberado",
+      "other": "{{n}} aguardam o limite do Claude ser liberado"
+    },
+    "limitsLink": "Limites"
   },
   "quickTask": {
     "new": "Nova tarefa",

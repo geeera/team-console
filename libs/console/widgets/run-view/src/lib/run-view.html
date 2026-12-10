@@ -110,6 +110,20 @@
   </div>
   } @if (nowLine(); as line) {
   <p class="run-view__now" data-testid="run-now">{{ line.key | transloco: line.params }}</p>
+  } @if (limitWait(); as wait) {
+  <p class="run-view__note run-view__held" data-testid="run-held">
+    <tc-icon class="run-view__held-icon" name="hourglass" size="sm" />
+    <span
+      >{{ limitWaitKey() | translocoPlural: wait.count : { time: (wait.until ?? '' | localTime), day:
+      (wait.until ?? '' | localDay) } }}</span
+    >
+    @if (canManage()) {
+    <span aria-hidden="true">·</span>
+    <a class="run-view__held-link" data-testid="run-held-limits" [routerLink]="limitsLink"
+      >{{ 'run.limitsLink' | transloco }}</a
+    >
+    }
+  </p>
   } @if (startingOfflineKey(); as key) {
   <p class="run-view__note" data-testid="run-starting-offline">
     <tc-icon name="offline" size="sm" />{{ key | transloco }}

@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { JobsStore } from '@console/entities/job';
+import { JobsStore, LIMITS_PAGE_ROUTE, limitWaitSummaryOf } from '@console/entities/job';
 import {
   nowLineOf,
   orchestrationFailureKeyOf,
@@ -29,7 +29,13 @@ import { TeamStatusStore } from '@console/entities/team-run';
 import { OrchestrationControls, OrchestrationWait, WAIT_KEYS } from '@console/features/orchestration';
 import { NetworkStatus } from '@console/shared/api';
 import { PersistedStateStore, type TeamView } from '@console/shared/persisted-state';
-import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import {
+  LocalDayPipe,
+  LocalTimePipe,
+  TranslocoPipe,
+  TranslocoPluralPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
 import {
   Banner,
@@ -62,6 +68,7 @@ import { RunStep } from './run-step';
     Callout,
     Icon,
     LiveDot,
+    LocalDayPipe,
     LocalDurationPipe,
     LocalTimePipe,
     Meter,
@@ -76,6 +83,7 @@ import { RunStep } from './run-step';
     SegmentedRadio,
     StateBlock,
     TranslocoPipe,
+    TranslocoPluralPipe,
   ],
   providers: [OrchestrationRunStore, JobsStore],
   templateUrl: './run-view.html',
@@ -111,6 +119,23 @@ export class RunView {
     const phase = this.phase();
     return run === null || phase === null || phase === 'waiting' ? null : nowLineOf(run, phase, this.max);
   });
+  /** #1326 UX §6.2.2: how many children wait for a limit reset, for the summary's second line. */
+  protected readonly limitWait = computed(() => {
+    const run = this.run();
+    return run === null
+      ? null
+      : limitWaitSummaryOf(run.steps.flatMap((step) => [step.job, ...step.children.map((child) => child.job)]));
+  });
+  protected readonly limitWaitKey = computed(() => {
+    const until = this.limitWait()?.until ?? null;
+    if (until === null) {
+      return 'run.heldLineUnknown';
+    }
+    return new Date(until).toDateString() === new Date(this.nowMs()).toDateString()
+      ? 'run.heldLine'
+      : 'run.heldLineDay';
+  });
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
   protected readonly startingOfflineKey = computed(() => {
     const phase = this.phase();
     return phase === null ? null : startingOfflineKeyOf(phase, this.jobs.availability());

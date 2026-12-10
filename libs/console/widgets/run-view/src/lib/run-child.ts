@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { githubPullRequestUrlOf } from '@console/entities/gate';
-import { JOB_STATE_ICONS, JobEventTail } from '@console/entities/job';
+import {
+  heldOf,
+  JOB_STATE_ICONS,
+  JobEventTail,
+  JobHeldLine,
+  JobsStore,
+  LIMITS_PAGE_ROUTE,
+  runnerLabelOf,
+} from '@console/entities/job';
 import { elapsedMsOf, isLeaseLapsed, jobOutcomeTextOf } from '@console/entities/orchestration';
+import { RunnersStore } from '@console/entities/runner';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
@@ -22,11 +31,21 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
 /**
  * One child of a step (UX spec #1036 §3.5): «Задача #412 · Разработчик · Выполняется · идёт 18 мин · PR #455», or
  * «Ревью · QA»; its watch line (#1320 S3) follows the elapsed time. The running one shows the tail of its events; a failed or lost one its line. Runner names are never
- * shown here (a member reads the same view). Runner and model text is plain, `dir="auto"`, clamped.
+ * shown here (a member reads the same view), but for the owner's held line (#1326), which the server sends a runner
+ * only for the owner. Runner and model text is plain, `dir="auto"`, clamped.
  */
 @Component({
   selector: 'tc-run-child',
-  imports: [Chip, Icon, JobEventTail, LocalDurationPipe, RunSummary, RunWatchLine, TranslocoPipe],
+  imports: [
+    Chip,
+    Icon,
+    JobEventTail,
+    JobHeldLine,
+    LocalDurationPipe,
+    RunSummary,
+    RunWatchLine,
+    TranslocoPipe,
+  ],
   template: `
     <div
       class="run-child"
@@ -78,6 +97,18 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
       @if (isLapsed()) {
         <p class="run-child__note" data-testid="run-child-lapsed">
           <tc-icon name="alert" size="sm" />{{ 'run.leaseLapsed' | transloco }}
+        </p>
+      }
+      @if (held(); as hold) {
+        <!-- #1326 UX §6.2.1: why a queued child waits, in the note slot; the row itself is unchanged. -->
+        <p class="run-child__note" data-testid="run-child-held">
+          <tc-job-held-line
+            [held]="hold"
+            [isOwner]="isOwner()"
+            [runnerName]="heldRunnerName()"
+            [nowMs]="nowMs()"
+            [limitsLink]="limitsLink"
+          />
         </p>
       }
       @if (outcome(); as text) {
@@ -160,6 +191,20 @@ export class RunChild {
   );
   protected readonly elapsed = computed(() => elapsedMsOf(this.job(), this.nowMs()));
   protected readonly isLapsed = computed(() => isLeaseLapsed(this.job(), this.nowMs()));
+  /** #1326: the run view's jobs read says whether the reader owns the account (a past run has none: no link). */
+  private readonly jobs = inject(JobsStore, { optional: true });
+  private readonly runners = inject(RunnersStore);
+  protected readonly held = computed(() => heldOf(this.job()));
+  protected readonly isOwner = computed(() => this.jobs?.canRunNow() ?? false);
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
+  protected readonly heldRunnerName = computed(() => {
+    const runnerId = this.held()?.runnerId ?? null;
+    if (runnerId === null) {
+      return '';
+    }
+    const names = new Map(this.runners.runners().map((runner) => [runner.id, runner.name]));
+    return runnerLabelOf(runnerId, names);
+  });
   protected readonly outcome = computed(() => (this.isHeld() ? null : jobOutcomeTextOf(this.job())));
   protected readonly prUrl = computed(() => {
     const pr = this.child().prNumber;
