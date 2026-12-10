@@ -103,6 +103,40 @@ function isActionSection(section: Section): boolean {
       @if (question(); as question) {
         <p class="question__ask" data-testid="question-text">{{ question }}</p>
       }
+      @if (ownerQuestions(); as questions) {
+        <ol class="question__owner-questions" data-testid="owner-questions">
+          @for (question of questions; track question.number) {
+            <li class="question__owner-question">
+              <p class="question__owner-question-text">
+                <span class="question__owner-question-number">{{
+                  'questions.ownerQuestions.number' | transloco: { n: question.number }
+                }}</span>
+                <span dir="auto">{{ question.text }}</span>
+              </p>
+              <ul class="question__options">
+                @for (option of question.options; track option.letter) {
+                  <li
+                    class="question__option"
+                    [class.question__option--recommended]="option.recommended"
+                    [attr.data-recommended]="option.recommended ? '' : null"
+                  >
+                    <span class="question__option-letter">({{ option.letter }})</span>
+                    <span dir="auto">{{ option.text }}</span>
+                    @if (option.recommended) {
+                      <tc-chip tone="accent">{{
+                        'questions.ownerQuestions.recommended' | transloco
+                      }}</tc-chip>
+                    }
+                  </li>
+                }
+              </ul>
+            </li>
+          }
+        </ol>
+        <p class="question__note" data-testid="owner-questions-hint">
+          {{ 'questions.ownerQuestions.approveHint' | transloco }}
+        </p>
+      }
       @if (isAction()) {
         <p class="question__ask" data-testid="action-text">{{ 'questions.actionHint' | transloco }}</p>
       }
@@ -222,6 +256,17 @@ export class QuestionCard {
   protected readonly isRich = computed(() => this.embedOrigins() !== null && this.item().authorTrusted);
   protected readonly summary = computed(() => this.context()?.summary ?? null);
   protected readonly question = computed(() => this.context()?.question ?? null);
+  /**
+   * The owner questions (#1321), only for the team's own items, as the server's context is: their options with the
+   * recommended one marked, and a fixed line that «Одобрить» takes every recommended option.
+   */
+  protected readonly ownerQuestions = computed(() => {
+    const item = this.item();
+    // Only a question is answered by its options; a release or design card keeps its own answers.
+    const questions =
+      item.authorTrusted && item.section === 'question' ? (item.ownerQuestions ?? null) : null;
+    return questions !== null && questions.length > 0 ? questions : null;
+  });
 
   /**
    * Both outcomes from the body's sections; for a body without any (`structured: false`, older questions), from the

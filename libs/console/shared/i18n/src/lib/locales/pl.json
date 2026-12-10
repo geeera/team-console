@@ -255,6 +255,11 @@
     }
   },
   "questions": {
+    "ownerQuestions": {
+      "number": "Pytanie {{n}}.",
+      "recommended": "Zalecana",
+      "approveHint": "„Zatwierdź” przyjmuje zalecaną opcję w każdym pytaniu. Aby wybrać inną, naciśnij „Odrzuć” i napisz którą, na przykład „Q2: b”."
+    },
     "seal": {
       "release": "Do wydania · {{date}}"
     },

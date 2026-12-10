@@ -9,9 +9,17 @@ import type {
   QuestionDto,
   QuestionsDto,
 } from '@shared/contracts';
-import { ANSWERS, categoryOf, isTeamRecommendation, sectionOf, sectionRank } from '@shared/owner-grammar';
+import {
+  ANSWERS,
+  categoryOf,
+  isTeamRecommendation,
+  isTrustedCreator,
+  itemSectionOf,
+  sectionRank,
+} from '@shared/owner-grammar';
 import { withoutInvisibles } from '@shared/plain-text';
 import { INBOX_EXCLUDED_FLAGS } from './inbox';
+import { ownerQuestionsFieldOf } from './owner-questions';
 import { questionContextOf } from './question-context';
 
 /**
@@ -41,12 +49,6 @@ export interface TrackerInboxRow {
   readonly ask: TrackerInboxAsk | null;
 }
 
-/**
- * Rows written by the owner, a job or the system are the team's own; an imported row stays untrusted until it is
- * re-confirmed on the cutover screen (R7), so its body never shapes the card.
- */
-const TRUSTED_CREATORS: ReadonlySet<ActorKind> = new Set(['owner', 'job', 'system']);
-
 interface ClassifiedRow {
   readonly row: TrackerInboxRow;
   readonly item: InboxItemDto;
@@ -59,11 +61,11 @@ function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
     if (INBOX_EXCLUDED_FLAGS.some((flag) => row.labels.includes(flag))) {
       continue;
     }
-    const section = sectionOf(row.labels, row.kind);
+    const authorTrusted = isTrustedCreator(row.createdByKind);
+    const section = itemSectionOf(row.labels, row.kind, row.body, authorTrusted);
     if (section === null) {
       continue;
     }
-    const authorTrusted = TRUSTED_CREATORS.has(row.createdByKind);
     const recommended = row.ask?.recommended ?? null;
     found.push({
       row,
@@ -84,6 +86,7 @@ function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
         // Fails closed: `done` or `override` is not a recommendation a batch could take.
         recommendation: isTeamRecommendation(recommended) ? recommended : null,
         context: authorTrusted ? questionContextOf(row.body) : null,
+        ...ownerQuestionsFieldOf(authorTrusted && section === 'question' ? row.body : null),
       },
     });
   }

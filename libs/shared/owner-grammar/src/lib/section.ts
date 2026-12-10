@@ -1,4 +1,15 @@
-import type { Section } from '@shared/contracts';
+import type { ActorKind, Section } from '@shared/contracts';
+
+/**
+ * Who wrote a console-tracker row the team stands behind: the owner, a job or the system. An imported row stays
+ * untrusted until it is re-confirmed on the cutover screen (R7), and a runner is not the team (#1384): such a body
+ * never shapes the card or the section. One rule for the read model, the decisions route and the task screen.
+ */
+const TRUSTED_CREATORS: ReadonlySet<ActorKind> = new Set(['owner', 'job', 'system']);
+
+export function isTrustedCreator(kind: ActorKind): boolean {
+  return TRUSTED_CREATORS.has(kind);
+}
 
 /** The issue's kind as `backlog answer` reads it: the first `kind:*` label, without the prefix. */
 export function kindOf(labels: readonly string[]): string | null {

@@ -535,4 +535,47 @@ describe('QuestionCard', () => {
       expect(root.querySelector('[data-testid="preview"]')).toBeNull();
     });
   });
+
+  describe('owner questions (#1321)', () => {
+    const ownerQuestions = [
+      {
+        number: 1,
+        text: 'Где хранить файлы?',
+        options: [
+          { letter: 'a', text: 'Cloudflare R2', recommended: true },
+          { letter: 'b', text: HOSTILE, recommended: false },
+        ],
+      },
+    ];
+
+    it('lists each question with its options, the recommended one marked, as plain text', async () => {
+      const { fixture, root } = await render();
+      fixture.componentInstance.item.set(item({ authorTrusted: true, ownerQuestions }));
+      await fixture.whenStable();
+
+      const list = root.querySelector('[data-testid="owner-questions"]');
+      expect(list?.textContent).toContain('Где хранить файлы?');
+      expect(root.querySelector('img, script')).toBeNull();
+      const recommended = root.querySelectorAll('[data-recommended]');
+      expect(recommended).toHaveLength(1);
+      expect(recommended[0]?.textContent).toContain('Cloudflare R2');
+      expect(root.querySelector('[data-testid="owner-questions-hint"]')).not.toBeNull();
+    });
+
+    it('shows no options on a release card', async () => {
+      const { fixture, root } = await render();
+      fixture.componentInstance.item.set(item({ authorTrusted: true, section: 'release', ownerQuestions }));
+      await fixture.whenStable();
+
+      expect(root.querySelector('[data-testid="owner-questions"]')).toBeNull();
+    });
+
+    it("never shows an outsider's questions", async () => {
+      const { fixture, root } = await render();
+      fixture.componentInstance.item.set(item({ authorTrusted: false, ownerQuestions }));
+      await fixture.whenStable();
+
+      expect(root.querySelector('[data-testid="owner-questions"]')).toBeNull();
+    });
+  });
 });
