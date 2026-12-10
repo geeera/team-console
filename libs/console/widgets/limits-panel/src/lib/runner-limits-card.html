@@ -1,0 +1,97 @@
+<article
+  tc-status-card
+  class="card"
+  [tone]="tone()"
+  [attr.aria-labelledby]="titleId()"
+  [attr.data-runner]="runner().runnerId"
+  data-testid="limits-runner"
+>
+  <div tc-status-card-row>
+    <span tc-status-card-mark aria-hidden="true"
+      ><tc-icon [name]="kind() === 'api-key' ? 'key' : 'gauge'" size="sm"
+    /></span>
+    <div tc-status-card-who>
+      <h3 tc-status-card-title class="card__name" tabindex="-1" [id]="titleId()" dir="auto">
+        {{ runner().name }}
+      </h3>
+      <p tc-status-card-meta class="card__chips">
+        <tc-chip [tone]="presenceTone()">{{ words().t('runners.presence.' + runner().presence) }}</tc-chip>
+        @if (runner().signIn === 'subscription') {
+        <tc-chip>{{ words().t('limits.runner.subscription') }}</tc-chip>
+        } @else if (runner().signIn === 'api_key') {
+        <tc-chip>{{ words().t('limits.runner.apiKey') }}</tc-chip>
+        }
+      </p>
+    </div>
+  </div>
+
+  <p tc-status-card-body class="card__takes" data-testid="limits-runner-takes">{{ takesText() }}</p>
+
+  @switch (kind()) { @case ('windows') {
+  <ul class="card__windows">
+    @for (row of rows(); track row.window) {
+    <li
+      class="window"
+      [attr.data-window]="row.window"
+      [attr.data-state]="row.state"
+      data-testid="limits-window"
+    >
+      <span class="tc-sr-only">{{ rowSentence(row) }}</span>
+      <span class="window__label" aria-hidden="true">{{ words().window(row.window) }}</span>
+      @if (row.percent !== null && row.tone !== null) {
+      <tc-meter class="window__meter" [value]="row.percent" [max]="100" [tone]="row.tone" appear />
+      } @else {
+      <span class="window__track" aria-hidden="true"></span>
+      }
+      <span class="window__percent" aria-hidden="true"
+        >{{ row.percent === null ? '—' : words().percent(row.percent) }}</span
+      >
+      <tc-chip class="window__chip" [tone]="chipTone(row)" aria-hidden="true"
+        >{{ words().status(row) }}</tc-chip
+      >
+      <span class="window__sub" aria-hidden="true">{{ subText(row) }}</span>
+    </li>
+    }
+  </ul>
+  @if (idleSince(); as since) {
+  <p class="card__note" data-testid="limits-runner-idle">
+    {{ words().t('limits.idle', { time: words().time(since) }) }}
+  </p>
+  }
+  <tc-limits-trend [runner]="runner().name" [days]="runner().trend" />
+  } @case ('below-version') {
+  <p class="card__note card__note--warning" data-testid="limits-runner-too-old">
+    {{ words().t('limits.tooOld', { version: minVersion }) }}
+  </p>
+  } @case ('api-key') { @if (runner().spend; as spend) {
+  <dl class="card__spend">
+    <div>
+      <dt>{{ words().t('limits.spend.today') }}</dt>
+      <dd>{{ usd(spend.today) }}</dd>
+    </div>
+    <div>
+      <dt>{{ words().t('limits.spend.week') }}</dt>
+      <dd>{{ usd(spend.week) }}</dd>
+    </div>
+    <div>
+      <dt>{{ words().t('limits.spend.month') }}</dt>
+      <dd>{{ usd(spend.month) }}</dd>
+    </div>
+  </dl>
+  <p class="card__note">{{ words().t('limits.spend.noWindows') }}</p>
+  <tc-limits-trend [runner]="runner().name" [spend]="spend.days" />
+  } } }
+
+  <div class="card__foot">
+    @if (kind() === 'windows' && age(); as at) {
+    <span class="card__age" data-testid="limits-runner-age"
+      >{{ words().t('limits.age', { age: words().age(at, now()) }) }}</span
+    >
+    } @else {
+    <span></span>
+    }
+    <a class="card__link" routerLink="/settings/runners"
+      >{{ words().t('limits.runner.settings') }}<tc-icon name="chevron-right" size="sm"
+    /></a>
+  </div>
+</article>

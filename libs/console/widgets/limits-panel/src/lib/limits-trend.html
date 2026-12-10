@@ -1,0 +1,102 @@
+<div class="trend__head">
+  <span class="trend__title">{{ words().t('limits.trend.title') }}</span>
+  <button
+    type="button"
+    class="trend__toggle"
+    data-testid="limits-trend-toggle"
+    [attr.aria-pressed]="isTable()"
+    (click)="isTable.set(!isTable())"
+  >
+    {{ words().t(isTable() ? 'limits.trend.chart' : 'limits.trend.table') }}
+  </button>
+</div>
+<p class="tc-sr-only">{{ summary() }}</p>
+
+@if (spend(); as spendDays) { @if (isTable()) {
+<table class="trend__table" data-testid="limits-trend-table">
+  <thead>
+    <tr>
+      <th scope="col">{{ words().t('limits.table.day') }}</th>
+      <th scope="col">{{ words().t('limits.table.spend') }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (day of spendDays; track day.from) {
+    <tr>
+      <th scope="row">{{ dayName(day.from) }}</th>
+      <td>{{ usd(day.usd) }}</td>
+    </tr>
+    }
+  </tbody>
+</table>
+} @else {
+<div tc-monitor class="trend__screen" aria-hidden="true">
+  <svg class="trend__svg" [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none">
+    @for (bar of bars(); track $index) {
+    <rect class="trend__bar" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.w" [attr.height]="bar.h" />
+    }
+  </svg>
+  <div class="trend__axis">
+    @for (day of spendDays; track day.from) {
+    <span>{{ dayName(day.from) }}</span>
+    }
+  </div>
+</div>
+} } @else if (isTable()) {
+<table class="trend__table" data-testid="limits-trend-table">
+  <thead>
+    <tr>
+      <th scope="col">{{ words().t('limits.table.day') }}</th>
+      <th scope="col">{{ words().window('five_hour') }}</th>
+      <th scope="col">{{ words().window('seven_day') }}</th>
+      <th scope="col">{{ words().t('limits.table.worst') }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of table().rows; track row.from) {
+    <tr>
+      <th scope="row">{{ dayName(row.from) }}</th>
+      <td>{{ percentText(row.fiveHour) }}</td>
+      <td>{{ percentText(row.sevenDay) }}</td>
+      <td>{{ statusText(row.worst) }}</td>
+    </tr>
+    }
+  </tbody>
+</table>
+} @else if (table().hasPercent) {
+<div tc-monitor class="trend__screen" aria-hidden="true">
+  <svg class="trend__svg" [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none">
+    @for (gap of gaps(); track $index) {
+    <rect class="trend__gap" [attr.x]="gap.x" y="0" [attr.width]="gap.w" [attr.height]="height" />
+    }
+    <path class="trend__line trend__line--five" [attr.d]="fiveHourPath()" />
+    <path class="trend__line trend__line--week" [attr.d]="sevenDayPath()" />
+  </svg>
+  <div class="trend__legend">
+    <span class="trend__key trend__key--five">{{ words().window('five_hour') }}</span>
+    <span class="trend__key trend__key--week">{{ words().window('seven_day') }}</span>
+  </div>
+  <div class="trend__axis">
+    @for (row of table().rows; track row.from) {
+    <span
+      >{{ row.fiveHour === null && row.sevenDay === null ? words().t('limits.trend.gap') : dayName(row.from)
+      }}</span
+    >
+    }
+  </div>
+</div>
+} @else if (table().hasStatusOnly) {
+<div tc-monitor class="trend__screen">
+  <ul class="trend__strip" [attr.aria-label]="words().t('limits.trend.statusStrip')">
+    @for (row of table().rows; track row.from) {
+    <li class="trend__cell" [attr.data-cell]="cellOf(row.worst)">
+      <span class="trend__swatch" aria-hidden="true"></span>
+      <span class="trend__cell-day">{{ dayName(row.from) }}</span>
+      <span class="tc-sr-only">{{ statusText(row.worst) }}</span>
+    </li>
+    }
+  </ul>
+</div>
+} @else {
+<p class="trend__empty" data-testid="limits-trend-empty">{{ words().t('limits.trend.noData') }}</p>
+}

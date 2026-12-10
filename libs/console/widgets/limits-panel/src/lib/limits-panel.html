@@ -1,0 +1,125 @@
+<header class="panel__head">
+  <div>
+    <h1 class="panel__title" tabindex="-1">{{ words().t('limits.title') }}</h1>
+    <p class="panel__lead">{{ words().t('limits.lead') }}</p>
+  </div>
+  @if (store.status() === 'ready' || store.status() === 'loading') {
+  <div class="panel__refresh">
+    @if (store.readAt(); as readAt) {
+    <span class="panel__meta" data-testid="limits-updated"
+      >{{ words().t('limits.updated', { time: words().time(readAt.toISOString()) }) }}</span
+    >
+    }
+    <button
+      tc-button
+      type="button"
+      data-testid="limits-refresh"
+      [loading]="store.isRefreshing()"
+      (click)="refresh()"
+    >
+      <tc-icon name="refresh" size="sm" />{{ words().t('limits.refresh') }}
+    </button>
+  </div>
+  }
+</header>
+
+@switch (store.status()) { @case ('forbidden') {
+<tc-state-block
+  kind="empty"
+  icon="lock"
+  data-testid="limits-forbidden"
+  [title]="words().t('limits.forbidden.title')"
+  [description]="words().t('limits.forbidden.body')"
+/>
+} @case ('error') {
+<tc-state-block
+  kind="error"
+  data-testid="limits-error"
+  [title]="words().t('limits.error.pageTitle')"
+  [description]="words().t('limits.error.pageBody')"
+>
+  <button tc-button tc-state-action variant="primary" type="button" (click)="refresh()">
+    {{ words().t('limits.error.retry') }}
+  </button>
+</tc-state-block>
+} @case ('ready') { @if (store.refreshFailure(); as failure) { @if (store.readAt(); as readAt) {
+<div tc-banner tone="warning" role="status" data-testid="limits-stale">
+  <tc-icon tc-banner-icon [name]="isOffline() ? 'offline' : 'alert'" />
+  <p tc-banner-text>
+    @if (failure === 'rate-limited' && store.retryAt(); as retryAt) { {{ words().t('limits.rateLimited', {
+    time: words().time(retryAt.toISOString()) }) }} } @else if (isOffline()) { {{
+    words().t('limits.staleOffline', { time: words().time(readAt.toISOString()) }) }} } @else { {{
+    words().t('limits.stale', { time: words().time(readAt.toISOString()) }) }} }
+  </p>
+</div>
+} } @if (hero(); as hero) {
+<section tc-monitor class="hero" aria-labelledby="tc-limits-hero-title" data-testid="limits-hero">
+  <h2 class="hero__title" id="tc-limits-hero-title">{{ words().t('limits.hero.label') }}</h2>
+  <dl class="hero__tiles">
+    <div class="hero__tile hero__tile--build">
+      <dt>{{ words().t('limits.hero.now') }}</dt>
+      <dd class="hero__value" data-testid="limits-hero-now">{{ nowValue() }}</dd>
+      <dd class="hero__caption">{{ words().t('limits.hero.source.' + hero.source) }}</dd>
+    </div>
+    <div class="hero__tile hero__tile--check">
+      <dt>{{ words().t('limits.hero.running') }}</dt>
+      <dd class="hero__value">{{ words().plural('limits.hero.runningValue', hero.running) }}</dd>
+    </div>
+    <div class="hero__tile hero__tile--plan">
+      <dt>{{ words().t('limits.hero.held') }}</dt>
+      <dd class="hero__value" [class.hero__value--quiet]="hero.held === 0" data-testid="limits-hero-held">
+        {{ hero.held === 0 ? words().t('limits.hero.heldNone') : words().plural('limits.hero.heldValue',
+        hero.held) }}
+      </dd>
+    </div>
+    <div class="hero__tile hero__tile--intake">
+      <dt>{{ words().t('limits.hero.reset') }}</dt>
+      <dd class="hero__value" [class.hero__value--quiet]="hero.nextReset === null">{{ resetValue() }}</dd>
+      @if (hero.nextReset; as reset) {
+      <dd class="hero__caption">
+        {{ words().t('limits.hero.resetOf', { window: words().window(reset.window), runner: reset.runner }) }}
+      </dd>
+      }
+    </div>
+  </dl>
+</section>
+}
+
+<section class="runners" aria-labelledby="tc-limits-runners-title">
+  <h2 class="panel__section" id="tc-limits-runners-title">{{ words().t('limits.runners.title') }}</h2>
+  @if (runners().length === 0) {
+  <tc-state-block
+    kind="empty"
+    icon="gauge"
+    data-testid="limits-empty"
+    [title]="words().t('limits.empty.title')"
+    [description]="words().t('limits.empty.body')"
+  >
+    <a tc-button tc-state-action variant="primary" routerLink="/settings/runners"
+      >{{ words().t('limits.empty.cta') }}</a
+    >
+  </tc-state-block>
+  } @else {
+  <ul class="runners__grid" [class.runners__grid--single]="runners().length === 1">
+    @for (runner of runners(); track runner.runnerId) {
+    <li><tc-runner-limits-card [runner]="runner" [now]="now()" /></li>
+    }
+  </ul>
+  }
+</section>
+
+<div class="lower">
+  <tc-limit-policy-editor [runners]="runners()" />
+  <tc-limits-top />
+</div>
+} @default {
+<div class="skeleton" aria-busy="true" data-testid="limits-loading">
+  <span class="tc-sr-only" role="status">{{ words().t('limits.loading') }}</span>
+  <div class="skeleton__hero" aria-hidden="true"></div>
+  <div class="runners__grid" aria-hidden="true">
+    <div tc-status-card loading></div>
+    <div tc-status-card loading></div>
+  </div>
+  <div class="skeleton__block" aria-hidden="true"></div>
+</div>
+} }
