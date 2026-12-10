@@ -40,6 +40,34 @@ describe('ownerQuestionsOf', () => {
   });
 });
 
+describe('bounded work on hostile bodies (#1384 SECURITY)', () => {
+  // Each of these took seconds to minutes with the first reader; linear passes finish in milliseconds.
+  const cases: readonly [string, string][] = [
+    [
+      'a long space run inside a marked option',
+      `${VALID}**Q2. B?**\n- (a) x${' '.repeat(8000)}y (recommended)\n- (b) z`,
+    ],
+    [
+      'a long space run before the marker',
+      `${VALID}**Q2. B?**\n- (a) x${' '.repeat(1900)}(recommended)\n- (b) z`,
+    ],
+    ['a 65K heading-like line', `## ${' '.repeat(65_000)}x`],
+    ['a 65K line of spaces in the section', `${VALID}${' '.repeat(65_000)}x`],
+    ['a long run of hashes and colons after the heading', `## Questions for the owner${'#: '.repeat(600)}`],
+  ];
+
+  it.each(cases)('reads %s within the time budget', (_name, body) => {
+    const started = performance.now();
+    ownerQuestionsOf(body);
+    hasOwnerQuestionsSection(body);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('voids a section with an over-long line', () => {
+    expect(ownerQuestionsOf(`${VALID}${'x'.repeat(2001)}`)).toEqual({ kind: 'invalid', reason: 'too-long' });
+  });
+});
+
 describe('hasOwnerQuestionsSection', () => {
   it('finds a section whether or not it is valid', () => {
     expect(hasOwnerQuestionsSection(VALID)).toBe(true);

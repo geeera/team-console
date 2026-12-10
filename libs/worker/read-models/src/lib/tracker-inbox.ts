@@ -9,7 +9,14 @@ import type {
   QuestionDto,
   QuestionsDto,
 } from '@shared/contracts';
-import { ANSWERS, categoryOf, isTeamRecommendation, itemSectionOf, sectionRank } from '@shared/owner-grammar';
+import {
+  ANSWERS,
+  categoryOf,
+  isTeamRecommendation,
+  isTrustedCreator,
+  itemSectionOf,
+  sectionRank,
+} from '@shared/owner-grammar';
 import { withoutInvisibles } from '@shared/plain-text';
 import { INBOX_EXCLUDED_FLAGS } from './inbox';
 import { ownerQuestionsFieldOf } from './owner-questions';
@@ -40,17 +47,6 @@ export interface TrackerInboxRow {
   readonly labels: readonly string[];
   readonly createdByKind: ActorKind;
   readonly ask: TrackerInboxAsk | null;
-}
-
-/**
- * Rows written by the owner, a job or the system are the team's own; an imported row stays untrusted until it is
- * re-confirmed on the cutover screen (R7), so its body never shapes the card.
- */
-const TRUSTED_CREATORS: ReadonlySet<ActorKind> = new Set(['owner', 'job', 'system']);
-
-/** Whether a row's body may shape its card and its section (#1321); the decisions route judges by the same rule. */
-export function isTrustedCreator(kind: ActorKind): boolean {
-  return TRUSTED_CREATORS.has(kind);
 }
 
 interface ClassifiedRow {

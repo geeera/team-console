@@ -1,5 +1,5 @@
 import type { Section } from '@shared/contracts';
-import { pyStrip } from './python-text';
+import { pyRstrip, pyStrip } from './python-text';
 import { sectionOf } from './section';
 
 /**
@@ -74,15 +74,25 @@ export const OWNER_QUESTION_MAX_LENGTH = 1000;
 export const OWNER_OPTION_MAX_LENGTH = 500;
 /** GitHub's body limit; a longer text is cut before any scan, so every pass stays bounded. */
 const BODY_MAX_LENGTH = 65_536;
+/**
+ * Longest line of a section, in UTF-16 units; a longer one voids it before any per-line pattern runs. Headings are
+ * only looked for on lines up to this length. Every pattern below then runs on bounded, right-stripped text (#1384
+ * SECURITY: unanchored `[ \t]*…$` patterns backtrack polynomially on long space runs).
+ */
+const LINE_MAX_LENGTH = 2_000;
+/** The longest marker with the spaces and dash before it that may still be stripped from an option. */
+const MARKER_ALLOWANCE = 32;
 
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
+// Matched on a right-stripped line, so no trailing-space run can backtrack.
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
 const QUESTION = /^ {0,3}(\*\*)?Q([1-9][0-9]?)[.:)](\*\*)?[ \t]+(\S.*)$/;
 const OPTION = /^[ \t]{0,4}[-*+][ \t]+\(([a-z])\)[ \t]+(\S.*)$/;
-const MARKER = /[ \t]*\((?:recommended|рекомендую|рекомендуем)\)$/iu;
-const MARKER_LEAD = /[ \t]*[—–-]?[ \t]*$/u;
+// Matched on a right-stripped option of bounded length; the spaces and dash before it are stripped by hand.
+const MARKER = /\((?:recommended|рекомендую|рекомендуем)\)$/iu;
+const MARKER_DASHES: ReadonlySet<string> = new Set(['—', '–', '-']);
 const RECOMMEND_WORD = /recommend|рекоменд/iu;
 // Format characters (zero-width, bidi), controls other than tab, and combining marks could show the owner other
 // words than the reader reads; the team's questions hold none of them.
@@ -92,13 +102,30 @@ const EMPHASIS = /[*_]/gu;
 const LEADING_QUOTE = /^[\s>]+/u;
 const SPACES = /\s+/gu;
 
+/** `text` without the trailing characters `drop` accepts; a loop, never a backtracking pattern. */
+function trimEndWhile(text: string, drop: (char: string) => boolean): string {
+  let end = text.length;
+  while (end > 0 && drop(text.charAt(end - 1))) {
+    end -= 1;
+  }
+  return text.slice(0, end);
+}
+
 function headingKeyOf(text: string): string {
-  return text
-    .normalize('NFKC')
-    .replace(/[\s#:]+$/u, '')
+  return trimEndWhile(text.normalize('NFKC'), (char) => char === '#' || char === ':' || /\s/u.test(char))
     .replace(SPACES, ' ')
     .trim()
     .toLowerCase();
+}
+
+/** An option's text without its trailing marker and the spaces and dash before it, or `null` without a marker. */
+function withoutMarker(text: string): string | null {
+  if (!MARKER.test(text)) {
+    return null;
+  }
+  const isSpace = (char: string): boolean => char === ' ' || char === '\t';
+  const before = trimEndWhile(text.replace(MARKER, ''), isSpace);
+  return trimEndWhile(MARKER_DASHES.has(before.slice(-1)) ? before.slice(0, -1) : before, isSpace);
 }
 
 function isAnswerLine(line: string): boolean {
@@ -125,7 +152,7 @@ function sectionLinesOf(body: string): string[] | null {
       openFence = FENCE.exec(line)?.[1] ?? null;
       continue;
     }
-    const heading = HEADING.exec(line);
+    const heading = line.length <= LINE_MAX_LENGTH ? HEADING.exec(pyRstrip(line)) : null;
     if (heading !== null) {
       const depth = (heading[1] ?? '').length;
       if (level !== null && depth <= level) {
@@ -222,8 +249,13 @@ function questionOf(draft: Draft): OwnerQuestion | OwnerQuestionsInvalidReason {
   }
   const options: OwnerQuestionOption[] = [];
   for (const option of draft.options) {
-    const marked = MARKER.test(option.text);
-    const text = marked ? option.text.replace(MARKER, '').replace(MARKER_LEAD, '') : option.text;
+    // The cap comes before the marker is looked for, so the pattern only ever sees bounded text.
+    if (option.text.length > OWNER_OPTION_MAX_LENGTH * 2 + MARKER_ALLOWANCE) {
+      return 'too-long';
+    }
+    const stripped = withoutMarker(option.text);
+    const marked = stripped !== null;
+    const text = stripped ?? option.text;
     if (codePoints(text) > OWNER_OPTION_MAX_LENGTH) {
       return 'too-long';
     }
@@ -245,6 +277,9 @@ export function ownerQuestionsOf(body: string): OwnerQuestionsReading {
   const lines = sectionLinesOf(body);
   if (lines === null) {
     return { kind: 'none' };
+  }
+  if (lines.some((line) => line.length > LINE_MAX_LENGTH)) {
+    return invalid('too-long');
   }
   if (lines.some((line) => INVISIBLE.test(line))) {
     return invalid('invisible-characters');

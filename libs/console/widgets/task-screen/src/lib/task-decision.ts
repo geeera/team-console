@@ -15,7 +15,7 @@ import { QuestionCard } from '@console/entities/question';
 import { AnswerQuestion, type AnswerGiven } from '@console/features/answer-question';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Receipt } from '@console/shared/ui';
-import { ANSWERS, isTeamRecommendation, itemSectionOf } from '@shared/owner-grammar';
+import { ANSWERS, isTeamRecommendation, isTrustedCreator, itemSectionOf } from '@shared/owner-grammar';
 import type { AnswerCommand, AskDto, ItemDto } from '@shared/contracts';
 
 const NEGATIVE: ReadonlySet<AnswerCommand> = new Set(['reject', 'no-go']);
@@ -32,7 +32,7 @@ export function decisionItemOf(
   if (item.state === 'closed') {
     return null;
   }
-  const authorTrusted = item.createdBy.kind !== 'import';
+  const authorTrusted = isTrustedCreator(item.createdBy.kind);
   // The server's rule (#1321): a team item that asks owner questions is a question, answered approve or reject.
   const section = itemSectionOf(item.labels, item.kind, item.body, authorTrusted);
   if (section === null) {

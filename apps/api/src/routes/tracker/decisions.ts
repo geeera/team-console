@@ -9,8 +9,13 @@ import {
   type ProjectDecisionListDto,
   type Section,
 } from '@shared/contracts';
-import { ANSWERS, NEEDS_REASON, isAnswerCommand, itemSectionOf } from '@shared/owner-grammar';
-import { isTrustedCreator } from '@worker/read-models';
+import {
+  ANSWERS,
+  NEEDS_REASON,
+  isAnswerCommand,
+  isTrustedCreator,
+  itemSectionOf,
+} from '@shared/owner-grammar';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   AsksRepo,
