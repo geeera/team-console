@@ -159,6 +159,19 @@ describe('GET …/goal on GitHub Issues', () => {
     expect(goal.inTheWay.dependency.items[0]?.blocker).toBe('unread');
   });
 
+  it('never names a blocker from another repository', async () => {
+    const elsewhere = issue(7, [], {
+      title: 'Private elsewhere',
+      html_url: 'https://github.com/someone/private/issues/7',
+    });
+    const { github } = setup({ ...WORLD, blockedBy: { 5: [elsewhere] } });
+    const goal = await goalOf(github);
+    expect(goal.inTheWay.dependency.count).toBe(1);
+    expect(JSON.stringify(goal)).not.toContain('Private elsewhere');
+    // Counted, but shown unnamed (`unread`), as a blocker the console may not read.
+    expect(goal.inTheWay.dependency.items[0]?.blocker).toBe('unread');
+  });
+
   it('reads a list row without the summaries as not read in full', async () => {
     const { github } = setup({ issues: [issue(1, ['epic'])], milestones: [] });
     const goal = await goalOf(github);
