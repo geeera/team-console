@@ -184,6 +184,14 @@ describe('owner questions (#1321)', () => {
     expect(item?.ownerQuestions).toBeUndefined();
   });
 
+  it('never puts owner questions on a release or design card (they keep their own answers)', () => {
+    for (const label of ['team:demo', 'design:awaiting-approval']) {
+      const [item] = inboxOf([issue(4, 'OWNER', [label, 'needs:owner'])]);
+      expect(item?.section).not.toBe('question');
+      expect(item?.ownerQuestions).toBeUndefined();
+    }
+  });
+
   it('reads the questions of a kind:question issue too', () => {
     const [item] = inboxOf([issue(3, 'MEMBER', ['kind:question'])]);
     expect(item?.section).toBe('question');

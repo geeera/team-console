@@ -62,7 +62,7 @@ function classified(issues: readonly IssueRecord[]): Classified[] {
         recommendation: recommendationOf(ask),
         // An outsider's body never shapes the card (#276): only the team's own questions are read for context.
         context: authorTrusted ? questionContextOf(issue.body) : null,
-        ...ownerQuestionsFieldOf(authorTrusted ? issue.body : null),
+        ...ownerQuestionsFieldOf(authorTrusted && section === 'question' ? issue.body : null),
       },
     });
   }

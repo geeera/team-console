@@ -262,7 +262,9 @@ export class QuestionCard {
    */
   protected readonly ownerQuestions = computed(() => {
     const item = this.item();
-    const questions = item.authorTrusted ? (item.ownerQuestions ?? null) : null;
+    // Only a question is answered by its options; a release or design card keeps its own answers.
+    const questions =
+      item.authorTrusted && item.section === 'question' ? (item.ownerQuestions ?? null) : null;
     return questions !== null && questions.length > 0 ? questions : null;
   });
 

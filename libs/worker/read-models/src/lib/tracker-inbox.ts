@@ -86,7 +86,7 @@ function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
         // Fails closed: `done` or `override` is not a recommendation a batch could take.
         recommendation: isTeamRecommendation(recommended) ? recommended : null,
         context: authorTrusted ? questionContextOf(row.body) : null,
-        ...ownerQuestionsFieldOf(authorTrusted ? row.body : null),
+        ...ownerQuestionsFieldOf(authorTrusted && section === 'question' ? row.body : null),
       },
     });
   }

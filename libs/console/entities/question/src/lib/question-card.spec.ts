@@ -562,6 +562,14 @@ describe('QuestionCard', () => {
       expect(root.querySelector('[data-testid="owner-questions-hint"]')).not.toBeNull();
     });
 
+    it('shows no options on a release card', async () => {
+      const { fixture, root } = await render();
+      fixture.componentInstance.item.set(item({ authorTrusted: true, section: 'release', ownerQuestions }));
+      await fixture.whenStable();
+
+      expect(root.querySelector('[data-testid="owner-questions"]')).toBeNull();
+    });
+
     it("never shows an outsider's questions", async () => {
       const { fixture, root } = await render();
       fixture.componentInstance.item.set(item({ authorTrusted: false, ownerQuestions }));
