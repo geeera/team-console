@@ -47,6 +47,8 @@ const config: StorybookConfig = {
     '../../../widgets/analytics-dashboard/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.
     '../../../features/schedule/src/**/*.stories.ts',
+    // #1323 design prototype: option cards, the category confirmation, the queue and the push.
+    '../../../features/answer-question/src/lib/design-1323/*.stories.ts',
     // Settings › App › Вид (#1179).
     '../../../features/skin-setting/src/**/*.stories.ts',
   ],

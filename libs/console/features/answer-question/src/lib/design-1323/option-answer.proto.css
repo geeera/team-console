@@ -1,0 +1,151 @@
+/* #1323 design prototype: tokens only, no new values. */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.od__questions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.od__question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+/* Letter, words, then the «Рекомендуем» chip inside the label: read together, wraps, never truncates. */
+.od__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.od__letter {
+  font-family: var(--font-id);
+  font-weight: var(--fw-semibold);
+}
+
+.od__rec {
+  font-weight: var(--fw-regular);
+}
+
+/* On the checked row the chip would sink into the same tint: it sits on the card's paper there. */
+:has(> input:checked) .od__rec {
+  background: var(--surface);
+}
+
+/* A changed choice is a sentence in the warning ink, with the quiet way back beside it. */
+.od__changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--warning-text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.od__restore {
+  margin-inline-start: var(--space-1);
+}
+
+.od__summary-title {
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.od__summary-list {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.od__banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.od__banner-title:focus {
+  outline: none;
+}
+
+.od__banner-title:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.od__banner-body {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+tc-state-block.od__error {
+  padding: var(--space-4) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+}
+
+/* Member: the #1321 read-only list, without numbers in an <ol> (UX spec §8). */
+.od__member-question {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.od__member-number {
+  color: var(--text-2);
+  font-weight: var(--fw-semibold);
+}
+
+.od__member-options {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.od__member-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.od__member-option--rec {
+  border-color: var(--accent);
+}
+
+.od__member-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}

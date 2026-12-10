@@ -1,0 +1,138 @@
+@if (banner(); as banner) {
+<section
+  tc-callout
+  class="od__banner"
+  [tone]="banner === 'changed' ? 'warning' : 'neutral'"
+  role="alert"
+  [attr.aria-labelledby]="id + '-banner'"
+>
+  <h3 class="od__banner-title" [id]="id + '-banner'" tabindex="-1">
+    <tc-icon [name]="banner === 'changed' ? 'refresh' : 'check'" size="sm" />
+    {{ banner === 'changed' ? copy().changedTitle : copy().alreadyTitle }}
+  </h3>
+  <p class="od__banner-body">
+    {{ banner === 'changed' ? copy().changedBody : fill(copy().alreadyBody, { time: '14:20' }) }}
+  </p>
+  @if (banner === 'already') {
+  <button tc-button type="button" size="sm" (click)="bannerAction.emit()">
+    {{ inQueue() ? copy().next : copy().refresh }}
+  </button>
+  }
+</section>
+} @if (mode() === 'owner' && banner() !== 'already') {
+<div class="od__questions">
+  @for (question of proto().questions; track question.number) {
+  <div class="od__question">
+    <fieldset
+      tc-choice-group
+      [legend]="legendOf(question)"
+      [attr.aria-describedby]="isQuestionChanged(question) ? id + '-changed-' + question.number : null"
+    >
+      @for (option of question.options; track option.letter) {
+      <label tc-choice>
+        <input
+          type="radio"
+          [name]="id + '-q' + question.number"
+          [value]="option.letter"
+          [checked]="chosenOf(question) === option.letter"
+          [attr.aria-disabled]="pending() ? 'true' : null"
+          (change)="choose(question, option.letter)"
+        />
+        <span class="od__option">
+          <span class="od__letter">({{ option.letter }})</span>
+          <span dir="auto">{{ option.text }}</span>
+          @if (option.recommended) {
+          <tc-chip tone="accent" class="od__rec">{{ copy().recommended }}</tc-chip>
+          }
+        </span>
+      </label>
+      }
+    </fieldset>
+    @if (isQuestionChanged(question)) {
+    <p class="od__changed" [id]="id + '-changed-' + question.number">
+      <tc-icon name="pencil" size="sm" />
+      <span>{{ fill(copy().changed, { letter: recommendedOf(question) }) }}</span>
+      <button
+        tc-button
+        variant="quiet"
+        size="sm"
+        type="button"
+        class="od__restore"
+        (click)="restore(question)"
+      >
+        {{ fill(copy().restore, { letter: recommendedOf(question) }) }}
+      </button>
+    </p>
+    }
+  </div>
+  }
+</div>
+@if (isChanged()) {
+<section tc-callout tone="warning" class="od__summary" [attr.aria-labelledby]="id + '-summary'">
+  <p class="od__summary-title" [id]="id + '-summary'">{{ copy().summaryTitle }}</p>
+  <ul class="od__summary-list">
+    @for (change of changes(); track change.number) {
+    <li>
+      {{ fill(copy().summaryLine, { n: change.number, chosen: change.chosen, recommended: change.recommended
+      }) }}
+    </li>
+    }
+  </ul>
+</section>
+}
+<tc-field class="od__comment" [label]="copy().comment" [hint]="copy().commentHint" [optionalHint]="false">
+  <textarea
+    tcInput
+    rows="2"
+    maxlength="500"
+    [value]="comment()"
+    [attr.aria-disabled]="pending() ? 'true' : null"
+    (input)="onComment($event)"
+  ></textarea>
+</tc-field>
+@if (failure(); as failure) {
+<tc-state-block
+  kind="error"
+  class="od__error"
+  [title]="'answer.error.' + failure | transloco"
+  [description]="'answer.error.' + failure + 'Hint' | transloco"
+>
+  <button tc-button tc-state-action type="button" (click)="retry.emit()">
+    {{ 'answer.error.retry' | transloco }}
+  </button>
+</tc-state-block>
+} @if (showRow()) {
+<tc-proto-answer-row
+  [copy]="copy()"
+  [label]="proto().item.context?.summary ?? proto().item.title"
+  [isChanged]="isChanged()"
+  [pending]="pending()"
+  (primary)="primary.emit()"
+  (reject)="reject.emit()"
+/>
+} @if (pending()) {
+<p class="tc-sr-only" aria-live="polite">{{ fill(copy().busy, { n: proto().item.number }) }}</p>
+} } @else if (mode() === 'member') {
+<div class="od__questions">
+  @for (question of proto().questions; track question.number) {
+  <div class="od__question">
+    <p class="od__member-question">
+      <span class="od__member-number">{{ fill(copy().number, { n: question.number }) }}</span>
+      <span dir="auto">{{ question.text }}</span>
+    </p>
+    <div class="od__member-options">
+      @for (option of question.options; track option.letter) {
+      <p class="od__member-option" [class.od__member-option--rec]="option.recommended">
+        <span class="od__letter">({{ option.letter }})</span>
+        <span dir="auto">{{ option.text }}</span>
+        @if (option.recommended) {
+        <tc-chip tone="accent">{{ copy().recommended }}</tc-chip>
+        }
+      </p>
+      }
+    </div>
+  </div>
+  }
+</div>
+<p class="od__member-note"><tc-icon name="lock" size="sm" />{{ copy().memberNote }}</p>
+}

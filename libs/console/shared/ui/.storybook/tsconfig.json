@@ -30,7 +30,8 @@
     "../../../features/team-quick-edit/src/**/*.ts",
     "../../../entities/orchestration/src/**/*.ts",
     "../../../features/schedule/src/**/*.ts",
-    "../../../entities/schedule/src/**/*.ts"
+    "../../../entities/schedule/src/**/*.ts",
+    "../../../features/answer-question/src/lib/design-1323/*.ts"
   ],
   "exclude": [
     "../../../widgets/run-view/src/**/*.spec.ts",
