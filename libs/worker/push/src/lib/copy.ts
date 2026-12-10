@@ -11,6 +11,10 @@ export { isPushLanguage, type PushLanguage };
 
 interface PushCopy {
   readonly questionTitle: (project: string) => string;
+  /** #1323: an item the owner decides (a question, a design, a release); the body stays «#n title». */
+  readonly decisionTitle: (project: string) => string;
+  /** #1323: the notification's button where the platform draws one; it only opens the confirmation. */
+  readonly recommendedAction: string;
   readonly testTitle: string;
   readonly testBody: string;
   /** An account notice of an `all`-scope runner serving a project (#793, UX note "Push title"/"Push body"). */
@@ -51,6 +55,8 @@ export function pluralOf(
 export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   ru: {
     questionTitle: (project) => `${project} · нужен ваш ответ`,
+    decisionTitle: (project) => `${project} · нужно ваше решение`,
+    recommendedAction: 'Как рекомендовано',
     testTitle: 'Тестовое уведомление',
     testBody: 'Работает. Нажмите, чтобы открыть «Ждут вас».',
     runnerScopeTitle: 'Новый проект на общих раннерах',
@@ -72,6 +78,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   },
   en: {
     questionTitle: (project) => `${project} · your answer is needed`,
+    decisionTitle: (project) => `${project} · your decision is needed`,
+    recommendedAction: 'As recommended',
     testTitle: 'Test notification',
     testBody: 'It works. Tap to open Needs you.',
     runnerScopeTitle: 'New project on account-wide runners',
@@ -88,6 +96,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   },
   uk: {
     questionTitle: (project) => `${project} · потрібна ваша відповідь`,
+    decisionTitle: (project) => `${project} · потрібне ваше рішення`,
+    recommendedAction: 'Як рекомендовано',
     testTitle: 'Тестове сповіщення',
     testBody: 'Працює. Натисніть, щоб відкрити «Чекають вас».',
     runnerScopeTitle: 'Новий проєкт на спільних раннерах',
@@ -109,6 +119,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   },
   de: {
     questionTitle: (project) => `${project} · Ihre Antwort wird benötigt`,
+    decisionTitle: (project) => `${project} · Ihre Entscheidung wird benötigt`,
+    recommendedAction: 'Wie empfohlen',
     testTitle: 'Testmitteilung',
     testBody: 'Es funktioniert. Tippen Sie, um „Wartet auf Sie“ zu öffnen.',
     runnerScopeTitle: 'Neues Projekt auf kontoweiten Runnern',
@@ -125,6 +137,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   },
   es: {
     questionTitle: (project) => `${project} · se necesita su respuesta`,
+    decisionTitle: (project) => `${project} · se necesita su decisión`,
+    recommendedAction: 'Como se recomienda',
     testTitle: 'Notificación de prueba',
     testBody: 'Funciona. Toque para abrir «Pendientes».',
     runnerScopeTitle: 'Proyecto nuevo en runners de la cuenta',
@@ -141,6 +155,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   },
   pl: {
     questionTitle: (project) => `${project} · wymagana odpowiedź`,
+    decisionTitle: (project) => `${project} · wymagana decyzja`,
+    recommendedAction: 'Zgodnie z zaleceniem',
     testTitle: 'Powiadomienie testowe',
     testBody: 'Działa. Stuknij, aby otworzyć „Do odpowiedzi”.',
     runnerScopeTitle: 'Nowy projekt na runnerach konta',
@@ -162,6 +178,8 @@ export const PUSH_COPY: Readonly<Record<PushLanguage, PushCopy>> = {
   },
   'pt-BR': {
     questionTitle: (project) => `${project} · precisa da sua resposta`,
+    decisionTitle: (project) => `${project} · precisa da sua decisão`,
+    recommendedAction: 'Como recomendado',
     testTitle: 'Notificação de teste',
     testBody: 'Funcionou. Toque para abrir “Pendências”.',
     runnerScopeTitle: 'Novo projeto nos runners da conta',

@@ -1,3 +1,4 @@
+import { PUSH_LANGUAGES } from '@shared/contracts';
 import { pluralOf } from './copy';
 import {
   ACCOUNT_NOTICE_PUSH_URL,
@@ -13,6 +14,7 @@ import {
   noticeDigestNotification,
   questionNotification,
   questionPushUrl,
+  recommendedPushUrl,
   runnerScopeNotification,
   runnerWidenedNotification,
   testNotification,
@@ -133,6 +135,8 @@ describe('notification payloads (ngsw format)', () => {
         projectName: 'Storify',
         number: 42,
         issueTitle: 'Выбрать провайдера оплаты',
+        kind: 'answer',
+        recommendedAction: false,
       }),
     ).toMatchInlineSnapshot(`
       {
@@ -162,6 +166,8 @@ describe('notification payloads (ngsw format)', () => {
       projectName: 'Story‮fy\n',
       number: 7,
       issueTitle: `Click\nhttps://evil.example ${'z'.repeat(300)}`,
+      kind: 'answer',
+      recommendedAction: false,
     });
     expect(notification.title).toBe('Storyfy · your answer is needed');
     expect([...notification.body]).toHaveLength(PUSH_TEXT_MAX_LENGTH);
@@ -171,7 +177,15 @@ describe('notification payloads (ngsw format)', () => {
 
   it('refuses to build a notification for an invalid target', () => {
     expect(() =>
-      questionNotification({ language: 'ru', slug: 'a/b', projectName: 'x', number: 1, issueTitle: 'x' }),
+      questionNotification({
+        language: 'ru',
+        slug: 'a/b',
+        projectName: 'x',
+        number: 1,
+        issueTitle: 'x',
+        kind: 'decision',
+        recommendedAction: true,
+      }),
     ).toThrow(InvalidPushTargetError);
   });
 
@@ -409,6 +423,8 @@ describe('forEnvironment (#237)', () => {
     projectName: 'Storify',
     number: 42,
     issueTitle: 'Plan',
+    kind: 'answer',
+    recommendedAction: false,
   });
 
   it('leaves a production notification exactly as built', () => {
@@ -481,5 +497,135 @@ describe('chatReplyNotification (#17)', () => {
   it('refuses a slug that is not a project slug', () => {
     expect(() => chatPushUrl('../x')).toThrow(InvalidPushTargetError);
     expect(chatPushUrl('storify')).toBe('/p/storify/chat');
+  });
+});
+
+// #1323 slice 4: «… · нужно ваше решение» and the «Как рекомендовано» button. The lock screen shows no more than before.
+describe('questionNotification: decisions and the recommended action (#1323)', () => {
+  const base = {
+    language: 'ru',
+    slug: 'storify',
+    projectName: 'Storify',
+    number: 42,
+    issueTitle: 'Выбрать провайдера оплаты',
+  } as const;
+
+  it('titles a decision «нужно ваше решение» and keeps the body «#n title»', () => {
+    const answer = questionNotification({ ...base, kind: 'answer', recommendedAction: false });
+    const decision = questionNotification({ ...base, kind: 'decision', recommendedAction: false });
+
+    expect(decision.notification.title).toBe('Storify · нужно ваше решение');
+    expect(decision.notification).toEqual({ ...answer.notification, title: 'Storify · нужно ваше решение' });
+    expect(decision.notification.actions).toBeUndefined();
+    expect(decision.notification.data.onActionClick.recommended).toBeUndefined();
+  });
+
+  it('adds the button and its navigation to the second fixed URL form, nothing else', () => {
+    expect(questionNotification({ ...base, kind: 'decision', recommendedAction: true }))
+      .toMatchInlineSnapshot(`
+      {
+        "notification": {
+          "actions": [
+            {
+              "action": "recommended",
+              "title": "Как рекомендовано",
+            },
+          ],
+          "body": "#42 Выбрать провайдера оплаты",
+          "data": {
+            "onActionClick": {
+              "default": {
+                "operation": "navigateLastFocusedOrOpen",
+                "url": "/p/storify/questions#42",
+              },
+              "recommended": {
+                "operation": "navigateLastFocusedOrOpen",
+                "url": "/p/storify/questions/recommended#42",
+              },
+            },
+          },
+          "icon": "/icons/production/icon-192.png",
+          "lang": "ru",
+          "tag": "p/storify/questions/42",
+          "title": "Storify · нужно ваше решение",
+        },
+      }
+    `);
+  });
+
+  it('keeps the lock-screen fields as rich as an answer push: same body, tag and cut, no option text', () => {
+    const issueTitle = `Хранилище ${'я'.repeat(200)}`;
+    const answer = questionNotification({ ...base, issueTitle, kind: 'answer', recommendedAction: false });
+    const decision = questionNotification({ ...base, issueTitle, kind: 'decision', recommendedAction: true });
+    const { notification } = decision;
+
+    expect(notification.body).toBe(answer.notification.body);
+    expect([...notification.body]).toHaveLength(PUSH_TEXT_MAX_LENGTH);
+    expect(notification.tag).toBe(answer.notification.tag);
+    expect(Object.keys(notification).sort()).toEqual([...Object.keys(answer.notification), 'actions'].sort());
+    // The only new visible text is the fixed button label.
+    expect(notification.actions?.map((action) => action.title)).toEqual(['Как рекомендовано']);
+    expect(JSON.stringify(notification)).not.toMatch(/рекомендуем|recommended\)|money|cost/i);
+  });
+
+  it('cuts a long project name in the decision title to 120 characters', () => {
+    const { notification } = questionNotification({
+      ...base,
+      projectName: 'P'.repeat(300),
+      kind: 'decision',
+      recommendedAction: false,
+    });
+    expect([...notification.title]).toHaveLength(PUSH_TEXT_MAX_LENGTH);
+  });
+
+  it.each(PUSH_LANGUAGES)('has the decision title and the button label in %s', (language) => {
+    const { notification } = questionNotification({
+      ...base,
+      language,
+      kind: 'decision',
+      recommendedAction: true,
+    });
+    expect(notification.title.startsWith('Storify · ')).toBe(true);
+    expect(notification.title).not.toBe(
+      questionNotification({ ...base, language, kind: 'answer', recommendedAction: false }).notification
+        .title,
+    );
+    expect(notification.actions?.[0]?.title).toMatch(/\S/);
+    expect(notification.lang).toBe(language);
+  });
+
+  it('only ever navigates: no operation but navigateLastFocusedOrOpen, never sendRequest', () => {
+    const { notification } = questionNotification({ ...base, kind: 'decision', recommendedAction: true });
+    const operations = Object.values(notification.data.onActionClick).map((entry) => entry?.operation);
+    expect(operations).toEqual(['navigateLastFocusedOrOpen', 'navigateLastFocusedOrOpen']);
+    // ngsw runs `onActionClick[action]` for a button: every action has exactly its own entry.
+    for (const action of notification.actions ?? []) {
+      expect(notification.data.onActionClick[action.action]).toBeDefined();
+    }
+  });
+
+  it('keeps the button through forEnvironment', () => {
+    const decision = questionNotification({ ...base, kind: 'decision', recommendedAction: true });
+    const marked = forEnvironment(decision, 'dev').notification;
+    expect(marked.actions).toEqual(decision.notification.actions);
+    expect(marked.data).toEqual(decision.notification.data);
+    expect(marked.title).toBe('[Dev] Storify · нужно ваше решение');
+  });
+});
+
+describe('recommendedPushUrl (#1323)', () => {
+  it('builds the recommended form of the item path', () => {
+    expect(recommendedPushUrl('storify', 42)).toBe('/p/storify/questions/recommended#42');
+  });
+
+  it.each([
+    ['a/b', 1],
+    ['//evil', 1],
+    ['Storify', 1],
+    ['storify', 0],
+    ['storify', 1.5],
+    ['storify', Number.NaN],
+  ])('refuses %j #%s', (slug, number) => {
+    expect(() => recommendedPushUrl(slug, number)).toThrow(InvalidPushTargetError);
   });
 });
