@@ -632,6 +632,30 @@ The pause lifts by itself. Stage A has no manual resume. Do not delete or edit `
 it cannot read, and the console keeps its own copy of the pause until the time it was given. An unknown failure is
 never retried. It shows as `failed` with the exit code.
 
+## Claude plan limits («Лимиты Claude», #1326)
+
+On a subscription sign-in the CLI prints a `rate_limit_event` line when a usage window moves (its rounded percentage,
+reset, status or threshold). The runner reads from it only numbers and enums — each window's status
+(`allowed`, `allowed_warning`, `rejected`), its utilization when the CLI gives one, its reset time and which window is
+the limiting one — and sends them to the console on the job's heartbeat when they changed, and once more before the
+job finishes if the last change has not reached the console yet. An API-key sign-in prints no such line, so its
+runner reports nothing. Nothing else leaves the runner: no credential, header, prompt or output, and the runner never
+reads a Claude config file or the private usage endpoint.
+
+- **What you see on the runner.** The first event after the runner starts writes one log line,
+  `debug: first rate_limit_event shape: …`, with the member names and JSON types of the CLI's event (never a value):
+  the check that the live CLI still sends the shape this release reads. The job's log gets a notice
+  `limits: first-reading` (how many windows, whether a percentage came), and `limits: unknown-window` once if the CLI
+  sent a window or status this release does not know (dropped, never forwarded).
+- **The percentage is optional.** Only the CLI's undocumented `unifiedWindows` block carries the 5-hour and weekly
+  percentages; without it the runner reports the limiting window's status and reset alone. Both are normal.
+- **The pause gets the exact reset.** When a job ends on a usage-limit message and the CLI reported a `rejected`
+  window, the runner pauses until that window's reset instead of guessing from the text (still capped at 24 hours).
+- **A refused report never costs the lease.** If the console refuses a report (422, for example a clock more than
+  5 minutes ahead), the runner drops that report and beats again without it.
+- **Retention.** The console keeps 8 days of readings (at most 3000 per runner) and deletes a runner's readings when
+  it is revoked.
+
 ## Context watcher (#1320)
 
 A long job fills its session's context. Before the CLI's own compaction summarises its state away, the runner hands

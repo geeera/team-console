@@ -240,6 +240,27 @@ item 9 where they differ.
   bound it. To be re-decided before the first external customer (Stage C gate): a separate "setup" App the customer
   can uninstall after merging.
 
+### Amendment (#1326, 2026-12-10): usage-window readings and the account's limit policy
+
+Architect note on #1326; threat model C4 and C9, the rows marked #1326.
+
+Decision 6's concurrency entitlement remains the account's abuse ceiling (#1332 P3). A fourth admission term, the
+**account's limit policy** (`accounts.limit_policy`, default Q1+Q2 of #1326), lowers — never raises — the per-runner
+cap at claim time from the runner's own **usage-window readings** (`runner_limit_readings`, migration 0066: window,
+status, utilization, reset, observed-at; 8-day retention), which are the only subscription telemetry the console holds
+(numbers and enums from the CLI's `rate_limit_event`; no credential, header, prompt, output or usage-endpoint read —
+decision 7's "the console never sees the credential" extends to its account identity). A stale or absent reading
+imposes no cap. The policy never acts on a running job. Readings and policy are the **runner's account owner's**
+(ADR 0013's capability table); a project sees of a member's runner only `available | limited (cap 0, until) | paused |
+offline`. Member runners (ADR 0013) are governed by their own account's policy wherever they serve. T-5 gains the row
+"limit policy: owner write, audited, compare-and-set".
+
+Slice 1 (this amendment's first PR) ships the readings and their storage: the runner reports them on the job
+heartbeat (`HeartbeatInput.limits`, runner JWT only; the job's own beat through the socket is refused when it carries
+them), the API stores them under the JWT's runner and account with a 5-minute dedupe inside the INSERT, an hourly
+sweep keeps 8 days and at most 3000 rows per runner, and revoking a runner deletes its readings. The policy column and
+its compare-and-set write exist without a route; the claim term, the held reason and the page follow in slices 2–3.
+
 ## Delivery
 
 Rows are in build order; ids are the ones the child issues of #446 carry; tiers are the architect's
