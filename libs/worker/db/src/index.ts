@@ -114,8 +114,11 @@ export type {
 } from './lib/tracker/item-events.repo';
 export { AccountsRepo } from './lib/accounts/accounts.repo';
 export type {
+  AccountLimitPolicy,
   AccountRecord,
   CreateAccountResult,
+  LimitPolicyActor,
+  LimitPolicyWrite,
   MemberRecord,
   Membership,
   NewAccount,
@@ -180,6 +183,7 @@ export type {
 } from './lib/verdicts/verdicts.repo';
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
+export { RunnerLimitsRepo } from './lib/runners/runner-limits.repo';
 export type {
   CreateCheckOutcome,
   NewRunnerCheck,

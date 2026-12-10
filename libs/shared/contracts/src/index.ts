@@ -21,6 +21,7 @@ export * from './lib/runner-linux';
 export * from './lib/job.public';
 export * from './lib/job-models';
 export * from './lib/job-watch';
+export * from './lib/runner-limits';
 export * from './lib/orchestration';
 export * from './lib/actions-runner';
 export * from './lib/installation-repositories';

@@ -9,6 +9,7 @@ import {
   type JobEventsResponse,
   type HeartbeatInput,
   type HeartbeatResponse,
+  type JobWatchDto,
 } from '@shared/contracts';
 import { redactSecrets } from '@shared/redaction';
 import type { ExitStatus, IsolationBackend, RunningJob, Sandbox } from '../backends/backend';
@@ -28,6 +29,8 @@ import { scopeOfConfig, type RunnerScope } from './runner-scope';
 import { DEFAULT_TOOLCHAIN_PATH, buildJobEnv } from '../env/env-builder';
 import { runnerGitEnv, withReadToken } from '../git/git';
 import { cloneForJob, syncMirror, vendorPlugin } from '../git/workspace';
+import { JobLimits, limitResetOf, shapeLoggerOnce, signInOf } from '../limits/limits-state';
+import type { StreamRateLimit } from '../limits/rate-limit-event';
 import type { JobRegistry } from '../proxy/job-registry';
 import { startJobSocket, type JobSocket, type ProxyForwarder } from '../proxy/socket-server';
 import { EventQueue } from './event-queue';
@@ -149,6 +152,13 @@ const HEARTBEAT_REFUSALS: ReadonlySet<number> = new Set([401, 403, 404, 409, 410
 const isHeartbeatRefused = (error: unknown): boolean =>
   error instanceof RunnerApiError && HEARTBEAT_REFUSALS.has(error.status);
 
+/** A beat refused for its body: the console's 422, or the client's own contract check before sending. */
+const isReportRefused = (error: unknown): boolean =>
+  error instanceof RangeError || (error instanceof RunnerApiError && error.status === 422);
+
+/** The first `rate_limit_event`'s shape, once per runner process (#1326: the live-shape check on the owner's runner). */
+const logFirstShape = shapeLoggerOnce();
+
 /**
  * `teamConfig` is the claim's resolved view, as it came off the wire: `undefined` when the claim carried none (an
  * older console, `ROLE_MODELS`), anything else is judged by the shared guard before it steers the launch.
@@ -195,17 +205,63 @@ export async function runJob(
   deps.shutdown.addEventListener('abort', onShutdown);
   // Set once the CLI is about to start; every beat from then on carries the watch state (#1320).
   let jobWatch: JobWatch | null = null;
-  const beat = (input?: HeartbeatInput): void => {
-    client.heartbeat(job.id, input).catch((error: unknown) => {
+  // #1326: the usage-window report rides on the beat whenever it says something the console does not have yet.
+  const limits = new JobLimits(signInOf(config.credential?.kind), deps.now);
+  const sendBeat = async (input: HeartbeatInput): Promise<void> => {
+    try {
+      await client.heartbeat(job.id, input);
+      if (input.limits !== undefined) {
+        limits.flushed(input.limits);
+      }
+    } catch (error: unknown) {
       reportError(error);
       if (isHeartbeatRefused(error)) {
         stop('lease-lost');
+        return;
       }
-    });
+      // A report the console (or the client's own check) refuses is dropped, never resent with every beat: the
+      // lease must not lapse over a reading.
+      if (input.limits !== undefined && isReportRefused(error)) {
+        limits.flushed(input.limits);
+        await sendBeat(input.watch === undefined ? {} : { watch: input.watch });
+      }
+    }
+  };
+  const beat = (watch?: JobWatchDto): void => {
+    const report = limits.pending();
+    sendBeat({
+      ...(watch === undefined ? {} : { watch }),
+      ...(report === undefined ? {} : { limits: report }),
+    }).catch(reportError);
   };
   const heartbeat = setInterval(() => {
-    beat(jobWatch === null ? undefined : { watch: jobWatch.dto() });
+    beat(jobWatch?.dto());
   }, deps.heartbeatMs ?? HEARTBEAT_MS);
+  const noticed = new Set<'first-reading' | 'unknown-window'>();
+  const observeRateLimit = (event: StreamRateLimit): void => {
+    logFirstShape(event, log);
+    if (!noticed.has('first-reading')) {
+      noticed.add('first-reading');
+      const hasUtilization =
+        event.utilization !== null || event.windows.some((window) => window.utilization !== null);
+      events.push({
+        level: 'info',
+        kind: 'notice',
+        payload: {
+          limits: 'first-reading',
+          windows: event.windows.length,
+          hasUtilization: hasUtilization ? 1 : 0,
+        },
+      });
+    }
+    if (event.unknown > 0 && !noticed.has('unknown-window')) {
+      noticed.add('unknown-window');
+      events.push({ level: 'warn', kind: 'notice', payload: { limits: 'unknown-window' } });
+    }
+    if (limits.observe(event)) {
+      beat(jobWatch?.dto());
+    }
+  };
   const armDeadline = deps.armDeadline ?? armRealTimer;
   const disarmDeadline = armDeadline(() => stop('max-minutes'), job.maxMinutes * (deps.minuteMs ?? 60_000));
 
@@ -361,7 +417,8 @@ export async function runJob(
           },
           kill: (target) => backend.kill(target),
           push: (...pushed) => events.push(...pushed),
-          report: (watch) => beat({ watch }),
+          report: (watch) => beat(watch),
+          observeRateLimit,
           stopped: () => stopReason !== null,
           stopSignal: stopping.signal,
           reportError,
@@ -371,7 +428,14 @@ export async function runJob(
         },
         startedWatch,
       );
-      ({ finish, limit } = finishOf(outcome, job.kind, events, deps, stopReason));
+      ({ finish, limit } = finishOf(
+        outcome,
+        job.kind,
+        events,
+        deps,
+        stopReason,
+        limitResetOf(limits.current()),
+      ));
     }
   } catch (error: unknown) {
     if (error instanceof LaunchRefusal) {
@@ -405,6 +469,12 @@ export async function runJob(
   }
   if (limit !== null && deps.announcePause !== undefined) {
     await deps.announcePause({ reason: limit.reason, until: limit.retryAt }).catch(reportError);
+  }
+  // #1326: a reading the console does not have yet goes on one last beat, while the job still holds its lease.
+  const unflushed = limits.pending();
+  if (unflushed !== undefined && stopReason !== 'lease-lost') {
+    const watch = jobWatch?.dto();
+    await sendBeat({ ...(watch === undefined ? {} : { watch }), limits: unflushed });
   }
   try {
     await events.close();
@@ -512,6 +582,7 @@ function finishOf(
   events: EventQueue,
   deps: JobRunDeps,
   stopped: StopReason | null,
+  rateLimitResetAt: Date | null,
 ): { finish: FinishJobInput; limit: JobReport['limit'] } {
   const { status, metrics } = outcome;
   const exit: Pick<ExitStatus, 'exitCode' | 'signal'> = { exitCode: status.exitCode, signal: status.signal };
@@ -528,6 +599,7 @@ function finishOf(
     texts: outcome.texts,
     limitStreak: deps.limitStreak,
     now: deps.now(),
+    rateLimitResetAt,
   });
   switch (detected.kind) {
     case 'success':

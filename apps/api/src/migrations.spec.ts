@@ -61,6 +61,7 @@ describe('migrations on a fresh D1', () => {
       'runner_checks',
       'runner_enrolment_requests',
       'runner_enrolments',
+      'runner_limit_readings',
       'runner_nonces',
       'runners',
       'schedules',
@@ -143,6 +144,7 @@ describe('migrations on a fresh D1', () => {
       '0063_job_watch.sql',
       '0064_item_links.sql',
       '0065_owner_decision_choices.sql',
+      '0066_runner_limits.sql',
     ]);
   });
 
@@ -180,6 +182,45 @@ describe('migrations on a fresh D1', () => {
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
     ]);
+  });
+
+  // #1326: the runner's usage-window readings (numbers and enums only) and the account's limit policy.
+  describe('0066 runner limits', () => {
+    const AT = '2026-12-10T12:00:00.000Z';
+
+    it('keeps readings to their enums, bounds and instants', async () => {
+      const runner = '01M6YSNJ0000000000066R0001';
+      await env.DB.prepare(
+        `INSERT INTO runners (id, account_id, name, public_key_jwk, capabilities, isolation, version, enrolled_at)
+         VALUES (?1, ?2, 'mac', ?3, '{"local":true,"maxConcurrency":1}', 'user', '0.1.0', ?4)`,
+      )
+        .bind(runner, OWNER_ACCOUNT_ID, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'm'.repeat(43) }), AT)
+        .run();
+      const insert = (window: string, status: string, utilization: number | null, resetsAt: string | null) =>
+        env.DB.prepare(
+          `INSERT INTO runner_limit_readings
+             (runner_id, account_id, limit_window, status, utilization, resets_at, limiting, observed_at, received_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?7)`,
+        )
+          .bind(runner, OWNER_ACCOUNT_ID, window, status, utilization, resetsAt, AT)
+          .run();
+      await insert('five_hour', 'allowed_warning', 0.81, '2026-12-10T17:00:00.000Z');
+      await insert('seven_day_opus', 'rejected', null, null);
+      await expect(insert('one_hour', 'allowed', 0.1, null)).rejects.toThrow(/CHECK/);
+      await expect(insert('five_hour', 'blocked', 0.1, null)).rejects.toThrow(/CHECK/);
+      await expect(insert('five_hour', 'allowed', 10.5, null)).rejects.toThrow(/CHECK/);
+      await expect(insert('five_hour', 'allowed', -0.1, null)).rejects.toThrow(/CHECK/);
+      await expect(insert('five_hour', 'allowed', 0.1, 'tomorrow')).rejects.toThrow(/CHECK/);
+    });
+
+    it('gives every account a null policy at revision 0', async () => {
+      const row = await env.DB.prepare(
+        `SELECT limit_policy, limit_policy_revision FROM accounts WHERE id = ?1`,
+      )
+        .bind(OWNER_ACCOUNT_ID)
+        .first<{ limit_policy: string | null; limit_policy_revision: number }>();
+      expect(row).toEqual({ limit_policy: null, limit_policy_revision: 0 });
+    });
   });
 
   // #1320: the runner's watch report on a live job, one small JSON object, numbers and enums only.

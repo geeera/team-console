@@ -136,6 +136,15 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   90 s (one 404 otherwise), a version matching `RUNNER_CHECK_VERSION_PATTERN` and a `RUNNER_REPORTED_CHECK_REASONS`
   code. The claim declares before it records the sighting (N8). Never read a check in the claim SQL, placement,
   `jobs`, the streak or a budget (`runner-checks-advisory.spec.ts`); a pass authorises nothing.
+- Plan-limit readings (#1326 S1, ADR 0008 "Amendment (#1326)", migration 0066, `RunnerLimitsRepo` the only reader
+  and writer of `runner_limit_readings`): numbers and enums from the CLI's `rate_limit_event` (`runner-limits.ts` of
+  `@shared/contracts`), reported only on the runner-JWT heartbeat as `HeartbeatInput.limits` and stored under the
+  JWT's runner and account, never the body's; a bad report refuses the whole beat (422); the socket proxy refuses a
+  job's own beat that carries `limits`. Never forward or read a credential, header, prompt, output, Claude config
+  file or usage endpoint for it; the runner's `limits/` imports the contracts alone. Dedupe is inside the INSERT,
+  `sweepLimitReadings` keeps 8 days, a revoke deletes the runner's readings (0066 trigger). `accounts.limit_policy`
+  is written only by `AccountsRepo.setLimitPolicy` (compare-and-set on `limit_policy_revision`, audited
+  `limit-policy.changed`); the policy only ever lowers a cap and never touches a running job.
 - Account notices (#793, migrations 0050 and 0051, `AccountNoticesRepo` the only reader and writer of
   `account_notices`): the durable record that every owner of an account must be told of something; push is a nudge
   towards it, never the record. A trigger (`project.created` with `all` runners serving, a hosted → subscription save
