@@ -10,7 +10,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { goalCountTextOf, GoalStore, inTheWayCountOf, mismatchCountOf, type GoalCount } from '@console/entities/goal';
+import {
+  goalCountTextOf,
+  GoalStore,
+  inTheWayCountOf,
+  mismatchCountOf,
+  type GoalCount,
+} from '@console/entities/goal';
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoService } from '@console/shared/i18n';
 import { injectRetryFocus } from '@console/shared/ui';

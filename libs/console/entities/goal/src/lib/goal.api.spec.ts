@@ -41,14 +41,16 @@ describe('GoalApi (#1324)', () => {
     [403, {}, 'forbidden'],
     [404, {}, 'forbidden'],
     [409, { type: 'https://team-console/problems/github-app-not-installed' }, 'not-installed'],
-    [409, { type: 'https://team-console/problems/github-permission-not-accepted' }, 'permission-not-accepted'],
+    [
+      409,
+      { type: 'https://team-console/problems/github-permission-not-accepted' },
+      'permission-not-accepted',
+    ],
     [502, {}, 'error'],
   ] as const)('reads a %i %j as %s', async (status, problem, failure) => {
     const { api, http } = setup();
     const read = api.get('shop');
-    http
-      .expectOne(goalUrlOf('shop'))
-      .flush({ title: 'x', status, ...problem }, { status, statusText: 'x' });
+    http.expectOne(goalUrlOf('shop')).flush({ title: 'x', status, ...problem }, { status, statusText: 'x' });
     expect(await read).toMatchObject({ ok: false, failure });
   });
 

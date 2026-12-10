@@ -15,12 +15,7 @@ import { firstValueFrom, timeout } from 'rxjs';
  * malformed body or an expired session (the app root takes over then).
  */
 export type GoalFailure =
-  | 'forbidden'
-  | 'offline'
-  | 'rate-limited'
-  | 'not-installed'
-  | 'permission-not-accepted'
-  | 'error';
+  'forbidden' | 'offline' | 'rate-limited' | 'not-installed' | 'permission-not-accepted' | 'error';
 
 export interface GoalReadFailure {
   readonly failure: GoalFailure;
@@ -31,8 +26,7 @@ export interface GoalReadFailure {
 }
 
 export type GoalResult =
-  | { readonly ok: true; readonly value: GoalDto }
-  | ({ readonly ok: false } & GoalReadFailure);
+  { readonly ok: true; readonly value: GoalDto } | ({ readonly ok: false } & GoalReadFailure);
 
 /** A read with no answer in this long is reported as `error`. */
 export const GOAL_CALL_TIMEOUT_MS = 20_000;

@@ -51,7 +51,10 @@ const text = (element: Element | null | undefined): string =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const group = (root: HTMLElement, key: string): HTMLElement | null =>
   root.querySelector(`[data-testid="goal-group"][data-group="${key}"]`);
-const failure = (kind: GoalReadFailure['failure'], retryAfterSeconds: number | null = null): GoalReadFailure => ({
+const failure = (
+  kind: GoalReadFailure['failure'],
+  retryAfterSeconds: number | null = null,
+): GoalReadFailure => ({
   failure: kind,
   retryAfterSeconds,
   settingsUrl: null,
@@ -107,7 +110,9 @@ describe('GoalScreen (#1324)', () => {
     expect(blockers[1]).toBe('какая задача мешает — не прочитано');
     // The count still comes from the list rows: exact, with the note on the names.
     expect(text(group(root, 'dependency')?.querySelector('h4'))).toBe('Ждёт другой задачи · 14');
-    expect(text(group(root, 'dependency'))).toContain('Названы не все задачи-блокеры: консоль читает до 12 за раз.');
+    expect(text(group(root, 'dependency'))).toContain(
+      'Названы не все задачи-блокеры: консоль читает до 12 за раз.',
+    );
   });
 
   it('keeps an untrusted title literal and shows a link that is not GitHub as text', async () => {
@@ -118,7 +123,14 @@ describe('GoalScreen (#1324)', () => {
         owner: {
           count: 1,
           complete: true,
-          items: [{ number: 7, key: null, title: '<b>x</b> [y](https://evil.example)', url: 'https://evil.example/7' }],
+          items: [
+            {
+              number: 7,
+              key: null,
+              title: '<b>x</b> [y](https://evil.example)',
+              url: 'https://evil.example/7',
+            },
+          ],
         },
       },
     };
@@ -132,7 +144,9 @@ describe('GoalScreen (#1324)', () => {
   it('never shows a number for a source that failed, and «не меньше» for one cut short', async () => {
     const { root } = await render({ goal: unreadGoal });
     for (const key of ['owner', 'external', 'dependency']) {
-      expect(text(group(root, key)?.querySelector('[data-testid="goal-group-count"]'))).toBe('· не прочитано');
+      expect(text(group(root, key)?.querySelector('[data-testid="goal-group-count"]'))).toBe(
+        '· не прочитано',
+      );
     }
     expect(text(root.querySelector('[data-testid="goal-jump-way"]'))).toBe('Мешает: не прочитано');
     expect(text(root.querySelector('[data-testid="goal-sprint"]'))).toContain('прочитано не всё');
@@ -142,7 +156,9 @@ describe('GoalScreen (#1324)', () => {
 
     const cut: GoalDto = { ...fullGoal, sources: { ...fullGoal.sources, openItems: 'truncated' } };
     const again = await renderAgain(cut);
-    expect(text(group(again, 'owner')?.querySelector('[data-testid="goal-group-count"]'))).toBe('· не меньше 2');
+    expect(text(group(again, 'owner')?.querySelector('[data-testid="goal-group-count"]'))).toBe(
+      '· не меньше 2',
+    );
     expect(text(group(again, 'owner'))).toContain('прочитано не всё');
   });
 
@@ -262,7 +278,12 @@ describe('GoalScreen (#1324)', () => {
 
     it('a 429 says when it tries again, or to try in a minute without a Retry-After', async () => {
       const retryAt = new Date(2026, 11, 10, 14, 35).getTime();
-      const { root } = await render({ goal: null, status: 'error', failure: failure('rate-limited', 60), retryAt });
+      const { root } = await render({
+        goal: null,
+        status: 'error',
+        failure: failure('rate-limited', 60),
+        retryAt,
+      });
       expect(text(root.querySelector('[data-testid="goal-error"]'))).toContain('Попробуем снова в 14:35.');
       const manual = await renderState({ goal: null, status: 'error', failure: failure('rate-limited') });
       expect(text(manual.querySelector('[data-testid="goal-error"]'))).toContain('Повторите через минуту.');
@@ -273,11 +294,15 @@ describe('GoalScreen (#1324)', () => {
       expect(root.querySelector('[data-testid="goal-stale"]')?.getAttribute('data-banner')).toBe('stale');
       expect(root.querySelector('[data-testid="goal-way"]')).not.toBeNull();
       const offline = await renderState({ isOnline: false });
-      expect(offline.querySelector('[data-testid="goal-stale"]')?.getAttribute('data-banner')).toBe('offline');
+      expect(offline.querySelector('[data-testid="goal-stale"]')?.getAttribute('data-banner')).toBe(
+        'offline',
+      );
       const limited = await renderState({ failure: failure('rate-limited', 120), retryAt: NOW + 120_000 });
       const banner = limited.querySelector('[data-testid="goal-stale"]');
       expect(banner?.getAttribute('data-banner')).toBe('rate-limited');
-      expect(text(banner)).toMatch(/^GitHub просит подождать\. Показаны данные на \d{2}:\d{2}, обновим в \d{2}:\d{2}\.$/);
+      expect(text(banner)).toMatch(
+        /^GitHub просит подождать\. Показаны данные на \d{2}:\d{2}, обновим в \d{2}:\d{2}\.$/,
+      );
     });
 
     it('speaks the announcement it is given, and nothing else once ready', async () => {

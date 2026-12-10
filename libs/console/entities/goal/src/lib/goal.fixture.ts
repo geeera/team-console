@@ -60,7 +60,12 @@ const MISMATCHES: readonly GoalDiscrepancyDto[] = [
   {
     rule: 'closed-sprint-open',
     item: null,
-    sprint: { number: 6, title: 'Sprint 06 — Каталог', open: 3, url: 'https://github.com/acme/shop/milestone/6' },
+    sprint: {
+      number: 6,
+      title: 'Sprint 06 — Каталог',
+      open: 3,
+      url: 'https://github.com/acme/shop/milestone/6',
+    },
   },
   { rule: 'epic-unlinked', item: item(288, 'Онбординг'), sprint: null },
   { rule: 'epic-unlinked', item: item(239, 'Тёмная тема'), sprint: null },
@@ -129,7 +134,14 @@ export const partialGoal: GoalDto = {
 export const unreadGoal: GoalDto = {
   ...fullGoal,
   sources: { ...OK, sprint: 'truncated', openItems: 'failed', blockers: 'failed' },
-  sprint: { number: 7, title: 'Sprint 07 — Онбординг', dueOn: '2026-12-18', planned: 300, shipped: 0, complete: false },
+  sprint: {
+    number: 7,
+    title: 'Sprint 07 — Онбординг',
+    dueOn: '2026-12-18',
+    planned: 300,
+    shipped: 0,
+    complete: false,
+  },
   epics: { items: [], complete: false },
   inTheWay: {
     owner: { count: 0, complete: false, items: [] },
@@ -182,7 +194,9 @@ export const longGoal: GoalDto = {
     owner: {
       count: 31,
       complete: true,
-      items: Array.from({ length: 20 }, (_, i) => item(440 + i, LONG_TITLES[i % LONG_TITLES.length] as string)),
+      items: Array.from({ length: 20 }, (_, i) =>
+        item(440 + i, LONG_TITLES[i % LONG_TITLES.length] as string),
+      ),
     },
     external: { count: 0, complete: true, items: [] },
     dependency: fullGoal.inTheWay.dependency,
@@ -192,7 +206,11 @@ export const longGoal: GoalDto = {
     complete: true,
     items: Array.from({ length: 30 }, (_, i): GoalDiscrepancyDto => {
       const rules = ['owner-no-question', 'in-progress-idle', 'epic-unlinked', 'blocked-no-reason'] as const;
-      return { rule: rules[i % rules.length] as GoalDiscrepancyDto['rule'], item: item(500 + i, `Задача ${500 + i}`), sprint: null };
+      return {
+        rule: rules[i % rules.length] as GoalDiscrepancyDto['rule'],
+        item: item(500 + i, `Задача ${500 + i}`),
+        sprint: null,
+      };
     }),
   },
 };
