@@ -86,7 +86,7 @@ const MARKER_LEAD = /[ \t]*[—–-]?[ \t]*$/u;
 const RECOMMEND_WORD = /recommend|рекоменд/iu;
 // Format characters (zero-width, bidi), controls other than tab, and combining marks could show the owner other
 // words than the reader reads; the team's questions hold none of them.
-const INVISIBLE = /[\p{Cf}\p{M}\u0000-\u0008\u000b-\u001f\u007f-\u009f]/u;
+const INVISIBLE = /(?!\t)[\p{Cf}\p{M}\p{Cc}]/u;
 const ANSWER_LABEL = /^(?:your answer|ваш ответ|твой ответ)[ \t]*:/iu;
 const EMPHASIS = /[*_]/gu;
 const LEADING_QUOTE = /^[\s>]+/u;
