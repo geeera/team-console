@@ -43,12 +43,16 @@ const config: StorybookConfig = {
     '../../../widgets/run-view/src/**/*.stories.ts',
     // The team graph on Пульт, every state of #781 (replaces the design-781 prototype).
     '../../../widgets/team-graph/src/**/*.stories.ts',
+    // «До цели» (#1324): every block and screen state, phone and Mac.
+    '../../../widgets/goal/src/**/*.stories.ts',
     // The analytics dashboard and its chart presenters (#783 S3).
     '../../../widgets/analytics-dashboard/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.
     '../../../features/schedule/src/**/*.stories.ts',
     // Settings › App › Вид (#1179).
     '../../../features/skin-setting/src/**/*.stories.ts',
+    // The Needs-you row of a stalled Run-now job (#1320 S3).
+    '../../../features/run-now/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

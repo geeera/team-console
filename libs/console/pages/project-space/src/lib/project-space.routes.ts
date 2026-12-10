@@ -6,6 +6,7 @@ import { ArtifactsSectionPage } from './artifacts-section.page';
 import { BoardSectionPage } from './board-section.page';
 import { ChatSectionPage } from './chat-section.page';
 import { DemoSectionPage } from './demo-section.page';
+import { GoalSectionPage } from './goal-section.page';
 import { QuestionsSectionPage } from './questions-section.page';
 
 // A new section fails to compile until it has a screen here.
@@ -13,6 +14,7 @@ const SECTION_PAGES: Readonly<Record<SpaceSection, Type<unknown>>> = {
   questions: QuestionsSectionPage,
   chat: ChatSectionPage,
   board: BoardSectionPage,
+  goal: GoalSectionPage,
   artifacts: ArtifactsSectionPage,
   demo: DemoSectionPage,
 };

@@ -11,6 +11,7 @@ import type {
   NeedsYouProjectDto,
   NeedsYouProjectProblem,
   NeedsYouProjectRef,
+  NeedsYouStalledJobDto,
   OwnerQuestionDto,
   QuestionContextDto,
   QuestionDto,
@@ -18,7 +19,7 @@ import type {
   Section,
   TeamRecommendation,
 } from '@shared/contracts';
-import { isNeedsYouActionsDriftDto, isOrchestrationWaitReason, isUlid } from '@shared/contracts';
+import { isJobKind, isNeedsYouActionsDriftDto, isOrchestrationWaitReason, isUlid } from '@shared/contracts';
 import { ANSWERS, isAnswerCommand, isOwnerCategory, isTeamRecommendation } from '@shared/owner-grammar';
 
 /**
@@ -97,6 +98,11 @@ export interface QuestionOrchestrationWait extends NeedsYouOrchestrationWaitDto 
   readonly project: NeedsYouProjectRef;
 }
 
+/** A Run-now orchestrator job the runner's stall watcher gave up on (#1320): the row offers Run again. */
+export interface QuestionStalledJob extends NeedsYouStalledJobDto {
+  readonly project: NeedsYouProjectRef;
+}
+
 export interface NeedsYouView {
   readonly items: readonly QuestionItem[];
   /** Slugs whose inbox was read in this response; answers for other projects are left alone. */
@@ -107,6 +113,7 @@ export interface NeedsYouView {
   readonly concurrencyStops: readonly QuestionConcurrencyStop[];
   readonly actionsDrifts: readonly QuestionActionsDrift[];
   readonly orchestrationWaits: readonly QuestionOrchestrationWait[];
+  readonly stalledJobs: readonly QuestionStalledJob[];
   readonly omitted: readonly NeedsYouProjectRef[];
 }
 
@@ -253,6 +260,13 @@ function isConcurrencyStop(value: unknown): value is NeedsYouConcurrencyStopDto 
   return isRecord(value) && Number.isSafeInteger(value['queuedJobs']) && (value['queuedJobs'] as number) >= 1;
 }
 
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function isStall(value: unknown): value is { readonly nudges: number } {
+  return isRecord(value) && isCount(value['nudges']);
+}
+
 function isOrchestrationWait(value: unknown): value is NeedsYouOrchestrationWaitDto {
   return (
     isRecord(value) &&
@@ -260,7 +274,20 @@ function isOrchestrationWait(value: unknown): value is NeedsYouOrchestrationWait
     Number.isSafeInteger(value['steps']) &&
     (value['steps'] as number) >= 1 &&
     isOrchestrationWaitReason(value['reason']) &&
-    typeof value['since'] === 'string'
+    typeof value['since'] === 'string' &&
+    // Absent from a server that predates #1320 S2, and from every wait the stall watcher did not escalate.
+    (value['stall'] === undefined || isStall(value['stall']))
+  );
+}
+
+function isStalledJob(value: unknown): value is NeedsYouStalledJobDto {
+  return (
+    isRecord(value) &&
+    isUlid(value['jobId']) &&
+    isJobKind(value['kind']) &&
+    isCount(value['nudges']) &&
+    typeof value['since'] === 'string' &&
+    Number.isFinite(Date.parse(value['since']))
   );
 }
 
@@ -276,7 +303,9 @@ function isNeedsYouProject(value: unknown): value is NeedsYouProjectDto {
     // Absent from a server that predates #874, from a project with no drift, and for a caller who cannot manage it.
     (value['actionsDrift'] === undefined || isNeedsYouActionsDriftDto(value['actionsDrift'])) &&
     // Absent from a server that predates #1035, and from every project whose console run does not wait for the owner.
-    (value['orchestrationWait'] === undefined || isOrchestrationWait(value['orchestrationWait']))
+    (value['orchestrationWait'] === undefined || isOrchestrationWait(value['orchestrationWait'])) &&
+    // Absent from a server that predates #1320 S2, from a project with no stalled job, and for a member.
+    (value['stalledJob'] === undefined || isStalledJob(value['stalledJob']))
   );
 }
 
@@ -406,6 +435,19 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
       project.orchestrationWait === undefined
         ? []
         : [{ project: { slug: project.slug, name: project.name }, ...project.orchestrationWait }],
+    ),
+    stalledJobs: dto.projects.flatMap((project) =>
+      project.stalledJob === undefined
+        ? []
+        : [
+            {
+              project: { slug: project.slug, name: project.name },
+              jobId: project.stalledJob.jobId,
+              kind: project.stalledJob.kind,
+              nudges: project.stalledJob.nudges,
+              since: project.stalledJob.since,
+            },
+          ],
     ),
     omitted: dto.omittedProjects,
   };

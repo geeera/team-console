@@ -21,6 +21,14 @@ export interface OverviewSprintDto {
   readonly shipped: number;
 }
 
+/**
+ * The card's «До цели» line (#1324, Q1 a): the open items in the way (waiting for the owner, for someone outside the
+ * team, or for another task), counted from the open issues the overview already reads. `complete: false` when the
+ * list or a dependency summary was not read in full, so the count is a lower bound. `null` where it is not counted
+ * (the console tracker); the card then shows the plain link.
+ */
+export type OverviewGoalDto = { readonly inTheWay: number; readonly complete: boolean } | null;
+
 /** A project whose reads all answered. */
 export interface OverviewProjectReadDto {
   readonly kind: 'read';
@@ -36,6 +44,7 @@ export interface OverviewProjectReadDto {
   readonly setupUrl: string | null;
   /** The project's snoozed notifications (#221) from the registry row, as the card's bell line shows them (#222). */
   readonly snooze: SnoozeDto;
+  readonly goal: OverviewGoalDto;
 }
 
 /**

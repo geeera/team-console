@@ -94,6 +94,9 @@ export const IDENTICAL_COPY_ALLOWED_IN: Readonly<Partial<Record<Language, readon
     'quickTask.sprint.hint',
     'teamConfig.picker.title',
     'actions.title',
+    // «не прочитано» and «Спринт {{n}}» are the same in Ukrainian (#1324).
+    'goal.count.unread',
+    'goal.mismatch.sprint',
     'actions.perm.why.rulesetLink',
     'actions.env.how.5',
     'actions.file.region',

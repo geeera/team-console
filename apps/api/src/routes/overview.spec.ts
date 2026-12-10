@@ -125,6 +125,8 @@ describe('GET /api/v1/overview', () => {
       setup: false,
       setupUrl: null,
       snooze: { snoozed: false },
+      // #9 waits for the owner; these rows carry no dependency summary, so the count is a lower bound.
+      goal: { inTheWay: 1, complete: false },
     });
     expect(read(body.projects[1])).toMatchObject({
       team: 'running',
@@ -133,6 +135,44 @@ describe('GET /api/v1/overview', () => {
       setup: true,
       setupUrl: 'https://github.com/geeera/beta/blob/HEAD/.product-team/owner-checklist.md',
     });
+  });
+
+  it('counts the «До цели» line from the inbox’s own read: the three groups, no blocker read (#1324)', async () => {
+    const none = { blocked_by: 0, total_blocked_by: 0, blocking: 0, total_blocking: 0 };
+    const linked = (number: number, labels: string[], blockedBy = 0): Record<string, unknown> =>
+      issue(number, labels, {
+        user: { login: OWNER },
+        issue_dependencies_summary: { ...none, blocked_by: blockedBy, total_blocked_by: blockedBy },
+      });
+    const repos: Record<string, Repo> = {
+      'geeera/alpha': activeRepo({
+        issues: [
+          linked(9, ['needs:owner', 'kind:chore']),
+          linked(10, ['blocked:external', 'kind:chore']),
+          linked(11, ['kind:feature'], 2),
+          // In two groups by its labels, counted once (the owner's).
+          linked(12, ['needs:owner', 'blocked:external'], 1),
+          linked(13, ['kind:feature', 'status:approved']),
+          // The team's bookkeeping issue is never in the way.
+          linked(22, ['team:run-log', 'needs:owner']),
+        ],
+      }),
+    };
+    await seedRepos(repos);
+    const stub = stubGitHub(overviewGitHub(repos));
+    const body = await overview(githubOf(stub));
+
+    expect(read(body.projects[0]).goal).toEqual({ inTheWay: 4, complete: true });
+    // Names are the screen's business: the overview never reads a blocker, and reads the open issues once.
+    const paths = stub.calls.map((call) => call.url.pathname);
+    expect(paths.filter((path) => path.includes('/dependencies/'))).toEqual([]);
+    const openListReads = stub.calls.filter(
+      (call) =>
+        call.url.pathname.endsWith('/geeera/alpha/issues') &&
+        call.url.searchParams.get('state') === 'open' &&
+        !call.url.searchParams.has('milestone'),
+    );
+    expect(openListReads).toHaveLength(1);
   });
 
   it("carries each project's snooze from the registry row, an expired one as not snoozed (#222)", async () => {

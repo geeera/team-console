@@ -49,6 +49,7 @@ const alpha: OverviewProjectDto = {
   },
   needsYou: [7, 9],
   setup: true,
+  goal: { inTheWay: 2, complete: true },
   setupUrl: 'https://github.com/geeera/alpha/blob/HEAD/.product-team/owner-checklist.md',
   snooze: { snoozed: false },
 };
@@ -63,6 +64,7 @@ const quietOne: OverviewProjectDto = {
   setup: false,
   setupUrl: null,
   snooze: { snoozed: false },
+  goal: null,
 };
 
 const broken: OverviewProjectDto = {

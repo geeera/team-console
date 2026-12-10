@@ -1,5 +1,6 @@
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import {
   OrchestrationApi,
   runningOrchestrationFixture,
@@ -41,7 +42,7 @@ describe('OrchestrationWait (#1035)', () => {
     };
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [provideConsoleI18n(), { provide: OrchestrationApi, useValue: api }],
+      providers: [provideConsoleI18n(), provideRouter([]), { provide: OrchestrationApi, useValue: api }],
     });
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(Host);
@@ -76,6 +77,29 @@ describe('OrchestrationWait (#1035)', () => {
     expect(root.querySelector('[data-testid="orchestration-wait"]')?.getAttribute('data-reason')).toBe(
       reason,
     );
+  });
+
+  it('a stall the runner escalated says so instead of «обновите раннер», and links the run (#1320 S3)', async () => {
+    const { fixture, root, text } = await setup();
+    fixture.componentInstance.wait.set({
+      project: { slug: 'team-console', name: 'Team Console' },
+      reason: 'next-missing',
+      steps: 3,
+      stall: { nudges: 2 },
+    });
+    fixture.detectChanges();
+    expect(text('orchestration-wait-body')).toBe(
+      'Шаг 3 остановился без плана, хотя раннер напоминал о нём (напоминаний: 2). Посмотрите прогон и продолжите',
+    );
+    expect(text('orchestration-wait-body')).not.toContain('обновите раннер');
+    const actions = [...root.querySelectorAll('.orchestration-wait__actions > *')];
+    expect(actions.map((action) => action.textContent?.trim())).toEqual(['Продолжить', 'Открыть прогон']);
+    expect(actions[1]?.getAttribute('href')).toBe('/p/team-console/run');
+  });
+
+  it('a wait without a stall has no run link', async () => {
+    const { root } = await setup();
+    expect(root.querySelector('[data-testid="orchestration-wait-open-run"]')).toBeNull();
   });
 
   it('continues the run once, then asks the host to read Needs you again', async () => {

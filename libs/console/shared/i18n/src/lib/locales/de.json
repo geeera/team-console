@@ -51,6 +51,7 @@
     "questions": "Fragen",
     "chat": "Chat",
     "board": "Board",
+    "goal": "Ziel",
     "artifacts": "Artefakte",
     "demo": "Demo"
   },
@@ -94,6 +95,11 @@
         "update": "{{name}}: Ein neuerer GitHub-Actions-Workflow ist verfügbar; bitte das Setup prüfen",
         "checked": "Geprüft am {{day}} um {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}}: ohne Bericht angehalten. Erinnerungen des Runners: {{nudges}}. Beendet am {{day}} um {{time}}.",
+      "again": "Erneut starten",
+      "open": "Team-Jobs öffnen"
     }
   },
   "notices": {
@@ -3027,6 +3033,7 @@
     "wait": {
       "owner": "Das Team wartet auf Ihre Antwort (Schritt {{step}})",
       "nextMissing": "Schritt {{step}} endete ohne Plan – aktualisieren Sie den Runner oder fahren Sie fort",
+      "nextMissingStalled": "Schritt {{step}} endete trotz Erinnerungen des Runners ohne Plan (Erinnerungen: {{nudges}}). Prüfen Sie den Lauf und fahren Sie fort",
       "stepLost": "Schritt {{step}} ging zweimal verloren – prüfen Sie den Runner und fahren Sie fort",
       "stepCancelled": "Sie haben Schritt {{step}} abgebrochen – fortfahren?",
       "itemNotWorkable": "Schritt {{step}}: Die Aufgabe kann nicht bearbeitet werden – prüfen Sie sie und fahren Sie fort",
@@ -3149,6 +3156,19 @@
       "noEnding": "Wie ein Lauf endete, wird nur für den letzten festgehalten.",
       "notFound": "Diesen Lauf gibt es in dem Projekt nicht.",
       "tasks": "Aufgaben des Laufs"
+    },
+    "watch": {
+      "context": "Kontext: {{used}} von {{limit}}",
+      "session": "Sitzung {{n}}",
+      "state": {
+        "near-limit": "Kontext fast voll",
+        "handoff": "Übergibt seinen Stand",
+        "restarting": "Startet eine neue Sitzung",
+        "silent": "Still seit {{duration}}",
+        "nudged": "Erinnert: {{n}}",
+        "escalated": "Ohne Bericht angehalten"
+      },
+      "finished": "Sitzungen: {{sessions}} · Neustarts: {{restarts}} · Erinnerungen: {{nudges}}"
     }
   },
   "quickTask": {
@@ -4570,6 +4590,129 @@
       "show": "{{node}}: wieder sichtbar",
       "delete": "{{node}}: gelöscht",
       "comment": "Kommentar zu {{node}}: {{text}}"
+    }
+  },
+  "goal": {
+    "title": "Ziel",
+    "loading": "Lade, was bis zum Ziel fehlt…",
+    "updatedAt": "Aktualisiert {{time}}",
+    "updatedPartial": "Aktualisiert {{time}} · nicht alles gelesen",
+    "refresh": "Aktualisieren",
+    "refreshed": "Aktualisiert. Im Weg: {{inTheWay}}. Abweichungen: {{mismatches}}.",
+    "cacheNote": "Aufgabenlisten von GitHub können bis zu einer Minute zurückliegen.",
+    "jump": {
+      "label": "Auf einen Blick",
+      "inTheWay": "Im Weg: {{n}}",
+      "mismatches": "Abweichungen: {{n}}"
+    },
+    "count": {
+      "atLeast": "mindestens {{n}}",
+      "unread": "nicht gelesen"
+    },
+    "partialTag": "nicht alles gelesen",
+    "unreadHint": "GitHub hat nicht geantwortet oder das Anfragelimit ist erschöpft. Klicken Sie etwas später auf „Aktualisieren“.",
+    "staleRateLimited": "GitHub bittet zu warten. Daten von {{time}}, Aktualisierung um {{retry}}.",
+    "sprint": {
+      "title": "Sprint",
+      "done": "Erledigt: {{shipped}} von {{planned}}",
+      "open": "Board öffnen",
+      "none": "Kein aktueller Sprint",
+      "noneHint": "Der PM legt den Sprint bei der Planung an. Bis dahin sind die offenen Epics unten das Ziel.",
+      "truncated": "Der Sprint hat mehr als {{planned}} Aufgaben. Die Konsole hat nicht alle gelesen und zählt daher nicht, was erledigt ist.",
+      "failed": "Der Sprint wurde nicht gelesen."
+    },
+    "epics": {
+      "title": "Epics",
+      "progress": "{{done}} von {{total}} erledigt",
+      "unlinked": "Keine Aufgaben verknüpft",
+      "empty": "Keine offenen Epics",
+      "emptyHint": "Ein Epic ist eine Aufgabe mit dem Label epic. Ihre Unteraufgaben werden hier gezählt.",
+      "showAll": "Alle Epics zeigen: {{n}}",
+      "truncated": "Nicht alle Epics angezeigt: nicht alles gelesen.",
+      "failed": "Die Epics wurden nicht gelesen."
+    },
+    "showAll": "Alle zeigen: {{n}}",
+    "showFewer": "Weniger zeigen",
+    "way": {
+      "title": "Was im Weg steht",
+      "none": "Gerade steht nichts im Weg.",
+      "owner": "Wartet auf Sie",
+      "external": "Wartet auf jemanden außerhalb des Teams",
+      "dependency": "Wartet auf eine andere Aufgabe",
+      "groupEmpty": "Keine",
+      "externalHint": "Auf wen und was wir warten, steht im Kommentar des Teams in der Aufgabe.",
+      "blockedBy": "wartet auf:",
+      "blockerUnread": "welche Aufgabe blockiert, wurde nicht gelesen",
+      "blockersPartial": "Nicht alle blockierenden Aufgaben genannt: Die Konsole liest bis zu {{n}} auf einmal.",
+      "shown": "{{shown}} von {{count}} angezeigt.",
+      "truncated": "Nicht alles gelesen: Es können mehr Aufgaben sein.",
+      "failed": "Nicht gelesen. Keine Zahl, damit sie nie zu niedrig ist."
+    },
+    "now": {
+      "title": "Jetzt",
+      "run": "Ein Teamlauf läuft: seit {{time}}, Schritte: {{steps}}",
+      "noItem": "ohne Aufgabe",
+      "empty": "Das Team arbeitet gerade an nichts.",
+      "failed": "Die Jobs des Teams wurden nicht gelesen."
+    },
+    "next": {
+      "title": "Als Nächstes",
+      "lead": "In dieser Reihenfolge nimmt das Team Aufgaben.",
+      "note": "Limits für Runner und Rollen werden hier nicht berücksichtigt.",
+      "reason": {
+        "urgent": "Dringend",
+        "rework": "Nacharbeit",
+        "planned": "Geplant"
+      },
+      "freeze": "Freeze vor der Demo: Das Team nimmt nur dringende Aufgaben.",
+      "empty": "Das Team hat nichts zu nehmen.",
+      "emptyHint": "Eine Aufgabe erscheint hier, wenn sie freigegeben ist und im aktuellen Sprint steht oder dringend ist.",
+      "truncated": "Nicht alles gelesen: Die Reihenfolge kann abweichen.",
+      "failed": "Die Warteschlange wurde nicht gelesen."
+    },
+    "mismatch": {
+      "title": "Abweichungen",
+      "lead": "Wo Labels und Aufgabenstatus nicht zusammenpassen. Korrigiert wird in der Aufgabe selbst.",
+      "rule": {
+        "design-approved-awaiting": "Entwurf freigegeben, aber das Label „wartet auf Freigabe“ ist noch da",
+        "owner-no-question": "Als „Inhaber nötig“ markiert, aber keine Frage an Sie",
+        "in-progress-idle": "In Arbeit, aber seit über einem Tag weder Team-Job noch offener PR",
+        "closed-sprint-open": "Der Sprint ist geschlossen, hat aber noch offene Aufgaben",
+        "epic-unlinked": "Epic ohne verknüpfte Aufgaben",
+        "blocked-no-reason": "Blockiert, aber ohne Angabe wodurch",
+        "other": "Andere Abweichung"
+      },
+      "sprint": "Sprint {{n}}",
+      "shown": "{{shown}} von {{total}} angezeigt.",
+      "empty": "Keine Abweichungen: Labels und Aufgabenstatus passen zusammen.",
+      "partial": "Nicht alles geprüft: Ein Teil der Daten wurde nicht gelesen."
+    },
+    "error": {
+      "unavailable": {
+        "title": "„Ziel“ konnte nicht geladen werden",
+        "hint": "GitHub oder die Konsole hat nicht geantwortet. Versuchen Sie es erneut."
+      },
+      "offline": {
+        "title": "Keine Verbindung",
+        "hint": "Die Ansicht lädt, sobald Sie wieder online sind."
+      },
+      "rate-limited": {
+        "title": "GitHub bittet zu warten",
+        "hint": "Neuer Versuch um {{time}}.",
+        "hintManual": "Versuchen Sie es in einer Minute erneut."
+      },
+      "forbidden": {
+        "title": "Dieses Projekt ist für Sie nicht sichtbar",
+        "hint": "Der Inhaber und die Mitglieder des Projektkontos sehen es."
+      }
+    },
+    "overview": {
+      "line": "Ziel · im Weg: {{n}}",
+      "lineAtLeast": "Ziel · im Weg: mindestens {{n}}",
+      "clear": "Ziel · nichts im Weg",
+      "unread": "Ziel · nicht alles gelesen",
+      "plain": "Ziel",
+      "aria": "{{name}}: {{line}}. „Ziel“ öffnen"
     }
   }
 }

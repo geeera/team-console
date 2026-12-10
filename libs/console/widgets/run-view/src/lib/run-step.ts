@@ -6,17 +6,18 @@ import { Icon } from '@console/shared/ui';
 import type { JobEventDto, OrchestrationRunStepDto } from '@shared/contracts';
 import { RunChild } from './run-child';
 import { RunSummary } from './run-summary';
+import { RunWatchLine } from './run-watch-line';
 
 let nextStepId = 0;
 
 /**
  * One step of the run (UX spec #1036 §3.5, §6): a disclosure whose button names the step, its state and time; open, it
  * shows what the step asked for next, its summary, its own event tail while it runs, and its children. Expanding keeps
- * focus on the toggle.
+ * focus on the toggle. The step's watch line (#1320 S3) sits under the toggle whether it is open or not.
  */
 @Component({
   selector: 'tc-run-step',
-  imports: [Icon, JobEventTail, LocalTimePipe, RunChild, RunSummary, TranslocoPipe],
+  imports: [Icon, JobEventTail, LocalTimePipe, RunChild, RunSummary, RunWatchLine, TranslocoPipe],
   template: `
     <div
       class="run-step"
@@ -46,6 +47,8 @@ let nextStepId = 0;
           (open() ? 'run.step.collapse' : 'run.step.expand') | transloco: { n: step().n }
         }}</span>
       </button>
+      <!-- #1320 S3: outside the toggle, so it shows while collapsed and stays out of the button's name. -->
+      <tc-run-watch-line class="run-step__watch" [job]="step().job" [nowMs]="nowMs()" />
       @if (open()) {
         <div class="run-step__body" data-testid="run-step-body" [id]="bodyId">
           @if (summary(); as text) {
@@ -109,6 +112,11 @@ let nextStepId = 0;
     .run-step__note {
       color: var(--text-2);
       font-size: var(--fs-sm);
+    }
+
+    .run-step__watch {
+      padding-inline-start: var(--space-5);
+      padding-block-end: var(--space-1);
     }
 
     .run-step__body {

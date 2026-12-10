@@ -15,6 +15,7 @@ export type {
   QuestionItem,
   QuestionProjectProblem,
   QuestionProjectSetup,
+  QuestionStalledJob,
 } from './lib/question.model';
 export {
   NEEDS_YOU_ITEMS_URL,

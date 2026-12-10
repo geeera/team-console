@@ -9,7 +9,7 @@ import { ACTIONS_WIDTH, OverviewTile } from './overview-tile';
 
 const NOW = new Date(2026, 9, 13, 10, 0, 0).getTime();
 
-const project = (dueOn: string | null): OverviewProject => ({
+const project = (dueOn: string | null): Extract<OverviewProject, { kind: 'read' }> => ({
   kind: 'read',
   slug: 'alpha',
   name: 'Alpha',
@@ -18,6 +18,7 @@ const project = (dueOn: string | null): OverviewProject => ({
   needsYou: [],
   setup: false,
   snooze: { snoozed: false },
+  goal: null,
 });
 
 describe('OverviewTile demo countdown (#359)', () => {
@@ -86,6 +87,39 @@ describe('OverviewTile demo countdown (#359)', () => {
     ref.setInput('index', 30);
     await fixture.whenStable();
     expect(meter.style.getPropertyValue('--i')).toBe(String(STAGGER_MAX_INDEX));
+  });
+});
+
+describe('OverviewTile «До цели» line (#1324 §2.2)', () => {
+  async function render(row: OverviewProject): Promise<HTMLElement> {
+    TestBed.configureTestingModule({ providers: [provideConsoleI18n(), provideRouter([])] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(OverviewTile);
+    fixture.componentRef.setInput('project', row);
+    fixture.componentRef.setInput('now', NOW);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.each([
+    [{ inTheWay: 3, complete: true }, 'До цели · мешает: 3'],
+    [{ inTheWay: 0, complete: true }, 'До цели · ничего не мешает'],
+    [{ inTheWay: 3, complete: false }, 'До цели · мешает: не меньше 3'],
+    [{ inTheWay: 0, complete: false }, 'До цели · прочитано не всё'],
+    [null, 'До цели'],
+  ] as const)('reads %j as «%s», its own link to the goal outside the board link', async (goal, text) => {
+    const root = await render({ ...project('2026-10-16'), goal });
+    const line = root.querySelector<HTMLAnchorElement>('[data-testid="overview-goal"]');
+    expect(line?.textContent?.trim()).toBe(text);
+    expect(line?.getAttribute('href')).toBe('/p/alpha/goal');
+    expect(line?.getAttribute('aria-label')).toBe(`Alpha: ${text}. Открыть «До цели»`);
+    expect(line?.closest('[data-testid="overview-row"]')).toBeNull();
+    expect(root.querySelector('[data-testid="overview-row"]')?.getAttribute('href')).toBe('/p/alpha/board');
+  });
+
+  it('has no line for a project that could not be read', async () => {
+    const root = await render({ kind: 'failed', slug: 'b', name: 'B', problem: 'github-rate-limit' });
+    expect(root.querySelector('[data-testid="overview-goal"]')).toBeNull();
   });
 });
 

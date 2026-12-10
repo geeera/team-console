@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import {
   OrchestrationApi,
   runningOrchestrationFixture,
@@ -12,12 +13,14 @@ type Answer = OrchestrationResult<OrchestrationDto>;
 interface Args {
   readonly reason: OrchestrationWaitReason;
   readonly steps: number;
+  readonly stall?: { readonly nudges: number };
 }
 
 /** The row over a fake `OrchestrationApi`: no request leaves Storybook. */
 function withContinue(answer: Answer | 'pending') {
   return applicationConfig({
     providers: [
+      provideRouter([]),
       {
         provide: OrchestrationApi,
         useValue: {
@@ -59,6 +62,9 @@ export const Owner: Story = {};
 
 /** The step ended without a plan (an older runner, or a step that wrote no `next:` line). */
 export const NextMissing: Story = { args: { reason: 'next-missing' } };
+
+/** The runner reminded the step twice and still got no plan (#1320 S3): the stall sentence and «Открыть прогон». */
+export const NextMissingStalled: Story = { args: { reason: 'next-missing', stall: { nudges: 2 } } };
 
 /** Two lost steps in a row: the run waits rather than retry again. */
 export const StepLost: Story = { args: { reason: 'step-lost', steps: 6 } };

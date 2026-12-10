@@ -50,6 +50,11 @@ export interface MockRepository {
    * #114) answers its thread from `comments`, an empty one for an issue not listed there.
    */
   readonly issues?: readonly Readonly<Record<string, unknown>>[];
+  /**
+   * `GET …/issues/{number}/dependencies/blocked_by` by issue number (#1324), issues as GitHub sends them; an issue
+   * listed in `issues` without an entry is blocked by none.
+   */
+  readonly blockedBy?: Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>>;
   /** Comments as GitHub sends them, oldest first, by issue number (the run log #22 on the board, #132). */
   readonly comments?: Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>>;
   /**
@@ -225,6 +230,21 @@ function listOf(
       String((assigned as Record<string, unknown>)['number']) === milestone
     );
   });
+}
+
+/**
+ * An issue list row with the link summaries GitHub sends on every issue (#1324): no sub-issues and no blockers unless
+ * the fixture says otherwise. Pull requests carry neither.
+ */
+function withLinkSummaries(item: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  if (item['pull_request'] !== undefined) {
+    return item;
+  }
+  return {
+    sub_issues_summary: { total: 0, completed: 0, percent_completed: 0 },
+    issue_dependencies_summary: { blocked_by: 0, total_blocked_by: 0, blocking: 0, total_blocking: 0 },
+    ...item,
+  };
 }
 
 /** `<owner>:<ref>` of a pull request fixture's head, as GitHub's `head` filter matches it. */
@@ -500,6 +520,11 @@ class MockGitHubServer {
     const isIssueRead = segments.length === 5 && segments[3] === 'issues';
     const isCommentsRead = segments.length === 6 && segments[3] === 'issues' && segments[5] === 'comments';
     const isEventsRead = segments.length === 6 && segments[3] === 'issues' && segments[5] === 'events';
+    const isBlockedByRead =
+      segments.length === 7 &&
+      segments[3] === 'issues' &&
+      segments[5] === 'dependencies' &&
+      segments[6] === 'blocked_by';
     const isCheckRunsRead =
       segments.length === 6 && segments[3] === 'commits' && segments[5] === 'check-runs';
     const isTreeRead = segments.length === 6 && segments[3] === 'git' && segments[4] === 'trees';
@@ -517,6 +542,7 @@ class MockGitHubServer {
         isIssueRead ||
         isCommentsRead ||
         isEventsRead ||
+        isBlockedByRead ||
         isCheckRunsRead ||
         isTreeRead ||
         isBlobRead ||
@@ -562,7 +588,8 @@ class MockGitHubServer {
         );
       }
       if (isListRead) {
-        const items = listOf(found.fixture, listed, url.searchParams);
+        const listedItems = listOf(found.fixture, listed, url.searchParams);
+        const items = listed === 'issues' ? listedItems.map(withLinkSummaries) : listedItems;
         // Only pull requests are paged (#463); the other lists stay one page, as the readers built on them expect.
         return listed === 'pulls' ? pageOf(items, url) : json(200, items);
       }
@@ -603,6 +630,12 @@ class MockGitHubServer {
         const issue = this.issue(found.fixture, number);
         await issue.body?.cancel();
         return issue.ok ? json(200, found.fixture.issueEvents?.[number] ?? []) : notFound();
+      }
+      if (isBlockedByRead) {
+        const number = segments[4] ?? '';
+        const issue = this.issue(found.fixture, number);
+        await issue.body?.cancel();
+        return issue.ok ? json(200, found.fixture.blockedBy?.[number] ?? []) : notFound();
       }
       return found.fixture.repository === undefined ? notFound() : json(200, found.fixture.repository);
     }

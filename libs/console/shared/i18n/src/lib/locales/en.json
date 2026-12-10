@@ -51,6 +51,7 @@
     "questions": "Questions",
     "chat": "Chat",
     "board": "Board",
+    "goal": "Goal",
     "artifacts": "Artifacts",
     "demo": "Demo"
   },
@@ -94,6 +95,11 @@
         "update": "{{name}}: a newer GitHub Actions workflow is available; check the setup",
         "checked": "Checked {{day}} at {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}} stopped without its report. Runner reminders: {{nudges}}. Ended {{day}} at {{time}}.",
+      "again": "Run again",
+      "open": "Open team jobs"
     }
   },
   "notices": {
@@ -3027,6 +3033,7 @@
     "wait": {
       "owner": "The team is waiting for your answer (step {{step}})",
       "nextMissing": "Step {{step}} ended without a plan — update the runner or continue",
+      "nextMissingStalled": "Step {{step}} stopped without a plan even after the runner's reminders (reminders: {{nudges}}). Check the run and continue",
       "stepLost": "Step {{step}} was lost twice — check the runner and continue",
       "stepCancelled": "You cancelled step {{step}} — continue?",
       "itemNotWorkable": "Step {{step}}: an item can't be worked on — check it, then continue",
@@ -3149,6 +3156,19 @@
       "noEnding": "How a run ended is recorded for the latest one only.",
       "notFound": "This project has no such run.",
       "tasks": "Tasks of the run"
+    },
+    "watch": {
+      "context": "Context: {{used}} of {{limit}}",
+      "session": "session {{n}}",
+      "state": {
+        "near-limit": "Context nearly full",
+        "handoff": "Handing over its state",
+        "restarting": "Starting a new session",
+        "silent": "Silent for {{duration}}",
+        "nudged": "Reminded: {{n}}",
+        "escalated": "Stopped without a report"
+      },
+      "finished": "Sessions: {{sessions}} · restarts: {{restarts}} · reminders: {{nudges}}"
     }
   },
   "quickTask": {
@@ -4570,6 +4590,129 @@
       "show": "{{node}}: shown again",
       "delete": "{{node}}: deleted",
       "comment": "Comment on {{node}}: {{text}}"
+    }
+  },
+  "goal": {
+    "title": "Goal",
+    "loading": "Loading what is left to the goal…",
+    "updatedAt": "Updated {{time}}",
+    "updatedPartial": "Updated {{time}} · partly read",
+    "refresh": "Refresh",
+    "refreshed": "Updated. In the way: {{inTheWay}}. Mismatches: {{mismatches}}.",
+    "cacheNote": "Task lists from GitHub can be up to a minute behind.",
+    "jump": {
+      "label": "At a glance",
+      "inTheWay": "In the way: {{n}}",
+      "mismatches": "Mismatches: {{n}}"
+    },
+    "count": {
+      "atLeast": "at least {{n}}",
+      "unread": "not read"
+    },
+    "partialTag": "partly read",
+    "unreadHint": "GitHub did not answer or the request limit ran out. Press Refresh a little later.",
+    "staleRateLimited": "GitHub asks to wait. Showing data from {{time}}; we refresh at {{retry}}.",
+    "sprint": {
+      "title": "Sprint",
+      "done": "Done: {{shipped}} of {{planned}}",
+      "open": "Open the board",
+      "none": "No current sprint",
+      "noneHint": "The PM creates a sprint at planning. Until then the goal is the open epics below.",
+      "truncated": "The sprint has more than {{planned}} tasks. The console did not read them all, so it does not count what is done.",
+      "failed": "The sprint was not read."
+    },
+    "epics": {
+      "title": "Epics",
+      "progress": "{{done}} of {{total}} done",
+      "unlinked": "No tasks linked",
+      "empty": "No open epics",
+      "emptyHint": "An epic is a task labelled epic. Its sub-tasks are counted here.",
+      "showAll": "Show all epics: {{n}}",
+      "truncated": "Not every epic is shown: partly read.",
+      "failed": "The epics were not read."
+    },
+    "showAll": "Show all: {{n}}",
+    "showFewer": "Show fewer",
+    "way": {
+      "title": "What is in the way",
+      "none": "Nothing is in the way right now.",
+      "owner": "Waiting for you",
+      "external": "Waiting on someone outside the team",
+      "dependency": "Waiting on another task",
+      "groupEmpty": "None",
+      "externalHint": "Who and what we are waiting for is in the team's comment on the task.",
+      "blockedBy": "waiting on:",
+      "blockerUnread": "which task blocks it was not read",
+      "blockersPartial": "Not every blocking task is named: the console reads up to {{n}} at a time.",
+      "shown": "Showing {{shown}} of {{count}}.",
+      "truncated": "Partly read: there may be more tasks.",
+      "failed": "Not read. No number is shown, so it is never understated."
+    },
+    "now": {
+      "title": "Now",
+      "run": "A team run is under way: since {{time}}, steps: {{steps}}",
+      "noItem": "no task",
+      "empty": "The team is not working on anything right now.",
+      "failed": "The team's jobs were not read."
+    },
+    "next": {
+      "title": "Next",
+      "lead": "The team takes tasks in this order.",
+      "note": "Runner and role limits are not taken into account here.",
+      "reason": {
+        "urgent": "Urgent",
+        "rework": "Rework",
+        "planned": "Planned"
+      },
+      "freeze": "Pre-demo freeze: the team takes urgent tasks only.",
+      "empty": "There is nothing the team can take.",
+      "emptyHint": "A task shows here once it is approved and in the current sprint, or when it is urgent.",
+      "truncated": "Partly read: the order may differ.",
+      "failed": "The queue was not read."
+    },
+    "mismatch": {
+      "title": "Mismatches",
+      "lead": "Where labels and task states disagree. Fix them in the task itself.",
+      "rule": {
+        "design-approved-awaiting": "Design approved, but the awaiting-approval label is still on",
+        "owner-no-question": "Marked as needing the owner, but there is no question for you",
+        "in-progress-idle": "In progress, but no team job and no open PR for over a day",
+        "closed-sprint-open": "The sprint is closed but still has open tasks",
+        "epic-unlinked": "Epic with no linked tasks",
+        "blocked-no-reason": "Blocked, but nothing says by what",
+        "other": "Another mismatch"
+      },
+      "sprint": "Sprint {{n}}",
+      "shown": "Showing {{shown}} of {{total}}.",
+      "empty": "No mismatches: labels and task states agree.",
+      "partial": "Not everything was checked: some data was not read."
+    },
+    "error": {
+      "unavailable": {
+        "title": "Could not load Goal",
+        "hint": "GitHub or the console did not answer. Try again."
+      },
+      "offline": {
+        "title": "No connection",
+        "hint": "The screen loads once you are back online."
+      },
+      "rate-limited": {
+        "title": "GitHub asks to wait",
+        "hint": "We try again at {{time}}.",
+        "hintManual": "Try again in a minute."
+      },
+      "forbidden": {
+        "title": "You cannot see this project",
+        "hint": "The owner and the members of the project's account can."
+      }
+    },
+    "overview": {
+      "line": "Goal · in the way: {{n}}",
+      "lineAtLeast": "Goal · in the way: at least {{n}}",
+      "clear": "Goal · nothing in the way",
+      "unread": "Goal · partly read",
+      "plain": "Goal",
+      "aria": "{{name}}: {{line}}. Open Goal"
     }
   }
 }

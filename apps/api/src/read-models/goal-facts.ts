@@ -1,7 +1,9 @@
 import {
   DEFAULT_FREEZE_DAYS,
+  GOAL_BLOCKER_READS,
   itemKeyOf,
   type GoalBlockerDto,
+  type OverviewGoalDto,
   type GoalSource,
   type GoalSourceState,
 } from '@shared/contracts';
@@ -28,6 +30,7 @@ import {
   EPIC_LABEL,
   INBOX_EXCLUDED_FLAGS,
   githubUrlOrNull,
+  goalLineOf,
   pickCurrentSprint,
   sprintToday,
   type GoalFactClosedSprint,
@@ -39,8 +42,6 @@ import {
 import { labelsOf } from '../tracker/dto';
 import { freezeDaysOfFile, type ProjectReads } from './project-reads';
 
-/** Blocker names one goal read may fetch (one GitHub read each); the rest of the group says «не прочитан». */
-export const GOAL_BLOCKER_READS = 12;
 /** Live jobs listed in «Сейчас»; a project with more is shown as read in part. */
 export const GOAL_LIVE_JOBS_MAX = 50;
 /** Open pull requests looked at for their item; a repository with more is read in part. */
@@ -146,6 +147,20 @@ async function sourceOf<T>(
 
 function isOwnerFacing(issue: IssueRecord): boolean {
   return !issue.isPullRequest && !INBOX_EXCLUDED_FLAGS.some((flag) => issue.labels.includes(flag));
+}
+
+/**
+ * The overview card's «До цели» line (#1324 §9) from the open issues the inbox already read (`goalOpenIssues`): the
+ * same items and the same grouping as the screen, with no blocker read.
+ */
+export function githubGoalLineOf(open: {
+  readonly issues: readonly IssueRecord[];
+  readonly complete: boolean;
+}): OverviewGoalDto {
+  const items = open.issues
+    .filter(isOwnerFacing)
+    .map((issue) => ({ labels: issue.labels, openBlockers: issue.openBlockers ?? null }));
+  return goalLineOf(items, open.complete);
 }
 
 function githubItemOf(issue: IssueRecord): GoalFactItem {

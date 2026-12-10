@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   OrchestrationApi,
   orchestrationFailureKeyOf,
   type OrchestrationFailure,
 } from '@console/entities/orchestration';
+import { projectRunRouteOf } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout } from '@console/shared/ui';
 import { WAIT_KEYS } from './wait-keys';
@@ -14,10 +16,15 @@ export interface OrchestrationWaitInput {
   readonly project: NeedsYouProjectRef;
   readonly reason: OrchestrationWaitReason;
   readonly steps: number;
+  /** The runner's stall watcher reminded the step and still got no plan (#1320 S2); only with `next-missing`. */
+  readonly stall?: { readonly nudges: number };
 }
 
 /** Refusals that only say the row is out of date (the run ended, or a pause now holds it): the list reads again. */
 const STALE: ReadonlySet<OrchestrationFailure['kind']> = new Set(['idle', 'paused']);
+
+/** A `next-missing` after the runner's reminders: «обновите раннер» would be the wrong advice. */
+const STALLED_KEY = 'orchestration.wait.nextMissingStalled';
 
 let nextWaitId = 0;
 
@@ -26,10 +33,12 @@ let nextWaitId = 0;
  * approved words, and «Продолжить», which wakes the run with its next step. A refusal that only means the row is
  * stale (no run, or a pause, which has its own row) reads the list again instead of saying anything; any other one is
  * worded by its kind under the button. Hosted for an owner only: the Worker sends the row to `canManage` callers.
+ * A `next-missing` the runner's stall watcher escalated (#1320 S3) says so instead of «обновите раннер», and links the
+ * run, so the owner can read the step's summary before continuing.
  */
 @Component({
   selector: 'tc-orchestration-wait',
-  imports: [Button, Callout, TranslocoPipe],
+  imports: [Button, Callout, RouterLink, TranslocoPipe],
   template: `
     <section
       tc-callout
@@ -42,7 +51,7 @@ let nextWaitId = 0;
     >
       <h2 tc-callout-title [id]="titleId">{{ wait().project.name }}</h2>
       <p class="orchestration-wait__body" data-testid="orchestration-wait-body">
-        {{ textKey() | transloco: { step: wait().steps } }}
+        {{ textKey() | transloco: { step: wait().steps, nudges: wait().stall?.nudges ?? 0 } }}
       </p>
       <div class="orchestration-wait__actions">
         <button
@@ -57,6 +66,11 @@ let nextWaitId = 0;
         >
           {{ 'orchestration.wait.continue' | transloco }}
         </button>
+        @if (isStalled()) {
+          <a tc-button data-testid="orchestration-wait-open-run" [routerLink]="runLink()">{{
+            'run.openRun' | transloco
+          }}</a>
+        }
       </div>
       <p
         class="orchestration-wait__failure"
@@ -106,7 +120,13 @@ export class OrchestrationWait {
   protected readonly failureId = `tc-orchestration-wait-failure-${nextWaitId++}`;
   protected readonly isPending = signal(false);
   protected readonly failureKey = signal<string | null>(null);
-  protected readonly textKey = computed(() => WAIT_KEYS[this.wait().reason]);
+  protected readonly isStalled = computed(
+    () => this.wait().reason === 'next-missing' && this.wait().stall !== undefined,
+  );
+  protected readonly textKey = computed(() =>
+    this.isStalled() ? STALLED_KEY : WAIT_KEYS[this.wait().reason],
+  );
+  protected readonly runLink = computed(() => projectRunRouteOf(this.wait().project.slug));
 
   protected async continueRun(): Promise<void> {
     if (this.isPending()) {

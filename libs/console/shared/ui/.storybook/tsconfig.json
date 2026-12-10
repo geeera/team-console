@@ -24,13 +24,16 @@
     "../../../widgets/run-view/src/**/*.ts",
     "../../../widgets/team-graph/src/**/*.ts",
     "../../../entities/team-graph/src/**/*.ts",
+    "../../../widgets/goal/src/**/*.ts",
+    "../../../entities/goal/src/**/*.ts",
     "../../../widgets/analytics-dashboard/src/**/*.ts",
     "../../../entities/analytics/src/**/*.ts",
     "../../../entities/team-config/src/**/*.ts",
     "../../../features/team-quick-edit/src/**/*.ts",
     "../../../entities/orchestration/src/**/*.ts",
     "../../../features/schedule/src/**/*.ts",
-    "../../../entities/schedule/src/**/*.ts"
+    "../../../entities/schedule/src/**/*.ts",
+    "../../../features/run-now/src/**/*.ts"
   ],
   "exclude": [
     "../../../widgets/run-view/src/**/*.spec.ts",
@@ -39,6 +42,10 @@
     "../../../widgets/team-graph/src/test-setup.ts",
     "../../../entities/team-graph/src/**/*.spec.ts",
     "../../../entities/team-graph/src/test-setup.ts",
+    "../../../widgets/goal/src/**/*.spec.ts",
+    "../../../widgets/goal/src/test-setup.ts",
+    "../../../entities/goal/src/**/*.spec.ts",
+    "../../../entities/goal/src/test-setup.ts",
     "../../../widgets/analytics-dashboard/src/**/*.spec.ts",
     "../../../widgets/analytics-dashboard/src/test-setup.ts",
     "../../../entities/analytics/src/**/*.spec.ts",
@@ -75,6 +82,8 @@
     "../../../widgets/sprint-board/src/test-setup.ts",
     "../../../features/schedule/src/**/*.spec.ts",
     "../../../features/schedule/src/test-setup.ts",
+    "../../../features/run-now/src/**/*.spec.ts",
+    "../../../features/run-now/src/test-setup.ts",
     "../../../entities/schedule/src/**/*.spec.ts",
     "../../../entities/schedule/src/test-setup.ts"
   ]

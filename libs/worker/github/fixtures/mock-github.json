@@ -53,6 +53,80 @@
       },
       "issues": [
         {
+          "number": 90010,
+          "title": "Счета в личном кабинете",
+          "body": "",
+          "html_url": "https://github.com/geeera/team-console/issues/90010",
+          "state": "open",
+          "labels": [
+            {
+              "name": "kind:feature"
+            }
+          ],
+          "author_association": "MEMBER",
+          "user": {
+            "login": "team-console-team[bot]",
+            "type": "Bot"
+          },
+          "milestone": null,
+          "closed_at": null,
+          "updated_at": "2026-10-04T09:00:00Z",
+          "issue_dependencies_summary": {
+            "blocked_by": 1,
+            "total_blocked_by": 1,
+            "blocking": 0,
+            "total_blocking": 0
+          }
+        },
+        {
+          "number": 90009,
+          "title": "Ждём ключи платёжного шлюза",
+          "body": "",
+          "html_url": "https://github.com/geeera/team-console/issues/90009",
+          "state": "open",
+          "labels": [
+            {
+              "name": "kind:chore"
+            },
+            {
+              "name": "blocked:external"
+            }
+          ],
+          "author_association": "MEMBER",
+          "user": {
+            "login": "team-console-team[bot]",
+            "type": "Bot"
+          },
+          "milestone": null,
+          "closed_at": null,
+          "updated_at": "2026-10-04T09:00:00Z"
+        },
+        {
+          "number": 90008,
+          "title": "Оплата картой",
+          "body": "",
+          "html_url": "https://github.com/geeera/team-console/issues/90008",
+          "state": "open",
+          "labels": [
+            {
+              "name": "epic"
+            }
+          ],
+          "author_association": "MEMBER",
+          "user": {
+            "login": "team-console-team[bot]",
+            "type": "Bot"
+          },
+          "milestone": null,
+          "closed_at": null,
+          "updated_at": "2026-10-04T09:00:00Z",
+          "sub_issues_summary": {
+            "total": 3,
+            "completed": 1,
+            "percent_completed": 33
+          }
+        },
+        {
           "number": 90006,
           "title": "Дизайн: онбординг (прототип вне Storybook)",
           "body": "**Your answer:** /approve онбординг · /reject что поменять\n<!-- pt-ask -->\n\nПрототип лежит в другом проекте: https://storify-proto.pages.dev/onboarding\n",
@@ -2106,6 +2180,33 @@
             "app": {
               "slug": "github-actions"
             }
+          }
+        ]
+      },
+      "blockedBy": {
+        "90010": [
+          {
+            "number": 90009,
+            "title": "Ждём ключи платёжного шлюза",
+            "body": "",
+            "html_url": "https://github.com/geeera/team-console/issues/90009",
+            "state": "open",
+            "labels": [
+              {
+                "name": "kind:chore"
+              },
+              {
+                "name": "blocked:external"
+              }
+            ],
+            "author_association": "MEMBER",
+            "user": {
+              "login": "team-console-team[bot]",
+              "type": "Bot"
+            },
+            "milestone": null,
+            "closed_at": null,
+            "updated_at": "2026-10-04T09:00:00Z"
           }
         ]
       },
