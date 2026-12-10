@@ -229,3 +229,21 @@ export function resetWordingOf(at: string, now: Date): ResetWording {
   }
   return reset.getTime() - now.getTime() <= SIX_DAYS_MS ? 'weekday' : 'date';
 }
+
+/**
+ * The one window Settings › Runners names on a subscription runner's card (UX §1): the busiest reported percentage,
+ * else the limiting window's status; `null` with nothing valid to say. API-key runners get no line.
+ */
+export function runnerLimitLineOf(runner: LimitsRunnerDto, now: Date): LimitWindowRow | null {
+  if (limitCardKindOf(runner) !== 'windows') {
+    return null;
+  }
+  const rows = windowRowsOf(runner, now);
+  const known = rows
+    .filter((row) => row.percent !== null)
+    .reduce<LimitWindowRow | null>(
+      (best, row) => (best === null || (row.percent ?? 0) > (best.percent ?? 0) ? row : best),
+      null,
+    );
+  return known ?? rows.find((row) => row.state === 'status-only') ?? null;
+}

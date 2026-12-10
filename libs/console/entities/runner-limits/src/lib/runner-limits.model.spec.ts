@@ -9,6 +9,7 @@ import {
   idleSinceOf,
   limitCardKindOf,
   resetWordingOf,
+  runnerLimitLineOf,
   runnerTakesOf,
   trendTableOf,
   windowRowsOf,
@@ -161,5 +162,20 @@ describe('resetWordingOf', () => {
     expect(resetWordingOf(new Date(2026, 11, 11, 18, 0).toISOString(), noon)).toBe('today');
     expect(resetWordingOf(new Date(2026, 11, 14, 9, 0).toISOString(), noon)).toBe('weekday');
     expect(resetWordingOf(new Date(2026, 11, 20, 9, 0).toISOString(), noon)).toBe('date');
+  });
+});
+
+describe('runnerLimitLineOf', () => {
+  it('names the busiest reported window, else the limiting status, never an API-key runner', () => {
+    expect(runnerLimitLineOf(subscriptionRunnerFixture(NOW), NOW)).toMatchObject({
+      window: 'five_hour',
+      percent: 62,
+    });
+    const statusOnly = subscriptionRunnerFixture(NOW, {
+      windows: [limitReadingFixture(NOW, { utilization: null, status: 'rejected' })],
+    });
+    expect(runnerLimitLineOf(statusOnly, NOW)).toMatchObject({ state: 'status-only', status: 'rejected' });
+    expect(runnerLimitLineOf(subscriptionRunnerFixture(NOW, { windows: [] }), NOW)).toBeNull();
+    expect(runnerLimitLineOf(subscriptionRunnerFixture(NOW, { signIn: 'api_key' }), NOW)).toBeNull();
   });
 });

@@ -26,6 +26,12 @@ export const appRoutes: Route[] = [
   { path: 'overview', loadComponent: () => import('@console/pages/overview').then((m) => m.OverviewPage) },
   // Delivery and quality of one project or of all (#783); `?project=&range=` carries the choice.
   { path: 'analytics', loadComponent: () => import('@console/pages/analytics').then((m) => m.AnalyticsPage) },
+  // The account owner's plan usage, concurrency rule and spend (#1326); `?runner=` focuses one runner.
+  {
+    path: 'limits',
+    loadComponent: () => import('@console/pages/limits').then((m) => m.LimitsPage),
+    canDeactivate: [(page: { canLeave(): Promise<boolean> }) => page.canLeave()],
+  },
   { path: 'settings', loadChildren: () => import('@console/pages/settings').then((m) => m.settingsRoutes) },
   // The operator area (#750): the console's own environment, moved out of Settings.
   { path: 'admin', loadChildren: () => import('@console/pages/settings').then((m) => m.adminRoutes) },

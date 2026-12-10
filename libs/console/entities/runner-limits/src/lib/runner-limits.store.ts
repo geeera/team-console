@@ -30,6 +30,8 @@ export class RunnerLimitsStore {
   readonly isRefreshing = signal(false);
 
   private poll: VisiblePoll | null = null;
+  /** What «Повторить» runs when the account itself could not be resolved (no poll yet). */
+  private retryResolve: (() => Promise<void>) | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());
@@ -51,9 +53,30 @@ export class RunnerLimitsStore {
     await poll.runNow();
   }
 
+  /** The caller owns no account (a member, or nobody's): the page shows the forbidden block without a read. */
+  markForbidden(): void {
+    this.stop();
+    this.accountId.set(null);
+    this.data.set(null);
+    this.status.set('forbidden');
+  }
+
+  /** The page could not tell which account to read (its accounts read failed): «Повторить» runs `retry`. */
+  markFailed(retry: () => Promise<void>): void {
+    this.stop();
+    this.retryResolve = retry;
+    this.status.set('error');
+  }
+
   /** «Обновить» and «Повторить». */
   async refresh(): Promise<void> {
     if (this.poll === null) {
+      const retry = this.retryResolve;
+      this.retryResolve = null;
+      if (retry !== null) {
+        this.status.set('loading');
+        await retry();
+      }
       return;
     }
     if (this.status() !== 'ready') {

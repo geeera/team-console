@@ -182,6 +182,18 @@
         <span data-testid="task-assignee">{{ 'item.noAssignee' | transloco }}</span>
         }
       </div>
+      @if (cost(); as cost) {
+      <div tc-ledger-row [label]="'cost.label' | transloco" data-testid="task-cost">
+        <span class="tc-task-screen__cost" data-testid="task-cost-value">{{ costText(cost) }}</span>
+        @if (cost.jobs > 0 && cost.pricing === 'api-estimate') {
+        <small class="tc-task-screen__small" data-testid="task-cost-pricing"
+          >{{ 'cost.apiPrices' | transloco }}</small
+        >
+        } @if (cost.jobs > 0) {
+        <small class="tc-task-screen__small">{{ costBreakdown(cost) }}</small>
+        }
+      </div>
+      }
       <div tc-ledger-row [label]="'item.from' | transloco">
         <span
           >{{ 'item.created' | transloco: { who: names.who(item.createdBy), date: (item.createdAt | localDay)
