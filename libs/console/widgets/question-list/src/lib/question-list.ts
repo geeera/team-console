@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -26,6 +27,7 @@ import {
 } from '@console/entities/project';
 import { rewriteRecommendedArrival, type QuestionArrival } from '@console/entities/push';
 import {
+  answerStampOf,
   githubIssueUrlOf,
   isOptionCard,
   QuestionActionsDrift,
@@ -39,10 +41,20 @@ import {
   QuestionsApi,
   QuestionStalledJob,
   safeGitHubUrl,
+  STAMP_HOLD_MS,
 } from '@console/entities/question';
-import { AnswerGiven, AnswerQuestion, decidedLineOf } from '@console/features/answer-question';
+import {
+  AnswerGiven,
+  answerAnnouncementOf,
+  AnswerQuestion,
+  decidedLineOf,
+} from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
-import { DesignViewer } from '@console/features/design-viewer';
+import {
+  DesignViewer,
+  QuestionDesignPreviews,
+  type DesignOpenRequest,
+} from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
 import { StalledJob } from '@console/features/run-now';
 import type { RunNowKind } from '@console/entities/job';
@@ -77,10 +89,8 @@ import {
 } from '@console/shared/ui';
 import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contracts';
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
-import { QuestionDesignPreviews, type DesignOpenRequest } from './question-design-previews';
 
-/** How long the ink stamp shows on an answered card before it folds into its receipt (ADR 0002). */
-export const STAMP_HOLD_MS = 900;
+export { STAMP_HOLD_MS };
 
 const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
   'github-app-not-installed',
@@ -88,15 +98,6 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
   'project-config-invalid',
   'github-rate-limit',
 ]);
-
-const TONES: Readonly<Record<AnswerCommand, CardStamp>> = {
-  approve: 'positive',
-  go: 'positive',
-  override: 'positive',
-  done: 'neutral',
-  reject: 'negative',
-  'no-go': 'negative',
-};
 
 const CHIP_TONES: Readonly<Record<CardStamp, ChipTone>> = {
   positive: 'success',
@@ -194,6 +195,14 @@ export class QuestionList {
   readonly readOnly = input(false);
   /** Projects of «Ждут вас» whose items this caller may not answer (`canManage: false`). */
   private readonly readOnlySlugs = signal<ReadonlySet<string>>(new Set());
+  /** #1323: «Ещё ждут: n — ответить по очереди» on a receipt: the queue, starting after that item. */
+  readonly queueRequested = output<QuestionItem>();
+  /** How many reads of the list have succeeded; the queue tells a fresh read from the one it opened over. */
+  readonly loads = signal(0);
+  /** The projects the last successful read covered: an item of another one is unknown, not gone. */
+  readonly readSlugs = signal<ReadonlySet<string>>(new Set());
+  /** The receipt of the last answer given on this list: it offers the queue for the rest. */
+  protected readonly lastAnsweredKey = signal<string | null>(null);
 
   protected readonly state = signal<LoadState>('loading');
   private readonly items = signal<readonly QuestionItem[]>([]);
@@ -275,6 +284,13 @@ export class QuestionList {
   /** The items still waiting for an answer from this device, once the list is read (the batch entry reads them). */
   readonly waitingItems = computed<readonly QuestionItem[]>(() =>
     this.state() === 'ready' ? this.waiting().map((row) => row.item) : [],
+  );
+  /**
+   * #1323: what «Ответить по очереди» takes, in the list's order — the waiting items this caller may answer. Empty
+   * until the list is read, and for a member, who answers nothing.
+   */
+  readonly queueItems = computed<readonly QuestionItem[]>(() =>
+    this.waitingItems().filter((item) => !this.isReadOnly(item)),
   );
   /** Projects that need the owner outside a card: a setup to finish, or an inbox that could not be read (#205). */
   protected readonly attentionCount = computed(
@@ -400,7 +416,28 @@ export class QuestionList {
   }
 
   protected toneOf(command: AnswerCommand): CardStamp {
-    return TONES[command];
+    return answerStampOf(command);
+  }
+
+  /** The waiting count a receipt offers the queue for: only once two or more remain (one is a card, not a queue). */
+  protected moreWaitingOf(row: Row): number | null {
+    const count = this.queueItems().length;
+    return row.key === this.lastAnsweredKey() && count >= 2 ? count : null;
+  }
+
+  /**
+   * Where focus goes when the queue closes and its button is gone (nothing left to queue): the lead line, else the
+   * empty state, else the list itself (UX spec §8).
+   */
+  focusLead(): void {
+    const host = this.host.nativeElement;
+    const target =
+      host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"], .questions__list') ??
+      host;
+    if (!target.hasAttribute('tabindex')) {
+      target.tabIndex = -1;
+    }
+    target.focus();
   }
 
   /** «В релиз · 16.10» on a release card answered /go (#361); no other answer gets a seal. */
@@ -422,19 +459,15 @@ export class QuestionList {
   }
 
   protected chipToneOf(command: AnswerCommand): ChipTone {
-    return CHIP_TONES[TONES[command]];
+    return CHIP_TONES[answerStampOf(command)];
   }
 
   protected statusIconOf(command: AnswerCommand): IconName {
-    return STATUS_ICONS[TONES[command]];
+    return STATUS_ICONS[answerStampOf(command)];
   }
 
   protected statusOf(command: AnswerCommand): string {
     return this.transloco.translate(`answer.receipt.status.${command}`);
-  }
-
-  protected verbOf(command: AnswerCommand): string {
-    return this.transloco.translate(`answer.command.${command}`);
   }
 
   /** #1323: a member's card offers no answer; the card says who decides. */
@@ -458,25 +491,6 @@ export class QuestionList {
     }
     const line = decidedLineOf(changes);
     return this.transloco.translate(line.key, line.params);
-  }
-
-  /** The polite line once an answer is recorded; an option card's names what was decided (UX spec §6.4). */
-  private announcementOf({ item, response, changes }: AnswerGiven): string {
-    if (changes === null) {
-      return this.transloco.translate('answer.announce', {
-        n: item.number,
-        verb: this.verbOf(response.command),
-      });
-    }
-    if (changes.length === 0) {
-      return this.transloco.translate('answer.decision.announceRecommended', { n: item.number });
-    }
-    const list = changes
-      .map((change) =>
-        this.transloco.translate('answer.decision.changeItem', { n: change.number, letter: change.letter }),
-      )
-      .join(', ');
-    return this.transloco.translate('answer.decision.announceChanged', { n: item.number, changes: list });
   }
 
   protected problemReason(problem: QuestionProjectProblem): string {
@@ -589,7 +603,10 @@ export class QuestionList {
     // Focus inside the card (or already dropped to the page by a removed control) continues from the receipt.
     const hadFocus =
       isFromViewer || active === null || active === page.body || (rowElement?.contains(active) ?? false);
-    this.announcement.set(this.announcementOf(given));
+    this.announcement.set(
+      answerAnnouncementOf(given, (key, params) => this.transloco.translate(key, params)),
+    );
+    this.lastAnsweredKey.set(key);
     this.stamping.update((keys) => new Set(keys).add(key));
     const timer = setTimeout(() => {
       this.timers.delete(timer);
@@ -724,6 +741,7 @@ export class QuestionList {
         this.stalledJobs.set(view.stalledJobs);
         this.omitted.set(view.omitted);
         this.readOnlySlugs.set(new Set(view.readOnlySlugs));
+        this.readSlugs.set(new Set(view.readSlugs));
         this.answeredItems.reconcile(view.readSlugs, this.refsOf(view.items));
       } else {
         const items = await this.api.projectQuestions(project);
@@ -740,9 +758,11 @@ export class QuestionList {
         this.stalledJobs.set([]);
         this.omitted.set([]);
         this.readOnlySlugs.set(new Set());
+        this.readSlugs.set(new Set([project.slug]));
         this.answeredItems.reconcile([project.slug], this.refsOf(items));
       }
       this.state.set('ready');
+      this.loads.update((count) => count + 1);
     } catch {
       // HttpErrorResponse or an unexpected shape alike: the list shows the shared error block, the log has the request.
       if (token !== this.loadToken) {

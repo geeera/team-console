@@ -253,6 +253,69 @@ describe('QuestionList', () => {
     );
   });
 
+  describe('as the queue’s source (#1323 slice 3)', () => {
+    it('offers the waiting items the caller may answer, in order, and which projects the read covered', async () => {
+      const storify = { slug: 'storify', name: 'Storify' };
+      const { fixture, settle } = await render(null);
+      const list = fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList;
+      expect(list.queueItems()).toEqual([]);
+      const body = needsYouBody([needsYouItem(TC, 72), needsYouItem(storify, 5), needsYouItem(TC, 73)]);
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+        ...body,
+        projects: body.projects.map((project) => ({ ...project, canManage: project.slug !== 'storify' })),
+      });
+      await settle();
+
+      expect(list.queueItems().map((item) => item.number)).toEqual([72, 73]);
+      expect([...list.readSlugs()].sort()).toEqual(['storify', 'team-console']);
+      expect(list.loads()).toBe(1);
+    });
+
+    it('the receipt of the last answer offers the rest one by one while two or more wait', async () => {
+      const { fixture, settle, root } = await render(null);
+      const list = fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList;
+      const requested: number[] = [];
+      list.queueRequested.subscribe((item) => requested.push(item.number));
+      http
+        .expectOne(NEEDS_YOU_ITEMS_URL)
+        .flush(needsYouBody([needsYouItem(TC, 72), needsYouItem(TC, 73), needsYouItem(TC, 74)]));
+      await settle();
+
+      (root.querySelector('li[data-number="72"] [data-command="approve"]') as HTMLButtonElement).click();
+      await settle();
+      http
+        .expectOne(answerUrl(TC.slug, 72))
+        .flush(
+          { commentId: 9, url: '', section: 'question', command: 'approve', replayed: false },
+          { status: 201, statusText: 'Created' },
+        );
+      await settle();
+      http.match(NEEDS_YOU_URL).forEach((request) => request.flush({ items: [] }));
+      await new Promise((resolve) => setTimeout(resolve, STAMP_HOLD_MS + 50));
+      await fixture.whenStable();
+      await settle();
+
+      const more = root.querySelector(
+        'li[data-number="72"] [data-testid="receipt-queue"]',
+      ) as HTMLButtonElement;
+      expect(more.textContent).toContain('Ещё ждут: 2 — ответить по очереди');
+      more.click();
+      expect(requested).toEqual([72]);
+    });
+
+    it('focusLead() lands on the lead line', async () => {
+      const { fixture, settle, root } = await render(null);
+      const list = fixture.debugElement.query(By.directive(QuestionList)).componentInstance as QuestionList;
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([needsYouItem(TC, 72)]));
+      await settle();
+      document.body.appendChild(fixture.nativeElement as HTMLElement);
+
+      list.focusLead();
+      expect(document.activeElement).toBe(root.querySelector('[data-testid="lead"]'));
+      (fixture.nativeElement as HTMLElement).remove();
+    });
+  });
+
   it("an option card's receipt says «Решено» and what changed (#1323)", async () => {
     const { root, settle } = await render(null);
     const answers = TestBed.inject(AnsweredItems);

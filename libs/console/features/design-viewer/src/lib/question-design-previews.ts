@@ -10,7 +10,7 @@ import {
   output,
 } from '@angular/core';
 import { DesignManifests, DesignPreview, DesignSummary, previewScreensOf } from '@console/entities/design';
-import type { ViewerMode } from '@console/features/design-viewer';
+import type { ViewerMode } from './design-viewer-dialog';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, StateBlock } from '@console/shared/ui';
 
