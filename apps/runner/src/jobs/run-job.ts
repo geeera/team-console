@@ -247,7 +247,11 @@ export async function runJob(
       events.push({
         level: 'info',
         kind: 'notice',
-        payload: { limits: 'first-reading', windows: event.windows.length, hasUtilization: hasUtilization ? 1 : 0 },
+        payload: {
+          limits: 'first-reading',
+          windows: event.windows.length,
+          hasUtilization: hasUtilization ? 1 : 0,
+        },
       });
     }
     if (event.unknown > 0 && !noticed.has('unknown-window')) {

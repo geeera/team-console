@@ -23,7 +23,47 @@ export interface LocalStack {
   readonly logPath: string;
   /** Runs one fixed SQL statement on this stack's local D1. */
   d1(sql: string): Promise<void>;
+  /** Runs one fixed read on this stack's local D1 and answers its rows (#1326: what no route reads yet). */
+  d1Rows(sql: string): Promise<Record<string, unknown>[]>;
   stop(): Promise<void>;
+}
+
+/** `wrangler … --json`'s stdout, parsed; its stderr goes to the stack's log. */
+function queryWrangler(args: readonly string[], logPath: string): Promise<unknown> {
+  const log = openSync(logPath, 'a');
+  return new Promise((done, fail) => {
+    const chunks: Buffer[] = [];
+    const child = spawn(WRANGLER, [...args, '--json'], {
+      cwd: WORKSPACE_ROOT,
+      stdio: ['ignore', 'pipe', log],
+      env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
+    });
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.on('error', fail);
+    child.on('exit', (code) => {
+      closeSync(log);
+      const text = Buffer.concat(chunks).toString('utf8');
+      if (code !== 0) {
+        fail(new Error(`wrangler ${args.slice(0, 3).join(' ')} exited with ${String(code)}`));
+        return;
+      }
+      try {
+        done(JSON.parse(text) as unknown);
+      } catch (error: unknown) {
+        fail(error instanceof Error ? error : new Error('wrangler answered no JSON'));
+      }
+    });
+  });
+}
+
+function rowsOf(answer: unknown): Record<string, unknown>[] {
+  const first: unknown = Array.isArray(answer) ? answer[0] : undefined;
+  const results =
+    typeof first === 'object' && first !== null ? (first as { results?: unknown }).results : undefined;
+  if (!Array.isArray(results)) {
+    throw new Error('wrangler answered no results');
+  }
+  return results as Record<string, unknown>[];
 }
 
 async function freePort(offset: number): Promise<number> {
@@ -166,6 +206,8 @@ export async function startLocalStack(
     dir,
     logPath,
     d1: (sql) => runWrangler(['d1', 'execute', ...local, '--command', sql], logPath),
+    d1Rows: async (sql) =>
+      rowsOf(await queryWrangler(['d1', 'execute', ...local, '--command', sql], logPath)),
     stop: async () => {
       const pid = api.pid;
       if (pid !== undefined && api.exitCode === null) {

@@ -64,7 +64,8 @@ export interface AccountLimitPolicy {
 export type LimitPolicyActor = Pick<NewAuditEvent, 'at' | 'actorKind' | 'actor' | 'ipCountry'>;
 
 /** `stale`: the revision moved since the caller read it (another save won); nothing was written. */
-export type LimitPolicyWrite = { readonly kind: 'saved'; readonly revision: number } | { readonly kind: 'stale' };
+export type LimitPolicyWrite =
+  { readonly kind: 'saved'; readonly revision: number } | { readonly kind: 'stale' };
 
 interface AccountRow {
   id: string;

@@ -106,7 +106,11 @@ export function limitResetOf(report: RunnerLimitsReportDto | null): Date | null 
 
 /** The sign-in a credential kind stands for, as the report names it; no credential is the host's Claude login. */
 export function signInOf(credentialKind: string | undefined): LimitSignIn {
-  if (credentialKind === undefined || credentialKind === 'setup-token' || credentialKind === 'claude-config-dir') {
+  if (
+    credentialKind === undefined ||
+    credentialKind === 'setup-token' ||
+    credentialKind === 'claude-config-dir'
+  ) {
     return 'subscription';
   }
   return credentialKind === 'api-key' ? 'api_key' : 'unknown';

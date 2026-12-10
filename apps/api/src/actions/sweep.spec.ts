@@ -135,7 +135,9 @@ describe('the Cron sweep: limit reading retention (#1326)', () => {
       .bind(RUNNER, ACCOUNT, observedAt)
       .run();
   const countAt = async (observedAt: string): Promise<number> =>
-    (await env.DB.prepare(`SELECT COUNT(*) AS n FROM runner_limit_readings WHERE runner_id = ?1 AND observed_at = ?2`)
+    (await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM runner_limit_readings WHERE runner_id = ?1 AND observed_at = ?2`,
+    )
       .bind(RUNNER, observedAt)
       .first<number>('n')) ?? 0;
 

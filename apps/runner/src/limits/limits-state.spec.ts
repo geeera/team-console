@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkRunnerLimitsReport, type RunnerLimitsReportDto } from '@shared/contracts';
-import { JobLimits, limitResetOf, limitsKeyOf, limitsStateOf, shapeLoggerOnce, signInOf } from './limits-state';
+import {
+  JobLimits,
+  limitResetOf,
+  limitsKeyOf,
+  limitsStateOf,
+  shapeLoggerOnce,
+  signInOf,
+} from './limits-state';
 import type { StreamRateLimit } from './rate-limit-event';
 
 // #1326 S1: the runner's report folded from `rate_limit_event`s, pure.
@@ -40,8 +47,22 @@ describe('limitsStateOf', () => {
       v: 1,
       signIn: 'subscription',
       readings: [
-        { window: 'five_hour', status: 'allowed', utilization: 0.42, resetsAt: R5, limiting: true, observedAt: T1.toISOString() },
-        { window: 'seven_day', status: 'allowed', utilization: 0.3, resetsAt: R7, limiting: false, observedAt: T1.toISOString() },
+        {
+          window: 'five_hour',
+          status: 'allowed',
+          utilization: 0.42,
+          resetsAt: R5,
+          limiting: true,
+          observedAt: T1.toISOString(),
+        },
+        {
+          window: 'seven_day',
+          status: 'allowed',
+          utilization: 0.3,
+          resetsAt: R7,
+          limiting: false,
+          observedAt: T1.toISOString(),
+        },
       ],
     });
     expect(checkRunnerLimitsReport(report, T1).ok).toBe(true);
@@ -56,7 +77,14 @@ describe('limitsStateOf', () => {
       T2,
     );
     expect(next.readings).toEqual([
-      { window: 'five_hour', status: 'allowed_warning', utilization: 0.81, resetsAt: R5, limiting: true, observedAt: T2.toISOString() },
+      {
+        window: 'five_hour',
+        status: 'allowed_warning',
+        utilization: 0.81,
+        resetsAt: R5,
+        limiting: true,
+        observedAt: T2.toISOString(),
+      },
       first.readings[1],
     ]);
   });
@@ -75,7 +103,12 @@ describe('limitsStateOf', () => {
     expect(after.readings).toEqual([
       expect.objectContaining({ window: 'five_hour', limiting: true }),
       expect.objectContaining({ window: 'seven_day', limiting: false }),
-      expect.objectContaining({ window: 'seven_day_opus', status: 'allowed_warning', utilization: null, limiting: false }),
+      expect.objectContaining({
+        window: 'seven_day_opus',
+        status: 'allowed_warning',
+        utilization: null,
+        limiting: false,
+      }),
     ]);
     expect(after.readings.filter((reading) => reading.limiting)).toHaveLength(1);
   });
@@ -99,7 +132,9 @@ describe('limitsStateOf', () => {
   it('ignores an event with no usable part', () => {
     const first = limitsStateOf(null, UNIFIED, 'subscription', T1);
     expect(limitsStateOf(first, event({ unknown: 2 }), 'subscription', T2)).toEqual(first);
-    expect(limitsStateOf(null, event({ rateLimitType: 'five_hour' }), 'subscription', T1).readings).toEqual([]);
+    expect(limitsStateOf(null, event({ rateLimitType: 'five_hour' }), 'subscription', T1).readings).toEqual(
+      [],
+    );
   });
 });
 
@@ -115,7 +150,9 @@ describe('JobLimits', () => {
     now = T2;
     // The same values at a later time say nothing new.
     expect(limits.observe(UNIFIED)).toBe(false);
-    expect(limits.observe(event({ status: 'rejected', resetsAt: R5, rateLimitType: 'five_hour', utilization: 1 }))).toBe(true);
+    expect(
+      limits.observe(event({ status: 'rejected', resetsAt: R5, rateLimitType: 'five_hour', utilization: 1 })),
+    ).toBe(true);
     expect(limits.pending()?.readings[0]).toMatchObject({ status: 'rejected', utilization: 1 });
   });
 
@@ -129,7 +166,9 @@ describe('JobLimits', () => {
 
 describe('limitResetOf', () => {
   it('waits for the latest reset among rejected windows, and for nothing without one', () => {
-    const report = (statuses: readonly ['five_hour' | 'seven_day', 'allowed' | 'rejected', string | null][]): RunnerLimitsReportDto => ({
+    const report = (
+      statuses: readonly ['five_hour' | 'seven_day', 'allowed' | 'rejected', string | null][],
+    ): RunnerLimitsReportDto => ({
       v: 1,
       signIn: 'subscription',
       readings: statuses.map(([window, status, resetsAt]) => ({
@@ -145,7 +184,14 @@ describe('limitResetOf', () => {
     expect(limitResetOf(report([['five_hour', 'allowed', R5]]))).toBeNull();
     expect(limitResetOf(report([['five_hour', 'rejected', null]]))).toBeNull();
     expect(limitResetOf(report([['five_hour', 'rejected', R5]]))).toEqual(new Date(R5));
-    expect(limitResetOf(report([['five_hour', 'rejected', R5], ['seven_day', 'rejected', R7]]))).toEqual(new Date(R7));
+    expect(
+      limitResetOf(
+        report([
+          ['five_hour', 'rejected', R5],
+          ['seven_day', 'rejected', R7],
+        ]),
+      ),
+    ).toEqual(new Date(R7));
   });
 });
 
@@ -163,7 +209,9 @@ describe('shapeLoggerOnce', () => {
   it('logs the first event’s shape once per logger, and no value', () => {
     const lines: string[] = [];
     const logShape = shapeLoggerOnce();
-    logShape(event({ shape: 'status:string utilization:number', utilization: 0.97 }), (text) => lines.push(text));
+    logShape(event({ shape: 'status:string utilization:number', utilization: 0.97 }), (text) =>
+      lines.push(text),
+    );
     logShape(event({ shape: 'other:string' }), (text) => lines.push(text));
     expect(lines).toEqual(['debug: first rate_limit_event shape: status:string utilization:number']);
     expect(lines.join()).not.toContain('0.97');

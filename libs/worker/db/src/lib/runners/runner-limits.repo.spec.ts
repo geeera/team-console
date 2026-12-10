@@ -74,7 +74,12 @@ describe('RunnerLimitsRepo', () => {
     await repo.record(runner, account, report(reading()), T0);
     // The same to the percent (0.4249 rounds as 0.42 does) a minute later: nothing.
     expect(
-      await repo.record(runner, account, report(reading({ utilization: 0.4249, observedAt: plus(MINUTE).toISOString() })), plus(MINUTE)),
+      await repo.record(
+        runner,
+        account,
+        report(reading({ utilization: 0.4249, observedAt: plus(MINUTE).toISOString() })),
+        plus(MINUTE),
+      ),
     ).toBe(0);
     expect(await rowsOf(runner)).toBe(1);
     // A changed value, status, reset or limiting flag: written.
@@ -86,12 +91,16 @@ describe('RunnerLimitsRepo', () => {
       { utilization: null },
     ].entries()) {
       const at = plus((index + 2) * MINUTE);
-      expect(await repo.record(runner, account, report(reading({ ...patch, observedAt: at.toISOString() })), at)).toBe(1);
+      expect(
+        await repo.record(runner, account, report(reading({ ...patch, observedAt: at.toISOString() })), at),
+      ).toBe(1);
     }
     // The latest again, past the dedupe window: written, so the age of a steady reading stays honest.
     const later = plus(20 * MINUTE);
     const latest = (await repo.latestOf(runner))[0] as RunnerLimitReadingDto;
-    expect(await repo.record(runner, account, report({ ...latest, observedAt: later.toISOString() }), later)).toBe(1);
+    expect(
+      await repo.record(runner, account, report({ ...latest, observedAt: later.toISOString() }), later),
+    ).toBe(1);
     expect(await rowsOf(runner)).toBe(7);
   });
 
@@ -105,7 +114,9 @@ describe('RunnerLimitsRepo', () => {
     const { account, runner } = await seedRunner();
     const other = await seedRunner();
     expect(await repo.record(runner, other.account, report(reading()), T0)).toBe(0);
-    await env.DB.prepare(`UPDATE runners SET revoked_at = ?2 WHERE id = ?1`).bind(runner, T0.toISOString()).run();
+    await env.DB.prepare(`UPDATE runners SET revoked_at = ?2 WHERE id = ?1`)
+      .bind(runner, T0.toISOString())
+      .run();
     expect(await repo.record(runner, account, report(reading()), T0)).toBe(0);
     expect(await rowsOf(runner)).toBe(0);
   });
@@ -128,7 +139,9 @@ describe('RunnerLimitsRepo', () => {
     const kept = await seedRunner(account);
     await repo.record(runner, account, report(reading()), T0);
     await repo.record(kept.runner, account, report(reading()), T0);
-    await env.DB.prepare(`UPDATE runners SET revoked_at = ?2 WHERE id = ?1`).bind(runner, T0.toISOString()).run();
+    await env.DB.prepare(`UPDATE runners SET revoked_at = ?2 WHERE id = ?1`)
+      .bind(runner, T0.toISOString())
+      .run();
     expect(await rowsOf(runner)).toBe(0);
     expect(await rowsOf(kept.runner)).toBe(1);
   });
@@ -149,7 +162,12 @@ describe('RunnerLimitsRepo', () => {
     }
     for (let index = 0; index < 3; index += 1) {
       const at = plus(-index * MINUTE * 10);
-      await repo.record(other.runner, account, report(reading({ utilization: index / 100, observedAt: at.toISOString() })), at);
+      await repo.record(
+        other.runner,
+        account,
+        report(reading({ utilization: index / 100, observedAt: at.toISOString() })),
+        at,
+      );
     }
     // Older than 8 days: day 9 goes (day 8, exactly 8 days old, stays); then each runner keeps its newest 2.
     // The sweep is table-wide: the other cases' runners lose their surplus too, so the count is a floor here.

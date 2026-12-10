@@ -373,7 +373,12 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       // reading, so a failed write is logged by name and the beat still succeeds.
       if (input.value.limits !== undefined) {
         try {
-          await new RunnerLimitsRepo(c.env.DB).record(runner.runnerId, runner.accountId, input.value.limits, now);
+          await new RunnerLimitsRepo(c.env.DB).record(
+            runner.runnerId,
+            runner.accountId,
+            input.value.limits,
+            now,
+          );
         } catch (error: unknown) {
           c.get('logger').warn('limit readings not recorded', {
             runnerId: runner.runnerId,

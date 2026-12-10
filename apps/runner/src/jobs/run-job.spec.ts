@@ -1320,7 +1320,11 @@ describe('runJob for a console run’s step and child (#1039)', () => {
         reason: 'usage-limit',
         limit: { reason: 'usage-limit', retryAt: reset },
       });
-      expect(finish.metrics).toMatchObject({ reason: 'usage-limit', pattern: 'hit-your-limit', retryAt: reset });
+      expect(finish.metrics).toMatchObject({
+        reason: 'usage-limit',
+        pattern: 'hit-your-limit',
+        retryAt: reset,
+      });
     }, 30_000);
   });
 });

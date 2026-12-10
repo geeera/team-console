@@ -504,12 +504,24 @@ describe('the job token (R4) and the job’s life', () => {
         const beat = (body: unknown) => sendAsRunner(runner, 'POST', `${base}/heartbeat`, body);
         expect((await beat({ watch: WATCH, limits: limits(fiveHour(), seven) })).status).toBe(200);
         expect((await beat({ limits: limits(fiveHour(), seven) })).status).toBe(200);
-        expect((await beat({ limits: limits(fiveHour({ status: 'allowed_warning', utilization: 0.81 })) })).status).toBe(
-          200,
-        );
+        expect(
+          (await beat({ limits: limits(fiveHour({ status: 'allowed_warning', utilization: 0.81 })) })).status,
+        ).toBe(200);
         expect(await rowsOf(runner.id)).toEqual([
-          { account_id: OWNER_ACCOUNT_ID, limit_window: 'five_hour', status: 'allowed', utilization: 0.42, limiting: 1 },
-          { account_id: OWNER_ACCOUNT_ID, limit_window: 'seven_day', status: 'allowed', utilization: 0.3, limiting: 0 },
+          {
+            account_id: OWNER_ACCOUNT_ID,
+            limit_window: 'five_hour',
+            status: 'allowed',
+            utilization: 0.42,
+            limiting: 1,
+          },
+          {
+            account_id: OWNER_ACCOUNT_ID,
+            limit_window: 'seven_day',
+            status: 'allowed',
+            utilization: 0.3,
+            limiting: 0,
+          },
           {
             account_id: OWNER_ACCOUNT_ID,
             limit_window: 'five_hour',
@@ -528,8 +540,16 @@ describe('the job token (R4) and the job’s life', () => {
         ['an unknown window', limits(fiveHour({ window: 'one_hour' })), 'limits.readings[0].window'],
         ['a runner id in the report', { ...limits(fiveHour()), runnerId: 'someone-else' }, 'limits.body'],
         ['free text in a reading', limits(fiveHour({ note: 'resets soon' })), 'limits.readings[0].body'],
-        ['a duplicate window', limits(fiveHour(), fiveHour({ limiting: false })), 'limits.readings[1].window'],
-        ['a reset 9 days ahead', limits(fiveHour({ resetsAt: inHours(9 * 24) })), 'limits.readings[0].resetsAt'],
+        [
+          'a duplicate window',
+          limits(fiveHour(), fiveHour({ limiting: false })),
+          'limits.readings[1].window',
+        ],
+        [
+          'a reset 9 days ahead',
+          limits(fiveHour({ resetsAt: inHours(9 * 24) })),
+          'limits.readings[0].resetsAt',
+        ],
         [
           'an observedAt an hour ahead',
           limits(fiveHour({ observedAt: inHours(1) })),
@@ -538,7 +558,10 @@ describe('the job token (R4) and the job’s life', () => {
       ])('refuses %s with 422, stores nothing and extends nothing', async (_label, report, field) => {
         const { runner, base, jobPath } = await heldJob();
         const before = (await jobOf(jobPath)).leaseUntil;
-        const refused = await sendAsRunner(runner, 'POST', `${base}/heartbeat`, { watch: WATCH, limits: report });
+        const refused = await sendAsRunner(runner, 'POST', `${base}/heartbeat`, {
+          watch: WATCH,
+          limits: report,
+        });
         expect(refused.status).toBe(422);
         expect(await slugOf(refused)).toBe('job-heartbeat-invalid');
         expect(((await refused.json()) as { field: string }).field).toBe(field);

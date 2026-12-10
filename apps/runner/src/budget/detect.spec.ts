@@ -192,13 +192,18 @@ describe('the structured reset (#1326)', () => {
     expect(detectOutcome(evidence([hitYourLimit], new Date(minutes(-5)), 1))).toMatchObject({
       retryAt: new Date(minutes(BACKOFF_MINUTES[1])),
     });
-    expect(detectOutcome(evidence(['API Error: 429 Too Many Requests'], new Date(minutes(180))))).toMatchObject({
+    expect(
+      detectOutcome(evidence(['API Error: 429 Too Many Requests'], new Date(minutes(180)))),
+    ).toMatchObject({
       reason: 'rate-limit',
       retryAt: new Date(minutes(BACKOFF_MINUTES[0])),
     });
-    expect(
-      detectOutcome({ ...evidence([], new Date(minutes(180))), exitCode: 0, result: ok }),
-    ).toEqual({ kind: 'success' });
-    expect(detectOutcome(evidence(['boom'], new Date(minutes(180))))).toEqual({ kind: 'failed', exitCode: 1 });
+    expect(detectOutcome({ ...evidence([], new Date(minutes(180))), exitCode: 0, result: ok })).toEqual({
+      kind: 'success',
+    });
+    expect(detectOutcome(evidence(['boom'], new Date(minutes(180))))).toEqual({
+      kind: 'failed',
+      exitCode: 1,
+    });
   });
 });

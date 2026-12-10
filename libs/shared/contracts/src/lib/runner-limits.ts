@@ -80,8 +80,7 @@ const strictInstantOf = (value: unknown): string | null =>
   typeof value === 'string' && STRICT_INSTANT.test(value) ? instantOf(value) : null;
 
 /** At most 4 decimals, tolerant of binary float noise (0.1234 * 1e4 is not exactly 1234). */
-const hasFourDecimals = (value: number): boolean =>
-  Math.abs(Math.round(value * 1e4) - value * 1e4) < 1e-6;
+const hasFourDecimals = (value: number): boolean => Math.abs(Math.round(value * 1e4) - value * 1e4) < 1e-6;
 
 function readingOf(value: unknown, at: string, now: number): RunnerLimitReadingDto {
   if (!isRecord(value)) {
@@ -125,12 +124,11 @@ function readingOf(value: unknown, at: string, now: number): RunnerLimitReadingD
   if (fields['resetsAt'] !== null) {
     resetsAt = strictInstantOf(fields['resetsAt']);
     const ms = resetsAt === null ? Number.NaN : Date.parse(resetsAt);
-    if (
-      resetsAt === null ||
-      ms < now - LIMIT_RESET_BEHIND_MAX_MS ||
-      ms > now + LIMIT_RESET_AHEAD_MAX_MS
-    ) {
-      throw new InputError(`${at}.resetsAt`, 'resetsAt must be null or an ISO instant within [now - 1 h, now + 8 d]');
+    if (resetsAt === null || ms < now - LIMIT_RESET_BEHIND_MAX_MS || ms > now + LIMIT_RESET_AHEAD_MAX_MS) {
+      throw new InputError(
+        `${at}.resetsAt`,
+        'resetsAt must be null or an ISO instant within [now - 1 h, now + 8 d]',
+      );
     }
   }
   if (typeof fields['limiting'] !== 'boolean') {
@@ -143,7 +141,10 @@ function readingOf(value: unknown, at: string, now: number): RunnerLimitReadingD
     observedMs < now - LIMIT_OBSERVED_BEHIND_MAX_MS ||
     observedMs > now + LIMIT_OBSERVED_AHEAD_MAX_MS
   ) {
-    throw new InputError(`${at}.observedAt`, 'observedAt must be an ISO instant within [now - 24 h, now + 5 min]');
+    throw new InputError(
+      `${at}.observedAt`,
+      'observedAt must be an ISO instant within [now - 24 h, now + 5 min]',
+    );
   }
   return {
     window: fields['window'],
@@ -175,10 +176,15 @@ export function checkRunnerLimitsReport(body: unknown, now: Date): InputCheck<Ru
     }
     const raw = fields['readings'];
     if (!Array.isArray(raw) || raw.length > LIMIT_WINDOWS.length) {
-      throw new InputError('readings', `readings must be an array of at most ${String(LIMIT_WINDOWS.length)}`);
+      throw new InputError(
+        'readings',
+        `readings must be an array of at most ${String(LIMIT_WINDOWS.length)}`,
+      );
     }
     const nowMs = now.getTime();
-    const readings = raw.map((value: unknown, index) => readingOf(value, `readings[${String(index)}]`, nowMs));
+    const readings = raw.map((value: unknown, index) =>
+      readingOf(value, `readings[${String(index)}]`, nowMs),
+    );
     const windows = new Set<LimitWindow>();
     readings.forEach((reading, index) => {
       if (windows.has(reading.window)) {
@@ -267,7 +273,10 @@ export function checkLimitPolicy(body: unknown): InputCheck<LimitPolicyDto> {
         throw new InputError(`${at}.belowPercent`, 'belowPercent must be a whole number in [1, 99]');
       }
       if (!isWholeIn(tier['sessions'], 0, LIMIT_POLICY_SESSIONS_MAX)) {
-        throw new InputError(`${at}.sessions`, `sessions must be a whole number in [0, ${String(LIMIT_POLICY_SESSIONS_MAX)}]`);
+        throw new InputError(
+          `${at}.sessions`,
+          `sessions must be a whole number in [0, ${String(LIMIT_POLICY_SESSIONS_MAX)}]`,
+        );
       }
       return { belowPercent: tier['belowPercent'], sessions: tier['sessions'] };
     });

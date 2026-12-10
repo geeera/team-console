@@ -31,7 +31,12 @@ export class RunnerLimitsRepo {
    * `LIMIT_READING_DEDUPE_SECONDS`, so a runner beating every minute with unchanged windows writes nothing. A revoked
    * runner writes nothing either. `observedAt` is stored as `min(observedAt, now)`. Answers the rows written.
    */
-  async record(runnerId: string, accountId: string, report: RunnerLimitsReportDto, now: Date): Promise<number> {
+  async record(
+    runnerId: string,
+    accountId: string,
+    report: RunnerLimitsReportDto,
+    now: Date,
+  ): Promise<number> {
     if (report.readings.length === 0) {
       return 0;
     }
@@ -111,7 +116,12 @@ export class RunnerLimitsRepo {
     retentionDays: number = LIMIT_READINGS_RETENTION_DAYS,
     maxPerRunner: number = LIMIT_READINGS_MAX_PER_RUNNER,
   ): Promise<number> {
-    if (!Number.isInteger(retentionDays) || retentionDays < 1 || !Number.isInteger(maxPerRunner) || maxPerRunner < 1) {
+    if (
+      !Number.isInteger(retentionDays) ||
+      retentionDays < 1 ||
+      !Number.isInteger(maxPerRunner) ||
+      maxPerRunner < 1
+    ) {
       throw new Error(
         `limit reading retention and cap must be positive integers: ${String(retentionDays)}, ${String(maxPerRunner)}`,
       );

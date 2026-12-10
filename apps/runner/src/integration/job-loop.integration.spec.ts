@@ -26,6 +26,8 @@ import { startLocalStack, type LocalStack } from '../testing/local-stack';
  */
 
 const SLUG = 'team-console';
+/** `claude-fake.mjs`'s `LIMITS.report` (#1326). */
+const LIMITS_REPORT_SCENARIO = 20;
 const OWNER_HEADERS = { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' };
 
 describe('integration: Run now → runner → fake CLI → events and finish', () => {
@@ -266,6 +268,45 @@ describe('integration: Run now → runner → fake CLI → events and finish', (
     expect(stopped.status, await stopped.clone().text()).toBeLessThan(300);
     await rm(configPathOf(home));
     await writePrivateFile(configPathOf(home), JSON.stringify({ ...enrolled, toolchain, repositories }));
+
+    // 5d. #1326 S1: plan-limit readings, end to end. The fake CLI prints `rate_limit_event` lines (one repeated, one
+    // just before its result); the runner reports each change on the heartbeat and the console stores numbers and
+    // enums under this runner and its account, one row per change.
+    const limitsId = await runNow(LIMITS_REPORT_SCENARIO);
+    expect(await cli(['run-once'])).toBe(EXIT_OK);
+    const reported = await readBack(limitsId);
+    show('limits', reported.job, reported.events);
+    expect(reported.job).toMatchObject({ state: 'finished' });
+    expect(
+      reported.events.filter((event) => 'limits' in event.payload).map((event) => event.payload),
+    ).toEqual([{ limits: 'first-reading', windows: 2, hasUtilization: 1 }]);
+    const readings = await stack.d1Rows(
+      `SELECT runner_id, account_id, limit_window, status, utilization, limiting, resets_at IS NOT NULL AS has_reset
+       FROM runner_limit_readings ORDER BY id`,
+    );
+    console.info(`[limits] ${JSON.stringify(readings)}`);
+    expect(readings).toEqual(
+      (
+        [
+          ['five_hour', 'allowed', 0.42, 1],
+          ['seven_day', 'allowed', 0.3, 0],
+          ['five_hour', 'allowed_warning', 0.81, 1],
+          ['five_hour', 'allowed_warning', 0.85, 1],
+        ] as const
+      ).map(([window, status, utilization, limiting]) => ({
+        runner_id: enrolled.runnerId,
+        account_id: OWNER_ACCOUNT_ID,
+        limit_window: window,
+        status,
+        utilization,
+        limiting,
+        has_reset: 1,
+      })),
+    );
+    const shapeLines = out.filter((line) => line.includes('first rate_limit_event shape'));
+    console.info(`[limits-shape] ${shapeLines.join(' | ')}`);
+    expect(shapeLines).toHaveLength(1);
+    expect(shapeLines[0]).not.toMatch(/0\.42|allowed_warning|"/);
 
     // 6. Usage limit: failed with reason/retryAt, a paused event, and the runner claims nothing until retryAt.
     const limitId = await runNow(SCENARIO.usageLimit);

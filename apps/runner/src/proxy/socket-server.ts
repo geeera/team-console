@@ -161,7 +161,9 @@ const isJobHeartbeat = (route: { readonly kind: string; readonly pathAndQuery?: 
 /** A JSON object body with a `limits` member (#1326), whatever its value. */
 function carriesLimits(raw: Buffer, contentType: string | undefined): boolean {
   const value = jsonOf(raw, contentType);
-  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.hasOwn(value, 'limits');
+  return (
+    typeof value === 'object' && value !== null && !Array.isArray(value) && Object.hasOwn(value, 'limits')
+  );
 }
 
 /** A JSON body as parsed, or `undefined` when it is not JSON; nothing is redacted, since nothing is forwarded. */

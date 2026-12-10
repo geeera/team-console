@@ -97,7 +97,8 @@ export function detectOutcome(evidence: RunEvidence): RunOutcome {
       continue;
     }
     const structured = row.reason === 'usage-limit' ? (evidence.rateLimitResetAt ?? null) : null;
-    const reset = structured !== null && structured.getTime() > now.getTime() ? structured : resetTimeOf(text);
+    const reset =
+      structured !== null && structured.getTime() > now.getTime() ? structured : resetTimeOf(text);
     const fallback = new Date(now.getTime() + backoffMinutes(evidence.limitStreak) * 60_000);
     const retryAt =
       reset === null || reset.getTime() <= now.getTime()

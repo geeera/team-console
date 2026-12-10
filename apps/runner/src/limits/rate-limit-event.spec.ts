@@ -24,7 +24,12 @@ describe('rate_limit_event parsing', () => {
         utilization: 0.81234,
         overageStatus: 'allowed',
         unifiedWindows: {
-          five_hour: { utilization: 0.81234, resetsAt: RESET_5H, status: 'allowed_warning', surpassedThreshold: 0.8 },
+          five_hour: {
+            utilization: 0.81234,
+            resetsAt: RESET_5H,
+            status: 'allowed_warning',
+            surpassedThreshold: 0.8,
+          },
           seven_day: { utilization: 0.4, resetsAt: RESET_7D, status: 'allowed' },
           seven_day_overage_included: { utilization: 1.05, resetsAt: RESET_7D, status: 'allowed' },
         },
@@ -41,7 +46,12 @@ describe('rate_limit_event parsing', () => {
       windows: [
         { window: 'five_hour', status: 'allowed_warning', utilization: 0.8123, resetsAt: iso(RESET_5H) },
         { window: 'seven_day', status: 'allowed', utilization: 0.4, resetsAt: iso(RESET_7D) },
-        { window: 'seven_day_overage_included', status: 'allowed', utilization: 1.05, resetsAt: iso(RESET_7D) },
+        {
+          window: 'seven_day_overage_included',
+          status: 'allowed',
+          utilization: 1.05,
+          resetsAt: iso(RESET_7D),
+        },
       ],
       unknown: 0,
       shape:
@@ -51,7 +61,8 @@ describe('rate_limit_event parsing', () => {
 
   it('reads a status-only event (no unifiedWindows, no utilization)', () => {
     expect(
-      parseStreamLine(line({ status: 'rejected', resetsAt: RESET_5H, rateLimitType: 'seven_day_opus' })).rateLimit,
+      parseStreamLine(line({ status: 'rejected', resetsAt: RESET_5H, rateLimitType: 'seven_day_opus' }))
+        .rateLimit,
     ).toEqual({
       status: 'rejected',
       resetsAt: iso(RESET_5H),
@@ -94,7 +105,10 @@ describe('rate_limit_event parsing', () => {
           rateLimitType: 'five_hour',
           resetsAt: '2026-12-10T17:00:00Z',
           utilization: -1,
-          unifiedWindows: { five_hour: 'full', seven_day: { utilization: 99, resetsAt: Number.NaN, status: 'allowed' } },
+          unifiedWindows: {
+            five_hour: 'full',
+            seven_day: { utilization: 99, resetsAt: Number.NaN, status: 'allowed' },
+          },
         },
       }),
     ).toMatchObject({
@@ -103,7 +117,9 @@ describe('rate_limit_event parsing', () => {
       windows: [{ window: 'seven_day', status: 'allowed', utilization: null, resetsAt: null }],
     });
     for (const info of [undefined, null, 'rejected', 7, ['allowed']]) {
-      expect(parseStreamLine(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: info })).rateLimit).toBeNull();
+      expect(
+        parseStreamLine(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: info })).rateLimit,
+      ).toBeNull();
     }
     expect(parseStreamLine(JSON.stringify({ type: 'rate_limit_event' })).rateLimit).toBeNull();
   });
@@ -111,7 +127,10 @@ describe('rate_limit_event parsing', () => {
   it('carries no rate limit on any other line (an API-key session never emits the event)', () => {
     const lines = [
       JSON.stringify({ type: 'system', subtype: 'init' }),
-      JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'rate_limit_info' }] } }),
+      JSON.stringify({
+        type: 'assistant',
+        message: { content: [{ type: 'text', text: 'rate_limit_info' }] },
+      }),
       JSON.stringify({ type: 'result', subtype: 'success', result: 'ok', total_cost_usd: 0.1 }),
       'plain text',
     ];
@@ -129,7 +148,9 @@ describe('rate_limit_event parsing', () => {
       'sk-ant-api03-secret': 'value',
       nested: { secret: 'value' },
     });
-    expect(shape).toBe('extra:array nested:object overageDisabledReason:null status:string utilization:number ?:1');
+    expect(shape).toBe(
+      'extra:array nested:object overageDisabledReason:null status:string utilization:number ?:1',
+    );
     expect(shape).not.toContain('value');
     expect(shape).not.toContain('allowed');
     expect(shape).not.toContain('secret');
