@@ -133,6 +133,10 @@ export function decisionDtoOf(decision: DecisionRecord): DecisionDto {
     via: decision.via,
     decidedAt: decision.decidedAt,
     sourceUrl: decision.sourceUrl,
+    questions: decision.questions,
+    revision: decision.revision,
+    // The row keeps the strictest category (0065); the full list is the item's labels at decision time.
+    categories: decision.category === null ? null : [decision.category],
   };
 }
 

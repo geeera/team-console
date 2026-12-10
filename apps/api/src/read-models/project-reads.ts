@@ -19,6 +19,7 @@ import {
   ProjectConfigError,
   buildInbox,
   buildQuestions,
+  withOwnerQuestionsRevisions,
   buildSprint,
   checkRunsPageOf,
   ciStateOf,
@@ -150,11 +151,12 @@ export class ProjectReads {
 
   async inbox(): Promise<InboxDto> {
     const [openIssues, config] = await Promise.all([this.openIssues(), this.config()]);
-    return buildInbox({
+    const inbox = buildInbox({
       openIssues,
       reviewerLogins: config.reviewerLogins,
       repoFullName: this.repo.fullName,
     });
+    return { ...inbox, items: await withOwnerQuestionsRevisions(inbox.items) };
   }
 
   /** The open issues (no pull requests) the owner may ask the PM about (#219), newest first; shares `open-issues`. */
@@ -167,7 +169,8 @@ export class ProjectReads {
   }
 
   async questions(): Promise<QuestionsDto> {
-    return buildQuestions(await this.openIssues());
+    const questions = buildQuestions(await this.openIssues());
+    return { ...questions, items: await withOwnerQuestionsRevisions(questions.items) };
   }
 
   async sprint(): Promise<SprintDto> {

@@ -6,6 +6,7 @@ import {
   buildTrackerInbox,
   buildTrackerQuestions,
   trackerInboxItemsOf,
+  withOwnerQuestionsRevisions,
   type TrackerInboxRow,
 } from '@worker/read-models';
 import { labelsOf } from '../tracker/dto';
@@ -15,6 +16,11 @@ export function readsRows(project: TrackerProject | undefined | null): project i
   return (
     project !== undefined && project !== null && project.tracker !== 'github' && project.keyPrefix !== null
   );
+}
+
+/** The inbox with each option card's revision (#1323), as every reader returns it. */
+async function revisedInbox(inbox: InboxDto): Promise<InboxDto> {
+  return { ...inbox, items: await withOwnerQuestionsRevisions(inbox.items) };
 }
 
 /**
@@ -69,11 +75,12 @@ export class TrackerReads {
 
   async inbox(): Promise<InboxDto> {
     const [rows, paused] = await Promise.all([this.rows(), this.paused()]);
-    return buildTrackerInbox(rows, paused);
+    return revisedInbox(buildTrackerInbox(rows, paused));
   }
 
   async questions(): Promise<QuestionsDto> {
-    return buildTrackerQuestions(await this.rows());
+    const questions = buildTrackerQuestions(await this.rows());
+    return { ...questions, items: await withOwnerQuestionsRevisions(questions.items) };
   }
 
   /** The inbox and, per item number, the commands its open ask accepts (Needs you lists them per item). */
@@ -83,7 +90,7 @@ export class TrackerReads {
   }> {
     const [rows, paused] = await Promise.all([this.rows(), this.paused()]);
     return {
-      inbox: buildTrackerInbox(rows, paused),
+      inbox: await revisedInbox(buildTrackerInbox(rows, paused)),
       allowedCommands: new Map(
         trackerInboxItemsOf(rows).map(({ item, allowedCommands }) => [item.number, allowedCommands]),
       ),

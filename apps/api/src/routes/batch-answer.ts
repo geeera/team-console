@@ -7,6 +7,7 @@ import {
   type BatchAnswerResponse,
   type BatchAnswerResult,
   type BatchLeftOutReason,
+  type OwnerDecisionRecord,
 } from '@shared/contracts';
 import {
   GrammarError,
@@ -14,26 +15,39 @@ import {
   answerComment,
   askOf,
   batchVerdictOf,
+  categoriesOf,
   categoryOf,
+  decisionComment,
   itemSectionOf,
   kindOf,
+  ownerQuestionsRevisionOf,
   recommendationOf,
 } from '@shared/owner-grammar';
 import { problem, problemBody, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { OwnWritesRepo } from '@worker/db';
 import { GitHubError, githubPath, type GitHubClient, type RepoName } from '@worker/github';
-import { isGitHubIssue, isTrustedAuthor, issueRecordOf } from '@worker/read-models';
+import {
+  githubUrlOrNull,
+  isGitHubIssue,
+  isTrustedAuthor,
+  issueRecordOf,
+  ownerQuestionsDtoOf,
+  type IssueRecord,
+} from '@worker/read-models';
 import { ownerOnlyMiddleware } from '../auth/owner-only.middleware';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
+import { alreadyAnswered, decidedQuestionsOf, isProblemInit } from '../owner/decision-binding';
 import { ownerWriter } from '../owner/owner-writer';
-import { ANSWER_IN_PROGRESS, postOwnerAnswer } from '../owner/post-owner-answer';
+import { ANSWER_IN_PROGRESS, answerBodyHash, postOwnerAnswer } from '../owner/post-owner-answer';
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
 import { wakeAfter } from '@worker/orchestration';
 
 type Context = WorkerContext<ApiEnv>;
+type OwnerDecisionItem = OwnerDecisionRecord['item'];
 
 /**
  * GitHub subrequests one batch may spend (Workers free plan: 50 per request; the rest is the margin for what the
@@ -104,6 +118,10 @@ interface BatchContext {
   readonly ownerSaid: string;
 }
 
+function itemOf(batch: BatchContext, issue: IssueRecord): OwnerDecisionItem {
+  return { slug: batch.slug, number: issue.number, key: null, url: githubUrlOrNull(issue.htmlUrl) };
+}
+
 /**
  * One item of the batch, decided again on the live issue — the client's list is never trusted: open, a question
  * about scope from a trusted author that the team recommends approving (`batchVerdictOf`, the rule the read models
@@ -151,9 +169,29 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
         });
       }
     }
+    // #1323: an option card is approved as recommended, recorded with every question and bound to its revision, so
+    // the record never shows a scope approval without its choices.
+    const live = section === 'question' && isTrustedAuthor(issue) ? ownerQuestionsDtoOf(issue.body) : null;
+    const revision = live === null ? null : await ownerQuestionsRevisionOf(live);
+    const decided = live === null ? null : decidedQuestionsOf(live, null);
+    if (isProblemInit(decided)) {
+      return failed(decided);
+    }
     let body: string;
     try {
-      body = answerComment({ command: 'approve', ownerSaid: batch.ownerSaid, section, via: 'console' });
+      body =
+        decided === null || revision === null
+          ? answerComment({ command: 'approve', ownerSaid: batch.ownerSaid, section, via: 'console' })
+          : decisionComment({
+              command: 'approve',
+              questions: decided,
+              ownerSaid: batch.ownerSaid,
+              categories: categoriesOf(issue.labels),
+              via: 'web',
+              revision,
+              decidedAt: new Date(github.now()).toISOString(),
+              item: itemOf(batch, issue),
+            });
     } catch (error: unknown) {
       if (!(error instanceof GrammarError)) {
         throw error;
@@ -165,10 +203,21 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
         extensions: { section, allowed: allowedAnswers(section) },
       });
     }
+    if (revision !== null) {
+      // The revision is answered once (#1323): this very comment again is a replay, anything else is refused.
+      const previous = await new OwnWritesRepo(c.env.DB).findByRevision(batch.registered, number, revision);
+      if (previous !== null) {
+        const hash = await answerBodyHash({ registered: batch.registered, number, body, kind: 'answer' });
+        if (previous.bodyHash !== hash) {
+          return failed(alreadyAnswered({ url: previous.url }, previous.createdAt));
+        }
+        return { number, ok: true, commentId: previous.commentId, url: previous.url, replayed: true };
+      }
+    }
     const outcome = await postOwnerAnswer(
       c,
       github,
-      { repo, registered: batch.registered, number, body, kind: 'answer' },
+      { repo, registered: batch.registered, number, body, kind: 'answer', revision },
       {
         writer: async () => batch.writer,
         // The service identity never reaches this route (owner-only), so there is no fixture gate to re-check.

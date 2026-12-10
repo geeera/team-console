@@ -6,11 +6,13 @@ import type {
   InboxDto,
   InboxItemDto,
   ItemKind,
+  OwnerCategory,
   QuestionDto,
   QuestionsDto,
 } from '@shared/contracts';
 import {
   ANSWERS,
+  categoriesOf,
   categoryOf,
   isTeamRecommendation,
   isTrustedCreator,
@@ -55,6 +57,17 @@ interface ClassifiedRow {
   readonly allowedCommands: readonly AnswerCommand[];
 }
 
+/**
+ * Every owner category of a console-tracker item (#1323): its open ask's and its `owner:*` labels', in
+ * `OWNER_CATEGORIES` order. The decisions route reads the item the same way before it writes.
+ */
+export function trackerCategoriesOf(
+  askCategory: AskCategory | null,
+  labels: readonly string[],
+): OwnerCategory[] {
+  return categoriesOf(askCategory === null ? labels : [`owner:${askCategory}`, ...labels]);
+}
+
 function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
   const found: ClassifiedRow[] = [];
   for (const row of rows) {
@@ -83,6 +96,7 @@ function classifiedRows(rows: readonly TrackerInboxRow[]): ClassifiedRow[] {
         ask: row.ask === null ? null : withoutInvisibles(row.ask.ask),
         authorTrusted,
         category: row.ask?.category ?? categoryOf(row.labels),
+        categories: trackerCategoriesOf(row.ask?.category ?? null, row.labels),
         // Fails closed: `done` or `override` is not a recommendation a batch could take.
         recommendation: isTeamRecommendation(recommended) ? recommended : null,
         context: authorTrusted ? questionContextOf(row.body) : null,

@@ -1,3 +1,5 @@
+import type { OwnerCategory } from './batch-answer';
+import type { DecisionBinding } from './owner-decision';
 import type { ProblemDetails } from './problem-details';
 
 /**
@@ -19,6 +21,13 @@ export interface AnswerRequest {
   readonly text?: string;
   /** The owner's own words, quoted in the comment so the answer can be traced to them. */
   readonly ownerSaid: string;
+  /**
+   * #1323: an answer on an option card binds to the revision of the questions the owner saw; an approve carries every
+   * question's choice and is written as `decisionComment`. Absent on any other answer.
+   */
+  readonly decision?: DecisionBinding;
+  /** How the owner answered: on the card (`web`, the default) or from a notification's action (`push`). */
+  readonly via?: 'web' | 'push';
 }
 
 /** 201 for a new comment; 200 with `Idempotent-Replayed: true` and `replayed: true` for a repeat within 60 s. */
@@ -58,11 +67,45 @@ export interface AnswerLookupResponse {
   readonly answer: AnswerResponse | null;
 }
 
-/** Why the grammar refused an answer; the problem type is `answer-<code>`. */
-export type AnswerRefusalCode = 'not-waiting' | 'not-allowed' | 'needs-words' | 'needs-reason';
+/**
+ * Why the grammar refused an answer; the problem type is `answer-<code>`. `too-long`: a decision record past
+ * `DECISION_COMMENT_MAX_LENGTH` (it is never truncated).
+ */
+export type AnswerRefusalCode = 'not-waiting' | 'not-allowed' | 'needs-words' | 'needs-reason' | 'too-long';
+
+/** The longest decision comment, in UTF-16 units; GitHub takes 65 536. */
+export const DECISION_COMMENT_MAX_LENGTH = 60_000;
 
 /** 422 `answer-<code>`: the issue's section as the server derived it and the commands it accepts. */
 export interface AnswerProblem extends ProblemDetails {
   readonly section: Section | null;
   readonly allowed: readonly AnswerCommand[];
+}
+
+/**
+ * 409 `question-changed` (#1323): the item's questions are not the ones the owner answered. `revision` is the live
+ * one, `null` when the item holds no option card any more; the client re-reads the item.
+ */
+export interface QuestionChangedProblem extends ProblemDetails {
+  readonly revision: string | null;
+}
+
+/**
+ * 409 `already-answered` (#1323): this revision of the questions was answered already. GitHub mode names the comment
+ * (`url`), the console tracker the decision (`decisionId`); `decidedAt` is when.
+ */
+export interface AlreadyAnsweredProblem extends ProblemDetails {
+  readonly url?: string;
+  readonly decisionId?: number;
+  readonly decidedAt: string;
+}
+
+/** 422 `answer-choices-invalid`: a choice names no live question or option, or a question is missing. */
+export interface AnswerChoicesInvalidProblem extends ProblemDetails {
+  readonly field: string;
+}
+
+/** 422 `answer-confirmation-required`: the item's sensitive categories need `decision.confirmed: true`. */
+export interface AnswerConfirmationRequiredProblem extends ProblemDetails {
+  readonly categories: readonly OwnerCategory[];
 }

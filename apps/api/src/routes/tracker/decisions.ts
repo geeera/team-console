@@ -5,28 +5,43 @@ import {
   isDecisionCommand,
   itemKeyOf,
   type CreateDecisionInput,
+  type DecisionBinding,
   type DecisionListDto,
+  type OwnerCategory,
+  type OwnerQuestionDto,
   type ProjectDecisionListDto,
   type Section,
 } from '@shared/contracts';
 import {
   ANSWERS,
   NEEDS_REASON,
+  categoryOf,
   isAnswerCommand,
   isTrustedCreator,
   itemSectionOf,
 } from '@shared/owner-grammar';
-import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { problem, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   AsksRepo,
   CommentsRepo,
+  isRevisionTaken,
   OwnerDecisionsRepo,
+  type AskRecord,
   type DecisionFilter,
   type ItemRecord,
+  type NewDecision,
   type TrackerActor,
   type TrackerProject,
 } from '@worker/db';
+import { ownerQuestionsDtoOf, trackerCategoriesOf } from '@worker/read-models';
 import { decisionEffectOf } from '../../auth/policy';
+import {
+  alreadyAnswered,
+  confirmationProblem,
+  decidedQuestionsOf,
+  isProblemInit,
+  revisionProblem,
+} from '../../owner/decision-binding';
 import { trackerAccess } from '../../auth/tracker-access.middleware';
 import type { ApiEnv } from '../../env';
 import { invalid, itemOf, keyPrefixOf, trackerProjectOf } from '../../tracker/context';
@@ -57,6 +72,73 @@ function sectionOfItem(item: ItemRecord): Section | null {
 
 interface Judged {
   readonly plan: ItemUpdatePlan | null;
+  /** #1323: a decision bound to an option card (an approve's choices, or a reject's revision); absent otherwise. */
+  readonly choices?: NewDecision['choices'];
+}
+
+/** The option card the owner sees on the item as read now (#1321), or `null`: a team-written question's only. */
+function liveQuestionsOf(item: ItemRecord, section: Section): OwnerQuestionDto[] | null {
+  return section === 'question' && isTrustedCreator(item.createdByKind)
+    ? ownerQuestionsDtoOf(item.body)
+    : null;
+}
+
+/** The categories the owner decides under: the open console ask's, then the item's `owner:*` labels. */
+function categoriesOfItem(item: ItemRecord, open: AskRecord | null): OwnerCategory[] {
+  return trackerCategoriesOf(
+    open !== null && open.source === 'console' ? open.category : null,
+    labelsOf(item),
+  );
+}
+
+/**
+ * #1323: a decision on an option card, judged on the item as read now, in the answer route's order: no option card
+ * or another revision of it (409 `question-changed`), this revision decided already (409 `already-answered`), choices
+ * that do not fit (422 `answer-choices-invalid`), a sensitive category without the confirmation (422
+ * `answer-confirmation-required`). An approve gets its questions and choices; a reject binds the revision alone, so
+ * the revision is answered once whichever way.
+ */
+async function judgeBinding(
+  c: Context,
+  item: ItemRecord,
+  section: Section,
+  open: AskRecord | null,
+  binding: DecisionBinding,
+): Promise<NonNullable<NewDecision['choices']> | Response> {
+  const live = liveQuestionsOf(item, section);
+  const bound = await revisionProblem(live, binding.revision);
+  if (isProblemInit(bound)) {
+    return problem(c, bound);
+  }
+  const previous = await new OwnerDecisionsRepo(c.env.DB).findByRevision(item.id, bound.revision);
+  if (previous !== null) {
+    return problem(c, alreadyAnswered({ decisionId: previous.id }, previous.decidedAt));
+  }
+  const decided = binding.choices === undefined ? null : decidedQuestionsOf(live ?? [], binding.choices);
+  if (isProblemInit(decided)) {
+    return problem(c, decided);
+  }
+  const unconfirmed = confirmationProblem(categoriesOfItem(item, open), binding.confirmed);
+  if (unconfirmed !== null) {
+    return problem(c, unconfirmed);
+  }
+  const askCategory = open !== null && open.source === 'console' ? open.category : null;
+  return {
+    questions: decided,
+    revision: bound.revision,
+    category: askCategory ?? categoryOf(labelsOf(item)),
+  };
+}
+
+/**
+ * #1323: a plain approve (no `decision`) on an option card of a money, legal, access or release item. The
+ * confirmation is a server rule, so only a bound, confirmed decision approves one; a plain approve on any other option
+ * card keeps working until every client sends `decision`.
+ */
+function plainApproveProblem(item: ItemRecord, section: Section, open: AskRecord | null): ProblemInit | null {
+  return liveQuestionsOf(item, section) === null
+    ? null
+    : confirmationProblem(categoriesOfItem(item, open), false);
 }
 
 /**
@@ -92,6 +174,17 @@ async function judge(
   if (!isAnswerCommand(input.command) || !allowed.includes(input.command)) {
     return commandRefusal(c, `This item takes ${allowed.join(', ')}`);
   }
+  if (input.decision === undefined && input.command === 'approve') {
+    const unconfirmed = plainApproveProblem(item, section, open);
+    if (unconfirmed !== null) {
+      return problem(c, unconfirmed);
+    }
+  }
+  const choices =
+    input.decision === undefined ? undefined : await judgeBinding(c, item, section, open, input.decision);
+  if (choices instanceof Response) {
+    return choices;
+  }
   if (NEEDS_REASON.has(input.command) && input.text.trim() === '') {
     return invalid(c, 'decision-invalid', 'text', `${input.command} needs the reason in text`);
   }
@@ -121,15 +214,16 @@ async function judge(
     }
   }
   const effect = decisionEffectOf(section, input.command, item);
+  const recorded = choices === undefined ? {} : { choices };
   if (effect === null) {
-    return { plan: null };
+    return { plan: null, ...recorded };
   }
   const outcome = planItemUpdate(item, effect, undefined, at);
   if (outcome.kind === 'invalid') {
     // The table only names changes `planItemUpdate` accepts; anything else is a bug, never a partial write.
     throw new Error(`decision effect refused: ${outcome.field}`);
   }
-  return { plan: outcome.kind === 'change' ? outcome.plan : null };
+  return { plan: outcome.kind === 'change' ? outcome.plan : null, ...recorded };
 }
 
 const OWNER: TrackerActor = { kind: 'owner', name: 'owner', jobId: null };
@@ -146,6 +240,27 @@ function decisionFilterOf(c: Context): DecisionFilter | Response {
     return invalid(c, 'query-invalid', 'command', 'command is one of the decision commands');
   }
   return { since: instant, command: command ?? null };
+}
+
+/**
+ * The decision's batch, or `'revision-taken'` when 0065's UNIQUE index refused it: a concurrent answer to the same
+ * revision landed between this request's read and its write (#1323).
+ */
+async function writeUnlessRevisionTaken(
+  db: D1Database,
+  item: ItemRecord,
+  plan: ItemUpdatePlan | null,
+  at: string,
+  statements: readonly D1PreparedStatement[],
+): Promise<boolean | 'revision-taken'> {
+  try {
+    return await writeWithItemEffect(db, item, plan, OWNER, at, statements);
+  } catch (error: unknown) {
+    if (isRevisionTaken(error)) {
+      return 'revision-taken';
+    }
+    throw error;
+  }
 }
 
 async function decide(
@@ -169,7 +284,7 @@ async function decide(
     }
     // `judge` has bound `input.askId` to the open console ask; an imported one never gets here (R7).
     const askId = input.askId;
-    const written = await writeWithItemEffect(c.env.DB, item, judged.plan, OWNER, at, [
+    const written = await writeUnlessRevisionTaken(c.env.DB, item, judged.plan, at, [
       ...decisions.createStatements(
         project.slug,
         item.id,
@@ -180,12 +295,21 @@ async function decide(
           reversesCommentId: input.reversesCommentId,
           via: input.via,
           idempotencyKey,
+          ...(judged.choices === undefined ? {} : { choices: judged.choices }),
         },
         OWNER,
         at,
       ),
       complete(201, 'decision', { newestDecisionOf: item.id }),
     ]);
+    if (written === 'revision-taken') {
+      const revision = judged.choices?.revision ?? '';
+      const taken = await decisions.findByRevision(item.id, revision);
+      if (taken === null) {
+        throw new Error('the revision index refused a decision, yet no decision holds that revision');
+      }
+      return problem(c, alreadyAnswered({ decisionId: taken.id }, taken.decidedAt));
+    }
     if (!written) {
       return null;
     }

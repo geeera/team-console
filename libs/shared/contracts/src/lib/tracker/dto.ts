@@ -1,3 +1,5 @@
+import type { OwnerCategory } from '../batch-answer';
+import type { DecidedQuestion } from '../owner-decision';
 import type { OwnerRequest } from '../owner-request';
 import type {
   ActorKind,
@@ -176,6 +178,22 @@ export interface DecisionDto {
   readonly via: DecisionVia;
   readonly decidedAt: string;
   readonly sourceUrl: string | null;
+  /**
+   * #1323 (migration 0065): every question an option-card approve answered, with all its options, the team's
+   * recommendation and the owner's choice, as the owner saw them; `null` on any other decision, on rows written before
+   * 0065 and on imports without them.
+   */
+  readonly questions: readonly DecidedQuestion[] | null;
+  /**
+   * The revision of the option card the decision bound to: set with `questions` on an approve, and alone on a bound
+   * reject; `null` on any other decision.
+   */
+  readonly revision: string | null;
+  /**
+   * The item's owner category recorded with an option-card approve (the strictest, `categoryOf`, as the row keeps it);
+   * `null` when none was recorded.
+   */
+  readonly categories: readonly OwnerCategory[] | null;
 }
 
 export interface DecisionListDto {
@@ -293,6 +311,11 @@ export type TrackerProblemType =
   | 'decision-invalid'
   | 'decision-command'
   | 'decision-not-found'
+  // #1323: option-card decisions bound to the question revision.
+  | 'question-changed'
+  | 'already-answered'
+  | 'answer-choices-invalid'
+  | 'answer-confirmation-required'
   | 'request-invalid'
   | 'request-not-found'
   | 'request-handled'

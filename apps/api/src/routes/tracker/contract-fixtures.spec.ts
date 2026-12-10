@@ -39,7 +39,11 @@ import orchestrationStopping from '../../../fixtures/tracker/orchestration.stopp
 import asksList from '../../../fixtures/tracker/asks.list.json';
 import commentsCreated from '../../../fixtures/tracker/comments.created.json';
 import commentsList from '../../../fixtures/tracker/comments.list.json';
+import decisionsAlreadyAnswered from '../../../fixtures/tracker/decisions.already-answered.json';
+import decisionsChoices from '../../../fixtures/tracker/decisions.choices.json';
+import decisionsConfirmationRequired from '../../../fixtures/tracker/decisions.confirmation-required.json';
 import decisionsList from '../../../fixtures/tracker/decisions.list.json';
+import decisionsQuestionChanged from '../../../fixtures/tracker/decisions.question-changed.json';
 import decisionsOtherProject from '../../../fixtures/tracker/decisions.other-project.json';
 import decisionsQueryInvalid from '../../../fixtures/tracker/decisions.query-invalid.json';
 import inboxJob from '../../../fixtures/tracker/inbox.job.json';
@@ -324,6 +328,44 @@ const seedItemLinks =
     }
   };
 
+/**
+ * #1323: TC-1, a `needs:owner` chore whose body asks two owner questions (an option card); `category` is its owner
+ * label. `answered`: the owner already approved it with the second question changed.
+ */
+const OPTION_CARD =
+  'Groomed by the PM.\n\n## Questions for the owner\n\n**Q1. Which storage do we use?**\n' +
+  '- (a) Cloudflare R2, free up to 10 GB (recommended)\n- (b) Self-hosted SeaweedFS\n\n' +
+  '**Q2. Who can answer from the phone?**\n- (a) The owner only (recommended)\n- (b) The owner and an approver\n';
+
+const seedOptionCard =
+  (category: 'scope' | 'money', isAnswered = false): Setup =>
+  async (project) => {
+    const { path } = await seedItem(project, {
+      title: 'Pick the storage',
+      kind: 'chore',
+      labels: ['needs:owner', `owner:${category}`],
+      body: OPTION_CARD,
+    });
+    if (!isAnswered) {
+      return;
+    }
+    const answered = await send('POST', `${path}/decisions`, {
+      command: 'approve',
+      via: 'web',
+      decision: {
+        revision: '4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36',
+        choices: [
+          { number: 1, letter: 'a' },
+          { number: 2, letter: 'b' },
+        ],
+        confirmed: false,
+      },
+    });
+    if (answered.status !== 201) {
+      throw new Error(`seeding an option-card decision answered ${String(answered.status)}`);
+    }
+  };
+
 const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'items.list': [
     itemsList,
@@ -572,6 +614,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'design-revisions.not-held': [designRevisionsNotHeld, seedOpenRevision],
   'design-revisions.invalid': [designRevisionsInvalid, seedOpenRevision],
   'design-revisions.job-finished': [designRevisionsJobFinished, seedRevisionOfFinishedJob],
+  // #1323: a decision on an option card, bound to the questions' revision.
+  'decisions.choices': [decisionsChoices, seedOptionCard('scope')],
+  'decisions.question-changed': [decisionsQuestionChanged, seedOptionCard('scope')],
+  'decisions.already-answered': [decisionsAlreadyAnswered, seedOptionCard('scope', true)],
+  'decisions.confirmation-required': [decisionsConfirmationRequired, seedOptionCard('money')],
   'cancel.cancelled': [
     cancelCancelled,
     async (project) => ({ pathJobId: await enqueueJob(project.slug, { kind: 'chat' }) }),
@@ -671,6 +718,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/items',
       'POST /api/v1/projects/:slug/items/:key/asks',
       'POST /api/v1/projects/:slug/items/:key/comments',
+      'POST /api/v1/projects/:slug/items/:key/decisions',
       'POST /api/v1/projects/:slug/items/:key/pr-links',
       'POST /api/v1/projects/:slug/items/:key/queue',
       'POST /api/v1/projects/:slug/jobs/:id/cancel',

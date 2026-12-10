@@ -11,6 +11,7 @@ function write(overrides: Partial<OwnWrite> = {}): OwnWrite {
     bodyHash: 'hash-a',
     url: 'https://github.com/geeera/team-console/issues/7#issuecomment-1',
     createdAt: '2026-09-30T10:00:00.000Z',
+    revision: null,
     ...overrides,
   };
 }
@@ -28,6 +29,22 @@ describe('OwnWritesRepo', () => {
     await expect(
       repo.findRecentByHash('geeera/team-console', 7, 'hash-a', '2026-09-30T09:59:00.000Z'),
     ).resolves.toEqual(write());
+  });
+
+  it('finds the first answer bound to a revision, whenever it was written (#1323)', async () => {
+    const revision = 'a'.repeat(64);
+    await repo.record(write({ commentId: 1, revision, createdAt: '2026-09-30T10:00:00.000Z' }));
+    await repo.record(
+      write({ commentId: 2, revision, createdAt: '2026-10-30T10:00:00.000Z', bodyHash: 'hash-b' }),
+    );
+    await repo.record(write({ commentId: 3, revision: 'b'.repeat(64) }));
+    await repo.record(write({ commentId: 4, kind: 'chat', revision: 'c'.repeat(64) }));
+    await expect(repo.findByRevision('geeera/team-console', 7, revision)).resolves.toEqual(
+      write({ commentId: 1, revision }),
+    );
+    await expect(repo.findByRevision('geeera/team-console', 8, revision)).resolves.toBeNull();
+    await expect(repo.findByRevision('geeera/other', 7, revision)).resolves.toBeNull();
+    await expect(repo.findByRevision('geeera/team-console', 7, 'c'.repeat(64))).resolves.toBeNull();
   });
 
   it('finds nothing at or before `since`, for another hash, issue or repository', async () => {

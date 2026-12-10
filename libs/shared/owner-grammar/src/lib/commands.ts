@@ -122,11 +122,21 @@ export interface CommandLine {
  * owner's login, so comments that start like a team note hold no command; unknown means `true`.
  */
 export function commandLines(body: string, sameAccount = true): CommandLine[] {
+  return indexedCommandLines(body, sameAccount).map(({ command, text }) => ({ command, text }));
+}
+
+/** A command line with its index among the body's lines (CRLF and CR read as line ends, as `commandLines` does). */
+export interface IndexedCommandLine extends CommandLine {
+  readonly line: number;
+}
+
+/** `commandLines` with where each line stands: what a reader of the lines after a command needs (#1323). */
+export function indexedCommandLines(body: string, sameAccount = true): IndexedCommandLine[] {
   if (sameAccount && isTeamNote(body)) {
     return [];
   }
   const { lines, masked } = linesOf(body);
-  const found: CommandLine[] = [];
+  const found: IndexedCommandLine[] = [];
   masked.forEach((line, index) => {
     if (QUOTE.test(line)) {
       return;
@@ -138,7 +148,11 @@ export function commandLines(body: string, sameAccount = true): CommandLine[] {
     const name = match[1] ?? '';
     const rest = match[2] ?? '';
     const original = lines[index] ?? '';
-    found.push({ command: name.toLowerCase(), text: pyStrip(original.slice(line.length - rest.length)) });
+    found.push({
+      command: name.toLowerCase(),
+      text: pyStrip(original.slice(line.length - rest.length)),
+      line: index,
+    });
   });
   return found;
 }
