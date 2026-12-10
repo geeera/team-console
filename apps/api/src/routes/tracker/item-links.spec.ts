@@ -42,7 +42,7 @@ async function linksOf(path: string): Promise<ItemLinksDto> {
 describe('item links', () => {
   it('adds an epic and blockers, answers the links by key, and records one edited event each', async () => {
     const seeded = await seed();
-    const [epic, task, a, b] = [0, 1, 2, 3].map((index) => at(seeded, index));
+    const [epic, task, a, b] = [at(seeded, 0), at(seeded, 1), at(seeded, 2), at(seeded, 3)];
     expect(await linksOf(task.path)).toEqual({ parent: null, blockedBy: [] });
 
     const parent = await send('PUT', `${task.path}/links/parent/${epic.key}`);
@@ -81,7 +81,7 @@ describe('item links', () => {
 
   it('replaces the epic: one parent at most', async () => {
     const seeded = await seed(3);
-    const [first, second, task] = [0, 1, 2].map((index) => at(seeded, index));
+    const [first, second, task] = [at(seeded, 0), at(seeded, 1), at(seeded, 2)];
     await send('PUT', `${task.path}/links/parent/${first.key}`);
     const moved = await send('PUT', `${task.path}/links/parent/${second.key}`);
     expect(await moved.json()).toEqual({ parent: second.key, blockedBy: [] });
@@ -89,7 +89,7 @@ describe('item links', () => {
 
   it('refuses a loop of either kind with 422 item-link-cycle', async () => {
     const seeded = await seed(3);
-    const [a, b, c] = [0, 1, 2].map((index) => at(seeded, index));
+    const [a, b, c] = [at(seeded, 0), at(seeded, 1), at(seeded, 2)];
     await send('PUT', `${a.path}/links/blocked-by/${b.key}`);
     await send('PUT', `${b.path}/links/blocked-by/${c.key}`);
     const loop = await send('PUT', `${c.path}/links/blocked-by/${a.key}`);
