@@ -12,6 +12,7 @@ import {
   type AnswerResponse,
   type DecidedQuestion,
   type DecisionBinding,
+  type OwnerCategory,
   type OwnerQuestionDto,
   type Section,
 } from '@shared/contracts';
@@ -310,38 +311,14 @@ async function composeDecision(
   }
   const { revision } = bound;
   const categories = categoriesOf(labels);
-  // Throws GrammarError when the words do not fit; a reject keeps the plain comment, bound by `own_writes.revision`.
-  const commentOf = (decided: DecidedQuestion[] | null): string =>
-    decided === null
-      ? answerComment({ ...request, section, via: 'console' })
-      : decisionComment({
-          command: 'approve',
-          questions: decided,
-          ownerSaid: request.ownerSaid,
-          categories,
-          via: request.via,
-          revision,
-          decidedAt: new Date(now).toISOString(),
-          item: {
-            slug: project.slug,
-            number,
-            key: null,
-            url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
-          },
-        });
   const choicesOf = (): DecidedQuestion[] | null | ProblemInit =>
     decision.choices === undefined ? null : decidedQuestionsOf(live ?? [], decision.choices);
 
   const previous = await new OwnWritesRepo(c.env.DB).findByRevision(project.repo, number, revision);
   if (previous !== null) {
-    // Answered already: only this very comment again is a replay; anything else, valid or not, is refused as such.
-    const decided = choicesOf();
-    const again = isProblemInit(decided) ? null : commentOrNull(() => commentOf(decided));
-    const isSame =
-      again !== null &&
-      previous.bodyHash ===
-        (await answerBodyHash({ registered: project.repo, number, body: again, kind: 'answer' }));
-    return isSame
+    // Answered already: only this very answer is a replay, and anything else, valid or not, is refused as such.
+    const again = await thisDecisionComment(prepared, section, decision, previous);
+    return again !== null
       ? { section, body: again, revision, previous }
       : problem(c, alreadyAnswered({ url: previous.url }, previous.createdAt));
   }
@@ -353,8 +330,79 @@ async function composeDecision(
   if (unconfirmed !== null) {
     return problem(c, unconfirmed);
   }
-  const body = composedOrRefused(c, section, () => commentOf(decided));
+  const body = composedOrRefused(c, section, () =>
+    decisionCommentOf(prepared, section, revision, categories, decided, new Date(now).toISOString()),
+  );
   return typeof body === 'string' ? { section, body, revision, previous: null } : body;
+}
+
+/**
+ * The comment an answer bound to `revision` writes at `decidedAt`. Throws GrammarError when the words do not fit. An
+ * approve is the decision record; a reject keeps the plain comment, bound by `own_writes.revision`.
+ */
+function decisionCommentOf(
+  prepared: PreparedAnswer,
+  section: Section,
+  revision: string,
+  categories: readonly OwnerCategory[],
+  decided: DecidedQuestion[] | null,
+  decidedAt: string,
+): string {
+  const { issue, request, project, number } = prepared;
+  return decided === null
+    ? answerComment({ ...request, section, via: 'console' })
+    : decisionComment({
+        command: 'approve',
+        questions: decided,
+        ownerSaid: request.ownerSaid,
+        categories,
+        via: request.via,
+        revision,
+        decidedAt,
+        item: {
+          slug: project.slug,
+          number,
+          key: null,
+          url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
+        },
+      });
+}
+
+/**
+ * `previous`'s comment when it is this very answer, else `null`. `previous` is the comment the console wrote to this
+ * revision, and it is this answer only when the request composed again
+ * on the live issue with the write's own date, byte for byte (#1323 rework). The date is the write's, so a retry
+ * across UTC midnight is still this answer; another answer to the revision — other choices, words or command — is
+ * not, and neither is one the live issue can no longer compose (its questions, labels or section moved on). Never
+ * claim a write the server cannot prove: the owner would be told a decision was recorded as they chose when it was not.
+ */
+async function thisDecisionComment(
+  prepared: PreparedAnswer,
+  section: Section | null,
+  decision: DecisionBinding,
+  previous: OwnWrite,
+): Promise<string | null> {
+  const { issue, labels, project, number } = prepared;
+  if (section === null) {
+    return null;
+  }
+  const live = liveQuestionsOf(issue, section);
+  const bound = await revisionProblem(live, decision.revision);
+  if (isProblemInit(bound) || live === null) {
+    return null;
+  }
+  const decided = decision.choices === undefined ? null : decidedQuestionsOf(live, decision.choices);
+  if (isProblemInit(decided)) {
+    return null;
+  }
+  const again = commentOrNull(() =>
+    decisionCommentOf(prepared, section, bound.revision, categoriesOf(labels), decided, previous.createdAt),
+  );
+  if (again === null) {
+    return null;
+  }
+  const hash = await answerBodyHash({ registered: project.repo, number, body: again, kind: 'answer' });
+  return hash === previous.bodyHash ? again : null;
 }
 
 /** The comment `compose` writes, or `null` when the grammar refuses it. */
@@ -534,14 +582,40 @@ export function createAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv
       const { project, number, request } = prepared;
       // The receipt comes first (#266): a lost answer that landed stays a receipt after the team closed or relabelled
       // the issue; the state and grammar problems are for an answer nothing was written for. An answer on an option
-      // card (#1323) is found by the revision it bound to: its comment carries the date, so it is not recomposed.
+      // card (#1323) is found by the revision it bound to, and is this request's only when it composes again to the
+      // same bytes with its own date; another answer to that revision is 409 `already-answered` with its own link and
+      // date, never this request's command or choices.
       const pastAnswer = request.decision === null ? composePastAnswer(prepared) : null;
       const past = request.decision === null ? pastAnswer : decisionReceiptOf(prepared);
       const since = new Date(github.now() - request.sentAgoMs - ANSWER_REPLAY_WINDOW_MS).toISOString();
       const writes = new OwnWritesRepo(c.env.DB);
+      const bound =
+        request.decision === null
+          ? null
+          : await writes.findByRevision(project.repo, number, request.decision.revision);
+      if (
+        request.decision !== null &&
+        bound !== null &&
+        (await thisDecisionComment(
+          prepared,
+          liveSectionOf(prepared.issue, prepared.labels),
+          request.decision,
+          bound,
+        )) === null
+      ) {
+        c.get('logger').info('owner answer looked up', {
+          slug: project.slug,
+          issue: number,
+          command: request.command,
+          identity: c.get('identity').kind,
+          found: false,
+          answeredOtherwise: true,
+        });
+        return problem(c, alreadyAnswered({ url: bound.url }, bound.createdAt));
+      }
       const write =
         request.decision !== null
-          ? await writes.findByRevision(project.repo, number, request.decision.revision)
+          ? bound
           : pastAnswer === null
             ? null
             : await writes.findRecentByHash(

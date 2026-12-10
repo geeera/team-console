@@ -90,8 +90,6 @@ interface SentAnswer {
   readonly idempotencyKey: string;
   /** The console ask the decision answered when it was first sent; a repeat names the same one. */
   readonly askId: number | null;
-  /** How many times this request went out; past the first, an `already-answered` is this request's own record. */
-  readonly attempts: number;
 }
 
 /**
@@ -483,10 +481,12 @@ export class AnswerQuestion {
     );
     if (!found.ok) {
       this.pending.set(null);
-      await this.onFailure(found.failure, { ...last, attempts: last.attempts + 1 });
+      await this.onFailure(found.failure, last);
       return;
     }
     if (found.answer !== null) {
+      // The server returns a write only when it is this very request (`AnswerLookupResponse`: on an option card, the
+      // same bytes with the write's own date); another answer comes back as `already-answered`, the banner.
       this.pending.set(null);
       this.recordAnswer(item, found.answer, last.request);
       return;
@@ -567,13 +567,12 @@ export class AnswerQuestion {
     const last = this.lastSent;
     const sent: SentAnswer =
       last !== null && last.request === request
-        ? { ...last, attempts: last.attempts + 1 }
+        ? last
         : {
             request,
             firstSentAt: Date.now(),
             idempotencyKey: crypto.randomUUID(),
             askId: item.askId ?? null,
-            attempts: 1,
           };
     this.lastSent = sent;
     this.pending.set(request.command);
@@ -624,22 +623,10 @@ export class AnswerQuestion {
         this.refreshRequested.emit();
         return;
       case 'already-answered':
+        // Always the banner, a repeat included (UX §6.1): a 409 never proves the recorded answer is this request's,
+        // and claiming it would show the owner choices the record does not hold. The server replays our own answer
+        // (the same bytes, or the same Idempotency-Key on the tracker) as a success instead.
         this.lastSent = null;
-        if (sent.attempts > 1) {
-          // A repeat of a request that may have been written (a retry across the replay window): its own record.
-          this.recordAnswer(
-            this.item(),
-            {
-              commentId: 0,
-              url: refusal.url ?? '',
-              section: this.item().section,
-              command: sent.request.command,
-              replayed: true,
-            },
-            sent.request,
-          );
-          return;
-        }
         this.showBanner({ kind: 'already', at: refusal.decidedAt, url: refusal.url });
         return;
       case 'confirmation-required': {

@@ -20,7 +20,8 @@ export interface DecisionConfirmData {
   readonly costAndRisk: string | null;
   /**
    * Writes the answer; the sheet stays open with «Подтвердить» loading until it settles, then closes either way (a
-   * failure is the card's to show).
+   * failure is the card's to show). Must never reject: `AnswerClient` maps every HTTP outcome to an `AnswerResult`,
+   * and the card shows it. A rejection would close the sheet and surface as an unhandled error.
    */
   readonly send: () => Promise<void>;
 }

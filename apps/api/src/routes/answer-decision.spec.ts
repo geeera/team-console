@@ -470,6 +470,66 @@ describe('the lookup (#120) of an answer on an option card', () => {
     });
     expect(h.fake.comments).toHaveLength(1);
   });
+
+  it('never returns another answer to the revision as this one: 409 already-answered with its own link and date', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    expect((await answer(h, 1, approve())).status).toBe(201);
+    const url = `https://github.com/${REPO}/issues/1#issuecomment-${String(h.fake.comments[0]?.id)}`;
+    h.clock += 300_000;
+
+    for (const other of [
+      approve(SECOND_CHANGED),
+      approve(RECOMMENDED, { ownerSaid: 'Другие слова' }),
+      {
+        command: 'reject',
+        ownerSaid: 'Отклонить',
+        text: 'Не сейчас',
+        decision: { revision: REVISION, confirmed: false },
+      },
+    ]) {
+      const looked = await answer(h, 1, { ...other, sentAgoMs: 300_000 }, { suffix: '/lookup' });
+      expect(looked.status).toBe(409);
+      const { slug, body } = await problemOf(looked);
+      expect(slug).toBe('already-answered');
+      expect(body).toMatchObject({ url, decidedAt: new Date(DECIDED_AT).toISOString() });
+      // The caller's own command or choices never come back as if they were recorded.
+      expect(body).not.toHaveProperty('command');
+      expect(body).not.toHaveProperty('choices');
+      expect(body).not.toHaveProperty('answer');
+    }
+    expect(h.fake.comments).toHaveLength(1);
+  });
+});
+
+describe('a retry across UTC midnight (#1323 rework)', () => {
+  it("is still this answer: composed with the write's own date, it replays, and the lookup finds it", async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    h.clock = Date.parse('2026-12-10T23:59:30.000Z');
+    expect((await answer(h, 1, approve(SECOND_CHANGED))).status).toBe(201);
+
+    h.clock = Date.parse('2026-12-11T00:01:00.000Z');
+    const replay = await answer(h, 1, approve(SECOND_CHANGED));
+    expect(replay.status).toBe(200);
+    expect(((await replay.json()) as { replayed: boolean }).replayed).toBe(true);
+
+    const looked = await answer(
+      h,
+      1,
+      { ...approve(SECOND_CHANGED), sentAgoMs: 90_000 },
+      { suffix: '/lookup' },
+    );
+    expect(looked.status).toBe(200);
+    expect(((await looked.json()) as { answer: { commentId: number } | null }).answer?.commentId).toBe(
+      h.fake.comments[0]?.id,
+    );
+
+    const other = await answer(h, 1, approve());
+    expect(other.status).toBe(409);
+    expect((await problemOf(other)).slug).toBe('already-answered');
+    expect(h.fake.comments).toHaveLength(1);
+  });
 });
 
 describe('who may answer an option card', () => {
