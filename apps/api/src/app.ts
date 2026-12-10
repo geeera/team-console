@@ -59,6 +59,7 @@ import { createTrackerAskRoutes } from './routes/tracker/asks';
 import { createTrackerCommentRoutes } from './routes/tracker/comments';
 import { createTrackerDecisionRoutes } from './routes/tracker/decisions';
 import { createTrackerRequestRoutes } from './routes/tracker/requests';
+import { createTrackerItemLinkRoutes } from './routes/tracker/item-links';
 import { createTrackerPrLinkRoutes } from './routes/tracker/pr-links';
 import { createTrackerItemRoutes } from './routes/tracker/items';
 import { createTrackerLabelRoutes } from './routes/tracker/labels';
@@ -165,6 +166,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/projects', createTrackerRequestRoutes());
   // A new link is checked on the provider (#529): the one tracker write that reads GitHub, through the VCS adapter.
   v1.route('/projects', createTrackerPrLinkRoutes(github, owners));
+  v1.route('/projects', createTrackerItemLinkRoutes());
   // Pull requests (#463): D1's mirror behind the same matrix; `?fresh=1` reads GitHub through the VCS adapter.
   v1.route('/projects', createPullRequestRoutes(github, owners));
   // #1102 (2-C): a review job's signed verdict on a pull request's head.

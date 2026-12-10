@@ -10,12 +10,14 @@ import { withoutInvisibles } from '@shared/plain-text';
 import { ulidTimeOf, type Logger } from '@worker/core';
 import {
   InboxRepo,
+  ItemLinksRepo,
   ItemsRepo,
   JobsRepo,
   PullRequestsRepo,
   SprintsRepo,
   TeamStateRepo,
   type GoalJobsRecord,
+  type GoalLinksRecord,
   type ItemSummaryRecord,
   type OpenPullHead,
   type SprintRecord,
@@ -280,7 +282,9 @@ function trackerItemOf(
   item: ItemSummaryRecord,
   queue: number,
   hasQuestion: boolean,
+  links: GoalLinksRecord,
 ): GoalFactItem {
+  const children = links.children.get(item.number) ?? { done: 0, total: 0 };
   return {
     number: item.number,
     key: itemKeyOf(keyPrefix, item.number),
@@ -293,10 +297,10 @@ function trackerItemOf(
     updatedAt: item.updatedAt,
     hasQuestion,
     designApproved: false,
-    epic: item.flags.includes(EPIC_LABEL),
-    // Parent and dependency links arrive with #1324 slice 3 (migration 0064); until then they are not read.
-    children: null,
-    openBlockers: null,
+    // An epic is flagged, or simply has children (architect note §2.8).
+    epic: item.flags.includes(EPIC_LABEL) || children.total > 0,
+    children,
+    openBlockers: links.openBlockers.get(item.number)?.length ?? 0,
   };
 }
 
@@ -327,11 +331,12 @@ export async function trackerGoalFactsOf(
 ): Promise<GoalFacts> {
   const items = new ItemsRepo(db);
   const sprintsRepo = new SprintsRepo(db);
-  const [open, sprints, openCounts, inbox, shared] = await Promise.all([
+  const [open, sprints, openCounts, inbox, links, shared] = await Promise.all([
     items.list(project.slug, { state: 'open' }, 0, GOAL_TRACKER_ITEMS_MAX),
     sprintsRepo.list(project.slug, 'all'),
     sprintsRepo.openItemCounts(project.slug),
     new InboxRepo(db).listOpen(project.slug),
+    new ItemLinksRepo(db).goalLinksOf(project.slug),
     sharedFactsOf(db, project, nowMs, logger),
   ]);
   const today = sprintToday(nowMs);
@@ -342,7 +347,24 @@ export async function trackerGoalFactsOf(
       : await items.list(project.slug, { state: 'all', sprint: current.number }, 0, GOAL_TRACKER_ITEMS_MAX);
   const asked = new Set(inbox.rows.filter((row) => row.ask !== null).map((row) => row.item.number));
   const openItems = open.items.map((item, index) =>
-    trackerItemOf(project.keyPrefix, item, index, asked.has(item.number)),
+    trackerItemOf(project.keyPrefix, item, index, asked.has(item.number), links),
+  );
+  const blockers = new Map<number, GoalBlockerDto>(
+    [...links.openBlockers].flatMap(([blocked, [first]]) =>
+      first === undefined
+        ? []
+        : [
+            [
+              blocked,
+              {
+                number: first.number,
+                key: itemKeyOf(project.keyPrefix, first.number),
+                title: withoutInvisibles(first.title),
+                url: null,
+              },
+            ] as const,
+          ],
+    ),
   );
   return {
     readAt: new Date(nowMs).toISOString(),
@@ -351,7 +373,7 @@ export async function trackerGoalFactsOf(
       sprint: sprintItems === null || sprintItems.next === null ? 'ok' : 'truncated',
       openItems: open.next === null && !inbox.truncated ? 'ok' : 'truncated',
       milestones: 'ok',
-      // No dependency links on the console tracker before slice 3: nothing to read, nothing left unread.
+      // Every link is read in one statement (`goalLinksOf`), so the first blocker of each item is always named.
       blockers: 'ok',
       jobs: shared.jobsState,
     },
@@ -377,7 +399,7 @@ export async function trackerGoalFactsOf(
         open: openCounts.bySprintId.get(sprint.id) ?? 0,
         url: null,
       })),
-    blockers: new Map(),
+    blockers,
     run: shared.run,
     jobs: shared.jobs,
     lastJobActivity: shared.lastJobActivity,

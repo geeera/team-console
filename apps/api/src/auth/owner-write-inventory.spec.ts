@@ -145,6 +145,9 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'PATCH /api/v1/projects/:slug/items/:key': 'tracker-matrix',
   'POST /api/v1/projects/:slug/items/:key/queue': 'tracker-matrix',
   'POST /api/v1/projects/:slug/items/:key/comments': 'tracker-matrix',
+  // #1324: item links, owner and jobs (the item-write row).
+  'PUT /api/v1/projects/:slug/items/:key/links/:kind/:target': 'tracker-matrix',
+  'DELETE /api/v1/projects/:slug/items/:key/links/:kind/:target': 'tracker-matrix',
   'POST /api/v1/projects/:slug/sprints': 'tracker-matrix',
   'PATCH /api/v1/projects/:slug/sprints/:number': 'tracker-matrix',
   'POST /api/v1/projects/:slug/labels': 'tracker-matrix',

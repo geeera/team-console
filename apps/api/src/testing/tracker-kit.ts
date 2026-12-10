@@ -146,7 +146,7 @@ export interface TrackerRequest {
 
 /** A request as the owner's console sends it: same-origin, JSON, a fresh `Idempotency-Key` on writes. */
 export async function send(
-  method: 'GET' | 'POST' | 'PATCH' | 'PUT',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
   options: TrackerRequest = {},

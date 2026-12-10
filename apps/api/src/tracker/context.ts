@@ -119,6 +119,7 @@ export function invalid(
     | 'decision-invalid'
     | 'request-invalid'
     | 'pr-link-invalid'
+    | 'item-link-invalid'
     | 'review-request-invalid'
     | 'verdict-invalid'
     | 'decision-command'
