@@ -296,7 +296,9 @@ export class ProjectReads {
   }
 
   /** The issues of milestone `number`, shared with the board, and whether the page cap may have cut them. */
-  async goalSprintIssues(number: number): Promise<{ readonly issues: IssueRecord[]; readonly complete: boolean }> {
+  async goalSprintIssues(
+    number: number,
+  ): Promise<{ readonly issues: IssueRecord[]; readonly complete: boolean }> {
     const issues = await this.milestoneIssues(number);
     return { issues, complete: issues.length < LIST_MAX_PAGES * PAGE_SIZE };
   }

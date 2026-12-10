@@ -701,7 +701,7 @@ describe('the route matrix covers the tracker', () => {
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
-            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|designs\/:issue\/revisions)\b/.test(
+            /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|goal|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),
         )

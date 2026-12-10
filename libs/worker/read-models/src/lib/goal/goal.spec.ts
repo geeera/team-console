@@ -215,7 +215,9 @@ describe('goalOf (#1324)', () => {
   });
 
   it('cleans invisible characters out of titles', () => {
-    const goal = goalOf(facts({ openItems: [item(1, ['needs:owner'], { title: 'a‮b', hasQuestion: true })] }));
+    const goal = goalOf(
+      facts({ openItems: [item(1, ['needs:owner'], { title: 'a‮b', hasQuestion: true })] }),
+    );
     expect(goal.inTheWay.owner.items[0]?.title).toBe('ab');
   });
 });

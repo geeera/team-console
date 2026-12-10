@@ -50,7 +50,9 @@ function isHotfix(item: GoalFactItem): boolean {
 
 /** `agent_for`'s refusals the console can judge: several `agent:*` labels, or one it never routes to. */
 function isUnroutable(labels: readonly string[]): boolean {
-  const agents = labels.filter((name) => name.startsWith('agent:')).map((name) => name.slice('agent:'.length));
+  const agents = labels
+    .filter((name) => name.startsWith('agent:'))
+    .map((name) => name.slice('agent:'.length));
   return agents.length > 1 || (agents.length === 1 && UNROUTABLE_AGENTS.has(agents[0] ?? ''));
 }
 
@@ -113,8 +115,7 @@ export function nextItemsOf(
   }
   const severity = (item: GoalFactItem): number => SEV_RANK[prefixed(item.labels, 'sev:') ?? ''] ?? 2;
   urgent.sort(
-    (a, b) =>
-      Number(!isHotfix(a)) - Number(!isHotfix(b)) || severity(a) - severity(b) || a.queue - b.queue,
+    (a, b) => Number(!isHotfix(a)) - Number(!isHotfix(b)) || severity(a) - severity(b) || a.queue - b.queue,
   );
   rework.sort((a, b) => a.queue - b.queue);
   planned.sort((a, b) => a.queue - b.queue);

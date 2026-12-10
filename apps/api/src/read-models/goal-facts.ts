@@ -304,7 +304,7 @@ function currentTrackerSprint(sprints: readonly SprintRecord[], today: string): 
   const current = pickCurrentSprint(
     sprints.map((sprint) => ({
       number: sprint.number,
-      title: sprint.title,
+      title: withoutInvisibles(sprint.title),
       state: sprint.state,
       dueOn: sprint.dueOn,
       htmlUrl: '',

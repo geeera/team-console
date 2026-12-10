@@ -1,10 +1,4 @@
-import type {
-  GoalBlockerDto,
-  GoalItemDto,
-  GoalJobDto,
-  GoalSource,
-  GoalSourceState,
-} from '@shared/contracts';
+import type { GoalBlockerDto, GoalItemDto, GoalJobDto, GoalSource, GoalSourceState } from '@shared/contracts';
 
 /**
  * What «До цели» (#1324) is computed from, the same for both trackers: the GitHub reader (issues, milestones,

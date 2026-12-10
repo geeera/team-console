@@ -115,7 +115,12 @@ export interface GoalDiscrepancyDto {
   /** The item it is about; `null` for a sprint rule. */
   readonly item: GoalItemDto | null;
   /** The sprint it is about (`closed-sprint-open`), with its open items. */
-  readonly sprint: { readonly number: number; readonly title: string; readonly open: number; readonly url: string | null } | null;
+  readonly sprint: {
+    readonly number: number;
+    readonly title: string;
+    readonly open: number;
+    readonly url: string | null;
+  } | null;
 }
 
 export interface GoalDto {

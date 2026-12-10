@@ -139,7 +139,10 @@ function linksOf(raw: JsonRecord): Pick<IssueRecord, 'milestone' | 'subIssues' |
       : isRecord(milestone) && isIssueNumber(milestone['number'])
         ? { milestone: milestone['number'] }
         : {}),
-    ...(isRecord(sub) && isCount(sub['total']) && isCount(sub['completed']) && sub['completed'] <= sub['total']
+    ...(isRecord(sub) &&
+    isCount(sub['total']) &&
+    isCount(sub['completed']) &&
+    sub['completed'] <= sub['total']
       ? { subIssues: { total: sub['total'], completed: sub['completed'] } }
       : {}),
     ...(isRecord(dependencies) && isCount(dependencies['blocked_by'])

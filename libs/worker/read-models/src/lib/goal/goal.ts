@@ -50,7 +50,11 @@ function groupDto(items: readonly GoalWaitingItemDto[], complete: boolean): Goal
 }
 
 function isIdle(item: GoalFactItem, facts: GoalFacts, liveItems: ReadonlySet<number>): boolean {
-  if (statusOf(item) !== 'in-progress' || liveItems.has(item.number) || facts.openPullItems.has(item.number)) {
+  if (
+    statusOf(item) !== 'in-progress' ||
+    liveItems.has(item.number) ||
+    facts.openPullItems.has(item.number)
+  ) {
     return false;
   }
   const last = facts.lastJobActivity.get(item.number) ?? item.updatedAt;

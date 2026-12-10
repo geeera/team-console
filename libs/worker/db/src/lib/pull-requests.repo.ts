@@ -308,7 +308,9 @@ export class PullRequestsRepo {
       .bind(slug, max + 1)
       .all<{ number: number; head_ref: string; item: number | null }>();
     return {
-      heads: results.slice(0, max).map((row) => ({ number: row.number, headRef: row.head_ref, item: row.item })),
+      heads: results
+        .slice(0, max)
+        .map((row) => ({ number: row.number, headRef: row.head_ref, item: row.item })),
       complete: results.length <= max,
     };
   }
