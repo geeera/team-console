@@ -557,7 +557,9 @@
 
 @if (showBar()) {
 <tc-save-bar
-  [count]="store.changes().length"
+  [countText]="'teamConfig.bar.count' | translocoPlural: store.changes().length"
+  [discardText]="'teamConfig.bar.discard' | transloco"
+  [reviewText]="'teamConfig.bar.review' | transloco"
   [label]="'teamConfig.bar.label' | transloco"
   [offReason]="reviewOffReason()"
   (review)="review()"

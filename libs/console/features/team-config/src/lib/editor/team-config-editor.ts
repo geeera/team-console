@@ -34,6 +34,7 @@ import {
   Icon,
   isPhoneSignal,
   Segment,
+  SaveBar,
   SegmentedRadio,
   Sheet,
   StateBlock,
@@ -65,7 +66,6 @@ import { BudgetCallout, type StoppedMonth } from '../budget/budget-callout';
 import { WaivedMonth, type WaivedMonthDto } from '../budget/waived-month';
 import { ChangesTable, type ChangeRow } from '../changes-table/changes-table';
 import { RoleRow } from '../role-row/role-row';
-import { SaveBar } from '../save-bar/save-bar';
 import { HistorySheet, type HistorySheetData } from '../sheets/history-sheet';
 import { ImportSheet, type ImportSheetData } from '../sheets/import-sheet';
 import { ModelPickerSheet, type ModelPick, type ModelPickerData } from '../sheets/model-picker-sheet';
