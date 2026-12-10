@@ -33,6 +33,10 @@ matching loanword too, in its own spelling. Register is formal address (see `REA
 | Установить | Install | Встановити |
 | Отключить (a connection) | Disconnect | Від’єднати |
 | Гейт в режиме shadow | Gate, shadow mode | Гейт, тіньовий режим |
+| До цели (the goal screen, #1324) | Goal | До мети |
+| Эпик | Epic | Епік |
+| Что мешает | What is in the way | Що заважає |
+| Расхождения | Mismatches | Розбіжності |
 
 ## German (de)
 
@@ -72,6 +76,10 @@ button label into a sentence. Nouns are capitalised; decimal and date formats co
 | Гейт в режиме shadow | Gate, shadow mode | Gate, Schattenmodus |
 | Владелец | Owner | Inhaber |
 | Рутина (Claude Code) | Routine | Routine |
+| До цели | Goal | Ziel |
+| Эпик | Epic | Epic |
+| Что мешает | What is in the way | Was im Weg steht |
+| Расхождения | Mismatches | Abweichungen |
 
 ### German: decided after the first pass (one term per concept across all chunks)
 
@@ -136,6 +144,10 @@ Formal «usted» (never «tú»/«vos»), neutral Latin-American/European Spanis
 | Слит (PR state) | Merged | Fusionado |
 | Рутина (Claude Code) | Routine | Rutina |
 | Операторские настройки | Operator | Operador |
+| До цели | Goal | Meta |
+| Эпик | Epic | Epic |
+| Что мешает | What is in the way | Qué bloquea |
+| Расхождения | Mismatches | Discrepancias |
 
 Plurals: Spanish has `one` and `other`; the catalogue keeps four keys: singular in `one`, the same plural text in `few`, `many` and `other`. Language names are shown by their own name in every catalogue («Español»).
 
@@ -209,6 +221,10 @@ Register for a formal B2B product: no «ty/twój/twoje» (informal) and no «Pan
 | Preset / override | Preset / override | Zestaw / wyjątek |
 | Burn cap mode (`teamConfig.rules.caps.burn`) | Burn | «Zużycie backlogu» (canonical; quote it exactly) |
 | Graph nodes (`teamGraph.node.*`) | | Kolejka, Bezpieczeństwo, Przegląd, Merge, QA, PM — short words that fit narrow nodes; if a label wraps at 3 lines use «Queue»/«Security» as in de |
+| До цели | Goal | Cel |
+| Эпик | Epic | Epik |
+| Что мешает | What is in the way | Co przeszkadza |
+| Расхождения | Mismatches | Rozbieżności |
 
 Plurals: Polish has four real categories, like Russian: `one` (1), `few` (2–4, 22–24, …), `many` (0, 5–21, 25–31, …), `other` (fractions: genitive singular). All four keys carry the form their CLDR category needs.
 Language names are shown by their own name in every catalogue («Polski»).
@@ -283,6 +299,10 @@ Register: «você» (neutral, the usual B2B software register); never «tu», ne
 | Preset / override | Preset / override | Predefinição / exceção |
 | Burn cap mode (`teamConfig.rules.caps.burn`) | Burn | «Consumir backlog» (canonical; quote it exactly) |
 | Graph nodes (`teamGraph.node.*`) | | Fila, Segurança, Revisão, Merge, QA, PM (short; use «Queue»/«Security» if a node wraps to 3 lines, as in de) |
+| До цели | Goal | Meta |
+| Эпик | Epic | Épico |
+| Что мешает | What is in the way | O que bloqueia |
+| Расхождения | Mismatches | Divergências |
 
 Loanwords (runner, job, sprint, backlog, demo, gate, freeze, merge) are lower-case and used mid-sentence like common nouns; capital only at the start of a sentence/label and in proper names («Sprint 01»). A label quoted inside another string must equal the label in its own key.
 
