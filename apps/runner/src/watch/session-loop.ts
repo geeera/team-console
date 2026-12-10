@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline';
 import {
   JOB_WATCH_VERSION,
   type JobEventInput,
+  type JobStallOutcome,
   type JobWatchDto,
   type JobWatchState,
 } from '@shared/contracts';
@@ -191,7 +192,8 @@ class UsageTotals {
     // The same rule for the stall watcher (S2): `stall` and `nudges` come with a nudge or an escalation.
     if (watch.nudges > 0 || watch.escalated !== null) {
       metrics['nudges'] = watch.nudges;
-      metrics['stall'] = watch.escalated === null ? 'nudged' : 'escalated';
+      const stall: JobStallOutcome = watch.escalated === null ? 'nudged' : 'escalated';
+      metrics['stall'] = stall;
     }
     return metrics;
   }

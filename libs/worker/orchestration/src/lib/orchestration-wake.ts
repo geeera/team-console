@@ -1,6 +1,7 @@
 import {
   ORCHESTRATE_MAX_STEPS,
   isStepNext,
+  type JobStallOutcome,
   type NeedsYouOrchestrationWaitDto,
   type OrchestrationWaitReason,
   type StepNext,
@@ -49,14 +50,30 @@ export function stepOutcomeOf(step: Pick<JobRecord, 'state' | 'result'> | null):
   }
 }
 
+const metricsOf = (result: Readonly<Record<string, unknown>> | null): Readonly<Record<string, unknown>> => {
+  const metrics = result?.['metrics'];
+  return typeof metrics === 'object' && metrics !== null ? (metrics as Record<string, unknown>) : {};
+};
+
 /** What a finished step asked for; `null` when its `metrics.next` is missing or not one of `STEP_NEXTS`. */
 export function stepNextOf(result: Readonly<Record<string, unknown>> | null): StepNext | null {
-  const metrics = result?.['metrics'];
-  const next =
-    typeof metrics === 'object' && metrics !== null
-      ? (metrics as Record<string, unknown>)['next']
-      : undefined;
+  const next = metricsOf(result)['next'];
   return isStepNext(next) ? next : null;
+}
+
+/**
+ * The runner's stall escalation of a job (#1320 S2): `{nudges}` when its `metrics.stall` is `escalated`, else `null`.
+ * A count the runner did not send, or sent malformed, reads as 0: the row says the step stopped, not how often.
+ */
+export function stallEscalationOf(
+  result: Readonly<Record<string, unknown>> | null,
+): { readonly nudges: number } | null {
+  const metrics = metricsOf(result);
+  if (metrics['stall'] !== ('escalated' satisfies JobStallOutcome)) {
+    return null;
+  }
+  const nudges = metrics['nudges'];
+  return { nudges: typeof nudges === 'number' && Number.isSafeInteger(nudges) && nudges >= 0 ? nudges : 0 };
 }
 
 /**
@@ -195,7 +212,15 @@ export async function orchestrationWaitsOf(
     const reason = live.length === 0 ? waitReasonOf(steps.map(stepOutcomeOf)) : null;
     const since = steps[0]?.finishedAt ?? null;
     if (reason !== null && since !== null) {
-      waits.set(run.projectSlug, { runId: run.runId, steps: run.steps, reason, since });
+      // #1320 S2: a `next-missing` the runner's stall watcher escalated says how often the step was nudged.
+      const stall = reason === 'next-missing' ? stallEscalationOf(steps[0]?.result ?? null) : null;
+      waits.set(run.projectSlug, {
+        runId: run.runId,
+        steps: run.steps,
+        reason,
+        since,
+        ...(stall === null ? {} : { stall }),
+      });
     }
   }
   return waits;

@@ -1,5 +1,21 @@
 import { isJobDto, type JobDto } from './job';
-import { checkHeartbeatInput, checkJobWatch, isJobWatchDto, type JobWatchDto } from './job-watch';
+import {
+  checkHeartbeatInput,
+  checkJobWatch,
+  isJobStallOutcome,
+  isJobWatchDto,
+  type JobWatchDto,
+} from './job-watch';
+
+describe('isJobStallOutcome (#1320 S2)', () => {
+  it('knows nudged and escalated, and nothing else', () => {
+    expect(isJobStallOutcome('nudged')).toBe(true);
+    expect(isJobStallOutcome('escalated')).toBe(true);
+    for (const other of ['none', 'Escalated', '', null, undefined, 1]) {
+      expect(isJobStallOutcome(other)).toBe(false);
+    }
+  });
+});
 
 const WATCH: JobWatchDto = {
   v: 1,

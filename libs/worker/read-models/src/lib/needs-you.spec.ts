@@ -204,3 +204,54 @@ describe('buildNeedsYou: the Actions workflow drift (#874)', () => {
     expect(Object.hasOwn(result.projects[0] ?? {}, 'actionsDrift')).toBe(false);
   });
 });
+
+describe('buildNeedsYou: the stall rows (#1320 S2)', () => {
+  const wait = {
+    runId: '01M6YSNJ00000000000000RR01',
+    steps: 3,
+    reason: 'next-missing',
+    since: '2026-12-10T11:00:00.000Z',
+    stall: { nudges: 2 },
+  } as const;
+  const stalled = {
+    jobId: '01M6YSNJ00000000000000J001',
+    kind: 'slot-dev',
+    nudges: 2,
+    since: '2026-12-10T11:30:00.000Z',
+  } as const;
+  const projects = [
+    { project: { slug: 'alpha', name: 'Alpha' }, inbox: inbox([]) },
+    { project: { slug: 'beta', name: 'Beta' }, inbox: inbox([]) },
+  ];
+  const build = (canManage: ReadonlyMap<string, boolean>) =>
+    buildNeedsYou(
+      projects,
+      [],
+      new Map(),
+      canManage,
+      new Map(),
+      new Map(),
+      new Map([['alpha', wait]]),
+      new Map([['beta', stalled]]),
+    );
+
+  it('carries the escalated step’s wait and the stalled Run-now job to a caller who may manage them', () => {
+    const result = build(new Map());
+    expect(result.projects[0]?.orchestrationWait).toEqual(wait);
+    expect(Object.hasOwn(result.projects[0] ?? {}, 'stalledJob')).toBe(false);
+    expect(result.projects[1]?.stalledJob).toEqual(stalled);
+  });
+
+  it('shows a member neither: Continue and Run now are the owner’s', () => {
+    const result = build(
+      new Map([
+        ['alpha', false],
+        ['beta', false],
+      ]),
+    );
+    for (const project of result.projects) {
+      expect(Object.hasOwn(project, 'orchestrationWait')).toBe(false);
+      expect(Object.hasOwn(project, 'stalledJob')).toBe(false);
+    }
+  });
+});

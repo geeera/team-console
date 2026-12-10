@@ -4,6 +4,7 @@ import type { TeamRunDto } from './team';
 import type { NeedsYouActionsDriftDto } from './actions-runner';
 import type { OwnerRequestStatusDto } from './owner-request';
 import type { OrchestrationWaitReason } from './orchestration';
+import type { JobKind } from './job';
 
 /**
  * Read models of a product repository (#35): what the owner's inbox, the questions list, the sprint board and
@@ -244,6 +245,12 @@ export interface NeedsYouProjectDto extends NeedsYouProjectRef {
    */
   readonly orchestrationWait?: NeedsYouOrchestrationWaitDto;
   /**
+   * Present while the project's newest Run-now orchestrator job (`slot-*`, `burn`, `kickoff`) escalated a stall and no
+   * job has taken the orchestrator's place since (#1320 S2); only to a caller who may manage the project, like
+   * `orchestrationWait`.
+   */
+  readonly stalledJob?: NeedsYouStalledJobDto;
+  /**
    * Whether this identity may make the project's owner-grade writes (#735; the same check `projectOwnerRefusal`
    * enforces at write time, read here for a hint only — the write routes refuse on their own regardless of this
    * field). Optional so a server that predates #735 is still read; absent reads as `true`, today's behaviour.
@@ -258,6 +265,23 @@ export interface NeedsYouOrchestrationWaitDto {
   readonly steps: number;
   readonly reason: OrchestrationWaitReason;
   /** When the newest step ended (ISO 8601). */
+  readonly since: string;
+  /**
+   * Present when the newest step waits `next-missing` because the runner's stall watcher escalated it (#1320 S2): it
+   * was nudged `nudges` times and still ended without its `next:` line.
+   */
+  readonly stall?: { readonly nudges: number };
+}
+
+/**
+ * A Run-now orchestrator job the runner's stall watcher gave up on (#1320 S2, owner decision D4): it ended without its
+ * report or stayed silent past every nudge. Derived from `jobs.result`: an id, an enum, a count and an instant only.
+ */
+export interface NeedsYouStalledJobDto {
+  readonly jobId: string;
+  readonly kind: JobKind;
+  readonly nudges: number;
+  /** When the job ended (ISO 8601). */
   readonly since: string;
 }
 

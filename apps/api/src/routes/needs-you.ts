@@ -14,7 +14,7 @@ import { actionsDriftOf, buildNeedsYou, type ProjectInboxResult } from '@worker/
 import { consoleOriginOf } from '../actions/console-origin';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { orchestrationWaitsOf } from '@worker/orchestration';
+import { orchestrationWaitsOf, stalledJobsOf } from '@worker/orchestration';
 import { canManageProject, scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
 import { projectProblemOf } from '../read-models/errors';
 import { ProjectReads } from '../read-models/project-reads';
@@ -43,7 +43,10 @@ type ProjectInbox = Omit<Extract<ProjectInboxResult, { readonly inbox: unknown }
  * write time, read once here as a hint for the UI. A project whose queued jobs cannot start because its account is
  * entitled to no concurrent job (#746, `max_concurrency: 0`) carries `concurrencyStop`, which says so. An Actions
  * project whose workflow drifted (#874) carries `actionsDrift`, from the judgement the readiness check or a failed
- * dispatch last stored: no GitHub call, so it is only as fresh as that write, and it says when it was made.
+ * dispatch last stored: no GitHub call, so it is only as fresh as that write, and it says when it was made. A console
+ * run that waits for the owner carries `orchestrationWait` (#1035; with `stall` when the runner's stall watcher
+ * escalated its step, #1320 S2), and a Run-now orchestrator job that watcher escalated within 24 hours, with no newer
+ * job on the project's orchestrator key, carries `stalledJob` (#1320 S2); both only for a caller who may manage it.
  */
 export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> {
   return new Hono<WorkerHonoEnv<ApiEnv>>().get('/', async (c) => {
@@ -145,6 +148,12 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
       c.env.DB,
       read.map((row) => row.slug),
     );
+    // #1320 S2: Run-now orchestrator jobs the runner's stall watcher escalated; one D1 read for every project.
+    const stalledJobs = await stalledJobsOf(
+      c.env.DB,
+      read.map((row) => row.slug),
+      new Date(),
+    );
     return c.json(
       buildNeedsYou(
         results,
@@ -154,6 +163,7 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
         concurrencyStops,
         actionsDrifts,
         orchestrationWaits,
+        stalledJobs,
       ),
     );
   });
