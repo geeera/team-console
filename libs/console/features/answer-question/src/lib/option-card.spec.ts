@@ -183,6 +183,24 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     expect(primary()?.textContent?.trim()).toBe('Как рекомендовано');
   });
 
+  it('hasUnsent says whether a changed choice or a comment would be lost (slice 3: the queue asks first)', async () => {
+    const { fixture, choose, root, render } = await setup();
+    expect(fixture.componentInstance.hasUnsent()).toBe(false);
+
+    await choose(2, 'b');
+    expect(fixture.componentInstance.hasUnsent()).toBe(true);
+
+    root.querySelector<HTMLButtonElement>('[data-testid="option-restore"]')?.click();
+    await render();
+    expect(fixture.componentInstance.hasUnsent()).toBe(false);
+
+    const comment = root.querySelector('textarea') as HTMLTextAreaElement;
+    comment.value = 'Keep it cheap';
+    comment.dispatchEvent(new Event('input'));
+    await render();
+    expect(fixture.componentInstance.hasUnsent()).toBe(true);
+  });
+
   it('writes a scope item at once, bound to the revision with every choice; the comment is what the owner said', async () => {
     const { fixture, http, choose, root, record, render } = await setup();
     const answered = vi.fn();
