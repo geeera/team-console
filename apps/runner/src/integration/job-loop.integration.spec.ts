@@ -215,6 +215,58 @@ describe('integration: Run now → runner → fake CLI → events and finish', (
     expect(restarted.raw).not.toContain(sentinels.anthropicKey);
     expect(restarted.raw).not.toContain('## Scope and status');
 
+    // 5c. #1320 S2: the stall watcher, end to end. The owner starts a console run; its step ends without a `next:` line
+    // (the fake CLI's plain scenario: the step names no item). With `maxNudges: 0` the runner escalates at once (the
+    // 2- and 5-minute backoffs are real time in a CLI run; the nudges are proven in run-job.spec.ts on a fake clock),
+    // and the owner's Needs you shows the run's wait with `stall`.
+    await rm(configPathOf(home));
+    await writePrivateFile(
+      configPathOf(home),
+      JSON.stringify({ ...enrolled, toolchain, repositories, watch: { maxNudges: 0 } }),
+    );
+    const started = await fetch(`${stack.origin}/api/v1/projects/${SLUG}/orchestration/start`, {
+      method: 'POST',
+      headers: OWNER_HEADERS,
+      body: '{}',
+    });
+    expect(started.status, await started.clone().text()).toBe(201);
+    expect(await cli(['run-once'])).toBe(EXIT_OK);
+    const run = (await (await fetch(`${stack.origin}/api/v1/projects/${SLUG}/orchestration/run`)).json()) as {
+      orchestration: { state: string; waitReason: string | null };
+      steps: { job: JobDto }[];
+    };
+    const step = run.steps[0]?.job;
+    if (step === undefined) {
+      throw new Error('the run shows no step');
+    }
+    const stalled = await readBack(step.id);
+    show('stall-escalated', stalled.job, stalled.events);
+    expect(run.orchestration).toMatchObject({ state: 'waiting-owner', waitReason: 'next-missing' });
+    expect(stalled.job).toMatchObject({
+      kind: 'orchestrate',
+      state: 'finished',
+      result: { summary: 'Done: nothing to do', metrics: { exitCode: 0, stall: 'escalated', nudges: 0 } },
+    });
+    expect(stalled.events.filter((event) => 'watch' in event.payload).map((event) => event.payload)).toEqual([
+      { watch: 'escalated', reason: 'no-marker', nudges: 0 },
+    ]);
+    const needsYou = (await (await fetch(`${stack.origin}/api/v1/needs-you`)).json()) as {
+      projects: { slug: string; orchestrationWait?: unknown; stalledJob?: unknown }[];
+    };
+    const row = needsYou.projects.find((project) => project.slug === SLUG);
+    console.info(`[needs-you] ${JSON.stringify(row?.orchestrationWait)}`);
+    expect(row?.orchestrationWait).toMatchObject({ reason: 'next-missing', steps: 1, stall: { nudges: 0 } });
+    expect(row?.stalledJob).toBeUndefined();
+    // The owner stops the run, so the Run now below is not held by its lock.
+    const stopped = await fetch(`${stack.origin}/api/v1/projects/${SLUG}/orchestration/stop`, {
+      method: 'POST',
+      headers: OWNER_HEADERS,
+      body: '{}',
+    });
+    expect(stopped.status, await stopped.clone().text()).toBeLessThan(300);
+    await rm(configPathOf(home));
+    await writePrivateFile(configPathOf(home), JSON.stringify({ ...enrolled, toolchain, repositories }));
+
     // 6. Usage limit: failed with reason/retryAt, a paused event, and the runner claims nothing until retryAt.
     const limitId = await runNow(SCENARIO.usageLimit);
     expect(await cli(['run-once'])).toBe(EXIT_OK);

@@ -22,7 +22,11 @@ const prompt = flag('-p') ?? '';
 const REVIEW = 11;
 // The context watcher's scenarios (#1320): a session that grows past the spec's 50k limit, then its handoff turn
 // (`--resume`, which names no item: the scenario is kept in the job's HOME) and the fresh session after it.
-const CONTEXT = { restart: 12, noMarker: 13, handoffHangs: 14, alwaysGrows: 15 };
+// `noToolResult` grows the same way on a stream that carries no main-loop tool-result line (S1 follow-up).
+const CONTEXT = { restart: 12, noMarker: 13, handoffHangs: 14, alwaysGrows: 15, noToolResult: 19 };
+// The stall watcher's scenarios (#1320 S2), each judged as an `orchestrate` step by its `next:` last line: a step that
+// never writes the line, one that writes it after the first nudge, and one that goes silent until it is killed.
+const STALL = { noMarker: 16, recovers: 17, silent: 18 };
 const home = process.env.HOME ?? '';
 const resume = flag('--resume');
 const scenarioFile = join(home, '.fake-scenario');
@@ -202,7 +206,13 @@ switch (scenario) {
   case CONTEXT.noMarker:
   case CONTEXT.handoffHangs:
   case CONTEXT.alwaysGrows:
+  case CONTEXT.noToolResult:
     await contextScenario();
+    break;
+  case STALL.noMarker:
+  case STALL.recovers:
+  case STALL.silent:
+    stallScenario();
     break;
   default:
     process.stderr.write('boom\n');
@@ -380,15 +390,43 @@ async function contextScenario() {
   });
   grew('msg_2', 45_000);
   grew('msg_3', 60_000, [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'ls' } }]);
-  out({
-    type: 'user',
-    session_id: sessionId,
-    parent_tool_use_id: null,
-    message: {
-      role: 'user',
-      content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'README.md' }],
-    },
-  });
+  if (scenario === CONTEXT.noToolResult) {
+    // No tool-result line: the next main-loop message, text only, says the tool returned and none runs now.
+    grew('msg_4', 61_000);
+  } else {
+    out({
+      type: 'user',
+      session_id: sessionId,
+      parent_tool_use_id: null,
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'README.md' }],
+      },
+    });
+  }
   await new Promise((done) => setTimeout(done, 4_000));
   result('Finished without a restart.', { session_id: sessionId });
+}
+
+/**
+ * #1320 S2: an `orchestrate` step's turns. The first launch keeps the scenario in the job's HOME for the resumed
+ * nudges. `noMarker` never ends on `next:`; `recovers` does on its first nudge; `silent` prints one line and hangs until
+ * it is killed, and its resumed turn finishes with the line.
+ */
+function stallScenario() {
+  if (resume === undefined) {
+    writeFileSync(scenarioFile, String(scenario));
+    if (scenario === STALL.silent) {
+      say('running the test suite');
+      setInterval(() => undefined, 1000);
+      return;
+    }
+    result('Waiting for CI on the open pull request.', { session_id: sessionId });
+    return;
+  }
+  if (scenario === STALL.noMarker) {
+    result('CI is still running.', { session_id: sessionId });
+    return;
+  }
+  result('CI passed; the review is requested.\nnext: review', { session_id: sessionId });
 }

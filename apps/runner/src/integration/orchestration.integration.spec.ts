@@ -127,7 +127,13 @@ describe('integration: Start → orchestrate step → cancel stops a running job
     ).toBe(EXIT_OK);
     const enrolled = await loadRunnerConfig(home);
     // The fixture's toolchain (the fake CLI) and repository; everything `enrol` wrote wins.
-    const config: RunnerConfig = { ...runnerConfigFor(join(repoDir, 'repo')), ...enrolled };
+    // The fake step ends without a `next:` line; `maxNudges: 0` keeps the stall watcher's real 2- and 5-minute backoffs
+    // (#1320 S2, proven on a fake clock in run-job.spec.ts) out of this spec, so the step finishes at once as before.
+    const config: RunnerConfig = {
+      ...runnerConfigFor(join(repoDir, 'repo')),
+      ...enrolled,
+      watch: { maxNudges: 0 },
+    };
     await rm(configPathOf(home));
     await writePrivateFile(configPathOf(home), JSON.stringify(config));
 

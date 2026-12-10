@@ -106,7 +106,17 @@ export interface JobRunDeps {
    * lands on a running process regardless of how long setup took under load (#594).
    */
   readonly armDeadline?: (fire: () => void, ms: number) => () => void;
+  /**
+   * Arms the watchers' timers (#1320 S2: a session's silence checks, a nudge's backoff): real `setTimeout` by default.
+   * Specs pass a fake clock with `now`, so minutes of silence or backoff pass without a spec sleeping.
+   */
+  readonly armWatchTimer?: (fire: () => void, ms: number) => () => void;
 }
+
+const armRealTimer = (fire: () => void, ms: number): (() => void) => {
+  const id = setTimeout(fire, ms);
+  return () => clearTimeout(id);
+};
 
 export type StopReason = 'max-minutes' | 'runner-shutdown' | 'lease-lost';
 
@@ -168,11 +178,14 @@ export async function runJob(
 
   let stopReason: StopReason | null = null;
   let running: RunningJob | null = null;
+  // Aborted with the stop: between processes (a nudge's backoff) there is nothing to kill, so the loop listens.
+  const stopping = new AbortController();
   const stop = (reason: StopReason): void => {
     if (stopReason !== null) {
       return;
     }
     stopReason = reason;
+    stopping.abort();
     log(`stopping: ${reason}`);
     if (running !== null) {
       backend.kill(running).catch(reportError);
@@ -193,12 +206,7 @@ export async function runJob(
   const heartbeat = setInterval(() => {
     beat(jobWatch === null ? undefined : { watch: jobWatch.dto() });
   }, deps.heartbeatMs ?? HEARTBEAT_MS);
-  const armDeadline =
-    deps.armDeadline ??
-    ((fire: () => void, ms: number) => {
-      const id = setTimeout(fire, ms);
-      return () => clearTimeout(id);
-    });
+  const armDeadline = deps.armDeadline ?? armRealTimer;
   const disarmDeadline = armDeadline(() => stop('max-minutes'), job.maxMinutes * (deps.minuteMs ?? 60_000));
 
   let sandbox: Sandbox | null = null;
@@ -320,6 +328,11 @@ export async function runJob(
           handoffFile,
           job: { kind: job.kind, attempt: job.attempt, items: job.items },
           startedAt: deps.now(),
+          stall: {
+            silentMinutes: watchSettings.silentMinutes,
+            stallMinutes: watchSettings.stallMinutes,
+            maxNudges: watchSettings.maxNudges,
+          },
         },
         {
           // Every session, resumed or fresh, is built by the one argv builder from the same controls (#639, #1320).
@@ -350,8 +363,10 @@ export async function runJob(
           push: (...pushed) => events.push(...pushed),
           report: (watch) => beat({ watch }),
           stopped: () => stopReason !== null,
+          stopSignal: stopping.signal,
           reportError,
           now: deps.now,
+          armTimer: deps.armWatchTimer ?? armRealTimer,
           limitStreak: deps.limitStreak,
         },
         startedWatch,
@@ -540,6 +555,17 @@ function finishOf(
       };
     }
     case 'failed':
+      // A session the stall watcher killed after its nudges were spent has no result: say so, not "exited with null".
+      if (outcome.escalated === 'silent' && (final === null || final.text === '')) {
+        return {
+          finish: failed('The session stayed silent past the stall limit and its nudges were spent.', {
+            reason: 'stalled',
+            ...exit,
+            ...metrics,
+          }),
+          limit: null,
+        };
+      }
       return {
         finish: failed(
           final?.text !== undefined && final.text !== ''

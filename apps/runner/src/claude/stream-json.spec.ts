@@ -172,6 +172,18 @@ describe('stream-json for the context watcher (#1320)', () => {
     expect(assistant({}, value === undefined ? {} : { usage: value }).usage).toBeNull();
   });
 
+  it('marks a main-loop assistant line, never a subagent’s, a tool result or a result (#1320 S2)', () => {
+    expect(assistant({}, { usage }).mainLoopAssistant).toBe(true);
+    expect(
+      assistant({ parent_tool_use_id: null }, { content: [{ type: 'text', text: 'hi' }] }).mainLoopAssistant,
+    ).toBe(true);
+    expect(assistant({ parent_tool_use_id: 'toolu_1' }, { usage }).mainLoopAssistant).toBe(false);
+    expect(
+      parseStreamLine(JSON.stringify({ type: 'user', session_id: SESSION, message: {} })).mainLoopAssistant,
+    ).toBe(false);
+    expect(parseStreamLine(JSON.stringify({ type: 'result', result: 'ok' })).mainLoopAssistant).toBe(false);
+  });
+
   it('marks a main-loop tool result, and neither a subagent’s nor a prompt', () => {
     const toolResult = {
       role: 'user',

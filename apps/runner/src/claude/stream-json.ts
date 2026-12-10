@@ -61,6 +61,11 @@ export interface StreamLine {
   readonly usage: StreamContextUsage | null;
   /** A main-loop tool result: the model's next request is in flight and no tool runs. */
   readonly toolResult: boolean;
+  /**
+   * A main-loop assistant line (#1320 S2): with `tools` empty, the model is writing and none of its tools runs, which
+   * is the context watcher's boundary when the stream carries no tool-result lines.
+   */
+  readonly mainLoopAssistant: boolean;
   readonly compaction: StreamCompaction | null;
   /** The main-loop tool names the line asked for, for the fallback handoff. */
   readonly tools: readonly string[];
@@ -76,6 +81,7 @@ const EMPTY = {
   sessionId: null,
   usage: null,
   toolResult: false,
+  mainLoopAssistant: false,
   compaction: null,
   tools: [],
 } as const satisfies StreamLine;
@@ -201,6 +207,7 @@ export function parseStreamLine(raw: string): StreamLine {
         text: texts.join('\n'),
         usage: mainLoop ? contextUsageOf(value['message']) : null,
         tools: mainLoop ? tools : [],
+        mainLoopAssistant: mainLoop,
       };
     }
     case 'user':
