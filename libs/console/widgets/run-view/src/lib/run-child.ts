@@ -191,7 +191,11 @@ export class RunChild {
   );
   protected readonly elapsed = computed(() => elapsedMsOf(this.job(), this.nowMs()));
   protected readonly isLapsed = computed(() => isLeaseLapsed(this.job(), this.nowMs()));
-  /** #1326: the run view's jobs read says whether the reader owns the account (a past run has none: no link). */
+  /**
+   * #1326: whether the reader owns the account, for the held line's «Подробнее». `canRunNow` is the jobs read's owner
+   * signal (the API sets it for the account owner alone), so no second read is needed; the server already redacted the
+   * hold for a member, this only hides the link. A past run provides no JobsStore: no link.
+   */
   private readonly jobs = inject(JobsStore, { optional: true });
   private readonly runners = inject(RunnersStore);
   protected readonly held = computed(() => heldOf(this.job()));

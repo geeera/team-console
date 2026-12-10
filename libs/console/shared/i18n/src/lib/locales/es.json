@@ -4259,6 +4259,7 @@
       "running": "en curso",
       "queued": "en cola",
       "waitsRunner": "espera un runner",
+      "waitsLimit": "espera a que se restablezca el límite",
       "more": "Y {{n}} tareas más.",
       "settings": "Configuración",
       "enabled": "Activado",

@@ -31,20 +31,22 @@ import { jobHeldLineOf } from './job-held.model';
     }
   `,
   styles: `
+    /* Inline flow, not flex: in a narrow ledger value the hourglass stays on the text's first line (mock §6.2.3). */
     :host {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1) var(--space-2);
+      display: inline;
       color: var(--text-2);
       font-size: var(--fs-sm);
     }
 
     .held__icon {
+      display: inline-flex;
+      vertical-align: -0.2em;
+      margin-inline-end: var(--space-1);
       color: var(--warning-text);
     }
 
     .held__more {
+      margin-inline-start: var(--space-2);
       color: var(--accent-text);
       font-weight: var(--fw-semibold);
     }

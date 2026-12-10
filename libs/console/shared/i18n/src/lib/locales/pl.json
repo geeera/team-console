@@ -4259,6 +4259,7 @@
       "running": "w toku",
       "queued": "w kolejce",
       "waitsRunner": "czeka na runnera",
+      "waitsLimit": "czeka na reset limitu",
       "more": "Jeszcze zadań: {{n}}.",
       "settings": "Ustawienia",
       "enabled": "Włączona",

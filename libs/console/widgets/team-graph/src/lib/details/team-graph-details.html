@@ -44,7 +44,7 @@
   <li [attr.data-look]="item.isRunning ? 'running' : 'queued'">
     <tc-icon [name]="item.isRunning ? 'play' : 'clock'" size="sm" />
     {{ 'teamGraph.item' | transloco: { n: item.n } }} · {{ (item.isRunning ? 'teamGraph.details.running' :
-    isRunnerAway() ? 'teamGraph.details.waitsRunner' : 'teamGraph.details.queued') | transloco }}
+    queuedKey()) | transloco }}
   </li>
   } @if (node.items.length === 0) {
   <li>{{ node.state.key | transloco: node.state.params }}</li>

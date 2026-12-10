@@ -7,7 +7,14 @@ import {
 } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from './support/runner';
+import {
+  asRunner,
+  claimStatus,
+  enrolRunner,
+  orchestrateDevelopers,
+  runnerJwt,
+  type E2eRunner,
+} from './support/runner';
 import { apiClient, seed } from './support/stack';
 import { localD1, switchToConsoleTracker } from './support/tracker-seed';
 
@@ -109,7 +116,6 @@ test('a rejected limit holds the runner at zero: 204 with an early Retry-After, 
 
     // 2. The board: availability `limited` until the reset, the queued card's held line, the owner's link.
     const jobs = await captureJobs(page);
-    await page.setViewportSize({ width: 1280, height: 1000 });
     await page.goto(`/p/${SLUG}/board?tab=runs`);
     const runs = page.getByTestId('runs');
     const availability = runs.getByTestId('jobs-availability');
@@ -129,7 +135,8 @@ test('a rejected limit holds the runner at zero: 204 with an early Retry-After, 
     // A reset holds every runner, so it names none.
     expect(hold).toEqual({ reason: 'limit-reset', until: resetsAt, cap: 0, runnerId: null });
     await expectAccessible(page, 'Board, runners limited, a held job');
-    await runs.screenshot({ path: testInfo.outputPath('board-limited-held.png') });
+    // The whole screen at the project's viewport (1440 px on the Mac, 390 px on the phone).
+    await page.screenshot({ path: testInfo.outputPath('board-limited-held.png') });
 
     // 3. Run now still queues while limited, and says the job starts after the reset.
     await runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }).selectOption('digest');
@@ -139,6 +146,51 @@ test('a rejected limit holds the runner at zero: 204 with an early Retry-After, 
     );
     await expect(runs.getByTestId('jobs-current').getByTestId('job-card')).toHaveCount(2);
     expect(await claimStatus(api, runner)).toBe(204);
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('the run view says why a task waits: the child’s note and one summary line, «Лимиты» for the owner', async ({
+  page,
+  stack,
+}, testInfo) => {
+  const api = await apiClient(stack);
+  try {
+    const runner = await enrolRunner(api, SLUG);
+    expect(await claimStatus(api, runner)).toBe(204);
+    const started = await api.post(`/api/v1/projects/${SLUG}/orchestration/start`, { data: {} });
+    expect(started.status(), await started.text()).toBe(201);
+    // The step mints two developer tasks; the runner takes the first and reports a rejected window while on it.
+    const first = await orchestrateDevelopers(api, runner, SLUG, 'Two tasks for the developers.');
+    const task = (await asRunner(api, runner, '/jobs/claim', {})) as ClaimResponse;
+    expect(task.job.id).toBe(first.id);
+    const resetsAt = new Date(Date.now() + RESET_IN_MS).toISOString().replace(/\.\d{3}Z$/, '.000Z');
+    await asRunner(api, runner, `/jobs/${task.job.id}/heartbeat`, { limits: rejectedReport(resetsAt) });
+
+    await page.goto(`/p/${SLUG}/run`);
+    const view = page.getByTestId('run-view');
+    await view
+      .getByTestId('run-view-switch')
+      .getByRole('radio', { name: ru('teamGraph.view.steps') })
+      .click();
+    const summary = view.getByTestId('run-held');
+    await expect(summary).toContainText(/^1 ждёт сброса лимита (.+ )?в \d{2}:\d{2}/);
+    await expect(summary.getByRole('link', { name: ru('run.limitsLink') })).toHaveAttribute(
+      'href',
+      '/limits',
+    );
+
+    const children = view.getByTestId('run-step').first().getByTestId('run-child');
+    await expect(children).toHaveCount(2);
+    // The running task keeps its row; the queued one carries the reason in its note slot.
+    await expect(children.first().getByTestId('run-child-held')).toHaveCount(0);
+    const note = children.nth(1).getByTestId('run-child-held');
+    await expect(note.getByTestId('job-held')).toHaveAttribute('data-reason', 'limit-reset');
+    await expect(note).toContainText(/Ждёт сброса лимита (.+ )?в \d{2}:\d{2}/);
+    await expect(children.nth(1)).toHaveAttribute('data-state', 'queued');
+    await expectAccessible(page, 'Run view, a task held by the limits');
+    await page.screenshot({ path: testInfo.outputPath('run-view-limited-held.png') });
   } finally {
     await api.dispose();
   }

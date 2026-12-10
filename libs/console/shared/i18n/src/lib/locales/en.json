@@ -4259,6 +4259,7 @@
       "running": "working",
       "queued": "queued",
       "waitsRunner": "waiting for a runner",
+      "waitsLimit": "waiting for the limit to reset",
       "more": "And {{n}} more tasks.",
       "settings": "Settings",
       "enabled": "Switched on",
