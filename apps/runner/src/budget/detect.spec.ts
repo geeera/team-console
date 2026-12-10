@@ -152,3 +152,53 @@ describe('usage-limit detection', () => {
     },
   );
 });
+
+// #1326 S1: the rejected window's structured reset from `rate_limit_event` pins the pause; nothing else changes.
+describe('the structured reset (#1326)', () => {
+  const hitYourLimit = "You've hit your limit · resets 3pm (Europe/Kyiv)";
+  const evidence = (texts: readonly string[], rateLimitResetAt: Date | null, limitStreak = 0) => ({
+    exitCode: 1,
+    result: null,
+    texts,
+    limitStreak,
+    now,
+    rateLimitResetAt,
+  });
+
+  it('pauses until the rejected window’s reset when the text names none', () => {
+    expect(detectOutcome(evidence([hitYourLimit], null))).toMatchObject({
+      kind: 'limit',
+      retryAt: new Date(minutes(BACKOFF_MINUTES[0])),
+    });
+    expect(detectOutcome(evidence([hitYourLimit], new Date(minutes(180))))).toEqual({
+      kind: 'limit',
+      reason: 'usage-limit',
+      pattern: 'hit-your-limit',
+      retryAt: new Date(minutes(180)),
+    });
+  });
+
+  it('prefers it over a reset read from the text, still capped at 24 h', () => {
+    const text = `Claude AI usage limit reached|${String(Math.floor(Date.parse(minutes(30)) / 1000))}`;
+    expect(detectOutcome(evidence([text], new Date(minutes(90))))).toMatchObject({
+      retryAt: new Date(minutes(90)),
+    });
+    expect(detectOutcome(evidence([text], new Date(minutes(3 * 24 * 60))))).toMatchObject({
+      retryAt: new Date(now.getTime() + MAX_PAUSE_MS),
+    });
+  });
+
+  it('ignores a past structured reset, a rate-limit row, a success and a failure with no limit text', () => {
+    expect(detectOutcome(evidence([hitYourLimit], new Date(minutes(-5)), 1))).toMatchObject({
+      retryAt: new Date(minutes(BACKOFF_MINUTES[1])),
+    });
+    expect(detectOutcome(evidence(['API Error: 429 Too Many Requests'], new Date(minutes(180))))).toMatchObject({
+      reason: 'rate-limit',
+      retryAt: new Date(minutes(BACKOFF_MINUTES[0])),
+    });
+    expect(
+      detectOutcome({ ...evidence([], new Date(minutes(180))), exitCode: 0, result: ok }),
+    ).toEqual({ kind: 'success' });
+    expect(detectOutcome(evidence(['boom'], new Date(minutes(180))))).toEqual({ kind: 'failed', exitCode: 1 });
+  });
+});
