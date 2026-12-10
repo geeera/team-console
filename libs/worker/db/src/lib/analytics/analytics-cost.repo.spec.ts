@@ -43,7 +43,9 @@ async function seedJob(slug: string, job: Job): Promise<string> {
       JSON.stringify(job.payload ?? {}),
       job.startedAt === undefined ? '2026-12-01T10:00:00.000Z' : job.startedAt,
       job.finishedAt === undefined ? (live ? null : '2026-12-01T11:00:00.000Z') : job.finishedAt,
-      job.cost === undefined || job.cost === null ? null : JSON.stringify({ metrics: { total_cost_usd: job.cost } }),
+      job.cost === undefined || job.cost === null
+        ? null
+        : JSON.stringify({ metrics: { total_cost_usd: job.cost } }),
       job.parent ?? null,
       job.runner ?? null,
       live ? '2026-12-01T12:00:00.000Z' : null,
@@ -60,7 +62,11 @@ async function seedRunner(): Promise<string> {
     `INSERT INTO runners (id, account_id, name, public_key_jwk, capabilities, isolation, version, enrolled_at)
      VALUES (?1, ?2, 'ci', ?3, '{"local":false,"maxConcurrency":2}', 'user', '0.3.0', '2026-12-01T00:00:00.000Z')`,
   )
-    .bind(id, OWNER_ACCOUNT_ID, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: String(seeded).padStart(43, 'c') }))
+    .bind(
+      id,
+      OWNER_ACCOUNT_ID,
+      JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: String(seeded).padStart(43, 'c') }),
+    )
     .run();
   return id;
 }
@@ -77,7 +83,13 @@ describe('AnalyticsRepo.costOf', () => {
       .run();
     await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] }, cost: 4 });
     await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] }, cost: null });
-    await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [7] }, state: 'queued', startedAt: null });
+    await seedJob(slug, {
+      kind: 'task',
+      role: 'dev',
+      payload: { items: [7] },
+      state: 'queued',
+      startedAt: null,
+    });
     await seedJob(slug, { kind: 'review', role: 'qa', payload: { pr: 41 }, cost: 1.5 });
     await seedJob(slug, { kind: 'review', role: 'qa', payload: { pr: 99 }, cost: 50 });
     await seedJob(slug, { kind: 'task', role: 'dev', payload: { items: [8] }, cost: 50 });
@@ -97,7 +109,12 @@ describe('AnalyticsRepo.costOf', () => {
     await seedJob(slug, { kind: 'slot-dev', role: 'dev', parent: step, cost: 2 });
     const runner = await seedRunner();
     await seedJob(slug, { kind: 'slot-dev', role: 'dev', parent: step, state: 'running', runner });
-    await seedJob(slug, { kind: 'slot-dev', role: 'dev', payload: { run: '01M6YSNJ00000000000000RRN2' }, cost: 9 });
+    await seedJob(slug, {
+      kind: 'slot-dev',
+      role: 'dev',
+      payload: { run: '01M6YSNJ00000000000000RRN2' },
+      cost: 9,
+    });
 
     const facts = await new AnalyticsRepo(env.DB).costOf(slug, { run });
     expect(facts.roles).toEqual([
@@ -116,14 +133,34 @@ describe('AnalyticsRepo.runnerCostsOf', () => {
   it('reads the account’s runners’ finished jobs with a cost since the start', async () => {
     const { slug } = await seedTrackerProject();
     const runner = await seedRunner();
-    await seedJob(slug, { kind: 'slot-dev', role: 'dev', runner, cost: 3, finishedAt: '2026-12-05T10:00:00.000Z' });
-    await seedJob(slug, { kind: 'slot-dev', role: 'dev', runner, cost: 7, finishedAt: '2026-11-01T10:00:00.000Z' });
-    await seedJob(slug, { kind: 'slot-dev', role: 'dev', runner, cost: null, finishedAt: '2026-12-05T11:00:00.000Z' });
+    await seedJob(slug, {
+      kind: 'slot-dev',
+      role: 'dev',
+      runner,
+      cost: 3,
+      finishedAt: '2026-12-05T10:00:00.000Z',
+    });
+    await seedJob(slug, {
+      kind: 'slot-dev',
+      role: 'dev',
+      runner,
+      cost: 7,
+      finishedAt: '2026-11-01T10:00:00.000Z',
+    });
+    await seedJob(slug, {
+      kind: 'slot-dev',
+      role: 'dev',
+      runner,
+      cost: null,
+      finishedAt: '2026-12-05T11:00:00.000Z',
+    });
     const repo = new AnalyticsRepo(env.DB);
     expect(await repo.runnerCostsOf(OWNER_ACCOUNT_ID, [runner], '2026-12-01T00:00:00.000Z')).toEqual([
       { runnerId: runner, finishedAt: '2026-12-05T10:00:00.000Z', usd: 3 },
     ]);
-    expect(await repo.runnerCostsOf('01M6YSNJ0000000000000OTHER', [runner], '2026-12-01T00:00:00.000Z')).toEqual([]);
+    expect(
+      await repo.runnerCostsOf('01M6YSNJ0000000000000OTHER', [runner], '2026-12-01T00:00:00.000Z'),
+    ).toEqual([]);
     expect(await repo.runnerCostsOf(OWNER_ACCOUNT_ID, [], '2026-12-01T00:00:00.000Z')).toEqual([]);
   });
 });

@@ -65,12 +65,22 @@ describe('RunnerLimitsRepo account reads', () => {
         signIn: 'subscription',
         readings: [
           reading({ utilization: 0.62, observedAt: '2026-12-11T11:00:00.000Z' }),
-          reading({ window: 'seven_day', utilization: 0.3, limiting: false, observedAt: '2026-12-11T11:00:00.000Z' }),
+          reading({
+            window: 'seven_day',
+            utilization: 0.3,
+            limiting: false,
+            observedAt: '2026-12-11T11:00:00.000Z',
+          }),
         ],
       },
       NOW,
     );
-    await repo.record(second, account, { v: 1, signIn: 'subscription', readings: [reading({ status: 'rejected' })] }, NOW);
+    await repo.record(
+      second,
+      account,
+      { v: 1, signIn: 'subscription', readings: [reading({ status: 'rejected' })] },
+      NOW,
+    );
     await repo.record(other, otherAccount, { v: 1, signIn: 'subscription', readings: [reading()] }, NOW);
 
     const latest = await repo.latestOfAccount(account);
@@ -86,11 +96,22 @@ describe('RunnerLimitsRepo account reads', () => {
     const repo = new RunnerLimitsRepo(env.DB);
     const account = await seedAccount();
     const runner = await seedRunner(account);
-    await repo.record(runner, account, { v: 1, signIn: 'subscription', readings: [reading({ utilization: 0.2 })] }, NOW);
     await repo.record(
       runner,
       account,
-      { v: 1, signIn: 'subscription', readings: [reading({ utilization: 0.7, status: 'allowed_warning', observedAt: '2026-12-11T11:30:00.000Z' })] },
+      { v: 1, signIn: 'subscription', readings: [reading({ utilization: 0.2 })] },
+      NOW,
+    );
+    await repo.record(
+      runner,
+      account,
+      {
+        v: 1,
+        signIn: 'subscription',
+        readings: [
+          reading({ utilization: 0.7, status: 'allowed_warning', observedAt: '2026-12-11T11:30:00.000Z' }),
+        ],
+      },
       NOW,
     );
     const trend = await repo.trendOf(account, ['2026-12-10T00:00:00.000Z', '2026-12-11T00:00:00.000Z']);
@@ -113,11 +134,41 @@ describe('trendDaysOf', () => {
   it('keeps each window’s daily peak and the worst status, and leaves a day without data as a gap', () => {
     const trend = trendDaysOf(
       [
-        { runner_id: 'r', limit_window: 'five_hour', status: 'allowed', utilization: 0.3, observed_at: '2026-12-10T22:00:00.000Z' },
-        { runner_id: 'r', limit_window: 'five_hour', status: 'rejected', utilization: 1, observed_at: '2026-12-10T23:00:00.000Z' },
-        { runner_id: 'r', limit_window: 'seven_day', status: 'allowed', utilization: 0.5, observed_at: '2026-12-11T01:00:00.000Z' },
-        { runner_id: 'r', limit_window: 'seven_day', status: 'allowed', utilization: 0.4, observed_at: '2026-12-11T02:00:00.000Z' },
-        { runner_id: 'r', limit_window: 'five_hour', status: 'allowed', utilization: 0.1, observed_at: '2026-12-09T20:00:00.000Z' },
+        {
+          runner_id: 'r',
+          limit_window: 'five_hour',
+          status: 'allowed',
+          utilization: 0.3,
+          observed_at: '2026-12-10T22:00:00.000Z',
+        },
+        {
+          runner_id: 'r',
+          limit_window: 'five_hour',
+          status: 'rejected',
+          utilization: 1,
+          observed_at: '2026-12-10T23:00:00.000Z',
+        },
+        {
+          runner_id: 'r',
+          limit_window: 'seven_day',
+          status: 'allowed',
+          utilization: 0.5,
+          observed_at: '2026-12-11T01:00:00.000Z',
+        },
+        {
+          runner_id: 'r',
+          limit_window: 'seven_day',
+          status: 'allowed',
+          utilization: 0.4,
+          observed_at: '2026-12-11T02:00:00.000Z',
+        },
+        {
+          runner_id: 'r',
+          limit_window: 'five_hour',
+          status: 'allowed',
+          utilization: 0.1,
+          observed_at: '2026-12-09T20:00:00.000Z',
+        },
       ],
       days,
     );

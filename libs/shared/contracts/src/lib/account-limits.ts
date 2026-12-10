@@ -218,9 +218,7 @@ function isRunnerSpend(value: unknown): value is RunnerSpendDto {
     isUsd(value['week']) &&
     isUsd(value['month']) &&
     Array.isArray(value['days']) &&
-    value['days'].every(
-      (day: unknown) => isRecord(day) && isTimestamp(day['from']) && isUsd(day['usd']),
-    )
+    value['days'].every((day: unknown) => isRecord(day) && isTimestamp(day['from']) && isUsd(day['usd']))
   );
 }
 

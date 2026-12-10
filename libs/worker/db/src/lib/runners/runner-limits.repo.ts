@@ -81,8 +81,7 @@ export function trendDaysOf(
       from: day.from,
       fiveHour: row.limit_window === 'five_hour' ? peak(day.fiveHour, row.utilization) : day.fiveHour,
       sevenDay: row.limit_window === 'seven_day' ? peak(day.sevenDay, row.utilization) : day.sevenDay,
-      worst:
-        day.worst === null || STATUS_RANK[row.status] > STATUS_RANK[day.worst] ? row.status : day.worst,
+      worst: day.worst === null || STATUS_RANK[row.status] > STATUS_RANK[day.worst] ? row.status : day.worst,
     };
     byRunner.set(row.runner_id, days);
   }

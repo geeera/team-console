@@ -52,9 +52,9 @@ describe('isAccountLimitsDto', () => {
 
   it('refuses a member it does not know, and a broken runner', () => {
     expect(isAccountLimitsDto({ ...LIMITS, extra: 1 })).toBe(false);
-    expect(
-      isAccountLimitsDto({ ...LIMITS, runners: [{ ...LIMITS.runners[0], presence: 'limited' }] }),
-    ).toBe(false);
+    expect(isAccountLimitsDto({ ...LIMITS, runners: [{ ...LIMITS.runners[0], presence: 'limited' }] })).toBe(
+      false,
+    );
   });
 
   it('refuses a policy the guard would not store', () => {
@@ -83,14 +83,26 @@ describe('checkLimitPolicyWrite', () => {
     [{ policy: null, revision: 1, extra: true }, 'body'],
     [
       {
-        policy: { ...DEFAULT_LIMIT_POLICY, tiers: [{ belowPercent: 60, sessions: 2 }, { belowPercent: 50, sessions: 1 }] },
+        policy: {
+          ...DEFAULT_LIMIT_POLICY,
+          tiers: [
+            { belowPercent: 60, sessions: 2 },
+            { belowPercent: 50, sessions: 1 },
+          ],
+        },
         revision: 1,
       },
       'policy.tiers[1].belowPercent',
     ],
     [
       {
-        policy: { ...DEFAULT_LIMIT_POLICY, tiers: [{ belowPercent: 50, sessions: 1 }, { belowPercent: 60, sessions: 2 }] },
+        policy: {
+          ...DEFAULT_LIMIT_POLICY,
+          tiers: [
+            { belowPercent: 50, sessions: 1 },
+            { belowPercent: 60, sessions: 2 },
+          ],
+        },
         revision: 1,
       },
       'policy.tiers[1].sessions',

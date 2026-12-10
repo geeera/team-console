@@ -55,7 +55,10 @@ export function signInOf(runner: RunnerRecord, readings: readonly RunnerLimitRea
   return readings.length > 0 ? 'subscription' : 'unknown';
 }
 
-function presenceOf(runner: RunnerRecord, now: Date): { presence: LimitsRunnerPresence; pausedUntil: string | null } {
+function presenceOf(
+  runner: RunnerRecord,
+  now: Date,
+): { presence: LimitsRunnerPresence; pausedUntil: string | null } {
   const online =
     runner.lastSeenAt !== null &&
     now.getTime() - Date.parse(runner.lastSeenAt) <= RUNNER_ONLINE_WINDOW_SECONDS * 1000;
@@ -86,7 +89,9 @@ export function limitsRunnerOf(runner: RunnerRecord, facts: AccountLimitsFacts):
     running: facts.live.running.get(runner.id) ?? 0,
     // A runner that already sent a reading reports, whatever its label; a dev build's label is no SemVer.
     reports:
-      isApiKey || windows.length > 0 || !isRunnerVersionBelow(runner.version, RUNNER_LIMITS_REPORT_MIN_VERSION),
+      isApiKey ||
+      windows.length > 0 ||
+      !isRunnerVersionBelow(runner.version, RUNNER_LIMITS_REPORT_MIN_VERSION),
     windows: isApiKey ? [] : windows,
     trend: isApiKey ? [] : (facts.trends.get(runner.id) ?? []),
     cap: isApiKey ? NO_CAP : limitCapOf(windows, facts.policy.policy, facts.now),
@@ -128,7 +133,11 @@ function nextResetOf(runners: readonly LimitsRunnerDto[], now: Date): LimitsNext
   let next: LimitsNextResetDto | null = null;
   for (const runner of runners) {
     for (const reading of runner.windows) {
-      if (reading.resetsAt !== null && isLimitReadingValid(reading, now) && (next === null || reading.resetsAt < next.at)) {
+      if (
+        reading.resetsAt !== null &&
+        isLimitReadingValid(reading, now) &&
+        (next === null || reading.resetsAt < next.at)
+      ) {
         next = { at: reading.resetsAt, window: reading.window, runnerId: runner.runnerId };
       }
     }

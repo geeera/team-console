@@ -27,7 +27,9 @@ async function policyBlockOf(c: Context, accountId: string): Promise<AccountLimi
     new AccountsRepo(c.env.DB).limitPolicyOf(accountId),
     new AuditRepo(c.env.DB).latestOfKind(accountId, 'limit-policy.changed'),
   ]);
-  return stored === null ? null : accountLimitPolicyOf(stored, changed, auditActorOf(c.get('identity')).actor);
+  return stored === null
+    ? null
+    : accountLimitPolicyOf(stored, changed, auditActorOf(c.get('identity')).actor);
 }
 
 function accountGone(c: Context): Response {

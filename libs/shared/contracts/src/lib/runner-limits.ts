@@ -329,9 +329,7 @@ export function isLimitReadingValid(reading: RunnerLimitReadingDto, now: Date): 
     return Number.isFinite(reset) && reset > now.getTime();
   }
   const observed = Date.parse(reading.observedAt);
-  return (
-    Number.isFinite(observed) && now.getTime() - observed < LIMIT_READING_MAX_AGE_HOURS * 60 * 60 * 1000
-  );
+  return Number.isFinite(observed) && now.getTime() - observed < LIMIT_READING_MAX_AGE_HOURS * 60 * 60 * 1000;
 }
 
 /** The policy's verdict for one runner: `cap` `null` means the policy sets none (the other caps apply). */
