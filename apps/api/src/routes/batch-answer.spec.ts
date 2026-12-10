@@ -358,6 +358,31 @@ describe('approving a batch', () => {
     ]);
   });
 
+  it('refuses an option card whose revision is answered already (409 already-answered); the same batch replays', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    h.clock = Date.parse('2026-12-10T09:15:00.000Z');
+    const [first] = await resultsOf(await batch(h, { numbers: [6], ownerSaid: SAID }));
+    expect(first).toMatchObject({ ok: true, replayed: false });
+
+    // Past the 60 s claim window: only the revision binding tells the two apart.
+    h.clock += 5 * 60_000;
+    const [again] = await resultsOf(await batch(h, { numbers: [6], ownerSaid: SAID }));
+    expect(again).toEqual({
+      number: 6,
+      ok: true,
+      commentId: first?.commentId,
+      url: first?.url,
+      replayed: true,
+    });
+
+    const [other] = await resultsOf(await batch(h, { numbers: [6], ownerSaid: `${SAID} (ещё раз)` }));
+    expect(slugOf(other)).toBe('already-answered');
+    expect(other?.problem).toMatchObject({ url: first?.url });
+    expect(h.fake.comments).toHaveLength(1);
+    expect(await ownWrites()).toHaveLength(1);
+  });
+
   it('checks the owner and the repository once for the whole batch, not per item', async () => {
     const h = harness();
     await seedConnection(h.fake);

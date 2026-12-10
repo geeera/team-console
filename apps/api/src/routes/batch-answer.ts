@@ -24,6 +24,7 @@ import {
   recommendationOf,
 } from '@shared/owner-grammar';
 import { problem, problemBody, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { OwnWritesRepo } from '@worker/db';
 import { GitHubError, githubPath, type GitHubClient, type RepoName } from '@worker/github';
 import {
   githubUrlOrNull,
@@ -37,9 +38,9 @@ import { ownerOnlyMiddleware } from '../auth/owner-only.middleware';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
-import { decidedQuestionsOf, isProblemInit } from '../owner/decision-binding';
+import { alreadyAnswered, decidedQuestionsOf, isProblemInit } from '../owner/decision-binding';
 import { ownerWriter } from '../owner/owner-writer';
-import { ANSWER_IN_PROGRESS, postOwnerAnswer } from '../owner/post-owner-answer';
+import { ANSWER_IN_PROGRESS, answerBodyHash, postOwnerAnswer } from '../owner/post-owner-answer';
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
@@ -201,6 +202,17 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
         status: 422,
         extensions: { section, allowed: allowedAnswers(section) },
       });
+    }
+    if (revision !== null) {
+      // The revision is answered once (#1323): this very comment again is a replay, anything else is refused.
+      const previous = await new OwnWritesRepo(c.env.DB).findByRevision(batch.registered, number, revision);
+      if (previous !== null) {
+        const hash = await answerBodyHash({ registered: batch.registered, number, body, kind: 'answer' });
+        if (previous.bodyHash !== hash) {
+          return failed(alreadyAnswered({ url: previous.url }, previous.createdAt));
+        }
+        return { number, ok: true, commentId: previous.commentId, url: previous.url, replayed: true };
+      }
     }
     const outcome = await postOwnerAnswer(
       c,

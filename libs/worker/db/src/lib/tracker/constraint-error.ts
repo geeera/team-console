@@ -41,3 +41,14 @@ export async function batchUnlessConflict(
     throw error;
   }
 }
+
+/**
+ * #1323: whether a failed batch lost the race for an option card's revision: 0065's UNIQUE index lets one decision
+ * bind a revision, so a second, concurrent answer to it writes nothing. The caller answers 409 `already-answered`.
+ */
+export function isRevisionTaken(error: unknown): boolean {
+  return isConstraintError(
+    error,
+    'UNIQUE constraint failed: owner_decisions.item_id, owner_decisions.revision',
+  );
+}

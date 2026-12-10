@@ -10,6 +10,7 @@ import {
   type AnswerCommand,
   type AnswerLookupResponse,
   type AnswerResponse,
+  type DecidedQuestion,
   type DecisionBinding,
   type OwnerQuestionDto,
   type Section,
@@ -308,48 +309,64 @@ async function composeDecision(
     return problem(c, bound);
   }
   const { revision } = bound;
-  const previous = await new OwnWritesRepo(c.env.DB).findByRevision(project.repo, number, revision);
   const categories = categoriesOf(labels);
-  const outcome = ((): string | Response => {
-    const decided = decision.choices === undefined ? null : decidedQuestionsOf(live ?? [], decision.choices);
-    if (isProblemInit(decided)) {
-      return problem(c, decided);
-    }
-    const unconfirmed = confirmationProblem(categories, decision.confirmed);
-    if (unconfirmed !== null) {
-      return problem(c, unconfirmed);
-    }
-    return composedOrRefused(c, section, () =>
-      decided === null
-        ? answerComment({ ...request, section, via: 'console' })
-        : decisionComment({
-            command: 'approve',
-            questions: decided,
-            ownerSaid: request.ownerSaid,
-            categories,
-            via: request.via,
-            revision,
-            decidedAt: new Date(now).toISOString(),
-            item: {
-              slug: project.slug,
-              number,
-              key: null,
-              url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
-            },
-          }),
-    );
-  })();
+  // Throws GrammarError when the words do not fit; a reject keeps the plain comment, bound by `own_writes.revision`.
+  const commentOf = (decided: DecidedQuestion[] | null): string =>
+    decided === null
+      ? answerComment({ ...request, section, via: 'console' })
+      : decisionComment({
+          command: 'approve',
+          questions: decided,
+          ownerSaid: request.ownerSaid,
+          categories,
+          via: request.via,
+          revision,
+          decidedAt: new Date(now).toISOString(),
+          item: {
+            slug: project.slug,
+            number,
+            key: null,
+            url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
+          },
+        });
+  const choicesOf = (): DecidedQuestion[] | null | ProblemInit =>
+    decision.choices === undefined ? null : decidedQuestionsOf(live ?? [], decision.choices);
+
+  const previous = await new OwnWritesRepo(c.env.DB).findByRevision(project.repo, number, revision);
   if (previous !== null) {
+    // Answered already: only this very comment again is a replay; anything else, valid or not, is refused as such.
+    const decided = choicesOf();
+    const again = isProblemInit(decided) ? null : commentOrNull(() => commentOf(decided));
     const isSame =
-      typeof outcome === 'string' &&
+      again !== null &&
       previous.bodyHash ===
-        (await answerBodyHash({ registered: project.repo, number, body: outcome, kind: 'answer' }));
-    if (isSame) {
-      return { section, body: outcome, revision, previous };
-    }
-    return problem(c, alreadyAnswered({ url: previous.url }, previous.createdAt));
+        (await answerBodyHash({ registered: project.repo, number, body: again, kind: 'answer' }));
+    return isSame
+      ? { section, body: again, revision, previous }
+      : problem(c, alreadyAnswered({ url: previous.url }, previous.createdAt));
   }
-  return typeof outcome === 'string' ? { section, body: outcome, revision, previous: null } : outcome;
+  const decided = choicesOf();
+  if (isProblemInit(decided)) {
+    return problem(c, decided);
+  }
+  const unconfirmed = confirmationProblem(categories, decision.confirmed);
+  if (unconfirmed !== null) {
+    return problem(c, unconfirmed);
+  }
+  const body = composedOrRefused(c, section, () => commentOf(decided));
+  return typeof body === 'string' ? { section, body, revision, previous: null } : body;
+}
+
+/** The comment `compose` writes, or `null` when the grammar refuses it. */
+function commentOrNull(compose: () => string): string | null {
+  try {
+    return compose();
+  } catch (error: unknown) {
+    if (error instanceof GrammarError) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /** The section and comment an answer composes to on the live issue, or the problem to send when it takes none. */
@@ -370,6 +387,15 @@ async function composeAnswer(
   const section = liveSectionOf(issue, labels);
   if (request.decision !== null) {
     return composeDecision(c, prepared, section, request.decision, now);
+  }
+  if (request.command === 'approve') {
+    // #1323: the confirmation is a server rule. A plain approve on a money, legal, access or release option card would
+    // read as «as recommended» without it; one on any other card keeps working until every client sends `decision`.
+    const live = liveQuestionsOf(issue, section);
+    const unconfirmed = live === null ? null : confirmationProblem(categoriesOf(labels), false);
+    if (unconfirmed !== null) {
+      return problem(c, unconfirmed);
+    }
   }
   const body = composedOrRefused(c, section, () => answerComment({ ...request, section, via: 'console' }));
   if (body instanceof Response) {

@@ -89,13 +89,16 @@ Q2: b
   summary and the marker that disagree make the record invalid, never a guess.
 - A `/reject why` on an option card keeps the plain `/reject` comment and is bound to the revision as well.
 - A money, legal, access or release question (`owner:*`) is confirmed by the owner in a second step before the console
-  writes it.
+  writes it. The server enforces it: a plain `/approve` (no bound decision) on such an option card is refused.
+- In console-tracker mode the decision row holds the same record: `questions`, `revision`, the category, and the
+  owner's words verbatim in `text`. A reject binds the revision too.
 
 ### Asking again
 
 The console answers a set of questions once per revision. To ask the owner again, **change the questions in the body**
 (new wording, another option or another recommendation make a new revision). Re-posting the identical set is refused as
-«already answered»; the owner sees the earlier answer instead.
+«already answered»; the owner sees the earlier answer instead. This holds on every path: one answer, the batch
+approval, and the console tracker, where a database index also keeps two racing answers to one revision apart.
 
 ## What the console does with it
 

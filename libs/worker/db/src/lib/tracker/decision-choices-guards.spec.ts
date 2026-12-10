@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { AT, OWNER_ACTOR, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
-import { isAppendOnlyConflict } from './constraint-error';
+import { isAppendOnlyConflict, isRevisionTaken } from './constraint-error';
 import { OwnerDecisionsRepo } from './owner-decisions.repo';
 
 // #1323 (migration 0065): the recorded choices of an option-card approve, attacked with raw SQL as a buggy repo or a
@@ -73,6 +73,8 @@ describe('owner_decisions choices (0065)', () => {
   it('accepts a bounded question set with its revision and category, and a plain decision without them', async () => {
     await expect(insertChoices({ category: 'money' })).resolves.toBeTruthy();
     await expect(insertChoices({ revision: null, questions: null })).resolves.toBeTruthy();
+    // A reject on an option card binds the revision alone, so the revision is answered once whichever way.
+    await expect(insertChoices({ command: 'reject', questions: null })).resolves.toBeTruthy();
     const eight = 'abcdefgh'.split('').map((letter) => ({ letter, text: 'x'.repeat(300) }));
     const twenty = Array.from({ length: 20 }, (_, index) =>
       question({ n: index + 1, text: 'q'.repeat(500), options: eight, chosen: 'h' }),
@@ -81,7 +83,6 @@ describe('owner_decisions choices (0065)', () => {
   });
 
   it.each<[string, ChoiceColumns]>([
-    ['a revision without questions', { questions: null }],
     ['questions without a revision', { revision: null }],
     ['an upper-case revision', { revision: 'F'.repeat(64) }],
     ['a short revision', { revision: 'f'.repeat(63) }],
@@ -121,6 +122,33 @@ describe('owner_decisions choices (0065)', () => {
     const failure = await failureOf(async () => insertChoices(columns));
     expect(String(failure)).toMatch(GUARD);
     expect(isAppendOnlyConflict(failure)).toBe(false);
+  });
+
+  it('binds a revision to one decision per item: a second, racing one is refused as a taken revision', async () => {
+    const { slug } = await seedTrackerProject();
+    const itemId = await seedTrackerItem(slug, 1);
+    const insert = async (key: string, command: string, revision: string, questions: string | null) =>
+      env.DB.prepare(
+        `INSERT INTO owner_decisions (project_slug, item_id, command, text, decided_at, via, idempotency_key, revision,
+           questions)
+         VALUES (?1, ?2, ?3, '', ?4, 'web', ?5, ?6, ?7)`,
+      )
+        .bind(slug, itemId, command, AT, key, revision, questions)
+        .run();
+    await insert('key-race-1', 'reject', REV, null);
+    const failure = await failureOf(async () => insert('key-race-2', 'approve', REV, json([question()])));
+    expect(isRevisionTaken(failure)).toBe(true);
+    expect(isAppendOnlyConflict(failure)).toBe(false);
+    await expect(insert('key-race-3', 'approve', 'e'.repeat(64), json([question()]))).resolves.toBeTruthy();
+    const other = await seedTrackerItem(slug, 2);
+    await expect(
+      env.DB.prepare(
+        `INSERT INTO owner_decisions (project_slug, item_id, command, text, decided_at, via, idempotency_key, revision)
+         VALUES (?1, ?2, 'reject', '', ?3, 'web', 'key-race-4', ?4)`,
+      )
+        .bind(slug, other, AT, REV)
+        .run(),
+    ).resolves.toBeTruthy();
   });
 
   it('keeps the recorded choices append-only like every other column', async () => {

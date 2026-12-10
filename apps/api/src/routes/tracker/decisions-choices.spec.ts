@@ -1,4 +1,5 @@
 import type { DecisionDto, QuestionsDto } from '@shared/contracts';
+import { OwnerDecisionsRepo } from '@worker/db';
 import {
   PM,
   countRows,
@@ -64,6 +65,10 @@ async function problemBody(response: Response): Promise<Record<string, unknown>>
 }
 
 describe('POST …/items/:key/decisions on an option card (#1323)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('reads the card with its revision and categories, then records every question on the row (201)', async () => {
     const { project, path } = await seededCard();
     const questions = (await (
@@ -190,7 +195,6 @@ describe('POST …/items/:key/decisions on an option card (#1323)', () => {
 
   it.each([
     [approve({ command: 'reject', text: 'no' }), 'decision.choices'],
-    [approve({ text: 'so' }), 'text'],
     [approve({ decision: { revision: 'x', confirmed: false } }), 'decision.revision'],
   ])('422 decision-invalid on %j naming %s', async (body, field) => {
     const { path } = await seededCard();
@@ -200,8 +204,15 @@ describe('POST …/items/:key/decisions on an option card (#1323)', () => {
     expect(await problemBody(response)).toMatchObject({ field });
   });
 
-  it('records a reject bound to the revision without questions', async () => {
+  it('records the owner’s words verbatim in text next to the choices', async () => {
     const { path } = await seededCard();
+    const response = await decide(path, approve({ text: 'Давайте сначала без approver' }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ text: 'Давайте сначала без approver', revision: REVISION });
+  });
+
+  it('records a reject bound to the revision without questions; the revision is then answered (409)', async () => {
+    const { project, path } = await seededCard();
     const response = await decide(path, {
       command: 'reject',
       text: 'Не сейчас',
@@ -209,12 +220,66 @@ describe('POST …/items/:key/decisions on an option card (#1323)', () => {
       decision: { revision: REVISION, confirmed: false },
     });
     expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({
+    const rejected = (await response.json()) as DecisionDto;
+    expect(rejected).toMatchObject({
       command: 'reject',
       questions: null,
-      revision: null,
-      categories: null,
+      revision: REVISION,
+      categories: ['scope'],
     });
+
+    const approved = await decide(path, approve(), { key: newKey() });
+    expect(approved.status).toBe(409);
+    expect(await slugOf(approved)).toBe('already-answered');
+    expect(await problemBody(approved)).toMatchObject({ decisionId: rejected.id });
+    const again = await decide(
+      path,
+      { command: 'reject', text: 'Нет', via: 'web', decision: { revision: REVISION, confirmed: false } },
+      { key: newKey() },
+    );
+    expect(again.status).toBe(409);
+    expect(await countRows('owner_decisions', project.slug)).toBe(1);
+  });
+
+  it('409 already-answered when a concurrent answer took the revision between the read and the write', async () => {
+    const { project, path } = await seededCard();
+    expect((await decide(path, approve(), { key: newKey() })).status).toBe(201);
+    // The second request's read misses the first decision, as when both read before either wrote.
+    const read = vi.spyOn(OwnerDecisionsRepo.prototype, 'findByRevision').mockResolvedValueOnce(null);
+    const raced = await decide(
+      path,
+      approve({
+        decision: {
+          revision: REVISION,
+          choices: [
+            { number: 1, letter: 'b' },
+            { number: 2, letter: 'a' },
+          ],
+          confirmed: false,
+        },
+      }),
+      { key: newKey() },
+    );
+    expect(read).toHaveBeenCalled();
+    expect(raced.status).toBe(409);
+    expect(await slugOf(raced)).toBe('already-answered');
+    expect(await countRows('owner_decisions', project.slug)).toBe(1);
+  });
+
+  it('422 answer-confirmation-required for a plain approve on an owner:money option card; nothing written', async () => {
+    const { project, path } = await seededCard(['needs:owner', 'owner:money']);
+    const refused = await decide(path, { command: 'approve', via: 'web' });
+    expect(refused.status).toBe(422);
+    expect(await slugOf(refused)).toBe('answer-confirmation-required');
+    expect(await problemBody(refused)).toMatchObject({ categories: ['money'] });
+    expect(await countRows('owner_decisions', project.slug)).toBe(0);
+  });
+
+  it('keeps a plain approve on a scope option card working: today’s screens send no decision', async () => {
+    const { path } = await seededCard();
+    const response = await decide(path, { command: 'approve', via: 'web' });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ command: 'approve', questions: null, revision: null });
   });
 
   it('403 owner-only for a job and the service identity with a decision body; nothing written', async () => {

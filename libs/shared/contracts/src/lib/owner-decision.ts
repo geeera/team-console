@@ -45,7 +45,10 @@ export interface OwnerDecisionRecord {
   /** v1: choices ride only on an approve. */
   readonly command: 'approve';
   readonly questions: readonly DecidedQuestion[];
-  /** One line, verbatim; the button label when the owner typed nothing. */
+  /**
+   * One line, verbatim; the button label when the owner typed nothing. Console-tracker mode keeps it in the decision's
+   * `text` (`DecisionDto.text`), the tracker decision's only field for the owner's words.
+   */
   readonly ownerSaid: string;
   /** Every `owner:*` label (or the open ask's category), in `OWNER_CATEGORIES` order. */
   readonly categories: readonly OwnerCategory[];
@@ -170,13 +173,15 @@ export function isDecisionBindingRefusal(
 }
 
 /**
- * The rules between a binding and the rest of its request: choices ride on an approve only, an approve on an option
- * card carries them, and the owner's words go in `ownerSaid`, never in `text` next to choices.
+ * The rules between a binding and the rest of its request: choices ride on an approve only, and an approve on an option
+ * card carries them. `wordsIn` names where the owner's words go: the answer route has `ownerSaid` for them, so `text`
+ * next to choices is refused there; the tracker's decision has no other field, so its `text` holds them verbatim.
  */
 export function decisionRequestRefusal(
   command: string,
   text: string,
   binding: DecisionBinding,
+  wordsIn: 'ownerSaid' | 'text' = 'ownerSaid',
 ): DecisionBindingRefusal | null {
   if (binding.choices !== undefined && command !== 'approve') {
     return refusal('decision.choices', 'only an approve carries choices');
@@ -184,7 +189,7 @@ export function decisionRequestRefusal(
   if (binding.choices === undefined && command === 'approve') {
     return refusal('decision.choices', 'an approve on an option card chooses every question');
   }
-  if (binding.choices !== undefined && text.trim() !== '') {
+  if (wordsIn === 'ownerSaid' && binding.choices !== undefined && text.trim() !== '') {
     return refusal('text', 'the owner’s words go in ownerSaid when choices are sent');
   }
   return null;

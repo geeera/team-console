@@ -92,6 +92,12 @@ describe('decisionRequestRefusal (#1323)', () => {
   ])('refuses %s', (_name, command, text, binding, field) => {
     expect(decisionRequestRefusal(command, text, binding)?.field).toBe(field);
   });
+
+  it('admits words in text next to choices where text is where the words go', () => {
+    expect(
+      decisionRequestRefusal('approve', 'so', { revision: REV, choices, confirmed: false }, 'text'),
+    ).toBeNull();
+  });
 });
 
 describe('checkCreateDecisionInput with a decision (#1323)', () => {
@@ -126,16 +132,18 @@ describe('checkCreateDecisionInput with a decision (#1323)', () => {
       },
       'decision.choices',
     ],
-    [
-      {
-        command: 'approve',
-        text: 'so',
-        via: 'web',
-        decision: { revision: REV, confirmed: true, choices: [{ number: 1, letter: 'a' }] },
-      },
-      'text',
-    ],
   ])('refuses %j naming %s', (body, field) => {
     expect(checkCreateDecisionInput(body)).toMatchObject({ ok: false, field });
+  });
+
+  it('keeps the owner’s words in text next to choices: the tracker decision has no other field for them', () => {
+    expect(
+      checkCreateDecisionInput({
+        command: 'approve',
+        text: 'Давайте сначала без approver',
+        via: 'web',
+        decision: { revision: REV, confirmed: false, choices: [{ number: 1, letter: 'a' }] },
+      }),
+    ).toMatchObject({ ok: true, value: { text: 'Давайте сначала без approver' } });
   });
 });

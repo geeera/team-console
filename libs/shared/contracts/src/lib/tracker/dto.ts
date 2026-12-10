@@ -184,7 +184,10 @@ export interface DecisionDto {
    * 0065 and on imports without them.
    */
   readonly questions: readonly DecidedQuestion[] | null;
-  /** The revision of the question set `questions` answered; `null` exactly when `questions` is. */
+  /**
+   * The revision of the option card the decision bound to: set with `questions` on an approve, and alone on a bound
+   * reject; `null` on any other decision.
+   */
   readonly revision: string | null;
   /**
    * The item's owner category recorded with an option-card approve (the strictest, `categoryOf`, as the row keeps it);

@@ -333,6 +333,29 @@ describe('refusals, nothing written', () => {
     expect(confirmed.status).toBe(201);
   });
 
+  it('422 answer-confirmation-required for a plain approve on an owner:money option card; nothing written', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    const refused = await answer(h, 2, { command: 'approve', ownerSaid: 'Как рекомендовано' });
+    expect(refused.status).toBe(422);
+    expect(await problemOf(refused)).toMatchObject({
+      slug: 'answer-confirmation-required',
+      body: { categories: ['money'] },
+    });
+    expect(h.fake.comments).toEqual([]);
+    expect(await ownWrites()).toEqual([]);
+  });
+
+  it('keeps a plain approve on a scope option card working: today’s screens send no decision', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    const response = await answer(h, 1, { command: 'approve', ownerSaid: 'Как рекомендовано' });
+    expect(response.status).toBe(201);
+    expect(h.fake.comments.map((comment) => comment.body)).toEqual([
+      '/approve\n\n_Answered by the owner in the team console: «Как рекомендовано»_\n',
+    ]);
+  });
+
   it.each([
     [
       'a letter the question does not offer',

@@ -133,6 +133,7 @@ export interface CreateAskInput {
  */
 export interface CreateDecisionInput {
   readonly command: DecisionCommand;
+  /** The reason a command needs, or (#1323) the owner's words next to an option card's choices, verbatim. */
   readonly text: string;
   /**
    * The open ask the owner read; another open ask (or none) is 409 `ask-not-open`, and so is `null` while a console
@@ -534,7 +535,7 @@ export function checkCreateDecisionInput(body: unknown): InputCheck<CreateDecisi
     if (isDecisionBindingRefusal(binding)) {
       throw new InputError(binding.field, binding.detail);
     }
-    const refused = decisionRequestRefusal(decision.command, decision.text, binding);
+    const refused = decisionRequestRefusal(decision.command, decision.text, binding, 'text');
     if (refused !== null) {
       throw new InputError(refused.field, refused.detail);
     }

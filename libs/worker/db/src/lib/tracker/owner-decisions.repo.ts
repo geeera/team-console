@@ -14,7 +14,7 @@ export interface DecisionRecord {
   readonly sourceUrl: string | null;
   /** #1323 (migration 0065): the option-card questions an approve answered; `null` on any other decision. */
   readonly questions: readonly DecidedQuestion[] | null;
-  /** The revision of the question set `questions` answered; `null` exactly when `questions` is. */
+  /** The revision of the option card this decision bound to: set with `questions`, and on a bound reject alone. */
   readonly revision: string | null;
   /** The item's strictest owner category when the choices were recorded. */
   readonly category: OwnerCategory | null;
@@ -44,9 +44,12 @@ export interface NewDecision {
   readonly reversesCommentId: number | null;
   readonly via: 'web' | 'push';
   readonly idempotencyKey: string;
-  /** #1323: an option-card approve's record; absent on any other decision. */
+  /**
+   * #1323: a decision bound to an option card: an approve's questions and choices, or `null` questions on a reject,
+   * which binds the revision alone. Absent on any other decision.
+   */
   readonly choices?: {
-    readonly questions: readonly DecidedQuestion[];
+    readonly questions: readonly DecidedQuestion[] | null;
     readonly revision: string;
     readonly category: OwnerCategory | null;
   };
@@ -188,7 +191,7 @@ export class OwnerDecisionsRepo {
     return row === null ? null : toRecord(row);
   }
 
-  /** The first decision on the item that recorded choices for `revision` (#1323), or `null`. */
+  /** The decision on the item bound to `revision` (#1323; at most one, a UNIQUE index), or `null`. */
   async findByRevision(itemId: number, revision: string): Promise<DecisionRecord | null> {
     const row = await this.db
       .prepare(
@@ -248,6 +251,7 @@ export class OwnerDecisionsRepo {
     actor: TrackerActor,
     at: string,
   ): D1PreparedStatement[] {
+    const questions = decision.choices?.questions ?? null;
     const statements: D1PreparedStatement[] = [
       this.db
         .prepare(
@@ -266,7 +270,7 @@ export class OwnerDecisionsRepo {
           decision.idempotencyKey,
           decision.reversesCommentId,
           decision.choices?.revision ?? null,
-          decision.choices === undefined ? null : storedQuestionsOf(decision.choices.questions),
+          questions === null ? null : storedQuestionsOf(questions),
           decision.choices?.category ?? null,
         ),
     ];
