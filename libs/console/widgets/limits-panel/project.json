@@ -1,0 +1,8 @@
+{
+  "name": "console-widgets-limits-panel",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/console/widgets/limits-panel/src",
+  "prefix": "tc",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:console", "layer:widgets"]
+}
