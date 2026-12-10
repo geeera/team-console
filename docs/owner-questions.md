@@ -42,6 +42,8 @@ before, never a guess):
 - No other text in the section may mention a recommendation, for example "not recommended", a marker in the middle
   of a line, or "we recommend (a)" in the question. Each of these voids the section.
 - No invisible characters (zero-width, bidi controls, combining marks, control characters).
+- No word that mixes Latin and Cyrillic letters ("rеcommended" with a Cyrillic «е», "Dockеr"): such a look-alike
+  voids the section the same way. Latin and Cyrillic words side by side ("API-ключ S3") are fine.
 - A question has at most 1,000 characters and an option at most 500.
 - Prose before `Q1` is an introduction. A line that is not a question or an option continues the question or its last
   option. The `**Your answer:**` line is skipped.
@@ -55,6 +57,45 @@ before, never a guess):
 - `/reject why` drops the whole set.
 
 An answered question loses `needs:owner`. The body section may stay: without the label the item leaves «Ждут вас».
+
+### The record the console writes (#1323)
+
+An answer given on the card's options is written as one comment that records the whole decision, so it never needs
+the issue body again (`decisionComment` in `@shared/owner-grammar`; `fixtures/owner-decisions.json` pins the bytes,
+and the plugin's reader replays it):
+
+```
+/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»
+Q2: b
+
+- Q1. Which storage do we use? → (a)
+  - (a) Cloudflare R2, free up to 10 GB — recommended
+  - (b) Self-hosted SeaweedFS
+- Q2. Who can answer from the phone? → (b)
+  - (a) The owner only — recommended
+  - (b) The owner and an approver
+
+<!-- pt-owner-decision {"n":2,"rev":"<64 lowercase hex>","v":1} -->
+```
+
+- The head line is a plain `/approve` to every reader of commands: `— owner (`, the UTC date, `, team console`
+  (`, push` when answered from a notification), `): «`, the owner's words on one line, `»`.
+- One `Qn: x` line per question answered other than recommended, right after the head line, in order. None when every
+  answer is the recommended one.
+- The summary lists every question with all its options as the card showed them (one-line plain text), the chosen
+  letter after `→`, and ` — recommended` on the team's option.
+- The marker binds the record to the **revision** of the questions: the SHA-256 of their canonical reading (number,
+  text, each option's letter, text and recommendation, in NFC). `ownerDecisionOf` reads it back; a `Qn: x` line, the
+  summary and the marker that disagree make the record invalid, never a guess.
+- A `/reject why` on an option card keeps the plain `/reject` comment and is bound to the revision as well.
+- A money, legal, access or release question (`owner:*`) is confirmed by the owner in a second step before the console
+  writes it.
+
+### Asking again
+
+The console answers a set of questions once per revision. To ask the owner again, **change the questions in the body**
+(new wording, another option or another recommendation make a new revision). Re-posting the identical set is refused as
+«already answered»; the owner sees the earlier answer instead.
 
 ## What the console does with it
 
