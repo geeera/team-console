@@ -111,6 +111,14 @@ export class LimitPolicyEditor {
     });
   }
 
+  protected boundaryOf(index: number): DraftField {
+    return `boundary-${index}`;
+  }
+
+  protected sessionsOf(index: number): DraftField {
+    return `sessions-${index}`;
+  }
+
   protected errorOf(field: DraftField): string | null {
     if (!this.showsAllErrors() && !this.touched().has(field)) {
       return null;

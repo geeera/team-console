@@ -1,5 +1,9 @@
+/* The save bar sticks inside the editor's own column, under the rule it saves. */
 :host {
-  display: contents;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .policy {

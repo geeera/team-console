@@ -33,20 +33,20 @@
             inputmode="numeric"
             autocomplete="off"
             maxlength="2"
-            [attr.data-field]="'boundary-' + index"
+            [attr.data-field]="boundaryOf(index)"
             [attr.data-testid]="'limit-policy-boundary-' + index"
             [attr.aria-label]="words().t('limits.policy.boundaryAria', { n: index + 1 })"
-            [attr.aria-invalid]="errorOf('boundary-' + index) === null ? null : 'true'"
-            [attr.aria-describedby]="errorOf('boundary-' + index) === null ? null : errorId('boundary-' + index)"
+            [attr.aria-invalid]="errorOf(boundaryOf(index)) === null ? null : 'true'"
+            [attr.aria-describedby]="errorOf(boundaryOf(index)) === null ? null : errorId(boundaryOf(index))"
             [value]="boundary"
             (input)="setBoundary(index, $any($event.target).value)"
-            (blur)="touch('boundary-' + index)"
+            (blur)="touch(boundaryOf(index))"
           />
           <span aria-hidden="true">%</span>
         </span>
       </span>
       <tc-number-stepper
-        [attr.data-field]="'sessions-' + index"
+        [attr.data-field]="sessionsOf(index)"
         [attr.data-testid]="'limit-policy-sessions-' + index"
         [value]="draft().sessions[index] ?? 0"
         (valueChange)="setSessions(index, $event)"
@@ -55,15 +55,15 @@
         [label]="words().t('limits.policy.sessionsAria', { band: bandLabel(index) })"
         [valueText]="sessionsText(draft().sessions[index] ?? 0)"
         [emphasis]="(draft().sessions[index] ?? 0) === 0"
-        [invalid]="errorOf('sessions-' + index) !== null"
-        [describedBy]="errorOf('sessions-' + index) === null ? null : errorId('sessions-' + index)"
+        [invalid]="errorOf(sessionsOf(index)) !== null"
+        [describedBy]="errorOf(sessionsOf(index)) === null ? null : errorId(sessionsOf(index))"
         [decreaseLabel]="words().t('limits.policy.less')"
         [increaseLabel]="words().t('limits.policy.more')"
       />
-      @if (errorOf('boundary-' + index); as error) {
-      <p class="band__error" [id]="errorId('boundary-' + index)">{{ error }}</p>
-      } @if (errorOf('sessions-' + index); as error) {
-      <p class="band__error" [id]="errorId('sessions-' + index)">{{ error }}</p>
+      @if (errorOf(boundaryOf(index)); as error) {
+      <p class="band__error" [id]="errorId(boundaryOf(index))">{{ error }}</p>
+      } @if (errorOf(sessionsOf(index)); as error) {
+      <p class="band__error" [id]="errorId(sessionsOf(index))">{{ error }}</p>
       }
     </div>
     }
