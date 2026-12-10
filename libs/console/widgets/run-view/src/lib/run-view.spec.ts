@@ -231,6 +231,43 @@ describe('RunView (#1036)', () => {
     ).toBe('true');
   });
 
+  it('#1326: a child held by the limits says why in its note, and the summary counts the reset waits', async () => {
+    const reset = new Date(NOW.getTime() + 2 * 60 * 60_000).toISOString();
+    const held = (id: number, items: number[]) => ({
+      job: runJobFixture({
+        id: ULID(id),
+        kind: 'task',
+        role: 'dev',
+        state: 'queued',
+        items,
+        held: { reason: 'limit-reset', until: reset, cap: 0, runnerId: null },
+      }),
+      prNumber: null,
+    });
+    const run = orchestrationRunFixture({
+      orchestration: runningOrchestrationFixture({
+        liveStepId: null,
+        children: { queued: 2, running: 0, finished: 0, failed: 0 },
+      }),
+      steps: [runStepFixture({ children: [held(1, [412]), held(2, [420])] })],
+    });
+
+    const owner = await render({ reads: [ok(run)] });
+    expect(owner.text('run-held')).toMatch(/^2 ждут сброса лимита в \d\d:\d\d\s*·\s*Лимиты$/);
+    expect(owner.root.querySelector('[data-testid="run-held-limits"]')?.getAttribute('href')).toBe('/limits');
+    const notes = owner.root.querySelectorAll('[data-testid="run-child-held"]');
+    expect(notes).toHaveLength(2);
+    expect(notes[0]?.textContent).toMatch(/Ждёт сброса лимита в \d\d:\d\d/);
+    // The row itself is unchanged: the state chip still says queued.
+    expect(owner.root.querySelector('[data-testid="run-child"]')?.textContent).toContain('Задача #412');
+
+    TestBed.resetTestingModule();
+    const member = await render({ reads: [ok(run)], canRunNow: false });
+    expect(member.text('run-held')).toMatch(/^2 ждут сброса лимита в \d\d:\d\d$/);
+    expect(member.has('run-held-limits')).toBe(false);
+    expect(member.has('job-held-more')).toBe(false);
+  });
+
   it('S4: waiting on the owner comes first, as an alert, with the way to the questions', async () => {
     const view = await render({
       reads: [

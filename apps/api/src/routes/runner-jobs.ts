@@ -306,9 +306,15 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       if (job === null) {
         const idle = idlePollSecondsOf(authenticated ?? (await runners.findById(runner.runnerId)), now);
         if (policyCap?.cap === 0) {
-          logger.info('claim held by the limits policy', { runnerId: runner.runnerId, basis: policyCap.basis });
+          logger.info('claim held by the limits policy', {
+            runnerId: runner.runnerId,
+            basis: policyCap.basis,
+          });
         }
-        c.header('Retry-After', String(policyCap?.cap === 0 ? heldPollSecondsOf(policyCap.until, now, idle) : idle));
+        c.header(
+          'Retry-After',
+          String(policyCap?.cap === 0 ? heldPollSecondsOf(policyCap.until, now, idle) : idle),
+        );
         return c.body(null, 204);
       }
       const stored = await runners.findInAccount(runner.accountId, runner.runnerId);

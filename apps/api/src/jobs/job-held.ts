@@ -15,7 +15,9 @@ export async function heldOfJobs(
   isOwner: boolean,
   now: Date,
 ): Promise<ReadonlyMap<string, JobHeldDto | null>> {
-  const queued = jobs.filter((job) => job.state === 'queued' && job.dispatch === 'pull' && job.projectSlug === slug);
+  const queued = jobs.filter(
+    (job) => job.state === 'queued' && job.dispatch === 'pull' && job.projectSlug === slug,
+  );
   const first = queued[0];
   if (first === undefined) {
     return new Map();

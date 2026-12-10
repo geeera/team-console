@@ -480,7 +480,14 @@ export function isJobHeldDto(value: unknown): value is JobHeldDto {
  * none is online; `none` no runner may serve the project. An enum only: never which runner, its name, host or country
  * (R-RUN), since members and the project's jobs read it too.
  */
-export const RUNNER_AVAILABILITIES = ['ready', 'team-paused', 'limited', 'paused', 'offline', 'none'] as const;
+export const RUNNER_AVAILABILITIES = [
+  'ready',
+  'team-paused',
+  'limited',
+  'paused',
+  'offline',
+  'none',
+] as const;
 export type RunnerAvailability = (typeof RUNNER_AVAILABILITIES)[number];
 export const isRunnerAvailability = (value: unknown): value is RunnerAvailability =>
   (RUNNER_AVAILABILITIES as readonly unknown[]).includes(value);

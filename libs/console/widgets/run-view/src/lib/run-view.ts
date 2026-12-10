@@ -124,7 +124,9 @@ export class RunView {
     const run = this.run();
     return run === null
       ? null
-      : limitWaitSummaryOf(run.steps.flatMap((step) => [step.job, ...step.children.map((child) => child.job)]));
+      : limitWaitSummaryOf(
+          run.steps.flatMap((step) => [step.job, ...step.children.map((child) => child.job)]),
+        );
   });
   protected readonly limitWaitKey = computed(() => {
     const until = this.limitWait()?.until ?? null;

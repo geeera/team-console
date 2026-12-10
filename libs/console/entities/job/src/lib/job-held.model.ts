@@ -41,7 +41,9 @@ export function jobHeldLineOf(held: JobHeldDto, runnerName: string, nowMs: numbe
         until: held.until,
       };
     case 'policy-cap':
-      return held.cap === null ? plain('jobs.hold.slot') : { ...plain('jobs.hold.policyCap'), count: held.cap };
+      return held.cap === null
+        ? plain('jobs.hold.slot')
+        : { ...plain('jobs.hold.policyCap'), count: held.cap };
     case 'runner-cap':
       return held.cap === null || held.runnerId === null
         ? plain('jobs.hold.slot')

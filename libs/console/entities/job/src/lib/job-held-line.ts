@@ -25,7 +25,9 @@ import { jobHeldLineOf } from './job-held.model';
       }
     </span>
     @if (isOwner() && limitsLink(); as link) {
-      <a class="held__more" data-testid="job-held-more" [routerLink]="link">{{ 'jobs.hold.more' | transloco }}</a>
+      <a class="held__more" data-testid="job-held-more" [routerLink]="link">{{
+        'jobs.hold.more' | transloco
+      }}</a>
     }
   `,
   styles: `

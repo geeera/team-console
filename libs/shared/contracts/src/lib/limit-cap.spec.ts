@@ -61,7 +61,9 @@ describe('limitCapOf: the default policy by the busiest window’s percentage', 
 
   it('ignores an overage or per-model percentage: it describes another pool', () => {
     expect(capOf([reading({ window: 'overage', utilization: 0.99 })])).toBeNull();
-    expect(capOf([reading({ window: 'seven_day_opus', utilization: 0.99 }), reading({ utilization: 0.1 })])).toBe(4);
+    expect(
+      capOf([reading({ window: 'seven_day_opus', utilization: 0.99 }), reading({ utilization: 0.1 })]),
+    ).toBe(4);
   });
 });
 
@@ -86,7 +88,9 @@ describe('limitCapOf: status, staleness and the switch', () => {
 
   it('a status-only limiting window: allowed caps nothing, a warning caps at statusOnly', () => {
     expect(capOf([reading({ limiting: true, status: 'allowed' })])).toBeNull();
-    expect(limitCapOf([reading({ limiting: true, status: 'allowed_warning' })], DEFAULT_LIMIT_POLICY, NOW)).toEqual({
+    expect(
+      limitCapOf([reading({ limiting: true, status: 'allowed_warning' })], DEFAULT_LIMIT_POLICY, NOW),
+    ).toEqual({
       cap: 1,
       basis: 'status',
       window: 'five_hour',
@@ -104,15 +108,24 @@ describe('limitCapOf: status, staleness and the switch', () => {
   });
 
   it('an old reading before its reset still applies: usage inside a window only grows', () => {
-    expect(capOf([reading({ utilization: 0.95, observedAt: at(-4 * 24 * HOUR), resetsAt: at(HOUR) })])).toBe(0);
+    expect(capOf([reading({ utilization: 0.95, observedAt: at(-4 * 24 * HOUR), resetsAt: at(HOUR) })])).toBe(
+      0,
+    );
   });
 
   it('no readings, a switched-off policy or garbage cap nothing and never throw', () => {
-    expect(limitCapOf([], DEFAULT_LIMIT_POLICY, NOW)).toEqual({ cap: null, basis: 'none', window: null, until: null });
+    expect(limitCapOf([], DEFAULT_LIMIT_POLICY, NOW)).toEqual({
+      cap: null,
+      basis: 'none',
+      window: null,
+      until: null,
+    });
     expect(capOf([reading({ status: 'rejected' })], { ...DEFAULT_LIMIT_POLICY, enabled: false })).toBeNull();
     expect(capOf([reading({ resetsAt: 'soon', utilization: 0.99 })])).toBeNull();
     expect(capOf([reading({ utilization: Number.NaN })])).toBeNull();
-    expect(limitCapOf([reading({ status: 'rejected' })], DEFAULT_LIMIT_POLICY, new Date(Number.NaN)).cap).toBeNull();
+    expect(
+      limitCapOf([reading({ status: 'rejected' })], DEFAULT_LIMIT_POLICY, new Date(Number.NaN)).cap,
+    ).toBeNull();
   });
 });
 
@@ -145,11 +158,15 @@ describe('the hold and limited on the wire (#1326 §4.3, §4.4)', () => {
   });
 
   it('parseJobListDto keeps the reset and degrades an unreadable one to unknown', () => {
-    expect(parseJobListDto({ ...list, runnerAvailability: 'limited', runnerLimitedUntil: RESET })).toMatchObject({
+    expect(
+      parseJobListDto({ ...list, runnerAvailability: 'limited', runnerLimitedUntil: RESET }),
+    ).toMatchObject({
       runnerAvailability: 'limited',
       runnerLimitedUntil: RESET,
     });
-    expect(parseJobListDto({ ...list, runnerAvailability: 'limited', runnerLimitedUntil: 'x' })).toMatchObject({
+    expect(
+      parseJobListDto({ ...list, runnerAvailability: 'limited', runnerLimitedUntil: 'x' }),
+    ).toMatchObject({
       runnerAvailability: 'limited',
       runnerLimitedUntil: null,
     });

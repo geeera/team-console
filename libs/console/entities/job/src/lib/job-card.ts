@@ -75,14 +75,15 @@ let nextCardId = 0;
             <span data-testid="job-runner" dir="auto">{{ runnerName() }}</span>
           } @else if (held(); as hold) {
             <!-- #1326 UX §6.2.3: a held job's «Раннер» value is why it waits. -->
-            <tc-job-held-line
-              data-testid="job-runner"
-              [held]="hold"
-              [isOwner]="isOwner()"
-              [runnerName]="heldRunnerName()"
-              [nowMs]="nowMs()"
-              [limitsLink]="limitsLink()"
-            />
+            <span data-testid="job-runner">
+              <tc-job-held-line
+                [held]="hold"
+                [isOwner]="isOwner()"
+                [runnerName]="heldRunnerName()"
+                [nowMs]="nowMs()"
+                [limitsLink]="limitsLink()"
+              />
+            </span>
           } @else if (job().state === 'queued') {
             <span data-testid="job-runner">{{ 'jobs.card.waitingForRunner' | transloco }}</span>
           } @else {

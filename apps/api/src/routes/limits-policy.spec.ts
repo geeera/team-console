@@ -1,7 +1,13 @@
 import { env } from 'cloudflare:test';
 import { OWNER_ACCOUNT_ID, type ClaimResponse, type JobListDto } from '@shared/contracts';
 import { localEnv } from '../testing/github-kit';
-import { cancelJobsInFlight, enqueueJob, enrolRunner, sendAsRunner, type TestRunner } from '../testing/runner-kit';
+import {
+  cancelJobsInFlight,
+  enqueueJob,
+  enrolRunner,
+  sendAsRunner,
+  type TestRunner,
+} from '../testing/runner-kit';
 import { seedMembership, seedSession, seedUser, sendAsSession } from '../testing/session-kit';
 import { seedTrackerProject, send, slugOf } from '../testing/tracker-kit';
 import { heldPollSecondsOf } from './runner-jobs';
@@ -53,7 +59,9 @@ async function poll(runner: TestRunner): Promise<Response> {
   return sendAsRunner(runner, 'POST', CLAIM, {});
 }
 
-async function jobRow(id: string): Promise<{ state: string; attempt: number; runner_id: string | null } | null> {
+async function jobRow(
+  id: string,
+): Promise<{ state: string; attempt: number; runner_id: string | null } | null> {
   return env.DB.prepare(`SELECT state, attempt, runner_id FROM jobs WHERE id = ?1`)
     .bind(id)
     .first<{ state: string; attempt: number; runner_id: string | null }>();

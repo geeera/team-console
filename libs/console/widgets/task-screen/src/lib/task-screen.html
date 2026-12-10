@@ -183,7 +183,6 @@
         } @if (held(); as hold) {
         <tc-job-held-line
           class="tc-task-screen__held"
-          data-testid="task-held"
           [held]="hold"
           [isOwner]="ownsAccount()"
           [runnerName]="heldRunnerName()"

@@ -24,7 +24,11 @@ const ulid = (tag: string): string => {
   return `01M7YSNJ00000000000${tag}${String(counter).padStart(5, '0')}`.slice(0, 26);
 };
 
-const auditOf = (accountId: string, kind: NewAuditEvent['kind'], target: string | null = null): NewAuditEvent => ({
+const auditOf = (
+  accountId: string,
+  kind: NewAuditEvent['kind'],
+  target: string | null = null,
+): NewAuditEvent => ({
   accountId,
   at: T0,
   actorKind: 'system',
@@ -68,7 +72,11 @@ async function project(accountId: string): Promise<string> {
 }
 
 /** A local runner of the account serving `allowed`, seen at T1 (online), declaring `maxConcurrency`. */
-async function runner(accountId: string, allowed: readonly string[], maxConcurrency: number): Promise<string> {
+async function runner(
+  accountId: string,
+  allowed: readonly string[],
+  maxConcurrency: number,
+): Promise<string> {
   const id = ulid('RN');
   await env.DB.prepare(
     `INSERT INTO runners (id, account_id, name, public_key_jwk, capabilities, isolation, allowed_projects, version,
@@ -88,7 +96,12 @@ async function runner(accountId: string, allowed: readonly string[], maxConcurre
   return id;
 }
 
-async function reading(runnerId: string, accountId: string, status: string, utilization: number | null): Promise<void> {
+async function reading(
+  runnerId: string,
+  accountId: string,
+  status: string,
+  utilization: number | null,
+): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO runner_limit_readings
        (runner_id, account_id, limit_window, status, utilization, resets_at, limiting, observed_at, received_at)
@@ -123,7 +136,11 @@ async function enqueue(accountId: string, slug: string, role = `r${String(counte
 }
 
 let token = 0;
-const claimAs = (accountId: string, runnerId: string, runnerCap: number | null): Promise<JobRecord | null> => {
+const claimAs = (
+  accountId: string,
+  runnerId: string,
+  runnerCap: number | null,
+): Promise<JobRecord | null> => {
   token += 1;
   return jobs.claim({
     runnerId,
@@ -200,7 +217,9 @@ describe('hold facts and limited availability (#1326 §4.3, §4.4)', () => {
         entitledConcurrency: 32,
       },
     ]);
-    await env.DB.prepare(`INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, 'owner', ?2)`)
+    await env.DB.prepare(
+      `INSERT INTO team_state (project_slug, paused_at, paused_by, updated_at) VALUES (?1, ?2, 'owner', ?2)`,
+    )
       .bind(slug, T0)
       .run();
     expect((await jobs.heldJobFactsOf(slug, [queued], T1))[0]?.isAdmitted).toBe(false);
@@ -211,7 +230,9 @@ describe('hold facts and limited availability (#1326 §4.3, §4.4)', () => {
     const slug = await project(acct);
     const mac = await runner(acct, [slug], 3);
     const paused = await runner(acct, [slug], 3);
-    await env.DB.prepare(`UPDATE runners SET paused_until = ?2, pause_reason = 'manual' WHERE id = ?1`).bind(paused, RESET).run();
+    await env.DB.prepare(`UPDATE runners SET paused_until = ?2, pause_reason = 'manual' WHERE id = ?1`)
+      .bind(paused, RESET)
+      .run();
     const away = await runner(acct, [slug], 3);
     await env.DB.prepare(`UPDATE runners SET last_seen_at = ?2 WHERE id = ?1`).bind(away, T0).run();
     await enqueue(acct, slug);
@@ -228,14 +249,26 @@ describe('hold facts and limited availability (#1326 §4.3, §4.4)', () => {
     const slug = await project(acct);
     const a = await runner(acct, [slug], 2);
     const b = await runner(acct, [slug], 2);
-    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({ availability: 'ready', limitedUntil: null });
+    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({
+      availability: 'ready',
+      limitedUntil: null,
+    });
     await reading(a, acct, 'rejected', 1);
-    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({ availability: 'ready', limitedUntil: null });
+    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({
+      availability: 'ready',
+      limitedUntil: null,
+    });
     // 80 %: the default policy allows 1 — fewer, never `limited` (TD-2).
     await reading(b, acct, 'allowed_warning', 0.8);
-    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({ availability: 'ready', limitedUntil: null });
+    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({
+      availability: 'ready',
+      limitedUntil: null,
+    });
     await reading(b, acct, 'allowed', 0.95);
-    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({ availability: 'limited', limitedUntil: RESET });
+    expect(await runners.availabilityDetailOf(slug, T1)).toEqual({
+      availability: 'limited',
+      limitedUntil: RESET,
+    });
     expect(await runners.availabilityOf(slug, T1)).toBe('limited');
     // After the reset the readings are stale and cap nothing.
     expect(await runners.availabilityOf(slug, '2026-12-10T15:00:01.000Z')).not.toBe('limited');

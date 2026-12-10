@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
-import { jobFixture } from '@console/entities/job';
+import { jobFixture, queuedJobFixture } from '@console/entities/job';
 import type { ItemDto, JobDto } from '@shared/contracts';
 import { TaskScreen } from './task-screen';
 
@@ -146,6 +146,22 @@ describe('TaskScreen', () => {
     );
     expect(root.querySelector('[data-testid="task-assignee-glyph"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="task-from-glyph"]')).toBeNull();
+  });
+
+  it('says under «Исполнитель» why the task’s queued job waits (#1326)', async () => {
+    const { fixture, root, http } = setup();
+    await answerLoad(http, ITEM, [
+      queuedJobFixture({
+        items: [7],
+        held: { reason: 'team-cap', until: null, cap: 2, runnerId: null },
+      }),
+      queuedJobFixture({ items: [8], held: { reason: 'plan-cap', until: null, cap: 4, runnerId: null } }),
+    ]);
+    fixture.detectChanges();
+    const line = root.querySelector('[data-testid="job-held"]');
+    expect(line?.getAttribute('data-reason')).toBe('team-cap');
+    expect(line?.textContent).toContain('Ждёт места: в команде до 2 задач сразу');
+    expect(root.querySelectorAll('[data-testid="job-held"]')).toHaveLength(1);
   });
 
   it('names the last role when no job holds the task: the dev who commented', async () => {

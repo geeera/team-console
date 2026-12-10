@@ -62,10 +62,7 @@ describe('heldReasonsOf', () => {
   });
 
   it('every runner held at zero → limit-reset with the earliest reset among them', () => {
-    const held = heldOf(job(), [
-      runner({ cap: cap(0, LATE) }),
-      runner({ id: RUNNER_B, cap: cap(0, EARLY) }),
-    ]);
+    const held = heldOf(job(), [runner({ cap: cap(0, LATE) }), runner({ id: RUNNER_B, cap: cap(0, EARLY) })]);
     expect(held).toEqual({ reason: 'limit-reset', until: EARLY, cap: 0, runnerId: null });
   });
 
@@ -116,7 +113,12 @@ describe('heldForViewerOf', () => {
   });
 
   it('gives anyone else no runner and no policy number: a full runner, nothing more', () => {
-    expect(heldForViewerOf(policy, false)).toEqual({ reason: 'runner-cap', until: null, cap: null, runnerId: null });
+    expect(heldForViewerOf(policy, false)).toEqual({
+      reason: 'runner-cap',
+      until: null,
+      cap: null,
+      runnerId: null,
+    });
     expect(heldForViewerOf({ ...policy, reason: 'runner-cap', until: null }, false)).toEqual({
       reason: 'runner-cap',
       until: null,
