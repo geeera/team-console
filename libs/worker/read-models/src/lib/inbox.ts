@@ -2,6 +2,7 @@ import type { InboxDto, InboxItemDto, QuestionDto, QuestionsDto } from '@shared/
 import {
   ANSWERS,
   askOf,
+  categoriesOf,
   categoryOf,
   itemSectionOf,
   kindOf,
@@ -59,6 +60,7 @@ function classified(issues: readonly IssueRecord[]): Classified[] {
         ask,
         authorTrusted,
         category: categoryOf(issue.labels),
+        categories: categoriesOf(issue.labels),
         recommendation: recommendationOf(ask),
         // An outsider's body never shapes the card (#276): only the team's own questions are read for context.
         context: authorTrusted ? questionContextOf(issue.body) : null,

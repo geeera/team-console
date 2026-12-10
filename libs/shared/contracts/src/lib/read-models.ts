@@ -41,8 +41,17 @@ export interface InboxItemDto {
    * through a template, so an untrusted item is shown marked (#9 threat row 5).
    */
   readonly authorTrusted: boolean;
-  /** The owner decision a question is about, from its `owner:*` label (`categoryOf`); `null` without one. */
+  /**
+   * The owner decision a question is about, from its `owner:*` label (`categoryOf`, the strictest when there are
+   * several: the batch rule's); `null` without one.
+   */
   readonly category: OwnerCategory | null;
+  /**
+   * Every owner decision the item is about (#1323, `categoriesOf`: each known `owner:*` label and a console ask's
+   * category, in `OWNER_CATEGORIES` order): what the confirmation rule (`needsConfirmation`) and the card's chips read.
+   * Always sent by a server since #1323; absent from an older one.
+   */
+  readonly categories?: readonly OwnerCategory[];
   /**
    * The command of the one option the answer line marks "(…, recommended)" / "(рекомендую)" / "(рекомендуем)";
    * `null` for anything else (`recommendationOf`, fails closed). Read from untrusted text: only the server's re-check
@@ -59,6 +68,11 @@ export interface InboxItemDto {
    * text; `null` when the author is not trusted or the body has no valid section. Absent from a server before #1321.
    */
   readonly ownerQuestions?: readonly OwnerQuestionDto[] | null;
+  /**
+   * #1323: the revision of `ownerQuestions` (`ownerQuestionsRevisionOf`, 64 lowercase hex); present exactly when
+   * `ownerQuestions` is. The client echoes it in `DecisionBinding.revision`.
+   */
+  readonly ownerQuestionsRevision?: string;
 }
 
 /**

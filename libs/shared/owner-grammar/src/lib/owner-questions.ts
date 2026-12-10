@@ -1,4 +1,5 @@
 import type { Section } from '@shared/contracts';
+import { hasMixedScriptWord } from './batch';
 import { pyRstrip, pyStrip } from './python-text';
 import { sectionOf } from './section';
 
@@ -234,6 +235,16 @@ function draftsOf(lines: readonly string[]): Draft[] | OwnerQuestionsInvalidReas
   return drafts;
 }
 
+/**
+ * Text that speaks of a recommendation outside the one marker, or may: a word mixing Latin and Cyrillic letters
+ * ("rеcommended" with a Cyrillic е) is a disguise the word check cannot follow (#1384 follow-up), so it voids the
+ * section the same way.
+ */
+function isRecommendationLike(text: string): boolean {
+  const normalised = text.normalize('NFKC');
+  return RECOMMEND_WORD.test(normalised) || hasMixedScriptWord(normalised);
+}
+
 function questionOf(draft: Draft): OwnerQuestion | OwnerQuestionsInvalidReason {
   if (draft.options.length < 2) {
     return 'too-few-options';
@@ -244,7 +255,7 @@ function questionOf(draft: Draft): OwnerQuestion | OwnerQuestionsInvalidReason {
   if (codePoints(draft.text) > OWNER_QUESTION_MAX_LENGTH) {
     return 'too-long';
   }
-  if (RECOMMEND_WORD.test(draft.text.normalize('NFKC'))) {
+  if (isRecommendationLike(draft.text)) {
     return 'recommendation';
   }
   const options: OwnerQuestionOption[] = [];
@@ -260,7 +271,7 @@ function questionOf(draft: Draft): OwnerQuestion | OwnerQuestionsInvalidReason {
       return 'too-long';
     }
     // Anything but the one trailing marker ("not recommended", "(recommended)" mid-line) fails closed.
-    if (text === '' || RECOMMEND_WORD.test(text.normalize('NFKC'))) {
+    if (text === '' || isRecommendationLike(text)) {
       return 'recommendation';
     }
     options.push({ letter: option.letter, text, recommended: marked });

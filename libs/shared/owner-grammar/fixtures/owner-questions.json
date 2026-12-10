@@ -164,6 +164,34 @@
       "expect": { "kind": "invalid", "reason": "too-many" }
     },
     {
+      "name": "a Cyrillic look-alike in an option's word voids the section (#1384 follow-up)",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y, rеcommended by nobody\n",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "a word mixing Latin and Cyrillic letters in a question voids the section",
+      "body": "## Questions for the owner\n**Q1. Use Dockеr?**\n- (a) x (recommended)\n- (b) y\n",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "Latin and Cyrillic words side by side are prose",
+      "body": "## Вопросы владельцу\n**Q1. Храним в R2 или S3?**\n- (a) Cloudflare R2 (рекомендую)\n- (b) API-ключ S3\n",
+      "expect": {
+        "kind": "questions",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Храним в R2 или S3?",
+            "recommended": "a",
+            "options": [
+              { "letter": "a", "text": "Cloudflare R2", "recommended": true },
+              { "letter": "b", "text": "API-ключ S3", "recommended": false }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "CRLF line ends read like LF",
       "body": "## Questions for the owner\r\n**Q1. A?**\r\n- (a) x (recommended)\r\n- (b) y\r\n",
       "expect": {

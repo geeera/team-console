@@ -69,6 +69,9 @@ const recordedDecision = (call: DecisionCall): TrackerWrite<DecisionDto> => ({
     via: 'web',
     decidedAt: '2026-11-09T10:00:00.000Z',
     sourceUrl: null,
+    questions: null,
+    revision: null,
+    categories: null,
   },
 });
 
