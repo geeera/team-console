@@ -12,6 +12,11 @@ export interface OwnWrite {
   readonly url: string;
   /** ISO 8601 UTC on the Worker's clock: the replay window compares it with that clock, never with GitHub's. */
   readonly createdAt: string;
+  /**
+   * #1323 (migration 0065): the revision of the owner questions an answer on an option card bound to; absent or
+   * `null` for every other write.
+   */
+  readonly revision?: string | null;
 }
 
 /**
@@ -42,6 +47,7 @@ interface OwnWriteRow {
   body_hash: string | null;
   url: string;
   created_at: string;
+  revision: string | null;
 }
 
 function toOwnWrite(row: OwnWriteRow): OwnWrite {
@@ -53,8 +59,11 @@ function toOwnWrite(row: OwnWriteRow): OwnWrite {
     bodyHash: row.body_hash,
     url: row.url,
     createdAt: row.created_at,
+    revision: row.revision,
   };
 }
+
+const COLUMNS = 'comment_id, repo, issue_number, kind, body_hash, url, created_at, revision';
 
 /**
  * The console's own writes (#10, #12). `record` after GitHub accepted a comment; `findRecentByHash` answers a
@@ -65,10 +74,7 @@ export class OwnWritesRepo {
 
   async record(write: OwnWrite): Promise<void> {
     await this.db
-      .prepare(
-        `INSERT INTO own_writes (comment_id, repo, issue_number, kind, body_hash, url, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
-      )
+      .prepare(`INSERT INTO own_writes (${COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`)
       .bind(
         write.commentId,
         write.repo,
@@ -77,6 +83,7 @@ export class OwnWritesRepo {
         write.bodyHash,
         write.url,
         write.createdAt,
+        write.revision ?? null,
       )
       .run();
   }
@@ -90,11 +97,27 @@ export class OwnWritesRepo {
   ): Promise<OwnWrite | null> {
     const row = await this.db
       .prepare(
-        `SELECT comment_id, repo, issue_number, kind, body_hash, url, created_at FROM own_writes
+        `SELECT ${COLUMNS} FROM own_writes
          WHERE repo = ?1 AND issue_number = ?2 AND created_at > ?3 AND body_hash = ?4
          ORDER BY created_at DESC LIMIT 1`,
       )
       .bind(repo, issueNumber, since, bodyHash)
+      .first<OwnWriteRow>();
+    return row === null ? null : toOwnWrite(row);
+  }
+
+  /**
+   * The first answer the console wrote on this issue bound to `revision` (#1323): an option card's questions are
+   * answered once per revision, whenever that was. Seeks `own_writes_revision` (migration 0065).
+   */
+  async findByRevision(repo: string, issueNumber: number, revision: string): Promise<OwnWrite | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM own_writes
+         WHERE repo = ?1 AND issue_number = ?2 AND revision = ?3 AND kind = 'answer'
+         ORDER BY created_at LIMIT 1`,
+      )
+      .bind(repo, issueNumber, revision)
       .first<OwnWriteRow>();
     return row === null ? null : toOwnWrite(row);
   }

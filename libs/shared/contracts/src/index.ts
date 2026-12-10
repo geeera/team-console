@@ -29,6 +29,7 @@ export * from './lib/project-slug';
 export * from './lib/team.public';
 export * from './lib/sprint-commands';
 export * from './lib/answer';
+export * from './lib/owner-decision';
 export * from './lib/batch-answer';
 export * from './lib/read-models';
 export * from './lib/overview';

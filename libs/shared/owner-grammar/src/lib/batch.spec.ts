@@ -1,5 +1,14 @@
 import type { BatchFacts } from './batch';
-import { batchVerdictOf, categoryOf, recommendationOf } from './batch';
+import {
+  SENSITIVE_CATEGORIES,
+  batchVerdictOf,
+  categoriesOf,
+  categoryOf,
+  hasMixedScriptWord,
+  needsConfirmation,
+  recommendationOf,
+  sensitiveCategoriesOf,
+} from './batch';
 
 describe('categoryOf', () => {
   it.each([
@@ -16,6 +25,50 @@ describe('categoryOf', () => {
   it('lets any other category win over scope when someone added two by hand', () => {
     expect(categoryOf(['owner:scope', 'owner:legal'])).toBe('legal');
     expect(categoryOf(['owner:access', 'owner:scope'])).toBe('access');
+  });
+});
+
+describe('categoriesOf (#1323)', () => {
+  it.each([
+    [['kind:question', 'owner:scope'], ['scope']],
+    [
+      ['owner:legal', 'owner:scope', 'owner:money'],
+      ['money', 'scope', 'legal'],
+    ],
+    [['owner:money', 'owner:money'], ['money']],
+    [['owner:unknown', 'owner:', 'kind:question'], []],
+    [[], []],
+  ] as const)('%j → %j, once each, in OWNER_CATEGORIES order', (labels, expected) => {
+    expect(categoriesOf(labels)).toEqual(expected);
+  });
+});
+
+describe('needsConfirmation (#1323)', () => {
+  it('is the money, legal, access and release decisions', () => {
+    expect([...SENSITIVE_CATEGORIES].sort()).toEqual(['access', 'legal', 'money', 'release']);
+  });
+
+  it.each([
+    [['scope'], false, []],
+    [['design'], false, []],
+    [[], false, []],
+    [['money'], true, ['money']],
+    [['scope', 'release'], true, ['release']],
+    [['money', 'access', 'legal'], true, ['money', 'access', 'legal']],
+  ] as const)('%j → %s', (categories, expected, sensitive) => {
+    expect(needsConfirmation(categories)).toBe(expected);
+    expect(sensitiveCategoriesOf(categories)).toEqual(sensitive);
+  });
+});
+
+describe('hasMixedScriptWord', () => {
+  it.each([
+    ['r\u0435commended', true],
+    ['Dock\u0435r', true],
+    ['API-ключ S3', false],
+    ['Cloudflare R2 или S3', false],
+  ] as const)('%s → %s', (text, expected) => {
+    expect(hasMixedScriptWord(text)).toBe(expected);
   });
 });
 

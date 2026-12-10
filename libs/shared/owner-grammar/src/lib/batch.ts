@@ -63,6 +63,38 @@ export function categoryOf(labels: readonly string[]): OwnerCategory | null {
   return found.find((category) => category !== 'scope') ?? found[0] ?? null;
 }
 
+/**
+ * Every owner decision an item is about (#1323): each known `owner:<category>` label once, in `OWNER_CATEGORIES`
+ * order. A console-tracker item passes its open ask's category as an `owner:` label too.
+ */
+export function categoriesOf(labels: readonly string[]): OwnerCategory[] {
+  const found = new Set(
+    labels.filter((name) => name.startsWith(OWNER_PREFIX)).map((name) => name.slice(OWNER_PREFIX.length)),
+  );
+  return OWNER_CATEGORIES.filter((category) => found.has(category));
+}
+
+/**
+ * The categories whose decisions the owner confirms in a second step before they are written (#1323): spending money,
+ * legal exposure, accounts and permissions, a release. The server refuses an unconfirmed one; the card asks.
+ */
+export const SENSITIVE_CATEGORIES: ReadonlySet<OwnerCategory> = new Set<OwnerCategory>([
+  'money',
+  'legal',
+  'access',
+  'release',
+]);
+
+/** The sensitive categories among `categories`, in their order: empty when no confirmation is needed. */
+export function sensitiveCategoriesOf(categories: readonly OwnerCategory[]): OwnerCategory[] {
+  return categories.filter((category) => SENSITIVE_CATEGORIES.has(category));
+}
+
+/** Whether a decision on an item of these categories needs the owner's confirmation. */
+export function needsConfirmation(categories: readonly OwnerCategory[]): boolean {
+  return sensitiveCategoriesOf(categories).length > 0;
+}
+
 // A command word as the plugin's ask lines spell it: `/approve`, `/reject`, `/go`, `/no-go`, standing on its own
 // (not inside a path or a longer word). ASCII word characters only, so Python and JavaScript agree on the edges.
 const COMMAND_WORD = /(?<![A-Za-z0-9_/-])\/(approve|reject|no-go|go)(?![A-Za-z0-9_-])/g;
@@ -120,7 +152,7 @@ function commandsOf(text: string): string[] {
 }
 
 /** A word that mixes Latin and Cyrillic letters ("nоt" with a Cyrillic о) is a disguise, never prose. */
-function hasMixedScriptWord(text: string): boolean {
+export function hasMixedScriptWord(text: string): boolean {
   return [...text.matchAll(WORD)].some(([word]) => LATIN.test(word) && CYRILLIC.test(word));
 }
 

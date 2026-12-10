@@ -33,6 +33,8 @@ export interface OwnerAnswerTarget {
   readonly body: string;
   /** What `own_writes` records it as: an answer (#10, #220) or an owner request to the PM (#219). */
   readonly kind: Extract<OwnWriteKind, 'answer' | 'request'>;
+  /** #1323: the revision of the owner questions an answer on an option card binds to, recorded with the write. */
+  readonly revision?: string | null;
 }
 
 export interface OwnerAnswerSteps {
@@ -160,6 +162,7 @@ export async function postOwnerAnswer(
     bodyHash,
     url: comment.html_url,
     createdAt: new Date(github.now()).toISOString(),
+    revision: target.revision ?? null,
   };
   try {
     await writes.record(write);
