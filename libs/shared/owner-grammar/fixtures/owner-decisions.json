@@ -1,0 +1,1967 @@
+{
+  "about": "Owner decisions on option cards (#1323): the revision of a question set, the comment decisionComment writes for a record, and what ownerDecisionOf reads from a comment. Written by the console, which defines the bytes; the plugin replays every case. Canonical form in Python: json.dumps([[n, nfc(text), [[letter, nfc(text), 1 or 0], ...]], ...], ensure_ascii=False, separators=(\",\", \":\")); revision: hashlib.sha256(canonical.encode()).hexdigest().",
+  "revisions": [
+    {
+      "name": "two questions, en",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Which storage do we use?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Cloudflare R2, free up to 10 GB",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Self-hosted SeaweedFS",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "text": "Who can answer from the phone?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "The owner only",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "The owner and an approver",
+              "recommended": false
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Which storage do we use?\",[[\"a\",\"Cloudflare R2, free up to 10 GB\",1],[\"b\",\"Self-hosted SeaweedFS\",0]]],[2,\"Who can answer from the phone?\",[[\"a\",\"The owner only\",1],[\"b\",\"The owner and an approver\",0]]]]",
+      "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+    },
+    {
+      "name": "one question, ru, three options",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Куда вести кнопку из уведомления?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Открывать карточку",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Отвечать в фоне",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Ничего не менять",
+              "recommended": false
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Куда вести кнопку из уведомления?\",[[\"a\",\"Открывать карточку\",1],[\"b\",\"Отвечать в фоне\",0],[\"c\",\"Ничего не менять\",0]]]]",
+      "revision": "2a509b66dde891fa27c13e8c486f8557e0b97ad1c92c7b753fd513c40ab59c37"
+    },
+    {
+      "name": "composed é (NFC)",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Open the café?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Café first",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Later",
+              "recommended": false
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Open the café?\",[[\"a\",\"Café first\",1],[\"b\",\"Later\",0]]]]",
+      "revision": "7618a6c24fc755360e017965565e017989417b749ac397d8225d3ce502c28d3e"
+    },
+    {
+      "name": "decomposed é (NFD) reads as the composed one",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Open the café?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Café first",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Later",
+              "recommended": false
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Open the café?\",[[\"a\",\"Café first\",1],[\"b\",\"Later\",0]]]]",
+      "revision": "7618a6c24fc755360e017965565e017989417b749ac397d8225d3ce502c28d3e"
+    },
+    {
+      "name": "the recommendation moved: another revision",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Which storage do we use?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Cloudflare R2, free up to 10 GB",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Self-hosted SeaweedFS",
+              "recommended": true
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "text": "Who can answer from the phone?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "The owner only",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "The owner and an approver",
+              "recommended": true
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Which storage do we use?\",[[\"a\",\"Cloudflare R2, free up to 10 GB\",0],[\"b\",\"Self-hosted SeaweedFS\",1]]],[2,\"Who can answer from the phone?\",[[\"a\",\"The owner only\",0],[\"b\",\"The owner and an approver\",1]]]]",
+      "revision": "18c131d0c9c269770e7eea68a43e1d4ab7a7d0dbc01784aba90070aa3dd317b6"
+    },
+    {
+      "name": "JSON escapes: quote, backslash, arrow, emoji, markup",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Quote \" backslash \\ arrow → (b) and an emoji 🚀?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Keep <b>tags</b> as text & entities",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Use `code` — and a dash",
+              "recommended": true
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Quote \\\" backslash \\\\ arrow → (b) and an emoji 🚀?\",[[\"a\",\"Keep <b>tags</b> as text & entities\",0],[\"b\",\"Use `code` — and a dash\",1]]]]",
+      "revision": "8996474a9369c83996f82e0e9b58835891c9492155b41f8dd4272024091d5eaf"
+    },
+    {
+      "name": "20 questions × 8 options, the cap",
+      "questions": [
+        {
+          "number": 1,
+          "text": "Question 1: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 1",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 1",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 1",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 1",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 1",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 1",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 1",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 1",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "text": "Question 2: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 2",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 2",
+              "recommended": true
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 2",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 2",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 2",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 2",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 2",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 2",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "text": "Question 3: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 3",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 3",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 3",
+              "recommended": true
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 3",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 3",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 3",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 3",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 3",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 4,
+          "text": "Question 4: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 4",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 4",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 4",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 4",
+              "recommended": true
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 4",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 4",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 4",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 4",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 5,
+          "text": "Question 5: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 5",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 5",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 5",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 5",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 5",
+              "recommended": true
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 5",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 5",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 5",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 6,
+          "text": "Question 6: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 6",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 6",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 6",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 6",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 6",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 6",
+              "recommended": true
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 6",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 6",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 7,
+          "text": "Question 7: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 7",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 7",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 7",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 7",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 7",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 7",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 7",
+              "recommended": true
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 7",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 8,
+          "text": "Question 8: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 8",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 8",
+              "recommended": true
+            }
+          ]
+        },
+        {
+          "number": 9,
+          "text": "Question 9: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 9",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 9",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 9",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 9",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 9",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 9",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 9",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 9",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 10,
+          "text": "Question 10: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 10",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 10",
+              "recommended": true
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 10",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 10",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 10",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 10",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 10",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 10",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 11,
+          "text": "Question 11: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 11",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 11",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 11",
+              "recommended": true
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 11",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 11",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 11",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 11",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 11",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 12,
+          "text": "Question 12: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 12",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 12",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 12",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 12",
+              "recommended": true
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 12",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 12",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 12",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 12",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 13,
+          "text": "Question 13: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 13",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 13",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 13",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 13",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 13",
+              "recommended": true
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 13",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 13",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 13",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 14,
+          "text": "Question 14: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 14",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 14",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 14",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 14",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 14",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 14",
+              "recommended": true
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 14",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 14",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 15,
+          "text": "Question 15: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 15",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 15",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 15",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 15",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 15",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 15",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 15",
+              "recommended": true
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 15",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 16,
+          "text": "Question 16: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 16",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 16",
+              "recommended": true
+            }
+          ]
+        },
+        {
+          "number": 17,
+          "text": "Question 17: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 17",
+              "recommended": true
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 17",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 17",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 17",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 17",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 17",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 17",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 17",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 18,
+          "text": "Question 18: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 18",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 18",
+              "recommended": true
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 18",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 18",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 18",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 18",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 18",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 18",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 19,
+          "text": "Question 19: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 19",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 19",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 19",
+              "recommended": true
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 19",
+              "recommended": false
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 19",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 19",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 19",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 19",
+              "recommended": false
+            }
+          ]
+        },
+        {
+          "number": 20,
+          "text": "Question 20: which of eight?",
+          "options": [
+            {
+              "letter": "a",
+              "text": "Option a of question 20",
+              "recommended": false
+            },
+            {
+              "letter": "b",
+              "text": "Option b of question 20",
+              "recommended": false
+            },
+            {
+              "letter": "c",
+              "text": "Option c of question 20",
+              "recommended": false
+            },
+            {
+              "letter": "d",
+              "text": "Option d of question 20",
+              "recommended": true
+            },
+            {
+              "letter": "e",
+              "text": "Option e of question 20",
+              "recommended": false
+            },
+            {
+              "letter": "f",
+              "text": "Option f of question 20",
+              "recommended": false
+            },
+            {
+              "letter": "g",
+              "text": "Option g of question 20",
+              "recommended": false
+            },
+            {
+              "letter": "h",
+              "text": "Option h of question 20",
+              "recommended": false
+            }
+          ]
+        }
+      ],
+      "canonical": "[[1,\"Question 1: which of eight?\",[[\"a\",\"Option a of question 1\",1],[\"b\",\"Option b of question 1\",0],[\"c\",\"Option c of question 1\",0],[\"d\",\"Option d of question 1\",0],[\"e\",\"Option e of question 1\",0],[\"f\",\"Option f of question 1\",0],[\"g\",\"Option g of question 1\",0],[\"h\",\"Option h of question 1\",0]]],[2,\"Question 2: which of eight?\",[[\"a\",\"Option a of question 2\",0],[\"b\",\"Option b of question 2\",1],[\"c\",\"Option c of question 2\",0],[\"d\",\"Option d of question 2\",0],[\"e\",\"Option e of question 2\",0],[\"f\",\"Option f of question 2\",0],[\"g\",\"Option g of question 2\",0],[\"h\",\"Option h of question 2\",0]]],[3,\"Question 3: which of eight?\",[[\"a\",\"Option a of question 3\",0],[\"b\",\"Option b of question 3\",0],[\"c\",\"Option c of question 3\",1],[\"d\",\"Option d of question 3\",0],[\"e\",\"Option e of question 3\",0],[\"f\",\"Option f of question 3\",0],[\"g\",\"Option g of question 3\",0],[\"h\",\"Option h of question 3\",0]]],[4,\"Question 4: which of eight?\",[[\"a\",\"Option a of question 4\",0],[\"b\",\"Option b of question 4\",0],[\"c\",\"Option c of question 4\",0],[\"d\",\"Option d of question 4\",1],[\"e\",\"Option e of question 4\",0],[\"f\",\"Option f of question 4\",0],[\"g\",\"Option g of question 4\",0],[\"h\",\"Option h of question 4\",0]]],[5,\"Question 5: which of eight?\",[[\"a\",\"Option a of question 5\",0],[\"b\",\"Option b of question 5\",0],[\"c\",\"Option c of question 5\",0],[\"d\",\"Option d of question 5\",0],[\"e\",\"Option e of question 5\",1],[\"f\",\"Option f of question 5\",0],[\"g\",\"Option g of question 5\",0],[\"h\",\"Option h of question 5\",0]]],[6,\"Question 6: which of eight?\",[[\"a\",\"Option a of question 6\",0],[\"b\",\"Option b of question 6\",0],[\"c\",\"Option c of question 6\",0],[\"d\",\"Option d of question 6\",0],[\"e\",\"Option e of question 6\",0],[\"f\",\"Option f of question 6\",1],[\"g\",\"Option g of question 6\",0],[\"h\",\"Option h of question 6\",0]]],[7,\"Question 7: which of eight?\",[[\"a\",\"Option a of question 7\",0],[\"b\",\"Option b of question 7\",0],[\"c\",\"Option c of question 7\",0],[\"d\",\"Option d of question 7\",0],[\"e\",\"Option e of question 7\",0],[\"f\",\"Option f of question 7\",0],[\"g\",\"Option g of question 7\",1],[\"h\",\"Option h of question 7\",0]]],[8,\"Question 8: which of eight?\",[[\"a\",\"Option a of question 8\",0],[\"b\",\"Option b of question 8\",0],[\"c\",\"Option c of question 8\",0],[\"d\",\"Option d of question 8\",0],[\"e\",\"Option e of question 8\",0],[\"f\",\"Option f of question 8\",0],[\"g\",\"Option g of question 8\",0],[\"h\",\"Option h of question 8\",1]]],[9,\"Question 9: which of eight?\",[[\"a\",\"Option a of question 9\",1],[\"b\",\"Option b of question 9\",0],[\"c\",\"Option c of question 9\",0],[\"d\",\"Option d of question 9\",0],[\"e\",\"Option e of question 9\",0],[\"f\",\"Option f of question 9\",0],[\"g\",\"Option g of question 9\",0],[\"h\",\"Option h of question 9\",0]]],[10,\"Question 10: which of eight?\",[[\"a\",\"Option a of question 10\",0],[\"b\",\"Option b of question 10\",1],[\"c\",\"Option c of question 10\",0],[\"d\",\"Option d of question 10\",0],[\"e\",\"Option e of question 10\",0],[\"f\",\"Option f of question 10\",0],[\"g\",\"Option g of question 10\",0],[\"h\",\"Option h of question 10\",0]]],[11,\"Question 11: which of eight?\",[[\"a\",\"Option a of question 11\",0],[\"b\",\"Option b of question 11\",0],[\"c\",\"Option c of question 11\",1],[\"d\",\"Option d of question 11\",0],[\"e\",\"Option e of question 11\",0],[\"f\",\"Option f of question 11\",0],[\"g\",\"Option g of question 11\",0],[\"h\",\"Option h of question 11\",0]]],[12,\"Question 12: which of eight?\",[[\"a\",\"Option a of question 12\",0],[\"b\",\"Option b of question 12\",0],[\"c\",\"Option c of question 12\",0],[\"d\",\"Option d of question 12\",1],[\"e\",\"Option e of question 12\",0],[\"f\",\"Option f of question 12\",0],[\"g\",\"Option g of question 12\",0],[\"h\",\"Option h of question 12\",0]]],[13,\"Question 13: which of eight?\",[[\"a\",\"Option a of question 13\",0],[\"b\",\"Option b of question 13\",0],[\"c\",\"Option c of question 13\",0],[\"d\",\"Option d of question 13\",0],[\"e\",\"Option e of question 13\",1],[\"f\",\"Option f of question 13\",0],[\"g\",\"Option g of question 13\",0],[\"h\",\"Option h of question 13\",0]]],[14,\"Question 14: which of eight?\",[[\"a\",\"Option a of question 14\",0],[\"b\",\"Option b of question 14\",0],[\"c\",\"Option c of question 14\",0],[\"d\",\"Option d of question 14\",0],[\"e\",\"Option e of question 14\",0],[\"f\",\"Option f of question 14\",1],[\"g\",\"Option g of question 14\",0],[\"h\",\"Option h of question 14\",0]]],[15,\"Question 15: which of eight?\",[[\"a\",\"Option a of question 15\",0],[\"b\",\"Option b of question 15\",0],[\"c\",\"Option c of question 15\",0],[\"d\",\"Option d of question 15\",0],[\"e\",\"Option e of question 15\",0],[\"f\",\"Option f of question 15\",0],[\"g\",\"Option g of question 15\",1],[\"h\",\"Option h of question 15\",0]]],[16,\"Question 16: which of eight?\",[[\"a\",\"Option a of question 16\",0],[\"b\",\"Option b of question 16\",0],[\"c\",\"Option c of question 16\",0],[\"d\",\"Option d of question 16\",0],[\"e\",\"Option e of question 16\",0],[\"f\",\"Option f of question 16\",0],[\"g\",\"Option g of question 16\",0],[\"h\",\"Option h of question 16\",1]]],[17,\"Question 17: which of eight?\",[[\"a\",\"Option a of question 17\",1],[\"b\",\"Option b of question 17\",0],[\"c\",\"Option c of question 17\",0],[\"d\",\"Option d of question 17\",0],[\"e\",\"Option e of question 17\",0],[\"f\",\"Option f of question 17\",0],[\"g\",\"Option g of question 17\",0],[\"h\",\"Option h of question 17\",0]]],[18,\"Question 18: which of eight?\",[[\"a\",\"Option a of question 18\",0],[\"b\",\"Option b of question 18\",1],[\"c\",\"Option c of question 18\",0],[\"d\",\"Option d of question 18\",0],[\"e\",\"Option e of question 18\",0],[\"f\",\"Option f of question 18\",0],[\"g\",\"Option g of question 18\",0],[\"h\",\"Option h of question 18\",0]]],[19,\"Question 19: which of eight?\",[[\"a\",\"Option a of question 19\",0],[\"b\",\"Option b of question 19\",0],[\"c\",\"Option c of question 19\",1],[\"d\",\"Option d of question 19\",0],[\"e\",\"Option e of question 19\",0],[\"f\",\"Option f of question 19\",0],[\"g\",\"Option g of question 19\",0],[\"h\",\"Option h of question 19\",0]]],[20,\"Question 20: which of eight?\",[[\"a\",\"Option a of question 20\",0],[\"b\",\"Option b of question 20\",0],[\"c\",\"Option c of question 20\",0],[\"d\",\"Option d of question 20\",1],[\"e\",\"Option e of question 20\",0],[\"f\",\"Option f of question 20\",0],[\"g\",\"Option g of question 20\",0],[\"h\",\"Option h of question 20\",0]]]]",
+      "revision": "67907d410dd766263ebb359be5978f8d46c3208c55982d2ced8b49bac2418333"
+    }
+  ],
+  "comments": [
+    {
+      "name": "as recommended",
+      "record": {
+        "command": "approve",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          }
+        ],
+        "ownerSaid": "Как рекомендовано",
+        "categories": ["scope"],
+        "via": "web",
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36",
+        "decidedAt": "2026-12-10T09:15:00.000Z",
+        "item": {
+          "slug": "tc",
+          "number": 1323,
+          "key": null,
+          "url": "https://github.com/geeera/team-console/issues/1323"
+        }
+      },
+      "body": "/approve — owner (2026-12-10, team console): «Как рекомендовано»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n"
+    },
+    {
+      "name": "one change, the words typed",
+      "record": {
+        "command": "approve",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "ownerSaid": "Ответить так. Давайте сначала без approver",
+        "categories": ["scope"],
+        "via": "web",
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36",
+        "decidedAt": "2026-12-10T09:15:00.000Z",
+        "item": {
+          "slug": "tc",
+          "number": 1323,
+          "key": null,
+          "url": "https://github.com/geeera/team-console/issues/1323"
+        }
+      },
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n"
+    },
+    {
+      "name": "two changes",
+      "record": {
+        "command": "approve",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "ownerSaid": "Ответить так",
+        "categories": ["scope"],
+        "via": "web",
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36",
+        "decidedAt": "2026-12-10T09:15:00.000Z",
+        "item": {
+          "slug": "tc",
+          "number": 1323,
+          "key": null,
+          "url": "https://github.com/geeera/team-console/issues/1323"
+        }
+      },
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так»\nQ1: b\nQ2: b\n\n- Q1. Which storage do we use? → (b)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n"
+    },
+    {
+      "name": "via push, the date is the UTC date of decidedAt",
+      "record": {
+        "command": "approve",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          }
+        ],
+        "ownerSaid": "Как рекомендовано",
+        "categories": ["scope"],
+        "via": "push",
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36",
+        "decidedAt": "2026-12-10T23:59:59.999Z",
+        "item": {
+          "slug": "tc",
+          "number": 1323,
+          "key": null,
+          "url": "https://github.com/geeera/team-console/issues/1323"
+        }
+      },
+      "body": "/approve — owner (2026-12-10, team console, push): «Как рекомендовано»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n"
+    },
+    {
+      "name": "Cyrillic texts and words",
+      "record": {
+        "command": "approve",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Куда вести кнопку из уведомления?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Открывать карточку"
+              },
+              {
+                "letter": "b",
+                "text": "Отвечать в фоне"
+              },
+              {
+                "letter": "c",
+                "text": "Ничего не менять"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "c"
+          }
+        ],
+        "ownerSaid": "Пока ничего не меняем",
+        "categories": ["scope"],
+        "via": "web",
+        "revision": "2a509b66dde891fa27c13e8c486f8557e0b97ad1c92c7b753fd513c40ab59c37",
+        "decidedAt": "2026-12-10T09:15:00.000Z",
+        "item": {
+          "slug": "tc",
+          "number": 1323,
+          "key": null,
+          "url": "https://github.com/geeera/team-console/issues/1323"
+        }
+      },
+      "body": "/approve — owner (2026-12-10, team console): «Пока ничего не меняем»\nQ1: c\n\n- Q1. Куда вести кнопку из уведомления? → (c)\n  - (a) Открывать карточку — recommended\n  - (b) Отвечать в фоне\n  - (c) Ничего не менять\n\n<!-- pt-owner-decision {\"n\":1,\"rev\":\"2a509b66dde891fa27c13e8c486f8557e0b97ad1c92c7b753fd513c40ab59c37\",\"v\":1} -->\n"
+    },
+    {
+      "name": "words with guillemets inside, collapsed to one line",
+      "record": {
+        "command": "approve",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          }
+        ],
+        "ownerSaid": "Так и «надо»  —\n  да",
+        "categories": ["scope"],
+        "via": "web",
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36",
+        "decidedAt": "2026-12-10T09:15:00.000Z",
+        "item": {
+          "slug": "tc",
+          "number": 1323,
+          "key": null,
+          "url": "https://github.com/geeera/team-console/issues/1323"
+        }
+      },
+      "body": "/approve — owner (2026-12-10, team console): «Так и «надо» — да»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n"
+    }
+  ],
+  "readings": [
+    {
+      "name": "written: as recommended",
+      "body": "/approve — owner (2026-12-10, team console): «Как рекомендовано»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Как рекомендовано",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          }
+        ],
+        "changed": [],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "written: one change, the words typed",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Ответить так. Давайте сначала без approver",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "changed": [
+          {
+            "number": 2,
+            "letter": "b"
+          }
+        ],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "written: two changes",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так»\nQ1: b\nQ2: b\n\n- Q1. Which storage do we use? → (b)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Ответить так",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "changed": [
+          {
+            "number": 1,
+            "letter": "b"
+          },
+          {
+            "number": 2,
+            "letter": "b"
+          }
+        ],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "written: via push, the date is the UTC date of decidedAt",
+      "body": "/approve — owner (2026-12-10, team console, push): «Как рекомендовано»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "push",
+        "ownerSaid": "Как рекомендовано",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          }
+        ],
+        "changed": [],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "written: Cyrillic texts and words",
+      "body": "/approve — owner (2026-12-10, team console): «Пока ничего не меняем»\nQ1: c\n\n- Q1. Куда вести кнопку из уведомления? → (c)\n  - (a) Открывать карточку — recommended\n  - (b) Отвечать в фоне\n  - (c) Ничего не менять\n\n<!-- pt-owner-decision {\"n\":1,\"rev\":\"2a509b66dde891fa27c13e8c486f8557e0b97ad1c92c7b753fd513c40ab59c37\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Пока ничего не меняем",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Куда вести кнопку из уведомления?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Открывать карточку"
+              },
+              {
+                "letter": "b",
+                "text": "Отвечать в фоне"
+              },
+              {
+                "letter": "c",
+                "text": "Ничего не менять"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "c"
+          }
+        ],
+        "changed": [
+          {
+            "number": 1,
+            "letter": "c"
+          }
+        ],
+        "revision": "2a509b66dde891fa27c13e8c486f8557e0b97ad1c92c7b753fd513c40ab59c37"
+      }
+    },
+    {
+      "name": "written: words with guillemets inside, collapsed to one line",
+      "body": "/approve — owner (2026-12-10, team console): «Так и «надо» — да»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Так и «надо» — да",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          }
+        ],
+        "changed": [],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "the hub's head-only form, with a note after the words",
+      "body": "/approve — owner (2026-11-18, hub chat): «да, так» Recorded by the hub after the owner said so in chat.\n",
+      "expect": {
+        "kind": "head-only",
+        "date": "2026-11-18",
+        "channel": "hub chat",
+        "via": "web",
+        "ownerSaid": "да, так",
+        "note": "Recorded by the hub after the owner said so in chat."
+      }
+    },
+    {
+      "name": "an unknown channel reads as other",
+      "body": "/approve — owner (2026-11-18, phone call): «ok»\n",
+      "expect": {
+        "kind": "head-only",
+        "date": "2026-11-18",
+        "channel": "other",
+        "via": "web",
+        "ownerSaid": "ok",
+        "note": ""
+      }
+    },
+    {
+      "name": "a Qn line that disagrees with the summary",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ1: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "mismatch"
+      }
+    },
+    {
+      "name": "a Qn line missing",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "mismatch"
+      }
+    },
+    {
+      "name": "a Qn line too many",
+      "body": "/approve — owner (2026-12-10, team console): «Как рекомендовано»\nQ1: a\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (a)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "mismatch"
+      }
+    },
+    {
+      "name": "a Qn line out of order",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\nQ1: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "changed-lines"
+      }
+    },
+    {
+      "name": "the marker missing",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "marker"
+      }
+    },
+    {
+      "name": "the marker counts other questions",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":3,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "mismatch"
+      }
+    },
+    {
+      "name": "the marker not canonical",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision { \"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "marker"
+      }
+    },
+    {
+      "name": "two recommendations on one question",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS — recommended\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "mismatch"
+      }
+    },
+    {
+      "name": "a choice outside the options",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: c\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (c)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "summary"
+      }
+    },
+    {
+      "name": "a quoted head is no command",
+      "body": "> /approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\n> Q2: b\n> \n> - Q1. Which storage do we use? → (a)\n>   - (a) Cloudflare R2, free up to 10 GB — recommended\n>   - (b) Self-hosted SeaweedFS\n> - Q2. Who can answer from the phone? → (b)\n>   - (a) The owner only — recommended\n>   - (b) The owner and an approver\n> \n> <!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n> ",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a team note header voids the commands (same account)",
+      "body": "**PM** — the owner answered:\n\n/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "text after the words on a full record",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver» thanks\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Ответить так. Давайте сначала без approver",
+        "note": "thanks",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "changed": [
+          {
+            "number": 2,
+            "letter": "b"
+          }
+        ],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "CRLF line ends read the same",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\r\nQ2: b\r\n\r\n- Q1. Which storage do we use? → (a)\r\n  - (a) Cloudflare R2, free up to 10 GB — recommended\r\n  - (b) Self-hosted SeaweedFS\r\n- Q2. Who can answer from the phone? → (b)\r\n  - (a) The owner only — recommended\r\n  - (b) The owner and an approver\r\n\r\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\r\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Ответить так. Давайте сначала без approver",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "changed": [
+          {
+            "number": 2,
+            "letter": "b"
+          }
+        ],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "an impossible date",
+      "body": "/approve — owner (2026-02-30, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "head"
+      }
+    },
+    {
+      "name": "no closing guillemet",
+      "body": "/approve — owner (2026-12-10, team console): «да\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "head"
+      }
+    },
+    {
+      "name": "the console's plain answer is not a decision",
+      "body": "/approve \n\n_Answered by the owner in the team console: «да»_\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a plain approve with a Qn line",
+      "body": "/approve\nQ2: b\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a reject first",
+      "body": "/reject not now\n\n/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "text after the marker",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n\nP.S. one more thing\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "marker"
+      }
+    }
+  ]
+}

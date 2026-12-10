@@ -1,4 +1,10 @@
 import { looksBlank, withoutInvisibles } from '@shared/plain-text';
+import {
+  decisionBindingOf,
+  decisionRequestRefusal,
+  isDecisionBindingRefusal,
+  type DecisionBinding,
+} from '../owner-decision';
 import { isOwnerRequest, type OwnerRequest } from '../owner-request';
 import { isCalendarDate } from '../sprint-commands';
 import {
@@ -136,6 +142,11 @@ export interface CreateDecisionInput {
   /** A team decision (`comments.kind = 'decision'`) this `/reject` reverses. */
   readonly reversesCommentId: number | null;
   readonly via: 'web' | 'push';
+  /**
+   * #1323: a decision on an option card binds to the revision of the questions the owner saw; an approve carries every
+   * question's choice, recorded on the row (migration 0065).
+   */
+  readonly decision?: DecisionBinding;
 }
 
 /** `POST …/items/:key/requests`: exactly the `OwnerRequest` shape of ADR 0005. */
@@ -501,10 +512,10 @@ const isRouteVia = (value: unknown): value is 'web' | 'push' => value === 'web' 
 
 export function checkCreateDecisionInput(body: unknown): InputCheck<CreateDecisionInput> {
   return checked(() => {
-    const input = record(body, ['command', 'text', 'askId', 'reversesCommentId', 'via'], {
+    const input = record(body, ['command', 'text', 'askId', 'reversesCommentId', 'via', 'decision'], {
       nameServerMembers: true,
     });
-    return {
+    const decision: CreateDecisionInput = {
       command: oneOf('command', input['command'], isDecisionCommand),
       text: input['text'] === undefined ? '' : text('text', input['text'], DECISION_TEXT_MAX_LENGTH),
       askId:
@@ -516,6 +527,18 @@ export function checkCreateDecisionInput(body: unknown): InputCheck<CreateDecisi
       // `import` is the import writer's alone (R7): a route never records one.
       via: oneOf('via', input['via'], isRouteVia),
     };
+    if (input['decision'] === undefined) {
+      return decision;
+    }
+    const binding = decisionBindingOf(input['decision']);
+    if (isDecisionBindingRefusal(binding)) {
+      throw new InputError(binding.field, binding.detail);
+    }
+    const refused = decisionRequestRefusal(decision.command, decision.text, binding);
+    if (refused !== null) {
+      throw new InputError(refused.field, refused.detail);
+    }
+    return { ...decision, decision: binding };
   });
 }
 
