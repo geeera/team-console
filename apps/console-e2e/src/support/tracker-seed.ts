@@ -68,6 +68,7 @@ export interface SeedItem {
   readonly kind?: string;
   readonly status?: string;
   readonly sprint?: number | null;
+  readonly labels?: readonly string[];
 }
 
 /** `POST …/items` as the owner, with its idempotency key; answers the item number. */

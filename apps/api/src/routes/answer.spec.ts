@@ -1185,7 +1185,18 @@ describe('logs and sentinels', () => {
     const written = parsedLogs(h.logs).find((line) => line['message'] === 'owner answer written');
     expect(written).toBeDefined();
     expect(Object.keys(written ?? {}).sort()).toEqual(
-      ['command', 'decision', 'identity', 'issue', 'level', 'message', 'requestId', 'service', 'slug', 'ts'].sort(),
+      [
+        'command',
+        'decision',
+        'identity',
+        'issue',
+        'level',
+        'message',
+        'requestId',
+        'service',
+        'slug',
+        'ts',
+      ].sort(),
     );
     expect(written).toMatchObject({ slug: 'tc', issue: 7, command: 'reject', identity: 'local' });
     expect(parsedLogs(h.logs)).toContainEqual(expect.objectContaining({ message: 'owner answer replayed' }));

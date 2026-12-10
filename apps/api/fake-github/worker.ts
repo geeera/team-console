@@ -60,7 +60,6 @@ function isIssueSeed(value: unknown): value is FakeIssueSeed {
     typeof record['title'] === 'string' &&
     typeof record['author'] === 'string' &&
     (record['labels'] === undefined || Array.isArray(record['labels'])) &&
-    (record['body'] === undefined || typeof record['body'] === 'string') &&
     (record['repoOwner'] === undefined || isFakeUser(record['repoOwner']))
   );
 }
