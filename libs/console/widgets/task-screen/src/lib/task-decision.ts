@@ -62,7 +62,7 @@ export function decisionItemOf(
     authorTrusted,
     allowedCommands: (open?.commands ?? grammar).filter((command) => grammar.includes(command)),
     category: open?.category ?? null,
-    // #1323: the open console ask's category first, then the item's `owner:*` labels, as the decisions route reads them.
+    // #1323: the open console ask's category and the item's `owner:*` labels, as the decisions route reads them.
     categories: categoriesOf(open === null ? item.labels : [`owner:${open.category}`, ...item.labels]),
     recommendation: isTeamRecommendation(open?.recommended) ? open.recommended : null,
     // A console ask is the job's plain question, not a GitHub answer line: the card shows it as the question.
