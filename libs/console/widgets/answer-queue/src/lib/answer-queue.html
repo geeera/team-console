@@ -1,0 +1,119 @@
+<p class="tc-sr-only" aria-live="polite" data-testid="queue-announcement">{{ announcement() }}</p>
+@if (isCardPhase()) {
+<span class="tc-sr-only" [id]="positionId">{{ positionText() }}</span>
+<tc-meter class="queue__meter" [value]="done()" [max]="progress().total" />
+<div class="queue__scroll">
+  @for (card of cards(); track card.key) {
+  <tc-question-card
+    class="queue__card m-push"
+    data-testid="queue-card"
+    [attr.data-number]="card.item.number"
+    [item]="card.item"
+    showProject
+    [stamp]="stamp()"
+  >
+    <!-- The team's own design items, as on the list (#276/#290). -->
+    @if (card.item.section === 'design' && card.item.authorTrusted) {
+    <tc-question-design-previews
+      tc-question-previews
+      [slug]="card.item.project.slug"
+      [issue]="card.item.number"
+      (opened)="openDesign(card.item, $event)"
+    />
+    } @if (hasControls(card.item)) {
+    <tc-answer-question
+      tc-question-actions
+      [item]="card.item"
+      (answered)="onAnswered($event)"
+      (refreshRequested)="onRefreshRequested()"
+    />
+    }
+  </tc-question-card>
+  }
+</div>
+} @else {
+<div class="queue__end">
+  @let summary = end(); @if (summary.kind === 'clear') {
+  <!-- The clear desk from «Ждут вас»: the stamp is pressed on, since the desk cleared right here. -->
+  <tc-state-block
+    kind="empty"
+    tabindex="-1"
+    data-testid="queue-end"
+    data-end="clear"
+    [stamp]="'needsYou.clear.stamp' | transloco"
+    pressed
+    [title]="'needsYou.clear.title' | transloco"
+  >
+    <button tc-button tc-state-action type="button" data-testid="queue-close" (click)="close()">
+      {{ 'queue.close' | transloco }}
+    </button>
+  </tc-state-block>
+  } @else {
+  <tc-state-block
+    kind="empty"
+    icon="inbox"
+    tabindex="-1"
+    data-testid="queue-end"
+    data-end="summary"
+    [title]="
+      summary.skipped > 0
+        ? ('queue.endSkipped' | transloco: { answered: summary.answered, skipped: summary.skipped })
+        : ('queue.endAnswered' | transloco: { answered: summary.answered })
+    "
+  >
+    @if (summary.skipped > 0) {
+    <button
+      tc-button
+      tc-state-action
+      variant="primary"
+      type="button"
+      data-testid="queue-review-skipped"
+      (click)="restart(skippedItems())"
+    >
+      {{ 'queue.reviewSkipped' | transloco }}
+    </button>
+    }
+    <button tc-button tc-state-action type="button" data-testid="queue-close" (click)="close()">
+      {{ 'queue.close' | transloco }}
+    </button>
+  </tc-state-block>
+  @if (summary.arrived > 0) {
+  <div class="queue__arrived" data-testid="queue-arrived">
+    <p>{{ 'queue.newArrived' | transloco: { n: summary.arrived } }}</p>
+    <button tc-button size="sm" type="button" data-testid="queue-answer-new" (click)="restart(arrivals())">
+      {{ 'queue.answerNew' | transloco }}
+    </button>
+  </div>
+  } }
+</div>
+}
+
+<!-- «Пропустить»: in the head on the phone (the frame's head action), quiet in the dialog's footer on the Mac. -->
+@if (isCardPhase()) { @if (isPhone) {
+<ng-template tcSheetFooter="primary">
+  <button
+    tc-button
+    variant="quiet"
+    type="button"
+    data-testid="queue-skip"
+    [attr.aria-disabled]="phase() === 'stamp' ? 'true' : null"
+    (click)="skip()"
+  >
+    {{ 'queue.skip' | transloco }}
+  </button>
+</ng-template>
+} @else {
+<ng-template tcSheetFooter>
+  <button
+    tc-button
+    variant="quiet"
+    type="button"
+    class="queue__skip"
+    data-testid="queue-skip"
+    [attr.aria-disabled]="phase() === 'stamp' ? 'true' : null"
+    (click)="skip()"
+  >
+    {{ 'queue.skip' | transloco }}
+  </button>
+</ng-template>
+} }

@@ -27,6 +27,7 @@ export {
   projectQuestionsUrl,
 } from './lib/questions.api';
 export { QuestionCard } from './lib/question-card';
+export { answerStampOf, STAMP_HOLD_MS } from './lib/answer-stamp';
 export { batchCandidatesOf } from './lib/batch-candidates';
 export { plainAskOf } from './lib/question-text';
 export type { PlainAsk } from './lib/question-text';

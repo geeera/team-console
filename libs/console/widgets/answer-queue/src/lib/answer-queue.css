@@ -1,0 +1,69 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Phone: the full layer is a column — the meter under the head, then the card's own scroller (kit `size: 'full'`). */
+:host(.tc-answer-queue--full) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+:host(.tc-answer-queue--full) .queue__scroll,
+:host(.tc-answer-queue--full) .queue__end {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
+}
+
+.queue__scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.queue__end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: var(--space-5);
+  padding-block: var(--space-6);
+}
+
+.queue__end tc-state-block:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-md);
+}
+
+/* Focus lands on the end block from code; it needs no ring for a pointer user. */
+.queue__end tc-state-block:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.queue__arrived {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.queue__arrived p {
+  margin: 0;
+}
+
+/* The dialog footer's quiet «Пропустить» stands at the start, away from nothing else there. */
+.queue__skip {
+  margin-inline-end: auto;
+}

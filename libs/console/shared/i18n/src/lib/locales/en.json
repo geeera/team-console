@@ -363,7 +363,8 @@
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "waiting for the team",
-      "open": "Comment on GitHub"
+      "open": "Comment on GitHub",
+      "moreWaiting": "{{n}} more waiting — answer one by one"
     },
     "confirm": {
       "goTitle": "Go for the release?",
@@ -4772,6 +4773,26 @@
       "unread": "Goal · partly read",
       "plain": "Goal",
       "aria": "{{name}}: {{line}}. Open Goal"
+    }
+  },
+  "queue": {
+    "start": "Answer one by one · {{n}}",
+    "title": "One by one",
+    "position": "{{pos}} of {{total}}",
+    "skip": "Skip",
+    "close": "Close",
+    "announceNext": "Next: {{pos}} of {{total}}, {{title}}.",
+    "goneSkipped": "#{{n}} no longer waits for you — skipping it.",
+    "endAnswered": "Answered: {{answered}}.",
+    "endSkipped": "Answered: {{answered}}. Skipped: {{skipped}} — they stay in Needs you.",
+    "reviewSkipped": "Go through the skipped",
+    "newArrived": "While you answered, more arrived: {{n}}",
+    "answerNew": "Answer those too",
+    "leave": {
+      "title": "Leave without answering?",
+      "message": "Your choice on this question is not saved.",
+      "ok": "Leave",
+      "stay": "Stay"
     }
   }
 }

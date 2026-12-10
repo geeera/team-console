@@ -118,6 +118,12 @@ a.questions__attention-row:hover [tc-banner-text] {
   gap: var(--space-1);
 }
 
+/* #1323: «Ещё ждут: n — ответить по очереди» on a line of its own under the meta. */
+.questions__more-waiting {
+  display: flex;
+  margin-top: var(--space-1);
+}
+
 /* No ru summary: the GitHub title stands in, quieter than a real heading. */
 .questions__receipt-fallback {
   color: var(--text-2);
