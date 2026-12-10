@@ -243,6 +243,24 @@ export interface PrLinkDto {
   readonly linkedBy: ActorDto;
 }
 
+/**
+ * An item's structured links (#1324): its epic and the items it waits for, by key (`TC-12`), blockers in number
+ * order. «До цели» reads epics' progress and blockers from these, never from free text.
+ */
+export interface ItemLinksDto {
+  readonly parent: string | null;
+  readonly blockedBy: readonly string[];
+}
+
+/** The path segment of a link route: `PUT|DELETE …/items/:key/links/:kind/:target`. */
+export const ITEM_LINK_KINDS = ['parent', 'blocked-by'] as const;
+export type ItemLinkKindDto = (typeof ITEM_LINK_KINDS)[number];
+export const isItemLinkKind = (value: unknown): value is ItemLinkKindDto =>
+  typeof value === 'string' && (ITEM_LINK_KINDS as readonly string[]).includes(value);
+
+/** At most this many blockers per item: a wait list, not a dependency graph. */
+export const ITEM_BLOCKED_BY_MAX = 20;
+
 /** Problem types of the tracker routes, beyond `owner-only`, `csrf` and `project-not-found`. */
 export type TrackerProblemType =
   | 'tracker-not-cut-over'
@@ -292,4 +310,7 @@ export type TrackerProblemType =
   | 'pr-link-invalid'
   | 'pr-link-role'
   | 'pr-link-conflict'
-  | 'pr-link-provider';
+  | 'pr-link-provider'
+  // #1324: item links.
+  | 'item-link-invalid'
+  | 'item-link-cycle';

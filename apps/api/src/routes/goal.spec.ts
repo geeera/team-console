@@ -79,12 +79,13 @@ const WORLD: RepoState = {
   blockedBy: { 5: [issue(40, ['kind:chore'], { title: 'The blocker' })] },
 };
 
-beforeEach(async () => {
-  await resetProjects();
-  await seedProject('tc', REPO);
-});
-
 describe('GET …/goal on GitHub Issues', () => {
+  // Console-tracker rows are append-only, so only these cases reset the registry; the others seed unique projects.
+  beforeEach(async () => {
+    await resetProjects();
+    await seedProject('tc', REPO);
+  });
+
   it('answers the goal, the groups, the epics and the rules from the tracker', async () => {
     const { github, stub } = setup(WORLD);
     const goal = await goalOf(github);
@@ -158,6 +159,19 @@ describe('GET …/goal on GitHub Issues', () => {
     expect(goal.inTheWay.dependency.items[0]?.blocker).toBe('unread');
   });
 
+  it('never names a blocker from another repository', async () => {
+    const elsewhere = issue(7, [], {
+      title: 'Private elsewhere',
+      html_url: 'https://github.com/someone/private/issues/7',
+    });
+    const { github } = setup({ ...WORLD, blockedBy: { 5: [elsewhere] } });
+    const goal = await goalOf(github);
+    expect(goal.inTheWay.dependency.count).toBe(1);
+    expect(JSON.stringify(goal)).not.toContain('Private elsewhere');
+    // Counted, but shown unnamed (`unread`), as a blocker the console may not read.
+    expect(goal.inTheWay.dependency.items[0]?.blocker).toBe('unread');
+  });
+
   it('reads a list row without the summaries as not read in full', async () => {
     const { github } = setup({ issues: [issue(1, ['epic'])], milestones: [] });
     const goal = await goalOf(github);
@@ -196,6 +210,40 @@ describe('GET …/goal on the console tracker', () => {
     ]);
     expect(goal.discrepancies.items.map(({ rule, item }) => [rule, item?.title])).toEqual([
       ['owner-no-question', 'Silent'],
+    ]);
+  });
+
+  it('reads epics and blockers from the item links (slice 3)', async () => {
+    const project = await seedTrackerProject();
+    const epic = await seedItem(project, { kind: 'feature', title: 'Checkout' });
+    const done = await seedItem(project, { kind: 'feature', title: 'Cart' });
+    const task = await seedItem(project, { kind: 'feature', title: 'Pay by card' });
+    const blocker = await seedItem(project, { kind: 'chore', title: 'Provider account' });
+    // `epic` joins the builtin labels with the plugin's next label seed; until then the owner adds it.
+    await send('POST', `/api/v1/projects/${project.slug}/labels`, { name: 'epic', color: '3e4b9e' });
+    const flagged = await seedItem(project, { kind: 'feature', title: 'Unlinked', labels: ['epic'] });
+    for (const child of [done, task]) {
+      await send('PUT', `${child.path}/links/parent/${epic.key}`);
+    }
+    await send('PUT', `${task.path}/links/blocked-by/${blocker.key}`);
+    expect((await send('PATCH', done.path, { status: 'done' }, { ifMatch: '"1"' })).status).toBe(200);
+
+    const goal = (await (await send('GET', `/api/v1/projects/${project.slug}/goal`)).json()) as GoalDto;
+    expect(goal.sources.blockers).toBe('ok');
+    expect(goal.epics.complete).toBe(true);
+    expect(goal.epics.items.map(({ key, done: shipped, total }) => [key, shipped, total])).toEqual(
+      expect.arrayContaining([
+        [epic.key, 1, 2],
+        [flagged.key, 0, 0],
+      ]),
+    );
+    expect(goal.inTheWay.dependency).toMatchObject({
+      count: 1,
+      complete: true,
+      items: [{ key: task.key, blocker: { key: blocker.key, title: 'Provider account', url: null } }],
+    });
+    expect(goal.discrepancies.items.map(({ rule, item }) => [rule, item?.key])).toEqual([
+      ['epic-unlinked', flagged.key],
     ]);
   });
 });

@@ -59,6 +59,10 @@ import labelsList from '../../../fixtures/tracker/labels.list.json';
 import labelsOwnerOnly from '../../../fixtures/tracker/labels.owner-only.json';
 import prItemsLinked from '../../../fixtures/tracker/pr-items.linked.json';
 import prItemsNone from '../../../fixtures/tracker/pr-items.none.json';
+import linksAdded from '../../../fixtures/tracker/links.added.json';
+import linksCycle from '../../../fixtures/tracker/links.cycle.json';
+import linksGet from '../../../fixtures/tracker/links.get.json';
+import linksRemoved from '../../../fixtures/tracker/links.removed.json';
 import prLinksCreated from '../../../fixtures/tracker/pr-links.created.json';
 import prLinksInvalid from '../../../fixtures/tracker/pr-links.invalid.json';
 import prLinksNotHeld from '../../../fixtures/tracker/pr-links.not-held.json';
@@ -305,6 +309,21 @@ const seedRevisionOfFinishedJob: Setup = async (project) => {
   return seeded;
 };
 
+/** #1324: TC-1 an epic, TC-2 a task, TC-3 its blocker; `isLinked` links TC-2 to both. */
+const seedItemLinks =
+  (isLinked: boolean): Setup =>
+  async (project) => {
+    const [epic, task, blocker] = [
+      await seedItem(project, { title: 'Checkout', kind: 'feature' }),
+      await seedItem(project, { title: 'Pay by card', kind: 'feature' }),
+      await seedItem(project, { title: 'Payment provider account', kind: 'chore' }),
+    ];
+    await send('PUT', `${task.path}/links/parent/${epic.key}`);
+    if (isLinked) {
+      await send('PUT', `${task.path}/links/blocked-by/${blocker.key}`);
+    }
+  };
+
 const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
   'items.list': [
     itemsList,
@@ -413,6 +432,11 @@ const SETUPS: Readonly<Record<string, readonly [Fixture, Setup]>> = {
     },
   ],
   'requests.query-invalid': [requestsQueryInvalid, async () => undefined],
+  // #1324: the plugin's link verbs.
+  'links.get': [linksGet, seedItemLinks(true)],
+  'links.added': [linksAdded, seedItemLinks(false)],
+  'links.removed': [linksRemoved, seedItemLinks(true)],
+  'links.cycle': [linksCycle, seedItemLinks(true)],
   'pr-links.created': [
     prLinksCreated,
     async (project) =>
@@ -620,6 +644,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
   it('has a setup for every fixture and a fixture per route the plugin needs', () => {
     const routes = new Set(Object.values(SETUPS).map(([fixture]) => fixture.route));
     expect([...routes].sort()).toEqual([
+      'DELETE /api/v1/projects/:slug/items/:key/links/:kind/:target',
       'GET /api/v1/projects/:slug/chat/unanswered',
       'GET /api/v1/projects/:slug/decisions',
       'GET /api/v1/projects/:slug/designs/:issue/revisions/:id',
@@ -630,6 +655,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'GET /api/v1/projects/:slug/items/:key/comments',
       'GET /api/v1/projects/:slug/items/:key/decisions',
       'GET /api/v1/projects/:slug/items/:key/events',
+      'GET /api/v1/projects/:slug/items/:key/links',
       'GET /api/v1/projects/:slug/jobs/:id/children',
       'GET /api/v1/projects/:slug/labels',
       'GET /api/v1/projects/:slug/orchestration',
@@ -656,6 +682,7 @@ describe('the tracker contract fixtures (#445, #611)', () => {
       'POST /api/v1/projects/:slug/prs/:number/reviews',
       'POST /api/v1/projects/:slug/prs/:number/verdicts',
       'POST /api/v1/projects/:slug/sprints',
+      'PUT /api/v1/projects/:slug/items/:key/links/:kind/:target',
     ]);
   });
 
@@ -678,21 +705,26 @@ describe('the tracker contract fixtures (#445, #611)', () => {
     const { github } = pullRequestsGitHub((number) =>
       number === link?.number && typeof link.headRef === 'string' ? link.headRef : null,
     );
-    const response = await send(fixture.request.method as 'GET' | 'POST' | 'PATCH', path, body, {
-      github,
-      ...(fixture.request.ifMatch === undefined ? {} : { ifMatch: fixture.request.ifMatch }),
-      // #1039: the owner's orchestration fixtures are sent as the owner (the local bypass), every other as a job.
-      ...(fixture.as.kind === 'owner'
-        ? {}
-        : {
-            job: {
-              role: fixture.as.role,
-              items: fixture.as.items,
-              ...(seeded.projectSlug === undefined ? {} : { projectSlug: seeded.projectSlug }),
-              ...(seeded.jobId === undefined ? {} : { jobId: seeded.jobId }),
-            },
-          }),
-    });
+    const response = await send(
+      fixture.request.method as 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+      path,
+      body,
+      {
+        github,
+        ...(fixture.request.ifMatch === undefined ? {} : { ifMatch: fixture.request.ifMatch }),
+        // #1039: the owner's orchestration fixtures are sent as the owner (the local bypass), every other as a job.
+        ...(fixture.as.kind === 'owner'
+          ? {}
+          : {
+              job: {
+                role: fixture.as.role,
+                items: fixture.as.items,
+                ...(seeded.projectSlug === undefined ? {} : { projectSlug: seeded.projectSlug }),
+                ...(seeded.jobId === undefined ? {} : { jobId: seeded.jobId }),
+              },
+            }),
+      },
+    );
     const text = await response.text();
     const actual = {
       status: response.status,

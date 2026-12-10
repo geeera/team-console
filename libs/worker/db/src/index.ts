@@ -76,6 +76,13 @@ export {
   rebalancedRanks,
 } from './lib/tracker/item-rank';
 export type { LaneRow, QueuePlan } from './lib/tracker/item-rank';
+export { ITEM_LINK_DEPTH_MAX, ItemLinksRepo } from './lib/tracker/item-links.repo';
+export type {
+  GoalLinksRecord,
+  ItemLinkKind,
+  ItemLinksRecord,
+  ItemLinkTarget,
+} from './lib/tracker/item-links.repo';
 export { CommentsRepo } from './lib/tracker/comments.repo';
 export type { CommentRecord } from './lib/tracker/comments.repo';
 export { batchUnlessConflict, isAppendOnlyConflict } from './lib/tracker/constraint-error';
