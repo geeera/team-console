@@ -5,10 +5,21 @@ export const ITEM_LINK_DEPTH_MAX = 50;
 
 export type ItemLinkKind = 'parent' | 'blocked-by';
 
-/** An item's own links, as item numbers. */
+/** A linked item: its row id (what a link stores) and its number (what an event and the API name). */
+export interface ItemLinkTarget {
+  readonly id: number;
+  readonly number: number;
+}
+
+/** An item's own links; blockers in number order. */
 export interface ItemLinksRecord {
-  readonly parent: number | null;
-  readonly blockedBy: readonly number[];
+  readonly parent: ItemLinkTarget | null;
+  readonly blockedBy: readonly ItemLinkTarget[];
+}
+
+/** The links as an event records them: item numbers only. */
+function numbersOf(links: ItemLinksRecord): { parent: number | null; blockedBy: number[] } {
+  return { parent: links.parent?.number ?? null, blockedBy: links.blockedBy.map((target) => target.number) };
 }
 
 /** «До цели»'s link facts of a project (#1324), keyed by item number; the reads never recurse. */
@@ -31,14 +42,19 @@ export class ItemLinksRepo {
   async linksOf(itemId: number): Promise<ItemLinksRecord> {
     const { results } = await this.db
       .prepare(
-        `SELECT l.kind, t.number FROM item_links l JOIN items t ON t.id = l.target_id
+        `SELECT l.kind, t.id, t.number FROM item_links l JOIN items t ON t.id = l.target_id
          WHERE l.item_id = ?1 ORDER BY l.kind, t.number`,
       )
       .bind(itemId)
-      .all<{ kind: ItemLinkKind; number: number }>();
+      .all<{ kind: ItemLinkKind; id: number; number: number }>();
+    const target = (row: { id: number; number: number }): ItemLinkTarget => ({
+      id: row.id,
+      number: row.number,
+    });
+    const parent = results.find((row) => row.kind === 'parent');
     return {
-      parent: results.find((row) => row.kind === 'parent')?.number ?? null,
-      blockedBy: results.filter((row) => row.kind === 'blocked-by').map((row) => row.number),
+      parent: parent === undefined ? null : target(parent),
+      blockedBy: results.filter((row) => row.kind === 'blocked-by').map(target),
     };
   }
 
@@ -67,13 +83,12 @@ export class ItemLinksRepo {
   }
 
   /**
-   * Replaces the item's links in one batch with `extra` (the idempotency key's completion), and records the change
-   * as an `edited` event with the links before and after, by item number.
+   * Replaces the item's links (`before`, as read) with `after` in one batch with `extra` (the idempotency key's
+   * completion), and records the change as an `edited` event with the links before and after, by item number.
    */
   async replace(
     slug: string,
     item: { readonly id: number },
-    links: { readonly parentId: number | null; readonly blockedByIds: readonly number[] },
     change: { readonly before: ItemLinksRecord; readonly after: ItemLinksRecord },
     actor: TrackerActor,
     at: string,
@@ -88,13 +103,17 @@ export class ItemLinksRepo {
         .bind(slug, item.id, targetId, kind, at, actor.kind);
     await this.db.batch([
       this.db.prepare('DELETE FROM item_links WHERE item_id = ?1').bind(item.id),
-      ...(links.parentId === null ? [] : [insert(links.parentId, 'parent')]),
-      ...links.blockedByIds.map((id) => insert(id, 'blocked-by')),
+      ...(change.after.parent === null ? [] : [insert(change.after.parent.id, 'parent')]),
+      ...change.after.blockedBy.map((target) => insert(target.id, 'blocked-by')),
       itemEventStatement(
         this.db,
         item,
         actor,
-        { kind: 'edited', before: { links: change.before }, after: { links: change.after } },
+        {
+          kind: 'edited',
+          before: { links: numbersOf(change.before) },
+          after: { links: numbersOf(change.after) },
+        },
         at,
       ),
       ...extra,

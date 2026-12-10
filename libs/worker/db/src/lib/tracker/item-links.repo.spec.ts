@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:test';
 import { AT, OWNER_ACTOR, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
 import { ItemEventsRepo } from './item-events.repo';
-import { ItemLinksRepo, type ItemLinksRecord } from './item-links.repo';
+import { ItemLinksRepo, type ItemLinksRecord, type ItemLinkTarget } from './item-links.repo';
 
 const links = (): ItemLinksRepo => new ItemLinksRepo(env.DB);
-const NONE: ItemLinksRecord = { parent: null, blockedBy: [] };
+const NONE = { parent: null, blockedBy: [] };
 
 async function seedItems(count: number): Promise<{ slug: string; ids: number[] }> {
   const { slug } = await seedTrackerProject();
@@ -15,24 +15,30 @@ async function seedItems(count: number): Promise<{ slug: string; ids: number[] }
   return { slug, ids };
 }
 
-async function link(
-  slug: string,
-  itemId: number,
-  parentId: number | null,
-  blockedByIds: readonly number[],
-  after: ItemLinksRecord = NONE,
-): Promise<void> {
-  const before = await links().linksOf(itemId);
-  await links().replace(
-    slug,
-    { id: itemId },
-    { parentId, blockedByIds },
-    { before, after },
-    OWNER_ACTOR,
-    AT,
-    [],
-  );
+/** The id and number of item row `id`. */
+async function targetOf(id: number): Promise<ItemLinkTarget> {
+  const row = await env.DB.prepare('SELECT id, number FROM items WHERE id = ?1')
+    .bind(id)
+    .first<ItemLinkTarget>();
+  if (row === null) {
+    throw new Error('the seeded item is missing');
+  }
+  return { id: row.id, number: row.number };
 }
+
+async function link(slug: string, itemId: number, parentId: number | null, blockedByIds: readonly number[]) {
+  const before = await links().linksOf(itemId);
+  const after: ItemLinksRecord = {
+    parent: parentId === null ? null : await targetOf(parentId),
+    blockedBy: await Promise.all(blockedByIds.map(targetOf)),
+  };
+  await links().replace(slug, { id: itemId }, { before, after }, OWNER_ACTOR, AT, []);
+}
+
+const numbers = (record: ItemLinksRecord) => ({
+  parent: record.parent?.number ?? null,
+  blockedBy: record.blockedBy.map((target) => target.number),
+});
 
 async function close(itemId: number): Promise<void> {
   await env.DB.prepare(
@@ -46,18 +52,18 @@ describe('ItemLinksRepo', () => {
   it('replaces an item’s links and records one edited event with the links before and after', async () => {
     const { slug, ids } = await seedItems(4);
     const [epic, task, blockerA, blockerB] = ids as [number, number, number, number];
-    await link(slug, task, epic, [blockerB, blockerA], { parent: 1, blockedBy: [3, 4] });
-    expect(await links().linksOf(task)).toEqual({ parent: 1, blockedBy: [3, 4] });
+    await link(slug, task, epic, [blockerB, blockerA]);
+    expect(numbers(await links().linksOf(task))).toEqual({ parent: 1, blockedBy: [3, 4] });
 
     await link(slug, task, null, [blockerA]);
-    expect(await links().linksOf(task)).toEqual({ parent: null, blockedBy: [3] });
+    expect(numbers(await links().linksOf(task))).toEqual({ parent: null, blockedBy: [3] });
 
     const events = (await new ItemEventsRepo(env.DB).list(task, 0, 10)).filter(
       (event) => event.kind === 'edited',
     );
-    expect(events.map((event) => event.before)).toEqual([
-      { links: NONE },
-      { links: { parent: 1, blockedBy: [3, 4] } },
+    expect(events.map((event) => [event.before, event.after])).toEqual([
+      [{ links: NONE }, { links: { parent: 1, blockedBy: [4, 3] } }],
+      [{ links: { parent: 1, blockedBy: [3, 4] } }, { links: { parent: null, blockedBy: [3] } }],
     ]);
   });
 
