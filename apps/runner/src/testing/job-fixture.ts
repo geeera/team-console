@@ -29,6 +29,8 @@ export const SCENARIO = {
   launch: 9,
   /** Chosen by the `review` skill, not an item number: sign, then submit the verdict (#1104). */
   review: 11,
+  /** #1320: past a 50k context threshold, killed at a tool boundary, handed off and restarted. */
+  contextRestart: 12,
 } as const;
 
 /** Git for fixtures only: no system or global config of the machine running the specs. */

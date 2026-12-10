@@ -357,13 +357,15 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         });
       }
       const leaseUntil = new Date(Math.min(now.getTime() + JOB_LEASE_SECONDS * 1000, deadline)).toISOString();
-      if (!(await new JobsRepo(c.env.DB).heartbeat(
+      if (
+        !(await new JobsRepo(c.env.DB).heartbeat(
           job.id,
           runner.runnerId,
           now.toISOString(),
           leaseUntil,
           input.value.watch ?? null,
-        ))) {
+        ))
+      ) {
         return lostWriteRefusal(c, runner, job.id, now.toISOString());
       }
       const body: HeartbeatResponse = { leaseUntil };
