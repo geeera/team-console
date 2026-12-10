@@ -1,0 +1,457 @@
+<!-- Header: h2, the read stamp and Обновить, then the jump row. -->
+<div class="g__head">
+  <h2 class="g__title" id="goal-title" tabindex="-1">{{ t('goal.title') }}</h2>
+  @if (state() === 'ready' && data(); as d) {
+    <p class="g__stamp">
+      <tc-icon name="clock" size="sm" />
+      <time [attr.datetime]="d.readAt">{{ stamp() }}</time>
+    </p>
+    <button
+      tc-button
+      class="g__refresh"
+      size="sm"
+      type="button"
+      [loading]="refreshing()"
+      (click)="refresh()"
+    >
+      @if (!refreshing()) {
+        <tc-icon name="refresh" size="sm" />
+      }
+      {{ t('goal.refresh') }}
+    </button>
+  }
+</div>
+
+<p class="tc-sr-only" role="status">
+  @if (state() === 'loading') {
+    {{ t('goal.loading') }}
+  }
+</p>
+
+@switch (state()) {
+  @case ('error') {
+    <tc-state-block
+      kind="error"
+      [title]="t('goal.error.unavailable.title')"
+      [description]="t('goal.error.unavailable.hint')"
+    >
+      <button tc-button tc-state-action variant="primary" type="button">{{ t('ui.error.retry') }}</button>
+    </tc-state-block>
+  }
+  @case ('rate-limited') {
+    <tc-state-block
+      kind="empty"
+      icon="clock"
+      [title]="t('goal.error.rate-limited.title')"
+      [description]="t('goal.error.rate-limited.hint', { time: time('2026-12-10T11:35:00Z') })"
+    >
+      <button tc-button tc-state-action type="button">{{ t('ui.error.retry') }}</button>
+    </tc-state-block>
+  }
+  @case ('offline') {
+    <tc-state-block
+      kind="empty"
+      icon="offline"
+      [title]="t('goal.error.offline.title')"
+      [description]="t('goal.error.offline.hint')"
+    />
+  }
+  @case ('forbidden') {
+    <tc-state-block
+      kind="empty"
+      icon="lock"
+      [title]="t('goal.error.forbidden.title')"
+      [description]="t('goal.error.forbidden.hint')"
+    />
+  }
+  @case ('loading') {
+    <div class="g__grid" aria-hidden="true">
+      <div class="g__wide g-hero g-hero--skeleton" tc-monitor>
+        <p class="g-kicker">{{ t('goal.sprint.title') }}</p>
+        <span class="g-skel g-skel--title"></span>
+        <span class="g-skel g-skel--figure"></span>
+        <span class="g-skel g-skel--bar"></span>
+      </div>
+      @for (col of [['goal.epics.title', 'goal.way.title'], ['goal.now.title', 'goal.next.title']]; track $index) {
+        <div class="g__col">
+          @for (heading of col; track heading) {
+            <tc-card flush class="g-block">
+              <p tc-card-title class="g-block__title">{{ t($any(heading)) }}</p>
+              <span class="g-skel"></span>
+              <span class="g-skel g-skel--short"></span>
+              <span class="g-skel"></span>
+            </tc-card>
+          }
+        </div>
+      }
+      <tc-card flush class="g-block g__wide">
+        <p tc-card-title class="g-block__title">{{ t('goal.mismatch.title') }}</p>
+        <span class="g-skel"></span>
+        <span class="g-skel g-skel--short"></span>
+      </tc-card>
+    </div>
+  }
+  @default {
+    @if (data(); as d) {
+      @switch (banner()) {
+        @case ('stale') {
+          <div tc-banner note role="status" class="g__banner">
+            <tc-icon tc-banner-icon name="alert" />
+            <p tc-banner-text>{{ t('run.stale', { time: time(d.readAt) }) }}</p>
+          </div>
+        }
+        @case ('offline') {
+          <div tc-banner note role="status" class="g__banner">
+            <tc-icon tc-banner-icon name="offline" />
+            <p tc-banner-text>{{ t('run.staleOffline', { time: time(d.readAt) }) }}</p>
+          </div>
+        }
+        @case ('rate-limited') {
+          <div tc-banner note role="status" class="g__banner">
+            <tc-icon tc-banner-icon name="clock" />
+            <p tc-banner-text>
+              {{ t('goal.staleRateLimited', { time: time(d.readAt), retry: time('2026-12-10T11:35:00Z') }) }}
+            </p>
+          </div>
+        }
+      }
+
+      <nav class="g__jumps" [attr.aria-label]="t('goal.jump.label')">
+        <a class="g-jump" href="#goal-way" [class.g-jump--busy]="inTheWay() > 0" (click)="jump($event, 'goal-way')">
+          <tc-icon [name]="nothingInTheWay() ? 'check' : 'flag'" size="sm" />
+          {{ t('goal.jump.inTheWay', { n: count(inTheWay(), wayState()) }) }}
+        </a>
+        <a class="g-jump" href="#goal-mismatch" (click)="jump($event, 'goal-mismatch')">
+          <tc-icon name="alert" size="sm" />
+          {{ t('goal.jump.mismatches', { n: count(d.discrepancies.total, mismatchState()) }) }}
+        </a>
+      </nav>
+
+      <div class="g__grid">
+        <!-- 1 · Спринт: the hero monitor, ink in both schemes (ADR 0012 decision 4). -->
+        <section tc-monitor class="g__wide g-hero" aria-labelledby="goal-sprint">
+          <h3 class="g-kicker" id="goal-sprint" tabindex="-1">{{ t('goal.sprint.title') }}</h3>
+          @if (source('sprint') === 'failed' || source('milestones') === 'failed') {
+            <p class="g-hero__title">{{ t('goal.sprint.failed') }}</p>
+            <p class="g-note">{{ t('goal.unreadHint') }}</p>
+          } @else if (d.sprint; as sprint) {
+            <div class="g-hero__body">
+              <div class="g-hero__main">
+                <p class="g-hero__title" dir="auto">{{ sprint.title }}</p>
+                @if (sprint.complete) {
+                  <p class="g-hero__figure">
+                    {{ t('goal.sprint.done', { shipped: num(sprint.shipped), planned: num(sprint.planned) }) }}
+                  </p>
+                  <div class="g-runway" [class.g-runway--done]="sprint.planned > 0 && sprint.shipped === sprint.planned">
+                    <tc-meter class="g-runway__meter" size="lg" appear [value]="sprint.shipped" [max]="sprint.planned" />
+                    <tc-icon class="g-runway__flag" name="flag" />
+                  </div>
+                  @if (sprint.planned === 0) {
+                    <p class="g-note">{{ t('goal.sprint.emptyTitle', { title: sprint.title }) }}</p>
+                  }
+                } @else {
+                  <p class="g-note g-note--partial">
+                    <tc-chip tone="warning">{{ t('goal.partialTag') }}</tc-chip>
+                    {{ t('goal.sprint.truncated', { planned: num(sprint.planned) }) }}
+                  </p>
+                }
+              </div>
+              <div class="g-hero__side">
+                @if (demo(); as line) {
+                  <p class="g-hero__demo"><tc-icon name="calendar" size="sm" />{{ line }}</p>
+                }
+                <a tc-button size="sm" href="#" (click)="$event.preventDefault()">
+                  {{ t('goal.sprint.open') }}<tc-icon name="chevron-right" size="sm" />
+                </a>
+              </div>
+            </div>
+          } @else {
+            <p class="g-hero__title">{{ t('goal.sprint.none') }}</p>
+            <p class="g-note">{{ t('goal.sprint.noneHint') }}</p>
+          }
+        </section>
+
+        <div class="g__col">
+          <!-- 2 · Эпики -->
+          <section class="g-section" aria-labelledby="goal-epics">
+            <tc-card flush class="g-block">
+              <h3 tc-card-title class="g-block__title" id="goal-epics" tabindex="-1">{{ t('goal.epics.title') }}</h3>
+              @if (source('openItems') === 'failed') {
+                <p class="g-unread"><tc-icon name="question" size="sm" />{{ t('goal.epics.failed') }}</p>
+                <p class="g-note">{{ t('goal.unreadHint') }}</p>
+              } @else if (epicsSorted().length === 0) {
+                <p class="g-empty">{{ t('goal.epics.empty') }}</p>
+                <p class="g-note">{{ t('goal.epics.emptyHint') }}</p>
+              } @else {
+                <ul class="g-list">
+                  @for (epic of shown('epics', epicsSorted()); track epic.number) {
+                    <li class="g-epic">
+                      <tc-goal-item [item]="epic" [lang]="lang()" />
+                      @if (epic.total === 0) {
+                        <span class="g-epic__unlinked">{{ t('goal.epics.unlinked') }}</span>
+                      } @else {
+                        <span class="g-epic__progress">
+                          <span class="g-epic__count">{{
+                            t('goal.epics.progress', { done: num(epic.done), total: num(epic.total) })
+                          }}</span>
+                          <tc-meter class="g-epic__meter" appear [style.--i]="$index" [value]="epic.done" [max]="epic.total" />
+                        </span>
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (epicsSorted().length > fold) {
+                  <button
+                    tc-button
+                    variant="quiet"
+                    size="sm"
+                    type="button"
+                    class="g-more"
+                    [attr.aria-expanded]="isOpen('epics')"
+                    (click)="toggle('epics')"
+                  >
+                    {{ isOpen('epics') ? t('goal.showFewer') : t('goal.epics.showAll', { n: epicsSorted().length }) }}
+                    <tc-icon [name]="isOpen('epics') ? 'chevron-down' : 'chevron-right'" size="sm" />
+                  </button>
+                }
+                @if (source('openItems') === 'truncated') {
+                  <p class="g-note">{{ t('goal.epics.truncated') }}</p>
+                }
+              }
+            </tc-card>
+          </section>
+
+          <!-- 3 · Что мешает: three groups in priority order, always all three. -->
+          <section class="g-section" aria-labelledby="goal-way">
+            <tc-card flush class="g-block">
+              <h3 tc-card-title class="g-block__title" id="goal-way" tabindex="-1">{{ t('goal.way.title') }}</h3>
+              @if (nothingInTheWay()) {
+                <p class="g-clear"><tc-icon name="check" />{{ t('goal.way.none') }}</p>
+              } @else {
+                @for (key of groups; track key) {
+                  @let g = group(key);
+                  @let state = groupState(key);
+                  <div class="g-group" [attr.data-hue]="groupLook[key].hue">
+                    <h4 class="g-group__title">
+                      @if (groupLook[key].glyph; as glyph) {
+                        <tc-team-glyph [name]="glyph" size="sm" hued />
+                      } @else if (groupLook[key].icon; as icon) {
+                        <tc-icon class="g-group__icon" [name]="icon" size="sm" />
+                      }
+                      <span>{{ t(groupTitle(key)) }}</span>
+                      <span class="g-group__count">· {{ count(g.count, state) }}</span>
+                    </h4>
+                    @if (state === 'failed') {
+                      <p class="g-unread"><tc-icon name="question" size="sm" />{{ t('goal.way.failed') }}</p>
+                    } @else {
+                      @if (state === 'truncated') {
+                        <p class="g-note g-note--partial">
+                          <tc-chip tone="warning">{{ t('goal.partialTag') }}</tc-chip>
+                          {{ t('goal.way.truncated') }}
+                        </p>
+                      }
+                      @if (g.items.length === 0) {
+                        <p class="g-group__none">{{ t('goal.way.groupEmpty') }}</p>
+                      } @else {
+                        <ul class="g-list">
+                          @for (it of shown('way-' + key, g.items); track it.number) {
+                            <li class="g-row">
+                              <tc-goal-item [item]="it" [lang]="lang()" />
+                              @if (key === 'dependency') {
+                                <p class="g-blocker">
+                                  @if (isBlockerItem(it.blocker)) {
+                                    <span class="g-blocker__label">{{ t('goal.way.blockedBy') }}</span>
+                                    <tc-goal-item [item]="it.blocker" [lang]="lang()" />
+                                  } @else {
+                                    <span class="g-blocker__unread">{{ t('goal.way.blockerUnread') }}</span>
+                                  }
+                                </p>
+                              }
+                            </li>
+                          }
+                        </ul>
+                        @if (g.items.length > fold) {
+                          <button
+                            tc-button
+                            variant="quiet"
+                            size="sm"
+                            type="button"
+                            class="g-more"
+                            [attr.aria-expanded]="isOpen('way-' + key)"
+                            (click)="toggle('way-' + key)"
+                          >
+                            {{ isOpen('way-' + key) ? t('goal.showFewer') : t('goal.showAll', { n: g.items.length }) }}
+                            <tc-icon [name]="isOpen('way-' + key) ? 'chevron-down' : 'chevron-right'" size="sm" />
+                          </button>
+                        }
+                        @if (g.count > g.items.length && isOpen('way-' + key)) {
+                          <p class="g-note">{{ t('goal.way.shown', { shown: g.items.length, count: g.count }) }}</p>
+                        }
+                      }
+                      @if (key === 'owner' && g.count > 0) {
+                        <a tc-button size="sm" class="g-cta" href="#" (click)="$event.preventDefault()">
+                          {{ t('run.waiting.cta') }}<tc-icon name="chevron-right" size="sm" />
+                        </a>
+                      }
+                      @if (key === 'external' && g.count > 0) {
+                        <p class="g-note">{{ t('goal.way.externalHint') }}</p>
+                      }
+                      @if (key === 'dependency' && source('blockers') !== 'ok' && source('openItems') === 'ok') {
+                        <p class="g-note">{{ t('goal.way.blockersPartial', { n: 12 }) }}</p>
+                      }
+                    }
+                  </div>
+                }
+              }
+            </tc-card>
+          </section>
+        </div>
+
+        <div class="g__col">
+          <!-- 4 · Сейчас -->
+          <section class="g-section" aria-labelledby="goal-now">
+            <tc-card flush class="g-block" [live]="d.now.run !== null">
+              <h3 tc-card-title class="g-block__title" id="goal-now" tabindex="-1">{{ t('goal.now.title') }}</h3>
+              @if (source('jobs') === 'failed') {
+                <p class="g-unread"><tc-icon name="question" size="sm" />{{ t('goal.now.failed') }}</p>
+                <p class="g-note">{{ t('goal.unreadHint') }}</p>
+              } @else {
+                @if (d.now.run; as run) {
+                  <p class="g-run">
+                    <tc-live-dot tone="success" />
+                    {{ t('goal.now.run', { time: time(run.since), steps: num(run.steps) }) }}
+                  </p>
+                }
+                @if (d.now.jobs.length > 0) {
+                  <ul class="g-list">
+                    @for (job of d.now.jobs; track $index) {
+                      <li class="g-job">
+                        @if (roleGlyph(job.role); as glyph) {
+                          <tc-team-glyph [name]="glyph" size="sm" hued />
+                        }
+                        <span class="g-job__who">
+                          <b>{{ roleName(job.role) }}</b> · {{ kindName(job.kind) }}
+                        </span>
+                        <tc-chip [tone]="job.state === 'running' ? 'success' : 'neutral'">
+                          <tc-icon [name]="job.state === 'running' ? 'play' : 'clock'" size="sm" />
+                          {{ t(job.state === 'running' ? 'jobs.state.running' : 'jobs.state.queued') }}
+                        </tc-chip>
+                        @if (job.item !== null) {
+                          <tc-goal-item class="g-job__item" [item]="jobItem(job.item)" [lang]="lang()" />
+                        } @else {
+                          <span class="g-job__none">{{ t('goal.now.noItem') }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (d.now.run === null && d.now.jobs.length === 0) {
+                  <p class="g-empty">{{ t('goal.now.empty') }}</p>
+                }
+              }
+              <a tc-button tc-card-action size="sm" href="#" (click)="$event.preventDefault()">
+                {{ t('run.openRun') }}<tc-icon name="chevron-right" size="sm" />
+              </a>
+            </tc-card>
+          </section>
+
+          <!-- 5 · Дальше -->
+          <section class="g-section" aria-labelledby="goal-next">
+            <tc-card flush class="g-block">
+              <h3 tc-card-title class="g-block__title" id="goal-next" tabindex="-1">{{ t('goal.next.title') }}</h3>
+              @if (source('openItems') === 'failed') {
+                <p class="g-unread"><tc-icon name="question" size="sm" />{{ t('goal.next.failed') }}</p>
+                <p class="g-note">{{ t('goal.unreadHint') }}</p>
+              } @else {
+                @if (d.next.mode === 'freeze') {
+                  <p class="g-freeze"><tc-icon name="lock" size="sm" />{{ t('goal.next.freeze') }}</p>
+                }
+                @if (d.next.items.length === 0) {
+                  <p class="g-empty">{{ t('goal.next.empty') }}</p>
+                  <p class="g-note">{{ t('goal.next.emptyHint') }}</p>
+                } @else {
+                  <p class="g-lead">{{ t('goal.next.lead') }}</p>
+                  <ol class="g-list g-next">
+                    @for (it of d.next.items; track it.number) {
+                      <li class="g-next__row">
+                        <span class="g-next__n" aria-hidden="true">{{ $index + 1 }}</span>
+                        <tc-goal-item [item]="it" [lang]="lang()" />
+                        <tc-chip [tone]="reasonLook[it.reason].tone">
+                          <tc-icon [name]="reasonLook[it.reason].icon" size="sm" />
+                          {{ t($any('goal.next.reason.' + it.reason)) }}
+                        </tc-chip>
+                      </li>
+                    }
+                  </ol>
+                  @if (!d.next.complete) {
+                    <p class="g-note">{{ t('goal.next.truncated') }}</p>
+                  }
+                  <p class="g-note">{{ t('goal.next.note') }}</p>
+                }
+              }
+            </tc-card>
+          </section>
+        </div>
+
+        <!-- 6 · Расхождения -->
+        <section class="g-section g__wide" aria-labelledby="goal-mismatch">
+          <tc-card flush class="g-block">
+            <h3 tc-card-title class="g-block__title" id="goal-mismatch" tabindex="-1">
+              {{ t('goal.mismatch.title') }}
+              @if (d.discrepancies.total > 0) {
+                <span class="g-group__count">· {{ count(d.discrepancies.total, mismatchState()) }}</span>
+              }
+            </h3>
+            @if (d.discrepancies.items.length === 0) {
+              @if (d.discrepancies.complete) {
+                <p class="g-clear"><tc-icon name="check" />{{ t('goal.mismatch.empty') }}</p>
+              } @else {
+                <p class="g-unread"><tc-icon name="question" size="sm" />{{ t('goal.mismatch.partial') }}</p>
+              }
+            } @else {
+              <p class="g-lead">{{ t('goal.mismatch.lead') }}</p>
+              <ul class="g-list">
+                @for (m of shown('mismatch', mismatches()); track $index) {
+                  <li class="g-mismatch">
+                    <span class="g-mismatch__rule">{{ ruleText(m.rule) }}</span>
+                    @if (m.item; as it) {
+                      <tc-goal-item [item]="it" [lang]="lang()" />
+                    } @else if (m.sprint; as sprint) {
+                      <tc-goal-item [item]="sprintItem(sprint)" [lang]="lang()" />
+                    }
+                  </li>
+                }
+              </ul>
+              @if (mismatches().length > fold) {
+                <button
+                  tc-button
+                  variant="quiet"
+                  size="sm"
+                  type="button"
+                  class="g-more"
+                  [attr.aria-expanded]="isOpen('mismatch')"
+                  (click)="toggle('mismatch')"
+                >
+                  {{ isOpen('mismatch') ? t('goal.showFewer') : t('goal.showAll', { n: mismatches().length }) }}
+                  <tc-icon [name]="isOpen('mismatch') ? 'chevron-down' : 'chevron-right'" size="sm" />
+                </button>
+              }
+              @if (d.discrepancies.total > d.discrepancies.items.length && isOpen('mismatch')) {
+                <p class="g-note">
+                  {{ t('goal.mismatch.shown', { shown: d.discrepancies.items.length, total: d.discrepancies.total }) }}
+                </p>
+              }
+              @if (!d.discrepancies.complete) {
+                <p class="g-note">{{ t('goal.mismatch.partial') }}</p>
+              }
+            }
+          </tc-card>
+        </section>
+      </div>
+
+      @if (tracker() === 'github') {
+        <p class="g-footer">{{ t('goal.cacheNote') }}</p>
+      }
+    }
+  }
+}

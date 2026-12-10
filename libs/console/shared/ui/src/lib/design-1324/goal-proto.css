@@ -1,0 +1,713 @@
+/* Design prototype only (#1324). Tokens only (tools/design-lint); the shell, the screen and the overview card share it. */
+
+/* ── the project space around the screen ─────────────────────────────────────────── */
+:host(.gs) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-block-size: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.gs__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--pad-x) var(--space-2);
+  border-block-end: var(--border-w) solid var(--border);
+  background: var(--surface);
+}
+
+.gs__name {
+  margin: 0;
+  font: var(--type-page-title);
+}
+
+.gs__tabs {
+  justify-self: start;
+}
+
+.gs__body {
+  padding: var(--space-5) var(--pad-x) var(--space-8);
+}
+
+:host(.gs--phone) .gs__head {
+  padding: var(--space-3) var(--space-4);
+}
+
+:host(.gs--phone) .gs__name {
+  font: var(--type-section-title);
+}
+
+:host(.gs--phone) .gs__body {
+  padding: var(--space-4) var(--space-4) var(--space-6);
+}
+
+/* ── the screen ─────────────────────────────────────────────────────────────────── */
+:host(.g) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  container-type: inline-size;
+  max-inline-size: var(--page-max);
+}
+
+.g__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.g__title {
+  margin: 0;
+  margin-inline-end: auto;
+  font: var(--type-section-title);
+}
+
+.g__title:focus:not(:focus-visible),
+.g-block__title:focus:not(:focus-visible),
+.g-kicker:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.g__stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.g__refresh {
+  gap: var(--space-1);
+}
+
+.g__banner {
+  margin: 0;
+}
+
+/* The jump row: two in-page links, each a count with its words. */
+.g__jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.g-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--type-row-title);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.g-jump:hover {
+  background: var(--hover-solid);
+}
+
+.g-jump:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.g-jump--busy tc-icon {
+  color: var(--warning-text);
+}
+
+/* One column on the phone; from the board's split width two columns, each its own stack so DOM order holds. */
+.g__grid,
+.g__col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+/* --cq-split-min: the width the board keeps two columns from (also with the Commands pane open). */
+@container (min-width: 960px) {
+  .g__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+
+  .g__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.g-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ── 1 · the sprint hero on the ink monitor ───────────────────────────────────────── */
+.g-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.g-kicker {
+  margin: 0;
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.g-hero__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.g-hero__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.g-hero__title {
+  margin: 0;
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.g-hero__figure {
+  margin: 0;
+  font: var(--fw-semibold) var(--fs-2xl) / var(--lh-tight) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The runway: the sprint's done of planned as a thick meter that ends at the goal flag. */
+.g-runway {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.g-runway__meter {
+  flex: 1;
+}
+
+.g-runway__flag {
+  color: var(--text-2);
+}
+
+.g-runway--done .g-runway__flag {
+  color: var(--accent-text);
+}
+
+.g-hero__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.g-hero__demo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text);
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-hero__demo tc-icon {
+  color: var(--role-plan);
+}
+
+@container (min-width: 720px) {
+  .g-hero__body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: end;
+  }
+
+  .g-hero__side {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+.g-skel {
+  display: block;
+  block-size: var(--space-3);
+  inline-size: 100%;
+  border-radius: var(--r-xs);
+  background: var(--skeleton);
+}
+
+.g-skel--short {
+  inline-size: 60%;
+}
+
+.g-skel--title {
+  inline-size: 40%;
+  block-size: var(--space-5);
+}
+
+.g-skel--figure {
+  inline-size: 30%;
+  block-size: var(--space-8);
+}
+
+.g-skel--bar {
+  block-size: var(--space-2);
+}
+
+/* ── the blocks ─────────────────────────────────────────────────────────────────── */
+.g-block {
+  gap: var(--space-3);
+}
+
+.g-block__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.g-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-list > li + li {
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+.g-lead,
+.g-empty,
+.g-group__none {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-body);
+}
+
+.g-empty {
+  color: var(--text);
+}
+
+.g-note {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.g-note--partial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* «не прочитано»: a word with a question mark, never a dimmed or struck number. */
+.g-unread {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--warning-text);
+  font: var(--type-row-title);
+}
+
+.g-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--success-soft);
+  color: var(--success-text);
+  font: var(--type-row-title);
+}
+
+.g-more {
+  justify-self: start;
+  gap: var(--space-1);
+}
+
+.g-cta {
+  justify-self: start;
+  gap: var(--space-1);
+}
+
+/* Epics: the item, then «готово 4 из 9» with a small meter, or «Задачи не привязаны» in words. */
+.g-epic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+.g-epic__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.g-epic__count,
+.g-epic__unlinked {
+  color: var(--text-2);
+  font: var(--type-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.g-epic__unlinked {
+  font-style: italic;
+}
+
+.g-epic__meter {
+  inline-size: var(--space-16);
+  flex: none;
+}
+
+@container (min-width: 480px) {
+  .g-epic {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+}
+
+/* «Что мешает»: three groups, each with its family glyph (you, waiting, linked) and the count in words. */
+.g-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+.g-group:first-of-type {
+  padding-block-start: 0;
+  border-block-start: none;
+}
+
+.g-group__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text);
+  font: var(--type-row-title);
+}
+
+.g-group[data-hue='plan'] .g-group__icon {
+  color: var(--role-plan);
+}
+
+.g-group[data-hue='check'] .g-group__icon {
+  color: var(--role-check);
+}
+
+.g-group__count {
+  color: var(--text-2);
+  font-family: var(--font-id);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.g-blocker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0;
+  margin-block-start: calc(var(--space-1) * -1);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-6);
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.g-blocker tc-goal-item {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.g-blocker__unread {
+  color: var(--warning-text);
+}
+
+/* «Сейчас»: role glyph, role · kind, the state chip (icon + word), the item. */
+.g-run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text);
+  font: var(--type-row-title);
+}
+
+.g-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.g-job__who {
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.g-job__who b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.g-job__item {
+  margin-inline-start: auto;
+}
+
+.g-job__none {
+  margin-inline-start: auto;
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+/* «Дальше»: an ordered list with the place in mono, the item and its reason chip. */
+.g-next__row {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.g-next__n {
+  color: var(--text-3);
+  font: var(--fw-semibold) var(--fs-sm) / var(--lh-snug) var(--font-mono);
+  text-align: end;
+}
+
+.g-freeze {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font: var(--type-row-title);
+}
+
+/* «Расхождения»: the rule, then its target; two columns once the block is wide. */
+.g-mismatch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+.g-mismatch__rule {
+  color: var(--text);
+  font: var(--type-body);
+}
+
+@container (min-width: 720px) {
+  .g-mismatch {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: var(--space-4);
+  }
+}
+
+.g-footer {
+  margin: 0;
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+/* ── one item link: #412 + the untrusted title, clamped to two lines ─────────────── */
+:host(.gi-host) {
+  display: block;
+  min-inline-size: 0;
+}
+
+.gi {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-block-size: var(--control-h-sm);
+  padding-block: var(--space-1);
+  color: var(--text);
+  font: var(--type-body);
+  text-decoration: none;
+}
+
+.gi:not(.gi--text) {
+  border-radius: var(--r-xs);
+}
+
+.gi:not(.gi--text):hover .gi__title,
+.gi:not(.gi--text):hover .gi__id {
+  text-decoration: underline;
+  text-underline-offset: var(--space-px);
+}
+
+.gi:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.gi__id {
+  flex: none;
+  color: var(--accent-text);
+  font-family: var(--font-id);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.gi__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.gi__ext {
+  flex: none;
+  align-self: center;
+  color: var(--text-3);
+}
+
+/* ── the overview card with its goal line ─────────────────────────────────────────── */
+.ovg {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--artifact-card-min)), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ovg__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.ovg__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ovg__main:focus-visible,
+.ovg__goal:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(var(--focus-w) * -1);
+}
+
+.ovg__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ovg__name {
+  flex: 1;
+  font: var(--type-card-title);
+}
+
+.ovg__line,
+.ovg__foot {
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.ovg__countdown {
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+}
+
+.ovg__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The goal line: its own link on its own row, a hairline above, the flag in front and a chevron at the end. */
+.ovg__goal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-h);
+  padding: 0 var(--space-4);
+  border-block-start: var(--border-w) solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--type-row-title);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.ovg__goal:hover {
+  background: var(--hover-solid);
+}
+
+.ovg__flag {
+  color: var(--text-3);
+}
+
+.ovg__goal--busy .ovg__flag {
+  color: var(--warning-text);
+}
+
+.ovg__goal--clear .ovg__flag {
+  color: var(--success-text);
+}
+
+.ovg__goal-text {
+  flex: 1;
+}
+
+.ovg__chevron {
+  color: var(--text-3);
+}
+
+.ovg__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-1) var(--space-2);
+  border-block-start: var(--border-w) solid var(--border);
+}
