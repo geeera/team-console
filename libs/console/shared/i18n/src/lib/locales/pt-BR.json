@@ -4890,7 +4890,10 @@
         "retry": "Tentar de novo",
         "cancel": "Cancelar"
       },
-      "saved": "Regra salva. Vale para os próximos jobs."
+      "saved": "Regra salva. Vale para os próximos jobs.",
+      "leave": "Sair sem salvar?",
+      "leaveGo": "Sair",
+      "leaveStay": "Ficar"
     },
     "top": {
       "title": "Mais caros da semana",

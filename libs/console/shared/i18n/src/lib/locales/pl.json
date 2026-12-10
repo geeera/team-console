@@ -4890,7 +4890,10 @@
         "retry": "Ponów",
         "cancel": "Anuluj"
       },
-      "saved": "Reguła zapisana. Obejmie kolejne zadania."
+      "saved": "Reguła zapisana. Obejmie kolejne zadania.",
+      "leave": "Wyjść bez zapisywania?",
+      "leaveGo": "Wyjdź",
+      "leaveStay": "Zostań"
     },
     "top": {
       "title": "Najdroższe w tym tygodniu",

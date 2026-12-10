@@ -4890,7 +4890,10 @@
         "retry": "Erneut versuchen",
         "cancel": "Abbrechen"
       },
-      "saved": "Regel gespeichert. Sie gilt für die nächsten Aufträge."
+      "saved": "Regel gespeichert. Sie gilt für die nächsten Aufträge.",
+      "leave": "Ohne Speichern verlassen?",
+      "leaveGo": "Verlassen",
+      "leaveStay": "Bleiben"
     },
     "top": {
       "title": "Am teuersten diese Woche",

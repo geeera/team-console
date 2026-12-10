@@ -4890,7 +4890,10 @@
         "retry": "Reintentar",
         "cancel": "Cancelar"
       },
-      "saved": "Regla guardada. Se aplica a los próximos trabajos."
+      "saved": "Regla guardada. Se aplica a los próximos trabajos.",
+      "leave": "¿Salir sin guardar?",
+      "leaveGo": "Salir",
+      "leaveStay": "Quedarse"
     },
     "top": {
       "title": "Lo más caro de la semana",

@@ -4890,7 +4890,10 @@
         "retry": "Try again",
         "cancel": "Cancel"
       },
-      "saved": "Rule saved. It applies to the next jobs."
+      "saved": "Rule saved. It applies to the next jobs.",
+      "leave": "Leave without saving?",
+      "leaveGo": "Leave",
+      "leaveStay": "Stay"
     },
     "top": {
       "title": "Most expensive this week",
