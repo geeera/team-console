@@ -1,7 +1,10 @@
 import { CHAT_TAB_ENABLED } from '@shared/contracts';
 
-/** The sections of a project space, in tab order (ADR 0001 items 13–17); each one is a child route of `/p/:slug`. */
-export const SPACE_SECTIONS = ['questions', 'chat', 'board', 'artifacts', 'demo'] as const;
+/**
+ * The sections of a project space, in tab order (ADR 0001 items 13–17; «До цели» after the board, #1324); each one is
+ * a child route of `/p/:slug`.
+ */
+export const SPACE_SECTIONS = ['questions', 'chat', 'board', 'goal', 'artifacts', 'demo'] as const;
 
 export type SpaceSection = (typeof SPACE_SECTIONS)[number];
 

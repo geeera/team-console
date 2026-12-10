@@ -34,8 +34,10 @@ function statusOf(item: GoalFactItem): string | null {
   return label === undefined ? null : label.slice('status:'.length);
 }
 
+type GroupedItem = Pick<GoalFactItem, 'labels' | 'openBlockers'>;
+
 /** One group per item, in the issue's priority: waits for you, waits outside, waits for another task. */
-function groupOf(item: GoalFactItem): Group | null {
+function groupOf(item: GroupedItem): Group | null {
   if (item.labels.includes(OWNER_LABEL)) {
     return 'owner';
   }
@@ -43,6 +45,20 @@ function groupOf(item: GoalFactItem): Group | null {
     return 'external';
   }
   return item.openBlockers !== null && item.openBlockers > 0 ? 'dependency' : null;
+}
+
+/**
+ * The overview card's line (#1324 §9): how many open items are in the way, by the screen's own grouping, and whether
+ * that is the whole count. Blockers are counted from the list rows' summaries, never named, so it costs no read.
+ */
+export function goalLineOf(
+  openItems: readonly GroupedItem[],
+  complete: boolean,
+): { readonly inTheWay: number; readonly complete: boolean } {
+  return {
+    inTheWay: openItems.filter((item) => groupOf(item) !== null).length,
+    complete: complete && openItems.every((item) => item.openBlockers !== null),
+  };
 }
 
 function groupDto(items: readonly GoalWaitingItemDto[], complete: boolean): GoalGroupDto {

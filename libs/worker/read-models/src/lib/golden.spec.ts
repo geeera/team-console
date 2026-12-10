@@ -203,6 +203,7 @@ describe.each(CASES)('golden: %s', (_name, fixture, expected) => {
         openPullRequests: [],
       }),
       snooze: { snoozed: false },
+      goal: null,
     });
 
     expect(row.needsYou).toEqual(expected.inbox.items.map((item) => item.number));

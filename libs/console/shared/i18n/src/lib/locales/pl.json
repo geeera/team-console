@@ -51,6 +51,7 @@
     "questions": "Pytania",
     "chat": "Czat",
     "board": "Tablica",
+    "goal": "Cel",
     "artifacts": "Artefakty",
     "demo": "Demo"
   },
@@ -4570,6 +4571,129 @@
       "show": "{{node}}: znów widoczny",
       "delete": "{{node}}: usunięty",
       "comment": "Komentarz do {{node}}: {{text}}"
+    }
+  },
+  "goal": {
+    "title": "Cel",
+    "loading": "Wczytywanie tego, co zostało do celu…",
+    "updatedAt": "Zaktualizowano {{time}}",
+    "updatedPartial": "Zaktualizowano {{time}} · odczyt częściowy",
+    "refresh": "Odśwież",
+    "refreshed": "Zaktualizowano. Przeszkody: {{inTheWay}}. Rozbieżności: {{mismatches}}.",
+    "cacheNote": "Listy zadań z GitHub mogą być opóźnione do minuty.",
+    "jump": {
+      "label": "W skrócie",
+      "inTheWay": "Przeszkody: {{n}}",
+      "mismatches": "Rozbieżności: {{n}}"
+    },
+    "count": {
+      "atLeast": "co najmniej {{n}}",
+      "unread": "nie odczytano"
+    },
+    "partialTag": "odczyt częściowy",
+    "unreadHint": "GitHub nie odpowiedział lub wyczerpał się limit zapytań. Kliknij „Odśwież” nieco później.",
+    "staleRateLimited": "GitHub prosi o chwilę. Dane z {{time}}, odświeżenie o {{retry}}.",
+    "sprint": {
+      "title": "Sprint",
+      "done": "Gotowe: {{shipped}} z {{planned}}",
+      "open": "Otwórz tablicę",
+      "none": "Brak bieżącego sprintu",
+      "noneHint": "PM utworzy sprint podczas planowania. Do tego czasu celem są otwarte epiki poniżej.",
+      "truncated": "Sprint ma ponad {{planned}} zadań. Konsola nie odczytała wszystkich, więc nie liczy gotowych.",
+      "failed": "Nie odczytano sprintu."
+    },
+    "epics": {
+      "title": "Epiki",
+      "progress": "gotowe {{done}} z {{total}}",
+      "unlinked": "Brak powiązanych zadań",
+      "empty": "Brak otwartych epików",
+      "emptyHint": "Epik to zadanie z etykietą epic. Liczone są tu jego podzadania.",
+      "showAll": "Pokaż wszystkie epiki: {{n}}",
+      "truncated": "Nie wszystkie epiki są widoczne: odczyt częściowy.",
+      "failed": "Nie odczytano epików."
+    },
+    "showAll": "Pokaż wszystkie: {{n}}",
+    "showFewer": "Zwiń",
+    "way": {
+      "title": "Co przeszkadza",
+      "none": "Teraz nic nie przeszkadza.",
+      "owner": "Czeka na odpowiedź",
+      "external": "Czeka na kogoś spoza zespołu",
+      "dependency": "Czeka na inne zadanie",
+      "groupEmpty": "Brak",
+      "externalHint": "Na kogo i na co czekamy — w komentarzu zespołu w zadaniu.",
+      "blockedBy": "czeka na:",
+      "blockerUnread": "nie odczytano, które zadanie blokuje",
+      "blockersPartial": "Nie wszystkie blokujące zadania są nazwane: konsola odczytuje do {{n}} naraz.",
+      "shown": "Widoczne {{shown}} z {{count}}.",
+      "truncated": "Odczyt częściowy: zadań może być więcej.",
+      "failed": "Nie odczytano. Liczba nie jest pokazana, by jej nie zaniżyć."
+    },
+    "now": {
+      "title": "Teraz",
+      "run": "Trwa przebieg zespołu: od {{time}}, kroki: {{steps}}",
+      "noItem": "bez zadania",
+      "empty": "Zespół teraz nad niczym nie pracuje.",
+      "failed": "Nie odczytano jobów zespołu."
+    },
+    "next": {
+      "title": "Dalej",
+      "lead": "W tej kolejności zespół weźmie zadania.",
+      "note": "Limity runnerów i ról nie są tu uwzględniane.",
+      "reason": {
+        "urgent": "Pilne",
+        "rework": "Poprawki",
+        "planned": "Według planu"
+      },
+      "freeze": "Freeze przed demo: zespół bierze tylko pilne zadania.",
+      "empty": "Zespół nie ma nic do wzięcia.",
+      "emptyHint": "Zadanie trafia tutaj, gdy jest zatwierdzone i w bieżącym sprincie albo pilne.",
+      "truncated": "Odczyt częściowy: kolejność może być inna.",
+      "failed": "Nie odczytano kolejki."
+    },
+    "mismatch": {
+      "title": "Rozbieżności",
+      "lead": "Gdzie etykiety i stan zadań się nie zgadzają. Poprawia się to w samym zadaniu.",
+      "rule": {
+        "design-approved-awaiting": "Projekt zatwierdzony, ale etykieta „czeka na zatwierdzenie” została",
+        "owner-no-question": "Oznaczone „potrzebny właściciel”, ale brak pytania do właściciela",
+        "in-progress-idle": "W toku, ale od ponad doby brak joba zespołu i otwartego PR",
+        "closed-sprint-open": "Sprint zamknięty, a zostały w nim otwarte zadania",
+        "epic-unlinked": "Epik bez powiązanych zadań",
+        "blocked-no-reason": "Zablokowane, ale bez podania przyczyny",
+        "other": "Inna rozbieżność"
+      },
+      "sprint": "Sprint {{n}}",
+      "shown": "Widoczne {{shown}} z {{total}}.",
+      "empty": "Brak rozbieżności: etykiety i stan zadań się zgadzają.",
+      "partial": "Nie wszystko sprawdzono: części danych nie odczytano."
+    },
+    "error": {
+      "unavailable": {
+        "title": "Nie można wczytać widoku „Cel”",
+        "hint": "GitHub lub konsola nie odpowiedziały. Spróbuj ponownie."
+      },
+      "offline": {
+        "title": "Brak połączenia",
+        "hint": "Widok wczyta się po przywróceniu połączenia."
+      },
+      "rate-limited": {
+        "title": "GitHub prosi o chwilę",
+        "hint": "Ponowna próba o {{time}}.",
+        "hintManual": "Spróbuj ponownie za minutę."
+      },
+      "forbidden": {
+        "title": "Ten projekt jest niedostępny",
+        "hint": "Widzą go właściciel i członkowie konta projektu."
+      }
+    },
+    "overview": {
+      "line": "Cel · przeszkody: {{n}}",
+      "lineAtLeast": "Cel · przeszkody: co najmniej {{n}}",
+      "clear": "Cel · nic nie przeszkadza",
+      "unread": "Cel · odczyt częściowy",
+      "plain": "Cel",
+      "aria": "{{name}}: {{line}}. Otwórz „Cel”"
     }
   }
 }

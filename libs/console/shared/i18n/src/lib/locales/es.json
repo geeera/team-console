@@ -51,6 +51,7 @@
     "questions": "Preguntas",
     "chat": "Chat",
     "board": "Tablero",
+    "goal": "Meta",
     "artifacts": "Artefactos",
     "demo": "Demo"
   },
@@ -4570,6 +4571,129 @@
       "show": "{{node}}: visible de nuevo",
       "delete": "{{node}}: eliminado",
       "comment": "Comentario sobre {{node}}: {{text}}"
+    }
+  },
+  "goal": {
+    "title": "Meta",
+    "loading": "Cargando lo que falta para la meta…",
+    "updatedAt": "Actualizado a las {{time}}",
+    "updatedPartial": "Actualizado a las {{time}} · lectura parcial",
+    "refresh": "Actualizar",
+    "refreshed": "Actualizado. Bloquean: {{inTheWay}}. Discrepancias: {{mismatches}}.",
+    "cacheNote": "Las listas de tareas de GitHub pueden llevar hasta un minuto de retraso.",
+    "jump": {
+      "label": "Resumen",
+      "inTheWay": "Bloquean: {{n}}",
+      "mismatches": "Discrepancias: {{n}}"
+    },
+    "count": {
+      "atLeast": "al menos {{n}}",
+      "unread": "sin leer"
+    },
+    "partialTag": "lectura parcial",
+    "unreadHint": "GitHub no respondió o se agotó el límite de solicitudes. Pulse «Actualizar» un poco más tarde.",
+    "staleRateLimited": "GitHub pide esperar. Datos de las {{time}}; actualizaremos a las {{retry}}.",
+    "sprint": {
+      "title": "Sprint",
+      "done": "Hecho: {{shipped}} de {{planned}}",
+      "open": "Abrir el tablero",
+      "none": "No hay sprint actual",
+      "noneHint": "El PM creará el sprint en la planificación. Hasta entonces, la meta son los epics abiertos de abajo.",
+      "truncated": "El sprint tiene más de {{planned}} tareas. La consola no las leyó todas, así que no cuenta lo hecho.",
+      "failed": "El sprint no se leyó."
+    },
+    "epics": {
+      "title": "Epics",
+      "progress": "{{done}} de {{total}} hechas",
+      "unlinked": "Sin tareas vinculadas",
+      "empty": "No hay epics abiertos",
+      "emptyHint": "Un epic es una tarea con la etiqueta epic. Sus subtareas se cuentan aquí.",
+      "showAll": "Mostrar todos los epics: {{n}}",
+      "truncated": "No se muestran todos los epics: lectura parcial.",
+      "failed": "Los epics no se leyeron."
+    },
+    "showAll": "Mostrar todo: {{n}}",
+    "showFewer": "Mostrar menos",
+    "way": {
+      "title": "Qué bloquea",
+      "none": "Ahora no bloquea nada.",
+      "owner": "Espera su respuesta",
+      "external": "Espera a alguien fuera del equipo",
+      "dependency": "Espera otra tarea",
+      "groupEmpty": "Ninguna",
+      "externalHint": "A quién y qué esperamos está en el comentario del equipo en la tarea.",
+      "blockedBy": "espera:",
+      "blockerUnread": "no se leyó qué tarea la bloquea",
+      "blockersPartial": "No se nombran todas las tareas bloqueantes: la consola lee hasta {{n}} a la vez.",
+      "shown": "Se muestran {{shown}} de {{count}}.",
+      "truncated": "Lectura parcial: puede haber más tareas.",
+      "failed": "Sin leer. No se muestra un número para no subestimarlo."
+    },
+    "now": {
+      "title": "Ahora",
+      "run": "Hay una ejecución del equipo en curso: desde las {{time}}, pasos: {{steps}}",
+      "noItem": "sin tarea",
+      "empty": "El equipo no está trabajando en nada ahora.",
+      "failed": "Los jobs del equipo no se leyeron."
+    },
+    "next": {
+      "title": "Siguiente",
+      "lead": "El equipo tomará las tareas en este orden.",
+      "note": "Aquí no se tienen en cuenta los límites de runners y roles.",
+      "reason": {
+        "urgent": "Urgente",
+        "rework": "Corrección",
+        "planned": "Planificada"
+      },
+      "freeze": "Freeze antes de la demo: el equipo solo toma tareas urgentes.",
+      "empty": "El equipo no tiene nada que tomar.",
+      "emptyHint": "Una tarea aparece aquí cuando está aprobada y en el sprint actual, o cuando es urgente.",
+      "truncated": "Lectura parcial: el orden puede ser otro.",
+      "failed": "La cola no se leyó."
+    },
+    "mismatch": {
+      "title": "Discrepancias",
+      "lead": "Donde las etiquetas y el estado de las tareas no coinciden. Se corrige en la propia tarea.",
+      "rule": {
+        "design-approved-awaiting": "Diseño aprobado, pero sigue la etiqueta «espera aprobación»",
+        "owner-no-question": "Marcada como «necesita al propietario», pero no hay pregunta para usted",
+        "in-progress-idle": "En curso, pero más de un día sin job del equipo ni PR abierto",
+        "closed-sprint-open": "El sprint está cerrado, pero tiene tareas abiertas",
+        "epic-unlinked": "Epic sin tareas vinculadas",
+        "blocked-no-reason": "Bloqueada, pero sin decir por qué",
+        "other": "Otra discrepancia"
+      },
+      "sprint": "Sprint {{n}}",
+      "shown": "Se muestran {{shown}} de {{total}}.",
+      "empty": "Sin discrepancias: las etiquetas y el estado de las tareas coinciden.",
+      "partial": "No se comprobó todo: parte de los datos no se leyó."
+    },
+    "error": {
+      "unavailable": {
+        "title": "No se pudo cargar «Meta»",
+        "hint": "GitHub o la consola no respondieron. Inténtelo de nuevo."
+      },
+      "offline": {
+        "title": "Sin conexión",
+        "hint": "La pantalla se cargará cuando vuelva la conexión."
+      },
+      "rate-limited": {
+        "title": "GitHub pide esperar",
+        "hint": "Lo intentaremos de nuevo a las {{time}}.",
+        "hintManual": "Vuelva a intentarlo en un minuto."
+      },
+      "forbidden": {
+        "title": "Este proyecto no está disponible para usted",
+        "hint": "Lo ven el propietario y los miembros de la cuenta del proyecto."
+      }
+    },
+    "overview": {
+      "line": "Meta · bloquean: {{n}}",
+      "lineAtLeast": "Meta · bloquean: al menos {{n}}",
+      "clear": "Meta · nada bloquea",
+      "unread": "Meta · lectura parcial",
+      "plain": "Meta",
+      "aria": "{{name}}: {{line}}. Abrir «Meta»"
     }
   }
 }

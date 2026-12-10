@@ -59,6 +59,7 @@ const SECTION_ICONS: Record<SpaceSection, IconName> = {
   questions: 'inbox',
   chat: 'chat',
   board: 'board',
+  goal: 'flag',
   artifacts: 'stack',
   demo: 'play',
 };

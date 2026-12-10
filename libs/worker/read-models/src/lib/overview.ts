@@ -1,5 +1,6 @@
 import type {
   InboxDto,
+  OverviewGoalDto,
   OverviewProjectReadDto,
   OverviewTeamState,
   SnoozeDto,
@@ -16,6 +17,8 @@ export interface OverviewRowInput {
   readonly sprint: SprintListsDto;
   /** From the registry row (D1), not GitHub. */
   readonly snooze: SnoozeDto;
+  /** The «До цели» line (#1324), counted by the caller from the open issues the inbox read. */
+  readonly goal: OverviewGoalDto;
 }
 
 /**
@@ -45,5 +48,6 @@ export function buildOverviewRow(input: OverviewRowInput): OverviewProjectReadDt
     setup: input.inbox.setup,
     setupUrl: input.inbox.setupUrl,
     snooze: input.snooze,
+    goal: input.goal,
   };
 }

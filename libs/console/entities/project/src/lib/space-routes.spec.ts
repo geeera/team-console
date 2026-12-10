@@ -61,7 +61,7 @@ describe('isVisibleSpaceSection', () => {
 });
 
 describe('VISIBLE_SPACE_SECTIONS', () => {
-  it('keeps tab order, chat included (#17)', () => {
-    expect(VISIBLE_SPACE_SECTIONS).toEqual(['questions', 'chat', 'board', 'artifacts', 'demo']);
+  it('keeps tab order, chat included (#17), «До цели» after the board (#1324)', () => {
+    expect(VISIBLE_SPACE_SECTIONS).toEqual(['questions', 'chat', 'board', 'goal', 'artifacts', 'demo']);
   });
 });

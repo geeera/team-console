@@ -43,6 +43,8 @@ const config: StorybookConfig = {
     '../../../widgets/run-view/src/**/*.stories.ts',
     // The team graph on Пульт, every state of #781 (replaces the design-781 prototype).
     '../../../widgets/team-graph/src/**/*.stories.ts',
+    // «До цели» (#1324): every block and screen state, phone and Mac.
+    '../../../widgets/goal/src/**/*.stories.ts',
     // The analytics dashboard and its chart presenters (#783 S3).
     '../../../widgets/analytics-dashboard/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.

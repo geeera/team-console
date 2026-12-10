@@ -50,7 +50,22 @@ describe('Meter', () => {
     expect(fills[0]?.classList.contains('tc-meter__fill--appear')).toBe(true);
     expect(fills[1]?.classList.contains('tc-meter__fill--appear')).toBe(false);
   });
+
+  it('is the row meter by default and the thick runway with size lg', async () => {
+    const fixture = TestBed.createComponent(SizeHost);
+    await fixture.whenStable();
+    const meters = (fixture.nativeElement as HTMLElement).querySelectorAll('tc-meter');
+
+    expect(meters[0]?.classList.contains('tc-meter--lg')).toBe(false);
+    expect(meters[1]?.classList.contains('tc-meter--lg')).toBe(true);
+  });
 });
+
+@Component({
+  imports: [Meter],
+  template: '<tc-meter [value]="1" [max]="2" /><tc-meter size="lg" [value]="1" [max]="2" />',
+})
+class SizeHost {}
 
 @Component({
   imports: [Meter],

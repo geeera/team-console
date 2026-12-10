@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import {
   isTimezone,
+  type InboxDto,
   type OverviewDto,
+  type OverviewGoalDto,
   type OverviewMergedDto,
   type OverviewProjectDto,
 } from '@shared/contracts';
@@ -12,10 +14,12 @@ import { InvalidRepoNameError, parseRepoName } from '@worker/github';
 import { buildOverviewRow } from '@worker/read-models';
 import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
-import { scopedProjectsOf } from '../projects/lookup';
+import { scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
 import { projectProblemOf } from '../read-models/errors';
+import { githubGoalLineOf } from '../read-models/goal-facts';
 import { ProjectReads } from '../read-models/project-reads';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
+import { readsRows } from '../read-models/tracker-reads';
 
 /**
  * GitHub subrequests one overview request may spend. The Workers free plan allows 50 per request: this, plus the
@@ -76,8 +80,14 @@ async function overviewRowOf(context: RowContext, row: ProjectRow): Promise<Over
     const repo = parseRepoName(row.repo);
     const connection = await budget.connectionFor(await github.connect(c.env), repo);
     const reads = new ProjectReads(github, c.env, row, repo, github.now, connection);
-    const [inbox, sprint, teamRun] = valuesOrThrow(
-      await Promise.allSettled([reads.inbox(), reads.currentSprint(), reads.teamRun()]),
+    // #1324 §9: the goal line counts the inbox's own open-issues read (one shared fill), so it costs no subrequest.
+    const inboxAndGoal = async (): Promise<[InboxDto, OverviewGoalDto]> => {
+      const [inbox, open] = await Promise.all([reads.inbox(), reads.goalOpenIssues()]);
+      // The console tracker's items live in D1, not in these issues: no count rather than a wrong one.
+      return [inbox, readsRows(trackerProjectOf(row)) ? null : githubGoalLineOf(open)];
+    };
+    const [[inbox, goal], sprint, teamRun] = valuesOrThrow(
+      await Promise.allSettled([inboxAndGoal(), reads.currentSprint(), reads.teamRun()]),
     );
     return buildOverviewRow({
       ...project,
@@ -85,6 +95,7 @@ async function overviewRowOf(context: RowContext, row: ProjectRow): Promise<Over
       inbox,
       sprint,
       snooze: snoozeOf(row, github.now()),
+      goal,
     });
   } catch (error: unknown) {
     if (error instanceof InvalidRepoNameError) {

@@ -15,6 +15,8 @@ export type GoalSourceState = (typeof GOAL_SOURCE_STATES)[number];
 export const GOAL_SOURCES = ['sprint', 'openItems', 'milestones', 'blockers', 'jobs'] as const;
 export type GoalSource = (typeof GOAL_SOURCES)[number];
 
+/** Blocker names one goal read may fetch (one GitHub read each); the rest of the group says «не прочитано». */
+export const GOAL_BLOCKER_READS = 12;
 /** Items listed per «В пути» group; the count stays exact. */
 export const GOAL_GROUP_ITEMS_MAX = 20;
 /** Items the «Дальше» block lists, in the order the team would take them. */
