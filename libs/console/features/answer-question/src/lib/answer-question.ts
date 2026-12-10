@@ -679,8 +679,9 @@ export class AnswerQuestion {
   private recordAnswer(item: QuestionItem, response: AnswerResponse, request: AnswerRequest): void {
     // Recorded: nothing is left to repeat, so a later tap is a new answer with a new key (#457).
     this.lastSent = null;
-    this.recorded.set(true);
     const changes = changesOfRequest(item, request);
+    // An option card keeps its controls under the stamp (#1323); they take no second answer meanwhile.
+    this.recorded.set(changes !== null);
     this.answeredItems.record({
       slug: item.project.slug,
       number: item.number,

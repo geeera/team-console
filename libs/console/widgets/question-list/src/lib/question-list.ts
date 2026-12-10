@@ -39,7 +39,7 @@ import {
   QuestionStalledJob,
   safeGitHubUrl,
 } from '@console/entities/question';
-import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
+import { AnswerGiven, AnswerQuestion, decidedLineOf } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
 import { DesignViewer } from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
@@ -441,13 +441,8 @@ export class QuestionList {
     if (changes === undefined) {
       return null;
     }
-    const [first] = changes;
-    if (first === undefined) {
-      return this.transloco.translate('answer.decision.receipt.recommended');
-    }
-    return changes.length === 1
-      ? this.transloco.translate('answer.decision.receipt.changedOne', { n: first.number, letter: first.letter })
-      : this.transloco.translate('answer.decision.receipt.changedMany', { n: changes.length });
+    const line = decidedLineOf(changes);
+    return this.transloco.translate(line.key, line.params);
   }
 
   /** The polite line once an answer is recorded; an option card's names what was decided (UX spec §6.4). */

@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import type { QuestionItem } from '@console/entities/question';
 import { QuestionCard, QuestionsApi } from '@console/entities/question';
-import { AnswerQuestion, type AnswerGiven } from '@console/features/answer-question';
+import { AnswerQuestion, decidedLineOf, type AnswerGiven } from '@console/features/answer-question';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Receipt } from '@console/shared/ui';
 import {
@@ -99,17 +99,8 @@ export function decisionItemOf(
           }}</span>
         </span>
         <span tc-receipt-detail dir="auto"
-          >{{ item().title }}@if (given.changes; as changes) {
-            —
-            @if (changes.length === 0) {
-              {{ 'answer.decision.receipt.recommended' | transloco }}
-            } @else if (changes.length === 1) {
-              {{
-                'answer.decision.receipt.changedOne' | transloco: { n: changes[0].number, letter: changes[0].letter }
-              }}
-            } @else {
-              {{ 'answer.decision.receipt.changedMany' | transloco: { n: changes.length } }}
-            }
+          >{{ item().title }}@if (decidedLine(); as decided) {
+            — {{ decided.key | transloco: decided.params }}
           }</span
         >
         <span tc-receipt-meta>{{
@@ -218,6 +209,10 @@ export class TaskDecision {
       }
     }
   }
+  protected readonly decidedLine = computed(() => {
+    const changes = this.given()?.changes ?? null;
+    return changes === null ? null : decidedLineOf(changes);
+  });
   protected readonly isNegative = computed(() => {
     const given = this.given();
     return given !== null && NEGATIVE.has(given.response.command);

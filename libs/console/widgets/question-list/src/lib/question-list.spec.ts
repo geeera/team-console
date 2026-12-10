@@ -56,6 +56,7 @@ function needsYouItem(
     ask: null,
     authorTrusted: true,
     category: null,
+    categories: [],
     recommendation: null,
     context: null,
     project,
@@ -139,6 +140,7 @@ describe('QuestionList', () => {
           askId: null,
           authorTrusted: true,
           category: null,
+          categories: [],
           recommendation: null,
           context: null,
           body: '',
@@ -263,6 +265,7 @@ describe('QuestionList', () => {
       row.triggerEventHandler('answered', {
         item: card.componentInstance.item(),
         response: { commentId: 1, url, section, command, replayed: false },
+        changes: null,
       });
     }
     await settle();
@@ -380,6 +383,7 @@ describe('QuestionList', () => {
       authorTrusted: true,
       allowedCommands: ['approve', 'reject'],
       category: null,
+      categories: [],
       recommendation: null,
       context: null,
     });

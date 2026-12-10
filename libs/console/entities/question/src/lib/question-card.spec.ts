@@ -32,6 +32,7 @@ function item(overrides: Partial<QuestionItem> = {}): QuestionItem {
     [showProject]="showProject()"
     [embedOrigins]="origins()"
     [heading]="heading()"
+    [readOnly]="readOnly()"
     ><div tc-question-previews data-testid="slot-previews">Screens</div>
     <button tc-question-actions type="button">Act</button></tc-question-card
   >`,
@@ -41,6 +42,7 @@ class Host {
   readonly showProject = signal(true);
   readonly origins = signal<readonly string[] | null>(null);
   readonly heading = signal<string | null>(null);
+  readonly readOnly = signal(false);
 }
 
 const CONTEXT_NONE: QuestionContextDto = {
@@ -559,7 +561,42 @@ describe('QuestionCard', () => {
       const recommended = root.querySelectorAll('[data-recommended]');
       expect(recommended).toHaveLength(1);
       expect(recommended[0]?.textContent).toContain('Cloudflare R2');
-      expect(root.querySelector('[data-testid="owner-questions-hint"]')).not.toBeNull();
+      // #1323: the «Отклонить … Q2: b» stop-gap is gone, and the number is read once: no list around the questions.
+      expect(root.querySelector('[data-testid="owner-questions-hint"]')).toBeNull();
+      expect(list?.querySelector('ol, ul, li')).toBeNull();
+    });
+
+    it('leaves an option card\'s questions to the projected answer, and lists them read-only for a member (#1323)', async () => {
+      const { fixture, root } = await render();
+      fixture.componentInstance.item.set(
+        item({ authorTrusted: true, ownerQuestions, ownerQuestionsRevision: 'a'.repeat(64) }),
+      );
+      await fixture.whenStable();
+
+      expect(root.querySelector('[data-testid="owner-questions"]')).toBeNull();
+      expect(root.querySelector('[tc-question-actions]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="member-note"]')).toBeNull();
+
+      fixture.componentInstance.readOnly.set(true);
+      await fixture.whenStable();
+
+      expect(root.querySelector('[data-testid="owner-questions"]')?.textContent).toContain('Cloudflare R2');
+      expect(root.querySelector('[data-testid="member-note"]')?.textContent).toContain(
+        'Решает владелец аккаунта.',
+      );
+      expect(root.querySelector('[tc-question-actions]')).toBeNull();
+    });
+
+    it('marks each sensitive category beside the kind line, and no other (#1323)', async () => {
+      const { fixture, root } = await render();
+      fixture.componentInstance.item.set(
+        item({ authorTrusted: true, category: 'money', categories: ['money', 'scope', 'legal'] }),
+      );
+      await fixture.whenStable();
+
+      const chips = [...root.querySelectorAll('[data-testid="category-chip"]')];
+      expect(chips.map((chip) => chip.getAttribute('data-category'))).toEqual(['money', 'legal']);
+      expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['деньги', 'юридическое']);
     });
 
     it('shows no options on a release card', async () => {

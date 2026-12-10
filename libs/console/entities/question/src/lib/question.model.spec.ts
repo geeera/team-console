@@ -20,6 +20,7 @@ const needsYou = (): NeedsYouDto => ({
       ask: '/approve — начинаем',
       authorTrusted: true,
       category: 'scope',
+      categories: ['scope'],
       recommendation: null,
       context: {
         summary: 'Кратко',
@@ -43,6 +44,7 @@ const needsYou = (): NeedsYouDto => ({
       ask: null,
       authorTrusted: false,
       category: null,
+      categories: [],
       recommendation: null,
       context: null,
       project: { slug: 'storify', name: 'Storify' },
@@ -256,6 +258,7 @@ describe('projectQuestionsOf / isQuestionsDto', () => {
           ask: null,
           authorTrusted: true,
           category: null,
+          categories: [],
           recommendation: null,
           context: null,
           body: 'Steps\n1. …',

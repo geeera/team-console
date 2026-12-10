@@ -63,3 +63,23 @@ export function decisionChoicesOf(
 ): DecisionChoice[] {
   return questions.map((question) => ({ number: question.number, letter: chosenOf(question, overrides) }));
 }
+
+/** A catalogue key with its parameters. */
+export interface CopyLine {
+  readonly key: string;
+  readonly params: Readonly<Record<string, number | string>>;
+}
+
+/**
+ * What an option card's receipt says was decided (UX spec §2.5): «Как рекомендовано», the one changed question, or how
+ * many changed. Shared by the list's receipt and the task screen's.
+ */
+export function decidedLineOf(changes: readonly { readonly number: number; readonly letter: string }[]): CopyLine {
+  const [first] = changes;
+  if (first === undefined) {
+    return { key: 'answer.decision.receipt.recommended', params: {} };
+  }
+  return changes.length === 1
+    ? { key: 'answer.decision.receipt.changedOne', params: { n: first.number, letter: first.letter } }
+    : { key: 'answer.decision.receipt.changedMany', params: { n: changes.length } };
+}
