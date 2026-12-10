@@ -158,9 +158,21 @@ function redactedBodyOf(
 const isJobHeartbeat = (route: { readonly kind: string; readonly pathAndQuery?: string }): boolean =>
   route.kind === 'runner-job' && route.pathAndQuery?.endsWith('/heartbeat') === true;
 
-/** A JSON object body with a `limits` member (#1326), whatever its value. */
+/**
+ * A JSON object body with a `limits` member (#1326), whatever its value. Any JSON media type counts (`+json` too), as
+ * the body check above admits them.
+ */
 function carriesLimits(raw: Buffer, contentType: string | undefined): boolean {
-  const value = jsonOf(raw, contentType);
+  if (contentType === undefined || !/^application\/(?:[a-z.+-]+\+)?json\b/i.test(contentType)) {
+    return false;
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(raw.toString('utf8')) as unknown;
+  } catch {
+    // Not JSON: the body check above has already refused it.
+    return false;
+  }
   return (
     typeof value === 'object' && value !== null && !Array.isArray(value) && Object.hasOwn(value, 'limits')
   );

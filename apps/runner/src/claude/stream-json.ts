@@ -165,6 +165,16 @@ function contentOf(message: unknown): unknown[] {
   return isRecord(message) && Array.isArray(message['content']) ? message['content'] : [];
 }
 
+/** The fixed log line for a `rate_limit_event` that did not parse (#1326): its values never reach the job log. */
+export const UNPARSED_RATE_LIMIT_LINE = '[rate_limit_event not parsed]';
+
+function unparsedLineOf(line: string): StreamLine {
+  if (line.includes('rate_limit_event')) {
+    return { ...EMPTY, events: [log(UNPARSED_RATE_LIMIT_LINE, 'warn')] };
+  }
+  return { ...EMPTY, events: [log(line)], text: line };
+}
+
 export function parseStreamLine(raw: string): StreamLine {
   const line = raw.trim();
   if (line === '') {
@@ -174,11 +184,11 @@ export function parseStreamLine(raw: string): StreamLine {
   try {
     value = JSON.parse(line);
   } catch {
-    // Not stream-json (a warning the CLI printed): kept as a plain log line.
-    return { ...EMPTY, events: [log(line)], text: line };
+    // Not stream-json (a warning the CLI printed): kept as a plain log line, unless it is a broken usage event.
+    return unparsedLineOf(line);
   }
   if (!isRecord(value)) {
-    return { ...EMPTY, events: [log(line)], text: line };
+    return unparsedLineOf(line);
   }
   const sessionId = sessionIdOf(value);
   switch (value['type']) {

@@ -1,4 +1,4 @@
-import { parseStreamLine } from '../claude/stream-json';
+import { parseStreamLine, UNPARSED_RATE_LIMIT_LINE } from '../claude/stream-json';
 import { rateLimitOf, shapeOf } from './rate-limit-event';
 
 // #1326 S1: the CLI's `rate_limit_event` (slice-0 spike, CLI 2.1.322) read into numbers and enums only.
@@ -154,5 +154,22 @@ describe('rate_limit_event parsing', () => {
     expect(shape).not.toContain('value');
     expect(shape).not.toContain('allowed');
     expect(shape).not.toContain('secret');
+  });
+
+  // QA on #1398: a broken usage event must not reach the job log as raw text.
+  it('logs a fixed marker, and none of the line, for a rate_limit_event that is not valid JSON', () => {
+    const broken =
+      '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","account":"secret-value"';
+    const parsed = parseStreamLine(broken);
+    expect(parsed.text).toBe('');
+    expect(parsed.rateLimit).toBeNull();
+    expect(parsed.events).toEqual([expect.objectContaining({ level: 'warn' })]);
+    expect(JSON.stringify(parsed.events)).toContain(UNPARSED_RATE_LIMIT_LINE);
+    expect(JSON.stringify(parsed.events)).not.toContain('secret-value');
+    expect(JSON.stringify(parsed.events)).not.toContain('rejected');
+  });
+
+  it('still keeps any other non-JSON line as a plain log line', () => {
+    expect(parseStreamLine('Warning: something odd').text).toBe('Warning: something odd');
   });
 });

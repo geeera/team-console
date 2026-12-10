@@ -6,12 +6,127 @@ import {
   limitResetOf,
   limitsKeyOf,
   limitsStateOf,
+  sendableOf,
   shapeLoggerOnce,
   signInOf,
 } from './limits-state';
-import type { StreamRateLimit } from './rate-limit-event';
+import { rateLimitOf, type StreamRateLimit } from './rate-limit-event';
 
 // #1326 S1: the runner's report folded from `rate_limit_event`s, pure.
+
+// QA on #1398: one reading outside the contract's bounds refused the whole report, and every later one with it.
+describe('sendable reports (QA regressions on #1398)', () => {
+  const HOUR = 3_600_000;
+  const seconds = (at: Date, hours: number): number => Math.floor((at.getTime() + hours * HOUR) / 1000);
+  const start = new Date('2026-12-10T12:00:00.000Z');
+
+  it('keeps an overage window resetting about 3 weeks ahead, without its reset, and the rest intact', () => {
+    let now = start;
+    const limits = new JobLimits('subscription', () => now);
+    limits.observe(
+      rateLimitOf({
+        rate_limit_info: {
+          status: 'allowed',
+          rateLimitType: 'five_hour',
+          resetsAt: seconds(start, 3),
+          utilization: 0.4,
+          unifiedWindows: {
+            five_hour: { status: 'allowed', utilization: 0.4, resetsAt: seconds(start, 3) },
+            seven_day_overage_included: {
+              status: 'allowed',
+              utilization: 0.1,
+              resetsAt: seconds(start, 21 * 24),
+            },
+          },
+        },
+      }) as StreamRateLimit,
+    );
+    const sent = limits.pending() as RunnerLimitsReportDto;
+    expect(checkRunnerLimitsReport(sent, now)).toMatchObject({ ok: true });
+    expect(sent.readings).toEqual([
+      expect.objectContaining({
+        window: 'five_hour',
+        resetsAt: new Date(seconds(start, 3) * 1000).toISOString(),
+      }),
+      expect.objectContaining({
+        window: 'seven_day_overage_included',
+        status: 'allowed',
+        utilization: 0.1,
+        resetsAt: null,
+      }),
+    ]);
+    limits.flushed(sent);
+    // Later changes still go: the odd window never blocks them.
+    now = new Date(start.getTime() + HOUR);
+    expect(
+      limits.observe(
+        rateLimitOf({
+          rate_limit_info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.8 },
+        }) as StreamRateLimit,
+      ),
+    ).toBe(true);
+    expect(checkRunnerLimitsReport(limits.pending(), now)).toMatchObject({ ok: true });
+  });
+
+  it('drops a window whose reset passed more than an hour ago when the limiting window switches (status only)', () => {
+    let now = start;
+    const limits = new JobLimits('subscription', () => now);
+    limits.observe(
+      rateLimitOf({
+        rate_limit_info: {
+          status: 'allowed_warning',
+          rateLimitType: 'five_hour',
+          resetsAt: seconds(start, 1),
+        },
+      }) as StreamRateLimit,
+    );
+    limits.flushed(limits.pending() as RunnerLimitsReportDto);
+    // Two and a half hours later: five_hour reset 1.5 h ago, and seven_day is now the limiting window.
+    now = new Date(start.getTime() + 2.5 * HOUR);
+    expect(
+      limits.observe(
+        rateLimitOf({
+          rate_limit_info: {
+            status: 'allowed_warning',
+            rateLimitType: 'seven_day',
+            resetsAt: seconds(start, 48),
+          },
+        }) as StreamRateLimit,
+      ),
+    ).toBe(true);
+    const sent = limits.pending() as RunnerLimitsReportDto;
+    expect(checkRunnerLimitsReport(sent, now)).toMatchObject({ ok: true });
+    expect(sent.readings.map((reading) => reading.window)).toEqual(['seven_day']);
+  });
+
+  it('nulls a percentage out of range and drops a reading older than the contract admits', () => {
+    const report: RunnerLimitsReportDto = {
+      v: 1,
+      signIn: 'subscription',
+      readings: [
+        {
+          window: 'five_hour',
+          status: 'allowed',
+          utilization: 12,
+          resetsAt: null,
+          limiting: true,
+          observedAt: start.toISOString(),
+        },
+        {
+          window: 'seven_day',
+          status: 'allowed',
+          utilization: 0.2,
+          resetsAt: null,
+          limiting: false,
+          observedAt: new Date(start.getTime() - 25 * HOUR).toISOString(),
+        },
+      ],
+    };
+    expect(sendableOf(report, start).readings).toEqual([
+      expect.objectContaining({ window: 'five_hour', utilization: null }),
+    ]);
+  });
+});
 
 const T1 = new Date('2026-12-10T12:00:00.000Z');
 const T2 = new Date('2026-12-10T12:05:00.000Z');

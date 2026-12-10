@@ -1,4 +1,8 @@
 import {
+  LIMIT_OBSERVED_BEHIND_MAX_MS,
+  LIMIT_RESET_AHEAD_MAX_MS,
+  LIMIT_RESET_BEHIND_MAX_MS,
+  LIMIT_UTILIZATION_MAX,
   LIMIT_WINDOWS,
   RUNNER_LIMITS_VERSION,
   type LimitSignIn,
@@ -78,6 +82,39 @@ export function limitsStateOf(
   return { v: RUNNER_LIMITS_VERSION, signIn, readings };
 }
 
+/**
+ * What of `report` the console's contract admits at `now`, judged by the contract's own bounds, so one odd reading
+ * never refuses the rest. A window whose reset is past the contract's slack has ended, and a reading older than the
+ * contract allows says nothing current: both are dropped. A reset too far ahead (an overage window weeks out) is
+ * nulled and the window's status kept; a percentage out of range is nulled. A report the console still refuses is
+ * dropped by `run-job` as before.
+ */
+export function sendableOf(report: RunnerLimitsReportDto, now: Date): RunnerLimitsReportDto {
+  const at = now.getTime();
+  const readings = report.readings.flatMap((reading): RunnerLimitReadingDto[] => {
+    const observed = Date.parse(reading.observedAt);
+    if (!Number.isFinite(observed) || observed < at - LIMIT_OBSERVED_BEHIND_MAX_MS) {
+      return [];
+    }
+    const reset = reading.resetsAt === null ? null : Date.parse(reading.resetsAt);
+    if (reset !== null && (!Number.isFinite(reset) || reset < at - LIMIT_RESET_BEHIND_MAX_MS)) {
+      return [];
+    }
+    const utilization = reading.utilization;
+    return [
+      {
+        ...reading,
+        resetsAt: reset !== null && reset > at + LIMIT_RESET_AHEAD_MAX_MS ? null : reading.resetsAt,
+        utilization:
+          utilization !== null && utilization >= 0 && utilization <= LIMIT_UTILIZATION_MAX
+            ? utilization
+            : null,
+      },
+    ];
+  });
+  return { ...report, readings };
+}
+
 /** The report's content without its clock: two reports with the same key say the same thing. */
 export function limitsKeyOf(report: RunnerLimitsReportDto): string {
   return JSON.stringify([
@@ -134,12 +171,16 @@ export class JobLimits {
     return this.pending() !== undefined;
   }
 
-  /** The report when it differs from the last flushed one. */
+  /** The sendable report (`sendableOf`) when it differs from the last flushed one. */
   pending(): RunnerLimitsReportDto | undefined {
-    if (this.report === null || this.report.readings.length === 0) {
+    if (this.report === null) {
       return undefined;
     }
-    return limitsKeyOf(this.report) === this.flushedKey ? undefined : this.report;
+    const sendable = sendableOf(this.report, this.now());
+    if (sendable.readings.length === 0) {
+      return undefined;
+    }
+    return limitsKeyOf(sendable) === this.flushedKey ? undefined : sendable;
   }
 
   /** The console accepted `report`. */
