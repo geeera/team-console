@@ -131,6 +131,7 @@ const claimAs = (runnerId: string, now = T1, leaseUntil = LEASE): Promise<JobRec
     tokenHash: token.toString(16).padStart(64, '0'),
     now,
     leaseUntil,
+    runnerCap: null,
   });
 };
 

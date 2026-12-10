@@ -128,6 +128,7 @@ const claimAs = (accountId: string, runnerId: string): Promise<JobRecord | null>
     tokenHash: `ec${token.toString(16)}`.padEnd(64, '0'),
     now: T1,
     leaseUntil: LEASE,
+    runnerCap: null,
   });
 };
 

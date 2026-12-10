@@ -427,16 +427,60 @@ export interface JobDto {
    * console reading an older or newer API still parses the job.
    */
   readonly watch?: JobWatchDto | null;
+  /**
+   * Why a queued pull job waits (#1326 §4.3), derived on read from the claim's own terms, never stored: absent on a job
+   * that is not queued or was not judged, `null` when nothing holds it (it waits for a poll).
+   */
+  readonly held?: JobHeldDto | null;
+}
+
+/**
+ * The claim term that holds a queued job, judged in the claim's order (#1326 §4.3): `plan-cap` the account's entitled
+ * concurrency, `team-cap` the role's `max_parallel`, then per eligible runner `limit-reset` (the limits policy says wait,
+ * or a window is exhausted), `policy-cap` (the policy's nonzero cap is full) and `runner-cap` (the runner's own).
+ */
+export const JOB_HELD_REASONS = ['limit-reset', 'policy-cap', 'runner-cap', 'team-cap', 'plan-cap'] as const;
+export type JobHeldReason = (typeof JOB_HELD_REASONS)[number];
+export const isJobHeldReason = (value: unknown): value is JobHeldReason =>
+  (JOB_HELD_REASONS as readonly unknown[]).includes(value);
+
+export interface JobHeldDto {
+  readonly reason: JobHeldReason;
+  /** The earliest reset that may free it (`limit-reset`, `policy-cap`); `null` when not known or not time-bound. */
+  readonly until: string | null;
+  /**
+   * The binding cap. ADR 0013: a policy number is the account owner's, so `policy-cap` and `runner-cap` carry `null`
+   * for anyone else; the team's and the plan's caps are shown to every reader.
+   */
+  readonly cap: number | null;
+  /** The binding runner of `policy-cap` and `runner-cap`, for the account owner only; `null` otherwise. */
+  readonly runnerId: string | null;
+}
+
+const JOB_HELD_KEYS = ['reason', 'until', 'cap', 'runnerId'] as const;
+
+export function isJobHeldDto(value: unknown): value is JobHeldDto {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === JOB_HELD_KEYS.length &&
+    JOB_HELD_KEYS.every((key) => Object.hasOwn(value, key)) &&
+    isJobHeldReason(value['reason']) &&
+    isNullable(value['until'], isTimestamp) &&
+    isNullable(value['cap'], isCount) &&
+    isNullable(value['runnerId'], isUlid)
+  );
 }
 
 /**
  * Whether a runner of the account could take a Run now of the project now (#775), judged with the claim's own terms:
  * `ready` an eligible runner is online and not paused; `team-paused` one is, but the project's team is paused
- * (`team_state`, #810), so nothing is taken until it resumes; `paused` every online eligible one is paused; `offline`
- * eligible ones exist but none is online; `none` no runner may serve the project. An enum only: never which runner, its name,
- * host or country (R-RUN), since members and the project's jobs read it too.
+ * (`team_state`, #810), so nothing is taken until it resumes; `limited` every online, unpaused eligible runner is held
+ * at zero by its account's limits policy (#1326 §4.4: zero only, never "fewer", so no percentage can be inferred; Run
+ * now still enqueues and the job waits); `paused` every online eligible one is paused; `offline` eligible ones exist but
+ * none is online; `none` no runner may serve the project. An enum only: never which runner, its name, host or country
+ * (R-RUN), since members and the project's jobs read it too.
  */
-export const RUNNER_AVAILABILITIES = ['ready', 'team-paused', 'paused', 'offline', 'none'] as const;
+export const RUNNER_AVAILABILITIES = ['ready', 'team-paused', 'limited', 'paused', 'offline', 'none'] as const;
 export type RunnerAvailability = (typeof RUNNER_AVAILABILITIES)[number];
 export const isRunnerAvailability = (value: unknown): value is RunnerAvailability =>
   (RUNNER_AVAILABILITIES as readonly unknown[]).includes(value);
@@ -460,6 +504,11 @@ export interface JobListDto {
   readonly jobs: readonly JobDto[];
   readonly nextCursor: string | null;
   readonly runnerAvailability: RunnerAvailability;
+  /**
+   * With `runnerAvailability: 'limited'` only (#1326 Q3): the earliest reset that frees a runner, `null` when unknown.
+   * The only number about the limits that reaches a member.
+   */
+  readonly runnerLimitedUntil?: string | null;
   /**
    * Whether the caller may Run now on this project (#775): `true` for an owner of the project's account only, judged
    * per project, so an owner of one account reading another account's project as a member gets `false`.
@@ -524,7 +573,8 @@ export function isJobDto(value: unknown): value is JobDto {
     (value['review'] === undefined || (value['kind'] === 'review' && isReviewTargetDto(value['review']))) &&
     (value['designRevision'] === undefined ||
       (value['kind'] === 'design-revision' && isDesignRevisionTargetDto(value['designRevision']))) &&
-    (value['watch'] === undefined || isNullable(value['watch'], isJobWatchDto))
+    (value['watch'] === undefined || isNullable(value['watch'], isJobWatchDto)) &&
+    (value['held'] === undefined || isNullable(value['held'], isJobHeldDto))
   );
 }
 
@@ -535,6 +585,8 @@ export function isJobListDto(value: unknown): value is JobListDto {
     value['jobs'].every(isJobDto) &&
     isNullable(value['nextCursor'], isUlid) &&
     isRunnerAvailability(value['runnerAvailability']) &&
+    (value['runnerLimitedUntil'] === undefined ||
+      (value['runnerAvailability'] === 'limited' && isNullable(value['runnerLimitedUntil'], isTimestamp))) &&
     typeof value['canRunNow'] === 'boolean' &&
     (value['runnerUnavailableReason'] === undefined ||
       (value['runnerAvailability'] === 'none' &&
@@ -593,6 +645,13 @@ export function parseJobListDto(value: unknown): ParsedJobList | null {
   }
   const reason: unknown = value['runnerUnavailableReason'];
   const creator: unknown = value['projectCreatorName'];
+  if (availability === 'limited') {
+    // #1326: the reset time is a hint; an unreadable one degrades to "unknown" rather than losing the list.
+    const until: unknown = value['runnerLimitedUntil'];
+    return reason === undefined && creator === undefined
+      ? { ...base, runnerAvailability: availability, runnerLimitedUntil: isTimestamp(until) ? until : null }
+      : null;
+  }
   if (reason === undefined) {
     return creator === undefined ? { ...base, runnerAvailability: availability } : null;
   }

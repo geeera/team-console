@@ -2,11 +2,15 @@ import {
   LIMIT_READING_DEDUPE_SECONDS,
   LIMIT_READINGS_MAX_PER_RUNNER,
   LIMIT_READINGS_RETENTION_DAYS,
+  effectiveLimitPolicyOf,
   isLimitStatus,
   isLimitWindow,
+  limitCapOf,
+  type LimitCap,
   type RunnerLimitReadingDto,
   type RunnerLimitsReportDto,
 } from '@shared/contracts';
+import { AccountsRepo } from '../accounts/accounts.repo';
 
 /**
  * `runner_limit_readings` (#1326 S1, migration 0066): the only reader and writer. A reading is written only from the
@@ -105,6 +109,69 @@ export class RunnerLimitsRepo {
           ]
         : [],
     );
+  }
+
+  /**
+   * The account's limits-policy cap per runner of `runnerIds` (#1326 §4.1), every runner of `accountId`'s: the
+   * runners' latest readings, and the account's policy only when a reading exists (a runner with none is never capped,
+   * §1.9). The caller passes the account the runners belong to (a JWT's, or the project's), never one from a body.
+   */
+  async capsOf(
+    accountId: string,
+    runnerIds: readonly string[],
+    now: Date,
+  ): Promise<ReadonlyMap<string, LimitCap>> {
+    const readings = await this.latestOfRunners(runnerIds);
+    const caps = new Map<string, LimitCap>();
+    if (readings.size === 0) {
+      return caps;
+    }
+    const stored = await new AccountsRepo(this.db).limitPolicyOf(accountId);
+    const policy = effectiveLimitPolicyOf(stored?.policy ?? null);
+    for (const [runnerId, runnerReadings] of readings) {
+      caps.set(runnerId, limitCapOf(runnerReadings, policy, now));
+    }
+    return caps;
+  }
+
+  /**
+   * The newest reading of each window per runner of `runnerIds` (#1326 S3: the hold reason and `limited`), one read;
+   * a runner with no reading has no entry.
+   */
+  async latestOfRunners(
+    runnerIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly RunnerLimitReadingDto[]>> {
+    const byRunner = new Map<string, RunnerLimitReadingDto[]>();
+    if (runnerIds.length === 0) {
+      return byRunner;
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT runner_id, limit_window, status, utilization, resets_at, limiting, observed_at FROM (
+           SELECT r.*, ROW_NUMBER() OVER (
+             PARTITION BY runner_id, limit_window ORDER BY observed_at DESC, id DESC) AS n
+           FROM runner_limit_readings r WHERE runner_id IN (SELECT value FROM json_each(?1))
+         ) WHERE n = 1 ORDER BY runner_id, limit_window`,
+      )
+      .bind(JSON.stringify(runnerIds))
+      .all<ReadingRow & { runner_id: string }>();
+    for (const row of results) {
+      // The CHECKs hold both; a row that slipped past them is left out rather than trusted.
+      if (!isLimitWindow(row.limit_window) || !isLimitStatus(row.status)) {
+        continue;
+      }
+      const readings = byRunner.get(row.runner_id) ?? [];
+      readings.push({
+        window: row.limit_window,
+        status: row.status,
+        utilization: row.utilization,
+        resetsAt: row.resets_at,
+        limiting: row.limiting === 1,
+        observedAt: row.observed_at,
+      });
+      byRunner.set(row.runner_id, readings);
+    }
+    return byRunner;
   }
 
   /**

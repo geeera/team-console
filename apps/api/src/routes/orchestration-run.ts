@@ -6,10 +6,12 @@ import {
   type OrchestrationRunHistoryDto,
   type OrchestrationRunChildDto,
   type OrchestrationRunDto,
+  type JobHeldDto,
   type OrchestrationRunStepDto,
 } from '@shared/contracts';
 import { OrchestrationRepo, TeamStateRepo, type JobRecord } from '@worker/db';
 import { stepNextOf, stepOutcomeOf, waitReasonOf } from '@worker/orchestration';
+import { heldOfJobs } from '../jobs/job-held';
 import { jobDtoOf } from './jobs';
 
 const IDLE: OrchestrationDto = {
@@ -61,12 +63,13 @@ export function prNumberOf(job: JobRecord, links: ReadonlyMap<string, number>): 
 /**
  * The run's steps (newest first) with their children (oldest first, at most `RUN_STEP_CHILDREN_MAX` each; the read
  * hands one more to tell a step that has more). A step without a valid `payload.step` is left out: it is no step of
- * the run as the view counts them.
+ * the run as the view counts them. `held` carries the hold of the queued ones as the reader may see it (#1326).
  */
 export function runStepsOf(
   steps: readonly JobRecord[],
   children: readonly JobRecord[],
   links: ReadonlyMap<string, number>,
+  held: ReadonlyMap<string, JobHeldDto | null> = new Map(),
 ): OrchestrationRunStepDto[] {
   const byParent = new Map<string, JobRecord[]>();
   for (const child of children) {
@@ -86,10 +89,10 @@ export function runStepsOf(
     const own = byParent.get(step.id) ?? [];
     answered.push({
       n,
-      job: jobDtoOf(step),
+      job: jobDtoOf(step, held.get(step.id)),
       next: step.state === 'finished' ? stepNextOf(step.result) : null,
       children: own.slice(0, RUN_STEP_CHILDREN_MAX).map((child): OrchestrationRunChildDto => ({
-        job: jobDtoOf(child),
+        job: jobDtoOf(child, held.get(child.id)),
         prNumber: prNumberOf(child, links),
       })),
       moreChildren: own.length > RUN_STEP_CHILDREN_MAX,
@@ -105,23 +108,31 @@ async function latestRunIdOf(db: D1Database, slug: string): Promise<string | nul
   return run.runId ?? last?.runId ?? null;
 }
 
-/** A run's steps newest first, each with its children and their pull requests: three reads for the whole run. */
+/**
+ * A run's steps newest first, each with its children and their pull requests: three reads for the whole run, and the
+ * hold reads of `heldOfJobs` when a job of it is queued (#1326).
+ */
 async function storyOf(
-  repo: OrchestrationRepo,
+  db: D1Database,
   slug: string,
   runId: string,
+  isOwner: boolean,
 ): Promise<{ readonly records: JobRecord[]; readonly steps: OrchestrationRunStepDto[] }> {
+  const repo = new OrchestrationRepo(db);
   const records = await repo.stepsOfRun(slug, runId);
   const children = await repo.childrenOfSteps(
     slug,
     records.map((step) => step.id),
     RUN_STEP_CHILDREN_MAX,
   );
-  const links = await repo.linkedPullRequestsOf(
-    slug,
-    children.filter((child) => child.kind === 'task').map((child) => child.id),
-  );
-  return { records, steps: runStepsOf(records, children, links) };
+  const [links, held] = await Promise.all([
+    repo.linkedPullRequestsOf(
+      slug,
+      children.filter((child) => child.kind === 'task').map((child) => child.id),
+    ),
+    heldOfJobs(db, slug, [...records, ...children], isOwner, new Date()),
+  ]);
+  return { records, steps: runStepsOf(records, children, links, held) };
 }
 
 /** `GET …/orchestration/runs` (#1242): the project's latest runs, newest first. Three reads. */
@@ -135,15 +146,16 @@ export async function runHistoryDtoOf(db: D1Database, slug: string): Promise<Orc
 
 /**
  * `GET …/orchestration/runs/:run` (#1242): one run of the project, read-only; `null` when the project has no step of
- * that run (another project's run is as unknown as a made-up id). At most eight reads.
+ * that run (another project's run is as unknown as a made-up id). At most eight reads, and the hold reads (#1326).
  */
 export async function pastRunDtoOf(
   db: D1Database,
   slug: string,
   runId: string,
+  isOwner: boolean,
 ): Promise<OrchestrationPastRunDto | null> {
   const repo = new OrchestrationRepo(db);
-  const story = await storyOf(repo, slug, runId);
+  const story = await storyOf(db, slug, runId, isOwner);
   if (story.records.length === 0) {
     return null;
   }
@@ -168,9 +180,14 @@ export async function pastRunDtoOf(
 
 /**
  * `GET …/orchestration/run` (#1036): the run on now, or while idle the last one, as one story. Seven reads at most
- * (the run, the last-run record, steps, children, the newest move, pr links, the last run's tally), never one per step.
+ * (the run, the last-run record, steps, children, the newest move, pr links, the last run's tally), never one per step,
+ * plus the hold reads while a job of it is queued (#1326); `isOwner` decides what of a hold the reader sees.
  */
-export async function orchestrationRunDtoOf(db: D1Database, slug: string): Promise<OrchestrationRunDto> {
+export async function orchestrationRunDtoOf(
+  db: D1Database,
+  slug: string,
+  isOwner: boolean,
+): Promise<OrchestrationRunDto> {
   const repo = new OrchestrationRepo(db);
   const [orchestration, lastRecord] = await Promise.all([
     orchestrationDtoOf(db, slug),
@@ -178,7 +195,9 @@ export async function orchestrationRunDtoOf(db: D1Database, slug: string): Promi
   ]);
   const shownRunId = orchestration.runId ?? lastRecord?.runId ?? null;
   const [story, updatedAt, tally] = await Promise.all([
-    shownRunId === null ? Promise.resolve({ records: [], steps: [] }) : storyOf(repo, slug, shownRunId),
+    shownRunId === null
+      ? Promise.resolve({ records: [], steps: [] })
+      : storyOf(db, slug, shownRunId, isOwner),
     shownRunId === null ? Promise.resolve(null) : repo.lastMovedAtOf(slug, shownRunId),
     lastRecord === null ? Promise.resolve(null) : repo.childTallyOf(slug, lastRecord.runId),
   ]);

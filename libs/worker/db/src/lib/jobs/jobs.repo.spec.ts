@@ -209,6 +209,7 @@ const claimAs = (runnerId: string, overrides: Partial<ClaimRequest> = {}): Promi
     tokenHash: 'a'.repeat(64),
     now: T1,
     leaseUntil: '2026-11-10T10:10:00.000Z',
+    runnerCap: null,
     ...overrides,
   });
 

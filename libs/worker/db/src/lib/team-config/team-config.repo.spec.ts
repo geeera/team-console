@@ -365,6 +365,7 @@ describe('the claim and the team configuration', () => {
       tokenHash: token.toString(16).padStart(64, '0'),
       now: T1,
       leaseUntil: LEASE,
+      runnerCap: null,
       ...overrides,
     });
   };

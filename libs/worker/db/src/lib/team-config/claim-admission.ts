@@ -15,6 +15,17 @@ import {
  * name can break the statement. The pull claim and the OIDC exchange (#706) both hold it inside their own write.
  */
 export function roleAdmittedSql(presets: string, top: string, options: RoleAdmissionOptions = {}): string {
+  return `${ROLE_ENABLED_SQL}
+  AND ${roleLiveCountSql(options)}
+    < ${roleMaxParallelSql(presets, top)}`;
+}
+
+/** The role of `j` is switched on in `tc` (a role the document leaves out is on). */
+export const ROLE_ENABLED_SQL = `COALESCE(
+    (SELECT json_extract(r.value, '$.enabled') FROM json_each(tc.config, '$.roles') r WHERE r.key = j.role), 1) = 1`;
+
+/** The live jobs of `j`'s role on its project: the count `roleAdmittedSql` compares with `max_parallel`. */
+export function roleLiveCountSql(options: RoleAdmissionOptions = {}): string {
   // A dispatched Actions job no run has exchanged yet holds its slot too (#716, #722): its run is on the way, so a
   // second dispatch would start a run the exchange then refuses. The exchange itself leaves them out, `j` among them.
   const dispatched =
@@ -22,16 +33,31 @@ export function roleAdmittedSql(presets: string, top: string, options: RoleAdmis
       ? ` OR (live.state = 'queued' AND live.dispatch = 'actions' AND live.dispatched_at IS NOT NULL
              AND live.runner_id IS NULL AND live.id <> j.id)`
       : '';
-  return `COALESCE(
-    (SELECT json_extract(r.value, '$.enabled') FROM json_each(tc.config, '$.roles') r WHERE r.key = j.role), 1) = 1
-  AND (SELECT COUNT(*) FROM jobs live
+  return `(SELECT COUNT(*) FROM jobs live
        WHERE live.project_slug = j.project_slug AND live.role = j.role
-         AND (live.state IN ('claimed', 'running')${dispatched}))
-    < COALESCE(
+         AND (live.state IN ('claimed', 'running')${dispatched}))`;
+}
+
+/** `j`'s role's `max_parallel` as the claim resolves it: the document's, else its preset's, else the bound's top. */
+export function roleMaxParallelSql(presets: string, top: string): string {
+  return `COALESCE(
         (SELECT json_extract(r.value, '$.max_parallel') FROM json_each(tc.config, '$.roles') r WHERE r.key = j.role),
         (SELECT r.value FROM json_each(${presets}) pr, json_each(pr.value) r
          WHERE pr.key = COALESCE(json_extract(tc.config, '$.preset'), 'recommended') AND r.key = j.role),
         ${top})`;
+}
+
+/**
+ * The runner's own slot term (#571, threat model C4) with the account's limits policy folded in (#1326 decision 1):
+ * the runner `alias` (its id bound as `runner`) holds fewer live jobs than `MIN(capabilities.maxConcurrency, cap)`.
+ * `cap` is bound NULL when the policy imposes none; SQLite's `MIN` of a NULL is NULL, so the COALESCE falls back to the
+ * runner's own declaration: the policy lowers the cap, never raises it. Only a `queued` candidate meets the term, so
+ * a policy change never touches a job already claimed or running.
+ */
+export function runnerCapAdmittedSql(alias: string, runner: string, cap: string): string {
+  const declared = `COALESCE(json_extract(${alias}.capabilities, '$.maxConcurrency'), 1)`;
+  return `(SELECT COUNT(*) FROM jobs held WHERE held.runner_id = ${runner} AND held.state IN ('claimed', 'running'))
+                     < COALESCE(MIN(${declared}, ${cap}), ${declared})`;
 }
 
 export interface RoleAdmissionOptions {
@@ -96,12 +122,15 @@ export function entitledConcurrencyOf(row: {
  * pass: D1 runs one statement at a time.
  */
 export function accountInFlightBelowSql(limit: string): string {
-  return `(SELECT COUNT(*) FROM jobs inflight
+  return `${ACCOUNT_IN_FLIGHT_SQL} < ${limit}`;
+}
+
+/** The account-wide in-flight count of the candidate `j` that `accountInFlightBelowSql` compares. */
+export const ACCOUNT_IN_FLIGHT_SQL = `(SELECT COUNT(*) FROM jobs inflight
       WHERE inflight.account_id = j.account_id AND inflight.state IN ('queued', 'claimed', 'running')
         AND (inflight.state <> 'queued'
              OR (inflight.dispatch = 'actions' AND inflight.dispatched_at IS NOT NULL AND inflight.runner_id IS NULL
-                 AND inflight.id <> j.id))) < ${limit}`;
-}
+                 AND inflight.id <> j.id)))`;
 
 /**
  * `accountInFlightBelowSql` against an `EntitledConcurrency` bound as `limit`, `plan` and `entitlements` (with `a`,

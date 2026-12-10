@@ -131,3 +131,5 @@ export { EPIC_LABEL, EXTERNAL_LABEL, OWNER_LABEL, goalLineOf, goalOf } from './l
 export type { GoalFactClosedSprint, GoalFactItem, GoalFactSprint, GoalFacts } from './lib/goal/goal-facts';
 export { nextItemsOf } from './lib/goal/next-items';
 export type { NextItem } from './lib/goal/next-items';
+export { heldForViewerOf, heldReasonsOf } from './lib/held-reason';
+export type { HeldJobFacts, HeldRunnerFacts } from './lib/held-reason';
