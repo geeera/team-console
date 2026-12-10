@@ -51,4 +51,15 @@ describe('decisionItemOf', () => {
     ).toBeNull();
     expect(decisionItemOf(PROJECT, { ...ITEM, state: 'closed' }, [ASK])).toBeNull();
   });
+
+  it('carries every owner category of the open ask and the labels, so a sensitive one asks for confirmation (#1323)', () => {
+    const money = { ...ITEM, labels: [...ITEM.labels, 'owner:money'] } as ItemDto;
+    // In @shared/owner-grammar's order, the strictest first.
+    expect(decisionItemOf(PROJECT, money, [{ ...ASK, category: 'legal' }])?.categories).toEqual([
+      'money',
+      'scope',
+      'legal',
+    ]);
+    expect(decisionItemOf(PROJECT, money, [])?.categories).toEqual(['money', 'scope']);
+  });
 });

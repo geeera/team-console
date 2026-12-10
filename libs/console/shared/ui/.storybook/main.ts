@@ -53,6 +53,8 @@ const config: StorybookConfig = {
     '../../../features/skin-setting/src/**/*.stories.ts',
     // The Needs-you row of a stalled Run-now job (#1320 S3).
     '../../../features/run-now/src/**/*.stories.ts',
+    // The option card, its confirmation sheet and safety states (#1323).
+    '../../../features/answer-question/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

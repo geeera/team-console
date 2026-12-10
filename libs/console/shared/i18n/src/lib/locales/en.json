@@ -264,7 +264,14 @@
     "ownerQuestions": {
       "number": "Question {{n}}.",
       "recommended": "Recommended",
-      "approveHint": "“Approve” takes the recommended option in every question. To choose another, press “Reject” and say which, for example “Q2: b”."
+      "changed": "Changed. The team recommended ({{letter}}).",
+      "restore": "Back to ({{letter}})",
+      "summaryTitle": "Your choice differs from the recommendation:",
+      "summaryLine": "Question {{n}}: ({{chosen}}) instead of ({{recommended}})",
+      "comment": "Comment for the team",
+      "commentHint": "The team reads it with your choice.",
+      "commentLeft": "Characters left: {{n}}",
+      "memberNote": "The account owner decides."
     },
     "seal": {
       "release": "To release · {{date}}"
@@ -325,7 +332,13 @@
     "opensGitHub": "(opens in a new tab)",
     "openTask": "Open task {{key}}",
     "openTaskHistory": "The task’s history",
-    "accepted": "Received"
+    "accepted": "Received",
+    "category": {
+      "money": "money",
+      "legal": "legal",
+      "access": "access",
+      "release": "release"
+    }
   },
   "answer": {
     "command": {
@@ -345,7 +358,8 @@
         "go": "Going ahead",
         "no-go": "Postponed",
         "override": "Overridden",
-        "done": "Done"
+        "done": "Done",
+        "decided": "Decided"
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "waiting for the team",
@@ -405,6 +419,51 @@
       "unknownHint": "The console or GitHub didn't respond. Retry — it won't be posted twice.",
       "forbidden": "Only the owner decides",
       "forbiddenHint": "This session isn’t signed in as the owner. Nothing changed."
+    },
+    "decision": {
+      "asRecommended": "As recommended",
+      "answerSo": "Answer this way",
+      "announceRecommended": "Answer to #{{n}} recorded: as recommended.",
+      "announceChanged": "Answer to #{{n}} recorded: changed — {{changes}}.",
+      "changeItem": "question {{n}}: ({{letter}})",
+      "receipt": {
+        "recommended": "As recommended",
+        "changedOne": "Changed: question {{n}} — ({{letter}})",
+        "changedMany": "Questions changed: {{n}}"
+      },
+      "confirm": {
+        "recommendedTitle": "Answer as recommended?",
+        "money": {
+          "title": "Confirm a money decision",
+          "effect": "Once you answer, the team can spend money as you chose: pay for, add or change a plan. Only a new decision undoes it."
+        },
+        "legal": {
+          "title": "Confirm a legal decision",
+          "effect": "The team takes this answer as your legal consent: terms, a licence or data processing. It acts in your name."
+        },
+        "access": {
+          "title": "Confirm an access decision",
+          "effect": "Once you answer, the team grants or changes access as you chose: to a repository, an account or secrets."
+        },
+        "release": {
+          "title": "Confirm a release decision",
+          "effect": "Once you answer, the team ships or holds the release as you chose. Users see the result."
+        },
+        "yourAnswer": "Your answer:",
+        "choiceLine": "Question {{n}} → ({{letter}})",
+        "wasRecommended": "(recommended: ({{letter}}))",
+        "ok": "Confirm",
+        "back": "Back to the question"
+      },
+      "changed": {
+        "title": "The question changed",
+        "body": "The team changed the questions while the card was open. Nothing was recorded. Below is the current version, with the recommended option selected."
+      },
+      "already": {
+        "title": "This question is already answered",
+        "body": "An answer was recorded earlier. No new answer is needed.",
+        "bodyAt": "An answer was recorded at {{time}}. No new answer is needed."
+      }
     }
   },
   "board": {

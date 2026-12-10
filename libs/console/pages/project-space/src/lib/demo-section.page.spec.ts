@@ -33,6 +33,7 @@ function question(number: number, overrides: Partial<QuestionDto>): QuestionDto 
     ask: null,
     authorTrusted: true,
     category: null,
+    categories: [],
     recommendation: null,
     context: null,
     body: '',
