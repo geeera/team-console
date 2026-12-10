@@ -5,6 +5,7 @@ import {
   EnrolmentIntentsRepo,
   JobsRepo,
   OrchestrationRepo,
+  RunnerLimitsRepo,
   TeamStateRepo,
 } from '@worker/db';
 import { pushNoticeDigests } from '@worker/notices';
@@ -93,6 +94,23 @@ export async function sweepEnrolmentIntents(env: ApiEnv, now: Date, logger: Logg
   const deleted = await new EnrolmentIntentsRepo(env.DB).deleteRetired(now.toISOString(), SWEEP_INTENTS_MAX);
   if (deleted > 0) {
     logger.info('enrolment intents swept', { deleted });
+  }
+}
+
+/** The Cron runs every 5 minutes; the readings' retention needs no more than once an hour. */
+const LIMIT_SWEEP_MINUTES = 5;
+
+/**
+ * The retention sweep of `runner_limit_readings` (#1326 S1): readings past `LIMIT_READINGS_RETENTION_DAYS`, then each
+ * runner's beyond `LIMIT_READINGS_MAX_PER_RUNNER`. Runs in the first Cron tick of each hour.
+ */
+export async function sweepLimitReadings(env: ApiEnv, now: Date, logger: Logger): Promise<void> {
+  if (now.getUTCMinutes() >= LIMIT_SWEEP_MINUTES) {
+    return;
+  }
+  const deleted = await new RunnerLimitsRepo(env.DB).sweep(now);
+  if (deleted > 0) {
+    logger.info('limit readings swept', { deleted });
   }
 }
 

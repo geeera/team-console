@@ -1,4 +1,5 @@
 import { isCount, isTimestamp } from './guards';
+import { checkRunnerLimitsReport, type RunnerLimitsReportDto } from './runner-limits';
 import { InputError, checked, isRecord, record, type InputCheck } from './tracker/inputs';
 
 /**
@@ -109,24 +110,40 @@ export function checkJobWatch(body: unknown): InputCheck<JobWatchDto> {
 
 export const isJobWatchDto = (value: unknown): value is JobWatchDto => checkJobWatch(value).ok;
 
-/** `POST /api/v1/runner/jobs/:id/heartbeat`: an empty body stays valid (an older runner sends `{}`). */
+/**
+ * `POST /api/v1/runner/jobs/:id/heartbeat`: an empty body stays valid (an older runner sends `{}`). `limits` (#1326) is
+ * the runner's usage-window report; a bad one refuses the whole beat, so a broken runner shows as one.
+ */
 export interface HeartbeatInput {
   readonly watch?: JobWatchDto;
+  readonly limits?: RunnerLimitsReportDto;
 }
 
-export function checkHeartbeatInput(body: unknown): InputCheck<HeartbeatInput> {
+/** `now` is the server's clock for the report's time bounds. */
+export function checkHeartbeatInput(body: unknown, now: Date = new Date()): InputCheck<HeartbeatInput> {
   return checked(() => {
-    const fields = record(body, ['watch']);
-    if (fields['watch'] === undefined) {
-      return {};
+    const fields = record(body, ['watch', 'limits']);
+    let input: HeartbeatInput = {};
+    if (fields['watch'] !== undefined) {
+      if (!isRecord(fields['watch'])) {
+        throw new InputError('watch', 'watch must be a JSON object');
+      }
+      const watch = checkJobWatch(fields['watch']);
+      if (!watch.ok) {
+        throw new InputError(`watch.${watch.field}`, watch.detail);
+      }
+      input = { watch: watch.value };
     }
-    if (!isRecord(fields['watch'])) {
-      throw new InputError('watch', 'watch must be a JSON object');
+    if (fields['limits'] !== undefined) {
+      if (!isRecord(fields['limits'])) {
+        throw new InputError('limits', 'limits must be a JSON object');
+      }
+      const limits = checkRunnerLimitsReport(fields['limits'], now);
+      if (!limits.ok) {
+        throw new InputError(`limits.${limits.field}`, limits.detail);
+      }
+      input = { ...input, limits: limits.value };
     }
-    const watch = checkJobWatch(fields['watch']);
-    if (!watch.ok) {
-      throw new InputError(`watch.${watch.field}`, watch.detail);
-    }
-    return { watch: watch.value };
+    return input;
   });
 }

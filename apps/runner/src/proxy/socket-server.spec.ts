@@ -281,6 +281,48 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
       expect(forwarded[0]?.request.body).toBeNull();
     });
 
+    it('refuses its own heartbeat that carries usage readings, forwarding nothing (#1326)', async () => {
+      await open();
+      const answer = await send(socketPath(), {
+        method: 'POST',
+        path: `/api/v1/runner/jobs/${JOB_ID}/heartbeat`,
+        headers: { ...auth(token), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limits: { v: 1, signIn: 'subscription', readings: [] } }),
+      });
+
+      expect(answer.status).toBe(403);
+      expect(forwarded).toEqual([]);
+      expect(notices).toEqual([
+        {
+          jobId: JOB_ID,
+          notice: {
+            proxy: 'refused',
+            method: 'POST',
+            pathClass: 'runner-job',
+            status: 403,
+            reason: 'limits-runner-only',
+          },
+        },
+      ]);
+    });
+
+    // QA on #1398: a `+json` media type is JSON too.
+    it('refuses usage readings sent under a +json media type (#1326)', async () => {
+      await open();
+      const answer = await send(socketPath(), {
+        method: 'POST',
+        path: `/api/v1/runner/jobs/${JOB_ID}/heartbeat`,
+        headers: { ...auth(token), 'Content-Type': 'application/vnd.api+json; charset=utf-8' },
+        body: JSON.stringify({ limits: { v: 1, signIn: 'subscription', readings: [] } }),
+      });
+
+      expect(answer.status).toBe(403);
+      expect(forwarded).toEqual([]);
+      expect(notices).toEqual([
+        expect.objectContaining({ notice: expect.objectContaining({ reason: 'limits-runner-only' }) }),
+      ]);
+    });
+
     it('forwards a GET without a body', async () => {
       await open();
       await send(socketPath(), { path: '/api/v1/projects/team-console/items', headers: auth(token) });

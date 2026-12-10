@@ -402,6 +402,8 @@ describe('runJob for a console run’s step and child (#1039)', () => {
     /** Every heartbeat body the console got, in order (#1320). */
     readonly heartbeatBodies: readonly Record<string, unknown>[];
     readonly logs: readonly string[];
+    /** Every request the console got, in order (#1326: a last beat lands before the finish). */
+    readonly requests: readonly { readonly url: string; readonly body: string | null }[];
   }
 
   /**
@@ -418,7 +420,11 @@ describe('runJob for a console run’s step and child (#1039)', () => {
        * Answers a beat once the CLI runs; `launches` is how many processes the job has started so far, `state` the
        * watch state the beat reports (#1320).
        */
-      readonly heartbeat?: (launches: number, state: string | undefined) => Response;
+      readonly heartbeat?: (
+        launches: number,
+        state: string | undefined,
+        body: Readonly<Record<string, unknown>>,
+      ) => Response;
       readonly heartbeatMs?: number;
       readonly shutdownAfterMs?: number;
       /** Runs the job on a backend that reports this kind (#1320: `container` only reports). */
@@ -453,12 +459,10 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       }
       if (request.url.endsWith('/heartbeat')) {
         // Before the launch a refusal ends the job with nothing to kill; these specs are about a running process.
+        const beatBody = JSON.parse(request.body || '{}') as { watch?: { state?: string } };
         return backend.launches.length === 0
           ? leaseHeld()
-          : (options.heartbeat?.(
-              backend.launches.length,
-              (JSON.parse(request.body || '{}') as { watch?: { state?: string } }).watch?.state,
-            ) ?? leaseHeld());
+          : (options.heartbeat?.(backend.launches.length, beatBody.watch?.state, beatBody) ?? leaseHeld());
       }
       return json(200, {});
     });
@@ -532,6 +536,7 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       heartbeats: fake.requests.filter((request) => request.url.endsWith('/heartbeat')).length,
       heartbeatBodies: bodiesOf('/heartbeat') as Record<string, unknown>[],
       logs,
+      requests: fake.requests.map((request) => ({ url: request.url, body: request.body ?? null })),
     };
   }
 
@@ -1196,5 +1201,130 @@ describe('runJob for a console run’s step and child (#1039)', () => {
       expect(report).toEqual({ result: 'failed', reason: 'lease-lost', limit: null });
       expect(finish.metrics).toMatchObject({ reason: 'lease-lost', stall: 'nudged', nudges: 1 });
     }, 60_000);
+  });
+
+  // #1326 S1: the usage-window report rides on the heartbeat; numbers and enums only; the structured reset pins a pause.
+  describe('plan-limit readings (#1326)', () => {
+    const LIMITS_REPORT = 20;
+    const LIMITS_REJECTED = 21;
+    type Reading = { window: string; status: string; utilization: number | null; resetsAt: string | null };
+    type LimitsBody = { v: number; signIn: string; readings: Reading[] };
+    const limitsOf = (body: Readonly<Record<string, unknown>>): LimitsBody | undefined =>
+      body['limits'] as LimitsBody | undefined;
+    const fiveHourOf = (limits: LimitsBody): Reading | undefined =>
+      limits.readings.find((reading) => reading.window === 'five_hour');
+    // The console bounds a reading's time to the real clock, so these jobs run on it too.
+    const realClock = (): FakeClock => new FakeClock(BELOW_SILENCE_MS, Date.now());
+
+    it('beats each changed report once, never an unchanged one, and the last before the finish', async () => {
+      const { finish, events, heartbeatBodies, requests } = await replay('task', {
+        job: { items: [LIMITS_REPORT] },
+        clock: realClock(),
+      });
+
+      expect(finish.result).toBe('finished');
+      const sent = heartbeatBodies.flatMap((body) => {
+        const limits = limitsOf(body);
+        return limits === undefined ? [] : [limits];
+      });
+      expect(sent.every((limits) => limits.v === 1 && limits.signIn === 'subscription')).toBe(true);
+      const fiveHour = sent.map((limits) => fiveHourOf(limits)?.utilization);
+      // Each value once; the repeated 0.42 event sent nothing.
+      expect([...new Set(fiveHour)]).toEqual([0.42, 0.81, 0.85]);
+      expect(fiveHour.filter((value) => value === 0.42)).toHaveLength(1);
+      expect(sent[0]?.readings.map((reading) => reading.window)).toEqual(['five_hour', 'seven_day']);
+      const lastLimits = requests.findLastIndex(
+        (request) => request.url.endsWith('/heartbeat') && (request.body ?? '').includes('"limits"'),
+      );
+      const finishAt = requests.findIndex((request) => request.url.endsWith('/finish'));
+      expect(lastLimits).toBeGreaterThan(-1);
+      expect(lastLimits).toBeLessThan(finishAt);
+      expect(events).toContainEqual({
+        level: 'info',
+        kind: 'notice',
+        payload: { limits: 'first-reading', windows: 2, hasUtilization: 1 },
+      });
+      expect(events.some((event) => event.payload['limits'] === 'unknown-window')).toBe(false);
+      const shape = logs.filter((line) => line.includes('first rate_limit_event shape'));
+      expect(shape).toHaveLength(1);
+      expect(shape[0]).toContain('rateLimitType:string');
+      expect(shape[0]).toContain('unifiedWindows{five_hour{');
+      // The shape log says names and types, never a value.
+      expect(shape[0]).not.toMatch(/0\.42|allowed|five_hour:/);
+    }, 30_000);
+
+    it('resends an unflushed report on one last beat before the finish', async () => {
+      let refusedFinal = false;
+      const { finish, heartbeatBodies, requests } = await replay('task', {
+        job: { items: [LIMITS_REPORT] },
+        clock: realClock(),
+        // The change beat of the final reading fails as an outage does; the report stays unflushed.
+        heartbeat: (_launches, _state, body) => {
+          const limits = limitsOf(body);
+          if (!refusedFinal && limits !== undefined && fiveHourOf(limits)?.utilization === 0.85) {
+            refusedFinal = true;
+            return problem(503, 'unavailable');
+          }
+          return json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() });
+        },
+      });
+
+      expect(finish.result).toBe('finished');
+      const finals = heartbeatBodies.filter((body) => {
+        const limits = limitsOf(body);
+        return limits !== undefined && fiveHourOf(limits)?.utilization === 0.85;
+      });
+      expect(finals).toHaveLength(2);
+      const lastBeat = requests.findLastIndex((request) => request.url.endsWith('/heartbeat'));
+      expect(lastBeat).toBeLessThan(requests.findIndex((request) => request.url.endsWith('/finish')));
+    }, 30_000);
+
+    it('drops a report the console refuses with 422 and keeps the lease with a beat without it', async () => {
+      const { finish, heartbeatBodies } = await replay('task', {
+        job: { items: [LIMITS_REPORT] },
+        clock: realClock(),
+        heartbeat: (_launches, _state, body) =>
+          limitsOf(body) === undefined
+            ? json(200, { leaseUntil: new Date(Date.now() + 300_000).toISOString() })
+            : problem(422, 'job-heartbeat-invalid'),
+      });
+
+      expect(finish.result).toBe('finished');
+      const withLimits = heartbeatBodies.filter((body) => limitsOf(body) !== undefined).length;
+      const without = heartbeatBodies.filter((body) => limitsOf(body) === undefined).length;
+      expect(withLimits).toBeGreaterThanOrEqual(3);
+      expect(without).toBeGreaterThanOrEqual(withLimits);
+      // A refused report is never retried: each value went once.
+      const values = heartbeatBodies.flatMap((body) => {
+        const limits = limitsOf(body);
+        return limits === undefined ? [] : [fiveHourOf(limits)?.utilization];
+      });
+      expect(new Set(values).size).toBe(values.length);
+    }, 30_000);
+
+    it('pauses until the rejected window’s reset when the limit text names none (regression of the pause path)', async () => {
+      const { report, finish, heartbeatBodies } = await replay('task', {
+        job: { items: [LIMITS_REJECTED] },
+        clock: realClock(),
+      });
+
+      const reset = heartbeatBodies
+        .flatMap((body) => {
+          const limits = limitsOf(body);
+          return limits === undefined ? [] : [fiveHourOf(limits)];
+        })
+        .find((reading) => reading?.status === 'rejected')?.resetsAt;
+      expect(reset).toEqual(expect.any(String));
+      expect(report).toEqual({
+        result: 'failed',
+        reason: 'usage-limit',
+        limit: { reason: 'usage-limit', retryAt: reset },
+      });
+      expect(finish.metrics).toMatchObject({
+        reason: 'usage-limit',
+        pattern: 'hit-your-limit',
+        retryAt: reset,
+      });
+    }, 30_000);
   });
 });

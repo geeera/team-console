@@ -11,7 +11,13 @@ import type { ApiEnv } from '../env';
 import { localEnv } from '../testing/github-kit';
 import { seedPushDevice } from '../testing/push-kit';
 import worker from '../main';
-import { runLoggedSweep, sweepAccountNotices, sweepEnrolmentIntents, sweepNoticeDigests } from './sweep';
+import {
+  runLoggedSweep,
+  sweepAccountNotices,
+  sweepEnrolmentIntents,
+  sweepLimitReadings,
+  sweepNoticeDigests,
+} from './sweep';
 
 // #821: the Cron's retention sweep of `runner_enrolment_requests`. What a row's retention is, boundary included, is
 // `EnrolmentIntentsRepo.deleteRetired`'s spec; here it is the wiring and what a failure leaves behind.
@@ -106,6 +112,61 @@ describe('the Cron sweep: enrolment intent retention (#821)', () => {
       expect.objectContaining({ level: 'error', message: 'enrolment intent sweep failed', error: 'Error' }),
     ]);
     expect(JSON.stringify(lines)).not.toContain('no such table');
+  });
+});
+
+// #1326 S1: the readings' retention on the Cron, once an hour. The boundary and the per-runner cap are
+// `RunnerLimitsRepo.sweep`'s spec; here it is the wiring and the hourly gate.
+describe('the Cron sweep: limit reading retention (#1326)', () => {
+  const RUNNER = '01M6YSNJ0000000000000SWR01';
+  beforeAll(async () => {
+    await env.DB.prepare(
+      `INSERT INTO runners (id, account_id, name, public_key_jwk, capabilities, isolation, version, enrolled_at)
+       VALUES (?1, ?2, 'mac', ?3, '{"local":true,"maxConcurrency":1}', 'user', '0.1.0', ?4)`,
+    )
+      .bind(RUNNER, ACCOUNT, JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 's'.repeat(43) }), ago(48))
+      .run();
+  });
+  const readingAt = (observedAt: string) =>
+    env.DB.prepare(
+      `INSERT INTO runner_limit_readings (runner_id, account_id, limit_window, status, limiting, observed_at, received_at)
+       VALUES (?1, ?2, 'five_hour', 'allowed', 0, ?3, ?3)`,
+    )
+      .bind(RUNNER, ACCOUNT, observedAt)
+      .run();
+  const countAt = async (observedAt: string): Promise<number> =>
+    (await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM runner_limit_readings WHERE runner_id = ?1 AND observed_at = ?2`,
+    )
+      .bind(RUNNER, observedAt)
+      .first<number>('n')) ?? 0;
+
+  it('deletes readings past 8 days in the first tick of the hour, logging the count', async () => {
+    const old = ago(9 * 24);
+    const recent = ago(7 * 24);
+    await readingAt(old);
+    await readingAt(recent);
+    const { logger, lines } = capturingLogger();
+
+    // Ten past: not this tick.
+    await sweepLimitReadings(localEnv(), new Date(NOW + 10 * 60_000), logger);
+    expect(await countAt(old)).toBe(1);
+
+    await sweepLimitReadings(localEnv(), new Date(NOW), logger);
+    expect(await countAt(old)).toBe(0);
+    expect(await countAt(recent)).toBe(1);
+    expect(lines).toEqual([
+      expect.objectContaining({ level: 'info', message: 'limit readings swept', deleted: 1 }),
+    ]);
+  });
+
+  it('runs from the Worker’s scheduled handler', async () => {
+    const old = ago(10 * 24);
+    await readingAt(old);
+    const ctx = createExecutionContext();
+    worker.scheduled(createScheduledController({ scheduledTime: NOW, cron: '*/5 * * * *' }), localEnv(), ctx);
+    await waitOnExecutionContext(ctx);
+    expect(await countAt(old)).toBe(0);
   });
 });
 

@@ -472,6 +472,105 @@ describe('the job token (R4) and the job’s life', () => {
       expect(after.leaseUntil).toBe(before);
       expect(after).not.toHaveProperty('watch');
     });
+
+    // #1326 S1: the usage-window readings beside the watch report, stored under the JWT's runner and account.
+    describe('limits (#1326)', () => {
+      const inHours = (hours: number): string => new Date(Date.now() + hours * 3_600_000).toISOString();
+      // One reset for every beat of a case: a moved reset is a changed reading.
+      const reset = inHours(3);
+      const fiveHour = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({
+        window: 'five_hour',
+        status: 'allowed',
+        utilization: 0.42,
+        resetsAt: reset,
+        limiting: true,
+        observedAt: new Date(Date.now() - 1_000).toISOString(),
+        ...patch,
+      });
+      const limits = (...readings: Record<string, unknown>[]) => ({ v: 1, signIn: 'subscription', readings });
+      const rowsOf = async (runnerId: string) =>
+        (
+          await env.DB.prepare(
+            `SELECT account_id, limit_window, status, utilization, limiting FROM runner_limit_readings
+             WHERE runner_id = ?1 ORDER BY id`,
+          )
+            .bind(runnerId)
+            .all<Record<string, unknown>>()
+        ).results;
+
+      it('stores readings under the beating runner, nothing for the same values, and a changed one', async () => {
+        const { runner, base } = await heldJob();
+        const seven = { ...fiveHour({ window: 'seven_day', utilization: 0.3, limiting: false }) };
+        const beat = (body: unknown) => sendAsRunner(runner, 'POST', `${base}/heartbeat`, body);
+        expect((await beat({ watch: WATCH, limits: limits(fiveHour(), seven) })).status).toBe(200);
+        expect((await beat({ limits: limits(fiveHour(), seven) })).status).toBe(200);
+        expect(
+          (await beat({ limits: limits(fiveHour({ status: 'allowed_warning', utilization: 0.81 })) })).status,
+        ).toBe(200);
+        expect(await rowsOf(runner.id)).toEqual([
+          {
+            account_id: OWNER_ACCOUNT_ID,
+            limit_window: 'five_hour',
+            status: 'allowed',
+            utilization: 0.42,
+            limiting: 1,
+          },
+          {
+            account_id: OWNER_ACCOUNT_ID,
+            limit_window: 'seven_day',
+            status: 'allowed',
+            utilization: 0.3,
+            limiting: 0,
+          },
+          {
+            account_id: OWNER_ACCOUNT_ID,
+            limit_window: 'five_hour',
+            status: 'allowed_warning',
+            utilization: 0.81,
+            limiting: 1,
+          },
+        ]);
+
+        // A revoked runner takes its readings with it.
+        await revokeRunner(runner.id)();
+        expect(await rowsOf(runner.id)).toEqual([]);
+      });
+
+      it.each<[string, unknown, string]>([
+        ['an unknown window', limits(fiveHour({ window: 'one_hour' })), 'limits.readings[0].window'],
+        ['a runner id in the report', { ...limits(fiveHour()), runnerId: 'someone-else' }, 'limits.body'],
+        ['free text in a reading', limits(fiveHour({ note: 'resets soon' })), 'limits.readings[0].body'],
+        [
+          'a duplicate window',
+          limits(fiveHour(), fiveHour({ limiting: false })),
+          'limits.readings[1].window',
+        ],
+        [
+          'a reset 9 days ahead',
+          limits(fiveHour({ resetsAt: inHours(9 * 24) })),
+          'limits.readings[0].resetsAt',
+        ],
+        [
+          'an observedAt an hour ahead',
+          limits(fiveHour({ observedAt: inHours(1) })),
+          'limits.readings[0].observedAt',
+        ],
+      ])('refuses %s with 422, stores nothing and extends nothing', async (_label, report, field) => {
+        const { runner, base, jobPath } = await heldJob();
+        const before = (await jobOf(jobPath)).leaseUntil;
+        const refused = await sendAsRunner(runner, 'POST', `${base}/heartbeat`, {
+          watch: WATCH,
+          limits: report,
+        });
+        expect(refused.status).toBe(422);
+        expect(await slugOf(refused)).toBe('job-heartbeat-invalid');
+        expect(((await refused.json()) as { field: string }).field).toBe(field);
+        const after = await jobOf(jobPath);
+        expect(after.leaseUntil).toBe(before);
+        expect(after).not.toHaveProperty('watch');
+        expect(await rowsOf(runner.id)).toEqual([]);
+      });
+    });
   });
 
   it('heartbeats, streams redacted events, finishes, and the token dies with the job', async () => {

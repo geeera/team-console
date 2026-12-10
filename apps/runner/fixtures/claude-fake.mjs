@@ -27,6 +27,13 @@ const CONTEXT = { restart: 12, noMarker: 13, handoffHangs: 14, alwaysGrows: 15, 
 // The stall watcher's scenarios (#1320 S2), each judged as an `orchestrate` step by its `next:` last line: a step that
 // never writes the line, one that writes it after the first nudge, and one that goes silent until it is killed.
 const STALL = { noMarker: 16, recovers: 17, silent: 18 };
+// The usage-window scenarios (#1326 S1): `rate_limit_event` lines as the spike saw them (CLI 2.1.322). `report` sends
+// a reading, the same one again, a changed one, and one more just before its result; `rejected` hits the 5-hour limit
+// with a structured reset and limit text that names none.
+const LIMITS = { report: 20, rejected: 21 };
+// Unix seconds, as the CLI sends them; on the real clock, since the console bounds a reset to the next 8 days.
+const LIMIT_RESET_5H = Math.floor(Date.now() / 1000) + 3 * 3600;
+const LIMIT_RESET_7D = Math.floor(Date.now() / 1000) + 4 * 24 * 3600;
 const home = process.env.HOME ?? '';
 const resume = flag('--resume');
 const scenarioFile = join(home, '.fake-scenario');
@@ -214,6 +221,22 @@ switch (scenario) {
   case STALL.silent:
     stallScenario();
     break;
+  case LIMITS.report:
+    await limitsScenario();
+    break;
+  case LIMITS.rejected: {
+    rateLimitEvent('rejected', 1, LIMIT_RESET_5H);
+    out({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: "You've hit your limit · resets 5pm",
+      total_cost_usd: 0.01,
+      num_turns: 1,
+    });
+    process.exitCode = 1;
+    break;
+  }
   default:
     process.stderr.write('boom\n');
     process.exitCode = 3;
@@ -429,4 +452,37 @@ function stallScenario() {
     return;
   }
   result('CI passed; the review is requested.\nnext: review', { session_id: sessionId });
+}
+
+/** #1326: one `rate_limit_event` of the 5-hour window with the `@internal` per-window block. */
+function rateLimitEvent(status, fiveHour, reset5h) {
+  out({
+    type: 'rate_limit_event',
+    session_id: sessionId,
+    rate_limit_info: {
+      status,
+      resetsAt: reset5h,
+      rateLimitType: 'five_hour',
+      utilization: fiveHour,
+      overageStatus: 'allowed',
+      unifiedWindows: {
+        five_hour: { utilization: fiveHour, resetsAt: reset5h, status, surpassedThreshold: 0.8 },
+        seven_day: { utilization: 0.3, resetsAt: LIMIT_RESET_7D, status: 'allowed' },
+      },
+    },
+  });
+}
+
+/** #1326: readings that change, repeat and arrive just before the result; paced so each change gets its own beat. */
+async function limitsScenario() {
+  const pause = () => new Promise((done) => setTimeout(done, 300));
+  rateLimitEvent('allowed', 0.42, LIMIT_RESET_5H);
+  say('working');
+  await pause();
+  rateLimitEvent('allowed', 0.42, LIMIT_RESET_5H);
+  await pause();
+  rateLimitEvent('allowed_warning', 0.81, LIMIT_RESET_5H);
+  await pause();
+  rateLimitEvent('allowed_warning', 0.85, LIMIT_RESET_5H);
+  result('Done: nothing to do');
 }

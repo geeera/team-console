@@ -1,4 +1,5 @@
 import type { JobEventInput } from '@shared/contracts';
+import { rateLimitOf, type StreamRateLimit } from '../limits/rate-limit-event';
 
 /**
  * `claude -p --output-format stream-json --verbose` read line by line into job events and the run's metrics
@@ -69,6 +70,8 @@ export interface StreamLine {
   readonly compaction: StreamCompaction | null;
   /** The main-loop tool names the line asked for, for the fallback handoff. */
   readonly tools: readonly string[];
+  /** A `rate_limit_event`'s usage-window numbers and enums (#1326); `null` on every other line. */
+  readonly rateLimit: StreamRateLimit | null;
 }
 
 /** The shape the CLI gives session ids in; anything else is never passed back as `--resume`. */
@@ -84,6 +87,7 @@ const EMPTY = {
   mainLoopAssistant: false,
   compaction: null,
   tools: [],
+  rateLimit: null,
 } as const satisfies StreamLine;
 
 const truncate = (text: string): string =>
@@ -161,6 +165,16 @@ function contentOf(message: unknown): unknown[] {
   return isRecord(message) && Array.isArray(message['content']) ? message['content'] : [];
 }
 
+/** The fixed log line for a `rate_limit_event` that did not parse (#1326): its values never reach the job log. */
+export const UNPARSED_RATE_LIMIT_LINE = '[rate_limit_event not parsed]';
+
+function unparsedLineOf(line: string): StreamLine {
+  if (line.includes('rate_limit_event')) {
+    return { ...EMPTY, events: [log(UNPARSED_RATE_LIMIT_LINE, 'warn')] };
+  }
+  return { ...EMPTY, events: [log(line)], text: line };
+}
+
 export function parseStreamLine(raw: string): StreamLine {
   const line = raw.trim();
   if (line === '') {
@@ -170,11 +184,11 @@ export function parseStreamLine(raw: string): StreamLine {
   try {
     value = JSON.parse(line);
   } catch {
-    // Not stream-json (a warning the CLI printed): kept as a plain log line.
-    return { ...EMPTY, events: [log(line)], text: line };
+    // Not stream-json (a warning the CLI printed): kept as a plain log line, unless it is a broken usage event.
+    return unparsedLineOf(line);
   }
   if (!isRecord(value)) {
-    return { ...EMPTY, events: [log(line)], text: line };
+    return unparsedLineOf(line);
   }
   const sessionId = sessionIdOf(value);
   switch (value['type']) {
@@ -226,6 +240,8 @@ export function parseStreamLine(raw: string): StreamLine {
       };
       return { ...EMPTY, sessionId, result, text };
     }
+    case 'rate_limit_event':
+      return { ...EMPTY, sessionId, rateLimit: rateLimitOf(value) };
     default:
       return { ...EMPTY, sessionId };
   }
