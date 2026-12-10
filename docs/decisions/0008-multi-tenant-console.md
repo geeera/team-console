@@ -16,7 +16,10 @@ architect notes of 2026-11-09 on #446 are superseded by this ADR where they diff
 [ADR 0006](0006-console-source-of-truth.md) decisions 1, 6, 8, 10 and 11 and its "Runner and job queue"; the
 single-owner model of [ADR 0001](0001-stack-and-architecture.md) decision 7 (Cloudflare Access as the only door)
 and [ADR 0003](0003-console-github-app.md) decisions 3–4 (one owner connection per environment). Number 0007 is
-held by #386. Threat model: `docs/security/309-threat-model.md`, components C9–C11 added with this ADR.
+held by #386. Threat model: `docs/security/309-threat-model.md`, components C9–C11 added with this ADR. Amended by
+[ADR 0013](0013-team-members.md) (2026-12-09): decision 3 (sign-in: Google, GitHub and GitLab identities,
+invite-only, no self-service yet), the Access retirement of decisions 3 and 11, the T-3 row of "Delivery" and the
+D3 subscription rule of decision 12 are read with it; a `member`'s scope becomes its project memberships.
 
 ## Context
 
