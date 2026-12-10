@@ -38,7 +38,7 @@ function queryWrangler(args: readonly string[], logPath: string): Promise<unknow
       stdio: ['ignore', 'pipe', log],
       env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
     });
-    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.stdout?.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.on('error', fail);
     child.on('exit', (code) => {
       closeSync(log);
