@@ -1,4 +1,4 @@
-import { isGoalDto, type GoalDto } from '@shared/contracts';
+import { GOAL_BLOCKER_READS, isGoalDto, type GoalDto } from '@shared/contracts';
 import { ApiGitHub } from '../github';
 import { fetchApi } from '../testing/access-kit';
 import {
@@ -11,7 +11,6 @@ import {
 } from '../testing/github-kit';
 import { issue, readModelGitHub, type RepoState } from '../testing/read-model-kit';
 import { seedAsk, seedItem, seedTrackerProject, send } from '../testing/tracker-kit';
-import { GOAL_BLOCKER_READS } from '../read-models/goal-facts';
 import { GOAL_GITHUB_BUDGET } from './goal';
 
 // #1324: «До цели» through the whole app: the GitHub reader under its budget, and the console tracker's D1 reader.

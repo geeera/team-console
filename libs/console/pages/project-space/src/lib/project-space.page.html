@@ -105,8 +105,11 @@
 <tc-install-card class="space__banner" [ready]="project() !== undefined" (dismissed)="focusHeading()" />
 
 <div class="space__main">
-  <!-- The board uses the whole main column on a wide screen (#275); text screens keep the reading width. -->
-  <div class="space__body m-route" [class.space__body--wide]="currentSection() === 'board'">
+  <!-- The board and «До цели» use the whole main column on a wide screen (#275, #1324); text screens keep the reading width. -->
+  <div
+    class="space__body m-route"
+    [class.space__body--wide]="currentSection() === 'board' || currentSection() === 'goal'"
+  >
     <router-outlet />
   </div>
   @if (isPaneOpen()) {

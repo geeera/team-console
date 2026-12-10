@@ -1,5 +1,6 @@
 import {
   DEFAULT_FREEZE_DAYS,
+  GOAL_BLOCKER_READS,
   itemKeyOf,
   type GoalBlockerDto,
   type OverviewGoalDto,
@@ -39,8 +40,6 @@ import {
 import { labelsOf } from '../tracker/dto';
 import { freezeDaysOfFile, type ProjectReads } from './project-reads';
 
-/** Blocker names one goal read may fetch (one GitHub read each); the rest of the group says «не прочитан». */
-export const GOAL_BLOCKER_READS = 12;
 /** Live jobs listed in «Сейчас»; a project with more is shown as read in part. */
 export const GOAL_LIVE_JOBS_MAX = 50;
 /** Open pull requests looked at for their item; a repository with more is read in part. */

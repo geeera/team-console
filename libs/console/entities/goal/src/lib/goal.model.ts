@@ -1,3 +1,4 @@
+import { localNumberOf } from '@console/shared/i18n';
 import {
   GOAL_RULES,
   isGitHubPageUrl,
@@ -28,6 +29,22 @@ export function goalCountOf(n: number, state: GoalSourceState): GoalCount {
       return { kind: 'atLeast', n };
     case 'failed':
       return { kind: 'unread' };
+  }
+}
+
+/** A count in words, for the screen and its announcement: the number, «не меньше N», or «не прочитано». */
+export function goalCountTextOf(
+  count: GoalCount,
+  translate: (key: string, params?: Record<string, unknown>) => string,
+  lang: string,
+): string {
+  switch (count.kind) {
+    case 'exact':
+      return localNumberOf(count.n, lang);
+    case 'atLeast':
+      return translate('goal.count.atLeast', { n: localNumberOf(count.n, lang) });
+    case 'unread':
+      return translate('goal.count.unread');
   }
 }
 

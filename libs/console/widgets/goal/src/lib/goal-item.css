@@ -1,0 +1,57 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+/* #412 + the untrusted title, clamped to two lines; the whole text stays the link's accessible name. */
+.gi {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-block-size: var(--control-h-sm);
+  padding-block: var(--space-1);
+  color: var(--text);
+  font: var(--type-body);
+  text-decoration: none;
+}
+
+a.gi {
+  border-radius: var(--r-xs);
+}
+
+a.gi:hover .gi__title,
+a.gi:hover .gi__id {
+  text-decoration: underline;
+  text-underline-offset: var(--space-px);
+}
+
+a.gi:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.gi__id {
+  flex: none;
+  color: var(--accent-text);
+  font-family: var(--font-id);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.gi--text .gi__id {
+  color: var(--text-2);
+}
+
+.gi__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.gi__ext {
+  flex: none;
+  align-self: center;
+  color: var(--text-3);
+}

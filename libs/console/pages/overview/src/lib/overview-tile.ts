@@ -10,11 +10,13 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { overviewGoalLineOf } from '@console/entities/goal';
 import { projectHueOf, spaceUrlOf, type OverviewProject } from '@console/entities/project';
 import { daysUntilDemo, demoDayOf } from '@console/entities/sprint';
 import { snoozeWhenOf } from '@console/features/snooze';
 import {
   localDayOf,
+  localNumberOf,
   LocalNumberPipe,
   TranslocoPipe,
   TranslocoPluralPipe,
@@ -154,6 +156,22 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
         </span>
       }
     </a>
+    @if (goalLine(); as line) {
+      <!-- #1324 §2.2: its own link, outside the card's board link (a link holds no link). -->
+      <a
+        class="ov-goal"
+        data-testid="overview-goal"
+        [class.ov-goal--busy]="line.isBusy"
+        [class.ov-goal--clear]="line.isClear"
+        [attr.data-goal]="line.key"
+        [routerLink]="goalUrl()"
+        [attr.aria-label]="'goal.overview.aria' | transloco: { name: row.name, line: line.text }"
+      >
+        <tc-icon class="ov-goal__flag" name="flag" size="sm" />
+        <span class="ov-goal__text">{{ line.text }}</span>
+        <tc-icon class="ov-goal__chevron" name="chevron-right" size="sm" />
+      </a>
+    }
     <ng-content select="[tc-tile-actions]" />
   `,
   styleUrl: './overview-tile.css',
@@ -223,6 +241,19 @@ export class OverviewTile {
   protected readonly hueColor = computed(() => `var(--role-${this.hue()})`);
 
   protected readonly boardUrl = computed(() => spaceUrlOf(this.project().slug, 'board'));
+  protected readonly goalUrl = computed(() => spaceUrlOf(this.project().slug, 'goal'));
+
+  /** «До цели · мешает: 3» (#1324 §2.2), for a project that was read; the number is in the text, never a colour only. */
+  protected readonly goalLine = computed(() => {
+    const row = this.project();
+    if (row.kind !== 'read') {
+      return null;
+    }
+    const lang = this.lang();
+    const line = overviewGoalLineOf(row.goal);
+    const params = line.n === null ? {} : { n: localNumberOf(line.n, lang) };
+    return { ...line, text: this.transloco.translate(line.key, params) };
+  });
 
   protected readonly teamTone = computed<ChipTone>(() => {
     const row = this.project();
