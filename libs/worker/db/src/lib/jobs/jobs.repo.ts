@@ -1254,9 +1254,9 @@ export class JobsRepo {
 
   /**
    * Extends the lease of a job this runner holds; `false` when it holds no such live job, or its stored row no longer
-   * allows the job's project or is revoked (#553).
+   * allows the job's project or is revoked (#553). `watch`, when given, replaces the stored report (#1320); a beat
+   * without one keeps the last.
    */
-  /** `watch`, when given, replaces the stored report (#1320); a beat without one keeps the last. */
   async heartbeat(
     id: string,
     runnerId: string,

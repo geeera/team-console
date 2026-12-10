@@ -639,7 +639,9 @@ the job over to a fresh session of the same job:
 
 1. The runner reads the context in use from the stream (the newest main-loop request's prompt size). At 80 % of the
    limit the heartbeat says `near-limit`; at the limit the runner waits for the next tool result, when no tool is
-   running, and kills the session with the same kill the `maxMinutes` limit uses.
+   running, and kills the session with the same kill the `maxMinutes` limit uses. A CLI that prints no tool-result
+   lines in headless mode is killed instead at its next main-loop message that asks for no tool: by then every earlier
+   tool has returned, and the message's own tools have not started.
 2. It resumes that session (`claude -p --resume <id>`) for one turn of at most 3 turns with a fixed prompt that asks
    for the state handoff (scope, pull requests, work in flight, queue, rules, owner decisions) ending with the line
    `handoff: complete`. Without that line, or if the turn fails or runs past 10 minutes, the runner writes its own
@@ -674,6 +676,50 @@ Only the `user` backend (and `none` in local development) restarts. On `containe
 survive the container, so the watcher only reports (`restart-unavailable`, reason `backend`) and never kills (owner
 decision D6, 2026-12-09); the job runs on as it did before. The same notice with reason `session-id` means the CLI
 gave no session id to resume.
+
+## Stall watcher (#1320)
+
+A session can stop without finishing: a console run's step that ends its turn without its `next:` line (often while it
+waits for CI), or a session that prints nothing for a long time. The runner nudges it, then asks you:
+
+1. **A turn without its final report line.** Only kinds with a machine-checkable last line are judged; today that is
+   `orchestrate` (`next: children|review|owner|done|blocked`). `task`, `review`, `slot-*`, `burn` and the others are
+   never judged this way. The runner waits 2 minutes before the first nudge and 5 before the second, then resumes the
+   session (`claude -p --resume <id>`, at most 3 turns) with a fixed prompt: write the report now, or check what it
+   waited for once and end with the required line.
+2. **A silent session.** No stream line for `silentMinutes` (10): a `silent` notice and the heartbeat state `silent`.
+   Still silent at `stallMinutes` (20): the runner kills the session with the job's own kill and resumes it at once
+   with a fixed prompt saying a command may have been killed, under the role's own turn limit. The CLI cuts off a
+   foreground command after 10 minutes and tells the model, so 20 silent minutes are not a legitimate long command. A
+   session that already printed its result and waits on background work is not silent.
+3. **Escalation.** Once `maxNudges` (2) are spent, the job finishes with its last result as it is, plus
+   `metrics.stall = 'escalated'` and `metrics.nudges`. A console run's step then waits `next-missing` as before, and
+   Needs you shows the wait with `stall` (how often it was nudged); «Продолжить» goes on. A Run-now orchestrator job
+   (`slot-*`, `burn`, `kickoff`) has no run to wait on, so Needs you shows it as a `stalledJob` row for 24 hours, until
+   another job takes the project's orchestrator slot (Run now or Start). Both rows are for owners only. A silent
+   session killed with no nudge left ends `failed` with the reason `stalled`.
+
+Every nudge uses the same launch flags as the first session, and the prompts are constants that name nothing from the
+job. A Stop, a cancel, a lost lease or a shutdown ends the job at once, also during a backoff. The `maxMinutes` limit
+still bounds the whole job, nudges and backoffs included.
+
+`config.json` → `watch` (optional; the same block as the context watcher):
+
+| Key | Default | Bounds | Meaning |
+| --- | --- | --- | --- |
+| `silentMinutes` | 10 | 5–60 | Silence before the `silent` notice. Must be under `stallMinutes`. |
+| `stallMinutes` | 20 | 15–120 | Silence before the kill and the nudge. Never under the CLI's own 10-minute command limit. |
+| `maxNudges` | 2 | 0–4 | Nudges one job may get. `0` escalates at once. A third or later nudge waits 5 minutes too. |
+
+What the console sees: the heartbeat's `watch` carries `nudges`, `silentForSeconds` and the states `silent`, `nudged`
+and `escalated`; the events carry `notice` rows `silent` (`seconds`), `nudge` (`n`, `reason` `no-marker` or `silent`,
+`backoffSeconds`) and `escalated` (`reason`, `nudges`); numbers and enums only. `metrics.stall` is `nudged` when a
+nudge got the report, `escalated` when the owner is asked; it and `metrics.nudges` are absent when the watcher did
+nothing.
+
+On `container` the watcher only reports: a silent session gets its `silent` notice and a `restart-unavailable`
+notice at the stall, and is never killed; a turn without its line escalates at once, since it cannot be resumed
+(owner decision D6).
 
 ## Update (decision 10, RR13)
 

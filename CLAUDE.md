@@ -117,6 +117,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   blocked item (`GOAL_BLOCKER_READS`, cached `blocked-by-<n>`), never a body; on GitHub Issues an open PR reaches its
   item by the picker's branch name (`feature|fix|hotfix/<n>-…`). Each source says `ok|truncated|failed` and a part it
   fed says `complete: false` instead of a lower number; `GOAL_GITHUB_BUDGET` (30) bounds the request.
+  On the console tracker (slice 3, migration 0064) links are `item_links` rows (`ItemLinksRepo`, the only writer):
+  `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
+  event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
+  by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims
@@ -231,7 +235,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   into `TC_HANDOFF_FILE` (the socket dir, 0640) and never leaves the sandbox. The console gets numbers and enums only:
   `jobs.watch` (`JobWatchDto`, written only by the holding runner's heartbeat, `JobsRepo.heartbeat`; a job's own beat
   through its socket is forwarded without its body) and `notice` payloads with a `watch` key. `container` only reports
-  (owner decision D6). Runbook: `docs/runbooks/runner.md` «Context watcher».
+  (owner decision D6). Runbook: `docs/runbooks/runner.md` «Context watcher». Stall watcher (#1320 S2, #1337, no
+  migration): `watch/stall-watch.ts` judges each session; an `orchestrate` turn without its `next:` line
+  (`FINAL_MARKERS`, the only row) is resumed with `STALL_PROMPT` after 2 then 5 minutes, a session silent for
+  `watch.stallMinutes` (default 20) is killed and resumed with `SILENT_PROMPT`, at most `watch.maxNudges` (default 2,
+  bound 4) per job, then `finish.metrics.stall = 'escalated'`. Needs you reads that from `jobs.result` only: the step's
+  `orchestrationWait.stall`, and `stalledJob` for a Run-now orchestrator job (`stalledJobsOf`, newest job on
+  `<slug>:orchestrator`, 24 h), both for `canManage` callers only. Runbook «Stall watcher».
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not

@@ -10,6 +10,7 @@ import type {
   NeedsYouProjectDto,
   NeedsYouProjectProblem,
   NeedsYouProjectRef,
+  NeedsYouStalledJobDto,
 } from '@shared/contracts';
 import { ANSWERS, sectionRank } from '@shared/owner-grammar';
 
@@ -34,7 +35,8 @@ export type ProjectInboxResult =
  * slug missing from the map (a result that predates #735, in a test) reads as `true`, today's behaviour. A project
  * whose queued jobs its account's entitlement (`maxConcurrency: 0`) keeps from starting carries its stop (#746), read
  * or not, as the budget stop. An Actions project whose workflow drifted carries its drift (#874), read or not, but only
- * for a caller who may manage it: the setup page it leads to is the owner's alone.
+ * for a caller who may manage it: the setup page it leads to is the owner's alone. A console run that waits for the
+ * owner (#1035) and a Run-now orchestrator job the runner's stall watcher escalated (#1320 S2) follow the same rule.
  */
 export function buildNeedsYou(
   results: readonly ProjectInboxResult[],
@@ -44,6 +46,7 @@ export function buildNeedsYou(
   concurrencyStops: ReadonlyMap<string, NeedsYouConcurrencyStopDto> = new Map(),
   actionsDrifts: ReadonlyMap<string, NeedsYouActionsDriftDto> = new Map(),
   orchestrationWaits: ReadonlyMap<string, NeedsYouOrchestrationWaitDto> = new Map(),
+  stalledJobs: ReadonlyMap<string, NeedsYouStalledJobDto> = new Map(),
 ): NeedsYouDto {
   const items: { item: NeedsYouItemDto; projectIndex: number }[] = [];
   const projects = results.map((result, projectIndex): NeedsYouProjectDto => {
@@ -54,11 +57,14 @@ export function buildNeedsYou(
     const drift = canManage ? actionsDrifts.get(ref.slug) : undefined;
     // #1035: Continue is the owner's, so the row goes to a caller who may manage the project only.
     const wait = canManage ? orchestrationWaits.get(ref.slug) : undefined;
+    // #1320 S2: running the job again is the owner's too.
+    const stalled = canManage ? stalledJobs.get(ref.slug) : undefined;
     const stops = {
       ...(stop === undefined ? {} : { budgetStop: stop }),
       ...(concurrency === undefined ? {} : { concurrencyStop: concurrency }),
       ...(drift === undefined ? {} : { actionsDrift: drift }),
       ...(wait === undefined ? {} : { orchestrationWait: wait }),
+      ...(stalled === undefined ? {} : { stalledJob: stalled }),
     };
     if ('problem' in result) {
       return {

@@ -72,19 +72,34 @@ export interface RunnerConfig {
 }
 
 /**
- * When a session hands off and restarts (#1320 S1): `contextTokens` is the threshold in tokens (the model's known
- * window caps it at 75 %), `maxRestarts` the restarts one job may make. Hard bounds keep a typo from turning the
- * watcher into a cost runaway (a restart re-sends the prompt prefix and a handoff turn).
+ * The watchers' thresholds (#1320, owner decision D5: here, never in the console). Context (S1): `contextTokens` is the
+ * threshold in tokens (the model's known window caps it at 75 %), `maxRestarts` the restarts one job may make. Stall
+ * (S2): a session silent for `silentMinutes` is reported, one silent for `stallMinutes` is killed and nudged, and
+ * `maxNudges` bounds the nudges of one job before it escalates to the owner. Hard bounds keep a typo from turning a
+ * watcher into a cost runaway (every restart and nudge is another turn), and `stallMinutes` never goes under the CLI's
+ * own 10-minute cap on a foreground command, so a legitimate long command is never taken for a stall.
  */
 export interface WatchSettings {
   readonly contextTokens?: number;
   readonly maxRestarts?: number;
+  readonly silentMinutes?: number;
+  readonly stallMinutes?: number;
+  readonly maxNudges?: number;
 }
 
-export const WATCH_DEFAULTS: Required<WatchSettings> = { contextTokens: 300_000, maxRestarts: 3 };
+export const WATCH_DEFAULTS: Required<WatchSettings> = {
+  contextTokens: 300_000,
+  maxRestarts: 3,
+  silentMinutes: 10,
+  stallMinutes: 20,
+  maxNudges: 2,
+};
 export const WATCH_BOUNDS = {
   contextTokens: { min: 50_000, max: 2_000_000 },
   maxRestarts: { min: 0, max: 5 },
+  silentMinutes: { min: 5, max: 60 },
+  stallMinutes: { min: 15, max: 120 },
+  maxNudges: { min: 0, max: 4 },
 } as const satisfies Record<keyof WatchSettings, { readonly min: number; readonly max: number }>;
 
 export const watchSettingsOf = (config: {
@@ -314,27 +329,34 @@ function parseJobSettings(value: Record<string, unknown>): Partial<RunnerConfig>
 }
 
 function parseWatchSettings(value: unknown): WatchSettings {
-  const { contextTokens, maxRestarts } = WATCH_BOUNDS;
+  const names = Object.keys(WATCH_BOUNDS) as (keyof WatchSettings)[];
   const fail = (): never => {
-    throw invalid(
-      `watch must be {contextTokens?: ${String(contextTokens.min)}-${String(contextTokens.max)}, maxRestarts?: ${String(maxRestarts.min)}-${String(maxRestarts.max)}}`,
-    );
+    const ranges = names.map((name) => {
+      const { min, max } = WATCH_BOUNDS[name];
+      return `${name}?: ${String(min)}-${String(max)}`;
+    });
+    throw invalid(`watch must be {${ranges.join(', ')}} with silentMinutes under stallMinutes`);
   };
-  if (!isRecord(value)) {
+  if (!isRecord(value) || Object.keys(value).some((key) => !Object.hasOwn(WATCH_BOUNDS, key))) {
     return fail();
   }
-  if (
-    Object.keys(value).some((key) => !Object.hasOwn(WATCH_BOUNDS, key)) ||
-    (value['contextTokens'] !== undefined &&
-      !isIntIn(value['contextTokens'], contextTokens.min, contextTokens.max)) ||
-    (value['maxRestarts'] !== undefined && !isIntIn(value['maxRestarts'], maxRestarts.min, maxRestarts.max))
-  ) {
+  const settings: { -readonly [name in keyof WatchSettings]: number } = {};
+  for (const name of names) {
+    const member = value[name];
+    if (member === undefined) {
+      continue;
+    }
+    if (!isIntIn(member, WATCH_BOUNDS[name].min, WATCH_BOUNDS[name].max)) {
+      return fail();
+    }
+    settings[name] = member;
+  }
+  // Judged with the defaults filled in: `{silentMinutes: 30}` alone would never report before the default stall kill.
+  const merged = watchSettingsOf({ watch: settings });
+  if (merged.silentMinutes >= merged.stallMinutes) {
     return fail();
   }
-  return {
-    ...(value['contextTokens'] === undefined ? {} : { contextTokens: value['contextTokens'] as number }),
-    ...(value['maxRestarts'] === undefined ? {} : { maxRestarts: value['maxRestarts'] as number }),
-  };
+  return settings;
 }
 
 const isIntIn = (value: unknown, min: number, max: number): value is number =>

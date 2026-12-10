@@ -478,6 +478,30 @@ export class OrchestrationRepo {
     return results.map((row) => ({ projectSlug: row.project_slug, runId: row.orchestrate_run_id }));
   }
 
+  /**
+   * Each project's newest job on its orchestrator dedupe key (#1320 S2, the Needs-you `stalledJob` row): `keys` pairs a
+   * slug with that key. One query; each lookup walks `jobs_project` back from the newest row of the project. A job of
+   * any kind and state counts, so a Run now or a Start after an escalated job hides it.
+   */
+  async newestOnDedupeKeysOf(
+    keys: readonly { readonly projectSlug: string; readonly dedupeKey: string }[],
+  ): Promise<JobRecord[]> {
+    if (keys.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${JOB_COLUMNS} FROM jobs WHERE id IN (
+           SELECT (SELECT n.id FROM jobs n
+                   WHERE n.project_slug = json_extract(p.value, '$[0]') AND n.dedupe_key = json_extract(p.value, '$[1]')
+                   ORDER BY n.created_at DESC, n.id DESC LIMIT 1)
+           FROM json_each(?1) p)`,
+      )
+      .bind(JSON.stringify(keys.map((key) => [key.projectSlug, key.dedupeKey])))
+      .all<JobRow>();
+    return results.map(jobRecordOf);
+  }
+
   /** The projects of `slugs` whose run holds the lock while the team is not paused (#1035, the Needs-you rows). */
   async unpausedRunsOf(
     slugs: readonly string[],

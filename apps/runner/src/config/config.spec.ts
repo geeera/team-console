@@ -323,16 +323,34 @@ describe('runner config (ADR 0008 decision 2, threat model C4 row 1)', () => {
 
   describe('watch (#1320)', () => {
     it('defaults to a 300k threshold and 3 restarts, and takes values within the bounds', () => {
-      expect(WATCH_DEFAULTS).toEqual({ contextTokens: 300_000, maxRestarts: 3 });
+      expect(WATCH_DEFAULTS).toEqual({
+        contextTokens: 300_000,
+        maxRestarts: 3,
+        silentMinutes: 10,
+        stallMinutes: 20,
+        maxNudges: 2,
+      });
       expect(watchSettingsOf(parseRunnerConfig(config))).toEqual(WATCH_DEFAULTS);
       const parsed = parseRunnerConfig({ ...config, watch: { contextTokens: 60_000, maxRestarts: 0 } });
       expect(parsed.watch).toEqual({ contextTokens: 60_000, maxRestarts: 0 });
       expect(watchSettingsOf(parseRunnerConfig({ ...config, watch: { maxRestarts: 5 } }))).toEqual({
-        contextTokens: 300_000,
+        ...WATCH_DEFAULTS,
         maxRestarts: 5,
       });
       expect(parseRunnerConfig({ ...config, watch: { contextTokens: 2_000_000 } }).watch).toEqual({
         contextTokens: 2_000_000,
+      });
+    });
+
+    it('takes the stall watcher’s keys within their bounds (#1320 S2)', () => {
+      const watch = { silentMinutes: 5, stallMinutes: 15, maxNudges: 0 };
+      expect(parseRunnerConfig({ ...config, watch }).watch).toEqual(watch);
+      expect(
+        watchSettingsOf(parseRunnerConfig({ ...config, watch: { stallMinutes: 120, maxNudges: 4 } })),
+      ).toEqual({ ...WATCH_DEFAULTS, stallMinutes: 120, maxNudges: 4 });
+      expect(parseRunnerConfig({ ...config, watch: { silentMinutes: 30, stallMinutes: 45 } }).watch).toEqual({
+        silentMinutes: 30,
+        stallMinutes: 45,
       });
     });
 
@@ -344,6 +362,14 @@ describe('runner config (ADR 0008 decision 2, threat model C4 row 1)', () => {
       ['more than 5 restarts', { maxRestarts: 6 }],
       ['negative restarts', { maxRestarts: -1 }],
       ['an unknown member', { maxRestarts: 1, nudge: true }],
+      ['more than 4 nudges', { maxNudges: 5 }],
+      ['negative nudges', { maxNudges: -1 }],
+      ['a silence notice under 5 minutes', { silentMinutes: 4 }],
+      ['a stall under the CLI’s 10-minute command cap', { stallMinutes: 10 }],
+      ['a stall over 2 hours', { stallMinutes: 121 }],
+      ['a silence notice at or after the stall', { silentMinutes: 20, stallMinutes: 20 }],
+      ['a silence notice after the default stall', { silentMinutes: 30 }],
+      ['fractional minutes', { stallMinutes: 20.5 }],
       ['a prototype member', JSON.parse('{"__proto__": {"maxRestarts": 99}}')],
       ['no object', 3],
     ])('refuses %s', (_label, watch) => {

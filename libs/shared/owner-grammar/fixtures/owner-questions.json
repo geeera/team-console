@@ -1,0 +1,185 @@
+{
+  "about": "The canonical owner-question format (#1321): issue bodies and what ownerQuestionsOf reads from them. Written by the console, which defines the format; the plugin's reader replays these cases byte for byte (docs/owner-questions.md).",
+  "cases": [
+    {
+      "name": "no section",
+      "body": "## Summary\nNothing for the owner here.\n\n**Your answer:** /approve (recommended) · /reject why",
+      "expect": { "kind": "none" }
+    },
+    {
+      "name": "canonical, two questions, en",
+      "body": "Groomed by the PM.\n\n## Questions for the owner\n\n**Q1. Which storage do we use?**\n- (a) Cloudflare R2, free up to 10 GB (recommended)\n- (b) Self-hosted SeaweedFS\n\n**Q2. Who can answer?**\n- (a) The owner only\n- (b) The owner and an approver (recommended)\n\n**Your answer:** /approve takes every recommended option; add `Q2: a` to choose differently; /reject why drops it\n\n## Out of scope\nThe approver role.",
+      "expect": {
+        "kind": "questions",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "recommended": "a",
+            "options": [
+              { "letter": "a", "text": "Cloudflare R2, free up to 10 GB", "recommended": true },
+              { "letter": "b", "text": "Self-hosted SeaweedFS", "recommended": false }
+            ]
+          },
+          {
+            "number": 2,
+            "text": "Who can answer?",
+            "recommended": "b",
+            "options": [
+              { "letter": "a", "text": "The owner only", "recommended": false },
+              { "letter": "b", "text": "The owner and an approver", "recommended": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ru heading, ### level, bold label only, dash before the marker, three options",
+      "body": "### Вопросы владельцу:\n\n**Q1.** Куда вести кнопку из уведомления?\n- (a) Открывать карточку — (рекомендую)\n- (b) Отвечать в фоне\n- (c) Ничего не менять",
+      "expect": {
+        "kind": "questions",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Куда вести кнопку из уведомления?",
+            "recommended": "a",
+            "options": [
+              { "letter": "a", "text": "Открывать карточку", "recommended": true },
+              { "letter": "b", "text": "Отвечать в фоне", "recommended": false },
+              { "letter": "c", "text": "Ничего не менять", "recommended": false }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "continuation lines join the question and the last option",
+      "body": "## Questions for the owner\nIntro prose is ignored.\n\nQ1: Should we pay\nfor the domain?\n* (a) Yes, 12 USD a year\n  renewed yearly (Recommended)\n* (b) No",
+      "expect": {
+        "kind": "questions",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Should we pay for the domain?",
+            "recommended": "a",
+            "options": [
+              { "letter": "a", "text": "Yes, 12 USD a year renewed yearly", "recommended": true },
+              { "letter": "b", "text": "No", "recommended": false }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the section ends at the next heading of its level",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y\n## Notes\n**Q2. Not a question of the section**\n- (a) z",
+      "expect": {
+        "kind": "questions",
+        "questions": [
+          {
+            "number": 1,
+            "text": "A?",
+            "recommended": "a",
+            "options": [
+              { "letter": "a", "text": "x", "recommended": true },
+              { "letter": "b", "text": "y", "recommended": false }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a heading inside a fence or an HTML comment is not a section",
+      "body": "```\n## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y\n```\n<!--\n## Вопросы владельцу\n-->",
+      "expect": { "kind": "none" }
+    },
+    {
+      "name": "a level-1 heading is not the section",
+      "body": "# Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y",
+      "expect": { "kind": "none" }
+    },
+    {
+      "name": "heading without questions",
+      "body": "## Questions for the owner\nNone right now.",
+      "expect": { "kind": "invalid", "reason": "empty" }
+    },
+    {
+      "name": "numbering gap",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y\n**Q3. B?**\n- (a) x (recommended)\n- (b) y",
+      "expect": { "kind": "invalid", "reason": "numbering" }
+    },
+    {
+      "name": "option before any question",
+      "body": "## Questions for the owner\n- (a) x (recommended)\n- (b) y",
+      "expect": { "kind": "invalid", "reason": "option-outside-question" }
+    },
+    {
+      "name": "lettering gap",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (c) y",
+      "expect": { "kind": "invalid", "reason": "lettering" }
+    },
+    {
+      "name": "one option only",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)",
+      "expect": { "kind": "invalid", "reason": "too-few-options" }
+    },
+    {
+      "name": "no recommended option",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x\n- (b) y",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "two recommended options",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y (рекомендуем)",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "a negated recommendation elsewhere fails closed",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended)\n- (b) y, not recommended",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "the marker mid-line is not the marker",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recommended) unless it rains\n- (b) y (recommended)",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "a recommendation in the question text fails closed",
+      "body": "## Questions for the owner\n**Q1. We recommend (a). Agree?**\n- (a) x (recommended)\n- (b) y",
+      "expect": { "kind": "invalid", "reason": "recommendation" }
+    },
+    {
+      "name": "a zero-width character voids the section",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) x (recom​mended)\n- (b) y (recommended)",
+      "expect": { "kind": "invalid", "reason": "invisible-characters" }
+    },
+    {
+      "name": "a bidi override voids the section",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) ‮x (recommended)\n- (b) y",
+      "expect": { "kind": "invalid", "reason": "invisible-characters" }
+    },
+    {
+      "name": "too many options",
+      "body": "## Questions for the owner\n**Q1. A?**\n- (a) 1 (recommended)\n- (b) 2\n- (c) 3\n- (d) 4\n- (e) 5\n- (f) 6\n- (g) 7\n- (h) 8\n- (i) 9",
+      "expect": { "kind": "invalid", "reason": "too-many" }
+    },
+    {
+      "name": "CRLF line ends read like LF",
+      "body": "## Questions for the owner\r\n**Q1. A?**\r\n- (a) x (recommended)\r\n- (b) y\r\n",
+      "expect": {
+        "kind": "questions",
+        "questions": [
+          {
+            "number": 1,
+            "text": "A?",
+            "recommended": "a",
+            "options": [
+              { "letter": "a", "text": "x", "recommended": true },
+              { "letter": "b", "text": "y", "recommended": false }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -110,6 +110,7 @@ export const TRACKER_MATRIX = {
   [`GET ${P}/items/:key/asks`]: READ,
   [`GET ${P}/items/:key/decisions`]: READ,
   [`GET ${P}/items/:key/requests`]: READ,
+  [`GET ${P}/items/:key/links`]: READ,
   // #445: the project-wide feeds of the plugin (`backlog reversals`, `backlog requests`). The requests row is the
   // `?state=` form only; the same path without it is the owner's GitHub list (#219), which `jobScopeMiddleware`
   // refuses a job (`JOB_QUERY_REQUIRED`, #529).
@@ -258,6 +259,9 @@ export const TRACKER_MATRIX = {
   [`POST ${P}/items`]: WRITE('Items are written within the transition table'),
   [`PATCH ${P}/items/:key`]: WRITE('Items are written within the transition table'),
   [`POST ${P}/items/:key/queue`]: QUEUE_WRITE,
+  // #1324: an item's epic and blockers are item writes; the route refuses loops and cross-project targets.
+  [`PUT ${P}/items/:key/links/:kind/:target`]: WRITE('Item links are written by the owner and the jobs'),
+  [`DELETE ${P}/items/:key/links/:kind/:target`]: WRITE('Item links are written by the owner and the jobs'),
   // Any role; which `kind` it may write is `commentKindRefusal`'s.
   [`POST ${P}/items/:key/comments`]: WRITE('Comments are written by the owner and the jobs'),
   [`POST ${P}/sprints`]: SPRINT_WRITE,

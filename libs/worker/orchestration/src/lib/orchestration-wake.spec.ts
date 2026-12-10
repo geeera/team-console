@@ -1,6 +1,7 @@
 import { ORCHESTRATE_MAX_STEPS, type JobState, type OrchestrationWaitReason } from '@shared/contracts';
 import {
   releases,
+  stallEscalationOf,
   stepNextOf,
   stepOutcomeOf,
   waitReasonOf,
@@ -76,6 +77,24 @@ describe('stepNextOf', () => {
     expect(stepNextOf(finished(null).result)).toBeNull();
     expect(stepNextOf({ metrics: 'done' })).toBeNull();
     expect(stepNextOf(null)).toBeNull();
+  });
+});
+
+describe('stallEscalationOf (#1320 S2)', () => {
+  const withMetrics = (metrics: unknown): Record<string, unknown> => ({ summary: 'step', metrics });
+
+  it.each<[string, Record<string, unknown> | null, { nudges: number } | null]>([
+    ['an escalation after two nudges', withMetrics({ stall: 'escalated', nudges: 2 }), { nudges: 2 }],
+    ['an escalation with maxNudges 0', withMetrics({ stall: 'escalated', nudges: 0 }), { nudges: 0 }],
+    ['an escalation without a count', withMetrics({ stall: 'escalated' }), { nudges: 0 }],
+    ['an escalation with a malformed count', withMetrics({ stall: 'escalated', nudges: -1 }), { nudges: 0 }],
+    ['a fractional count', withMetrics({ stall: 'escalated', nudges: 1.5 }), { nudges: 0 }],
+    ['a nudge that then reported', withMetrics({ stall: 'nudged', nudges: 1, next: 'review' }), null],
+    ['no stall at all', withMetrics({ exitCode: 0 }), null],
+    ['metrics that are no object', withMetrics('escalated'), null],
+    ['no result', null, null],
+  ])('%s → %j', (_label, result, expected) => {
+    expect(stallEscalationOf(result)).toEqual(expected);
   });
 });
 

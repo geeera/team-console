@@ -38,6 +38,7 @@ describe('migrations on a fresh D1', () => {
       'invites',
       'item_events',
       'item_labels',
+      'item_links',
       'item_requests',
       'items',
       'job_events',
@@ -140,6 +141,7 @@ describe('migrations on a fresh D1', () => {
       '0061_run_index_owner_comment.sql',
       '0062_job_kind_design_revision.sql',
       '0063_job_watch.sql',
+      '0064_item_links.sql',
     ]);
   });
 

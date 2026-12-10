@@ -256,6 +256,11 @@
     }
   },
   "questions": {
+    "ownerQuestions": {
+      "number": "Question {{n}}.",
+      "recommended": "Recommended",
+      "approveHint": "“Approve” takes the recommended option in every question. To choose another, press “Reject” and say which, for example “Q2: b”."
+    },
     "seal": {
       "release": "To release · {{date}}"
     },

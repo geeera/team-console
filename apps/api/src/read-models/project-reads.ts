@@ -320,7 +320,11 @@ export class ProjectReads {
         githubPath`/repos/${this.repo}/issues/${number}/dependencies/blocked_by?per_page=${PAGE_SIZE}`,
         isIssueList,
       );
-      const open = raw.map(issueRecordOf).filter((issue) => issue.state === 'open');
+      // A dependency may name another repository's issue; members see this project only, so it is never named.
+      const own = `https://github.com/${this.repo.fullName}/issues/`.toLowerCase();
+      const open = raw
+        .map(issueRecordOf)
+        .filter((issue) => issue.state === 'open' && issue.htmlUrl.toLowerCase().startsWith(own));
       return open.sort((a, b) => a.number - b.number)[0] ?? null;
     });
   }

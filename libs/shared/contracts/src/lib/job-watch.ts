@@ -20,6 +20,15 @@ export type JobWatchState = (typeof JOB_WATCH_STATES)[number];
 export const isJobWatchState = (value: unknown): value is JobWatchState =>
   (JOB_WATCH_STATES as readonly unknown[]).includes(value);
 
+/**
+ * `finish.metrics.stall` (#1320 S2): the stall watcher nudged the job and it then reported, or it escalated to the
+ * owner. Absent when the watcher never acted; the console's Needs-you rows read `escalated` from `jobs.result`.
+ */
+export const JOB_STALL_OUTCOMES = ['nudged', 'escalated'] as const;
+export type JobStallOutcome = (typeof JOB_STALL_OUTCOMES)[number];
+export const isJobStallOutcome = (value: unknown): value is JobStallOutcome =>
+  (JOB_STALL_OUTCOMES as readonly unknown[]).includes(value);
+
 /** The DTO's schema version; a runner and a console of different versions refuse each other's other shapes. */
 export const JOB_WATCH_VERSION = 1;
 
