@@ -566,7 +566,7 @@ describe('QuestionCard', () => {
       expect(list?.querySelector('ol, ul, li')).toBeNull();
     });
 
-    it('leaves an option card\'s questions to the projected answer, and lists them read-only for a member (#1323)', async () => {
+    it("leaves an option card's questions to the projected answer, and lists them read-only for a member (#1323)", async () => {
       const { fixture, root } = await render();
       fixture.componentInstance.item.set(
         item({ authorTrusted: true, ownerQuestions, ownerQuestionsRevision: 'a'.repeat(64) }),

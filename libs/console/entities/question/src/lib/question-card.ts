@@ -183,7 +183,9 @@ function isActionSection(section: Section): boolean {
                     <span class="question__option-letter">({{ option.letter }})</span>
                     <span dir="auto">{{ option.text }}</span>
                     @if (option.recommended) {
-                      <tc-chip tone="accent">{{ 'questions.ownerQuestions.recommended' | transloco }}</tc-chip>
+                      <tc-chip tone="accent">{{
+                        'questions.ownerQuestions.recommended' | transloco
+                      }}</tc-chip>
                     }
                   </p>
                 }
@@ -271,7 +273,9 @@ export class QuestionCard {
   readonly readOnly = input(false, { transform: booleanAttribute });
 
   /** #1323: a chip per sensitive category beside the kind line, so the confirmation that follows is expected. */
-  protected readonly sensitiveCategories = computed(() => sensitiveCategoriesOf(categoriesOfItem(this.item())));
+  protected readonly sensitiveCategories = computed(() =>
+    sensitiveCategoriesOf(categoriesOfItem(this.item())),
+  );
   /**
    * The owner questions as a read-only list (#1321): for a member, and for questions an answer cannot bind to (no
    * revision). On an option card the projected answer draws them as radios instead.

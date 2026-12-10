@@ -34,7 +34,9 @@ const TITLE_ORDER: readonly OwnerCategory[] = ['money', 'access', 'legal', 'rele
 /** The sheet's title key for these categories; the push action's «Ответить как рекомендовано?» without any. */
 export function decisionConfirmTitleKey(categories: readonly OwnerCategory[]): string {
   const strictest = TITLE_ORDER.find((category) => categories.includes(category));
-  return strictest === undefined ? 'answer.decision.confirm.recommendedTitle' : `answer.decision.confirm.${strictest}.title`;
+  return strictest === undefined
+    ? 'answer.decision.confirm.recommendedTitle'
+    : `answer.decision.confirm.${strictest}.title`;
 }
 
 /** Whether confirming takes the danger tone: any money or access category. */
@@ -70,7 +72,9 @@ interface AnswerLine {
           [tone]="isDanger ? 'danger' : 'warning'"
         >
           @for (category of effects(); track category) {
-            <p [attr.data-category]="category">{{ 'answer.decision.confirm.' + category + '.effect' | transloco }}</p>
+            <p [attr.data-category]="category">
+              {{ 'answer.decision.confirm.' + category + '.effect' | transloco }}
+            </p>
           }
         </section>
       }
@@ -83,7 +87,11 @@ interface AnswerLine {
             </div>
           }
           @if (isMoney()) {
-            <div class="confirm__fact" data-testid="decision-cost" [class.confirm__fact--missing]="data.costAndRisk === null">
+            <div
+              class="confirm__fact"
+              data-testid="decision-cost"
+              [class.confirm__fact--missing]="data.costAndRisk === null"
+            >
               <dt>{{ 'questions.cost' | transloco }}</dt>
               <dd dir="auto">{{ data.costAndRisk ?? ('questions.costMissing' | transloco) }}</dd>
             </div>
@@ -147,7 +155,9 @@ export class DecisionConfirmSheet {
   protected readonly effectId = DECISION_CONFIRM_EFFECT_ID;
   protected readonly isDanger = isDangerousDecision(this.data.categories);
   protected readonly isSending = signal(false);
-  protected readonly effects = computed(() => TITLE_ORDER.filter((category) => this.data.categories.includes(category)));
+  protected readonly effects = computed(() =>
+    TITLE_ORDER.filter((category) => this.data.categories.includes(category)),
+  );
   protected readonly isMoney = computed(() => this.data.categories.includes('money'));
   protected readonly lines: readonly AnswerLine[] = this.data.questions.map((question) => {
     const letter = chosenOf(question, this.data.overrides);

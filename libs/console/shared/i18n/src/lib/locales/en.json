@@ -269,7 +269,7 @@
       "summaryTitle": "Your choice differs from the recommendation:",
       "summaryLine": "Question {{n}}: ({{chosen}}) instead of ({{recommended}})",
       "comment": "Comment for the team",
-      "commentHint": "Optional. The team reads it with your choice.",
+      "commentHint": "The team reads it with your choice.",
       "commentLeft": "Characters left: {{n}}",
       "memberNote": "The account owner decides."
     },

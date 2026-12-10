@@ -269,7 +269,7 @@
       "summaryTitle": "Wybór różni się od zalecanego:",
       "summaryLine": "Pytanie {{n}}: ({{chosen}}) zamiast ({{recommended}})",
       "comment": "Komentarz dla zespołu",
-      "commentHint": "Opcjonalnie. Zespół przeczyta go razem z wyborem.",
+      "commentHint": "Zespół przeczyta go razem z wyborem.",
       "commentLeft": "Pozostało znaków: {{n}}",
       "memberNote": "Decyduje właściciel konta."
     },

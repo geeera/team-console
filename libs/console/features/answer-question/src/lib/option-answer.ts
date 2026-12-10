@@ -13,13 +13,7 @@ import {
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout, Chip, Choice, ChoiceGroup, Field, FieldControl, Icon } from '@console/shared/ui';
 import type { OwnerQuestionDto } from '@shared/contracts';
-import {
-  changesOf,
-  chosenOf,
-  recommendedOf,
-  withChoice,
-  type Overrides,
-} from './option-choices';
+import { changesOf, chosenOf, recommendedOf, withChoice, type Overrides } from './option-choices';
 
 /** The owner's comment next to their choice (UX spec §2.2): what the team reads with it. */
 export const OPTION_COMMENT_MAX_LENGTH = 500;
@@ -42,7 +36,9 @@ const COMMENT_COUNTER_FROM = 400;
         <div class="options__question">
           <fieldset
             tc-choice-group
-            [legend]="('questions.ownerQuestions.number' | transloco: { n: question.number }) + ' ' + question.text"
+            [legend]="
+              ('questions.ownerQuestions.number' | transloco: { n: question.number }) + ' ' + question.text
+            "
             [attr.data-question]="question.number"
             [attr.aria-describedby]="isChanged(question) ? changedId(question) : null"
           >
@@ -110,7 +106,11 @@ const COMMENT_COUNTER_FROM = 400;
       class="options__comment"
       [label]="'questions.ownerQuestions.comment' | transloco"
       [hint]="'questions.ownerQuestions.commentHint' | transloco"
-      [note]="commentLeft() === null ? '' : ('questions.ownerQuestions.commentLeft' | transloco: { n: commentLeft() })"
+      [note]="
+        commentLeft() === null
+          ? ''
+          : ('questions.ownerQuestions.commentLeft' | transloco: { n: commentLeft() })
+      "
     >
       <textarea
         tcInput

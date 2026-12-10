@@ -74,7 +74,9 @@ export interface CopyLine {
  * What an option card's receipt says was decided (UX spec §2.5): «Как рекомендовано», the one changed question, or how
  * many changed. Shared by the list's receipt and the task screen's.
  */
-export function decidedLineOf(changes: readonly { readonly number: number; readonly letter: string }[]): CopyLine {
+export function decidedLineOf(
+  changes: readonly { readonly number: number; readonly letter: string }[],
+): CopyLine {
   const [first] = changes;
   if (first === undefined) {
     return { key: 'answer.decision.receipt.recommended', params: {} };

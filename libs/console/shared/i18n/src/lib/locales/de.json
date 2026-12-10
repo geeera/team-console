@@ -269,7 +269,7 @@
       "summaryTitle": "Ihre Auswahl weicht von der Empfehlung ab:",
       "summaryLine": "Frage {{n}}: ({{chosen}}) statt ({{recommended}})",
       "comment": "Kommentar für das Team",
-      "commentHint": "Optional. Das Team liest ihn zusammen mit Ihrer Auswahl.",
+      "commentHint": "Das Team liest ihn zusammen mit Ihrer Auswahl.",
       "commentLeft": "Verbleibende Zeichen: {{n}}",
       "memberNote": "Die Inhaberin oder der Inhaber des Kontos entscheidet."
     },

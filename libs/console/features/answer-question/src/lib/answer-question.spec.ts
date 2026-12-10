@@ -384,7 +384,9 @@ describe('AnswerQuestion', () => {
       await fixture.whenStable();
 
       http.expectNone(URL);
-      expect(host.given).toEqual([{ item: item(), response: { ...written(), replayed: true }, changes: null }]);
+      expect(host.given).toEqual([
+        { item: item(), response: { ...written(), replayed: true }, changes: null },
+      ]);
       expect(TestBed.inject(AnsweredItems).get('team-console', 72)?.url).toBe(written().url);
       expect(root.querySelector('[data-testid="answer-error"]')).toBeNull();
     });
@@ -430,7 +432,9 @@ describe('AnswerQuestion', () => {
       http.match(NEEDS_YOU_URL).forEach((counts) => counts.flush({ items: [] }));
 
       http.expectNone(URL);
-      expect(host.given).toEqual([{ item: item(), response: { ...written(), replayed: true }, changes: null }]);
+      expect(host.given).toEqual([
+        { item: item(), response: { ...written(), replayed: true }, changes: null },
+      ]);
     });
 
     it('after a re-read that posted, a further Retry still re-reads (the window stays counted from the first)', async () => {

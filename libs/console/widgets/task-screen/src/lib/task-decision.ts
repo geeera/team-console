@@ -94,15 +94,18 @@ export function decisionItemOf(
       <tc-receipt [tone]="isNegative() ? 'negative' : 'positive'" data-testid="task-decision-receipt">
         <span tc-receipt-verb>
           <span class="tc-task-decision__verb" tabindex="-1">{{
-            (given.changes === null ? 'answer.receipt.status.' + given.response.command : 'answer.receipt.status.decided')
-              | transloco
+            (given.changes === null
+              ? 'answer.receipt.status.' + given.response.command
+              : 'answer.receipt.status.decided'
+            ) | transloco
           }}</span>
         </span>
         <span tc-receipt-detail dir="auto"
-          >{{ item().title }}@if (decidedLine(); as decided) {
+          >{{ item().title }}
+          @if (decidedLine(); as decided) {
             — {{ decided.key | transloco: decided.params }}
-          }</span
-        >
+          }
+        </span>
         <span tc-receipt-meta>{{
           'item.decisionMeta' | transloco: { key: item().key, time: (givenAt() | localTime) }
         }}</span>

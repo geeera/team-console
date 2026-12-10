@@ -56,7 +56,9 @@ describe('option choices (#1323)', () => {
   });
 
   it('throws on a question without its recommendation: the read model never sends one', () => {
-    expect(() => recommendedOf({ ...Q1, options: Q1.options.map((o) => ({ ...o, recommended: false })) })).toThrow();
+    expect(() =>
+      recommendedOf({ ...Q1, options: Q1.options.map((o) => ({ ...o, recommended: false })) }),
+    ).toThrow();
   });
 
   it('words the receipt: as recommended, the one change, or how many changed', () => {

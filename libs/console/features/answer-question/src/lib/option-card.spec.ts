@@ -143,7 +143,9 @@ describe('AnswerQuestion on an option card (#1323)', () => {
 
     const fieldsets = root.querySelectorAll('fieldset');
     expect(fieldsets).toHaveLength(2);
-    expect(fieldsets[0]?.querySelector('legend')?.textContent?.trim()).toBe('Вопрос 1. Which storage do we use?');
+    expect(fieldsets[0]?.querySelector('legend')?.textContent?.trim()).toBe(
+      'Вопрос 1. Which storage do we use?',
+    );
     expect(root.querySelector('ol')).toBeNull();
     expect(radio(1, 'a').checked).toBe(true);
     expect(radio(2, 'a').checked).toBe(true);
@@ -166,7 +168,9 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     expect(root.querySelector('fieldset[data-question="2"]')?.getAttribute('aria-describedby')).toBe(
       root.querySelector('[data-testid="option-changed"]')?.id,
     );
-    expect(root.querySelector('[data-testid="option-summary"]')?.textContent).toContain('Вопрос 2: (b) вместо (a)');
+    expect(root.querySelector('[data-testid="option-summary"]')?.textContent).toContain(
+      'Вопрос 2: (b) вместо (a)',
+    );
     expect(primary()?.textContent?.trim()).toBe('Ответить так');
     // The recommendation and the choice stay two marks: the chip stays on (a).
     expect(radio(2, 'a').closest('label')?.textContent).toContain('Рекомендуем');
@@ -213,7 +217,9 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     await done;
 
     expect(answered).toHaveBeenCalledWith(expect.objectContaining({ changes: [{ number: 2, letter: 'b' }] }));
-    expect(record).toHaveBeenCalledWith(expect.objectContaining({ decided: { changes: [{ number: 2, letter: 'b' }] } }));
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ decided: { changes: [{ number: 2, letter: 'b' }] } }),
+    );
   });
 
   it('writes a money item only from the confirmation sheet, with confirmed: true; cancel writes nothing', async () => {
@@ -243,7 +249,14 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     expect(sent.request.body).toMatchObject({
       command: 'approve',
       ownerSaid: 'Ответить так',
-      decision: { revision: REVISION, confirmed: true, choices: [{ number: 1, letter: 'b' }, { number: 2, letter: 'a' }] },
+      decision: {
+        revision: REVISION,
+        confirmed: true,
+        choices: [
+          { number: 1, letter: 'b' },
+          { number: 2, letter: 'a' },
+        ],
+      },
     });
     sent.flush(WRITTEN, { status: 201, statusText: 'Created' });
     await sending;
@@ -290,7 +303,9 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     });
     await render();
 
-    expect(root.querySelector('[data-testid="decision-banner"]')?.getAttribute('data-banner')).toBe('changed');
+    expect(root.querySelector('[data-testid="decision-banner"]')?.getAttribute('data-banner')).toBe(
+      'changed',
+    );
     expect(radio(1, 'a').checked).toBe(true);
   });
 
@@ -380,7 +395,16 @@ describe('AnswerQuestion on an option card (#1323)', () => {
       },
     });
     sent.flush(
-      { id: 3, command: 'approve', text: 'Как рекомендовано', askId: null, reversesCommentId: null, via: 'web', decidedAt: 'x', sourceUrl: null },
+      {
+        id: 3,
+        command: 'approve',
+        text: 'Как рекомендовано',
+        askId: null,
+        reversesCommentId: null,
+        via: 'web',
+        decidedAt: 'x',
+        sourceUrl: null,
+      },
       { status: 201, statusText: 'Created' },
     );
     await done;

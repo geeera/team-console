@@ -96,7 +96,9 @@ export function isOptionCard(item: QuestionItem): boolean {
 }
 
 /** The item's categories: the server's list, else the one `category` an older read carried. */
-export function categoriesOfItem(item: Pick<QuestionItem, 'category' | 'categories'>): readonly OwnerCategory[] {
+export function categoriesOfItem(
+  item: Pick<QuestionItem, 'category' | 'categories'>,
+): readonly OwnerCategory[] {
   return item.categories ?? (item.category === null ? [] : [item.category]);
 }
 
@@ -516,7 +518,9 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
           ],
     ),
     omitted: dto.omittedProjects,
-    readOnlySlugs: dto.projects.filter((project) => project.canManage === false).map((project) => project.slug),
+    readOnlySlugs: dto.projects
+      .filter((project) => project.canManage === false)
+      .map((project) => project.slug),
   };
 }
 

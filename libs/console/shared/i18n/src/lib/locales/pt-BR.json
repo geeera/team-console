@@ -269,7 +269,7 @@
       "summaryTitle": "Sua escolha é diferente da recomendação:",
       "summaryLine": "Pergunta {{n}}: ({{chosen}}) em vez de ({{recommended}})",
       "comment": "Comentário para a equipe",
-      "commentHint": "Opcional. A equipe vai lê-lo junto com a sua escolha.",
+      "commentHint": "A equipe vai lê-lo junto com a sua escolha.",
       "commentLeft": "Caracteres restantes: {{n}}",
       "memberNote": "Quem decide é o titular da conta."
     },

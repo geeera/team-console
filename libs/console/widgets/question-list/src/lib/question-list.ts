@@ -448,7 +448,10 @@ export class QuestionList {
   /** The polite line once an answer is recorded; an option card's names what was decided (UX spec §6.4). */
   private announcementOf({ item, response, changes }: AnswerGiven): string {
     if (changes === null) {
-      return this.transloco.translate('answer.announce', { n: item.number, verb: this.verbOf(response.command) });
+      return this.transloco.translate('answer.announce', {
+        n: item.number,
+        verb: this.verbOf(response.command),
+      });
     }
     if (changes.length === 0) {
       return this.transloco.translate('answer.decision.announceRecommended', { n: item.number });

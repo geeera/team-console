@@ -238,7 +238,7 @@ describe('QuestionList', () => {
     expect(root.querySelector('li[data-number="73"] tc-question-card')).not.toBeNull();
   });
 
-  it('reads a member\'s project as read-only: no answer controls, «Решает владелец аккаунта.» (#1323)', async () => {
+  it("reads a member's project as read-only: no answer controls, «Решает владелец аккаунта.» (#1323)", async () => {
     const { root, settle } = await render(null);
     const body = needsYouBody([needsYouItem(TC, 72)]);
     http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
@@ -253,7 +253,7 @@ describe('QuestionList', () => {
     );
   });
 
-  it('an option card\'s receipt says «Решено» and what changed (#1323)', async () => {
+  it("an option card's receipt says «Решено» and what changed (#1323)", async () => {
     const { root, settle } = await render(null);
     const answers = TestBed.inject(AnsweredItems);
     answers.record({

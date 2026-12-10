@@ -29,7 +29,7 @@ describe('answerFailureOf', () => {
     expect(answerFailureOf(problemError(slug, status))).toEqual({ kind, recovery, retryAfter: null });
   });
 
-  it('reads an option card\'s refusals apart, with their checked details (#1323)', () => {
+  it("reads an option card's refusals apart, with their checked details (#1323)", () => {
     const answered = new HttpErrorResponse({
       status: 409,
       error: {

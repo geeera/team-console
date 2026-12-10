@@ -312,7 +312,10 @@ export class AnswerQuestion {
       const item = this.item();
       const revision = item.ownerQuestionsRevision;
       const questions = item.ownerQuestions;
-      return isOptionCard(item) && typeof revision === 'string' && questions !== null && questions !== undefined
+      return isOptionCard(item) &&
+        typeof revision === 'string' &&
+        questions !== null &&
+        questions !== undefined
         ? { questions, revision }
         : null;
     },
@@ -699,7 +702,12 @@ export class AnswerQuestion {
 function changesOfRequest(item: QuestionItem, request: AnswerRequest): readonly AnsweredChange[] | null {
   const choices = request.decision?.choices;
   const questions = item.ownerQuestions;
-  if (request.command !== 'approve' || choices === undefined || questions === null || questions === undefined) {
+  if (
+    request.command !== 'approve' ||
+    choices === undefined ||
+    questions === null ||
+    questions === undefined
+  ) {
     return null;
   }
   const overrides: Record<number, string> = {};

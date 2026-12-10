@@ -153,10 +153,14 @@ const BY_TRACKER_KIND: Readonly<Record<TrackerFailureKind, AnswerFailureKind>> =
 export function decisionFailureOf(failure: TrackerFailure): AnswerFailure {
   // #1323: the option card's refusals are told apart by slug; `trackerFailureOf` reads them as `invalid`/`unknown`.
   const slug = failure.problem?.slug ?? null;
-  const optionKind = slug !== null && Object.hasOwn(BY_DECISION_PROBLEM, slug) ? BY_DECISION_PROBLEM[slug] : undefined;
-  return failureOf(optionKind ?? BY_TRACKER_KIND[failure.kind], failure.retryAfter, failure.problem?.extensions);
+  const optionKind =
+    slug !== null && Object.hasOwn(BY_DECISION_PROBLEM, slug) ? BY_DECISION_PROBLEM[slug] : undefined;
+  return failureOf(
+    optionKind ?? BY_TRACKER_KIND[failure.kind],
+    failure.retryAfter,
+    failure.problem?.extensions,
+  );
 }
-
 
 const RECOVERY: Readonly<Record<AnswerFailureKind, AnswerRecovery>> = {
   'not-connected': 'settings',
