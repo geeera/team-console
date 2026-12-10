@@ -238,8 +238,9 @@
                       } @else if (groupLook[key].icon; as icon) {
                         <tc-icon class="g-group__icon" [name]="icon" size="sm" />
                       }
-                      <span>{{ t(groupTitle(key)) }}</span>
-                      <span class="g-group__count">· {{ count(g.count, state) }}</span>
+                      <span
+                        >{{ t(groupTitle(key)) }} <span class="g-group__count">· {{ count(g.count, state) }}</span></span
+                      >
                     </h4>
                     @if (state === 'failed') {
                       <p class="g-unread"><tc-icon name="question" size="sm" />{{ t('goal.way.failed') }}</p>
@@ -397,10 +398,12 @@
         <section class="g-section g__wide" aria-labelledby="goal-mismatch">
           <tc-card flush class="g-block">
             <h3 tc-card-title class="g-block__title" id="goal-mismatch" tabindex="-1">
-              {{ t('goal.mismatch.title') }}
-              @if (d.discrepancies.total > 0) {
-                <span class="g-group__count">· {{ count(d.discrepancies.total, mismatchState()) }}</span>
-              }
+              <span
+                >{{ t('goal.mismatch.title') }}
+                @if (d.discrepancies.total > 0) {
+                  <span class="g-group__count">· {{ count(d.discrepancies.total, mismatchState()) }}</span>
+                }
+              </span>
             </h3>
             @if (d.discrepancies.items.length === 0) {
               @if (d.discrepancies.complete) {

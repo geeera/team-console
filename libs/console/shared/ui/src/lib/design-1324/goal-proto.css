@@ -200,6 +200,8 @@
 
 .g-runway__meter {
   flex: 1;
+  /* On ink the kit's sunken track is the monitor's own colour; the divider ink keeps the runway visible. */
+  background: var(--border);
 }
 
 .g-runway__flag {
