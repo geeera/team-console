@@ -95,6 +95,11 @@
         "update": "{{name}}: Ein neuerer GitHub-Actions-Workflow ist verfügbar; bitte das Setup prüfen",
         "checked": "Geprüft am {{day}} um {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}}: ohne Bericht angehalten. Erinnerungen des Runners: {{nudges}}. Beendet am {{day}} um {{time}}.",
+      "again": "Erneut starten",
+      "open": "Team-Jobs öffnen"
     }
   },
   "notices": {
@@ -3028,6 +3033,7 @@
     "wait": {
       "owner": "Das Team wartet auf Ihre Antwort (Schritt {{step}})",
       "nextMissing": "Schritt {{step}} endete ohne Plan – aktualisieren Sie den Runner oder fahren Sie fort",
+      "nextMissingStalled": "Schritt {{step}} endete trotz Erinnerungen des Runners ohne Plan (Erinnerungen: {{nudges}}). Prüfen Sie den Lauf und fahren Sie fort",
       "stepLost": "Schritt {{step}} ging zweimal verloren – prüfen Sie den Runner und fahren Sie fort",
       "stepCancelled": "Sie haben Schritt {{step}} abgebrochen – fortfahren?",
       "itemNotWorkable": "Schritt {{step}}: Die Aufgabe kann nicht bearbeitet werden – prüfen Sie sie und fahren Sie fort",
@@ -3150,6 +3156,19 @@
       "noEnding": "Wie ein Lauf endete, wird nur für den letzten festgehalten.",
       "notFound": "Diesen Lauf gibt es in dem Projekt nicht.",
       "tasks": "Aufgaben des Laufs"
+    },
+    "watch": {
+      "context": "Kontext: {{used}} von {{limit}}",
+      "session": "Sitzung {{n}}",
+      "state": {
+        "near-limit": "Kontext fast voll",
+        "handoff": "Übergibt seinen Stand",
+        "restarting": "Startet eine neue Sitzung",
+        "silent": "Still seit {{duration}}",
+        "nudged": "Erinnert: {{n}}",
+        "escalated": "Ohne Bericht angehalten"
+      },
+      "finished": "Sitzungen: {{sessions}} · Neustarts: {{restarts}} · Erinnerungen: {{nudges}}"
     }
   },
   "quickTask": {

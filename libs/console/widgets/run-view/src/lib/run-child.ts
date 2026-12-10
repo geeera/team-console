@@ -7,6 +7,7 @@ import { LocalDurationPipe } from './duration';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
 import type { JobEventDto, JobState, OrchestrationRunChildDto } from '@shared/contracts';
 import { RunSummary } from './run-summary';
+import { RunWatchLine } from './run-watch-line';
 
 const TONES: Readonly<Record<JobState, ChipTone>> = {
   queued: 'neutral',
@@ -20,12 +21,12 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
 
 /**
  * One child of a step (UX spec #1036 §3.5): «Задача #412 · Разработчик · Выполняется · идёт 18 мин · PR #455», or
- * «Ревью · QA». The running one shows the tail of its events; a failed or lost one its line. Runner names are never
+ * «Ревью · QA»; its watch line (#1320 S3) follows the elapsed time. The running one shows the tail of its events; a failed or lost one its line. Runner names are never
  * shown here (a member reads the same view). Runner and model text is plain, `dir="auto"`, clamped.
  */
 @Component({
   selector: 'tc-run-child',
-  imports: [Chip, Icon, JobEventTail, LocalDurationPipe, RunSummary, TranslocoPipe],
+  imports: [Chip, Icon, JobEventTail, LocalDurationPipe, RunSummary, RunWatchLine, TranslocoPipe],
   template: `
     <div
       class="run-child"
@@ -53,6 +54,7 @@ const TONES: Readonly<Record<JobState, ChipTone>> = {
             'run.child.elapsed' | transloco: { duration: (ms | localDuration) }
           }}</span>
         }
+        <tc-run-watch-line [job]="job()" [nowMs]="nowMs()" />
         @if (job().attempt > 1) {
           <span class="run-child__meta">{{ 'jobs.card.attempt' | transloco }} {{ job().attempt }}</span>
         }

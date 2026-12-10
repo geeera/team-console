@@ -95,6 +95,11 @@
         "update": "{{name}}: há um workflow do GitHub Actions mais novo; verifique o setup",
         "checked": "Verificado {{day}} às {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}}: parou sem o relatório. Lembretes do runner: {{nudges}}. Terminou {{day}} às {{time}}.",
+      "again": "Executar novamente",
+      "open": "Abrir os jobs da equipe"
     }
   },
   "notices": {
@@ -3028,6 +3033,7 @@
     "wait": {
       "owner": "A equipe aguarda sua resposta (etapa {{step}})",
       "nextMissing": "A etapa {{step}} terminou sem um plano — atualize o runner ou continue",
+      "nextMissingStalled": "A etapa {{step}} parou sem um plano mesmo com os lembretes do runner (lembretes: {{nudges}}). Confira a execução e continue",
       "stepLost": "A etapa {{step}} foi perdida duas vezes — verifique o runner e continue",
       "stepCancelled": "Você cancelou a etapa {{step}} — continuar?",
       "itemNotWorkable": "Etapa {{step}}: não é possível trabalhar em um item — verifique-o e continue",
@@ -3150,6 +3156,19 @@
       "noEnding": "Como uma execução terminou só fica registrado para a última.",
       "notFound": "Este projeto não tem essa execução.",
       "tasks": "Tarefas da execução"
+    },
+    "watch": {
+      "context": "Contexto: {{used}} de {{limit}}",
+      "session": "sessão {{n}}",
+      "state": {
+        "near-limit": "Contexto quase cheio",
+        "handoff": "Passando seu estado",
+        "restarting": "Iniciando uma nova sessão",
+        "silent": "Em silêncio há {{duration}}",
+        "nudged": "Lembretes: {{n}}",
+        "escalated": "Parou sem relatório"
+      },
+      "finished": "Sessões: {{sessions}} · reinícios: {{restarts}} · lembretes: {{nudges}}"
     }
   },
   "quickTask": {

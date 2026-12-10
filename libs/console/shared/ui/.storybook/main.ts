@@ -51,6 +51,8 @@ const config: StorybookConfig = {
     '../../../features/schedule/src/**/*.stories.ts',
     // Settings › App › Вид (#1179).
     '../../../features/skin-setting/src/**/*.stories.ts',
+    // The Needs-you row of a stalled Run-now job (#1320 S3).
+    '../../../features/run-now/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

@@ -33,6 +33,7 @@
 <ul
   class="questions__attention"
   data-testid="project-attention"
+  tabindex="-1"
   [attr.aria-label]="'needsYou.attention.label' | transloco"
 >
   @for (stop of budgetStops(); track stop.project.slug) {
@@ -47,6 +48,14 @@
   } @for (wait of orchestrationWaits(); track wait.project.slug) {
   <li>
     <tc-orchestration-wait [wait]="wait" (resolved)="reload()" />
+  </li>
+  } @for (stalled of stalledJobs(); track stalled.jobId) {
+  <li>
+    <tc-stalled-job
+      [job]="stalled"
+      (queued)="onStalledQueued($event, stalled.project.slug)"
+      (resolved)="reload()"
+    />
   </li>
   } @for (stop of concurrencyStops(); track stop.project.slug) {
   <li>

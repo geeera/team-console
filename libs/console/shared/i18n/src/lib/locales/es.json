@@ -95,6 +95,11 @@
         "update": "{{name}}: hay una versión nueva del workflow de GitHub Actions; revise la configuración",
         "checked": "Comprobado el {{day}} a las {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}}: se detuvo sin su informe. Recordatorios del runner: {{nudges}}. Terminó el {{day}} a las {{time}}.",
+      "again": "Ejecutar de nuevo",
+      "open": "Abrir los jobs del equipo"
     }
   },
   "notices": {
@@ -3028,6 +3033,7 @@
     "wait": {
       "owner": "El equipo espera su respuesta (paso {{step}})",
       "nextMissing": "El paso {{step}} terminó sin un plan: actualice el runner o continúe",
+      "nextMissingStalled": "El paso {{step}} se detuvo sin un plan pese a los recordatorios del runner (recordatorios: {{nudges}}). Revise la ejecución y continúe",
       "stepLost": "El paso {{step}} se perdió dos veces: revise el runner y continúe",
       "stepCancelled": "Usted canceló el paso {{step}}. ¿Continuar?",
       "itemNotWorkable": "Paso {{step}}: no se puede empezar a trabajar en una tarea; revísela y continúe",
@@ -3150,6 +3156,19 @@
       "noEnding": "Cómo terminó una ejecución solo se registra para la última.",
       "notFound": "Este proyecto no tiene esa ejecución.",
       "tasks": "Tareas de la ejecución"
+    },
+    "watch": {
+      "context": "Contexto: {{used}} de {{limit}}",
+      "session": "sesión {{n}}",
+      "state": {
+        "near-limit": "Contexto casi lleno",
+        "handoff": "Entregando su estado",
+        "restarting": "Iniciando una nueva sesión",
+        "silent": "En silencio desde hace {{duration}}",
+        "nudged": "Recordatorios: {{n}}",
+        "escalated": "Se detuvo sin informe"
+      },
+      "finished": "Sesiones: {{sessions}} · reinicios: {{restarts}} · recordatorios: {{nudges}}"
     }
   },
   "quickTask": {

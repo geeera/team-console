@@ -79,6 +79,19 @@ export function localNumberOf(value: number, lang: string): string {
 }
 
 /**
+ * "186 тыс." / "186K" / "1M": a large count in the language's compact form, whole units only — for a figure read at a
+ * glance next to its limit (a session's context fill), never where the exact count matters. A non-finite value gives
+ * an empty string, as `localNumberOf` does.
+ */
+export function localCompactNumberOf(value: number, lang: string): string {
+  return Number.isFinite(value)
+    ? new Intl.NumberFormat(intlLocaleOf(lang), { notation: 'compact', maximumFractionDigits: 0 }).format(
+        value,
+      )
+    : '';
+}
+
+/**
  * Dollars in the language's own form ("201,50 $", "$201.50"): whole dollars without cents, otherwise two places. A
  * non-finite value gives an empty string, as `localNumberOf` does.
  */

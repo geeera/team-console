@@ -36,6 +36,14 @@ export function projectActionsRouteOf(slug: string): readonly string[] {
   return [...projectSetupRouteOf(slug), 'actions'];
 }
 
+/** Router commands for a project's board; `BOARD_RUNS_QUERY` opens the «Задачи команды» section on a phone. */
+export function projectBoardRouteOf(slug: string): readonly string[] {
+  return ['/p', slug, 'board'];
+}
+
+/** The board's `?tab=` for its jobs section (`BOARD_TABS` of the sprint board); a Mac shows every section anyway. */
+export const BOARD_RUNS_QUERY: Readonly<Record<string, string>> = { tab: 'runs' };
+
 /** Router commands for a project's team run (#1036): a child of the board, like a task. */
 export function projectRunRouteOf(slug: string): readonly string[] {
   return ['/p', slug, 'run'];

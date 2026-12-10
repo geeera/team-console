@@ -1,5 +1,7 @@
 import {
   ADD_PROJECT_URL,
+  BOARD_RUNS_QUERY,
+  projectBoardRouteOf,
   projectEnvironmentGuideRouteOf,
   projectEnvironmentRouteOf,
   projectActionsRouteOf,
@@ -32,5 +34,10 @@ describe('project routes', () => {
   it('puts the team run and the questions in the project space (#1036)', () => {
     expect(projectRunRouteOf('storify')).toEqual(['/p', 'storify', 'run']);
     expect(projectQuestionsRouteOf('storify')).toEqual(['/p', 'storify', 'questions']);
+  });
+
+  it('opens the board at its jobs section (#1320)', () => {
+    expect(projectBoardRouteOf('storify')).toEqual(['/p', 'storify', 'board']);
+    expect(BOARD_RUNS_QUERY).toEqual({ tab: 'runs' });
   });
 });

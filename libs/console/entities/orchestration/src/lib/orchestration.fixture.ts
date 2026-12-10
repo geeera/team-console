@@ -1,5 +1,6 @@
 import type {
   JobDto,
+  JobWatchDto,
   OrchestrationDto,
   OrchestrationPastRunDto,
   OrchestrationRunDto,
@@ -63,6 +64,23 @@ export function runJobFixture(overrides: Partial<JobDto> = {}): JobDto {
     startedAt: FIXTURE_AT,
     finishedAt: FIXTURE_AT,
     result: { summary: 'Передал задачи разработчикам.', metrics: { next: 'children' } },
+    ...overrides,
+  };
+}
+
+/** A held job's watch report (#1320): 186k of 300k, one session; `overrides` for each S16/S17 state. */
+export function jobWatchFixture(overrides: Partial<JobWatchDto> = {}): JobWatchDto {
+  return {
+    v: 1,
+    state: 'ok',
+    contextTokens: 186_000,
+    contextLimit: 300_000,
+    sessions: 1,
+    restarts: 0,
+    nudges: 0,
+    compactions: 0,
+    silentForSeconds: null,
+    at: FIXTURE_AT,
     ...overrides,
   };
 }

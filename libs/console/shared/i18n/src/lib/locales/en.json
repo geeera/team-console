@@ -95,6 +95,11 @@
         "update": "{{name}}: a newer GitHub Actions workflow is available; check the setup",
         "checked": "Checked {{day}} at {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}} stopped without its report. Runner reminders: {{nudges}}. Ended {{day}} at {{time}}.",
+      "again": "Run again",
+      "open": "Open team jobs"
     }
   },
   "notices": {
@@ -3028,6 +3033,7 @@
     "wait": {
       "owner": "The team is waiting for your answer (step {{step}})",
       "nextMissing": "Step {{step}} ended without a plan — update the runner or continue",
+      "nextMissingStalled": "Step {{step}} stopped without a plan even after the runner's reminders (reminders: {{nudges}}). Check the run and continue",
       "stepLost": "Step {{step}} was lost twice — check the runner and continue",
       "stepCancelled": "You cancelled step {{step}} — continue?",
       "itemNotWorkable": "Step {{step}}: an item can't be worked on — check it, then continue",
@@ -3150,6 +3156,19 @@
       "noEnding": "How a run ended is recorded for the latest one only.",
       "notFound": "This project has no such run.",
       "tasks": "Tasks of the run"
+    },
+    "watch": {
+      "context": "Context: {{used}} of {{limit}}",
+      "session": "session {{n}}",
+      "state": {
+        "near-limit": "Context nearly full",
+        "handoff": "Handing over its state",
+        "restarting": "Starting a new session",
+        "silent": "Silent for {{duration}}",
+        "nudged": "Reminded: {{n}}",
+        "escalated": "Stopped without a report"
+      },
+      "finished": "Sessions: {{sessions}} · restarts: {{restarts}} · reminders: {{nudges}}"
     }
   },
   "quickTask": {

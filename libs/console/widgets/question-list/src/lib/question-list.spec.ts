@@ -4,6 +4,7 @@ import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { queuedJobFixture } from '@console/entities/job';
 import { ANSWERED_ITEMS_STORAGE, AnsweredItems, NEEDS_YOU_URL } from '@console/entities/project';
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
@@ -806,6 +807,162 @@ describe('QuestionList', () => {
       expect(row.textContent).toContain(
         'Acme: для GitHub Actions есть новая версия workflow — проверьте настройку',
       );
+    });
+  });
+
+  describe('a stall the runner escalated (#1320 S3)', () => {
+    const ACME = {
+      slug: 'acme',
+      name: 'Acme',
+      setup: false,
+      setupUrl: null,
+      paused: false,
+      pausedUrl: null,
+      problem: null,
+    };
+    const WAIT = {
+      runId: '01M6YSNJ00000000000000R001',
+      steps: 3,
+      reason: 'next-missing',
+      since: '2026-12-10T11:00:00.000Z',
+    };
+    const STALLED = {
+      jobId: '01M6YSNJ00000000000000J001',
+      kind: 'slot-dev',
+      nudges: 2,
+      since: '2026-12-10T11:05:00.000Z',
+    };
+
+    it('the wait row says the stall sentence, not «обновите раннер», with Continue and Open the run', async () => {
+      const { settle, root } = await render(null);
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+        ...needsYouBody([]),
+        projects: [{ ...ACME, orchestrationWait: { ...WAIT, stall: { nudges: 2 } } }],
+      });
+      await settle();
+
+      const row = root.querySelector('[data-testid="orchestration-wait"]') as HTMLElement;
+      const body = row.querySelector('[data-testid="orchestration-wait-body"]')?.textContent?.trim();
+      expect(body).toBe(
+        'Шаг 3 остановился без плана, хотя раннер напоминал о нём (напоминаний: 2). Посмотрите прогон и продолжите',
+      );
+      expect(row.querySelector('[data-testid="orchestration-wait-open-run"]')?.getAttribute('href')).toBe(
+        '/p/acme/run',
+      );
+    });
+
+    it('a stalled Run-now job is one row after the waits, counted in the lead, with Run again', async () => {
+      const { settle, root } = await render(null);
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+        ...needsYouBody([]),
+        projects: [
+          { ...ACME, orchestrationWait: WAIT },
+          { ...ACME, slug: 'storify', name: 'Storify', stalledJob: STALLED },
+        ],
+      });
+      await settle();
+
+      const items = [...root.querySelectorAll('[data-testid="project-attention"] > li')];
+      expect(items.map((item) => item.querySelector('[data-testid]')?.getAttribute('data-testid'))).toEqual([
+        'orchestration-wait',
+        'stalled-job',
+      ]);
+      const row = root.querySelector('[data-testid="stalled-job"]') as HTMLElement;
+      expect(row.getAttribute('data-project')).toBe('storify');
+      expect(row.querySelector('h2')?.textContent?.trim()).toBe('Storify');
+      expect(row.querySelector('[data-testid="stalled-job-body"]')?.textContent).toContain(
+        'Слот разработки остановился без отчёта. Напоминаний раннера: 2.',
+      );
+      expect(row.querySelector('[data-testid="stalled-job-again"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="empty"]')).toBeNull();
+      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('проектов: 2');
+    });
+
+    it('Run again queues the kind, announces it, reads the list again and moves focus off the gone row', async () => {
+      const { settle, root, fixture } = await render(null);
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+        ...needsYouBody([]),
+        projects: [
+          { ...ACME, stalledJob: STALLED },
+          {
+            ...ACME,
+            slug: 'storify',
+            name: 'Storify',
+            actionsDrift: { drift: 'release', checkedAt: '2026-12-10T09:00:00.000Z' },
+          },
+        ],
+      });
+      await settle();
+
+      (root.querySelector('[data-testid="stalled-job-again"]') as HTMLButtonElement).click();
+      await settle();
+      const enqueue = http.expectOne('/api/v1/projects/acme/jobs');
+      expect(enqueue.request.body).toEqual({ kind: 'slot-dev' });
+      enqueue.flush(queuedJobFixture({ projectSlug: 'acme', kind: 'slot-dev' }), {
+        status: 201,
+        statusText: 'Created',
+      });
+      await settle();
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+        ...needsYouBody([]),
+        projects: [
+          {
+            ...ACME,
+            slug: 'storify',
+            name: 'Storify',
+            actionsDrift: { drift: 'release', checkedAt: '2026-12-10T09:00:00.000Z' },
+          },
+        ],
+      });
+      await settle();
+      fixture.detectChanges();
+      await settle();
+
+      expect(root.querySelector('[data-testid="stalled-job"]')).toBeNull();
+      expect(root.querySelector('[data-testid="announcement"]')?.textContent).toBe(
+        'Слот разработки: поставлено в очередь.',
+      );
+      // The next row's first action takes the focus the vanished button had.
+      expect(document.activeElement?.getAttribute('data-testid')).toBe('actions-drift');
+    });
+
+    it('Run again on the last attention row moves focus to the empty state, never to body', async () => {
+      const { settle, root, fixture } = await render(null);
+      http
+        .expectOne(NEEDS_YOU_ITEMS_URL)
+        .flush({ ...needsYouBody([]), projects: [{ ...ACME, stalledJob: STALLED }] });
+      await settle();
+
+      (root.querySelector('[data-testid="stalled-job-again"]') as HTMLButtonElement).click();
+      await settle();
+      http
+        .expectOne('/api/v1/projects/acme/jobs')
+        .flush(queuedJobFixture({ projectSlug: 'acme', kind: 'slot-dev' }), {
+          status: 201,
+          statusText: 'Created',
+        });
+      await settle();
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ ...needsYouBody([]), projects: [ACME] });
+      await settle();
+      fixture.detectChanges();
+      await settle();
+
+      expect(root.querySelector('[data-testid="project-attention"]')).toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(root.contains(document.activeElement)).toBe(true);
+    });
+
+    it('a member gets neither row: the Worker never sends them, and nothing is invented', async () => {
+      const { settle, root } = await render(null);
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+        ...needsYouBody([]),
+        projects: [{ ...ACME, canManage: false }],
+      });
+      await settle();
+
+      expect(root.querySelector('[data-testid="stalled-job"]')).toBeNull();
+      expect(root.querySelector('[data-testid="orchestration-wait"]')).toBeNull();
+      expect(root.querySelector('[data-testid="empty"]')).not.toBeNull();
     });
   });
 });
