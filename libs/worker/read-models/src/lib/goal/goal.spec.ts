@@ -1,6 +1,6 @@
 import { GOAL_GROUP_ITEMS_MAX, isGoalDto, type GoalSource, type GoalSourceState } from '@shared/contracts';
 import { describe, expect, it } from 'vitest';
-import { goalOf } from './goal';
+import { goalLineOf, goalOf } from './goal';
 import type { GoalFactItem, GoalFacts } from './goal-facts';
 
 const NOW = Date.parse('2026-12-10T12:00:00.000Z');
@@ -219,5 +219,29 @@ describe('goalOf (#1324)', () => {
       facts({ openItems: [item(1, ['needs:owner'], { title: 'a‮b', hasQuestion: true })] }),
     );
     expect(goal.inTheWay.owner.items[0]?.title).toBe('ab');
+  });
+});
+
+describe('goalLineOf (#1324 §9, the overview card line)', () => {
+  it('counts each item in the way once, by the screen’s grouping', () => {
+    const line = goalLineOf(
+      [
+        item(1, ['needs:owner']),
+        item(2, ['blocked:external']),
+        item(3, [], { openBlockers: 2 }),
+        item(4, ['needs:owner', 'blocked:external'], { openBlockers: 1 }),
+        item(5, ['status:approved']),
+      ],
+      true,
+    );
+    expect(line).toEqual({ inTheWay: 4, complete: true });
+  });
+
+  it('is a lower bound when the list was cut or a row carried no dependency summary', () => {
+    expect(goalLineOf([item(1, ['needs:owner'])], false)).toEqual({ inTheWay: 1, complete: false });
+    expect(goalLineOf([item(1, []), item(2, [], { openBlockers: null })], true)).toEqual({
+      inTheWay: 0,
+      complete: false,
+    });
   });
 });

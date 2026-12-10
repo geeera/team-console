@@ -6,6 +6,7 @@ import {
   isTeamRunState,
   problemSlugOf,
   type OverviewDto,
+  type OverviewGoalDto,
   type OverviewMergedDto,
   type OverviewProjectDto,
   type OverviewSprintDto,
@@ -43,6 +44,15 @@ function isSprint(value: unknown): value is OverviewSprintDto {
   );
 }
 
+/** An absent `goal` is a Worker from before #1324 (a deploy in flight): read as not counted, never refused. */
+function isOverviewGoal(value: unknown): value is OverviewGoalDto | undefined {
+  return (
+    value === undefined ||
+    value === null ||
+    (isRecord(value) && isCount(value['inTheWay']) && typeof value['complete'] === 'boolean')
+  );
+}
+
 function isOverviewProject(value: unknown): value is OverviewProjectDto {
   if (!isRecord(value) || typeof value['slug'] !== 'string' || typeof value['name'] !== 'string') {
     return false;
@@ -64,7 +74,8 @@ function isOverviewProject(value: unknown): value is OverviewProjectDto {
     value['needsYou'].every(isIssueNumber) &&
     typeof value['setup'] === 'boolean' &&
     (value['setupUrl'] === null || typeof value['setupUrl'] === 'string') &&
-    isSnoozeDto(value['snooze'])
+    isSnoozeDto(value['snooze']) &&
+    isOverviewGoal(value['goal'])
   );
 }
 
@@ -94,6 +105,8 @@ export type OverviewProject =
       readonly setup: boolean;
       /** As the Worker read it; the page stops showing it once `until` passes (`isSnoozeActive`). */
       readonly snooze: SnoozeDto;
+      /** The «До цели» line (#1324): what is in the way, `null` where it is not counted. */
+      readonly goal: OverviewGoalDto;
     }
   | {
       readonly kind: 'failed';
@@ -121,6 +134,7 @@ function overviewProjectOf(dto: OverviewProjectDto): OverviewProject {
     needsYou: dto.needsYou,
     setup: dto.setup,
     snooze: dto.snooze,
+    goal: dto.goal ?? null,
   };
 }
 

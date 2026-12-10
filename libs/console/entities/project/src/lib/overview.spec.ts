@@ -14,6 +14,7 @@ const row: OverviewProjectReadDto = {
   setup: false,
   setupUrl: null,
   snooze: { snoozed: false },
+  goal: { inTheWay: 3, complete: true },
 };
 
 const bodyOf = (project: unknown, merged: unknown = null) => ({
@@ -64,6 +65,27 @@ describe('isOverviewDto: the hero’s merged figures (#1299)', () => {
       expect(isOverviewDto(bodyOf(row, merged))).toBe(false);
     },
   );
+});
+
+describe('isOverviewDto: the «До цели» line (#1324)', () => {
+  it.each([null, { inTheWay: 0, complete: true }, { inTheWay: 3, complete: false }])('accepts %j', (goal) => {
+    expect(isOverviewDto(bodyOf({ ...row, goal }))).toBe(true);
+  });
+
+  it('accepts a row from a Worker before #1324, read as not counted', async () => {
+    const { goal: _goal, ...older } = row;
+    expect(isOverviewDto(bodyOf(older))).toBe(true);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const loaded = TestBed.inject(OverviewApi).load(null);
+    TestBed.inject(HttpTestingController)
+      .expectOne((candidate) => candidate.url === OVERVIEW_URL)
+      .flush(bodyOf(older));
+    expect((await loaded).projects[0]).toMatchObject({ goal: null });
+  });
+
+  it.each([{}, { inTheWay: -1, complete: true }, { inTheWay: 2, complete: 'yes' }])('refuses %j', (goal) => {
+    expect(isOverviewDto(bodyOf({ ...row, goal }))).toBe(false);
+  });
 });
 
 describe('OverviewApi.load (#1299)', () => {

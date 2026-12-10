@@ -126,7 +126,7 @@ export type { HandledCandidate, HandledRequest } from './lib/request-handled';
 export { repoUrlOf } from './lib/repo-url';
 export { actionsDriftOf } from './lib/actions-drift';
 export type { StoredWorkflowJudgement } from './lib/actions-drift';
-export { EPIC_LABEL, EXTERNAL_LABEL, OWNER_LABEL, goalOf } from './lib/goal/goal';
+export { EPIC_LABEL, EXTERNAL_LABEL, OWNER_LABEL, goalLineOf, goalOf } from './lib/goal/goal';
 export type { GoalFactClosedSprint, GoalFactItem, GoalFactSprint, GoalFacts } from './lib/goal/goal-facts';
 export { nextItemsOf } from './lib/goal/next-items';
 export type { NextItem } from './lib/goal/next-items';

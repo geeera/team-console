@@ -179,6 +179,7 @@ describe('title hygiene (#287)', () => {
         milestone: { ...sprint.milestone, title: milestone.title, number: 3, dueOn: '', url: null },
       },
       snooze: { snoozed: false },
+      goal: null,
     });
     expectCleanTitles(row, 1);
     expect(row.sprint?.title).toBe('Sprint 03');
