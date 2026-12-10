@@ -45,6 +45,8 @@ export class JobsStore {
   readonly availability = signal<RunnerAvailability | null>(null);
   /** Why no runner serves the project; the Worker sends it to an owner of the project's account only. */
   readonly unavailableReason = signal<RunnerUnavailableReason | null>(null);
+  /** #1326: with `limited`, the earliest known reset of the runners' limits; `null` when none is known. */
+  readonly limitedUntil = signal<string | null>(null);
   /** Whether the caller may Run now on this project, as the Worker judged it for the project's own account. */
   readonly canRunNow = signal(false);
   /** The account owners' display names a member's list carries (#775); empty for an owner or when none has a name. */
@@ -98,6 +100,7 @@ export class JobsStore {
       this.jobs.set(read.value.jobs);
       this.availability.set(read.value.runnerAvailability);
       this.unavailableReason.set(read.value.runnerUnavailableReason ?? null);
+      this.limitedUntil.set(read.value.runnerLimitedUntil ?? null);
       this.canRunNow.set(read.value.canRunNow);
       this.ownerNames.set(read.value.accountOwnerNames ?? []);
       this.projectCreatorName.set(read.value.projectCreatorName ?? null);
@@ -130,6 +133,7 @@ export class JobsStore {
     this.eventFailures.set(new Set());
     this.availability.set(null);
     this.unavailableReason.set(null);
+    this.limitedUntil.set(null);
     this.canRunNow.set(false);
     this.ownerNames.set([]);
     this.projectCreatorName.set(null);

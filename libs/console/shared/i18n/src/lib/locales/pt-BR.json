@@ -2955,7 +2955,8 @@
       "queued": "{{kind}}: na fila.",
       "hint": "A revisão e o chat com o PM começam em outros lugares: em um PR e na seção “Chat”.",
       "queuedWaiting": "{{kind}}: na fila. Começa quando o runner voltar.",
-      "queuedTeamPaused": "{{kind}}: na fila. Começa quando a pausa da equipe for removida."
+      "queuedTeamPaused": "{{kind}}: na fila. Começa quando a pausa da equipe for removida.",
+      "queuedLimited": "{{kind}}: na fila. Começa quando o limite do Claude for redefinido."
     },
     "tile": {
       "running": "Em execução: {{kind}}",

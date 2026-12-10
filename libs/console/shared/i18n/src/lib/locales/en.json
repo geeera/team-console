@@ -2955,7 +2955,8 @@
       "queued": "{{kind}}: queued.",
       "hint": "Review and PM chat start from their own places: a pull request and the Chat section.",
       "queuedWaiting": "{{kind}}: queued. It starts when the runner is back.",
-      "queuedTeamPaused": "{{kind}}: queued. It starts when the team’s pause is lifted."
+      "queuedTeamPaused": "{{kind}}: queued. It starts when the team’s pause is lifted.",
+      "queuedLimited": "{{kind}}: queued. It starts once the Claude limit resets."
     },
     "tile": {
       "running": "Running: {{kind}}",

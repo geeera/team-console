@@ -2955,7 +2955,8 @@
       "queued": "{{kind}}: dodano do kolejki.",
       "hint": "Przegląd i czat z PM uruchamiają się z własnych miejsc: z PR i z sekcji „Czat”.",
       "queuedWaiting": "{{kind}}: w kolejce. Ruszy, gdy runner wróci.",
-      "queuedTeamPaused": "{{kind}}: w kolejce. Ruszy po zdjęciu wstrzymania zespołu."
+      "queuedTeamPaused": "{{kind}}: w kolejce. Ruszy po zdjęciu wstrzymania zespołu.",
+      "queuedLimited": "{{kind}}: w kolejce. Rozpocznie się po resecie limitu Claude."
     },
     "tile": {
       "running": "Trwa: {{kind}}",

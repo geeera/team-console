@@ -2955,7 +2955,8 @@
       "queued": "{{kind}}: eingereiht.",
       "hint": "Review und PM-Chat starten Sie direkt dort: im Pull Request und im Bereich „Chat“.",
       "queuedWaiting": "{{kind}}: eingereiht. Beginnt, sobald der Runner wieder verbunden ist.",
-      "queuedTeamPaused": "{{kind}}: in der Warteschlange. Beginnt, sobald die Team-Pause aufgehoben ist."
+      "queuedTeamPaused": "{{kind}}: in der Warteschlange. Beginnt, sobald die Team-Pause aufgehoben ist.",
+      "queuedLimited": "{{kind}}: eingereiht. Startet, sobald das Claude-Limit zurückgesetzt ist."
     },
     "tile": {
       "running": "Läuft: {{kind}}",

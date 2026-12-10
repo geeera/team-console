@@ -2955,7 +2955,8 @@
       "queued": "{{kind}}: en cola.",
       "hint": "La revisión y el chat con PM se inician desde su propio lugar: un PR y la sección «Chat».",
       "queuedWaiting": "{{kind}}: en cola. Comenzará cuando el runner vuelva.",
-      "queuedTeamPaused": "{{kind}}: en cola. Comenzará cuando se reanude el equipo."
+      "queuedTeamPaused": "{{kind}}: en cola. Comenzará cuando se reanude el equipo.",
+      "queuedLimited": "{{kind}}: en cola. Empezará cuando se restablezca el límite de Claude."
     },
     "tile": {
       "running": "En curso: {{kind}}",

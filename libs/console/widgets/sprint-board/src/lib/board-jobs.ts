@@ -20,7 +20,7 @@ import {
 import { projectActionsRouteOf } from '@console/entities/project';
 import { OrchestrationControls, RunBoardLine } from '@console/features/orchestration';
 import { RunNow, type RunNowWait } from '@console/features/run-now';
-import { TranslocoPipe } from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
 import type { JobDto, RunnerDto, RunnerPauseReason } from '@shared/contracts';
 import { withoutInvisibles } from '@shared/plain-text';
@@ -57,6 +57,8 @@ export function isolatedName(name: string): string {
     Callout,
     Icon,
     JobCard,
+    LocalDayPipe,
+    LocalTimePipe,
     NgTemplateOutlet,
     OrchestrationControls,
     RouterLink,
@@ -128,6 +130,29 @@ export function isolatedName(name: string): string {
                     <strong>{{ 'jobs.availability.pausedLead' | transloco }}</strong
                     >&ngsp;
                     {{ 'jobs.availability.pausedMember' | transloco }}
+                  }
+                </p>
+              </div>
+            }
+            @case ('limited') {
+              <!-- #1326 §4.4: every eligible runner is at cap 0; Run now still queues, the job waits for the reset. -->
+              <div tc-callout tone="warning" class="board-jobs__line">
+                <p>
+                  <tc-icon name="hourglass" size="sm" />
+                  <strong>{{
+                    store.limitedUntil() === null
+                      ? ('jobs.hold.limitUnknown' | transloco)
+                      : (limitedKey()
+                        | transloco
+                          : {
+                              time: store.limitedUntil() ?? '' | localTime,
+                              day: store.limitedUntil() ?? '' | localDay,
+                            })
+                  }}</strong>
+                  @if (canRun()) {
+                    &ngsp;<a [routerLink]="limitsLink" data-testid="jobs-availability-limits">{{
+                      'jobs.hold.more' | transloco
+                    }}</a>
                   }
                 </p>
               </div>
@@ -400,11 +425,19 @@ export class BoardJobs {
         return 'runner';
       case 'team-paused':
         return 'team';
+      case 'limited':
+        return 'limit';
       default:
         return null;
     }
   });
   protected readonly ownerPause = computed(() => (this.canRun() ? this.pause() : null));
+  protected readonly limitedKey = computed(() => {
+    const until = this.store.limitedUntil();
+    return until !== null && new Date(until).toDateString() === new Date().toDateString()
+      ? 'jobs.hold.limitReset'
+      : 'jobs.hold.limitResetDay';
+  });
 
   protected readonly noneKind = computed((): JobsNoneKind | null => {
     if (this.store.availability() !== 'none') {

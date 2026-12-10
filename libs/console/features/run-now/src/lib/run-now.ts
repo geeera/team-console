@@ -22,12 +22,16 @@ import type { JobDto } from '@shared/contracts';
 
 let nextRunNowId = 0;
 
-/** What a queued job waits for (#775, #810): a runner that is offline or paused, or the team's pause. */
-export type RunNowWait = 'runner' | 'team';
+/**
+ * What a queued job waits for (#775, #810): a runner that is offline or paused, the team's pause, or a Claude limit
+ * that holds every eligible runner at zero (#1326 §4.4).
+ */
+export type RunNowWait = 'runner' | 'team' | 'limit';
 
 const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
   runner: 'jobs.runNow.queuedWaiting',
   team: 'jobs.runNow.queuedTeamPaused',
+  limit: 'jobs.runNow.queuedLimited',
 };
 
 /**
