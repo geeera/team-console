@@ -50,7 +50,7 @@ const ok = (status: number): Expected => ({ status });
 const refused = (slug: string, status = 403): Expected => ({ status, slug });
 
 interface Scenario {
-  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   readonly path: string;
   readonly body?: unknown;
   readonly ifMatch?: string;
@@ -547,6 +547,24 @@ const ROWS: readonly Row[] = [
       body: { kind: 'decision', body: 'We ship it' },
     }),
     expect: (who) => (who === 'owner' || who === 'dev-light' ? refused('comment-kind') : ok(201)),
+  },
+  // #1324: links are item writes of every role; a change that changes nothing is a 200 all the same.
+  reads(`GET ${P}/:slug/items/:key/links`, async (project) => `${(await item(project)).path}/links`),
+  {
+    route: `PUT ${P}/:slug/items/:key/links/:kind/:target`,
+    setup: async (project) => {
+      const epic = await item(project);
+      return { method: 'PUT', path: `${(await item(project)).path}/links/parent/${String(epic.number)}` };
+    },
+    expect: () => ok(200),
+  },
+  {
+    route: `DELETE ${P}/:slug/items/:key/links/:kind/:target`,
+    setup: async (project) => {
+      const epic = await item(project);
+      return { method: 'DELETE', path: `${(await item(project)).path}/links/parent/${String(epic.number)}` };
+    },
+    expect: () => ok(200),
   },
   {
     route: `POST ${P}/:slug/items/:key/pr-links`,
