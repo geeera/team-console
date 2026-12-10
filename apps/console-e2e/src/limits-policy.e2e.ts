@@ -136,6 +136,7 @@ test('a rejected limit holds the runner at zero: 204 with an early Retry-After, 
     expect(hold).toEqual({ reason: 'limit-reset', until: resetsAt, cap: 0, runnerId: null });
     await expectAccessible(page, 'Board, runners limited, a held job');
     // The whole screen at the project's viewport (1440 px on the Mac, 390 px on the phone).
+    await card.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('board-limited-held.png') });
 
     // 3. Run now still queues while limited, and says the job starts after the reset.

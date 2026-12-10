@@ -40,7 +40,7 @@ import { jobHeldLineOf } from './job-held.model';
 
     .held__icon {
       display: inline-flex;
-      vertical-align: -0.2em;
+      vertical-align: text-bottom;
       margin-inline-end: var(--space-1);
       color: var(--warning-text);
     }
