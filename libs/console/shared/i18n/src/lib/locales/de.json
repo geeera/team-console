@@ -264,7 +264,14 @@
     "ownerQuestions": {
       "number": "Frage {{n}}.",
       "recommended": "Empfohlen",
-      "approveHint": "„Freigeben“ übernimmt bei jeder Frage die empfohlene Option. Für eine andere tippen Sie auf „Ablehnen“ und nennen Sie sie, zum Beispiel „Q2: b“."
+      "changed": "Geändert. Das Team hat ({{letter}}) empfohlen.",
+      "restore": "Zurück zu ({{letter}})",
+      "summaryTitle": "Ihre Auswahl weicht von der Empfehlung ab:",
+      "summaryLine": "Frage {{n}}: ({{chosen}}) statt ({{recommended}})",
+      "comment": "Kommentar für das Team",
+      "commentHint": "Optional. Das Team liest ihn zusammen mit Ihrer Auswahl.",
+      "commentLeft": "Verbleibende Zeichen: {{n}}",
+      "memberNote": "Die Inhaberin oder der Inhaber des Kontos entscheidet."
     },
     "seal": {
       "release": "Zum Release · {{date}}"
@@ -325,7 +332,13 @@
     "opensGitHub": "(öffnet in neuem Tab)",
     "openTask": "Aufgabe {{key}} öffnen",
     "openTaskHistory": "Verlauf der Aufgabe",
-    "accepted": "Erhalten"
+    "accepted": "Erhalten",
+    "category": {
+      "money": "Geld",
+      "legal": "Rechtliches",
+      "access": "Zugriff",
+      "release": "Release"
+    }
   },
   "answer": {
     "command": {
@@ -345,7 +358,8 @@
         "go": "Go erteilt",
         "no-go": "Verschoben",
         "override": "Umgangen",
-        "done": "Erledigt"
+        "done": "Erledigt",
+        "decided": "Entschieden"
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "wartet auf das Team",
@@ -405,6 +419,51 @@
       "unknownHint": "Die Konsole oder GitHub hat nicht geantwortet. Versuchen Sie es erneut — die Antwort wird nicht doppelt veröffentlicht.",
       "forbidden": "Nur der Inhaber entscheidet",
       "forbiddenHint": "Diese Sitzung ist nicht als Inhaber angemeldet. Es wurde nichts geändert."
+    },
+    "decision": {
+      "asRecommended": "Wie empfohlen",
+      "answerSo": "So antworten",
+      "announceRecommended": "Antwort auf #{{n}} erfasst: wie empfohlen.",
+      "announceChanged": "Antwort auf #{{n}} erfasst: geändert — {{changes}}.",
+      "changeItem": "Frage {{n}}: ({{letter}})",
+      "receipt": {
+        "recommended": "Wie empfohlen",
+        "changedOne": "Geändert: Frage {{n}} — ({{letter}})",
+        "changedMany": "Geänderte Fragen: {{n}}"
+      },
+      "confirm": {
+        "recommendedTitle": "Wie empfohlen antworten?",
+        "money": {
+          "title": "Entscheidung über Geld bestätigen",
+          "effect": "Nach Ihrer Antwort kann das Team so Geld ausgeben, wie Sie es gewählt haben: einen Tarif bezahlen, hinzufügen oder wechseln. Rückgängig machen lässt sich das nur mit einer neuen Entscheidung."
+        },
+        "legal": {
+          "title": "Rechtliche Entscheidung bestätigen",
+          "effect": "Das Team versteht diese Antwort als Ihre rechtliche Zustimmung: zu Bedingungen, einer Lizenz oder einer Datenverarbeitung. Es handelt in Ihrem Namen."
+        },
+        "access": {
+          "title": "Entscheidung über Zugriff bestätigen",
+          "effect": "Nach Ihrer Antwort erteilt oder ändert das Team den Zugriff so, wie Sie es gewählt haben: auf ein Repository, ein Konto oder Secrets."
+        },
+        "release": {
+          "title": "Entscheidung über das Release bestätigen",
+          "effect": "Nach Ihrer Antwort veröffentlicht das Team das Release oder hält es zurück, so wie Sie es gewählt haben. Die Nutzer sehen das Ergebnis."
+        },
+        "yourAnswer": "Ihre Antwort:",
+        "choiceLine": "Frage {{n}} → ({{letter}})",
+        "wasRecommended": "(empfohlen: ({{letter}}))",
+        "ok": "Bestätigen",
+        "back": "Zurück zur Frage"
+      },
+      "changed": {
+        "title": "Die Frage hat sich geändert",
+        "body": "Das Team hat die Fragen geändert, während die Karte geöffnet war. Nichts wurde erfasst. Unten steht die aktuelle Fassung, die empfohlene Option ist ausgewählt."
+      },
+      "already": {
+        "title": "Diese Frage ist bereits beantwortet",
+        "body": "Eine Antwort wurde schon früher erfasst. Eine neue Antwort ist nicht nötig.",
+        "bodyAt": "Eine Antwort wurde um {{time}} erfasst. Eine neue Antwort ist nicht nötig."
+      }
     }
   },
   "board": {

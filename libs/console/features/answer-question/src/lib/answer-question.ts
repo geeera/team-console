@@ -1,27 +1,52 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
-import { AnsweredItems, NeedsYouCounts, ProjectSetupLink } from '@console/entities/project';
-import { QuestionItem } from '@console/entities/question';
-import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, ButtonVariant, Sheet, StateBlock } from '@console/shared/ui';
+import {
+  type AnsweredChange,
+  AnsweredItems,
+  NeedsYouCounts,
+  ProjectSetupLink,
+} from '@console/entities/project';
+import { categoriesOfItem, isOptionCard, QuestionItem } from '@console/entities/question';
+import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { Button, ButtonVariant, Callout, Icon, Sheet, StateBlock } from '@console/shared/ui';
 import {
   ANSWER_REPLAY_WINDOW_MS,
   type AnswerCommand,
   type AnswerRequest,
   type AnswerResponse,
+  type OwnerCategory,
+  type OwnerQuestionDto,
 } from '@shared/contracts';
-import { NEEDS_REASON } from '@shared/owner-grammar';
-import { AnswerClient, AnswerFailure, answerRequestOf, type AnswerResult } from './answer.client';
+import { NEEDS_REASON, sensitiveCategoriesOf } from '@shared/owner-grammar';
+import {
+  AnswerClient,
+  AnswerFailure,
+  answerRequestOf,
+  type AnswerResult,
+  type DecisionRefusal,
+} from './answer.client';
+import {
+  DECISION_CONFIRM_EFFECT_ID,
+  DecisionConfirmData,
+  decisionConfirmTitleKey,
+  DecisionConfirmSheet,
+} from './decision-confirm-sheet';
+import { OptionAnswer } from './option-answer';
+import { changesOf, decisionChoicesOf, type Overrides } from './option-choices';
 import { ReasonCommand, ReasonSheet, ReasonSheetData } from './reason-sheet';
 
 /** The longest `Retry-After` of `answer-in-progress` the card waits out on its own before it asks the owner. */
@@ -39,7 +64,23 @@ const VARIANTS: Readonly<Record<AnswerCommand, ButtonVariant>> = {
 export interface AnswerGiven {
   readonly item: QuestionItem;
   readonly response: AnswerResponse;
+  /**
+   * #1323: an option card's approve, with the questions answered otherwise than recommended (empty: «Как
+   * рекомендовано»); `null` for any other answer.
+   */
+  readonly changes: readonly AnsweredChange[] | null;
 }
+
+/** An option card the item is (#1323): its questions and the revision an answer binds to. */
+interface OptionCard {
+  readonly questions: readonly OwnerQuestionDto[];
+  readonly revision: string;
+}
+
+/** The safety banners of an option card (UX spec §6.1); both take focus on their heading. */
+type DecisionBanner =
+  | { readonly kind: 'changed' }
+  | { readonly kind: 'already'; readonly at: string | null; readonly url: string | null };
 
 /** An answer the card sent, with when (`Date.now()`) it was first sent: the endpoint's record dates from then. */
 interface SentAnswer {
@@ -49,6 +90,8 @@ interface SentAnswer {
   readonly idempotencyKey: string;
   /** The console ask the decision answered when it was first sent; a repeat names the same one. */
   readonly askId: number | null;
+  /** How many times this request went out; past the first, an `already-answered` is this request's own record. */
+  readonly attempts: number;
 }
 
 /**
@@ -61,9 +104,13 @@ function isSameRequest(last: SentAnswer, request: AnswerRequest, askId: number |
     sent.command === request.command &&
     (sent.text ?? '') === (request.text ?? '') &&
     sent.ownerSaid === request.ownerSaid &&
+    // #1323: another choice, another revision or a confirmation given since is a new decision.
+    JSON.stringify(sent.decision ?? null) === JSON.stringify(request.decision ?? null) &&
     last.askId === askId
   );
 }
+
+let nextAnswerId = 0;
 
 function isReasonCommand(command: AnswerCommand): command is ReasonCommand {
   return NEEDS_REASON.has(command);
@@ -81,23 +128,111 @@ function isReasonCommand(command: AnswerCommand): command is ReasonCommand {
  */
 @Component({
   selector: 'tc-answer-question',
-  imports: [Button, ProjectSetupLink, RouterLink, StateBlock, TranslocoPipe],
+  imports: [
+    Button,
+    Callout,
+    Icon,
+    LocalTimePipe,
+    OptionAnswer,
+    ProjectSetupLink,
+    RouterLink,
+    StateBlock,
+    TranslocoPipe,
+  ],
   template: `
-    <div class="answer__actions" role="group" [attr.aria-label]="item().title">
-      @for (command of item().allowedCommands; track command) {
-        <button
-          tc-button
-          type="button"
-          [variant]="variants[command]"
-          [loading]="pending() === command"
-          [attr.aria-disabled]="isBusy() ? 'true' : null"
-          [attr.data-command]="command"
-          (click)="answer(command)"
+    @if (option(); as option) {
+      @if (banner(); as banner) {
+        <section
+          tc-callout
+          class="answer__banner"
+          data-testid="decision-banner"
+          role="alert"
+          [attr.data-banner]="banner.kind"
+          [tone]="banner.kind === 'changed' ? 'warning' : 'neutral'"
+          [attr.aria-labelledby]="bannerId"
         >
-          {{ 'answer.command.' + command | transloco }}
-        </button>
+          <h3 tc-callout-title [id]="bannerId" tabindex="-1">
+            {{ 'answer.decision.' + banner.kind + '.title' | transloco }}
+          </h3>
+          @if (banner.kind === 'changed') {
+            <p>{{ 'answer.decision.changed.body' | transloco }}</p>
+          } @else {
+            <p>
+              @if (banner.at; as at) {
+                {{ 'answer.decision.already.bodyAt' | transloco: { time: at | localTime } }}
+              } @else {
+                {{ 'answer.decision.already.body' | transloco }}
+              }
+            </p>
+            <div class="answer__banner-actions">
+              <button tc-button size="sm" type="button" (click)="refreshRequested.emit()">
+                {{ 'answer.error.refresh' | transloco }}
+              </button>
+              @if (banner.url; as url) {
+                <a class="answer__banner-link" [href]="url" target="_blank" rel="noopener noreferrer"
+                  >{{ 'answer.receipt.open' | transloco
+                  }}<span class="tc-sr-only"> {{ 'push.arrive.external' | transloco }}</span
+                  ><tc-icon name="external" size="sm"
+                /></a>
+              }
+            </div>
+          }
+        </section>
       }
-    </div>
+      @if (!isAlreadyAnswered()) {
+        <tc-option-answer
+          [questions]="option.questions"
+          [idPrefix]="idPrefix()"
+          [busy]="isBusy()"
+          [(overrides)]="overrides"
+          [(comment)]="comment"
+        />
+      }
+    }
+    @if (!isAlreadyAnswered()) {
+      <div class="answer__actions" role="group" [attr.aria-label]="item().title">
+        @if (option() !== null) {
+          <button
+            tc-button
+            type="button"
+            variant="primary"
+            data-command="approve"
+            [loading]="pending() === 'approve'"
+            [attr.aria-disabled]="isBusy() ? 'true' : null"
+            (click)="answer('approve')"
+          >
+            {{ primaryLabelKey() | transloco }}
+          </button>
+          @if (item().allowedCommands.includes('reject')) {
+            <button
+              tc-button
+              type="button"
+              variant="secondary"
+              data-command="reject"
+              [loading]="pending() === 'reject'"
+              [attr.aria-disabled]="isBusy() ? 'true' : null"
+              (click)="answer('reject')"
+            >
+              {{ 'answer.command.reject' | transloco }}
+            </button>
+          }
+        } @else {
+          @for (command of item().allowedCommands; track command) {
+            <button
+              tc-button
+              type="button"
+              [variant]="variants[command]"
+              [loading]="pending() === command"
+              [attr.aria-disabled]="isBusy() ? 'true' : null"
+              [attr.data-command]="command"
+              (click)="answer(command)"
+            >
+              {{ 'answer.command.' + command | transloco }}
+            </button>
+          }
+        }
+      </div>
+    }
     <p class="tc-sr-only" aria-live="polite">
       @if (pending() !== null) {
         {{ 'answer.busy' | transloco: { n: item().number } }}
@@ -153,6 +288,7 @@ export class AnswerQuestion {
   private readonly answeredItems = inject(AnsweredItems);
   private readonly counts = inject(NeedsYouCounts);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly item = input.required<QuestionItem>();
   /** The answer is recorded on GitHub (new or replayed). */
@@ -164,12 +300,56 @@ export class AnswerQuestion {
   /** The command being written; set before any dialog opens, so a second tap is ignored. */
   protected readonly pending = signal<AnswerCommand | null>(null);
   private readonly asking = signal(false);
-  protected readonly isBusy = computed(() => this.pending() !== null || this.asking());
+  /** Recorded: the card stamps and folds away; nothing on it takes another answer meanwhile. */
+  private readonly recorded = signal(false);
+  protected readonly isBusy = computed(() => this.pending() !== null || this.asking() || this.recorded());
   protected readonly failure = signal<AnswerFailure | null>(null);
   private lastSent: SentAnswer | null = null;
 
+  /** #1323: the option card this item is, or `null` for every other answer. */
+  protected readonly option = computed(
+    (): OptionCard | null => {
+      const item = this.item();
+      const revision = item.ownerQuestionsRevision;
+      const questions = item.ownerQuestions;
+      return isOptionCard(item) && typeof revision === 'string' && questions !== null && questions !== undefined
+        ? { questions, revision }
+        : null;
+    },
+    { equal: (a, b) => a === b || (a !== null && b !== null && a.revision === b.revision) },
+  );
+  /** The owner's picks that differ from the recommendation; empty: «Как рекомендовано». */
+  protected readonly overrides = signal<Overrides>({});
+  protected readonly comment = signal('');
+  protected readonly banner = signal<DecisionBanner | null>(null);
+  protected readonly isAlreadyAnswered = computed(() => this.banner()?.kind === 'already');
+  protected readonly primaryLabelKey = computed(() => {
+    const option = this.option();
+    return option !== null && changesOf(option.questions, this.overrides()).length > 0
+      ? 'answer.decision.answerSo'
+      : 'answer.decision.asRecommended';
+  });
+  protected readonly idPrefix = computed(() => `${this.item().project.slug}-${this.item().number}`);
+  protected readonly bannerId = `tc-decision-banner-${nextAnswerId++}`;
+  /** The revision the card last showed; `undefined` before the first. */
+  private shownRevision: string | null | undefined = undefined;
+
+  constructor() {
+    // #1323, UX spec §6.1: new questions reset the choice to the new recommendations. Never silently under a choice or
+    // a comment the owner made: the card says «Вопрос изменился» (the comment is kept).
+    effect(() => {
+      const revision = this.option()?.revision ?? null;
+      untracked(() => this.onRevision(revision));
+    });
+  }
+
   async answer(command: AnswerCommand): Promise<void> {
     if (this.isBusy() || !this.item().allowedCommands.includes(command)) {
+      return;
+    }
+    const option = this.option();
+    if (option !== null && command === 'approve') {
+      await this.approveOptions(option);
       return;
     }
     this.asking.set(true);
@@ -182,6 +362,35 @@ export class AnswerQuestion {
     if (request === null) {
       return;
     }
+    await this.send(request);
+  }
+
+  /** Repeats the last request unchanged, so a comment that did get written is replayed, not posted again. */
+  async retry(): Promise<void> {
+    if (this.lastSent !== null && !this.isBusy()) {
+      await this.repeat(this.lastSent);
+    }
+  }
+
+  private onRevision(revision: string | null): void {
+    const shown = this.shownRevision;
+    this.shownRevision = revision;
+    if (shown === undefined || shown === revision) {
+      return;
+    }
+    const isDirty = Object.keys(this.overrides()).length > 0 || this.comment().trim() !== '';
+    this.overrides.set({});
+    this.lastSent = null;
+    if (this.banner()?.kind === 'already') {
+      this.banner.set(null);
+    }
+    if (isDirty && shown !== null && revision !== null) {
+      this.showBanner({ kind: 'changed' });
+    }
+  }
+
+  /** A new request, or the last one again when the owner tapped the same answer after a failure. */
+  private async send(request: AnswerRequest): Promise<void> {
     const last = this.lastSent;
     if (last !== null && isSameRequest(last, request, this.item().askId ?? null)) {
       // The same answer tapped again after a failure: a repeat, like Retry.
@@ -191,10 +400,58 @@ export class AnswerQuestion {
     await this.submit(request);
   }
 
-  /** Repeats the last request unchanged, so a comment that did get written is replayed, not posted again. */
-  async retry(): Promise<void> {
-    if (this.lastSent !== null && !this.isBusy()) {
-      await this.repeat(this.lastSent);
+  /**
+   * #1323: «Как рекомендовано» / «Ответить так» on an option card. Every question's choice and the revision go with it;
+   * the owner's comment (or the button's words) is what they said. A money, legal, access or release item is written
+   * only from the confirmation sheet; any other at once.
+   */
+  private async approveOptions(option: OptionCard): Promise<void> {
+    const comment = this.comment().trim();
+    const ownerSaid = comment === '' ? this.transloco.translate(this.primaryLabelKey()) : comment;
+    const requestOf = (confirmed: boolean): AnswerRequest =>
+      answerRequestOf('approve', ownerSaid, '', {
+        revision: option.revision,
+        choices: decisionChoicesOf(option.questions, this.overrides()),
+        confirmed,
+      });
+    const sensitive = sensitiveCategoriesOf(categoriesOfItem(this.item()));
+    if (sensitive.length === 0) {
+      await this.send(requestOf(false));
+      return;
+    }
+    await this.confirmAndSend(sensitive, option, requestOf(true));
+  }
+
+  /**
+   * The category confirmation (UX spec §3): the sheet writes from «Подтвердить» and stays open, loading, until the
+   * answer is recorded or fails; cancelling writes nothing and leaves the choices and the comment as they were.
+   */
+  private async confirmAndSend(
+    categories: readonly OwnerCategory[],
+    option: OptionCard,
+    request: AnswerRequest,
+  ): Promise<void> {
+    const context = this.item().authorTrusted ? this.item().context : null;
+    const data: DecisionConfirmData = {
+      categories,
+      questions: option.questions,
+      overrides: this.overrides(),
+      comment: this.comment().trim(),
+      ifApproved: context?.ifApproved ?? null,
+      costAndRisk: context?.costAndRisk ?? null,
+      send: () => this.send(request),
+    };
+    this.asking.set(true);
+    try {
+      const ref = this.sheet.open<boolean, DecisionConfirmData>(DecisionConfirmSheet, {
+        title: this.transloco.translate(decisionConfirmTitleKey(categories)),
+        role: 'alertdialog',
+        ...(categories.length > 0 ? { describedBy: DECISION_CONFIRM_EFFECT_ID } : {}),
+        data,
+      });
+      await firstValueFrom(ref.closed);
+    } finally {
+      this.asking.set(false);
     }
   }
 
@@ -223,12 +480,12 @@ export class AnswerQuestion {
     );
     if (!found.ok) {
       this.pending.set(null);
-      this.failure.set(found.failure);
+      await this.onFailure(found.failure, { ...last, attempts: last.attempts + 1 });
       return;
     }
     if (found.answer !== null) {
       this.pending.set(null);
-      this.recordAnswer(item, found.answer);
+      this.recordAnswer(item, found.answer, last.request);
       return;
     }
     await this.submit(last.request);
@@ -267,9 +524,18 @@ export class AnswerQuestion {
         autoFocus: 'textarea',
       });
       const reason = await firstValueFrom(ref.closed);
-      return typeof reason === 'string' && reason.trim() !== ''
+      if (typeof reason !== 'string' || reason.trim() === '') {
+        return null;
+      }
+      const option = this.option();
+      // #1323: a reject on an option card binds to the revision too, so it never lands on questions the owner did not
+      // read. The written reason is the deliberate step a sensitive reject needs; it chooses and spends nothing.
+      return option === null
         ? answerRequestOf(command, ownerSaid, reason)
-        : null;
+        : answerRequestOf(command, ownerSaid, reason, {
+            revision: option.revision,
+            confirmed: sensitiveCategoriesOf(categoriesOfItem(this.item())).length > 0,
+          });
     }
     if (command === 'go') {
       const isSure = await this.sheet.confirm({
@@ -298,17 +564,19 @@ export class AnswerQuestion {
     const last = this.lastSent;
     const sent: SentAnswer =
       last !== null && last.request === request
-        ? last
+        ? { ...last, attempts: last.attempts + 1 }
         : {
             request,
             firstSentAt: Date.now(),
             idempotencyKey: crypto.randomUUID(),
             askId: item.askId ?? null,
+            attempts: 1,
           };
     this.lastSent = sent;
     this.pending.set(request.command);
     this.keepFocusOnRetry(request.command);
     this.failure.set(null);
+    this.banner.set(null);
     const send = (): Promise<AnswerResult> =>
       this.isTracker()
         ? this.client.decide(
@@ -331,10 +599,75 @@ export class AnswerQuestion {
     }
     this.pending.set(null);
     if (!result.ok) {
-      this.failure.set(result.failure);
+      await this.onFailure(result.failure, sent);
       return;
     }
-    this.recordAnswer(item, result.response);
+    this.recordAnswer(item, result.response, request);
+  }
+
+  /**
+   * Why the answer was not recorded, shown on the card. An option card's refusals (#1323, UX spec §6.1) are not the
+   * error block: changed questions re-read the item under «Вопрос изменился»; an answer already recorded for this
+   * revision is «На этот вопрос уже ответили» — unless this request went out before, when it is this very answer's
+   * record; a missing confirmation is asked for.
+   */
+  private async onFailure(failure: AnswerFailure, sent: SentAnswer): Promise<void> {
+    const refusal: DecisionRefusal = failure.refusal ?? { decidedAt: null, url: null, categories: [] };
+    switch (failure.kind) {
+      case 'question-changed':
+        this.lastSent = null;
+        this.overrides.set({});
+        this.showBanner({ kind: 'changed' });
+        this.refreshRequested.emit();
+        return;
+      case 'already-answered':
+        this.lastSent = null;
+        if (sent.attempts > 1) {
+          // A repeat of a request that may have been written (a retry across the replay window): its own record.
+          this.recordAnswer(
+            this.item(),
+            {
+              commentId: 0,
+              url: refusal.url ?? '',
+              section: this.item().section,
+              command: sent.request.command,
+              replayed: true,
+            },
+            sent.request,
+          );
+          return;
+        }
+        this.showBanner({ kind: 'already', at: refusal.decidedAt, url: refusal.url });
+        return;
+      case 'confirmation-required': {
+        const decision = sent.request.decision;
+        const option = this.option();
+        const categories = sensitiveCategoriesOf(
+          refusal.categories.length > 0 ? refusal.categories : categoriesOfItem(this.item()),
+        );
+        // The server wants a confirmation the card did not know of (the labels changed since the read): ask now.
+        if (decision !== undefined && !decision.confirmed && option !== null && categories.length > 0) {
+          this.lastSent = null;
+          await this.confirmAndSend(categories, option, {
+            ...sent.request,
+            decision: { ...decision, confirmed: true },
+          });
+          return;
+        }
+        this.failure.set({ kind: 'unknown', recovery: 'retry', retryAfter: null });
+        return;
+      }
+      default:
+        this.failure.set(failure);
+    }
+  }
+
+  private showBanner(banner: DecisionBanner): void {
+    this.banner.set(banner);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`#${CSS.escape(this.bannerId)}`)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** A console-tracker item (#435): answered with an owner decision, not a GitHub comment. */
@@ -343,17 +676,34 @@ export class AnswerQuestion {
     return key !== undefined && key !== null;
   }
 
-  private recordAnswer(item: QuestionItem, response: AnswerResponse): void {
+  private recordAnswer(item: QuestionItem, response: AnswerResponse, request: AnswerRequest): void {
     // Recorded: nothing is left to repeat, so a later tap is a new answer with a new key (#457).
     this.lastSent = null;
+    this.recorded.set(true);
+    const changes = changesOfRequest(item, request);
     this.answeredItems.record({
       slug: item.project.slug,
       number: item.number,
       command: response.command,
       url: response.url,
       answeredAt: new Date().toISOString(),
+      ...(changes === null ? {} : { decided: { changes } }),
     });
     void this.counts.refresh();
-    this.answered.emit({ item, response });
+    this.answered.emit({ item, response, changes });
   }
+}
+
+/** The questions an option card's approve answered otherwise than recommended; `null` for any other answer. */
+function changesOfRequest(item: QuestionItem, request: AnswerRequest): readonly AnsweredChange[] | null {
+  const choices = request.decision?.choices;
+  const questions = item.ownerQuestions;
+  if (request.command !== 'approve' || choices === undefined || questions === null || questions === undefined) {
+    return null;
+  }
+  const overrides: Record<number, string> = {};
+  for (const choice of choices) {
+    overrides[choice.number] = choice.letter;
+  }
+  return changesOf(questions, overrides).map((change) => ({ number: change.number, letter: change.chosen }));
 }

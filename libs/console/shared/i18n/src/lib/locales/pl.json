@@ -264,7 +264,14 @@
     "ownerQuestions": {
       "number": "Pytanie {{n}}.",
       "recommended": "Zalecana",
-      "approveHint": "„Zatwierdź” przyjmuje zalecaną opcję w każdym pytaniu. Aby wybrać inną, naciśnij „Odrzuć” i napisz którą, na przykład „Q2: b”."
+      "changed": "Zmieniono. Zespół zalecał ({{letter}}).",
+      "restore": "Przywróć ({{letter}})",
+      "summaryTitle": "Wybór różni się od zalecanego:",
+      "summaryLine": "Pytanie {{n}}: ({{chosen}}) zamiast ({{recommended}})",
+      "comment": "Komentarz dla zespołu",
+      "commentHint": "Opcjonalnie. Zespół przeczyta go razem z wyborem.",
+      "commentLeft": "Pozostało znaków: {{n}}",
+      "memberNote": "Decyduje właściciel konta."
     },
     "seal": {
       "release": "Do wydania · {{date}}"
@@ -325,7 +332,13 @@
     "opensGitHub": "(otworzy się w nowej karcie)",
     "openTask": "Otwórz zadanie {{key}}",
     "openTaskHistory": "Historia zadania",
-    "accepted": "Otrzymano"
+    "accepted": "Otrzymano",
+    "category": {
+      "money": "pieniądze",
+      "legal": "prawne",
+      "access": "dostępy",
+      "release": "wydanie"
+    }
   },
   "answer": {
     "command": {
@@ -345,7 +358,8 @@
         "go": "Wypuszczono",
         "no-go": "Wstrzymano",
         "override": "Kontrole pominięto",
-        "done": "Gotowe"
+        "done": "Gotowe",
+        "decided": "Zdecydowano"
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "czeka na zespół",
@@ -405,6 +419,51 @@
       "unknownHint": "Konsola lub GitHub nie odpowiedziały. Można ponowić — duplikat nie powstanie.",
       "forbidden": "Decydować może tylko właściciel",
       "forbiddenHint": "Ta sesja nie jest zalogowana jako właściciel. Nic się nie zmieniło."
+    },
+    "decision": {
+      "asRecommended": "Zgodnie z zaleceniem",
+      "answerSo": "Odpowiedz tak",
+      "announceRecommended": "Odpowiedź na #{{n}} zapisana: zgodnie z zaleceniem.",
+      "announceChanged": "Odpowiedź na #{{n}} zapisana: zmieniono — {{changes}}.",
+      "changeItem": "pytanie {{n}}: ({{letter}})",
+      "receipt": {
+        "recommended": "Zgodnie z zaleceniem",
+        "changedOne": "Zmieniono: pytanie {{n}} — ({{letter}})",
+        "changedMany": "Zmienione pytania: {{n}}"
+      },
+      "confirm": {
+        "recommendedTitle": "Odpowiedzieć zgodnie z zaleceniem?",
+        "money": {
+          "title": "Potwierdź decyzję o pieniądzach",
+          "effect": "Po odpowiedzi zespół będzie mógł wydawać pieniądze zgodnie z wyborem: opłacić, dodać lub zmienić plan. Cofnąć to można tylko nową decyzją."
+        },
+        "legal": {
+          "title": "Potwierdź decyzję prawną",
+          "effect": "Zespół uzna tę odpowiedź za zgodę prawną właściciela: na warunki, licencję lub przetwarzanie danych. Będzie działać w jego imieniu."
+        },
+        "access": {
+          "title": "Potwierdź decyzję o dostępie",
+          "effect": "Po odpowiedzi zespół nada lub zmieni dostęp zgodnie z wyborem: do repozytorium, konta lub sekretów."
+        },
+        "release": {
+          "title": "Potwierdź decyzję o wydaniu",
+          "effect": "Po odpowiedzi zespół opublikuje lub wstrzyma wydanie zgodnie z wyborem. Użytkownicy zobaczą wynik."
+        },
+        "yourAnswer": "Odpowiedź:",
+        "choiceLine": "Pytanie {{n}} → ({{letter}})",
+        "wasRecommended": "(zalecano ({{letter}}))",
+        "ok": "Potwierdź",
+        "back": "Wróć do pytania"
+      },
+      "changed": {
+        "title": "Pytanie się zmieniło",
+        "body": "Zespół zmienił pytania, gdy karta była otwarta. Nic nie zapisano. Poniżej jest aktualna wersja z zaznaczoną zalecaną opcją."
+      },
+      "already": {
+        "title": "Na to pytanie już odpowiedziano",
+        "body": "Odpowiedź zapisano wcześniej. Nowa odpowiedź nie jest potrzebna.",
+        "bodyAt": "Odpowiedź zapisano o {{time}}. Nowa odpowiedź nie jest potrzebna."
+      }
     }
   },
   "board": {

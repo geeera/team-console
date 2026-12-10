@@ -264,7 +264,14 @@
     "ownerQuestions": {
       "number": "Pregunta {{n}}.",
       "recommended": "Recomendada",
-      "approveHint": "«Aprobar» acepta la opción recomendada en cada pregunta. Para elegir otra, pulse «Rechazar» e indique cuál, por ejemplo «Q2: b»."
+      "changed": "Cambiada. El equipo recomendó ({{letter}}).",
+      "restore": "Volver a ({{letter}})",
+      "summaryTitle": "Su elección difiere de la recomendación:",
+      "summaryLine": "Pregunta {{n}}: ({{chosen}}) en lugar de ({{recommended}})",
+      "comment": "Comentario para el equipo",
+      "commentHint": "Opcional. El equipo lo leerá junto con su elección.",
+      "commentLeft": "Caracteres restantes: {{n}}",
+      "memberNote": "Decide el titular de la cuenta."
     },
     "seal": {
       "release": "Al lanzamiento · {{date}}"
@@ -325,7 +332,13 @@
     "opensGitHub": "(se abre en una pestaña nueva)",
     "openTask": "Abrir la tarea {{key}}",
     "openTaskHistory": "Historial de la tarea",
-    "accepted": "Recibido"
+    "accepted": "Recibido",
+    "category": {
+      "money": "dinero",
+      "legal": "legal",
+      "access": "accesos",
+      "release": "lanzamiento"
+    }
   },
   "answer": {
     "command": {
@@ -345,7 +358,8 @@
         "go": "En marcha",
         "no-go": "Aplazado",
         "override": "Controles omitidos",
-        "done": "Hecho"
+        "done": "Hecho",
+        "decided": "Decidido"
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "espera al equipo",
@@ -405,6 +419,51 @@
       "unknownHint": "La consola o GitHub no respondieron. Reintente: no se duplicará.",
       "forbidden": "Solo el propietario puede decidir",
       "forbiddenHint": "Esta sesión no es del propietario. No se ha cambiado nada."
+    },
+    "decision": {
+      "asRecommended": "Como se recomienda",
+      "answerSo": "Responder así",
+      "announceRecommended": "Respuesta a #{{n}} registrada: como se recomienda.",
+      "announceChanged": "Respuesta a #{{n}} registrada: con cambios — {{changes}}.",
+      "changeItem": "pregunta {{n}}: ({{letter}})",
+      "receipt": {
+        "recommended": "Como se recomienda",
+        "changedOne": "Cambiada: pregunta {{n}} — ({{letter}})",
+        "changedMany": "Preguntas cambiadas: {{n}}"
+      },
+      "confirm": {
+        "recommendedTitle": "¿Responder como se recomienda?",
+        "money": {
+          "title": "Confirme una decisión sobre dinero",
+          "effect": "Tras su respuesta, el equipo podrá gastar dinero como usted eligió: pagar, contratar o cambiar un plan. Solo una nueva decisión lo deshace."
+        },
+        "legal": {
+          "title": "Confirme una decisión legal",
+          "effect": "El equipo tomará esta respuesta como su consentimiento legal: condiciones, una licencia o el tratamiento de datos. Actuará en su nombre."
+        },
+        "access": {
+          "title": "Confirme una decisión sobre accesos",
+          "effect": "Tras su respuesta, el equipo concederá o cambiará el acceso como usted eligió: a un repositorio, una cuenta o secretos."
+        },
+        "release": {
+          "title": "Confirme una decisión sobre el lanzamiento",
+          "effect": "Tras su respuesta, el equipo publicará o retendrá el lanzamiento como usted eligió. Los usuarios verán el resultado."
+        },
+        "yourAnswer": "Su respuesta:",
+        "choiceLine": "Pregunta {{n}} → ({{letter}})",
+        "wasRecommended": "(recomendada: ({{letter}}))",
+        "ok": "Confirmar",
+        "back": "Volver a la pregunta"
+      },
+      "changed": {
+        "title": "La pregunta cambió",
+        "body": "El equipo cambió las preguntas mientras la tarjeta estaba abierta. No se registró nada. Abajo está la versión actual, con la opción recomendada seleccionada."
+      },
+      "already": {
+        "title": "Esta pregunta ya tiene respuesta",
+        "body": "Ya se registró una respuesta antes. No hace falta otra.",
+        "bodyAt": "Se registró una respuesta a las {{time}}. No hace falta otra."
+      }
     }
   },
   "board": {

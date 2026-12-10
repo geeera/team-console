@@ -1,5 +1,8 @@
 export {
+  categoriesOfItem,
   githubIssueUrlOf,
+  isOptionCard,
+  ownerQuestionsOfItem,
   isNeedsYouDto,
   isQuestionsDto,
   needsYouViewOf,

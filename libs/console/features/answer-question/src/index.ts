@@ -16,3 +16,4 @@ export type {
   DecisionTarget,
   LookupResult,
 } from './lib/answer.client';
+export type { DecisionRefusal } from './lib/answer.client';

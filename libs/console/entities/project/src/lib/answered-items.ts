@@ -17,6 +17,30 @@ export interface AnsweredItem {
   readonly answeredAt: string;
   /** Approved in a batch (#220): the card leaves the list instead of folding into its own receipt. */
   readonly batch?: boolean;
+  /**
+   * #1323: an option card's approve, with the questions whose choice differed from the team's recommendation (empty:
+   * «Как рекомендовано»). The receipt reads «Решено» and what changed; absent on any other answer.
+   */
+  readonly decided?: { readonly changes: readonly AnsweredChange[] };
+}
+
+/** One question answered with another option than the recommended one. */
+export interface AnsweredChange {
+  readonly number: number;
+  readonly letter: string;
+}
+
+function isAnsweredChange(value: unknown): value is AnsweredChange {
+  return (
+    isRecord(value) &&
+    Number.isSafeInteger(value['number']) &&
+    typeof value['letter'] === 'string' &&
+    /^[a-h]$/.test(value['letter'])
+  );
+}
+
+function isDecided(value: unknown): value is AnsweredItem['decided'] {
+  return isRecord(value) && Array.isArray(value['changes']) && value['changes'].every(isAnsweredChange);
 }
 
 export const ANSWERED_ITEMS_KEY = 'tc.answered.v1';
@@ -76,7 +100,8 @@ export function isAnsweredItem(value: unknown): value is AnsweredItem {
     typeof value['url'] === 'string' &&
     typeof value['answeredAt'] === 'string' &&
     !Number.isNaN(Date.parse(value['answeredAt'])) &&
-    (value['batch'] === undefined || typeof value['batch'] === 'boolean')
+    (value['batch'] === undefined || typeof value['batch'] === 'boolean') &&
+    (value['decided'] === undefined || isDecided(value['decided']))
   );
 }
 
