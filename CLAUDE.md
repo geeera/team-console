@@ -223,7 +223,13 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   into `TC_HANDOFF_FILE` (the socket dir, 0640) and never leaves the sandbox. The console gets numbers and enums only:
   `jobs.watch` (`JobWatchDto`, written only by the holding runner's heartbeat, `JobsRepo.heartbeat`; a job's own beat
   through its socket is forwarded without its body) and `notice` payloads with a `watch` key. `container` only reports
-  (owner decision D6). Runbook: `docs/runbooks/runner.md` «Context watcher».
+  (owner decision D6). Runbook: `docs/runbooks/runner.md` «Context watcher». Stall watcher (#1320 S2, #1337, no
+  migration): `watch/stall-watch.ts` judges each session; an `orchestrate` turn without its `next:` line
+  (`FINAL_MARKERS`, the only row) is resumed with `STALL_PROMPT` after 2 then 5 minutes, a session silent for
+  `watch.stallMinutes` (default 20) is killed and resumed with `SILENT_PROMPT`, at most `watch.maxNudges` (default 2,
+  bound 4) per job, then `finish.metrics.stall = 'escalated'`. Needs you reads that from `jobs.result` only: the step's
+  `orchestrationWait.stall`, and `stalledJob` for a Run-now orchestrator job (`stalledJobsOf`, newest job on
+  `<slug>:orchestrator`, 24 h), both for `canManage` callers only. Runbook «Stall watcher».
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
