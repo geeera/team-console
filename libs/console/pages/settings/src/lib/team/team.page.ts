@@ -56,7 +56,7 @@ export class TeamPage {
 
   /** The route's `:slug`, bound by the router (`withComponentInputBinding`). */
   readonly slug = input.required<string>();
-  /** `?focus=budget` from the Needs-you "Open limits" link (#688), bound by the router like the slug. */
+  /** `?focus=budget` from the Needs-you "Open budget" link (#688), bound by the router like the slug. */
   readonly focus = input<string | undefined>(undefined);
 
   protected readonly projectName = computed(

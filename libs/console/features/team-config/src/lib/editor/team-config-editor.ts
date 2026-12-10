@@ -145,7 +145,7 @@ export class TeamConfigEditor {
   readonly slug = input.required<string>();
   /** The project's name for the budget confirm; the slug when the page has none yet. */
   readonly projectName = input<string | null>(null);
-  /** `?focus=budget` (Needs-you "Open limits"): unfold Limits and focus the monthly budget once the form is there. */
+  /** `?focus=budget` (Needs-you "Open budget"): unfold Limits and focus the monthly budget once the form is there. */
   readonly focus = input<string | null>(null);
   /** `#role-<role>` or `#gates`: scroll to that row and focus its first control once the form is there. */
   readonly fragment = input<string | null>(null);
@@ -328,7 +328,7 @@ export class TeamConfigEditor {
     }
   }
 
-  /** "Raise budget" and "Open limits": the budget is an ordinary edit of the form, reviewed and saved. */
+  /** "Raise budget" and "Open budget": the budget is an ordinary edit of the form, reviewed and saved. */
   protected raiseBudget(): void {
     this.open.limits.set(true);
     this.focusControl('budget.monthly_usd');

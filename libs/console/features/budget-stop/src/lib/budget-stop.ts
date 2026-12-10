@@ -41,7 +41,7 @@ let nextBudgetStopId = 0;
 /**
  * The Needs-you row "Budget used up" (#684; UX spec on #630): the figures of the stop and its two actions. `Resume this
  * month` (`BudgetResume`, shared with Settings › Team, #688) asks one line first, "Spending may exceed {budget}." (team
- * decision on #630), then resumes the team, which waives the budget for the rest of the UTC month. "Open limits" is
+ * decision on #630), then resumes the team, which waives the budget for the rest of the UTC month. "Open budget" is
  * the caller's `limitsLink` (Settings › Team at the budget). `Raise budget` asks for the new monthly budget, with the overshoot
  * bound under the field, and saves it; a budget above the spend lifts the stop. Both end in `resolved`, so the list
  * reads Needs you again; the toast after a successful raise says "Team resumed" only when nothing else holds the
@@ -131,7 +131,7 @@ export class BudgetStop {
    * Defaults to `true` so every caller that does not yet carry the owner/member signal keeps today's behaviour.
    */
   readonly canManage = input<boolean>(true);
-  /** Settings › Team at Limits for this project (#688, "Open limits"); none when the caller has no such page. */
+  /** Settings › Team at Limits for this project (#688, "Open budget"); none when the caller has no such page. */
   readonly limitsLink = input<BudgetStopLink | null>(null);
   /** The stop was lifted from this row: the caller reads Needs you again. */
   readonly resolved = output<void>();
