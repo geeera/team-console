@@ -102,6 +102,8 @@ export interface FakeIssueSeed {
   readonly state?: 'open' | 'closed';
   /** Served as a pull request (`pull_request` set). */
   readonly isPullRequest?: boolean;
+  /** The issue body (#1323: a team question's owner-question section); empty by default. */
+  readonly body?: string;
 }
 
 interface FakeThreadComment {
@@ -766,7 +768,7 @@ export class FakeGitHubOAuth {
       number,
       title,
       state: issue.state,
-      body: '',
+      body: issue.seed.body ?? '',
       milestone: issue.milestone === null ? null : { title: issue.milestone },
       ...(issue.seed.isPullRequest === true
         ? { pull_request: { url: `https://api.github.com/repos/${repo}/pulls/${number}` } }
