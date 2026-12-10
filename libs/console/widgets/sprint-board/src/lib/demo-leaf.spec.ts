@@ -62,6 +62,9 @@ describe('DemoLeaf', () => {
 
     expect(leaf.classList).toContain('tc-demo-leaf--tearing');
     expect(leaf.getAttribute('data-torn')).toBe(LINE_4);
+    const torn = leaf.querySelector('.tc-demo-leaf__torn');
+    expect(torn?.getAttribute('data-words')).toBe(LINE_4);
+    expect(torn?.getAttribute('aria-hidden')).toBe('true');
     expect(leaf.textContent).toBe(LINE_3);
 
     // jsdom has no AnimationEvent; the component reads only `animationName`.
@@ -77,6 +80,12 @@ describe('DemoLeaf', () => {
     await fixture.whenStable();
 
     expect(leaf.classList).toContain('tc-demo-leaf--today');
+    expect(leaf.querySelector('tc-chip')?.classList).toContain('tc-chip--accent');
+  });
+
+  it('is the kit demo chip on any other day (#1145 S8)', async () => {
+    const { leaf } = await render();
+    expect(leaf.querySelector('tc-chip')?.classList).toContain('tc-chip--demo');
   });
 
   it('still renders and decides the tear when the memory cannot be written', async () => {

@@ -29,6 +29,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A picker in the value cancels the cell's block padding, so a picked row is as tall as a plain one. */
+.tc-ledger__value ::ng-deep .tc-picker {
+  margin-block: calc(-1 * var(--space-2));
+}
+
 @media (max-width: 519.98px) {
   :host {
     grid-template-columns: calc(var(--ledger-label) - var(--space-4)) minmax(0, 1fr);

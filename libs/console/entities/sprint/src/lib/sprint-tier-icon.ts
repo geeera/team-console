@@ -22,10 +22,11 @@ const GLYPHS: Readonly<Record<SprintTier, IconName>> = {
   styleUrl: './sprint-tier-icon.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'sprint-tier-icon',
-    '[class.sprint-tier-icon--light]': 'tier() === "light"',
-    '[class.sprint-tier-icon--standard]': 'tier() === "standard"',
-    '[class.sprint-tier-icon--heavy]': 'tier() === "heavy"',
+    // The tile is the kit's icon badge (#1145 S7) on this host, so a projected tooltip still anchors to it.
+    class: 'sprint-tier-icon tc-icon-badge',
+    '[class.tc-icon-badge--accent]': 'tier() === "standard"',
+    '[class.tc-icon-badge--warning]': 'tier() === "heavy"',
+    '[class.tc-icon-badge--sm]': 'size() === "sm"',
     '[class.sprint-tier-icon--sm]': 'size() === "sm"',
     '[attr.data-tier]': 'tier()',
   },

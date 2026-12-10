@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
 import { Chip } from '../chip/chip';
 import { List, ListRow } from '../list/list';
 import { TabPanel, Tabs } from './tabs';
@@ -53,3 +53,8 @@ export const Off: Story = { render: () => ({ template: sections(false) }) };
 export const Dark: Story = { ...darkTheme };
 export const ReducedMotion: Story = { ...reducedMotion };
 export const Phone: Story = { ...phoneViewport };
+
+/** #1145 T5: the chosen tab is raised paper on a sunken track, in both skins and schemes. */
+export const PultDay: Story = { ...pultDay };
+export const PultNight: Story = { ...pultNight };
+export const PhonePultNight: Story = { globals: { ...phoneViewport.globals, ...pultNight.globals } };

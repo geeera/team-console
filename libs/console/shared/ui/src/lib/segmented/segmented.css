@@ -15,15 +15,15 @@
   color: var(--text);
 }
 
+/*
+ * Cells on a sunken track, the chosen one raised (`.tc-track`, base.css). A cell is never narrower than its words
+ * (F-G7): equal while they fit, wider where a value needs it, and the group stacks once their sum does not fit.
+ */
 .tc-segmented__options {
   display: grid;
-  /* grid-columns-ok: one equal auto column per item */
-  grid-auto-columns: minmax(0, 1fr);
+  /* grid-columns-ok: one auto column per item, equal while the words fit */
+  grid-auto-columns: 1fr;
   grid-auto-flow: column;
-  overflow: hidden;
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
 }
 
 :host ::ng-deep [tc-segmented-hint] {
@@ -32,39 +32,39 @@
   color: var(--text-2);
 }
 
+/* Rows, words from the start: one value per line, the whole row still its tap target. */
+:host(.tc-segmented--stacked) .tc-segmented__options {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:host(.tc-segmented--stacked) ::ng-deep .tc-segment {
+  justify-content: flex-start;
+  text-align: start;
+}
+
 @media (max-width: 519.98px) {
+  /* On the phone each segment is as wide as its words, and the spare room is shared. */
+  .tc-segmented__options {
+    grid-auto-columns: auto;
+  }
+
   :host(.tc-segmented--stack-phone) .tc-segmented__options {
     grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Rows divided by a top rule, words from the start, so a long name wraps rather than truncates. */
   :host(.tc-segmented--stack-phone) ::ng-deep .tc-segment {
     justify-content: flex-start;
-    padding: 0 var(--space-3);
     text-align: start;
-  }
-
-  :host(.tc-segmented--stack-phone) ::ng-deep .tc-segment + .tc-segment {
-    border-left: 0;
-    border-top: var(--border-w) solid var(--border-strong);
   }
 }
 
 @media (min-width: 520px) {
-  /* Rows of equal cells: the 1px gap shows the container's rule colour between them. */
+  /* Rows of equal cells for a long list of values (one per language). */
   :host(.tc-segmented--wrap) .tc-segmented__options {
     grid-auto-flow: row;
     grid-template-columns: repeat(auto-fit, minmax(var(--segment-min-w), 1fr));
-    gap: var(--border-w);
-    background: var(--border-strong);
-  }
-
-  :host(.tc-segmented--wrap) ::ng-deep .tc-segment + .tc-segment {
-    border-left: 0;
-  }
-
-  :host(.tc-segmented--wrap) ::ng-deep .tc-segment:not(:has(input:checked)) {
-    background: var(--surface);
   }
 }
 
@@ -74,6 +74,9 @@
 }
 
 :host(.tc-segmented--off) ::ng-deep .tc-segment:not(:has(input:checked)):hover {
-  background: transparent;
   color: var(--text-2);
+}
+
+:host(.tc-segmented--off) ::ng-deep .tc-segment:not(:has(input:checked)):hover::before {
+  opacity: 0;
 }

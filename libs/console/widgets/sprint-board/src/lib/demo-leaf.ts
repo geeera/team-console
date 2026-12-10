@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { Chip } from '@console/shared/ui';
 import { DEMO_LEAF_KEY, isDemoLeafSeen, tornLeafOf, type DemoLeafSeen } from './demo-leaf-memory';
 
 /** The storage seam; tests supply an in-memory one. Device-local only, never sent to the Worker. */
@@ -46,11 +47,17 @@ export function resetDemoLeafSession(): void {
 /**
  * The board header's tear-off calendar leaf (#363): «Демо · через 3 дня», and on the day itself an accent leaf. When a
  * day has turned since the owner last looked, the old leaf tears upward once per session and shows the new one under
- * it; under reduced motion the leaf just shows today's words.
+ * it; under reduced motion the leaf just shows today's words. The leaf is the kit's `demo` chip (#1145 S8), so it
+ * sits in the header as a chip like any other; the torn one is a second chip whose words are drawn by CSS, so they
+ * stay out of the text a screen reader reads.
  */
 @Component({
   selector: 'tc-demo-leaf',
-  template: `{{ line() }}`,
+  imports: [Chip],
+  template: `<tc-chip [tone]="days() === 0 ? 'accent' : 'demo'">{{ line() }}</tc-chip>
+    @if (tornLine(); as torn) {
+      <tc-chip class="tc-demo-leaf__torn" tone="demo" aria-hidden="true" [attr.data-words]="torn" />
+    }`,
   styleUrl: './demo-leaf.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

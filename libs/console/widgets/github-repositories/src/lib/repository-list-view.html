@@ -160,7 +160,12 @@
         <span class="repo__owner">{{ ownerOf(repo) }}</span>
         @if (repo.private) {
         <span class="repo__dot" aria-hidden="true">·</span>
-        <tc-seal class="repo__private" icon="lock" [label]="'overview.repos.row.private' | transloco" />
+        <tc-icon-badge
+          class="repo__private"
+          icon="lock"
+          size="sm"
+          [label]="'overview.repos.row.private' | transloco"
+        />
         }
       </span>
       @if (state?.kind === 'not-added' && !route) {
@@ -242,7 +247,12 @@
         <span class="repo__owner">{{ ownerOf(repo) }}</span>
         @if (repo.private) {
         <span class="repo__dot" aria-hidden="true">·</span>
-        <tc-seal class="repo__private" icon="lock" [label]="'overview.repos.row.private' | transloco" />
+        <tc-icon-badge
+          class="repo__private"
+          icon="lock"
+          size="sm"
+          [label]="'overview.repos.row.private' | transloco"
+        />
         }
       </span>
       @if (route) {

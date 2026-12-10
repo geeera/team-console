@@ -149,7 +149,7 @@ test('#278: private repositories from GitHub are marked, and the missing step li
   await expect(row(page, 'geeera/private-product')).toBeVisible();
 });
 
-test('#348: a private repository wears a seal with a hint, and rows new after «Обновить» lay out one by one', async ({
+test('#348: a private repository wears a lock badge with a hint, and rows new after «Обновить» lay out one by one', async ({
   page,
 }) => {
   const arrivals: InstallationRepositoryDto[] = [
@@ -168,9 +168,9 @@ test('#348: a private repository wears a seal with a hint, and rows new after «
   });
   await page.goto('/overview');
 
-  const seal = row(page, 'geeera/private-product').locator('tc-seal');
-  await expect(seal).toHaveAttribute('title', ru('overview.repos.row.private'));
-  await expect(seal).toContainText(ru('overview.repos.row.private'));
+  const lock = row(page, 'geeera/private-product').locator('tc-icon-badge.repo__private');
+  await expect(lock).toHaveAttribute('title', ru('overview.repos.row.private'));
+  await expect(lock).toContainText(ru('overview.repos.row.private'));
   await expect(row(page, 'geeera/fresh-one')).toHaveCount(0);
   await expect(section(page).locator('.repo--new'), 'the first list lays out nothing').toHaveCount(0);
 
@@ -184,7 +184,7 @@ test('#348: a private repository wears a seal with a hint, and rows new after «
   await expect(first).toHaveCSS('animation-delay', '0s');
   await expect(second).toHaveCSS('animation-delay', '0.03s');
   await expect(row(page, 'geeera/private-product')).not.toHaveClass(/repo--new/);
-  await expect(first.locator('tc-seal')).toBeVisible();
+  await expect(first.locator('tc-icon-badge.repo__private')).toBeVisible();
   await expectAccessible(page, 'All projects with new repositories after a refresh');
 });
 

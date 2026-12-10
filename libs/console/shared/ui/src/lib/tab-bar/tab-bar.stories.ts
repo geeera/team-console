@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { darkTheme, phoneViewport, reducedMotion } from '../../../.storybook/stories';
+import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
 import { Icon } from '../icon/icon';
 import { Tab, TabBar } from './tab-bar';
 
@@ -41,3 +41,7 @@ export const Bottom: Story = { render: () => ({ template: bottom }) };
 export const Dark: Story = { ...darkTheme };
 export const ReducedMotion: Story = { ...reducedMotion };
 export const Phone: Story = { ...phoneViewport, render: () => ({ template: bottom }) };
+
+/** #1145 T5: the section tabs read the selection tokens, so every chosen control looks alike. */
+export const PultDay: Story = { ...pultDay };
+export const PultNight: Story = { ...pultNight };

@@ -182,9 +182,9 @@ test('the key status is on the first screen: sprint, demo date and the four tile
   await openBoard(page);
 
   await expectAboveFold(page, page.getByTestId('demo'), 'the demo leaf');
-  // #363: the tear-off leaf says how many days are left; its binding edge is the accent rule.
+  // #363: the tear-off leaf says how many days are left; #1145 S8: it is the kit's demo chip, as tall as any chip.
   await expect(page.getByTestId('demo')).toHaveText(/^Демо .+ · через \d+ /);
-  await expect(page.getByTestId('demo')).toHaveCSS('border-top-width', '2px');
+  await expect(page.getByTestId('demo').locator('tc-chip.tc-chip--demo')).toHaveCSS('height', '22px');
   for (const tile of ['done-stat', 'ci-stat', 'team-stat', 'waiting-stat']) {
     await expectAboveFold(page, page.getByTestId(tile), tile);
   }

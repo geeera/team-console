@@ -36,11 +36,11 @@ let nextTabsId = 0;
   selector: 'tc-tabs',
   template: `
     @if (isActive()) {
-      <div class="tc-tabs__list" role="tablist" [attr.aria-label]="label()">
+      <div class="tc-tabs__list tc-track" role="tablist" [attr.aria-label]="label()">
         @for (panel of panels(); track panel.key(); let index = $index) {
           <button
             #tab
-            class="tc-tabs__tab"
+            class="tc-tabs__tab tc-track__cell"
             type="button"
             role="tab"
             [id]="panel.tabId"
