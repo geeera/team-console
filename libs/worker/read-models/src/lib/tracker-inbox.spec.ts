@@ -112,6 +112,7 @@ describe('buildTrackerInbox', () => {
           ask: 'Approve $12?',
           authorTrusted: true,
           category: 'money',
+          categories: ['money', 'scope'],
           recommendation: 'approve',
           context: expect.objectContaining({ structured: true, summary: 'Домен за $12 в год.' }) as unknown,
         },
@@ -137,7 +138,7 @@ describe('buildTrackerInbox', () => {
       },
       { ...ROW, number: 8, key: 'TC-8' },
     ]).items;
-    expect(item).toMatchObject({ category: 'access', recommendation: null });
+    expect(item).toMatchObject({ category: 'access', categories: ['scope', 'access'], recommendation: null });
     expect(buildTrackerInbox([{ ...ROW, number: 8, key: 'TC-8' }]).items[0]?.category).toBe('scope');
   });
 

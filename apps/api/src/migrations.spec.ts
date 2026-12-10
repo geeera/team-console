@@ -142,6 +142,7 @@ describe('migrations on a fresh D1', () => {
       '0062_job_kind_design_revision.sql',
       '0063_job_watch.sql',
       '0064_item_links.sql',
+      '0065_owner_decision_choices.sql',
     ]);
   });
 

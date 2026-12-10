@@ -29,6 +29,6 @@ export function ownerQuestionsCanonicalOf(questions: readonly OwnerQuestionDto[]
 /** Lowercase hex SHA-256 of the UTF-8 canonical reading; Web Crypto, so it runs in Workers, browsers and Node alike. */
 export async function ownerQuestionsRevisionOf(questions: readonly OwnerQuestionDto[]): Promise<string> {
   const bytes = new TextEncoder().encode(ownerQuestionsCanonicalOf(questions));
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

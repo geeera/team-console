@@ -1,4 +1,4 @@
-import type { DecisionCommand, DecisionVia } from '@shared/contracts';
+import type { DecidedQuestion, DecisionCommand, DecisionVia, OwnerCategory } from '@shared/contracts';
 import type { TrackerActor } from './item-events.repo';
 
 export interface DecisionRecord {
@@ -12,6 +12,12 @@ export interface DecisionRecord {
   readonly idempotencyKey: string | null;
   readonly reversesCommentId: number | null;
   readonly sourceUrl: string | null;
+  /** #1323 (migration 0065): the option-card questions an approve answered; `null` on any other decision. */
+  readonly questions: readonly DecidedQuestion[] | null;
+  /** The revision of the question set `questions` answered; `null` exactly when `questions` is. */
+  readonly revision: string | null;
+  /** The item's strictest owner category when the choices were recorded. */
+  readonly category: OwnerCategory | null;
 }
 
 /** A decision of the project-wide feed (#445), with the number of its item. */
@@ -38,6 +44,12 @@ export interface NewDecision {
   readonly reversesCommentId: number | null;
   readonly via: 'web' | 'push';
   readonly idempotencyKey: string;
+  /** #1323: an option-card approve's record; absent on any other decision. */
+  readonly choices?: {
+    readonly questions: readonly DecidedQuestion[];
+    readonly revision: string;
+    readonly category: OwnerCategory | null;
+  };
 }
 
 interface DecisionRow {
@@ -51,10 +63,85 @@ interface DecisionRow {
   idempotency_key: string | null;
   reverses_comment_id: number | null;
   source_url: string | null;
+  revision: string | null;
+  questions: string | null;
+  category: OwnerCategory | null;
 }
 
 const COLUMNS =
-  'id, item_id, ask_id, command, text, decided_at, via, idempotency_key, reverses_comment_id, source_url';
+  'id, item_id, ask_id, command, text, decided_at, via, idempotency_key, reverses_comment_id, source_url, ' +
+  'revision, questions, category';
+
+/** A question as the row stores it: `n` for `number`, the key the 0065 trigger checks. */
+interface StoredQuestion {
+  readonly n: number;
+  readonly text: string;
+  readonly options: readonly { readonly letter: string; readonly text: string }[];
+  readonly recommended: string;
+  readonly chosen: string;
+}
+
+function storedQuestionsOf(questions: readonly DecidedQuestion[]): string {
+  const stored: StoredQuestion[] = questions.map((question) => ({
+    n: question.number,
+    text: question.text,
+    options: question.options.map((option) => ({ letter: option.letter, text: option.text })),
+    recommended: question.recommended,
+    chosen: question.chosen,
+  }));
+  return JSON.stringify(stored);
+}
+
+function isStoredQuestion(value: unknown): value is StoredQuestion {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const question = value as Record<string, unknown>;
+  const options = question['options'];
+  return (
+    typeof question['n'] === 'number' &&
+    typeof question['text'] === 'string' &&
+    typeof question['recommended'] === 'string' &&
+    typeof question['chosen'] === 'string' &&
+    Array.isArray(options) &&
+    options.every(
+      (option: unknown) =>
+        typeof option === 'object' &&
+        option !== null &&
+        typeof (option as Record<string, unknown>)['letter'] === 'string' &&
+        typeof (option as Record<string, unknown>)['text'] === 'string',
+    )
+  );
+}
+
+/**
+ * The stored questions; `null` when there are none or they are not in the shape the 0065 trigger admitted (which a
+ * row can only be if someone bypassed it): a record is shown whole or not at all.
+ */
+function questionsOf(stored: string | null): DecidedQuestion[] | null {
+  if (stored === null) {
+    return null;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stored);
+  } catch (error: unknown) {
+    if (error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+  if (!Array.isArray(parsed) || !parsed.every(isStoredQuestion)) {
+    return null;
+  }
+  return parsed.map((question) => ({
+    number: question.n,
+    text: question.text,
+    options: question.options.map((option) => ({ letter: option.letter, text: option.text })),
+    recommended: question.recommended,
+    chosen: question.chosen,
+  }));
+}
 
 const toRecord = (row: DecisionRow): DecisionRecord => ({
   id: row.id,
@@ -67,6 +154,9 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
   idempotencyKey: row.idempotency_key,
   reversesCommentId: row.reverses_comment_id,
   sourceUrl: row.source_url,
+  questions: questionsOf(row.questions),
+  revision: row.revision,
+  category: row.category,
 });
 
 // The decision this batch inserted: the batch is one transaction and D1 runs one at a time, so it is the newest on
@@ -94,6 +184,17 @@ export class OwnerDecisionsRepo {
     const row = await this.db
       .prepare(`SELECT ${COLUMNS} FROM owner_decisions WHERE item_id = ?1 AND idempotency_key = ?2`)
       .bind(itemId, idempotencyKey)
+      .first<DecisionRow>();
+    return row === null ? null : toRecord(row);
+  }
+
+  /** The first decision on the item that recorded choices for `revision` (#1323), or `null`. */
+  async findByRevision(itemId: number, revision: string): Promise<DecisionRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM owner_decisions WHERE item_id = ?1 AND revision = ?2 ORDER BY id LIMIT 1`,
+      )
+      .bind(itemId, revision)
       .first<DecisionRow>();
     return row === null ? null : toRecord(row);
   }
@@ -151,8 +252,8 @@ export class OwnerDecisionsRepo {
       this.db
         .prepare(
           `INSERT INTO owner_decisions (project_slug, item_id, ask_id, command, text, decided_at, via,
-             idempotency_key, reverses_comment_id, source_url)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL)`,
+             idempotency_key, reverses_comment_id, source_url, revision, questions, category)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?11, ?12)`,
         )
         .bind(
           slug,
@@ -164,6 +265,9 @@ export class OwnerDecisionsRepo {
           decision.via,
           decision.idempotencyKey,
           decision.reversesCommentId,
+          decision.choices?.revision ?? null,
+          decision.choices === undefined ? null : storedQuestionsOf(decision.choices.questions),
+          decision.choices?.category ?? null,
         ),
     ];
     if (decision.askId !== null) {

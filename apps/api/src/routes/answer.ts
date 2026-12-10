@@ -4,9 +4,14 @@ import {
   ANSWER_LOOKUP_MAX_MS,
   ANSWER_REPLAY_WINDOW_MS,
   ANSWER_TEXT_MAX_LENGTH,
+  decisionBindingOf,
+  decisionRequestRefusal,
+  isDecisionBindingRefusal,
   type AnswerCommand,
   type AnswerLookupResponse,
   type AnswerResponse,
+  type DecisionBinding,
+  type OwnerQuestionDto,
   type Section,
 } from '@shared/contracts';
 import {
@@ -14,14 +19,16 @@ import {
   GrammarError,
   allowedAnswers,
   answerComment,
+  categoriesOf,
+  decisionComment,
   isAnswerCommand,
   itemSectionOf,
   kindOf,
 } from '@shared/owner-grammar';
-import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
+import { problem, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { OwnerConnectionsRepo, OwnWritesRepo, type OwnWrite, type ProjectRow } from '@worker/db';
 import { githubPath, type GitHubClient, type RepoName } from '@worker/github';
-import { isTrustedAuthor } from '@worker/read-models';
+import { githubUrlOrNull, isTrustedAuthor, ownerQuestionsDtoOf } from '@worker/read-models';
 import {
   isIssueEvent,
   isIssueEventsPage,
@@ -32,6 +39,13 @@ import {
 import type { ApiEnv } from '../env';
 import type { ApiGitHub, GitHubConnection } from '../github';
 import { jsonBody } from '../json-body';
+import {
+  alreadyAnswered,
+  confirmationProblem,
+  decidedQuestionsOf,
+  isProblemInit,
+  revisionProblem,
+} from '../owner/decision-binding';
 import { ownerWriter } from '../owner/owner-writer';
 import { ANSWER_IN_PROGRESS, answerBodyHash, postOwnerAnswer } from '../owner/post-owner-answer';
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
@@ -43,12 +57,15 @@ type Context = WorkerContext<ApiEnv>;
 // Two strings of ANSWER_TEXT_MAX_LENGTH code units at up to 3 UTF-8 bytes each, JSON escapes, and the command.
 const MAX_BODY_BYTES = 16 * 1024;
 const ISSUE_NUMBER = /^[1-9][0-9]{0,9}$/;
-const FIELDS: ReadonlySet<string> = new Set(['command', 'text', 'ownerSaid']);
+const FIELDS: ReadonlySet<string> = new Set(['command', 'text', 'ownerSaid', 'decision', 'via']);
 
 interface ParsedAnswer {
   readonly command: AnswerCommand;
   readonly text: string;
   readonly ownerSaid: string;
+  /** #1323: the option card's binding; `null` on any other answer. */
+  readonly decision: DecisionBinding | null;
+  readonly via: 'web' | 'push';
 }
 
 interface GitHubIssue {
@@ -58,6 +75,7 @@ interface GitHubIssue {
   readonly body?: unknown;
   readonly user?: unknown;
   readonly author_association?: unknown;
+  readonly html_url?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -83,14 +101,28 @@ function labelNames(issue: GitHubIssue): string[] {
  * questions of a team-written body. A body GitHub did not send reads as empty, which keeps the labels' section.
  */
 function liveSectionOf(issue: GitHubIssue, labels: readonly string[]): Section | null {
+  return itemSectionOf(labels, kindOf(labels), bodyOf(issue), isIssueAuthorTrusted(issue));
+}
+
+function bodyOf(issue: GitHubIssue): string {
+  return typeof issue.body === 'string' ? issue.body : '';
+}
+
+function isIssueAuthorTrusted(issue: GitHubIssue): boolean {
   const user = isRecord(issue.user) ? issue.user : {};
-  const authorTrusted = isTrustedAuthor({
+  return isTrustedAuthor({
     authorAssociation: String(issue.author_association),
     authorLogin: typeof user['login'] === 'string' ? user['login'] : null,
     authorType: typeof user['type'] === 'string' ? user['type'] : null,
   });
-  const body = typeof issue.body === 'string' ? issue.body : '';
-  return itemSectionOf(labels, kindOf(labels), body, authorTrusted);
+}
+
+/**
+ * The option card the owner sees on the live issue (#1323), exactly as the read models build it: a team-written
+ * question's owner questions as bounded plain text, else `null`.
+ */
+function liveQuestionsOf(issue: GitHubIssue, section: Section | null): OwnerQuestionDto[] | null {
+  return section === 'question' && isIssueAuthorTrusted(issue) ? ownerQuestionsDtoOf(bodyOf(issue)) : null;
 }
 
 /** The live labels of the issue, uncached: a stale set could accept a command or a write it no longer takes. */
@@ -106,7 +138,7 @@ function parseAnswer(body: unknown): ParsedAnswer | string {
   if (Object.keys(body).some((key) => !FIELDS.has(key))) {
     return 'Only command, text and ownerSaid may be sent';
   }
-  const { command, text, ownerSaid } = body;
+  const { command, text, ownerSaid, decision, via } = body;
   if (!isAnswerCommand(command)) {
     return 'command must be one of approve, reject, go, no-go, override, done';
   }
@@ -116,7 +148,19 @@ function parseAnswer(body: unknown): ParsedAnswer | string {
   if (typeof ownerSaid !== 'string' || ownerSaid.length > ANSWER_TEXT_MAX_LENGTH) {
     return `ownerSaid must be a string of at most ${ANSWER_TEXT_MAX_LENGTH} characters`;
   }
-  return { command, text: text ?? '', ownerSaid };
+  if (via !== undefined && via !== 'web' && via !== 'push') {
+    return 'via must be web or push';
+  }
+  const parsed = { command, text: text ?? '', ownerSaid, via: via ?? 'web' } as const;
+  if (decision === undefined) {
+    return { ...parsed, decision: null };
+  }
+  const binding = decisionBindingOf(decision);
+  if (isDecisionBindingRefusal(binding)) {
+    return `${binding.field}: ${binding.detail}`;
+  }
+  const refused = decisionRequestRefusal(command, parsed.text, binding);
+  return refused === null ? { ...parsed, decision: binding } : `${refused.field}: ${refused.detail}`;
 }
 
 function invalid(c: Context, detail: string): Response {
@@ -152,6 +196,10 @@ interface PreparedAnswer {
 interface ComposedAnswer {
   readonly section: Section;
   readonly body: string;
+  /** #1323: the revision the answer binds to, recorded with the write; `null` for an answer without `decision`. */
+  readonly revision: string | null;
+  /** #1323: the comment the console already wrote with exactly this answer to this revision, to replay. */
+  readonly previous: OwnWrite | null;
 }
 
 /**
@@ -214,8 +262,102 @@ async function prepareAnswer<T extends ParsedAnswer>(
   return { project, repo, number, request, issue, labels, installation, reader };
 }
 
+function grammarRefusal(c: Context, error: GrammarError, section: Section | null): Response {
+  return problem(c, {
+    type: `answer-${error.code}`,
+    title: 'The issue does not take this answer',
+    status: 422,
+    extensions: { section, allowed: allowedAnswers(section) },
+  });
+}
+
+/** The comment of `compose`, or the grammar's refusal as the problem to send. */
+function composedOrRefused(c: Context, section: Section | null, compose: () => string): string | Response {
+  try {
+    return compose();
+  } catch (error: unknown) {
+    if (error instanceof GrammarError) {
+      return grammarRefusal(c, error, section);
+    }
+    throw error;
+  }
+}
+
+/**
+ * An answer that carries `decision` (#1323), judged on the live issue in this order, nothing written on a refusal:
+ * the issue waits for nothing (422 `answer-not-waiting`); it holds no option card or another revision of it (409
+ * `question-changed`); this revision was answered already (409 `already-answered`, unless this is that very comment,
+ * which is replayed); a choice does not fit (422 `answer-choices-invalid`); a sensitive category lacks the
+ * confirmation (422 `answer-confirmation-required`); then the grammar. An approve is written as `decisionComment`, a
+ * reject as the plain `answerComment`, both bound to the revision.
+ */
+async function composeDecision(
+  c: Context,
+  prepared: PreparedAnswer,
+  section: Section | null,
+  decision: DecisionBinding,
+  now: number,
+): Promise<ComposedAnswer | Response> {
+  const { issue, labels, request, project, number } = prepared;
+  if (section === null) {
+    return grammarRefusal(c, new GrammarError('not-waiting'), section);
+  }
+  const live = liveQuestionsOf(issue, section);
+  const bound = await revisionProblem(live, decision.revision);
+  if (isProblemInit(bound)) {
+    return problem(c, bound);
+  }
+  const { revision } = bound;
+  const previous = await new OwnWritesRepo(c.env.DB).findByRevision(project.repo, number, revision);
+  const categories = categoriesOf(labels);
+  const outcome = ((): string | Response => {
+    const decided = decision.choices === undefined ? null : decidedQuestionsOf(live ?? [], decision.choices);
+    if (isProblemInit(decided)) {
+      return problem(c, decided);
+    }
+    const unconfirmed = confirmationProblem(categories, decision.confirmed);
+    if (unconfirmed !== null) {
+      return problem(c, unconfirmed);
+    }
+    return composedOrRefused(c, section, () =>
+      decided === null
+        ? answerComment({ ...request, section, via: 'console' })
+        : decisionComment({
+            command: 'approve',
+            questions: decided,
+            ownerSaid: request.ownerSaid,
+            categories,
+            via: request.via,
+            revision,
+            decidedAt: new Date(now).toISOString(),
+            item: {
+              slug: project.slug,
+              number,
+              key: null,
+              url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
+            },
+          }),
+    );
+  })();
+  if (previous !== null) {
+    const isSame =
+      typeof outcome === 'string' &&
+      previous.bodyHash ===
+        (await answerBodyHash({ registered: project.repo, number, body: outcome, kind: 'answer' }));
+    if (isSame) {
+      return { section, body: outcome, revision, previous };
+    }
+    return problem(c, alreadyAnswered({ url: previous.url }, previous.createdAt));
+  }
+  return typeof outcome === 'string' ? { section, body: outcome, revision, previous: null } : outcome;
+}
+
 /** The section and comment an answer composes to on the live issue, or the problem to send when it takes none. */
-function composeAnswer(c: Context, prepared: PreparedAnswer): ComposedAnswer | Response {
+async function composeAnswer(
+  c: Context,
+  prepared: PreparedAnswer,
+  now: number,
+): Promise<ComposedAnswer | Response> {
   const { issue, labels, request } = prepared;
   if (issue.state !== 'open') {
     return problem(c, {
@@ -226,25 +368,18 @@ function composeAnswer(c: Context, prepared: PreparedAnswer): ComposedAnswer | R
     });
   }
   const section = liveSectionOf(issue, labels);
-  let body: string;
-  try {
-    body = answerComment({ ...request, section, via: 'console' });
-  } catch (error: unknown) {
-    if (!(error instanceof GrammarError)) {
-      throw error;
-    }
-    return problem(c, {
-      type: `answer-${error.code}`,
-      title: 'The issue does not take this answer',
-      status: 422,
-      extensions: { section, allowed: allowedAnswers(section) },
-    });
+  if (request.decision !== null) {
+    return composeDecision(c, prepared, section, request.decision, now);
+  }
+  const body = composedOrRefused(c, section, () => answerComment({ ...request, section, via: 'console' }));
+  if (body instanceof Response) {
+    return body;
   }
   if (section === null) {
     // answerComment refuses a null section; this keeps the type narrow for the response.
     throw new Error('an answer was composed for an issue without a section');
   }
-  return { section, body };
+  return { section, body, revision: null, previous: null };
 }
 
 /**
@@ -265,13 +400,23 @@ function composePastAnswer(prepared: PreparedAnswer): ComposedAnswer | null {
     return null;
   }
   try {
-    return { section, body: answerComment({ ...request, section, via: 'console' }) };
+    return {
+      section,
+      body: answerComment({ ...request, section, via: 'console' }),
+      revision: null,
+      previous: null,
+    };
   } catch (error: unknown) {
     if (error instanceof GrammarError) {
       return null;
     }
     throw error;
   }
+}
+
+/** The receipt's section for an answer on an option card: the live one, else a question (what an option card is). */
+function decisionReceiptOf(prepared: PreparedAnswer): Pick<ComposedAnswer, 'section'> {
+  return { section: liveSectionOf(prepared.issue, prepared.labels) ?? 'question' };
 }
 
 interface ParsedLookup extends ParsedAnswer {
@@ -320,12 +465,16 @@ export function createAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv
         return prepared;
       }
       const { project, repo, number, request, installation, reader } = prepared;
-      const composed = composeAnswer(c, prepared);
+      const composed = await composeAnswer(c, prepared, github.now());
       if (composed instanceof Response) {
         return composed;
       }
-      const { section, body } = composed;
-      const target = { repo, registered: project.repo, number, body, kind: 'answer' as const };
+      const { section, body, revision } = composed;
+      if (composed.previous !== null) {
+        c.get('logger').info('owner answer replayed', { slug: project.slug, issue: number, decision: true });
+        return answered(c, composed.previous, section, request.command, true);
+      }
+      const target = { repo, registered: project.repo, number, body, kind: 'answer' as const, revision };
       const outcome = await postOwnerAnswer(c, github, target, {
         writer: async () => ownerWriter(c.env, c.get('logger'), github, installation, target),
         recheck: async () =>
@@ -335,6 +484,7 @@ export function createAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv
           issue: number,
           command: request.command,
           identity: c.get('identity').kind,
+          decision: request.decision !== null,
         },
       });
       switch (outcome.kind) {
@@ -357,20 +507,30 @@ export function createAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv
       }
       const { project, number, request } = prepared;
       // The receipt comes first (#266): a lost answer that landed stays a receipt after the team closed or relabelled
-      // the issue; the state and grammar problems are for an answer nothing was written for.
-      const past = composePastAnswer(prepared);
+      // the issue; the state and grammar problems are for an answer nothing was written for. An answer on an option
+      // card (#1323) is found by the revision it bound to: its comment carries the date, so it is not recomposed.
+      const pastAnswer = request.decision === null ? composePastAnswer(prepared) : null;
+      const past = request.decision === null ? pastAnswer : decisionReceiptOf(prepared);
       const since = new Date(github.now() - request.sentAgoMs - ANSWER_REPLAY_WINDOW_MS).toISOString();
+      const writes = new OwnWritesRepo(c.env.DB);
       const write =
-        past === null
-          ? null
-          : await new OwnWritesRepo(c.env.DB).findRecentByHash(
-              project.repo,
-              number,
-              await answerBodyHash({ registered: project.repo, number, body: past.body, kind: 'answer' }),
-              since,
-            );
+        request.decision !== null
+          ? await writes.findByRevision(project.repo, number, request.decision.revision)
+          : pastAnswer === null
+            ? null
+            : await writes.findRecentByHash(
+                project.repo,
+                number,
+                await answerBodyHash({
+                  registered: project.repo,
+                  number,
+                  body: pastAnswer.body,
+                  kind: 'answer',
+                }),
+                since,
+              );
       if (write === null) {
-        const composed = composeAnswer(c, prepared);
+        const composed = await composeAnswer(c, prepared, github.now());
         if (composed instanceof Response) {
           return composed;
         }
