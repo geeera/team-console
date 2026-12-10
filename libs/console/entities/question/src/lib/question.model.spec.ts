@@ -350,6 +350,56 @@ describe('the console run waiting for the owner (#1035)', () => {
     const body = needsYou();
     expect(isNeedsYouDto({ ...body, projects: [{ ...body.projects[0], orchestrationWait }] })).toBe(false);
   });
+
+  it('keeps the stall the runner escalated (#1320)', () => {
+    const body = needsYou();
+    const stalled = { ...wait, reason: 'next-missing' as const, stall: { nudges: 2 } };
+    const dto = { ...body, projects: [{ ...body.projects[0]!, orchestrationWait: stalled }] };
+    expect(isNeedsYouDto(dto)).toBe(true);
+    expect(needsYouViewOf(dto).orchestrationWaits[0]?.stall).toEqual({ nudges: 2 });
+  });
+
+  it.each([
+    ['a stall without a count', {}],
+    ['a negative count', { nudges: -1 }],
+    ['a count that is not a number', { nudges: '2' }],
+  ])('refuses %s', (_name, stall) => {
+    const body = needsYou();
+    const orchestrationWait = { ...wait, reason: 'next-missing', stall };
+    expect(isNeedsYouDto({ ...body, projects: [{ ...body.projects[0], orchestrationWait }] })).toBe(false);
+  });
+});
+
+describe('the stalled Run-now job (#1320)', () => {
+  const stalledJob = {
+    jobId: '01M6YSNJ00000000000000J001',
+    kind: 'slot-dev' as const,
+    nudges: 2,
+    since: '2026-12-10T11:05:00.000Z',
+  };
+
+  it('lists one row per project with a stalled job, and none without', () => {
+    const body = needsYou();
+    const view = needsYouViewOf({
+      ...body,
+      projects: [{ ...body.projects[0]!, stalledJob }, body.projects[1]!, body.projects[2]!],
+    });
+    expect(view.stalledJobs).toEqual([
+      { project: { slug: 'team-console', name: 'Team Console' }, ...stalledJob },
+    ]);
+    expect(needsYouViewOf(body).stalledJobs).toEqual([]);
+  });
+
+  it.each([
+    ['an unknown kind', { ...stalledJob, kind: 'nap' }],
+    ['a job id that is no ULID', { ...stalledJob, jobId: 'job-1' }],
+    ['a negative count', { ...stalledJob, nudges: -1 }],
+    ['an unreadable time', { ...stalledJob, since: 'yesterday' }],
+    ['no time', { jobId: stalledJob.jobId, kind: 'burn', nudges: 1 }],
+  ])('refuses %s', (_name, value) => {
+    const body = needsYou();
+    expect(isNeedsYouDto({ ...body, projects: [{ ...body.projects[0], stalledJob: value }] })).toBe(false);
+  });
 });
 
 describe('the concurrency stop (#746)', () => {

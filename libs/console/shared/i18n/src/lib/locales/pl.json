@@ -94,6 +94,11 @@
         "update": "{{name}}: dostępna nowa wersja workflow dla GitHub Actions — należy sprawdzić konfigurację",
         "checked": "Sprawdzono {{day}} o {{time}}"
       }
+    },
+    "stalledJob": {
+      "body": "{{kind}}: zatrzymano bez raportu. Przypomnienia runnera: {{nudges}}. Zakończono {{day}} o {{time}}.",
+      "again": "Uruchom ponownie",
+      "open": "Otwórz joby zespołu"
     }
   },
   "notices": {
@@ -3022,6 +3027,7 @@
     "wait": {
       "owner": "Zespół czeka na odpowiedź (krok {{step}})",
       "nextMissing": "Krok {{step}} zakończył się bez planu — zaktualizuj runner lub kontynuuj",
+      "nextMissingStalled": "Krok {{step}} zakończył się bez planu mimo przypomnień runnera (przypomnienia: {{nudges}}). Sprawdź przebieg i kontynuuj",
       "stepLost": "Krok {{step}} został dwukrotnie utracony — sprawdź runner i kontynuuj",
       "stepCancelled": "Krok {{step}} został anulowany — kontynuować?",
       "itemNotWorkable": "Krok {{step}}: zadania nie można podjąć — sprawdź je i kontynuuj",
@@ -3144,6 +3150,19 @@
       "noEnding": "Sposób zakończenia przebiegu jest zapisywany tylko dla ostatniego.",
       "notFound": "W tym projekcie nie ma takiego przebiegu.",
       "tasks": "Zadania przebiegu"
+    },
+    "watch": {
+      "context": "Kontekst: {{used}} z {{limit}}",
+      "session": "sesja {{n}}",
+      "state": {
+        "near-limit": "Kontekst prawie pełny",
+        "handoff": "Przekazuje stan",
+        "restarting": "Uruchamia nową sesję",
+        "silent": "Cisza od {{duration}}",
+        "nudged": "Przypomnienia: {{n}}",
+        "escalated": "Zatrzymano bez raportu"
+      },
+      "finished": "Sesje: {{sessions}} · restarty: {{restarts}} · przypomnienia: {{nudges}}"
     }
   },
   "quickTask": {

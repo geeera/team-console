@@ -35,12 +35,15 @@ import {
   QuestionProjectProblem,
   QuestionProjectSetup,
   QuestionsApi,
+  QuestionStalledJob,
   safeGitHubUrl,
 } from '@console/entities/question';
 import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
 import { DesignViewer } from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
+import { StalledJob } from '@console/features/run-now';
+import type { RunNowKind } from '@console/entities/job';
 import { teamLimitsLinkOf } from '@console/entities/team-config';
 import {
   localDayOf,
@@ -141,6 +144,7 @@ interface Row {
     Receipt,
     RouterLink,
     Seal,
+    StalledJob,
     StateBlock,
     TranslocoPipe,
   ],
@@ -188,6 +192,8 @@ export class QuestionList {
   protected readonly actionsDrifts = signal<readonly QuestionActionsDrift[]>([]);
   /** Console runs that wait for the owner (#1035): one row each, with Continue. */
   protected readonly orchestrationWaits = signal<readonly QuestionOrchestrationWait[]>([]);
+  /** Run-now orchestrator jobs the runner's stall watcher gave up on (#1320): one row each, with Run again. */
+  protected readonly stalledJobs = signal<readonly QuestionStalledJob[]>([]);
   protected readonly omitted = signal<readonly NeedsYouProjectRef[]>([]);
   private readonly stamping = signal<ReadonlySet<string>>(new Set());
   /** Batch-approved rows playing their exit (#248): key → stagger place; gone from here once the exit ends. */
@@ -259,7 +265,8 @@ export class QuestionList {
       this.budgetStops().length +
       this.concurrencyStops().length +
       this.actionsDrifts().length +
-      this.orchestrationWaits().length,
+      this.orchestrationWaits().length +
+      this.stalledJobs().length,
   );
   /** The lead's project count: projects with a waiting card and projects with a row above the cards alike. */
   protected readonly projectCount = computed(
@@ -272,6 +279,7 @@ export class QuestionList {
         ...this.concurrencyStops().map((stop) => stop.project.slug),
         ...this.actionsDrifts().map((drift) => drift.project.slug),
         ...this.orchestrationWaits().map((wait) => wait.project.slug),
+        ...this.stalledJobs().map((stalled) => stalled.project.slug),
       ]).size,
   );
   protected readonly omittedNames = computed(() =>
@@ -434,6 +442,33 @@ export class QuestionList {
   }
 
   /**
+   * «Запустить снова» queued a job (#1320 S3): the list says so, reads Needs you again (the row goes once the newer job
+   * exists), and focus moves from the vanished button to the next row's first action, else to the attention list.
+   */
+  protected async onStalledQueued(kind: RunNowKind, slug: string): Promise<void> {
+    const host = this.host.nativeElement;
+    const rows = [...host.querySelectorAll<HTMLElement>('[data-testid="project-attention"] > li')];
+    const at = rows.findIndex(
+      (row) => row.querySelector(`[data-testid="stalled-job"][data-project="${CSS.escape(slug)}"]`) !== null,
+    );
+    this.announcement.set(
+      this.transloco.translate('jobs.runNow.queued', {
+        kind: this.transloco.translate(`jobs.kind.${kind}`),
+      }),
+    );
+    await this.reload();
+    afterNextRender(
+      () => {
+        const list = host.querySelector<HTMLElement>('[data-testid="project-attention"]');
+        const next = list?.querySelectorAll<HTMLElement>(':scope > li')[Math.max(at, 0)];
+        const action = next?.querySelector<HTMLElement>('button, a[href]') ?? null;
+        (action ?? list)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
    * A design card's preview or «Все экраны»: the viewer on that screen or mode, with the card's answers in its
    * footer while the item still waits. Closing it returns focus to the preview that opened it.
    */
@@ -548,6 +583,7 @@ export class QuestionList {
         this.concurrencyStops.set(view.concurrencyStops);
         this.actionsDrifts.set(view.actionsDrifts);
         this.orchestrationWaits.set(view.orchestrationWaits);
+        this.stalledJobs.set(view.stalledJobs);
         this.omitted.set(view.omitted);
         this.answeredItems.reconcile(view.readSlugs, this.refsOf(view.items));
       } else {
@@ -562,6 +598,7 @@ export class QuestionList {
         this.concurrencyStops.set([]);
         this.actionsDrifts.set([]);
         this.orchestrationWaits.set([]);
+        this.stalledJobs.set([]);
         this.omitted.set([]);
         this.answeredItems.reconcile([project.slug], this.refsOf(items));
       }
