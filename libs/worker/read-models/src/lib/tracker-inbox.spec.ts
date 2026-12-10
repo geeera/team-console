@@ -227,7 +227,11 @@ describe('owner questions on a row (#1321)', () => {
     const [entry] = trackerInboxItemsOf([row(1, 'job')]);
     expect(entry?.item.section).toBe('question');
     expect(entry?.allowedCommands).toEqual(ANSWERS.question);
-    expect(entry?.item.ownerQuestions?.[0]?.options[0]).toEqual({ letter: 'a', text: 'R2', recommended: true });
+    expect(entry?.item.ownerQuestions?.[0]?.options[0]).toEqual({
+      letter: 'a',
+      text: 'R2',
+      recommended: true,
+    });
   });
 
   it('keeps an imported row an action item until it is re-confirmed (R7)', () => {

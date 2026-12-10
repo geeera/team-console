@@ -15,9 +15,9 @@ import {
   askOf,
   batchVerdictOf,
   categoryOf,
+  itemSectionOf,
   kindOf,
   recommendationOf,
-  sectionOf,
 } from '@shared/owner-grammar';
 import { problem, problemBody, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { GitHubError, githubPath, type GitHubClient, type RepoName } from '@worker/github';
@@ -131,7 +131,9 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
       });
     }
     // The plugin's inbox drops pull requests; nothing on one waits for an answer.
-    const section = issue.isPullRequest ? null : sectionOf(issue.labels, kindOf(issue.labels));
+    const section = issue.isPullRequest
+      ? null
+      : itemSectionOf(issue.labels, kindOf(issue.labels), issue.body, isTrustedAuthor(issue));
     if (section !== null) {
       const verdict = batchVerdictOf({
         section,

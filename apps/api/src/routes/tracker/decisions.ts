@@ -9,7 +9,8 @@ import {
   type ProjectDecisionListDto,
   type Section,
 } from '@shared/contracts';
-import { ANSWERS, NEEDS_REASON, isAnswerCommand, sectionOf } from '@shared/owner-grammar';
+import { ANSWERS, NEEDS_REASON, isAnswerCommand, itemSectionOf } from '@shared/owner-grammar';
+import { isTrustedCreator } from '@worker/read-models';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
   AsksRepo,
@@ -39,9 +40,14 @@ function commandRefusal(c: Context, detail: string): Response {
   return invalid(c, 'decision-command', 'command', detail);
 }
 
-/** The item's inbox section as the GitHub inbox classifies it (the plugin's grammar), `null` when closed. */
+/**
+ * The item's inbox section as the read model classifies it (the plugin's grammar, and #1321's owner questions of a
+ * team-written body), `null` when closed.
+ */
 function sectionOfItem(item: ItemRecord): Section | null {
-  return item.closedAt === null ? sectionOf(labelsOf(item), item.kind) : null;
+  return item.closedAt === null
+    ? itemSectionOf(labelsOf(item), item.kind, item.body, isTrustedCreator(item.createdByKind))
+    : null;
 }
 
 interface Judged {

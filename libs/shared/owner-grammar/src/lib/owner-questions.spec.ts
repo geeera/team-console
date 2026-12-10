@@ -28,9 +28,9 @@ describe('ownerQuestionsOf', () => {
 
   it('refuses an option longer than the cap', () => {
     const long = 'x'.repeat(OWNER_OPTION_MAX_LENGTH + 1);
-    expect(ownerQuestionsOf(`## Questions for the owner\n**Q1. A?**\n- (a) ${long} (recommended)\n- (b) y`)).toEqual(
-      { kind: 'invalid', reason: 'too-long' },
-    );
+    expect(
+      ownerQuestionsOf(`## Questions for the owner\n**Q1. A?**\n- (a) ${long} (recommended)\n- (b) y`),
+    ).toEqual({ kind: 'invalid', reason: 'too-long' });
   });
 
   it('reads only the first section of a body', () => {

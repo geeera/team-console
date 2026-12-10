@@ -15,12 +15,13 @@ import {
   allowedAnswers,
   answerComment,
   isAnswerCommand,
+  itemSectionOf,
   kindOf,
-  sectionOf,
 } from '@shared/owner-grammar';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { OwnerConnectionsRepo, OwnWritesRepo, type OwnWrite, type ProjectRow } from '@worker/db';
 import { githubPath, type GitHubClient, type RepoName } from '@worker/github';
+import { isTrustedAuthor } from '@worker/read-models';
 import {
   isIssueEvent,
   isIssueEventsPage,
@@ -53,6 +54,10 @@ interface ParsedAnswer {
 interface GitHubIssue {
   readonly state: string;
   readonly labels: readonly unknown[];
+  /** #1321: the body and its author decide whether a `needs:owner` issue asks owner questions. */
+  readonly body?: unknown;
+  readonly user?: unknown;
+  readonly author_association?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,6 +76,21 @@ function labelNames(issue: GitHubIssue): string[] {
     }
     return isRecord(label) && typeof label['name'] === 'string' ? [label['name']] : [];
   });
+}
+
+/**
+ * The issue's inbox section as the read models give it (#1321): the labels, and for a `needs:owner` issue the owner
+ * questions of a team-written body. A body GitHub did not send reads as empty, which keeps the labels' section.
+ */
+function liveSectionOf(issue: GitHubIssue, labels: readonly string[]): Section | null {
+  const user = isRecord(issue.user) ? issue.user : {};
+  const authorTrusted = isTrustedAuthor({
+    authorAssociation: String(issue.author_association),
+    authorLogin: typeof user['login'] === 'string' ? user['login'] : null,
+    authorType: typeof user['type'] === 'string' ? user['type'] : null,
+  });
+  const body = typeof issue.body === 'string' ? issue.body : '';
+  return itemSectionOf(labels, kindOf(labels), body, authorTrusted);
 }
 
 /** The live labels of the issue, uncached: a stale set could accept a command or a write it no longer takes. */
@@ -178,7 +198,7 @@ async function prepareAnswer<T extends ParsedAnswer>(
   const reader = repositoryClient(installation, repo);
   const issue = await readIssue(reader, repo, number);
   const labels = labelNames(issue);
-  const refused = await refuseServiceWrite(c, labels, {
+  const refused = await refuseServiceWrite(c, labels, liveSectionOf(issue, labels), {
     labelHistory: async () =>
       reader.lastPage(
         githubPath`/repos/${repo}/issues/${number}/events?per_page=${100}`,
@@ -205,7 +225,7 @@ function composeAnswer(c: Context, prepared: PreparedAnswer): ComposedAnswer | R
       detail: 'Nothing is waiting for an answer on a closed issue',
     });
   }
-  const section = sectionOf(labels, kindOf(labels));
+  const section = liveSectionOf(issue, labels);
   let body: string;
   try {
     body = answerComment({ ...request, section, via: 'console' });
@@ -233,8 +253,8 @@ function composeAnswer(c: Context, prepared: PreparedAnswer): ComposedAnswer | R
  * it; the live one is kept when it does, for the receipt's `section`. Null when the words or reason were refused.
  */
 function composePastAnswer(prepared: PreparedAnswer): ComposedAnswer | null {
-  const { labels, request } = prepared;
-  const live = sectionOf(labels, kindOf(labels));
+  const { issue, labels, request } = prepared;
+  const live = liveSectionOf(issue, labels);
   const section =
     live !== null && allowedAnswers(live).includes(request.command)
       ? live
