@@ -1156,10 +1156,12 @@ describe('migrations on a fresh D1', () => {
       'body_hash',
       'url',
       'created_at',
+      'revision',
     ]);
     expect(results.filter((column) => column.pk === 1).map((column) => column.name)).toEqual(['comment_id']);
     expect(results.filter((column) => column.notnull === 0).map((column) => column.name)).toEqual([
       'body_hash',
+      'revision',
     ]);
     const { results: index } = await env.DB.prepare("PRAGMA index_info('own_writes_recent')").all<{
       name: string;

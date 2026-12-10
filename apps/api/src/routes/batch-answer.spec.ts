@@ -43,7 +43,16 @@ interface Issue {
   readonly ask?: string;
   readonly association?: string;
   readonly pullRequest?: boolean;
+  /** #1323: the body also holds the team's owner questions (an option card). */
+  readonly questions?: boolean;
 }
+
+const OWNER_QUESTIONS =
+  '\n## Questions for the owner\n\n**Q1. Which storage do we use?**\n' +
+  '- (a) Cloudflare R2, free up to 10 GB (recommended)\n- (b) Self-hosted SeaweedFS\n\n' +
+  '**Q2. Who can answer from the phone?**\n- (a) The owner only (recommended)\n- (b) The owner and an approver\n';
+/** `revisions["two questions, en"]` of @shared/owner-grammar's fixtures/owner-decisions.json. */
+const OWNER_QUESTIONS_REVISION = '4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36';
 
 const APPROVE = '/approve to ship it (recommended) · /reject why';
 const SCOPE = ['kind:question', 'owner:scope'];
@@ -113,6 +122,8 @@ const ISSUES: Record<number, Issue> = {
   // #250: a negation word only inside a longer word still recommends approving.
   4: { labels: SCOPE, ask: '/approve to add a casino game (recommended) · /reject why' },
   5: { labels: SCOPE, ask: '/approve — мне кажется, так лучше (рекомендую) · /reject почему' },
+  // #1323: a scope question from the team that also carries an option card.
+  6: { labels: SCOPE, ask: APPROVE, questions: true },
   // Not waiting, or not a question at all.
   30: { state: 'closed', labels: SCOPE, ask: APPROVE },
   31: { labels: ['needs:owner', 'kind:chore'], ask: 'Напиши «сделал»' },
@@ -151,7 +162,7 @@ function issueJson(number: number, issue: Issue): Record<string, unknown> {
     body:
       issue.ask === undefined
         ? 'No answer line.'
-        : `**Your answer:** ${issue.ask}\n<!-- pt-ask -->\n\nWhy.\n`,
+        : `**Your answer:** ${issue.ask}\n<!-- pt-ask -->\n\nWhy.\n${issue.questions === true ? OWNER_QUESTIONS : ''}`,
     html_url: `https://github.com/${REPO}/issues/${number}`,
     state: issue.state ?? 'open',
     labels: issue.labels.map((name) => ({ name })),
@@ -312,6 +323,38 @@ describe('approving a batch', () => {
     expect(await ownWrites()).toEqual([
       expect.objectContaining({ issue_number: 1, kind: 'answer', repo: REPO }),
       expect.objectContaining({ issue_number: 2, kind: 'answer', repo: REPO }),
+    ]);
+  });
+
+  it('records an option card as approved as recommended: every question, bound to its live revision (#1323)', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    h.clock = Date.parse('2026-12-10T09:15:00.000Z');
+
+    const results = await resultsOf(await batch(h, { numbers: [6, 1], ownerSaid: SAID }));
+
+    expect(results.map((result) => result.ok)).toEqual([true, true]);
+    expect(h.fake.comments.map(({ issue, body }) => ({ issue, body }))).toEqual([
+      {
+        issue: 6,
+        body:
+          `/approve — owner (2026-12-10, team console): «${SAID}»\n\n` +
+          '- Q1. Which storage do we use? → (a)\n' +
+          '  - (a) Cloudflare R2, free up to 10 GB — recommended\n' +
+          '  - (b) Self-hosted SeaweedFS\n' +
+          '- Q2. Who can answer from the phone? → (a)\n' +
+          '  - (a) The owner only — recommended\n' +
+          '  - (b) The owner and an approver\n\n' +
+          `<!-- pt-owner-decision {"n":2,"rev":"${OWNER_QUESTIONS_REVISION}","v":1} -->\n`,
+      },
+      {
+        issue: 1,
+        body: answerComment({ command: 'approve', ownerSaid: SAID, section: 'question', via: 'console' }),
+      },
+    ]);
+    expect(await ownWrites()).toEqual([
+      expect.objectContaining({ issue_number: 1, revision: null }),
+      expect.objectContaining({ issue_number: 6, revision: OWNER_QUESTIONS_REVISION }),
     ]);
   });
 
