@@ -96,7 +96,9 @@ async function openQueue(page: Page, total: number): Promise<void> {
 }
 
 async function answerAsRecommended(page: Page): Promise<void> {
-  await card(page).getByRole('button', { name: ru('answer.decision.asRecommended') }).click();
+  await card(page)
+    .getByRole('button', { name: ru('answer.decision.asRecommended') })
+    .click();
 }
 
 async function closeItem(stack: Stack, item: SeededItem): Promise<void> {
@@ -217,7 +219,9 @@ test('Back leaves the queue in one step; Escape over an unsent choice asks «В�
 
   await page.getByTestId('queue-start').click();
   await expect(queue(page)).toBeVisible();
-  await card(page).getByRole('radio', { name: /The second one/ }).check();
+  await card(page)
+    .getByRole('radio', { name: /The second one/ })
+    .check();
   await page.keyboard.press('Escape');
   const leave = page.getByRole('alertdialog', { name: ru('queue.leave.title') });
   await expect(leave).toBeVisible();

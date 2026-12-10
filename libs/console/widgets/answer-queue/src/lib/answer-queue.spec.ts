@@ -6,7 +6,6 @@ import { type QuestionItem, STAMP_HOLD_MS } from '@console/entities/question';
 import { AnswerClient, type AnswerResult } from '@console/features/answer-question';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import { Sheet } from '@console/shared/ui';
-import type { AnswerRequest } from '@shared/contracts';
 import { AnswerQueueOpener } from './answer-queue-opener';
 import { type AnswerQueueSource, queueKeyOf } from './answer-queue.model';
 
@@ -49,11 +48,15 @@ class FakeSource implements AnswerQueueSource {
 class FakeClient {
   result: AnswerResult = {
     ok: true,
-    response: { commentId: 1, url: 'https://github.com/x', section: 'question', command: 'approve', replayed: false },
+    response: {
+      commentId: 1,
+      url: 'https://github.com/x',
+      section: 'question',
+      command: 'approve',
+      replayed: false,
+    },
   };
-  readonly submit = vi.fn((_slug: string, _number: number, _request: AnswerRequest) =>
-    Promise.resolve(this.result),
-  );
+  readonly submit = vi.fn((): Promise<AnswerResult> => Promise.resolve(this.result));
 }
 
 function overlay(): HTMLElement {

@@ -49,7 +49,11 @@ import {
   decidedLineOf,
 } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
-import { DesignViewer } from '@console/features/design-viewer';
+import {
+  DesignViewer,
+  QuestionDesignPreviews,
+  type DesignOpenRequest,
+} from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
 import { StalledJob } from '@console/features/run-now';
 import type { RunNowKind } from '@console/entities/job';
@@ -84,7 +88,6 @@ import {
 } from '@console/shared/ui';
 import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contracts';
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
-import { QuestionDesignPreviews, type DesignOpenRequest } from './question-design-previews';
 
 export { STAMP_HOLD_MS };
 
@@ -414,7 +417,8 @@ export class QuestionList {
   focusLead(): void {
     const host = this.host.nativeElement;
     const target =
-      host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"], .questions__list') ?? host;
+      host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"], .questions__list') ??
+      host;
     if (!target.hasAttribute('tabindex')) {
       target.tabIndex = -1;
     }

@@ -265,7 +265,10 @@
             aria-haspopup="dialog"
             (click)="queueRequested.emit(row.item)"
           >
-            {{ 'answer.receipt.moreWaiting' | transloco: { n: more } }}<tc-icon name="chevron-right" size="sm" />
+            {{ 'answer.receipt.moreWaiting' | transloco: { n: more } }}<tc-icon
+              name="chevron-right"
+              size="sm"
+            />
           </button>
         </span>
         }

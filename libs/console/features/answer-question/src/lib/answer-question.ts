@@ -328,8 +328,7 @@ export class AnswerQuestion {
   protected readonly isAlreadyAnswered = computed(() => this.banner()?.kind === 'already');
   /** #1323 slice 3: a changed choice or a typed comment not sent yet; the queue asks before it leaves them. */
   readonly hasUnsent = computed(
-    () =>
-      !this.recorded() && (Object.keys(this.overrides()).length > 0 || this.comment().trim() !== ''),
+    () => !this.recorded() && (Object.keys(this.overrides()).length > 0 || this.comment().trim() !== ''),
   );
   protected readonly primaryLabelKey = computed(() => {
     const option = this.option();

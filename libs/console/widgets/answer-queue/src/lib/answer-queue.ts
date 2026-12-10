@@ -20,6 +20,11 @@ import {
   STAMP_HOLD_MS,
 } from '@console/entities/question';
 import { type AnswerGiven, answerAnnouncementOf, AnswerQuestion } from '@console/features/answer-question';
+import {
+  type DesignOpenRequest,
+  DesignViewer,
+  QuestionDesignPreviews,
+} from '@console/features/design-viewer';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Button,
@@ -70,7 +75,16 @@ let nextQueueId = 0;
  */
 @Component({
   selector: 'tc-answer-queue',
-  imports: [AnswerQuestion, Button, Meter, QuestionCard, SheetFooter, StateBlock, TranslocoPipe],
+  imports: [
+    AnswerQuestion,
+    Button,
+    Meter,
+    QuestionCard,
+    QuestionDesignPreviews,
+    SheetFooter,
+    StateBlock,
+    TranslocoPipe,
+  ],
   templateUrl: './answer-queue.html',
   styleUrl: './answer-queue.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +97,7 @@ export class AnswerQueue {
   private readonly guard = inject(SheetCloseGuard);
   private readonly answeredItems = inject(AnsweredItems);
   private readonly transloco = inject(TranslocoService);
+  private readonly viewer = inject(DesignViewer);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   /** Fixed at open, as the sheet's presentation is. */
@@ -211,6 +226,20 @@ export class AnswerQueue {
     return this.phase() === 'card' || isOptionCard(item);
   }
 
+  /**
+   * A design card's preview or «Все экраны» (UX spec §4.1: designs come with their previews): the viewer over the
+   * queue, on that screen or mode. Its answers stay on the card here, so the viewer carries none; closing it returns
+   * focus to the preview.
+   */
+  protected openDesign(item: QuestionItem, request: DesignOpenRequest): void {
+    this.viewer.open({
+      slug: item.project.slug,
+      issue: item.number,
+      title: item.context?.summary ?? item.title,
+      ...request,
+    });
+  }
+
   /** «Пройти пропущенные» or «Ответить и на них»: a new queue of just those, in the same sheet. */
   protected restart(items: readonly QuestionItem[]): void {
     for (const item of items) {
@@ -286,7 +315,9 @@ export class AnswerQueue {
 
   /** The card title's description is «2 из 5», so the place is read with the title when focus lands (UX spec §8). */
   private describeTitle(): void {
-    this.host.nativeElement.querySelector('[tc-card-title]')?.setAttribute('aria-describedby', this.positionId);
+    this.host.nativeElement
+      .querySelector('[tc-card-title]')
+      ?.setAttribute('aria-describedby', this.positionId);
   }
 
   private focus(selector: string): void {

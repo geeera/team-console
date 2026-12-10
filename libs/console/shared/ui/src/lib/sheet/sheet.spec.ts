@@ -166,13 +166,17 @@ describe('Sheet', () => {
 
   describe('historyEntry (#1323)', () => {
     async function popped(): Promise<void> {
-      await new Promise<void>((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }));
+      await new Promise<void>((resolve) =>
+        window.addEventListener('popstate', () => resolve(), { once: true }),
+      );
       await settle();
     }
 
     function sheetMark(): unknown {
       const state: unknown = history.state;
-      return typeof state === 'object' && state !== null ? (state as Record<string, unknown>)['tcSheet'] : undefined;
+      return typeof state === 'object' && state !== null
+        ? (state as Record<string, unknown>)['tcSheet']
+        : undefined;
     }
 
     it('pushes one entry with the same URL; Back closes the sheet and leaves the page where it was', async () => {

@@ -283,17 +283,21 @@ describe('QuestionList', () => {
 
       (root.querySelector('li[data-number="72"] [data-command="approve"]') as HTMLButtonElement).click();
       await settle();
-      http.expectOne(answerUrl(TC.slug, 72)).flush(
-        { commentId: 9, url: '', section: 'question', command: 'approve', replayed: false },
-        { status: 201, statusText: 'Created' },
-      );
+      http
+        .expectOne(answerUrl(TC.slug, 72))
+        .flush(
+          { commentId: 9, url: '', section: 'question', command: 'approve', replayed: false },
+          { status: 201, statusText: 'Created' },
+        );
       await settle();
       http.match(NEEDS_YOU_URL).forEach((request) => request.flush({ items: [] }));
       await new Promise((resolve) => setTimeout(resolve, STAMP_HOLD_MS + 50));
       await fixture.whenStable();
       await settle();
 
-      const more = root.querySelector('li[data-number="72"] [data-testid="receipt-queue"]') as HTMLButtonElement;
+      const more = root.querySelector(
+        'li[data-number="72"] [data-testid="receipt-queue"]',
+      ) as HTMLButtonElement;
       expect(more.textContent).toContain('Ещё ждут: 2 — ответить по очереди');
       more.click();
       expect(requested).toEqual([72]);

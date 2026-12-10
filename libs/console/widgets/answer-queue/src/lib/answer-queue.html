@@ -12,7 +12,15 @@
     showProject
     [stamp]="stamp()"
   >
-    @if (hasControls(card.item)) {
+    <!-- The team's own design items, as on the list (#276/#290). -->
+    @if (card.item.section === 'design' && card.item.authorTrusted) {
+    <tc-question-design-previews
+      tc-question-previews
+      [slug]="card.item.project.slug"
+      [issue]="card.item.number"
+      (opened)="openDesign(card.item, $event)"
+    />
+    } @if (hasControls(card.item)) {
     <tc-answer-question
       tc-question-actions
       [item]="card.item"
@@ -72,13 +80,7 @@
   @if (summary.arrived > 0) {
   <div class="queue__arrived" data-testid="queue-arrived">
     <p>{{ 'queue.newArrived' | transloco: { n: summary.arrived } }}</p>
-    <button
-      tc-button
-      size="sm"
-      type="button"
-      data-testid="queue-answer-new"
-      (click)="restart(arrivals())"
-    >
+    <button tc-button size="sm" type="button" data-testid="queue-answer-new" (click)="restart(arrivals())">
       {{ 'queue.answerNew' | transloco }}
     </button>
   </div>
