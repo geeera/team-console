@@ -26,6 +26,7 @@ import {
 import type { QuestionArrival } from '@console/entities/push';
 import {
   githubIssueUrlOf,
+  isOptionCard,
   QuestionActionsDrift,
   QuestionBudgetStop,
   QuestionCard,
@@ -38,7 +39,7 @@ import {
   QuestionStalledJob,
   safeGitHubUrl,
 } from '@console/entities/question';
-import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
+import { AnswerGiven, AnswerQuestion, decidedLineOf } from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
 import { DesignViewer } from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
@@ -177,6 +178,13 @@ export class QuestionList {
   readonly emptyHint = input('');
   /** Answered items fold into receipts here; the Demo screen lists only what still waits (#328). */
   readonly showReceipts = input(true);
+  /**
+   * #1323: the caller may not answer this project's items (a member of its account): every card is read-only. On
+   * «Ждут вас» the server's `canManage` per project decides instead.
+   */
+  readonly readOnly = input(false);
+  /** Projects of «Ждут вас» whose items this caller may not answer (`canManage: false`). */
+  private readonly readOnlySlugs = signal<ReadonlySet<string>>(new Set());
 
   protected readonly state = signal<LoadState>('loading');
   private readonly items = signal<readonly QuestionItem[]>([]);
@@ -414,6 +422,48 @@ export class QuestionList {
     return this.transloco.translate(`answer.command.${command}`);
   }
 
+  /** #1323: a member's card offers no answer; the card says who decides. */
+  protected isReadOnly(item: QuestionItem): boolean {
+    return this.readOnly() || this.readOnlySlugs().has(item.project.slug);
+  }
+
+  /**
+   * The answer controls stay on a stamping option card (#1323): the owner's choices are what the stamp seals, so they
+   * do not vanish under it. Every other card drops its controls at once, as before.
+   */
+  protected hasControls(row: Row): boolean {
+    return row.answer === null || (row.stamping && isOptionCard(row.item));
+  }
+
+  /** #1323: an option card's receipt says what was decided: «Как рекомендовано» or what changed. */
+  protected decidedOf(answer: AnsweredItem): string | null {
+    const changes = answer.decided?.changes;
+    if (changes === undefined) {
+      return null;
+    }
+    const line = decidedLineOf(changes);
+    return this.transloco.translate(line.key, line.params);
+  }
+
+  /** The polite line once an answer is recorded; an option card's names what was decided (UX spec §6.4). */
+  private announcementOf({ item, response, changes }: AnswerGiven): string {
+    if (changes === null) {
+      return this.transloco.translate('answer.announce', {
+        n: item.number,
+        verb: this.verbOf(response.command),
+      });
+    }
+    if (changes.length === 0) {
+      return this.transloco.translate('answer.decision.announceRecommended', { n: item.number });
+    }
+    const list = changes
+      .map((change) =>
+        this.transloco.translate('answer.decision.changeItem', { n: change.number, letter: change.letter }),
+      )
+      .join(', ');
+    return this.transloco.translate('answer.decision.announceChanged', { n: item.number, changes: list });
+  }
+
   protected problemReason(problem: QuestionProjectProblem): string {
     const slug = problemSlugOf(problem.problem.type) ?? problem.problem.type;
     return this.transloco.translate(`questions.problem.${KNOWN_PROBLEMS.has(slug) ? slug : 'other'}`);
@@ -515,7 +565,8 @@ export class QuestionList {
   }
 
   /** `isFromViewer`: focus was in the viewer that just closed, so it continues from the receipt as well. */
-  protected onAnswered({ item, response }: AnswerGiven, isFromViewer = false): void {
+  protected onAnswered(given: AnswerGiven, isFromViewer = false): void {
+    const { item } = given;
     const key = answeredKeyOf(item.project.slug, item.number);
     const page = this.host.nativeElement.ownerDocument;
     const active = page.activeElement;
@@ -523,9 +574,7 @@ export class QuestionList {
     // Focus inside the card (or already dropped to the page by a removed control) continues from the receipt.
     const hadFocus =
       isFromViewer || active === null || active === page.body || (rowElement?.contains(active) ?? false);
-    this.announcement.set(
-      this.transloco.translate('answer.announce', { n: item.number, verb: this.verbOf(response.command) }),
-    );
+    this.announcement.set(this.announcementOf(given));
     this.stamping.update((keys) => new Set(keys).add(key));
     const timer = setTimeout(() => {
       this.timers.delete(timer);
@@ -595,6 +644,7 @@ export class QuestionList {
         this.orchestrationWaits.set(view.orchestrationWaits);
         this.stalledJobs.set(view.stalledJobs);
         this.omitted.set(view.omitted);
+        this.readOnlySlugs.set(new Set(view.readOnlySlugs));
         this.answeredItems.reconcile(view.readSlugs, this.refsOf(view.items));
       } else {
         const items = await this.api.projectQuestions(project);
@@ -610,6 +660,7 @@ export class QuestionList {
         this.orchestrationWaits.set([]);
         this.stalledJobs.set([]);
         this.omitted.set([]);
+        this.readOnlySlugs.set(new Set());
         this.answeredItems.reconcile([project.slug], this.refsOf(items));
       }
       this.state.set('ready');

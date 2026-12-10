@@ -155,9 +155,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .question__owner-question-text {
@@ -178,12 +175,11 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
 }
 
 .question__option {
   display: flex;
+  margin: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
@@ -204,4 +200,17 @@
 .question__option-letter {
   color: var(--text-2);
   font-weight: var(--fw-semibold);
+}
+
+/* #1323: a member's card says who decides where the answer controls would be. */
+.question__member-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
 }

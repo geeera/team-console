@@ -19,7 +19,13 @@ import type {
   Section,
   TeamRecommendation,
 } from '@shared/contracts';
-import { isJobKind, isNeedsYouActionsDriftDto, isOrchestrationWaitReason, isUlid } from '@shared/contracts';
+import {
+  isDecisionRevision,
+  isJobKind,
+  isNeedsYouActionsDriftDto,
+  isOrchestrationWaitReason,
+  isUlid,
+} from '@shared/contracts';
 import { ANSWERS, isAnswerCommand, isOwnerCategory, isTeamRecommendation } from '@shared/owner-grammar';
 
 /**
@@ -53,6 +59,47 @@ export interface QuestionItem {
   readonly context: QuestionContextDto | null;
   /** The body's owner questions (#1321), bounded plain text; `null` (or absent) when it has none to show. */
   readonly ownerQuestions?: readonly OwnerQuestionDto[] | null;
+  /**
+   * #1323: the revision of `ownerQuestions` the server computed; an answer on the option card echoes it, so the server
+   * can refuse it when the questions changed since this read. `null` (or absent) without questions.
+   */
+  readonly ownerQuestionsRevision?: string | null;
+  /**
+   * #1323: every owner decision the item is about (`categoriesOf`); the sensitive ones get a chip on the card and a
+   * confirmation before an answer is written. Absent on items built before #1323 (tests, older fixtures): read as
+   * `category` alone through `categoriesOfItem`.
+   */
+  readonly categories?: readonly OwnerCategory[];
+}
+
+/**
+ * The owner questions an item shows (#1321): only a team item's, and only a question's — a release or design card
+ * keeps its own answers. `null` when there are none.
+ */
+export function ownerQuestionsOfItem(
+  item: Pick<QuestionItem, 'authorTrusted' | 'section' | 'ownerQuestions'>,
+): readonly OwnerQuestionDto[] | null {
+  const questions = item.authorTrusted && item.section === 'question' ? (item.ownerQuestions ?? null) : null;
+  return questions !== null && questions.length > 0 ? questions : null;
+}
+
+/**
+ * An option card (#1323): owner questions bound to a revision, answered by choosing one option per question. Never
+ * for an outsider's item, and never without the revision the server must check the answer against.
+ */
+export function isOptionCard(item: QuestionItem): boolean {
+  return (
+    ownerQuestionsOfItem(item) !== null &&
+    typeof item.ownerQuestionsRevision === 'string' &&
+    item.allowedCommands.includes('approve')
+  );
+}
+
+/** The item's categories: the server's list, else the one `category` an older read carried. */
+export function categoriesOfItem(
+  item: Pick<QuestionItem, 'category' | 'categories'>,
+): readonly OwnerCategory[] {
+  return item.categories ?? (item.category === null ? [] : [item.category]);
 }
 
 /** A project whose inbox "Needs you" could not read; the others are still listed. */
@@ -115,6 +162,11 @@ export interface NeedsYouView {
   readonly orchestrationWaits: readonly QuestionOrchestrationWait[];
   readonly stalledJobs: readonly QuestionStalledJob[];
   readonly omitted: readonly NeedsYouProjectRef[];
+  /**
+   * #1323: projects whose items this caller may not answer (`canManage: false`, a member of the account): their cards
+   * are read-only. A hint only; the answer routes refuse a member on their own.
+   */
+  readonly readOnlySlugs: readonly string[];
 }
 
 const SECTIONS: ReadonlySet<string> = new Set(Object.keys(ANSWERS));
@@ -211,8 +263,23 @@ function isInboxItem(value: unknown): value is InboxItemDto {
     // Absent when the item asks no owner questions (#1321), and from a server that predates it.
     (value['ownerQuestions'] === undefined ||
       value['ownerQuestions'] === null ||
-      isOwnerQuestions(value['ownerQuestions']))
+      isOwnerQuestions(value['ownerQuestions'])) &&
+    (value['ownerQuestionsRevision'] === undefined || isDecisionRevision(value['ownerQuestionsRevision'])) &&
+    (value['categories'] === undefined ||
+      (Array.isArray(value['categories']) && value['categories'].every(isOwnerCategory)))
   );
+}
+
+/**
+ * The answer binding of an item (#1323): its questions with the revision they were read at, or nothing. Questions
+ * without a revision (a server that predates #1323) are shown but never sent as a decision.
+ */
+function bindingOf(item: InboxItemDto): Pick<QuestionItem, 'ownerQuestions' | 'ownerQuestionsRevision'> {
+  const questions = item.ownerQuestions ?? null;
+  return {
+    ownerQuestions: questions,
+    ownerQuestionsRevision: questions === null ? null : (item.ownerQuestionsRevision ?? null),
+  };
 }
 
 function isNeedsYouItem(value: unknown): value is NeedsYouItemDto {
@@ -372,7 +439,8 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
       category: item.category,
       recommendation: item.recommendation,
       context: item.context ?? null,
-      ownerQuestions: item.ownerQuestions ?? null,
+      ...bindingOf(item),
+      categories: item.categories ?? (item.category === null ? [] : [item.category]),
     })),
     readSlugs: dto.projects.filter((project) => project.problem === null).map((project) => project.slug),
     problems: dto.projects.flatMap((project) =>
@@ -450,6 +518,9 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
           ],
     ),
     omitted: dto.omittedProjects,
+    readOnlySlugs: dto.projects
+      .filter((project) => project.canManage === false)
+      .map((project) => project.slug),
   };
 }
 
@@ -469,6 +540,7 @@ export function projectQuestionsOf(project: NeedsYouProjectRef, dto: QuestionsDt
     category: item.category,
     recommendation: item.recommendation,
     context: item.context ?? null,
-    ownerQuestions: item.ownerQuestions ?? null,
+    ...bindingOf(item),
+    categories: item.categories ?? (item.category === null ? [] : [item.category]),
   }));
 }

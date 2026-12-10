@@ -1,0 +1,75 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.options__questions,
+.options__question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.options__questions {
+  gap: var(--space-4);
+}
+
+.options__question {
+  gap: var(--space-2);
+}
+
+/* Letter, words, then the «Рекомендуем» chip inside the label: read together, wraps, never truncates. */
+.options__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.options__letter {
+  font-family: var(--font-id);
+  font-weight: var(--fw-semibold);
+}
+
+.options__recommended {
+  font-weight: var(--fw-regular);
+}
+
+/* On the checked row the chip would sink into the same tint: it sits on the card's paper there. */
+:has(> input:checked) .options__recommended {
+  background: var(--surface);
+}
+
+/* A changed choice is a sentence in the warning ink, with the quiet way back beside it. */
+.options__changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--warning-text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.options__restore {
+  margin-inline-start: var(--space-1);
+}
+
+.options__summary-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.options__summary-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}

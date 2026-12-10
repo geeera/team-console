@@ -190,8 +190,8 @@ export interface DecisionDto {
    */
   readonly revision: string | null;
   /**
-   * The item's owner category recorded with an option-card approve (the strictest, `categoryOf`, as the row keeps it);
-   * `null` when none was recorded.
+   * The item's owner category recorded with a bound decision, an option-card approve or a bound reject alike (the
+   * strictest, `categoryOf`, as the row keeps it); `null` on any other decision and when the item had none.
    */
   readonly categories: readonly OwnerCategory[] | null;
 }

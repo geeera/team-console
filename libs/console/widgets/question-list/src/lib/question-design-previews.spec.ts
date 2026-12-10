@@ -67,6 +67,7 @@ function item(number: number, overrides: Partial<NeedsYouItemDto> = {}): NeedsYo
     ask: null,
     authorTrusted: true,
     category: null,
+    categories: [],
     recommendation: 'approve',
     context: null,
     project: TC,

@@ -36,6 +36,12 @@ export interface TrackerFailure {
   readonly field: string | null;
   /** Seconds from `Retry-After`, when the server sent one. */
   readonly retryAfter: number | null;
+  /**
+   * The problem slug and its extension members as the server sent them, still untrusted (#1323: the option card reads
+   * `question-changed`, `already-answered` and `answer-confirmation-required` apart from the kind); absent when no
+   * problem body arrived.
+   */
+  readonly problem?: { readonly slug: string | null; readonly extensions: Readonly<Record<string, unknown>> };
 }
 
 /**
@@ -108,6 +114,7 @@ export function trackerFailureOf(error: unknown): TrackerFailure {
     kind,
     field: kind !== 'network' && (listed || kind === 'invalid') ? field : null,
     retryAfter: problem.retryAfterSeconds,
+    problem: { slug: problem.slug, extensions: problem.extensions },
   };
 }
 
