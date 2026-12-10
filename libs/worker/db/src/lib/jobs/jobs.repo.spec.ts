@@ -704,6 +704,36 @@ describe('JobsRepo heartbeat, events and finish judge the stored runner row', ()
     expect(await jobs.finish(id, r, outcome, T1, { ...audit('job.finished'), target: id })).toBe(true);
   });
 
+  const watchAt = (state: 'ok' | 'near-limit', contextTokens: number) => ({
+    v: 1 as const,
+    state,
+    contextTokens,
+    contextLimit: 300_000,
+    sessions: 1,
+    restarts: 0,
+    nudges: 0,
+    compactions: 0,
+    silentForSeconds: null,
+    at: T1,
+  });
+
+  it('keeps the watch report a beat carries, and the last one on a beat without (#1320)', async () => {
+    const { id, r } = await held('d5');
+    expect((await jobs.findById(id))?.watch).toBeNull();
+    const watch = watchAt('near-limit', 245_000);
+    expect(await jobs.heartbeat(id, r, T1, LATER, watch)).toBe(true);
+    expect((await jobs.findById(id))?.watch).toEqual(watch);
+    expect(await jobs.heartbeat(id, r, T1, LATER)).toBe(true);
+    expect((await jobs.findById(id))?.watch).toEqual(watch);
+  });
+
+  it('writes no watch report on a refused beat', async () => {
+    const { id, r } = await held('d6');
+    await env.DB.prepare(`UPDATE runners SET revoked_at = ?2 WHERE id = ?1`).bind(r, T1).run();
+    expect(await jobs.heartbeat(id, r, T1, LATER, watchAt('ok', 1))).toBe(false);
+    expect((await jobs.findById(id))?.watch).toBeNull();
+  });
+
   it('refuses every write once the project is dropped from the stored list after the claim', async () => {
     const { id, r, kept } = await held('d1');
     await allow(r, [kept]);

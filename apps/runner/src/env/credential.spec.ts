@@ -328,6 +328,7 @@ describe('the api-key credential from TC_INFERENCE_API_KEY', () => {
           projectSlug: 'team-console',
           consoleUrl: 'https://console.example',
           socketPath: '/tmp/s',
+          handoffFile: '/tmp/handoff.md',
           home: '/tmp/h',
           tmp: '/tmp/t',
           toolchainPath: '/usr/bin',

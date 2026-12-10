@@ -267,6 +267,20 @@ describe('job socket (threat model C3 / ADR 0006 R4)', () => {
       expect(forwarded[0]).toMatchObject({ kind: 'runner-job', jobToken: null });
     });
 
+    it('forwards its own heartbeat without its body: a job never writes the watch report (#1320)', async () => {
+      await open();
+      const answer = await send(socketPath(), {
+        method: 'POST',
+        path: `/api/v1/runner/jobs/${JOB_ID}/heartbeat`,
+        headers: { ...auth(token), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ watch: { v: 1, state: 'ok', contextTokens: 0, restarts: 0 } }),
+      });
+
+      expect(answer.status).toBe(200);
+      expect(forwarded[0]).toMatchObject({ kind: 'runner-job', jobToken: null });
+      expect(forwarded[0]?.request.body).toBeNull();
+    });
+
     it('forwards a GET without a body', async () => {
       await open();
       await send(socketPath(), { path: '/api/v1/projects/team-console/items', headers: auth(token) });

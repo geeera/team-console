@@ -213,6 +213,17 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   403). `canWrite` comes from `injectCanWriteProject` (`@console/entities/runner`, shared with the PM chat):
   `ArtifactsSectionPage` → `DesignCanvas` → `DesignEditor`. Only a role known to be `member` hides the writes; the
   Worker's 403 is the backstop.
+- Runner context watcher (#1320 S1, #1336, migration 0063): a job is a loop of `claude -p` sessions
+  (`apps/runner/src/watch/session-loop.ts`). Context fill comes from stream-json only (hooks stay off); over
+  `watch.contextTokens` (`config.json`, default 300k, capped at 75 % of a known model window) the session is killed by
+  `backend.kill` right after a main-loop tool result, resumed for one `HANDOFF_PROMPT` turn (`--max-turns 3`), and
+  replaced by a fresh session whose prompt is `promptOf` plus `RESTART_LINE`, at most `watch.maxRestarts` (default 3,
+  bound 5) per job. Prompts are constants (`watch/prompts.ts`), never interpolated; every resume re-passes the launch
+  controls through `claudeLaunchArgv`, the session id taken from the stream and UUID-checked. The handoff is redacted
+  into `TC_HANDOFF_FILE` (the socket dir, 0640) and never leaves the sandbox. The console gets numbers and enums only:
+  `jobs.watch` (`JobWatchDto`, written only by the holding runner's heartbeat, `JobsRepo.heartbeat`; a job's own beat
+  through its socket is forwarded without its body) and `notice` payloads with a `watch` key. `container` only reports
+  (owner decision D6). Runbook: `docs/runbooks/runner.md` «Context watcher».
 
 ## Workspace
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not

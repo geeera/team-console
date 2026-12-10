@@ -23,6 +23,8 @@ import {
   saveRunnerConfig,
   updatePolicyOf,
   updateRunnerConfig,
+  watchSettingsOf,
+  WATCH_DEFAULTS,
   type RunnerConfig,
 } from './config';
 import { RunnerFileError, readPrivateFile, writePrivateFile } from './private-files';
@@ -316,6 +318,36 @@ describe('runner config (ADR 0008 decision 2, threat model C4 row 1)', () => {
         parseRunnerConfig({ ...config, roles: { reviewer: { model: 'claude-opus-5-5' } } });
       expect(parse).toThrow(RunnerFileError);
       expect(parse).toThrow(/roles is no longer read: .*team configuration in the console/);
+    });
+  });
+
+  describe('watch (#1320)', () => {
+    it('defaults to a 300k threshold and 3 restarts, and takes values within the bounds', () => {
+      expect(WATCH_DEFAULTS).toEqual({ contextTokens: 300_000, maxRestarts: 3 });
+      expect(watchSettingsOf(parseRunnerConfig(config))).toEqual(WATCH_DEFAULTS);
+      const parsed = parseRunnerConfig({ ...config, watch: { contextTokens: 60_000, maxRestarts: 0 } });
+      expect(parsed.watch).toEqual({ contextTokens: 60_000, maxRestarts: 0 });
+      expect(watchSettingsOf(parseRunnerConfig({ ...config, watch: { maxRestarts: 5 } }))).toEqual({
+        contextTokens: 300_000,
+        maxRestarts: 5,
+      });
+      expect(parseRunnerConfig({ ...config, watch: { contextTokens: 2_000_000 } }).watch).toEqual({
+        contextTokens: 2_000_000,
+      });
+    });
+
+    it.each<[string, unknown]>([
+      ['a threshold under 50k', { contextTokens: 49_999 }],
+      ['a threshold over 2M', { contextTokens: 2_000_001 }],
+      ['a fractional threshold', { contextTokens: 100_000.5 }],
+      ['a string threshold', { contextTokens: '300000' }],
+      ['more than 5 restarts', { maxRestarts: 6 }],
+      ['negative restarts', { maxRestarts: -1 }],
+      ['an unknown member', { maxRestarts: 1, nudge: true }],
+      ['a prototype member', JSON.parse('{"__proto__": {"maxRestarts": 99}}')],
+      ['no object', 3],
+    ])('refuses %s', (_label, watch) => {
+      expect(() => parseRunnerConfig({ ...config, watch })).toThrow(/watch must be/);
     });
   });
 

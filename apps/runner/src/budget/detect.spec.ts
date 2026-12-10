@@ -20,6 +20,7 @@ const errorResult = (text: string): StreamResult => ({
   turns: 2,
   durationMs: 10,
   usage: null,
+  sessionId: null,
 });
 const ok: StreamResult = { ...errorResult('done'), isError: false };
 

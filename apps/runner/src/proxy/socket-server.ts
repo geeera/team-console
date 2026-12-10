@@ -154,6 +154,9 @@ function redactedBodyOf(
   }
 }
 
+const isJobHeartbeat = (route: { readonly kind: string; readonly pathAndQuery?: string }): boolean =>
+  route.kind === 'runner-job' && route.pathAndQuery?.endsWith('/heartbeat') === true;
+
 /** A JSON body as parsed, or `undefined` when it is not JSON; nothing is redacted, since nothing is forwarded. */
 function jsonOf(raw: Buffer, contentType: string | undefined): unknown {
   if (contentType === undefined || !/^application\/json\b/i.test(contentType)) {
@@ -290,7 +293,9 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
       method,
       pathAndQuery: route.pathAndQuery,
       headers: forwardedHeadersOf(request),
-      body,
+      // A job's own beat extends the lease and nothing else: the watch report is the runner's to write (#1320), and
+      // the console cannot tell a forwarded beat from the runner's, so the job's body never reaches it.
+      body: isJobHeartbeat(route) ? null : body,
     };
     let answer: ForwardResponse;
     try {

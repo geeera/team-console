@@ -67,7 +67,32 @@ export interface RunnerConfig {
   readonly container?: ContainerSettings;
   /** Self-update (ADR 0008 decision 10); `policy` defaults to `notify`. */
   readonly update?: UpdateSettings;
+  /** The context watcher (#1320); every member defaults to `WATCH_DEFAULTS`. */
+  readonly watch?: WatchSettings;
 }
+
+/**
+ * When a session hands off and restarts (#1320 S1): `contextTokens` is the threshold in tokens (the model's known
+ * window caps it at 75 %), `maxRestarts` the restarts one job may make. Hard bounds keep a typo from turning the
+ * watcher into a cost runaway (a restart re-sends the prompt prefix and a handoff turn).
+ */
+export interface WatchSettings {
+  readonly contextTokens?: number;
+  readonly maxRestarts?: number;
+}
+
+export const WATCH_DEFAULTS: Required<WatchSettings> = { contextTokens: 300_000, maxRestarts: 3 };
+export const WATCH_BOUNDS = {
+  contextTokens: { min: 50_000, max: 2_000_000 },
+  maxRestarts: { min: 0, max: 5 },
+} as const satisfies Record<keyof WatchSettings, { readonly min: number; readonly max: number }>;
+
+export const watchSettingsOf = (config: {
+  readonly watch?: WatchSettings | undefined;
+}): Required<WatchSettings> => ({
+  ...WATCH_DEFAULTS,
+  ...config.watch,
+});
 
 /**
  * `off`: `update` refuses and the runner never looks; `notify`: the runner logs an available release and the operator
@@ -176,6 +201,7 @@ const CONFIG_KEYS = [
   'repositories',
   'container',
   'update',
+  'watch',
 ] as const;
 
 /** The per-runner model override ADR 0009 removed: a host must not quietly change a project's model. */
@@ -215,6 +241,7 @@ function parseJobSettings(value: Record<string, unknown>): Partial<RunnerConfig>
     repositories?: Record<string, string>;
     container?: ContainerSettings;
     update?: UpdateSettings;
+    watch?: WatchSettings;
   } = {};
   if (value['credential'] !== undefined) {
     const credential = parseCredentialConfig(value['credential']);
@@ -280,7 +307,34 @@ function parseJobSettings(value: Record<string, unknown>): Partial<RunnerConfig>
     }
     settings.update = { policy: update['policy'] as UpdatePolicy };
   }
+  if (value['watch'] !== undefined) {
+    settings.watch = parseWatchSettings(value['watch']);
+  }
   return settings;
+}
+
+function parseWatchSettings(value: unknown): WatchSettings {
+  const { contextTokens, maxRestarts } = WATCH_BOUNDS;
+  const fail = (): never => {
+    throw invalid(
+      `watch must be {contextTokens?: ${String(contextTokens.min)}-${String(contextTokens.max)}, maxRestarts?: ${String(maxRestarts.min)}-${String(maxRestarts.max)}}`,
+    );
+  };
+  if (!isRecord(value)) {
+    return fail();
+  }
+  if (
+    Object.keys(value).some((key) => !Object.hasOwn(WATCH_BOUNDS, key)) ||
+    (value['contextTokens'] !== undefined &&
+      !isIntIn(value['contextTokens'], contextTokens.min, contextTokens.max)) ||
+    (value['maxRestarts'] !== undefined && !isIntIn(value['maxRestarts'], maxRestarts.min, maxRestarts.max))
+  ) {
+    return fail();
+  }
+  return {
+    ...(value['contextTokens'] === undefined ? {} : { contextTokens: value['contextTokens'] as number }),
+    ...(value['maxRestarts'] === undefined ? {} : { maxRestarts: value['maxRestarts'] as number }),
+  };
 }
 
 const isIntIn = (value: unknown, min: number, max: number): value is number =>

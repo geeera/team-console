@@ -7,6 +7,7 @@ import {
   RUNNER_POLL_SECONDS,
   checkClaimRunnerInput,
   checkFinishJobInput,
+  checkHeartbeatInput,
   checkJobEventsInput,
   finishCostOf,
   isUlid,
@@ -66,6 +67,16 @@ const FINISH_DISPATCH_MAX = 2;
 /** A 256-bit opaque job token under the prefix the redactor knows (ADR 0006 decision 8, ADR 0008 decision 1). */
 function newJobToken(): string {
   return randomOpaqueToken(JOB_TOKEN_PREFIX);
+}
+
+/** A body text as JSON, or `undefined` when it is not JSON (the input check then refuses it, naming the body). */
+function parsedJsonOf(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    // Malformed JSON is the client's input, answered as a validation problem; the parser's message is dropped.
+    return undefined;
+  }
 }
 
 function invalid(c: Context, type: string, field: string, detail: string): Response {
@@ -320,12 +331,18 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       return c.json(body);
     })
 
-    .post('/jobs/:id/heartbeat', async (c) => {
+    .post('/jobs/:id/heartbeat', writeLimit(SMALL_WRITE_MAX_BYTES), async (c) => {
       const runner = runnerOf(c);
       const now = new Date();
       const job = await heldJobOf(c, runner, now.toISOString());
       if (job instanceof Response) {
         return job;
+      }
+      // No body at all is a beat without a report, as an older runner (or a job's own beat through the socket) sends.
+      const raw = await c.req.text();
+      const input = checkHeartbeatInput(raw.trim() === '' ? {} : parsedJsonOf(raw));
+      if (!input.ok) {
+        return invalid(c, 'job-heartbeat-invalid', input.field, input.detail);
       }
       // The lease never runs past the job's wall-clock limit (#490 review): `maxMinutes` is a server-side cap, not
       // only the runner's kill, counted from the start (or the claim, before any `started` event).
@@ -340,7 +357,15 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         });
       }
       const leaseUntil = new Date(Math.min(now.getTime() + JOB_LEASE_SECONDS * 1000, deadline)).toISOString();
-      if (!(await new JobsRepo(c.env.DB).heartbeat(job.id, runner.runnerId, now.toISOString(), leaseUntil))) {
+      if (
+        !(await new JobsRepo(c.env.DB).heartbeat(
+          job.id,
+          runner.runnerId,
+          now.toISOString(),
+          leaseUntil,
+          input.value.watch ?? null,
+        ))
+      ) {
         return lostWriteRefusal(c, runner, job.id, now.toISOString());
       }
       const body: HeartbeatResponse = { leaseUntil };

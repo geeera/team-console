@@ -632,6 +632,49 @@ The pause lifts by itself. Stage A has no manual resume. Do not delete or edit `
 it cannot read, and the console keeps its own copy of the pause until the time it was given. An unknown failure is
 never retried. It shows as `failed` with the exit code.
 
+## Context watcher (#1320)
+
+A long job fills its session's context. Before the CLI's own compaction summarises its state away, the runner hands
+the job over to a fresh session of the same job:
+
+1. The runner reads the context in use from the stream (the newest main-loop request's prompt size). At 80 % of the
+   limit the heartbeat says `near-limit`; at the limit the runner waits for the next tool result, when no tool is
+   running, and kills the session with the same kill the `maxMinutes` limit uses.
+2. It resumes that session (`claude -p --resume <id>`) for one turn of at most 3 turns with a fixed prompt that asks
+   for the state handoff (scope, pull requests, work in flight, queue, rules, owner decisions) ending with the line
+   `handoff: complete`. Without that line, or if the turn fails or runs past 10 minutes, the runner writes its own
+   short handoff from numbers and tool names instead.
+3. The handoff is redacted and written to `handoff.md` in the job's socket directory; the job sees its path as
+   `TC_HANDOFF_FILE`. A fresh session starts with the job's prompt plus one fixed line pointing at that file.
+
+Every resume and fresh session gets the same launch flags as the first one (settings, setting sources, MCP config,
+disallowed tools, model). The job keeps its lease, token, socket and sandbox; the handoff never leaves the sandbox and
+is wiped with it. In-process subagents of the killed session stop with it; the handoff's "Running at handoff" section
+is how the fresh session knows to start them again.
+
+`config.json` → `watch` (both optional; the runner refuses other keys or values out of bounds):
+
+| Key | Default | Bounds | Meaning |
+| --- | --- | --- | --- |
+| `contextTokens` | 300000 | 50000–2000000 | The threshold. A model with a known window caps it at 75 % of that window: 150000 on a 200K model. |
+| `maxRestarts` | 3 | 0–5 | Restarts one job may make. At the cap the runner posts a `restart-cap` notice and the session runs on (the CLI compacts). `0` turns restarts off. |
+
+```json
+"watch": { "contextTokens": 300000, "maxRestarts": 3 }
+```
+
+What the console sees: each heartbeat carries `watch` (state, context tokens, the limit, sessions, restarts,
+compactions; numbers and enums only), the job's events carry `notice` rows with a `watch` key (`context` every 50000
+tokens, `compaction`, `handoff` with `session` or `fallback` and its size in bytes, `restart`, `restart-cap`,
+`restart-unavailable`), and the finish's metrics sum the sessions: `total_cost_usd` is each session's last result
+added up (a resumed session's total already holds its earlier spend), plus `sessions`, `restarts`, `compactions`
+and `contextTokensMax` when the watcher acted.
+
+Only the `user` backend (and `none` in local development) restarts. On `container` the session's transcript does not
+survive the container, so the watcher only reports (`restart-unavailable`, reason `backend`) and never kills (owner
+decision D6, 2026-12-09); the job runs on as it did before. The same notice with reason `session-id` means the CLI
+gave no session id to resume.
+
 ## Update (decision 10, RR13)
 
 `config.json` → `update.policy` decides what the runner does about new releases. The default is `notify`.
