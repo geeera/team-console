@@ -23,6 +23,8 @@ const GLYPHS = {
   board: 'M4 4h16v16H4zM9 4v16M15 4v16',
   // Analytics (#783): three bars on a baseline.
   chart: 'M3 20h18M6 20v-7M12 20V5M18 20v-10',
+  // «До цели» (#1324): the section tab, the overview card's goal line and the finish of the sprint runway.
+  flag: 'M6 21V4M6 4.5h11l-2.5 4 2.5 4H6',
   stack: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   play: 'M7 4l12 8-12 8z',
   // Settings (#24): archive a project, external GitHub links, copy a command, the connection and offline states.

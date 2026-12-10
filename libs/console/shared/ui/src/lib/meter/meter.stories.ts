@@ -61,6 +61,17 @@ export const AppearRtl: Story = {
     `,
   }),
 };
+/** #1324: `lg` is the thick runway a hero figure stands on («До цели»); `md` stays the row meter. */
+export const Sizes: Story = {
+  render: () => ({
+    template: `
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3)">
+        <tc-meter [value]="12" [max]="20" />
+        <tc-meter size="lg" [value]="12" [max]="20" />
+      </div>
+    `,
+  }),
+};
 export const States: Story = { render: () => ({ template: states }) };
 export const Dark: Story = { ...darkTheme, render: () => ({ template: states }) };
 export const Phone: Story = { ...phoneViewport, render: () => ({ template: states }) };

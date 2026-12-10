@@ -1,5 +1,7 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+export type MeterSize = 'md' | 'lg';
+
 /**
  * A thin progress bar for a ratio the text next to it already states ("3 of 8 done"), so it is decorative:
  * `aria-hidden`, never the only carrier of the number. `max` 0 reads as empty, values outside 0…max are clamped.
@@ -21,13 +23,15 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input }
   ></i>`,
   styleUrl: './meter.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-meter', 'aria-hidden': 'true' },
+  host: { class: 'tc-meter', 'aria-hidden': 'true', '[class.tc-meter--lg]': 'size() === "lg"' },
 })
 export class Meter {
   readonly value = input.required<number>();
   readonly max = input.required<number>();
   /** Fills from empty on first show instead of standing full-grown. */
   readonly appear = input(false, { transform: booleanAttribute });
+  /** `lg` (#1324): the thick runway a hero figure stands on; `md` is the row meter. */
+  readonly size = input<MeterSize>('md');
 
   protected readonly percent = computed(() => meterPercent(this.value(), this.max()));
 }
