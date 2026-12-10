@@ -1,0 +1,154 @@
+[
+  {
+    "file": "mac-01-card-light.png",
+    "title": "Mac · карточки с вариантами"
+  },
+  {
+    "file": "mac-02-changed-dark.png",
+    "title": "Mac · выбор изменён, тёмная тема"
+  },
+  {
+    "file": "mac-03-confirm-money-light.png",
+    "title": "Mac · подтверждение: деньги"
+  },
+  {
+    "file": "mac-04-confirm-access-dark.png",
+    "title": "Mac · подтверждение: доступ, тёмная тема"
+  },
+  {
+    "file": "mac-05-queue-light.png",
+    "title": "Mac · по очереди (диалог)"
+  },
+  {
+    "file": "mac-06-queue-dark.png",
+    "title": "Mac · по очереди, тёмная тема"
+  },
+  {
+    "file": "mac-07-queue-end-clear-light.png",
+    "title": "Mac · конец очереди: «Всё решено»"
+  },
+  {
+    "file": "mac-08-queue-end-skipped-light.png",
+    "title": "Mac · конец очереди: пропущенные"
+  },
+  {
+    "file": "mac-09-receipt-light.png",
+    "title": "Mac · квитанция «Решено»"
+  },
+  {
+    "file": "mac-10-question-changed-dark.png",
+    "title": "Mac · «Вопрос изменился», тёмная тема"
+  },
+  {
+    "file": "mac-11-offline-light.png",
+    "title": "Mac · нет связи"
+  },
+  {
+    "file": "mac-12-member-dark.png",
+    "title": "Mac · участник, тёмная тема"
+  },
+  {
+    "file": "mac-13-push-desktop.png",
+    "title": "Mac · Chrome (с кнопкой) и Safari (без)"
+  },
+  {
+    "file": "mac-14-confirm-legal-light.png",
+    "title": "Mac · подтверждение: юридическое"
+  },
+  {
+    "file": "mac-15-confirm-release-dark.png",
+    "title": "Mac · подтверждение: релиз, тёмная тема"
+  },
+  {
+    "file": "mac-16-card-en-light.png",
+    "title": "Mac · changed choice, English"
+  },
+  {
+    "file": "mac-17-queue-leave-light.png",
+    "title": "Mac · «Выйти без ответа?»"
+  },
+  {
+    "file": "phone-01-card-light.png",
+    "title": "iPhone · карточка с вариантами, рекомендованное выбрано"
+  },
+  {
+    "file": "phone-02-changed-light.png",
+    "title": "iPhone · выбор изменён: «Вопрос 2: (b) вместо (a)», «Ответить так»"
+  },
+  {
+    "file": "phone-03-changed-dark.png",
+    "title": "iPhone · выбор изменён, тёмная тема"
+  },
+  {
+    "file": "phone-04-receipt-light.png",
+    "title": "iPhone · квитанция «Решено» и «Ещё ждут»"
+  },
+  {
+    "file": "phone-05-confirm-money-light.png",
+    "title": "iPhone · подтверждение: деньги"
+  },
+  {
+    "file": "phone-06-confirm-access-dark.png",
+    "title": "iPhone · подтверждение: доступ, изменённый выбор, тёмная тема"
+  },
+  {
+    "file": "phone-07-queue-light.png",
+    "title": "iPhone · по очереди, «2 из 5»"
+  },
+  {
+    "file": "phone-08-queue-dark.png",
+    "title": "iPhone · по очереди, тёмная тема"
+  },
+  {
+    "file": "phone-09-queue-stamp-light.png",
+    "title": "iPhone · штамп в очереди"
+  },
+  {
+    "file": "phone-10-queue-end-clear-light.png",
+    "title": "iPhone · конец очереди: «Всё решено»"
+  },
+  {
+    "file": "phone-11-queue-end-skipped-dark.png",
+    "title": "iPhone · конец очереди: пропущенные и новые, тёмная тема"
+  },
+  {
+    "file": "phone-12-queue-leave-light.png",
+    "title": "iPhone · «Выйти без ответа?»"
+  },
+  {
+    "file": "phone-13-question-changed-light.png",
+    "title": "iPhone · «Вопрос изменился»"
+  },
+  {
+    "file": "phone-14-already-answered-dark.png",
+    "title": "iPhone · «Уже ответили», тёмная тема"
+  },
+  {
+    "file": "phone-15-offline-light.png",
+    "title": "iPhone · нет связи, выбор сохранён, «Повторить»"
+  },
+  {
+    "file": "phone-16-member-light.png",
+    "title": "iPhone · участник: только чтение"
+  },
+  {
+    "file": "phone-17-push-android.png",
+    "title": "Android · уведомление с «Как рекомендовано»"
+  },
+  {
+    "file": "phone-18-push-ios.png",
+    "title": "iPhone · уведомление без кнопок"
+  },
+  {
+    "file": "phone-19-confirm-push-light.png",
+    "title": "iPhone · из пуша: «Ответить как рекомендовано?»"
+  },
+  {
+    "file": "phone-20-queue-en-light.png",
+    "title": "iPhone · queue, English"
+  },
+  {
+    "file": "phone-21-stamp-reduced-motion.png",
+    "title": "iPhone · штамп при уменьшенном движении"
+  }
+]
