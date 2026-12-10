@@ -1,3 +1,4 @@
+import type { Section } from '@shared/contracts';
 import { problem, routePatternOf, type WorkerContext } from '@worker/core';
 import { GitHubError, type ListTail, type RepoName } from '@worker/github';
 import type { ApiEnv } from '../env';
@@ -37,15 +38,22 @@ export type ServiceWriteRefusal =
    */
   | { readonly type: 'service-protected-item'; readonly reason: 'release' | 'design' | 'question' };
 
-/** Why the labels alone rule the service identity out, or `null` when they do not. Protection wins over the label. */
-export function labelRefusal(labels: readonly string[]): ServiceWriteRefusal | null {
+/**
+ * Why the labels alone rule the service identity out, or `null` when they do not. Protection wins over the label.
+ * `section` is the item's live section where the caller knows it (#1321): a `needs:owner` issue that asks owner
+ * questions is a question by its body, and protected like one.
+ */
+export function labelRefusal(
+  labels: readonly string[],
+  section: Section | null = null,
+): ServiceWriteRefusal | null {
   if (labels.some((label) => PROTECTED_LABELS.has(label))) {
     return { type: 'service-protected-item', reason: 'release' };
   }
   if (labels.some((label) => PROTECTED_PREFIXES.some((prefix) => label.startsWith(prefix)))) {
     return { type: 'service-protected-item', reason: 'design' };
   }
-  if (labels.includes(QUESTION_LABEL)) {
+  if (labels.includes(QUESTION_LABEL) || section === 'question') {
     return { type: 'service-protected-item', reason: 'question' };
   }
   if (!labels.includes(FIXTURE_LABEL)) {
@@ -232,13 +240,14 @@ export interface ServiceWriteReads {
 export async function refuseServiceWrite(
   c: WorkerContext<ApiEnv>,
   labels: readonly string[],
+  section: Section | null,
   reads: ServiceWriteReads,
 ): Promise<Response | null> {
   const gate = ownerWriteGate(c);
   if (gate !== 'service') {
     return gate === 'owner' ? null : gate;
   }
-  const byLabels = labelRefusal(labels);
+  const byLabels = labelRefusal(labels, section);
   if (byLabels !== null) {
     return refusalResponse(c, byLabels, 'labels');
   }

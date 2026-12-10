@@ -3,13 +3,14 @@ import {
   ANSWERS,
   askOf,
   categoryOf,
+  itemSectionOf,
   kindOf,
   recommendationOf,
-  sectionOf,
   sectionRank,
 } from '@shared/owner-grammar';
 import { withoutInvisibles } from '@shared/plain-text';
 import type { IssueRecord } from './github-records';
+import { ownerQuestionsFieldOf } from './owner-questions';
 import { questionContextOf } from './question-context';
 import { githubUrlOrNull, isTrustedAuthor } from './untrusted-text';
 
@@ -37,13 +38,14 @@ interface Classified {
 function classified(issues: readonly IssueRecord[]): Classified[] {
   const found: Classified[] = [];
   for (const issue of ownerFacing(issues)) {
-    const section = sectionOf(issue.labels, kindOf(issue.labels));
+    const authorTrusted = isTrustedAuthor(issue);
+    // #1321: a needs:owner issue whose team-written body asks owner questions is a question, not an action item.
+    const section = itemSectionOf(issue.labels, kindOf(issue.labels), issue.body, authorTrusted);
     if (section === null) {
       continue;
     }
     // brief.needs: an empty answer line is no answer line (`issue.get("ask") or …` → None).
     const ask = askOf(issue.body) || null;
-    const authorTrusted = isTrustedAuthor(issue);
     found.push({
       issue,
       item: {
@@ -60,6 +62,7 @@ function classified(issues: readonly IssueRecord[]): Classified[] {
         recommendation: recommendationOf(ask),
         // An outsider's body never shapes the card (#276): only the team's own questions are read for context.
         context: authorTrusted ? questionContextOf(issue.body) : null,
+        ...ownerQuestionsFieldOf(authorTrusted && section === 'question' ? issue.body : null),
       },
     });
   }

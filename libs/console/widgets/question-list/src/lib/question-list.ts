@@ -443,7 +443,8 @@ export class QuestionList {
 
   /**
    * «Запустить снова» queued a job (#1320 S3): the list says so, reads Needs you again (the row goes once the newer job
-   * exists), and focus moves from the vanished button to the next row's first action, else to the attention list.
+   * exists), and focus moves from the vanished button to the next row's first action, else to the attention list,
+   * else (no attention row left) to the lead or the empty state.
    */
   protected async onStalledQueued(kind: RunNowKind, slug: string): Promise<void> {
     const host = this.host.nativeElement;
@@ -462,7 +463,16 @@ export class QuestionList {
         const list = host.querySelector<HTMLElement>('[data-testid="project-attention"]');
         const next = list?.querySelectorAll<HTMLElement>(':scope > li')[Math.max(at, 0)];
         const action = next?.querySelector<HTMLElement>('button, a[href]') ?? null;
-        (action ?? list)?.focus();
+        // The queued row may have been the last attention row: the list is then gone, and focus must not fall to body.
+        const target =
+          action ??
+          list ??
+          host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"]') ??
+          host;
+        if (target !== action && target !== list && !target.hasAttribute('tabindex')) {
+          target.tabIndex = -1;
+        }
+        target.focus();
       },
       { injector: this.injector },
     );

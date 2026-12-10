@@ -12,6 +12,7 @@ import type {
   NeedsYouProjectProblem,
   NeedsYouProjectRef,
   NeedsYouStalledJobDto,
+  OwnerQuestionDto,
   QuestionContextDto,
   QuestionDto,
   QuestionsDto,
@@ -50,6 +51,8 @@ export interface QuestionItem {
   readonly recommendation: TeamRecommendation | null;
   /** The body's fixed sections as plain text (#276); `null` for an outsider's item or a body without any. */
   readonly context: QuestionContextDto | null;
+  /** The body's owner questions (#1321), bounded plain text; `null` (or absent) when it has none to show. */
+  readonly ownerQuestions?: readonly OwnerQuestionDto[] | null;
 }
 
 /** A project whose inbox "Needs you" could not read; the others are still listed. */
@@ -139,6 +142,38 @@ function isQuestionContext(value: unknown): value is QuestionContextDto {
   );
 }
 
+const OPTION_LETTER = /^[a-h]$/;
+
+function isOwnerQuestionOption(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value['letter'] === 'string' &&
+    OPTION_LETTER.test(value['letter']) &&
+    typeof value['text'] === 'string' &&
+    typeof value['recommended'] === 'boolean'
+  );
+}
+
+/** The server's shape (#1321), checked again: exactly one recommended option per question, or nothing is shown. */
+function isOwnerQuestions(value: unknown): value is OwnerQuestionDto[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (question: unknown) =>
+        isRecord(question) &&
+        typeof question['number'] === 'number' &&
+        Number.isSafeInteger(question['number']) &&
+        question['number'] > 0 &&
+        typeof question['text'] === 'string' &&
+        Array.isArray(question['options']) &&
+        question['options'].length >= 2 &&
+        question['options'].every(isOwnerQuestionOption) &&
+        question['options'].filter((option: unknown) => isRecord(option) && option['recommended'] === true)
+          .length === 1,
+    )
+  );
+}
+
 function isProjectRef(value: unknown): value is NeedsYouProjectRef {
   return (
     isRecord(value) &&
@@ -172,7 +207,11 @@ function isInboxItem(value: unknown): value is InboxItemDto {
     (value['category'] === null || isOwnerCategory(value['category'])) &&
     (value['recommendation'] === null || isTeamRecommendation(value['recommendation'])) &&
     // Absent from a server that predates #276: the card then shows what it showed before.
-    (value['context'] === undefined || value['context'] === null || isQuestionContext(value['context']))
+    (value['context'] === undefined || value['context'] === null || isQuestionContext(value['context'])) &&
+    // Absent when the item asks no owner questions (#1321), and from a server that predates it.
+    (value['ownerQuestions'] === undefined ||
+      value['ownerQuestions'] === null ||
+      isOwnerQuestions(value['ownerQuestions']))
   );
 }
 
@@ -333,6 +372,7 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
       category: item.category,
       recommendation: item.recommendation,
       context: item.context ?? null,
+      ownerQuestions: item.ownerQuestions ?? null,
     })),
     readSlugs: dto.projects.filter((project) => project.problem === null).map((project) => project.slug),
     problems: dto.projects.flatMap((project) =>
@@ -429,5 +469,6 @@ export function projectQuestionsOf(project: NeedsYouProjectRef, dto: QuestionsDt
     category: item.category,
     recommendation: item.recommendation,
     context: item.context ?? null,
+    ownerQuestions: item.ownerQuestions ?? null,
   }));
 }

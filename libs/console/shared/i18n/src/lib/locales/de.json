@@ -260,6 +260,11 @@
     }
   },
   "questions": {
+    "ownerQuestions": {
+      "number": "Frage {{n}}.",
+      "recommended": "Empfohlen",
+      "approveHint": "„Freigeben“ übernimmt bei jeder Frage die empfohlene Option. Für eine andere tippen Sie auf „Ablehnen“ und nennen Sie sie, zum Beispiel „Q2: b“."
+    },
     "seal": {
       "release": "Zum Release · {{date}}"
     },

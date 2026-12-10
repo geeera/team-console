@@ -139,6 +139,47 @@ describe('question context (#276)', () => {
   });
 });
 
+describe('owner questions (#1321)', () => {
+  const questions = [
+    {
+      number: 1,
+      text: 'Где хранить?',
+      options: [
+        { letter: 'a', text: 'R2', recommended: true },
+        { letter: 'b', text: 'SeaweedFS', recommended: false },
+      ],
+    },
+  ];
+  const withQuestions = (value: unknown): unknown => {
+    const dto = needsYou();
+    return {
+      ...dto,
+      items: dto.items.map((item, index) => (index === 0 ? { ...item, ownerQuestions: value } : item)),
+    };
+  };
+
+  it('carries the questions, and reads an absent field as none', () => {
+    const view = needsYouViewOf(withQuestions(questions) as NeedsYouDto);
+    expect(view.items[0]?.ownerQuestions).toEqual(questions);
+    expect(view.items[1]?.ownerQuestions).toBeNull();
+  });
+
+  it('refuses a question without exactly one recommended option, or with an unknown letter', () => {
+    const none = [
+      { ...questions[0], options: questions[0]?.options.map((o) => ({ ...o, recommended: false })) },
+    ];
+    const two = [
+      { ...questions[0], options: questions[0]?.options.map((o) => ({ ...o, recommended: true })) },
+    ];
+    const letter = [
+      { ...questions[0], options: [{ letter: 'z', text: 'x', recommended: true }, questions[0]?.options[1]] },
+    ];
+    for (const value of [none, two, letter, 'Q1']) {
+      expect(isNeedsYouDto(withQuestions(value))).toBe(false);
+    }
+  });
+});
+
 describe('needsYouViewOf', () => {
   it('keeps the server order and tags, lists read projects, problems and omitted ones', () => {
     const view = needsYouViewOf(needsYou());

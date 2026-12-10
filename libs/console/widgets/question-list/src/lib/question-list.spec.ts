@@ -926,6 +926,32 @@ describe('QuestionList', () => {
       expect(document.activeElement?.getAttribute('data-testid')).toBe('actions-drift');
     });
 
+    it('Run again on the last attention row moves focus to the empty state, never to body', async () => {
+      const { settle, root, fixture } = await render(null);
+      http
+        .expectOne(NEEDS_YOU_ITEMS_URL)
+        .flush({ ...needsYouBody([]), projects: [{ ...ACME, stalledJob: STALLED }] });
+      await settle();
+
+      (root.querySelector('[data-testid="stalled-job-again"]') as HTMLButtonElement).click();
+      await settle();
+      http
+        .expectOne('/api/v1/projects/acme/jobs')
+        .flush(queuedJobFixture({ projectSlug: 'acme', kind: 'slot-dev' }), {
+          status: 201,
+          statusText: 'Created',
+        });
+      await settle();
+      http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ ...needsYouBody([]), projects: [ACME] });
+      await settle();
+      fixture.detectChanges();
+      await settle();
+
+      expect(root.querySelector('[data-testid="project-attention"]')).toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(root.contains(document.activeElement)).toBe(true);
+    });
+
     it('a member gets neither row: the Worker never sends them, and nothing is invented', async () => {
       const { settle, root } = await render(null);
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush({

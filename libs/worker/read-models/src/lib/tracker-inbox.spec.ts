@@ -210,3 +210,33 @@ describe('trackerInboxItemsOf and buildTrackerQuestions', () => {
     ]);
   });
 });
+
+describe('owner questions on a row (#1321)', () => {
+  const row = (number: number, createdByKind: TrackerInboxRow['createdByKind']): TrackerInboxRow => ({
+    key: `TC-${String(number)}`,
+    number,
+    kind: 'chore',
+    title: 'Pick the storage',
+    body: '## Вопросы владельцу\n**Q1. Где хранить?**\n- (a) R2 (рекомендую)\n- (b) SeaweedFS',
+    labels: ['status:approved', 'kind:chore', 'needs:owner'],
+    createdByKind,
+    ask: null,
+  });
+
+  it('answers a team row with valid questions as a question, with approve and reject', () => {
+    const [entry] = trackerInboxItemsOf([row(1, 'job')]);
+    expect(entry?.item.section).toBe('question');
+    expect(entry?.allowedCommands).toEqual(ANSWERS.question);
+    expect(entry?.item.ownerQuestions?.[0]?.options[0]).toEqual({
+      letter: 'a',
+      text: 'R2',
+      recommended: true,
+    });
+  });
+
+  it('keeps an imported row an action item until it is re-confirmed (R7)', () => {
+    const [entry] = trackerInboxItemsOf([row(2, 'import')]);
+    expect(entry?.item.section).toBe('owner');
+    expect(entry?.item.ownerQuestions).toBeUndefined();
+  });
+});

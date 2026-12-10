@@ -86,6 +86,14 @@ describe('labelRefusal', () => {
     expect(labelRefusal(['team:demo'])?.type).toBe('service-protected-item');
     expect(labelRefusal(['kind:question'])?.type).toBe('service-protected-item');
   });
+
+  it('protects a needs:owner fixture whose body asks owner questions like a question (#1321)', () => {
+    expect(labelRefusal(['needs:owner', FIXTURE_LABEL], 'question')).toEqual({
+      type: 'service-protected-item',
+      reason: 'question',
+    });
+    expect(labelRefusal(['needs:owner', FIXTURE_LABEL], 'owner')).toBeNull();
+  });
 });
 
 describe('fixtureProvenanceRefusal (#193)', () => {
@@ -255,7 +263,7 @@ describe('refuseServiceWrite and its recheck by identity kind (#443)', () => {
       await next();
     });
     app.post('/first', async (c) => {
-      const refused = await refuseServiceWrite(c, FIXTURE_LABELS, {
+      const refused = await refuseServiceWrite(c, FIXTURE_LABELS, null, {
         labelHistory: async () => {
           reads.push('history');
           return whole([event('labeled', OWNER)]);

@@ -260,6 +260,11 @@
     }
   },
   "questions": {
+    "ownerQuestions": {
+      "number": "Pergunta {{n}}.",
+      "recommended": "Recomendada",
+      "approveHint": "“Aprovar” aceita a opção recomendada em cada pergunta. Para escolher outra, toque em “Rejeitar” e diga qual, por exemplo “Q2: b”."
+    },
     "seal": {
       "release": "Para lançar · {{date}}"
     },
