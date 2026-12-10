@@ -119,7 +119,7 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   fed says `complete: false` instead of a lower number; `GOAL_GITHUB_BUDGET` (30) bounds the request.
   On the console tracker (slice 3, migration 0064) links are `item_links` rows (`ItemLinksRepo`, the only writer):
   `PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target` (the item-write row, `Idempotency-Key`, one `edited`
-  event, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
+  event, each change touches only its own row so concurrent changes both survive, 422 `item-link-cycle` for a loop of the same kind, a no-op writes nothing), read for «До цели» in one batch
   by `goalLinksOf`; an epic is the `epic` flag or any item with children. No read follows links more than one step.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through

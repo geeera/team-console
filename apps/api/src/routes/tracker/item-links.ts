@@ -9,6 +9,7 @@ import {
 } from '@shared/contracts';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import {
+  ITEM_LINK_DEPTH_MAX,
   ItemLinksRepo,
   ItemsRepo,
   type ItemLinksRecord,
@@ -64,6 +65,15 @@ async function linkOf(
     return invalid(c, 'item-link-invalid', 'target', 'target is not an item of this project');
   }
   return { kind, target: { id: target.id, number: target.number } };
+}
+
+function loopDetail(kind: ItemLinkKindDto, loop: 'loop' | 'too-deep'): string {
+  if (loop === 'too-deep') {
+    return `The target's chain of links is ${String(ITEM_LINK_DEPTH_MAX)} steps or longer`;
+  }
+  return kind === 'parent'
+    ? 'The target is already below this item'
+    : 'The target already waits for this item';
 }
 
 /** The links after adding (`PUT`) or removing (`DELETE`) one; `null` when they would not change. */
@@ -142,20 +152,24 @@ export function createTrackerItemLinkRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
             `An item waits for at most ${String(ITEM_BLOCKED_BY_MAX)} items`,
           );
         }
-        if (isAdd && (await repo.createsCycle(item.id, link.kind, [link.target.id]))) {
+        const loop = isAdd ? await repo.loopOf(item.id, link.kind, link.target.id) : null;
+        if (loop !== null) {
           return problem(c, {
             type: 'item-link-cycle',
             title: 'The link closes a loop',
             status: 422,
-            detail:
-              link.kind === 'parent'
-                ? 'The target is already below this item'
-                : 'The target already waits for this item',
+            detail: loopDetail(link.kind, loop),
           });
         }
-        await repo.replace(project.slug, item, { before, after }, actor, new Date().toISOString(), [
-          complete(200, 'item', { value: String(item.id) }),
-        ]);
+        await repo.change(
+          project.slug,
+          item,
+          { ...link, isAdd },
+          { before, after },
+          actor,
+          new Date().toISOString(),
+          [complete(200, 'item', { value: String(item.id) })],
+        );
         c.get('logger').info('tracker item links changed', {
           slug: project.slug,
           number: item.number,

@@ -1,3 +1,4 @@
+import { ITEM_BLOCKED_BY_MAX } from '@shared/contracts';
 import { itemEventStatement, type TrackerActor } from './item-events.repo';
 
 /** How far a cycle check walks: deeper chains than this are refused as if they looped. */
@@ -32,9 +33,10 @@ export interface GoalLinksRecord {
 
 /**
  * The console tracker's item links (#1324 slice 3, migration 0064): an item's epic and what it waits for. The only
- * writer of `item_links`. A replace is one batch (the old links out, the new in, one `edited` event); a cycle is
- * refused before it (`createsCycle`). Two concurrent writes could still close a loop between them, which costs nothing:
- * no read follows links more than one step.
+ * writer of `item_links`. Each change touches its own row only (a new parent replaces the parent row, a blocker is
+ * one row), so two concurrent changes of one item never overwrite each other. A loop is refused before the write
+ * (`loopOf`); two concurrent writes could still close one between them, which costs nothing: no read follows links
+ * more than one step.
  */
 export class ItemLinksRepo {
   constructor(private readonly db: D1Database) {}
@@ -59,17 +61,15 @@ export class ItemLinksRepo {
   }
 
   /**
-   * Whether linking `itemId` to `targetIds` by `kind` would close a loop: `itemId` is reachable from a target along
-   * links of the same kind, within `ITEM_LINK_DEPTH_MAX` steps (a longer chain is treated as a loop).
+   * Whether linking `itemId` to `targetId` by `kind` would close a loop: `itemId` is reachable from the target along
+   * links of the same kind. `too-deep` when the chain from the target reaches `ITEM_LINK_DEPTH_MAX` steps, so
+   * the walk stopped before it could tell.
    */
-  async createsCycle(itemId: number, kind: ItemLinkKind, targetIds: readonly number[]): Promise<boolean> {
-    if (targetIds.length === 0) {
-      return false;
-    }
+  async loopOf(itemId: number, kind: ItemLinkKind, targetId: number): Promise<'loop' | 'too-deep' | null> {
     const row = await this.db
       .prepare(
         `WITH RECURSIVE reach(id, depth) AS (
-           SELECT value, 0 FROM json_each(?1)
+           SELECT ?1, 0
            UNION
            SELECT l.target_id, reach.depth + 1 FROM item_links l JOIN reach ON l.item_id = reach.id
            WHERE l.kind = ?2 AND reach.depth < ?4
@@ -77,47 +77,81 @@ export class ItemLinksRepo {
          SELECT EXISTS (SELECT 1 FROM reach WHERE id = ?3) AS loops,
                 EXISTS (SELECT 1 FROM reach WHERE depth >= ?4) AS too_deep`,
       )
-      .bind(JSON.stringify(targetIds), kind, itemId, ITEM_LINK_DEPTH_MAX)
+      .bind(targetId, kind, itemId, ITEM_LINK_DEPTH_MAX)
       .first<{ loops: number; too_deep: number }>();
-    return row !== null && (row.loops === 1 || row.too_deep === 1);
+    if (row?.loops === 1) {
+      return 'loop';
+    }
+    return row?.too_deep === 1 ? 'too-deep' : null;
   }
 
   /**
-   * Replaces the item's links (`before`, as read) with `after` in one batch with `extra` (the idempotency key's
-   * completion), and records the change as an `edited` event with the links before and after, by item number.
+   * Adds or removes one link of the item in one batch with `extra` (the idempotency key's completion), and records
+   * the change as an `edited` event with the links before and after (as the caller read and computed them), by item
+   * number. A blocker beyond `ITEM_BLOCKED_BY_MAX` or one already there is not inserted, so a race never exceeds the
+   * cap or fails the batch.
    */
-  async replace(
+  async change(
     slug: string,
     item: { readonly id: number },
-    change: { readonly before: ItemLinksRecord; readonly after: ItemLinksRecord },
+    link: { readonly kind: ItemLinkKind; readonly target: ItemLinkTarget; readonly isAdd: boolean },
+    record: { readonly before: ItemLinksRecord; readonly after: ItemLinksRecord },
     actor: TrackerActor,
     at: string,
     extra: readonly D1PreparedStatement[],
   ): Promise<void> {
-    const insert = (targetId: number, kind: ItemLinkKind): D1PreparedStatement =>
-      this.db
-        .prepare(
-          `INSERT INTO item_links (project_slug, item_id, target_id, kind, created_at, created_by_kind)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
-        )
-        .bind(slug, item.id, targetId, kind, at, actor.kind);
     await this.db.batch([
-      this.db.prepare('DELETE FROM item_links WHERE item_id = ?1').bind(item.id),
-      ...(change.after.parent === null ? [] : [insert(change.after.parent.id, 'parent')]),
-      ...change.after.blockedBy.map((target) => insert(target.id, 'blocked-by')),
+      ...this.linkStatements(slug, item.id, link, actor, at),
       itemEventStatement(
         this.db,
         item,
         actor,
         {
           kind: 'edited',
-          before: { links: numbersOf(change.before) },
-          after: { links: numbersOf(change.after) },
+          before: { links: numbersOf(record.before) },
+          after: { links: numbersOf(record.after) },
         },
         at,
       ),
       ...extra,
     ]);
+  }
+
+  private linkStatements(
+    slug: string,
+    itemId: number,
+    link: { readonly kind: ItemLinkKind; readonly target: ItemLinkTarget; readonly isAdd: boolean },
+    actor: TrackerActor,
+    at: string,
+  ): D1PreparedStatement[] {
+    if (!link.isAdd) {
+      return [
+        this.db
+          .prepare('DELETE FROM item_links WHERE item_id = ?1 AND kind = ?2 AND target_id = ?3')
+          .bind(itemId, link.kind, link.target.id),
+      ];
+    }
+    if (link.kind === 'parent') {
+      return [
+        this.db.prepare(`DELETE FROM item_links WHERE item_id = ?1 AND kind = 'parent'`).bind(itemId),
+        this.db
+          .prepare(
+            `INSERT INTO item_links (project_slug, item_id, target_id, kind, created_at, created_by_kind)
+             VALUES (?1, ?2, ?3, 'parent', ?4, ?5)`,
+          )
+          .bind(slug, itemId, link.target.id, at, actor.kind),
+      ];
+    }
+    return [
+      this.db
+        .prepare(
+          `INSERT INTO item_links (project_slug, item_id, target_id, kind, created_at, created_by_kind)
+           SELECT ?1, ?2, ?3, 'blocked-by', ?4, ?5
+           WHERE (SELECT COUNT(*) FROM item_links WHERE item_id = ?2 AND kind = 'blocked-by') < ?6
+           ON CONFLICT DO NOTHING`,
+        )
+        .bind(slug, itemId, link.target.id, at, actor.kind, ITEM_BLOCKED_BY_MAX),
+    ];
   }
 
   /** «До цели» (#1324): every epic's children counts and every open blocker of the project, in one batch. */

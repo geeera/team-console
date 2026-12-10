@@ -1,7 +1,14 @@
 import { env } from 'cloudflare:test';
+import { ITEM_BLOCKED_BY_MAX } from '@shared/contracts';
 import { AT, OWNER_ACTOR, seedTrackerItem, seedTrackerProject } from '../../testing/tracker-kit';
 import { ItemEventsRepo } from './item-events.repo';
-import { ItemLinksRepo, type ItemLinksRecord, type ItemLinkTarget } from './item-links.repo';
+import {
+  ITEM_LINK_DEPTH_MAX,
+  ItemLinksRepo,
+  type ItemLinkKind,
+  type ItemLinksRecord,
+  type ItemLinkTarget,
+} from './item-links.repo';
 
 const links = (): ItemLinksRepo => new ItemLinksRepo(env.DB);
 const NONE = { parent: null, blockedBy: [] };
@@ -26,13 +33,25 @@ async function targetOf(id: number): Promise<ItemLinkTarget> {
   return { id: row.id, number: row.number };
 }
 
-async function link(slug: string, itemId: number, parentId: number | null, blockedByIds: readonly number[]) {
+/** One change as the route makes it; `record` defaults to the links read now, before and after alike. */
+async function change(
+  slug: string,
+  itemId: number,
+  kind: ItemLinkKind,
+  targetId: number,
+  isAdd = true,
+  record: { before: ItemLinksRecord; after: ItemLinksRecord } | null = null,
+): Promise<void> {
   const before = await links().linksOf(itemId);
-  const after: ItemLinksRecord = {
-    parent: parentId === null ? null : await targetOf(parentId),
-    blockedBy: await Promise.all(blockedByIds.map(targetOf)),
-  };
-  await links().replace(slug, { id: itemId }, { before, after }, OWNER_ACTOR, AT, []);
+  await links().change(
+    slug,
+    { id: itemId },
+    { kind, target: await targetOf(targetId), isAdd },
+    record ?? { before, after: before },
+    OWNER_ACTOR,
+    AT,
+    [],
+  );
 }
 
 const numbers = (record: ItemLinksRecord) => ({
@@ -48,29 +67,69 @@ async function close(itemId: number): Promise<void> {
     .run();
 }
 
+async function editsOf(itemId: number) {
+  return (await new ItemEventsRepo(env.DB).list(itemId, 0, 20)).filter((event) => event.kind === 'edited');
+}
+
 describe('ItemLinksRepo', () => {
-  it('replaces an item’s links and records one edited event with the links before and after', async () => {
-    const { slug, ids } = await seedItems(4);
-    const [epic, task, blockerA, blockerB] = ids as [number, number, number, number];
-    await link(slug, task, epic, [blockerB, blockerA]);
+  it('adds, replaces and removes links row by row, with one edited event each', async () => {
+    const { slug, ids } = await seedItems(5);
+    const [epic, task, blockerA, blockerB, otherEpic] = ids as [number, number, number, number, number];
+    await change(slug, task, 'parent', epic);
+    await change(slug, task, 'blocked-by', blockerB);
+    await change(slug, task, 'blocked-by', blockerA);
     expect(numbers(await links().linksOf(task))).toEqual({ parent: 1, blockedBy: [3, 4] });
 
-    await link(slug, task, null, [blockerA]);
-    expect(numbers(await links().linksOf(task))).toEqual({ parent: null, blockedBy: [3] });
+    await change(slug, task, 'parent', otherEpic);
+    await change(slug, task, 'blocked-by', blockerB, false);
+    expect(numbers(await links().linksOf(task))).toEqual({ parent: 5, blockedBy: [3] });
+    expect(await editsOf(task)).toHaveLength(5);
+  });
 
-    const events = (await new ItemEventsRepo(env.DB).list(task, 0, 10)).filter(
-      (event) => event.kind === 'edited',
-    );
-    expect(events.map((event) => [event.before, event.after])).toEqual([
-      [{ links: NONE }, { links: { parent: 1, blockedBy: [4, 3] } }],
-      [{ links: { parent: 1, blockedBy: [3, 4] } }, { links: { parent: null, blockedBy: [3] } }],
-    ]);
+  it('records the links before and after as item numbers', async () => {
+    const { slug, ids } = await seedItems(2);
+    const [epic, task] = ids as [number, number];
+    const after = { parent: await targetOf(epic), blockedBy: [] };
+    await change(slug, task, 'parent', epic, true, { before: NONE, after });
+    const [event] = await editsOf(task);
+    expect([event?.before, event?.after]).toEqual([{ links: NONE }, { links: { parent: 1, blockedBy: [] } }]);
+  });
+
+  it('keeps every change made from the same stale read', async () => {
+    const { slug, ids } = await seedItems(4);
+    const [task, epic, blockerA, blockerB] = ids as [number, number, number, number];
+    const stale = await links().linksOf(task);
+    const write = async (kind: ItemLinkKind, targetId: number) =>
+      links().change(
+        slug,
+        { id: task },
+        { kind, target: await targetOf(targetId), isAdd: true },
+        { before: stale, after: stale },
+        OWNER_ACTOR,
+        AT,
+        [],
+      );
+    await write('parent', epic);
+    await write('blocked-by', blockerA);
+    await write('blocked-by', blockerB);
+    // A repeat of an existing blocker is no error and no second row.
+    await write('blocked-by', blockerB);
+    expect(numbers(await links().linksOf(task))).toEqual({ parent: 2, blockedBy: [3, 4] });
+  });
+
+  it('never inserts a blocker beyond the cap', async () => {
+    const { slug, ids } = await seedItems(ITEM_BLOCKED_BY_MAX + 2);
+    const [task, ...others] = ids as [number, ...number[]];
+    for (const other of others) {
+      await change(slug, task, 'blocked-by', other);
+    }
+    expect((await links().linksOf(task)).blockedBy).toHaveLength(ITEM_BLOCKED_BY_MAX);
   });
 
   it('refuses a second parent row and a link to itself at the schema', async () => {
     const { slug, ids } = await seedItems(3);
     const [a, b, c] = ids as [number, number, number];
-    await link(slug, c, a, []);
+    await change(slug, c, 'parent', a);
     const insert = (item: number, target: number, kind: string) =>
       env.DB.prepare(
         `INSERT INTO item_links (project_slug, item_id, target_id, kind, created_at, created_by_kind)
@@ -85,28 +144,44 @@ describe('ItemLinksRepo', () => {
   it('refuses a link across projects at the schema', async () => {
     const first = await seedItems(1);
     const second = await seedItems(1);
-    await expect(link(first.slug, first.ids[0] as number, null, [second.ids[0] as number])).rejects.toThrow(
-      /FOREIGN KEY/,
-    );
+    await expect(
+      change(first.slug, first.ids[0] as number, 'blocked-by', second.ids[0] as number),
+    ).rejects.toThrow(/FOREIGN KEY/);
   });
 
   it('finds a loop along links of the same kind only', async () => {
     const { slug, ids } = await seedItems(3);
     const [a, b, c] = ids as [number, number, number];
     // a waits for b, b waits for c.
-    await link(slug, a, null, [b]);
-    await link(slug, b, null, [c]);
-    expect(await links().createsCycle(c, 'blocked-by', [a])).toBe(true);
-    expect(await links().createsCycle(c, 'parent', [a])).toBe(false);
-    expect(await links().createsCycle(a, 'blocked-by', [c])).toBe(false);
-    expect(await links().createsCycle(a, 'blocked-by', [])).toBe(false);
+    await change(slug, a, 'blocked-by', b);
+    await change(slug, b, 'blocked-by', c);
+    expect(await links().loopOf(c, 'blocked-by', a)).toBe('loop');
+    expect(await links().loopOf(c, 'parent', a)).toBeNull();
+    expect(await links().loopOf(a, 'blocked-by', c)).toBeNull();
+  });
+
+  it('walks a chain up to the limit and says too-deep past it', async () => {
+    const { slug, ids } = await seedItems(ITEM_LINK_DEPTH_MAX + 3);
+    const [outside, ...chain] = ids as [number, ...number[]];
+    // Each chain item's epic is the next one; `outside` is in no link, so no walk ever finds it.
+    for (let index = 0; index < chain.length - 1; index += 1) {
+      await change(slug, chain[index] as number, 'parent', chain[index + 1] as number);
+    }
+    // ITEM_LINK_DEPTH_MAX - 1 steps to the chain's end: walked to the end, no loop.
+    const withinReach = chain[chain.length - ITEM_LINK_DEPTH_MAX] as number;
+    expect(await links().loopOf(outside, 'parent', withinReach)).toBeNull();
+    // ITEM_LINK_DEPTH_MAX + 1 steps: the walk stops before the end.
+    expect(await links().loopOf(outside, 'parent', chain[0] as number)).toBe('too-deep');
   });
 
   it('counts each epic’s children and lists open blockers in number order', async () => {
     const { slug, ids } = await seedItems(5);
     const [epic, childA, childB, blockerA, blockerB] = ids as [number, number, number, number, number];
-    await link(slug, childA, epic, [blockerB, blockerA]);
-    await link(slug, childB, epic, [blockerA]);
+    await change(slug, childA, 'parent', epic);
+    await change(slug, childA, 'blocked-by', blockerB);
+    await change(slug, childA, 'blocked-by', blockerA);
+    await change(slug, childB, 'parent', epic);
+    await change(slug, childB, 'blocked-by', blockerA);
     await close(childB);
     await close(blockerA);
 
