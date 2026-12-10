@@ -7,10 +7,10 @@ import { AnsweredItems, NeedsYouCounts } from '@console/entities/project';
 import type { QuestionItem } from '@console/entities/question';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Sheet } from '@console/shared/ui';
-import type { OwnerQuestionDto } from '@shared/contracts';
+import { ANSWER_REPLAY_WINDOW_MS, type OwnerQuestionDto } from '@shared/contracts';
 import { Subject } from 'rxjs';
 import { AnswerQuestion } from './answer-question';
-import { answerUrl } from './answer.client';
+import { answerLookupUrl, answerUrl } from './answer.client';
 import { DecisionConfirmSheet, type DecisionConfirmData } from './decision-confirm-sheet';
 import { ReasonSheet } from './reason-sheet';
 
@@ -63,6 +63,7 @@ const ITEM: QuestionItem = {
 };
 
 const URL = answerUrl('team-console', 412);
+const LOOKUP_URL = answerLookupUrl('team-console', 412);
 const WRITTEN = {
   commentId: 7,
   url: 'https://github.com/geeera/team-console/issues/412#issuecomment-7',
@@ -347,6 +348,115 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     );
     expect(root.querySelector('fieldset')).toBeNull();
     expect(root.querySelector('[data-command]')).toBeNull();
+  });
+
+  describe('a retry that finds the revision answered (#1323 rework)', () => {
+    let clock = 0;
+    beforeEach(() => {
+      clock = Date.parse('2026-12-10T09:15:00Z');
+      vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const OTHER = {
+      url: 'https://github.com/geeera/team-console/issues/412#issuecomment-3',
+      decidedAt: '2026-12-10T09:16:00.000Z',
+    };
+
+    /** Chooses Q2: (b), taps «Ответить так» and loses the response: the card shows offline with Retry. */
+    async function lostChange() {
+      const rendered = await setup();
+      const answered = vi.fn();
+      rendered.fixture.componentInstance.answered.subscribe(answered);
+      await rendered.choose(2, 'b');
+      const done = rendered.fixture.componentInstance.answer('approve');
+      rendered.http.expectOne(URL).error(new ProgressEvent('error'), { status: 0 });
+      await done;
+      await rendered.render();
+      return { ...rendered, answered };
+    }
+
+    function expectBanner(
+      root: HTMLElement,
+      answered: ReturnType<typeof vi.fn>,
+      record: ReturnType<typeof vi.fn>,
+    ) {
+      const banner = root.querySelector('[data-testid="decision-banner"]');
+      expect(banner?.getAttribute('data-banner')).toBe('already');
+      expect(banner?.querySelector('a')?.getAttribute('href')).toBe(OTHER.url);
+      expect(answered).not.toHaveBeenCalled();
+      expect(record).not.toHaveBeenCalled();
+      expect(root.textContent).not.toContain('Решено');
+    }
+
+    it('a repeat answered by another decision shows «уже ответили», never «Решено» with this choice', async () => {
+      const { fixture, http, root, answered, record, render } = await lostChange();
+
+      const retried = fixture.componentInstance.retry();
+      http.expectOne(URL).flush(...problem('already-answered', 409, OTHER));
+      await retried;
+      await render();
+
+      expectBanner(root, answered, record);
+    });
+
+    it('past the window, a lookup that finds another answer to the revision shows the banner too', async () => {
+      const { fixture, http, root, answered, record, render } = await lostChange();
+
+      clock += ANSWER_REPLAY_WINDOW_MS + 1_000;
+      const retried = fixture.componentInstance.retry();
+      http.expectNone(URL);
+      http.expectOne(LOOKUP_URL).flush(...problem('already-answered', 409, OTHER));
+      await retried;
+      await render();
+
+      expectBanner(root, answered, record);
+    });
+
+    it('past the window, a lookup the server matched to this very answer is «Решено» with the change', async () => {
+      const { fixture, http, answered, record } = await lostChange();
+
+      clock += ANSWER_REPLAY_WINDOW_MS + 1_000;
+      const retried = fixture.componentInstance.retry();
+      http.expectOne(LOOKUP_URL).flush({ answer: { ...WRITTEN, replayed: true } });
+      await retried;
+
+      http.expectNone(URL);
+      expect(answered).toHaveBeenCalledWith(
+        expect.objectContaining({ changes: [{ number: 2, letter: 'b' }] }),
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ decided: { changes: [{ number: 2, letter: 'b' }] } }),
+      );
+    });
+
+    it('on the tracker, a repeat refused as already answered is the banner as well', async () => {
+      const tracker: QuestionItem = { ...ITEM, key: 'TC-412', url: null };
+      const { fixture, http, root, render, record } = await setup(tracker);
+      const answered = vi.fn();
+      fixture.componentInstance.answered.subscribe(answered);
+      const done = fixture.componentInstance.answer('approve');
+      await Promise.resolve();
+      const first = http.expectOne(decisionsUrl('team-console', 412));
+      const key = first.request.headers.get('Idempotency-Key');
+      first.error(new ProgressEvent('error'), { status: 0 });
+      await done;
+
+      const retried = fixture.componentInstance.retry();
+      const again = http.expectOne(decisionsUrl('team-console', 412));
+      expect(again.request.headers.get('Idempotency-Key')).toBe(key);
+      again.flush(...problem('already-answered', 409, { decisionId: 8, decidedAt: OTHER.decidedAt }));
+      await retried;
+      await render();
+
+      expect(root.querySelector('[data-testid="decision-banner"]')?.getAttribute('data-banner')).toBe(
+        'already',
+      );
+      expect(answered).not.toHaveBeenCalled();
+      expect(record).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the choice on a dropped answer, and «Повторить» sends the very same request', async () => {

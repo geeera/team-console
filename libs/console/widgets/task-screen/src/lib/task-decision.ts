@@ -205,8 +205,9 @@ export class TaskDecision {
       if (token === this.readToken) {
         this.listed.set(items.find((item) => item.number === local.number) ?? null);
       }
-    } catch {
+    } catch (error: unknown) {
       // Without the read the card stays the plain approve/reject one; the server refuses nothing it would not anyway.
+      console.warn('task decision: could not read the option card', error);
       if (token === this.readToken) {
         this.listed.set(null);
       }
