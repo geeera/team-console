@@ -114,6 +114,12 @@ const RUN_LOG_PAGES = 2;
  * open. Bounded so "Needs you" stays within the Worker's 50 subrequests (see routes/needs-you.ts).
  */
 export const LIST_MAX_PAGES = 3;
+/** GitHub's largest page. */
+const PAGE_SIZE = 100;
+
+function isIssueList(value: unknown): value is JsonRecord[] {
+  return Array.isArray(value) && value.every(isGitHubIssue);
+}
 
 /**
  * Subrequests per project read, cold isolate and empty read cache (a cached installation token saves the first two):
@@ -278,6 +284,43 @@ export class ProjectReads {
       progress = { done: summary.shipped, total: summary.planned };
     }
     return { sprint: teamSprintOf(plan), progress, calendar: calendarOf(plan) };
+  }
+
+  /**
+   * «До цели» (#1324): the open issues, shared with the inbox as `open-issues`. `complete` is false once the page cap
+   * was reached, when GitHub may hold more than were read.
+   */
+  async goalOpenIssues(): Promise<{ readonly issues: IssueRecord[]; readonly complete: boolean }> {
+    const issues = await this.openIssues();
+    return { issues, complete: issues.length < LIST_MAX_PAGES * PAGE_SIZE };
+  }
+
+  /** The issues of milestone `number`, shared with the board, and whether the page cap may have cut them. */
+  async goalSprintIssues(number: number): Promise<{ readonly issues: IssueRecord[]; readonly complete: boolean }> {
+    const issues = await this.milestoneIssues(number);
+    return { issues, complete: issues.length < LIST_MAX_PAGES * PAGE_SIZE };
+  }
+
+  /** Every milestone, shared with the Commands panel, and whether one page held them all. */
+  async goalMilestones(): Promise<{ readonly milestones: MilestoneRecord[]; readonly complete: boolean }> {
+    const milestones = await this.allMilestones();
+    return { milestones, complete: milestones.length < PAGE_SIZE };
+  }
+
+  /**
+   * The first open issue blocking `number`, through GitHub's issue dependencies (#1324; never a body), cached 60 s as
+   * `blocked-by-<n>`; `null` when none is open any more.
+   */
+  firstOpenBlockerOf(number: number): Promise<IssueRecord | null> {
+    return this.cached(`blocked-by-${String(number)}`, LIST_TTL_SECONDS, async () => {
+      const client = await this.connect();
+      const raw = await client.getJson(
+        githubPath`/repos/${this.repo}/issues/${number}/dependencies/blocked_by?per_page=${PAGE_SIZE}`,
+        isIssueList,
+      );
+      const open = raw.map(issueRecordOf).filter((issue) => issue.state === 'open');
+      return open.sort((a, b) => a.number - b.number)[0] ?? null;
+    });
   }
 
   private cached<T>(type: string, ttlSeconds: number, fill: () => Promise<T>): Promise<T> {

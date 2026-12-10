@@ -225,6 +225,7 @@ const ROWS: readonly Row[] = [
     async (project) => `${P}/${project.slug}/orchestration/run`,
   ),
   accountReads(`GET ${P}/:slug/team/graph`, async (project) => `${P}/${project.slug}/team/graph`),
+  accountReads(`GET ${P}/:slug/goal`, async (project) => `${P}/${project.slug}/goal`),
   accountReads(
     `GET ${P}/:slug/orchestration/runs`,
     async (project) => `${P}/${project.slug}/orchestration/runs`,
@@ -789,6 +790,8 @@ const OWNER_ROWS: readonly TrackerRoute[] = [
   `GET ${P}/:slug/orchestration/runs/:run`,
   // #1153: the team graph is the account's to read.
   `GET ${P}/:slug/team/graph`,
+  // #1324: «До цели» is the account's to read.
+  `GET ${P}/:slug/goal`,
   // #17: the chat's status is the account's to read; a message and a wake are the owner's.
   `GET ${P}/:slug/chat/status`,
   `POST ${P}/:slug/chat`,

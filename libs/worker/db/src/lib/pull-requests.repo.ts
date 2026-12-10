@@ -33,6 +33,13 @@ export interface PullRequestRecord extends PullRequestSnapshot {
   readonly syncedAt: string;
 }
 
+export interface OpenPullHead {
+  readonly number: number;
+  readonly headRef: string;
+  /** The console tracker's item it is linked to (`item_id`), `null` on GitHub Issues. */
+  readonly item: number | null;
+}
+
 /** The row the gate reads: `headFork` is `null` for a row no write has judged yet (before #1103). */
 export interface PullRequestGateTarget extends PullRequestRecord {
   readonly id: number;
@@ -282,6 +289,28 @@ export class PullRequestsRepo {
       .all<PullRequestRow>();
     const page = results.slice(0, limit).map(toRecord);
     return { items: page, next: results.length > limit ? (page.at(-1)?.number ?? null) : null };
+  }
+
+  /**
+   * «До цели» (#1324): the open pull requests' head branches and, on the console tracker, the item each is linked to;
+   * at most `max`, newest number first. `complete`: none was left out.
+   */
+  async openHeadsOf(
+    slug: string,
+    max: number,
+  ): Promise<{ readonly heads: readonly OpenPullHead[]; readonly complete: boolean }> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT p.number, p.head_ref, i.number AS item FROM pull_requests p
+         LEFT JOIN items i ON i.id = p.item_id AND i.project_slug = p.project_slug
+         WHERE p.project_slug = ?1 AND p.state = 'open' ORDER BY p.number DESC LIMIT ?2`,
+      )
+      .bind(slug, max + 1)
+      .all<{ number: number; head_ref: string; item: number | null }>();
+    return {
+      heads: results.slice(0, max).map((row) => ({ number: row.number, headRef: row.head_ref, item: row.item })),
+      complete: results.length <= max,
+    };
   }
 
   /** The numbers of the rows still `open`: the on-demand sync re-reads those the provider no longer lists as open. */
