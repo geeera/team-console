@@ -64,6 +64,7 @@ export const DESIGN_ICONS = [
   'pause',
   'refresh',
   'clock',
+  'hourglass',
   'key',
   'lock',
   'question',
