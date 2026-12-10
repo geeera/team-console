@@ -109,6 +109,14 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   open questions (`TrackerReads.questions`) and approved queue (`ItemsRepo.countApprovedOpen`), `null` on GitHub
   Issues. `merge` is the D1-only approximation documented on `TeamGraphMergeDto`; `GET …/prs/:n/gate` stays the
   authority. Never a runner, verdict text, title or other free text. Fixture `apps/api/fixtures/team-graph.json`.
+- «До цели» read model (#1324 slice 1): `GET …/goal` (`routes/goal.ts`, matrix `ACCOUNT_READ`, scope `project`) answers
+  `GoalDto` (`@shared/contracts` `goal.ts`). Every rule is the pure `goalOf` + `nextItemsOf` (a port of the plugin's
+  `picker.pick` eligibility and order: a picker change is a change there) in `@worker/read-models` `lib/goal/`, fed by
+  `githubGoalFactsOf` or `trackerGoalFactsOf` (`read-models/goal-facts.ts`). Links are structured only: GitHub's
+  `sub_issues_summary` / `issue_dependencies_summary` from the list rows and one `dependencies/blocked_by` read per
+  blocked item (`GOAL_BLOCKER_READS`, cached `blocked-by-<n>`), never a body; on GitHub Issues an open PR reaches its
+  item by the picker's branch name (`feature|fix|hotfix/<n>-…`). Each source says `ok|truncated|failed` and a part it
+  fed says `complete: false` instead of a lower number; `GOAL_GITHUB_BUDGET` (30) bounds the request.
 - Scheduled start (#1037, ADR 0010 amendment, migration 0057, `SchedulesRepo` the only reader and writer of
   `schedules`): one row per project, and it only ever starts a console run. A fire goes through
   `startOrchestrationRun`, shared with the owner's Start; never a second start path. `sweepSchedules` (the Cron) claims

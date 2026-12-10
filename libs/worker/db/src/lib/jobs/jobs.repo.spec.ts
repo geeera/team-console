@@ -1977,3 +1977,37 @@ describe('RunnersRepo.availabilityOf agrees with the claim', () => {
     expect(await runners.availabilityOf('no-such-project', T1)).toBe('none');
   });
 });
+
+// #1324: «До цели»'s live jobs and the recent activity per item.
+describe('JobsRepo.goalJobsOf', () => {
+  it('lists live jobs with their first item, capped, and the newest activity per item since the window', async () => {
+    const slug = await project(ACCOUNT_A);
+    await enqueue(slug, ACCOUNT_A, { role: 'dev', kind: 'task', payload: { items: [12] } });
+    await enqueue(slug, ACCOUNT_A, { role: 'pm', kind: 'task', payload: {} });
+    const ended = await enqueue(slug, ACCOUNT_A, { role: 'dev', kind: 'task', payload: { items: [13] } });
+    const stale = await enqueue(slug, ACCOUNT_A, {
+      role: 'dev',
+      kind: 'task',
+      payload: { items: [14] },
+      at: OLD,
+    });
+    await env.DB.prepare(`UPDATE jobs SET state = 'finished', finished_at = ?2 WHERE id = ?1`)
+      .bind(ended, T1)
+      .run();
+    await env.DB.prepare(`UPDATE jobs SET state = 'failed', finished_at = ?2 WHERE id = ?1`)
+      .bind(stale, OLD)
+      .run();
+
+    const read = await jobs.goalJobsOf(ACCOUNT_A, slug, '2026-11-10T09:30:00.000Z', 1);
+    expect(read.live).toEqual([{ role: 'dev', kind: 'task', state: 'queued', item: 12 }]);
+    expect(read.complete).toBe(false);
+    expect([...read.activity.entries()].sort()).toEqual([
+      [12, T0],
+      [13, T1],
+    ]);
+
+    const all = await jobs.goalJobsOf(ACCOUNT_A, slug, '2026-11-10T09:30:00.000Z', 10);
+    expect(all.live.map((job) => job.item)).toEqual([12, null]);
+    expect(all.complete).toBe(true);
+  });
+});

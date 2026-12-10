@@ -14,6 +14,10 @@ export interface RepoState {
   readonly checkRuns?: Readonly<Record<string, readonly Record<string, unknown>[]>>;
   /** Replaces the check-runs answer for every sha (e.g. 403 without the Checks permission). */
   readonly checkRunsReply?: () => Response;
+  /** `issues/{n}/dependencies/blocked_by` per issue number (#1324); a number not listed is blocked by none. */
+  readonly blockedBy?: Readonly<Record<number, readonly Record<string, unknown>[]>>;
+  /** Replaces the blocked-by answer for every issue (e.g. 404 where dependencies are not available). */
+  readonly blockedByReply?: () => Response;
 }
 
 /** A completed or running check run as GitHub lists it. */
@@ -83,6 +87,12 @@ export function readModelGitHub(repos: Readonly<Record<string, RepoState>>): Rea
       }
       const yml = state.projectYml === undefined ? TEAM_YML : state.projectYml;
       return yml === null ? json(404, { message: 'Not Found' }) : contentsOf(yml);
+    }
+    if (list === 'issues' && leaf === 'dependencies') {
+      if (state.blockedByReply !== undefined) {
+        return state.blockedByReply();
+      }
+      return json(200, state.blockedBy?.[Number(sha)] ?? []);
     }
     if (list === 'issues') {
       const wantedState = query.get('state') ?? 'open';
