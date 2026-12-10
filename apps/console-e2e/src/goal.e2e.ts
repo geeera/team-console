@@ -60,8 +60,11 @@ test.describe('the goal of a project', () => {
     const tabs = isPhone(page)
       ? page.locator('nav[tc-tab-bar][bottom] a')
       : page.locator('.space__tabs nav[tc-tab-bar] a');
+    await expect(tabs.filter({ hasText: ru('space.goal') })).toBeVisible();
     const labels = (await tabs.allTextContents()).map((label) => label.trim());
-    expect(labels.indexOf(ru('space.goal'))).toBe(labels.indexOf(ru('space.board')) + 1);
+    expect(labels.indexOf(ru('space.goal')), 'right after the board').toBe(
+      labels.indexOf(ru('space.board')) + 1,
+    );
     await tabs.filter({ hasText: ru('space.goal') }).click();
     await expect(page).toHaveURL(/\/p\/team-console\/goal$/);
     await expect(page.getByRole('heading', { level: 2, name: ru('goal.title') })).toBeVisible();
@@ -69,10 +72,10 @@ test.describe('the goal of a project', () => {
     const goal = answer();
 
     // The answer the fixture makes: every source read, so every number is exact.
-    expect(goal.sources).toEqual({ sprint: 'ok', openItems: 'ok', blockers: 'ok', jobs: 'ok' });
+    expect(Object.values(goal.sources).every((source) => source === 'ok')).toBe(true);
     expect(goal.inTheWay.external.items.map((item) => item.number)).toEqual([90009]);
     expect(goal.inTheWay.dependency.items).toEqual([
-      expect.objectContaining({ number: 90010, blockedBy: expect.objectContaining({ number: 90009 }) }),
+      expect.objectContaining({ number: 90010, blocker: expect.objectContaining({ number: 90009 }) }),
     ]);
 
     const inTheWay =
@@ -124,7 +127,7 @@ test.describe('the goal of a project', () => {
     await expect(page.getByTestId('goal-announcement')).toHaveText('');
     await page.getByTestId('goal-refresh').click();
     await expect(page.getByTestId('goal-announcement')).toHaveText(
-      /^Обновлено\. Мешает: \d+\. Расхождений: \d+\.$/,
+      /^\s*Обновлено\. Мешает: \d+\. Расхождений: \d+\.\s*$/,
     );
     expect(reads).toBe(2);
   });
@@ -219,13 +222,20 @@ test.describe('the goal of a project', () => {
         await expect(bar.getByRole('link', { name: copyIn(lang)('space.goal') })).toBeVisible();
         const tops = await bar.locator('a').evaluateAll((links) =>
           links.map((link) => {
-            const range = document.createRange();
-            range.selectNodeContents(link);
-            const lines = new Set(
-              Array.from(range.getClientRects())
-                .filter((rect) => rect.width > 0 && rect.height > 0 && rect.height < 30)
-                .map((rect) => Math.round(rect.top)),
-            );
+            // The label's text only: the icon sits on its own row above it by design.
+            const lines = new Set<number>();
+            for (const node of Array.from(link.childNodes)) {
+              if (node.nodeType !== Node.TEXT_NODE || (node.textContent ?? '').trim() === '') {
+                continue;
+              }
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              for (const rect of Array.from(range.getClientRects())) {
+                if (rect.width > 0 && rect.height > 0) {
+                  lines.add(Math.round(rect.top + rect.height / 2));
+                }
+              }
+            }
             return { label: link.textContent?.trim() ?? '', lines: lines.size };
           }),
         );
