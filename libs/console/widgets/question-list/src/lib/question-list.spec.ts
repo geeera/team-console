@@ -238,6 +238,41 @@ describe('QuestionList', () => {
     expect(root.querySelector('li[data-number="73"] tc-question-card')).not.toBeNull();
   });
 
+  it('reads a member\'s project as read-only: no answer controls, «Решает владелец аккаунта.» (#1323)', async () => {
+    const { root, settle } = await render(null);
+    const body = needsYouBody([needsYouItem(TC, 72)]);
+    http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
+      ...body,
+      projects: body.projects.map((project) => ({ ...project, canManage: false })),
+    });
+    await settle();
+
+    expect(root.querySelector('li[data-number="72"] tc-answer-question')).toBeNull();
+    expect(root.querySelector('li[data-number="72"] [data-testid="member-note"]')?.textContent).toContain(
+      'Решает владелец аккаунта.',
+    );
+  });
+
+  it('an option card\'s receipt says «Решено» and what changed (#1323)', async () => {
+    const { root, settle } = await render(null);
+    const answers = TestBed.inject(AnsweredItems);
+    answers.record({
+      slug: TC.slug,
+      number: 72,
+      command: 'approve',
+      url: 'https://github.com/geeera/team-console/issues/72#issuecomment-1',
+      answeredAt: new Date().toISOString(),
+      decided: { changes: [{ number: 2, letter: 'b' }] },
+    });
+    http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([needsYouItem(TC, 72)]));
+    await settle();
+
+    expect(root.querySelector('[data-testid="receipt-status"]')?.textContent).toContain('Решено');
+    expect(root.querySelector('[data-testid="receipt-decided"]')?.textContent).toContain(
+      'Изменено: вопрос 2 — (b)',
+    );
+  });
+
   it('a release answered /go is sealed with the day (#361); an approved question gets the plain stamp', async () => {
     const { settle, root, fixture } = await render(null);
     http

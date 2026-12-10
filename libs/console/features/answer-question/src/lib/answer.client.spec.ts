@@ -29,6 +29,37 @@ describe('answerFailureOf', () => {
     expect(answerFailureOf(problemError(slug, status))).toEqual({ kind, recovery, retryAfter: null });
   });
 
+  it('reads an option card\'s refusals apart, with their checked details (#1323)', () => {
+    const answered = new HttpErrorResponse({
+      status: 409,
+      error: {
+        type: `${PROBLEM_TYPE_PREFIX}already-answered`,
+        title: 'x',
+        status: 409,
+        url: 'https://evil.example/x',
+        decidedAt: '2026-12-10T11:20:00.000Z',
+      },
+    });
+    expect(answerFailureOf(answered)).toEqual({
+      kind: 'already-answered',
+      recovery: 'refresh',
+      retryAfter: null,
+      refusal: { decidedAt: '2026-12-10T11:20:00.000Z', url: null, categories: [] },
+    });
+    const confirm = new HttpErrorResponse({
+      status: 422,
+      error: {
+        type: `${PROBLEM_TYPE_PREFIX}answer-confirmation-required`,
+        title: 'x',
+        status: 422,
+        categories: ['money', 'nonsense', 'access'],
+      },
+    });
+    expect(answerFailureOf(confirm).refusal?.categories).toEqual(['money', 'access']);
+    expect(answerFailureOf(problemError('question-changed', 409)).kind).toBe('question-changed');
+    expect(answerFailureOf(problemError('answer-choices-invalid', 422)).kind).toBe('not-allowed');
+  });
+
   it('branches on the problem type, not on the status or title', () => {
     const notOurs = new HttpErrorResponse({
       status: 409,
