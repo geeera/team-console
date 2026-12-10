@@ -6,3 +6,4 @@ export * from './lib/inbox';
 export * from './lib/section';
 export * from './lib/owner-request';
 export * from './lib/design-revision-request';
+export * from './lib/owner-questions';
