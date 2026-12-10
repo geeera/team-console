@@ -55,6 +55,12 @@ export interface RunEvidence {
   /** Limit hits in a row before this run (`state.json`). */
   readonly limitStreak: number;
   readonly now: Date;
+  /**
+   * The reset of the rejected usage window from the run's `rate_limit_event`s (#1326), when there is one. Preferred
+   * over a reset read from text for a `usage-limit` match; a `rate-limit` (429, overloaded) is not a window and keeps
+   * the text's reset or the back-off.
+   */
+  readonly rateLimitResetAt?: Date | null;
 }
 
 export function backoffMinutes(limitStreak: number): number {
@@ -90,7 +96,8 @@ export function detectOutcome(evidence: RunEvidence): RunOutcome {
     if (text === undefined) {
       continue;
     }
-    const reset = resetTimeOf(text);
+    const structured = row.reason === 'usage-limit' ? (evidence.rateLimitResetAt ?? null) : null;
+    const reset = structured !== null && structured.getTime() > now.getTime() ? structured : resetTimeOf(text);
     const fallback = new Date(now.getTime() + backoffMinutes(evidence.limitStreak) * 60_000);
     const retryAt =
       reset === null || reset.getTime() <= now.getTime()

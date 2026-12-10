@@ -30,6 +30,7 @@ import {
   AuditRepo,
   JobsRepo,
   RunnerChecksRepo,
+  RunnerLimitsRepo,
   RunnersRepo,
   TeamStateRepo,
   claimTeamConfigOf,
@@ -340,7 +341,7 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       }
       // No body at all is a beat without a report, as an older runner (or a job's own beat through the socket) sends.
       const raw = await c.req.text();
-      const input = checkHeartbeatInput(raw.trim() === '' ? {} : parsedJsonOf(raw));
+      const input = checkHeartbeatInput(raw.trim() === '' ? {} : parsedJsonOf(raw), now);
       if (!input.ok) {
         return invalid(c, 'job-heartbeat-invalid', input.field, input.detail);
       }
@@ -367,6 +368,18 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         ))
       ) {
         return lostWriteRefusal(c, runner, job.id, now.toISOString());
+      }
+      // #1326: the usage-window readings, keyed by the JWT's runner and account alone. The lease matters more than a
+      // reading, so a failed write is logged by name and the beat still succeeds.
+      if (input.value.limits !== undefined) {
+        try {
+          await new RunnerLimitsRepo(c.env.DB).record(runner.runnerId, runner.accountId, input.value.limits, now);
+        } catch (error: unknown) {
+          c.get('logger').warn('limit readings not recorded', {
+            runnerId: runner.runnerId,
+            error: error instanceof Error ? error.name : 'unknown',
+          });
+        }
       }
       const body: HeartbeatResponse = { leaseUntil };
       return c.json(body);

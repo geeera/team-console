@@ -153,6 +153,9 @@ export const AUDIT_EVENT_KINDS = [
   'design-revision.created',
   'design-revision.withdrawn',
   'design-revision.answered',
+  // #1326: the owner saved the account's limit policy (usage → sessions). Details hold the revision and the policy's
+  // numbers and enums, never text.
+  'limit-policy.changed',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

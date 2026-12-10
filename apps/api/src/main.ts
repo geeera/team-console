@@ -3,6 +3,7 @@ import {
   runLoggedSweep,
   sweepAccountNotices,
   sweepEnrolmentIntents,
+  sweepLimitReadings,
   sweepNoticeDigests,
   sweepQueue,
 } from './actions/sweep';
@@ -40,6 +41,10 @@ export default {
       runLoggedSweep(logger, 'account notice digest sweep failed', () =>
         sweepNoticeDigests(env, now, logger),
       ),
+    );
+    // #1326: the usage-window readings' retention, once an hour.
+    ctx.waitUntil(
+      runLoggedSweep(logger, 'limit reading sweep failed', () => sweepLimitReadings(env, now, logger)),
     );
   },
 } satisfies ExportedHandler<ApiEnv>;

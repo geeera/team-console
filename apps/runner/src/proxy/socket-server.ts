@@ -44,7 +44,8 @@ export type ProxyNoticeReason =
   | 'token-unknown'
   | 'token-foreign'
   | 'body-too-large'
-  | 'body-not-json';
+  | 'body-not-json'
+  | 'limits-runner-only';
 
 export interface ProxyNotice {
   readonly proxy: 'refused';
@@ -156,6 +157,12 @@ function redactedBodyOf(
 
 const isJobHeartbeat = (route: { readonly kind: string; readonly pathAndQuery?: string }): boolean =>
   route.kind === 'runner-job' && route.pathAndQuery?.endsWith('/heartbeat') === true;
+
+/** A JSON object body with a `limits` member (#1326), whatever its value. */
+function carriesLimits(raw: Buffer, contentType: string | undefined): boolean {
+  const value = jsonOf(raw, contentType);
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.hasOwn(value, 'limits');
+}
 
 /** A JSON body as parsed, or `undefined` when it is not JSON; nothing is redacted, since nothing is forwarded. */
 function jsonOf(raw: Buffer, contentType: string | undefined): unknown {
@@ -288,6 +295,11 @@ export async function startJobSocket(options: JobSocketOptions): Promise<JobSock
     const body = redactedBodyOf(raw, request.headers['content-type'], route.kind);
     if (body === undefined) {
       return refuse(response, method, route.kind, 415, 'body-not-json');
+    }
+    // #1326: usage readings set the runner's cap, so a job that tries to write them is refused out loud (and noticed),
+    // not only stripped like any other heartbeat body.
+    if (isJobHeartbeat(route) && carriesLimits(raw, request.headers['content-type'])) {
+      return refuse(response, method, route.kind, 403, 'limits-runner-only');
     }
     const forwarded: ForwardRequest = {
       method,

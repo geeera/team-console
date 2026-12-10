@@ -1,4 +1,12 @@
-import { isReservedSlug, isUlid, isValidSlug, type AccountPlan, type MemberRole } from '@shared/contracts';
+import {
+  checkLimitPolicy,
+  isReservedSlug,
+  isUlid,
+  isValidSlug,
+  type AccountPlan,
+  type LimitPolicyDto,
+  type MemberRole,
+} from '@shared/contracts';
 import { isConstraintError } from '../tracker/constraint-error';
 import { hostedRunnerAdmittedSql } from '../team-config/access-source';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from './audit.repo';
@@ -45,6 +53,18 @@ export interface NewAccount {
 }
 
 export type CreateAccountResult = 'created' | 'slug-invalid' | 'slug-reserved' | 'slug-taken';
+
+/** `accounts.limit_policy` (#1326, migration 0066). `policy` `null` means `DEFAULT_LIMIT_POLICY`. */
+export interface AccountLimitPolicy {
+  readonly policy: LimitPolicyDto | null;
+  readonly revision: number;
+}
+
+/** Who saved a policy; the audit row's kind, target and details are the repo's. */
+export type LimitPolicyActor = Pick<NewAuditEvent, 'at' | 'actorKind' | 'actor' | 'ipCountry'>;
+
+/** `stale`: the revision moved since the caller read it (another save won); nothing was written. */
+export type LimitPolicyWrite = { readonly kind: 'saved'; readonly revision: number } | { readonly kind: 'stale' };
 
 interface AccountRow {
   id: string;
@@ -287,6 +307,66 @@ export class AccountsRepo {
       .bind(accountId)
       .first<number>('owners');
     return count ?? 0;
+  }
+
+  /**
+   * The account's limit policy and its revision; `null` for an unknown account. A stored value that no longer passes
+   * `checkLimitPolicy` reads as the default: the policy can only lower caps, so the default is the safe reading.
+   */
+  async limitPolicyOf(accountId: string): Promise<AccountLimitPolicy | null> {
+    const row = await this.db
+      .prepare(`SELECT limit_policy, limit_policy_revision FROM accounts WHERE id = ?1`)
+      .bind(accountId)
+      .first<{ limit_policy: string | null; limit_policy_revision: number }>();
+    if (row === null) {
+      return null;
+    }
+    if (row.limit_policy === null) {
+      return { policy: null, revision: row.limit_policy_revision };
+    }
+    const checked = checkLimitPolicy(JSON.parse(row.limit_policy) as unknown);
+    return { policy: checked.ok ? checked.value : null, revision: row.limit_policy_revision };
+  }
+
+  /**
+   * Saves the policy (`null` resets to the default) compare-and-set on `expectedRevision`, with its audit row in the
+   * same batch: of two saves from the same revision only one lands and audits. The caller checked the policy.
+   */
+  async setLimitPolicy(
+    accountId: string,
+    policy: LimitPolicyDto | null,
+    expectedRevision: number,
+    actor: LimitPolicyActor,
+  ): Promise<LimitPolicyWrite> {
+    const revision = expectedRevision + 1;
+    const [write] = await this.db.batch<{ limit_policy_revision: number }>([
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE accounts SET limit_policy = ?2, limit_policy_revision = ?4
+             WHERE id = ?1 AND limit_policy_revision = ?3 RETURNING limit_policy_revision`,
+          )
+          .bind(accountId, policy === null ? null : JSON.stringify(policy), expectedRevision, revision),
+        {
+          ...actor,
+          accountId,
+          kind: 'limit-policy.changed',
+          target: accountId,
+          details:
+            policy === null
+              ? { revision, reset: 1 }
+              : {
+                  revision,
+                  reset: 0,
+                  enabled: policy.enabled,
+                  tiers: policy.tiers.map((tier) => [tier.belowPercent, tier.sessions]),
+                  allowedWarning: policy.statusOnly.allowedWarning,
+                },
+        },
+      ),
+    ]);
+    return (write?.results.length ?? 0) === 1 ? { kind: 'saved', revision } : { kind: 'stale' };
   }
 
   /** Owners first, then by join date. */

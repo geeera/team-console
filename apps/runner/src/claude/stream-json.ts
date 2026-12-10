@@ -1,4 +1,5 @@
 import type { JobEventInput } from '@shared/contracts';
+import { rateLimitOf, type StreamRateLimit } from '../limits/rate-limit-event';
 
 /**
  * `claude -p --output-format stream-json --verbose` read line by line into job events and the run's metrics
@@ -69,6 +70,8 @@ export interface StreamLine {
   readonly compaction: StreamCompaction | null;
   /** The main-loop tool names the line asked for, for the fallback handoff. */
   readonly tools: readonly string[];
+  /** A `rate_limit_event`'s usage-window numbers and enums (#1326); `null` on every other line. */
+  readonly rateLimit: StreamRateLimit | null;
 }
 
 /** The shape the CLI gives session ids in; anything else is never passed back as `--resume`. */
@@ -84,6 +87,7 @@ const EMPTY = {
   mainLoopAssistant: false,
   compaction: null,
   tools: [],
+  rateLimit: null,
 } as const satisfies StreamLine;
 
 const truncate = (text: string): string =>
@@ -226,6 +230,8 @@ export function parseStreamLine(raw: string): StreamLine {
       };
       return { ...EMPTY, sessionId, result, text };
     }
+    case 'rate_limit_event':
+      return { ...EMPTY, sessionId, rateLimit: rateLimitOf(value) };
     default:
       return { ...EMPTY, sessionId };
   }

@@ -9,6 +9,7 @@ import {
 import type { ExitStatus, RunningJob } from '../backends/backend';
 import { detectOutcome } from '../budget/detect';
 import { EVENT_TEXT_MAX, parseStreamLine, type StreamLine, type StreamResult } from '../claude/stream-json';
+import type { StreamRateLimit } from '../limits/rate-limit-event';
 import { contextStateOf, initialContextState, type ContextState } from './context-watch';
 import {
   fallbackHandoffOf,
@@ -93,6 +94,8 @@ export interface SessionLoopDeps {
   /** Arms a one-shot timer and returns its disarm: `setTimeout` in the runner, a fake clock in specs. */
   readonly armTimer: (fire: () => void, ms: number) => () => void;
   readonly limitStreak: number;
+  /** Every `rate_limit_event` of every process of the job, the handoff turn's included (#1326); never throws. */
+  readonly observeRateLimit?: (event: StreamRateLimit) => void;
 }
 
 export interface SessionsOutcome {
@@ -212,6 +215,7 @@ async function streamProcess(
   running: RunningJob,
   push: SessionLoopDeps['push'],
   onLine: (parsed: StreamLine) => void,
+  onRateLimit: SessionLoopDeps['observeRateLimit'],
 ): Promise<StreamedProcess> {
   let result: StreamResult | null = null;
   const texts: string[] = [];
@@ -227,6 +231,9 @@ async function streamProcess(
     const parsed = parseStreamLine(line);
     keep(parsed.text);
     result = parsed.result ?? result;
+    if (parsed.rateLimit !== null) {
+      onRateLimit?.(parsed.rateLimit);
+    }
     onLine(parsed);
   });
   stderr.on('line', (line) => {
@@ -511,7 +518,7 @@ export async function runSessions(
     armSilence();
     let streamed: StreamedProcess;
     try {
-      streamed = await streamProcess(running, deps.push, observe);
+      streamed = await streamProcess(running, deps.push, observe, deps.observeRateLimit);
     } finally {
       seen.exited = true;
       seen.disarmSilence?.();
@@ -621,9 +628,14 @@ export async function runSessions(
     timer.unref();
     try {
       // The handoff is the session's state: its text stays out of the run log, only tool names and notices go in.
-      return await streamProcess(running, deps.push, (parsed) => {
-        deps.push(...parsed.events.filter((event) => !('line' in event.payload)));
-      });
+      return await streamProcess(
+        running,
+        deps.push,
+        (parsed) => {
+          deps.push(...parsed.events.filter((event) => !('line' in event.payload)));
+        },
+        deps.observeRateLimit,
+      );
     } finally {
       clearTimeout(timer);
     }
