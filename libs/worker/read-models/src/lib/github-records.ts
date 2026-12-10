@@ -16,6 +16,14 @@ export interface IssueRecord extends IssueAuthor {
   readonly isPullRequest: boolean;
   /** ISO timestamp as GitHub sends it; `null` when the answer has none. */
   readonly updatedAt: string | null;
+  /**
+   * #1324, present only when GitHub sent it (a list row cached before #1324 has none): the milestone's number,
+   * `sub_issues_summary` (the linked sub-issues and those closed) and `issue_dependencies_summary.blocked_by` (the
+   * open issues blocking it). Structured links only; a body is never read for them.
+   */
+  readonly milestone?: number | null;
+  readonly subIssues?: { readonly total: number; readonly completed: number };
+  readonly openBlockers?: number;
 }
 
 export interface MilestoneRecord {
@@ -25,6 +33,8 @@ export interface MilestoneRecord {
   /** ISO timestamp as GitHub sends it, `null` without a due date. */
   readonly dueOn: string | null;
   readonly htmlUrl: string;
+  /** `open_issues` (issues and pull requests), when GitHub sent it (#1324: a closed sprint with open items). */
+  readonly openIssues?: number;
 }
 
 export interface PullRequestRecord extends IssueAuthor {
@@ -110,6 +120,31 @@ export function issueRecordOf(raw: JsonRecord): IssueRecord {
     ...authorOf(raw),
     isPullRequest: raw['pull_request'] !== undefined && raw['pull_request'] !== null,
     updatedAt: typeof raw['updated_at'] === 'string' ? raw['updated_at'] : null,
+    ...linksOf(raw),
+  };
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** The structured links a list row carries (#1324); a field GitHub did not send, or sent malformed, is left out. */
+function linksOf(raw: JsonRecord): Pick<IssueRecord, 'milestone' | 'subIssues' | 'openBlockers'> {
+  const milestone = raw['milestone'];
+  const sub = raw['sub_issues_summary'];
+  const dependencies = raw['issue_dependencies_summary'];
+  return {
+    ...(milestone === null
+      ? { milestone: null }
+      : isRecord(milestone) && isIssueNumber(milestone['number'])
+        ? { milestone: milestone['number'] }
+        : {}),
+    ...(isRecord(sub) && isCount(sub['total']) && isCount(sub['completed']) && sub['completed'] <= sub['total']
+      ? { subIssues: { total: sub['total'], completed: sub['completed'] } }
+      : {}),
+    ...(isRecord(dependencies) && isCount(dependencies['blocked_by'])
+      ? { openBlockers: dependencies['blocked_by'] }
+      : {}),
   };
 }
 
@@ -132,6 +167,7 @@ export function milestoneRecordOf(raw: JsonRecord): MilestoneRecord {
     state: String(raw['state']),
     dueOn: typeof raw['due_on'] === 'string' ? raw['due_on'] : null,
     htmlUrl: String(raw['html_url']),
+    ...(isCount(raw['open_issues']) ? { openIssues: raw['open_issues'] } : {}),
   };
 }
 

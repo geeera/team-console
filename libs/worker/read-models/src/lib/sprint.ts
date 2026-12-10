@@ -123,10 +123,13 @@ interface SprintSummary {
   readonly byTier: Record<string, SprintTierRowDto>;
 }
 
+/** What the sprint's numbers read of an item, so «До цели» (#1324) counts console items by the same rule. */
+export type SprintCountable = Pick<IssueRecord, 'labels' | 'state'>;
+
 /** `metrics.sprint_summary` without cycle time and QA verdicts. */
-export function sprintSummary(issues: readonly IssueRecord[]): SprintSummary {
+export function sprintSummary(issues: readonly SprintCountable[]): SprintSummary {
   const work = issues.filter((issue) => issue.labels.some((label) => WORK_KINDS.has(label)));
-  const isShipped = (issue: IssueRecord): boolean =>
+  const isShipped = (issue: SprintCountable): boolean =>
     issue.state === 'closed' && issue.labels.includes('status:done');
   const byTier: Record<string, { planned: number; shipped: number; raised: number }> = {};
   for (const issue of work) {
