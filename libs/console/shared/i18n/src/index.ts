@@ -27,6 +27,7 @@ export {
   LocalTimePipe,
   localCalendarDayOf,
   localCalendarRangeOf,
+  localCompactNumberOf,
   localDayOf,
   localNumberOf,
   localShortDayOf,

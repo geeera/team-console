@@ -2,6 +2,7 @@ import {
   localCalendarDayOf,
   localCalendarRangeOf,
   localDayOf,
+  localCompactNumberOf,
   localNumberOf,
   localShortDayOf,
   localTimeOf,
@@ -34,6 +35,25 @@ describe('localTimeOf / localDayOf', () => {
     expect(localTimeOf(at.toISOString(), 'ru')).toBe('13:05');
     expect(localTimeOf('not a date', 'ru')).toBe('');
     expect(localDayOf('', 'en')).toBe('');
+  });
+});
+
+describe('localCompactNumberOf', () => {
+  it("writes thousands and millions in the language's compact form", () => {
+    expect(localCompactNumberOf(186_000, 'ru')).toBe('186\u00a0тыс.');
+    expect(localCompactNumberOf(1_000_000, 'ru')).toBe('1\u00a0млн');
+    expect(localCompactNumberOf(186_000, 'en')).toMatch(/^186k$/i);
+    expect(localCompactNumberOf(1_000_000, 'en')).toMatch(/^1m$/i);
+    expect(localCompactNumberOf(300_000, 'uk')).toBe('300\u00a0тис.');
+  });
+
+  it('keeps whole units and leaves a small count as it is', () => {
+    expect(localCompactNumberOf(186_400, 'ru')).toBe('186\u00a0тыс.');
+    expect(localCompactNumberOf(950, 'en')).toBe('950');
+  });
+
+  it('gives an empty string rather than NaN', () => {
+    expect(localCompactNumberOf(Number.NaN, 'ru')).toBe('');
   });
 });
 
