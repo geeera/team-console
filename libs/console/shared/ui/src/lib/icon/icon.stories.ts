@@ -22,6 +22,8 @@ const names = [
   'chat',
   'board',
   'chart',
+  'gauge',
+  'hourglass',
   'stack',
   'play',
   'archive',
@@ -39,7 +41,6 @@ const names = [
   'share',
   'more',
   'add-square',
-  'hourglass',
 ];
 
 const sheet = `

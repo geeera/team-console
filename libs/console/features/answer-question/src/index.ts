@@ -16,3 +16,8 @@ export type {
   DecisionTarget,
   LookupResult,
 } from './lib/answer.client';
+export type { DecisionRefusal } from './lib/answer.client';
+export { decidedLineOf } from './lib/option-choices';
+export type { CopyLine } from './lib/option-choices';
+export { answerAnnouncementOf } from './lib/answer-announcement';
+export type { Translate } from './lib/answer-announcement';

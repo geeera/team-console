@@ -124,6 +124,12 @@
     >
     }
   </p>
+  } @if (runCostText(); as cost) {
+  <p class="run-view__note" data-testid="run-cost">
+    {{ 'cost.run' | transloco: { usd: cost.usd } }} @if (cost.isApiEstimate) {
+    <span aria-hidden="true">·</span><span>{{ 'cost.apiPrices' | transloco }}</span>
+    }
+  </p>
   } @if (startingOfflineKey(); as key) {
   <p class="run-view__note" data-testid="run-starting-offline">
     <tc-icon name="offline" size="sm" />{{ key | transloco }}

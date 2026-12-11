@@ -1,10 +1,11 @@
-import { CHAT_TAB_ENABLED, isValidSlug } from '@shared/contracts';
-import { kindOf, sectionOf } from '@shared/owner-grammar';
+import { CHAT_TAB_ENABLED, isValidSlug, type Section } from '@shared/contracts';
+import { itemSectionOf, kindOf, ownerQuestionsOf, sectionOf } from '@shared/owner-grammar';
 import {
   linkNotification,
   questionNotification,
   type PushLanguage,
   type PushNotification,
+  type QuestionPushKind,
 } from '@worker/push';
 import { isTrustedAuthor } from '@worker/read-models';
 import {
@@ -44,6 +45,8 @@ const RUN_LOG_LABEL = 'team:run-log';
 /** The plugin's label for demo and release decisions; a question carrying it is urgent (#221). */
 export const DEMO_LABEL = 'team:demo';
 const URGENT_KINDS: ReadonlySet<LinkPushKind> = new Set<LinkPushKind>(['team-paused', 'release-ready']);
+/** #1323: the sections the owner decides, titled «… · нужно ваше решение»; any other waiting item keeps «нужен ваш ответ». */
+const DECISION_SECTIONS: ReadonlySet<Section> = new Set<Section>(['question', 'design', 'release']);
 const RELEASE_BASE = 'main';
 const DEPLOY_WORKFLOW = 'deploy';
 const ENVIRONMENT_OF_BRANCH: Readonly<Record<string, string>> = {
@@ -107,10 +110,14 @@ function mapIssues(project: MappedProject, action: string | null, payload: JsonO
   if (issue === null) {
     return NO_NOTIFICATION;
   }
-  if (!isTrustedAuthor(issue.author)) {
+  const isTrusted = isTrustedAuthor(issue.author);
+  if (!isTrusted) {
     return UNTRUSTED_AUTHOR;
   }
-  if (sectionOf(issue.labels, kindOf(issue.labels)) === null) {
+  // The body counts as the console's read model counts it (#1321): a trusted `needs:owner` item with valid owner
+  // questions is a question. Labels alone decide whether there is a push at all.
+  const section = itemSectionOf(issue.labels, kindOf(issue.labels), issue.body, isTrusted);
+  if (section === null) {
     return NO_NOTIFICATION;
   }
   if (action === 'labeled') {
@@ -120,7 +127,8 @@ function mapIssues(project: MappedProject, action: string | null, payload: JsonO
       return NO_NOTIFICATION;
     }
   }
-  // `questionNotification` builds `/p/<slug>/questions#<n>` itself, from the slug and the integer.
+  // `questionNotification` builds `/p/<slug>/questions#<n>` (and the recommended form) itself, from the slug and the
+  // integer; the body decides only whether the button is there, none of its text reaches the payload.
   return {
     kind: 'push',
     notification: questionNotification({
@@ -129,9 +137,24 @@ function mapIssues(project: MappedProject, action: string | null, payload: JsonO
       projectName: project.displayName,
       number: issue.number,
       issueTitle: issue.title,
+      kind: questionPushKindOf(section),
+      recommendedAction: hasRecommendedAction(section, issue.body),
     }),
     urgent: issue.labels.includes(DEMO_LABEL),
   };
+}
+
+function questionPushKindOf(section: Section): QuestionPushKind {
+  return DECISION_SECTIONS.has(section) ? 'decision' : 'answer';
+}
+
+/**
+ * #1323: «Как рекомендовано» only on the team's valid option card — a question by `itemSectionOf` (a trusted author;
+ * an outsider's body never makes one) whose body reads as owner questions. A design, a release or an action item never
+ * has it, nor does an invalid section: the console would show no option card to confirm.
+ */
+function hasRecommendedAction(section: Section, body: string): boolean {
+  return section === 'question' && ownerQuestionsOf(body).kind === 'questions';
 }
 
 /** Rows 2 and 3: the PM's chat reply, or the run log saying the team paused (plugin `runstate`). */

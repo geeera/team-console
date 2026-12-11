@@ -199,6 +199,7 @@
       [stamp]="row.answer !== null ? toneOf(row.answer.command) : null"
       [seal]="sealOf(row)"
       [embedOrigins]="embedOrigins()"
+      [readOnly]="isReadOnly(row.item)"
     >
       <!-- #276/#290: only the team's own design items; content is created even where the card would not show it. -->
       @if (row.item.section === 'design' && row.item.authorTrusted) {
@@ -208,7 +209,7 @@
         [issue]="row.item.number"
         (opened)="openDesign(row, $event)"
       />
-      } @if (row.answer === null) {
+      } @if (hasControls(row) && !isReadOnly(row.item)) {
       <tc-answer-question
         tc-question-actions
         [item]="row.item"
@@ -228,12 +229,14 @@
           [label]="'questions.accepted' | transloco"
         />
         <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
-          ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ statusOf(row.answer.command)
-          }}</tc-chip
+          ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ decidedOf(row.answer) === null ?
+          statusOf(row.answer.command) : ('answer.receipt.status.decided' | transloco) }}</tc-chip
         ></span
       >
       <span tc-receipt-detail dir="auto" [class.questions__receipt-fallback]="!row.item.context?.summary"
-        >{{ row.item.context?.summary || row.item.title }}</span
+        >{{ row.item.context?.summary || row.item.title }}@if (decidedOf(row.answer); as decided) {
+        <span data-testid="receipt-decided">— {{ decided }}</span>
+        }</span
       >
       <span tc-receipt-meta>
         {{ 'answer.receipt.meta' | transloco: { n: row.item.number, time: timeOf(row.answer) } }} · {{
@@ -250,6 +253,24 @@
           [routerLink]="['/p', row.item.project.slug, 't', row.item.number]"
           >{{ 'questions.openTaskHistory' | transloco }}</a
         >
+        } @if (moreWaitingOf(row); as more) {
+        <!-- #1323: the rest, one by one, starting after this item. -->
+        <span class="questions__more-waiting">
+          <button
+            tc-button
+            variant="quiet"
+            size="sm"
+            type="button"
+            data-testid="receipt-queue"
+            aria-haspopup="dialog"
+            (click)="queueRequested.emit(row.item)"
+          >
+            {{ 'answer.receipt.moreWaiting' | transloco: { n: more } }}<tc-icon
+              name="chevron-right"
+              size="sm"
+            />
+          </button>
+        </span>
         }
       </span>
     </tc-receipt>

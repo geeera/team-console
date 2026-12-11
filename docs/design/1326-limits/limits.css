@@ -1,0 +1,1253 @@
+/*
+ * «Лимиты» (#1326): layout and the few page-owned pieces. Every value is a token from tokens.css; no new colour,
+ * radius, font or duration. Pieces marked KIT are proposed for libs/console/shared/ui before the feature uses them.
+ */
+
+/* ---------- shell (app-shell.css) ---------- */
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.shell__sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--sidebar-w);
+  height: 100dvh;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border-right: var(--border-w) solid var(--border);
+  background: var(--bg-sunken);
+}
+
+.shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-display);
+}
+
+.shell__brand .tc-icon {
+  color: var(--accent);
+}
+
+.shell__env {
+  font-family: var(--font-body);
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+
+.nav {
+  display: grid;
+  gap: var(--space-px);
+}
+
+.nav__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.nav__row .tc-icon {
+  color: var(--text-2);
+}
+
+.nav__row:hover {
+  background: var(--hover);
+}
+
+.nav__row[aria-current='page'] {
+  background: var(--selected-bg);
+  box-shadow:
+    inset 0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
+  font-weight: var(--fw-semibold);
+}
+
+.nav__row[aria-current='page'] .tc-icon {
+  color: var(--accent-text);
+}
+
+.nav__count {
+  margin-left: auto;
+  min-width: var(--count-h);
+  height: var(--count-h);
+  padding: 0 var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--count-h);
+  text-align: center;
+}
+
+.nav__group {
+  padding: var(--space-4) var(--space-2) var(--space-1);
+}
+
+.nav__project {
+  padding-left: calc(var(--space-2) + var(--icon-size) + var(--space-3));
+}
+
+.shell__foot {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.shell__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar {
+  display: none;
+}
+
+/* ---------- page ---------- */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: var(--page-max);
+  padding: var(--space-8) var(--pad-x) var(--space-12);
+}
+
+.page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.page__titles {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.page__title {
+  font: var(--type-page-title);
+}
+
+.page__lead {
+  max-width: var(--measure);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.page__updated {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.section__title {
+  font: var(--type-section-title);
+}
+
+.section__note {
+  max-width: var(--measure);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- hero monitor (the analytics monitor's tile language, #783) ---------- */
+.hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.hero__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+}
+
+.hero__caption {
+  color: var(--text-2);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.hero__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.hero__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-md);
+  background: var(--night-surface);
+}
+
+/* The family hue on the tile's top edge, glowing; decorative (the label names the tile). */
+.hero__tile::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-4);
+  inset-block-start: calc(var(--border-w) * -1);
+  block-size: var(--border-w-strong);
+  border-radius: var(--r-pill);
+  background: var(--tile-hue);
+  box-shadow: 0 0 var(--space-3) var(--tile-hue);
+}
+
+.hero__tile--now {
+  --tile-hue: var(--night-build);
+}
+
+.hero__tile--running {
+  --tile-hue: var(--night-check);
+}
+
+.hero__tile--held {
+  --tile-hue: var(--night-plan);
+}
+
+.hero__tile--reset {
+  --tile-hue: var(--night-intake);
+}
+
+.hero__label {
+  order: -1;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-caps);
+  text-transform: uppercase;
+}
+
+.hero__value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+}
+
+.hero__value--quiet {
+  color: var(--text-2);
+}
+
+.hero__sub {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- runner cards ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-w)), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.runner__name {
+  font-family: var(--font-id);
+}
+
+.runner__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.runner__takes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.runner__takes strong {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.runner__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.runner__age {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.runner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.runner__callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.runner__callout--warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.runner__callout .tc-icon {
+  margin-top: var(--space-px);
+}
+
+/* A window row: label · meter · number · state, the reset under the meter. One sentence for a screen reader. */
+.windows {
+  display: grid;
+  grid-template-columns: var(--segment-min-w) minmax(0, 1fr) max-content max-content;
+  column-gap: var(--space-3);
+  row-gap: var(--space-3);
+}
+
+/* Rows share the list's columns (subgrid), so numbers and state words line up down the card. */
+.win {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-areas:
+    'label meter pct state'
+    '. sub sub sub';
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.win__label {
+  grid-area: label;
+  font: var(--type-row-title);
+}
+
+.win__meter {
+  grid-area: meter;
+}
+
+.win__pct {
+  grid-area: pct;
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.win__state {
+  grid-area: state;
+  justify-self: start;
+}
+
+.win__sub {
+  grid-area: sub;
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.win__sub em {
+  color: var(--text-3);
+  font-style: normal;
+}
+
+/* Unknown, stale or status-only: no number and no fill. A dashed track says "amount unknown" without a colour. */
+.win__track-unknown {
+  display: block;
+  block-size: var(--space-1);
+  border-block-start: var(--border-w-strong) dashed var(--border-strong);
+}
+
+.win--nopct .win__pct {
+  color: var(--text-3);
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+}
+
+.tc-meter--warning .tc-meter__fill {
+  background: var(--warning-text);
+}
+
+.tc-meter--danger .tc-meter__fill {
+  background: var(--danger-text);
+}
+
+/* Spend tiles on an API-key runner (Stat's language, #275) */
+.spend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.spend__tile {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+}
+
+.spend__label {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.spend__value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 7-day trend: a small ink screen (Monitor), chart hues from § 11e ---------- */
+.trend {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.trend__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.trend__screen {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border-radius: var(--r-md);
+  box-shadow: none;
+}
+
+.trend__screen::before {
+  content: none;
+}
+
+.trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trend__grid {
+  stroke: var(--night-border);
+  stroke-width: var(--border-w);
+}
+
+.trend__line {
+  fill: none;
+  stroke-width: var(--border-w-strong);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend__line--five {
+  stroke: var(--night-chart-check);
+}
+
+.trend__line--week {
+  stroke: var(--night-chart-plan);
+  stroke-dasharray: var(--space-2) var(--space-1);
+}
+
+.trend__dot--five {
+  fill: var(--night-chart-check);
+}
+
+.trend__dot--week {
+  fill: var(--night-chart-plan);
+}
+
+.trend__end {
+  font-family: var(--font-body);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+}
+
+.trend__end--five {
+  fill: var(--night-intake);
+}
+
+.trend__end--week {
+  fill: var(--night-plan);
+}
+
+.trend__axis {
+  fill: var(--night-text-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-2xs);
+}
+
+.trend__gap {
+  fill: var(--night-border);
+  opacity: var(--disabled-opacity);
+}
+
+.trend__gap-word {
+  fill: var(--night-text-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-2xs);
+}
+
+.trend__bar {
+  fill: var(--night-chart-build);
+}
+
+.trend__bar-value {
+  fill: var(--night-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+/* Status strip (status-only days): a pattern per state, never a hue alone; the word is in the cell's name. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.strip__cell {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  color: var(--night-text-2);
+  font-size: var(--fs-2xs);
+}
+
+.strip__mark {
+  width: 100%;
+  height: var(--space-5);
+  border: var(--border-w) solid var(--night-border-strong);
+  border-radius: var(--r-xs);
+}
+
+.strip__mark--ok {
+  background: var(--night-surface);
+}
+
+.strip__mark--warn {
+  border-color: var(--night-plan);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--night-plan) 0 var(--border-w-strong),
+    transparent var(--border-w-strong) var(--space-1)
+  );
+}
+
+.strip__mark--rejected {
+  border-color: var(--night-guard);
+  background: var(--night-guard);
+}
+
+.strip__mark--none {
+  border-style: dashed;
+  background: none;
+}
+
+.strip__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  color: var(--night-text-2);
+  font-size: var(--fs-2xs);
+}
+
+.strip__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.strip__legend .strip__mark {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.trend__empty {
+  padding: var(--space-4);
+  color: var(--night-text-2);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+/* «Таблицей» */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: var(--border-w) solid var(--border);
+  text-align: start;
+}
+
+.table th {
+  color: var(--text-3);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+}
+
+.table td.num {
+  font-family: var(--font-mono);
+}
+
+.table .muted {
+  color: var(--text-3);
+}
+
+/* ---------- members' runners (a List surface) ---------- */
+.list {
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.list__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--control-h);
+  padding: var(--space-3) var(--space-4);
+}
+
+.list__row + .list__row {
+  border-top: var(--border-w) solid var(--border);
+}
+
+.member__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: var(--r-round);
+  background: var(--owner-bubble);
+  color: var(--owner-text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.member__who {
+  display: grid;
+  flex: 1 1 var(--stat-min-w);
+  min-width: 0;
+}
+
+.member__name {
+  font: var(--type-row-title);
+}
+
+.member__meta {
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.member__meta code {
+  font-family: var(--font-id);
+}
+
+/* ---------- lower grid: policy (wider) + top list ---------- */
+.lower {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.panel__title {
+  font: var(--type-section-title);
+}
+
+.panel__lead {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+}
+
+/* ---------- policy editor ---------- */
+.policy__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--type-row-title);
+}
+
+.policy__off {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.fieldset {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-2);
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.band:first-of-type {
+  border-top: var(--border-w) solid var(--border);
+}
+
+.band__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.band__num {
+  width: calc(var(--space-16) + var(--space-2));
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.band__fixed {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.band__msg {
+  grid-column: 1 / -1;
+}
+
+.band__value-fixed {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  justify-self: end;
+}
+
+/* KIT: NumberStepper — a native number input between two icon buttons; one control high, 44 px on touch. */
+.stepper {
+  display: inline-grid;
+  grid-template-columns: var(--control-h) minmax(calc(var(--space-16) + var(--space-8)), max-content) var(--control-h);
+  align-items: stretch;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.stepper[data-invalid='true'] {
+  border-color: var(--danger-text);
+  box-shadow: 0 0 0 var(--border-w) var(--danger-text);
+}
+
+.stepper__btn {
+  display: grid;
+  place-items: center;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.stepper__btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.stepper__value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  border-inline: var(--border-w) solid var(--border);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stepper__value b {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+}
+
+.stepper__value--wait {
+  color: var(--warning-text);
+  font-weight: var(--fw-semibold);
+}
+
+.policy__preview {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.policy__preview .tc-icon {
+  color: var(--accent-text);
+}
+
+.policy__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+/* ---------- top list ---------- */
+.top__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.top__row:first-child {
+  border-top: var(--border-w) solid var(--border);
+}
+
+.top__title {
+  font: var(--type-row-title);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.top__title:hover {
+  text-decoration: underline;
+}
+
+.top__id {
+  font-family: var(--font-id);
+  color: var(--text-3);
+  margin-right: var(--space-1);
+}
+
+.top__cost {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.top__meta {
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.top__label {
+  color: var(--text-3);
+  font: var(--type-meta);
+  text-align: end;
+}
+
+/* ---------- held job line and cost (existing rows; one note line, no restyle) ---------- */
+.hold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.hold .tc-icon {
+  margin-top: var(--space-px);
+  color: var(--warning-text);
+}
+
+.hold a {
+  margin-left: var(--space-1);
+  font-weight: var(--fw-semibold);
+}
+
+.cost {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.cost-label {
+  color: var(--text-3);
+}
+
+/* run view rows, copied from run-child.ts / run-view.css (#1036) so the added lines show in place */
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.run__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  line-height: var(--lh-tight);
+}
+
+.run__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.run__list > li {
+  padding-block: var(--space-3);
+}
+
+.run__list > li + li {
+  border-block-start: var(--border-w) solid var(--border);
+}
+
+.run-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.run-child__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.run-child__title {
+  font-weight: var(--fw-semibold);
+}
+
+.run-child__role,
+.run-child__meta {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.run-child__watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.run-child__watch .tc-meter {
+  width: var(--space-16);
+}
+
+.s3-tag {
+  padding: 0 var(--space-1);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--r-xs);
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+}
+
+/* ---------- design annotations (mock only, not product UI) ---------- */
+.gallery {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.frame {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.frame__cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.frame__cap b {
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+  color: var(--focus);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-w)), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.mock-toolbar {
+  position: fixed;
+  z-index: var(--z-toast);
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+}
+
+.mock-toolbar select {
+  font: inherit;
+}
+
+.index {
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--dialog-max-w);
+}
+
+/* ---------- widths ---------- */
+/* --cq-split-min: the policy and the top list sit side by side only when the page body is this wide */
+.page {
+  container-type: inline-size;
+}
+
+@container (max-width: 959.98px) {
+  .lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .shell__sidebar {
+    display: none;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-chrome);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: var(--control-h-touch);
+    padding: var(--safe-top) var(--space-2) 0;
+    border-bottom: var(--border-w) solid var(--border);
+    background: var(--bg);
+  }
+
+  .topbar__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-h-touch);
+    padding: 0 var(--space-2);
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-display);
+  }
+
+  .topbar__title .tc-icon {
+    color: var(--text-3);
+  }
+
+  .topbar__btn {
+    display: grid;
+    place-items: center;
+    width: var(--control-h-touch);
+    height: var(--control-h-touch);
+    color: var(--text-2);
+  }
+
+  .page {
+    gap: var(--space-6);
+    padding: var(--space-4) var(--space-4) var(--space-10);
+  }
+
+  .page__title {
+    display: none;
+  }
+}
+
+/* --bp-phone-max */
+@media (max-width: 519.98px) {
+  .page__head {
+    align-items: center;
+  }
+
+  .hero__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .hero__tile {
+    padding: var(--space-3);
+  }
+
+  .hero__value {
+    font-size: var(--fs-xl);
+  }
+
+  .windows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .win {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label pct'
+      'meter meter'
+      'state state'
+      'sub sub';
+  }
+
+  .win__state {
+    justify-self: start;
+  }
+
+  .spend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spend__tile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+
+  .panel {
+    padding: var(--space-4);
+  }
+
+  .band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stepper {
+    justify-self: start;
+  }
+
+  .band__value-fixed {
+    justify-self: start;
+  }
+
+  .runner__foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.topbar__title {
+  border: 0;
+  background: none;
+  color: inherit;
+}

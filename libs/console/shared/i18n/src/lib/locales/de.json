@@ -44,7 +44,8 @@
     "noProjectsHint": "Fügen Sie auf dem Bildschirm „Alle Projekte“ ein Repository hinzu — sein Bereich erscheint dann hier.",
     "skip": "Zum Inhalt springen",
     "snoozed": "Mitteilungen stummgeschaltet",
-    "analytics": "Analysen"
+    "analytics": "Analysen",
+    "limits": "Limits"
   },
   "space": {
     "sections": "Bereiche",
@@ -264,7 +265,14 @@
     "ownerQuestions": {
       "number": "Frage {{n}}.",
       "recommended": "Empfohlen",
-      "approveHint": "„Freigeben“ übernimmt bei jeder Frage die empfohlene Option. Für eine andere tippen Sie auf „Ablehnen“ und nennen Sie sie, zum Beispiel „Q2: b“."
+      "changed": "Geändert. Das Team hat ({{letter}}) empfohlen.",
+      "restore": "Zurück zu ({{letter}})",
+      "summaryTitle": "Ihre Auswahl weicht von der Empfehlung ab:",
+      "summaryLine": "Frage {{n}}: ({{chosen}}) statt ({{recommended}})",
+      "comment": "Kommentar für das Team",
+      "commentHint": "Das Team liest ihn zusammen mit Ihrer Auswahl.",
+      "commentLeft": "Verbleibende Zeichen: {{n}}",
+      "memberNote": "Die Inhaberin oder der Inhaber des Kontos entscheidet."
     },
     "seal": {
       "release": "Zum Release · {{date}}"
@@ -325,7 +333,13 @@
     "opensGitHub": "(öffnet in neuem Tab)",
     "openTask": "Aufgabe {{key}} öffnen",
     "openTaskHistory": "Verlauf der Aufgabe",
-    "accepted": "Erhalten"
+    "accepted": "Erhalten",
+    "category": {
+      "money": "Geld",
+      "legal": "Rechtliches",
+      "access": "Zugriff",
+      "release": "Release"
+    }
   },
   "answer": {
     "command": {
@@ -345,11 +359,13 @@
         "go": "Go erteilt",
         "no-go": "Verschoben",
         "override": "Umgangen",
-        "done": "Erledigt"
+        "done": "Erledigt",
+        "decided": "Entschieden"
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "wartet auf das Team",
-      "open": "Kommentar auf GitHub"
+      "open": "Kommentar auf GitHub",
+      "moreWaiting": "Noch offen: {{n}} — der Reihe nach beantworten"
     },
     "confirm": {
       "goTitle": "Go für das Release?",
@@ -405,6 +421,51 @@
       "unknownHint": "Die Konsole oder GitHub hat nicht geantwortet. Versuchen Sie es erneut — die Antwort wird nicht doppelt veröffentlicht.",
       "forbidden": "Nur der Inhaber entscheidet",
       "forbiddenHint": "Diese Sitzung ist nicht als Inhaber angemeldet. Es wurde nichts geändert."
+    },
+    "decision": {
+      "asRecommended": "Wie empfohlen",
+      "answerSo": "So antworten",
+      "announceRecommended": "Antwort auf #{{n}} erfasst: wie empfohlen.",
+      "announceChanged": "Antwort auf #{{n}} erfasst: geändert — {{changes}}.",
+      "changeItem": "Frage {{n}}: ({{letter}})",
+      "receipt": {
+        "recommended": "Wie empfohlen",
+        "changedOne": "Geändert: Frage {{n}} — ({{letter}})",
+        "changedMany": "Geänderte Fragen: {{n}}"
+      },
+      "confirm": {
+        "recommendedTitle": "Wie empfohlen antworten?",
+        "money": {
+          "title": "Entscheidung über Geld bestätigen",
+          "effect": "Nach Ihrer Antwort kann das Team so Geld ausgeben, wie Sie es gewählt haben: einen Tarif bezahlen, hinzufügen oder wechseln. Rückgängig machen lässt sich das nur mit einer neuen Entscheidung."
+        },
+        "legal": {
+          "title": "Rechtliche Entscheidung bestätigen",
+          "effect": "Das Team versteht diese Antwort als Ihre rechtliche Zustimmung: zu Bedingungen, einer Lizenz oder einer Datenverarbeitung. Es handelt in Ihrem Namen."
+        },
+        "access": {
+          "title": "Entscheidung über Zugriff bestätigen",
+          "effect": "Nach Ihrer Antwort erteilt oder ändert das Team den Zugriff so, wie Sie es gewählt haben: auf ein Repository, ein Konto oder Secrets."
+        },
+        "release": {
+          "title": "Entscheidung über das Release bestätigen",
+          "effect": "Nach Ihrer Antwort veröffentlicht das Team das Release oder hält es zurück, so wie Sie es gewählt haben. Die Nutzer sehen das Ergebnis."
+        },
+        "yourAnswer": "Ihre Antwort:",
+        "choiceLine": "Frage {{n}} → ({{letter}})",
+        "wasRecommended": "(empfohlen: ({{letter}}))",
+        "ok": "Bestätigen",
+        "back": "Zurück zur Frage"
+      },
+      "changed": {
+        "title": "Die Frage hat sich geändert",
+        "body": "Das Team hat die Fragen geändert, während die Karte geöffnet war. Nichts wurde erfasst. Unten steht die aktuelle Fassung, die empfohlene Option ist ausgewählt."
+      },
+      "already": {
+        "title": "Diese Frage ist bereits beantwortet",
+        "body": "Eine Antwort wurde schon früher erfasst. Eine neue Antwort ist nicht nötig.",
+        "bodyAt": "Eine Antwort wurde um {{time}} erfasst. Eine neue Antwort ist nicht nötig."
+      }
     }
   },
   "board": {
@@ -3335,7 +3396,7 @@
       "resume": "Für diesen Monat fortsetzen",
       "raise": "Budget erhöhen",
       "readonly": "Über das Budget entscheidet nur der Projektinhaber.",
-      "openLimits": "Limits öffnen"
+      "openLimits": "Budget öffnen"
     },
     "resume": {
       "title": "Arbeit des Teams in {{project}} fortsetzen?",
@@ -4766,5 +4827,253 @@
       "plain": "Ziel",
       "aria": "{{name}}: {{line}}. „Ziel“ öffnen"
     }
+  },
+  "queue": {
+    "start": "Der Reihe nach beantworten · {{n}}",
+    "title": "Der Reihe nach",
+    "position": "{{pos}} von {{total}}",
+    "skip": "Überspringen",
+    "close": "Schließen",
+    "announceNext": "Weiter: {{pos}} von {{total}}, {{title}}.",
+    "goneSkipped": "#{{n}} wartet nicht mehr auf Sie — wird übersprungen.",
+    "endAnswered": "Beantwortet: {{answered}}.",
+    "endSkipped": "Beantwortet: {{answered}}. Übersprungen: {{skipped}} — sie bleiben in „Wartet auf Sie“.",
+    "reviewSkipped": "Übersprungene durchgehen",
+    "newArrived": "Während Sie geantwortet haben, kam noch etwas: {{n}}",
+    "answerNew": "Auch diese beantworten",
+    "leave": {
+      "title": "Ohne Antwort verlassen?",
+      "message": "Ihre Auswahl bei dieser Frage wird nicht gespeichert.",
+      "ok": "Verlassen",
+      "stay": "Bleiben"
+    }
+  },
+  "limits": {
+    "title": "Limits",
+    "lead": "Wie viel Ihres Abos genutzt ist, wann es zurückgesetzt wird und wie viele Sitzungen das Team gleichzeitig startet.",
+    "updated": "Aktualisiert um {{time}}",
+    "refresh": "Neu laden",
+    "loading": "Limits werden geladen …",
+    "hero": {
+      "label": "Limits jetzt",
+      "now": "Gleichzeitig jetzt",
+      "nowValue": {
+        "one": "bis zu {{n}} Sitzung",
+        "few": "bis zu {{n}} Sitzungen",
+        "many": "bis zu {{n}} Sitzungen",
+        "other": "bis zu {{n}} Sitzungen"
+      },
+      "nowWait": "auf Zurücksetzung warten",
+      "source": {
+        "policy": "nach der Limit-Regel",
+        "plan": "Tarif des Kontos",
+        "runner": "Einstellungen der Runner",
+        "offline": "kein Runner online"
+      },
+      "running": "Läuft",
+      "runningValue": {
+        "one": "{{n}} Sitzung",
+        "few": "{{n}} Sitzungen",
+        "many": "{{n}} Sitzungen",
+        "other": "{{n}} Sitzungen"
+      },
+      "held": "Warten auf Limits",
+      "heldValue": {
+        "one": "{{n}} Auftrag",
+        "few": "{{n}} Aufträge",
+        "many": "{{n}} Aufträge",
+        "other": "{{n}} Aufträge"
+      },
+      "heldNone": "keine",
+      "reset": "Nächste Zurücksetzung",
+      "resetUnknown": "unbekannt",
+      "resetOf": "{{window}} · {{runner}}"
+    },
+    "runners": {
+      "title": "Runner"
+    },
+    "runner": {
+      "subscription": "Abo",
+      "apiKey": "API-Schlüssel",
+      "takes": "Nimmt jetzt: bis zu {{n}} · {{running}} laufen",
+      "takesWait": "Nimmt jetzt: nichts — wartet auf die Zurücksetzung des Limits",
+      "takesNothing": {
+        "offline": "Nimmt jetzt: nichts — der Runner ist offline",
+        "paused": "Nimmt jetzt: nichts — der Runner ist pausiert"
+      },
+      "settings": "Runner einrichten"
+    },
+    "window": {
+      "five_hour": "5 Stunden",
+      "seven_day": "Woche",
+      "seven_day_opus": "Woche · Opus",
+      "seven_day_sonnet": "Woche · Sonnet",
+      "seven_day_overage_included": "Zusätzliche Nutzung",
+      "overage": "Zusätzliche Nutzung",
+      "noPercent": "Claude meldet keinen Prozentwert",
+      "notLimiting": "Claude meldet nur das am stärksten genutzte Fenster",
+      "noneYet": "kommen nach dem ersten Auftrag auf diesem Runner",
+      "staleBody": "Daten von vor der Zurücksetzung um {{time}}, noch nichts Neueres",
+      "sr": "{{window}}: {{percent}} genutzt, {{status}}, {{reset}}.",
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude meldet keinen Prozentwert.",
+      "staleBodyNoReset": "die Daten sind veraltet, neuere gibt es noch nicht"
+    },
+    "status": {
+      "allowed": "Im Rahmen",
+      "allowed_warning": "Nahe am Limit",
+      "rejected": "Limit erreicht",
+      "unknown": "Keine Daten",
+      "stale": "Veraltet"
+    },
+    "reset": {
+      "today": "Zurücksetzung um {{time}}",
+      "day": "Zurücksetzung {{day}} um {{time}}",
+      "unknown": "Zeitpunkt der Zurücksetzung unbekannt"
+    },
+    "age": "Daten: {{age}}",
+    "idle": "Dieser Runner ist seit {{time}} untätig. Wenn Sie dieses Abo anderswo nutzen, kann mehr belegt sein.",
+    "tooOld": "Dieser Runner meldet keine Limits: Aktualisieren Sie ihn auf Version {{version}}.",
+    "trend": {
+      "title": "7 Tage",
+      "noData": "Diese Woche keine Prozentdaten",
+      "gap": "keine Daten",
+      "sr": "Woche auf {{runner}}: Spitze im 5-Stunden-Fenster {{peak}} am {{day}}; Wochenfenster von {{from}} bis {{to}}.",
+      "srSpend": "Kosten von {{runner}} in 7 Tagen: {{total}}.",
+      "table": "Als Tabelle",
+      "chart": "Als Diagramm",
+      "statusStrip": "Zustand pro Tag"
+    },
+    "table": {
+      "day": "Tag",
+      "worst": "Schlechtester Zustand",
+      "spend": "Kosten"
+    },
+    "spend": {
+      "today": "Heute",
+      "week": "7 Tage",
+      "month": "Dieser Monat",
+      "noWindows": "API-Schlüssel haben keine Nutzungsfenster: Projektbudgets und die Limits Ihres Anthropic-Workspace begrenzen die Arbeit."
+    },
+    "policy": {
+      "title": "Sitzungen gleichzeitig",
+      "lead": "Die Konsole entscheidet anhand der Abo-Nutzung, wie viele Claude-Sitzungen gleichzeitig laufen. Die Regel gilt für jeden Abo-Runner einzeln, nach seinem am stärksten genutzten Fenster: 5 Stunden oder Woche. Runner mit API-Schlüssel begrenzt sie nicht.",
+      "enabled": "Regel anwenden",
+      "disabled": "Die Regel ist aus: Es gelten weiter das Parallel-Limit des Teams, der Tarif und die Runner-Einstellungen.",
+      "bandsLegend": "Nach Abo-Nutzung",
+      "band": {
+        "first": "Unter {{to}} % genutzt",
+        "middle": "{{from}} bis {{to}} %",
+        "last": "Über {{from}} %"
+      },
+      "bandFirstLabel": "Unter",
+      "bandMiddleLabel": "{{from}} bis",
+      "sessions": {
+        "one": "{{n}} Sitzung",
+        "few": "{{n}} Sitzungen",
+        "many": "{{n}} Sitzungen",
+        "other": "{{n}} Sitzungen"
+      },
+      "wait": "auf Zurücksetzung warten",
+      "boundaryAria": "Grenze der Zeile {{n}}, Prozent",
+      "sessionsAria": "Sitzungen bei: {{band}}",
+      "less": "Weniger Sitzungen",
+      "more": "Mehr Sitzungen",
+      "statusLegend": "Wenn der Prozentwert unbekannt ist",
+      "asTeam": "die Regel begrenzt nicht",
+      "unknownRow": "Keine Daten oder veraltet",
+      "preview": "Mit diesen Werten jetzt: {{list}}",
+      "previewUpTo": "{{runner}} — bis zu {{n}}",
+      "previewWait": "{{runner}} — auf Zurücksetzung warten",
+      "previewFree": "{{runner}} — die Regel begrenzt nicht",
+      "previewNone": "noch keine Abo-Runner",
+      "changed": "Geändert: {{who}}, {{day}} um {{time}}",
+      "changedAnon": "Geändert: {{day}} um {{time}}",
+      "you": "Sie",
+      "default": "Standardregel",
+      "reset": "Standard wiederherstellen",
+      "on": "an",
+      "off": "aus",
+      "error": {
+        "boundary": "Geben Sie eine ganze Zahl von 1 bis 99 ein.",
+        "order": "Die Grenze muss über der Zeile darüber liegen ({{n}} %).",
+        "sessions": "0 bis 10 Sitzungen. 0 heißt: auf Zurücksetzung warten.",
+        "monotonic": "Bei höherer Nutzung darf es nicht mehr Sitzungen geben als darüber ({{n}}).",
+        "stale": "Die Regel wurde gerade in einem anderen Fenster geändert. Versuchen Sie es erneut, um die neue Version zu überschreiben.",
+        "forbidden": "Das kann nur der Kontoinhaber.",
+        "offline": "Die Konsole ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+        "failed": "Das hat nicht geklappt. Versuchen Sie es etwas später erneut."
+      },
+      "fix": "Korrigieren Sie {{n}} Felder",
+      "offlineSave": "Offline — Speichern nicht möglich",
+      "bar": {
+        "label": "Nicht gespeicherte Änderungen",
+        "count": {
+          "one": "{{n}} Änderung",
+          "few": "{{n}} Änderungen",
+          "many": "{{n}} Änderungen",
+          "other": "{{n}} Änderungen"
+        },
+        "discard": "Verwerfen",
+        "review": "Prüfen und speichern"
+      },
+      "confirm": {
+        "title": "Regel speichern?",
+        "body": "Sie gilt für die nächsten Aufträge. Laufende Aufträge laufen zu Ende.",
+        "row": "{{label}}: vorher {{before}} → jetzt {{after}}",
+        "ok": "Speichern",
+        "retry": "Erneut versuchen",
+        "cancel": "Abbrechen"
+      },
+      "saved": "Regel gespeichert. Sie gilt für die nächsten Aufträge.",
+      "leave": "Ohne Speichern verlassen?",
+      "leaveGo": "Verlassen",
+      "leaveStay": "Bleiben"
+    },
+    "top": {
+      "title": "Am teuersten diese Woche",
+      "sub": "In den letzten 7 Tagen gemergt, nach der Summe aller Läufe",
+      "empty": "Diese Woche wurde nichts gemergt",
+      "error": "Kosten konnten nicht geladen werden",
+      "all": "Alle Kosten in den Analysen"
+    },
+    "empty": {
+      "title": "Noch keine Runner",
+      "body": "Limits erscheinen, sobald Sie einen Runner verbinden und er seinen ersten Auftrag ausführt.",
+      "cta": "Runner verbinden"
+    },
+    "error": {
+      "pageTitle": "Limits konnten nicht geladen werden",
+      "pageBody": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "retry": "Erneut versuchen"
+    },
+    "stale": "Aktualisierung fehlgeschlagen — Daten von {{time}} werden angezeigt.",
+    "staleOffline": "Offline. Daten von {{time}} werden angezeigt; wir aktualisieren, sobald Sie wieder online sind.",
+    "rateLimited": "Die Konsole bittet um Geduld — Aktualisierung um {{time}}",
+    "forbidden": {
+      "title": "Limits sieht nur der Kontoinhaber",
+      "body": "Sie sind Mitglied dieses Kontos. Die Limits Ihrer eigenen Runner sehen Sie in Ihrem eigenen Konto."
+    },
+    "open": "Limits öffnen",
+    "runnerLine": "Claude-Limits: {{window}} — {{percent}}, {{reset}}",
+    "runnerLineStatus": "Claude-Limits: {{window}} — {{status}}, {{reset}}",
+    "runnerLineNone": "Claude-Limits: noch keine Daten"
+  },
+  "cost": {
+    "label": "Kosten",
+    "apiPrices": "zu API-Preisen",
+    "soFar": "bisher {{usd}} · Arbeit läuft",
+    "atLeast": {
+      "one": "mindestens {{usd}} — für {{n}} Lauf fehlen Kostendaten",
+      "few": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten",
+      "many": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten",
+      "other": "mindestens {{usd}} — für {{n}} Läufe fehlen Kostendaten"
+    },
+    "breakdown": {
+      "one": "{{n}} Lauf: Entwicklung {{build}}, Prüfungen {{check}}",
+      "few": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}",
+      "many": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}",
+      "other": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}"
+    },
+    "run": "Kosten des Laufs: {{usd}}"
   }
 }

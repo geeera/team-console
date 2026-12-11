@@ -186,6 +186,7 @@ export type {
 export { EnrolmentIntentsRepo } from './lib/runners/enrolment-intents.repo';
 export { RunnerChecksRepo } from './lib/runners/runner-checks.repo';
 export { RunnerLimitsRepo } from './lib/runners/runner-limits.repo';
+export type { LimitTrendRow, RunnerLiveJobs } from './lib/runners/runner-limits.repo';
 export type {
   CreateCheckOutcome,
   NewRunnerCheck,
@@ -325,6 +326,7 @@ export {
   ANALYTICS_JOB_LOOKBACK_DAYS,
   ANALYTICS_QUERY_BUDGET,
   AnalyticsRepo,
+  JOB_COST_SQL,
 } from './lib/analytics/analytics.repo';
 export type {
   AnalyticsFacts,
@@ -335,7 +337,11 @@ export type {
   AnalyticsSprintRecord,
   AnalyticsVerdictRecord,
   AnalyticsWindow,
+  CostRoleRecord,
+  CostSelector,
+  ProjectCostFacts,
   MergedCounts,
+  RunnerCostRecord,
   MergedCountWindow,
 } from './lib/analytics/analytics.repo';
 export { DesignRevisionsRepo } from './lib/design-revisions/design-revisions.repo';

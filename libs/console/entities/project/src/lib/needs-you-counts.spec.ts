@@ -30,6 +30,7 @@ describe('countNeedsYouBySlug', () => {
       ask: null,
       authorTrusted,
       category: null,
+      categories: [],
       recommendation: null,
       context: null,
       project: { slug, name: slug },

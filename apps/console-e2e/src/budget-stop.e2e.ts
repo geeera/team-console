@@ -290,7 +290,7 @@ test('beside an owner’s own pause, Raise says the team stays paused and never 
   }
 });
 
-test('Needs you "Open limits" opens Team at the budget; the Team callout resumes the month; Limits says a changed budget ends the waiver (#688)', async ({
+test('Needs you "Open budget" opens Team at the budget; the Team callout resumes the month; Limits says a changed budget ends the waiver (#688)', async ({
   page,
   stack,
 }, testInfo) => {

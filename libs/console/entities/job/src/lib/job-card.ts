@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import {
+  LocalDayPipe,
+  LocalTimePipe,
+  localUsdOf,
+  TranslocoPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
 import {
   Chip,
   Icon,
@@ -10,7 +16,7 @@ import {
   type ChipTone,
   type StatusCardTone,
 } from '@console/shared/ui';
-import type { JobDto, JobEventDto, JobState } from '@shared/contracts';
+import { finishCostOf, type JobDto, type JobEventDto, type JobState } from '@shared/contracts';
 import { JobEventTail } from './job-event-tail';
 import { JobHeldLine } from './job-held-line';
 import { heldOf } from './job-held.model';
@@ -105,6 +111,11 @@ let nextCardId = 0;
             <time [attr.datetime]="finished">{{ finished | localDay }}, {{ finished | localTime }}</time>
           </div>
         }
+        @if (cost(); as usd) {
+          <div tc-ledger-row [label]="'cost.label' | transloco">
+            <span class="job-card__cost" data-testid="job-cost">{{ usd }}</span>
+          </div>
+        }
         @if (job().attempt > 1) {
           <div tc-ledger-row [label]="'jobs.card.attempt' | transloco">{{ job().attempt }}</div>
         }
@@ -142,6 +153,11 @@ let nextCardId = 0;
       margin: 0;
     }
 
+    .job-card__cost {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
     .job-card__setup {
       display: inline-flex;
       align-items: center;
@@ -171,6 +187,10 @@ export class JobCard {
   readonly limitsLink = input<readonly string[] | null>(null);
   /** The moment the held line judges "today" against; the card's creation unless the caller ticks it. */
   readonly nowMs = input(Date.now());
+  /** The caller owns the account (#1326): a finished job's cost shows; money is the owner's (ADR 0013). */
+  readonly showsCost = input(false);
+
+  private readonly transloco = inject(TranslocoService);
 
   protected readonly titleId = `tc-job-card-${nextCardId++}`;
   protected readonly tone = computed(() => TONES[this.job().state]);
@@ -181,4 +201,14 @@ export class JobCard {
   protected readonly setupLinkShown = computed(() => isActionsSetupFailure(this.job()));
   protected readonly summary = computed(() => jobSummaryOf(this.job()));
   protected readonly held = computed(() => heldOf(this.job()));
+  /** A finished job's reported cost, in the language's money form; `null` hides the row. */
+  protected readonly cost = computed(() => {
+    const job = this.job();
+    const metrics = job.result?.['metrics'];
+    if (!this.showsCost() || job.state !== 'finished' || typeof metrics !== 'object' || metrics === null) {
+      return null;
+    }
+    const usd = finishCostOf(metrics as Record<string, unknown>);
+    return usd === null ? null : localUsdOf(usd, this.transloco.getActiveLang());
+  });
 }

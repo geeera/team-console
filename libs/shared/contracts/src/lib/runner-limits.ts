@@ -309,93 +309,90 @@ export function checkLimitPolicy(body: unknown): InputCheck<LimitPolicyDto> {
   });
 }
 
-/** A reading whose window gave no reset instant is trusted this long (the shortest window, 5 h), then it is stale. */
+/**
+ * The runner release that reports readings (#1326 S1 ships in 0.3.0). A runner below it shows «Раннер не сообщает
+ * лимиты» on «Лимиты» until it has sent a reading; one that already did is reporting whatever its label says.
+ */
+export const RUNNER_LIMITS_REPORT_MIN_VERSION = '0.3.0';
+
+/** With no reset in the reading, it stays valid this long: the shortest window (#1326 decision 9). */
 export const LIMIT_READING_MAX_AGE_HOURS = 5;
 
 /**
- * The policy's cap for one runner (#1326 §4.1): `cap` `null` = the policy imposes none (the runner's, role's and plan's
- * caps still apply); `0` = wait for `until`. `basis` and `window` say what set it; `until` is the reset of that window.
+ * Whether a reading still describes a live window (#1326 decision 9): before its reset (inside a window usage only
+ * grows, so an old reading is a lower bound), or with no reset, younger than `LIMIT_READING_MAX_AGE_HOURS`. A stale
+ * reading is no information at all.
  */
+export function isLimitReadingValid(reading: RunnerLimitReadingDto, now: Date): boolean {
+  if (reading.resetsAt !== null) {
+    const reset = Date.parse(reading.resetsAt);
+    return Number.isFinite(reset) && reset > now.getTime();
+  }
+  const observed = Date.parse(reading.observedAt);
+  return Number.isFinite(observed) && now.getTime() - observed < LIMIT_READING_MAX_AGE_HOURS * 60 * 60 * 1000;
+}
+
+/** The policy's verdict for one runner: `cap` `null` means the policy sets none (the other caps apply). */
 export interface LimitCap {
   readonly cap: number | null;
   readonly basis: 'utilization' | 'status' | 'none';
   readonly window: LimitWindow | null;
+  /** When the binding window resets; `null` when unknown or when nothing binds. */
   readonly until: string | null;
 }
 
+export const LIMIT_CAP_BASES = ['utilization', 'status', 'none'] as const;
+
 const NO_CAP: LimitCap = { cap: null, basis: 'none', window: null, until: null };
 
-/** The windows whose percentage the tiers read (UX TD-3); the others count by status only. */
-const TIERED_WINDOWS: ReadonlySet<LimitWindow> = new Set(['five_hour', 'seven_day']);
+/** The windows whose percentage drives the tiers (TD-3): the busiest of the two plan-wide windows. */
+const TIERED_WINDOWS: readonly LimitWindow[] = ['five_hour', 'seven_day'];
+
+/** Whole percent, rounded down; the epsilon keeps 0.29 × 100 from reading as 28. */
+export const limitPercentOf = (utilization: number): number => Math.floor(utilization * 100 + 1e-9);
 
 /**
- * Valid (architect §1.9): before its reset — inside a window usage only grows, so an old reading is a lower bound —
- * or, without a reset, younger than `LIMIT_READING_MAX_AGE_HOURS`. Anything unreadable is stale.
- */
-function isValidReading(reading: RunnerLimitReadingDto, now: number): boolean {
-  if (reading.resetsAt !== null) {
-    const resetsAt = Date.parse(reading.resetsAt);
-    return Number.isFinite(resetsAt) && resetsAt > now;
-  }
-  const observedAt = Date.parse(reading.observedAt);
-  return Number.isFinite(observedAt) && now - observedAt < LIMIT_READING_MAX_AGE_HOURS * 60 * 60 * 1000;
-}
-
-/** Whole percent, rounded down; the epsilon keeps 0.29 (28.999… in binary) at 29. */
-const percentOf = (utilization: number): number => Math.floor(utilization * 100 + 1e-9);
-
-/** The later of two ISO instants (both `toISOString` form, so they compare as strings). */
-const laterOf = (a: string, b: string): string => (b > a ? b : a);
-
-/**
- * The policy's session cap for one runner from its latest readings (#1326 §4.1). In order: a disabled policy caps
- * nothing; stale readings are dropped; any valid `rejected` window → 0 until the last such reset (a rejected window
- * refuses every request whatever the others say); else the busiest of `five_hour` and `seven_day` by percentage against
- * the tiers; else a valid limiting status-only reading (`allowed` → no cap, `allowed_warning` → `statusOnly`); else no
- * cap. A total function: anything it cannot read caps nothing, never throws.
+ * The account policy applied to one runner's latest readings (#1326 §4.1): disabled → none; stale readings dropped;
+ * any `rejected` window → 0 until the latest such reset; else the busiest of 5-hour and weekly by percentage against
+ * the tiers (above the last → `aboveSessions`); else a limiting status-only reading (`allowed_warning` → its
+ * sessions); else none. Other windows count by status alone. Total: garbage never throws.
  */
 export function limitCapOf(
   readings: readonly RunnerLimitReadingDto[],
   policy: LimitPolicyDto,
   now: Date,
 ): LimitCap {
-  const nowMs = now.getTime();
-  if (!policy.enabled || !Number.isFinite(nowMs)) {
+  if (!policy.enabled) {
     return NO_CAP;
   }
-  const valid = readings.filter((reading) => isValidReading(reading, nowMs));
+  const valid = readings.filter((reading) => isLimitReadingValid(reading, now));
   const rejected = valid.filter((reading) => reading.status === 'rejected');
-  const firstRejected = rejected[0];
-  if (firstRejected !== undefined) {
-    // The job waits for every rejected window; one without a reset makes the end unknown.
-    const resets = rejected.map((reading) => reading.resetsAt);
-    const known = resets.filter((at): at is string => at !== null);
-    const until = known.length === resets.length ? known.reduce(laterOf) : null;
-    return { cap: 0, basis: 'status', window: firstRejected.window, until };
+  if (rejected.length > 0) {
+    // Every rejected window must reset before work starts again, so the hold lasts until the latest of them.
+    const resets = rejected.flatMap((reading) => (reading.resetsAt === null ? [] : [reading.resetsAt]));
+    const latest = resets.length === rejected.length ? [...resets].sort().at(-1) : undefined;
+    const binding = rejected.find((reading) => reading.resetsAt === (latest ?? null)) ?? rejected[0];
+    return { cap: 0, basis: 'status', window: binding?.window ?? null, until: latest ?? null };
   }
-  let busiest: { readonly reading: RunnerLimitReadingDto; readonly utilization: number } | null = null;
-  for (const reading of valid) {
-    const { utilization } = reading;
-    if (
-      TIERED_WINDOWS.has(reading.window) &&
-      typeof utilization === 'number' &&
-      Number.isFinite(utilization) &&
-      (busiest === null || utilization > busiest.utilization)
-    ) {
-      busiest = { reading, utilization };
-    }
-  }
-  if (busiest !== null) {
-    const percent = percentOf(busiest.utilization);
+  const busiest = valid
+    .filter(
+      (reading): reading is RunnerLimitReadingDto & { readonly utilization: number } =>
+        TIERED_WINDOWS.includes(reading.window) &&
+        typeof reading.utilization === 'number' &&
+        Number.isFinite(reading.utilization),
+    )
+    .sort((a, b) => b.utilization - a.utilization)[0];
+  if (busiest !== undefined) {
+    const percent = limitPercentOf(busiest.utilization);
     const tier = policy.tiers.find((row) => percent < row.belowPercent);
     return {
       cap: tier === undefined ? policy.aboveSessions : tier.sessions,
       basis: 'utilization',
-      window: busiest.reading.window,
-      until: busiest.reading.resetsAt,
+      window: busiest.window,
+      until: busiest.resetsAt,
     };
   }
-  const limiting = valid.find((reading) => reading.limiting && reading.utilization === null);
+  const limiting = valid.find((reading) => reading.limiting);
   if (limiting?.status === 'allowed_warning') {
     return {
       cap: policy.statusOnly.allowedWarning,

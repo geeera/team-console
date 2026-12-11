@@ -44,7 +44,8 @@
     "noProjectsHint": "Adicione um repositório na tela “Todos os projetos” — o espaço dele aparecerá aqui.",
     "skip": "Ir para o conteúdo",
     "snoozed": "notificações silenciadas",
-    "analytics": "Análises"
+    "analytics": "Análises",
+    "limits": "Limites"
   },
   "space": {
     "sections": "Seções",
@@ -264,7 +265,14 @@
     "ownerQuestions": {
       "number": "Pergunta {{n}}.",
       "recommended": "Recomendada",
-      "approveHint": "“Aprovar” aceita a opção recomendada em cada pergunta. Para escolher outra, toque em “Rejeitar” e diga qual, por exemplo “Q2: b”."
+      "changed": "Alterada. A equipe recomendou ({{letter}}).",
+      "restore": "Voltar para ({{letter}})",
+      "summaryTitle": "Sua escolha é diferente da recomendação:",
+      "summaryLine": "Pergunta {{n}}: ({{chosen}}) em vez de ({{recommended}})",
+      "comment": "Comentário para a equipe",
+      "commentHint": "A equipe vai lê-lo junto com a sua escolha.",
+      "commentLeft": "Caracteres restantes: {{n}}",
+      "memberNote": "Quem decide é o titular da conta."
     },
     "seal": {
       "release": "Para lançar · {{date}}"
@@ -325,7 +333,13 @@
     "opensGitHub": "(abre em uma nova aba)",
     "openTask": "Abrir tarefa {{key}}",
     "openTaskHistory": "Histórico da tarefa",
-    "accepted": "Recebido"
+    "accepted": "Recebido",
+    "category": {
+      "money": "dinheiro",
+      "legal": "jurídico",
+      "access": "acessos",
+      "release": "lançamento"
+    }
   },
   "answer": {
     "command": {
@@ -345,11 +359,13 @@
         "go": "Liberado",
         "no-go": "Adiado",
         "override": "Forçado",
-        "done": "Concluído"
+        "done": "Concluído",
+        "decided": "Decidido"
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "aguardando a equipe",
-      "open": "Comentário no GitHub"
+      "open": "Comentário no GitHub",
+      "moreWaiting": "Ainda faltam {{n}} — responder um por um"
     },
     "confirm": {
       "goTitle": "Liberar o lançamento?",
@@ -405,6 +421,51 @@
       "unknownHint": "O console ou o GitHub não respondeu. Tente de novo — ela não será publicada duas vezes.",
       "forbidden": "Só o proprietário decide",
       "forbiddenHint": "Esta sessão não entrou como proprietário. Nada mudou."
+    },
+    "decision": {
+      "asRecommended": "Como recomendado",
+      "answerSo": "Responder assim",
+      "announceRecommended": "Resposta ao #{{n}} registrada: como recomendado.",
+      "announceChanged": "Resposta ao #{{n}} registrada: com alterações — {{changes}}.",
+      "changeItem": "pergunta {{n}}: ({{letter}})",
+      "receipt": {
+        "recommended": "Como recomendado",
+        "changedOne": "Alterada: pergunta {{n}} — ({{letter}})",
+        "changedMany": "Perguntas alteradas: {{n}}"
+      },
+      "confirm": {
+        "recommendedTitle": "Responder como recomendado?",
+        "money": {
+          "title": "Confirme uma decisão sobre dinheiro",
+          "effect": "Depois da sua resposta, a equipe poderá gastar dinheiro como você escolheu: pagar, contratar ou trocar um plano. Só uma nova decisão desfaz isso."
+        },
+        "legal": {
+          "title": "Confirme uma decisão jurídica",
+          "effect": "A equipe vai tomar esta resposta como o seu consentimento jurídico: termos, uma licença ou o tratamento de dados. Ela vai agir em seu nome."
+        },
+        "access": {
+          "title": "Confirme uma decisão sobre acesso",
+          "effect": "Depois da sua resposta, a equipe vai conceder ou alterar o acesso como você escolheu: a um repositório, uma conta ou segredos."
+        },
+        "release": {
+          "title": "Confirme uma decisão sobre o lançamento",
+          "effect": "Depois da sua resposta, a equipe vai publicar ou segurar o lançamento como você escolheu. Os usuários verão o resultado."
+        },
+        "yourAnswer": "Sua resposta:",
+        "choiceLine": "Pergunta {{n}} → ({{letter}})",
+        "wasRecommended": "(recomendada: ({{letter}}))",
+        "ok": "Confirmar",
+        "back": "Voltar à pergunta"
+      },
+      "changed": {
+        "title": "A pergunta mudou",
+        "body": "A equipe mudou as perguntas enquanto o cartão estava aberto. Nada foi registrado. Abaixo está a versão atual, com a opção recomendada selecionada."
+      },
+      "already": {
+        "title": "Esta pergunta já foi respondida",
+        "body": "Uma resposta já foi registrada antes. Não é preciso responder de novo.",
+        "bodyAt": "Uma resposta foi registrada às {{time}}. Não é preciso responder de novo."
+      }
     }
   },
   "board": {
@@ -3335,7 +3396,7 @@
       "resume": "Retomar neste mês",
       "raise": "Aumentar orçamento",
       "readonly": "Somente o proprietário do projeto decide sobre o orçamento.",
-      "openLimits": "Abrir limites"
+      "openLimits": "Abrir orçamento"
     },
     "resume": {
       "title": "Retomar a equipe em {{project}}?",
@@ -4766,5 +4827,253 @@
       "plain": "Meta",
       "aria": "{{name}}: {{line}}. Abrir “Meta”"
     }
+  },
+  "queue": {
+    "start": "Responder um por um · {{n}}",
+    "title": "Um por um",
+    "position": "{{pos}} de {{total}}",
+    "skip": "Pular",
+    "close": "Fechar",
+    "announceNext": "A seguir: {{pos}} de {{total}}, {{title}}.",
+    "goneSkipped": "O #{{n}} não espera mais por você — pulando.",
+    "endAnswered": "Respondidos: {{answered}}.",
+    "endSkipped": "Respondidos: {{answered}}. Pulados: {{skipped}} — eles continuam em “Pendências”.",
+    "reviewSkipped": "Rever os pulados",
+    "newArrived": "Enquanto você respondia, chegaram mais: {{n}}",
+    "answerNew": "Responder a eles também",
+    "leave": {
+      "title": "Sair sem responder?",
+      "message": "Sua escolha nesta pergunta não será salva.",
+      "ok": "Sair",
+      "stay": "Ficar"
+    }
+  },
+  "limits": {
+    "title": "Limites",
+    "lead": "Quanto do seu plano está em uso, quando ele é redefinido e quantas sessões a equipe executa ao mesmo tempo.",
+    "updated": "Atualizado às {{time}}",
+    "refresh": "Atualizar",
+    "loading": "Carregando limites…",
+    "hero": {
+      "label": "Limites agora",
+      "now": "Ao mesmo tempo agora",
+      "nowValue": {
+        "one": "até {{n}} sessão",
+        "few": "até {{n}} sessões",
+        "many": "até {{n}} sessões",
+        "other": "até {{n}} sessões"
+      },
+      "nowWait": "aguardar a redefinição",
+      "source": {
+        "policy": "pela regra de limites",
+        "plan": "o plano da conta",
+        "runner": "as configurações dos runners",
+        "offline": "nenhum runner conectado"
+      },
+      "running": "Em execução",
+      "runningValue": {
+        "one": "{{n}} sessão",
+        "few": "{{n}} sessões",
+        "many": "{{n}} sessões",
+        "other": "{{n}} sessões"
+      },
+      "held": "Aguardando limite",
+      "heldValue": {
+        "one": "{{n}} job",
+        "few": "{{n}} jobs",
+        "many": "{{n}} jobs",
+        "other": "{{n}} jobs"
+      },
+      "heldNone": "nenhum",
+      "reset": "Próxima redefinição",
+      "resetUnknown": "desconhecida",
+      "resetOf": "{{window}} · {{runner}}"
+    },
+    "runners": {
+      "title": "Runners"
+    },
+    "runner": {
+      "subscription": "Assinatura",
+      "apiKey": "Chave de API",
+      "takes": "Pegando agora: até {{n}} · {{running}} em execução",
+      "takesWait": "Pegando agora: nada — aguardando a redefinição do limite",
+      "takesNothing": {
+        "offline": "Pegando agora: nada — o runner está offline",
+        "paused": "Pegando agora: nada — o runner está pausado"
+      },
+      "settings": "Configurar o runner"
+    },
+    "window": {
+      "five_hour": "5 horas",
+      "seven_day": "Semana",
+      "seven_day_opus": "Semana · Opus",
+      "seven_day_sonnet": "Semana · Sonnet",
+      "seven_day_overage_included": "Uso adicional",
+      "overage": "Uso adicional",
+      "noPercent": "o Claude não informa a porcentagem",
+      "notLimiting": "o Claude informa apenas a janela mais ocupada",
+      "noneYet": "chegam após o primeiro job neste runner",
+      "staleBody": "dados de antes da redefinição das {{time}}, ainda sem novos",
+      "sr": "{{window}}: {{percent}} em uso, {{status}}, {{reset}}.",
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. O Claude não informa a porcentagem.",
+      "staleBodyNoReset": "os dados estão desatualizados e ainda não há novos"
+    },
+    "status": {
+      "allowed": "Normal",
+      "allowed_warning": "Perto do limite",
+      "rejected": "Limite atingido",
+      "unknown": "Sem dados",
+      "stale": "Desatualizado"
+    },
+    "reset": {
+      "today": "redefine às {{time}}",
+      "day": "redefine {{day}} às {{time}}",
+      "unknown": "horário de redefinição desconhecido"
+    },
+    "age": "Dados: {{age}}",
+    "idle": "Este runner está ocioso desde {{time}}. Se você usa esta assinatura em outro lugar, o uso pode ser maior.",
+    "tooOld": "Este runner não informa limites: atualize-o para a versão {{version}}.",
+    "trend": {
+      "title": "7 dias",
+      "noData": "Sem dados de porcentagem nesta semana",
+      "gap": "sem dados",
+      "sr": "Semana em {{runner}}: pico da janela de 5 horas {{peak}} em {{day}}; semanal de {{from}} a {{to}}.",
+      "srSpend": "Gastos de {{runner}} em 7 dias: {{total}}.",
+      "table": "Como tabela",
+      "chart": "Como gráfico",
+      "statusStrip": "Estado por dia"
+    },
+    "table": {
+      "day": "Dia",
+      "worst": "Pior estado",
+      "spend": "Gastos"
+    },
+    "spend": {
+      "today": "Hoje",
+      "week": "7 dias",
+      "month": "Este mês",
+      "noWindows": "Chaves de API não têm janelas de uso: o orçamento do projeto e os limites do seu workspace da Anthropic limitam o trabalho."
+    },
+    "policy": {
+      "title": "Sessões ao mesmo tempo",
+      "lead": "O console decide quantas sessões do Claude executar ao mesmo tempo conforme o uso do plano. A regra vale para cada runner com assinatura separadamente, pela janela mais ocupada: 5 horas ou semana. Ela não limita runners com chave de API.",
+      "enabled": "Aplicar a regra",
+      "disabled": "A regra está desligada: continuam valendo o limite de paralelismo da equipe, o plano e as configurações dos runners.",
+      "bandsLegend": "Pelo uso do plano",
+      "band": {
+        "first": "Menos de {{to}}% em uso",
+        "middle": "De {{from}} a {{to}}%",
+        "last": "Acima de {{from}}%"
+      },
+      "bandFirstLabel": "Menos de",
+      "bandMiddleLabel": "De {{from}} a",
+      "sessions": {
+        "one": "{{n}} sessão",
+        "few": "{{n}} sessões",
+        "many": "{{n}} sessões",
+        "other": "{{n}} sessões"
+      },
+      "wait": "aguardar a redefinição",
+      "boundaryAria": "Limite da linha {{n}}, porcentagem",
+      "sessionsAria": "Sessões com: {{band}}",
+      "less": "Menos sessões",
+      "more": "Mais sessões",
+      "statusLegend": "Quando a porcentagem é desconhecida",
+      "asTeam": "a regra não limita",
+      "unknownRow": "Sem dados ou desatualizado",
+      "preview": "Com estes valores agora: {{list}}",
+      "previewUpTo": "{{runner}} — até {{n}}",
+      "previewWait": "{{runner}} — aguardar a redefinição",
+      "previewFree": "{{runner}} — a regra não limita",
+      "previewNone": "ainda não há runners com assinatura",
+      "changed": "Alterado: {{who}}, {{day}} às {{time}}",
+      "changedAnon": "Alterado: {{day}} às {{time}}",
+      "you": "você",
+      "default": "Regra padrão",
+      "reset": "Restaurar padrão",
+      "on": "ativado",
+      "off": "desativado",
+      "error": {
+        "boundary": "Digite um número inteiro de 1 a 99.",
+        "order": "O limite deve ser maior que o da linha acima ({{n}}%).",
+        "sessions": "De 0 a 10 sessões. 0 significa aguardar a redefinição.",
+        "monotonic": "Com mais uso não pode haver mais sessões do que na linha acima ({{n}}).",
+        "stale": "A regra acabou de mudar em outra janela. Tente de novo para salvar sobre a nova versão.",
+        "forbidden": "Só o proprietário da conta pode fazer isso.",
+        "offline": "Sem conexão com o console. Verifique a rede e tente de novo.",
+        "failed": "Não deu certo. Tente de novo um pouco mais tarde."
+      },
+      "fix": "Corrija {{n}} campos",
+      "offlineSave": "Offline — não é possível salvar",
+      "bar": {
+        "label": "Alterações não salvas",
+        "count": {
+          "one": "{{n}} alteração",
+          "few": "{{n}} alterações",
+          "many": "{{n}} alterações",
+          "other": "{{n}} alterações"
+        },
+        "discard": "Descartar",
+        "review": "Revisar e salvar"
+      },
+      "confirm": {
+        "title": "Salvar a regra?",
+        "body": "Vale para os próximos jobs. Os jobs em execução terminam.",
+        "row": "{{label}}: antes {{before}} → agora {{after}}",
+        "ok": "Salvar",
+        "retry": "Tentar de novo",
+        "cancel": "Cancelar"
+      },
+      "saved": "Regra salva. Vale para os próximos jobs.",
+      "leave": "Sair sem salvar?",
+      "leaveGo": "Sair",
+      "leaveStay": "Ficar"
+    },
+    "top": {
+      "title": "Mais caros da semana",
+      "sub": "Mesclados nos últimos 7 dias, pela soma de todas as execuções",
+      "empty": "Nada mesclado nesta semana",
+      "error": "Não foi possível carregar os gastos",
+      "all": "Todos os gastos em Análises"
+    },
+    "empty": {
+      "title": "Ainda não há runners",
+      "body": "Os limites aparecem quando você conecta um runner e ele executa o primeiro job.",
+      "cta": "Conectar um runner"
+    },
+    "error": {
+      "pageTitle": "Não foi possível carregar os limites",
+      "pageBody": "Verifique a conexão e tente novamente.",
+      "retry": "Tentar de novo"
+    },
+    "stale": "Não foi possível atualizar — exibindo dados das {{time}}.",
+    "staleOffline": "Offline. Exibindo dados das {{time}}; atualizaremos quando a conexão voltar.",
+    "rateLimited": "O console pediu para aguardar — atualizaremos às {{time}}",
+    "forbidden": {
+      "title": "Só o proprietário da conta vê os limites",
+      "body": "Você é membro desta conta. Os limites dos seus próprios runners aparecem na sua própria conta."
+    },
+    "open": "Abrir limites",
+    "runnerLine": "Limites do Claude: {{window}} — {{percent}}, {{reset}}",
+    "runnerLineStatus": "Limites do Claude: {{window}} — {{status}}, {{reset}}",
+    "runnerLineNone": "Limites do Claude: ainda sem dados"
+  },
+  "cost": {
+    "label": "Custo",
+    "apiPrices": "a preços da API",
+    "soFar": "{{usd}} até agora · trabalho em andamento",
+    "atLeast": {
+      "one": "pelo menos {{usd}} — {{n}} execução sem dados de custo",
+      "few": "pelo menos {{usd}} — {{n}} execuções sem dados de custo",
+      "many": "pelo menos {{usd}} — {{n}} execuções sem dados de custo",
+      "other": "pelo menos {{usd}} — {{n}} execuções sem dados de custo"
+    },
+    "breakdown": {
+      "one": "{{n}} execução: desenvolvimento {{build}}, verificações {{check}}",
+      "few": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}",
+      "many": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}",
+      "other": "{{n}} execuções: desenvolvimento {{build}}, verificações {{check}}"
+    },
+    "run": "Custo da execução: {{usd}}"
   }
 }

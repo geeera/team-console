@@ -12,6 +12,7 @@ function item(section: InboxItemDto['section'], number: number): InboxItemDto {
     ask: null,
     authorTrusted: true,
     category: null,
+    categories: [],
     recommendation: null,
     context: null,
   };

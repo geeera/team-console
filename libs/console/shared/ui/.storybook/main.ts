@@ -47,12 +47,19 @@ const config: StorybookConfig = {
     '../../../widgets/goal/src/**/*.stories.ts',
     // The analytics dashboard and its chart presenters (#783 S3).
     '../../../widgets/analytics-dashboard/src/**/*.stories.ts',
+    // «Лимиты» (#1326 S2): the page states, one runner's card, the concurrency rule.
+    '../../../widgets/limits-panel/src/**/*.stories.ts',
+    '../../../features/limit-policy/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.
     '../../../features/schedule/src/**/*.stories.ts',
     // Settings › App › Вид (#1179).
     '../../../features/skin-setting/src/**/*.stories.ts',
     // The Needs-you row of a stalled Run-now job (#1320 S3).
     '../../../features/run-now/src/**/*.stories.ts',
+    // The option card, its confirmation sheet and safety states (#1323).
+    '../../../features/answer-question/src/**/*.stories.ts',
+    // «По очереди»: the queue's card, stamp, leave question and end screens (#1323 slice 3).
+    '../../../widgets/answer-queue/src/**/*.stories.ts',
   ],
   // One design render on the api's file route, so the preview and viewer stories show a real image (#277).
   staticDirs: [

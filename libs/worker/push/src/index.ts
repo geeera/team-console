@@ -15,6 +15,7 @@ export {
   noticeDigestNotification,
   questionNotification,
   questionPushUrl,
+  recommendedPushUrl,
   runnerScopeNotification,
   runnerWidenedNotification,
   testNotification,
@@ -22,8 +23,11 @@ export {
 export type {
   ChatReplyPushInput,
   LinkNotificationInput,
+  PushAction,
+  PushNavigation,
   PushNotification,
   QuestionPushInput,
+  QuestionPushKind,
   RunnerScopeNoticeInput,
   RunnerWidenedNoticeInput,
 } from './lib/message';

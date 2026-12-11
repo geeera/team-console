@@ -9,8 +9,10 @@ import {
   type AnswerLookupRequest,
   type AnswerRequest,
   type AnswerResponse,
+  type DecisionBinding,
+  type OwnerCategory,
 } from '@shared/contracts';
-import { isAnswerCommand, NEEDS_REASON } from '@shared/owner-grammar';
+import { isAnswerCommand, isOwnerCategory, NEEDS_REASON } from '@shared/owner-grammar';
 import { firstValueFrom } from 'rxjs';
 
 export function answerUrl(slug: string, number: number): string {
@@ -36,7 +38,12 @@ export type AnswerFailureKind =
   | 'session-expired'
   | 'offline'
   | 'forbidden'
-  | 'unknown';
+  | 'unknown'
+  // #1323, option cards: never the error block. The card shows «Вопрос изменился» / «уже ответили», or asks for the
+  // confirmation the server wanted.
+  | 'question-changed'
+  | 'already-answered'
+  | 'confirmation-required';
 
 /**
  * What the card offers next: the same request again, a fresh list, Settings (the GitHub connection) or the project's
@@ -49,6 +56,18 @@ export interface AnswerFailure {
   readonly recovery: AnswerRecovery;
   /** `Retry-After` in seconds, when the server sent one. */
   readonly retryAfter: number | null;
+  /** #1323: what an option card's refusal said beyond its kind, read with type guards; absent on any other failure. */
+  readonly refusal?: DecisionRefusal;
+}
+
+/**
+ * The extension members of an option card's refusal (#1323), checked: when and where an `already-answered` answer was
+ * recorded, the categories an `answer-confirmation-required` named. Untrusted: `url` is used only on github.com.
+ */
+export interface DecisionRefusal {
+  readonly decidedAt: string | null;
+  readonly url: string | null;
+  readonly categories: readonly OwnerCategory[];
 }
 
 export type AnswerResult =
@@ -60,7 +79,17 @@ export type LookupResult =
   | { readonly ok: true; readonly answer: AnswerResponse | null }
   | { readonly ok: false; readonly failure: AnswerFailure };
 
+/** #1323: an option card's refusals, the same slugs in both tracker modes. */
+const BY_DECISION_PROBLEM: Readonly<Record<string, AnswerFailureKind>> = {
+  'question-changed': 'question-changed',
+  'already-answered': 'already-answered',
+  'answer-confirmation-required': 'confirmation-required',
+  // The choices name no live question or option: the card is not the item's any more.
+  'answer-choices-invalid': 'not-allowed',
+};
+
 const BY_PROBLEM: Readonly<Record<string, AnswerFailureKind>> = {
+  ...BY_DECISION_PROBLEM,
   'github-owner-not-connected': 'not-connected',
   'github-owner-mismatch': 'owner-mismatch',
   'github-app-not-installed': 'app-not-installed',
@@ -71,6 +100,34 @@ const BY_PROBLEM: Readonly<Record<string, AnswerFailureKind>> = {
   'answer-needs-reason': 'needs-reason',
   'github-rate-limit': 'rate-limited',
 };
+
+const DECISION_KINDS: ReadonlySet<AnswerFailureKind> = new Set<AnswerFailureKind>([
+  'question-changed',
+  'already-answered',
+  'confirmation-required',
+]);
+
+/** The checked extensions of an option card's refusal. */
+function decisionRefusalOf(extensions: Readonly<Record<string, unknown>>): DecisionRefusal {
+  const decidedAt = extensions['decidedAt'];
+  const url = extensions['url'];
+  const categories = extensions['categories'];
+  return {
+    decidedAt: typeof decidedAt === 'string' && !Number.isNaN(Date.parse(decidedAt)) ? decidedAt : null,
+    url: typeof url === 'string' && url.startsWith('https://github.com/') ? url : null,
+    categories: Array.isArray(categories) ? categories.filter(isOwnerCategory) : [],
+  };
+}
+
+/** A failure of `kind`, with the refusal's details when it is one of an option card's. */
+function failureOf(
+  kind: AnswerFailureKind,
+  retryAfter: number | null,
+  extensions: Readonly<Record<string, unknown>> | undefined,
+): AnswerFailure {
+  const failure: AnswerFailure = { kind, recovery: RECOVERY[kind], retryAfter };
+  return DECISION_KINDS.has(kind) ? { ...failure, refusal: decisionRefusalOf(extensions ?? {}) } : failure;
+}
 
 /**
  * A console-tracker decision's failure in the card's words. The problem slugs are read once, by `trackerFailureOf`
@@ -94,8 +151,15 @@ const BY_TRACKER_KIND: Readonly<Record<TrackerFailureKind, AnswerFailureKind>> =
 };
 
 export function decisionFailureOf(failure: TrackerFailure): AnswerFailure {
-  const kind = BY_TRACKER_KIND[failure.kind];
-  return { kind, recovery: RECOVERY[kind], retryAfter: failure.retryAfter };
+  // #1323: the option card's refusals are told apart by slug; `trackerFailureOf` reads them as `invalid`/`unknown`.
+  const slug = failure.problem?.slug ?? null;
+  const optionKind =
+    slug !== null && Object.hasOwn(BY_DECISION_PROBLEM, slug) ? BY_DECISION_PROBLEM[slug] : undefined;
+  return failureOf(
+    optionKind ?? BY_TRACKER_KIND[failure.kind],
+    failure.retryAfter,
+    failure.problem?.extensions,
+  );
 }
 
 const RECOVERY: Readonly<Record<AnswerFailureKind, AnswerRecovery>> = {
@@ -114,6 +178,9 @@ const RECOVERY: Readonly<Record<AnswerFailureKind, AnswerRecovery>> = {
   // Not the owner: nothing changed, and a repeat would not change that.
   forbidden: 'none',
   unknown: 'retry',
+  'question-changed': 'refresh',
+  'already-answered': 'refresh',
+  'confirmation-required': 'none',
 };
 
 // The answer request sets no timeout of its own: an rxjs timeout reads as any other unexpected error.
@@ -134,7 +201,7 @@ const ANSWER_FAILURES: HttpFailureTable<AnswerFailureKind> = {
 export function answerFailureOf(error: unknown): AnswerFailure {
   const { kind, problem } = httpFailureOf(error, ANSWER_FAILURES);
   // The shared Retry-After reading (#1254): delta or HTTP-date, capped at an hour, and "retry now" counts as none.
-  return { kind, recovery: RECOVERY[kind], retryAfter: problem?.retryAfterSeconds ?? null };
+  return failureOf(kind, problem?.retryAfterSeconds ?? null, problem?.extensions);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,7 +224,14 @@ function isAnswerResponse(value: unknown): value is AnswerResponse {
  * language), so a repeat of the same tap is byte-identical and the endpoint can replay it; the reason goes into
  * `text`. Nothing is concatenated into a command line here — the Worker composes the comment.
  */
-export function answerRequestOf(command: AnswerCommand, ownerSaid: string, reason = ''): AnswerRequest {
+export function answerRequestOf(
+  command: AnswerCommand,
+  ownerSaid: string,
+  reason = '',
+  decision?: DecisionBinding,
+  // #1323: 'push' when the push button «Как рекомендовано» opened the confirmation.
+  via: NonNullable<AnswerRequest['via']> = 'web',
+): AnswerRequest {
   const text = reason.trim();
   if (NEEDS_REASON.has(command) && text === '') {
     throw new Error(`${command} needs a reason`);
@@ -165,7 +239,9 @@ export function answerRequestOf(command: AnswerCommand, ownerSaid: string, reaso
   if (text.length > ANSWER_TEXT_MAX_LENGTH || ownerSaid.length > ANSWER_TEXT_MAX_LENGTH) {
     throw new Error(`answer text is longer than ${ANSWER_TEXT_MAX_LENGTH} characters`);
   }
-  return text === '' ? { command, ownerSaid } : { command, text, ownerSaid };
+  const request: AnswerRequest = text === '' ? { command, ownerSaid } : { command, text, ownerSaid };
+  // #1323: an answer on an option card is bound to the revision the owner saw, and an approve names every choice.
+  return decision === undefined ? request : { ...request, decision, via };
 }
 
 /** What a decision answers: the item's section and the open console ask it names (`null`: none is open). */
@@ -210,15 +286,20 @@ export class AnswerClient {
     request: AnswerRequest,
     idempotencyKey: string,
   ): Promise<AnswerResult> {
+    const decision = request.decision;
+    // #1323: the tracker's decision has `text` alone for the owner's words, so an option card's approve carries them
+    // there (the record's `ownerSaid`); a reject's reason stays its text.
+    const text = decision?.choices === undefined ? (request.text ?? '') : request.ownerSaid;
     const result = await this.items.decide(
       target.slug,
       target.number,
       {
         command: request.command,
-        text: request.text ?? '',
+        text,
         askId: target.askId,
         reversesCommentId: null,
-        via: 'web',
+        via: request.via ?? 'web',
+        ...(decision === undefined ? {} : { decision }),
       },
       idempotencyKey,
     );

@@ -164,6 +164,106 @@ describe('Sheet', () => {
     await settle();
   });
 
+  describe('historyEntry (#1323)', () => {
+    async function popped(): Promise<void> {
+      await new Promise<void>((resolve) =>
+        window.addEventListener('popstate', () => resolve(), { once: true }),
+      );
+      await settle();
+    }
+
+    function sheetMark(): unknown {
+      const state: unknown = history.state;
+      return typeof state === 'object' && state !== null
+        ? (state as Record<string, unknown>)['tcSheet']
+        : undefined;
+    }
+
+    it('pushes one entry with the same URL; Back closes the sheet and leaves the page where it was', async () => {
+      const length = history.length;
+      const url = location.href;
+      sheet.open(Content, { title: 'Queue', data: { text: 'one' }, historyEntry: true });
+      await settle();
+      expect(history.length).toBe(length + 1);
+      expect(location.href).toBe(url);
+
+      const wait = popped();
+      history.back();
+      await wait;
+
+      expect(overlay().querySelector('tc-sheet-container')).toBeNull();
+      expect(location.href).toBe(url);
+    });
+
+    it('closing it another way drops its entry again', async () => {
+      const ref = sheet.open(Content, { title: 'Queue', data: { text: 'one' }, historyEntry: true });
+      await settle();
+      expect(sheetMark()).toEqual(expect.any(String));
+
+      const wait = popped();
+      ref.close();
+      await wait;
+
+      expect(sheetMark()).toBeUndefined();
+    });
+
+    it('hands Back to a close guard and keeps its entry while the sheet stays open', async () => {
+      const ref = sheet.open<unknown, unknown>(Guarded, { title: 'Queue', historyEntry: true });
+      await settle();
+      const guarded = ref.componentInstance as Guarded;
+
+      const wait = popped();
+      history.back();
+      await wait;
+
+      expect(guarded.asked()).toBe(1);
+      expect(overlay().querySelector('tc-sheet-container')).not.toBeNull();
+      expect(sheetMark()).toEqual(expect.any(String));
+
+      const dropped = popped();
+      ref.close();
+      await dropped;
+      expect(sheetMark()).toBeUndefined();
+    });
+
+    it('leaves history alone when the app navigated while the sheet was open', async () => {
+      const ref = sheet.open(Content, { title: 'Queue', data: { text: 'one' }, historyEntry: true });
+      await settle();
+      await TestBed.inject(Router).navigateByUrl('/fix');
+      const length = history.length;
+      const url = location.href;
+
+      ref.close();
+      await settle();
+      await settle();
+
+      expect(history.length).toBe(length);
+      expect(location.href).toBe(url);
+    });
+
+    it('starts by dropping a mark a reload left behind, keeping the rest of the page state (slice 3b)', () => {
+      const url = location.href;
+      history.replaceState({ scroll: 120, tcSheet: 'tc-sheet-7' }, '');
+
+      TestBed.runInInjectionContext(() => new Sheet());
+
+      expect(history.state).toEqual({ scroll: 120 });
+      expect(location.href).toBe(url);
+    });
+
+    it('starts without touching a state that holds no mark', () => {
+      const state = { scroll: 40 };
+      history.replaceState(state, '');
+      const replace = vi.spyOn(history, 'replaceState');
+
+      TestBed.runInInjectionContext(() => new Sheet());
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(history.state).toEqual(state);
+      replace.mockRestore();
+    });
+  });
+
   it('confirm() resolves true on Confirm and false on Cancel, focusing Cancel first', async () => {
     const pending = sheet.confirm({ title: 'Archive?', message: 'Sure?', confirmLabel: 'Archive' });
     await settle();

@@ -7,6 +7,7 @@ import { routeScopeMiddleware } from './auth/route-scope';
 import { jobScopeMiddleware } from './auth/tracker-access.middleware';
 import { createAccountRoutes } from './routes/accounts';
 import { createAccountRunnerRoutes } from './routes/account-runners';
+import { createAccountLimitsRoutes } from './routes/account-limits';
 import {
   createAccountEnrolmentIntentRoutes,
   createRunnerEnrolmentIntentRoutes,
@@ -48,7 +49,7 @@ import { createDesignRoutes } from './routes/designs';
 import { createDesignRevisionRoutes } from './routes/design-revisions';
 import { createNeedsYouRoutes } from './routes/needs-you';
 import { createOverviewRoutes } from './routes/overview';
-import { createAnalyticsRoutes } from './routes/analytics';
+import { createAnalyticsRoutes, createProjectCostRoutes } from './routes/analytics';
 import { createSprintCommandsRoutes } from './routes/sprint-commands';
 import { createTeamCommandsRoutes } from './routes/team-commands';
 import { createPushRoutes } from './routes/push';
@@ -141,6 +142,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/needs-you', createNeedsYouRoutes(github));
   v1.route('/overview', createOverviewRoutes(github));
   v1.route('/analytics', createAnalyticsRoutes(github));
+  // #1326 S2: what a task or a run cost, the account owner's.
+  v1.route('/projects', createProjectCostRoutes());
   v1.route('/projects', createAnswerRoutes(github));
   v1.route('/projects', createBatchAnswerRoutes(github));
   v1.route(
@@ -194,6 +197,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/accounts', createAccountRoutes());
   // Runners of the account (#467, ADR 0008 row 2-A): enrolment codes, list, allowed projects, revoke.
   v1.route('/accounts', createAccountRunnerRoutes(pushOptions));
+  // #1326 S2: «Лимиты» — the owner's runners' plan usage and the account's limit policy.
+  v1.route('/accounts', createAccountLimitsRoutes());
   // #1102 (2-C): the owner revokes one role key of a runner of the account.
   v1.route('/accounts', createAccountRoleKeyRoutes());
   // The runner's own door: enrolment by the one-time code, then the runner JWT alone (`auth/runner-auth.ts`).

@@ -17,6 +17,12 @@
     <tc-icon tc-row-leading name="chart" />
     <span tc-row-title>{{ 'shell.analytics' | transloco }}</span>
   </tc-list-row>
+  @if (data.showsLimits) {
+  <tc-list-row button data-testid="sheet-limits" (click)="go('/limits')">
+    <tc-icon tc-row-leading name="gauge" />
+    <span tc-row-title>{{ 'shell.limits' | transloco }}</span>
+  </tc-list-row>
+  }
 </tc-list>
 
 <div class="sheet__projects">

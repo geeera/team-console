@@ -242,6 +242,7 @@ export function isolatedName(name: string): string {
                     [isOwner]="canRun()"
                     [heldRunnerName]="heldRunnerOf(job)"
                     [limitsLink]="limitsLink"
+                    [showsCost]="ownsAccount()"
                   />
                 </li>
               }
@@ -268,6 +269,7 @@ export function isolatedName(name: string): string {
                     [runnerName]="runnerOf(job)"
                     [events]="store.eventsOf(job.id)"
                     [actionsSetupLink]="actionsSetupLink()"
+                    [showsCost]="ownsAccount()"
                   />
                 </li>
               }

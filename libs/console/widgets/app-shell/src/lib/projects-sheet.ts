@@ -6,6 +6,7 @@ import { LocalNumberPipe, TranslocoPipe } from '@console/shared/i18n';
 import {
   Button,
   CountBadge,
+  DIALOG_DATA,
   DialogRef,
   Icon,
   List,
@@ -14,6 +15,11 @@ import {
   SheetFooter,
   StateBlock,
 } from '@console/shared/ui';
+
+export interface ProjectsSheetData {
+  /** The caller owns an account (the shell's notices signal): the «Лимиты» row shows (#1326). */
+  readonly showsLimits: boolean;
+}
 
 /** The phone's "Projects" sheet: Needs you, the switcher, then Add project (All projects, #194) and Settings. */
 @Component({
@@ -37,6 +43,7 @@ import {
 export class ProjectsSheet {
   private readonly router = inject(Router);
   private readonly ref = inject(DialogRef);
+  protected readonly data = inject<ProjectsSheetData>(DIALOG_DATA);
 
   protected readonly projects = inject(ProjectsStore);
   protected readonly needsYou = inject(NeedsYouCounts);
@@ -57,6 +64,6 @@ export class ProjectsSheet {
 }
 
 /** Opens the sheet; `AppShell` reaches it through a dynamic import, so neither it nor `Sheet` is in the initial bundle. */
-export function openProjectsSheet(injector: Injector, title: string): void {
-  injector.get(Sheet).open(ProjectsSheet, { title });
+export function openProjectsSheet(injector: Injector, title: string, showsLimits = false): void {
+  injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data: { showsLimits } });
 }

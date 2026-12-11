@@ -5,3 +5,5 @@ export * from './lib/analytics-memory';
 export * from './lib/analytics.model';
 export * from './lib/analytics.store';
 export * from './lib/analytics.fixture';
+export * from './lib/project-cost.api';
+export * from './lib/project-cost.model';

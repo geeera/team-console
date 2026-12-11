@@ -212,3 +212,8 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
+
+.tc-task-screen__cost {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

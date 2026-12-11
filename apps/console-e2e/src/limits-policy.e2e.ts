@@ -147,6 +147,11 @@ test('a rejected limit holds the runner at zero: 204 with an early Retry-After, 
     );
     await expect(runs.getByTestId('jobs-current').getByTestId('job-card')).toHaveCount(2);
     expect(await claimStatus(api, runner)).toBe(204);
+
+    // 4. The owner's «Подробнее» opens «Лимиты» (#1326 S2).
+    await runs.getByTestId('jobs-current').getByTestId('job-held-more').first().click();
+    await expect(page).toHaveURL(/\/limits$/);
+    await expect(page.getByRole('heading', { level: 1, name: ru('limits.title') })).toBeVisible();
   } finally {
     await api.dispose();
   }
@@ -190,6 +195,8 @@ test('the run view says why a task waits: the child’s note and one summary lin
     await expect(note.getByTestId('job-held')).toHaveAttribute('data-reason', 'limit-reset');
     await expect(note).toContainText(/Ждёт сброса лимита (.+ )?в \d{2}:\d{2}/);
     await expect(children.nth(1)).toHaveAttribute('data-state', 'queued');
+    // The run's cost (UX §9), the owner's: a task still runs, so the sum so far.
+    await expect(view.getByTestId('run-cost')).toContainText(ru('cost.run', { usd: '' }).trim());
     await expectAccessible(page, 'Run view, a task held by the limits');
     await page.screenshot({ path: testInfo.outputPath('run-view-limited-held.png') });
   } finally {

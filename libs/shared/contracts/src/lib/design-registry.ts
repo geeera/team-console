@@ -64,7 +64,6 @@ export const DESIGN_ICONS = [
   'pause',
   'refresh',
   'clock',
-  'hourglass',
   'key',
   'lock',
   'question',
@@ -80,6 +79,8 @@ export const DESIGN_ICONS = [
   'paperclip',
   'pencil',
   'flag',
+  'gauge',
+  'hourglass',
 ] as const;
 export type DesignIcon = (typeof DESIGN_ICONS)[number];
 

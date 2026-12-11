@@ -531,6 +531,45 @@ describe('POST /hooks/github — own writes and pushes', () => {
     );
   });
 
+  it('delivers the team’s option card with the «Как рекомендовано» button, only navigating (#1323)', async () => {
+    const service = new FakePushService();
+    const endpoint = await subscribeFakeDevice(service);
+    const body = [
+      '## Questions for the owner',
+      '',
+      '**Q1. Which storage do we use?**',
+      '- (a) Cloudflare R2 (recommended)',
+      '- (b) Self-hosted SeaweedFS',
+    ].join('\n');
+
+    const { response } = await deliver(issuesEvent('opened', { labels: ['needs:owner'], body }), {
+      pushFetch: service.fetch,
+    });
+
+    expect(response.status).toBe(202);
+    const [delivery] = service.deliveriesTo(endpoint);
+    expect(delivery).toMatchObject({ outcome: 'ok', decryptError: null });
+    expect(delivery?.payload).toEqual({
+      notification: {
+        title: '[Dev] Storify · нужно ваше решение',
+        body: '#42 Pick the onboarding copy',
+        tag: 'p/storify/questions/42',
+        icon: '/icons/dev/icon-192.png',
+        lang: 'ru',
+        actions: [{ action: 'recommended', title: 'Как рекомендовано' }],
+        data: {
+          onActionClick: {
+            default: { operation: 'navigateLastFocusedOrOpen', url: '/p/storify/questions#42' },
+            recommended: {
+              operation: 'navigateLastFocusedOrOpen',
+              url: '/p/storify/questions/recommended#42',
+            },
+          },
+        },
+      },
+    });
+  });
+
   it('delivers a trusted question to the owner’s device through web push (fake push service)', async () => {
     const service = new FakePushService();
     const endpoint = await subscribeFakeDevice(service);
@@ -544,7 +583,7 @@ describe('POST /hooks/github — own writes and pushes', () => {
     expect(delivery?.payload).toMatchObject({
       notification: {
         // The hooks specs run as env dev (#237): its pushes carry the prefix and the dev icon.
-        title: '[Dev] Storify · нужен ваш ответ',
+        title: '[Dev] Storify · нужно ваше решение',
         icon: '/icons/dev/icon-192.png',
         body: '#42 Pick the onboarding copy',
         lang: 'ru',
@@ -602,7 +641,7 @@ describe('POST /hooks/github — own writes and pushes', () => {
         );
       // The hooks specs run as env dev (#237): its pushes carry the prefix.
       expect(received.map((notification) => notification.title)).toEqual([
-        `[Dev] ${PUSH_COPY[language].questionTitle('Storify')}`,
+        `[Dev] ${PUSH_COPY[language].decisionTitle('Storify')}`,
       ]);
       expect(received.map((notification) => notification.lang)).toEqual([language]);
     }

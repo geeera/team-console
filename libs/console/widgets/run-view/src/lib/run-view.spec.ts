@@ -1,6 +1,7 @@
 import { ApplicationInitStatus, Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ProjectCostApi } from '@console/entities/analytics';
 import { JobsStore } from '@console/entities/job';
 import {
   idleOrchestrationFixture,
@@ -29,6 +30,7 @@ import type {
   OrchestrationRunDto,
   OrchestrationRunHistoryDto,
   RunnerAvailability,
+  ProjectCostDto,
   TeamState,
 } from '@shared/contracts';
 import { isLongSummary } from './run-summary';
@@ -58,6 +60,8 @@ interface Setup {
   /** The #1036 cases read the steps; «Схема» is the default (#1155). */
   readonly view?: TeamView;
   readonly history?: OrchestrationRunHistoryDto;
+  /** `GET …/cost?run=` (#1326 §9); a failed read by default. */
+  readonly cost?: ProjectCostDto;
 }
 
 async function render(options: Setup) {
@@ -81,6 +85,11 @@ async function render(options: Setup) {
     availability: signal(options.availability ?? 'ready'),
     eventsOf: (id: string) => options.events?.get(id) ?? [],
   };
+  const costApi = {
+    get: vi.fn(async () =>
+      options.cost === undefined ? { ok: false, failure: 'error' } : { ok: true, value: options.cost },
+    ),
+  };
   const storage: PersistedStateStorage = memoryPersistedStateStorage(
     JSON.stringify({ ...emptyPersistedState(), teamView: options.view ?? 'steps' }),
   );
@@ -91,6 +100,7 @@ async function render(options: Setup) {
       provideConsoleI18n(),
       provideRouter([]),
       { provide: OrchestrationApi, useValue: api },
+      { provide: ProjectCostApi, useValue: costApi },
       {
         provide: TeamStatusStore,
         useValue: {
@@ -119,7 +129,7 @@ async function render(options: Setup) {
     root.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const has = (testId: string): boolean => root.querySelector(`[data-testid="${testId}"]`) !== null;
   const store = fixture.debugElement.children[0]?.injector.get(OrchestrationRunStore);
-  return { fixture, root, api, text, has, settle, store, storage };
+  return { fixture, root, api, costApi, text, has, settle, store, storage };
 }
 
 const ok = (value: OrchestrationRunDto): Answer => ({ ok: true, value });
@@ -266,6 +276,28 @@ describe('RunView (#1036)', () => {
     expect(member.text('run-held')).toMatch(/^2 ждут сброса лимита в \d\d:\d\d$/);
     expect(member.has('run-held-limits')).toBe(false);
     expect(member.has('job-held-more')).toBe(false);
+  });
+
+  it('#1326 §9: the run’s cost for the owner, «по ценам API» on a subscription; a member never asks', async () => {
+    const cost: ProjectCostDto = {
+      usd: 31.2,
+      jobs: 4,
+      missing: 0,
+      running: 0,
+      byFamily: { build: 20, check: 11.2 },
+      pricing: 'api-estimate',
+    };
+    const owner = await render({ reads: [ok(orchestrationRunFixture())], cost });
+    expect(owner.costApi.get).toHaveBeenCalledWith('team-console', {
+      kind: 'run',
+      run: ORCHESTRATION_FIXTURE_IDS.run,
+    });
+    expect(owner.text('run-cost')).toMatch(/^Стоимость прогона: 31,20\s\$\s*·\s*по ценам API$/);
+
+    TestBed.resetTestingModule();
+    const member = await render({ reads: [ok(orchestrationRunFixture())], cost, canRunNow: false });
+    expect(member.costApi.get).not.toHaveBeenCalled();
+    expect(member.has('run-cost')).toBe(false);
   });
 
   it('S4: waiting on the owner comes first, as an alert, with the way to the questions', async () => {

@@ -108,6 +108,8 @@ export class AppShell {
    * the badge hides rather than show a stale count (UX note "Error").
    */
   protected readonly showsNotices = computed(() => this.notices()?.store.status() === 'ready');
+  /** «Лимиты» are the account owner's too (#1326): the same owner signal, at no extra request. */
+  protected readonly showsLimits = this.showsNotices;
   protected readonly noticeCount = computed(() => this.notices()?.store.badgeCount() ?? 0);
   protected readonly noticeBadgeText = computed(() => {
     const loaded = this.notices();
@@ -156,6 +158,8 @@ export class AppShell {
         return 'shell.overview';
       case 'analytics':
         return 'shell.analytics';
+      case 'limits':
+        return 'shell.limits';
       case 'settings':
         return 'shell.settings';
       default:
@@ -239,7 +243,7 @@ export class AppShell {
     this.openingProjects = true;
     try {
       const { openProjectsSheet } = await import('./projects-sheet');
-      openProjectsSheet(this.injector, this.transloco.translate('shell.projects'));
+      openProjectsSheet(this.injector, this.transloco.translate('shell.projects'), this.showsNotices());
     } finally {
       this.openingProjects = false;
     }

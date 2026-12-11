@@ -25,19 +25,28 @@ import {
 } from '@console/entities/item';
 import { heldOf, JobHeldLine, JobsApi, LIMITS_PAGE_ROUTE, runnerLabelOf } from '@console/entities/job';
 import { RunnersStore } from '@console/entities/runner';
+import { costBreakdownOf, costTextOf, ProjectCostApi } from '@console/entities/analytics';
 import { SprintTierIcon } from '@console/entities/sprint';
 import { glyphOfRole } from '@console/entities/team-graph';
 import { ItemComment } from '@console/features/comment-item';
 import { ItemEdit, ItemFieldPicker, ItemReopen } from '@console/features/edit-item';
 import { ItemSprintPicker } from '@console/features/move-item';
 import { NetworkStatus } from '@console/shared/api';
-import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import {
+  LocalDayPipe,
+  LocalTimePipe,
+  localUsdOf,
+  pluralKeyOf,
+  TranslocoPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
 import { Button, Chip, Icon, IconButton, Ledger, LedgerRow, TeamGlyph } from '@console/shared/ui';
 import {
   currentSprintOf,
   type AskDto,
   type ItemDto,
   type JobDto,
+  type ProjectCostDto,
   type TrackerSprintDto,
 } from '@shared/contracts';
 import { assigneeOf } from './task-assignee';
@@ -99,6 +108,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
 export class TaskScreen {
   private readonly api = inject(ItemsApi);
   private readonly jobsApi = inject(JobsApi);
+  private readonly costApi = inject(ProjectCostApi);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
@@ -110,6 +120,8 @@ export class TaskScreen {
   readonly number = input.required<number>();
   readonly projectName = input.required<string>();
   readonly presentation = input<TaskScreenPresentation>('page');
+  /** The caller owns the project's account (#1326): only then is the cost read at all; a member never asks. */
+  readonly ownsAccount = input(false);
   /** Back (the page) or Close (the pane). */
   readonly closed = output<void>();
 
@@ -119,8 +131,8 @@ export class TaskScreen {
   protected readonly sprints = signal<readonly TrackerSprintDto[]>([]);
   protected readonly asks = signal<readonly AskDto[]>([]);
   protected readonly jobs = signal<readonly JobDto[]>([]);
-  /** The jobs read's `canRunNow`: the reader owns the project's account (#1326: the held line's link and runner). */
-  protected readonly ownsAccount = signal(false);
+  /** The task's cost (#1326): read for the account owner alone; a failed read leaves the row out. */
+  protected readonly cost = signal<ProjectCostDto | null>(null);
   protected readonly loadedAt = signal<string | null>(null);
   protected readonly isEditing = signal(false);
   protected readonly failedWrite = signal<FailedWrite | null>(null);
@@ -203,6 +215,11 @@ export class TaskScreen {
       const number = this.number();
       untracked(() => void this.load(slug, number, true));
     });
+    effect(() => {
+      if (this.ownsAccount() && untracked(() => this.state()) === 'ready') {
+        untracked(() => void this.loadCost(this.slug(), this.number()));
+      }
+    });
   }
 
   /** Reads the task and everything around it; `focus` moves focus to the h1 once it shows (open, Refresh). */
@@ -247,13 +264,37 @@ export class TaskScreen {
       this.api.asks(slug, number),
       this.jobsApi.list(slug, ASSIGNEE_JOBS_LIMIT),
     ]);
+    void this.loadCost(slug, number);
     this.asks.set(asks.ok ? asks.value : []);
     // A failed jobs read leaves the row to History alone: it names the last role, never a wrong current one.
     this.jobs.set(jobs.ok ? jobs.value.jobs : []);
-    this.ownsAccount.set(jobs.ok && jobs.value.canRunNow);
     if (events.ok && comments.ok) {
       this.history.set(historyOf(events.value, comments.value, decisions.ok ? decisions.value : []));
     }
+  }
+
+  /** «12,40 $», «8,20 $ пока · работа идёт» or «не меньше 5,10 $ — у 2 запусков нет данных о стоимости». */
+  private async loadCost(slug: string, number: number): Promise<void> {
+    if (!this.ownsAccount()) {
+      this.cost.set(null);
+      return;
+    }
+    const cost = await this.costApi.get(slug, { kind: 'item', item: number });
+    if (slug === this.slug() && number === this.number()) {
+      this.cost.set(cost.ok ? cost.value : null);
+    }
+  }
+
+  protected costText(cost: ProjectCostDto): string {
+    return costTextOf(cost, this.transloco.getActiveLang(), (key, params) =>
+      this.transloco.translate(key, params),
+    );
+  }
+
+  protected costBreakdown(cost: ProjectCostDto): string {
+    return costBreakdownOf(cost, this.transloco.getActiveLang(), (key, params) =>
+      this.transloco.translate(key, params),
+    );
   }
 
   protected startEdit(): void {

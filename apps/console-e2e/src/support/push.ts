@@ -277,6 +277,41 @@ export async function tapNotification(page: Page, url: string): Promise<void> {
   }, url);
 }
 
+/**
+ * The owner taps the notification's «Как рекомендовано» button (#1323): ngsw has navigated to `onActionClick.recommended`
+ * and posts the click with `action: 'recommended'` and the whole notification, both entries included, as the hooks
+ * Worker builds it (`questionNotification`).
+ */
+export async function tapRecommendedAction(page: Page, slug: string, number: number): Promise<void> {
+  const tapUrl = `/p/${slug}/questions#${String(number)}`;
+  const buttonUrl = `/p/${slug}/questions/recommended#${String(number)}`;
+  await page.evaluate(
+    ({ tapUrl, buttonUrl }) => {
+      navigator.serviceWorker.dispatchEvent(
+        new MessageEvent('message', {
+          data: {
+            type: 'NOTIFICATION_CLICK',
+            data: {
+              action: 'recommended',
+              notification: {
+                title: 'Team Console',
+                actions: [{ action: 'recommended', title: 'Как рекомендовано' }],
+                data: {
+                  onActionClick: {
+                    default: { operation: 'navigateLastFocusedOrOpen', url: tapUrl },
+                    recommended: { operation: 'navigateLastFocusedOrOpen', url: buttonUrl },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      );
+    },
+    { tapUrl, buttonUrl },
+  );
+}
+
 /** The devices the api stores for the owner (`GET /api/v1/push/subscriptions`). */
 export async function storedPushDevices(stack: Stack): Promise<number> {
   const api = await apiClient(stack);

@@ -9,12 +9,14 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   untracked,
   viewChild,
+  viewChildren,
   type TemplateRef,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   AnsweredItem,
   AnsweredItems,
@@ -23,9 +25,11 @@ import {
   projectSetupRouteOf,
   ProjectsStore,
 } from '@console/entities/project';
-import type { QuestionArrival } from '@console/entities/push';
+import { rewriteRecommendedArrival, type QuestionArrival } from '@console/entities/push';
 import {
+  answerStampOf,
   githubIssueUrlOf,
+  isOptionCard,
   QuestionActionsDrift,
   QuestionBudgetStop,
   QuestionCard,
@@ -37,10 +41,21 @@ import {
   QuestionsApi,
   QuestionStalledJob,
   safeGitHubUrl,
+  STAMP_HOLD_MS,
+  type AnswerQueueSource,
 } from '@console/entities/question';
-import { AnswerGiven, AnswerQuestion } from '@console/features/answer-question';
+import {
+  AnswerGiven,
+  answerAnnouncementOf,
+  AnswerQuestion,
+  decidedLineOf,
+} from '@console/features/answer-question';
 import { BudgetStop } from '@console/features/budget-stop';
-import { DesignViewer } from '@console/features/design-viewer';
+import {
+  DesignViewer,
+  QuestionDesignPreviews,
+  type DesignOpenRequest,
+} from '@console/features/design-viewer';
 import { OrchestrationWait } from '@console/features/orchestration';
 import { StalledJob } from '@console/features/run-now';
 import type { RunNowKind } from '@console/entities/job';
@@ -75,10 +90,8 @@ import {
 } from '@console/shared/ui';
 import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contracts';
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
-import { QuestionDesignPreviews, type DesignOpenRequest } from './question-design-previews';
 
-/** How long the ink stamp shows on an answered card before it folds into its receipt (ADR 0002). */
-export const STAMP_HOLD_MS = 900;
+export { STAMP_HOLD_MS };
 
 const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
   'github-app-not-installed',
@@ -86,15 +99,6 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
   'project-config-invalid',
   'github-rate-limit',
 ]);
-
-const TONES: Readonly<Record<AnswerCommand, CardStamp>> = {
-  approve: 'positive',
-  go: 'positive',
-  override: 'positive',
-  done: 'neutral',
-  reject: 'negative',
-  'no-go': 'negative',
-};
 
 const CHIP_TONES: Readonly<Record<CardStamp, ChipTone>> = {
   positive: 'success',
@@ -110,6 +114,11 @@ const STATUS_ICONS: Readonly<Record<CardStamp, IconName>> = {
 };
 
 type LoadState = 'loading' | 'ready' | 'error';
+
+/** #1323 slice 4: an arrival by the push button, with the item's revision as the list held it before the re-read. */
+interface RecommendedArrival {
+  readonly seenRevision: string | null;
+}
 
 interface Row {
   readonly key: string;
@@ -153,7 +162,7 @@ interface Row {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'tc-question-list' },
 })
-export class QuestionList {
+export class QuestionList implements AnswerQueueSource {
   private readonly api = inject(QuestionsApi);
   private readonly answeredItems = inject(AnsweredItems);
   private readonly transloco = inject(TranslocoService);
@@ -162,6 +171,9 @@ export class QuestionList {
   private readonly restoreRetryFocus = injectRetryFocus();
   private readonly projects = inject(ProjectsStore);
   private readonly viewer = inject(DesignViewer);
+  private readonly router = inject(Router);
+  /** The cards' answer controls: the push button's arrival opens its confirmation on one of them (#1323). */
+  private readonly answerControls = viewChildren(AnswerQuestion);
 
   /** One project's questions; without it, every active project's. */
   readonly project = input<NeedsYouProjectRef | null>(null);
@@ -177,6 +189,21 @@ export class QuestionList {
   readonly emptyHint = input('');
   /** Answered items fold into receipts here; the Demo screen lists only what still waits (#328). */
   readonly showReceipts = input(true);
+  /**
+   * #1323: the caller may not answer this project's items (a member of its account): every card is read-only. On
+   * «Ждут вас» the server's `canManage` per project decides instead.
+   */
+  readonly readOnly = input(false);
+  /** Projects of «Ждут вас» whose items this caller may not answer (`canManage: false`). */
+  private readonly readOnlySlugs = signal<ReadonlySet<string>>(new Set());
+  /** #1323: «Ещё ждут: n — ответить по очереди» on a receipt: the queue, starting after that item. */
+  readonly queueRequested = output<QuestionItem>();
+  /** How many reads of the list have succeeded; the queue tells a fresh read from the one it opened over. */
+  readonly loads = signal(0);
+  /** The projects the last successful read covered: an item of another one is unknown, not gone. */
+  readonly readSlugs = signal<ReadonlySet<string>>(new Set());
+  /** The receipt of the last answer given on this list: it offers the queue for the rest. */
+  protected readonly lastAnsweredKey = signal<string | null>(null);
 
   protected readonly state = signal<LoadState>('loading');
   private readonly items = signal<readonly QuestionItem[]>([]);
@@ -221,6 +248,8 @@ export class QuestionList {
   private readonly viewerActions = viewChild.required<TemplateRef<unknown>>('viewerActions');
   private viewerRef: DialogRef<void> | null = null;
   private handledArrival: number | null = null;
+  /** A push button's arrival is being read again; a repeat of the same tap meanwhile changes nothing. */
+  private isArrivingRecommended = false;
   private ring: Arrival | null = null;
   private loadToken = 0;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
@@ -256,6 +285,13 @@ export class QuestionList {
   /** The items still waiting for an answer from this device, once the list is read (the batch entry reads them). */
   readonly waitingItems = computed<readonly QuestionItem[]>(() =>
     this.state() === 'ready' ? this.waiting().map((row) => row.item) : [],
+  );
+  /**
+   * #1323: what «Ответить по очереди» takes, in the list's order — the waiting items this caller may answer. Empty
+   * until the list is read, and for a member, who answers nothing.
+   */
+  readonly queueItems = computed<readonly QuestionItem[]>(() =>
+    this.waitingItems().filter((item) => !this.isReadOnly(item)),
   );
   /** Projects that need the owner outside a card: a setup to finish, or an inbox that could not be read (#205). */
   protected readonly attentionCount = computed(
@@ -312,7 +348,11 @@ export class QuestionList {
       }
       untracked(() => {
         this.handledArrival = arrival.id;
-        this.arrive(arrival.number);
+        if (arrival.recommended) {
+          void this.arriveRecommended(arrival.number);
+        } else {
+          this.arrive(arrival.number);
+        }
       });
     });
     inject(DestroyRef).onDestroy(() => {
@@ -377,7 +417,28 @@ export class QuestionList {
   }
 
   protected toneOf(command: AnswerCommand): CardStamp {
-    return TONES[command];
+    return answerStampOf(command);
+  }
+
+  /** The waiting count a receipt offers the queue for: only once two or more remain (one is a card, not a queue). */
+  protected moreWaitingOf(row: Row): number | null {
+    const count = this.queueItems().length;
+    return row.key === this.lastAnsweredKey() && count >= 2 ? count : null;
+  }
+
+  /**
+   * Where focus goes when the queue closes and its button is gone (nothing left to queue): the lead line, else the
+   * empty state, else the list itself (UX spec §8).
+   */
+  focusLead(): void {
+    const host = this.host.nativeElement;
+    const target =
+      host.querySelector<HTMLElement>('[data-testid="lead"], [data-testid="empty"], .questions__list') ??
+      host;
+    if (!target.hasAttribute('tabindex')) {
+      target.tabIndex = -1;
+    }
+    target.focus();
   }
 
   /** «В релиз · 16.10» on a release card answered /go (#361); no other answer gets a seal. */
@@ -399,19 +460,38 @@ export class QuestionList {
   }
 
   protected chipToneOf(command: AnswerCommand): ChipTone {
-    return CHIP_TONES[TONES[command]];
+    return CHIP_TONES[answerStampOf(command)];
   }
 
   protected statusIconOf(command: AnswerCommand): IconName {
-    return STATUS_ICONS[TONES[command]];
+    return STATUS_ICONS[answerStampOf(command)];
   }
 
   protected statusOf(command: AnswerCommand): string {
     return this.transloco.translate(`answer.receipt.status.${command}`);
   }
 
-  protected verbOf(command: AnswerCommand): string {
-    return this.transloco.translate(`answer.command.${command}`);
+  /** #1323: a member's card offers no answer; the card says who decides. */
+  protected isReadOnly(item: QuestionItem): boolean {
+    return this.readOnly() || this.readOnlySlugs().has(item.project.slug);
+  }
+
+  /**
+   * The answer controls stay on a stamping option card (#1323): the owner's choices are what the stamp seals, so they
+   * do not vanish under it. Every other card drops its controls at once, as before.
+   */
+  protected hasControls(row: Row): boolean {
+    return row.answer === null || (row.stamping && isOptionCard(row.item));
+  }
+
+  /** #1323: an option card's receipt says what was decided: «Как рекомендовано» or what changed. */
+  protected decidedOf(answer: AnsweredItem): string | null {
+    const changes = answer.decided?.changes;
+    if (changes === undefined) {
+      return null;
+    }
+    const line = decidedLineOf(changes);
+    return this.transloco.translate(line.key, line.params);
   }
 
   protected problemReason(problem: QuestionProjectProblem): string {
@@ -515,7 +595,8 @@ export class QuestionList {
   }
 
   /** `isFromViewer`: focus was in the viewer that just closed, so it continues from the receipt as well. */
-  protected onAnswered({ item, response }: AnswerGiven, isFromViewer = false): void {
+  protected onAnswered(given: AnswerGiven, isFromViewer = false): void {
+    const { item } = given;
     const key = answeredKeyOf(item.project.slug, item.number);
     const page = this.host.nativeElement.ownerDocument;
     const active = page.activeElement;
@@ -524,8 +605,9 @@ export class QuestionList {
     const hadFocus =
       isFromViewer || active === null || active === page.body || (rowElement?.contains(active) ?? false);
     this.announcement.set(
-      this.transloco.translate('answer.announce', { n: item.number, verb: this.verbOf(response.command) }),
+      answerAnnouncementOf(given, (key, params) => this.transloco.translate(key, params)),
     );
+    this.lastAnsweredKey.set(key);
     this.stamping.update((keys) => new Set(keys).add(key));
     const timer = setTimeout(() => {
       this.timers.delete(timer);
@@ -549,10 +631,51 @@ export class QuestionList {
   }
 
   /**
+   * #1323 slice 4: the push button «Как рекомендовано» led here (`…/questions/recommended#n`). The URL becomes
+   * `…/questions#n` at once, so a reload or back never asks again; the item is read again; then its card arrives as
+   * after a tap and, if it is still the same option card this owner answers, the confirmation of the recommended answer
+   * opens on it. Gone: the gone note. Changed since the list read it: «Вопрос изменился», no confirmation. A member's
+   * card, a card that is no option card or a re-read that failed: the card alone. Nothing here writes.
+   */
+  private async arriveRecommended(number: number): Promise<void> {
+    const project = this.project();
+    if (project === null) {
+      this.arrive(number);
+      return;
+    }
+    if (this.isArrivingRecommended) {
+      return;
+    }
+    this.isArrivingRecommended = true;
+    try {
+      const seen = this.rows().find((row) => row.item.number === number)?.item;
+      const seenRevision =
+        seen !== undefined && isOptionCard(seen) ? (seen.ownerQuestionsRevision ?? null) : null;
+      await rewriteRecommendedArrival(this.router, project.slug, number);
+      await this.reload();
+      this.arrive(number, this.refreshFailed() ? undefined : { seenRevision });
+    } finally {
+      this.isArrivingRecommended = false;
+    }
+  }
+
+  /** The answer controls of a card on this list (not the design viewer's copy), or `null` when it has none. */
+  private answerControlOf(item: QuestionItem): AnswerQuestion | null {
+    return (
+      this.answerControls().find(
+        (control) =>
+          control.item().project.slug === item.project.slug && control.item().number === item.number,
+      ) ?? null
+    );
+  }
+
+  /**
    * A notification's item: its card (focus on the title), its receipt when answered from here, or a note that it
    * no longer waits. This overrides the shell's scroll restore, which leaves a screen opened with a fragment alone.
+   * From the push button (`recommended`), the card's primary button takes the focus instead and the confirmation opens
+   * over it, so closing the sheet returns there (UX spec §8).
    */
-  private arrive(number: number): void {
+  private arrive(number: number, recommended?: RecommendedArrival): void {
     const row = this.rows().find((candidate) => candidate.item.number === number);
     this.goneNumber.set(row === undefined ? number : null);
     afterNextRender(
@@ -560,21 +683,44 @@ export class QuestionList {
         const host = this.host.nativeElement;
         let target: HTMLElement | null;
         let focus: HTMLElement | null;
+        let element: HTMLElement | null = null;
         if (row === undefined) {
           target = focus = host.querySelector<HTMLElement>('[data-testid="push-gone"]');
         } else {
-          const element = host.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.key)}"]`);
+          element = host.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.key)}"]`);
           const receipt = element?.querySelector<HTMLElement>('tc-receipt') ?? null;
           target = receipt ?? element?.querySelector<HTMLElement>('tc-card') ?? null;
           focus = receipt ?? element?.querySelector<HTMLElement>('[tc-card-title]') ?? null;
         }
-        if (target !== null && focus !== null) {
-          this.ring?.clear();
-          this.ring = markArrival(target, focus);
+        const control =
+          row === undefined || recommended === undefined ? null : this.answerControlOf(row.item);
+        if (row !== undefined && control !== null && recommended !== undefined) {
+          const revision = row.item.ownerQuestionsRevision ?? null;
+          if (recommended.seenRevision !== null && revision !== recommended.seenRevision) {
+            this.mark(target, focus);
+            control.showQuestionChanged();
+            return;
+          }
+          const primary = control.canConfirmRecommended()
+            ? (element?.querySelector<HTMLElement>('[data-command="approve"]') ?? null)
+            : null;
+          if (primary !== null) {
+            this.mark(target, primary);
+            void control.confirmRecommended();
+            return;
+          }
         }
+        this.mark(target, focus);
       },
       { injector: this.injector },
     );
+  }
+
+  private mark(target: HTMLElement | null, focus: HTMLElement | null): void {
+    if (target !== null && focus !== null) {
+      this.ring?.clear();
+      this.ring = markArrival(target, focus);
+    }
   }
 
   private async load(project: NeedsYouProjectRef | null): Promise<void> {
@@ -595,6 +741,8 @@ export class QuestionList {
         this.orchestrationWaits.set(view.orchestrationWaits);
         this.stalledJobs.set(view.stalledJobs);
         this.omitted.set(view.omitted);
+        this.readOnlySlugs.set(new Set(view.readOnlySlugs));
+        this.readSlugs.set(new Set(view.readSlugs));
         this.answeredItems.reconcile(view.readSlugs, this.refsOf(view.items));
       } else {
         const items = await this.api.projectQuestions(project);
@@ -610,9 +758,12 @@ export class QuestionList {
         this.orchestrationWaits.set([]);
         this.stalledJobs.set([]);
         this.omitted.set([]);
+        this.readOnlySlugs.set(new Set());
+        this.readSlugs.set(new Set([project.slug]));
         this.answeredItems.reconcile([project.slug], this.refsOf(items));
       }
       this.state.set('ready');
+      this.loads.update((count) => count + 1);
     } catch {
       // HttpErrorResponse or an unexpected shape alike: the list shows the shared error block, the log has the request.
       if (token !== this.loadToken) {

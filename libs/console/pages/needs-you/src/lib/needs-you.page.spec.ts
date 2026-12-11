@@ -63,6 +63,7 @@ describe('NeedsYouPage', () => {
           ask: '/approve — начинаем',
           authorTrusted: true,
           category: 'scope',
+          categories: ['scope'],
           recommendation: null,
           context: null,
           project: { slug: 'a', name: 'A' },

@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { itemNumberOfSegment } from '@console/entities/item';
 import { ProjectsStore } from '@console/entities/project';
+import { projectAccountRoleOf, RunnersStore } from '@console/entities/runner';
 import { isPhoneSignal, PinnedColumn } from '@console/shared/ui';
 import { TaskScreen } from '@console/widgets/task-screen';
 import { map } from 'rxjs';
@@ -29,6 +30,7 @@ import { BoardSectionPage } from './board-section.page';
         [number]="number() ?? 0"
         [projectName]="project.displayName"
         [presentation]="isPhone() ? 'page' : 'pane'"
+        [ownsAccount]="ownsAccount()"
         (closed)="close()"
         (keydown.escape)="onEscape($event)"
       />
@@ -48,6 +50,7 @@ export class TaskSectionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly projects = inject(ProjectsStore);
+  private readonly runners = inject(RunnersStore);
 
   private readonly slug = toSignal(
     (this.route.parent ?? this.route).paramMap.pipe(map((params) => params.get('slug'))),
@@ -62,6 +65,17 @@ export class TaskSectionPage {
     return slug === null ? undefined : this.projects.bySlug(slug);
   });
   protected readonly isPhone = isPhoneSignal();
+  /** As the board decides it (`projectAccountRoleOf`): money is the account owner's. */
+  protected readonly ownsAccount = computed(() => {
+    const project = this.project();
+    return (
+      project !== undefined && projectAccountRoleOf(this.runners.memberships(), project.accountId) === 'owner'
+    );
+  });
+
+  constructor() {
+    void this.runners.ready();
+  }
 
   protected close(): void {
     const slug = this.slug();

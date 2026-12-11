@@ -44,10 +44,14 @@ describe('mapEvent — one test per row of the architect note', () => {
         projectName: 'Storify',
         number: 42,
         issueTitle: 'Pick the onboarding copy',
+        kind: 'decision',
+        recommendedAction: false,
       }),
       urgent: false,
     });
-    expect(result).toMatchObject(pushed('/p/storify/questions#42', { title: 'Storify · нужен ваш ответ' }));
+    expect(result).toMatchObject(
+      pushed('/p/storify/questions#42', { title: 'Storify · нужно ваше решение' }),
+    );
   });
 
   it('row 1: issues.labeled when the added label is the one that made it need the owner', () => {
@@ -130,7 +134,7 @@ describe('mapEvent — one test per row of the architect note', () => {
       language: 'en',
     });
     expect(result).toMatchObject(
-      pushed('/p/storify/questions#42', { title: 'Storify · your answer is needed', lang: 'en' }),
+      pushed('/p/storify/questions#42', { title: 'Storify · your decision is needed', lang: 'en' }),
     );
   });
 });
@@ -242,5 +246,107 @@ describe('the snooze gate — one row per (snoozed, urgent, allows urgent) combi
       kind: 'ignored',
       reason: 'untrusted-author',
     });
+  });
+});
+
+// #1323 slice 4: the decision title for what the owner decides, «Как рекомендовано» only on the team's valid option card.
+describe('mapEvent — decisions and the recommended action (#1323)', () => {
+  const OPTION_BODY = [
+    'Groomed by the PM.',
+    '',
+    '## Questions for the owner',
+    '',
+    '**Q1. Which storage do we use?**',
+    '- (a) Cloudflare R2, free up to 10 GB (recommended)',
+    '- (b) Self-hosted SeaweedFS',
+    '',
+    '**Your answer:** /approve takes every recommended option; /reject why drops it',
+  ].join('\n');
+  // Two recommended options: the section is there but invalid, so the console shows no option card.
+  const INVALID_BODY = OPTION_BODY.replace(
+    '(b) Self-hosted SeaweedFS',
+    '(b) Self-hosted SeaweedFS (recommended)',
+  );
+
+  const notificationOf = (payload: JsonObject) => {
+    const result = map('issues', payload);
+    if (result.kind !== 'push') {
+      throw new Error(`expected a push, got ${JSON.stringify(result)}`);
+    }
+    return result.notification.notification;
+  };
+
+  it('a trusted needs:owner item with valid owner questions gets the decision title and the button', () => {
+    const shown = notificationOf(
+      issuesEvent('opened', { number: 7, labels: ['needs:owner'], body: OPTION_BODY }),
+    );
+    expect(shown.title).toBe('Storify · нужно ваше решение');
+    expect(shown.body).toBe('#7 Pick the onboarding copy');
+    expect(shown.actions).toEqual([{ action: 'recommended', title: 'Как рекомендовано' }]);
+    expect(shown.data.onActionClick.recommended).toEqual({
+      operation: 'navigateLastFocusedOrOpen',
+      url: '/p/storify/questions/recommended#7',
+    });
+    expect(shown.data.onActionClick.default.url).toBe('/p/storify/questions#7');
+    // Nothing of the body reaches the payload.
+    expect(JSON.stringify(shown)).not.toMatch(/Cloudflare|SeaweedFS|storage/);
+  });
+
+  it('a kind:question item with valid owner questions gets the button too', () => {
+    const shown = notificationOf(issuesEvent('opened', { labels: ['kind:question'], body: OPTION_BODY }));
+    expect(shown.actions).toHaveLength(1);
+  });
+
+  it('an invalid section gets no button', () => {
+    for (const labels of [['needs:owner'], ['kind:question']]) {
+      const shown = notificationOf(issuesEvent('opened', { labels, body: INVALID_BODY }));
+      expect(shown.actions, labels.join()).toBeUndefined();
+      expect(shown.data.onActionClick.recommended, labels.join()).toBeUndefined();
+    }
+  });
+
+  it('a needs:owner item without owner questions is an action item: «нужен ваш ответ», no button', () => {
+    const shown = notificationOf(issuesEvent('opened', { labels: ['needs:owner'] }));
+    expect(shown.title).toBe('Storify · нужен ваш ответ');
+    expect(shown.actions).toBeUndefined();
+  });
+
+  it('a question without a section is a decision without a button', () => {
+    const shown = notificationOf(issuesEvent('opened', { labels: ['kind:question'] }));
+    expect(shown.title).toBe('Storify · нужно ваше решение');
+    expect(shown.actions).toBeUndefined();
+  });
+
+  it.each([
+    ['a design', ['design:awaiting-approval', 'needs:owner']],
+    ['a release', [DEMO_LABEL, 'needs:owner']],
+  ])('%s gets the decision title without the button, valid questions or not', (_name, labels) => {
+    const shown = notificationOf(issuesEvent('opened', { labels, body: OPTION_BODY }));
+    expect(shown.title).toBe('Storify · нужно ваше решение');
+    expect(shown.actions).toBeUndefined();
+    expect(shown.data.onActionClick.recommended).toBeUndefined();
+  });
+
+  it('a needs:local item keeps «нужен ваш ответ» and has no button', () => {
+    const shown = notificationOf(issuesEvent('opened', { labels: ['needs:local'], body: OPTION_BODY }));
+    expect(shown.title).toBe('Storify · нужен ваш ответ');
+    expect(shown.actions).toBeUndefined();
+  });
+
+  it('an outsider’s option card is no push at all, so never a button', () => {
+    for (const association of ['NONE', 'CONTRIBUTOR'] as const) {
+      expect(
+        map('issues', issuesEvent('opened', { labels: ['needs:owner'], body: OPTION_BODY, association })),
+      ).toEqual({ kind: 'ignored', reason: 'untrusted-author' });
+    }
+  });
+
+  it('a PM reply or any other non-question push never carries the button', () => {
+    const reply = map('issue_comment', issueCommentEvent({ body: `${PM_REPLY_MARKER}\n${OPTION_BODY}` }));
+    expect(reply).toMatchObject({ kind: 'push' });
+    if (reply.kind === 'push') {
+      expect(reply.notification.notification.actions).toBeUndefined();
+      expect(reply.notification.notification.data.onActionClick.recommended).toBeUndefined();
+    }
   });
 });

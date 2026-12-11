@@ -226,4 +226,16 @@ export class AuditRepo {
     const last = page.at(-1);
     return { events: page, nextCursor: results.length > size && last !== undefined ? last.id : null };
   }
+
+  /** The account's newest row of one kind (#1326: «Изменено: вы, …» under the limit policy); `null` with none. */
+  async latestOfKind(accountId: string, kind: AuditEventKind): Promise<AuditEventRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, account_id, at, actor_kind, actor, kind, target, details, ip_country FROM audit_events
+         WHERE account_id = ?1 AND kind = ?2 ORDER BY id DESC LIMIT 1`,
+      )
+      .bind(accountId, kind)
+      .first<AuditEventRow>();
+    return row === null ? null : toRecord(row);
+  }
 }

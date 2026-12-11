@@ -309,7 +309,7 @@ describe('BudgetStop', () => {
     expect(host().querySelector('[data-testid="budget-stop-body"]')).not.toBeNull();
   });
 
-  it('links "Open limits" to the page the caller names, beside the actions (#688)', async () => {
+  it('links "Open budget" to the page the caller names, beside the actions (#688)', async () => {
     expect(button('budget-open-limits')).toBeNull();
     fixture.componentRef.setInput('limitsLink', {
       path: '/settings/projects/acme/team',
@@ -318,6 +318,6 @@ describe('BudgetStop', () => {
     await fixture.whenStable();
     const link = host().querySelector<HTMLAnchorElement>('[data-testid="budget-open-limits"]');
     expect(link?.getAttribute('href')).toBe('/settings/projects/acme/team?focus=budget');
-    expect(link?.textContent?.trim()).toBe('Открыть лимиты');
+    expect(link?.textContent?.trim()).toBe('Открыть бюджет');
   });
 });

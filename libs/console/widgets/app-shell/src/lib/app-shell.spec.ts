@@ -40,6 +40,7 @@ describe('shellAreaOf', () => {
     expect(shellAreaOf('/notices')).toBe('notices');
     expect(shellAreaOf('/overview')).toBe('overview');
     expect(shellAreaOf('/analytics?project=tc&range=7d')).toBe('analytics');
+    expect(shellAreaOf('/limits?runner=r1')).toBe('limits');
     expect(shellAreaOf('/settings/projects/new')).toBe('settings');
     expect(shellAreaOf('/admin/environment/production')).toBe('settings');
     expect(shellAreaOf('/nowhere')).toBe('other');

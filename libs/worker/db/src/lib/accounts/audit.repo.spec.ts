@@ -341,7 +341,7 @@ describe('AuditRepo', () => {
 
   it('offers no way to change or remove a row', () => {
     const methods = Object.getOwnPropertyNames(AuditRepo.prototype).filter((name) => name !== 'constructor');
-    expect(methods.sort()).toEqual(['append', 'listForAccount']);
+    expect(methods.sort()).toEqual(['append', 'latestOfKind', 'listForAccount']);
   });
 });
 

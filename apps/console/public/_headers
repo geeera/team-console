@@ -42,6 +42,8 @@
   Cache-Control: no-cache
 /analytics
   Cache-Control: no-cache
+/limits
+  Cache-Control: no-cache
 /settings
   Cache-Control: no-cache
 /settings/*

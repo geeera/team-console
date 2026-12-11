@@ -4,9 +4,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -19,6 +21,7 @@ import {
   type RunnerPolicyScope,
   type RunnerProjectOption,
 } from '@console/entities/runner';
+import { LimitsFormat, RunnerLimitsApi, runnerLimitLineOf } from '@console/entities/runner-limits';
 import { AddRunner } from '@console/features/add-runner';
 import { EnrolRunner } from '@console/features/enrol-runner';
 import { ManageRunner } from '@console/features/manage-runner';
@@ -27,7 +30,12 @@ import { RunnerPolicyEditor } from '@console/features/runner-policy';
 import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Field, FieldControl, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
-import { isRunnerScopeFixed, type PendingEnrolmentDto, type RunnerDto } from '@shared/contracts';
+import {
+  isRunnerScopeFixed,
+  type LimitsRunnerDto,
+  type PendingEnrolmentDto,
+  type RunnerDto,
+} from '@shared/contracts';
 
 /**
  * `/settings/runners` (#464, ADR 0008 row 2-E part A): the account's runners — enrol a new one with a one-time
@@ -64,6 +72,10 @@ export class RunnersPage {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly restoreRetryFocus = injectRetryFocus(() => this.heading());
+  private readonly limitsApi = inject(RunnerLimitsApi);
+  private readonly limitsWords = inject(LimitsFormat).words;
+  /** Each runner's «Лимиты» card data (#1326), read once per account; a failed read leaves the cards without the line. */
+  private readonly limits = signal<ReadonlyMap<string, LimitsRunnerDto>>(new Map());
 
   protected readonly projects = computed((): readonly RunnerProjectOption[] =>
     this.projectsStore.active().map((project) => ({ slug: project.slug, displayName: project.displayName })),
@@ -108,6 +120,40 @@ export class RunnersPage {
     void this.store.load();
     void this.projectsStore.ready();
     afterNextRender(() => this.heading().nativeElement.focus());
+    effect(() => {
+      const accountId = this.store.account()?.id ?? null;
+      untracked(() => void this.readLimits(accountId));
+    });
+  }
+
+  /** «Лимиты Claude: 5 часов — 62 %, сброс в 18:00» on a subscription runner's card; `null` for no line. */
+  protected limitLine(runner: RunnerDto): string | null {
+    const limits = this.limits().get(runner.id);
+    if (limits === undefined || limits.signIn !== 'subscription') {
+      return null;
+    }
+    const words = this.limitsWords();
+    const now = new Date();
+    const row = runnerLimitLineOf(limits, now);
+    if (row === null) {
+      return words.t('limits.runnerLineNone');
+    }
+    const window = words.window(row.window);
+    const reset = words.reset(row.resetsAt, now);
+    return row.percent === null
+      ? words.t('limits.runnerLineStatus', { window, status: words.status(row), reset })
+      : words.t('limits.runnerLine', { window, percent: words.percent(row.percent), reset });
+  }
+
+  private async readLimits(accountId: string | null): Promise<void> {
+    if (accountId === null) {
+      this.limits.set(new Map());
+      return;
+    }
+    const read = await this.limitsApi.get(accountId);
+    if (read.ok && this.store.account()?.id === accountId) {
+      this.limits.set(new Map(read.value.runners.map((runner) => [runner.runnerId, runner])));
+    }
   }
 
   protected async reload(): Promise<void> {

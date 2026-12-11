@@ -92,7 +92,14 @@
         <tc-runner-card [runner]="runner" [minimumVersion]="store.release().minimumVersion">
           @if (runner.revokedAt === null) {
           <span tc-runner-actions class="runners__actions">
-            @let scopeFixed = isScopeFixed(runner);
+            @if (limitLine(runner); as line) {
+            <span class="runners__limits" data-testid="runner-limits-line">
+              <span>{{ line }}</span>
+              <a class="runners__limits-link" routerLink="/limits" [queryParams]="{ runner: runner.id }"
+                >{{ 'limits.open' | transloco }}</a
+              >
+            </span>
+            } @let scopeFixed = isScopeFixed(runner);
             <button
               tc-button
               size="sm"
