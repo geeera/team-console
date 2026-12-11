@@ -29,7 +29,7 @@ export type LimitsRunnerPresence = (typeof LIMITS_RUNNER_PRESENCES)[number];
  * What sets the account's «Сейчас одновременно»: the limits rule, the account's plan, or the runners' own slots. The
  * team's per-role caps are per project, so they never name the account's figure (architect §4.3).
  */
-export const LIMITS_NOW_SOURCES = ['policy', 'plan', 'runner'] as const;
+export const LIMITS_NOW_SOURCES = ['policy', 'plan', 'runner', 'offline'] as const;
 export type LimitsNowSource = (typeof LIMITS_NOW_SOURCES)[number];
 
 /** One local day of a runner's 7-day trend: the day's peak of each plan-wide window, `null` with no reading. */

@@ -26,6 +26,26 @@ export function trendPathOf(values: readonly (number | null)[], max: number): st
   return path;
 }
 
+/**
+ * The days a line cannot draw — a value with no data on either side, such as a new runner's first day — as
+ * zero-length segments that the round cap of `.trend__dot` turns into a dot of its own (the mock's marker).
+ */
+export function trendDotsOf(values: readonly (number | null)[], max: number): string {
+  const step = (CHART_W - PAD * 2) / Math.max(values.length - 1, 1);
+  return values
+    .map((value, index) => {
+      const isLone =
+        value !== null && (values[index - 1] ?? null) === null && (values[index + 1] ?? null) === null;
+      if (!isLone) {
+        return '';
+      }
+      const x = PAD + index * step;
+      const y = CHART_H - PAD - (Math.min(value, max) / max) * (CHART_H - PAD * 2);
+      return `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
+    })
+    .join('');
+}
+
 const STATUS_CELLS: Readonly<Record<LimitStatus, string>> = {
   allowed: 'ok',
   allowed_warning: 'warning',
@@ -69,6 +89,18 @@ export class LimitsTrend {
   );
   protected readonly sevenDayPath = computed(() =>
     trendPathOf(
+      this.table().rows.map((row) => row.sevenDay),
+      this.max(),
+    ),
+  );
+  protected readonly fiveHourDots = computed(() =>
+    trendDotsOf(
+      this.table().rows.map((row) => row.fiveHour),
+      this.max(),
+    ),
+  );
+  protected readonly sevenDayDots = computed(() =>
+    trendDotsOf(
       this.table().rows.map((row) => row.sevenDay),
       this.max(),
     ),

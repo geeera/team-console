@@ -4794,7 +4794,8 @@
       "source": {
         "policy": "by the limits rule",
         "plan": "the account plan",
-        "runner": "the runners’ settings"
+        "runner": "the runners’ settings",
+        "offline": "no runner online"
       },
       "running": "Running",
       "runningValue": {
@@ -4841,7 +4842,8 @@
       "noneYet": "it arrives after this runner’s first job",
       "staleBody": "from before the {{time}} reset, nothing newer yet",
       "sr": "{{window}}: {{percent}} used, {{status}}, {{reset}}.",
-      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude doesn’t report the percentage."
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude doesn’t report the percentage.",
+      "staleBodyNoReset": "the data is old and nothing newer has come"
     },
     "status": {
       "allowed": "OK",
@@ -4883,7 +4885,7 @@
       "title": "Sessions at once",
       "lead": "The console decides how many Claude sessions to run at once from how much of the plan is used. The rule applies to each subscription runner on its own, by its busiest window: 5-hour or weekly. It doesn’t limit API-key runners.",
       "enabled": "Apply the rule",
-      "disabled": "The rule is off: only the plan and runner caps apply.",
+      "disabled": "The rule is off: the team’s parallel limit, the plan and the runners’ settings still apply.",
       "bandsLegend": "By plan usage",
       "band": {
         "first": "Under {{to}}% used",

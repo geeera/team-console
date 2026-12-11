@@ -54,7 +54,7 @@ async function settle(): Promise<void> {
   }
 }
 
-function setup(online = true) {
+function setup(online = true, ownsAccount = false) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -69,6 +69,7 @@ function setup(online = true) {
   fixture.componentRef.setInput('slug', 'team-console');
   fixture.componentRef.setInput('number', 7);
   fixture.componentRef.setInput('projectName', 'team-console');
+  fixture.componentRef.setInput('ownsAccount', ownsAccount);
   fixture.detectChanges();
   return { fixture, root: fixture.nativeElement as HTMLElement, http: TestBed.inject(HttpTestingController) };
 }
@@ -112,19 +113,17 @@ async function answerLoad(
   http
     .expectOne((r) => r.url === `${BASE}/jobs`)
     .flush({ jobs, nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
-  // A member's cost read is refused (the row stays out); the owner's carries the sum.
-  const costRead = http.expectOne((r) => r.url === `${BASE}/cost`);
-  if (cost === null) {
-    costRead.flush({ type: 'account-owner-only' }, { status: 403, statusText: 'Forbidden' });
-  } else {
-    costRead.flush(cost);
+  await settle();
+  // Only the owner's screen reads the cost, once the task's own reads are in; a member's never asks (#1326).
+  if (cost !== null) {
+    http.expectOne((r) => r.url === `${BASE}/cost`).flush(cost);
   }
   await settle();
 }
 
 describe('TaskScreen', () => {
   it('shows the owner the task’s cost at API prices with its families, and a member no cost row (#1326)', async () => {
-    const owner = setup();
+    const owner = setup(true, true);
     await answerLoad(owner.http, ITEM, [], {
       usd: 12.4,
       jobs: 7,
@@ -144,10 +143,11 @@ describe('TaskScreen', () => {
     );
   });
 
-  it('leaves the cost row out for a member', async () => {
+  it('never reads the cost for a member, so no row and no 403', async () => {
     const member = setup();
     await answerLoad(member.http, ITEM);
     member.fixture.detectChanges();
+    member.http.expectNone((r) => r.url === `${BASE}/cost`);
     expect(member.root.querySelector('[data-testid="task-cost"]')).toBeNull();
   });
 

@@ -4794,7 +4794,8 @@
       "source": {
         "policy": "według reguły limitów",
         "plan": "plan konta",
-        "runner": "ustawienia runnerów"
+        "runner": "ustawienia runnerów",
+        "offline": "żaden runner nie jest online"
       },
       "running": "W toku",
       "runningValue": {
@@ -4841,7 +4842,8 @@
       "noneYet": "pojawią się po pierwszym zadaniu na tym runnerze",
       "staleBody": "dane sprzed resetu o {{time}}, nowszych jeszcze brak",
       "sr": "{{window}}: zajęte {{percent}}, {{status}}, {{reset}}.",
-      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude nie podaje procentu."
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude nie podaje procentu.",
+      "staleBodyNoReset": "dane są nieaktualne, nowszych jeszcze nie ma"
     },
     "status": {
       "allowed": "W normie",
@@ -4883,7 +4885,7 @@
       "title": "Ile sesji jednocześnie",
       "lead": "Konsola sama decyduje, ile sesji Claude uruchamiać jednocześnie, według zajętości subskrypcji. Reguła działa na każdy runner z subskrypcją osobno, według jego najbardziej zajętego okna: 5 godzin lub tydzień. Nie ogranicza runnerów z kluczem API.",
       "enabled": "Stosuj regułę",
-      "disabled": "Reguła jest wyłączona: obowiązują tylko limity planu i runnerów.",
+      "disabled": "Reguła jest wyłączona: nadal obowiązują limit równoległości zespołu, plan i ustawienia runnerów.",
       "bandsLegend": "Według zajętości subskrypcji",
       "band": {
         "first": "Zajęte mniej niż {{to}}%",

@@ -4794,7 +4794,8 @@
       "source": {
         "policy": "nach der Limit-Regel",
         "plan": "Tarif des Kontos",
-        "runner": "Einstellungen der Runner"
+        "runner": "Einstellungen der Runner",
+        "offline": "kein Runner online"
       },
       "running": "Läuft",
       "runningValue": {
@@ -4841,7 +4842,8 @@
       "noneYet": "kommen nach dem ersten Auftrag auf diesem Runner",
       "staleBody": "Daten von vor der Zurücksetzung um {{time}}, noch nichts Neueres",
       "sr": "{{window}}: {{percent}} genutzt, {{status}}, {{reset}}.",
-      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude meldet keinen Prozentwert."
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude meldet keinen Prozentwert.",
+      "staleBodyNoReset": "die Daten sind veraltet, neuere gibt es noch nicht"
     },
     "status": {
       "allowed": "Im Rahmen",
@@ -4883,7 +4885,7 @@
       "title": "Sitzungen gleichzeitig",
       "lead": "Die Konsole entscheidet anhand der Abo-Nutzung, wie viele Claude-Sitzungen gleichzeitig laufen. Die Regel gilt für jeden Abo-Runner einzeln, nach seinem am stärksten genutzten Fenster: 5 Stunden oder Woche. Runner mit API-Schlüssel begrenzt sie nicht.",
       "enabled": "Regel anwenden",
-      "disabled": "Die Regel ist aus: Es gelten nur die Grenzen des Tarifs und der Runner.",
+      "disabled": "Die Regel ist aus: Es gelten weiter das Parallel-Limit des Teams, der Tarif und die Runner-Einstellungen.",
       "bandsLegend": "Nach Abo-Nutzung",
       "band": {
         "first": "Unter {{to}} % genutzt",

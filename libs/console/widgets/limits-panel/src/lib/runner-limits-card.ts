@@ -82,9 +82,9 @@ export class RunnerLimitsCard {
       case 'not-limiting':
         return words.t('limits.window.notLimiting');
       case 'stale':
-        return words.t('limits.window.staleBody', {
-          time: row.resetsAt === null ? '—' : words.time(row.resetsAt),
-        });
+        return row.resetsAt === null
+          ? words.t('limits.window.staleBodyNoReset')
+          : words.t('limits.window.staleBody', { time: words.time(row.resetsAt) });
       case 'status-only':
         return `${words.reset(row.resetsAt, this.now())} · ${words.t('limits.window.noPercent')}`;
       default:

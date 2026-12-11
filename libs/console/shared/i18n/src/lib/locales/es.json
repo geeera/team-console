@@ -4794,7 +4794,8 @@
       "source": {
         "policy": "según la regla de límites",
         "plan": "el plan de la cuenta",
-        "runner": "la configuración de los runners"
+        "runner": "la configuración de los runners",
+        "offline": "ningún runner conectado"
       },
       "running": "En curso",
       "runningValue": {
@@ -4841,7 +4842,8 @@
       "noneYet": "llegarán tras el primer trabajo en este runner",
       "staleBody": "datos de antes del restablecimiento de las {{time}}, aún no hay nuevos",
       "sr": "{{window}}: {{percent}} usado, {{status}}, {{reset}}.",
-      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude no informa del porcentaje."
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude no informa del porcentaje.",
+      "staleBodyNoReset": "los datos están desactualizados y aún no hay nuevos"
     },
     "status": {
       "allowed": "Correcto",
@@ -4883,7 +4885,7 @@
       "title": "Sesiones a la vez",
       "lead": "La consola decide cuántas sesiones de Claude ejecutar a la vez según el uso del plan. La regla se aplica a cada runner con suscripción por separado, según su ventana más ocupada: 5 horas o semana. No limita los runners con clave de API.",
       "enabled": "Aplicar la regla",
-      "disabled": "La regla está desactivada: solo se aplican los límites del plan y de los runners.",
+      "disabled": "La regla está desactivada: siguen vigentes el límite de paralelismo del equipo, el plan y los ajustes de los runners.",
       "bandsLegend": "Según el uso del plan",
       "band": {
         "first": "Menos del {{to}} % usado",

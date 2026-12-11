@@ -63,7 +63,7 @@ describe('limitsNowOf', () => {
   it('counts no slots of an offline or paused runner', () => {
     expect(
       limitsNowOf([runner({ presence: 'offline' }), runner({ presence: 'paused' })], facts(8)),
-    ).toMatchObject({ cap: 0, source: 'runner' });
+    ).toMatchObject({ cap: 0, source: 'offline' });
   });
 
   it('counts queued jobs as held only while the rule binds and its slots are busy', () => {

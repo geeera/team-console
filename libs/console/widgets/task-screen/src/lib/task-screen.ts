@@ -117,6 +117,8 @@ export class TaskScreen {
   readonly number = input.required<number>();
   readonly projectName = input.required<string>();
   readonly presentation = input<TaskScreenPresentation>('page');
+  /** The caller owns the project's account (#1326): only then is the cost read at all; a member never asks. */
+  readonly ownsAccount = input(false);
   /** Back (the page) or Close (the pane). */
   readonly closed = output<void>();
 
@@ -126,7 +128,7 @@ export class TaskScreen {
   protected readonly sprints = signal<readonly TrackerSprintDto[]>([]);
   protected readonly asks = signal<readonly AskDto[]>([]);
   protected readonly jobs = signal<readonly JobDto[]>([]);
-  /** The task's cost (#1326): the account owner's only, so a member's 403 leaves the row out. */
+  /** The task's cost (#1326): read for the account owner alone; a failed read leaves the row out. */
   protected readonly cost = signal<ProjectCostDto | null>(null);
   protected readonly loadedAt = signal<string | null>(null);
   protected readonly isEditing = signal(false);
@@ -189,6 +191,11 @@ export class TaskScreen {
       const number = this.number();
       untracked(() => void this.load(slug, number, true));
     });
+    effect(() => {
+      if (this.ownsAccount() && untracked(() => this.state()) === 'ready') {
+        untracked(() => void this.loadCost(this.slug(), this.number()));
+      }
+    });
   }
 
   /** Reads the task and everything around it; `focus` moves focus to the h1 once it shows (open, Refresh). */
@@ -226,15 +233,14 @@ export class TaskScreen {
   private async loadHistory(): Promise<void> {
     const slug = this.slug();
     const number = this.number();
-    const [events, comments, decisions, asks, jobs, cost] = await Promise.all([
+    const [events, comments, decisions, asks, jobs] = await Promise.all([
       this.api.events(slug, number),
       this.api.comments(slug, number),
       this.api.decisions(slug, number),
       this.api.asks(slug, number),
       this.jobsApi.list(slug, ASSIGNEE_JOBS_LIMIT),
-      this.costApi.get(slug, { kind: 'item', item: number }),
     ]);
-    this.cost.set(cost.ok ? cost.value : null);
+    void this.loadCost(slug, number);
     this.asks.set(asks.ok ? asks.value : []);
     // A failed jobs read leaves the row to History alone: it names the last role, never a wrong current one.
     this.jobs.set(jobs.ok ? jobs.value.jobs : []);
@@ -244,6 +250,17 @@ export class TaskScreen {
   }
 
   /** «12,40 $», «8,20 $ пока · работа идёт» or «не меньше 5,10 $ — у 2 запусков нет данных о стоимости». */
+  private async loadCost(slug: string, number: number): Promise<void> {
+    if (!this.ownsAccount()) {
+      this.cost.set(null);
+      return;
+    }
+    const cost = await this.costApi.get(slug, { kind: 'item', item: number });
+    if (slug === this.slug() && number === this.number()) {
+      this.cost.set(cost.ok ? cost.value : null);
+    }
+  }
+
   protected costText(cost: ProjectCostDto): string {
     const lang = this.transloco.getActiveLang();
     const usd = localUsdOf(cost.usd, lang);

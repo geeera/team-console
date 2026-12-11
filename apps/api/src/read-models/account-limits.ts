@@ -113,12 +113,15 @@ export function limitsNowOf(runners: readonly LimitsRunnerDto[], facts: AccountL
     0,
   );
   const cap = Math.min(facts.planCap, ruleSlots);
+  // No runner on line: the zero comes from that, not from the runners' settings.
   const source =
-    ruleSlots < runnerSlots && ruleSlots <= facts.planCap
-      ? 'policy'
-      : facts.planCap <= runnerSlots
-        ? 'plan'
-        : 'runner';
+    online.length === 0
+      ? 'offline'
+      : ruleSlots < runnerSlots && ruleSlots <= facts.planCap
+        ? 'policy'
+        : facts.planCap <= runnerSlots
+          ? 'plan'
+          : 'runner';
   const running = facts.live.total;
   return {
     cap,

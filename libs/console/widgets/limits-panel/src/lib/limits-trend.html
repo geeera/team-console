@@ -71,6 +71,8 @@
     }
     <path class="trend__line trend__line--five" [attr.d]="fiveHourPath()" />
     <path class="trend__line trend__line--week" [attr.d]="sevenDayPath()" />
+    <path class="trend__dot trend__line--five" data-testid="limits-trend-dots" [attr.d]="fiveHourDots()" />
+    <path class="trend__dot trend__line--week" [attr.d]="sevenDayDots()" />
   </svg>
   <div class="trend__legend">
     <span class="trend__key trend__key--five">{{ words().window('five_hour') }}</span>
