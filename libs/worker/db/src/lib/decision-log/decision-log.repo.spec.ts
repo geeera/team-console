@@ -307,9 +307,119 @@ describe('decision_log is append-only and never deleted (#1327, #1332)', () => {
       .bind(id, AT)
       .run();
     expect((await log().find(id))?.epicNumber).toBe(12);
+    for (const assignment of ['epic_number = 13', 'epic_number = NULL', "epic_checked_at = '2027-01-01'"]) {
+      await expect(
+        env.DB.prepare(`UPDATE decision_log SET ${assignment} WHERE id = ?1`).bind(id).run(),
+      ).rejects.toThrow(/append-only/);
+    }
+    expect(await log().find(id)).toMatchObject({ epicNumber: 12 });
+  });
+
+  // Security follow-up on #1417: the epic is one state change, never a number rewritten while unchecked.
+  it('never stores or rewrites an epic number while it is unchecked', async () => {
+    const { id } = await seeded();
     await expect(
-      env.DB.prepare('UPDATE decision_log SET epic_number = 13 WHERE id = ?1').bind(id).run(),
+      env.DB.prepare('UPDATE decision_log SET epic_number = 12 WHERE id = ?1').bind(id).run(),
+    ).rejects.toThrow(/append-only|CHECK/);
+    await expect(
+      env.DB.prepare(
+        'UPDATE decision_log SET epic_number = 12, epic_checked_at = ?2, owner_said = ?3 WHERE id = ?1',
+      )
+        .bind(id, AT, 'edited')
+        .run(),
     ).rejects.toThrow(/append-only/);
+    expect(
+      await count(
+        'SELECT count(*) AS n FROM decision_log WHERE id = ?1 AND epic_number IS NULL AND epic_checked_at IS NULL',
+        id,
+      ),
+    ).toBe(1);
+  });
+
+  // Security follow-up on #1417: `UPDATE … SET rowid` and every REPLACE path would otherwise move or drop a row
+  // without the UPDATE OF / DELETE triggers seeing it.
+  it('refuses a rowid move and every REPLACE of a recorded row', async () => {
+    const { slug, id } = await seeded();
+    const before = await log().find(id);
+    await expect(
+      env.DB.prepare('UPDATE decision_log SET rowid = rowid + 100000 WHERE id = ?1').bind(id).run(),
+    ).rejects.toThrow(/append-only/);
+    await expect(
+      env.DB.prepare('UPDATE decision_log SET id = id + 100000 WHERE id = ?1').bind(id).run(),
+    ).rejects.toThrow(/append-only/);
+    const replace = (verb: string, rowId: number | null, commentId: number, revision: string | null) =>
+      env.DB.prepare(
+        `${verb} INTO decision_log (id, account_id, project_slug, source, comment_id, item_number, form, command,
+           revision, decided_by_kind, decided_by, decided_at, via, search_text, recorded_at)
+         VALUES (?1, ?2, ?3, 'github', ?4, 7, 'plain', 'reject', ?5, 'owner', 'forged', ?6, 'github', '', ?6)`,
+      )
+        .bind(rowId, OWNER_ACCOUNT_ID, slug, commentId, revision, AT)
+        .run();
+    await expect(replace('INSERT OR REPLACE', id, 9999, null)).rejects.toThrow(/append-only/);
+    await expect(replace('REPLACE', id, 9999, null)).rejects.toThrow(/append-only/);
+    await expect(replace('INSERT OR REPLACE', null, 9401, null)).rejects.toThrow(
+      /already holds this comment/,
+    );
+    expect(await log().find(id)).toEqual(before);
+    expect(await count('SELECT count(*) AS n FROM decision_log WHERE project_slug = ?1', slug)).toBe(1);
+    expect(await count("SELECT count(*) AS n FROM decision_log WHERE decided_by = 'forged'")).toBe(0);
+  });
+
+  it('refuses a REPLACE over the first decision of a revision or an owner decision', async () => {
+    const slug = await seedGitHubProject();
+    await log().append(plain(slug, 9411, { revision: REVISION }), AT);
+    const first = await log().findByComment(slug, 9411);
+    await expect(
+      env.DB.prepare(
+        `INSERT OR REPLACE INTO decision_log (account_id, project_slug, source, comment_id, item_number, form, command,
+           revision, decided_by_kind, decided_by, decided_at, via, search_text, recorded_at)
+         VALUES (?1, ?2, 'github', 9412, 7, 'plain', 'reject', ?3, 'owner', 'forged', ?4, 'github', '', ?4)`,
+      )
+        .bind(OWNER_ACCOUNT_ID, slug, REVISION, AT)
+        .run(),
+    ).rejects.toThrow(/already holds a decision on this revision/);
+    expect(await log().findByComment(slug, 9411)).toEqual(first);
+
+    const { slug: trackerSlug } = await seedTrackerProject();
+    const itemId = await seedTrackerItem(trackerSlug, 5);
+    const decisions = new OwnerDecisionsRepo(env.DB);
+    await env.DB.batch(
+      decisions.createStatements(
+        trackerSlug,
+        itemId,
+        {
+          command: 'approve',
+          text: '',
+          askId: null,
+          reversesCommentId: null,
+          via: 'web',
+          idempotencyKey: `r-${trackerSlug}`,
+        },
+        OWNER_ACTOR,
+        AT,
+      ),
+    );
+    const decisionId = (await decisions.findByKey(itemId, `r-${trackerSlug}`))?.id ?? 0;
+    await env.DB.prepare(
+      `INSERT INTO decision_log (account_id, project_slug, source, owner_decision_id, item_number, form, command,
+         decided_by_kind, decided_by, decided_at, via, search_text, recorded_at)
+       VALUES (?1, ?2, 'tracker', ?3, 5, 'tracker', 'approve', 'owner', 'owner', ?4, 'web', '', ?4)`,
+    )
+      .bind(OWNER_ACCOUNT_ID, trackerSlug, decisionId, AT)
+      .run();
+    await expect(
+      env.DB.prepare(
+        `INSERT OR REPLACE INTO decision_log (account_id, project_slug, source, owner_decision_id, item_number, form,
+           command, decided_by_kind, decided_by, decided_at, via, search_text, recorded_at)
+         VALUES (?1, ?2, 'tracker', ?3, 5, 'tracker', 'reject', 'owner', 'forged', ?4, 'web', '', ?4)`,
+      )
+        .bind(OWNER_ACCOUNT_ID, trackerSlug, decisionId, AT)
+        .run(),
+    ).rejects.toThrow(/already holds this owner decision/);
+    expect(await log().findByOwnerDecision(decisionId)).toMatchObject({
+      command: 'approve',
+      decidedBy: 'owner',
+    });
   });
 
   it('refuses a tracker row without its owner decision, a GitHub row without its comment and a tracker import', async () => {
@@ -346,7 +456,7 @@ describe('decision_log is append-only and never deleted (#1327, #1332)', () => {
   });
 });
 
-describe('decision_log_links (0067)', () => {
+describe('decision_log_links (0068)', () => {
   const OTHER_ACCOUNT = '01M6YSNJ0000000000001327A1';
 
   async function twoDecisions(): Promise<{ slug: string; earlier: number; later: number }> {
@@ -381,11 +491,38 @@ describe('decision_log_links (0067)', () => {
   it('links a later decision of the same account once, and never edits or deletes the link', async () => {
     const { earlier, later } = await twoDecisions();
     await link(OWNER_ACCOUNT_ID, earlier, later);
-    await expect(link(OWNER_ACCOUNT_ID, earlier, later)).rejects.toThrow(/UNIQUE/);
+    await expect(link(OWNER_ACCOUNT_ID, earlier, later)).rejects.toThrow(/UNIQUE|the link exists/);
     await expect(env.DB.prepare("UPDATE decision_log_links SET reason = 'x'").run()).rejects.toThrow(
       /append-only/,
     );
     await expect(env.DB.prepare('DELETE FROM decision_log_links').run()).rejects.toThrow(/never deleted/);
+  });
+
+  it('refuses a rowid move and a REPLACE of a link (security follow-up on #1417)', async () => {
+    const { earlier, later } = await twoDecisions();
+    await link(OWNER_ACCOUNT_ID, earlier, later);
+    const row = await env.DB.prepare('SELECT id FROM decision_log_links WHERE decision_id = ?1')
+      .bind(earlier)
+      .first<{ id: number }>();
+    const linkId = row?.id ?? 0;
+    await expect(
+      env.DB.prepare('UPDATE decision_log_links SET rowid = rowid + 100000 WHERE id = ?1').bind(linkId).run(),
+    ).rejects.toThrow(/append-only/);
+    const replace = (rowId: number | null) =>
+      env.DB.prepare(
+        `INSERT OR REPLACE INTO decision_log_links (id, account_id, decision_id, superseded_by, reason, linked_by,
+           linked_at) VALUES (?1, ?2, ?3, ?4, 'forged', ?5, ?6)`,
+      )
+        .bind(rowId, OWNER_ACCOUNT_ID, earlier, later, OWNER_USER_ID, AT)
+        .run();
+    await expect(replace(linkId)).rejects.toThrow(/append-only/);
+    await expect(replace(null)).rejects.toThrow(/append-only/);
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM decision_log_links WHERE decision_id = ?1 AND reason = ''",
+        earlier,
+      ),
+    ).toBe(1);
   });
 
   it('refuses an earlier replacement, a self link and another account', async () => {

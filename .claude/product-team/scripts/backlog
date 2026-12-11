@@ -1,66 +1,90 @@
 #!/usr/bin/env python3
-"""Backlog adapter over GitHub Issues (SPEC decision 4).
+"""Backlog adapter (SPEC decision 4) on the team console's tracker (TC_* job environment, ADR 0006).
 
 The contract is the subcommand set below and its JSON output; a different tracker replaces this file, not the
-skills. Output is JSON on stdout; errors go to stderr with a non-zero exit.
+skills. Output is JSON on stdout; errors go to stderr with a non-zero exit (3: the project is still on GitHub).
+When the second write of a two-write command fails (create --kind question, decide --close, move/close --reason),
+stdout still carries the result with "partial": {"stored", "failed", "next", "error"}: do not rerun, run `next`.
+Every write is the job's: what only the owner decides (approving, leaving `proposed`, editing approved text) is
+refused with the item's console page, where the owner does it.
 
-  backlog init                                   create missing labels (idempotent; existing ones untouched)
-  backlog list [--status S] [--kind K] [--label L]... [--milestone M|current] [--state open|closed|all]
-  backlog show N                                 issue with body, labels, comments
-  backlog create --title T --kind K [--status proposed] [--severity SEV] [--label L]...
-                 [--milestone M|current] (--body B | --body-file F)
-                 kind question also needs --owner-category money|scope|release|access|legal|design and
-                 --ask "what to answer" — anything else is the team's call (`backlog decide`)
-  backlog ask N --owner-category C --ask "what to answer"
-                 turn an existing issue into a policy-conform owner question (answer line on top, owner:* label)
-  backlog answer N --command approve|reject|go|no-go|override|done --owner-said "…" [--text T]
-                 the owner's answer given in the team chat (interactive only — scheduled runs never call it);
-                 allowed commands depend on the item: questions and designs approve/reject, the demo issue
-                 go/no-go/override, action items done. With the team GitHub App it posts with PT_OWNER_TOKEN
-                 (the owner's own token; reference/identities.md) and refuses without it
+  backlog init                                   check the console has the plugin's labels (it seeds them at the
+                                                 cutover; adding one is the owner's): exit 1 naming the missing ones
+  backlog list [--status S] [--kind K] [--label L]... [--milestone M|current|none] [--state open|closed|all]
+  backlog show N                                 item with body, labels, comments, asks and owner decisions
+  backlog create --title T --kind K [--severity SEV] [--label L]... [--milestone M|current]
+                 (--body B | --body-file F)
+                 always `proposed` (#452: the owner approves in the console); kind question also needs
+                 --owner-category money|scope|release|access|legal|design and --ask "what to answer"
+                 [--commands approve,reject] [--recommended C] — anything else is the team's call (`backlog decide`)
+  backlog ask N --owner-category C --ask "what to answer" [--commands approve,reject] [--recommended C]
+                 put a question to the owner on an existing item (replaces its open ask; the console sets owner:*)
+  backlog answer N                               retired: the owner answers in the console (prints the item's URL, exit 2)
   backlog reversals [--days 14]  team decisions the owner answered with /reject since they were made
-  backlog decide N (--body B | --body-file F) [--close] [--handles-reversal COMMENT_ID]
-                 record a team decision on the issue (label team-decided); --close closes a question it answers;
+  backlog decide N (--body B | --body-file F) [--close] [--handles-reversal DECISION_ID]
+                 record a team decision (a `decision` comment); --close closes a question it answers;
                  refused while the owner's /reject of the last decision is open, unless it names that /reject
-  backlog move N STATUS [--reason TEXT]          set the single status:* label (done closes the issue)
-  backlog milestone N TITLE|current|none         put the issue into a sprint (or remove it)
+                 by its decision_id (from `reversals`)
+  backlog move N STATUS [--reason TEXT]          change the status (done closes; approved is the owner's, #452)
+  backlog milestone N TITLE|current|none         put the item into a sprint (or remove it)
   backlog close N [--reason TEXT]                close as not planned (rejected, duplicate, obsolete)
-  backlog edit N [--title T] [--body-file F]    change an issue's title or body (the answer line of a question is kept)
-  backlog label N [+L|-L]...                     add/remove flags
-  backlog comment N (--body B | --body-file F)
-  backlog link-pr N PR                           record the PR on the issue
-  backlog answers N                              owner commands (/approve, /reject, /go, …) on the issue; owner
-                                                 comments someone else edited are listed under "ignored"
-  backlog vanished [--days 30]                   owner commands a run acted on (`runlog finish --acted`) that
-                                                 were deleted since — once per run, never acted on again
+  backlog edit N [--title T] [--body-file F]    change title or body (refused once the owner approved the item, #462)
+  backlog label N [+L|-L]...                     add/remove flags; +tier:T / +sev:S set those fields, -tier:T clears
+  backlog queue N first|up|down                  move the item in its lane (pm; the order `backlog next` dispatches in)
+  backlog comment N (--body B | --body-file F)   a `note` on the item
+  backlog link-pr N PR                           record the PR on the item (`pr-links`)
+  backlog link N (--epic E | --blocked-by B) [--unlink]
+                 link the item to its epic (a new epic replaces the old one) or to an item it waits for (at most
+                 20); --unlink removes that link. N, E and B are keys (TC-12) or numbers. Prints the item's links
+                 after the change; a link that would close a loop, or a change to a closed item, is refused
+  backlog links N                                the item's links: {"parent": key|null, "blocked_by": [key]}
+  backlog answers N                              the owner's decisions on the item (approve, reject, go, …): rows
+                                                 only the owner writes, so "ignored" is always empty
+  backlog vanished [--days 30]                   retired no-op (console rows are append-only): {"vanished": []}
   backlog requests [--milestone M|current|none] [--days 30]
-                 pending owner requests from the team console ("sprint → next", "queue → up"): owner-written,
-                 never edited, posted by an app in team.console_app_slugs, and never while an agent here can
-                 write as the owner; the rest are listed under "ignored" with the reason
-  backlog request-done N --comment-id ID --result applied|declined [--text REASON]
-                 answer a pending request with the handled marker, as the team (never the owner's token);
-                 declined needs --text
-  backlog next [--now ISO]                       what a development run takes now: ordered dispatch list,
-                                                 skipped issues with reasons, missing architect notes
+                 pending owner requests from the team console ("sprint → next", "queue → up"); one on a closed
+                 item is listed under "ignored"
+  backlog request-done N --request-id ID --result applied|declined [--text REASON]
+                 answer a pending request (pm); declined needs --text
+  backlog next [--now ISO]                       what a development run takes now: dispatch list in the console's
+                                                 queue order, skipped issues with reasons, missing architect notes.
+                                                 Caps, freeze days and disabled roles come from the console's team
+                                                 config (`…/team-config/resolved`); unreadable, it refuses (exit 1)
   backlog sprint current|list
-  backlog sprint create TITLE DUE_DATE           DUE_DATE = demo day, YYYY-MM-DD
+  backlog sprint create TITLE DUE_DATE           DUE_DATE = demo day, YYYY-MM-DD; the console numbers the sprint
+
+Console-driven orchestration (team-console ADR 0010; TC_JOB_ID names this job, the runner sets it):
+  backlog job                                    this job: kind, role, state, items, the task payload (base,
+                                                 branch_prefix, pr, run; null while the console does not send it)
+                                                 and, for an `orchestrate` step, the run (`…/orchestration`)
+  backlog dispatch N... --role dev|dev-light|dev-heavy --base dev|stage|main
+                 --branch-prefix feature|fix|hotfix|chore [--pr PR]
+                 a `task` child job per item (`POST …/jobs/$TC_JOB_ID/children`, all or none); the step's
+                 only way to start a developer. --pr (one item only) names the PR a rework continues on
+  backlog children [--state S] [--previous]      this step's children (`GET …/jobs/$TC_JOB_ID/children`), or with
+                                                 --previous the children of the run's step before this one
+                                                 (`first_step`: there is none; `previous_found` false on a later
+                                                 step: it is past the read budget, its children are unknown)
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import re
+import shlex
 import sys
 
 sys.dont_write_bytecode = True  # the vendored copy lives in the product repo: no __pycache__ there
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ptlib import brief, commands, gh, inbox, owner, ownerrequests, picker, project, provenance, runlogissue  # noqa: E402
+from typing import Optional  # noqa: E402
+
+from ptlib import brief, console, gh, owner, ownerrequests, picker, project, review, teamconfig  # noqa: E402
+from ptlib.console import instant  # noqa: E402
 from ptlib.calendar import KYIV, compute, pick_current_sprint  # noqa: E402
 from ptlib.labels import LABELS, STATUSES, KINDS, SEVERITIES  # noqa: E402
+from ptlib.tiers import ORDER as TIERS  # noqa: E402
 
 
 def out(data) -> None:
@@ -78,458 +102,677 @@ def body_arg(args) -> str:
     return args.body or ""
 
 
-def slim(issue: dict) -> dict:
-    labels = [l["name"] for l in issue.get("labels", [])]
-    status = next((l[len("status:"):] for l in labels if l.startswith("status:")), None)
-    kind = next((l[len("kind:"):] for l in labels if l.startswith("kind:")), None)
-    ms = issue.get("milestone") or {}
-    return {
-        "number": issue["number"],
-        "title": issue["title"],
-        "state": issue.get("state"),
-        "status": status,
-        "kind": kind,
-        "labels": labels,
-        "milestone": ms.get("title"),
-        "url": issue.get("html_url"),
-        "updated_at": issue.get("updated_at"),
-    }
+# Reads: the team console's tracker. Its rows are data; each handler prints only fields it checked the type of.
+
+SUMMARY = ("number", "key", "title", "state", "status", "kind", "labels", "milestone", "url", "updated_at")
 
 
-def current_sprint(repo: str):
-    milestones = gh.api_list(f"repos/{repo}/milestones?state=open&per_page=100")
-    return pick_current_sprint(milestones, datetime.now(KYIV).date())
+def summary(issue: dict) -> dict:
+    """A console.as_issue dict in the shape the console reads print: slim's, plus the item key."""
+    return {k: issue.get(k) for k in SUMMARY}
 
 
-def resolve_milestone(repo: str, value):
-    if not value:
-        return None
+def sprint_titles(sprints: list) -> dict:
+    return {s["number"]: console.sprint_title(s) for s in sprints}
+
+
+def console_sprint(sprints: list, value: str, today: date) -> dict:
+    """The sprint a --milestone names, as a milestone dict: its title, or `current`."""
+    milestones = [console.as_milestone(s) for s in sprints]
     if value == "current":
-        sprint = current_sprint(repo)
-        if not sprint:
-            sys.exit("no open sprint milestone with a due date; run `backlog sprint create`")
-        return sprint
-    for m in gh.api_list(f"repos/{repo}/milestones?state=all&per_page=100"):
-        if m["title"] == value:
-            return m
-    sys.exit(f"milestone not found: {value}")
+        found = pick_current_sprint(milestones, today)
+        if not found:
+            sys.exit("no open sprint with a demo day; run `backlog sprint create`")
+        return found
+    found = next((m for m in milestones if m["title"] == value), None)
+    if not found:
+        sys.exit(f"sprint not found: {value}")
+    return found
 
 
-def cmd_init(repo: str, _args) -> None:
-    # Labels the project already has are left as they are: the project's conventions beat the plugin's.
-    existing = {l["name"] for l in gh.api_list(f"repos/{repo}/labels?per_page=100")}
-    created, kept = [], []
-    for name, (color, desc) in LABELS.items():
-        if name in existing:
-            kept.append(name)
-            continue
-        gh.api(f"repos/{repo}/labels", "POST", {"name": name, "color": color, "description": desc})
-        created.append(name)
-    out({"created": created, "kept": kept})
+def days_ago(days: int) -> datetime:
+    return (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0)
 
 
-def gh_quote(name: str) -> str:
-    return quote(name, safe="")
+def decision_entry(d: dict) -> dict:
+    command = console.text_of(d, "command")
+    if not command:
+        raise console.ConsoleError("a decision in the answer has no command", type="unexpected-answer")
+    return {"command": command, "text": console.text_of(d, "text") or "", "at": console.text_of(d, "decidedAt"),
+            "via": console.text_of(d, "via"), "id": d.get("id"), "ask_id": d.get("askId"),
+            "reverses_comment_id": d.get("reversesCommentId"), "url": console.text_of(d, "sourceUrl")}
 
 
-def cmd_list(repo: str, args) -> None:
+def cmd_init(_args) -> None:
+    # The console seeds the plugin's labels at the cutover and only the owner adds labels: this checks, never writes.
+    present = {console.text_of(label, "name") for label in console.labels() if isinstance(label, dict)}
+    missing = [name for name in LABELS if name not in present]
+    out({"created": [], "kept": [name for name in LABELS if name in present], "missing": missing})
+    if missing:
+        sys.exit(f"the console project lacks {len(missing)} of the plugin's labels: the owner adds them there")
+
+
+def cmd_list(args) -> None:
+    sprints = console.sprints()
     labels = list(args.label or [])
-    if args.status:
-        labels.append(f"status:{args.status}")
-    if args.kind:
-        labels.append(f"kind:{args.kind}")
-    query = f"state={args.state}&per_page=100"
+    filters = {"state": args.state, "status": args.status, "kind": args.kind}
+    if args.milestone:
+        filters["sprint"] = "none" if args.milestone == "none" else \
+            console_sprint(sprints, args.milestone, datetime.now(KYIV).date())["number"]
     if labels:
-        query += "&labels=" + gh_quote(",".join(labels))
-    ms = resolve_milestone(repo, args.milestone)
-    if ms:
-        query += f"&milestone={ms['number']}"
-    issues = [i for i in gh.api_list(f"repos/{repo}/issues?{query}") if "pull_request" not in i]
-    out([slim(i) for i in issues])
+        filters["label"] = labels[0]  # the console takes one label per request; the rest narrow the answer here
+    found = console.issues(sprint_titles(sprints), **filters)
+    out([summary(i) for i in found if set(labels) <= set(i["labels"])])
 
 
-def cmd_show(repo: str, args) -> None:
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    data = slim(issue)
-    data["body"] = issue.get("body") or ""
-    # A reading aid only: whose words count as the owner's comes from `answers`, which checks the edit history.
-    data["comments"] = [
-        {"author": c["user"]["login"], "at": c["created_at"], "body": c["body"],
-         "edited": not provenance.rest_unedited(c)}
-        for c in gh.api_list(f"repos/{repo}/issues/{args.number}/comments?per_page=100")
-    ]
+def cmd_show(args) -> None:
+    number = args.number
+    dto = console.get_item(number)
+    asks = console.asks(number)
+    open_asks = [console.text_of(a, "ask") for a in asks if a.get("state") == "open"]
+    data = summary(console.as_issue(dto, sprint_titles(console.sprints()), ask=open_asks[-1] if open_asks else None))
+    data["body"] = console.text_of(dto, "body") or ""
+    text = console.text_of
+    data["comments"] = []
+    for c in console.comments(number):
+        author = c.get("author") if isinstance(c.get("author"), dict) else {}
+        data["comments"].append({"id": c.get("id"), "kind": text(c, "kind"), "author": text(author, "name"),
+                                 "author_kind": text(author, "kind"), "at": text(c, "createdAt"),
+                                 "body": text(c, "body") or ""})
+    data["asks"] = [{"id": a.get("id"), "category": text(a, "category"), "ask": text(a, "ask"),
+                     "commands": [x for x in a["commands"] if isinstance(x, str)]
+                     if isinstance(a.get("commands"), list) else [],
+                     "recommended": text(a, "recommended"), "state": text(a, "state"),
+                     "at": text(a, "createdAt")} for a in asks]
+    data["decisions"] = [decision_entry(d) for d in console.item_decisions(number)]
     out(data)
 
 
-def cmd_create(repo: str, args) -> None:
-    if args.kind not in KINDS:
-        sys.exit(f"unknown kind {args.kind}; one of {KINDS}")
-    if args.status not in STATUSES:
-        sys.exit(f"unknown status {args.status}; one of {STATUSES}")
-    labels = [f"kind:{args.kind}", f"status:{args.status}"] + list(args.label or [])
-    body = body_arg(args)
-    if args.kind == "question":
-        # The decision policy, enforced: only owner decisions become questions, and each says how to answer.
-        try:
-            body = owner.question_body(args.ask or "", body, args.owner_category or "", project.owner_language())
-        except ValueError as exc:
-            sys.exit(str(exc))
-        labels.append(f"owner:{args.owner_category}")
-    if args.severity:
-        if args.severity not in SEVERITIES:
-            sys.exit(f"unknown severity {args.severity}; one of {SEVERITIES}")
-        labels.append(f"sev:{args.severity}")
-    payload = {"title": args.title, "body": body, "labels": labels}
-    ms = resolve_milestone(repo, args.milestone)
-    if ms:
-        payload["milestone"] = ms["number"]
-    out(slim(gh.api(f"repos/{repo}/issues", "POST", payload)))
+def cmd_answers(args) -> None:
+    # Decisions are rows only the owner's identity writes: nothing to screen, so nothing is ever ignored, and no
+    # agent can write as the owner (same_account is false by construction).
+    found = sorted((decision_entry(d) for d in console.item_decisions(args.number)), key=lambda d: d["at"] or "")
+    out({"same_account": False, "commands": found, "ignored": [],
+         "done": [d for d in found if d["command"] == "done"], "source": "console"})
 
 
-def cmd_ask(repo: str, args) -> None:
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    body = issue.get("body") or ""
-    if owner.ask_of(body):  # replace an existing answer line rather than stacking two
-        body = body.split(owner.ASK_MARKER, 1)[-1]
-    try:
-        body = owner.question_body(args.ask, body, args.owner_category, project.owner_language())
-    except ValueError as exc:
-        sys.exit(str(exc))
-    if any(l["name"] == "design:awaiting-approval" for l in issue["labels"]):
-        sys.exit("designs are answered on their issue as they are (the inbox shows /approve · /reject); not a question")
-    labels = sorted({l["name"] for l in issue["labels"] if not l["name"].startswith(("owner:", "kind:"))}
-                    | {"kind:question", f"owner:{args.owner_category}"})
-    out(slim(gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", {"body": body, "labels": labels})))
+def redone_after(number: int, at: datetime) -> bool:
+    """Whether the team recorded a decision on the item after `at` (an owner /reject is answered by a later one)."""
+    return any(c.get("kind") == "decision" and instant(c.get("createdAt")) > at for c in console.comments(number))
 
 
-def cmd_answer(repo: str, args) -> None:
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    if issue.get("state") != "open":
-        sys.exit(f"#{args.number} is closed; nothing is waiting for an answer there")
-    labels = [l["name"] for l in issue["labels"]]
-    kind = next((l[5:] for l in labels if l.startswith("kind:")), None)
-    section = inbox.classify({"labels": labels, "kind": kind})
-    try:
-        body = brief.answer_comment(args.command, args.text or "", args.owner_said or "", section or "")
-    except ValueError as exc:
-        sys.exit(f"#{args.number}: {exc}")
-    # Commands count only when the owner's login wrote them; in app mode that needs the owner's own token.
-    c = gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST", {"body": body}, auth=gh.owner_token(repo))
-    out({"issue": args.number, "answer": f"/{args.command}", "url": c["html_url"]})
-
-
-def cmd_reversals(repo: str, args) -> None:
-    owner_login = gh.owner_login(repo)
-    team = gh.team_logins(repo)
-    same_account = gh.acts_as_owner(repo)
-    since = (datetime.now(KYIV) - timedelta(days=args.days)).isoformat(timespec="seconds")
-    found = []
-    for issue in gh.api_list(f"repos/{repo}/issues?state=all&labels=team-decided&since={quote(since)}&per_page=100"):
-        if "pull_request" in issue:
+def cmd_reversals(args) -> None:
+    """Owner rejects of a team decision since --days that no later team decision on the item answered."""
+    since = days_ago(args.days)
+    newest = {}
+    for d in console.decisions(since=console.query_instant(since), command="reject"):
+        number = d["item"].get("number") if isinstance(d.get("item"), dict) else None
+        if d.get("reversesCommentId") is None or not isinstance(number, int):
             continue
-        comments = gh.api_list(f"repos/{repo}/issues/{issue['number']}/comments?per_page=100")
-        rejection = owner.reversed_by_owner(comments, owner_login, provenance.fetch(repo, issue["number"]), team,
-                                           same_account)
-        if rejection:
-            found.append(dict(slim(issue), reason=rejection.get("text", ""), at=rejection.get("at"),
-                              comment_id=rejection.get("comment_id"), comment_url=rejection.get("url")))
+        if number not in newest or instant(d.get("decidedAt")) >= instant(newest[number].get("decidedAt")):
+            newest[number] = d
+    titles = sprint_titles(console.sprints()) if newest else {}
+    found = []
+    for number in sorted(newest):
+        reject = newest[number]
+        if redone_after(number, instant(reject.get("decidedAt"))):
+            continue
+        issue = summary(console.as_issue(console.get_item(number), titles))
+        found.append(dict(issue, reason=console.text_of(reject, "text") or "", at=console.text_of(reject, "decidedAt"),
+                          decision_id=reject.get("id"), reverses_comment_id=reject.get("reversesCommentId"),
+                          comment_url=console.text_of(reject, "sourceUrl")))
     out(found)
 
 
-def cmd_decide(repo: str, args) -> None:
+def request_of(row: dict):
+    """The request's {kind, target} or {kind, direction} when it is one the plugin knows, else None."""
+    request = row.get("request")
+    if not isinstance(request, dict):
+        return None
+    if request.get("kind") == "sprint" and set(request) == {"kind", "target"} \
+            and request["target"] in ownerrequests.TARGETS:
+        return {"kind": "sprint", "target": request["target"]}
+    if request.get("kind") == "priority" and set(request) == {"kind", "direction"} \
+            and request["direction"] in ownerrequests.DIRECTIONS:
+        return {"kind": "priority", "direction": request["direction"]}
+    return None
+
+
+def cmd_requests(args) -> None:
+    """Pending owner requests from the team console (ADR 0005), for the PM at planning time. The console keeps the
+    newest per item and only the owner's identity creates them, so there is no provenance to check here."""
+    since = days_ago(args.days)
+    result = {"requests": [], "handled": [], "ignored": [], "since": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "source": "console"}
+    pending = [r for r in console.requests("pending") if instant(r.get("requestedAt")) >= since]
+    if not pending:
+        out(result)
+        return
+    sprints = console.sprints()
+    open_items = {i["number"]: i for i in console.issues(sprint_titles(sprints), state="open")}
+    want = None
+    if args.milestone and args.milestone != "none":
+        want = console_sprint(sprints, args.milestone, datetime.now(KYIV).date())["title"]
+    for row in pending:
+        item = row.get("item") if isinstance(row.get("item"), dict) else {}
+        number = item.get("number")
+        about = open_items.get(number)
+        if args.milestone and (about or {}).get("milestone") != want:
+            continue
+        entry = {"issue": number, "key": console.text_of(item, "key"), "title": console.text_of(item, "title"),
+                 "milestone": about["milestone"] if about else None, "status": about["status"] if about else None,
+                 "request_id": row.get("id"), "at": console.text_of(row, "requestedAt")}
+        request = request_of(row)
+        reason = "the item is closed" if about is None else "" if request else "not a request the plugin knows"
+        if reason:
+            result["ignored"].append(dict(entry, reason=reason))
+        else:
+            result["requests"].append(dict(entry, **request))
+    for key in ("requests", "ignored"):
+        result[key].sort(key=lambda e: (e["issue"] if isinstance(e["issue"], int) else 0, e["at"] or ""))
+    out(result)
+
+
+def team_config(what: str) -> tuple:
+    """(the console's resolved team config, its drift from the working tree's project.yml) — or exit with the
+    reason: inside a job an unreadable or invalid view fails closed, never falling back to project.yml (ADR 0009 T10).
+    The drift is warned about once, on stderr."""
+    try:
+        view = teamconfig.load()
+    except console.ConsoleError as exc:
+        if exc.type == console.NOT_CUT_OVER:
+            sys.exit(console.report(exc))
+        print(teamconfig.refusal(exc, what), file=sys.stderr)
+        sys.exit(console.EXIT_ERROR)
+    except teamconfig.TeamConfigInvalid as exc:
+        print(teamconfig.refusal(exc, what), file=sys.stderr)
+        sys.exit(console.EXIT_ERROR)
+    drift = teamconfig.drift(view, project.imported_settings_from_text(project.read_text()))
+    if drift:
+        print(teamconfig.drift_warning(view, drift), file=sys.stderr)
+    return view, drift
+
+
+def cmd_next(args) -> None:
+    now = datetime.fromisoformat(args.now) if args.now else datetime.now(KYIV)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=KYIV)
+    view, drift = team_config("backlog next")
+    sprints = console.sprints()
+    sprint = pick_current_sprint([console.as_milestone(s) for s in sprints], now.astimezone(KYIV).date())
+    demo = date.fromisoformat(sprint["due_on"][:10]) if sprint else None
+    ctx = compute(now, sprint["title"] if sprint else None, demo, view["sprint"]["freeze_days"],
+                  caps_override=view["caps"]).to_dict()
+    # In the console's queue order (each issue carries `queue`): the picker dispatches in it, not by number.
+    issues = console.issues(sprint_titles(sprints), state="open")
+    agents_dir = os.path.join(os.getcwd(), ".claude", "agents")
+    known = ({f[:-3] for f in os.listdir(agents_dir) if f.endswith(".md")} | {"fullstack-dev"}
+             if os.path.isdir(agents_dir) else None)
+    plan = picker.pick(issues, ctx["sprint"], ctx, known, teamconfig.disabled_roles(view))
+    plan["context"] = ctx
+    plan["team_config"] = teamconfig.summary(view, drift)
+    out(plan)
+
+
+def cmd_sprint(args) -> None:
+    sprints = [console.as_milestone(s) for s in console.sprints()]
+    if args.action == "current":
+        s = pick_current_sprint(sprints, datetime.now(KYIV).date())
+        out({"title": s["title"], "number": s["number"], "due": s["due_on"][:10], "url": None} if s else None)
+    else:
+        out([{"title": s["title"], "number": s["number"], "state": s["state"], "due": (s["due_on"] or "")[:10]}
+             for s in sprints])
+
+
+# Writes: the console judges each one by the job's role and the transition table (team-console auth/policy.ts);
+# this side refuses up front what it knows the owner alone does, and turns the console's refusals into the words
+# the skills act on. One Idempotency-Key per request (console.request); a two-step command says how far it got.
+
+OWNER_APPROVES = ("approve", "leave-proposed", "not-approved")
+NOT_PLANNED = {"state": "closed", "closedReason": "not-planned"}
+
+
+def approval_hint(number: Optional[int]) -> str:
+    url = console.item_url(number) if number else console.project_url()
+    return f"the owner approves in the console: {url}" if url else \
+        "the owner approves in the console (set TC_CONSOLE_URL for the link)"
+
+
+def explain(exc: console.ConsoleError, number: Optional[int]) -> Optional[str]:
+    """A console refusal a write can meet, as the skills read it; None for anything `console.report` says better."""
+    where = f"#{number}: " if number else ""
+    url = console.item_url(number) if number else None
+    if exc.status == 403 and exc.type == "transition-owner-only":
+        if exc.reason == "edit-after-approval":
+            return (f"{where}the approved title and body are the owner's to change (edit-after-approval): add a "
+                    f"`backlog comment` note, or the owner edits it in the console{f': {url}' if url else ''}")
+        if exc.reason in OWNER_APPROVES:
+            return f"{where}{approval_hint(number)}"
+        return f"{where}only an owner decision makes this change ({exc.reason}): {exc.detail}"
+    if exc.status == 403 and exc.type == "transition-role":
+        return f"{where}this job's role may not make this change ({exc.reason}): {exc.detail}"
+    if exc.status == 404 and exc.type == "item-not-found":
+        return f"{where}no such item in the console project"
+    if exc.status == 409 and exc.type == "item-closed":
+        return f"{where}the item is closed; `backlog move` reopens it first"
+    if exc.status == 409 and exc.type == "request-handled":
+        return f"{where}the request was already answered (`backlog requests` lists the pending ones)"
+    if exc.status == 412:
+        return f"{where}the item changed while it was being written: `backlog show {number}` and repeat the change"
+    pr_link = console.pr_link_refusal(exc) or console.child_refusal(exc)
+    if pr_link:
+        return f"{where}{pr_link}"
+    if exc.status == 422 and exc.type == "body-secret":
+        return (f"{where}the text carries a secret ({exc.kind or 'credential'} in {exc.field or 'the body'}): remove "
+                "it — a job's text never stores a credential")
+    return None
+
+
+def fail(exc: console.ConsoleError, number: Optional[int] = None, progress: str = "") -> None:
+    """Exit on a console error; `progress` names what an earlier step of the command already wrote."""
+    text = explain(exc, number)
+    if text is None:
+        if progress:
+            print(f"console: {progress}", file=sys.stderr)
+        sys.exit(console.report(exc))
+    print(f"console: {text}" + (f" ({progress})" if progress else ""), file=sys.stderr)
+    sys.exit(console.EXIT_ERROR)
+
+
+def fail_after_first_write(exc: console.ConsoleError, result: dict, stored: str, failed: str, next_step: str) -> None:
+    """Exit on a failed second write of a two-write command, saying the first one is stored.
+
+    A rerun would repeat the first write (a second decision comment, say), so stdout still carries the result so
+    far with `partial` naming both writes and the one command that finishes the change; stderr says the same.
+    """
+    out(dict(result, partial={"stored": stored, "failed": failed, "next": next_step,
+                              "error": explain(exc, result["number"]) or str(exc)}))
+    fail(exc, result["number"], f"the {stored} is stored, the {failed} is not: do not rerun this command; "
+                                f"finish with `{next_step}`")
+
+
+def note_command(number: int, text: str) -> str:
+    return f"backlog comment {number} --body {shlex.quote(text)}"
+
+
+def ask_command(number: int, question: dict) -> str:
+    """The full `backlog ask` invocation that finishes a question whose second write failed — the same
+    `--owner-category`/`--ask` (and `--commands`/`--recommended` when not the default) the failed `create` used,
+    so `partial.next` is runnable as written instead of a template the caller has to fill in (team-console#703)."""
+    parts = [f"backlog ask {number}", "--owner-category", question["category"], "--ask",
+             shlex.quote(question["text"])]
+    if question["commands"] != ["approve", "reject"]:
+        parts += ["--commands", ",".join(question["commands"])]
+    if question["recommended"]:
+        parts += ["--recommended", question["recommended"]]
+    return " ".join(parts)
+
+
+def written(dto: dict, sprints: Optional[list] = None) -> dict:
+    """The item a write answered with, in the summary shape; the sprint title is read only when the item has one."""
+    if sprints is None and console._is_number(dto.get("sprint")):
+        sprints = console.sprints()
+    return summary(console.as_issue(dto, sprint_titles(sprints or [])))
+
+
+def label_fields(names: list) -> tuple:
+    """`--label`/`+label` values as the console takes them: (flags, {tier|severity: value}). `tier:*` and `sev:*`
+    are fields; `status:*` and `kind:*` are `move`'s and `create --kind`'s."""
+    flags, fields = [], {}
+    for name in names:
+        prefix, _, value = name.partition(":")
+        if prefix == "status":
+            sys.exit("use `backlog move` to change status")
+        if prefix == "kind":
+            sys.exit("the kind is not a label: `backlog create --kind` sets it")
+        if prefix == "tier":
+            if value not in TIERS:
+                sys.exit(f"unknown tier {value!r}; one of {TIERS}")
+            fields["tier"] = value
+        elif prefix == "sev":
+            if value not in SEVERITIES:
+                sys.exit(f"unknown severity {value!r}; one of {SEVERITIES}")
+            fields["severity"] = value
+        else:
+            flags.append(name)
+    return flags, fields
+
+
+def ask_input(args) -> dict:
+    """The ask's body: category, one-line text, the commands that answer it and the recommended one."""
+    text = brief.one_line(args.ask or "")
+    if not args.owner_category or not text:
+        sys.exit("a question to the owner needs --owner-category and --ask; anything the team may decide is "
+                 "recorded with `backlog decide`")
+    commands = [c for c in (args.commands or "approve,reject").split(",") if c]
+    unknown = [c for c in commands if c not in brief.ANSWERABLE]
+    if unknown or not commands or len(set(commands)) != len(commands) or len(commands) > 6:
+        sys.exit(f"--commands lists 1 to 6 distinct answer commands out of {', '.join(brief.ANSWERABLE)}")
+    if args.recommended and args.recommended not in commands:
+        sys.exit("--recommended must be one of --commands")
+    return {"category": args.owner_category, "text": text, "commands": commands, "recommended": args.recommended or None}
+
+
+def ask_entry(dto: dict) -> dict:
+    text = console.text_of
+    return {"id": dto.get("id"), "category": text(dto, "category"), "ask": text(dto, "ask"),
+            "commands": [c for c in dto["commands"] if isinstance(c, str)] if isinstance(dto.get("commands"), list)
+            else [], "recommended": text(dto, "recommended"), "state": text(dto, "state")}
+
+
+def cmd_create(args) -> None:
+    if args.kind not in KINDS:
+        sys.exit(f"unknown kind {args.kind}; one of {KINDS}")
+    if args.status != "proposed":  # #452: a job never creates an item past `proposed`
+        sys.exit(f"a job creates items as proposed only; {approval_hint(None)}")
+    flags, fields = label_fields(args.label or [])
+    if args.severity:
+        if args.severity not in SEVERITIES:
+            sys.exit(f"unknown severity {args.severity}; one of {SEVERITIES}")
+        fields["severity"] = args.severity
+    question = ask_input(args) if args.kind == "question" else None
+    payload = {"title": args.title, "body": body_arg(args), "kind": args.kind, "status": "proposed",
+               "labels": flags, **fields}
+    sprints = None
+    if args.milestone:
+        sprints = console.sprints()
+        payload["sprint"] = console_sprint(sprints, args.milestone, datetime.now(KYIV).date())["number"]
+    dto = console.create_item(payload)
+    result = written(dto, sprints)
+    if question:
+        # The second write of a question; its failure names the full `backlog ask` command that finishes it.
+        try:
+            result["ask"] = ask_entry(console.ask(result["number"], **question))
+        except console.ConsoleError as exc:
+            fail_after_first_write(exc, result, f"item {result['key'] or result['number']}", "question",
+                                   ask_command(result["number"], question))
+    out(result)
+
+
+def cmd_ask(args) -> None:
+    question = ask_input(args)
+    dto = console.get_item(args.number)
+    flags = dto.get("flags") if isinstance(dto.get("flags"), list) else []
+    if "design:awaiting-approval" in flags:
+        sys.exit("designs are answered on their item as they are (the console shows approve · reject); not a question")
+    asked = console.ask(args.number, **question)
+    out({"issue": args.number, "key": console.text_of(dto, "key"), "url": console.item_url(args.number),
+         "ask": ask_entry(asked)})
+
+
+def cmd_answer(args) -> None:
+    # Retired (ADR 0006): decisions are rows only the owner's identity writes; the team links the item instead.
+    url = console.item_url(args.number)
+    out({"issue": args.number, "url": url, "retired": "backlog answer"})
+    print(f"backlog answer is retired: the owner answers in the console"
+          f"{f': {url}' if url else ' (set TC_CONSOLE_URL for the link)'}", file=sys.stderr)
+    sys.exit(2)
+
+
+def open_reversal(number: int) -> Optional[dict]:
+    """The owner's newest /reject of a team decision on the item, unless a later team decision answered it."""
+    rejects = [d for d in console.item_decisions(number)
+               if d.get("command") == "reject" and isinstance(d.get("reversesCommentId"), int)]
+    if not rejects:
+        return None
+    newest = max(rejects, key=lambda d: instant(d.get("decidedAt")))
+    return None if redone_after(number, instant(newest.get("decidedAt"))) else newest
+
+
+def decision_body(text: str, reversal: Optional[dict]) -> str:
+    if not reversal:
+        return text
+    reason = console.text_of(reversal, "text") or ""
+    return f"**Answers the owner's /reject** (decision {reversal.get('id')}){f': {reason}' if reason else ''}\n\n{text}"
+
+
+def cmd_decide(args) -> None:
     text = body_arg(args).strip()
     if not text:
         sys.exit("a team decision needs its reasoning: --body or --body-file")
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    current = {l["name"] for l in issue["labels"]}
-    if args.close and "kind:question" not in current:
-        sys.exit("--close is only for questions a decision answers; move other issues through their status")
+    dto = console.get_item(args.number)
+    if args.close and console.text_of(dto, "kind") != "question":
+        sys.exit("--close is only for questions a decision answers; move other items through their status")
     # A new decision would move the decision date past an open owner /reject and hide it from `reversals`.
-    comments = gh.api_list(f"repos/{repo}/issues/{args.number}/comments?per_page=100")
-    rejection = owner.reversed_by_owner(comments, gh.owner_login(repo), provenance.fetch(repo, args.number),
-                                        gh.team_logins(repo), gh.acts_as_owner(repo))
-    if rejection and str(rejection.get("comment_id")) != str(args.handles_reversal or ""):
-        sys.exit(f"#{args.number}: the owner reversed the last team decision (/reject {rejection.get('text', '')}, "
-                 f"{rejection.get('url')}). Act on it: record the redone decision with "
-                 f"--handles-reversal {rejection.get('comment_id')}, or turn it into an owner question with "
-                 "`backlog ask`")
-    c = gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST",
-               {"body": owner.decision_comment(text, str(rejection["comment_id"]) if rejection else None,
-                                               rejection.get("url") or "" if rejection else "")})
-    # A decided question is no longer the owner's: drop owner:* so it leaves "Questions" and shows as FYI only.
-    labels = sorted({l for l in current if not l.startswith("owner:")} | {"team-decided"})
-    patch = {"labels": labels}
+    reversal = open_reversal(args.number)
+    if reversal and reversal.get("id") != args.handles_reversal:
+        sys.exit(f"#{args.number}: the owner reversed the last team decision (/reject "
+                 f"{console.text_of(reversal, 'text') or ''}, decision {reversal.get('id')}). Act on it: record "
+                 f"the redone decision with --handles-reversal {reversal.get('id')}, or turn it into an owner "
+                 "question with `backlog ask`")
+    comment = console.comment(args.number, decision_body(text, reversal), kind="decision")
+    result = dict(written(dto), decision_id=comment.get("id"),
+                  handles_reversal=reversal.get("id") if reversal else None)
     if args.close:
-        patch.update(state="closed", state_reason="completed")
-    out(dict(slim(gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", patch)), decision_url=c["html_url"]))
+        try:
+            result.update(written(console.update_item(args.number, NOT_PLANNED)))
+        except console.ConsoleError as exc:
+            fail_after_first_write(exc, result, f"decision {comment.get('id')}", "close",
+                                   f"backlog close {args.number}")
+    out(result)
 
 
-def cmd_move(repo: str, args) -> None:
+def cmd_move(args) -> None:
     if args.status not in STATUSES:
         sys.exit(f"unknown status {args.status}; one of {STATUSES}")
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    labels = [l["name"] for l in issue["labels"] if not l["name"].startswith("status:")]
-    labels.append(f"status:{args.status}")
-    payload = {"labels": labels}
-    if args.status == "done":
-        payload["state"] = "closed"
-        payload["state_reason"] = "completed"
-    elif issue["state"] == "closed":
-        payload["state"] = "open"
-    updated = gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", payload)
+    if args.status == "approved":  # #452: approving is the owner's scope decision
+        sys.exit(f"#{args.number}: {approval_hint(args.number)}")
+
+    def patch(current: dict) -> dict:
+        # `done` closes by itself; any other status on a closed item reopens it (as the GitHub form did).
+        reopen = current.get("state") == "closed" and args.status != "done"
+        return {"status": args.status, **({"state": "open"} if reopen else {})}
+
+    result = written(console.update_item(args.number, patch))
     if args.reason:
-        gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST",
-               {"body": f"**Status → `{args.status}`**: {args.reason}"})
-    out(slim(updated))
+        note = f"**Status → `{args.status}`**: {args.reason}"
+        try:
+            console.comment(args.number, note)
+        except console.ConsoleError as exc:
+            fail_after_first_write(exc, result, f"status {args.status}", "reason note", note_command(args.number, note))
+    out(result)
 
 
-def cmd_milestone(repo: str, args) -> None:
-    number = None if args.title == "none" else resolve_milestone(repo, args.title)["number"]
-    out(slim(gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", {"milestone": number})))
+def cmd_milestone(args) -> None:
+    sprints = console.sprints()
+    number = None if args.title == "none" else console_sprint(sprints, args.title, datetime.now(KYIV).date())["number"]
+    out(written(console.update_item(args.number, {"sprint": number}), sprints))
 
 
-def cmd_close(repo: str, args) -> None:
+def cmd_close(args) -> None:
+    result = written(console.update_item(args.number, NOT_PLANNED))
     if args.reason:
-        gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST", {"body": f"**Closed as not planned**: {args.reason}"})
-    out(slim(gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", {"state": "closed", "state_reason": "not_planned"})))
+        note = f"**Closed as not planned**: {args.reason}"
+        try:
+            console.comment(args.number, note)
+        except console.ConsoleError as exc:
+            fail_after_first_write(exc, result, "close", "reason note", note_command(args.number, note))
+    out(result)
 
 
-def cmd_edit(repo: str, args) -> None:
+def cmd_edit(args) -> None:
     patch = {}
     if args.title:
         patch["title"] = args.title
     if args.body_file or args.body:
-        body = body_arg(args)
-        current = gh.api(f"repos/{repo}/issues/{args.number}").get("body") or ""
-        ask = owner.ask_of(current)
-        if ask and not owner.ask_of(body):  # never lose the owner's answer line on a question
-            body = current.split(owner.ASK_MARKER, 1)[0] + owner.ASK_MARKER + "\n\n" + body.strip() + "\n"
-        patch["body"] = body
+        patch["body"] = body_arg(args)  # the ask is a row of its own now, nothing in the body to keep
     if not patch:
         sys.exit("nothing to change: --title and/or --body-file")
-    out(slim(gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", patch)))
+    # A lost race on a text edit is reported, never merged: the editor re-reads and edits again.
+    out(written(console.update_item(args.number, patch, reapply=False)))
 
 
-def cmd_label(repo: str, args) -> None:
+def cmd_label(args) -> None:
     for change in args.changes:
         if change[:1] not in "+-" or len(change) < 2:
             sys.exit(f"label changes look like +name or -name, got {change!r}")
-        if change[1:].startswith("status:"):
-            sys.exit("use `backlog move` to change status")
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    labels = {l["name"] for l in issue["labels"]}
-    for change in args.changes:
-        (labels.add if change[0] == "+" else labels.discard)(change[1:])
-    out(slim(gh.api(f"repos/{repo}/issues/{args.number}", "PATCH", {"labels": sorted(labels)})))
+    add, add_fields = label_fields([c[1:] for c in args.changes if c[0] == "+"])
+    remove, remove_fields = label_fields([c[1:] for c in args.changes if c[0] == "-"])
+    patch = {name: None for name in remove_fields}
+    patch.update(add_fields)
+    if add:
+        patch["addLabels"] = add
+    if remove:
+        patch["removeLabels"] = remove
+    out(written(console.update_item(args.number, patch)))
 
 
-def cmd_comment(repo: str, args) -> None:
-    if owner.DECISION_MARKER in body_arg(args):
+def cmd_queue(args) -> None:
+    dto = console.queue_move(args.number, args.move)
+    queue = dto.get("queue") if isinstance(dto.get("queue"), dict) else {}
+    out(dict(written(dto), move=args.move, position=queue.get("position"), total=queue.get("total")))
+
+
+def cmd_comment(args) -> None:
+    body = body_arg(args)
+    if owner.DECISION_MARKER in body:
         sys.exit("team decisions are recorded with `backlog decide`, not as a plain comment")
-    if ownerrequests.first_line(body_arg(args)).startswith(ownerrequests.REQUEST_PREFIX):
+    if ownerrequests.first_line(body).startswith(ownerrequests.REQUEST_PREFIX):
         sys.exit("owner requests come only from the team console; answer one with `backlog request-done`")
-    c = gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST", {"body": body_arg(args)})
-    out({"id": c["id"], "url": c["html_url"]})
+    if not body.strip():
+        sys.exit("an empty comment: --body or --body-file")
+    c = console.comment(args.number, body)
+    out({"issue": args.number, "id": c.get("id"), "kind": console.text_of(c, "kind"),
+         "url": console.item_url(args.number)})
 
 
-def cmd_link_pr(repo: str, args) -> None:
-    pr = gh.api(f"repos/{repo}/pulls/{args.pr}")
-    c = gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST",
-               {"body": f"PR: {pr['html_url']} (`{pr['head']['ref']}` → `{pr['base']['ref']}`)"})
-    out({"issue": args.number, "pr": pr["number"], "pr_url": pr["html_url"], "comment": c["html_url"]})
-
-
-def cmd_answers(repo: str, args) -> None:
-    owner = gh.owner_login(repo)
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    comments = gh.api_list(f"repos/{repo}/issues/{args.number}/comments?per_page=100")
-    # Anyone with Issues write can edit an owner comment into a command: only unedited or owner-edited ones count.
-    history = provenance.fetch(repo, args.number)
-    # When the agents act as the owner's account, an agent can write a comment that looks like the owner's (team
-    # notes are then skipped); as an app they cannot, and commands.parse counts only the owner's login.
-    same_account = gh.acts_as_owner(repo)
-    trusted, _ = provenance.screen(comments, [owner], history)
-    out({"owner": owner, "agents": gh.token_login(), "same_account": same_account,
-         "commands": commands.parse(comments, owner, history, same_account),
-         "ignored": commands.rejected(comments, owner, history, same_account),
-         "done": [{"at": c.get("created_at"), "comment_id": c.get("id"), "url": c.get("html_url")}
-                  for c in trusted if brief.DONE_MARKER in (c.get("body") or "")],
-         "body": provenance.body_statement(issue, owner, history),
-         # rest-only: no edit history here (GraphQL blocked or down); every edited owner comment is ignored.
-         "history": provenance.mode(history),
-         "history_error": history.get("error", "")})
-
-
-GONE = re.compile(r"→ HTTP (404|410)\b")
-
-
-def cmd_vanished(repo: str, args) -> None:
-    """Owner commands the team acted on (`runlog finish --acted`) that are gone now: deleted after the fact.
-
-    Once per run, not per issue: it reads the whole run log and one comment list per issue it names.
-    """
-    acted, error, history_mode = runlogissue.acted_on(repo)
-    since = (datetime.now(timezone.utc) - timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    recent = [a for a in acted if (a.get("at") or "") >= since]
-    vanished = []
-    for number in sorted({a["issue"] for a in recent}):
-        try:
-            present = {str(c.get("id")) for c in gh.api_list(f"repos/{repo}/issues/{number}/comments?per_page=100")}
-            gone = ""
-        except gh.GhError as exc:
-            if not GONE.search(str(exc)):
-                raise
-            # The issue itself was deleted or transferred: every command the team acted on there is gone with it.
-            present, gone = set(), f"issue #{number} is gone"
-        vanished += [dict(a, reason=gone) if gone else a
-                     for a in recent if a["issue"] == number and str(a["comment_id"]) not in present]
-    out({"vanished": vanished, "checked": len(recent), "error": error, "history": history_mode})
-
-
-# Each issue costs up to three reads (issue, comments, edit history); a run never spends more than this on requests.
-MAX_REQUEST_ISSUES = 25
-
-
-def _request_slugs(repo: str) -> list:
-    # The trust root comes from the default branch, never the working tree: changing it takes a merged PR.
+def cmd_link_pr(args) -> None:
+    # The PR itself is the VCS's (GitHub until Phase 2); the console records the link as a `pr-linked` event.
     try:
-        return project.console_app_slugs_on_default_branch(repo)
-    except ValueError as exc:
+        pr = gh.api(f"repos/{gh.repo()}/pulls/{args.pr}")
+    except gh.GhError as exc:
         sys.exit(str(exc))
+    # Same rule as `pr link-pr --item` (team-console#628): the PR must name the item it is linked to.
+    key = review.item_ref(console.text_of(console.get_item(args.number), "key") or "")
+    if not key or "-" not in key:
+        sys.exit(f"console: item {args.number} has no key")
+    refusal = review.naming_refusal(pr, key)
+    if refusal:
+        sys.exit(refusal)
+    link = console.link_pr(args.number, pr["number"], pr["html_url"], pr["head"]["ref"])
+    out({"issue": args.number, "pr": pr["number"], "pr_url": pr["html_url"], "head_ref": pr["head"]["ref"],
+         "linked_at": console.text_of(link, "linkedAt"), "url": console.item_url(args.number)})
 
 
-def _issue_requests(repo: str, number: int, owner_login: str, slugs: list, team: set, acts: bool,
-                    since: str = "") -> tuple:
-    """(ownerrequests.evaluate of one issue, history mode)."""
-    comments = gh.api_list(f"repos/{repo}/issues/{number}/comments?per_page=100")
-    history = provenance.fetch(repo, number)
-    found = ownerrequests.evaluate(comments, owner_login, history, slugs, team, acts, since)
-    return found, provenance.mode(history)
+def item_ref(value: str) -> str:
+    """An item argument of the link verbs: its key (`TC-12`) or its number."""
+    if not console.is_item_ref(value):
+        raise argparse.ArgumentTypeError(f"not an item: {value!r} (TC-12 or 12)")
+    return value
 
 
-def cmd_requests(repo: str, args) -> None:
-    """Pending owner requests from the team console (geeera/team-console ADR 0005), for the PM at planning time.
+def links_entry(ref: str, links: dict) -> dict:
+    number = console.item_number_of(ref)
+    return {"issue": number, "parent": links["parent"], "blocked_by": links["blockedBy"],
+            "url": console.item_url(number)}
 
-    One repository-wide comments read finds the issues that carry a request marker since --days; each of those is
-    then read in full and checked with the provenance rules of ownerrequests.evaluate.
-    """
-    since = (datetime.now(timezone.utc) - timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    recent = gh.api_list(f"repos/{repo}/issues/comments?since={quote(since)}&per_page=100")
-    markers = [c for c in recent if c.get("issue_url") and ownerrequests.request_marker_of(c.get("body") or "")]
-    result = {"requests": [], "handled": [], "ignored": [], "since": since, "console_app_slugs": [],
-              "acts_as_owner": None, "history": provenance.GRAPHQL, "truncated": ""}
-    if not markers:
-        out(result)
-        return
-    owner_login = gh.owner_login(repo)
-    slugs = _request_slugs(repo)
-    # Ranking key per issue: (has a plausible request, newest marker). Plausible = the owner's login and a console
-    # slug on the REST record, so outsiders flooding markers cannot push a real request past the cap. Only a
-    # ranking hint: every issue read is verified in full by ownerrequests.evaluate.
-    rank = {}
-    for c in markers:
-        number = int(c["issue_url"].rstrip("/").rsplit("/", 1)[-1])
-        plausible = (provenance.author_of(c).lower() == owner_login.lower()
-                     and ((c.get("performed_via_github_app") or {}).get("slug") or "") in slugs)
-        rank[number] = max(rank.get(number, (False, "")), (plausible, c.get("created_at") or ""))
-    numbers = sorted(rank, key=lambda n: (rank[n], n), reverse=True)
-    if len(numbers) > MAX_REQUEST_ISSUES:
-        result["truncated"] = (f"{len(numbers)} issues carry request markers; read the {MAX_REQUEST_ISSUES} with "
-                               f"the owner's console requests first, then the newest; the other "
-                               f"{len(numbers) - MAX_REQUEST_ISSUES} wait for the next run")
-        print(result["truncated"], file=sys.stderr)
-        numbers = numbers[:MAX_REQUEST_ISSUES]
-    acts = gh.acts_as_owner(repo)
-    team = gh.team_logins(repo)
-    result.update(console_app_slugs=slugs, acts_as_owner=acts)
-    milestone = None
-    if args.milestone and args.milestone != "none":
-        milestone = resolve_milestone(repo, args.milestone)["title"]
-    for number in numbers:
-        issue = gh.api(f"repos/{repo}/issues/{number}")
-        about = slim(issue)
-        if args.milestone and about["milestone"] != milestone:
-            continue
-        found, mode = _issue_requests(repo, number, owner_login, slugs, team, acts, since)
-        if mode == provenance.REST_ONLY:
-            result["history"] = provenance.REST_ONLY
-        where = {"issue": number, "title": about["title"], "milestone": about["milestone"], "status": about["status"]}
-        not_open = "it is on a pull request" if "pull_request" in issue else \
-            "the issue is closed" if issue.get("state") != "open" else ""
-        if not_open and found["pending"]:
-            found["ignored"].append({"comment_id": found["pending"]["comment_id"], "url": found["pending"]["url"],
-                                     "author": owner_login, "at": found["pending"]["at"], "reason": not_open})
-            found["pending"] = None
-        if found["pending"]:
-            result["requests"].append(dict(where, **found["pending"]))
-        result["handled"] += [dict(h, issue=number) for h in found["handled"]]
-        result["ignored"] += [dict(e, issue=number) for e in found["ignored"]]
-    for key in ("requests", "handled", "ignored"):
-        result[key].sort(key=lambda e: (e["issue"], e.get("at") or ""))
+
+def cmd_links(args) -> None:
+    try:
+        links = console.item_links(args.item)
+    except console.ConsoleError as exc:
+        fail(exc, console.item_number_of(args.item))
+    out(links_entry(args.item, links))
+
+
+def cmd_link(args) -> None:
+    """Structured links only: «До цели» reads these and never "blocked by #n" in a comment (team-console #1324)."""
+    kind, target = ("parent", args.epic) if args.epic else ("blocked-by", args.blocked_by)
+    number = console.item_number_of(args.item)
+    if console.item_number_of(target) == number:
+        sys.exit(f"#{number}: an item is never linked to itself")
+    try:
+        links = console.change_link(args.item, kind, target, add=not args.unlink)
+    except console.ConsoleError as exc:
+        text = console.link_refusal(exc)
+        if text is None:
+            fail(exc, number)
+        print(f"console: #{number}: {text}", file=sys.stderr)
+        sys.exit(console.EXIT_ERROR)
+    out(dict(links_entry(args.item, links),
+             change={"kind": kind, "target": target, "action": "removed" if args.unlink else "added"}))
+
+
+def cmd_vanished(_args) -> None:
+    # Retired: console rows are append-only, so a decision the team acted on cannot disappear. Kept one release
+    # for the skills that still call it once per run.
+    out({"vanished": [], "checked": 0, "error": "", "history": "console"})
+
+
+def cmd_request_done(args) -> None:
+    """Answer a pending owner request as the PM; the console records which job answered from the token."""
+    row = next((r for r in console.item_requests(args.number) if r.get("id") == args.request_id), None)
+    if row is None:
+        sys.exit(f"#{args.number}: request {args.request_id} is not a request on this item; `backlog requests` "
+                 "lists the pending ones with their request_id")
+    if row.get("handledAt") is not None:
+        sys.exit(f"#{args.number}: request {args.request_id} was already answered ({console.text_of(row, 'result')})")
+    reason = brief.one_line(args.text or "")
+    if args.result == "declined" and not reason:
+        sys.exit("a declined request needs the reason (--text): the owner is told why not")
+    handled = console.handle_request(args.request_id, args.result, reason)
+    out({"issue": args.number, "request_id": args.request_id, "result": console.text_of(handled, "result"),
+         "handled_at": console.text_of(handled, "handledAt"), "url": console.item_url(args.number)})
+
+
+def cmd_sprint_create(args) -> None:
+    if not args.title or not args.due:
+        sys.exit("usage: backlog sprint create TITLE YYYY-MM-DD")
+    due = date.fromisoformat(args.due)
+    s = console.as_milestone(console.create_sprint(due.isoformat(), args.title))
+    out({"title": s["title"], "number": s["number"], "due": (s["due_on"] or "")[:10], "url": None})
+
+
+# Orchestration: a step reads its own job and the run, and mints `task` children of itself. Every value sent is an
+# enum or a number (the console's `checkCreateChildJobInput`), checked here before the request.
+
+def run_entry(dto: dict) -> dict:
+    return {"run_id": dto.get("runId"), "steps": dto.get("steps"), "max_steps": console.ORCHESTRATE_MAX_STEPS,
+            "state": dto.get("state"), "live_step_id": dto.get("liveStepId"), "children": dto.get("children")}
+
+
+def cmd_job(_args) -> None:
+    dto = console.job(console.job_id())
+    result = console.job_entry(dto)
+    payload = console.job_payload(dto)
+    result["payload"] = payload
+    if dto.get("kind") == "orchestrate":
+        result["run"] = run_entry(console.orchestration())
     out(result)
 
 
-def cmd_request_done(repo: str, args) -> None:
-    """Answer a pending owner request with the handled marker, as the team — never with the owner's token."""
-    owner_login = gh.owner_login(repo)
-    agents = gh.token_login()
-    if not agents or agents.lower() == owner_login.lower():
-        sys.exit(f"the handled marker is posted only as the team's identity, and the agents here act as "
-                 f"{agents or 'an unknown account'}")
-    found, _ = _issue_requests(repo, args.number, owner_login, _request_slugs(repo), gh.team_logins(repo),
-                               gh.acts_as_owner(repo))
-    pending = found["pending"]
-    if not pending or pending["comment_id"] != args.comment_id:
-        known = next((e["reason"] for e in found["ignored"] if e["comment_id"] == args.comment_id), "")
-        done = next((h for h in found["handled"] if h["comment_id"] == args.comment_id), None)
-        why = (f"it was already answered ({done['result']}, {done['url']})" if done else
-               f"it does not count: {known}" if known else
-               f"the pending request is {pending['comment_id']} (the newest replaces older ones)" if pending else
-               "there is no pending owner request there")
-        sys.exit(f"#{args.number}: comment {args.comment_id} is not a pending owner request; {why}")
-    issue = gh.api(f"repos/{repo}/issues/{args.number}")
-    if issue.get("state") != "open" or "pull_request" in issue:
-        sys.exit(f"#{args.number} is not an open issue")
-    try:
-        body = ownerrequests.handled_comment(args.comment_id, args.result, args.text or "", pending["url"] or "",
-                                             project.owner_language())
-    except ValueError as exc:
-        sys.exit(str(exc))
-    # The agents' own token (the team app's in app mode): an owner token would make the answer look like the owner's.
-    c = gh.api(f"repos/{repo}/issues/{args.number}/comments", "POST", {"body": body})
-    out({"issue": args.number, "comment_id": args.comment_id, "result": args.result, "url": c["html_url"]})
+def cmd_dispatch(args) -> None:
+    if args.pr is not None and len(args.items) != 1:
+        sys.exit("--pr names the pull request one rework continues on: dispatch one item with it")
+    if len(set(args.items)) != len(args.items):
+        sys.exit("an item is named twice: one child per item")
+    parent = console.job_id()
+    console.check_child_input(args.role, args.items, args.base, args.branch_prefix, args.pr)
+    rows = console.create_children(parent, args.role, args.items, args.base, args.branch_prefix, args.pr)
+    out({"parent": parent, "role": args.role, "base": args.base, "branch_prefix": args.branch_prefix,
+         "pr": args.pr, "children": [console.job_entry(row) for row in rows]})
 
 
-def cmd_next(repo: str, args) -> None:
-    now = datetime.fromisoformat(args.now) if args.now else datetime.now(KYIV)
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=KYIV)
-    sprint = current_sprint(repo)
-    demo = date.fromisoformat(sprint["due_on"][:10]) if sprint else None
-    ctx = compute(now, sprint["title"] if sprint else None, demo, project.freeze_days()).to_dict()
-    issues = [slim(i) for i in gh.api_list(f"repos/{repo}/issues?state=open&per_page=100") if "pull_request" not in i]
-    agents_dir = os.path.join(os.getcwd(), ".claude", "agents")
-    known = ({f[:-3] for f in os.listdir(agents_dir) if f.endswith(".md")} | {"fullstack-dev"}
-             if os.path.isdir(agents_dir) else None)
-    plan = picker.pick(issues, ctx["sprint"], ctx, known)
-    plan["context"] = ctx
-    out(plan)
-
-
-def cmd_sprint(repo: str, args) -> None:
-    if args.action == "current":
-        s = current_sprint(repo)
-        out({"title": s["title"], "number": s["number"], "due": s["due_on"][:10], "url": s["html_url"]} if s else None)
-    elif args.action == "list":
-        out([{"title": m["title"], "number": m["number"], "state": m["state"], "due": (m.get("due_on") or "")[:10]}
-             for m in gh.api_list(f"repos/{repo}/milestones?state=all&per_page=100")])
-    else:
-        if not args.title or not args.due:
-            sys.exit("usage: backlog sprint create TITLE YYYY-MM-DD")
-        due = date.fromisoformat(args.due)
-        m = gh.api(f"repos/{repo}/milestones", "POST",
-                   {"title": args.title, "due_on": f"{due.isoformat()}T12:00:00Z"})
-        out({"title": m["title"], "number": m["number"], "due": m["due_on"][:10], "url": m["html_url"]})
+def cmd_children(args) -> None:
+    own = console.job_id()
+    parent: Optional[str] = own
+    step = None
+    first_step = previous_found = None
+    if args.previous:
+        run = console.orchestration()
+        # Step 1 of a run has no step before it; an older `orchestrate` job then belongs to another run.
+        first_step = not (run.get("runId") and (run.get("steps") or 0) > 1)
+        previous = None if first_step else console.previous_step(own)
+        # Not first and not found: the step before is past the read budget, so its children and `next` are unknown.
+        previous_found = previous is not None
+        parent = previous["id"] if previous else None
+        step = console.job_entry(previous) if previous else None
+    jobs = [console.job_entry(row) for row in console.children(parent, args.state)] if parent else []
+    counts = {state: sum(1 for j in jobs if j["state"] == state) for state in console.JOB_STATES}
+    out({"parent": parent, "previous": bool(args.previous), "first_step": first_step,
+         "previous_found": previous_found, "step": step, "jobs": jobs,
+         "counts": {k: v for k, v in counts.items() if v},
+         "live": sum(1 for j in jobs if j["state"] in console.LIVE_JOB_STATES)})
 
 
 def main() -> None:
@@ -545,33 +788,49 @@ def main() -> None:
     cr.add_argument("--status", default="proposed"); cr.add_argument("--severity")
     cr.add_argument("--label", action="append"); cr.add_argument("--milestone")
     cr.add_argument("--body"); cr.add_argument("--body-file")
-    cr.add_argument("--owner-category", choices=sorted(owner.CATEGORIES)); cr.add_argument("--ask")
-    an2 = sub.add_parser("answer"); an2.add_argument("number", type=int)
-    an2.add_argument("--command", required=True, choices=list(brief.ANSWERABLE)); an2.add_argument("--text")
-    an2.add_argument("--owner-said", required=True)
-    rv = sub.add_parser("reversals"); rv.add_argument("--days", type=int, default=14)
     ak = sub.add_parser("ask"); ak.add_argument("number", type=int)
-    ak.add_argument("--owner-category", required=True, choices=sorted(owner.CATEGORIES)); ak.add_argument("--ask", required=True)
+    for parser, required in ((cr, False), (ak, True)):
+        parser.add_argument("--owner-category", required=required, choices=sorted(owner.CATEGORIES))
+        parser.add_argument("--ask", required=required)
+        parser.add_argument("--commands", help="comma-separated answer commands (default approve,reject)")
+        parser.add_argument("--recommended", choices=list(brief.ANSWERABLE))
+    an2 = sub.add_parser("answer"); an2.add_argument("number", type=int)
+    an2.add_argument("--command"); an2.add_argument("--text"); an2.add_argument("--owner-said")
+    rv = sub.add_parser("reversals"); rv.add_argument("--days", type=int, default=14)
     de = sub.add_parser("decide"); de.add_argument("number", type=int); de.add_argument("--body"); de.add_argument("--body-file")
     de.add_argument("--close", action="store_true")
-    de.add_argument("--handles-reversal", help="comment id of the owner's /reject this decision answers")
+    de.add_argument("--handles-reversal", type=int, help="decision_id of the owner's /reject this decision answers")
     mv = sub.add_parser("move"); mv.add_argument("number", type=int); mv.add_argument("status"); mv.add_argument("--reason")
     ms = sub.add_parser("milestone"); ms.add_argument("number", type=int); ms.add_argument("title")
     cl = sub.add_parser("close"); cl.add_argument("number", type=int); cl.add_argument("--reason")
     ed = sub.add_parser("edit"); ed.add_argument("number", type=int); ed.add_argument("--title")
     ed.add_argument("--body"); ed.add_argument("--body-file")
     lb = sub.add_parser("label"); lb.add_argument("number", type=int); lb.add_argument("changes", nargs="+")
+    qu = sub.add_parser("queue"); qu.add_argument("number", type=int); qu.add_argument("move", choices=["first", "up", "down"])
     cm = sub.add_parser("comment"); cm.add_argument("number", type=int); cm.add_argument("--body"); cm.add_argument("--body-file")
     lp = sub.add_parser("link-pr"); lp.add_argument("number", type=int); lp.add_argument("pr", type=int)
+    lk = sub.add_parser("link"); lk.add_argument("item", type=item_ref)
+    target = lk.add_mutually_exclusive_group(required=True)
+    target.add_argument("--epic", type=item_ref); target.add_argument("--blocked-by", type=item_ref)
+    lk.add_argument("--unlink", action="store_true")
+    lks = sub.add_parser("links"); lks.add_argument("item", type=item_ref)
     an = sub.add_parser("answers"); an.add_argument("number", type=int)
     va = sub.add_parser("vanished"); va.add_argument("--days", type=int, default=30)
     rq = sub.add_parser("requests"); rq.add_argument("--milestone"); rq.add_argument("--days", type=int, default=30)
     rd = sub.add_parser("request-done"); rd.add_argument("number", type=int)
-    rd.add_argument("--comment-id", type=int, required=True)
+    rd.add_argument("--request-id", type=int, required=True)
     rd.add_argument("--result", required=True, choices=list(ownerrequests.RESULTS)); rd.add_argument("--text")
     nx = sub.add_parser("next"); nx.add_argument("--now")
     sp = sub.add_parser("sprint"); sp.add_argument("action", choices=["current", "list", "create"])
     sp.add_argument("title", nargs="?"); sp.add_argument("due", nargs="?")
+    sub.add_parser("job")
+    di = sub.add_parser("dispatch"); di.add_argument("items", nargs="+", type=int, metavar="N")
+    di.add_argument("--role", required=True, choices=list(console.TASK_ROLES))
+    di.add_argument("--base", required=True, choices=list(console.CHILD_BASES))
+    di.add_argument("--branch-prefix", required=True, choices=list(console.CHILD_BRANCH_PREFIXES))
+    di.add_argument("--pr", type=int)
+    ch = sub.add_parser("children"); ch.add_argument("--state", choices=list(console.JOB_STATES))
+    ch.add_argument("--previous", action="store_true")
     argv = sys.argv[1:]
     # `label N -name` removes a label; without "--" argparse would read "-name" as an unknown option.
     if len(argv) >= 3 and argv[0] == "label" and "--" not in argv:
@@ -579,14 +838,20 @@ def main() -> None:
     args = p.parse_args(argv)
 
     handlers = {
-        "init": cmd_init, "list": cmd_list, "show": cmd_show, "create": cmd_create, "move": cmd_move, "close": cmd_close, "decide": cmd_decide, "ask": cmd_ask, "reversals": cmd_reversals, "answer": cmd_answer, "milestone": cmd_milestone,
-        "label": cmd_label, "edit": cmd_edit, "comment": cmd_comment, "link-pr": cmd_link_pr, "answers": cmd_answers, "vanished": cmd_vanished,
-        "sprint": cmd_sprint, "next": cmd_next, "requests": cmd_requests, "request-done": cmd_request_done,
+        "init": cmd_init, "list": cmd_list, "show": cmd_show, "answers": cmd_answers, "reversals": cmd_reversals,
+        "requests": cmd_requests, "next": cmd_next, "sprint": cmd_sprint,
+        "create": cmd_create, "ask": cmd_ask, "answer": cmd_answer, "decide": cmd_decide, "move": cmd_move,
+        "milestone": cmd_milestone, "close": cmd_close, "edit": cmd_edit, "label": cmd_label, "queue": cmd_queue,
+        "comment": cmd_comment, "link-pr": cmd_link_pr, "link": cmd_link, "links": cmd_links,
+        "vanished": cmd_vanished, "request-done": cmd_request_done,
+        "job": cmd_job, "dispatch": cmd_dispatch, "children": cmd_children,
     }
+    if args.cmd == "sprint" and args.action == "create":
+        handlers["sprint"] = cmd_sprint_create
     try:
-        handlers[args.cmd](gh.repo(), args)
-    except gh.GhError as exc:
-        sys.exit(str(exc))
+        handlers[args.cmd](args)
+    except console.ConsoleError as exc:
+        fail(exc, getattr(args, "number", None))
 
 
 if __name__ == "__main__":

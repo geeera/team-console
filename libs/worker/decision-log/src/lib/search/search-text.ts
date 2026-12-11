@@ -3,7 +3,7 @@ import { stemRu } from './stem-ru';
 
 /** A token is cut to this many code points: a pasted hash or URL never becomes one giant index entry. */
 export const SEARCH_TOKEN_MAX = 64;
-/** `decision_log.search_text`'s bound (0067's CHECK), in characters. */
+/** `decision_log.search_text`'s bound (0068's CHECK), in characters. */
 export const SEARCH_TEXT_MAX = 8192;
 
 const TOKEN = /[\p{L}\p{M}\p{N}]+/gu;

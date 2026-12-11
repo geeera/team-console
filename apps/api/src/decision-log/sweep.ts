@@ -20,13 +20,13 @@ function entryOf(decision: UnloggedTrackerDecision): DecisionLogEntry {
     },
     epicNumber: decision.parentNumber,
     categories: trackerCategoriesOf(decision.askCategory, decision.labels),
-    // A row written before 0067 names no user; the owner is all the tracker lets decide.
+    // A row written before 0068 names no user; the owner is all the tracker lets decide.
     decidedBy: { kind: 'owner', login: 'owner', userId: null },
   });
 }
 
 /**
- * #1327 slice 1: the decision log's Cron work. Copies console-tracker decisions written before 0067 (dev test data:
+ * #1327 slice 1: the decision log's Cron work. Copies console-tracker decisions written before 0068 (dev test data:
  * no project has cut over) through the one writer, `DecisionLogRepo.appendStatements`, since a stem needs JS and SQL
  * cannot backfill it. Each decision is appended on its own, so one that fails (logged by id) never holds the others
  * back; one that got its entry meanwhile is a duplicate and writes nothing. Deletes nothing: the log has no retention

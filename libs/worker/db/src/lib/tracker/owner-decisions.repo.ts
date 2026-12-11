@@ -84,7 +84,7 @@ interface StoredQuestion {
   readonly chosen: string;
 }
 
-/** Also `decision_log.questions`' shape (0067 repeats the 0065 trigger). */
+/** Also `decision_log.questions`' shape (0068 repeats the 0065 trigger). */
 export function storedQuestionsOf(questions: readonly DecidedQuestion[]): string {
   const stored: StoredQuestion[] = questions.map((question) => ({
     n: question.number,

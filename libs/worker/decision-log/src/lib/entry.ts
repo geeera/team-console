@@ -110,7 +110,7 @@ class TextStore {
     );
   }
 
-  /** A card text: already one bounded line; masked, and never empty (0067's shape trigger). */
+  /** A card text: already one bounded line; masked, and never empty (0068's shape trigger). */
   private oneLine(raw: string, max: number): string {
     const stored = this.text(raw, max, false).replace(/\s+/gu, ' ').trim();
     return stored === '' ? '…' : stored;

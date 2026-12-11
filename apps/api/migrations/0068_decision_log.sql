@@ -41,7 +41,11 @@ CREATE TABLE decision_log (
   CHECK ((source = 'tracker') = (owner_decision_id IS NOT NULL)),
   CHECK ((source = 'github') = (comment_id IS NOT NULL)),
   CHECK (via <> 'import' OR source = 'github'),
-  CHECK ((questions IS NULL) OR (revision IS NOT NULL AND command = 'approve'))
+  CHECK ((questions IS NULL) OR (revision IS NOT NULL AND command = 'approve')),
+  -- A number is only ever stored with its check time, so "unchecked" is one state and the epic is set once.
+  CHECK (epic_number IS NULL OR epic_checked_at IS NOT NULL),
+  -- An auto-assigned id is -1 in a BEFORE INSERT trigger; no stored row may hold it.
+  CHECK (id > 0)
 );
 
 -- 0065's question-set shape, for `questions` here.
@@ -80,24 +84,82 @@ CREATE INDEX decision_log_recent ON decision_log (account_id, decided_at DESC, i
 CREATE INDEX decision_log_project ON decision_log (project_slug, decided_at DESC, id DESC);
 CREATE INDEX decision_log_epic_backfill ON decision_log (source, id) WHERE epic_checked_at IS NULL;
 
--- Append-only. The one exception is the epic, set once from NULL (the `asks_answered_once` pattern). Deleting an
--- account later needs a migration that drops these triggers first.
-CREATE TRIGGER decision_log_append_only_update BEFORE UPDATE OF
-  id, account_id, project_slug, source, owner_decision_id, comment_id, comment_url, item_number, item_key,
-  item_title, item_url, form, command, owner_said, text, text_truncated, questions, revision, categories, kind,
-  decided_by_kind, decided_by, decided_by_user_id, decided_at, via, channel, search_text, recorded_at
-ON decision_log
-BEGIN
-  SELECT RAISE(ABORT, 'decision_log is append-only');
-END;
-CREATE TRIGGER decision_log_epic_once BEFORE UPDATE OF epic_number, epic_checked_at ON decision_log
-WHEN OLD.epic_checked_at IS NOT NULL
+-- Append-only. The one exception is the epic, set exactly once: from (NULL, NULL) to a checked time, with or without a
+-- number (the CHECK above keeps a number from existing unchecked). No OF-list: an UPDATE of any column, `rowid`
+-- included (it is `id`), is refused unless it is that one set. Deleting an account later needs a migration that drops
+-- these triggers first.
+CREATE TRIGGER decision_log_append_only_update BEFORE UPDATE ON decision_log
+WHEN NOT (
+  OLD.epic_checked_at IS NULL AND NEW.epic_checked_at IS NOT NULL
+    AND NEW.id IS OLD.id
+    AND NEW.account_id IS OLD.account_id
+    AND NEW.project_slug IS OLD.project_slug
+    AND NEW.source IS OLD.source
+    AND NEW.owner_decision_id IS OLD.owner_decision_id
+    AND NEW.comment_id IS OLD.comment_id
+    AND NEW.comment_url IS OLD.comment_url
+    AND NEW.item_number IS OLD.item_number
+    AND NEW.item_key IS OLD.item_key
+    AND NEW.item_title IS OLD.item_title
+    AND NEW.item_url IS OLD.item_url
+    AND NEW.form IS OLD.form
+    AND NEW.command IS OLD.command
+    AND NEW.owner_said IS OLD.owner_said
+    AND NEW.text IS OLD.text
+    AND NEW.text_truncated IS OLD.text_truncated
+    AND NEW.questions IS OLD.questions
+    AND NEW.revision IS OLD.revision
+    AND NEW.categories IS OLD.categories
+    AND NEW.kind IS OLD.kind
+    AND NEW.decided_by_kind IS OLD.decided_by_kind
+    AND NEW.decided_by IS OLD.decided_by
+    AND NEW.decided_by_user_id IS OLD.decided_by_user_id
+    AND NEW.decided_at IS OLD.decided_at
+    AND NEW.via IS OLD.via
+    AND NEW.channel IS OLD.channel
+    AND NEW.search_text IS OLD.search_text
+    AND NEW.recorded_at IS OLD.recorded_at
+)
 BEGIN
   SELECT RAISE(ABORT, 'decision_log is append-only');
 END;
 CREATE TRIGGER decision_log_never_deleted BEFORE DELETE ON decision_log
 BEGIN
   SELECT RAISE(ABORT, 'decision_log is never deleted (#1327: no retention on any plan)');
+END;
+-- REPLACE (`INSERT OR REPLACE`, `REPLACE INTO`, an `ON CONFLICT` clause of the row) deletes a conflicting row without
+-- firing BEFORE DELETE. These refuse every insert that would conflict, before any conflict resolution runs, so no
+-- conflict clause can remove a row; their messages are what `decisionLogDuplicateOf` reads (mutually exclusive, so a
+-- refused insert has one answer).
+CREATE TRIGGER decision_log_no_replace_id BEFORE INSERT ON decision_log
+WHEN EXISTS (SELECT 1 FROM decision_log WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'decision_log is append-only: the id is taken');
+END;
+CREATE TRIGGER decision_log_no_replace_comment BEFORE INSERT ON decision_log
+WHEN NEW.comment_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM decision_log WHERE project_slug = NEW.project_slug AND comment_id = NEW.comment_id)
+BEGIN
+  SELECT RAISE(ABORT, 'decision_log already holds this comment');
+END;
+CREATE TRIGGER decision_log_no_replace_owner_decision BEFORE INSERT ON decision_log
+WHEN NEW.owner_decision_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM decision_log WHERE owner_decision_id = NEW.owner_decision_id)
+BEGIN
+  SELECT RAISE(ABORT, 'decision_log already holds this owner decision');
+END;
+CREATE TRIGGER decision_log_no_replace_revision BEFORE INSERT ON decision_log
+WHEN NEW.revision IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM decision_log
+    WHERE project_slug = NEW.project_slug AND item_number = NEW.item_number AND revision = NEW.revision
+  )
+  AND NOT (NEW.comment_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM decision_log WHERE project_slug = NEW.project_slug AND comment_id = NEW.comment_id))
+  AND NOT (NEW.owner_decision_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM decision_log WHERE owner_decision_id = NEW.owner_decision_id))
+BEGIN
+  SELECT RAISE(ABORT, 'decision_log already holds a decision on this revision');
 END;
 
 -- Full-text index. External content: the index only, `search_text` stays in decision_log. Filled on insert; the table
@@ -120,7 +182,8 @@ CREATE TABLE decision_log_links (
   linked_by       TEXT NOT NULL REFERENCES users (id),
   linked_at       TEXT NOT NULL,
   idempotency_key TEXT UNIQUE,
-  CHECK (decision_id <> superseded_by)
+  CHECK (decision_id <> superseded_by),
+  CHECK (id > 0)
 );
 CREATE UNIQUE INDEX decision_log_links_once ON decision_log_links (decision_id, superseded_by);
 CREATE INDEX decision_log_links_newer ON decision_log_links (superseded_by);
@@ -141,6 +204,17 @@ END;
 CREATE TRIGGER decision_log_links_append_only_delete BEFORE DELETE ON decision_log_links
 BEGIN
   SELECT RAISE(ABORT, 'decision_log_links is never deleted (#1327: no retention on any plan)');
+END;
+-- As above: no conflict clause may replace a link (by id, by the pair or by its idempotency key).
+CREATE TRIGGER decision_log_links_no_replace BEFORE INSERT ON decision_log_links
+WHEN EXISTS (SELECT 1 FROM decision_log_links WHERE id = NEW.id)
+  OR EXISTS (
+    SELECT 1 FROM decision_log_links WHERE decision_id = NEW.decision_id AND superseded_by = NEW.superseded_by
+  )
+  OR (NEW.idempotency_key IS NOT NULL
+    AND EXISTS (SELECT 1 FROM decision_log_links WHERE idempotency_key = NEW.idempotency_key))
+BEGIN
+  SELECT RAISE(ABORT, 'decision_log_links is append-only: the link exists');
 END;
 
 -- Import runs (ADR 0006 data model, created here; #437 adds kind 'tracker'). Not append-only: a run's cursor and

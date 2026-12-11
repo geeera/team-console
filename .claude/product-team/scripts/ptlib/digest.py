@@ -1,4 +1,4 @@
-"""The daily push to the owner's phone: the pinned inbox, as a short plain-text message.
+"""The daily push to the owner's phone: the owner's inbox, as a short plain-text message.
 
 GitHub does not notify you about your own account's comments — and in same-account mode the agents write as
 yours — so the team's questions would never reach the phone through GitHub. The digest goes out through a separate
@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 from typing import List, Tuple
+
+from . import inbox
 
 _HEADING = re.compile(r"^### (.+?) \((\d+)\)\s*$")
 _ITEM = re.compile(r"^- (?:#(\d+) )?\[(.+?)\]\((\S+?)\)(?: — (.+))?$")
@@ -48,10 +50,14 @@ def format_digest(product: str, sections: List[Tuple[str, List[dict]]], language
         lines.append(title)
         for item in items:
             number = f"#{item['number']} " if item["number"] else ""
-            lines.append(f"• {number}{item['title']}")
+            lines.append(f"• {number}{inbox.flatten_newlines(item['title'])}")
             if item["ask"]:
-                lines.append(f"  {ANSWER.get(language, ANSWER['en'])}: {item['ask']}")
-            lines.append(f"  {item['url']}")
+                lines.append(f"  {ANSWER.get(language, ANSWER['en'])}: {inbox.flatten_newlines(item['ask'])}")
+            # Same check the inbox's own render uses: a non-https/non-loopback url (javascript:, data:, …) is
+            # dropped rather than printed raw (team-console#703).
+            url = inbox.linkable(item["url"])
+            if url:
+                lines.append(f"  {url}")
         lines.append("")
     lines.append(FOOTER.get(language, FOOTER["en"]))
     return "\n".join(lines).rstrip() + "\n"

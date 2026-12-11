@@ -79,7 +79,7 @@ const COLUMNS =
   'item_title, item_url, epic_number, form, command, owner_said, text, text_truncated, questions, revision, ' +
   'categories, kind, decided_by_kind, decided_by, decided_by_user_id, decided_at, via, channel, recorded_at';
 
-/** A JSON array of strings as SQLite built or 0067's CHECK admitted it. */
+/** A JSON array of strings as SQLite built or 0068's CHECK admitted it. */
 function stringsOf(stored: string): string[] {
   const parsed: unknown = JSON.parse(stored);
   return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : [];
@@ -124,7 +124,8 @@ const toRecord = (row: DecisionLogRow): DecisionLogRecord => ({
 export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';
 
 /**
- * Which of 0067's UNIQUE indexes refused a batch, or `null` for any other failure. A tracker entry's
+ * Which of 0068's uniqueness rules refused a batch (its no-replace triggers, which fire before the UNIQUE indexes),
+ * or `null` for any other failure. A tracker entry's
  * `owner_decision_id` counts as `duplicate`: that decision is in the log already.
  */
 export function decisionLogDuplicateOf(error: unknown): DecisionLogDuplicate | null {
@@ -133,7 +134,9 @@ export function decisionLogDuplicateOf(error: unknown): DecisionLogDuplicate | n
       error,
       'UNIQUE constraint failed: decision_log.project_slug, decision_log.comment_id',
     ) ||
-    isConstraintError(error, 'UNIQUE constraint failed: decision_log.owner_decision_id')
+    isConstraintError(error, 'UNIQUE constraint failed: decision_log.owner_decision_id') ||
+    isConstraintError(error, 'decision_log already holds this comment') ||
+    isConstraintError(error, 'decision_log already holds this owner decision')
   ) {
     return 'duplicate';
   }
@@ -141,14 +144,15 @@ export function decisionLogDuplicateOf(error: unknown): DecisionLogDuplicate | n
     isConstraintError(
       error,
       'UNIQUE constraint failed: decision_log.project_slug, decision_log.item_number, decision_log.revision',
-    )
+    ) ||
+    isConstraintError(error, 'decision_log already holds a decision on this revision')
   ) {
     return 'duplicate-revision';
   }
   return null;
 }
 
-/** A console-tracker decision with no log entry yet (written before 0067), with what its entry needs. */
+/** A console-tracker decision with no log entry yet (written before 0068), with what its entry needs. */
 export interface UnloggedTrackerDecision {
   readonly id: number;
   readonly accountId: string;
@@ -187,7 +191,7 @@ interface UnloggedRow {
 }
 
 /**
- * The decision log (#1327, migration 0067): append-only, never trimmed; triggers refuse every UPDATE and DELETE but
+ * The decision log (#1327, migration 0068): append-only, never trimmed; triggers refuse every UPDATE and DELETE but
  * the epic's one-time fill. The only writer of `decision_log`, and of the `import_map` row a GitHub entry is mapped
  * by (ADR 0006 "Amendment (#1327)"). It derives the search text from the entry itself, so no caller can store one
  * that disagrees with the query side. Nothing reads the log to authorise anything.
@@ -314,7 +318,7 @@ export class DecisionLogRepo {
 
   /**
    * Console-tracker decisions with no entry, oldest first, at most `limit` (the Cron's backfill of rows written before
-   * 0067). Imported ones are #437's (ADR 0006 "Amendment (#1327)"): they never get an entry here.
+   * 0068). Imported ones are #437's (ADR 0006 "Amendment (#1327)"): they never get an entry here.
    */
   async unloggedTrackerDecisions(limit: number): Promise<UnloggedTrackerDecision[]> {
     const { results } = await this.db

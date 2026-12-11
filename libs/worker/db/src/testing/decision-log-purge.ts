@@ -1,5 +1,5 @@
 /**
- * Test-only: the decision log (#1327, migration 0067) is never deleted, and its rows (and their `import_map` rows)
+ * Test-only: the decision log (#1327, migration 0068) is never deleted, and its rows (and their `import_map` rows)
  * reference `projects`, so a spec that resets its projects between cases clears them first. Drops the delete guards,
  * clears the log, its links, its index and its `import_map` rows, and restores the guards byte for byte, in one batch.
  * Never available to Worker code (`@worker/db/testing`, #1297).
@@ -17,7 +17,7 @@ export async function purgeDecisionLog(db: D1Database): Promise<void> {
     .bind(...GUARDS)
     .all<{ name: string; sql: string }>();
   if (results.length !== GUARDS.length) {
-    throw new Error('purgeDecisionLog: a delete guard of 0067 or 0015 is missing');
+    throw new Error('purgeDecisionLog: a delete guard of 0068 or 0015 is missing');
   }
   await db.batch([
     ...results.map((guard) => db.prepare(`DROP TRIGGER ${guard.name}`)),

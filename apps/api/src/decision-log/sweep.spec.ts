@@ -5,11 +5,11 @@ import type { ApiEnv } from '../env';
 import { seedAsk, seedItem, seedTrackerProject, type SeededProject } from '../testing/tracker-kit';
 import { DECISION_LOG_BACKFILL_MAX, sweepDecisionLog } from './sweep';
 
-// #1327 slice 1: the Cron copies console-tracker decisions written before 0067 into the log, once each.
+// #1327 slice 1: the Cron copies console-tracker decisions written before 0068 into the log, once each.
 
 const NOW = new Date('2026-12-11T10:00:00.000Z');
 
-/** A tracker decision written as before 0067: straight to owner_decisions, with no log entry. */
+/** A tracker decision written as before 0068: straight to owner_decisions, with no log entry. */
 async function seedUnlogged(project: SeededProject, key: string, askCategory?: string): Promise<number> {
   const { path } = await seedItem(project, { kind: 'question' });
   const ask = askCategory === undefined ? null : await seedAsk(path, { category: askCategory });
