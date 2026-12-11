@@ -205,9 +205,7 @@ export async function orchestrationRunDtoOf(
   ]);
   const shownRunId = orchestration.runId ?? lastRecord?.runId ?? null;
   const [story, updatedAt, tally] = await Promise.all([
-    shownRunId === null
-      ? Promise.resolve({ records: [], steps: [] })
-      : storyOf(db, slug, shownRunId, reader),
+    shownRunId === null ? Promise.resolve({ records: [], steps: [] }) : storyOf(db, slug, shownRunId, reader),
     shownRunId === null ? Promise.resolve(null) : repo.lastMovedAtOf(slug, shownRunId),
     lastRecord === null ? Promise.resolve(null) : repo.childTallyOf(slug, lastRecord.runId),
   ]);

@@ -165,12 +165,7 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     .get('/:slug/orchestration/runs/:run', trackerAccess(`GET ${P}/orchestration/runs/:run`), async (c) => {
       const runId = c.req.param('run');
       const story = isUlid(runId)
-        ? await pastRunDtoOf(
-            c.env.DB,
-            trackerProjectOfContext(c).slug,
-            runId,
-            runReaderOf(c),
-          )
+        ? await pastRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runId, runReaderOf(c))
         : null;
       if (story === null) {
         return runNotFound(c);
