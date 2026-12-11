@@ -99,8 +99,13 @@ export function trackerProjectOf(row: ProjectRow): TrackerProject {
  * display time (`needs-you`'s `canManage`, #735), where a `false` is not a refused write.
  */
 export function canManageProject(c: WorkerContext<ApiEnv>, project: ProjectRow): boolean {
+  return ownsAccount(c, project.account_id);
+}
+
+/** `canManageProject` for an account: its owner, or the dev/stage service identity. */
+export function ownsAccount(c: WorkerContext<ApiEnv>, accountId: string): boolean {
   const identity = c.get('identity');
-  return identity.kind === 'service' || roleIn(identity, c.env, project.account_id) === 'owner';
+  return identity.kind === 'service' || roleIn(identity, c.env, accountId) === 'owner';
 }
 
 /**
