@@ -1,0 +1,278 @@
+:host {
+  display: block;
+}
+
+/* DOM: title first (h3), then meta; the grid puts the meta line above the title visually (UX §11). */
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'meta'
+    'title'
+    'body';
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--inset-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+/* A replaced decision still reads in full; the dashed edge says «no longer holds» without colour. */
+.entry--replaced {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+
+.entry__title {
+  grid-area: title;
+  margin: 0;
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.entry__title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.entry__title a:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.entry__title-gone {
+  color: var(--text-2);
+}
+
+.entry__meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.entry__time {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry__id {
+  font-family: var(--font-id);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry__sep {
+  color: var(--text-3);
+}
+
+.entry__body {
+  grid-area: body;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.verdict__changed {
+  color: var(--warning-text);
+  font-weight: var(--fw-semibold);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.words__label {
+  margin: 0;
+  color: var(--text-3);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+}
+
+/* The owner's words verbatim: the one quote on the card, ruled in the accent so the eye finds it first. */
+.words blockquote {
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: var(--border-w-strong) solid var(--accent);
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.qs {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.q {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.q__text {
+  margin: 0;
+  color: var(--text);
+}
+
+.q__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+}
+
+.q__num,
+.q__letter {
+  font-family: var(--font-id);
+}
+
+.q__num {
+  color: var(--text-2);
+  font-weight: var(--fw-semibold);
+}
+
+.q__rec {
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+}
+
+.q__rec--changed {
+  color: var(--warning-text);
+  font-weight: var(--fw-semibold);
+}
+
+.allopts > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h-sm);
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.allopts > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Two glyphs swapped, never one rotated: reduced motion needs nothing more. */
+.allopts > summary .allopts__open,
+.allopts[open] > summary .allopts__closed {
+  display: none;
+}
+
+.allopts[open] > summary .allopts__open {
+  display: inline-flex;
+}
+
+.allopts__body {
+  padding-top: var(--space-2);
+}
+
+.who {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-meta);
+}
+
+.who__import {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.links .tc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.links__gone {
+  color: var(--text-3);
+}
+
+.replaced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: var(--border-w-strong) solid var(--warning-text);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.replaced--replaces {
+  border-left-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.replaced .tc-link {
+  font-weight: var(--fw-semibold);
+}
+
+/* --bp-phone-max */
+@media (max-width: 519.98px) {
+  .entry {
+    padding: var(--space-4);
+  }
+
+  .links {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .links .tc-link,
+  .allopts > summary {
+    min-height: var(--control-h-touch);
+  }
+}

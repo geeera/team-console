@@ -33,9 +33,9 @@ import { textSegmentsOf } from './decision-log.model';
     .decision-text__hit {
       background: var(--warning-soft);
       color: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--warning-text);
-      text-underline-offset: var(--space-1);
+      text-decoration: underline var(--border-w-strong) var(--warning-text);
+      text-underline-offset: var(--space-px);
+      border-radius: var(--r-xs);
     }
 
     .decision-text__secret {
@@ -45,6 +45,7 @@ import { textSegmentsOf } from './decision-log.model';
       color: var(--text-2);
       font-family: var(--font-mono);
       font-size: var(--fs-xs);
+      white-space: nowrap;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
