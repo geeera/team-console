@@ -8,6 +8,7 @@ export {
   memberViewOf,
 } from './lib/analytics.model';
 export type { AnalyticsDerived, AnalyticsInputs, AnalyticsScopeProject } from './lib/analytics.model';
+export { projectCostOf, runnerSpendOf } from './lib/cost';
 export { mergedWindowOf } from './lib/merged-window';
 export type { MergedWindow } from './lib/merged-window';
 export { analyticsPeriodOf, bucketIndexOf } from './lib/period';

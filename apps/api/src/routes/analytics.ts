@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   checkAnalyticsItemsQuery,
   checkAnalyticsQuery,
+  checkProjectCostQuery,
   type AnalyticsDto,
   type AnalyticsItemsDto,
   type AnalyticsQuery,
@@ -15,6 +16,7 @@ import {
   hasLoadRunner,
   memberRowsOf,
   memberViewOf,
+  projectCostOf,
   type AnalyticsDerived,
   type AnalyticsPeriod,
   type AnalyticsScopeProject,
@@ -202,4 +204,41 @@ export function createAnalyticsRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
       c.header('Cache-Control', 'no-store');
       return c.json(body);
     });
+}
+
+/**
+ * `GET /api/v1/projects/:slug/cost?item=N | run=<ulid>` (#1326 S2): what a task or a run cost, through the one
+ * per-job figure (`JOB_COST_SQL`). The project is reached through the request's scope (another account's slug is the
+ * same 404 as a missing one); the figure is the account owner's (`canManageProject`, 403 `account-owner-only`, as
+ * `metric=cost` is); a job identity never reaches it (`jobScopeMiddleware`).
+ */
+export function createProjectCostRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
+  return new Hono<WorkerHonoEnv<ApiEnv>>().get('/:slug/cost', async (c) => {
+    const row = await findProject(c, c.req.param('slug'));
+    if (row === null) {
+      return projectNotFound(c);
+    }
+    if (!canManageProject(c, row)) {
+      c.get('logger').warn('cost read refused', { reason: 'account-owner-only' });
+      return problem(c, {
+        type: 'account-owner-only',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'Only an owner of the account sees what work cost',
+      });
+    }
+    const query = checkedOr(
+      c,
+      checkProjectCostQuery((name) => c.req.query(name)),
+    );
+    if (query instanceof Response) {
+      return query;
+    }
+    const facts = await new AnalyticsRepo(c.env.DB).costOf(
+      row.slug,
+      query.kind === 'item' ? { item: query.item } : { run: query.run },
+    );
+    c.header('Cache-Control', 'no-store');
+    return c.json(projectCostOf(facts.roles, facts.accessSource));
+  });
 }

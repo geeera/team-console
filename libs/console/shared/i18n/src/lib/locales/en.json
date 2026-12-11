@@ -44,7 +44,8 @@
     "noProjectsHint": "Add a repository on All projects and its space appears here.",
     "skip": "Skip to content",
     "snoozed": "notifications snoozed",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "limits": "Limits"
   },
   "space": {
     "sections": "Sections",
@@ -3344,7 +3345,7 @@
       "resume": "Resume this month",
       "raise": "Raise budget",
       "readonly": "Only the project owner decides on the budget.",
-      "openLimits": "Open limits"
+      "openLimits": "Open budget"
     },
     "resume": {
       "title": "Resume the team in {{project}}?",
@@ -4793,6 +4794,233 @@
       "message": "Your choice on this question is not saved.",
       "ok": "Leave",
       "stay": "Stay"
+    }
+  },
+  "limits": {
+    "title": "Limits",
+    "lead": "How much of your plan is used, when it resets and how many sessions the team runs at once.",
+    "updated": "Updated at {{time}}",
+    "refresh": "Refresh",
+    "loading": "Loading limits…",
+    "hero": {
+      "label": "Limits now",
+      "now": "At once now",
+      "nowValue": {
+        "one": "up to {{n}} session",
+        "few": "up to {{n}} sessions",
+        "many": "up to {{n}} sessions",
+        "other": "up to {{n}} sessions"
+      },
+      "nowWait": "wait for the reset",
+      "source": {
+        "policy": "by the limits rule",
+        "plan": "the account plan",
+        "runner": "the runners’ settings",
+        "offline": "no runner online"
+      },
+      "running": "Running",
+      "runningValue": {
+        "one": "{{n}} session",
+        "few": "{{n}} sessions",
+        "many": "{{n}} sessions",
+        "other": "{{n}} sessions"
+      },
+      "held": "Waiting on limits",
+      "heldValue": {
+        "one": "{{n}} job",
+        "few": "{{n}} jobs",
+        "many": "{{n}} jobs",
+        "other": "{{n}} jobs"
+      },
+      "heldNone": "none",
+      "reset": "Next reset",
+      "resetUnknown": "unknown",
+      "resetOf": "{{window}} · {{runner}}"
+    },
+    "runners": {
+      "title": "Runners"
+    },
+    "runner": {
+      "subscription": "Subscription",
+      "apiKey": "API key",
+      "takes": "Taking now: up to {{n}} · {{running}} running",
+      "takesWait": "Taking now: nothing — waiting for the limit to reset",
+      "takesNothing": {
+        "offline": "Taking now: nothing — the runner is offline",
+        "paused": "Taking now: nothing — the runner is paused"
+      },
+      "settings": "Runner settings"
+    },
+    "window": {
+      "five_hour": "5-hour",
+      "seven_day": "Weekly",
+      "seven_day_opus": "Weekly · Opus",
+      "seven_day_sonnet": "Weekly · Sonnet",
+      "seven_day_overage_included": "Extra usage",
+      "overage": "Extra usage",
+      "noPercent": "Claude doesn’t report the percentage",
+      "notLimiting": "Claude reports only the busiest window",
+      "noneYet": "it arrives after this runner’s first job",
+      "staleBody": "from before the {{time}} reset, nothing newer yet",
+      "sr": "{{window}}: {{percent}} used, {{status}}, {{reset}}.",
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude doesn’t report the percentage.",
+      "staleBodyNoReset": "the data is old and nothing newer has come"
+    },
+    "status": {
+      "allowed": "OK",
+      "allowed_warning": "Near the limit",
+      "rejected": "Limit reached",
+      "unknown": "No data",
+      "stale": "Out of date"
+    },
+    "reset": {
+      "today": "resets at {{time}}",
+      "day": "resets {{day}} at {{time}}",
+      "unknown": "reset time unknown"
+    },
+    "age": "Data: {{age}}",
+    "idle": "This runner has been idle since {{time}}. If you use this subscription elsewhere, more may be used.",
+    "tooOld": "This runner doesn’t report limits: update it to {{version}}.",
+    "trend": {
+      "title": "7 days",
+      "noData": "No percentage data this week",
+      "gap": "no data",
+      "sr": "Week on {{runner}}: 5-hour peak {{peak}} on {{day}}; weekly from {{from}} to {{to}}.",
+      "srSpend": "{{runner}} spend over 7 days: {{total}}.",
+      "table": "As a table",
+      "chart": "As a chart",
+      "statusStrip": "State by day"
+    },
+    "table": {
+      "day": "Day",
+      "worst": "Worst state",
+      "spend": "Spend"
+    },
+    "spend": {
+      "today": "Today",
+      "week": "7 days",
+      "month": "This month",
+      "noWindows": "API keys have no usage windows: project budgets and your Anthropic workspace limits cap the work."
+    },
+    "policy": {
+      "title": "Sessions at once",
+      "lead": "The console decides how many Claude sessions to run at once from how much of the plan is used. The rule applies to each subscription runner on its own, by its busiest window: 5-hour or weekly. It doesn’t limit API-key runners.",
+      "enabled": "Apply the rule",
+      "disabled": "The rule is off: the team’s parallel limit, the plan and the runners’ settings still apply.",
+      "bandsLegend": "By plan usage",
+      "band": {
+        "first": "Under {{to}}% used",
+        "middle": "{{from}} to {{to}}%",
+        "last": "Over {{from}}%"
+      },
+      "bandFirstLabel": "Under",
+      "bandMiddleLabel": "{{from}} to",
+      "sessions": {
+        "one": "{{n}} session",
+        "few": "{{n}} sessions",
+        "many": "{{n}} sessions",
+        "other": "{{n}} sessions"
+      },
+      "wait": "wait for the reset",
+      "boundaryAria": "Row {{n}} boundary, percent",
+      "sessionsAria": "Sessions at: {{band}}",
+      "less": "Fewer sessions",
+      "more": "More sessions",
+      "statusLegend": "When the percentage is unknown",
+      "asTeam": "the rule sets no cap",
+      "unknownRow": "No data or out of date",
+      "preview": "With these values now: {{list}}",
+      "previewUpTo": "{{runner}} — up to {{n}}",
+      "previewWait": "{{runner}} — wait for the reset",
+      "previewFree": "{{runner}} — the rule sets no cap",
+      "previewNone": "no subscription runners yet",
+      "changed": "Changed: {{who}}, {{day}} at {{time}}",
+      "changedAnon": "Changed: {{day}} at {{time}}",
+      "you": "you",
+      "default": "Default rule",
+      "reset": "Restore defaults",
+      "on": "on",
+      "off": "off",
+      "error": {
+        "boundary": "Enter a whole number from 1 to 99.",
+        "order": "This must be above the row above ({{n}}%).",
+        "sessions": "0 to 10 sessions. 0 means wait for the reset.",
+        "monotonic": "Busier rows can’t allow more sessions than the row above ({{n}}).",
+        "stale": "The rule just changed in another window. Try again to save over the new version.",
+        "forbidden": "Only the account owner can do this.",
+        "offline": "Can’t reach the console. Check your connection and try again.",
+        "failed": "That didn’t work. Try again a bit later."
+      },
+      "fix": "Fix {{n}} fields",
+      "offlineSave": "Offline — can’t save",
+      "bar": {
+        "label": "Unsaved changes",
+        "count": {
+          "one": "{{n}} change",
+          "few": "{{n}} changes",
+          "many": "{{n}} changes",
+          "other": "{{n}} changes"
+        },
+        "discard": "Discard",
+        "review": "Review and save"
+      },
+      "confirm": {
+        "title": "Save the rule?",
+        "body": "It applies to the next jobs. Running jobs finish.",
+        "row": "{{label}}: {{before}} → {{after}}",
+        "ok": "Save",
+        "retry": "Try again",
+        "cancel": "Cancel"
+      },
+      "saved": "Rule saved. It applies to the next jobs.",
+      "leave": "Leave without saving?",
+      "leaveGo": "Leave",
+      "leaveStay": "Stay"
+    },
+    "top": {
+      "title": "Most expensive this week",
+      "sub": "Merged in the last 7 days, by the total of all their runs",
+      "empty": "Nothing merged this week",
+      "error": "Couldn’t load spend",
+      "all": "All spend in Analytics"
+    },
+    "empty": {
+      "title": "No runners yet",
+      "body": "Limits appear once you connect a runner and it runs its first job.",
+      "cta": "Connect a runner"
+    },
+    "error": {
+      "pageTitle": "Couldn’t load limits",
+      "pageBody": "Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "stale": "Couldn’t refresh — showing data from {{time}}.",
+    "staleOffline": "Offline. Showing data from {{time}}; we’ll refresh when you’re back online.",
+    "rateLimited": "The console asked us to wait — refreshing at {{time}}",
+    "forbidden": {
+      "title": "Only the account owner sees limits",
+      "body": "You’re a member of this account. You see your own runners’ limits in your own account."
+    },
+    "open": "Open limits",
+    "runnerLine": "Claude limits: {{window}} — {{percent}}, {{reset}}",
+    "runnerLineStatus": "Claude limits: {{window}} — {{status}}, {{reset}}",
+    "runnerLineNone": "Claude limits: no data yet"
+  },
+  "cost": {
+    "label": "Cost",
+    "apiPrices": "at API prices",
+    "soFar": "{{usd}} so far · work in progress",
+    "atLeast": {
+      "one": "at least {{usd}} — {{n}} run has no cost data",
+      "few": "at least {{usd}} — {{n}} runs have no cost data",
+      "many": "at least {{usd}} — {{n}} runs have no cost data",
+      "other": "at least {{usd}} — {{n}} runs have no cost data"
+    },
+    "breakdown": {
+      "one": "{{n}} run: build {{build}}, checks {{check}}",
+      "few": "{{n}} runs: build {{build}}, checks {{check}}",
+      "many": "{{n}} runs: build {{build}}, checks {{check}}",
+      "other": "{{n}} runs: build {{build}}, checks {{check}}"
     }
   }
 }

@@ -207,6 +207,7 @@ export function isolatedName(name: string): string {
                     [events]="store.eventsOf(job.id)"
                     [eventsFailed]="store.eventFailures().has(job.id)"
                     [actionsSetupLink]="actionsSetupLink()"
+                    [showsCost]="ownsAccount()"
                   />
                 </li>
               }
@@ -233,6 +234,7 @@ export function isolatedName(name: string): string {
                     [runnerName]="runnerOf(job)"
                     [events]="store.eventsOf(job.id)"
                     [actionsSetupLink]="actionsSetupLink()"
+                    [showsCost]="ownsAccount()"
                   />
                 </li>
               }

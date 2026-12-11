@@ -207,6 +207,8 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/team/graph`]: PROJECT,
   // #1324: «До цели», within the project (the matrix keeps it the account's).
   [`GET ${P}/goal`]: PROJECT,
+  // #1326 S2: what a task or a run cost; the account owner's (403 `account-owner-only` for a member).
+  [`GET ${P}/cost`]: PROJECT,
   [`POST ${P}/jobs/:id/children`]: PROJECT,
   [`GET ${P}/jobs/:id/children`]: PROJECT,
   [`POST ${P}/jobs/:id/cancel`]: PROJECT,
@@ -228,6 +230,9 @@ export const ROUTE_SCOPES = {
   [`GET ${P}/team-config/resolved`]: PROJECT,
   'GET /api/v1/accounts/:id/runner-policy': 'account',
   'PUT /api/v1/accounts/:id/runner-policy': 'account',
+  // #1326 S2: «Лимиты» and the account's limit policy, owner-of-account.
+  'GET /api/v1/accounts/:id/limits': 'account',
+  'PUT /api/v1/accounts/:id/limit-policy': 'account',
   // The runner's own door: the JWT alone (`runner-auth.ts`); enrolment by the one-time code.
   'POST /api/v1/runner/enrol': 'enrolment',
   // #668: a GitHub Actions run's OIDC token in the body; it creates the identity, so none exists yet.

@@ -72,6 +72,16 @@ export const Sizes: Story = {
     `,
   }),
 };
+const tones = `
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3)">
+    <tc-meter [value]="40" [max]="100" />
+    <tc-meter tone="warning" [value]="82" [max]="100" />
+    <tc-meter tone="danger" [value]="100" [max]="100" />
+  </div>
+`;
+/** #1326: `warning` near a limit, `danger` at it; the words beside the meter say the same. */
+export const Tones: Story = { render: () => ({ template: tones }) };
+export const TonesDark: Story = { ...darkTheme, render: () => ({ template: tones }) };
 export const States: Story = { render: () => ({ template: states }) };
 export const Dark: Story = { ...darkTheme, render: () => ({ template: states }) };
 export const Phone: Story = { ...phoneViewport, render: () => ({ template: states }) };

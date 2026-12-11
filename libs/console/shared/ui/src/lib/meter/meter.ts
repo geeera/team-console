@@ -1,6 +1,8 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 export type MeterSize = 'md' | 'lg';
+/** #1326: a ratio near its limit (`warning`) or at it (`danger`); `accent` is the plain progress fill. */
+export type MeterTone = 'accent' | 'warning' | 'danger';
 
 /**
  * A thin progress bar for a ratio the text next to it already states ("3 of 8 done"), so it is decorative:
@@ -23,7 +25,13 @@ export type MeterSize = 'md' | 'lg';
   ></i>`,
   styleUrl: './meter.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'tc-meter', 'aria-hidden': 'true', '[class.tc-meter--lg]': 'size() === "lg"' },
+  host: {
+    class: 'tc-meter',
+    'aria-hidden': 'true',
+    '[class.tc-meter--lg]': 'size() === "lg"',
+    '[class.tc-meter--warning]': 'tone() === "warning"',
+    '[class.tc-meter--danger]': 'tone() === "danger"',
+  },
 })
 export class Meter {
   readonly value = input.required<number>();
@@ -32,6 +40,8 @@ export class Meter {
   readonly appear = input(false, { transform: booleanAttribute });
   /** `lg` (#1324): the thick runway a hero figure stands on; `md` is the row meter. */
   readonly size = input<MeterSize>('md');
+  /** The fill's colour; the text beside the meter still says the state in words. */
+  readonly tone = input<MeterTone>('accent');
 
   protected readonly percent = computed(() => meterPercent(this.value(), this.max()));
 }

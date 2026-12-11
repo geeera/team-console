@@ -4,6 +4,8 @@ import {
   LIMIT_READINGS_RETENTION_DAYS,
   isLimitStatus,
   isLimitWindow,
+  type LimitStatus,
+  type LimitTrendDayDto,
   type RunnerLimitReadingDto,
   type RunnerLimitsReportDto,
 } from '@shared/contracts';
@@ -20,6 +22,70 @@ interface ReadingRow {
   resets_at: string | null;
   limiting: number;
   observed_at: string;
+}
+
+/** The CHECKs hold window and status; a row that slipped past them is left out rather than trusted. */
+function readingOf(row: ReadingRow): RunnerLimitReadingDto | null {
+  return isLimitWindow(row.limit_window) && isLimitStatus(row.status)
+    ? {
+        window: row.limit_window,
+        status: row.status,
+        utilization: row.utilization,
+        resetsAt: row.resets_at,
+        limiting: row.limiting === 1,
+        observedAt: row.observed_at,
+      }
+    : null;
+}
+
+export interface LimitTrendRow {
+  readonly runner_id: string;
+  readonly limit_window: string;
+  readonly status: string;
+  readonly utilization: number | null;
+  readonly observed_at: string;
+}
+
+export interface RunnerLiveJobs {
+  /** Claimed and running jobs by runner id. */
+  readonly running: ReadonlyMap<string, number>;
+  /** Every claimed and running job of the account (a dispatched Actions job has no runner yet). */
+  readonly total: number;
+  /** Queued pull jobs. */
+  readonly queued: number;
+}
+
+const STATUS_RANK: Readonly<Record<LimitStatus, number>> = { allowed: 0, allowed_warning: 1, rejected: 2 };
+
+/** Folds reading rows into per-runner days: the day a reading falls in is the last start at or before it. */
+export function trendDaysOf(
+  rows: readonly LimitTrendRow[],
+  dayStarts: readonly string[],
+): Map<string, LimitTrendDayDto[]> {
+  const byRunner = new Map<string, LimitTrendDayDto[]>();
+  const empty = (): LimitTrendDayDto[] =>
+    dayStarts.map((from) => ({ from, fiveHour: null, sevenDay: null, worst: null }));
+  const peak = (before: number | null, value: number | null): number | null =>
+    value === null ? before : before === null ? value : Math.max(before, value);
+  for (const row of rows) {
+    if (!isLimitStatus(row.status)) {
+      continue;
+    }
+    const index = dayStarts.filter((start) => start <= row.observed_at).length - 1;
+    const days = byRunner.get(row.runner_id) ?? empty();
+    const day = days[index];
+    if (day === undefined) {
+      continue;
+    }
+    days[index] = {
+      from: day.from,
+      fiveHour: row.limit_window === 'five_hour' ? peak(day.fiveHour, row.utilization) : day.fiveHour,
+      sevenDay: row.limit_window === 'seven_day' ? peak(day.sevenDay, row.utilization) : day.sevenDay,
+      worst: day.worst === null || STATUS_RANK[row.status] > STATUS_RANK[day.worst] ? row.status : day.worst,
+    };
+    byRunner.set(row.runner_id, days);
+  }
+  return byRunner;
 }
 
 export class RunnerLimitsRepo {
@@ -105,6 +171,74 @@ export class RunnerLimitsRepo {
           ]
         : [],
     );
+  }
+
+  /** The newest reading of each window of every runner of the account (#1326 S2, «Лимиты»), by runner id. */
+  async latestOfAccount(accountId: string): Promise<Map<string, RunnerLimitReadingDto[]>> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT runner_id, limit_window, status, utilization, resets_at, limiting, observed_at FROM (
+           SELECT r.*, ROW_NUMBER() OVER (PARTITION BY runner_id, limit_window ORDER BY observed_at DESC, id DESC) AS n
+           FROM runner_limit_readings r WHERE account_id = ?1
+         ) WHERE n = 1 ORDER BY runner_id, limit_window`,
+      )
+      .bind(accountId)
+      .all<ReadingRow & { runner_id: string }>();
+    const byRunner = new Map<string, RunnerLimitReadingDto[]>();
+    for (const row of results) {
+      const reading = readingOf(row);
+      if (reading !== null) {
+        byRunner.set(row.runner_id, [...(byRunner.get(row.runner_id) ?? []), reading]);
+      }
+    }
+    return byRunner;
+  }
+
+  /**
+   * Each runner's trend (#1326 S2): per local day of `dayStarts` (oldest first, `localDayStartsOf`), the peak of the
+   * 5-hour and weekly windows and the worst status of any window. A day without a reading is all `null` — a gap,
+   * never a zero.
+   */
+  async trendOf(accountId: string, dayStarts: readonly string[]): Promise<Map<string, LimitTrendDayDto[]>> {
+    const [first] = dayStarts;
+    if (first === undefined) {
+      return new Map();
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT runner_id, limit_window, status, utilization, observed_at FROM runner_limit_readings
+          WHERE account_id = ?1 AND observed_at >= ?2`,
+      )
+      .bind(accountId, first)
+      .all<LimitTrendRow>();
+    return trendDaysOf(results, dayStarts);
+  }
+
+  /** The account's claimed and running jobs by runner, and its queued pull jobs (#1326 S2, the hero). */
+  async liveJobsOf(accountId: string): Promise<RunnerLiveJobs> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT runner_id, state, COUNT(*) AS n FROM jobs
+          WHERE account_id = ?1 AND state IN ('queued', 'claimed', 'running')
+            AND (state <> 'queued' OR dispatch = 'pull')
+          GROUP BY runner_id, state`,
+      )
+      .bind(accountId)
+      .all<{ runner_id: string | null; state: string; n: number }>();
+    const running = new Map<string, number>();
+    let queued = 0;
+    let total = 0;
+    for (const row of results) {
+      if (row.state === 'queued') {
+        queued += row.n;
+        continue;
+      }
+      total += row.n;
+      if (row.runner_id !== null) {
+        running.set(row.runner_id, (running.get(row.runner_id) ?? 0) + row.n);
+      }
+    }
+    return { running, total, queued };
   }
 
   /**

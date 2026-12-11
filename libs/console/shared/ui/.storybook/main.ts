@@ -47,6 +47,9 @@ const config: StorybookConfig = {
     '../../../widgets/goal/src/**/*.stories.ts',
     // The analytics dashboard and its chart presenters (#783 S3).
     '../../../widgets/analytics-dashboard/src/**/*.stories.ts',
+    // «Лимиты» (#1326 S2): the page states, one runner's card, the concurrency rule.
+    '../../../widgets/limits-panel/src/**/*.stories.ts',
+    '../../../features/limit-policy/src/**/*.stories.ts',
     // #1037: the schedule section of Settings › Team.
     '../../../features/schedule/src/**/*.stories.ts',
     // Settings › App › Вид (#1179).

@@ -44,7 +44,8 @@
     "noProjectsHint": "Przestrzeń projektu pojawi się tu po dodaniu repozytorium na ekranie „Wszystkie projekty”.",
     "skip": "Przejdź do treści",
     "snoozed": "powiadomienia wyciszone",
-    "analytics": "Analityka"
+    "analytics": "Analityka",
+    "limits": "Limity"
   },
   "space": {
     "sections": "Sekcje",
@@ -3344,7 +3345,7 @@
       "resume": "Wznów na ten miesiąc",
       "raise": "Zwiększ budżet",
       "readonly": "O budżecie decyduje tylko właściciel projektu.",
-      "openLimits": "Otwórz limity"
+      "openLimits": "Otwórz budżet"
     },
     "resume": {
       "title": "Wznowić pracę zespołu w {{project}}?",
@@ -4793,6 +4794,233 @@
       "message": "Wybór w tym pytaniu nie zostanie zapisany.",
       "ok": "Wyjdź",
       "stay": "Zostań"
+    }
+  },
+  "limits": {
+    "title": "Limity",
+    "lead": "Ile subskrypcji jest zajęte, kiedy nastąpi reset i ile sesji zespół uruchamia jednocześnie.",
+    "updated": "Zaktualizowano o {{time}}",
+    "refresh": "Odśwież",
+    "loading": "Wczytywanie limitów…",
+    "hero": {
+      "label": "Limity teraz",
+      "now": "Jednocześnie teraz",
+      "nowValue": {
+        "one": "do {{n}} sesji",
+        "few": "do {{n}} sesji",
+        "many": "do {{n}} sesji",
+        "other": "do {{n}} sesji"
+      },
+      "nowWait": "czekać na reset",
+      "source": {
+        "policy": "według reguły limitów",
+        "plan": "plan konta",
+        "runner": "ustawienia runnerów",
+        "offline": "żaden runner nie jest online"
+      },
+      "running": "W toku",
+      "runningValue": {
+        "one": "{{n}} sesja",
+        "few": "{{n}} sesje",
+        "many": "{{n}} sesji",
+        "other": "{{n}} sesji"
+      },
+      "held": "Czekają na limit",
+      "heldValue": {
+        "one": "{{n}} zadanie",
+        "few": "{{n}} zadania",
+        "many": "{{n}} zadań",
+        "other": "{{n}} zadania"
+      },
+      "heldNone": "brak",
+      "reset": "Najbliższy reset",
+      "resetUnknown": "nieznany",
+      "resetOf": "{{window}} · {{runner}}"
+    },
+    "runners": {
+      "title": "Runnery"
+    },
+    "runner": {
+      "subscription": "Subskrypcja",
+      "apiKey": "Klucz API",
+      "takes": "Teraz bierze: do {{n}} · w toku {{running}}",
+      "takesWait": "Teraz bierze: nic — czeka na reset limitu",
+      "takesNothing": {
+        "offline": "Teraz bierze: nic — runner jest offline",
+        "paused": "Teraz bierze: nic — runner jest wstrzymany"
+      },
+      "settings": "Ustawienia runnera"
+    },
+    "window": {
+      "five_hour": "5 godzin",
+      "seven_day": "Tydzień",
+      "seven_day_opus": "Tydzień · Opus",
+      "seven_day_sonnet": "Tydzień · Sonnet",
+      "seven_day_overage_included": "Dodatkowe użycie",
+      "overage": "Dodatkowe użycie",
+      "noPercent": "Claude nie podaje procentu",
+      "notLimiting": "Claude podaje tylko najbardziej zajęte okno",
+      "noneYet": "pojawią się po pierwszym zadaniu na tym runnerze",
+      "staleBody": "dane sprzed resetu o {{time}}, nowszych jeszcze brak",
+      "sr": "{{window}}: zajęte {{percent}}, {{status}}, {{reset}}.",
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude nie podaje procentu.",
+      "staleBodyNoReset": "dane są nieaktualne, nowszych jeszcze nie ma"
+    },
+    "status": {
+      "allowed": "W normie",
+      "allowed_warning": "Blisko limitu",
+      "rejected": "Limit wyczerpany",
+      "unknown": "Brak danych",
+      "stale": "Nieaktualne"
+    },
+    "reset": {
+      "today": "reset o {{time}}",
+      "day": "reset {{day}} o {{time}}",
+      "unknown": "czas resetu nieznany"
+    },
+    "age": "Dane: {{age}}",
+    "idle": "Runner nie pracował od {{time}}. Jeśli ta subskrypcja jest używana gdzie indziej, zajęte może być więcej.",
+    "tooOld": "Runner nie podaje limitów: należy zaktualizować go do wersji {{version}}.",
+    "trend": {
+      "title": "7 dni",
+      "noData": "Brak danych procentowych z tego tygodnia",
+      "gap": "brak danych",
+      "sr": "Tydzień na runnerze {{runner}}: szczyt okna „5 godzin” — {{peak}} {{day}}; okno „Tydzień” — od {{from}} do {{to}}.",
+      "srSpend": "Wydatki runnera {{runner}} z 7 dni: {{total}}.",
+      "table": "Jako tabela",
+      "chart": "Jako wykres",
+      "statusStrip": "Stan według dni"
+    },
+    "table": {
+      "day": "Dzień",
+      "worst": "Najgorszy stan",
+      "spend": "Wydatki"
+    },
+    "spend": {
+      "today": "Dziś",
+      "week": "7 dni",
+      "month": "Ten miesiąc",
+      "noWindows": "Klucze API nie mają okien limitów: pracę ograniczają budżet projektu i limity obszaru roboczego Anthropic."
+    },
+    "policy": {
+      "title": "Ile sesji jednocześnie",
+      "lead": "Konsola sama decyduje, ile sesji Claude uruchamiać jednocześnie, według zajętości subskrypcji. Reguła działa na każdy runner z subskrypcją osobno, według jego najbardziej zajętego okna: 5 godzin lub tydzień. Nie ogranicza runnerów z kluczem API.",
+      "enabled": "Stosuj regułę",
+      "disabled": "Reguła jest wyłączona: nadal obowiązują limit równoległości zespołu, plan i ustawienia runnerów.",
+      "bandsLegend": "Według zajętości subskrypcji",
+      "band": {
+        "first": "Zajęte mniej niż {{to}}%",
+        "middle": "Od {{from}} do {{to}}%",
+        "last": "Ponad {{from}}%"
+      },
+      "bandFirstLabel": "Zajęte mniej niż",
+      "bandMiddleLabel": "Od {{from}} do",
+      "sessions": {
+        "one": "{{n}} sesja",
+        "few": "{{n}} sesje",
+        "many": "{{n}} sesji",
+        "other": "{{n}} sesji"
+      },
+      "wait": "czekać na reset",
+      "boundaryAria": "Granica wiersza {{n}}, procent",
+      "sessionsAria": "Sesji przy zajętości: {{band}}",
+      "less": "Mniej sesji",
+      "more": "Więcej sesji",
+      "statusLegend": "Gdy procent jest nieznany",
+      "asTeam": "reguła nie ogranicza",
+      "unknownRow": "Brak danych lub nieaktualne",
+      "preview": "Teraz z tymi wartościami: {{list}}",
+      "previewUpTo": "{{runner}} — do {{n}}",
+      "previewWait": "{{runner}} — czekać na reset",
+      "previewFree": "{{runner}} — reguła nie ogranicza",
+      "previewNone": "brak jeszcze runnerów z subskrypcją",
+      "changed": "Zmieniono: {{who}}, {{day}} o {{time}}",
+      "changedAnon": "Zmieniono: {{day}} o {{time}}",
+      "you": "Ty",
+      "default": "Reguła domyślna",
+      "reset": "Przywróć domyślne",
+      "on": "włączone",
+      "off": "wyłączone",
+      "error": {
+        "boundary": "Należy wpisać liczbę całkowitą od 1 do 99.",
+        "order": "Granica musi być większa niż w wierszu wyżej ({{n}}%).",
+        "sessions": "Od 0 do 10 sesji. 0 oznacza czekanie na reset.",
+        "monotonic": "Przy większej zajętości nie może być więcej sesji niż wyżej ({{n}}).",
+        "stale": "Reguła została właśnie zmieniona w innym oknie. Ponowienie zapisze ją na nowej wersji.",
+        "forbidden": "Może to zrobić tylko właściciel konta.",
+        "offline": "Brak połączenia z konsolą. Należy sprawdzić sieć i ponowić.",
+        "failed": "Nie udało się. Należy ponowić nieco później."
+      },
+      "fix": "Do poprawienia pól: {{n}}",
+      "offlineSave": "Offline — nie można zapisać",
+      "bar": {
+        "label": "Niezapisane zmiany",
+        "count": {
+          "one": "{{n}} zmiana",
+          "few": "{{n}} zmiany",
+          "many": "{{n}} zmian",
+          "other": "{{n}} zmiany"
+        },
+        "discard": "Odrzuć",
+        "review": "Sprawdź i zapisz"
+      },
+      "confirm": {
+        "title": "Zapisać regułę?",
+        "body": "Obejmie kolejne zadania. Trwające zadania zostaną dokończone.",
+        "row": "{{label}}: było {{before}} → jest {{after}}",
+        "ok": "Zapisz",
+        "retry": "Ponów",
+        "cancel": "Anuluj"
+      },
+      "saved": "Reguła zapisana. Obejmie kolejne zadania.",
+      "leave": "Wyjść bez zapisywania?",
+      "leaveGo": "Wyjdź",
+      "leaveStay": "Zostań"
+    },
+    "top": {
+      "title": "Najdroższe w tym tygodniu",
+      "sub": "Scalone w ciągu 7 dni, według sumy wszystkich uruchomień zadania",
+      "empty": "W tym tygodniu nic nie scalono",
+      "error": "Nie udało się wczytać wydatków",
+      "all": "Wszystkie wydatki w analityce"
+    },
+    "empty": {
+      "title": "Brak jeszcze runnerów",
+      "body": "Limity pojawią się po podłączeniu runnera i wykonaniu przez niego pierwszego zadania.",
+      "cta": "Podłącz runner"
+    },
+    "error": {
+      "pageTitle": "Nie udało się wczytać limitów",
+      "pageBody": "Należy sprawdzić połączenie i spróbować ponownie.",
+      "retry": "Ponów"
+    },
+    "stale": "Nie udało się odświeżyć — pokazano dane z {{time}}.",
+    "staleOffline": "Brak sieci. Pokazano dane z {{time}}; odświeżymy po przywróceniu połączenia.",
+    "rateLimited": "Konsola prosi o chwilę cierpliwości — odświeżymy o {{time}}",
+    "forbidden": {
+      "title": "Limity widzi właściciel konta",
+      "body": "Rola na tym koncie: członek. Limity własnych runnerów są widoczne na własnym koncie."
+    },
+    "open": "Otwórz limity",
+    "runnerLine": "Limity Claude: {{window}} — {{percent}}, {{reset}}",
+    "runnerLineStatus": "Limity Claude: {{window}} — {{status}}, {{reset}}",
+    "runnerLineNone": "Limity Claude: brak jeszcze danych"
+  },
+  "cost": {
+    "label": "Koszt",
+    "apiPrices": "w cenach API",
+    "soFar": "{{usd}} do tej pory · praca trwa",
+    "atLeast": {
+      "one": "co najmniej {{usd}} — {{n}} uruchomienie nie ma danych o koszcie",
+      "few": "co najmniej {{usd}} — {{n}} uruchomienia nie mają danych o koszcie",
+      "many": "co najmniej {{usd}} — {{n}} uruchomień nie ma danych o koszcie",
+      "other": "co najmniej {{usd}} — {{n}} uruchomienia nie ma danych o koszcie"
+    },
+    "breakdown": {
+      "one": "{{n}} uruchomienie: rozwój {{build}}, kontrole {{check}}",
+      "few": "{{n}} uruchomienia: rozwój {{build}}, kontrole {{check}}",
+      "many": "{{n}} uruchomień: rozwój {{build}}, kontrole {{check}}",
+      "other": "{{n}} uruchomienia: rozwój {{build}}, kontrole {{check}}"
     }
   }
 }

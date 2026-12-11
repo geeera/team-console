@@ -1,0 +1,40 @@
+<section class="top" aria-labelledby="tc-limits-top-title" data-testid="limits-top">
+  <h2 class="top__title" id="tc-limits-top-title">{{ words().t('limits.top.title') }}</h2>
+  <p class="top__sub">{{ words().t('limits.top.sub') }}</p>
+  @switch (state().kind) { @case ('loading') {
+  <ul class="top__list" aria-hidden="true">
+    @for (skeleton of [1, 2, 3, 4, 5]; track skeleton) {
+    <li class="top__row top__row--skeleton"></li>
+    }
+  </ul>
+  } @case ('error') {
+  <p class="top__note" role="status">{{ words().t('limits.top.error') }}</p>
+  <button tc-button type="button" (click)="load()">{{ words().t('limits.error.retry') }}</button>
+  } @case ('ready') { @if (rows().length > 0) {
+  <ol class="top__list" data-testid="limits-top-rows">
+    @for (entry of rows(); track $index) {
+    <li class="top__row">
+      <span class="top__name">
+        @if (entry.row.itemNumber !== null) {
+        <a [routerLink]="['/p', entry.row.project, 't', entry.row.itemNumber]"
+          ><span class="top__key">{{ entry.row.key }}</span> <span dir="auto">{{ entry.row.title }}</span></a
+        >
+        } @else {
+        <span class="top__key">{{ entry.row.key }}</span> <span dir="auto">{{ entry.row.title }}</span>
+        }
+      </span>
+      <span class="top__cost">{{ usd(entry.row.cost) }}</span>
+      <span class="top__project">{{ entry.row.project }}</span>
+      @if (entry.isApiEstimate) {
+      <span class="top__label">{{ words().t('cost.apiPrices') }}</span>
+      }
+    </li>
+    }
+  </ol>
+  } @else {
+  <p class="top__note" data-testid="limits-top-empty">{{ words().t('limits.top.empty') }}</p>
+  } } }
+  <a class="top__all" routerLink="/analytics" [queryParams]="{ range: '7d' }"
+    >{{ words().t('limits.top.all') }}<tc-icon name="chevron-right" size="sm"
+  /></a>
+</section>

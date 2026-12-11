@@ -1,0 +1,141 @@
+<section class="policy" aria-labelledby="tc-limit-policy-title" data-testid="limit-policy">
+  <h2 #heading class="policy__title" id="tc-limit-policy-title" tabindex="-1">
+    {{ words().t('limits.policy.title') }}
+  </h2>
+  <p class="policy__lead">{{ words().t('limits.policy.lead') }}</p>
+
+  <div class="policy__switch">
+    <button
+      tc-switch
+      type="button"
+      data-testid="limit-policy-enabled"
+      [attr.aria-label]="words().t('limits.policy.enabled')"
+      [ngModel]="draft().enabled"
+      (ngModelChange)="setEnabled($event)"
+    ></button>
+    <span aria-hidden="true">{{ words().t('limits.policy.enabled') }}</span>
+  </div>
+  @if (!draft().enabled) {
+  <p class="policy__note" data-testid="limit-policy-off">{{ words().t('limits.policy.disabled') }}</p>
+  }
+
+  <fieldset class="policy__set">
+    <legend class="policy__legend">{{ words().t('limits.policy.bandsLegend') }}</legend>
+    @for (boundary of draft().boundaries; track $index; let index = $index) {
+    <div class="band" [attr.data-testid]="'limit-policy-band-' + index">
+      <span class="band__label">
+        @if (index === 0) { {{ words().t('limits.policy.bandFirstLabel') }} } @else { {{
+        words().t('limits.policy.bandMiddleLabel', { from: draft().boundaries[index - 1] }) }} }
+        <span class="band__boundary">
+          <input
+            class="band__input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="2"
+            [attr.data-field]="boundaryOf(index)"
+            [attr.data-testid]="'limit-policy-boundary-' + index"
+            [attr.aria-label]="words().t('limits.policy.boundaryAria', { n: index + 1 })"
+            [attr.aria-invalid]="errorOf(boundaryOf(index)) === null ? null : 'true'"
+            [attr.aria-describedby]="errorOf(boundaryOf(index)) === null ? null : errorId(boundaryOf(index))"
+            [value]="boundary"
+            (input)="setBoundary(index, $any($event.target).value)"
+            (blur)="touch(boundaryOf(index))"
+          />
+          <span aria-hidden="true">%</span>
+        </span>
+      </span>
+      <tc-number-stepper
+        [attr.data-field]="sessionsOf(index)"
+        [attr.data-testid]="'limit-policy-sessions-' + index"
+        [value]="draft().sessions[index] ?? 0"
+        (valueChange)="setSessions(index, $event)"
+        [min]="0"
+        [max]="10"
+        [label]="words().t('limits.policy.sessionsAria', { band: bandLabel(index) })"
+        [valueText]="sessionsText(draft().sessions[index] ?? 0)"
+        [emphasis]="(draft().sessions[index] ?? 0) === 0"
+        [invalid]="errorOf(sessionsOf(index)) !== null"
+        [describedBy]="errorOf(sessionsOf(index)) === null ? null : errorId(sessionsOf(index))"
+        [decreaseLabel]="words().t('limits.policy.less')"
+        [increaseLabel]="words().t('limits.policy.more')"
+      />
+      @if (errorOf(boundaryOf(index)); as error) {
+      <p class="band__error" [id]="errorId(boundaryOf(index))">{{ error }}</p>
+      } @if (errorOf(sessionsOf(index)); as error) {
+      <p class="band__error" [id]="errorId(sessionsOf(index))">{{ error }}</p>
+      }
+    </div>
+    }
+    <div class="band">
+      <span class="band__label">{{ words().t('limits.policy.band.last', { from: lastBoundary() }) }}</span>
+      <span class="band__fixed band__fixed--wait">{{ words().t('limits.policy.wait') }}</span>
+    </div>
+  </fieldset>
+
+  <fieldset class="policy__set">
+    <legend class="policy__legend">{{ words().t('limits.policy.statusLegend') }}</legend>
+    <div class="band">
+      <span class="band__label"
+        ><tc-chip tone="success">{{ words().t('limits.status.allowed') }}</tc-chip></span
+      >
+      <span class="band__fixed">{{ words().t('limits.policy.asTeam') }}</span>
+    </div>
+    <div class="band">
+      <span class="band__label"
+        ><tc-chip tone="warning">{{ words().t('limits.status.allowed_warning') }}</tc-chip></span
+      >
+      <tc-number-stepper
+        data-field="warning"
+        data-testid="limit-policy-warning"
+        [value]="draft().warning"
+        (valueChange)="setWarning($event)"
+        [min]="0"
+        [max]="10"
+        [label]="words().t('limits.policy.sessionsAria', { band: words().t('limits.status.allowed_warning') })"
+        [valueText]="sessionsText(draft().warning)"
+        [emphasis]="draft().warning === 0"
+        [decreaseLabel]="words().t('limits.policy.less')"
+        [increaseLabel]="words().t('limits.policy.more')"
+      />
+    </div>
+    <div class="band">
+      <span class="band__label"
+        ><tc-chip tone="danger">{{ words().t('limits.status.rejected') }}</tc-chip></span
+      >
+      <span class="band__fixed band__fixed--wait">{{ words().t('limits.policy.wait') }}</span>
+    </div>
+    <div class="band">
+      <span class="band__label">{{ words().t('limits.policy.unknownRow') }}</span>
+      <span class="band__fixed">{{ words().t('limits.policy.asTeam') }}</span>
+    </div>
+  </fieldset>
+
+  @if (previewText(); as text) {
+  <p class="policy__preview" data-testid="limit-policy-preview">{{ text }}</p>
+  }
+  <div class="policy__foot">
+    <p class="policy__changed" data-testid="limit-policy-changed">{{ changedText() }}</p>
+    <button
+      tc-button
+      variant="quiet"
+      type="button"
+      data-testid="limit-policy-defaults"
+      (click)="restoreDefaults()"
+    >
+      {{ words().t('limits.policy.reset') }}
+    </button>
+  </div>
+</section>
+
+@if (isDirty()) {
+<tc-save-bar
+  [label]="words().t('limits.policy.bar.label')"
+  [countText]="words().plural('limits.policy.bar.count', changes().length)"
+  [discardText]="words().t('limits.policy.bar.discard')"
+  [reviewText]="words().t('limits.policy.bar.review')"
+  [offReason]="offReason()"
+  (review)="review()"
+  (discard)="discard()"
+/>
+}

@@ -150,7 +150,7 @@ export interface AnalyticsSprintChoice {
 
 const SCOPED = `SELECT value FROM json_each(?1)`;
 
-const COST_SQL = `CASE WHEN NOT json_valid(result) THEN NULL
+export const JOB_COST_SQL = `CASE WHEN NOT json_valid(result) THEN NULL
   WHEN json_type(result, '$.metrics.total_cost_usd') IN ('integer', 'real') THEN json_extract(result, '$.metrics.total_cost_usd')
   WHEN json_type(result, '$.metrics.total_cost_usd') IS NOT NULL THEN NULL
   WHEN json_type(result, '$.metrics.costUsd') IN ('integer', 'real') THEN json_extract(result, '$.metrics.costUsd')
@@ -275,8 +275,119 @@ function kindsOf(json: string): ItemKind[] {
 const isoMinus = (iso: string, days: number): string =>
   new Date(Date.parse(iso) - days * 86_400_000).toISOString();
 
+/** One role's share of a task's or a run's cost (#1326 S2): the route folds roles into families. */
+export interface CostRoleRecord {
+  readonly role: string;
+  /** Dollars over the jobs with a cost. */
+  readonly usd: number;
+  /** Jobs that ran or run. */
+  readonly jobs: number;
+  /** Ended jobs with no cost figure. */
+  readonly missing: number;
+  /** Claimed or running jobs. */
+  readonly running: number;
+}
+
+export type CostSelector = { readonly item: number } | { readonly run: string };
+
+export interface ProjectCostFacts {
+  /** `projects.access_source`: whose money the figure is. */
+  readonly accessSource: AccessSource;
+  readonly roles: readonly CostRoleRecord[];
+}
+
+/** One finished job of a runner with a cost, for its spend (#1326 S2). */
+export interface RunnerCostRecord {
+  readonly runnerId: string;
+  readonly finishedAt: string;
+  readonly usd: number;
+}
+
+// A job that ran or runs: a queued or never-started one is not a run of the task.
+const RAN_SQL = `(started_at IS NOT NULL OR state IN ('claimed', 'running'))`;
+
+// An item's `task` jobs and the `review` jobs of the pull request its newest `pr-linked` event names (analytics' own
+// attribution of cost to a task).
+const ITEM_JOBS_SQL = `(kind = 'task' AND json_extract(payload, '$.items[0]') = ?2)
+  OR (kind = 'review' AND json_extract(payload, '$.pr') = (
+    SELECT json_extract(e.after, '$.number') FROM items i
+      JOIN item_events e ON e.item_id = i.id AND e.kind = 'pr-linked' AND e.duplicate_of IS NULL
+     WHERE i.project_slug = ?1 AND i.number = ?2 ORDER BY e.id DESC LIMIT 1))`;
+
+// A run's jobs: its own `payload.run`, or its parent step's. `json_extract(payload, '$.run')` exactly: the expression
+// `jobs_project_payload_run` (0061) indexes.
+const RUN_JOBS_SQL = `json_extract(payload, '$.run') = ?2
+  OR parent_job_id IN (SELECT id FROM jobs WHERE project_slug = ?1 AND json_extract(payload, '$.run') = ?2)`;
+
 export class AnalyticsRepo {
   constructor(private readonly db: D1Database) {}
+
+  /**
+   * What a task or a run cost (#1326 S2), per role, through `JOB_COST_SQL` — the figure analytics and `project_spend`
+   * use. `slug` is the route's, reached through the request's scope.
+   */
+  async costOf(slug: string, selector: CostSelector): Promise<ProjectCostFacts> {
+    const isItem = 'item' in selector;
+    const [roles, project] = await this.db.batch<Record<string, unknown>>([
+      this.db
+        .prepare(
+          `SELECT role, COALESCE(SUM(cost), 0) AS usd, COUNT(*) AS jobs,
+                  SUM(CASE WHEN cost IS NULL AND state NOT IN ('claimed', 'running') THEN 1 ELSE 0 END) AS missing,
+                  SUM(CASE WHEN state IN ('claimed', 'running') THEN 1 ELSE 0 END) AS running
+             FROM (SELECT role, state, ${JOB_COST_SQL} AS cost FROM jobs
+                    WHERE project_slug = ?1 AND ${RAN_SQL} AND (${isItem ? ITEM_JOBS_SQL : RUN_JOBS_SQL}))
+            GROUP BY role ORDER BY role`,
+        )
+        .bind(slug, isItem ? selector.item : selector.run),
+      this.db.prepare(`SELECT access_source FROM projects WHERE slug = ?1`).bind(slug),
+    ]);
+    const rows = (roles?.results ?? []) as unknown as {
+      role: string;
+      usd: number;
+      jobs: number;
+      missing: number;
+      running: number;
+    }[];
+    const source = (project?.results[0] as { access_source: string } | undefined)?.access_source;
+    return {
+      accessSource: source === 'api_key' ? 'api_key' : 'subscription',
+      roles: rows.map((row) => ({
+        role: row.role,
+        usd: usd(row.usd) ?? 0,
+        jobs: row.jobs,
+        missing: row.missing,
+        running: row.running,
+      })),
+    };
+  }
+
+  /**
+   * The finished jobs with a cost of the account's `runnerIds` since `from` (#1326 S2: an API-key runner's spend), the
+   * same per-job figure. The account is the route's, so another account's runner id reads nothing.
+   */
+  async runnerCostsOf(
+    accountId: string,
+    runnerIds: readonly string[],
+    from: string,
+  ): Promise<RunnerCostRecord[]> {
+    if (runnerIds.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT runner_id, finished_at, cost FROM (
+           SELECT runner_id, finished_at, ${JOB_COST_SQL} AS cost FROM jobs
+            WHERE account_id = ?1 AND runner_id IN (SELECT value FROM json_each(?2))
+              AND finished_at IS NOT NULL AND finished_at >= ?3)
+          WHERE cost IS NOT NULL`,
+      )
+      .bind(accountId, JSON.stringify(runnerIds), from)
+      .all<{ runner_id: string; finished_at: string; cost: unknown }>();
+    return results.flatMap((row) => {
+      const cost = usd(row.cost);
+      return cost === null ? [] : [{ runnerId: row.runner_id, finishedAt: row.finished_at, usd: cost }];
+    });
+  }
 
   /** The sprint `range=sprint` reads: the open one with the highest number, else the latest; `null` with none. */
   async sprintOf(slug: string): Promise<AnalyticsSprintChoice | null> {
@@ -331,7 +442,7 @@ export class AnalyticsRepo {
       this.db
         .prepare(
           `SELECT id, project_slug, kind, role, state, created_at, started_at, finished_at, runner_id, team_config_revision,
-                  ${COST_SQL} AS cost,
+                  ${JOB_COST_SQL} AS cost,
                   CASE WHEN kind = 'review' THEN json_extract(payload, '$.pr') END AS pr,
                   CASE WHEN kind = 'task' THEN json_extract(payload, '$.items[0]') END AS item,
                   COALESCE(json_extract(payload, '$.run'),

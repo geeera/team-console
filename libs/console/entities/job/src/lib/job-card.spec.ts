@@ -15,6 +15,7 @@ import { jobEventFixture, jobFixture, queuedJobFixture } from './job.fixture';
     [events]="events()"
     [eventsFailed]="failed()"
     [actionsSetupLink]="['/settings', 'projects', 'storify', 'actions']"
+    [showsCost]="showsCost()"
   />`,
 })
 class Host {
@@ -22,6 +23,7 @@ class Host {
   readonly runner = signal('E2E Mac');
   readonly events = signal<readonly JobEventDto[]>([]);
   readonly failed = signal(false);
+  readonly showsCost = signal(false);
 }
 
 describe('JobCard', () => {
@@ -35,6 +37,18 @@ describe('JobCard', () => {
 
   const text = (root: HTMLElement, id: string): string =>
     root.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? '';
+
+  it('shows a finished job’s cost to the owner only (#1326)', () => {
+    const finished = jobFixture({ state: 'finished', result: { metrics: { total_cost_usd: 2.1 } } });
+    const owner = render((host) => {
+      host.job.set(finished);
+      host.showsCost.set(true);
+    });
+    expect(text(owner, 'job-cost').replace(/\s/g, ' ')).toBe('2,10 $');
+    TestBed.resetTestingModule();
+    const member = render((host) => host.job.set(finished));
+    expect(member.querySelector('[data-testid="job-cost"]')).toBeNull();
+  });
 
   it('names the kind, the state and the runner that holds the job, labelled by its heading', () => {
     const root = render();

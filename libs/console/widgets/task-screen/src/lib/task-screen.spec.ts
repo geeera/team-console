@@ -7,7 +7,7 @@ import { NetworkStatus } from '@console/shared/api';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
 import { jobFixture } from '@console/entities/job';
-import type { ItemDto, JobDto } from '@shared/contracts';
+import type { ItemDto, JobDto, ProjectCostDto } from '@shared/contracts';
 import { TaskScreen } from './task-screen';
 
 const BASE = '/api/v1/projects/team-console';
@@ -54,7 +54,7 @@ async function settle(): Promise<void> {
   }
 }
 
-function setup(online = true) {
+function setup(online = true, ownsAccount = false) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -69,6 +69,7 @@ function setup(online = true) {
   fixture.componentRef.setInput('slug', 'team-console');
   fixture.componentRef.setInput('number', 7);
   fixture.componentRef.setInput('projectName', 'team-console');
+  fixture.componentRef.setInput('ownsAccount', ownsAccount);
   fixture.detectChanges();
   return { fixture, root: fixture.nativeElement as HTMLElement, http: TestBed.inject(HttpTestingController) };
 }
@@ -77,6 +78,7 @@ async function answerLoad(
   http: HttpTestingController,
   item: ItemDto | null,
   jobs: readonly JobDto[] = [],
+  cost: ProjectCostDto | null = null,
 ): Promise<void> {
   const read = http.expectOne(`${BASE}/items/7`);
   if (item === null) {
@@ -112,9 +114,43 @@ async function answerLoad(
     .expectOne((r) => r.url === `${BASE}/jobs`)
     .flush({ jobs, nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
   await settle();
+  // Only the owner's screen reads the cost, once the task's own reads are in; a member's never asks (#1326).
+  if (cost !== null) {
+    http.expectOne((r) => r.url === `${BASE}/cost`).flush(cost);
+  }
+  await settle();
 }
 
 describe('TaskScreen', () => {
+  it('shows the owner the task’s cost at API prices with its families, and a member no cost row (#1326)', async () => {
+    const owner = setup(true, true);
+    await answerLoad(owner.http, ITEM, [], {
+      usd: 12.4,
+      jobs: 7,
+      missing: 0,
+      running: 0,
+      byFamily: { build: 9.1, check: 3.3 },
+      pricing: 'api-estimate',
+    });
+    owner.fixture.detectChanges();
+    const row = owner.root.querySelector('[data-testid="task-cost"]');
+    expect(
+      row?.querySelector('[data-testid="task-cost-value"]')?.textContent?.replace(/\s/g, ' ').trim(),
+    ).toBe('12,40 $');
+    expect(row?.querySelector('[data-testid="task-cost-pricing"]')?.textContent?.trim()).toBe('по ценам API');
+    expect(row?.textContent?.replace(/\s+/g, ' ')).toContain(
+      '7 запусков: разработка 9,10 $, проверки 3,30 $',
+    );
+  });
+
+  it('never reads the cost for a member, so no row and no 403', async () => {
+    const member = setup();
+    await answerLoad(member.http, ITEM);
+    member.fixture.detectChanges();
+    member.http.expectNone((r) => r.url === `${BASE}/cost`);
+    expect(member.root.querySelector('[data-testid="task-cost"]')).toBeNull();
+  });
+
   it('shows the task: h1, ledger with pickers, the old GitHub link, details and history', async () => {
     const { fixture, root, http } = setup();
     expect(root.textContent).toContain('Загружаем задачу…');

@@ -37,6 +37,11 @@ const SCREENS: readonly Screen[] = [
     open: (page) => visit(page, '/settings', (p) => expect(p.getByTestId('push-section')).toBeVisible()),
   },
   {
+    // #1326: no runner reports yet, so the empty runners block, the rule editor and the top list.
+    name: 'Limits',
+    open: (page) => visit(page, '/limits', (p) => expect(p.getByTestId('limit-policy')).toBeVisible()),
+  },
+  {
     name: 'Project setup, archive dialog',
     open: async (page) => {
       await visit(page, '/settings/projects/private-product', (p) =>

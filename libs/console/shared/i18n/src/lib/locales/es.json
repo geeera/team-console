@@ -44,7 +44,8 @@
     "noProjectsHint": "Añada un repositorio en «Todos los proyectos» y su espacio aparecerá aquí.",
     "skip": "Ir al contenido",
     "snoozed": "avisos silenciados",
-    "analytics": "Analítica"
+    "analytics": "Analítica",
+    "limits": "Límites"
   },
   "space": {
     "sections": "Secciones",
@@ -3344,7 +3345,7 @@
       "resume": "Reanudar este mes",
       "raise": "Aumentar presupuesto",
       "readonly": "Solo el propietario del proyecto decide sobre el presupuesto.",
-      "openLimits": "Abrir límites"
+      "openLimits": "Abrir presupuesto"
     },
     "resume": {
       "title": "¿Reanudar el equipo en {{project}}?",
@@ -4793,6 +4794,233 @@
       "message": "Su elección en esta pregunta no se guardará.",
       "ok": "Salir",
       "stay": "Quedarse"
+    }
+  },
+  "limits": {
+    "title": "Límites",
+    "lead": "Cuánto de su plan está usado, cuándo se restablece y cuántas sesiones ejecuta el equipo a la vez.",
+    "updated": "Actualizado a las {{time}}",
+    "refresh": "Actualizar",
+    "loading": "Cargando límites…",
+    "hero": {
+      "label": "Límites ahora",
+      "now": "A la vez ahora",
+      "nowValue": {
+        "one": "hasta {{n}} sesión",
+        "few": "hasta {{n}} sesiones",
+        "many": "hasta {{n}} sesiones",
+        "other": "hasta {{n}} sesiones"
+      },
+      "nowWait": "esperar al restablecimiento",
+      "source": {
+        "policy": "según la regla de límites",
+        "plan": "el plan de la cuenta",
+        "runner": "la configuración de los runners",
+        "offline": "ningún runner conectado"
+      },
+      "running": "En curso",
+      "runningValue": {
+        "one": "{{n}} sesión",
+        "few": "{{n}} sesiones",
+        "many": "{{n}} sesiones",
+        "other": "{{n}} sesiones"
+      },
+      "held": "Esperan límite",
+      "heldValue": {
+        "one": "{{n}} trabajo",
+        "few": "{{n}} trabajos",
+        "many": "{{n}} trabajos",
+        "other": "{{n}} trabajos"
+      },
+      "heldNone": "ninguno",
+      "reset": "Próximo restablecimiento",
+      "resetUnknown": "desconocido",
+      "resetOf": "{{window}} · {{runner}}"
+    },
+    "runners": {
+      "title": "Runners"
+    },
+    "runner": {
+      "subscription": "Suscripción",
+      "apiKey": "Clave de API",
+      "takes": "Toma ahora: hasta {{n}} · {{running}} en curso",
+      "takesWait": "Toma ahora: nada — espera a que se restablezca el límite",
+      "takesNothing": {
+        "offline": "Toma ahora: nada — el runner no está conectado",
+        "paused": "Toma ahora: nada — el runner está en pausa"
+      },
+      "settings": "Configurar el runner"
+    },
+    "window": {
+      "five_hour": "5 horas",
+      "seven_day": "Semana",
+      "seven_day_opus": "Semana · Opus",
+      "seven_day_sonnet": "Semana · Sonnet",
+      "seven_day_overage_included": "Uso adicional",
+      "overage": "Uso adicional",
+      "noPercent": "Claude no informa del porcentaje",
+      "notLimiting": "Claude solo informa de la ventana más ocupada",
+      "noneYet": "llegarán tras el primer trabajo en este runner",
+      "staleBody": "datos de antes del restablecimiento de las {{time}}, aún no hay nuevos",
+      "sr": "{{window}}: {{percent}} usado, {{status}}, {{reset}}.",
+      "srNoPercent": "{{window}}: {{status}}, {{reset}}. Claude no informa del porcentaje.",
+      "staleBodyNoReset": "los datos están desactualizados y aún no hay nuevos"
+    },
+    "status": {
+      "allowed": "Correcto",
+      "allowed_warning": "Cerca del límite",
+      "rejected": "Límite alcanzado",
+      "unknown": "Sin datos",
+      "stale": "Desactualizado"
+    },
+    "reset": {
+      "today": "se restablece a las {{time}}",
+      "day": "se restablece el {{day}} a las {{time}}",
+      "unknown": "hora de restablecimiento desconocida"
+    },
+    "age": "Datos: {{age}}",
+    "idle": "Este runner está inactivo desde las {{time}}. Si usa esta suscripción en otro lugar, puede haber más uso.",
+    "tooOld": "Este runner no informa de los límites: actualícelo a la versión {{version}}.",
+    "trend": {
+      "title": "7 días",
+      "noData": "Sin datos de porcentaje esta semana",
+      "gap": "sin datos",
+      "sr": "Semana en {{runner}}: pico de la ventana de 5 horas {{peak}} el {{day}}; semanal de {{from}} a {{to}}.",
+      "srSpend": "Gasto de {{runner}} en 7 días: {{total}}.",
+      "table": "Como tabla",
+      "chart": "Como gráfico",
+      "statusStrip": "Estado por día"
+    },
+    "table": {
+      "day": "Día",
+      "worst": "Peor estado",
+      "spend": "Gasto"
+    },
+    "spend": {
+      "today": "Hoy",
+      "week": "7 días",
+      "month": "Este mes",
+      "noWindows": "Las claves de API no tienen ventanas de uso: el presupuesto del proyecto y los límites de su espacio de trabajo de Anthropic limitan el trabajo."
+    },
+    "policy": {
+      "title": "Sesiones a la vez",
+      "lead": "La consola decide cuántas sesiones de Claude ejecutar a la vez según el uso del plan. La regla se aplica a cada runner con suscripción por separado, según su ventana más ocupada: 5 horas o semana. No limita los runners con clave de API.",
+      "enabled": "Aplicar la regla",
+      "disabled": "La regla está desactivada: siguen vigentes el límite de paralelismo del equipo, el plan y los ajustes de los runners.",
+      "bandsLegend": "Según el uso del plan",
+      "band": {
+        "first": "Menos del {{to}} % usado",
+        "middle": "Del {{from}} al {{to}} %",
+        "last": "Más del {{from}} %"
+      },
+      "bandFirstLabel": "Menos del",
+      "bandMiddleLabel": "Del {{from}} al",
+      "sessions": {
+        "one": "{{n}} sesión",
+        "few": "{{n}} sesiones",
+        "many": "{{n}} sesiones",
+        "other": "{{n}} sesiones"
+      },
+      "wait": "esperar al restablecimiento",
+      "boundaryAria": "Límite de la fila {{n}}, porcentaje",
+      "sessionsAria": "Sesiones con: {{band}}",
+      "less": "Menos sesiones",
+      "more": "Más sesiones",
+      "statusLegend": "Si el porcentaje es desconocido",
+      "asTeam": "la regla no limita",
+      "unknownRow": "Sin datos o desactualizado",
+      "preview": "Con estos valores ahora: {{list}}",
+      "previewUpTo": "{{runner}} — hasta {{n}}",
+      "previewWait": "{{runner}} — esperar al restablecimiento",
+      "previewFree": "{{runner}} — la regla no limita",
+      "previewNone": "aún no hay runners con suscripción",
+      "changed": "Modificado: {{who}}, {{day}} a las {{time}}",
+      "changedAnon": "Modificado: {{day}} a las {{time}}",
+      "you": "usted",
+      "default": "Regla predeterminada",
+      "reset": "Restablecer valores predeterminados",
+      "on": "activado",
+      "off": "desactivado",
+      "error": {
+        "boundary": "Introduzca un número entero del 1 al 99.",
+        "order": "El límite debe ser mayor que el de la fila anterior ({{n}} %).",
+        "sessions": "De 0 a 10 sesiones. 0 significa esperar al restablecimiento.",
+        "monotonic": "Con más uso no puede haber más sesiones que en la fila anterior ({{n}}).",
+        "stale": "La regla acaba de cambiar en otra ventana. Vuelva a intentarlo para guardar sobre la nueva versión.",
+        "forbidden": "Solo el propietario de la cuenta puede hacerlo.",
+        "offline": "No hay conexión con la consola. Compruebe la red e inténtelo de nuevo.",
+        "failed": "No ha funcionado. Vuelva a intentarlo un poco más tarde."
+      },
+      "fix": "Corrija {{n}} campos",
+      "offlineSave": "Sin conexión: no se puede guardar",
+      "bar": {
+        "label": "Cambios sin guardar",
+        "count": {
+          "one": "{{n}} cambio",
+          "few": "{{n}} cambios",
+          "many": "{{n}} cambios",
+          "other": "{{n}} cambios"
+        },
+        "discard": "Descartar",
+        "review": "Revisar y guardar"
+      },
+      "confirm": {
+        "title": "¿Guardar la regla?",
+        "body": "Se aplica a los próximos trabajos. Los trabajos en curso terminan.",
+        "row": "{{label}}: antes {{before}} → ahora {{after}}",
+        "ok": "Guardar",
+        "retry": "Reintentar",
+        "cancel": "Cancelar"
+      },
+      "saved": "Regla guardada. Se aplica a los próximos trabajos.",
+      "leave": "¿Salir sin guardar?",
+      "leaveGo": "Salir",
+      "leaveStay": "Quedarse"
+    },
+    "top": {
+      "title": "Lo más caro de la semana",
+      "sub": "Fusionadas en los últimos 7 días, por el total de todas sus ejecuciones",
+      "empty": "Nada fusionado esta semana",
+      "error": "No se pudo cargar el gasto",
+      "all": "Todo el gasto en Analítica"
+    },
+    "empty": {
+      "title": "Aún no hay runners",
+      "body": "Los límites aparecerán cuando conecte un runner y ejecute su primer trabajo.",
+      "cta": "Conectar un runner"
+    },
+    "error": {
+      "pageTitle": "No se pudieron cargar los límites",
+      "pageBody": "Compruebe la conexión e inténtelo de nuevo.",
+      "retry": "Reintentar"
+    },
+    "stale": "No se pudo actualizar: se muestran los datos de las {{time}}.",
+    "staleOffline": "Sin conexión. Se muestran los datos de las {{time}}; actualizaremos cuando vuelva la conexión.",
+    "rateLimited": "La consola pide esperar: actualizaremos a las {{time}}",
+    "forbidden": {
+      "title": "Solo el propietario de la cuenta ve los límites",
+      "body": "Usted es miembro de esta cuenta. Los límites de sus propios runners los ve en su propia cuenta."
+    },
+    "open": "Abrir límites",
+    "runnerLine": "Límites de Claude: {{window}} — {{percent}}, {{reset}}",
+    "runnerLineStatus": "Límites de Claude: {{window}} — {{status}}, {{reset}}",
+    "runnerLineNone": "Límites de Claude: aún no hay datos"
+  },
+  "cost": {
+    "label": "Coste",
+    "apiPrices": "a precios de la API",
+    "soFar": "{{usd}} hasta ahora · trabajo en curso",
+    "atLeast": {
+      "one": "al menos {{usd}}: {{n}} ejecución no tiene datos de coste",
+      "few": "al menos {{usd}}: {{n}} ejecuciones no tienen datos de coste",
+      "many": "al menos {{usd}}: {{n}} ejecuciones no tienen datos de coste",
+      "other": "al menos {{usd}}: {{n}} ejecuciones no tienen datos de coste"
+    },
+    "breakdown": {
+      "one": "{{n}} ejecución: desarrollo {{build}}, revisiones {{check}}",
+      "few": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}",
+      "many": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}",
+      "other": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}"
     }
   }
 }

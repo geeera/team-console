@@ -1,0 +1,61 @@
+/* One control high (44 px on touch through --control-h); the value cell is wide enough for «ждать сброса». */
+:host {
+  display: inline-grid;
+  grid-template-columns:
+    var(--control-h) minmax(calc(var(--space-16) + var(--space-8)), max-content)
+    var(--control-h);
+  align-items: stretch;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+:host([data-invalid='true']) {
+  border-color: var(--danger-text);
+  box-shadow: 0 0 0 var(--border-w) var(--danger-text);
+}
+
+.tc-stepper__btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tc-stepper__btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tc-stepper__btn:disabled {
+  cursor: default;
+  opacity: var(--disabled-opacity);
+}
+
+.tc-stepper__value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  border-inline: var(--border-w) solid var(--border);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tc-stepper__value:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(var(--focus-w) * -1);
+}
+
+.tc-stepper__value--emphasis {
+  color: var(--warning-text);
+  font-weight: var(--fw-semibold);
+}
