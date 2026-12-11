@@ -21,6 +21,23 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const iso = (msFromNow: number): string => new Date(Date.now() + msFromNow).toISOString();
 const isPhone = (testInfo: TestInfo): boolean => testInfo.project.name !== 'desktop';
+const ZONE = 'Europe/Kyiv';
+/** One reset instant for the whole spec, seeded and worded from the same value. */
+const RESET_AT = new Date(Date.now() + 3 * HOUR_MS);
+
+/**
+ * The page's wording of `RESET_AT` in the browser's zone: «сброс в HH:MM» on the same local day, «сброс <день> в
+ * HH:MM» past midnight. Derived from the seeded instant, so the spec reads the same at noon and at 23:00 (#1406 QA).
+ */
+function resetWords(): string {
+  const dayOf = (at: Date): string => at.toLocaleDateString('ru-RU', { timeZone: ZONE });
+  const time = RESET_AT.toLocaleTimeString('ru-RU', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' });
+  if (dayOf(RESET_AT) === dayOf(new Date())) {
+    return `сброс в ${time}`;
+  }
+  const weekday = new Intl.DateTimeFormat('ru-RU', { timeZone: ZONE, weekday: 'short' }).format(RESET_AT);
+  return `сброс ${weekday} в ${time}`;
+}
 
 /** One console-tracker project on a subscription, a reporting runner, and a task whose two jobs cost 3 + 0.4 $. */
 async function seedLimits(stack: Stack, workerIndex: number): Promise<string> {
@@ -50,7 +67,7 @@ async function seedLimits(stack: Stack, workerIndex: number): Promise<string> {
       `INSERT INTO runner_limit_readings
          (runner_id, account_id, limit_window, status, utilization, resets_at, limiting, observed_at, received_at)
        VALUES (${sqlText(runnerId)}, ${sqlText(OWNER_ACCOUNT_ID)}, 'five_hour', 'allowed', 0.62,
-         ${sqlText(iso(3 * HOUR_MS))}, 1, ${sqlText(iso(-60_000))}, ${sqlText(iso(-60_000))});`,
+         ${sqlText(RESET_AT.toISOString())}, 1, ${sqlText(iso(-60_000))}, ${sqlText(iso(-60_000))});`,
       `INSERT INTO items (project_slug, number, kind, status, tier, title, created_by_kind, created_by, created_at,
          updated_at, approved_at)
        VALUES (${sqlText(SLUG)}, 1, ${['feature', 'approved', 'standard', 'Canvas grid', 'owner', 'owner']
@@ -102,9 +119,7 @@ test('the owner reads a runner’s window and changes the concurrency rule throu
   const card = page.getByTestId('limits-runner');
   await expect(card).toHaveCount(1);
   const window = card.locator('[data-window="five_hour"]');
-  await expect(window.locator('.tc-sr-only')).toHaveText(
-    /^5 часов: занято 62\s%, В норме, сброс в \d\d:\d\d\.$/,
-  );
+  await expect(window.locator('.tc-sr-only')).toHaveText(`5 часов: занято 62 %, В норме, ${resetWords()}.`);
   await expect(page.getByTestId('limits-hero')).toBeVisible();
   await expectAccessible(page, 'limits ready');
 
@@ -147,7 +162,7 @@ test('Settings › Runners names the window and opens the runner’s card; the t
   await expectAccessible(page, 'task cost');
 });
 
-test('a member sees no «Лимиты» entry, is told the page is the owner’s, and gets no cost', async ({
+test('a member sees no «Лимиты» entry, is told the page is the owner’s, and never asks for a cost', async ({
   page,
   stack,
   context,
@@ -172,8 +187,12 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
   await expect(page.getByTestId('limits-forbidden')).toBeVisible();
   await expectAccessible(page, 'limits forbidden');
 
+  // The task screen's last read is its jobs; by then an owner's screen would have asked for the cost too.
+  const jobsRead = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/jobs'));
   await page.goto(`/p/${SLUG}/t/1`);
   await expect(page.getByRole('heading', { level: 1, name: 'Canvas grid' })).toBeVisible();
-  await expect.poll(() => answers.find((answer) => answer.path.endsWith('/cost'))?.status).toBe(403);
+  await jobsRead;
+  await expect(page.getByTestId('task-assignee')).toBeVisible();
+  expect(answers.filter((answer) => answer.path.endsWith('/cost'))).toEqual([]);
   await expect(page.getByTestId('task-cost')).toHaveCount(0);
 });

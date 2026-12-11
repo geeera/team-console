@@ -15,9 +15,11 @@ import {
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { LimitsPanel } from './limits-panel';
 import { limitsTopRowsOf } from './limits-top';
-import { trendPathOf } from './limits-trend';
+import { trendDotsOf, trendPathOf } from './limits-trend';
 
-const NOW = new Date();
+// A pinned local noon: the reset wording («сброс в …» or «сброс <день> в …») depends on the hour (#1406 QA).
+const NOW = new Date(2026, 11, 11, 12, 0);
+const LATE = new Date(2026, 11, 11, 23, 0);
 const inHours = (hours: number): string => new Date(NOW.getTime() + hours * 3_600_000).toISOString();
 const text = (element: Element | null | undefined): string =>
   element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -27,6 +29,13 @@ describe('trendPathOf', () => {
     const path = trendPathOf([10, 20, null, 40], 100);
     expect(path.match(/M/g)).toHaveLength(2);
     expect(path).not.toContain('NaN');
+  });
+
+  it('draws nothing for a lone day, which trendDotsOf marks instead', () => {
+    expect(trendPathOf([null, null, 62], 100)).toBe('M272.0 38.4');
+    expect(trendDotsOf([null, null, 62], 100)).toBe('M272.0 38.4h0');
+    expect(trendDotsOf([10, 20, null, 40], 100).match(/M/g)).toHaveLength(1);
+    expect(trendDotsOf([10, 20, 30], 100)).toBe('');
   });
 });
 
@@ -64,7 +73,15 @@ describe('LimitsPanel', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  afterEach(() => TestBed.inject(RunnerLimitsStore).stop());
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    TestBed.inject(RunnerLimitsStore).stop();
+    vi.useRealTimers();
+  });
 
   it('shows the hero, each window as one sentence with its state word, and the API-key runner’s spend', async () => {
     const host = await render({ ok: true, value: accountLimitsFixture(NOW) });
@@ -72,13 +89,42 @@ describe('LimitsPanel', () => {
     expect(text(host.querySelector('[data-testid="limits-hero-held"]'))).toBe('3 задания');
     const [mac, ci] = Array.from(host.querySelectorAll('[data-testid="limits-runner"]'));
     const fiveHour = mac?.querySelector('[data-window="five_hour"] .tc-sr-only');
-    expect(text(fiveHour)).toMatch(/^5 часов: занято 62\s%, В норме, сброс в \d\d:\d\d\.$/);
+    expect(text(fiveHour)).toMatch(/^5 часов: занято 62\s%, В норме, сброс в 15:00\.$/);
     expect(text(mac?.querySelector('[data-testid="limits-runner-takes"]'))).toBe(
       'Сейчас берёт: до 2 · идёт 1',
     );
     expect(text(ci)).toContain('Окон лимитов у ключа API нет');
     expect(ci?.querySelector('[data-testid="limits-window"]')).toBeNull();
     expect(text(ci)).toContain('112,6');
+  });
+
+  it('names the next day once the reset passes midnight, as at 23:00', async () => {
+    vi.setSystemTime(LATE);
+    const host = await render({ ok: true, value: accountLimitsFixture(LATE) });
+    const fiveHour = host.querySelector('[data-window="five_hour"] .tc-sr-only');
+    const saturday = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(new Date(2026, 11, 12));
+    expect(text(fiveHour)).toBe(`5 часов: занято 62 %, В норме, сброс ${saturday} в 02:00.`);
+  });
+
+  it('marks a new runner’s only day on the trend instead of drawing an empty chart', async () => {
+    const runner = subscriptionRunnerFixture(NOW, {
+      trend: subscriptionRunnerFixture(NOW).trend.map((day, index) =>
+        index === 6 ? day : { ...day, fiveHour: null, sevenDay: null, worst: null },
+      ),
+    });
+    const host = await render({ ok: true, value: accountLimitsFixture(NOW, { runners: [runner] }) });
+    expect(host.querySelector('[data-testid="limits-trend-dots"]')?.getAttribute('d')).toMatch(
+      /^M\S+ \S+h0$/,
+    );
+  });
+
+  it('says a stale window without a reset is old, with no empty time', async () => {
+    const runner = subscriptionRunnerFixture(NOW, {
+      windows: [limitReadingFixture(NOW, { resetsAt: null, observedAt: inHours(-23) })],
+    });
+    const host = await render({ ok: true, value: accountLimitsFixture(NOW, { runners: [runner] }) });
+    const sub = text(host.querySelector('[data-window="five_hour"] .window__sub'));
+    expect(sub).toBe('данные устарели, новых пока нет');
   });
 
   it('shows a status-only window with no number and the words that Claude gives none', async () => {
