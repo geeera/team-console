@@ -1,8 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
-import { injectQuestionArrival } from '@console/entities/push';
+import {
+  injectQuestionArrival,
+  isRecommendedArrivalRoute,
+  questionNumberOf,
+  rewriteRecommendedArrival,
+} from '@console/entities/push';
 import type { QuestionItem } from '@console/entities/question';
 import { injectCanWriteProject } from '@console/entities/runner';
 import { AnswerQueueButton, AnswerQueueOpener } from '@console/widgets/answer-queue';
@@ -13,8 +25,10 @@ import { map } from 'rxjs';
 /**
  * `/p/:slug/questions` (#16): the project's waiting items in the plugin's inbox order, answerable in place. The
  * slug is the parent route's parameter; the `canMatch` guard has already checked it is an active project.
- * `#n` (a tapped notification, #36) asks the list to bring that item into view. A member of the project's account
- * reads the cards and answers none (#1323, `injectCanWriteProject`); the answer route refuses a member anyway.
+ * `#n` (a tapped notification, #36) asks the list to bring that item into view; `questions/recommended#n` (the push
+ * button «Как рекомендовано», #1323) also asks it to open the confirmation of the recommended answer. A member of the
+ * project's account reads the cards and answers none (#1323, `injectCanWriteProject`); the answer route refuses a
+ * member anyway.
  * «Ответить по очереди» (#1323) heads the list for the owner while two or more items wait.
  */
 @Component({
@@ -82,4 +96,19 @@ export class QuestionsSectionPage {
     const slug = this.slug();
     return slug === null ? null : (this.projects.bySlug(slug) ?? null);
   });
+
+  constructor() {
+    // `questions/recommended` without a number (a saved last path, a typed URL) asks for nothing: the plain list.
+    const snapshot = this.route.snapshot;
+    const slug = (this.route.parent ?? this.route).snapshot.paramMap.get('slug');
+    if (
+      slug !== null &&
+      isRecommendedArrivalRoute(snapshot) &&
+      questionNumberOf(snapshot.fragment) === null
+    ) {
+      const router = inject(Router);
+      // After this navigation ends: a navigation started inside it would cancel it.
+      afterNextRender(() => void rewriteRecommendedArrival(router, slug, null));
+    }
+  }
 }

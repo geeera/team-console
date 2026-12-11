@@ -300,7 +300,8 @@ export class AnswerQuestion {
   private readonly asking = signal(false);
   /** Recorded: the card stamps and folds away; nothing on it takes another answer meanwhile. */
   private readonly recorded = signal(false);
-  protected readonly isBusy = computed(() => this.pending() !== null || this.asking() || this.recorded());
+  /** Writing, asking or recorded: the card takes nothing new (#1323: the push arrival checks it too). */
+  readonly isBusy = computed(() => this.pending() !== null || this.asking() || this.recorded());
   protected readonly failure = signal<AnswerFailure | null>(null);
   private lastSent: SentAnswer | null = null;
 
@@ -368,6 +369,52 @@ export class AnswerQuestion {
       return;
     }
     await this.send(request);
+  }
+
+  /**
+   * #1323 slice 4: whether the push button «Как рекомендовано» can open its confirmation here — an option card that
+   * still takes «Как рекомендовано», with nothing in flight and no safety banner up.
+   */
+  canConfirmRecommended(): boolean {
+    return (
+      this.option() !== null &&
+      !this.isBusy() &&
+      this.banner() === null &&
+      this.item().allowedCommands.includes('approve')
+    );
+  }
+
+  /**
+   * #1323 slice 4: the push button «Как рекомендовано» led here. The choices go back to the recommendations and the
+   * confirmation opens — the category's sheet for money, legal, access or release, «Ответить как рекомендовано?»
+   * otherwise. Only its «Подтвердить» writes, `via: 'push'`; «Вернуться к вопросу» leaves the card as it is.
+   */
+  async confirmRecommended(): Promise<void> {
+    const option = this.option();
+    if (option === null || !this.canConfirmRecommended()) {
+      return;
+    }
+    this.overrides.set({});
+    const comment = this.comment().trim();
+    const ownerSaid = comment === '' ? this.transloco.translate('answer.decision.asRecommended') : comment;
+    const request = answerRequestOf(
+      'approve',
+      ownerSaid,
+      '',
+      { revision: option.revision, choices: decisionChoicesOf(option.questions, {}), confirmed: true },
+      'push',
+    );
+    await this.confirmAndSend(sensitiveCategoriesOf(categoriesOfItem(this.item())), option, request);
+  }
+
+  /**
+   * #1323 slice 4: the item changed between the push and the re-read: «Вопрос изменился» over the current questions,
+   * the choices reset to their recommendations, and no confirmation.
+   */
+  showQuestionChanged(): void {
+    this.overrides.set({});
+    this.lastSent = null;
+    this.showBanner({ kind: 'changed' });
   }
 
   /** Repeats the last request unchanged, so a comment that did get written is replayed, not posted again. */

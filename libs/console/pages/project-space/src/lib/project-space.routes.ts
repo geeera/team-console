@@ -1,7 +1,8 @@
 import { Type } from '@angular/core';
-import { Route, Routes } from '@angular/router';
+import { Route, Routes, UrlSegment, type UrlMatchResult } from '@angular/router';
 import { CHAT_TAB_ENABLED } from '@shared/contracts';
 import { DEFAULT_SPACE_SECTION, SPACE_SECTIONS, SpaceSection } from '@console/entities/project';
+import { RECOMMENDED_SEGMENT } from '@console/entities/push';
 import { ArtifactsSectionPage } from './artifacts-section.page';
 import { BoardSectionPage } from './board-section.page';
 import { ChatSectionPage } from './chat-section.page';
@@ -27,7 +28,25 @@ function routeOf(section: SpaceSection): Route {
   if (section === 'chat' && !CHAT_TAB_ENABLED) {
     return { path: section, pathMatch: 'full', redirectTo: DEFAULT_SPACE_SECTION };
   }
+  if (section === 'questions') {
+    return { matcher: questionsMatcher, component: SECTION_PAGES[section], data: { section } };
+  }
   return { path: section, component: SECTION_PAGES[section], data: { section } };
+}
+
+/**
+ * `questions` and the push button's `questions/recommended` (#1323) are one route, so rewriting the second to the first
+ * keeps the screen (and the confirmation it opens) instead of building a new one.
+ */
+export function questionsMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  const [first, second] = segments;
+  if (first?.path !== 'questions') {
+    return null;
+  }
+  if (segments.length === 1) {
+    return { consumed: [first] };
+  }
+  return segments.length === 2 && second?.path === RECOMMENDED_SEGMENT ? { consumed: segments } : null;
 }
 
 /**

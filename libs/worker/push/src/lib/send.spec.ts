@@ -108,6 +108,8 @@ describe('PushSender.sendToDevices', () => {
       projectName: 'Storify',
       number: 42,
       issueTitle: 'Payment provider',
+      kind: 'answer',
+      recommendedAction: false,
     });
 
     await expect(sender().sendToDevices(store, store.all(), message)).resolves.toEqual({

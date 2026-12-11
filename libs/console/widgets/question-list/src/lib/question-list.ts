@@ -13,9 +13,10 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
   type TemplateRef,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   AnsweredItem,
   AnsweredItems,
@@ -24,7 +25,7 @@ import {
   projectSetupRouteOf,
   ProjectsStore,
 } from '@console/entities/project';
-import type { QuestionArrival } from '@console/entities/push';
+import { rewriteRecommendedArrival, type QuestionArrival } from '@console/entities/push';
 import {
   answerStampOf,
   githubIssueUrlOf,
@@ -113,6 +114,11 @@ const STATUS_ICONS: Readonly<Record<CardStamp, IconName>> = {
 
 type LoadState = 'loading' | 'ready' | 'error';
 
+/** #1323 slice 4: an arrival by the push button, with the item's revision as the list held it before the re-read. */
+interface RecommendedArrival {
+  readonly seenRevision: string | null;
+}
+
 interface Row {
   readonly key: string;
   readonly item: QuestionItem;
@@ -164,6 +170,9 @@ export class QuestionList {
   private readonly restoreRetryFocus = injectRetryFocus();
   private readonly projects = inject(ProjectsStore);
   private readonly viewer = inject(DesignViewer);
+  private readonly router = inject(Router);
+  /** The cards' answer controls: the push button's arrival opens its confirmation on one of them (#1323). */
+  private readonly answerControls = viewChildren(AnswerQuestion);
 
   /** One project's questions; without it, every active project's. */
   readonly project = input<NeedsYouProjectRef | null>(null);
@@ -238,6 +247,8 @@ export class QuestionList {
   private readonly viewerActions = viewChild.required<TemplateRef<unknown>>('viewerActions');
   private viewerRef: DialogRef<void> | null = null;
   private handledArrival: number | null = null;
+  /** A push button's arrival is being read again; a repeat of the same tap meanwhile changes nothing. */
+  private isArrivingRecommended = false;
   private ring: Arrival | null = null;
   private loadToken = 0;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
@@ -336,7 +347,11 @@ export class QuestionList {
       }
       untracked(() => {
         this.handledArrival = arrival.id;
-        this.arrive(arrival.number);
+        if (arrival.recommended) {
+          void this.arriveRecommended(arrival.number);
+        } else {
+          this.arrive(arrival.number);
+        }
       });
     });
     inject(DestroyRef).onDestroy(() => {
@@ -615,10 +630,51 @@ export class QuestionList {
   }
 
   /**
+   * #1323 slice 4: the push button «Как рекомендовано» led here (`…/questions/recommended#n`). The URL becomes
+   * `…/questions#n` at once, so a reload or back never asks again; the item is read again; then its card arrives as
+   * after a tap and, if it is still the same option card this owner answers, the confirmation of the recommended answer
+   * opens on it. Gone: the gone note. Changed since the list read it: «Вопрос изменился», no confirmation. A member's
+   * card, a card that is no option card or a re-read that failed: the card alone. Nothing here writes.
+   */
+  private async arriveRecommended(number: number): Promise<void> {
+    const project = this.project();
+    if (project === null) {
+      this.arrive(number);
+      return;
+    }
+    if (this.isArrivingRecommended) {
+      return;
+    }
+    this.isArrivingRecommended = true;
+    try {
+      const seen = this.rows().find((row) => row.item.number === number)?.item;
+      const seenRevision =
+        seen !== undefined && isOptionCard(seen) ? (seen.ownerQuestionsRevision ?? null) : null;
+      await rewriteRecommendedArrival(this.router, project.slug, number);
+      await this.reload();
+      this.arrive(number, this.refreshFailed() ? undefined : { seenRevision });
+    } finally {
+      this.isArrivingRecommended = false;
+    }
+  }
+
+  /** The answer controls of a card on this list (not the design viewer's copy), or `null` when it has none. */
+  private answerControlOf(item: QuestionItem): AnswerQuestion | null {
+    return (
+      this.answerControls().find(
+        (control) =>
+          control.item().project.slug === item.project.slug && control.item().number === item.number,
+      ) ?? null
+    );
+  }
+
+  /**
    * A notification's item: its card (focus on the title), its receipt when answered from here, or a note that it
    * no longer waits. This overrides the shell's scroll restore, which leaves a screen opened with a fragment alone.
+   * From the push button (`recommended`), the card's primary button takes the focus instead and the confirmation opens
+   * over it, so closing the sheet returns there (UX spec §8).
    */
-  private arrive(number: number): void {
+  private arrive(number: number, recommended?: RecommendedArrival): void {
     const row = this.rows().find((candidate) => candidate.item.number === number);
     this.goneNumber.set(row === undefined ? number : null);
     afterNextRender(
@@ -626,21 +682,44 @@ export class QuestionList {
         const host = this.host.nativeElement;
         let target: HTMLElement | null;
         let focus: HTMLElement | null;
+        let element: HTMLElement | null = null;
         if (row === undefined) {
           target = focus = host.querySelector<HTMLElement>('[data-testid="push-gone"]');
         } else {
-          const element = host.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.key)}"]`);
+          element = host.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.key)}"]`);
           const receipt = element?.querySelector<HTMLElement>('tc-receipt') ?? null;
           target = receipt ?? element?.querySelector<HTMLElement>('tc-card') ?? null;
           focus = receipt ?? element?.querySelector<HTMLElement>('[tc-card-title]') ?? null;
         }
-        if (target !== null && focus !== null) {
-          this.ring?.clear();
-          this.ring = markArrival(target, focus);
+        const control =
+          row === undefined || recommended === undefined ? null : this.answerControlOf(row.item);
+        if (row !== undefined && control !== null && recommended !== undefined) {
+          const revision = row.item.ownerQuestionsRevision ?? null;
+          if (recommended.seenRevision !== null && revision !== recommended.seenRevision) {
+            this.mark(target, focus);
+            control.showQuestionChanged();
+            return;
+          }
+          const primary = control.canConfirmRecommended()
+            ? (element?.querySelector<HTMLElement>('[data-command="approve"]') ?? null)
+            : null;
+          if (primary !== null) {
+            this.mark(target, primary);
+            void control.confirmRecommended();
+            return;
+          }
         }
+        this.mark(target, focus);
       },
       { injector: this.injector },
     );
+  }
+
+  private mark(target: HTMLElement | null, focus: HTMLElement | null): void {
+    if (target !== null && focus !== null) {
+      this.ring?.clear();
+      this.ring = markArrival(target, focus);
+    }
   }
 
   private async load(project: NeedsYouProjectRef | null): Promise<void> {
