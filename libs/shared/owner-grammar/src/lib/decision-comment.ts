@@ -205,6 +205,19 @@ function isCalendarDate(year: number, month: number, day: number): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+/**
+ * A head line's text after its command (`— owner (date, channel): «words» note`), or `null` when it is not one: the
+ * same reading for every command, so #1327's log reads the hub's `/reject — owner (…)` as it reads an approve's.
+ */
+export function ownerDecisionHeadOf(text: string): OwnerDecisionHead | null {
+  return headOf(text);
+}
+
+/** Whether a command line's text starts like a decision head; `ownerDecisionHeadOf` judges the rest. */
+export function startsLikeDecisionHead(text: string): boolean {
+  return text.startsWith(HEAD_PREFIX);
+}
+
 function headOf(text: string): OwnerDecisionHead | null {
   const match = HEAD.exec(text);
   if (match === null) {
