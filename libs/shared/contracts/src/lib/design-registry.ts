@@ -80,6 +80,7 @@ export const DESIGN_ICONS = [
   'pencil',
   'flag',
   'gauge',
+  'decisions',
   'hourglass',
 ] as const;
 export type DesignIcon = (typeof DESIGN_ICONS)[number];

@@ -76,6 +76,7 @@
 .entry__body {
   grid-area: body;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
 }
@@ -97,6 +98,7 @@
 
 .words {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 
@@ -127,6 +129,7 @@
 
 .qs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--r-md);
@@ -135,6 +138,7 @@
 
 .q {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   font-size: var(--fs-sm);
   line-height: var(--lh-snug);
@@ -273,7 +277,7 @@
 
   .links .entry__link,
   .allopts > summary {
-    min-height: var(--control-h-touch);
+    min-height: var(--control-h);
   }
 }
 
