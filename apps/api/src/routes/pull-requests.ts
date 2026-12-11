@@ -44,7 +44,7 @@ import { itemSummaryDtoOf } from '../tracker/dto';
 import { SMALL_WRITE_MAX_BYTES, pageOf, writeLimit } from '../tracker/http';
 import { dispatchActionsJobs } from '../actions/dispatch';
 import { actionsOnSubscription } from './dispatch-problems';
-import { jobAuditOf, jobDtoOf } from './jobs';
+import { jobAuditOf, jobDtoOf, jobDtoViewOf } from './jobs';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -417,7 +417,7 @@ async function requestReviews(c: Context, github: ApiGitHub): Promise<Response> 
     headSha: pull.headSha,
     jobs: roles.flatMap((role) => {
       const job = byKey.get(keyOf(role));
-      return job === undefined ? [] : [jobDtoOf(job)];
+      return job === undefined ? [] : [jobDtoOf(job, jobDtoViewOf(c, row))];
     }),
   };
   c.get('logger').info('review jobs requested', {

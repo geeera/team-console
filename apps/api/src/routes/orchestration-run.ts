@@ -14,6 +14,15 @@ import { stepNextOf, stepOutcomeOf, waitReasonOf } from '@worker/orchestration';
 import { heldOfJobs } from '../jobs/job-held';
 import { jobDtoOf } from './jobs';
 
+/**
+ * Who reads the run (#1326, #1407): `isOwner` decides what of a hold they see (`heldOfJobs`), `costVisible` whether the
+ * jobs carry what they cost (`jobDtoOf`).
+ */
+export interface RunReader {
+  readonly isOwner: boolean;
+  readonly costVisible: boolean;
+}
+
 const IDLE: OrchestrationDto = {
   runId: null,
   steps: 0,
@@ -69,6 +78,7 @@ export function runStepsOf(
   steps: readonly JobRecord[],
   children: readonly JobRecord[],
   links: ReadonlyMap<string, number>,
+  costVisible: boolean,
   held: ReadonlyMap<string, JobHeldDto | null> = new Map(),
 ): OrchestrationRunStepDto[] {
   const byParent = new Map<string, JobRecord[]>();
@@ -89,10 +99,10 @@ export function runStepsOf(
     const own = byParent.get(step.id) ?? [];
     answered.push({
       n,
-      job: jobDtoOf(step, held.get(step.id)),
+      job: jobDtoOf(step, { costVisible, held: held.get(step.id) }),
       next: step.state === 'finished' ? stepNextOf(step.result) : null,
       children: own.slice(0, RUN_STEP_CHILDREN_MAX).map((child): OrchestrationRunChildDto => ({
-        job: jobDtoOf(child, held.get(child.id)),
+        job: jobDtoOf(child, { costVisible, held: held.get(child.id) }),
         prNumber: prNumberOf(child, links),
       })),
       moreChildren: own.length > RUN_STEP_CHILDREN_MAX,
@@ -116,7 +126,7 @@ async function storyOf(
   db: D1Database,
   slug: string,
   runId: string,
-  isOwner: boolean,
+  reader: RunReader,
 ): Promise<{ readonly records: JobRecord[]; readonly steps: OrchestrationRunStepDto[] }> {
   const repo = new OrchestrationRepo(db);
   const records = await repo.stepsOfRun(slug, runId);
@@ -130,9 +140,9 @@ async function storyOf(
       slug,
       children.filter((child) => child.kind === 'task').map((child) => child.id),
     ),
-    heldOfJobs(db, slug, [...records, ...children], isOwner, new Date()),
+    heldOfJobs(db, slug, [...records, ...children], reader.isOwner, new Date()),
   ]);
-  return { records, steps: runStepsOf(records, children, links, held) };
+  return { records, steps: runStepsOf(records, children, links, reader.costVisible, held) };
 }
 
 /** `GET …/orchestration/runs` (#1242): the project's latest runs, newest first. Three reads. */
@@ -152,10 +162,10 @@ export async function pastRunDtoOf(
   db: D1Database,
   slug: string,
   runId: string,
-  isOwner: boolean,
+  reader: RunReader,
 ): Promise<OrchestrationPastRunDto | null> {
   const repo = new OrchestrationRepo(db);
-  const story = await storyOf(db, slug, runId, isOwner);
+  const story = await storyOf(db, slug, runId, reader);
   if (story.records.length === 0) {
     return null;
   }
@@ -181,12 +191,12 @@ export async function pastRunDtoOf(
 /**
  * `GET …/orchestration/run` (#1036): the run on now, or while idle the last one, as one story. Seven reads at most
  * (the run, the last-run record, steps, children, the newest move, pr links, the last run's tally), never one per step,
- * plus the hold reads while a job of it is queued (#1326); `isOwner` decides what of a hold the reader sees.
+ * plus the hold reads while a job of it is queued (#1326); `reader` decides what of a hold and of cost it sees.
  */
 export async function orchestrationRunDtoOf(
   db: D1Database,
   slug: string,
-  isOwner: boolean,
+  reader: RunReader,
 ): Promise<OrchestrationRunDto> {
   const repo = new OrchestrationRepo(db);
   const [orchestration, lastRecord] = await Promise.all([
@@ -195,9 +205,7 @@ export async function orchestrationRunDtoOf(
   ]);
   const shownRunId = orchestration.runId ?? lastRecord?.runId ?? null;
   const [story, updatedAt, tally] = await Promise.all([
-    shownRunId === null
-      ? Promise.resolve({ records: [], steps: [] })
-      : storyOf(db, slug, shownRunId, isOwner),
+    shownRunId === null ? Promise.resolve({ records: [], steps: [] }) : storyOf(db, slug, shownRunId, reader),
     shownRunId === null ? Promise.resolve(null) : repo.lastMovedAtOf(slug, shownRunId),
     lastRecord === null ? Promise.resolve(null) : repo.childTallyOf(slug, lastRecord.runId),
   ]);

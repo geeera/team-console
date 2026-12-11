@@ -45,12 +45,13 @@ import { trackerProjectOf } from '../projects/lookup';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { actionsOnSubscription } from './dispatch-problems';
-import { jobAuditOf, jobDtoOf } from './jobs';
+import { jobAuditOf, jobDtoOf, jobDtoViewOf } from './jobs';
 import {
   orchestrationDtoOf,
   orchestrationRunDtoOf,
   pastRunDtoOf,
   runHistoryDtoOf,
+  type RunReader,
 } from './orchestration-run';
 import { runPaused } from './team-commands';
 
@@ -155,9 +156,7 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     })
     .get('/:slug/orchestration/run', trackerAccess(`GET ${P}/orchestration/run`), async (c) => {
       c.header('Cache-Control', 'no-store');
-      // #1326: a hold's runner and policy number are the account owner's.
-      const isOwner = policyActorOfContext(c).kind === 'owner';
-      return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, isOwner));
+      return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runReaderOf(c)));
     })
     .get('/:slug/orchestration/runs', trackerAccess(`GET ${P}/orchestration/runs`), async (c) => {
       c.header('Cache-Control', 'no-store');
@@ -166,12 +165,7 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     .get('/:slug/orchestration/runs/:run', trackerAccess(`GET ${P}/orchestration/runs/:run`), async (c) => {
       const runId = c.req.param('run');
       const story = isUlid(runId)
-        ? await pastRunDtoOf(
-            c.env.DB,
-            trackerProjectOfContext(c).slug,
-            runId,
-            policyActorOfContext(c).kind === 'owner',
-          )
+        ? await pastRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runId, runReaderOf(c))
         : null;
       if (story === null) {
         return runNotFound(c);
@@ -194,6 +188,14 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
       writeLimit(SMALL_WRITE_MAX_BYTES),
       async (c) => cancelJob(c),
     );
+}
+
+/** #1326: a hold's runner and policy number are the account owner's; #1407: so is what a job cost. */
+function runReaderOf(c: Context): RunReader {
+  return {
+    isOwner: policyActorOfContext(c).kind === 'owner',
+    costVisible: jobDtoViewOf(c, trackerProjectOfContext(c)).costVisible,
+  };
 }
 
 async function startRun(c: Context, github: ApiGitHub): Promise<Response> {
@@ -495,7 +497,8 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
     answered.push((await jobs.findById(job.id)) ?? job);
   }
   c.get('logger').info('child jobs created', { slug: row.slug, jobId: parent.id, created: answered.length });
-  const body: ChildJobListDto = { jobs: answered.map((job) => jobDtoOf(job)), nextCursor: null };
+  const view = jobDtoViewOf(c, row);
+  const body: ChildJobListDto = { jobs: answered.map((job) => jobDtoOf(job, view)), nextCursor: null };
   c.header('Cache-Control', 'no-store');
   return c.json(body, 201);
 }
@@ -518,8 +521,9 @@ async function listChildren(c: Context): Promise<Response> {
     limit: PAGE_MAX,
   });
   const page = rows.slice(0, PAGE_MAX);
+  const view = jobDtoViewOf(c, row);
   const body: ChildJobListDto = {
-    jobs: page.map((job) => jobDtoOf(job)),
+    jobs: page.map((job) => jobDtoOf(job, view)),
     nextCursor: rows.length > PAGE_MAX ? (page.at(-1)?.id ?? null) : null,
   };
   c.header('Cache-Control', 'no-store');
@@ -569,5 +573,5 @@ async function cancelJob(c: Context): Promise<Response> {
   // #1035: the last live job of a run cancelled wakes it now, not at the next sweep; a cancelled step waits instead.
   await wakeAfter(c.env.DB, c.get('logger'), row.slug, 'cancel', new Date());
   const cancelled = await jobs.findInProject(row.slug, job.id);
-  return c.json(cancelled === null ? null : jobDtoOf(cancelled));
+  return c.json(cancelled === null ? null : jobDtoOf(cancelled, jobDtoViewOf(c, row)));
 }
