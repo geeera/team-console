@@ -1,3 +1,4 @@
+import { purgeDecisionLog } from '@worker/db/testing';
 import { env } from 'cloudflare:test';
 import { compactVerify, importJWK } from 'jose';
 import type { FetchLike } from '@worker/github';
@@ -119,6 +120,8 @@ export function localEnv(
  * in the next case (#466).
  */
 export async function resetProjects(): Promise<void> {
+  // #1327: the decision log references projects and is never deleted outside a spec.
+  await purgeDecisionLog(env.DB);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM projects'),
     env.DB.prepare(

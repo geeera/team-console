@@ -2,7 +2,7 @@ import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:
 import { ANSWER_REPLAY_WINDOW_MS, isProblemDetails, problemSlugOf } from '@shared/contracts';
 import { answerComment } from '@shared/owner-grammar';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
-import { OwnWritesRepo } from '@worker/db';
+import { DecisionLogRepo, OwnWritesRepo } from '@worker/db';
 import { ApiGitHub } from '../github';
 import {
   OWNER as OWNER_EMAIL,
@@ -280,6 +280,21 @@ describe('writing an answer', () => {
       expect.objectContaining({ comment_id: comment?.id, repo: REPO, issue_number: 7, kind: 'answer' }),
     ]);
     expect(posts(h).map((call) => call.headers.get('authorization'))).toEqual([`Bearer ${pair.accessToken}`]);
+    // #1327: the owner's answer is in the decision log as it was given, with the owner's id as provenance.
+    expect(await new DecisionLogRepo(env.DB).findByComment('tc', comment?.id ?? 0)).toMatchObject({
+      source: 'github',
+      itemNumber: 7,
+      form: 'plain',
+      command: 'approve',
+      text: 'ok\n/go',
+      ownerSaid: 'да, так',
+      decidedByKind: 'owner',
+      decidedBy: OWNER.login,
+      decidedByUserId: String(OWNER.id),
+      via: 'web',
+      channel: 'team console',
+      commentUrl: `https://github.com/${REPO}/issues/7#issuecomment-${String(comment?.id)}`,
+    });
   });
 
   it('never uses an installation token for the write: installation tokens only read', async () => {
@@ -544,6 +559,11 @@ describe('the same answer twice (decision 19)', () => {
     expect(third.headers.get('idempotent-replayed')).toBeNull();
     expect(posts(h)).toHaveLength(2);
     expect(await ownWrites()).toHaveLength(2);
+    // #1327: one log entry per comment written; the replay wrote none.
+    const logged = await env.DB.prepare(
+      "SELECT count(*) AS n FROM decision_log WHERE project_slug = 'tc'",
+    ).first();
+    expect(logged).toEqual({ n: 2 });
   });
 
   it('writes a different text, command or issue as a new comment', async () => {
@@ -941,6 +961,8 @@ describe('the Access service identity: fixture issues only (#62)', () => {
       expect.objectContaining({ repo: REPO, issue: 20, author: OWNER.login }),
     ]);
     expect(h.logs.join('\n')).toContain('service owner write allowed on a fixture issue');
+    // #1327: a fixture answer by the service identity is not the owner's decision.
+    expect(await new DecisionLogRepo(env.DB).findByComment('tc', h.fake.comments[0]?.id ?? 0)).toBeNull();
     expect(eventReads(h).map((call) => `${call.url.pathname}${call.url.search}`)).toEqual([
       `/repos/${REPO}/issues/20/events?per_page=100`,
     ]);

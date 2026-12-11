@@ -153,6 +153,7 @@ describe('migrations on a fresh D1', () => {
       '0064_item_links.sql',
       '0065_owner_decision_choices.sql',
       '0066_runner_limits.sql',
+      '0067_decision_log.sql',
     ]);
   });
 
@@ -189,6 +190,25 @@ describe('migrations on a fresh D1', () => {
       'item_requests.item_requests_never_replaced',
       'sprints.sprints_title_key_kept',
       'sprints.sprints_title_key_required',
+    ]);
+  });
+
+  // #1327: the decision log is append-only and never trimmed; what each guard refuses is
+  // `libs/worker/db/src/lib/decision-log/decision-log.repo.spec.ts`.
+  it('guards the decision log and its links against every edit and delete (0067)', async () => {
+    const { results } = await env.DB.prepare(
+      `SELECT tbl_name || '.' || name AS guard FROM sqlite_master
+       WHERE type = 'trigger' AND tbl_name IN ('decision_log', 'decision_log_links') ORDER BY 1`,
+    ).all<{ guard: string }>();
+    expect(results.map((row) => row.guard)).toEqual([
+      'decision_log.decision_log_append_only_update',
+      'decision_log.decision_log_epic_once',
+      'decision_log.decision_log_fts_insert',
+      'decision_log.decision_log_never_deleted',
+      'decision_log.decision_log_questions_shape',
+      'decision_log_links.decision_log_links_append_only_delete',
+      'decision_log_links.decision_log_links_append_only_update',
+      'decision_log_links.decision_log_links_same_account',
     ]);
   });
 

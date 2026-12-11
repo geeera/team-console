@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { isProblemDetails, problemSlugOf } from '@shared/contracts';
 import { answerComment } from '@shared/owner-grammar';
+import { DecisionLogRepo } from '@worker/db';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { ApiGitHub } from '../github';
 import {
@@ -585,5 +586,81 @@ describe('who may answer an option card', () => {
     expect(h.stub.calls).toEqual([]);
     expect(h.fake.comments).toEqual([]);
     expect(await ownWrites()).toEqual([]);
+  });
+});
+
+describe('the decision log (#1327)', () => {
+  it('records the option-card decision as written: questions, choice, words, revision, kind, via', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    const response = await answer(
+      h,
+      2,
+      approve(SECOND_CHANGED, {
+        ownerSaid: 'Ответить так',
+        via: 'push',
+        decision: { revision: REVISION, choices: SECOND_CHANGED, confirmed: true },
+      }),
+    );
+    expect(response.status).toBe(201);
+    const id = h.fake.comments[0]?.id ?? 0;
+    expect(await new DecisionLogRepo(env.DB).findByComment('tc', id)).toMatchObject({
+      form: 'decision',
+      command: 'approve',
+      itemNumber: 2,
+      itemUrl: `https://github.com/${REPO}/issues/2`,
+      ownerSaid: 'Ответить так',
+      text: '',
+      revision: REVISION,
+      questions: [
+        expect.objectContaining({ number: 1, recommended: 'a', chosen: 'a' }),
+        expect.objectContaining({
+          number: 2,
+          recommended: 'a',
+          chosen: 'b',
+          text: 'Who can answer from the phone?',
+        }),
+      ],
+      categories: ['money', 'scope'],
+      kind: 'money',
+      decidedBy: OWNER.login,
+      decidedByUserId: String(OWNER.id),
+      via: 'push',
+      channel: 'team console',
+    });
+  });
+
+  it('records a reject on an option card bound to its revision, and a replay adds nothing', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    const reject = {
+      command: 'reject',
+      text: 'not now',
+      ownerSaid: 'нет',
+      decision: { revision: REVISION, confirmed: false },
+    };
+    expect((await answer(h, 1, reject)).status).toBe(201);
+    h.clock += 1_000;
+    expect((await answer(h, 1, reject)).status).toBe(200);
+    const { results } = await env.DB.prepare(
+      `SELECT form, command, text, owner_said, revision, questions FROM decision_log WHERE project_slug = 'tc'`,
+    ).all();
+    expect(results).toEqual([
+      {
+        form: 'plain',
+        command: 'reject',
+        text: 'not now',
+        owner_said: 'нет',
+        revision: REVISION,
+        questions: null,
+      },
+    ]);
+  });
+
+  it('writes nothing to the log on a refusal', async () => {
+    const h = harness();
+    await seedConnection(h.fake);
+    expect((await answer(h, 2, approve())).status).toBe(422);
+    expect(await env.DB.prepare(`SELECT count(*) AS n FROM decision_log`).first()).toEqual({ n: 0 });
   });
 });

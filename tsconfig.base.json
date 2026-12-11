@@ -41,6 +41,7 @@
       "@shared/redaction": ["./libs/shared/redaction/src/index.ts"],
       "@worker/core": ["./libs/worker/core/src/index.ts"],
       "@worker/db": ["./libs/worker/db/src/index.ts"],
+      "@worker/db/testing": ["./libs/worker/db/src/testing/index.ts"],
       "@worker/analytics": ["./libs/worker/analytics/src/index.ts"],
       "@worker/decision-log": ["./libs/worker/decision-log/src/index.ts"],
       "@worker/gate": ["./libs/worker/gate/src/index.ts"],
