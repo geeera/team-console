@@ -61,7 +61,12 @@ export class DecisionEntry {
   protected readonly decisionLine = computed(() => decisionLineOf(this.entry().questions));
   protected readonly note = computed(() => decisionNoteOf(this.entry()));
   protected readonly viaKey = computed(() => viaKeyOf(this.entry()));
-  protected readonly hasWords = computed(() => this.entry().ownerSaid.trim() !== '');
+  /** Words that are only the command («go», «/approve») add nothing to the verdict chip: no quote (UX §4.2). */
+  protected readonly hasWords = computed(() => {
+    const { ownerSaid, command } = this.entry();
+    const said = ownerSaid.trim().toLowerCase().replace(/^\//, '');
+    return said !== '' && said !== command;
+  });
   protected readonly kinds = computed(() => {
     const { categories, kind } = this.entry();
     return categories.length > 0 ? categories : kind === null ? [] : [kind];

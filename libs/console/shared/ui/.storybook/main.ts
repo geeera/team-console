@@ -28,6 +28,8 @@ const config: StorybookConfig = {
     '../../../features/add-runner/src/**/*.stories.ts',
     // The owner notice card's states (#793, /notices).
     '../../../entities/notice/src/**/*.stories.ts',
+    // The decision log's entry states (#1327, /decisions).
+    '../../../widgets/decision-log/src/**/*.stories.ts',
     // The job card's states (#464, the board's runs section).
     '../../../entities/job/src/**/*.stories.ts',
     // The PM chat's message row and the wake line under the thread (#17).
