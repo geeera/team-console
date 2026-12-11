@@ -154,6 +154,8 @@ export class AppShell {
         return 'shell.needsYou';
       case 'notices':
         return 'shell.notices';
+      case 'decisions':
+        return 'shell.decisions';
       case 'overview':
         return 'shell.overview';
       case 'analytics':

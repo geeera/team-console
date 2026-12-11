@@ -226,7 +226,7 @@
   font-size: var(--fs-sm);
 }
 
-.links .tc-link {
+.links .entry__link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -256,7 +256,7 @@
   background: var(--surface-2);
 }
 
-.replaced .tc-link {
+.replaced .entry__link {
   font-weight: var(--fw-semibold);
 }
 
@@ -271,8 +271,26 @@
     align-items: flex-start;
   }
 
-  .links .tc-link,
+  .links .entry__link,
   .allopts > summary {
     min-height: var(--control-h-touch);
   }
+}
+
+/* WCAG 2.5.8: the line box alone is under 24 px with some system fonts (as question-card's links). */
+.entry__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-h-sm);
+  color: var(--accent-text);
+  text-underline-offset: var(--space-1);
+}
+
+.entry__link:focus-visible,
+.entry__title a:focus-visible,
+.allopts > summary:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
 }

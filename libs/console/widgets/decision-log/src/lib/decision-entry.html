@@ -116,14 +116,14 @@
 
     @for (ref of entry().supersededBy; track ref.id) {
       <p class="replaced">
-        <a class="tc-link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+        <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
           >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
         >
       </p>
     }
     @for (ref of entry().supersedes; track ref.id) {
       <p class="replaced replaced--replaces">
-        <a class="tc-link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+        <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
           >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
         >
       </p>
@@ -131,9 +131,9 @@
 
     <p class="links">
       @if (taskLink(); as link) {
-        <a class="tc-link" [routerLink]="link">{{ 'decisions.open' | transloco: { key: itemLabel() } }}</a>
+        <a class="entry__link" [routerLink]="link">{{ 'decisions.open' | transloco: { key: itemLabel() } }}</a>
       } @else if (githubUrl(); as url) {
-        <a class="tc-link" [href]="url" target="_blank" rel="noopener noreferrer"
+        <a class="entry__link" [href]="url" target="_blank" rel="noopener noreferrer"
           >{{ 'decisions.openGitHub' | transloco: { n: entry().item.number } }}
           <tc-icon name="external" size="sm" /><span class="tc-sr-only">{{
             'questions.opensGitHub' | transloco
@@ -143,7 +143,7 @@
         <span class="links__gone">{{ 'decisions.itemGone' | transloco }}</span>
       }
       @if (sourceUrl(); as url) {
-        <a class="tc-link" [href]="url" target="_blank" rel="noopener noreferrer"
+        <a class="entry__link" [href]="url" target="_blank" rel="noopener noreferrer"
           >{{ 'decisions.comment' | transloco }} <tc-icon name="external" size="sm" /><span class="tc-sr-only">{{
             'questions.opensGitHub' | transloco
           }}</span></a
