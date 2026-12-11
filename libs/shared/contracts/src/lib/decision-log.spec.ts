@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DECISION_LOG_PAGE_MAX,
+  checkDecisionLogQuery,
+  decisionLogCursorOf,
+  decisionLogCursorText,
+  isDecisionLogEntryDto,
+  isDecisionLogListDto,
+  type DecisionLogEntryDto,
+} from './decision-log';
+
+const check = (query: string) => checkDecisionLogQuery(new URLSearchParams(query));
+
+function refusedField(query: string): string | null {
+  const result = check(query);
+  return result.ok ? null : result.field;
+}
+
+describe('checkDecisionLogQuery', () => {
+  it('reads an empty query as the first page of everything', () => {
+    expect(check('')).toEqual({
+      ok: true,
+      value: { project: null, epic: null, kind: null, q: null, after: null, limit: DECISION_LOG_PAGE_MAX },
+    });
+  });
+
+  it('reads every filter, trims the search and parses the cursor', () => {
+    expect(check('project=tc&epic=12&kind=scope&q=%20хранилище%20&after=2026-12-01T10:00:00Z/42&limit=5')).toEqual({
+      ok: true,
+      value: {
+        project: 'tc',
+        epic: 12,
+        kind: 'scope',
+        q: 'хранилище',
+        after: { decidedAt: '2026-12-01T10:00:00Z', id: 42 },
+        limit: 5,
+      },
+    });
+  });
+
+  it('treats a blank search as no search', () => {
+    const result = check('q=%20%20');
+    expect(result.ok && result.value.q).toBeNull();
+  });
+
+  it.each([
+    ['foo=1', 'foo'],
+    ['kind=scope&kind=design', 'kind'],
+    ['project=Not_A_Slug', 'project'],
+    ['epic=3', 'epic'],
+    ['project=tc&epic=0', 'epic'],
+    ['project=tc&epic=1.5', 'epic'],
+    ['project=tc&epic=-1', 'epic'],
+    ['project=tc&epic=99999999999', 'epic'],
+    ['kind=budget', 'kind'],
+    ['kind=SCOPE', 'kind'],
+    [`q=${'a'.repeat(201)}`, 'q'],
+    ['after=42', 'after'],
+    ['after=yesterday/42', 'after'],
+    ['after=2026-12-01T10:00:00Z/0', 'after'],
+    ['after=2026-12-01T10:00:00%2B02:00/4', 'after'],
+    ['limit=0', 'limit'],
+    ['limit=51', 'limit'],
+    ['limit=ten', 'limit'],
+  ])('refuses %s on %s', (query, field) => {
+    expect(refusedField(query)).toBe(field);
+  });
+
+  it('counts the search bound in code points, not UTF-16 units', () => {
+    expect(refusedField(`q=${encodeURIComponent('😀'.repeat(200))}`)).toBeNull();
+  });
+});
+
+describe('the cursor', () => {
+  it('round-trips through its text', () => {
+    const cursor = { decidedAt: '2026-12-01T10:00:00.000Z', id: 7 };
+    expect(decisionLogCursorOf(decisionLogCursorText(cursor))).toEqual(cursor);
+  });
+
+  it('refuses a cursor with no id or no instant', () => {
+    expect(decisionLogCursorOf('2026-12-01T10:00:00.000Z')).toBeNull();
+    expect(decisionLogCursorOf('/7')).toBeNull();
+  });
+});
+
+const ENTRY: DecisionLogEntryDto = {
+  id: 1,
+  project: { slug: 'tc', displayName: 'Team console' },
+  item: { number: 7, key: null, title: 'Storage', url: 'https://github.com/acme/tc/issues/7' },
+  epic: null,
+  kind: 'scope',
+  categories: ['scope'],
+  command: 'approve',
+  form: 'plain',
+  ownerSaid: 'Берём R2',
+  text: '',
+  textTruncated: false,
+  questions: null,
+  revision: null,
+  decidedBy: { kind: 'owner', login: 'acme-owner', provenance: 'verified' },
+  decidedAt: '2026-12-01T10:00:00Z',
+  via: 'github',
+  channel: null,
+  imported: false,
+  sourceUrl: 'https://github.com/acme/tc/issues/7#issuecomment-1',
+  supersededBy: [],
+  supersedes: [{ id: 2, decidedAt: '2026-11-01T10:00:00Z' }],
+};
+
+describe('the DTO guards', () => {
+  it('accept an entry and a page', () => {
+    expect(isDecisionLogEntryDto(ENTRY)).toBe(true);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: '2026-12-01T10:00:00Z/1' })).toBe(true);
+    expect(isDecisionLogListDto({ decisions: [], next: null })).toBe(true);
+  });
+
+  it('refuse an entry without provenance, with an unknown kind, or a page with a malformed cursor', () => {
+    expect(isDecisionLogEntryDto({ ...ENTRY, decidedBy: { kind: 'owner', login: 'acme-owner' } })).toBe(false);
+    expect(isDecisionLogEntryDto({ ...ENTRY, kind: 'budget' })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later' })).toBe(false);
+  });
+});
