@@ -4,6 +4,261 @@ Products follow the `stable` channel (or a pinned tag, `team.plugin_ref` in `.pr
 first `slot-pm` of the day runs `vendor self-update` and opens a PR with the entries in between. Breaking changes (a renamed label, a changed script contract, a new required
 `project.yml` key) are marked **Breaking** with the migration step.
 
+## Unreleased
+
+## 0.12.0
+
+First stable 0.12 release: everything in 0.12.0-pre.1 … pre.3 below, plus:
+
+- **Feature: «До цели» follow-ups (#59, team-console #1324).**
+  - **Labels:** `epic` (an epic; its tasks link to it) and `blocked:external` (waiting on someone outside the
+    team) join `LABELS`. The console seeds its tracker labels from this file, so a console project gets them after
+    the console's next vendor update of this plugin; until then the owner adds them by hand (`backlog init` names
+    them as missing).
+  - **Link verbs:** `backlog link N --epic E`, `backlog link N --blocked-by M` and `--unlink` write the console's
+    item links (`PUT|DELETE …/items/:key/links/{parent|blocked-by}/:target`, team-console #1387), each with its own
+    `Idempotency-Key`; `backlog links N` reads them. A loop (422 `item-link-cycle`), a bad or 21st link (422
+    `item-link-invalid`) and a closed item (409 `item-closed`) are explained in one line.
+  - **Skills:** the PM and the developer step set `status:blocked` + `blocked:external` with a who-and-what note when
+    an item waits outside the team, and record dependencies and epics as links, never as "blocked by #n" text.
+  - Console lock → `bce88d90` (team-console `dev`): the `links.*` tracker fixtures; `tc-design` re-vendored at that
+    commit (the kit catalogue gained `flag` and the cards' `live` prop).
+
+- **Feature: live designs and owner design revisions (team-console#1172, #780 S7).** The `ui-designer` writes a
+  round's design as `docs/design/<N>-<slug>/<round>/design.json` with only the components and token names
+  `tc-design.mjs registry` lists, checks it with `design check` before committing and renders the screenshots
+  beside it with `design shoot` (the console's renderer page under Playwright; Mac and phone, light and dark;
+  `screens.json` with device, theme, state, variant and `picked`). A directions round records the owner's pick with
+  `design pick` (`picked` in `design.json`; an older screenshot round gets `picked: true` on that variant's
+  screens and keeps its screenshots). New job kind `design-revision` and its skill: the job reads the owner's
+  revision with its token, replays the ops through `tc-design apply` (the console's own op language), makes what
+  the comments ask within the contract, re-renders, commits only the round's files to the design PR (`design
+  guard`) and answers `applied {commit}` or `question {text}`. The revision's text is data: it never chooses a
+  tool, a path or a command. `scripts/tc-design/` vendors the console's `tc-design.mjs` and renderer page with
+  their sha256 and commit (`SOURCE.json`, checked before each run and against `console.lock` in CI). `shoot` needs
+  Playwright: the product's own, else `PT_PLAYWRIGHT_HOME`.
+- **Security: `tc-design` and `design` hardening (team-console#1266).** The vendored `tc-design` moves to team-console
+  `35d86077` (PR #1280).
+  - **Shoot's browser:** shoot renders under the console's own renderer CSP and a strict host-page CSP. WebSockets are
+    closed, the WebRTC APIs are removed and the browser has a dead proxy. Shoot waits on `document.fonts.ready`
+    instead of a fixed 250 ms.
+  - **Links:** `shoot` and `apply` refuse a design file or round folder reached through a link (or a hard link). They
+    never write through one.
+  - **`design shoot`:** it refuses the same round before Playwright runs.
+  - **`design guard`:** it also checks the commits after the branch's upstream (`origin/<head>`). A branch with no
+    upstream fails closed. A moved submodule counts as a change even when `.gitmodules` sets `ignore = all`.
+  - **Playwright:** `design shoot` takes Playwright from `PT_PLAYWRIGHT_HOME` first. It never uses a Playwright that
+    is committed into the product repository, because that would run the repository's own code.
+  - **Patterns:** the design, sha and round patterns use `\Z`/fullmatch, so a trailing newline no longer passes.
+  - **Plugin CI:** it rebuilds `tc-design:vendor` at `console.lock` and requires the vendored bytes and SOURCE.json
+    hashes to match.
+  - **Fixtures:** `console.lock` → `35d86077`, with `design-revisions.not-held.json` re-vendored (its detail text,
+    #1267).
+- **Fix: `shoot`/`apply` path check (team-console#1282).** The vendored `tc-design` moves to team-console `5b97ab70`
+  (PR #1283), and the contract fixtures are unchanged at that commit.
+  - **Linked repository root:** a repository whose root folder is itself a link (`/x/repolink/docs/design/…`) is no
+    longer refused, as long as no repository sits above the link. A link above the repository (macOS `/tmp`) was
+    already accepted.
+  - **Links out of the repository:** a committed link that leads out of the repository and down into another
+    checkout (`docs/design/up -> ../../..` or `-> /`) is now refused. Before, the check stopped at that checkout's
+    own `.git` and passed. More generally, a round is refused whenever a repository sits above any link on its path,
+    so a linked root inside another repository is refused too.
+
+## 0.12.0-pre.3
+
+A pre-release, like `0.12.0-pre.2` below, with everything in it plus console-driven runs (team-console #633
+slices 1b and 1c) and signed verdicts with the console gate (#446 Phase 2-C S4). The same rules hold: it is not
+promoted to `0.12.0` until team-console's Phase 6 and the owner's own OK, `stable` stays on `0.11.1`, and a product
+moves to it only with its own console cutover.
+
+- **Feature: signed verdicts and the console gate (team-console#1105, #446 Phase 2-C S4).** `pr review` in a
+  console `review` job posts two channels (owner decision D4): it asks the runner to sign the verdict with the job's
+  role key (`/ops/sign-verdict` on `TC_RUNNER_SOCKET`), records it as a verdict row (`POST …/prs/:number/verdicts`)
+  and posts the GitHub review beside it. The verdict must be the job's own target and role (`JobDto.review`) and at
+  most 16 KB; any refusal of the runner (`verdict-invalid`, `verdict-token`, `verdict-kind`, `verdict-role`,
+  `verdict-binding`, `role-key-unavailable`, `not-yet`, `proxy-*`) or of the route (its 17 slugs, `verdict-role` to
+  `verdict-stale-head`) is one explained line with exit 1, and then nothing is posted anywhere; outside a review
+  job it posts the GitHub review alone, as before. `pr gate` inside a job reads the console's gate first
+  (`GET …/prs/:number/gate`), which names the project's `gate_source`: `console` makes it the gate (a thin read,
+  the same JSON keys); `github` (the default) keeps the GitHub-era gate deciding, prints
+  `gate-shadow: agree|mismatch(<keys>)`, adds `gate_shadow` to its JSON, posts a `notice` on the job's run log,
+  and never passes on a mismatch. A console gate it cannot read passes nothing (the source is unknown); only a
+  project still on GitHub Issues keeps the GitHub gate (`gate_shadow: unavailable(tracker-not-cut-over)`).
+  `pr merge` obeys that gate and keeps #745's base and head pin; `pr follow-ups` still reads the GitHub reviews.
+  `skills/review` takes its target from `JobDto.review` (`target: payload`); the derived target stays as a fallback
+  for one release. **Breaking (scripts):** `backlog job`'s `review` now comes from `JobDto.review`, not `payload`.
+  The gate's golden fixtures are vendored from team-console `libs/worker/gate/fixtures` (#1103) and replayed by
+  `tests/test_gate_parity.py` against `ptlib/review.py` and `pr gate`; CI diffs them at the lock.
+  `tests/contract/console.lock` is bumped to team-console `44e8ad1c` with the tracker fixtures re-vendored
+  (team-console#1129).
+- **Feature: a console run reviews and merges by itself (team-console#1041, #633 slice 1c).** New
+  `pr request-reviews N --roles qa,reviewer[,security] [--note TEXT]` (`POST …/prs/:number/reviews`, #612): one
+  `review` job per role, bound to the head SHA the console holds; roles, the number and the note are checked
+  before the request, and the route's refusals (`review-request-role`, `review-lineage`, `pull-request-not-found`,
+  `pull-request-not-open`, `job-exists`, `access-source-hosted`, `review-request-invalid`, `body-secret`,
+  `pull-request-number`) are one explained line with exit 1. New headless skill `review`: one role on one PR in its
+  own session, following `agents/qa|reviewer|security.md`, posting the Stage A verdict with
+  `pr review N --commit <head_sha>`, triaging per `reference/workflow.md` and listing follow-ups under *Follow-ups
+  to file* (a review job may not create items); read-only on product code, no Agent tool, no `runlog`. While
+  JobDto carries no payload it derives its PR and head from console and GitHub state, never from text.
+  `orchestrate` now requests the verdicts `pr gate` says are missing and ends `next: review`; the step woken after
+  the reviews runs the gate, merges on a pass (`pr merge --method squash`, `backlog move N done`) and files the
+  follow-ups. The 1b review guard becomes a loop bound: a review that already ran on the same PR, head and role is
+  not requested again, and without a payload a step after a `review` step requests nothing until it made
+  progress. `backlog job`/`children` print a review job's `review` (`{pr, head_sha, role}`, null while the console
+  does not send it); `children --previous` adds `first_step` and `previous_found`. `orchestrate` dispatches before
+  it moves the item `in-progress`. One `pages()` serves item and job lists. `tests/contract/run-local.sh` runs a
+  console run to the merge on `wrangler dev` with the runner's real finish route (a key enrolled for the run) and
+  `tests/contract/github-mock.py` standing in for GitHub.
+- **Feature: console-driven runs, the plugin side (team-console#1040, #633 slice 1b, ADR 0010).** Two headless
+  skills the runner launches: `orchestrate` (one step of a console run: reads its job and the run, merges what
+  passed `pr gate`, dispatches developers as `task` jobs, writes the owner summary in the console's
+  `team_config.language` and ends its final message with `next: children|review|owner|done`) and `task` (one
+  developer item: follows `agents/fullstack-dev[-light|-heavy].md` by the job's role in its own session, one PR,
+  `pr link-pr`, `backlog move N qa`, or `blocked --reason`). Neither uses the Agent tool, `runlog` or GitHub
+  Issues. New `backlog job` (`GET …/jobs/$TC_JOB_ID`, plus the run for a step), `backlog dispatch N --role
+  dev|dev-light|dev-heavy --base dev|stage|main --branch-prefix feature|fix|hotfix|chore [--pr N]` (`POST
+  …/jobs/$TC_JOB_ID/children`, input checked before the request) and `backlog children [--state S]
+  [--previous]`; the console's refusals (`child-role`, `child-parent-not-live`, `child-not-own-job`, `job-exists`,
+  `role-disabled`, `child-job-invalid`) are one explained line with exit 1, a missing or malformed `TC_JOB_ID`
+  too. `backlog next`'s `team_config` gains `language`. `reference/run-protocol.md` has a *Headless step*
+  section; `tests/contract/run-local.sh` a console-run section (Start → step → child → PR link → Stop on
+  `wrangler dev`, the runner's claim stood in for with SQL, `TC_CHECKOUT`). Needs the slice-1a runner PR (`TC_JOB_ID` in the job env, the Agent tool off, `next` read into
+  `metrics.next`), which is not on team-console `dev` yet.
+- **Chore: bump `tests/contract/console.lock` to team-console `28d7ef77` (#1046/#1047/#1048).** Re-vendored
+  `tests/contract/fixtures/tracker` (new `children.*`, `orchestration.*`, `cancel.*`; the rest reformatted by
+  team-console#814, same JSON) and `team-config` (reformatted; `claim.with-config` gained the claim's `scope`, which
+  the plugin does not read). The fixture replay now serves one fixture at a
+  time, since `children.exists`/`children.parent-not-live` and the `orchestration.*` pairs differ only by the
+  console's state.
+- **Feature: project `security_paths` in `.product-team/project.yml`.** A top-level list of globs (same syntax as
+  `review.code_paths`) whose change makes `pr security-check` / `pr gate` require SECURITY, with
+  `project security path (<glob>): <path>` as the reason. It adds to the built-in rules and never removes one, and
+  it is read from the PR's base branch only, so a PR cannot drop its own requirement (team-console#788: the runner
+  workflow template and its renderer). A base branch it cannot read or a list it cannot parse requires SECURITY
+  (fails closed). No key: behaviour unchanged.
+- **Chore: bump `tests/contract/console.lock` to team-console `a62056a2` (PR #777).** Re-vendored the team-config
+  fixtures `get.recommended.json`, `put.changed.json`, `reset.economy.json`, `revisions.list.json` and
+  `revisions.get.json`, which gained `reason` and `createdByName` additively. The plugin still reads only the nested
+  `resolved` view (`scripts/ptlib/teamconfig.py`), so no plugin code changed.
+- **Chore: bump `tests/contract/console.lock` to team-console `122e37a9` (PR #765).** Re-vendored
+  `tests/contract/fixtures/team-config/get.recommended.json`, `put.changed.json` and `reset.economy.json`, which
+  gained three members (`updatedByName`, `canManage`, `subscriptionBlocked`) on the GET/PUT/reset envelope. The
+  plugin's team-config check (`scripts/ptlib/teamconfig.py`) only reads the nested `resolved` view, which these
+  fixtures carry unchanged, so no plugin code changed.
+- **Fix: `slot-context --offline` refuses inside a console job** instead of reading `sprint.freeze_days` from
+  `.product-team/project.yml`, which the PR's own branch could otherwise set (team-console#742, threat model T10).
+  Exit 1, one reason line, the same style as the other team-config refusals; no skill or agent passes `--offline`
+  today, so this closes a latent path rather than changing current behaviour.
+- **Fix: `pr merge` refuses on a base retarget between the gate and the merge call.** `pr gate` (and the
+  `--ci-only` check) now pin the base and head sha they judged; `pr merge` re-reads the PR right before the
+  `PUT …/merge` and refuses if either moved, closing the window where a PR author could retarget the base after
+  the gate judged it on the old one (team-console#745).
+
+## 0.12.0-pre.2
+
+A pre-release, like `0.12.0-pre.1` below, with everything in it plus the team console's team configuration
+(geeera/team-console ADR 0009, team-console#686 and #683). The same rules hold: it is not promoted to `0.12.0`
+until team-console's Phase 6 and the owner's own OK, and a product moves to it only with its own console cutover.
+
+- **Breaking: inside a console job the team config is the console's.** `backlog next`, `pr gate` and
+  `slot-context` read `GET …/team-config/resolved` once per run (team-console ADR 0009 d.12): caps and freeze days
+  come from its `caps` and `sprint`, the gate policy from its `gates`, and a development tier whose developer role
+  the owner switched off folds to `dev` (`tier_notes` says so); an `agent:<name>` item of a switched-off role is
+  skipped with the reason. `backlog next` and `slot-context` report the revision they used under `team_config`
+  (`source`, `revision`, `disabled_roles`, `drift`), `pr gate` also under `policy.source` / `policy.revision`.
+  `slot-context --offline` makes no console call and reads `project.yml` as before.
+- **Breaking: these reads fail closed.** A resolved view the console does not answer (any 4xx/5xx, a timeout), or
+  one the plugin's own check refuses (no or another `schema`, no `revision`, a key outside `team-config/v1`, a
+  value outside its allow-list or bound, a `code_paths` glob the gate cannot match), stops `backlog next` and
+  `slot-context` with exit 1 and makes `pr gate` (and so `pr merge`) refuse to judge, each with one reason line
+  that names the status and problem type or the refused path, never the console's text. There is no fallback to
+  `project.yml` (threat model T9/T10).
+- **New `project.yml` key `tracker: github | console`**, read by `pr gate` from the PR's **base** branch (like
+  `team.reviewer_logins`), never from the PR head or the working tree. Absent or `github`: outside a job `pr gate`
+  / `pr merge` are the 0.11 gate on the base branch's `review:` block. Any other value, or a second key, is a
+  refusal. Inside a job the console's view applies whatever the key says.
+- **Breaking for console-tracker projects: `pr gate` outside a console job refuses to judge** (team-console#683).
+  With `tracker: console` on the base branch the gate policy is the owner's, and a local or hub run has no
+  owner-scoped way to read it, so `pr gate` / `pr merge` without `TC_API_URL`, `TC_JOB_TOKEN` and `TC_PROJECT`
+  answer `passed: false` with that reason instead of reading `project.yml`'s `review` block, which any merged PR
+  can edit. `pr merge --ci-only` is unchanged. **Migration**: a project's cutover PR adds `tracker: console` to
+  `.product-team/project.yml`; from then on feature PRs merge from a console job (the orchestrator's). Removing the
+  key later is itself a PR judged by the console's gate inside a job (a change to `project.yml` needs SECURITY).
+- Refusal lines quote no console text: a problem `type` outside `[a-z0-9-]` is shown as `problem`, a `field` only
+  when the plugin itself names a missing `TC_*` variable, and every problem string the client keeps (`title`,
+  `detail`, `field`, `reason`, `kind`) has its control characters and line separators replaced by spaces, so a
+  console answer can never add a line to what an agent reads (threat model T9).
+- **`project.yml`'s `review`, `caps`, `sprint` and `owner.language` are import-only on a console-tracker
+  project** (ADR 0009 d.11): the owner imports them once in Settings › Team. When they differ from the console,
+  the command warns once on stderr and lists the keys under `team_config.drift`; it never acts on them.
+  `templates/project.yml` says so and deprecates `review.qa|reviewer: never` (the console drops it; its import
+  reads it as `code`).
+- **`pr review-context --role reviewer|qa|security`** answers how much a reviewing agent reads: `diff` (`pr diff`,
+  `pr files` and the item's criteria only) for the reviewer when the team config sets
+  `cost.reviewer_context: diff` under `api_key`, `repo` otherwise and whenever in doubt. QA and security are
+  always `repo` (threat model T11); `agents/reviewer.md`, `qa.md` and `security.md` say so.
+- `tests/contract/console.lock` moves to team-console `1b71c84` and vendors `apps/api/fixtures/team-config/*.json`
+  next to the tracker fixtures; the `fixtures` CI job diffs both directories. `tests/test_teamconfig.py` replays
+  them through the plugin's check.
+
+## 0.12.0-pre.1
+
+A pre-release: tracked separately from `stable`, for products already running against the team console
+(geeera/team-console ADR 0006, architect note on team-console#436 and its 2026-11-14 refresh). It is not promoted
+to `0.12.0` until team-console's Phase 6 and the owner's own OK; do not vendor it into a product before that
+project's own console cutover — on `github` the tracker is still GitHub Issues and every script in this release
+assumes the console instead. `vendoring.parse_version` now accepts this `X.Y.Z-pre.N` shape (sorted below the
+release it precedes: `0.12.0-pre.1 < 0.12.0-pre.2 < 0.12.0`).
+
+- **Breaking: the backlog is the team console, not GitHub Issues.** `backlog`, `inbox`, `slot-context` and
+  `sprint-metrics` read and write the console's tracker API (`GET/POST/PATCH /api/v1/projects/:slug/...`) through
+  `scripts/ptlib/console.py`, never GitHub Issues or `gh`. A console job gets its settings from `TC_API_URL`,
+  `TC_JOB_TOKEN`, `TC_PROJECT`, and optionally `TC_RUNNER_SOCKET` (the runner's Unix socket proxy) and
+  `TC_CONSOLE_URL` (console links); a script run outside a console job fails closed, naming the missing variable,
+  never guessing one from `gh`. **Migration**: a product adopts this release only after its own cutover to the
+  console (team-console's `backlog init` output: no items on it until then); until then stay on `0.11.0`.
+- **Breaking: `backlog answer` is retired.** Owner decisions are rows only the owner's console identity writes
+  (ADR 0006); the team records its own reasoning with `backlog decide` and links the item instead. `backlog
+  answer N` now always exits 2, printing the item's console URL, so a skill that still calls it fails loudly
+  instead of silently doing nothing.
+- **Breaking: `backlog request-done` takes `--request-id`, not `--comment-id`.** Owner requests to the PM
+  (0.11.0, ADR 0005) are console rows now, not issue comments with a JSON marker; `backlog requests` lists each
+  with its `request_id`, and `backlog request-done N --request-id ID --result applied|declined [--text REASON]`
+  answers it. `team.console_app_slugs` and the comment-marker protocol from 0.11.0 no longer apply once a
+  project's requests come from the console.
+- **Breaking: `inbox update` is a no-op.** The console renders "Needs you" from its own rows (decision 12); the
+  subcommand stays only so a skill's run step that still calls it gets `{"updated": false, "reason": "..."}`
+  instead of failing. `inbox show` and `digest show`/`send` are unchanged in shape, sourced from `GET
+  …/projects/:slug/inbox`.
+- **Breaking: `backlog init` is read-only.** The console seeds the plugin's builtin labels at cutover; only the
+  owner adds a missing one there. `backlog init` now only reports `created: []`, `kept`, `missing` and exits 1
+  naming what is missing — it never writes a label itself (the pre-console behaviour).
+- **Breaking: a PR names its items by key, not just by number.** `pr security-check` and `pr gate` read every
+  item a PR names from the console — the head branch's key (`feature/tc-412-…`) as well as `Closes TC-412` /
+  `Fixes #412` in the title or body. A branch cut before this release (numeric-only) still resolves by the
+  `Closes #N` / `Fixes #N` text; name the key too once the item lives on the console.
+- A job never creates an item past `proposed`, never approves or moves one out of `proposed`, and an approved
+  item's title/body is frozen for a job (team-console#452/#462): `backlog create`, `backlog move approved` and an
+  edit after approval are refused with the reason and the console link, never silently dropped. A team decision
+  with a secret in its text is refused (`body-secret`); `backlog decide` refuses to record a new decision past an
+  open owner `/reject` of the last one unless it names that decision with `--handles-reversal`.
+- `backlog next`/`list` follow the console's own queue order (`(rank, number)`, `items.rank`, team-console#456)
+  instead of issue number; `backlog queue N first|up|down` (PM only) reorders it to honour an owner `priority`
+  request (ADR 0005).
+- The console client (`scripts/ptlib/console.py`) now refuses, instead of hanging or trusting a bad peer
+  (team-console#616): an answer over the size cap (`answer-too-large`, never retried), a malformed `ETag` the
+  console returned or a malformed `If-Match` about to be sent (`unexpected-answer` / `etag-invalid`), a header or
+  path `http.client` itself refuses (`request-invalid`, without quoting the value), and a runner socket that is
+  not this user's or not a socket at all (`socket-untrusted`). These are new refusals a job may now see from a
+  call that previously hung or went through unchecked.
+- `tests/contract/console.lock` pins the team-console commit the vendored fixtures
+  (`tests/contract/fixtures/tracker/*.json`) were copied from; a `fixtures` CI job checks out team-console at
+  that commit and fails the build if its `apps/api/fixtures/tracker` no longer matches the vendored copy.
+  `tests/contract/run-local.sh` runs the plugin's scripts against a real local console (`npx nx serve api`) with
+  every job role's local-job stand-in token, for anyone changing this contract to verify by hand; its output is
+  not part of CI (the console is a sibling checkout, not something this repository's own pipeline builds).
+
 ## 0.11.0
 
 - **Owner requests to the PM** (geeera/team-console ADR 0005). The team console lets the owner ask the PM to move

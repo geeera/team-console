@@ -16,7 +16,8 @@ feature/<issue>-<slug> ──PR──▶ dev ──cut 2 days before demo──�
   CI green plus the verdicts the PR needs (see [Review gate](#review-gate-proportional-reviews)): `QA: APPROVED`
   from `qa` and `REVIEW: APPROVED` from `reviewer` as `review:` in `project.yml` requires them, and
   `SECURITY: APPROVED` from `security` whenever `scripts/pr security-check` finds auth, data, payment, upload,
-  secret, dependency or CI changes.
+  secret, dependency or CI changes, a path in the project's `security_paths`, or an item the PR names is labelled
+  `security` (or cannot be read: it fails closed).
   Every verdict must be on the current head commit. The orchestrator merges (squash) and moves the issue
   `status:qa` → `status:done`; the developer who wrote it never does. Branch operations (stage cut, release,
   back-merges) and the self-update PR merge with `--ci-only`.
@@ -47,20 +48,40 @@ Reviews cost a slot and a rework round each; they are sized to the change. `.pro
 
 ```yaml
 review:
-  qa: always                 # always | code | never
-  reviewer: code             # always | code | never; code = only when the PR changes a path in code_paths
+  qa: always                 # always | code (never: deprecated)
+  reviewer: code             # always | code (never: deprecated); code = only when the PR changes a path in code_paths
   code_paths: ["apps/**", "libs/**"]
   max_rework_rounds: 1
 ```
 
-- `pr gate` reads the block from the PR's **base** branch (a PR cannot relax its own gate; a change to
-  `project.yml` itself needs SECURITY). Without the block, QA and REVIEW are required on every PR (the behaviour
-  before 0.10.2). SECURITY is never configurable: `pr security-check` decides it.
+- **Inside a console job (0.12)** the policy is the owner's team config, not this block: `pr gate` reads `gates`
+  from `…/team-config/resolved` (same keys; `never` does not exist there) and reports the revision under `policy`.
+  It fails closed: a view it cannot read or check is a refusal with the reason, never a fallback to `project.yml`.
+  A difference between the two is reported as `team_config.drift` and a warning, never acted on. The reviewer
+  reads only the diff when `PR review-context --role reviewer` says `diff`; QA and security never do.
+- **Outside a job** `tracker:` in `project.yml` on the PR's **base** branch decides. `console` (set by the
+  project's cutover PR): `pr gate` / `pr merge` refuse to judge with the reason, because the gate policy lives in
+  the console and `project.yml`'s `review`, `caps`, `sprint` and `owner.language` are import-only there (any merged
+  PR can edit them). `github` or no key: `pr gate` reads this block from the base branch as before (a PR cannot
+  relax its own gate; a change to `project.yml` itself needs SECURITY). Without the block, QA and REVIEW are
+  required on every PR (the behaviour before 0.10.2). SECURITY is never configurable: `pr security-check` decides it. It reads the labels of
+  every item the console links the PR to (`pr link-pr`, `GET …/prs/N/items`), never what the PR's title, body
+  or branch name; links it cannot read in full (no `TC_*` job environment, a refusal, a page it cannot follow),
+  a console project whose repository is not the PR's, and a PR linked to no item each make SECURITY required
+  with the reason, never skipped. `pr link-pr --item KEY` and `backlog link-pr N PR` refuse an item the PR does
+  not name (`Closes KEY`, or its branch), so what the reviewers read and what the gate reads agree.
 - `code_paths` are globs over repository paths: `**` crosses directories, `*` does not, a pattern without `/`
   matches a file name anywhere (`*.ts`), matching ignores case and a leading `./`. Brace sets (`{a,b}`),
   character classes (`[ab]`) and negation (`!x`) are refused, not guessed. A renamed file counts by its old path
   too. `code` without `code_paths` uses broad defaults (common source roots; source, script, infrastructure,
   markup, style and build-config files anywhere).
+- `security_paths` (top-level in `project.yml`, optional) adds paths that make SECURITY required on top of the
+  built-in rules, for what only this project knows is sensitive (a workflow template every customer runs, a
+  renderer of it). Globs as for `code_paths`, inline `["a/**", b.ts]` or `- a/**` lines; the reason is
+  `project security path (<glob>): <path>`. It only adds, never removes a built-in rule, and `pr security-check`
+  reads it from the PR's **base** branch (inside a console job too), never the head: a PR cannot drop its own
+  requirement, and editing `project.yml` needs SECURITY anyway. A base it cannot read, or a list it cannot parse
+  (unsupported glob, empty block list, a second key), makes SECURITY required with the reason (fails closed).
 - `max_rework_rounds` is **guidance for the orchestrator** (`slot-qa`, `slot-dev`), **not enforced by the gate**:
   `pr gate` only reports it under `policy`; it never passes or fails a PR because of it.
 - `pr gate` explains itself: `why` says for each of QA, REVIEW and SECURITY whether it is required and why;
@@ -94,7 +115,15 @@ directly from a slot skill — the adapter is what lets another tracker replace 
   P0 = `sev:critical`, P1 = `sev:high`.
 - **Flags**: `complexity:high` (architect note first), `architect-note` (the note is on the issue),
   `needs-design`, `design:awaiting-approval`, `design:approved`, `qa:changes-requested`, `foundation`,
-  `security`, `ux-blocker`, `release-blocker`, `in-production`, `signature-moment`.
+  `security`, `ux-blocker`, `release-blocker`, `in-production`, `signature-moment`, `epic`, `blocked:external`.
+- **Links** (the console's «До цели» reads these, never "blocked by #n" or "part of #n" in text):
+  `backlog link N --epic E` puts a task under its epic (labelled `epic`); `backlog link N --blocked-by M` records
+  that N waits for M (at most 20); `--unlink` removes either. `backlog links N` shows them.
+- **Waiting outside the team**: an item that waits on someone outside the team (a vendor, a third-party API or
+  service, another team's release, a store review) is `status:blocked` + `blocked:external`, with a comment on the
+  item saying **who** it waits for and **what** they must do. The console groups it under «Ждёт внешних» and
+  links the item; it never parses the comment. Waiting on the owner is `needs:owner` instead, waiting on another
+  item is a `--blocked-by` link. Drop `blocked:external` when the wait is over.
 - **Tier** (set by the architect; picks the developer's model): `tier:light`, `tier:standard`, `tier:heavy`;
   `review-failed` and `tier-up` record failed review rounds (see `reference/schedule-and-models.md` → Tiers).
 - **Agent**: `agent:<name>` sends the issue to a project-specific agent in `.claude/agents/<name>.md` (e.g. a
@@ -119,6 +148,11 @@ Status labels are prefixed (`status:*`) so they never collide with labels an ado
 | Any cost (paid plan, upgrade, domain) | Comment `/approve` on the `kind:question` issue | Work that needs it stops |
 | Override of a release blocker | Written reason on the demo issue → recorded as a decision | Blocker stands |
 
+On the team console (0.12) the owner answers on the item's page: an approve, reject, go, no-go, override or
+done is a **decision row** only the owner's identity writes (`backlog answers` reads them), and what only the owner
+decides is refused to a job with the item's link (`the owner approves in the console: <url>`). The comment grammar
+below is how 0.11 reads owner commands on projects still on GitHub Issues.
+
 Owner commands in issue comments are case-insensitive and must be written by the repository owner
 (the repository's `owner.login`); commands from anyone else are ignored, and so is an owner comment anyone else
 ever edited (`reference/identities.md`). Reactions are never approvals.
@@ -138,53 +172,18 @@ issue comment with its header; write example commands in backticks.
 
 ## Owner requests (team console)
 
-The owner can ask the PM from the team console to move an issue between sprints or up or down the queue
-(geeera/team-console ADR 0005). That is a **request the PM honours**, not an owner command and not a console
-write: the console posts one comment on the owner's token and never sets a milestone, status or label itself.
+The owner can ask the PM from the team console to move an item between sprints or up or down the queue
+(geeera/team-console ADR 0005). That is a **request the PM honours**, not an owner command: the console records it
+as a row on the item and never sets a sprint, status or label itself.
 
-```
-<!-- pt-owner-request {"kind":"sprint","target":"next","v":1} -->
-<one human line in owner.language>
-_Requested by the owner in the team console: «…»_
-```
-
-`kind` is `sprint` (`target`: `current` | `next` | `backlog`) or `priority` (`direction`: `up` | `down`). Only
-the exact first line counts — the canonical JSON (sorted keys, no spaces, nothing but those fields, `v: 1`); a
-marker anywhere else, a quoted one, or a shape this version does not know is not a request. A request counts
-only when **all** of these hold (`scripts/ptlib/ownerrequests.py`):
-
-- the repository owner wrote it;
-- nobody ever edited it — not even the owner, since an agent holding the owner's credential edits as the owner
-  (REST-only sessions: `updated_at` equals `created_at`);
-- GitHub says the console posted it: `performed_via_github_app.slug` is one of `team.console_app_slugs` in
-  `project.yml`, compared exactly (an app slug such as `team-console-prod`, never a login). The owner's own `gh`
-  token or a PAT carries no app, so a marker typed on GitHub does not count. **This key is the trust root**: it
-  is read from the repository's default branch through the API, never from the working tree, so it changes only
-  through a merged PR — a change to `project.yml` needs SECURITY, and adding a slug needs the owner's approval
-  (`access`);
-- no agent in this session can write as the owner (`gh.acts_as_owner` is false). Until GitHub is verified to set
-  `performed_via_github_app` on the console's user-to-server comments, requests are never honoured in
-  same-account mode or while an owner credential is in the session.
-
-The newest such request on an issue replaces older ones. `backlog requests` lists the pending ones (and, under
-`ignored`, every request marker that does not count, with the reason). It looks back `--days` (30 by default): an
-older request is listed under `ignored` ("older than the lookback") and the owner asks again. It reads at most 25
-issues per run — issues with an owner-written console request first (so markers from others cannot crowd one
-out), then the newest — and says so under `truncated` when there were more; `slot-pm` applies or declines them within
-the caps and the freeze rule when it plans, and answers each with `backlog request-done`, which posts the handled
-marker as the team's identity — never with the owner's token:
-
-```
-<!-- pt-owner-request-handled {"comment_id":123,"result":"applied","v":1} -->
-**PM note**: your request is applied. <link to the request>
-
-<the reason, one line>
-```
-
-A request is pending until a handled marker for its `comment_id` exists that the team's own identity wrote after
-it and nobody edited. A handled marker by the owner's login never counts: whoever holds the owner's credential
-could otherwise silently drop a real request (and `request-done` refuses to post as the owner). A request never approves a feature, changes a status, or moves work that is in progress; the
-decision policy is unchanged. `backlog comment` refuses either marker.
+`backlog requests` lists the pending ones (`GET …/requests?state=pending`), each with its `request_id`, its `kind`
+— `sprint` (`target`: `current` | `next` | `backlog`) or `priority` (`direction`: `up` | `down`) — and the item's
+current sprint and status; one on a closed item is listed under `ignored`. Only the owner's identity creates a
+request, so there is nothing to screen. `slot-pm` applies or declines each within the caps and the freeze rule when
+it plans, and answers it with `backlog request-done N --request-id ID --result applied|declined --text "why"`
+(`POST …/requests/ID/handled`: the `pm` job only; declined needs `--text`; the console records which job answered
+and shows the owner the answer). An answered request is refused a second time (`request-handled`). A request never
+approves a feature, changes a status, or moves work that is in progress; the decision policy is unchanged.
 
 ## Findings and release gates
 
