@@ -33,3 +33,5 @@ export { plainAskOf } from './lib/question-text';
 export type { PlainAsk } from './lib/question-text';
 export type { BatchCandidates, BatchLeftOut } from './lib/batch-candidates';
 export type { AnswerQueueSource } from './lib/answer-queue-source';
+export { OwnerQuestionsReadOnly } from './lib/owner-questions-read-only';
+export type { ReadOnlyOption, ReadOnlyQuestion, ReadOnlyTextContext } from './lib/owner-questions-read-only';

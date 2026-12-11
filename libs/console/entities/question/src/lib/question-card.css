@@ -150,58 +150,6 @@
   margin-top: var(--space-2);
 }
 
-/* #1321: numbered questions with lettered options; the recommended option carries the accent chip. */
-.question__owner-questions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.question__owner-question-text {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--fs-md);
-  line-height: var(--lh-body);
-  overflow-wrap: anywhere;
-}
-
-.question__owner-question-number {
-  color: var(--text-2);
-  font-weight: var(--fw-semibold);
-}
-
-.question__options {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-}
-
-.question__option {
-  display: flex;
-  margin: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-w) solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-snug);
-  overflow-wrap: anywhere;
-}
-
-.question__option--recommended {
-  border-color: var(--accent);
-}
-
-.question__option-letter {
-  color: var(--text-2);
-  font-weight: var(--fw-semibold);
-}
-
 /* #1323: a member's card says who decides where the answer controls would be. */
 .question__member-note {
   display: inline-flex;
