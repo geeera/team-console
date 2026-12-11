@@ -1,5 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -10,7 +12,9 @@ import {
   input,
   output,
   signal,
+  TemplateRef,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -131,6 +135,7 @@ function isReasonCommand(command: AnswerCommand): command is ReasonCommand {
     Callout,
     Icon,
     LocalTimePipe,
+    NgTemplateOutlet,
     OptionAnswer,
     ProjectSetupLink,
     RouterLink,
@@ -187,50 +192,55 @@ function isReasonCommand(command: AnswerCommand): command is ReasonCommand {
         />
       }
     }
-    @if (!isAlreadyAnswered()) {
-      <div class="answer__actions" role="group" [attr.aria-label]="item().title">
-        @if (option() !== null) {
-          <button
-            tc-button
-            type="button"
-            variant="primary"
-            data-command="approve"
-            [loading]="pending() === 'approve'"
-            [attr.aria-disabled]="isBusy() ? 'true' : null"
-            (click)="answer('approve')"
-          >
-            {{ primaryLabelKey() | transloco }}
-          </button>
-          @if (item().allowedCommands.includes('reject')) {
-            <button
-              tc-button
-              type="button"
-              variant="secondary"
-              data-command="reject"
-              [loading]="pending() === 'reject'"
-              [attr.aria-disabled]="isBusy() ? 'true' : null"
-              (click)="answer('reject')"
-            >
-              {{ 'answer.command.reject' | transloco }}
-            </button>
-          }
-        } @else {
-          @for (command of item().allowedCommands; track command) {
-            <button
-              tc-button
-              type="button"
-              [variant]="variants[command]"
-              [loading]="pending() === command"
-              [attr.aria-disabled]="isBusy() ? 'true' : null"
-              [attr.data-command]="command"
-              (click)="answer(command)"
-            >
-              {{ 'answer.command.' + command | transloco }}
-            </button>
-          }
-        }
-      </div>
+    @if (!actionsOutside()) {
+      <ng-container [ngTemplateOutlet]="actionsTemplate" />
     }
+    <ng-template #actionsTemplate>
+      @if (!isAlreadyAnswered()) {
+        <div #actionsGroup class="answer__actions" role="group" [attr.aria-label]="item().title">
+          @if (option() !== null) {
+            <button
+              tc-button
+              type="button"
+              variant="primary"
+              data-command="approve"
+              [loading]="pending() === 'approve'"
+              [attr.aria-disabled]="isBusy() ? 'true' : null"
+              (click)="answer('approve')"
+            >
+              {{ primaryLabelKey() | transloco }}
+            </button>
+            @if (item().allowedCommands.includes('reject')) {
+              <button
+                tc-button
+                type="button"
+                variant="secondary"
+                data-command="reject"
+                [loading]="pending() === 'reject'"
+                [attr.aria-disabled]="isBusy() ? 'true' : null"
+                (click)="answer('reject')"
+              >
+                {{ 'answer.command.reject' | transloco }}
+              </button>
+            }
+          } @else {
+            @for (command of item().allowedCommands; track command) {
+              <button
+                tc-button
+                type="button"
+                [variant]="variants[command]"
+                [loading]="pending() === command"
+                [attr.aria-disabled]="isBusy() ? 'true' : null"
+                [attr.data-command]="command"
+                (click)="answer(command)"
+              >
+                {{ 'answer.command.' + command | transloco }}
+              </button>
+            }
+          }
+        </div>
+      }
+    </ng-template>
     <p class="tc-sr-only" aria-live="polite">
       @if (pending() !== null) {
         {{ 'answer.busy' | transloco: { n: item().number } }}
@@ -293,6 +303,14 @@ export class AnswerQuestion {
   readonly answered = output<AnswerGiven>();
   /** The item changed on GitHub (closed, no longer waiting): the list should be read again. */
   readonly refreshRequested = output<void>();
+  /**
+   * The actions outlet (#1323 slice 3b): the host pins the answer row elsewhere (the queue's footer) by rendering
+   * `actions` itself, and the card leaves it out. Off: the row stays under the card's questions.
+   */
+  readonly actionsOutside = input(false, { transform: booleanAttribute });
+  /** The answer row, for a host that pins it (`actionsOutside`); empty while the item is answered elsewhere. */
+  readonly actions = viewChild<TemplateRef<unknown>>('actionsTemplate');
+  private readonly actionsGroup = viewChild<ElementRef<HTMLElement>>('actionsGroup');
 
   protected readonly variants = VARIANTS;
   /** The command being written; set before any dialog opens, so a second tap is ignored. */
@@ -609,7 +627,8 @@ export class AnswerQuestion {
     const root = this.host.nativeElement;
     const focused = root.ownerDocument.activeElement;
     if (focused !== null && root.querySelector('[data-testid="answer-error"]')?.contains(focused)) {
-      root.querySelector<HTMLElement>(`[data-command="${command}"]`)?.focus();
+      const actions = this.actionsGroup()?.nativeElement ?? root;
+      actions.querySelector<HTMLElement>(`[data-command="${command}"]`)?.focus();
     }
   }
 

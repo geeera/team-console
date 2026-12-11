@@ -42,6 +42,7 @@ import {
   QuestionStalledJob,
   safeGitHubUrl,
   STAMP_HOLD_MS,
+  type AnswerQueueSource,
 } from '@console/entities/question';
 import {
   AnswerGiven,
@@ -161,7 +162,7 @@ interface Row {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'tc-question-list' },
 })
-export class QuestionList {
+export class QuestionList implements AnswerQueueSource {
   private readonly api = inject(QuestionsApi);
   private readonly answeredItems = inject(AnsweredItems);
   private readonly transloco = inject(TranslocoService);

@@ -96,7 +96,8 @@ async function openQueue(page: Page, total: number): Promise<void> {
 }
 
 async function answerAsRecommended(page: Page): Promise<void> {
-  await card(page)
+  // The answer row is pinned in the queue's footer (slice 3b), not inside the card.
+  await queue(page)
     .getByRole('button', { name: ru('answer.decision.asRecommended') })
     .click();
 }
@@ -252,6 +253,67 @@ test('the phone head reads «Закрыть» · «По очереди» · «П
   );
   expect(order.slice(0, 2)).toEqual([ru('ui.close'), ru('queue.skip')]);
   await page.screenshot({ path: testInfo.outputPath('queue-phone.png') });
+});
+
+test('the answer row stays pinned in view on a long card: a bottom bar on the phone, the dialog footer on the Mac', async ({
+  page,
+  stack,
+}, testInfo) => {
+  const first = seeded[0];
+  if (first === undefined) {
+    throw new Error('nothing seeded');
+  }
+  const questions = Array.from(
+    { length: 8 },
+    (_, index) =>
+      `**Q${String(index + 1)}. Which option do we take for part ${String(index + 1)} of the plan?**\n` +
+      '- (a) The first one, kept as it is today (recommended)\n- (b) The second one, rebuilt from scratch\n',
+  ).join('\n');
+  const api = await apiClient(stack);
+  try {
+    await patchItem(api, first.slug, first.number, {
+      body: `Groomed by the PM.\n\n## Questions for the owner\n\n${questions}`,
+    });
+  } finally {
+    await api.dispose();
+  }
+
+  await page.goto('/needs-you');
+  await openQueue(page, 5);
+  await expect(card(page).locator('fieldset')).toHaveCount(8);
+  const primary = queue(page).getByRole('button', { name: ru('answer.decision.asRecommended') });
+  const foot = queue(page).locator('.tc-sheet__foot');
+  await expect(foot.getByRole('button', { name: ru('answer.decision.asRecommended') })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: ru('answer.decision.asRecommended') })).toHaveCount(0);
+
+  const viewport = page.viewportSize();
+  if (viewport === null) {
+    throw new Error('no viewport');
+  }
+  const isPhone = testInfo.project.name === 'iphone';
+  if (isPhone) {
+    expect(viewport.width).toBe(390);
+    // The card is longer than the screen, and the row is in view at its top and at its end.
+    const scroller = queue(page).locator('.queue__scroll');
+    expect(await scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    await expect(primary).toBeInViewport({ ratio: 1 });
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight / 2));
+    await expect(primary).toBeInViewport({ ratio: 1 });
+    const bar = await foot.boundingBox();
+    expect(bar).not.toBeNull();
+    expect((bar?.height ?? Infinity) <= viewport.height * 0.25).toBe(true);
+    expect(Math.round((bar?.y ?? 0) + (bar?.height ?? 0))).toBe(viewport.height);
+  } else {
+    await expect(primary).toBeInViewport({ ratio: 1 });
+    const order = await foot.evaluate((element) =>
+      [...element.querySelectorAll('button')].map(
+        (button) => button.getAttribute('data-testid') ?? button.getAttribute('data-command'),
+      ),
+    );
+    expect(order).toEqual(['queue-skip', 'approve', 'reject']);
+  }
+  await expectAccessible(page, 'Queue, long card with the pinned answer row');
+  await page.screenshot({ path: testInfo.outputPath(isPhone ? 'pinned-phone.png' : 'pinned-mac.png') });
 });
 
 test('a project’s Questions offer the queue for its own items; a receipt offers the rest after it', async ({

@@ -126,6 +126,23 @@ describe('AnswerQueue', () => {
     expect(described?.textContent).toBe(t('queue.position', { pos: 1, total: 3 }));
   });
 
+  it('pins the answer row in the dialog footer beside «Пропустить»; the card keeps none of its own (slice 3b)', async () => {
+    await open();
+    const foot = overlay().querySelector('.tc-sheet__foot') as HTMLElement;
+    const card = overlay().querySelector('[data-testid="queue-card"]') as HTMLElement;
+    expect(card.querySelector('[data-command]')).toBeNull();
+    const buttons = [...foot.querySelectorAll('button')].map(
+      (button) => button.getAttribute('data-testid') ?? button.getAttribute('data-command'),
+    );
+    expect(buttons).toEqual(['queue-skip', 'approve', 'reject']);
+
+    click('[data-testid="queue-skip"]');
+    await settle();
+    expect(shownNumber()).toBe('2');
+    expect(foot.isConnected ? foot : overlay().querySelector('.tc-sheet__foot')).not.toBeNull();
+    expect(overlay().querySelectorAll('.tc-sheet__foot [data-command="approve"]')).toHaveLength(1);
+  });
+
   it('«Пропустить» writes nothing, leaves the item waiting and shows the next card at once', async () => {
     await open();
     click('[data-testid="queue-skip"]');

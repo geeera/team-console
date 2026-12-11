@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, TemplateRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { decisionsUrl } from '@console/entities/item';
 import { AnsweredItems, NeedsYouCounts } from '@console/entities/project';
@@ -182,6 +182,17 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     expect(radio(2, 'a').checked).toBe(true);
     expect(root.querySelector('[data-testid="option-changed"]')).toBeNull();
     expect(primary()?.textContent?.trim()).toBe('Как рекомендовано');
+  });
+
+  it('leaves the answer row to its host with `actionsOutside`, which renders `actions` (slice 3b: the queue pins it)', async () => {
+    const { fixture, root, render } = await setup();
+    expect(root.querySelector('[data-command="approve"]')).not.toBeNull();
+
+    fixture.componentRef.setInput('actionsOutside', true);
+    await render();
+    expect(root.querySelector('[data-command]')).toBeNull();
+    expect(root.querySelector('tc-option-answer')).not.toBeNull();
+    expect(fixture.componentInstance.actions()).toBeInstanceOf(TemplateRef);
   });
 
   it('hasUnsent says whether a changed choice or a comment would be lost (slice 3: the queue asks first)', async () => {

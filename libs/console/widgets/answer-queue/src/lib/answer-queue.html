@@ -23,6 +23,7 @@
     } @if (hasControls(card.item)) {
     <tc-answer-question
       tc-question-actions
+      actionsOutside
       [item]="card.item"
       (answered)="onAnswered($event)"
       (refreshRequested)="onRefreshRequested()"
@@ -88,8 +89,14 @@
 </div>
 }
 
-<!-- «Пропустить»: in the head on the phone (the frame's head action), quiet in the dialog's footer on the Mac. -->
+<!-- «Пропустить»: in the head on the phone (the frame's head action), quiet in the dialog's footer on the Mac. The
+     card's answer row is pinned in the footer: a bottom bar on the phone, beside «Пропустить» on the Mac. -->
 @if (isCardPhase()) { @if (isPhone) {
+<ng-template tcSheetFooter>
+  <div class="queue__answer" data-testid="queue-answer-bar">
+    <ng-container [ngTemplateOutlet]="answerActions()" />
+  </div>
+</ng-template>
 <ng-template tcSheetFooter="primary">
   <button
     tc-button
@@ -115,5 +122,6 @@
   >
     {{ 'queue.skip' | transloco }}
   </button>
+  <ng-container [ngTemplateOutlet]="answerActions()" />
 </ng-template>
 } }
