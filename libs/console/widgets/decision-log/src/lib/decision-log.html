@@ -46,7 +46,7 @@
   @if (store.searchFailed()) {
   <p class="find__failed" data-testid="decisions-search-failed">
     {{ 'decisions.search.failed' | transloco }}
-    <button tc-button size="sm" variant="ghost" type="button" (click)="retry()">
+    <button tc-button size="sm" variant="quiet" type="button" (click)="retry()">
       {{ 'decisions.search.retry' | transloco }}
     </button>
   </p>
@@ -115,7 +115,7 @@
     <button
       tc-button
       size="sm"
-      variant="ghost"
+      variant="quiet"
       type="button"
       data-testid="decisions-reset"
       (click)="resetFilters()"
