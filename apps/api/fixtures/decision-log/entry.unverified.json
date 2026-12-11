@@ -1,0 +1,46 @@
+{
+  "route": "GET /api/v1/decisions/:id",
+  "as": "owner",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/decisions/{none}"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": 1,
+      "project": {
+        "slug": "tc",
+        "displayName": "tc"
+      },
+      "item": {
+        "number": 10,
+        "key": null,
+        "title": "Storage",
+        "url": "https://github.com/acme/tc/issues/10"
+      },
+      "epic": null,
+      "kind": null,
+      "categories": [],
+      "command": "approve",
+      "form": "plain",
+      "ownerSaid": "Старое решение без вида",
+      "text": "",
+      "textTruncated": false,
+      "questions": null,
+      "revision": null,
+      "decidedBy": {
+        "kind": "owner",
+        "login": "acme-owner",
+        "provenance": "unverified"
+      },
+      "decidedAt": "2026-12-04T10:00:00Z",
+      "via": "web",
+      "channel": "team console",
+      "imported": false,
+      "sourceUrl": "https://github.com/acme/tc/issues/10#issuecomment-1",
+      "supersededBy": [],
+      "supersedes": []
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "route": "GET /api/v1/decisions/:id",
+  "as": "member",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/decisions/{money}"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "type": "https://team-console/problems/decision-not-found",
+      "title": "Decision not found",
+      "status": 404,
+      "instance": "request-id"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "route": "GET /api/v1/decisions",
+  "as": "member",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/decisions?kind=money"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "type": "https://team-console/problems/account-owner-only",
+      "title": "Forbidden",
+      "status": 403,
+      "instance": "request-id",
+      "detail": "Only an owner of the account sees decisions of this kind"
+    }
+  }
+}
