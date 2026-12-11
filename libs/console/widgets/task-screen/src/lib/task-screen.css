@@ -163,6 +163,12 @@
   color: var(--text-2);
 }
 
+/* #1326: the held line sits on its own line under the role. */
+.tc-task-screen .tc-task-screen__held {
+  display: flex;
+  flex-basis: 100%;
+}
+
 .tc-task-screen__ext {
   display: inline-flex;
   align-items: center;

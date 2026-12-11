@@ -110,8 +110,20 @@ export class TeamGraphDetails {
     const selection = this.selection();
     return selection.kind === 'helper' ? this.graph().roles[selection.role].running : 0;
   });
-  /** A queued job waits for a runner while none is ready (G6). */
-  protected readonly isRunnerAway = computed(() => this.graph().runnerAvailability !== 'ready');
+  /**
+   * Why a queued job waits (G6): for a runner while none is ready, for the reset while the limits policy holds every
+   * runner at zero (#1326), otherwise just queued.
+   */
+  protected readonly queuedKey = computed(() => {
+    switch (this.graph().runnerAvailability) {
+      case 'ready':
+        return 'teamGraph.details.queued';
+      case 'limited':
+        return 'teamGraph.details.waitsLimit';
+      default:
+        return 'teamGraph.details.waitsRunner';
+    }
+  });
   protected readonly configure = computed(() =>
     this.canManage() ? configureLinkOf(this.selection()) : null,
   );

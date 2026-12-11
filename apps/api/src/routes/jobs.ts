@@ -12,6 +12,7 @@ import {
   type DesignRevisionTargetDto,
   type JobDto,
   type JobEventListDto,
+  type JobHeldDto,
   type JobKind,
   type JobListDto,
   type ReviewTargetDto,
@@ -36,6 +37,7 @@ import {
   type NewAuditEvent,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
+import { heldOfJobs } from '../jobs/job-held';
 import { chatDedupeKeyOf } from '../chat/chat-wake';
 import { isJobRole } from '../auth/job-roles';
 import { orchestratorDedupeKeyOf } from '@worker/orchestration';
@@ -98,7 +100,11 @@ function designRevisionTargetOf(job: JobRecord): DesignRevisionTargetDto | undef
   return isDesignRevisionTargetDto(target) ? target : undefined;
 }
 
-export function jobDtoOf(job: JobRecord): JobDto {
+/**
+ * The job as the API answers it. `held` (#1326 §4.3) is the hold already judged for this reader (`heldOfJobs`), set on
+ * a queued job only; absent where the caller judged none.
+ */
+export function jobDtoOf(job: JobRecord, held?: JobHeldDto | null): JobDto {
   const items = job.payload['items'];
   const review = reviewTargetOf(job);
   const designRevision = designRevisionTargetOf(job);
@@ -126,6 +132,7 @@ export function jobDtoOf(job: JobRecord): JobDto {
     ...(designRevision === undefined ? {} : { designRevision }),
     // Absent until a runner reported one (#1320), so every DTO and fixture of a job without a report is unchanged.
     ...(job.watch === null ? {} : { watch: job.watch }),
+    ...(held === undefined || job.state !== 'queued' ? {} : { held }),
   };
 }
 
@@ -295,13 +302,21 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
       });
       const page = rows.slice(0, limit);
       const runners = new RunnersRepo(c.env.DB);
-      const now = new Date().toISOString();
+      const at = new Date();
+      const now = at.toISOString();
       const actor = policyActorOfContext(c);
       const isOwner = actor.kind === 'owner';
+      const [held, availability] = await Promise.all([
+        // #1326 §4.3: runner names and policy numbers stay with the account's owner (`heldForViewerOf`).
+        heldOfJobs(c.env.DB, row.slug, page, isOwner, at),
+        runners.availabilityDetailOf(row.slug, now),
+      ]);
       const body: JobListDto = {
-        jobs: page.map(jobDtoOf),
+        jobs: page.map((job) => jobDtoOf(job, held.get(job.id))),
         nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
-        runnerAvailability: await runners.availabilityOf(row.slug, now),
+        runnerAvailability: availability.availability,
+        // #1326 Q3: a member may hear until when, never why or by how much.
+        ...(availability.availability === 'limited' ? { runnerLimitedUntil: availability.limitedUntil } : {}),
         // #775: judged per project, so an owner of one account who is a member of another sees the right Run now.
         canRunNow: isOwner,
       };

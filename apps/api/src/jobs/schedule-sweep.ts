@@ -31,7 +31,8 @@ function systemAudit(
 
 /**
  * Why the slot starts nothing, or `null` when it may start (Q3): never over a live run, never through a pause (a
- * schedule never lifts one), and only with a runner ready now, so a sleeping Mac does not collect a stale run.
+ * schedule never lifts one), and only with a runner online now (ready, or held by the limits policy until a reset),
+ * so a sleeping Mac does not collect a stale run.
  */
 async function skipReasonOf(
   deps: DispatchDeps,
@@ -50,7 +51,9 @@ async function skipReasonOf(
   if (run.runId !== null) {
     return 'run-active';
   }
-  return availability === 'ready' ? null : 'no-runner';
+  // #1326: a runner the limits policy holds at zero is online, like a busy one: the run starts and its step waits in
+  // the queue for the reset, so the slot is not lost. `no-runner` is for no runner online at all.
+  return availability === 'ready' || availability === 'limited' ? null : 'no-runner';
 }
 
 async function fire(

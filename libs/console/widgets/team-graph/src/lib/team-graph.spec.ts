@@ -186,6 +186,25 @@ describe('TeamGraph (#1155)', () => {
     expect(view.button('developers')?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it.each([
+    ['ready', 'в очереди'],
+    ['offline', 'ждёт раннера'],
+    ['limited', 'ждёт сброса лимита'],
+  ] as const)(
+    'words a queued task by the runners’ availability: %s (G6, #1326)',
+    async (availability, words) => {
+      const graph = teamGraphFixture({
+        runnerAvailability: availability,
+        roles: { dev: { running: 0, queued: 1, items: [412] } },
+      });
+      const view = await render({ reads: [{ ok: true, value: graph }] });
+      view.button('developers')?.click();
+      await view.settle();
+      const jobs = view.root.querySelector('[data-testid="team-graph-details-jobs"]');
+      expect(jobs?.textContent).toContain(`#412 · ${words}`);
+    },
+  );
+
   it('leads the checks and the merge to the gates’ rules', async () => {
     const view = await render();
     view.button('merge')?.click();

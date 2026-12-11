@@ -22,6 +22,8 @@
   {{ 'jobs.none.owner' | transloco: { project: name() } }}
   <a class="wake__link" [routerLink]="runnersUrl">{{ 'jobs.none.open' | transloco }}</a>
 </p>
+} @case ('runner-limited') {
+<p class="wake__line" data-testid="chat-runner-limited">{{ 'jobs.hold.limitUnknown' | transloco }}</p>
 } @case ('team-paused') {
 <p class="wake__line wake__line--paused">{{ 'chat.paused' | transloco: { name: name() } }}</p>
 } @case ('budget') {

@@ -403,3 +403,11 @@ export function limitCapOf(
   }
   return NO_CAP;
 }
+
+/** The policy an account applies: its own when stored and readable, else the owner's default (Q1 + Q2). */
+export const effectiveLimitPolicyOf = (stored: LimitPolicyDto | null): LimitPolicyDto =>
+  stored ?? DEFAULT_LIMIT_POLICY;
+
+/** The effective per-runner session cap: the runner's own declaration lowered, never raised, by the policy's cap. */
+export const effectiveRunnerCapOf = (maxConcurrency: number, policyCap: number | null): number =>
+  policyCap === null ? maxConcurrency : Math.min(maxConcurrency, policyCap);

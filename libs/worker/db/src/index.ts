@@ -158,11 +158,13 @@ export { AccountPushSendsRepo, DEFAULT_PUSH_CAP } from './lib/accounts/account-p
 export type { PushCapClaim, PushCapRule, PushDigestDue } from './lib/accounts/account-push-sends.repo';
 export { RunnersRepo, SERVER_SET_ACCESS_SOURCES, TWO_POLLERS_WINDOW_MS } from './lib/runners/runners.repo';
 export type {
+  EligibleRunnerRecord,
   EnrollerClaim,
   EnrolmentRecord,
   HostedEnrolOutcome,
   NewEnrolment,
   NewRunner,
+  RunnerAvailabilityRecord,
   RunnerRecord,
   RunnerSighting,
   ScopeWrite,
@@ -222,6 +224,7 @@ export type {
   EnqueueOutcome,
   FinishSpend,
   GoalJobsRecord,
+  HeldJobFactsRecord,
   HeldJobRecord,
   JobEventRecord,
   JobFilter,

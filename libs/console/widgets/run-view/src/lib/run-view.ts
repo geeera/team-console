@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { JobsStore } from '@console/entities/job';
+import { JobsStore, LIMITS_PAGE_ROUTE, limitWaitSummaryOf } from '@console/entities/job';
 import {
   nowLineOf,
   orchestrationFailureKeyOf,
@@ -22,14 +22,20 @@ import {
   type RunPhase,
 } from '@console/entities/orchestration';
 import { projectQuestionsRouteOf } from '@console/entities/project';
-import { projectAnalyticsLinkOf } from '@console/entities/analytics';
+import { costTextOf, projectAnalyticsLinkOf, ProjectCostApi } from '@console/entities/analytics';
 import { ScheduleLine } from '@console/entities/schedule';
 import type { TeamGraphPhase, TeamGraphRunState } from '@console/entities/team-graph';
 import { TeamStatusStore } from '@console/entities/team-run';
 import { OrchestrationControls, OrchestrationWait, WAIT_KEYS } from '@console/features/orchestration';
 import { NetworkStatus } from '@console/shared/api';
 import { PersistedStateStore, type TeamView } from '@console/shared/persisted-state';
-import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import {
+  LocalDayPipe,
+  LocalTimePipe,
+  TranslocoPipe,
+  TranslocoPluralPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
 import { LocalDurationPipe } from './duration';
 import {
   Banner,
@@ -42,7 +48,12 @@ import {
   SegmentedRadio,
   StateBlock,
 } from '@console/shared/ui';
-import { ORCHESTRATE_MAX_STEPS, type JobEventDto, type OrchestrationRunStepDto } from '@shared/contracts';
+import {
+  ORCHESTRATE_MAX_STEPS,
+  type JobEventDto,
+  type OrchestrationRunStepDto,
+  type ProjectCostDto,
+} from '@shared/contracts';
 import { RunHistoryList } from './run-history';
 import { RunLastCard } from './run-last-card';
 import { RunStep } from './run-step';
@@ -62,6 +73,7 @@ import { RunStep } from './run-step';
     Callout,
     Icon,
     LiveDot,
+    LocalDayPipe,
     LocalDurationPipe,
     LocalTimePipe,
     Meter,
@@ -76,6 +88,7 @@ import { RunStep } from './run-step';
     SegmentedRadio,
     StateBlock,
     TranslocoPipe,
+    TranslocoPluralPipe,
   ],
   providers: [OrchestrationRunStore, JobsStore],
   templateUrl: './run-view.html',
@@ -90,6 +103,7 @@ export class RunView {
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
   private readonly persisted = inject(PersistedStateStore);
+  private readonly costApi = inject(ProjectCostApi);
 
   readonly slug = input.required<string>();
   readonly projectName = input('');
@@ -110,6 +124,37 @@ export class RunView {
     const run = this.run();
     const phase = this.phase();
     return run === null || phase === null || phase === 'waiting' ? null : nowLineOf(run, phase, this.max);
+  });
+  /** #1326 UX §6.2.2: how many children wait for a limit reset, for the summary's second line. */
+  protected readonly limitWait = computed(() => {
+    const run = this.run();
+    return run === null
+      ? null
+      : limitWaitSummaryOf(
+          run.steps.flatMap((step) => [step.job, ...step.children.map((child) => child.job)]),
+        );
+  });
+  protected readonly limitWaitKey = computed(() => {
+    const until = this.limitWait()?.until ?? null;
+    if (until === null) {
+      return 'run.heldLineUnknown';
+    }
+    return new Date(until).toDateString() === new Date(this.nowMs()).toDateString()
+      ? 'run.heldLine'
+      : 'run.heldLineDay';
+  });
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
+  /** #1326 UX §9: the run's cost, read for the account owner alone (ADR 0013); a failed read leaves the line out. */
+  protected readonly runCost = signal<ProjectCostDto | null>(null);
+  protected readonly runCostText = computed(() => {
+    const cost = this.runCost();
+    if (cost === null || cost.jobs === 0) {
+      return null;
+    }
+    const usd = costTextOf(cost, this.transloco.getActiveLang(), (key, params) =>
+      this.transloco.translate(key, params),
+    );
+    return { usd, isApiEstimate: cost.pricing === 'api-estimate' };
   });
   protected readonly startingOfflineKey = computed(() => {
     const phase = this.phase();
@@ -205,6 +250,22 @@ export class RunView {
   private lastPhase: RunPhase | null = null;
 
   constructor() {
+    // The run's cost follows the run (#1326 §9): re-read when the story moves, never for a member.
+    effect((onCleanup) => {
+      const runId = this.run()?.orchestration.runId ?? null;
+      const movedAt = this.run()?.updatedAt ?? null;
+      const slug = this.slug();
+      if (runId === null || !this.canManage()) {
+        this.runCost.set(null);
+        return;
+      }
+      let isCurrent = true;
+      onCleanup(() => {
+        isCurrent = false;
+      });
+      void movedAt;
+      void this.readRunCost(slug, runId, () => isCurrent);
+    });
     effect((onCleanup) => {
       const slug = this.slug();
       untracked(() => {
@@ -266,6 +327,13 @@ export class RunView {
 
   protected failureKey(): string {
     return orchestrationFailureKeyOf(this.store.failure() ?? { kind: 'error', slug: null });
+  }
+
+  private async readRunCost(slug: string, runId: string, isCurrent: () => boolean): Promise<void> {
+    const read = await this.costApi.get(slug, { kind: 'run', run: runId });
+    if (isCurrent()) {
+      this.runCost.set(read.ok ? read.value : null);
+    }
   }
 
   protected async refresh(): Promise<void> {

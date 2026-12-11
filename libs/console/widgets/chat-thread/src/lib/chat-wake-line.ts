@@ -19,6 +19,7 @@ export const CHAT_RUNNERS_URL = '/settings/runners';
  * - `typing` — the PM is answering (the only state with a spinner);
  * - `queued` — a runner is ready, the job waits its turn;
  * - `runner-offline` | `runner-paused` | `runner-none` — why the queued job may wait long;
+ * - `runner-limited` — every eligible runner waits for a Claude limit to reset (#1326 §4.4);
  * - `team-paused` | `budget` | `failure-streak` — the team is paused, the message waits;
  * - `no-answer` — the last turn ended without a reply, or the wake did not take: Retry wakes it again;
  * - `role-disabled` — the team configuration has the PM switched off;
@@ -32,6 +33,7 @@ export type ChatWakeView =
   | 'runner-offline'
   | 'runner-paused'
   | 'runner-none'
+  | 'runner-limited'
   | 'team-paused'
   | 'budget'
   | 'failure-streak'
@@ -91,6 +93,8 @@ export function chatWakeViewOf(
       return 'runner-paused';
     case 'none':
       return 'runner-none';
+    case 'limited':
+      return 'runner-limited';
     case 'team-paused':
       return 'team-paused';
     case 'ready':

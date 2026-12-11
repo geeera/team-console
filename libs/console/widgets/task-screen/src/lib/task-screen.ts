@@ -23,8 +23,9 @@ import {
   type FailedWrite,
   type HistoryEntry,
 } from '@console/entities/item';
-import { ProjectCostApi } from '@console/entities/analytics';
-import { JobsApi } from '@console/entities/job';
+import { heldOf, JobHeldLine, JobsApi, LIMITS_PAGE_ROUTE, runnerLabelOf } from '@console/entities/job';
+import { RunnersStore } from '@console/entities/runner';
+import { costBreakdownOf, costTextOf, ProjectCostApi } from '@console/entities/analytics';
 import { SprintTierIcon } from '@console/entities/sprint';
 import { glyphOfRole } from '@console/entities/team-graph';
 import { ItemComment } from '@console/features/comment-item';
@@ -80,6 +81,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
     ItemFieldPicker,
     ItemReopen,
     ItemSprintPicker,
+    JobHeldLine,
     Ledger,
     LedgerRow,
     LocalDayPipe,
@@ -112,6 +114,7 @@ export class TaskScreen {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly runners = inject(RunnersStore);
 
   readonly slug = input.required<string>();
   readonly number = input.required<number>();
@@ -138,6 +141,27 @@ export class TaskScreen {
   protected readonly glyphOf = glyphOfRole;
   /** The «Исполнитель» row (#1259): the role on the task now, else the last one; derived, never stored. */
   protected readonly assignee = computed(() => assigneeOf(this.number(), this.jobs(), this.history()));
+  /** #1326 UX §6.2.4: why the task's queued job waits, the oldest held one first (it is claimed first). */
+  protected readonly held = computed(() => {
+    const own = this.jobs().filter((job) => job.items.includes(this.number()));
+    const holds = own.flatMap((job) => {
+      const held = heldOf(job);
+      return held === null ? [] : [held];
+    });
+    return holds.at(-1) ?? null;
+  });
+  protected readonly heldRunnerName = computed(() => {
+    const runnerId = this.held()?.runnerId ?? null;
+    return runnerId === null
+      ? ''
+      : runnerLabelOf(runnerId, new Map(this.runners.runners().map((runner) => [runner.id, runner.name])));
+  });
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
+  /** "Today" for the held line is the moment the jobs were read, not a ticking clock. */
+  protected readonly loadedMs = computed(() => {
+    const at = this.loadedAt();
+    return at === null ? Date.now() : Date.parse(at);
+  });
   protected readonly loadState = computed<TaskLoadState | null>(() => {
     const state = this.state();
     return state === 'ready' ? null : state;
@@ -262,26 +286,15 @@ export class TaskScreen {
   }
 
   protected costText(cost: ProjectCostDto): string {
-    const lang = this.transloco.getActiveLang();
-    const usd = localUsdOf(cost.usd, lang);
-    if (cost.jobs === 0) {
-      return '—';
-    }
-    if (cost.running > 0) {
-      return this.transloco.translate('cost.soFar', { usd });
-    }
-    return cost.missing > 0
-      ? this.transloco.translate(pluralKeyOf('cost.atLeast', lang, cost.missing), { usd, n: cost.missing })
-      : usd;
+    return costTextOf(cost, this.transloco.getActiveLang(), (key, params) =>
+      this.transloco.translate(key, params),
+    );
   }
 
   protected costBreakdown(cost: ProjectCostDto): string {
-    const lang = this.transloco.getActiveLang();
-    return this.transloco.translate(pluralKeyOf('cost.breakdown', lang, cost.jobs), {
-      n: cost.jobs,
-      build: localUsdOf(cost.byFamily.build, lang),
-      check: localUsdOf(cost.byFamily.check, lang),
-    });
+    return costBreakdownOf(cost, this.transloco.getActiveLang(), (key, params) =>
+      this.transloco.translate(key, params),
+    );
   }
 
   protected startEdit(): void {

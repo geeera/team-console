@@ -155,7 +155,9 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     })
     .get('/:slug/orchestration/run', trackerAccess(`GET ${P}/orchestration/run`), async (c) => {
       c.header('Cache-Control', 'no-store');
-      return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug));
+      // #1326: a hold's runner and policy number are the account owner's.
+      const isOwner = policyActorOfContext(c).kind === 'owner';
+      return c.json(await orchestrationRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, isOwner));
     })
     .get('/:slug/orchestration/runs', trackerAccess(`GET ${P}/orchestration/runs`), async (c) => {
       c.header('Cache-Control', 'no-store');
@@ -164,7 +166,12 @@ export function createOrchestrationRoutes(github: ApiGitHub): Hono<WorkerHonoEnv
     .get('/:slug/orchestration/runs/:run', trackerAccess(`GET ${P}/orchestration/runs/:run`), async (c) => {
       const runId = c.req.param('run');
       const story = isUlid(runId)
-        ? await pastRunDtoOf(c.env.DB, trackerProjectOfContext(c).slug, runId)
+        ? await pastRunDtoOf(
+            c.env.DB,
+            trackerProjectOfContext(c).slug,
+            runId,
+            policyActorOfContext(c).kind === 'owner',
+          )
         : null;
       if (story === null) {
         return runNotFound(c);
@@ -488,7 +495,7 @@ async function createChildren(c: Context, github: ApiGitHub): Promise<Response> 
     answered.push((await jobs.findById(job.id)) ?? job);
   }
   c.get('logger').info('child jobs created', { slug: row.slug, jobId: parent.id, created: answered.length });
-  const body: ChildJobListDto = { jobs: answered.map(jobDtoOf), nextCursor: null };
+  const body: ChildJobListDto = { jobs: answered.map((job) => jobDtoOf(job)), nextCursor: null };
   c.header('Cache-Control', 'no-store');
   return c.json(body, 201);
 }
@@ -512,7 +519,7 @@ async function listChildren(c: Context): Promise<Response> {
   });
   const page = rows.slice(0, PAGE_MAX);
   const body: ChildJobListDto = {
-    jobs: page.map(jobDtoOf),
+    jobs: page.map((job) => jobDtoOf(job)),
     nextCursor: rows.length > PAGE_MAX ? (page.at(-1)?.id ?? null) : null,
   };
   c.header('Cache-Control', 'no-store');

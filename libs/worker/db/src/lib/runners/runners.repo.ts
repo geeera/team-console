@@ -18,6 +18,7 @@ import {
 } from '@shared/contracts';
 import { auditEventStatement, auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
+import { RunnerLimitsRepo } from './runner-limits.repo';
 import {
   claimPlacementAdmitsSql,
   hostedEnrolmentRefusedSql,
@@ -358,6 +359,23 @@ export function runnerInsertStatement(
       runner.enrolledBy,
       ...gate.params,
     );
+}
+
+/** `availabilityDetailOf` (#1326 §4.4): `limitedUntil` only with `limited`, the earliest known reset. */
+export interface RunnerAvailabilityRecord {
+  readonly availability: RunnerAvailability;
+  readonly limitedUntil: string | null;
+}
+
+/** A runner the claim would consider for a project now (`eligibleRunnersOf`). */
+export interface EligibleRunnerRecord {
+  readonly id: string;
+  readonly accountId: string;
+  /** Its stored `capabilities.local`: only such a runner takes a `needs_local` job. */
+  readonly isLocal: boolean;
+  readonly maxConcurrency: number;
+  /** Its claimed and running jobs. */
+  readonly live: number;
 }
 
 /** `availabilityOf`'s best runner level, as its statement ranks them. */
@@ -845,6 +863,91 @@ export class RunnersRepo {
    * `max_parallel`, the budget and the account's concurrency, which make a job wait, not fail to start.
    */
   async availabilityOf(slug: string, now: string, needsLocal = false): Promise<RunnerAvailability> {
+    return (await this.availabilityDetailOf(slug, now, needsLocal)).availability;
+  }
+
+  /**
+   * `availabilityOf` with the reset that ends a `limited` (#1326 §4.4). A pull `ready` turns `limited` when every
+   * eligible runner online and not paused is held at zero by its account's limits policy; `limitedUntil` is then the
+   * earliest known reset among them. A nonzero cap stays `ready` (TD-2: "fewer" never shows, so no percentage can be
+   * inferred). An Actions project's hosted runs have no readings, so it is never `limited`.
+   */
+  async availabilityDetailOf(
+    slug: string,
+    now: string,
+    needsLocal = false,
+  ): Promise<RunnerAvailabilityRecord> {
+    const base = await this.baseAvailabilityOf(slug, now, needsLocal);
+    if (base.availability !== 'ready' || base.viaActions) {
+      return { availability: base.availability, limitedUntil: null };
+    }
+    const eligible = await this.eligibleRunnersOf(slug, now, needsLocal);
+    const first = eligible[0];
+    if (first === undefined) {
+      return { availability: 'ready', limitedUntil: null };
+    }
+    const caps = await new RunnerLimitsRepo(this.db).capsOf(
+      first.accountId,
+      eligible.map((runner) => runner.id),
+      new Date(now),
+    );
+    const held = eligible.map((runner) => caps.get(runner.id));
+    if (!held.every((cap) => cap?.cap === 0)) {
+      return { availability: 'ready', limitedUntil: null };
+    }
+    const resets = held.flatMap((cap) => (cap === undefined || cap.until === null ? [] : [cap.until]));
+    return { availability: 'limited', limitedUntil: resets.sort()[0] ?? null };
+  }
+
+  /**
+   * The project's eligible runners online and not paused at `now` (#1326 S3), each with its declared
+   * `maxConcurrency` and its live jobs: `availabilityOf`'s `ready` runners, by the same terms (account, scope with D3,
+   * access-source fit, placement, `needs_local`), so the hold line and the tile never disagree with the claim.
+   */
+  async eligibleRunnersOf(
+    slug: string,
+    now: string,
+    needsLocal = false,
+  ): Promise<readonly EligibleRunnerRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT r.id, r.account_id, json_extract(r.capabilities, '$.local') = 1 AS local,
+           COALESCE(json_extract(r.capabilities, '$.maxConcurrency'), 1) AS max_concurrency,
+           (SELECT COUNT(*) FROM jobs held WHERE held.runner_id = r.id AND held.state IN ('claimed', 'running')) AS live
+         FROM projects p JOIN accounts a ON a.id = p.account_id
+         JOIN runners r ON r.account_id = p.account_id AND r.revoked_at IS NULL
+           AND r.isolation <> 'actions-ephemeral'
+           AND (?5 = 0 OR json_extract(r.capabilities, '$.local') = 1)
+           AND ${runnerServesSql('r', 'p.slug')}
+           AND ${runnerFitsAccessSourceSql('r', 'p')}
+           AND ${claimPlacementAdmitsSql('COALESCE(p.runner_policy, a.default_runner_policy)', 'r.id', '?2', '?4')}
+         WHERE p.slug = ?1 AND a.suspended_at IS NULL AND p.archived_at IS NULL
+           AND r.last_seen_at IS NOT NULL AND (julianday(?2) - julianday(r.last_seen_at)) * 86400.0 <= ?3
+           AND (r.paused_until IS NULL OR julianday(r.paused_until) <= julianday(?2))
+         ORDER BY r.id`,
+      )
+      .bind(
+        slug,
+        now,
+        RUNNER_ONLINE_WINDOW_SECONDS,
+        RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
+        needsLocal ? 1 : 0,
+      )
+      .all<{ id: string; account_id: string; local: number | null; max_concurrency: number; live: number }>();
+    return results.map((row) => ({
+      id: row.id,
+      accountId: row.account_id,
+      isLocal: row.local === 1,
+      maxConcurrency: row.max_concurrency,
+      live: row.live,
+    }));
+  }
+
+  private async baseAvailabilityOf(
+    slug: string,
+    now: string,
+    needsLocal: boolean,
+  ): Promise<{ readonly availability: RunnerAvailability; readonly viaActions: boolean }> {
     const row = await this.db
       .prepare(
         `SELECT p.dispatch, (a.suspended_at IS NULL AND p.archived_at IS NULL) AS live,
@@ -875,12 +978,15 @@ export class RunnersRepo {
       )
       .first<{ dispatch: string; live: number; team_running: number; level: number }>();
     if (row === null || row.live !== 1) {
-      return 'none';
+      return { availability: 'none', viaActions: false };
     }
-    const availability =
-      // A `needs_local` job of an Actions project stays `pull` (#695), so a runner takes it.
-      row.dispatch === 'actions' && !needsLocal ? 'ready' : (AVAILABILITY_BY_LEVEL[row.level] ?? 'none');
-    return availability === 'ready' && row.team_running !== 1 ? 'team-paused' : availability;
+    // A `needs_local` job of an Actions project stays `pull` (#695), so a runner takes it.
+    const viaActions = row.dispatch === 'actions' && !needsLocal;
+    const availability = viaActions ? 'ready' : (AVAILABILITY_BY_LEVEL[row.level] ?? 'none');
+    return {
+      availability: availability === 'ready' && row.team_running !== 1 ? 'team-paused' : availability,
+      viaActions,
+    };
   }
 
   /**

@@ -3016,7 +3016,8 @@
       "queued": "{{kind}}: en cola.",
       "hint": "La revisión y el chat con PM se inician desde su propio lugar: un PR y la sección «Chat».",
       "queuedWaiting": "{{kind}}: en cola. Comenzará cuando el runner vuelva.",
-      "queuedTeamPaused": "{{kind}}: en cola. Comenzará cuando se reanude el equipo."
+      "queuedTeamPaused": "{{kind}}: en cola. Comenzará cuando se reanude el equipo.",
+      "queuedLimited": "{{kind}}: en cola. Empezará cuando se restablezca el límite de Claude."
     },
     "tile": {
       "running": "En curso: {{kind}}",
@@ -3077,6 +3078,37 @@
     "member": {
       "line": "Solo el propietario de la cuenta puede iniciar jobs.",
       "lineNamed": "Solo el propietario de la cuenta puede iniciar jobs: {{owners}}."
+    },
+    "hold": {
+      "limitReset": "Esperando a que el límite se restablezca a las {{time}}",
+      "limitResetDay": "Esperando a que el límite se restablezca el {{day}} a las {{time}}",
+      "limitUnknown": "Esperando a que se libere el límite de Claude",
+      "policyCap": {
+        "one": "Esperando un hueco: la regla de límites permite ahora {{n}} sesión a la vez, todas ocupadas",
+        "few": "Esperando un hueco: la regla de límites permite ahora {{n}} sesiones a la vez, todas ocupadas",
+        "many": "Esperando un hueco: la regla de límites permite ahora {{n}} sesiones a la vez, todas ocupadas",
+        "other": "Esperando un hueco: la regla de límites permite ahora {{n}} sesiones a la vez, todas ocupadas"
+      },
+      "teamCap": {
+        "one": "Esperando un hueco: el equipo trabaja hasta {{n}} tarea a la vez",
+        "few": "Esperando un hueco: el equipo trabaja hasta {{n}} tareas a la vez",
+        "many": "Esperando un hueco: el equipo trabaja hasta {{n}} tareas a la vez",
+        "other": "Esperando un hueco: el equipo trabaja hasta {{n}} tareas a la vez"
+      },
+      "planCap": {
+        "one": "Esperando un hueco: el plan de la cuenta permite {{n}} job a la vez",
+        "few": "Esperando un hueco: el plan de la cuenta permite {{n}} jobs a la vez",
+        "many": "Esperando un hueco: el plan de la cuenta permite {{n}} jobs a la vez",
+        "other": "Esperando un hueco: el plan de la cuenta permite {{n}} jobs a la vez"
+      },
+      "runnerCap": {
+        "one": "Esperando un hueco en {{runner}}: hasta {{n}} a la vez",
+        "few": "Esperando un hueco en {{runner}}: hasta {{n}} a la vez",
+        "many": "Esperando un hueco en {{runner}}: hasta {{n}} a la vez",
+        "other": "Esperando un hueco en {{runner}}: hasta {{n}} a la vez"
+      },
+      "slot": "Esperando un hueco libre",
+      "more": "Detalles"
     }
   },
   "orchestration": {
@@ -3230,7 +3262,26 @@
         "escalated": "Se detuvo sin informe"
       },
       "finished": "Sesiones: {{sessions}} · reinicios: {{restarts}} · recordatorios: {{nudges}}"
-    }
+    },
+    "heldLine": {
+      "one": "{{n}} espera a que el límite se restablezca a las {{time}}",
+      "few": "{{n}} esperan a que el límite se restablezca a las {{time}}",
+      "many": "{{n}} esperan a que el límite se restablezca a las {{time}}",
+      "other": "{{n}} esperan a que el límite se restablezca a las {{time}}"
+    },
+    "heldLineDay": {
+      "one": "{{n}} espera a que el límite se restablezca el {{day}} a las {{time}}",
+      "few": "{{n}} esperan a que el límite se restablezca el {{day}} a las {{time}}",
+      "many": "{{n}} esperan a que el límite se restablezca el {{day}} a las {{time}}",
+      "other": "{{n}} esperan a que el límite se restablezca el {{day}} a las {{time}}"
+    },
+    "heldLineUnknown": {
+      "one": "{{n}} espera a que se libere el límite de Claude",
+      "few": "{{n}} esperan a que se libere el límite de Claude",
+      "many": "{{n}} esperan a que se libere el límite de Claude",
+      "other": "{{n}} esperan a que se libere el límite de Claude"
+    },
+    "limitsLink": "Límites"
   },
   "quickTask": {
     "new": "Nueva tarea",
@@ -4269,6 +4320,7 @@
       "running": "en curso",
       "queued": "en cola",
       "waitsRunner": "espera un runner",
+      "waitsLimit": "espera a que se restablezca el límite",
       "more": "Y {{n}} tareas más.",
       "settings": "Configuración",
       "enabled": "Activado",
@@ -5021,6 +5073,7 @@
       "few": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}",
       "many": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}",
       "other": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}"
-    }
+    },
+    "run": "Coste de la ejecución: {{usd}}"
   }
 }

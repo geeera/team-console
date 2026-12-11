@@ -9,11 +9,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { JobCard, jobFailureKeyOf, JobsStore, runnerLabelOf, type JobFailure } from '@console/entities/job';
+import {
+  JobCard,
+  jobFailureKeyOf,
+  JobsStore,
+  LIMITS_PAGE_ROUTE,
+  runnerLabelOf,
+  type JobFailure,
+} from '@console/entities/job';
 import { projectActionsRouteOf } from '@console/entities/project';
 import { OrchestrationControls, RunBoardLine } from '@console/features/orchestration';
 import { RunNow, type RunNowWait } from '@console/features/run-now';
-import { TranslocoPipe } from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Button, Callout, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
 import type { JobDto, RunnerDto, RunnerPauseReason } from '@shared/contracts';
 import { withoutInvisibles } from '@shared/plain-text';
@@ -50,6 +57,8 @@ export function isolatedName(name: string): string {
     Callout,
     Icon,
     JobCard,
+    LocalDayPipe,
+    LocalTimePipe,
     NgTemplateOutlet,
     OrchestrationControls,
     RouterLink,
@@ -121,6 +130,29 @@ export function isolatedName(name: string): string {
                     <strong>{{ 'jobs.availability.pausedLead' | transloco }}</strong
                     >&ngsp;
                     {{ 'jobs.availability.pausedMember' | transloco }}
+                  }
+                </p>
+              </div>
+            }
+            @case ('limited') {
+              <!-- #1326 §4.4: every eligible runner is at cap 0; Run now still queues, the job waits for the reset. -->
+              <div tc-callout tone="warning" class="board-jobs__line">
+                <p>
+                  <tc-icon name="hourglass" size="sm" />
+                  <strong>{{
+                    store.limitedUntil() === null
+                      ? ('jobs.hold.limitUnknown' | transloco)
+                      : (limitedKey()
+                        | transloco
+                          : {
+                              time: store.limitedUntil() ?? '' | localTime,
+                              day: store.limitedUntil() ?? '' | localDay,
+                            })
+                  }}</strong>
+                  @if (canRun()) {
+                    &ngsp;<a [routerLink]="limitsLink" data-testid="jobs-availability-limits">{{
+                      'jobs.hold.more' | transloco
+                    }}</a>
                   }
                 </p>
               </div>
@@ -207,6 +239,9 @@ export function isolatedName(name: string): string {
                     [events]="store.eventsOf(job.id)"
                     [eventsFailed]="store.eventFailures().has(job.id)"
                     [actionsSetupLink]="actionsSetupLink()"
+                    [isOwner]="canRun()"
+                    [heldRunnerName]="heldRunnerOf(job)"
+                    [limitsLink]="limitsLink"
                     [showsCost]="ownsAccount()"
                   />
                 </li>
@@ -352,6 +387,7 @@ export class BoardJobs {
 
   readonly slug = input.required<string>();
   protected readonly actionsSetupLink = computed(() => projectActionsRouteOf(this.slug()));
+  protected readonly limitsLink = LIMITS_PAGE_ROUTE;
   /** The project's display name, for the owner's «no runner» copy. */
   readonly projectName = input('');
   /** Runner id → name, for the runners the caller could list (none for a member of the account). */
@@ -391,11 +427,19 @@ export class BoardJobs {
         return 'runner';
       case 'team-paused':
         return 'team';
+      case 'limited':
+        return 'limit';
       default:
         return null;
     }
   });
   protected readonly ownerPause = computed(() => (this.canRun() ? this.pause() : null));
+  protected readonly limitedKey = computed(() => {
+    const until = this.store.limitedUntil();
+    return until !== null && new Date(until).toDateString() === new Date().toDateString()
+      ? 'jobs.hold.limitReset'
+      : 'jobs.hold.limitResetDay';
+  });
 
   protected readonly noneKind = computed((): JobsNoneKind | null => {
     if (this.store.availability() !== 'none') {
@@ -454,6 +498,12 @@ export class BoardJobs {
 
   protected runnerOf(job: JobDto): string {
     return job.runnerId === null ? '' : runnerLabelOf(job.runnerId, this.runnerNames());
+  }
+
+  /** The runner a held job waits for (#1326), named only when the server named it (the owner). */
+  protected heldRunnerOf(job: JobDto): string {
+    const runnerId = job.held?.runnerId ?? null;
+    return runnerId === null ? '' : runnerLabelOf(runnerId, this.runnerNames());
   }
 
   protected failureKey(failure: JobFailure | null): string {

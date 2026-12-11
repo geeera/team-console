@@ -101,6 +101,19 @@ function idlePollSecondsOf(stored: RunnerRecord | null, now: Date): number {
   return fresh ? RUNNER_FRESH_POLL_SECONDS : RUNNER_POLL_SECONDS;
 }
 
+/**
+ * The idle answer of a runner the limits policy holds at zero (#1326 §4.2): poll again at the reset when it is sooner
+ * than the idle interval, else at the idle interval — never later, so presence (`RUNNER_ONLINE_WINDOW_SECONDS`), a
+ * check and a policy change are still picked up. At least one second.
+ */
+export function heldPollSecondsOf(until: string | null, now: Date, idle: number): number {
+  const untilMs = until === null ? Number.NaN : Date.parse(until);
+  if (!Number.isFinite(untilMs)) {
+    return idle;
+  }
+  return Math.max(1, Math.min(idle, Math.ceil((untilMs - now.getTime()) / 1000)));
+}
+
 /** `job` as the live job of the runner `runnerId` under its scope; another runner's or a finished one is 404/409. */
 function judgeHeld(
   c: Context,
@@ -275,6 +288,11 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         };
         return c.json(answer);
       }
+      // #1326 §4.2: the account's limits policy for this runner, from its own readings, both keyed by the JWT's ids —
+      // never by anything in the body. It lowers the runner's cap; at 0 the claim is not even tried.
+      const policyCap = (
+        await new RunnerLimitsRepo(c.env.DB).capsOf(runner.accountId, [runner.runnerId], now)
+      ).get(runner.runnerId);
       const token = newJobToken();
       const job = await jobs.claim({
         runnerId: runner.runnerId,
@@ -283,11 +301,19 @@ export function createRunnerJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<Api
         tokenHash: await sha256Hex(token),
         now: nowIso,
         leaseUntil: new Date(now.getTime() + JOB_LEASE_SECONDS * 1000).toISOString(),
+        runnerCap: policyCap?.cap ?? null,
       });
       if (job === null) {
+        const idle = idlePollSecondsOf(authenticated ?? (await runners.findById(runner.runnerId)), now);
+        if (policyCap?.cap === 0) {
+          logger.info('claim held by the limits policy', {
+            runnerId: runner.runnerId,
+            basis: policyCap.basis,
+          });
+        }
         c.header(
           'Retry-After',
-          String(idlePollSecondsOf(authenticated ?? (await runners.findById(runner.runnerId)), now)),
+          String(policyCap?.cap === 0 ? heldPollSecondsOf(policyCap.until, now, idle) : idle),
         );
         return c.body(null, 204);
       }

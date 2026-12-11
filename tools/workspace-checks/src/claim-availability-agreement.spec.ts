@@ -103,6 +103,8 @@ const CLAIM_ONLY_INTERPOLATIONS: Readonly<Record<string, string>> = {
   ROLE_ADMITTED_SQL: "transient: the role's switch and max_parallel make a job wait",
   budgetAdmittedSql: 'transient: the budget stop has its own "Needs you" reason',
   entitledConcurrencyAdmittedSql: "transient: the account's concurrency makes a job wait",
+  runnerCapAdmittedSql:
+    "transient: the runner's free slots under the limits policy (#1326); availabilityOf reports a cap of 0 on every runner as `limited`",
   COLUMNS: 'not a term: the RETURNING list',
 };
 

@@ -17,14 +17,19 @@ import {
   RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
 } from '@shared/contracts';
 import {
+  ACCOUNT_IN_FLIGHT_SQL,
   ROLE_ADMITTED_SQL,
   accountInFlightBelowSql,
   budgetAdmittedSql,
   entitledConcurrencyAdmittedSql,
   entitledConcurrencyOf,
   entitledConcurrencyParams,
+  ROLE_ENABLED_SQL,
   roleAdmissionParams,
   roleAdmittedSql,
+  roleLiveCountSql,
+  roleMaxParallelSql,
+  runnerCapAdmittedSql,
   type EntitledConcurrency,
 } from '../team-config/claim-admission';
 import { redactSecrets } from '@shared/redaction';
@@ -113,6 +118,24 @@ export interface ClaimRequest {
   readonly tokenHash: string;
   readonly now: string;
   readonly leaseUntil: string;
+  /**
+   * The account's limits-policy cap for this runner (#1326 §4.2, `limitCapOf`), computed by the server from the
+   * runner's own readings, never sent by the runner; `null` = no policy cap. It only lowers the runner's
+   * `maxConcurrency`. The caller answers a `0` as idle without calling the claim.
+   */
+  readonly runnerCap: number | null;
+}
+
+/** One queued pull job's claim terms that do not depend on the runner (#1326 §4.3, `heldJobFactsOf`). */
+export interface HeldJobFactsRecord {
+  readonly id: string;
+  readonly needsLocal: boolean;
+  /** Nothing outside the concurrency terms stops it: account, project, team pause, budget and role are all clear. */
+  readonly isAdmitted: boolean;
+  readonly roleLive: number;
+  readonly roleMaxParallel: number;
+  readonly accountInFlight: number;
+  readonly entitledConcurrency: number;
 }
 
 /** The project a dispatched job's run must come from (#668): what the OIDC claims are compared with. */
@@ -795,6 +818,10 @@ export class JobsRepo {
    * computed from the account row read just before, and the statement requires that row unchanged; `0` claims nothing.
    */
   async claim(request: ClaimRequest): Promise<JobRecord | null> {
+    // #1326 §4.2: a runner the policy holds at zero claims nothing, and no write is spent on finding that out.
+    if (request.runnerCap === 0) {
+      return null;
+    }
     const entitled = await this.entitledConcurrencyOfAccount(request.accountId);
     if (entitled === null) {
       return null;
@@ -822,8 +849,7 @@ export class JobsRepo {
                SELECT 1 FROM runners me
                WHERE me.id = ?1
                  AND (me.paused_until IS NULL OR julianday(me.paused_until) <= julianday(?2))
-                 AND (SELECT COUNT(*) FROM jobs held WHERE held.runner_id = ?1 AND held.state IN ('claimed', 'running'))
-                     < COALESCE(json_extract(me.capabilities, '$.maxConcurrency'), 1)
+                 AND ${runnerCapAdmittedSql('me', '?1', '?13')}
                  AND ${runnerFitsAccessSourceSql('me', 'p')})
              AND ${ROLE_ADMITTED_SQL}
              AND ${budgetAdmittedSql('?2')}
@@ -844,6 +870,7 @@ export class JobsRepo {
         RUNNER_POLICY_OFFLINE_DEFAULT_SECONDS,
         ...roleAdmissionParams(),
         ...entitledConcurrencyParams(entitled),
+        request.runnerCap,
       )
       .first<JobRow>();
     return row === null ? null : toRecord(row);
@@ -869,6 +896,54 @@ export class JobsRepo {
     return results
       .filter((row) => row.queued > 0 && entitledConcurrencyOf(row).limit === 0)
       .map((row) => ({ projectSlug: row.slug, queuedJobs: row.queued }));
+  }
+
+  /**
+   * The claim's job-side terms for the queued pull jobs `ids` of `slug` (#1326 §4.3), read with the claim's own SQL so
+   * the hold line and the claim never disagree: whether anything outside the concurrency terms stops the claim (account
+   * suspended, project archived, team paused, budget reached, role off), the role's live count and `max_parallel`, and
+   * the account's in-flight count and entitled limit. Jobs of `ids` that are not queued pull jobs of `slug` are left
+   * out. One read.
+   */
+  async heldJobFactsOf(slug: string, ids: readonly string[], now: string): Promise<HeldJobFactsRecord[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const { results } = await this.db
+      .prepare(
+        `SELECT j.id, j.role, j.needs_local, a.plan, a.entitlements,
+           (a.suspended_at IS NULL AND p.archived_at IS NULL AND t.paused_at IS NULL AND ${budgetAdmittedSql('?3')})
+             AS admitted,
+           ${ROLE_ENABLED_SQL} AS role_enabled,
+           ${roleLiveCountSql({ countDispatched: true })} AS role_live,
+           ${roleMaxParallelSql('?4', '?5')} AS role_max,
+           ${ACCOUNT_IN_FLIGHT_SQL} AS in_flight
+         ${ADMISSION_FROM}
+         WHERE j.project_slug = ?1 AND j.state = 'queued' AND j.dispatch = 'pull'
+           AND j.id IN (SELECT value FROM json_each(?2))`,
+      )
+      .bind(slug, JSON.stringify(ids), now, ...roleAdmissionParams())
+      .all<{
+        id: string;
+        role: string;
+        needs_local: number;
+        plan: string;
+        entitlements: string;
+        admitted: number;
+        role_enabled: number;
+        role_live: number;
+        role_max: number;
+        in_flight: number;
+      }>();
+    return results.map((row) => ({
+      id: row.id,
+      needsLocal: row.needs_local === 1,
+      isAdmitted: row.admitted === 1 && row.role_enabled === 1,
+      roleLive: row.role_live,
+      roleMaxParallel: row.role_max,
+      accountInFlight: row.in_flight,
+      entitledConcurrency: entitledConcurrencyOf(row).limit,
+    }));
   }
 
   /** The account's entitled concurrency as its row reads now; `null` when there is no such account. */

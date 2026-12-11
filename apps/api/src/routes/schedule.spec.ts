@@ -273,6 +273,31 @@ describe('the Cron’s scheduled starts', () => {
     expect(await env.DB.prepare(`SELECT 1 FROM jobs WHERE project_slug = ?1`).bind(slug).first()).toBeNull();
   });
 
+  it('starts a run for a slot whose runner the limits policy holds: the step waits queued for the reset (#1326)', async () => {
+    const now = new Date();
+    const slug = await scheduledProject(now);
+    // The project's one runner, online, with a rejected five-hour reading: the default policy holds it at zero.
+    const runner = await runnerOf(slug);
+    await env.DB.prepare(`UPDATE runners SET last_seen_at = ?2 WHERE id = ?1`)
+      .bind(runner.id, now.toISOString())
+      .run();
+    const at = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const reset = new Date(now.getTime() + 2 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    await env.DB.prepare(
+      `INSERT INTO runner_limit_readings (runner_id, account_id, limit_window, status, utilization, resets_at, limiting, observed_at, received_at)
+       SELECT id, account_id, 'five_hour', 'rejected', 1, ?2, 1, ?3, ?3 FROM runners WHERE id = ?1`,
+    )
+      .bind(runner.id, reset, at)
+      .run();
+
+    expect(await sweep(now)).toBe(1);
+    expect((await scheduleOf(slug)).last?.outcome).toBe('started');
+    const step = await env.DB.prepare(`SELECT state, kind FROM jobs WHERE project_slug = ?1`)
+      .bind(slug)
+      .first<{ state: string; kind: string }>();
+    expect(step).toEqual({ state: 'queued', kind: 'orchestrate' });
+  });
+
   it('records Start’s own refusal: an Actions project on a subscription is never dispatched', async () => {
     const now = new Date();
     const slug = await scheduledProject(now);
