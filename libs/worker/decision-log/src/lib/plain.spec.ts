@@ -13,7 +13,7 @@ describe('storedTextOf', () => {
   });
 
   it('masks a token split by invisibles', () => {
-    const split = `${TOKEN.slice(0, 10)}​${TOKEN.slice(10)}`;
+    const split = `${TOKEN.slice(0, 10)}\u200b${TOKEN.slice(10)}`;
     expect(storedTextOf(split, 2000).text).toMatch(/^\[redacted:[a-z-]+\]$/);
   });
 
