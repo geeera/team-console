@@ -27,10 +27,11 @@ async function project(accountId?: string): Promise<{ slug: string; repo: string
   projectCounter += 1;
   const slug = `log-${String(projectCounter)}`;
   const repo = `geeera/log-${String(projectCounter)}`;
-  const installationId = accountId === undefined ? undefined : 4700 + projectCounter;
-  await seedProject(slug, repo, {
-    ...(accountId === undefined ? {} : { accountId, installationId }),
-  });
+  await seedProject(
+    slug,
+    repo,
+    accountId === undefined ? {} : { accountId, installationId: 4700 + projectCounter },
+  );
   return { slug, repo };
 }
 

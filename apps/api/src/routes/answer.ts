@@ -1,3 +1,4 @@
+import { withoutInvisibles } from '@shared/plain-text';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -219,7 +220,7 @@ function postedIssueOf(prepared: PreparedAnswer): PostedIssue {
   const { issue, number, labels } = prepared;
   return {
     number,
-    title: typeof issue.title === 'string' ? issue.title : '',
+    title: typeof issue.title === 'string' ? withoutInvisibles(issue.title) : '',
     url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
     labels,
   };

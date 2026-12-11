@@ -1,3 +1,4 @@
+import { withoutInvisibles } from '@shared/plain-text';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -251,7 +252,7 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
     if (outcome.kind === 'written') {
       const logged = {
         number,
-        title: issue.title,
+        title: withoutInvisibles(issue.title),
         url: githubUrlOrNull(issue.htmlUrl),
         labels: issue.labels,
       };
