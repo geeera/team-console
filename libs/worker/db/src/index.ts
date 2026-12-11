@@ -354,6 +354,9 @@ export type {
 export { DecisionLogRepo, decisionLogDuplicateOf } from './lib/decision-log/decision-log.repo';
 export type {
   DecisionLogDuplicate,
+  DecisionLogLinkRef,
+  DecisionLogPageFilter,
   DecisionLogRecord,
   UnloggedTrackerDecision,
+  VisibleDecisionLogRecord,
 } from './lib/decision-log/decision-log.repo';

@@ -2,12 +2,18 @@ import type {
   AnswerCommand,
   DecidedQuestion,
   DecisionLogChannel,
+  DecisionLogCursor,
   DecisionLogForm,
   DecisionLogVia,
   OwnerCategory,
 } from '@shared/contracts';
 import { isOwnerCategory } from '@shared/owner-grammar';
-import { decisionSearchTextOf, type DecisionLogEntry } from '@worker/decision-log';
+import {
+  decisionSearchTextOf,
+  visibilitySqlOf,
+  type DecisionLogEntry,
+  type DecisionViewerScope,
+} from '@worker/decision-log';
 import { isConstraintError } from '../tracker/constraint-error';
 import { questionsOf, storedQuestionsOf } from '../tracker/owner-decisions.repo';
 
@@ -119,6 +125,49 @@ const toRecord = (row: DecisionLogRow): DecisionLogRecord => ({
   channel: row.channel,
   recordedAt: row.recorded_at,
 });
+
+const toVisibleRecord = (row: VisibleRow): VisibleDecisionLogRecord => ({
+  ...toRecord(row),
+  projectName: row.project_name,
+});
+
+/** An entry as the read API lists it: the record and its project's display name. */
+export interface VisibleDecisionLogRecord extends DecisionLogRecord {
+  readonly projectName: string;
+}
+
+interface VisibleRow extends DecisionLogRow {
+  project_name: string;
+}
+
+/** One read of the log as a caller may see it; every filter is ANDed with the caller's visibility. */
+export interface DecisionLogPageFilter {
+  readonly viewer: DecisionViewerScope;
+  readonly project: string | null;
+  readonly epic: number | null;
+  readonly kind: OwnerCategory | null;
+  /** An FTS5 `MATCH` string from `ftsQueryOf` (quoted terms only), bound as one parameter; `null`: no search. */
+  readonly match: string | null;
+  readonly after: DecisionLogCursor | null;
+  readonly limit: number;
+}
+
+/** A «Заменено» link seen from entry `id`: `superseded-by` names the later entry, `supersedes` the earlier one. */
+export interface DecisionLogLinkRef {
+  readonly id: number;
+  readonly direction: 'superseded-by' | 'supersedes';
+  readonly ref: { readonly id: number; readonly decidedAt: string };
+}
+
+const VISIBLE_COLUMNS = COLUMNS.split(', ')
+  .map((column) => `d.${column}`)
+  .join(', ');
+
+/**
+ * The entries of `d` a caller may read: its project's current account must be the row's (a row whose project moved
+ * accounts is nobody's until a migration says otherwise: fail closed), and the row must pass `visibilitySqlOf`.
+ */
+const VISIBLE_FROM = 'decision_log d JOIN projects p ON p.slug = d.project_slug AND p.account_id = d.account_id';
 
 /** Why an append wrote nothing: the comment is in the log already, or its revision was decided first by another. */
 export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';
@@ -314,6 +363,89 @@ export class DecisionLogRepo {
       .bind(ownerDecisionId)
       .first<DecisionLogRow>();
     return row === null ? null : toRecord(row);
+  }
+
+  /**
+   * One page of the entries the caller may see, newest first (`decided_at DESC, id DESC`), strictly after `after`, at
+   * most `limit + 1` rows so the caller knows whether a next page exists. Visibility and every filter are terms of the
+   * one WHERE before LIMIT, so a hidden row can neither appear nor shift a page.
+   */
+  async page(filter: DecisionLogPageFilter): Promise<VisibleDecisionLogRecord[]> {
+    const visibility = visibilitySqlOf(filter.viewer, 1);
+    const terms = [visibility.sql];
+    const binds: (string | number)[] = [...visibility.binds];
+    const bind = (value: string | number): string => {
+      binds.push(value);
+      return `?${String(binds.length)}`;
+    };
+    if (filter.project !== null) {
+      terms.push(`d.project_slug = ${bind(filter.project)}`);
+    }
+    if (filter.epic !== null) {
+      terms.push(`d.epic_number = ${bind(filter.epic)}`);
+    }
+    if (filter.kind !== null) {
+      terms.push(`d.kind = ${bind(filter.kind)}`);
+    }
+    if (filter.match !== null) {
+      terms.push(`d.id IN (SELECT rowid FROM decision_log_fts WHERE decision_log_fts MATCH ${bind(filter.match)})`);
+    }
+    if (filter.after !== null) {
+      const at = bind(filter.after.decidedAt);
+      terms.push(`(d.decided_at < ${at} OR (d.decided_at = ${at} AND d.id < ${bind(filter.after.id)}))`);
+    }
+    const limit = bind(filter.limit + 1);
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${VISIBLE_COLUMNS}, p.display_name AS project_name FROM ${VISIBLE_FROM}
+         WHERE ${terms.join(' AND ')}
+         ORDER BY d.decided_at DESC, d.id DESC LIMIT ${limit}`,
+      )
+      .bind(...binds)
+      .all<VisibleRow>();
+    return results.map(toVisibleRecord);
+  }
+
+  /** The entry `id` if the caller may see it; a hidden entry and a missing one are the same `null`. */
+  async findVisible(id: number, viewer: DecisionViewerScope): Promise<VisibleDecisionLogRecord | null> {
+    const visibility = visibilitySqlOf(viewer, 2);
+    const row = await this.db
+      .prepare(
+        `SELECT ${VISIBLE_COLUMNS}, p.display_name AS project_name FROM ${VISIBLE_FROM}
+         WHERE d.id = ?1 AND ${visibility.sql}`,
+      )
+      .bind(id, ...visibility.binds)
+      .first<VisibleRow>();
+    return row === null ? null : toVisibleRecord(row);
+  }
+
+  /**
+   * The «Заменено» links of `ids`, each naming the other entry only when the caller may see it (a hidden later
+   * decision is not named; #1327 UX TD4 is slice 5's). Oldest linked entry first.
+   */
+  async linksOf(ids: readonly number[], viewer: DecisionViewerScope): Promise<DecisionLogLinkRef[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const visibility = visibilitySqlOf(viewer, 2);
+    const { results } = await this.db
+      .prepare(
+        `SELECT l.decision_id AS id, 'superseded-by' AS direction, d.id AS ref_id, d.decided_at AS ref_at
+         FROM decision_log_links l JOIN ${VISIBLE_FROM} ON d.id = l.superseded_by
+         WHERE l.decision_id IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
+         UNION ALL
+         SELECT l.superseded_by AS id, 'supersedes' AS direction, d.id AS ref_id, d.decided_at AS ref_at
+         FROM decision_log_links l JOIN ${VISIBLE_FROM} ON d.id = l.decision_id
+         WHERE l.superseded_by IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
+         ORDER BY ref_at, ref_id`,
+      )
+      .bind(JSON.stringify(ids), ...visibility.binds)
+      .all<{ id: number; direction: DecisionLogLinkRef['direction']; ref_id: number; ref_at: string }>();
+    return results.map((row) => ({
+      id: row.id,
+      direction: row.direction,
+      ref: { id: row.ref_id, decidedAt: row.ref_at },
+    }));
   }
 
   /**
