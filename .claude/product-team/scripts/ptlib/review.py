@@ -35,7 +35,79 @@ DEPENDENCY_FILES = re.compile(
 )
 
 
-def security_reasons(paths: Iterable[str], labels: Iterable[str] = ()) -> List[str]:
+# The items a PR names (ADR 0006 decision 2): a key (`TC-412`, any prefix the console uses) or a bare number, as the
+# head branch's first segment after its type (`feature/tc-412-slug`, `Fix/412-slug`) or after a closing keyword in
+# the title or body (`Closes TC-412`, `Fixes #412, #413 and TC-9`). The gate no longer reads them (it reads the
+# console's links, team-console#627); a link is refused unless the PR names its item, so the PR's text, which the
+# reviewers read, and the link the gate reads agree.
+_REF = r"(?:[A-Za-z]{2,5}-|#)?[1-9][0-9]{0,8}"
+_BRANCH_REF = re.compile(rf"(?i)^[a-z]+/({_REF})(?:[-_/.]|$)")
+_KEYWORD = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+")
+_FIRST_REF = re.compile(rf"({_REF})\b")
+# Every key of a list after one keyword: `TC-1, TC-2`, `TC-1 TC-2`, `TC-1 and TC-2`, `TC-1 & TC-2`.
+_NEXT_REF = re.compile(rf"(?i)(?:\s*(?:,|&|\band\b)\s*|\s+)({_REF})\b")
+# Markdown a reader does not see as part of a key (`**TC-412**`, `` `TC-412` ``, `[TC-412](…)`), and the other
+# hyphens a key may be typed with.
+_MARKUP = re.compile(r"[*_`~\[\]()<>\"']")
+_HYPHENS = re.compile("[‐-―−﹘﹣－]")
+
+
+def item_ref(raw: str) -> Optional[str]:
+    """`TC-412` (upper-cased) or `412` for a reference the console can address, else None."""
+    raw = raw.strip().lstrip("#")
+    return raw.upper() if re.fullmatch(_REF, raw) else None
+
+
+def _closing_refs(text: str) -> List[str]:
+    """Every key after a closing keyword in `text`."""
+    refs = []
+    text = _MARKUP.sub(" ", _HYPHENS.sub("-", text or ""))
+    for keyword in _KEYWORD.finditer(text):
+        match = _FIRST_REF.match(text, keyword.end())
+        while match:
+            refs.append(match.group(1))
+            match = _NEXT_REF.match(text, match.end())
+    return refs
+
+
+def item_refs(head_ref: str, title: str = "", body: str = "", *, branch_only: bool = False) -> List[str]:
+    """The item references of a PR, the head branch's first, each once."""
+    found = []
+    match = _BRANCH_REF.match(_HYPHENS.sub("-", head_ref or ""))
+    if match:
+        found.append(match.group(1))
+    if not branch_only:
+        for text in (title or "", body or ""):
+            found += _closing_refs(text)
+    refs = []
+    for raw in found:
+        ref = item_ref(raw)
+        if ref and ref not in refs:
+            refs.append(ref)
+    return refs
+
+
+def names_item(refs: Iterable[str], key: str) -> bool:
+    """Whether the item `key` (`TC-412`) is among the references a PR names: that key, or its bare number. Only that
+    way round (team-console#628): a PR naming `ST-412` does not name item 412 of this project, so a caller holding a
+    bare number resolves it to the item's key first."""
+    number = key.rsplit("-", 1)[-1]
+    return any(r == key or r == number for r in refs)
+
+
+def naming_refusal(pr: dict, key: str) -> str:
+    """'' when the PR (a GitHub pull) names item `key`, else why linking it is refused and how to fix that."""
+    head = (pr.get("head") or {}).get("ref") or ""
+    if names_item(item_refs(head, pr.get("title") or "", pr.get("body") or ""), key):
+        return ""
+    return (f"PR #{pr.get('number')} does not name {key}: add `Closes {key}` to its body (or name it in the head "
+            f"branch, feature/{key.lower()}-slug) so the PR says which item it is for, then link again")
+
+
+def security_reasons(paths: Iterable[str], labels: Iterable[str] = (), security_paths: Iterable[str] = ()) -> List[str]:
+    """Why a PR needs SECURITY. `security_paths` are the project's own globs (`security_paths:` in project.yml on the
+    base branch): they only add to the built-in rules, never remove one."""
+    project_paths = [(p, glob_regex(p, "security_paths")) for p in security_paths if p.strip()]
     reasons = []
     if "security" in set(labels):
         reasons.append("issue labelled security")
@@ -46,13 +118,17 @@ def security_reasons(paths: Iterable[str], labels: Iterable[str] = ()) -> List[s
             reasons.append(f"sensitive path: {path}")
         elif DEPENDENCY_FILES.search(path):
             reasons.append(f"dependencies or CI: {path}")
+        else:
+            glob = next((p for p, rx in project_paths if rx.match(path)), None)
+            if glob is not None:
+                reasons.append(f"project security path ({glob}): {path}")
     return reasons
 
 
 PR_FILES_LIMIT = 3000  # GET /pulls/N/files returns at most this many files
 
 
-def glob_regex(pattern: str) -> "re.Pattern[str]":
+def glob_regex(pattern: str, what: str = "review.code_paths") -> "re.Pattern[str]":
     """A path glob as a regex over the whole repo-relative path: `**` crosses directories, `*` and `?` do not,
     a trailing `/` means everything below, and a pattern without `/` matches the file name in any directory.
     Case-insensitive. ValueError for syntax it does not support (`{a,b}`, `[abc]`, `!negation`): silently reading
@@ -61,11 +137,11 @@ def glob_regex(pattern: str) -> "re.Pattern[str]":
     while pattern.startswith("./"):
         pattern = pattern[2:]
     if pattern.startswith("!") or "{" in pattern or "[" in pattern:
-        raise ValueError(f"review.code_paths: {pattern!r} is not supported; use plain globs with *, ** and ? "
+        raise ValueError(f"{what}: {pattern!r} is not supported; use plain globs with *, ** and ? "
                          "(one pattern per alternative, no negation)")
     pattern = pattern.lstrip("/")
     if not pattern:
-        raise ValueError("review.code_paths has an empty pattern")
+        raise ValueError(f"{what} has an empty pattern")
     if pattern.endswith("/"):
         pattern += "**"
     if "/" not in pattern:
@@ -97,11 +173,13 @@ def code_changes(paths: Iterable[str], code_paths: Iterable[str]) -> List[str]:
 
 
 def required_verdicts(policy: dict, paths: List[str], security: List[str]) -> Tuple[List[str], Dict[str, dict]]:
-    """Which verdicts a PR needs under the base branch's `review:` policy, and why each is or is not required.
+    """Which verdicts a PR needs under `policy` (the console's `gates`, or a `review:` block), and why each is or is
+    not required.
 
     SECURITY is never configurable: `security` is what `security_reasons` found for this PR.
     """
-    source = "review" if policy.get("configured") else "default (no review block in project.yml on the base branch)"
+    source = policy.get("source") or (
+        "review" if policy.get("configured") else "default (no review block in project.yml on the base branch)")
     code = code_changes(paths, policy.get("code_paths") or ())
     shown = ", ".join(code[:3]) + (f" (+{len(code) - 3} more)" if len(code) > 3 else "")
     if len(paths) >= PR_FILES_LIMIT:  # GitHub stops listing there: the unlisted rest may be code
@@ -138,12 +216,8 @@ def verdict(body: str) -> Optional[tuple]:
     return (m.group(1).upper(), m.group(2).upper()) if m else None
 
 
-def latest_verdicts(reviews: List[dict], head_sha: str, reviewers: Iterable[str] = ()) -> Dict[str, dict]:
-    """Newest verdict per role; `current` is False when it was given on an older commit than the head.
-
-    Only submitted comment reviews count (a pending draft does not). When `reviewers` is set — the logins of a
-    separate reviewing account — verdicts from anyone else are ignored, so a developer cannot approve itself.
-    """
+def _counted_reviews(reviews: List[dict], reviewers: Iterable[str] = ()) -> Dict[str, dict]:
+    """The review each role's verdict is read from: the newest submitted one of an allowed author per role."""
     allowed = {r.lower() for r in reviewers}
     found: Dict[str, dict] = {}
     for r in sorted(reviews, key=lambda r: r.get("submitted_at") or ""):
@@ -153,8 +227,65 @@ def latest_verdicts(reviews: List[dict], head_sha: str, reviewers: Iterable[str]
             continue
         v = verdict((r.get("body") or "").splitlines()[0] if r.get("body") else "")
         if v:
-            found[v[0]] = {"verdict": v[1], "current": r.get("commit_id") == head_sha, "at": r.get("submitted_at")}
+            found[v[0]] = dict(r, verdict=v[1])
     return found
+
+
+def latest_verdicts(reviews: List[dict], head_sha: str, reviewers: Iterable[str] = ()) -> Dict[str, dict]:
+    """Newest verdict per role; `current` is False when it was given on an older commit than the head.
+
+    Only submitted comment reviews count (a pending draft does not). When `reviewers` is set — the logins of a
+    separate reviewing account — verdicts from anyone else are ignored, so a developer cannot approve itself.
+    """
+    return {role: {"verdict": r["verdict"], "current": r.get("commit_id") == head_sha, "at": r.get("submitted_at")}
+            for role, r in _counted_reviews(reviews, reviewers).items()}
+
+
+FOLLOW_UPS_HEADING = "follow-ups to file:"
+FOLLOW_UPS_PER_VERDICT = 5
+FOLLOW_UPS_PER_STEP = 10
+FOLLOW_UP_TITLE_MAX = 100
+FOLLOW_UP_DETAIL_MAX = 2000
+_FOLLOW_UP = re.compile(r"^- (finding (critical|high|medium|low)|chore):\s*(.+)$")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\u0085\u2028\u2029]")
+
+
+def follow_ups(reviews: List[dict], head_sha: str, reviewers: Iterable[str], required: Iterable[str]) -> dict:
+    """The *Follow-ups to file* entries of the verdicts the gate counts — an allowed author's newest verdict of a
+    required role, on the current head — capped per verdict and in total; the rest is only counted (`dropped`).
+    Kind and severity are enums; the title is one line, clipped; no label is taken from the text: `security` comes
+    only from a SECURITY verdict's finding, `release-blocker` never (the owner or triage sets it)."""
+    entries: List[dict] = []
+    dropped = 0
+    counted = _counted_reviews(reviews, reviewers)
+    for role in [r for r in ROLES if r in set(required)]:
+        r = counted.get(role)
+        if not r or r.get("commit_id") != head_sha:
+            continue
+        lines = (r.get("body") or "").splitlines()
+        start = next((i for i, line in enumerate(lines) if line.strip().lower() == FOLLOW_UPS_HEADING), None)
+        if start is None:
+            continue
+        taken = 0
+        current: Optional[dict] = None
+        for line in lines[start + 1:]:
+            match = _FOLLOW_UP.match(line.strip())
+            if match:
+                current = None
+                if taken >= FOLLOW_UPS_PER_VERDICT or len(entries) >= FOLLOW_UPS_PER_STEP:
+                    dropped += 1
+                    continue
+                kind = "finding" if match.group(2) else "chore"
+                title = _CONTROL.sub(" ", match.group(3)).strip()[:FOLLOW_UP_TITLE_MAX]
+                current = {"role": role, "kind": kind, "severity": match.group(2), "title": title, "detail": "",
+                           "labels": ["security"] if role == "SECURITY" and kind == "finding" else []}
+                entries.append(current)
+                taken += 1
+            elif current is not None and line.startswith((" ", "\t")) and line.strip():
+                current["detail"] = (current["detail"] + line.strip() + "\n")[:FOLLOW_UP_DETAIL_MAX]
+            elif line.strip() and not line.startswith((" ", "\t")):
+                break
+    return {"head_sha": head_sha, "entries": entries, "dropped": dropped}
 
 
 def allowed_reviewers(configured: List[str], review_bot: Optional[str],

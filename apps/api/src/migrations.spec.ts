@@ -145,6 +145,7 @@ describe('migrations on a fresh D1', () => {
       '0064_item_links.sql',
       '0065_owner_decision_choices.sql',
       '0066_runner_limits.sql',
+      '0067_labels_epic_blocked_external.sql',
     ]);
   });
 

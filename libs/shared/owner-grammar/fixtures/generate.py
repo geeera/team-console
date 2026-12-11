@@ -24,6 +24,7 @@ import contextlib
 import hashlib
 import importlib.machinery
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -134,7 +135,27 @@ WORDS = ["", "  ", "\n", "\u00a0", "да", "line1\nline2", "a\u2028b", "«quoted
          "Да, согласен.\r\n/approve"]
 
 
+# Plugin 0.12.0 retired `backlog answer` (its ADR 0006: decisions are console rows). The console still writes the
+# answer comments, so the cases the last reference (0.11.0) produced stay as the port's spec; commands.json keeps
+# reading those bodies through the vendored plugin's `commands`, which is still live.
+FROZEN_FROM = "0.11.0"
+
+
+def answer_is_retired() -> bool:
+    return len(inspect.signature(BACKLOG.cmd_answer).parameters) == 1
+
+
+def frozen_answer_cases():
+    previous = json.loads((OUT / "answers.json").read_text(encoding="utf-8"))
+    frozen = previous.get("answersFrozenFrom") or previous["plugin"]["version"]
+    if frozen != FROZEN_FROM:
+        raise AssertionError(f"answers.json holds cases from {frozen}, expected {FROZEN_FROM}")
+    return previous["cases"]
+
+
 def answer_cases():
+    if answer_is_retired():
+        return frozen_answer_cases()
     cases = []
 
     def add(name, labels, command, text, words, state="open"):
@@ -335,6 +356,7 @@ def main():
     answers = answer_cases()
     write("answers.json", {
         "plugin": header,
+        **({"answersFrozenFrom": FROZEN_FROM} if answer_is_retired() else {}),
         "via": "chat",
         # Python's str.isspace(): what one_line() splits on and strip() removes.
         "whitespace": [c for c in range(0x110000) if chr(c).isspace()],

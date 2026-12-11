@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Optional
 
 PROJECT_FILE = ".product-team/project.yml"
 # A user login, or a GitHub App's bot login (`<app-slug>[bot]`).
@@ -92,6 +93,25 @@ def _list_from_text(text: str, key: str, item: "re.Pattern[str]", hint: str) -> 
     return values
 
 
+TRACKERS = ("github", "console")
+
+
+def tracker_from_text(text: str) -> str:
+    """`tracker:` of a project.yml given as text: `console` once the project's backlog lives in the team console,
+    `github` (the default when absent) before. The gate reads it from the PR's base branch (team-console#683).
+    ValueError for any other value or a second key: guessing `github` would drop the console's gate."""
+    found = re.findall(r"^tracker:[ \t]*(.*)$", text or "", re.MULTILINE)
+    if not found:
+        return "github"
+    if len(found) > 1:
+        raise ValueError("project.yml has more than one top-level `tracker:` key; keep one")
+    value, _ = _split_outside_quotes(found[0], "tracker")
+    value = value.strip().strip("'\"")
+    if value not in TRACKERS:
+        raise ValueError(f"project.yml: tracker must be one of {', '.join(TRACKERS)}, not {value[:40]!r}")
+    return value
+
+
 def run_log_issue(path: str = PROJECT_FILE) -> int:
     """`team.run_log_issue` — the number of the run-log issue, 0 when not pinned."""
     try:
@@ -155,7 +175,7 @@ def _split_outside_quotes(raw: str, what: str) -> tuple:
         elif ch == ",":
             commas.append(i)
     if quote:
-        raise ValueError(f"review.{what} has an unclosed quote: {raw.strip()!r}")
+        raise ValueError(f"{what} has an unclosed quote: {raw.strip()!r}")
     return raw.rstrip(), commas
 
 
@@ -163,7 +183,7 @@ def _unquote(item: str, what: str) -> str:
     item = item.strip()
     if item[:1] in ("'", '"'):
         if len(item) < 2 or item[-1] != item[0]:
-            raise ValueError(f"review.{what}: cannot read {item!r}")
+            raise ValueError(f"{what}: cannot read {item!r}")
         return item[1:-1]
     return item
 
@@ -173,18 +193,18 @@ def _scalar(raw: str, what: str) -> str:
     return _unquote(value, what) if value.strip() else ""
 
 
-def _glob_list(inline: str, following: list) -> list:
-    """An inline `["a", b]` list, or `- a` lines under an empty `key:`."""
-    value, _ = _split_outside_quotes(inline, "code_paths")
+def _glob_list(inline: str, following: list, what: str = "review.code_paths") -> list:
+    """An inline `["a", b]` list, or `- a` lines under an empty `key:`. `what` names the key in errors."""
+    value, _ = _split_outside_quotes(inline, what)
     value = value.strip()
     if value:
         if not (value.startswith("[") and value.endswith("]")):
-            raise ValueError(f"review.code_paths must be a list like [\"apps/**\", \"libs/**\"], got {value!r}")
+            raise ValueError(f"{what} must be a list like [\"apps/**\", \"libs/**\"], got {value!r}")
         body = value[1:-1]
-        _, commas = _split_outside_quotes(body, "code_paths")
+        _, commas = _split_outside_quotes(body, what)
         bounds = [-1] + commas + [len(body)]
         items = [body[a + 1:b] for a, b in zip(bounds, bounds[1:])]
-        return [x for x in (_unquote(i, "code_paths") for i in items if i.strip()) if x]
+        return [x for x in (_unquote(i, what) for i in items if i.strip()) if x]
     items = []
     for line in following:
         if not line.strip() or line.lstrip().startswith("#"):
@@ -192,7 +212,7 @@ def _glob_list(inline: str, following: list) -> list:
         m = re.match(r"^[ \t]+-[ \t]*(.*)$", line)
         if not m:
             break
-        items.append(_scalar(m.group(1), "code_paths"))
+        items.append(_scalar(m.group(1), what))
     return [x for x in items if x]
 
 
@@ -230,7 +250,7 @@ def review_policy_from_text(text: str) -> dict:
             raise ValueError(f"review.{key} is set twice")
         seen.add(key)
         if key in ("qa", "reviewer"):
-            mode = _scalar(value, key)
+            mode = _scalar(value, f"review.{key}")
             if mode not in REVIEW_MODES:
                 raise ValueError(f"review.{key} must be one of {', '.join(REVIEW_MODES)}, not {mode!r}")
             policy[key] = mode
@@ -243,7 +263,7 @@ def review_policy_from_text(text: str) -> dict:
                 review.glob_regex(path)  # raises for syntax the matcher does not support
             policy[key] = paths
         else:
-            number = _scalar(value, key)
+            number = _scalar(value, f"review.{key}")
             if not number.isdigit():
                 raise ValueError(f"review.max_rework_rounds must be a whole number, not {number!r}")
             policy[key] = int(number)
@@ -257,3 +277,94 @@ def review_policy(path: str = PROJECT_FILE) -> dict:
             return review_policy_from_text(f.read())
     except FileNotFoundError:
         return default_review_policy()
+
+
+def security_paths_from_text(text: str) -> list:
+    """The top-level `security_paths:` globs of a project.yml given as text: paths whose change makes SECURITY
+    required on top of the plugin's built-in rules. [] when absent. The gate reads it from the PR's base branch, so a
+    PR cannot drop its own requirement. ValueError when it is set but cannot be read (a second key, an empty list,
+    an unsupported glob): guessing would drop a required review."""
+    from . import review  # glob syntax lives with the matcher
+
+    lines = (text or "").splitlines()
+    starts = [i for i, line in enumerate(lines) if re.match(r"^security_paths:", line)]
+    if not starts:
+        return []
+    if len(starts) > 1:
+        raise ValueError("project.yml has more than one top-level `security_paths:` key; keep one")
+    inline = re.match(r"^security_paths:[ \t]*(.*)$", lines[starts[0]]).group(1)
+    paths = _glob_list(inline, lines[starts[0] + 1:], "security_paths")
+    if not paths and _split_outside_quotes(inline, "security_paths")[0].replace(" ", "") == "[]":
+        return []
+    if not paths:
+        raise ValueError("security_paths is set but empty or unreadable; list globs such as "
+                         "[\"apps/runner/templates/**\"] or remove the key")
+    for path in paths:
+        review.glob_regex(path, "security_paths")  # raises for syntax the matcher does not support
+    return paths
+
+
+def read_text(path: str = PROJECT_FILE) -> str:
+    """The working tree's project.yml ("" when there is none)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def _top_block(lines: list, key: str) -> Optional[tuple]:
+    """(inline value, indented lines) of the top-level `key:`; None when absent."""
+    for i, line in enumerate(lines):
+        m = re.match(r"^%s:[ \t]*(.*)$" % re.escape(key), line)
+        if not m:
+            continue
+        block = []
+        for inner in lines[i + 1:]:
+            if inner.strip() and not inner[0].isspace() and not inner.startswith("#"):
+                break
+            block.append(inner)
+        return _split_outside_quotes(m.group(1), key)[0].strip(), block
+    return None
+
+
+def imported_settings_from_text(text: str) -> dict:
+    """The keys a console import reads (ADR 0009 "Migration" 2) as `project.yml` sets them, flat (`review.qa`,
+    `caps.normal.dev_tasks`, `sprint.freeze_days`, `owner.language`). A block it cannot read is one key with the
+    value None (`review`, `caps`), so it shows as drift. For the drift warning only: the plugin never acts on it."""
+    lines = (text or "").splitlines()
+    settings: dict = {}
+    if _top_block(lines, "review") is not None:
+        try:
+            policy = review_policy_from_text(text)
+            settings.update({f"review.{k}": policy[k] for k in _REVIEW_KEYS})
+        except ValueError:
+            settings["review"] = None
+    sprint = _top_block(lines, "sprint")
+    for line in sprint[1] if sprint else ():
+        m = re.match(r"^[ \t]+(length_days|freeze_days):[ \t]*(\d+)[ \t]*(#.*)?$", line)
+        if m:
+            settings[f"sprint.{m.group(1)}"] = int(m.group(2))
+    caps = _top_block(lines, "caps")
+    if caps is not None:
+        inline, block = caps
+        if inline not in ("", "{}"):
+            settings["caps"] = None  # a flow mapping is not read here, so it cannot be shown to agree
+        mode = None
+        for line in block:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            head = re.match(r"^[ \t]{1,4}(\w+):[ \t]*(#.*)?$", line)
+            value = re.match(r"^[ \t]{3,}(\w+):[ \t]*(\d+)[ \t]*(#.*)?$", line)
+            if value and mode:
+                settings[f"caps.{mode}.{value.group(1)}"] = int(value.group(2))
+            elif head:
+                mode = head.group(1)
+            else:
+                settings["caps"] = None
+    owner = _top_block(lines, "owner")
+    for line in owner[1] if owner else ():
+        m = re.match(r"^[ \t]+language:[ \t]*['\"]?(\w+)['\"]?[ \t]*(#.*)?$", line)
+        if m:
+            settings["owner.language"] = m.group(1)
+    return settings
