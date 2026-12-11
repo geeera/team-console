@@ -1,0 +1,19 @@
+{
+  "route": "GET /api/v1/decisions",
+  "as": "owner",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/decisions?epic=40"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "type": "https://team-console/problems/query-invalid",
+      "title": "Invalid request",
+      "status": 422,
+      "instance": "request-id",
+      "detail": "epic needs a project",
+      "field": "epic"
+    }
+  }
+}

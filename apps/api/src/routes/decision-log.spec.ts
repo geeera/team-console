@@ -1,0 +1,265 @@
+import { isDecisionLogEntryDto, isDecisionLogListDto, type DecisionLogEntryDto } from '@shared/contracts';
+import {
+  decisionWorld,
+  decisionsAs,
+  idsAs,
+  listAs,
+  seedDecision,
+  seedLink,
+  setEpic,
+  type DecisionWorld,
+} from '../testing/decision-log-kit';
+import { seedAccountProject, sendAsSession } from '../testing/session-kit';
+import { jobActor, send, slugOf } from '../testing/tracker-kit';
+
+// #1327 S2: the decision log's read API through the whole app on local D1.
+
+const OWNER_ONLY_KINDS = ['money', 'legal', 'access', 'release'] as const;
+
+/** One entry of every kind and one without, oldest first, each a day apart; the ids in that order. */
+async function everyKind(world: DecisionWorld): Promise<Record<string, number>> {
+  const kinds = ['scope', 'design', ...OWNER_ONLY_KINDS, null] as const;
+  const ids: Record<string, number> = {};
+  for (const [index, kind] of kinds.entries()) {
+    ids[kind ?? 'none'] = await seedDecision(world.account, world.slug, {
+      kind,
+      ownerSaid: `Хранилище ${kind ?? 'none'}`,
+      decidedAt: `2026-12-0${String(index + 1)}T10:00:00Z`,
+    });
+  }
+  return ids;
+}
+
+describe('GET /api/v1/decisions', () => {
+  it('gives the owner every entry of the account, newest first, the kindless one included', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const response = await decisionsAs(world.owner);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body: unknown = await response.json();
+    expect(isDecisionLogListDto(body)).toBe(true);
+    const list = body as { decisions: DecisionLogEntryDto[]; next: string | null };
+    expect(list.decisions.map((entry) => entry.id)).toEqual(Object.values(ids).reverse());
+    expect(list.decisions.map((entry) => entry.kind)).toEqual([
+      null,
+      'release',
+      'access',
+      'legal',
+      'money',
+      'design',
+      'scope',
+    ]);
+    expect(list.next).toBeNull();
+  });
+
+  it('gives a member scope and design only: never money, legal, access, release or a kindless entry', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    expect(await idsAs(world.member)).toEqual([ids['design'], ids['scope']]);
+    // Search matches every seeded entry's words: the hidden ones are not in the results either.
+    expect(await idsAs(world.member, '?q=хранилище')).toEqual([ids['design'], ids['scope']]);
+    expect(await idsAs(world.member, `?project=${world.slug}`)).toEqual([ids['design'], ids['scope']]);
+  });
+
+  it('never lets a hidden entry shape a member’s pages', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const first = await listAs(world.member, '?limit=1');
+    expect(first.decisions.map((entry) => entry.id)).toEqual([ids['design']]);
+    expect(first.next).not.toBeNull();
+    const second = await listAs(world.member, `?limit=1&after=${encodeURIComponent(first.next ?? '')}`);
+    expect(second.decisions.map((entry) => entry.id)).toEqual([ids['scope']]);
+    // The last visible entry ends the member's log, though older hidden ones exist.
+    expect(second.next).toBeNull();
+  });
+
+  it.each(OWNER_ONLY_KINDS)(
+    'refuses a member who filters on %s with 403 account-owner-only',
+    async (kind) => {
+      const world = await decisionWorld();
+      await everyKind(world);
+      const response = await decisionsAs(world.member, `?kind=${kind}`);
+      expect(response.status).toBe(403);
+      expect(await slugOf(response)).toBe('account-owner-only');
+    },
+  );
+
+  it('filters by kind, project and epic, combined with search', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const other = await seedAccountProject(world.account);
+    const elsewhere = await seedDecision(world.account, other.slug, {
+      kind: 'scope',
+      ownerSaid: 'Хранилище',
+    });
+    await setEpic(ids['scope'] ?? 0, 40);
+    expect(await idsAs(world.owner, '?kind=money')).toEqual([ids['money']]);
+    expect(await idsAs(world.member, '?kind=scope')).toEqual([elsewhere, ids['scope']]);
+    expect(await idsAs(world.member, `?kind=scope&project=${other.slug}`)).toEqual([elsewhere]);
+    expect(await idsAs(world.owner, `?project=${world.slug}&epic=40`)).toEqual([ids['scope']]);
+    expect(await idsAs(world.owner, `?project=${world.slug}&epic=41`)).toEqual([]);
+    expect(await idsAs(world.owner, `?project=${world.slug}&kind=scope&q=хранилищем`)).toEqual([
+      ids['scope'],
+    ]);
+  });
+
+  it('pages newest first without repeating or skipping entries decided at the same instant', async () => {
+    const world = await decisionWorld();
+    const seeded: number[] = [];
+    for (let index = 0; index < 5; index += 1) {
+      seeded.push(
+        await seedDecision(world.account, world.slug, { kind: 'scope', decidedAt: '2026-12-01T10:00:00Z' }),
+      );
+    }
+    const seen: number[] = [];
+    let after: string | null = null;
+    let pages = 0;
+    do {
+      const query = `?limit=2${after === null ? '' : `&after=${encodeURIComponent(after)}`}`;
+      const page = await listAs(world.member, query);
+      seen.push(...page.decisions.map((entry) => entry.id));
+      after = page.next;
+      pages += 1;
+    } while (after !== null && pages < 10);
+    expect(pages).toBe(3);
+    expect(seen).toEqual([...seeded].reverse());
+  });
+
+  it('shows another account’s member nothing: an empty list, 404 by id, 404 on the project', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const stranger = await decisionWorld();
+    const theirs = await seedDecision(stranger.account, stranger.slug, { kind: 'scope' });
+    // Scope and design rows of the first account are member-visible kinds, but not to a member of another account.
+    expect(await idsAs(stranger.member)).toEqual([theirs]);
+    expect(await idsAs(stranger.member, '?q=хранилище')).toEqual([]);
+    expect(await idsAs(stranger.owner)).toEqual([theirs]);
+    for (const id of [ids['scope'], ids['design'], ids['money']]) {
+      const response = await sendAsSession(stranger.member, 'GET', `/api/v1/decisions/${String(id)}`);
+      expect(response.status).toBe(404);
+      expect(await slugOf(response)).toBe('decision-not-found');
+    }
+    const project = await decisionsAs(stranger.member, `?project=${world.slug}`);
+    expect(project.status).toBe(404);
+    expect(await slugOf(project)).toBe('project-not-found');
+    // An owner of another account owns nothing here: an owner-only kind of this project is still refused.
+    const kind = await decisionsAs(stranger.owner, `?project=${world.slug}&kind=money`);
+    expect(kind.status).toBe(404);
+  });
+
+  it('returns stored text as it is, and marks an entry with no bound user unverified', async () => {
+    const world = await decisionWorld();
+    await seedDecision(world.account, world.slug, {
+      kind: 'scope',
+      ownerSaid: '**Берём** <b>R2</b> ghp_abcdefghijklmnopqrstuvwxyz0123456789',
+      userId: null,
+    });
+    const [entry] = (await listAs(world.owner)).decisions;
+    expect(entry?.decidedBy).toEqual({ kind: 'owner', login: 'acme-owner', provenance: 'unverified' });
+    // Masked at write; markdown and tags are characters, never rendered or re-masked here.
+    expect(entry?.ownerSaid).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+    expect(entry?.ownerSaid).toContain('<b>R2</b>');
+    expect(entry?.imported).toBe(false);
+    expect(entry?.sourceUrl).toMatch(/#issuecomment-\d+$/);
+  });
+
+  it('names a «Заменено» link on both entries, and never a later entry the caller may not see', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    // scope (Dec 1) replaced by design (Dec 2); design replaced by money (Dec 3, owner-only).
+    await seedLink(world, ids['scope'] ?? 0, ids['design'] ?? 0);
+    await seedLink(world, ids['design'] ?? 0, ids['money'] ?? 0);
+    const byId = (list: readonly DecisionLogEntryDto[], id: number | undefined) =>
+      list.find((entry) => entry.id === id);
+    const owner = (await listAs(world.owner)).decisions;
+    expect(byId(owner, ids['scope'])?.supersededBy).toEqual([
+      { id: ids['design'], decidedAt: '2026-12-02T10:00:00Z' },
+    ]);
+    expect(byId(owner, ids['design'])?.supersedes).toEqual([
+      { id: ids['scope'], decidedAt: '2026-12-01T10:00:00Z' },
+    ]);
+    expect(byId(owner, ids['design'])?.supersededBy).toEqual([
+      { id: ids['money'], decidedAt: '2026-12-03T10:00:00Z' },
+    ]);
+    const member = (await listAs(world.member)).decisions;
+    expect(byId(member, ids['scope'])?.supersededBy).toEqual([
+      { id: ids['design'], decidedAt: '2026-12-02T10:00:00Z' },
+    ]);
+    expect(byId(member, ids['design'])?.supersededBy).toEqual([]);
+    const one = await sendAsSession(world.member, 'GET', `/api/v1/decisions/${String(ids['design'])}`);
+    expect(((await one.json()) as DecisionLogEntryDto).supersededBy).toEqual([]);
+  });
+
+  it('answers a query that normalises to nothing with an empty list, never a 500', async () => {
+    const world = await decisionWorld();
+    await everyKind(world);
+    for (const q of ['%22', '*', '%22%22%22']) {
+      const list = await listAs(world.owner, `?q=${q}`);
+      expect(list).toEqual({ decisions: [], next: null });
+    }
+  });
+
+  it.each([
+    ['?project=x&project=y', 'project'],
+    ['?epic=4', 'epic'],
+    ['?kind=budget', 'kind'],
+    ['?after=tomorrow', 'after'],
+    ['?limit=51', 'limit'],
+    ['?sort=oldest', 'sort'],
+    [
+      `?q=${'abcdefghijklm'
+        .split('')
+        .map((letter) => `word${letter}`)
+        .join('%20')}`,
+      'q',
+    ],
+  ])('refuses %s with 422 query-invalid naming %s', async (query, field) => {
+    const world = await decisionWorld();
+    const response = await decisionsAs(world.owner, query);
+    expect(response.status).toBe(422);
+    expect(await slugOf(response)).toBe('query-invalid');
+    expect(((await response.json()) as { field: string }).field).toBe(field);
+  });
+
+  it('refuses a job token', async () => {
+    const world = await decisionWorld();
+    const response = await send('GET', '/api/v1/decisions', undefined, {
+      job: { ...jobActor('pm'), projectSlug: world.slug },
+    });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('GET /api/v1/decisions/:id', () => {
+  it('gives the owner any entry of the account, and a member a visible one', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const owned = await sendAsSession(world.owner, 'GET', `/api/v1/decisions/${String(ids['none'])}`);
+    expect(owned.status).toBe(200);
+    const body: unknown = await owned.json();
+    expect(isDecisionLogEntryDto(body)).toBe(true);
+    expect((body as DecisionLogEntryDto).decidedBy.provenance).toBe('verified');
+    const visible = await sendAsSession(world.member, 'GET', `/api/v1/decisions/${String(ids['design'])}`);
+    expect(visible.status).toBe(200);
+  });
+
+  it('answers a member’s hidden entry with the same 404 as a missing one', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    for (const id of [ids['money'], ids['legal'], ids['access'], ids['release'], ids['none'], 99_999_999]) {
+      const response = await sendAsSession(world.member, 'GET', `/api/v1/decisions/${String(id)}`);
+      expect(response.status).toBe(404);
+      expect(await slugOf(response)).toBe('decision-not-found');
+    }
+  });
+
+  it('refuses a malformed id or a query parameter with 422', async () => {
+    const world = await decisionWorld();
+    for (const path of ['/api/v1/decisions/0', '/api/v1/decisions/1e3', '/api/v1/decisions/1?kind=scope']) {
+      const response = await sendAsSession(world.owner, 'GET', path);
+      expect(response.status).toBe(422);
+      expect(await slugOf(response)).toBe('query-invalid');
+    }
+  });
+});

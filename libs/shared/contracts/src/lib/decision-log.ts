@@ -1,6 +1,10 @@
 import type { AnswerCommand } from './answer';
 import type { OwnerCategory } from './batch-answer';
-import type { DecidedQuestion, DecisionChannel } from './owner-decision';
+import { isCount, isNullable, isString, isTimestamp } from './guards';
+import { isDecisionRevision, type DecidedQuestion, type DecisionChannel } from './owner-decision';
+import { isValidSlug } from './project-slug';
+import { InputError, checked, isRecord, type InputCheck } from './tracker/inputs';
+import { ASK_CATEGORIES, isAskCategory } from './tracker/vocabulary';
 
 /**
  * The decision log (#1327): every owner decision of every project, in both tracker modes, searchable, append-only and
@@ -37,6 +41,17 @@ export const DECISION_LOG_TEXT_MAX = 2000;
 /** The stored item title, in code points. */
 export const DECISION_LOG_TITLE_MAX = 300;
 
+/**
+ * Whether «who decided» is backed by an identity (#1402): `verified` when the writer bound a user (`users.id` or the
+ * GitHub numeric id); `unverified` when it could not, e.g. a console-tracker decision made through a non-user door or
+ * backfilled from before the log. The login of an unverified entry is a display placeholder, never a claim.
+ */
+export type DecisionLogProvenance = 'verified' | 'unverified';
+export const DECISION_LOG_PROVENANCES: readonly DecisionLogProvenance[] = Object.freeze([
+  'verified',
+  'unverified',
+]);
+
 export interface DecisionLogRef {
   readonly id: number;
   readonly decidedAt: string;
@@ -61,7 +76,11 @@ export interface DecisionLogEntryDto {
   readonly textTruncated: boolean;
   readonly questions: readonly DecidedQuestion[] | null;
   readonly revision: string | null;
-  readonly decidedBy: { readonly kind: 'owner' | 'approver'; readonly login: string };
+  readonly decidedBy: {
+    readonly kind: 'owner' | 'approver';
+    readonly login: string;
+    readonly provenance: DecisionLogProvenance;
+  };
   readonly decidedAt: string;
   readonly via: DecisionLogVia;
   readonly channel: DecisionLogChannel | null;
@@ -75,6 +94,182 @@ export interface DecisionLogEntryDto {
 export interface DecisionLogListDto {
   readonly decisions: readonly DecisionLogEntryDto[];
   readonly next: string | null;
+}
+
+/** A keyset position: the entries strictly older than this one, in `decidedAt DESC, id DESC` order. */
+export interface DecisionLogCursor {
+  readonly decidedAt: string;
+  readonly id: number;
+}
+
+/**
+ * `GET /api/v1/decisions`'s query, checked for shape only: whether `project` is in reach, whether `kind` is the
+ * caller's to filter on and what `q` normalises to are the route's.
+ */
+export interface DecisionLogQuery {
+  readonly project: string | null;
+  readonly epic: number | null;
+  readonly kind: OwnerCategory | null;
+  /** Trimmed; `null` when absent or blank (no search). */
+  readonly q: string | null;
+  readonly after: DecisionLogCursor | null;
+  readonly limit: number;
+}
+
+const DECISION_LOG_QUERY_NAMES: readonly string[] = ['project', 'epic', 'kind', 'q', 'after', 'limit'];
+/** An item or epic number: a positive integer, the tracker's and GitHub's both. */
+const POSITIVE = /^[1-9][0-9]{0,9}$/;
+const ITEM_NUMBER_MAX = 2_147_483_647;
+/** An entry id as the cursor carries it: a positive SQLite rowid. */
+const ROW_ID = /^[1-9][0-9]{0,15}$/;
+// An instant as the log stores it (GitHub's `created_at`, the console's `toISOString`): UTC, optional fraction.
+const INSTANT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$/;
+
+function positiveOf(field: string, raw: string, max: number): number {
+  const value = POSITIVE.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isSafeInteger(value) || value > max) {
+    throw new InputError(field, `${field} must be an integer from 1 to ${String(max)}`);
+  }
+  return value;
+}
+
+/** `next` of a page as `after` takes it back, or `null` for anything else. */
+export function decisionLogCursorOf(raw: string): DecisionLogCursor | null {
+  const slash = raw.lastIndexOf('/');
+  const decidedAt = raw.slice(0, slash);
+  const id = raw.slice(slash + 1);
+  if (slash < 0 || !INSTANT.test(decidedAt) || !Number.isFinite(Date.parse(decidedAt)) || !ROW_ID.test(id)) {
+    return null;
+  }
+  const value = Number(id);
+  return Number.isSafeInteger(value) ? { decidedAt, id: value } : null;
+}
+
+export function decisionLogCursorText(cursor: DecisionLogCursor): string {
+  return `${cursor.decidedAt}/${String(cursor.id)}`;
+}
+
+/**
+ * `GET /api/v1/decisions`'s query (422 `query-invalid` with `field`): every parameter known and given once, `epic`
+ * only with `project`, `q` at most `DECISION_LOG_QUERY_MAX` code points, `limit` 1–`DECISION_LOG_PAGE_MAX`.
+ */
+export function checkDecisionLogQuery(
+  params: Iterable<readonly [string, string]>,
+): InputCheck<DecisionLogQuery> {
+  return checked(() => {
+    const values = new Map<string, string>();
+    for (const [name, value] of params) {
+      if (!DECISION_LOG_QUERY_NAMES.includes(name)) {
+        throw new InputError(name, `${name} is not a parameter of this read`);
+      }
+      if (values.has(name)) {
+        throw new InputError(name, `${name} is given more than once`);
+      }
+      values.set(name, value);
+    }
+    const project = values.get('project') ?? null;
+    if (project !== null && !isValidSlug(project)) {
+      throw new InputError('project', 'project must be a project slug');
+    }
+    const rawEpic = values.get('epic');
+    const epic = rawEpic === undefined ? null : positiveOf('epic', rawEpic, ITEM_NUMBER_MAX);
+    if (epic !== null && project === null) {
+      // An epic number names an item of one project.
+      throw new InputError('epic', 'epic needs a project');
+    }
+    const rawKind = values.get('kind');
+    if (rawKind !== undefined && !isAskCategory(rawKind)) {
+      throw new InputError('kind', `kind must be one of ${ASK_CATEGORIES.join(', ')}`);
+    }
+    const rawQ = values.get('q');
+    if (rawQ !== undefined && Array.from(rawQ).length > DECISION_LOG_QUERY_MAX) {
+      throw new InputError('q', `q must be at most ${String(DECISION_LOG_QUERY_MAX)} characters`);
+    }
+    const q = rawQ === undefined || rawQ.trim() === '' ? null : rawQ.trim();
+    const rawAfter = values.get('after');
+    const after = rawAfter === undefined ? null : decisionLogCursorOf(rawAfter);
+    if (rawAfter !== undefined && after === null) {
+      throw new InputError('after', 'after must be the next cursor of a previous page');
+    }
+    const rawLimit = values.get('limit');
+    const limit =
+      rawLimit === undefined ? DECISION_LOG_PAGE_MAX : positiveOf('limit', rawLimit, DECISION_LOG_PAGE_MAX);
+    return { project, epic, kind: rawKind ?? null, q, after, limit };
+  });
+}
+
+const isPositive = (value: unknown): value is number => isCount(value) && value > 0;
+
+function isRef(value: unknown): value is DecisionLogRef {
+  return isRecord(value) && isPositive(value['id']) && isTimestamp(value['decidedAt']);
+}
+
+function isQuestion(value: unknown): value is DecidedQuestion {
+  return (
+    isRecord(value) &&
+    isPositive(value['number']) &&
+    isString(value['text']) &&
+    Array.isArray(value['options']) &&
+    value['options'].every(
+      (option: unknown) => isRecord(option) && isString(option['letter']) && isString(option['text']),
+    ) &&
+    isString(value['recommended']) &&
+    isString(value['chosen'])
+  );
+}
+
+const ANSWER_COMMANDS_LOGGED: readonly unknown[] = ['approve', 'reject', 'go', 'no-go', 'done', 'override'];
+const CHANNELS: readonly unknown[] = ['team console', 'hub chat', 'team chat', 'other'];
+
+export function isDecisionLogEntryDto(value: unknown): value is DecisionLogEntryDto {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { project, item, epic, decidedBy, categories, questions, supersededBy, supersedes } = value;
+  return (
+    isPositive(value['id']) &&
+    isRecord(project) &&
+    isString(project['slug']) &&
+    isString(project['displayName']) &&
+    isRecord(item) &&
+    isPositive(item['number']) &&
+    isNullable(item['key'], isString) &&
+    isString(item['title']) &&
+    isNullable(item['url'], isString) &&
+    (epic === null || (isRecord(epic) && isPositive(epic['number']))) &&
+    isNullable(value['kind'], isAskCategory) &&
+    Array.isArray(categories) &&
+    categories.every(isAskCategory) &&
+    ANSWER_COMMANDS_LOGGED.includes(value['command']) &&
+    (DECISION_LOG_FORMS as readonly unknown[]).includes(value['form']) &&
+    isString(value['ownerSaid']) &&
+    isString(value['text']) &&
+    typeof value['textTruncated'] === 'boolean' &&
+    (questions === null || (Array.isArray(questions) && questions.every(isQuestion))) &&
+    isNullable(value['revision'], isDecisionRevision) &&
+    isRecord(decidedBy) &&
+    (decidedBy['kind'] === 'owner' || decidedBy['kind'] === 'approver') &&
+    isString(decidedBy['login']) &&
+    (DECISION_LOG_PROVENANCES as readonly unknown[]).includes(decidedBy['provenance']) &&
+    isTimestamp(value['decidedAt']) &&
+    (DECISION_LOG_VIA as readonly unknown[]).includes(value['via']) &&
+    (value['channel'] === null || CHANNELS.includes(value['channel'])) &&
+    typeof value['imported'] === 'boolean' &&
+    isNullable(value['sourceUrl'], isString) &&
+    Array.isArray(supersededBy) &&
+    supersededBy.every(isRef) &&
+    Array.isArray(supersedes) &&
+    supersedes.every(isRef)
+  );
+}
+
+export function isDecisionLogListDto(value: unknown): value is DecisionLogListDto {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['decisions']) &&
+    value['decisions'].every(isDecisionLogEntryDto) &&
+    (value['next'] === null || (isString(value['next']) && decisionLogCursorOf(value['next']) !== null))
+  );
 }
 
 export interface SupersedeDecisionInput {

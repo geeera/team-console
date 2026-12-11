@@ -54,6 +54,9 @@ describe('the deny-by-default route inventory', () => {
         // #1162: analytics over the scope's projects and its drill-down.
         'GET /api/v1/analytics',
         'GET /api/v1/analytics/items',
+        // #1327 S2: the decision log and one entry.
+        'GET /api/v1/decisions',
+        'GET /api/v1/decisions/:id',
         'GET /api/v1/github/installation/repositories',
         'PUT /api/v1/push/subscriptions',
         'GET /api/v1/environment/status',
@@ -229,6 +232,8 @@ describe('account scope on every route (threat model C9, RR12)', () => {
         '/api/v1/overview',
         '/api/v1/analytics',
         '/api/v1/analytics/items?metric=merged',
+        '/api/v1/decisions',
+        '/api/v1/decisions/1',
       ]) {
         const response = await send('GET', path, undefined, {
           job: { ...jobActor('pm'), projectSlug: own.slug },

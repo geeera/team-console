@@ -1,0 +1,17 @@
+{
+  "route": "GET /api/v1/decisions",
+  "as": "stranger",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/decisions?project=tc"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "type": "https://team-console/problems/project-not-found",
+      "title": "Project not found",
+      "status": 404,
+      "instance": "request-id"
+    }
+  }
+}

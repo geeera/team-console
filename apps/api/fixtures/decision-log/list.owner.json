@@ -1,0 +1,128 @@
+{
+  "route": "GET /api/v1/decisions",
+  "as": "owner",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/decisions?project=tc&limit=3"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "decisions": [
+        {
+          "id": 1,
+          "project": {
+            "slug": "tc",
+            "displayName": "tc"
+          },
+          "item": {
+            "number": 10,
+            "key": null,
+            "title": "Storage",
+            "url": "https://github.com/acme/tc/issues/10"
+          },
+          "epic": null,
+          "kind": null,
+          "categories": [],
+          "command": "approve",
+          "form": "plain",
+          "ownerSaid": "Старое решение без вида",
+          "text": "",
+          "textTruncated": false,
+          "questions": null,
+          "revision": null,
+          "decidedBy": {
+            "kind": "owner",
+            "login": "acme-owner",
+            "provenance": "unverified"
+          },
+          "decidedAt": "2026-12-04T10:00:00Z",
+          "via": "web",
+          "channel": "team console",
+          "imported": false,
+          "sourceUrl": "https://github.com/acme/tc/issues/10#issuecomment-1",
+          "supersededBy": [],
+          "supersedes": []
+        },
+        {
+          "id": 2,
+          "project": {
+            "slug": "tc",
+            "displayName": "tc"
+          },
+          "item": {
+            "number": 9,
+            "key": null,
+            "title": "Storage",
+            "url": "https://github.com/acme/tc/issues/9"
+          },
+          "epic": null,
+          "kind": "money",
+          "categories": ["money"],
+          "command": "approve",
+          "form": "plain",
+          "ownerSaid": "Платный план позже",
+          "text": "",
+          "textTruncated": false,
+          "questions": null,
+          "revision": null,
+          "decidedBy": {
+            "kind": "owner",
+            "login": "acme-owner",
+            "provenance": "verified"
+          },
+          "decidedAt": "2026-12-03T10:00:00Z",
+          "via": "web",
+          "channel": "team console",
+          "imported": false,
+          "sourceUrl": "https://github.com/acme/tc/issues/9#issuecomment-2",
+          "supersededBy": [],
+          "supersedes": []
+        },
+        {
+          "id": 3,
+          "project": {
+            "slug": "tc",
+            "displayName": "tc"
+          },
+          "item": {
+            "number": 8,
+            "key": null,
+            "title": "Storage",
+            "url": "https://github.com/acme/tc/issues/8"
+          },
+          "epic": {
+            "number": 40
+          },
+          "kind": "design",
+          "categories": ["design"],
+          "command": "approve",
+          "form": "plain",
+          "ownerSaid": "Тёмная тема по умолчанию",
+          "text": "",
+          "textTruncated": false,
+          "questions": null,
+          "revision": null,
+          "decidedBy": {
+            "kind": "owner",
+            "login": "acme-owner",
+            "provenance": "verified"
+          },
+          "decidedAt": "2026-12-02T10:00:00Z",
+          "via": "web",
+          "channel": "team console",
+          "imported": false,
+          "sourceUrl": "https://github.com/acme/tc/issues/8#issuecomment-3",
+          "supersededBy": [],
+          "supersedes": [
+            {
+              "id": 4,
+              "decidedAt": "2026-12-01T10:00:00Z"
+            }
+          ]
+        }
+      ],
+      "next": "2026-12-02T10:00:00Z/3"
+    }
+  }
+}

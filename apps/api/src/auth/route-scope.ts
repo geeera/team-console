@@ -75,6 +75,9 @@ export const ROUTE_SCOPES = {
   // #1162 (#783 S2): analytics over the scope's projects, or one `?project=` reached through `findProject`.
   'GET /api/v1/analytics': 'projects',
   'GET /api/v1/analytics/items': 'projects',
+  // #1327 S2: the decision log; `?project=` through `findProject`, visibility per account in the one SQL read.
+  'GET /api/v1/decisions': 'projects',
+  'GET /api/v1/decisions/:id': 'projects',
   [`POST ${P}/issues/:number/answer`]: PROJECT,
   [`POST ${P}/issues/:number/answer/lookup`]: PROJECT,
   [`POST ${P}/answers/batch`]: PROJECT,
