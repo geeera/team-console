@@ -15,9 +15,12 @@ import { textSegmentsOf } from './decision-log.model';
         <mark class="decision-text__hit">{{ segment.text }}</mark>
       }
       @case ('redacted') {
-        <span class="decision-text__secret" role="img" [attr.aria-label]="'decisions.redactedSr' | transloco">{{
-          'decisions.redacted' | transloco
-        }}</span>
+        <span
+          class="decision-text__secret"
+          role="img"
+          [attr.aria-label]="'decisions.redactedSr' | transloco"
+          >{{ 'decisions.redacted' | transloco }}</span
+        >
       }
       @default {
         {{ segment.text }}

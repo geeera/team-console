@@ -37,3 +37,4 @@ export type {
 export { DecisionLogStore } from './lib/decision-log.store';
 export type { DecisionLogStatus } from './lib/decision-log.store';
 export { DecisionText } from './lib/decision-text';
+export * from './lib/decision-log.fixture';

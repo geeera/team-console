@@ -1,224 +1,217 @@
 <p class="log-head">
-  <span class="log-head__lead">{{ (isOwner() ? 'decisions.lead.owner' : 'decisions.lead.member') | transloco }}</span>
+  <span class="log-head__lead"
+    >{{ (isOwner() ? 'decisions.lead.owner' : 'decisions.lead.member') | transloco }}</span
+  >
   @if (store.readAt(); as at) {
-    <span class="log-head__updated">{{ 'decisions.updated' | transloco: { time: (at | localTime) } }}</span>
+  <span class="log-head__updated">{{ 'decisions.updated' | transloco: { time: (at | localTime) } }}</span>
   }
 </p>
 
 <p class="tc-sr-only" role="status" aria-live="polite" data-testid="decisions-status">
-  @if (store.status() === 'loading') {
-    {{ 'decisions.loading' | transloco }}
-  } @else if (announcement(); as said) {
-    {{ said.key | transloco: said.params }}
-  }
+  @if (store.status() === 'loading') { {{ 'decisions.loading' | transloco }} } @else if (announcement(); as
+  said) { {{ said.key | transloco: said.params }} }
 </p>
 
 @if (store.status() === 'forbidden') {
-  <tc-state-block
-    kind="empty"
-    icon="decisions"
-    [title]="'decisions.forbidden.title' | transloco"
-    [description]="'decisions.forbidden.body' | transloco"
-  />
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  [title]="'decisions.forbidden.title' | transloco"
+  [description]="'decisions.forbidden.body' | transloco"
+/>
 } @else {
-  <search class="find" data-testid="decisions-search">
-    <form class="find__form" role="presentation" (submit)="onEnter($event)">
-      <tc-field
-        [label]="'decisions.search.label' | transloco"
-        [hint]="'decisions.search.hint' | transloco"
-        [optionalHint]="false"
-      >
-        <div class="find__field">
-          <tc-icon name="search" size="sm" />
-          <input
-            #search
-            tcInput
-            type="search"
-            class="find__input"
-            autocomplete="off"
-            enterkeyhint="search"
-            data-testid="decisions-search-field"
-            [value]="text()"
-            (input)="onInput($any($event.target).value)"
-          />
-        </div>
-      </tc-field>
-    </form>
-    @if (store.searchFailed()) {
-      <p class="find__failed" data-testid="decisions-search-failed">
-        {{ 'decisions.search.failed' | transloco }}
-        <button tc-button size="sm" variant="ghost" type="button" (click)="retry()">
-          {{ 'decisions.search.retry' | transloco }}
-        </button>
-      </p>
-    }
-
-    <div class="filters">
-      <tc-field [label]="'decisions.filter.project' | transloco" [optionalHint]="false">
-        <select tcInput data-testid="decisions-filter-project" (change)="onProject($any($event.target).value)">
-          <option value="" [selected]="filters().project === null">{{ 'decisions.filter.projectAll' | transloco }}</option>
-          @for (project of projectOptions(); track project.slug) {
-            <option [value]="project.slug" [selected]="filters().project === project.slug">
-              {{ project.displayName }}
-            </option>
-          }
-        </select>
-      </tc-field>
-      <tc-field [label]="'decisions.filter.epic' | transloco" [optionalHint]="false">
-        <select tcInput data-testid="decisions-filter-epic" (change)="onEpic($any($event.target).value)">
-          <option value="" [selected]="epicValue() === ''">{{ 'decisions.filter.epicAll' | transloco }}</option>
-          <option [value]="noEpic" [selected]="epicValue() === noEpic">
-            {{ 'decisions.filter.epicNone' | transloco }}
-          </option>
-          @for (epic of epicOptions(); track epic.value) {
-            <option [value]="epic.value" [selected]="epicValue() === epic.value">{{ epic.label }}</option>
-          }
-        </select>
-      </tc-field>
-      <tc-field [label]="'decisions.filter.kind' | transloco" [optionalHint]="false">
-        <select tcInput data-testid="decisions-filter-kind" (change)="onKind($any($event.target).value)">
-          <option value="" [selected]="filters().kind === null">{{ 'decisions.filter.kindAll' | transloco }}</option>
-          @for (kind of kindOptions(); track kind) {
-            <option [value]="kind" [selected]="filters().kind === kind">
-              {{ 'decisions.kind.' + kind | transloco }}
-            </option>
-          }
-        </select>
-      </tc-field>
-    </div>
-
-    @if (hasFilters()) {
-      <div class="filters__state">
-        @if (store.searching()) {
-          <span class="filters__count filters__count--busy" aria-hidden="true">{{
-            'decisions.searching' | transloco
-          }}</span>
-        } @else if (store.status() === 'ready' && !store.searchFailed()) {
-          <span class="filters__count" aria-hidden="true" data-testid="decisions-found">{{
-            'decisions.found' | transloco: { n: store.total() }
-          }}</span>
-        }
-        @if (filters().item !== null) {
-          <span class="item-chip" data-testid="decisions-item-chip">
-            {{ 'decisions.filter.item' | transloco: { key: itemLabel() } }}
-            <button type="button" [attr.aria-label]="'decisions.filter.itemRemove' | transloco" (click)="removeItem()">
-              <tc-icon name="x" size="sm" />
-            </button>
-          </span>
-        }
-        <button tc-button size="sm" variant="ghost" type="button" data-testid="decisions-reset" (click)="resetFilters()">
-          {{ 'decisions.filter.reset' | transloco }}
-        </button>
+<search class="find" data-testid="decisions-search">
+  <form class="find__form" role="presentation" (submit)="onEnter($event)">
+    <tc-field
+      [label]="'decisions.search.label' | transloco"
+      [hint]="'decisions.search.hint' | transloco"
+      [optionalHint]="false"
+    >
+      <div class="find__field">
+        <tc-icon name="search" size="sm" />
+        <input
+          #search
+          tcInput
+          type="search"
+          class="find__input"
+          autocomplete="off"
+          enterkeyhint="search"
+          data-testid="decisions-search-field"
+          [value]="text()"
+          (input)="onInput($any($event.target).value)"
+        />
       </div>
-    }
-  </search>
-
-  @if (store.staleSince(); as since) {
-    <div tc-banner tone="danger" role="alert" data-testid="decisions-stale">
-      <p tc-banner-text>{{ 'decisions.error.stale' | transloco: { time: (since | localTime) } }}</p>
-      <div tc-banner-actions>
-        <button tc-button size="sm" type="button" (click)="retryRefresh()">{{ 'decisions.search.retry' | transloco }}</button>
-      </div>
-    </div>
+    </tc-field>
+  </form>
+  @if (store.searchFailed()) {
+  <p class="find__failed" data-testid="decisions-search-failed">
+    {{ 'decisions.search.failed' | transloco }}
+    <button tc-button size="sm" variant="ghost" type="button" (click)="retry()">
+      {{ 'decisions.search.retry' | transloco }}
+    </button>
+  </p>
   }
 
-  @switch (store.status()) {
-    @case ('error') {
-      <tc-state-block
-        kind="error"
-        [title]="'decisions.error.title' | transloco"
-        [description]="
+  <div class="filters">
+    <tc-field [label]="'decisions.filter.project' | transloco" [optionalHint]="false">
+      <select tcInput data-testid="decisions-filter-project" (change)="onProject($any($event.target).value)">
+        <option value="" [selected]="filters().project === null">
+          {{ 'decisions.filter.projectAll' | transloco }}
+        </option>
+        @for (project of projectOptions(); track project.slug) {
+        <option [value]="project.slug" [selected]="filters().project === project.slug">
+          {{ project.displayName }}
+        </option>
+        }
+      </select>
+    </tc-field>
+    <tc-field [label]="'decisions.filter.epic' | transloco" [optionalHint]="false">
+      <select tcInput data-testid="decisions-filter-epic" (change)="onEpic($any($event.target).value)">
+        <option value="" [selected]="epicValue() === ''">{{ 'decisions.filter.epicAll' | transloco }}</option>
+        <option [value]="noEpic" [selected]="epicValue() === noEpic">
+          {{ 'decisions.filter.epicNone' | transloco }}
+        </option>
+        @for (epic of epicOptions(); track epic.value) {
+        <option [value]="epic.value" [selected]="epicValue() === epic.value">{{ epic.label }}</option>
+        }
+      </select>
+    </tc-field>
+    <tc-field [label]="'decisions.filter.kind' | transloco" [optionalHint]="false">
+      <select tcInput data-testid="decisions-filter-kind" (change)="onKind($any($event.target).value)">
+        <option value="" [selected]="filters().kind === null">
+          {{ 'decisions.filter.kindAll' | transloco }}
+        </option>
+        @for (kind of kindOptions(); track kind) {
+        <option [value]="kind" [selected]="filters().kind === kind">
+          {{ 'decisions.kind.' + kind | transloco }}
+        </option>
+        }
+      </select>
+    </tc-field>
+  </div>
+
+  @if (hasFilters()) {
+  <div class="filters__state">
+    @if (store.searching()) {
+    <span class="filters__count filters__count--busy" aria-hidden="true"
+      >{{ 'decisions.searching' | transloco }}</span
+    >
+    } @else if (store.status() === 'ready' && !store.searchFailed()) {
+    <span class="filters__count" aria-hidden="true" data-testid="decisions-found"
+      >{{ 'decisions.found' | transloco: { n: store.total() } }}</span
+    >
+    } @if (filters().item !== null) {
+    <span class="item-chip" data-testid="decisions-item-chip">
+      {{ 'decisions.filter.item' | transloco: { key: itemLabel() } }}
+      <button
+        type="button"
+        [attr.aria-label]="'decisions.filter.itemRemove' | transloco"
+        (click)="removeItem()"
+      >
+        <tc-icon name="x" size="sm" />
+      </button>
+    </span>
+    }
+    <button
+      tc-button
+      size="sm"
+      variant="ghost"
+      type="button"
+      data-testid="decisions-reset"
+      (click)="resetFilters()"
+    >
+      {{ 'decisions.filter.reset' | transloco }}
+    </button>
+  </div>
+  }
+</search>
+
+@if (store.staleSince(); as since) {
+<div tc-banner tone="danger" role="alert" data-testid="decisions-stale">
+  <p tc-banner-text>{{ 'decisions.error.stale' | transloco: { time: (since | localTime) } }}</p>
+  <div tc-banner-actions>
+    <button tc-button size="sm" type="button" (click)="retryRefresh()">
+      {{ 'decisions.search.retry' | transloco }}
+    </button>
+  </div>
+</div>
+} @switch (store.status()) { @case ('error') {
+<tc-state-block
+  kind="error"
+  [title]="'decisions.error.title' | transloco"
+  [description]="
           (store.failure()?.kind === 'offline' ? 'decisions.error.offline' : 'decisions.error.later') | transloco
         "
-      >
-        <button tc-button tc-state-action type="button" data-testid="decisions-retry" (click)="retry()">
-          {{ 'decisions.search.retry' | transloco }}
-        </button>
-      </tc-state-block>
+>
+  <button tc-button tc-state-action type="button" data-testid="decisions-retry" (click)="retry()">
+    {{ 'decisions.search.retry' | transloco }}
+  </button>
+</tc-state-block>
+} @case ('ready') { @if (isEmpty()) { @if (hasFilters()) {
+<tc-state-block
+  kind="empty"
+  icon="search"
+  data-testid="decisions-none"
+  [title]="'decisions.none.title' | transloco"
+  [description]="'decisions.none.body' | transloco"
+>
+  <button tc-button tc-state-action type="button" (click)="resetFilters()">
+    {{ 'decisions.filter.reset' | transloco }}
+  </button>
+</tc-state-block>
+} @else if (isOwner()) {
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  data-testid="decisions-empty"
+  [title]="'decisions.empty.doneTitle' | transloco"
+  [description]="'decisions.empty.doneBody' | transloco"
+>
+  <a tc-button tc-state-action routerLink="/needs-you">{{ 'decisions.empty.doneCta' | transloco }}</a>
+</tc-state-block>
+} @else {
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  data-testid="decisions-empty"
+  [title]="'decisions.empty.memberTitle' | transloco"
+  [description]="'decisions.empty.memberBody' | transloco"
+/>
+} } @else {
+<div class="log" [attr.aria-busy]="store.searching() ? 'true' : null" data-testid="decisions-list">
+  @for (group of groups(); track group.day) {
+  <section class="day">
+    <h2 class="day__title">
+      @switch (dayHeading(group.day).kind) { @case ('today') { {{ 'decisions.day.today' | transloco }} } @case
+      ('yesterday') { {{ 'decisions.day.yesterday' | transloco }} } @default { {{ dateOf(group.day) | localDay
+      }}@if (group.day.slice(0, 4) !== now().getFullYear().toString()) { {{ group.day.slice(0, 4) }} } } }
+    </h2>
+    @for (entry of group.entries; track entry.id) {
+    <tc-decision-entry [entry]="entry" [terms]="terms()" [member]="!isOwner()" />
     }
-    @case ('ready') {
-      @if (isEmpty()) {
-        @if (hasFilters()) {
-          <tc-state-block
-            kind="empty"
-            icon="search"
-            data-testid="decisions-none"
-            [title]="'decisions.none.title' | transloco"
-            [description]="'decisions.none.body' | transloco"
-          >
-            <button tc-button tc-state-action type="button" (click)="resetFilters()">
-              {{ 'decisions.filter.reset' | transloco }}
-            </button>
-          </tc-state-block>
-        } @else if (isOwner()) {
-          <tc-state-block
-            kind="empty"
-            icon="decisions"
-            data-testid="decisions-empty"
-            [title]="'decisions.empty.doneTitle' | transloco"
-            [description]="'decisions.empty.doneBody' | transloco"
-          >
-            <a tc-button tc-state-action routerLink="/needs-you">{{ 'decisions.empty.doneCta' | transloco }}</a>
-          </tc-state-block>
-        } @else {
-          <tc-state-block
-            kind="empty"
-            icon="decisions"
-            data-testid="decisions-empty"
-            [title]="'decisions.empty.memberTitle' | transloco"
-            [description]="'decisions.empty.memberBody' | transloco"
-          />
-        }
-      } @else {
-        <div class="log" [attr.aria-busy]="store.searching() ? 'true' : null" data-testid="decisions-list">
-          @for (group of groups(); track group.day) {
-            <section class="day">
-              <h2 class="day__title">
-                @switch (dayHeading(group.day).kind) {
-                  @case ('today') {
-                    {{ 'decisions.day.today' | transloco }}
-                  }
-                  @case ('yesterday') {
-                    {{ 'decisions.day.yesterday' | transloco }}
-                  }
-                  @default {
-                    {{ dateOf(group.day) | localDay }}@if (group.day.slice(0, 4) !== now().getFullYear().toString()) {
-                      {{ group.day.slice(0, 4) }}
-                    }
-                  }
-                }
-              </h2>
-              @for (entry of group.entries; track entry.id) {
-                <tc-decision-entry [entry]="entry" [terms]="terms()" [member]="!isOwner()" />
-              }
-            </section>
-          }
-        </div>
-        @if (store.hasMore()) {
-          <div class="more">
-            <button
-              tc-button
-              type="button"
-              data-testid="decisions-more"
-              [loading]="store.loadingMore()"
-              (click)="more()"
-            >
-              {{ 'decisions.more' | transloco }}
-            </button>
-          </div>
-        }
-      }
-    }
-    @default {
-      <div class="log" aria-hidden="true" data-testid="decisions-skeleton">
-        @for (row of [1, 2, 3]; track row) {
-          <div class="skeleton">
-            <span class="tc-skeleton skeleton__line skeleton__line--short"></span>
-            <span class="tc-skeleton skeleton__line"></span>
-            <span class="tc-skeleton skeleton__line"></span>
-          </div>
-        }
-      </div>
-    }
+  </section>
   }
-}
+</div>
+@if (store.hasMore()) {
+<div class="more">
+  <button
+    tc-button
+    type="button"
+    data-testid="decisions-more"
+    [loading]="store.loadingMore()"
+    (click)="more()"
+  >
+    {{ 'decisions.more' | transloco }}
+  </button>
+</div>
+} } } @default {
+<div class="log" aria-hidden="true" data-testid="decisions-skeleton">
+  @for (row of [1, 2, 3]; track row) {
+  <div class="skeleton">
+    <span class="tc-skeleton skeleton__line skeleton__line--short"></span>
+    <span class="tc-skeleton skeleton__line"></span>
+    <span class="tc-skeleton skeleton__line"></span>
+  </div>
+  }
+</div>
+} } }

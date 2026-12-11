@@ -30,7 +30,16 @@ import {
 import { NoticesStore } from '@console/entities/notice';
 import { ProjectsStore } from '@console/entities/project';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Banner, Button, Field, FieldControl, Icon, markArrival, StateBlock, type Arrival } from '@console/shared/ui';
+import {
+  Banner,
+  Button,
+  Field,
+  FieldControl,
+  Icon,
+  markArrival,
+  StateBlock,
+  type Arrival,
+} from '@console/shared/ui';
 import { ASK_CATEGORIES, DECISION_LOG_NO_EPIC, type OwnerCategory } from '@shared/contracts';
 import { DecisionEntry } from './decision-entry';
 
@@ -119,7 +128,10 @@ export class DecisionLog {
     const prefix = this.projects.active().find((row) => row.slug === project)?.keyPrefix ?? null;
     return [...numbers]
       .sort((a, b) => a - b)
-      .map((n) => ({ value: String(n), label: prefix === null ? `#${String(n)}` : `${prefix}-${String(n)}` }));
+      .map((n) => ({
+        value: String(n),
+        label: prefix === null ? `#${String(n)}` : `${prefix}-${String(n)}`,
+      }));
   });
   protected readonly epicValue = computed(() => {
     const { epic } = this.filters();
@@ -133,7 +145,9 @@ export class DecisionLog {
     const known = this.store.entries().find((entry) => entry.item.number === item);
     return known?.item.key ?? `#${String(item)}`;
   });
-  protected readonly isEmpty = computed(() => this.store.status() === 'ready' && this.store.entries().length === 0);
+  protected readonly isEmpty = computed(
+    () => this.store.status() === 'ready' && this.store.entries().length === 0,
+  );
   protected readonly noEpic = DECISION_LOG_NO_EPIC;
   protected readonly now = signal(new Date());
 

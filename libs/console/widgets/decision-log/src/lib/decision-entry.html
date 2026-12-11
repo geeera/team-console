@@ -7,15 +7,15 @@
 >
   <h3 class="entry__title" [id]="titleId" tabindex="-1">
     @if (taskLink(); as link) {
-      <a [routerLink]="link" dir="auto"><tc-decision-text [text]="title()" [terms]="terms()" /></a>
+    <a [routerLink]="link" dir="auto"><tc-decision-text [text]="title()" [terms]="terms()" /></a>
     } @else if (githubUrl(); as url) {
-      <a [href]="url" target="_blank" rel="noopener noreferrer" dir="auto"
-        ><tc-decision-text [text]="title()" [terms]="terms()" /><span class="tc-sr-only">
-          {{ 'questions.opensGitHub' | transloco }}</span
-        ></a
-      >
+    <a [href]="url" target="_blank" rel="noopener noreferrer" dir="auto"
+      ><tc-decision-text [text]="title()" [terms]="terms()" /><span class="tc-sr-only">
+        {{ 'questions.opensGitHub' | transloco }}</span
+      ></a
+    >
     } @else {
-      <span class="entry__title-gone" dir="auto">{{ title() }}</span>
+    <span class="entry__title-gone" dir="auto">{{ title() }}</span>
     }
   </h3>
 
@@ -26,17 +26,15 @@
     <span class="entry__sep" aria-hidden="true">·</span>
     <span class="entry__id">{{ itemLabel() }}</span>
     @for (kind of kinds(); track kind) {
-      <tc-chip>{{ 'decisions.kind.' + kind | transloco }}</tc-chip>
-    } @empty {
-      @if (!member()) {
-        <tc-chip>{{ 'decisions.kind.none' | transloco }}</tc-chip>
-      }
-    }
-    @if (entry().imported) {
-      <tc-chip class="entry__import" data-testid="decision-imported">{{ 'decisions.import.chip' | transloco }}</tc-chip>
-    }
-    @if (entry().supersededBy.length > 0) {
-      <tc-chip tone="warning">{{ 'decisions.replaced.chip' | transloco }}</tc-chip>
+    <tc-chip>{{ 'decisions.kind.' + kind | transloco }}</tc-chip>
+    } @empty { @if (!member()) {
+    <tc-chip>{{ 'decisions.kind.none' | transloco }}</tc-chip>
+    } } @if (entry().imported) {
+    <tc-chip class="entry__import" data-testid="decision-imported"
+      >{{ 'decisions.import.chip' | transloco }}</tc-chip
+    >
+    } @if (entry().supersededBy.length > 0) {
+    <tc-chip tone="warning">{{ 'decisions.replaced.chip' | transloco }}</tc-chip>
     }
   </p>
 
@@ -44,110 +42,108 @@
     <p class="verdict">
       <tc-chip [tone]="verdictTone()">{{ commandKey() | transloco }}</tc-chip>
       @if (decisionLine(); as line) {
-        <span [class.verdict__changed]="line.key !== 'answer.decision.receipt.recommended'">{{
-          line.key | transloco: line.params
-        }}</span>
+      <span [class.verdict__changed]="line.key !== 'answer.decision.receipt.recommended'"
+        >{{ line.key | transloco: line.params }}</span
+      >
       }
     </p>
 
     @if (hasWords()) {
-      <div class="words">
-        <p class="words__label">
-          {{ (member() ? 'decisions.words.member' : 'decisions.words.owner') | transloco }}
-        </p>
-        <blockquote dir="auto" data-testid="decision-words">
-          <tc-decision-text [text]="entry().ownerSaid" [terms]="terms()" />@if (entry().textTruncated) {…}
-        </blockquote>
-      </div>
-    }
-    @if (note(); as text) {
-      <p class="note" dir="auto">
-        {{ 'decisions.note' | transloco: { text: '' } }}<tc-decision-text [text]="text" [terms]="terms()" />
+    <div class="words">
+      <p class="words__label">
+        {{ (member() ? 'decisions.words.member' : 'decisions.words.owner') | transloco }}
       </p>
-    }
-
-    @if (compact().length > 0) {
-      @if (optionsOpen()) {
-        <tc-owner-questions-read-only [questions]="allOptions()" [textTemplate]="marked" />
-      } @else {
-        <div class="qs">
-          @for (question of compact(); track question.number) {
-            <div class="q">
-              <p class="q__text">
-                <span class="q__num">{{ 'questions.ownerQuestions.number' | transloco: { n: question.number } }}</span>
-                <span dir="auto"> <tc-decision-text [text]="question.text" [terms]="terms()" /></span>
-              </p>
-              <p class="q__choice">
-                <span
-                  >→ <span class="q__letter">({{ question.chosenLetter }})</span>
-                  <span dir="auto"><tc-decision-text [text]="question.chosenText" [terms]="terms()" /></span
-                ></span>
-                @if (question.asRecommended) {
-                  <span class="q__rec">· {{ 'decisions.asRecommended' | transloco }}</span>
-                } @else {
-                  <span class="q__rec q__rec--changed"
-                    >· {{ 'decisions.recommendedWas' | transloco: { letter: question.recommendedLetter } }}</span
-                  >
-                }
-              </p>
-            </div>
+      <blockquote dir="auto" data-testid="decision-words">
+        <tc-decision-text [text]="entry().ownerSaid" [terms]="terms()" />@if (entry().textTruncated) {…}
+      </blockquote>
+    </div>
+    } @if (note(); as text) {
+    <p class="note" dir="auto">
+      {{ 'decisions.note' | transloco: { text: '' } }}<tc-decision-text [text]="text" [terms]="terms()" />
+    </p>
+    } @if (compact().length > 0) { @if (optionsOpen()) {
+    <tc-owner-questions-read-only [questions]="allOptions()" [textTemplate]="marked" />
+    } @else {
+    <div class="qs">
+      @for (question of compact(); track question.number) {
+      <div class="q">
+        <p class="q__text">
+          <span class="q__num"
+            >{{ 'questions.ownerQuestions.number' | transloco: { n: question.number } }}</span
+          >
+          <span dir="auto"> <tc-decision-text [text]="question.text" [terms]="terms()" /></span>
+        </p>
+        <p class="q__choice">
+          <span
+            >→ <span class="q__letter">({{ question.chosenLetter }})</span>
+            <span dir="auto"><tc-decision-text [text]="question.chosenText" [terms]="terms()" /></span
+          ></span>
+          @if (question.asRecommended) {
+          <span class="q__rec">· {{ 'decisions.asRecommended' | transloco }}</span>
+          } @else {
+          <span class="q__rec q__rec--changed"
+            >· {{ 'decisions.recommendedWas' | transloco: { letter: question.recommendedLetter } }}</span
+          >
           }
-        </div>
-        <details class="allopts" [open]="optionsHaveHit()">
-          <summary>
-            <tc-icon class="allopts__closed" name="chevron-right" size="sm" />
-            <tc-icon class="allopts__open" name="chevron-down" size="sm" />
-            {{ 'decisions.allOptions' | transloco }}
-          </summary>
-          <tc-owner-questions-read-only class="allopts__body" [questions]="allOptions()" [textTemplate]="marked" />
-        </details>
+        </p>
+      </div>
       }
-    }
+    </div>
+    <details class="allopts" [open]="optionsHaveHit()">
+      <summary>
+        <tc-icon class="allopts__closed" name="chevron-right" size="sm" />
+        <tc-icon class="allopts__open" name="chevron-down" size="sm" />
+        {{ 'decisions.allOptions' | transloco }}
+      </summary>
+      <tc-owner-questions-read-only
+        class="allopts__body"
+        [questions]="allOptions()"
+        [textTemplate]="marked"
+      />
+    </details>
+    } }
 
     <p class="who">
-      {{ 'decisions.by.owner' | transloco }} · {{ viaKey() | transloco }}
-      @if (entry().decidedBy.provenance === 'unverified') {
-        · <span data-testid="decision-unverified">{{ 'decisions.unverified' | transloco }}</span>
-      }
-      @if (entry().imported) {
-        <span class="who__import">{{ 'decisions.import.line' | transloco }}</span>
+      {{ 'decisions.by.owner' | transloco }} · {{ viaKey() | transloco }} @if (entry().decidedBy.provenance
+      === 'unverified') { ·
+      <span data-testid="decision-unverified">{{ 'decisions.unverified' | transloco }}</span>
+      } @if (entry().imported) {
+      <span class="who__import">{{ 'decisions.import.line' | transloco }}</span>
       }
     </p>
 
     @for (ref of entry().supersededBy; track ref.id) {
-      <p class="replaced">
-        <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
-          >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
-        >
-      </p>
-    }
-    @for (ref of entry().supersedes; track ref.id) {
-      <p class="replaced replaced--replaces">
-        <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
-          >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
-        >
-      </p>
+    <p class="replaced">
+      <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+        >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
+      >
+    </p>
+    } @for (ref of entry().supersedes; track ref.id) {
+    <p class="replaced replaced--replaces">
+      <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+        >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
+      >
+    </p>
     }
 
     <p class="links">
       @if (taskLink(); as link) {
-        <a class="entry__link" [routerLink]="link">{{ 'decisions.open' | transloco: { key: itemLabel() } }}</a>
+      <a class="entry__link" [routerLink]="link">{{ 'decisions.open' | transloco: { key: itemLabel() } }}</a>
       } @else if (githubUrl(); as url) {
-        <a class="entry__link" [href]="url" target="_blank" rel="noopener noreferrer"
-          >{{ 'decisions.openGitHub' | transloco: { n: entry().item.number } }}
-          <tc-icon name="external" size="sm" /><span class="tc-sr-only">{{
-            'questions.opensGitHub' | transloco
-          }}</span></a
-        >
+      <a class="entry__link" [href]="url" target="_blank" rel="noopener noreferrer"
+        >{{ 'decisions.openGitHub' | transloco: { n: entry().item.number } }}
+        <tc-icon name="external" size="sm" /><span class="tc-sr-only"
+          >{{ 'questions.opensGitHub' | transloco }}</span
+        ></a
+      >
       } @else {
-        <span class="links__gone">{{ 'decisions.itemGone' | transloco }}</span>
-      }
-      @if (sourceUrl(); as url) {
-        <a class="entry__link" [href]="url" target="_blank" rel="noopener noreferrer"
-          >{{ 'decisions.comment' | transloco }} <tc-icon name="external" size="sm" /><span class="tc-sr-only">{{
-            'questions.opensGitHub' | transloco
-          }}</span></a
-        >
+      <span class="links__gone">{{ 'decisions.itemGone' | transloco }}</span>
+      } @if (sourceUrl(); as url) {
+      <a class="entry__link" [href]="url" target="_blank" rel="noopener noreferrer"
+        >{{ 'decisions.comment' | transloco }} <tc-icon name="external" size="sm" /><span class="tc-sr-only"
+          >{{ 'questions.opensGitHub' | transloco }}</span
+        ></a
+      >
       }
     </p>
   </div>

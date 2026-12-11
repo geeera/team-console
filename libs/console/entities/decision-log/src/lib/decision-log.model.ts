@@ -51,7 +51,9 @@ export function decisionFiltersOf(params: { get(name: string): string | null }):
     q: params.get('q') ?? '',
     project,
     epic: rawEpic === DECISION_LOG_NO_EPIC ? DECISION_LOG_NO_EPIC : epicNumber,
-    kind: (ASK_CATEGORIES as readonly (string | null)[]).includes(rawKind) ? (rawKind as OwnerCategory) : null,
+    kind: (ASK_CATEGORIES as readonly (string | null)[]).includes(rawKind)
+      ? (rawKind as OwnerCategory)
+      : null,
     item: project === null ? null : positiveOf(params.get('item')),
   };
 }
@@ -124,12 +126,7 @@ export function decisionApiParamsOf(
  * - `error` — anything else, a body of the wrong shape included.
  */
 export type DecisionLogFailureKind =
-  | 'forbidden'
-  | 'not-found'
-  | 'invalid'
-  | 'offline'
-  | 'session-expired'
-  | 'error';
+  'forbidden' | 'not-found' | 'invalid' | 'offline' | 'session-expired' | 'error';
 
 export interface DecisionLogFailure {
   readonly kind: DecisionLogFailureKind;
