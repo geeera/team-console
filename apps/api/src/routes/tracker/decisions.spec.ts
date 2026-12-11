@@ -7,7 +7,8 @@ import type {
   ItemEventDto,
   ItemEventListDto,
 } from '@shared/contracts';
-import { ItemsRepo } from '@worker/db';
+import { DecisionLogRepo, ItemsRepo } from '@worker/db';
+import { env } from 'cloudflare:test';
 import {
   PM,
   countRows,
@@ -83,6 +84,42 @@ describe('POST /projects/:slug/items/:key/decisions — effects (R5)', () => {
     const listed = (await (await send('GET', `${path}/decisions`)).json()) as DecisionListDto;
     expect(listed).toEqual({ decisions: [decision], next: null });
     expect(await countRows('owner_decisions', project.slug)).toBe(1);
+  });
+
+  it('records the decision in the log in the same batch (#1327): its row, the item key, the ask category as kind', async () => {
+    const { project, path } = await seeded();
+    const ask = await seedAsk(path, { category: 'design' });
+    const response = await decide(path, { command: 'reject', askId: ask.id, text: 'Ещё рано', via: 'push' });
+    expect(response.status).toBe(201);
+    const decision = (await response.json()) as DecisionDto;
+    const logged = await new DecisionLogRepo(env.DB).findByOwnerDecision(decision.id);
+    expect(logged).toMatchObject({
+      accountId: expect.any(String),
+      projectSlug: project.slug,
+      source: 'tracker',
+      ownerDecisionId: decision.id,
+      commentId: null,
+      itemNumber: 1,
+      itemKey: `${project.keyPrefix}-1`,
+      itemTitle: 'Item',
+      form: 'tracker',
+      command: 'reject',
+      text: 'Ещё рано',
+      ownerSaid: '',
+      categories: ['design'],
+      kind: 'design',
+      decidedByKind: 'owner',
+      decidedAt: decision.decidedAt,
+      via: 'push',
+      channel: 'team console',
+      epicNumber: null,
+    });
+    // A refused decision writes nothing to the log either.
+    expect((await decide(path, { command: 'go', via: 'web' })).status).toBe(422);
+    const count = await env.DB.prepare('SELECT count(*) AS n FROM decision_log WHERE project_slug = ?1')
+      .bind(project.slug)
+      .first();
+    expect(count).toEqual({ n: 1 });
   });
 
   it('proves R5 end to end: the PM job cannot approve, the owner decision does', async () => {

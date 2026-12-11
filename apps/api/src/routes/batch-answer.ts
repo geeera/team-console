@@ -1,3 +1,4 @@
+import { withoutInvisibles } from '@shared/plain-text';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -24,7 +25,7 @@ import {
   recommendationOf,
 } from '@shared/owner-grammar';
 import { problem, problemBody, type ProblemInit, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { OwnWritesRepo } from '@worker/db';
+import { OwnWritesRepo, type ProjectRow } from '@worker/db';
 import { GitHubError, githubPath, type GitHubClient, type RepoName } from '@worker/github';
 import {
   githubUrlOrNull,
@@ -45,6 +46,7 @@ import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../pr
 import { repositoryClient } from '../projects/repository-checks';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
 import { wakeAfter } from '@worker/orchestration';
+import { logOwnerAnswer, type PostedAnswer } from '../decision-log/log-owner-answer';
 
 type Context = WorkerContext<ApiEnv>;
 type OwnerDecisionItem = OwnerDecisionRecord['item'];
@@ -116,6 +118,8 @@ interface BatchContext {
   readonly registered: string;
   readonly slug: string;
   readonly ownerSaid: string;
+  /** #1327: the project the decision log files the answers under. */
+  readonly project: ProjectRow;
 }
 
 function itemOf(batch: BatchContext, issue: IssueRecord): OwnerDecisionItem {
@@ -178,11 +182,19 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
       return failed(decided);
     }
     let body: string;
-    try {
-      body =
-        decided === null || revision === null
-          ? answerComment({ command: 'approve', ownerSaid: batch.ownerSaid, section, via: 'console' })
-          : decisionComment({
+    const posted: PostedAnswer =
+      decided === null || revision === null
+        ? {
+            kind: 'plain',
+            command: 'approve',
+            text: '',
+            ownerSaid: batch.ownerSaid,
+            via: 'web',
+            revision: null,
+          }
+        : {
+            kind: 'record',
+            record: {
               command: 'approve',
               questions: decided,
               ownerSaid: batch.ownerSaid,
@@ -191,7 +203,13 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
               revision,
               decidedAt: new Date(github.now()).toISOString(),
               item: itemOf(batch, issue),
-            });
+            },
+          };
+    try {
+      body =
+        posted.kind === 'record'
+          ? decisionComment(posted.record)
+          : answerComment({ command: 'approve', ownerSaid: batch.ownerSaid, section, via: 'console' });
     } catch (error: unknown) {
       if (!(error instanceof GrammarError)) {
         throw error;
@@ -231,6 +249,15 @@ async function answerItem(batch: BatchContext, number: number): Promise<BatchAns
         },
       },
     );
+    if (outcome.kind === 'written') {
+      const logged = {
+        number,
+        title: withoutInvisibles(issue.title),
+        url: githubUrlOrNull(issue.htmlUrl),
+        labels: issue.labels,
+      };
+      await logOwnerAnswer(c, batch.project, logged, outcome.write, outcome.createdAt, posted);
+    }
     switch (outcome.kind) {
       case 'written':
       case 'replayed':
@@ -309,6 +336,7 @@ export function createBatchAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<A
         registered: project.repo,
         slug: project.slug,
         ownerSaid: request.ownerSaid,
+        project,
       };
       const results: BatchAnswerResult[] = [];
       for (const number of request.numbers) {

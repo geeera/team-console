@@ -24,6 +24,9 @@ import { problem, type ProblemInit, type WorkerContext, type WorkerHonoEnv } fro
 import {
   AsksRepo,
   CommentsRepo,
+  DecisionLogRepo,
+  ItemLinksRepo,
+  OwnerConnectionsRepo,
   isRevisionTaken,
   OwnerDecisionsRepo,
   type AskRecord,
@@ -53,6 +56,7 @@ import { planItemUpdate, type ItemUpdatePlan } from '../../tracker/item-change';
 import { itemReadOf } from '../../tracker/item-reads';
 import { trackerWriteContextOf } from '../../tracker/write-context';
 import { wakeAfter } from '@worker/orchestration';
+import { entryOfTrackerDecision } from '@worker/decision-log';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -72,6 +76,8 @@ function sectionOfItem(item: ItemRecord): Section | null {
 
 interface Judged {
   readonly plan: ItemUpdatePlan | null;
+  /** #1327: the categories the owner decided under, for the decision log. */
+  readonly categories: readonly OwnerCategory[];
   /** #1323: a decision bound to an option card (an approve's choices, or a reject's revision); absent otherwise. */
   readonly choices?: NewDecision['choices'];
 }
@@ -214,7 +220,10 @@ async function judge(
     }
   }
   const effect = decisionEffectOf(section, input.command, item);
-  const recorded = choices === undefined ? {} : { choices };
+  const recorded = {
+    categories: categoriesOfItem(item, open),
+    ...(choices === undefined ? {} : { choices }),
+  };
   if (effect === null) {
     return { plan: null, ...recorded };
   }
@@ -227,6 +236,53 @@ async function judge(
 }
 
 const OWNER: TrackerActor = { kind: 'owner', name: 'owner', jobId: null };
+
+/**
+ * #1327: the decision log's entry for this decision, for the decision's own batch, so the log and `owner_decisions`
+ * (the authority here) never disagree. The item's parent is read now and is final; the owner is named by their user
+ * id (provenance) and the connected login (display).
+ */
+async function decisionLogStatements(
+  c: Context,
+  project: TrackerProject,
+  item: ItemRecord,
+  input: CreateDecisionInput,
+  judged: Judged,
+  at: string,
+): Promise<D1PreparedStatement[]> {
+  if (!isAnswerCommand(input.command)) {
+    return [];
+  }
+  const [links, owner] = await Promise.all([
+    new ItemLinksRepo(c.env.DB).linksOf(item.id),
+    new OwnerConnectionsRepo(c.env.DB).find(c.env.ENVIRONMENT),
+  ]);
+  const identity = c.get('identity');
+  const entry = entryOfTrackerDecision(
+    {
+      command: input.command,
+      text: input.text,
+      questions: judged.choices?.questions ?? null,
+      revision: judged.choices?.revision ?? null,
+      decidedAt: at,
+      via: input.via,
+    },
+    {
+      accountId: project.accountId,
+      projectSlug: project.slug,
+      ownerDecision: { newestOfItem: item.id },
+      item: { number: item.number, key: itemKeyOf(keyPrefixOf(project), item.number), title: item.title },
+      epicNumber: links.parent?.number ?? null,
+      categories: judged.categories,
+      decidedBy: {
+        kind: 'owner',
+        login: owner?.login ?? 'owner',
+        userId: identity.kind === 'user' ? identity.userId : null,
+      },
+    },
+  );
+  return new DecisionLogRepo(c.env.DB).appendStatements(entry, at);
+}
 
 /** `?since=<UTC instant>&command=<c>` of the decisions feed, each optional, or the 400 `query-invalid` naming it. */
 function decisionFilterOf(c: Context): DecisionFilter | Response {
@@ -284,6 +340,7 @@ async function decide(
     }
     // `judge` has bound `input.askId` to the open console ask; an imported one never gets here (R7).
     const askId = input.askId;
+    const logged = await decisionLogStatements(c, project, item, input, judged, at);
     const written = await writeUnlessRevisionTaken(c.env.DB, item, judged.plan, at, [
       ...decisions.createStatements(
         project.slug,
@@ -300,6 +357,7 @@ async function decide(
         OWNER,
         at,
       ),
+      ...logged,
       complete(201, 'decision', { newestDecisionOf: item.id }),
     ]);
     if (written === 'revision-taken') {

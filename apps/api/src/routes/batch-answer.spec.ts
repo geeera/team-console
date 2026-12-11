@@ -355,6 +355,19 @@ describe('approving a batch', () => {
     expect(await ownWrites()).toEqual([
       expect.objectContaining({ issue_number: 1, revision: null }),
       expect.objectContaining({ issue_number: 6, revision: OWNER_QUESTIONS_REVISION }),
+    ]); // #1327: each approval is in the decision log in the form it was written.
+    const { results: logged } = await env.DB.prepare(
+      'SELECT item_number, form, command, owner_said, revision FROM decision_log ORDER BY item_number',
+    ).all();
+    expect(logged).toEqual([
+      { item_number: 1, form: 'plain', command: 'approve', owner_said: SAID, revision: null },
+      {
+        item_number: 6,
+        form: 'decision',
+        command: 'approve',
+        owner_said: SAID,
+        revision: OWNER_QUESTIONS_REVISION,
+      },
     ]);
   });
 

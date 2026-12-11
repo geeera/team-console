@@ -1,0 +1,260 @@
+{
+  "about": "How the decision log (#1327) reads a GitHub comment as an owner answer: ownerAnswerReadingOf in @shared/owner-grammar. Written by the console; owner-decisions.json stays the record's own fixture and is replayed through the same function. Syntax only: provenance (the owner's numeric id, an unedited comment, the first decision per revision) is the caller's.",
+  "cases": [
+    {
+      "name": "the console's option-card record passes through",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так. Давайте сначала без approver»\nQ2: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n- Q2. Who can answer from the phone? → (b)\n  - (a) The owner only — recommended\n  - (b) The owner and an approver\n\n<!-- pt-owner-decision {\"n\":2,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "decision",
+        "date": "2026-12-10",
+        "channel": "team console",
+        "via": "web",
+        "ownerSaid": "Ответить так. Давайте сначала без approver",
+        "note": "",
+        "questions": [
+          {
+            "number": 1,
+            "text": "Which storage do we use?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "Cloudflare R2, free up to 10 GB"
+              },
+              {
+                "letter": "b",
+                "text": "Self-hosted SeaweedFS"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "a"
+          },
+          {
+            "number": 2,
+            "text": "Who can answer from the phone?",
+            "options": [
+              {
+                "letter": "a",
+                "text": "The owner only"
+              },
+              {
+                "letter": "b",
+                "text": "The owner and an approver"
+              }
+            ],
+            "recommended": "a",
+            "chosen": "b"
+          }
+        ],
+        "changed": [
+          {
+            "number": 2,
+            "letter": "b"
+          }
+        ],
+        "revision": "4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36"
+      }
+    },
+    {
+      "name": "a record that disagrees with itself stays invalid",
+      "body": "/approve — owner (2026-12-10, team console): «Ответить так»\nQ1: b\n\n- Q1. Which storage do we use? → (a)\n  - (a) Cloudflare R2, free up to 10 GB — recommended\n  - (b) Self-hosted SeaweedFS\n\n<!-- pt-owner-decision {\"n\":1,\"rev\":\"4fdbcf007ba5a92712945378e5051f6db059e9303a5135d02d997c944e936e36\",\"v\":1} -->\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "mismatch"
+      }
+    },
+    {
+      "name": "the hub's approve head",
+      "body": "/approve — owner (2026-12-09, hub chat): «принять все рекомендации». Every owner question on this issue is answered with the PM's recommended option.\n",
+      "expect": {
+        "kind": "head-only",
+        "date": "2026-12-09",
+        "channel": "hub chat",
+        "via": "web",
+        "ownerSaid": "принять все рекомендации",
+        "note": ". Every owner question on this issue is answered with the PM's recommended option.",
+        "command": "approve"
+      }
+    },
+    {
+      "name": "the hub's reject head",
+      "body": "/reject — owner (2026-12-09, hub chat): «не сейчас» Recorded by the hub.\n",
+      "expect": {
+        "kind": "head-only",
+        "command": "reject",
+        "date": "2026-12-09",
+        "channel": "hub chat",
+        "via": "web",
+        "ownerSaid": "не сейчас",
+        "note": "Recorded by the hub."
+      }
+    },
+    {
+      "name": "a no-go head through the phone",
+      "body": "/no-go — owner (2026-12-09, team console, push): «стоп»\n",
+      "expect": {
+        "kind": "head-only",
+        "command": "no-go",
+        "date": "2026-12-09",
+        "channel": "team console",
+        "via": "push",
+        "ownerSaid": "стоп",
+        "note": ""
+      }
+    },
+    {
+      "name": "a reject head with an impossible date is invalid",
+      "body": "/reject — owner (2026-02-30, hub chat): «нет»\n",
+      "expect": {
+        "kind": "invalid",
+        "reason": "head"
+      }
+    },
+    {
+      "name": "the console's plain approve (legacy)",
+      "body": "/approve \n\n_Answered by the owner in the team console: «да»_\n",
+      "expect": {
+        "kind": "legacy",
+        "command": "approve",
+        "text": "",
+        "channel": "team console",
+        "ownerSaid": "да"
+      }
+    },
+    {
+      "name": "the plugin's reject from the team chat (legacy)",
+      "body": "/reject the scope is too wide\n\n_Answered by the owner in the team chat: «режем»_\n",
+      "expect": {
+        "kind": "legacy",
+        "command": "reject",
+        "text": "the scope is too wide",
+        "channel": "team chat",
+        "ownerSaid": "режем"
+      }
+    },
+    {
+      "name": "legacy words with guillemets inside run to the last one",
+      "body": "/approve \n\n_Answered by the owner in the team console: «Так и «надо» — да»_\n",
+      "expect": {
+        "kind": "legacy",
+        "command": "approve",
+        "text": "",
+        "channel": "team console",
+        "ownerSaid": "Так и «надо» — да"
+      }
+    },
+    {
+      "name": "the done report (legacy)",
+      "body": "<!-- pt-owner-done -->\n**The owner reports this done.** The DNS record is in place\n\n_Answered by the owner in the team console: «готово»_\n",
+      "expect": {
+        "kind": "legacy",
+        "command": "done",
+        "text": "The DNS record is in place",
+        "channel": "team console",
+        "ownerSaid": "готово"
+      }
+    },
+    {
+      "name": "a done marker without the trailer is no answer",
+      "body": "<!-- pt-owner-done -->\n**The owner reports this done.** The DNS record is in place\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "an approve typed on GitHub (plain)",
+      "body": "/approve looks right, go ahead\n",
+      "expect": {
+        "kind": "plain",
+        "command": "approve",
+        "text": "looks right, go ahead"
+      }
+    },
+    {
+      "name": "an override typed on GitHub (plain)",
+      "body": "/override CI is flaky, merging anyway\n",
+      "expect": {
+        "kind": "plain",
+        "command": "override",
+        "text": "CI is flaky, merging anyway"
+      }
+    },
+    {
+      "name": "CRLF line ends read the same",
+      "body": "/reject not now\r\n\r\n_Answered by the owner in the team console: «позже»_\r\n",
+      "expect": {
+        "kind": "legacy",
+        "command": "reject",
+        "text": "not now",
+        "channel": "team console",
+        "ownerSaid": "позже"
+      }
+    },
+    {
+      "name": "a quoted approve is no command",
+      "body": "> /approve looks right\n\nquoting the owner above\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "an approve in a code span is no command",
+      "body": "We said `/approve` would do it.\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "an approve inside a code fence is no command",
+      "body": "```\n/approve\n```\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a team note header voids the commands",
+      "body": "**PM** — the owner answered:\n\n/approve looks right\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a command that is no answer",
+      "body": "/resume\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "the first command line decides: a resume before an approve",
+      "body": "/resume\n/approve too\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "no command at all",
+      "body": "Thanks, I will look tomorrow.\n",
+      "expect": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "the first answer line wins over a later head",
+      "body": "/reject not now\n\n/approve — owner (2026-12-10, team console): «да»\n",
+      "expect": {
+        "kind": "plain",
+        "command": "reject",
+        "text": "not now"
+      }
+    },
+    {
+      "name": "a trailer above the command line is not read",
+      "body": "_Answered by the owner in the team console: «да»_\n\n/approve\n",
+      "expect": {
+        "kind": "plain",
+        "command": "approve",
+        "text": ""
+      }
+    }
+  ]
+}

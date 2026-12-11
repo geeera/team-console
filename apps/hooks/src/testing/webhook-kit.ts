@@ -1,3 +1,4 @@
+import { purgeDecisionLog } from '@worker/db/testing';
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import { createHooksApp } from '../app';
 import type { HooksEnv } from '../env';
@@ -307,6 +308,8 @@ export async function deliveryCount(): Promise<number> {
 }
 
 export async function resetDatabase(): Promise<void> {
+  // #1327: the decision log references projects and is never deleted outside a spec.
+  await purgeDecisionLog(env.DB);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM pull_requests'),
     env.DB.prepare('DELETE FROM webhook_deliveries'),

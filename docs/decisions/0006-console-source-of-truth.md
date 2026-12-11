@@ -499,6 +499,24 @@ criterion of the phase issue above; #408's "Mitigations by phase" is the checkli
 | Zero Trust service tokens | one per runner | fine |
 | Claude Code on the Mac | the owner's subscription, as the routines drew it; `jobs.priority` and `max_concurrency = 1` are the throttle | the queue shows what waits |
 
+Amendment (#1327, migration `0068_decision_log`; architect note on #1327):
+
+- New table, the owner's decision log, in both modes:
+
+  | Table | Columns (type, constraint) | Notes |
+  | ----- | -------------------------- | ----- |
+  | `decision_log` | `id INTEGER PK`, `account_id` → `accounts`, `project_slug`, `source` (`tracker` \| `github`), `owner_decision_id NULL` UNIQUE → `owner_decisions` (⇔ `tracker`), `comment_id NULL`, `comment_url NULL` (⇔ `github`), `item_number`, `item_key NULL`, `item_title`, `item_url NULL`, `epic_number NULL`, `epic_checked_at NULL`, `form` (`decision` \| `head-only` \| `legacy` \| `plain` \| `tracker`), `command`, `owner_said`, `text`, `questions NULL` (JSON, the 0065 shape), `revision NULL`, `categories` (JSON), `kind NULL` (the strictest `owner:*`), `decided_by_kind` (`owner` \| `approver`), `decided_by`, `decided_by_user_id NULL`, `decided_at`, `via` (`web` \| `push` \| `github` \| `import`), `channel NULL`, `text_truncated`, `search_text` (≤ 8192), `recorded_at` | A read model of what the owner decided; in tracker mode written in the same batch as its `owner_decisions` row, which stays the authority. UNIQUE (`project_slug`, `comment_id`) and (`project_slug`, `item_number`, `revision`) where set: one row per comment, the first decision per revision (#1402). **Append-only and never deleted** (triggers with no column list, so a `rowid` move is refused too; the epic is set exactly once, from unchecked to checked; every insert that would conflict is refused before conflict resolution, so no `REPLACE` can drop a row): no sweep, plan or retention trims it (#1332); deleting an account later needs a migration that drops the trigger first. `decision_log_fts` (FTS5, external content over `search_text`, filled on insert) is its search index; `via = 'import'` rows are history and never authorise anything. |
+  | `decision_log_links` | `decision_id` → `decision_log`, `superseded_by` → `decision_log` (same account, not earlier), `reason`, `linked_by` → `users`, `linked_at` | «Заменено» is a link, never an edit of the older row. Append-only and never deleted. |
+
+- `imports` is created by this migration in the data-model shape plus `kind` (`decisions` now; #437 adds `tracker`),
+  `requested_by` → `users`, `updated_at`, a JSON `cursor` (≤ 1024) and an `error` code; one `queued`/`running` run
+  per (`project_slug`, `kind`). A run advances on the Cron (`sweepDecisionLog`), never inside a request.
+- `import_map` is shared with #437: every GitHub-mode `decision_log` writer (the console's own write, the webhook,
+  the import) inserts `(project_slug, 'comment', <comment id>) → ('decision_log', <id>)` in its batch (an identical
+  row is a silent skip under 0015). #437's tracker import reads that row as "this comment is an owner decision": it
+  writes `owner_decisions (via = 'import', source_url)` for it, no `comments` row and no second `decision_log` row,
+  and never re-points the map.
+
 ## Consequences
 
 - #410 is larger than one heavy issue: it is split into 1a (tracker core) and 1a′ (decisions, asks, requests,

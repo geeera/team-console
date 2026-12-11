@@ -474,6 +474,21 @@ items/:key/asks` (job-only: any role but `dev*`, the owner 403 `ask-role`; repla
 effects by `decisionEffectOf` through `planItemUpdate` in one batch, a moved version re-read once then 409
 `item-changed`), `GET|POST items/:key/requests` (owner-only, no sprint logic) and `POST requests/:id/handled` (`pm` job
 only, 409 `request-handled`); the job-only writes refuse every deployed identity until Phase 2.
+Decision log (#1327 slice 1, migration 0068, ADR 0006 amendment): `decision_log` is the owner's record of every
+decision in both modes, **append-only and never deleted** (triggers; only the epic is set once from NULL; no sweep,
+plan or retention trims it, #1332). One writer, `DecisionLogRepo.appendStatements` (`@worker/db`), fed by entries from
+`@worker/decision-log` (`entryOfRecord|entryOfPlainAnswer|entryOfReading|entryOfTrackerDecision`, `storedTextOf`
+masks secrets, `decisionSearchTextOf` fills `search_text` with Snowball-Russian stems for the FTS5 index
+`decision_log_fts`; queries go through `ftsQueryOf`, the same normalisation). Writers: the tracker decision route in
+its batch (`owner_decision_id`); the console's own answer and batch answer after the write (`logOwnerAnswer`, never
+throws, the service identity never logged); the hooks Worker for an owner comment typed on GitHub
+(`decision-log-capture.ts`): only the `created` delivery, author **numeric id** = the environment's owner connection,
+the first command line an answer (`ownerAnswerReadingOf` in `@shared/owner-grammar`, so quotes, code and team notes
+are no command), and a `decision`-form body there is a forgery candidate (#1402: logged `not-own-write` by ids, never
+stored). First decision per revision is a UNIQUE index; a GitHub row also maps its comment in `import_map` for #437.
+`via = 'import'` rows are history and never authorise anything. `sweepDecisionLog` (Cron) only backfills tracker
+decisions written before 0068, ≤ 50 per tick. Specs that reset projects clear the log with `purgeDecisionLog`
+(`@worker/db/testing`, test-only).
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that

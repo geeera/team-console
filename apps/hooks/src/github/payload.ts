@@ -85,6 +85,10 @@ export interface IssueRef {
   readonly body: string;
   readonly labels: readonly string[];
   readonly author: IssueAuthor;
+  /** GitHub's `html_url`, unchecked: a reader keeps it only through `githubUrlOrNull`. */
+  readonly htmlUrl: string | null;
+  /** `issue_comment` deliveries of a pull request carry the issue with a `pull_request` member. */
+  readonly isPullRequest: boolean;
 }
 
 export function issueOf(payload: JsonObject): IssueRef | null {
@@ -99,6 +103,8 @@ export function issueOf(payload: JsonObject): IssueRef | null {
     body: stringAt(issue, 'body') ?? '',
     labels: labelNamesOf(issue),
     author: authorOf(issue),
+    htmlUrl: stringAt(issue, 'html_url'),
+    isPullRequest: objectAt(issue, 'pull_request') !== null,
   };
 }
 
@@ -114,6 +120,8 @@ export interface CommentRef {
   readonly author: IssueAuthor;
   /** ISO 8601 as GitHub sends it; `null` when the payload has none. */
   readonly createdAt: string | null;
+  /** GitHub's `html_url`, unchecked: a reader keeps it only through `githubUrlOrNull`. */
+  readonly htmlUrl: string | null;
 }
 
 export function commentOf(payload: JsonObject): CommentRef | null {
@@ -127,6 +135,7 @@ export function commentOf(payload: JsonObject): CommentRef | null {
     body: stringAt(comment, 'body') ?? '',
     author: authorOf(comment),
     createdAt: stringAt(comment, 'created_at'),
+    htmlUrl: stringAt(comment, 'html_url'),
   };
 }
 

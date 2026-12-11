@@ -1,3 +1,4 @@
+import { withoutInvisibles } from '@shared/plain-text';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -13,6 +14,7 @@ import {
   type DecidedQuestion,
   type DecisionBinding,
   type OwnerCategory,
+  type OwnerDecisionRecord,
   type OwnerQuestionDto,
   type Section,
 } from '@shared/contracts';
@@ -53,6 +55,7 @@ import { ANSWER_IN_PROGRESS, answerBodyHash, postOwnerAnswer } from '../owner/po
 import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
 import { repositoryClient } from '../projects/repository-checks';
 import { wakeAfter } from '@worker/orchestration';
+import { logOwnerAnswer, type PostedAnswer, type PostedIssue } from '../decision-log/log-owner-answer';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -78,6 +81,7 @@ interface GitHubIssue {
   readonly user?: unknown;
   readonly author_association?: unknown;
   readonly html_url?: unknown;
+  readonly title?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -202,6 +206,24 @@ interface ComposedAnswer {
   readonly revision: string | null;
   /** #1323: the comment the console already wrote with exactly this answer to this revision, to replay. */
   readonly previous: OwnWrite | null;
+  /** #1327: what the comment records, for the decision log. */
+  readonly posted: PostedAnswer;
+}
+
+function plainPosted(request: ParsedAnswer, revision: string | null): PostedAnswer {
+  const { command, text, ownerSaid, via } = request;
+  return { kind: 'plain', command, text, ownerSaid, via, revision };
+}
+
+/** The live issue as the decision log records it: plain facts, the title as GitHub sent it. */
+function postedIssueOf(prepared: PreparedAnswer): PostedIssue {
+  const { issue, number, labels } = prepared;
+  return {
+    number,
+    title: typeof issue.title === 'string' ? withoutInvisibles(issue.title) : '',
+    url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
+    labels,
+  };
 }
 
 /**
@@ -319,7 +341,7 @@ async function composeDecision(
     // Answered already: only this very answer is a replay, and anything else, valid or not, is refused as such.
     const again = await thisDecisionComment(prepared, section, decision, previous);
     return again !== null
-      ? { section, body: again, revision, previous }
+      ? { section, body: again, revision, previous, posted: plainPosted(request, revision) }
       : problem(c, alreadyAnswered({ url: previous.url }, previous.createdAt));
   }
   const decided = choicesOf();
@@ -330,10 +352,44 @@ async function composeDecision(
   if (unconfirmed !== null) {
     return problem(c, unconfirmed);
   }
+  const decidedAt = new Date(now).toISOString();
   const body = composedOrRefused(c, section, () =>
-    decisionCommentOf(prepared, section, revision, categories, decided, new Date(now).toISOString()),
+    decisionCommentOf(prepared, section, revision, categories, decided, decidedAt),
   );
-  return typeof body === 'string' ? { section, body, revision, previous: null } : body;
+  if (typeof body !== 'string') {
+    return body;
+  }
+  const posted: PostedAnswer =
+    decided === null
+      ? plainPosted(request, revision)
+      : { kind: 'record', record: decisionRecordOf(prepared, revision, categories, decided, decidedAt) };
+  return { section, body, revision, previous: null, posted };
+}
+
+/** The record an approve on an option card writes (#1323). */
+function decisionRecordOf(
+  prepared: PreparedAnswer,
+  revision: string,
+  categories: readonly OwnerCategory[],
+  decided: DecidedQuestion[],
+  decidedAt: string,
+): OwnerDecisionRecord {
+  const { issue, request, project, number } = prepared;
+  return {
+    command: 'approve',
+    questions: decided,
+    ownerSaid: request.ownerSaid,
+    categories,
+    via: request.via,
+    revision,
+    decidedAt,
+    item: {
+      slug: project.slug,
+      number,
+      key: null,
+      url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
+    },
+  };
 }
 
 /**
@@ -348,24 +404,9 @@ function decisionCommentOf(
   decided: DecidedQuestion[] | null,
   decidedAt: string,
 ): string {
-  const { issue, request, project, number } = prepared;
   return decided === null
-    ? answerComment({ ...request, section, via: 'console' })
-    : decisionComment({
-        command: 'approve',
-        questions: decided,
-        ownerSaid: request.ownerSaid,
-        categories,
-        via: request.via,
-        revision,
-        decidedAt,
-        item: {
-          slug: project.slug,
-          number,
-          key: null,
-          url: typeof issue.html_url === 'string' ? githubUrlOrNull(issue.html_url) : null,
-        },
-      });
+    ? answerComment({ ...prepared.request, section, via: 'console' })
+    : decisionComment(decisionRecordOf(prepared, revision, categories, decided, decidedAt));
 }
 
 /**
@@ -453,7 +494,7 @@ async function composeAnswer(
     // answerComment refuses a null section; this keeps the type narrow for the response.
     throw new Error('an answer was composed for an issue without a section');
   }
-  return { section, body, revision: null, previous: null };
+  return { section, body, revision: null, previous: null, posted: plainPosted(request, null) };
 }
 
 /**
@@ -479,6 +520,7 @@ function composePastAnswer(prepared: PreparedAnswer): ComposedAnswer | null {
       body: answerComment({ ...request, section, via: 'console' }),
       revision: null,
       previous: null,
+      posted: plainPosted(request, null),
     };
   } catch (error: unknown) {
     if (error instanceof GrammarError) {
@@ -563,6 +605,14 @@ export function createAnswerRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv
       });
       switch (outcome.kind) {
         case 'written':
+          await logOwnerAnswer(
+            c,
+            project,
+            postedIssueOf(prepared),
+            outcome.write,
+            outcome.createdAt,
+            composed.posted,
+          );
           // #1035: an owner answer releases a console run waiting for it; a replay already woke it the first time.
           await wakeAfter(c.env.DB, c.get('logger'), project.slug, 'answer', new Date());
           return answered(c, outcome.write, section, request.command, false);
