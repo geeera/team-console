@@ -38,6 +38,7 @@ export async function seedDecision(
   comments += 1;
   const commentId = 900_000 + comments;
   const number = decision.number ?? 7;
+  const issueTitle = decision.title ?? 'Storage';
   const entry = entryOfPlainAnswer(
     {
       command: 'approve',
@@ -56,7 +57,7 @@ export async function seedDecision(
       },
       issue: {
         number,
-        title: decision.title ?? 'Storage',
+        title: issueTitle,
         url: `https://github.com/acme/${slug}/issues/${String(number)}`,
         labels: decision.kind === undefined || decision.kind === null ? [] : [`owner:${decision.kind}`],
       },

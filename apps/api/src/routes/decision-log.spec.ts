@@ -116,7 +116,7 @@ describe('GET /api/v1/decisions', () => {
     let after: string | null = null;
     let pages = 0;
     do {
-      const query: string = `?limit=2${after === null ? '' : `&after=${encodeURIComponent(after)}`}`;
+      const query = `?limit=2${after === null ? '' : `&after=${encodeURIComponent(after)}`}`;
       const page = await listAs(world.member, query);
       seen.push(...page.decisions.map((entry) => entry.id));
       after = page.next;
