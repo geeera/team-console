@@ -1,0 +1,7 @@
+{
+  "name": "worker-decision-log",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/worker/decision-log/src",
+  "projectType": "library",
+  "tags": ["type:lib", "scope:worker"]
+}
