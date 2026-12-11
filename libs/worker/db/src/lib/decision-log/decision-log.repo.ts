@@ -234,8 +234,9 @@ export class DecisionLogRepo {
           entry.item.title,
           entry.item.url,
           entry.epicNumber,
-          // A parent known at write time is final; otherwise the backfill looks once.
-          entry.epicNumber === null ? null : recordedAt,
+          // The tracker reads its parent in the writer's request, so its answer is final; a GitHub entry's epic is
+          // looked up once by the backfill unless the writer knew it.
+          entry.epicNumber !== null || origin.source === 'tracker' ? recordedAt : null,
           entry.form,
           entry.command,
           entry.ownerSaid,

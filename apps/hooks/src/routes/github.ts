@@ -30,6 +30,7 @@ import { sha256Hex, webhookSecretsOf } from '../github/signature';
 import type { PushLanguage, PushNotification } from '@worker/push';
 import { linkNotificationOf, mapEvent, settingsLinkOf, type MappedProject } from '../mapping/map-event';
 import { applySnooze } from '../mapping/snooze';
+import { captureOwnerDecision } from './decision-log-capture';
 import { wakeOnOwnerComment } from './owner-comment-wake';
 import type { NotificationSenderFactory } from '../push/push-sender';
 
@@ -371,6 +372,7 @@ async function handleRepositoryEvent(
       return ignored('own-write');
     }
     await wakeOnOwnerComment(db, environment, row, envelope, payload, new Date(nowMs), logger);
+    await captureOwnerDecision(db, environment, row, envelope, payload, new Date(nowMs), logger);
     if (await markRequestHandled(db, row.slug, envelope, payload)) {
       return { httpStatus: 200, ack: { status: 'request-handled' } };
     }
