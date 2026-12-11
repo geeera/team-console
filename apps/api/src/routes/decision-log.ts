@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import {
   checkDecisionLogQuery,
   decisionLogCursorText,
+  type DecisionLogCursor,
   type DecisionLogListDto,
   type DecisionLogQuery,
 } from '@shared/contracts';
@@ -61,10 +62,20 @@ function viewerOf(c: Context): DecisionViewerScope {
   };
 }
 
-const EMPTY_PAGE: DecisionLogListDto = { decisions: [], next: null };
+const EMPTY_PAGE: DecisionLogListDto = { decisions: [], next: null, total: 0 };
 
 async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogListDto | Response> {
   const viewer = viewerOf(c);
+  const repo = new DecisionLogRepo(c.env.DB);
+  let after = query.after;
+  if (query.focus !== null) {
+    // Hidden or missing: the same 404 as `GET /decisions/:id`.
+    const focused = await repo.findVisible(query.focus, viewer);
+    if (focused === null) {
+      return decisionNotFound(c);
+    }
+    after = await focusCursorOf(repo, viewer, focused, query.limit);
+  }
   let project: ProjectRow | null = null;
   if (query.project !== null) {
     project = await findProject(c, query.project);
@@ -95,16 +106,17 @@ async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogL
         break;
     }
   }
-  const repo = new DecisionLogRepo(c.env.DB);
-  const rows = await repo.page({
+  const filter = {
     viewer,
     project: project === null ? null : project.slug,
     epic: query.epic,
+    item: query.item,
     kind: query.kind,
     match,
-    after: query.after,
+    after,
     limit: query.limit,
-  });
+  };
+  const [rows, total] = await Promise.all([repo.page(filter), repo.count(filter)]);
   const page = rows.slice(0, query.limit);
   const links = await repo.linksOf(
     page.map((row) => row.id),
@@ -117,7 +129,33 @@ async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogL
       rows.length > query.limit && last !== undefined
         ? decisionLogCursorText({ decidedAt: last.decidedAt, id: last.id })
         : null,
+    total,
   };
+}
+
+/**
+ * Where a focused read starts: the first page when it already holds the entry, otherwise at the entry itself, so the
+ * page always holds it. A cursor just past the entry (same instant, id + 1) makes the entry the page's first row.
+ */
+async function focusCursorOf(
+  repo: DecisionLogRepo,
+  viewer: DecisionViewerScope,
+  focused: { readonly id: number; readonly decidedAt: string },
+  limit: number,
+): Promise<DecisionLogCursor | null> {
+  const first = await repo.page({
+    viewer,
+    project: null,
+    epic: null,
+    item: null,
+    kind: null,
+    match: null,
+    after: null,
+    limit,
+  });
+  return first.slice(0, limit).some((row) => row.id === focused.id)
+    ? null
+    : { decidedAt: focused.decidedAt, id: focused.id + 1 };
 }
 
 /**

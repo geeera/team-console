@@ -1,0 +1,40 @@
+export { DECISIONS_URL, DecisionLogApi, UnexpectedDecisionLogResponse } from './lib/decision-log.api';
+export {
+  DECISION_SEARCH_DEBOUNCE_MS,
+  DECISION_SEARCH_MIN,
+  NO_DECISION_FILTERS,
+  OPEN_OPTIONS_MAX,
+  commandKeyOf,
+  compactQuestionsOf,
+  dayHeadingOf,
+  decisionApiParamsOf,
+  decisionDayGroupsOf,
+  decisionFiltersOf,
+  decisionLineOf,
+  decisionLogFailureOf,
+  decisionNoteOf,
+  decisionQueryParamsOf,
+  hasDecisionFilters,
+  hasSearchHit,
+  itemLabelOf,
+  localDayKeyOf,
+  searchQueryOf,
+  searchTermsOf,
+  showsOptionsOpen,
+  textSegmentsOf,
+  viaKeyOf,
+} from './lib/decision-log.model';
+export type {
+  CompactQuestion,
+  DayHeading,
+  DecisionDayGroup,
+  DecisionLine,
+  DecisionLogFailure,
+  DecisionLogFailureKind,
+  DecisionLogFilters,
+  TextSegment,
+} from './lib/decision-log.model';
+export { DecisionLogStore } from './lib/decision-log.store';
+export type { DecisionLogStatus } from './lib/decision-log.store';
+export { DecisionText } from './lib/decision-text';
+export * from './lib/decision-log.fixture';

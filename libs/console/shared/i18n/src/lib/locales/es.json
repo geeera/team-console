@@ -45,7 +45,8 @@
     "skip": "Ir al contenido",
     "snoozed": "avisos silenciados",
     "analytics": "Analítica",
-    "limits": "Límites"
+    "limits": "Límites",
+    "decisions": "Decisiones"
   },
   "space": {
     "sections": "Secciones",
@@ -272,7 +273,8 @@
       "comment": "Comentario para el equipo",
       "commentHint": "El equipo lo leerá junto con su elección.",
       "commentLeft": "Caracteres restantes: {{n}}",
-      "memberNote": "Decide el titular de la cuenta."
+      "memberNote": "Decide el titular de la cuenta.",
+      "chosen": "Elegida"
     },
     "seal": {
       "release": "Al lanzamiento · {{date}}"
@@ -5075,5 +5077,110 @@
       "other": "{{n}} ejecuciones: desarrollo {{build}}, revisiones {{check}}"
     },
     "run": "Coste de la ejecución: {{usd}}"
+  },
+  "decisions": {
+    "title": "Decisiones",
+    "lead": {
+      "owner": "Todo lo que decidió, con sus palabras y las opciones entre las que eligió.",
+      "member": "Las decisiones del propietario sobre sus proyectos."
+    },
+    "updated": "Actualizado a las {{time}}",
+    "search": {
+      "label": "Buscar decisiones",
+      "hint": "Palabras, preguntas, opciones, el título o el número de una tarea. Busca en ruso y en inglés, en cualquier forma de la palabra.",
+      "failed": "La búsqueda falló.",
+      "retry": "Reintentar"
+    },
+    "filter": {
+      "project": "Proyecto",
+      "projectAll": "Todos los proyectos",
+      "epic": "Épica",
+      "epicAll": "Todas las épicas",
+      "epicNone": "Sin épica",
+      "kind": "Tipo",
+      "kindAll": "Todos los tipos",
+      "epicReset": "Filtro de épica restablecido.",
+      "reset": "Quitar filtros",
+      "item": "Solo {{key}}",
+      "itemRemove": "Mostrar todas las decisiones del proyecto"
+    },
+    "found": "Encontradas: {{n}}",
+    "searching": "Buscando…",
+    "shown": "Mostradas: {{n}}",
+    "shownOf": "Mostradas: {{n}} de {{total}}",
+    "more": "Mostrar más",
+    "day": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
+    "kind": {
+      "scope": "alcance",
+      "design": "diseño",
+      "money": "dinero",
+      "access": "accesos",
+      "release": "versión",
+      "legal": "legal",
+      "none": "sin tipo"
+    },
+    "words": {
+      "owner": "Sus palabras",
+      "member": "Palabras del propietario"
+    },
+    "note": "Nota: {{text}}",
+    "choice": "→ ({{letter}}) {{text}}",
+    "asRecommended": "como se recomendó",
+    "recommendedWas": "se recomendó ({{letter}})",
+    "allOptions": "Todas las opciones",
+    "by": {
+      "owner": "Decidió: el propietario",
+      "approver": "Decidió: {{name}}, approver"
+    },
+    "unverified": "sin verificar",
+    "via": {
+      "web": "en la consola",
+      "push": "desde el teléfono",
+      "github": "en GitHub",
+      "import": "importado de GitHub",
+      "hub": "en el chat del hub"
+    },
+    "import": {
+      "chip": "importado",
+      "line": "Importado de GitHub. Solo historial: no autoriza nada."
+    },
+    "redacted": "[secreto oculto]",
+    "redactedSr": "secreto oculto",
+    "itemGone": "Tarea no disponible",
+    "open": "Abrir {{key}}",
+    "openGitHub": "Abrir #{{n}} en GitHub",
+    "comment": "Comentario en GitHub",
+    "loading": "Cargando decisiones…",
+    "empty": {
+      "doneTitle": "Aún no hay decisiones",
+      "doneBody": "Responda una pregunta en Pendientes y aparecerá aquí.",
+      "doneCta": "Abrir Pendientes",
+      "memberTitle": "Aún no hay decisiones sobre sus proyectos",
+      "memberBody": "Aquí aparecerán las decisiones del propietario sobre el alcance y el diseño de sus proyectos."
+    },
+    "none": {
+      "title": "No se encontró nada",
+      "body": "Revise la ortografía o quite algunos filtros. Buscamos en palabras, preguntas, opciones y títulos de tareas."
+    },
+    "error": {
+      "title": "No se pudieron cargar las decisiones",
+      "offline": "Sin conexión. Las decisiones aparecerán cuando vuelva la conexión.",
+      "later": "Vuelva a intentarlo en un minuto.",
+      "stale": "No se pudo actualizar. Se muestra la lista de las {{time}}."
+    },
+    "forbidden": {
+      "title": "Decisiones no disponibles",
+      "body": "No tiene acceso a ningún proyecto de esta cuenta."
+    },
+    "replaced": {
+      "chip": "Reemplazada",
+      "by": "Reemplazada por la decisión del {{date}}",
+      "replaces": "Reemplaza la decisión del {{date}}"
+    },
+    "inLog": "En el registro",
+    "projectLink": "Decisiones del proyecto"
   }
 }

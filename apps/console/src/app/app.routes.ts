@@ -23,6 +23,8 @@ export const appRoutes: Route[] = [
   { path: 'needs-you', loadComponent: () => import('@console/pages/needs-you').then((m) => m.NeedsYouPage) },
   // The account owner's notices (#793 slice 5): where a notice push leads.
   { path: 'notices', loadComponent: () => import('@console/pages/notices').then((m) => m.NoticesPage) },
+  // The decision log (#1327): every owner decision, searchable; a member sees scope and design of their projects.
+  { path: 'decisions', loadComponent: () => import('@console/pages/decisions').then((m) => m.DecisionsPage) },
   { path: 'overview', loadComponent: () => import('@console/pages/overview').then((m) => m.OverviewPage) },
   // Delivery and quality of one project or of all (#783); `?project=&range=` carries the choice.
   { path: 'analytics', loadComponent: () => import('@console/pages/analytics').then((m) => m.AnalyticsPage) },

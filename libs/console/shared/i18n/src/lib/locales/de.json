@@ -45,7 +45,8 @@
     "skip": "Zum Inhalt springen",
     "snoozed": "Mitteilungen stummgeschaltet",
     "analytics": "Analysen",
-    "limits": "Limits"
+    "limits": "Limits",
+    "decisions": "Entscheidungen"
   },
   "space": {
     "sections": "Bereiche",
@@ -272,7 +273,8 @@
       "comment": "Kommentar für das Team",
       "commentHint": "Das Team liest ihn zusammen mit Ihrer Auswahl.",
       "commentLeft": "Verbleibende Zeichen: {{n}}",
-      "memberNote": "Die Inhaberin oder der Inhaber des Kontos entscheidet."
+      "memberNote": "Die Inhaberin oder der Inhaber des Kontos entscheidet.",
+      "chosen": "Gewählt"
     },
     "seal": {
       "release": "Zum Release · {{date}}"
@@ -5075,5 +5077,110 @@
       "other": "{{n}} Läufe: Entwicklung {{build}}, Prüfungen {{check}}"
     },
     "run": "Kosten des Laufs: {{usd}}"
+  },
+  "decisions": {
+    "title": "Entscheidungen",
+    "lead": {
+      "owner": "Alles, was Sie entschieden haben, in Ihren Worten und mit den Optionen, aus denen Sie gewählt haben.",
+      "member": "Die Entscheidungen des Inhabers zu Ihren Projekten."
+    },
+    "updated": "Aktualisiert um {{time}}",
+    "search": {
+      "label": "Entscheidungen durchsuchen",
+      "hint": "Wörter, Fragen, Optionen, Titel oder Nummer einer Aufgabe. Sucht auf Russisch und Englisch, in jeder Wortform.",
+      "failed": "Suche fehlgeschlagen.",
+      "retry": "Erneut versuchen"
+    },
+    "filter": {
+      "project": "Projekt",
+      "projectAll": "Alle Projekte",
+      "epic": "Epic",
+      "epicAll": "Alle Epics",
+      "epicNone": "Ohne Epic",
+      "kind": "Art",
+      "kindAll": "Alle Arten",
+      "epicReset": "Epic-Filter zurückgesetzt.",
+      "reset": "Filter zurücksetzen",
+      "item": "Nur {{key}}",
+      "itemRemove": "Alle Entscheidungen des Projekts zeigen"
+    },
+    "found": "Gefunden: {{n}}",
+    "searching": "Suche läuft…",
+    "shown": "Angezeigt: {{n}}",
+    "shownOf": "Angezeigt: {{n}} von {{total}}",
+    "more": "Mehr anzeigen",
+    "day": {
+      "today": "Heute",
+      "yesterday": "Gestern"
+    },
+    "kind": {
+      "scope": "Umfang",
+      "design": "Design",
+      "money": "Geld",
+      "access": "Zugänge",
+      "release": "Release",
+      "legal": "Rechtliches",
+      "none": "ohne Art"
+    },
+    "words": {
+      "owner": "Ihre Worte",
+      "member": "Worte des Inhabers"
+    },
+    "note": "Erläuterung: {{text}}",
+    "choice": "→ ({{letter}}) {{text}}",
+    "asRecommended": "wie empfohlen",
+    "recommendedWas": "empfohlen: ({{letter}})",
+    "allOptions": "Alle Optionen",
+    "by": {
+      "owner": "Entschieden von: Inhaber",
+      "approver": "Entschieden von: {{name}}, Approver"
+    },
+    "unverified": "nicht bestätigt",
+    "via": {
+      "web": "in der Konsole",
+      "push": "vom Telefon",
+      "github": "auf GitHub",
+      "import": "aus GitHub importiert",
+      "hub": "im Hub-Chat"
+    },
+    "import": {
+      "chip": "Import",
+      "line": "Aus GitHub übernommen. Nur Verlauf: erlaubt nichts."
+    },
+    "redacted": "[Geheimnis verborgen]",
+    "redactedSr": "Geheimnis verborgen",
+    "itemGone": "Aufgabe nicht verfügbar",
+    "open": "{{key}} öffnen",
+    "openGitHub": "#{{n}} auf GitHub öffnen",
+    "comment": "Kommentar auf GitHub",
+    "loading": "Entscheidungen werden geladen…",
+    "empty": {
+      "doneTitle": "Noch keine Entscheidungen",
+      "doneBody": "Beantworten Sie eine Frage unter „Wartet auf Sie“ – sie erscheint hier.",
+      "doneCta": "„Wartet auf Sie“ öffnen",
+      "memberTitle": "Zu Ihren Projekten gibt es noch keine Entscheidungen",
+      "memberBody": "Hier erscheinen die Entscheidungen des Inhabers zu Umfang und Design Ihrer Projekte."
+    },
+    "none": {
+      "title": "Nichts gefunden",
+      "body": "Prüfen Sie die Schreibweise oder entfernen Sie einige Filter. Wir durchsuchen Wörter, Fragen, Optionen und Aufgabentitel."
+    },
+    "error": {
+      "title": "Entscheidungen konnten nicht geladen werden",
+      "offline": "Keine Verbindung. Die Entscheidungen erscheinen, sobald die Verbindung zurück ist.",
+      "later": "Versuchen Sie es in einer Minute erneut.",
+      "stale": "Aktualisierung fehlgeschlagen. Angezeigt wird die Liste von {{time}}."
+    },
+    "forbidden": {
+      "title": "Entscheidungen nicht verfügbar",
+      "body": "Sie haben keinen Zugriff auf ein Projekt dieses Kontos."
+    },
+    "replaced": {
+      "chip": "Ersetzt",
+      "by": "Ersetzt durch die Entscheidung vom {{date}}",
+      "replaces": "Ersetzt die Entscheidung vom {{date}}"
+    },
+    "inLog": "Im Protokoll",
+    "projectLink": "Entscheidungen des Projekts"
   }
 }

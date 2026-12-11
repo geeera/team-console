@@ -17,6 +17,7 @@ import { Card, CardStamp, Chip, Frame, Icon, Recommendation } from '@console/sha
 import { previewTargetOf } from './preview-target';
 import { askOutcomesOf, plainAskOf, plainDetailsOf, type PlainAsk } from './question-text';
 import { categoriesOfItem, isOptionCard, ownerQuestionsOfItem, QuestionItem } from './question.model';
+import { OwnerQuestionsReadOnly } from './owner-questions-read-only';
 
 let nextCardId = 0;
 
@@ -74,7 +75,17 @@ function isActionSection(section: Section): boolean {
  */
 @Component({
   selector: 'tc-question-card',
-  imports: [Card, Chip, Frame, Icon, Markdown, Recommendation, RouterLink, TranslocoPipe],
+  imports: [
+    Card,
+    Chip,
+    Frame,
+    Icon,
+    Markdown,
+    OwnerQuestionsReadOnly,
+    Recommendation,
+    RouterLink,
+    TranslocoPipe,
+  ],
   template: `
     <tc-card flush [stamp]="stamp()" [seal]="seal()" role="article" [attr.aria-labelledby]="titleId">
       <span tc-card-kind>
@@ -163,36 +174,7 @@ function isActionSection(section: Section): boolean {
         </p>
       }
       @if (questionList(); as questions) {
-        <!-- #1323: sibling blocks, never an <ol>: the number is read once, from the line itself. -->
-        <div class="question__owner-questions" data-testid="owner-questions">
-          @for (question of questions; track question.number) {
-            <div class="question__owner-question">
-              <p class="question__owner-question-text">
-                <span class="question__owner-question-number">{{
-                  'questions.ownerQuestions.number' | transloco: { n: question.number }
-                }}</span>
-                <span dir="auto">{{ question.text }}</span>
-              </p>
-              <div class="question__options">
-                @for (option of question.options; track option.letter) {
-                  <p
-                    class="question__option"
-                    [class.question__option--recommended]="option.recommended"
-                    [attr.data-recommended]="option.recommended ? '' : null"
-                  >
-                    <span class="question__option-letter">({{ option.letter }})</span>
-                    <span dir="auto">{{ option.text }}</span>
-                    @if (option.recommended) {
-                      <tc-chip tone="accent">{{
-                        'questions.ownerQuestions.recommended' | transloco
-                      }}</tc-chip>
-                    }
-                  </p>
-                }
-              </div>
-            </div>
-          }
-        </div>
+        <tc-owner-questions-read-only [questions]="questions" />
       }
       @if (readOnly()) {
         <p class="question__member-note" data-testid="member-note">

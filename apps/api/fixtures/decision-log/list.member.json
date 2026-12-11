@@ -92,7 +92,8 @@
           "supersedes": []
         }
       ],
-      "next": null
+      "next": null,
+      "total": 2
     }
   }
 }

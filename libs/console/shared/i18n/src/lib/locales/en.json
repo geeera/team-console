@@ -45,7 +45,8 @@
     "skip": "Skip to content",
     "snoozed": "notifications snoozed",
     "analytics": "Analytics",
-    "limits": "Limits"
+    "limits": "Limits",
+    "decisions": "Decisions"
   },
   "space": {
     "sections": "Sections",
@@ -272,7 +273,8 @@
       "comment": "Comment for the team",
       "commentHint": "The team reads it with your choice.",
       "commentLeft": "Characters left: {{n}}",
-      "memberNote": "The account owner decides."
+      "memberNote": "The account owner decides.",
+      "chosen": "Chosen"
     },
     "seal": {
       "release": "To release · {{date}}"
@@ -5075,5 +5077,110 @@
       "other": "{{n}} runs: build {{build}}, checks {{check}}"
     },
     "run": "Run cost: {{usd}}"
+  },
+  "decisions": {
+    "title": "Decisions",
+    "lead": {
+      "owner": "Everything you decided, in your words, with what you chose from.",
+      "member": "The owner's decisions on your projects."
+    },
+    "updated": "Updated at {{time}}",
+    "search": {
+      "label": "Search decisions",
+      "hint": "Words, questions, options, a task's title or number. Works in Russian and English, in any word form.",
+      "failed": "Search failed.",
+      "retry": "Retry"
+    },
+    "filter": {
+      "project": "Project",
+      "projectAll": "All projects",
+      "epic": "Epic",
+      "epicAll": "All epics",
+      "epicNone": "No epic",
+      "kind": "Kind",
+      "kindAll": "All kinds",
+      "epicReset": "Epic filter reset.",
+      "reset": "Clear filters",
+      "item": "Only {{key}}",
+      "itemRemove": "Show all decisions of the project"
+    },
+    "found": "Found: {{n}}",
+    "searching": "Searching…",
+    "shown": "Shown: {{n}}",
+    "shownOf": "Shown: {{n}} of {{total}}",
+    "more": "Show more",
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "kind": {
+      "scope": "scope",
+      "design": "design",
+      "money": "money",
+      "access": "access",
+      "release": "release",
+      "legal": "legal",
+      "none": "no kind"
+    },
+    "words": {
+      "owner": "Your words",
+      "member": "The owner's words"
+    },
+    "note": "Note: {{text}}",
+    "choice": "→ ({{letter}}) {{text}}",
+    "asRecommended": "as recommended",
+    "recommendedWas": "recommended: ({{letter}})",
+    "allOptions": "All options",
+    "by": {
+      "owner": "Decided by: the owner",
+      "approver": "Decided by: {{name}}, approver"
+    },
+    "unverified": "unverified",
+    "via": {
+      "web": "in the console",
+      "push": "from the phone",
+      "github": "on GitHub",
+      "import": "imported from GitHub",
+      "hub": "in the hub chat"
+    },
+    "import": {
+      "chip": "import",
+      "line": "Imported from GitHub. History only: it authorises nothing."
+    },
+    "redacted": "[secret hidden]",
+    "redactedSr": "secret hidden",
+    "itemGone": "Task unavailable",
+    "open": "Open {{key}}",
+    "openGitHub": "Open #{{n}} on GitHub",
+    "comment": "Comment on GitHub",
+    "loading": "Loading decisions…",
+    "empty": {
+      "doneTitle": "No decisions yet",
+      "doneBody": "Answer a question in Needs you — it appears here.",
+      "doneCta": "Open Needs you",
+      "memberTitle": "No decisions on your projects yet",
+      "memberBody": "The owner's decisions on the scope and design of your projects will appear here."
+    },
+    "none": {
+      "title": "Nothing found",
+      "body": "Check the spelling or remove some filters. We search words, questions, options and task titles."
+    },
+    "error": {
+      "title": "Couldn't load decisions",
+      "offline": "No connection. Decisions appear when you're back online.",
+      "later": "Try again in a minute.",
+      "stale": "Couldn't refresh. Showing the list as of {{time}}."
+    },
+    "forbidden": {
+      "title": "Decisions unavailable",
+      "body": "You have no access to any project of this account."
+    },
+    "replaced": {
+      "chip": "Replaced",
+      "by": "Replaced by the decision of {{date}}",
+      "replaces": "Replaces the decision of {{date}}"
+    },
+    "inLog": "In the log",
+    "projectLink": "Project decisions"
   }
 }

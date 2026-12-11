@@ -9,6 +9,10 @@
       [label]="'shell.badge' | transloco: { n: needsYou.total() }"
     />
   </tc-list-row>
+  <tc-list-row button data-testid="sheet-decisions" (click)="go('/decisions')">
+    <tc-icon tc-row-leading name="decisions" />
+    <span tc-row-title>{{ 'shell.decisions' | transloco }}</span>
+  </tc-list-row>
   <tc-list-row button (click)="go('/overview')">
     <tc-icon tc-row-leading name="grid" />
     <span tc-row-title>{{ 'shell.overview' | transloco }}</span>

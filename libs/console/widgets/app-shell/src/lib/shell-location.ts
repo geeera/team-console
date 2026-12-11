@@ -1,7 +1,15 @@
 import { spaceLocationOf } from '@console/entities/project';
 
 export type ShellArea =
-  'space' | 'needs-you' | 'notices' | 'overview' | 'analytics' | 'limits' | 'settings' | 'other';
+  | 'space'
+  | 'needs-you'
+  | 'notices'
+  | 'decisions'
+  | 'overview'
+  | 'analytics'
+  | 'limits'
+  | 'settings'
+  | 'other';
 
 /** Which part of the app a router URL shows, for the phone title and the sidebar's current marks. */
 export function shellAreaOf(url: string): ShellArea {
@@ -14,6 +22,9 @@ export function shellAreaOf(url: string): ShellArea {
   }
   if (path === '/notices') {
     return 'notices';
+  }
+  if (path === '/decisions') {
+    return 'decisions';
   }
   if (path === '/overview' || path.startsWith('/overview/')) {
     return 'overview';

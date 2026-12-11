@@ -38,6 +38,8 @@
   Cache-Control: no-cache
 /notices
   Cache-Control: no-cache
+/decisions
+  Cache-Control: no-cache
 /overview
   Cache-Control: no-cache
 /analytics

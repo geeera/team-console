@@ -1,0 +1,160 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { UnexpectedDecisionLogResponse } from './decision-log.api';
+import { decisionEntryFixture, IMPORTED_DECISION } from './decision-log.fixture';
+import {
+  compactQuestionsOf,
+  dayHeadingOf,
+  decisionApiParamsOf,
+  decisionDayGroupsOf,
+  decisionFiltersOf,
+  decisionLineOf,
+  decisionLogFailureOf,
+  decisionNoteOf,
+  decisionQueryParamsOf,
+  hasDecisionFilters,
+  NO_DECISION_FILTERS,
+  searchTermsOf,
+  showsOptionsOpen,
+  textSegmentsOf,
+  viaKeyOf,
+} from './decision-log.model';
+
+const paramsOf = (query: string) => new URLSearchParams(query);
+
+describe('decisionFiltersOf', () => {
+  it('reads every filter from the URL', () => {
+    expect(decisionFiltersOf(paramsOf('q=r2&project=tc&epic=40&kind=design&item=12'))).toEqual({
+      q: 'r2',
+      project: 'tc',
+      epic: 40,
+      kind: 'design',
+      item: 12,
+    });
+  });
+
+  it('ignores unknown values instead of failing, and an epic number or item without a project', () => {
+    expect(decisionFiltersOf(paramsOf('project=Not_A_Slug&epic=40&kind=budget&item=x'))).toEqual(
+      NO_DECISION_FILTERS,
+    );
+    expect(decisionFiltersOf(paramsOf('epic=none')).epic).toBe('none');
+  });
+
+  it('round-trips through the router params and clears a focus', () => {
+    const filters = decisionFiltersOf(paramsOf('q=r2&project=tc&epic=none'));
+    expect(decisionQueryParamsOf(filters)).toEqual({
+      q: 'r2',
+      project: 'tc',
+      epic: 'none',
+      kind: null,
+      item: null,
+      focus: null,
+    });
+  });
+});
+
+describe('decisionApiParamsOf', () => {
+  it('sends a search only from two characters, trimmed', () => {
+    expect(decisionApiParamsOf({ ...NO_DECISION_FILTERS, q: ' r ' })).toEqual({});
+    expect(decisionApiParamsOf({ ...NO_DECISION_FILTERS, q: ' r2 ' })).toEqual({ q: 'r2' });
+    expect(hasDecisionFilters({ ...NO_DECISION_FILTERS, q: 'r' })).toBe(false);
+  });
+
+  it('sends a focus alone, and the cursor with the filters', () => {
+    const filters = decisionFiltersOf(paramsOf('project=tc&kind=scope'));
+    expect(decisionApiParamsOf(filters, { focus: 7 })).toEqual({ focus: '7' });
+    expect(decisionApiParamsOf(filters, { after: '2026-12-01T10:00:00Z/4' })).toEqual({
+      project: 'tc',
+      kind: 'scope',
+      after: '2026-12-01T10:00:00Z/4',
+    });
+  });
+});
+
+describe('textSegmentsOf', () => {
+  it('keeps markup as text and cuts a redaction into its own segment', () => {
+    expect(textSegmentsOf('<b>x</b> [redacted:github-token] end')).toEqual([
+      { text: '<b>x</b> ', kind: 'plain' },
+      { text: '[redacted:github-token]', kind: 'redacted' },
+      { text: ' end', kind: 'plain' },
+    ]);
+  });
+
+  it('marks word forms of the search, never inside a redaction', () => {
+    const terms = searchTermsOf('хранилище github');
+    const segments = textSegmentsOf('Хранилища [redacted:github-token] и GitHub', terms);
+    expect(segments.filter((segment) => segment.kind === 'hit').map((segment) => segment.text)).toEqual([
+      'Хранилища',
+      'GitHub',
+    ]);
+    expect(segments.find((segment) => segment.kind === 'redacted')?.text).toBe('[redacted:github-token]');
+  });
+
+  it('marks nothing for a one-character search', () => {
+    expect(searchTermsOf('r')).toEqual([]);
+  });
+});
+
+describe('the decision line and questions', () => {
+  it('says «как рекомендовано», or which question changed', () => {
+    const questions = decisionEntryFixture().questions ?? [];
+    expect(decisionLineOf(null)).toBeNull();
+    expect(decisionLineOf(questions.slice(0, 1))?.key).toBe('answer.decision.receipt.recommended');
+    expect(decisionLineOf(questions)).toEqual({
+      key: 'answer.decision.receipt.changedOne',
+      params: { n: 2, letter: 'b' },
+    });
+    expect(decisionLineOf(questions.map((question) => ({ ...question, chosen: 'b' })))).toEqual({
+      key: 'answer.decision.receipt.changedMany',
+      params: { n: 2 },
+    });
+  });
+
+  it('names the chosen option and the recommended one when they differ', () => {
+    const [first, second] = compactQuestionsOf(decisionEntryFixture().questions ?? []);
+    expect(first).toMatchObject({ chosenText: 'Cloudflare R2', asRecommended: true });
+    expect(second).toMatchObject({ chosenLetter: 'b', chosenText: '90 дней', asRecommended: false });
+  });
+
+  it('shows one question with up to three options open', () => {
+    const [first] = decisionEntryFixture().questions ?? [];
+    expect(
+      first === undefined ? false : showsOptionsOpen([{ ...first, options: first.options.slice(0, 3) }]),
+    ).toBe(true);
+    expect(showsOptionsOpen(decisionEntryFixture().questions ?? [])).toBe(false);
+  });
+
+  it('shows a note only when it adds to the words', () => {
+    expect(decisionNoteOf(IMPORTED_DECISION)).toContain('Вернёмся после демо');
+    expect(decisionNoteOf({ ownerSaid: 'Да', text: 'Да' })).toBeNull();
+  });
+});
+
+describe('where and when', () => {
+  it('says an import, the hub chat or the channel the decision came by', () => {
+    expect(viaKeyOf(IMPORTED_DECISION)).toBe('decisions.via.import');
+    expect(viaKeyOf({ via: 'web', channel: 'hub chat', imported: false })).toBe('decisions.via.hub');
+    expect(viaKeyOf({ via: 'push', channel: 'team console', imported: false })).toBe('decisions.via.push');
+  });
+
+  it('groups by local day and heads them today, yesterday or a date with its year', () => {
+    const now = new Date(2026, 11, 11, 15, 0);
+    const groups = decisionDayGroupsOf([
+      decisionEntryFixture({ id: 3, decidedAt: new Date(2026, 11, 11, 9, 0).toISOString() }),
+      decisionEntryFixture({ id: 2, decidedAt: new Date(2026, 11, 11, 8, 0).toISOString() }),
+      decisionEntryFixture({ id: 1, decidedAt: new Date(2026, 11, 10, 8, 0).toISOString() }),
+    ]);
+    expect(groups.map((group) => group.entries.map((entry) => entry.id))).toEqual([[3, 2], [1]]);
+    expect(dayHeadingOf('2026-12-11', now)).toEqual({ kind: 'today' });
+    expect(dayHeadingOf('2026-12-10', now)).toEqual({ kind: 'yesterday' });
+    expect(dayHeadingOf('2025-11-28', now)).toEqual({ kind: 'date', withYear: true });
+  });
+});
+
+describe('decisionLogFailureOf', () => {
+  it('maps the statuses the screen tells apart', () => {
+    expect(decisionLogFailureOf(new HttpErrorResponse({ status: 403 })).kind).toBe('forbidden');
+    expect(decisionLogFailureOf(new HttpErrorResponse({ status: 0 })).kind).toBe('offline');
+    expect(decisionLogFailureOf(new HttpErrorResponse({ status: 503 })).kind).toBe('error');
+    expect(decisionLogFailureOf(new UnexpectedDecisionLogResponse('/x')).kind).toBe('error');
+  });
+});

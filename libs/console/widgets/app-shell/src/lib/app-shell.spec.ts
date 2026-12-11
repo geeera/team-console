@@ -38,6 +38,7 @@ describe('shellAreaOf', () => {
     expect(shellAreaOf('/p/a/chat')).toBe('space');
     expect(shellAreaOf('/needs-you?x=1')).toBe('needs-you');
     expect(shellAreaOf('/notices')).toBe('notices');
+    expect(shellAreaOf('/decisions?q=r2')).toBe('decisions');
     expect(shellAreaOf('/overview')).toBe('overview');
     expect(shellAreaOf('/analytics?project=tc&range=7d')).toBe('analytics');
     expect(shellAreaOf('/limits?runner=r1')).toBe('limits');

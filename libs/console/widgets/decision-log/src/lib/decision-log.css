@@ -1,0 +1,231 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  /* The UX spec's ~880 px reading column: two decision cards wide, composed from an existing token. */
+  max-width: calc(var(--card-min-w) * 2);
+  min-width: 0;
+}
+
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.log-head__lead {
+  max-width: var(--measure);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.log-head__updated {
+  color: var(--text-3);
+  font: var(--type-meta);
+}
+
+.find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.find__form {
+  margin: 0;
+}
+
+.find__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--control-h) + var(--space-2));
+  padding: 0 var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.find__field:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 var(--border-w) var(--focus);
+}
+
+.find__field input.tc-input {
+  flex: 1;
+  min-width: 0;
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+}
+
+.find__field input.tc-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.find__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--danger-text);
+  font: var(--type-meta);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.filters__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--control-h-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.filters__count {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.filters__count--busy {
+  color: var(--text-2);
+  font-weight: var(--fw-regular);
+}
+
+/* «Только TC-1323 ×»: a removable chip; its ✕ is a 44 px target on the phone (UX §11). */
+.item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--chip-h);
+  padding: 0 0 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.item-chip button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  margin-block: calc((var(--chip-h) - var(--control-h-sm)) / 2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.item-chip button:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.log[aria-busy='true'] {
+  opacity: var(--disabled-opacity);
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* A day heading is a ruled kicker: the log reads like a ledger of dated pages. */
+.day__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+}
+
+.day__title::after {
+  content: '';
+  flex: 1;
+  border-top: var(--border-w) solid var(--border);
+}
+
+.more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--inset-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+}
+
+.skeleton__line {
+  display: block;
+  block-size: var(--space-3);
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+}
+
+.skeleton__line--short {
+  inline-size: 40%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log[aria-busy='true'] {
+    transition: none;
+  }
+}
+
+/* --bp-phone-max */
+@media (max-width: 519.98px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters select.tc-input,
+  .item-chip button {
+    min-height: var(--control-h);
+  }
+
+  .item-chip button {
+    width: var(--control-h);
+    height: var(--control-h);
+  }
+}
