@@ -7,6 +7,7 @@ import {
   isJobState,
   isReviewTargetDto,
   isUlid,
+  JOB_COST_METRIC_KEYS,
   roleOfJobKind,
   runnerIdsOfPolicy,
   type DesignRevisionTargetDto,
@@ -35,6 +36,7 @@ import {
   roleEnqueueLimitsOf,
   type JobRecord,
   type NewAuditEvent,
+  type ProjectRow,
 } from '@worker/db';
 import { dispatchActionsJob } from '../actions/dispatch';
 import { heldOfJobs } from '../jobs/job-held';
@@ -51,7 +53,7 @@ import {
 } from '../auth/tracker-access.middleware';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
-import { trackerProjectOf } from '../projects/lookup';
+import { canManageProject, trackerProjectOf } from '../projects/lookup';
 import { trackerWriteRefusal } from '../tracker/context';
 import { PAGE_MAX, SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 
@@ -101,10 +103,37 @@ function designRevisionTargetOf(job: JobRecord): DesignRevisionTargetDto | undef
 }
 
 /**
- * The job as the API answers it. `held` (#1326 §4.3) is the hold already judged for this reader (`heldOfJobs`), set on
- * a queued job only; absent where the caller judged none.
+ * What a reader may see of a job. `costVisible` (#1407): what the job cost is the account owner's (ADR 0013), judged
+ * as `GET …/cost` judges it (`canManageProject`); a member, a job and a runner get `result.metrics` without
+ * `JOB_COST_METRIC_KEYS`. `held` (#1326 §4.3) is the hold already judged for this reader (`heldOfJobs`), set on a
+ * queued job only; absent where the caller judged none.
  */
-export function jobDtoOf(job: JobRecord, held?: JobHeldDto | null): JobDto {
+export interface JobDtoView {
+  readonly costVisible: boolean;
+  readonly held?: JobHeldDto | null | undefined;
+}
+
+/** The view of a job read through a project route: cost only for an owner of the project's account. */
+export function jobDtoViewOf(c: WorkerContext<ApiEnv>, project: ProjectRow): JobDtoView {
+  return { costVisible: canManageProject(c, project) };
+}
+
+/** `result` with the cost members of `metrics` removed; any other shape is answered unchanged. */
+export function jobResultWithoutCost(
+  result: Readonly<Record<string, unknown>> | null,
+): Readonly<Record<string, unknown>> | null {
+  const metrics = result?.['metrics'];
+  if (result === null || typeof metrics !== 'object' || metrics === null || Array.isArray(metrics)) {
+    return result;
+  }
+  const kept = Object.fromEntries(
+    Object.entries(metrics).filter(([key]) => !JOB_COST_METRIC_KEYS.includes(key)),
+  );
+  return { ...result, metrics: kept };
+}
+
+/** The job as the API answers it, for the reader `view` describes. */
+export function jobDtoOf(job: JobRecord, view: JobDtoView): JobDto {
   const items = job.payload['items'];
   const review = reviewTargetOf(job);
   const designRevision = designRevisionTargetOf(job);
@@ -127,12 +156,12 @@ export function jobDtoOf(job: JobRecord, held?: JobHeldDto | null): JobDto {
     leaseUntil: job.leaseUntil,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
-    result: job.result,
+    result: view.costVisible ? job.result : jobResultWithoutCost(job.result),
     ...(review === undefined ? {} : { review }),
     ...(designRevision === undefined ? {} : { designRevision }),
     // Absent until a runner reported one (#1320), so every DTO and fixture of a job without a report is unchanged.
     ...(job.watch === null ? {} : { watch: job.watch }),
-    ...(held === undefined || job.state !== 'queued' ? {} : { held }),
+    ...(view.held === undefined || job.state !== 'queued' ? {} : { held: view.held }),
   };
 }
 
@@ -281,7 +310,7 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
         const outcome = await dispatchActionsJob({ env: c.env, github, logger: c.get('logger') }, queued.id);
         job = (outcome.kind === 'skipped' ? null : outcome.job) ?? (await jobs.findInProject(row.slug, id));
       }
-      return c.json(job === null ? null : jobDtoOf(job), 201);
+      return c.json(job === null ? null : jobDtoOf(job, jobDtoViewOf(c, row)), 201);
     })
 
     .get('/:slug/jobs', trackerAccess(`GET ${P}/jobs`), async (c) => {
@@ -306,13 +335,14 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
       const now = at.toISOString();
       const actor = policyActorOfContext(c);
       const isOwner = actor.kind === 'owner';
+      const view = jobDtoViewOf(c, row);
       const [held, availability] = await Promise.all([
         // #1326 §4.3: runner names and policy numbers stay with the account's owner (`heldForViewerOf`).
         heldOfJobs(c.env.DB, row.slug, page, isOwner, at),
         runners.availabilityDetailOf(row.slug, now),
       ]);
       const body: JobListDto = {
-        jobs: page.map((job) => jobDtoOf(job, held.get(job.id))),
+        jobs: page.map((job) => jobDtoOf(job, { ...view, held: held.get(job.id) })),
         nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
         runnerAvailability: availability.availability,
         // #1326 Q3: a member may hear until when, never why or by how much.
@@ -352,7 +382,7 @@ export function createJobRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiEnv>> 
       const job = isUlid(id) ? await new JobsRepo(c.env.DB).findInProject(row.slug, id) : null;
       return job === null
         ? problem(c, { type: 'job-not-found', title: 'Job not found', status: 404 })
-        : c.json(jobDtoOf(job));
+        : c.json(jobDtoOf(job, jobDtoViewOf(c, row)));
     })
 
     .get('/:slug/jobs/:id/events', trackerAccess(`GET ${P}/jobs/:id/events`), async (c) => {

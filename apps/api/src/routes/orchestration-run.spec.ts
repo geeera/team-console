@@ -362,7 +362,7 @@ describe('runStepsOf', () => {
       record({ id: childId(n), kind: 'task', role: 'dev', parentJobId: STEP, payload: { items: [n + 1] } }),
     );
     const chat = record({ id: childId(999), kind: 'chat', role: 'pm', parentJobId: STEP });
-    const [step] = runStepsOf([record({ id: STEP })], [chat, ...children], new Map());
+    const [step] = runStepsOf([record({ id: STEP })], [chat, ...children], new Map(), true);
     expect(step?.children).toHaveLength(RUN_STEP_CHILDREN_MAX);
     expect(step?.children.every((child) => child.job.kind === 'task')).toBe(true);
     expect(step).toMatchObject({ n: 1, next: 'review', moreChildren: true });
@@ -377,11 +377,25 @@ describe('runStepsOf', () => {
       ],
       [],
       new Map(),
+      true,
     );
     expect(steps.map((step) => [step.n, step.next])).toEqual([
       [1, null],
       [2, null],
     ]);
+  });
+
+  it('answers steps and children without what they cost unless the reader may see it (#1407)', () => {
+    const metrics = { next: 'review', total_cost_usd: 0.07, costUsd: 0.07, turns: 3 };
+    const step = record({ id: STEP, result: { metrics } });
+    const child = record({ id: childId(1), kind: 'task', role: 'dev', parentJobId: STEP, result: { metrics } });
+    const [hidden] = runStepsOf([step], [child], new Map(), false);
+    expect(hidden?.job.result).toEqual({ metrics: { next: 'review', turns: 3 } });
+    expect(hidden?.children[0]?.job.result).toEqual({ metrics: { next: 'review', turns: 3 } });
+    expect(hidden?.next).toBe('review');
+    const [shown] = runStepsOf([step], [child], new Map(), true);
+    expect(shown?.job.result).toEqual({ metrics });
+    expect(shown?.children[0]?.job.result).toEqual({ metrics });
   });
 });
 

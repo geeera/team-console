@@ -258,7 +258,7 @@ export function createRunnerOidcRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       }
       logger.info('oidc exchange claimed a job', { jobId: job.id, runnerId, runId });
       const body: OidcExchangeResponse = {
-        job: jobDtoOf(outcome.job),
+        job: jobDtoOf(outcome.job, { costVisible: false }),
         jobToken: token,
         leaseSeconds: JOB_LEASE_SECONDS,
         // #775: the identity exists for this one project; the run holds itself to exactly that.

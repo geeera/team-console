@@ -800,6 +800,12 @@ function isJobCost(value: unknown): value is number {
 }
 
 /**
+ * The `finish` metrics that say what a job cost (ADR 0009 d.6): `total_cost_usd`, and `costUsd` from runners before
+ * #684. The account owner's alone (ADR 0013, #1407): a job DTO for anyone else carries neither.
+ */
+export const JOB_COST_METRIC_KEYS: readonly string[] = ['total_cost_usd', 'costUsd'];
+
+/**
  * The job's model spend from its `finish` metrics (ADR 0009 d.6): the CLI's own `total_cost_usd`, else `costUsd`, the
  * name runners before #684 reported it under (`null` there meant the CLI gave none). `null` when neither is present:
  * the job spent nothing the console knows of. Only call it on metrics `checkFinishJobInput` accepted.
