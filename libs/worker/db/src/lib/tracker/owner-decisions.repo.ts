@@ -84,7 +84,8 @@ interface StoredQuestion {
   readonly chosen: string;
 }
 
-function storedQuestionsOf(questions: readonly DecidedQuestion[]): string {
+/** Also `decision_log.questions`' shape (0067 repeats the 0065 trigger). */
+export function storedQuestionsOf(questions: readonly DecidedQuestion[]): string {
   const stored: StoredQuestion[] = questions.map((question) => ({
     n: question.number,
     text: question.text,
@@ -121,7 +122,7 @@ function isStoredQuestion(value: unknown): value is StoredQuestion {
  * The stored questions; `null` when there are none or they are not in the shape the 0065 trigger admitted (which a
  * row can only be if someone bypassed it): a record is shown whole or not at all.
  */
-function questionsOf(stored: string | null): DecidedQuestion[] | null {
+export function questionsOf(stored: string | null): DecidedQuestion[] | null {
   if (stored === null) {
     return null;
   }
