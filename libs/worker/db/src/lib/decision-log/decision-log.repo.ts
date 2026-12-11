@@ -144,7 +144,9 @@ interface VisibleRow extends DecisionLogRow {
 export interface DecisionLogPageFilter {
   readonly viewer: DecisionViewerScope;
   readonly project: string | null;
-  readonly epic: number | null;
+  /** An epic's number, or `'none'`: entries outside any epic. */
+  readonly epic: number | 'none' | null;
+  readonly item: number | null;
   readonly kind: OwnerCategory | null;
   /** An FTS5 `MATCH` string from `ftsQueryOf` (quoted terms only), bound as one parameter; `null`: no search. */
   readonly match: string | null;
@@ -168,6 +170,48 @@ const VISIBLE_COLUMNS = COLUMNS.split(', ')
  * accounts is nobody's until a migration says otherwise: fail closed), and the row must pass `visibilitySqlOf`.
  */
 const PROJECT_JOIN = 'JOIN projects p ON p.slug = d.project_slug AND p.account_id = d.account_id';
+
+interface WhereClause {
+  readonly terms: string[];
+  readonly binds: (string | number)[];
+  /** Binds one more value and returns its placeholder. */
+  readonly bind: (value: string | number) => string;
+}
+
+/** Visibility and every filter of a read as one WHERE, so a page and its count can never disagree. */
+function whereOf(filter: DecisionLogPageFilter): WhereClause {
+  const visibility = visibilitySqlOf(filter.viewer, 1);
+  const terms = [visibility.sql];
+  const binds: (string | number)[] = [...visibility.binds];
+  const bind = (value: string | number): string => {
+    binds.push(value);
+    return `?${String(binds.length)}`;
+  };
+  if (filter.project !== null) {
+    terms.push(`d.project_slug = ${bind(filter.project)}`);
+  }
+  if (filter.epic === 'none') {
+    terms.push('d.epic_number IS NULL');
+  } else if (filter.epic !== null) {
+    terms.push(`d.epic_number = ${bind(filter.epic)}`);
+  }
+  if (filter.item !== null) {
+    terms.push(`d.item_number = ${bind(filter.item)}`);
+  }
+  if (filter.kind !== null) {
+    terms.push(`d.kind = ${bind(filter.kind)}`);
+  }
+  if (filter.match !== null) {
+    terms.push(
+      `d.id IN (SELECT rowid FROM decision_log_fts WHERE decision_log_fts MATCH ${bind(filter.match)})`,
+    );
+  }
+  if (filter.after !== null) {
+    const at = bind(filter.after.decidedAt);
+    terms.push(`(d.decided_at < ${at} OR (d.decided_at = ${at} AND d.id < ${bind(filter.after.id)}))`);
+  }
+  return { terms, binds, bind };
+}
 const VISIBLE_FROM = `decision_log d ${PROJECT_JOIN}`;
 
 /** Why an append wrote nothing: the comment is in the log already, or its revision was decided first by another. */
@@ -372,41 +416,27 @@ export class DecisionLogRepo {
    * one WHERE before LIMIT, so a hidden row can neither appear nor shift a page.
    */
   async page(filter: DecisionLogPageFilter): Promise<VisibleDecisionLogRecord[]> {
-    const visibility = visibilitySqlOf(filter.viewer, 1);
-    const terms = [visibility.sql];
-    const binds: (string | number)[] = [...visibility.binds];
-    const bind = (value: string | number): string => {
-      binds.push(value);
-      return `?${String(binds.length)}`;
-    };
-    if (filter.project !== null) {
-      terms.push(`d.project_slug = ${bind(filter.project)}`);
-    }
-    if (filter.epic !== null) {
-      terms.push(`d.epic_number = ${bind(filter.epic)}`);
-    }
-    if (filter.kind !== null) {
-      terms.push(`d.kind = ${bind(filter.kind)}`);
-    }
-    if (filter.match !== null) {
-      terms.push(
-        `d.id IN (SELECT rowid FROM decision_log_fts WHERE decision_log_fts MATCH ${bind(filter.match)})`,
-      );
-    }
-    if (filter.after !== null) {
-      const at = bind(filter.after.decidedAt);
-      terms.push(`(d.decided_at < ${at} OR (d.decided_at = ${at} AND d.id < ${bind(filter.after.id)}))`);
-    }
-    const limit = bind(filter.limit + 1);
+    const where = whereOf(filter);
+    const limit = where.bind(filter.limit + 1);
     const { results } = await this.db
       .prepare(
         `SELECT ${VISIBLE_COLUMNS}, p.display_name AS project_name FROM ${VISIBLE_FROM}
-         WHERE ${terms.join(' AND ')}
+         WHERE ${where.terms.join(' AND ')}
          ORDER BY d.decided_at DESC, d.id DESC LIMIT ${limit}`,
       )
-      .bind(...binds)
+      .bind(...where.binds)
       .all<VisibleRow>();
     return results.map(toVisibleRecord);
+  }
+
+  /** How many entries `filter` matches for the caller across every page (`after` and `limit` are ignored). */
+  async count(filter: DecisionLogPageFilter): Promise<number> {
+    const where = whereOf({ ...filter, after: null });
+    const row = await this.db
+      .prepare(`SELECT COUNT(*) AS n FROM ${VISIBLE_FROM} WHERE ${where.terms.join(' AND ')}`)
+      .bind(...where.binds)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
   }
 
   /** The entry `id` if the caller may see it; a hidden entry and a missing one are the same `null`. */

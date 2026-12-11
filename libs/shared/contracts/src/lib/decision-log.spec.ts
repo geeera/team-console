@@ -20,24 +20,42 @@ describe('checkDecisionLogQuery', () => {
   it('reads an empty query as the first page of everything', () => {
     expect(check('')).toEqual({
       ok: true,
-      value: { project: null, epic: null, kind: null, q: null, after: null, limit: DECISION_LOG_PAGE_MAX },
+      value: {
+        project: null,
+        epic: null,
+        item: null,
+        kind: null,
+        q: null,
+        after: null,
+        focus: null,
+        limit: DECISION_LOG_PAGE_MAX,
+      },
     });
   });
 
   it('reads every filter, trims the search and parses the cursor', () => {
     expect(
-      check('project=tc&epic=12&kind=scope&q=%20хранилище%20&after=2026-12-01T10:00:00Z/42&limit=5'),
+      check('project=tc&epic=12&item=7&kind=scope&q=%20хранилище%20&after=2026-12-01T10:00:00Z/42&limit=5'),
     ).toEqual({
       ok: true,
       value: {
         project: 'tc',
         epic: 12,
+        item: 7,
         kind: 'scope',
         q: 'хранилище',
         after: { decidedAt: '2026-12-01T10:00:00Z', id: 42 },
+        focus: null,
         limit: 5,
       },
     });
+  });
+
+  it('reads «Без эпика» with or without a project, and a focus with a limit', () => {
+    const none = check('epic=none');
+    expect(none.ok && none.value.epic).toBe('none');
+    const focus = check('focus=42&limit=10');
+    expect(focus.ok && focus.value.focus).toBe(42);
   });
 
   it('treats a blank search as no search', () => {
@@ -54,6 +72,13 @@ describe('checkDecisionLogQuery', () => {
     ['project=tc&epic=1.5', 'epic'],
     ['project=tc&epic=-1', 'epic'],
     ['project=tc&epic=99999999999', 'epic'],
+    ['epic=None', 'epic'],
+    ['item=7', 'item'],
+    ['project=tc&item=0', 'item'],
+    ['focus=0', 'focus'],
+    ['focus=4&q=x', 'q'],
+    ['project=tc&focus=4', 'project'],
+    ['focus=4&after=2026-12-01T10:00:00Z/42', 'after'],
     ['kind=budget', 'kind'],
     ['kind=SCOPE', 'kind'],
     [`q=${'a'.repeat(201)}`, 'q'],
@@ -112,8 +137,8 @@ const ENTRY: DecisionLogEntryDto = {
 describe('the DTO guards', () => {
   it('accept an entry and a page', () => {
     expect(isDecisionLogEntryDto(ENTRY)).toBe(true);
-    expect(isDecisionLogListDto({ decisions: [ENTRY], next: '2026-12-01T10:00:00Z/1' })).toBe(true);
-    expect(isDecisionLogListDto({ decisions: [], next: null })).toBe(true);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: '2026-12-01T10:00:00Z/1', total: 3 })).toBe(true);
+    expect(isDecisionLogListDto({ decisions: [], next: null, total: 0 })).toBe(true);
   });
 
   it('refuse an entry without provenance, with an unknown kind, or a page with a malformed cursor', () => {
@@ -121,6 +146,7 @@ describe('the DTO guards', () => {
       false,
     );
     expect(isDecisionLogEntryDto({ ...ENTRY, kind: 'budget' })).toBe(false);
-    expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later' })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later', total: 1 })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: null })).toBe(false);
   });
 });

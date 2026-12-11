@@ -23,6 +23,7 @@ const names = [
   'board',
   'chart',
   'gauge',
+  'decisions',
   'hourglass',
   'stack',
   'play',

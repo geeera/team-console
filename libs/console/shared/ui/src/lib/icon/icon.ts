@@ -25,6 +25,8 @@ const GLYPHS = {
   chart: 'M3 20h18M6 20v-7M12 20V5M18 20v-10',
   // «Лимиты» (#1326): a dial for the page, an hourglass for a job waiting for a reset.
   gauge: 'M3.5 17.5a8.5 8.5 0 0117 0M12 17.5l4-5M3.5 20.5h17',
+  // «Решения» (#1327): a page with a folded corner and a tick.
+  decisions: 'M6 3.5h8.5L18 7v13.5H6zM14.5 3.5V7H18M9 13.5l2 2 4-4.5',
   hourglass: 'M7 3.5h10M7 20.5h10M8 3.5v3.2l4 5.3-4 5.3v3.2M16 3.5v3.2L12 12l4 5.3v3.2',
   // «До цели» (#1324): the section tab, the overview card's goal line and the finish of the sprint runway.
   flag: 'M6 21V4M6 4.5h11l-2.5 4 2.5 4H6',

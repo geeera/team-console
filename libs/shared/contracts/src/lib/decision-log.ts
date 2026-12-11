@@ -90,10 +90,14 @@ export interface DecisionLogEntryDto {
   readonly supersedes: readonly DecisionLogRef[];
 }
 
-/** `next` is `${decidedAt}/${id}` of the last entry, or `null` on the last page. */
+/**
+ * `next` is `${decidedAt}/${id}` of the last entry, or `null` on the last page. `total` counts every entry the read's
+ * filters match for this caller, across all pages; hidden entries are never in it.
+ */
 export interface DecisionLogListDto {
   readonly decisions: readonly DecisionLogEntryDto[];
   readonly next: string | null;
+  readonly total: number;
 }
 
 /** A keyset position: the entries strictly older than this one, in `decidedAt DESC, id DESC` order. */
@@ -108,15 +112,35 @@ export interface DecisionLogCursor {
  */
 export interface DecisionLogQuery {
   readonly project: string | null;
-  readonly epic: number | null;
+  /** An epic's number, `'none'` for entries outside any epic, or `null`: no epic filter. */
+  readonly epic: number | 'none' | null;
+  /** One item's number of `project` (the task screen's «В журнале»). */
+  readonly item: number | null;
   readonly kind: OwnerCategory | null;
   /** Trimmed; `null` when absent or blank (no search). */
   readonly q: string | null;
   readonly after: DecisionLogCursor | null;
+  /**
+   * An entry to open the log at (a «Заменено» link): the first page that holds it, unfiltered. Never combined with a
+   * filter, a search or `after`.
+   */
+  readonly focus: number | null;
   readonly limit: number;
 }
 
-const DECISION_LOG_QUERY_NAMES: readonly string[] = ['project', 'epic', 'kind', 'q', 'after', 'limit'];
+/** The `epic` value that asks for entries outside any epic (the filter's «Без эпика»). */
+export const DECISION_LOG_NO_EPIC = 'none';
+
+const DECISION_LOG_QUERY_NAMES: readonly string[] = [
+  'project',
+  'epic',
+  'item',
+  'kind',
+  'q',
+  'after',
+  'focus',
+  'limit',
+];
 /** An item or epic number: a positive integer, the tracker's and GitHub's both. */
 const POSITIVE = /^[1-9][0-9]{0,9}$/;
 const ITEM_NUMBER_MAX = 2_147_483_647;
@@ -150,8 +174,8 @@ export function decisionLogCursorText(cursor: DecisionLogCursor): string {
 }
 
 /**
- * `GET /api/v1/decisions`'s query (422 `query-invalid` with `field`): every parameter known and given once, `epic`
- * only with `project`, `q` at most `DECISION_LOG_QUERY_MAX` code points, `limit` 1–`DECISION_LOG_PAGE_MAX`.
+ * `GET /api/v1/decisions`'s query (422 `query-invalid` with `field`): every parameter known and given once, an epic
+ * number and `item` only with `project`, `focus` alone (with `limit` at most), `q` at most `DECISION_LOG_QUERY_MAX` code points, `limit` 1–`DECISION_LOG_PAGE_MAX`.
  */
 export function checkDecisionLogQuery(
   params: Iterable<readonly [string, string]>,
@@ -172,10 +196,27 @@ export function checkDecisionLogQuery(
       throw new InputError('project', 'project must be a project slug');
     }
     const rawEpic = values.get('epic');
-    const epic = rawEpic === undefined ? null : positiveOf('epic', rawEpic, ITEM_NUMBER_MAX);
-    if (epic !== null && project === null) {
+    const epic =
+      rawEpic === undefined
+        ? null
+        : rawEpic === DECISION_LOG_NO_EPIC
+          ? DECISION_LOG_NO_EPIC
+          : positiveOf('epic', rawEpic, ITEM_NUMBER_MAX);
+    if (typeof epic === 'number' && project === null) {
       // An epic number names an item of one project.
       throw new InputError('epic', 'epic needs a project');
+    }
+    const rawItem = values.get('item');
+    const item = rawItem === undefined ? null : positiveOf('item', rawItem, ITEM_NUMBER_MAX);
+    if (item !== null && project === null) {
+      throw new InputError('item', 'item needs a project');
+    }
+    const rawFocus = values.get('focus');
+    const focus = rawFocus === undefined ? null : positiveOf('focus', rawFocus, Number.MAX_SAFE_INTEGER);
+    const besideFocus = [...values.keys()].find((name) => name !== 'focus' && name !== 'limit');
+    if (focus !== null && besideFocus !== undefined) {
+      // The jump clears every filter so the entry is always found (#1327 UX §7.3).
+      throw new InputError(besideFocus, `${besideFocus} cannot be combined with focus`);
     }
     const rawKind = values.get('kind');
     if (rawKind !== undefined && !isAskCategory(rawKind)) {
@@ -194,7 +235,7 @@ export function checkDecisionLogQuery(
     const rawLimit = values.get('limit');
     const limit =
       rawLimit === undefined ? DECISION_LOG_PAGE_MAX : positiveOf('limit', rawLimit, DECISION_LOG_PAGE_MAX);
-    return { project, epic, kind: rawKind ?? null, q, after, limit };
+    return { project, epic, item, kind: rawKind ?? null, q, after, focus, limit };
   });
 }
 
@@ -268,6 +309,7 @@ export function isDecisionLogListDto(value: unknown): value is DecisionLogListDt
     isRecord(value) &&
     Array.isArray(value['decisions']) &&
     value['decisions'].every(isDecisionLogEntryDto) &&
+    isCount(value['total']) &&
     (value['next'] === null || (isString(value['next']) && decisionLogCursorOf(value['next']) !== null))
   );
 }

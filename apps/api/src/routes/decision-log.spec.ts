@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test';
 import { isDecisionLogEntryDto, isDecisionLogListDto, type DecisionLogEntryDto } from '@shared/contracts';
 import {
   decisionWorld,
@@ -196,7 +197,7 @@ describe('GET /api/v1/decisions', () => {
     await everyKind(world);
     for (const q of ['%22', '*', '%22%22%22']) {
       const list = await listAs(world.owner, `?q=${q}`);
-      expect(list).toEqual({ decisions: [], next: null });
+      expect(list).toEqual({ decisions: [], next: null, total: 0 });
     }
   });
 
@@ -220,6 +221,76 @@ describe('GET /api/v1/decisions', () => {
     expect(response.status).toBe(422);
     expect(await slugOf(response)).toBe('query-invalid');
     expect(((await response.json()) as { field: string }).field).toBe(field);
+  });
+
+  it('counts every match across pages in total, and never a hidden entry', async () => {
+    const world = await decisionWorld();
+    await everyKind(world);
+    expect((await listAs(world.owner, '?limit=2')).total).toBe(7);
+    const member = await listAs(world.member, '?limit=1');
+    expect(member.decisions).toHaveLength(1);
+    expect(member.total).toBe(2);
+    expect((await listAs(world.member, '?q=хранилище')).total).toBe(2);
+    expect((await listAs(world.owner, '?kind=money')).total).toBe(1);
+    expect((await listAs(world.owner, '?q=%22')).total).toBe(0);
+  });
+
+  it('narrows to one item of a project, and to entries outside any epic', async () => {
+    const world = await decisionWorld();
+    const first = await seedDecision(world.account, world.slug, { kind: 'scope', number: 12 });
+    const second = await seedDecision(world.account, world.slug, { kind: 'design', number: 12 });
+    const other = await seedDecision(world.account, world.slug, { kind: 'scope', number: 13 });
+    await setEpic(other, 40);
+    const narrowed = await listAs(world.member, `?project=${world.slug}&item=12`);
+    expect(narrowed.decisions.map((entry) => entry.id).sort()).toEqual([first, second].sort());
+    expect(narrowed.total).toBe(2);
+    expect((await idsAs(world.owner, '?epic=none')).sort()).toEqual([first, second].sort());
+    const refused = await decisionsAs(world.owner, '?item=12');
+    expect(refused.status).toBe(422);
+  });
+
+  it('opens at a focused entry: the first page when it holds it, otherwise a page starting at it', async () => {
+    const world = await decisionWorld();
+    const ids: number[] = [];
+    for (let day = 1; day <= 5; day += 1) {
+      ids.push(
+        await seedDecision(world.account, world.slug, {
+          kind: 'scope',
+          decidedAt: `2026-12-0${String(day)}T10:00:00Z`,
+        }),
+      );
+    }
+    const [oldest, second] = ids;
+    const near = await listAs(world.owner, `?focus=${String(ids[3] ?? 0)}&limit=2`);
+    expect(near.decisions.map((entry) => entry.id)).toEqual([ids[4], ids[3]]);
+    const far = await listAs(world.owner, `?focus=${String(second ?? 0)}&limit=2`);
+    expect(far.decisions.map((entry) => entry.id)).toEqual([second, oldest]);
+    expect(far.total).toBe(5);
+    expect(far.next).toBeNull();
+  });
+
+  it('answers a focus on a hidden entry with 404, and a focus with a filter with 422', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const hidden = await decisionsAs(world.member, `?focus=${String(ids['money'] ?? 0)}`);
+    expect(hidden.status).toBe(404);
+    expect(await slugOf(hidden)).toBe('decision-not-found');
+    const visible = await listAs(world.member, `?focus=${String(ids['scope'] ?? 0)}`);
+    expect(visible.decisions.map((entry) => entry.id)).toContain(ids['scope']);
+    expect((await decisionsAs(world.owner, `?focus=${String(ids['scope'] ?? 0)}&kind=scope`)).status).toBe(
+      422,
+    );
+  });
+
+  it('answers a filter on an archived project with 404 project-not-found', async () => {
+    const world = await decisionWorld();
+    await seedDecision(world.account, world.slug, { kind: 'scope' });
+    await env.DB.prepare('UPDATE projects SET archived_at = ?2 WHERE slug = ?1')
+      .bind(world.slug, '2026-12-10T10:00:00Z')
+      .run();
+    const response = await decisionsAs(world.owner, `?project=${world.slug}`);
+    expect(response.status).toBe(404);
+    expect(await slugOf(response)).toBe('project-not-found');
   });
 
   it('refuses a job token', async () => {
