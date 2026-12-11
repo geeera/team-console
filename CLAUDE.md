@@ -974,7 +974,8 @@ and Actions columns for H-2/2-B), `job_events` (append-only, `seq` per job, ≤ 
 `POST /projects/:slug/jobs` (Run now; `{kind, items?, needsLocal?, maxMinutes?, role?}`; 409 `tracker-not-cut-over` on a
 GitHub project for a kind off `JOB_KINDS_BEFORE_CUTOVER` (extension `kind` and a jobs detail, #811), 409 `job-exists` while a slot job of that kind is live — no `Idempotency-Key`, the dedupe key is the
 replay guard; audit `job.dispatched`), `GET …/jobs[?state=&after=&limit=]`, `GET …/jobs/:id`, `GET …/jobs/:id/events`
-(reads for the owner, a member and the project's own job), `GET|PUT …/runner-policy` and `GET|PUT /accounts/:id/runner-policy`
+(reads for the owner, a member and the project's own job; every job DTO goes through `jobDtoOf` with a
+`JobDtoView`, and `result.metrics`' `JOB_COST_METRIC_KEYS` reach an owner of the account alone, `canManageProject`, #1407), `GET|PUT …/runner-policy` and `GET|PUT /accounts/:id/runner-policy`
 (ADR 0008 decision 12: `{mode: any}` | `{mode: pinned, runner}` | `{mode: failover, preferred, fallback, offline_after_seconds}`,
 `checkRunnerPolicy`; a policy naming a runner that is not an unrevoked runner of the account is 422 `runner-policy-invalid`;
 audit `runner.policy-changed`). `POST …/team/pause|resume` on a console-tracker project writes `team_state` (`TeamStateDto`,
