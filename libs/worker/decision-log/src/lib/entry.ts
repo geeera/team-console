@@ -302,7 +302,7 @@ export interface TrackerDecisionContext {
   readonly accountId: string;
   readonly projectSlug: string;
   readonly ownerDecision: { readonly id: number } | { readonly newestOfItem: number };
-  readonly item: { readonly number: number; readonly key: string; readonly title: string };
+  readonly item: { readonly number: number; readonly key: string | null; readonly title: string };
   readonly epicNumber: number | null;
   /** The open ask's category first, then the item's `owner:*` labels (`trackerCategoriesOf`). */
   readonly categories: readonly OwnerCategory[];

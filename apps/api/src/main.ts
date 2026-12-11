@@ -10,6 +10,7 @@ import {
 import { createApiApp } from './app';
 import type { ApiEnv } from './env';
 import { ApiGitHub } from './github';
+import { sweepDecisionLog } from './decision-log/sweep';
 import { sweepSchedules } from './jobs/schedule-sweep';
 
 // One per isolate, shared by the app and the Cron sweep's dispatches (#716), so both reuse its caches.
@@ -45,6 +46,10 @@ export default {
     // #1326: the usage-window readings' retention, once an hour.
     ctx.waitUntil(
       runLoggedSweep(logger, 'limit reading sweep failed', () => sweepLimitReadings(env, now, logger)),
+    );
+    // #1327: the decision log's backfill of tracker decisions written before it (never a deletion).
+    ctx.waitUntil(
+      runLoggedSweep(logger, 'decision log sweep failed', () => sweepDecisionLog(env, now, logger)),
     );
   },
 } satisfies ExportedHandler<ApiEnv>;
