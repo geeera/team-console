@@ -364,7 +364,8 @@
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "wartet auf das Team",
-      "open": "Kommentar auf GitHub"
+      "open": "Kommentar auf GitHub",
+      "moreWaiting": "Noch offen: {{n}} — der Reihe nach beantworten"
     },
     "confirm": {
       "goTitle": "Go für das Release?",
@@ -4773,6 +4774,26 @@
       "unread": "Ziel · nicht alles gelesen",
       "plain": "Ziel",
       "aria": "{{name}}: {{line}}. „Ziel“ öffnen"
+    }
+  },
+  "queue": {
+    "start": "Der Reihe nach beantworten · {{n}}",
+    "title": "Der Reihe nach",
+    "position": "{{pos}} von {{total}}",
+    "skip": "Überspringen",
+    "close": "Schließen",
+    "announceNext": "Weiter: {{pos}} von {{total}}, {{title}}.",
+    "goneSkipped": "#{{n}} wartet nicht mehr auf Sie — wird übersprungen.",
+    "endAnswered": "Beantwortet: {{answered}}.",
+    "endSkipped": "Beantwortet: {{answered}}. Übersprungen: {{skipped}} — sie bleiben in „Wartet auf Sie“.",
+    "reviewSkipped": "Übersprungene durchgehen",
+    "newArrived": "Während Sie geantwortet haben, kam noch etwas: {{n}}",
+    "answerNew": "Auch diese beantworten",
+    "leave": {
+      "title": "Ohne Antwort verlassen?",
+      "message": "Ihre Auswahl bei dieser Frage wird nicht gespeichert.",
+      "ok": "Verlassen",
+      "stay": "Bleiben"
     }
   },
   "limits": {

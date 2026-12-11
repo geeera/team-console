@@ -229,6 +229,8 @@ export function answerRequestOf(
   ownerSaid: string,
   reason = '',
   decision?: DecisionBinding,
+  // #1323: 'push' when the push button «Как рекомендовано» opened the confirmation.
+  via: NonNullable<AnswerRequest['via']> = 'web',
 ): AnswerRequest {
   const text = reason.trim();
   if (NEEDS_REASON.has(command) && text === '') {
@@ -239,7 +241,7 @@ export function answerRequestOf(
   }
   const request: AnswerRequest = text === '' ? { command, ownerSaid } : { command, text, ownerSaid };
   // #1323: an answer on an option card is bound to the revision the owner saw, and an approve names every choice.
-  return decision === undefined ? request : { ...request, decision, via: 'web' };
+  return decision === undefined ? request : { ...request, decision, via };
 }
 
 /** What a decision answers: the item's section and the open console ask it names (`null`: none is open). */

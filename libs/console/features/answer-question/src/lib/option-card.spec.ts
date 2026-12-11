@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, TemplateRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { decisionsUrl } from '@console/entities/item';
 import { AnsweredItems, NeedsYouCounts } from '@console/entities/project';
@@ -182,6 +182,35 @@ describe('AnswerQuestion on an option card (#1323)', () => {
     expect(radio(2, 'a').checked).toBe(true);
     expect(root.querySelector('[data-testid="option-changed"]')).toBeNull();
     expect(primary()?.textContent?.trim()).toBe('Как рекомендовано');
+  });
+
+  it('leaves the answer row to its host with `actionsOutside`, which renders `actions` (slice 3b: the queue pins it)', async () => {
+    const { fixture, root, render } = await setup();
+    expect(root.querySelector('[data-command="approve"]')).not.toBeNull();
+
+    fixture.componentRef.setInput('actionsOutside', true);
+    await render();
+    expect(root.querySelector('[data-command]')).toBeNull();
+    expect(root.querySelector('tc-option-answer')).not.toBeNull();
+    expect(fixture.componentInstance.actions()).toBeInstanceOf(TemplateRef);
+  });
+
+  it('hasUnsent says whether a changed choice or a comment would be lost (slice 3: the queue asks first)', async () => {
+    const { fixture, choose, root, render } = await setup();
+    expect(fixture.componentInstance.hasUnsent()).toBe(false);
+
+    await choose(2, 'b');
+    expect(fixture.componentInstance.hasUnsent()).toBe(true);
+
+    root.querySelector<HTMLButtonElement>('[data-testid="option-restore"]')?.click();
+    await render();
+    expect(fixture.componentInstance.hasUnsent()).toBe(false);
+
+    const comment = root.querySelector('textarea') as HTMLTextAreaElement;
+    comment.value = 'Keep it cheap';
+    comment.dispatchEvent(new Event('input'));
+    await render();
+    expect(fixture.componentInstance.hasUnsent()).toBe(true);
   });
 
   it('writes a scope item at once, bound to the revision with every choice; the comment is what the owner said', async () => {
@@ -525,5 +554,94 @@ describe('AnswerQuestion on an option card (#1323)', () => {
 
     expect(root.querySelector('fieldset')).toBeNull();
     expect(root.querySelector('[data-command="approve"]')?.textContent?.trim()).toBe('Утвердить');
+  });
+});
+
+// #1323 slice 4: the push button «Как рекомендовано» opens the confirmation; only «Подтвердить» writes, `via: 'push'`.
+describe('AnswerQuestion from the push button (#1323 slice 4)', () => {
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('opens «Ответить как рекомендовано?» for a scope item and writes nothing until «Подтвердить»', async () => {
+    const { fixture, http, calls } = await setup();
+    const card = fixture.componentInstance;
+    expect(card.canConfirmRecommended()).toBe(true);
+
+    const opened = card.confirmRecommended();
+    await Promise.resolve();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.content).toBe(DecisionConfirmSheet);
+    expect(calls[0]?.options.title).toBe('Ответить как рекомендовано?');
+    const data = calls[0]?.options.data as DecisionConfirmData;
+    expect(data.categories).toEqual([]);
+    expect(data.overrides).toEqual({});
+    http.expectNone(URL);
+    expect(card.canConfirmRecommended(), 'one sheet at a time').toBe(false);
+
+    const sending = data.send();
+    const sent = http.expectOne(URL);
+    expect(sent.request.body).toEqual({
+      command: 'approve',
+      ownerSaid: 'Как рекомендовано',
+      via: 'push',
+      decision: {
+        revision: REVISION,
+        confirmed: true,
+        choices: [
+          { number: 1, letter: 'a' },
+          { number: 2, letter: 'a' },
+        ],
+      },
+    });
+    sent.flush(WRITTEN, { status: 201, statusText: 'Created' });
+    await sending;
+    calls[0]?.closed.next(true);
+    await opened;
+  });
+
+  it('«Вернуться к вопросу» writes nothing and leaves the card answerable', async () => {
+    const { fixture, http, calls } = await setup();
+    const opened = fixture.componentInstance.confirmRecommended();
+    await Promise.resolve();
+    calls[0]?.closed.next(false);
+    await opened;
+
+    http.expectNone(URL);
+    expect(fixture.componentInstance.canConfirmRecommended()).toBe(true);
+  });
+
+  it('a money item gets its category’s sheet, recommended choices even after a changed radio', async () => {
+    const money: QuestionItem = { ...ITEM, category: 'money', categories: ['money'] };
+    const { fixture, calls, choose, radio, render } = await setup(money);
+    await choose(2, 'b');
+
+    const opened = fixture.componentInstance.confirmRecommended();
+    await Promise.resolve();
+    expect(calls[0]?.options.title).toBe('Подтвердите решение о деньгах');
+    expect((calls[0]?.options.data as DecisionConfirmData).overrides).toEqual({});
+    calls[0]?.closed.next(false);
+    await opened;
+    await render();
+    expect(radio(2, 'a').checked).toBe(true);
+  });
+
+  it('refuses where no option card takes «Как рекомендовано»', async () => {
+    const plain = await setup({ ...ITEM, ownerQuestionsRevision: null });
+    expect(plain.fixture.componentInstance.canConfirmRecommended()).toBe(false);
+    await plain.fixture.componentInstance.confirmRecommended();
+    expect(plain.calls).toHaveLength(0);
+  });
+
+  it('shows «Вопрос изменился» on request and then takes no push confirmation', async () => {
+    const { fixture, root, render, calls } = await setup();
+    fixture.componentInstance.showQuestionChanged();
+    await render();
+
+    const banner = root.querySelector('[data-testid="decision-banner"]');
+    expect(banner?.getAttribute('data-banner')).toBe('changed');
+    expect(banner?.getAttribute('role')).toBe('alert');
+    expect(banner?.textContent).toContain('Вопрос изменился');
+    expect(fixture.componentInstance.canConfirmRecommended()).toBe(false);
+    await fixture.componentInstance.confirmRecommended();
+    expect(calls).toHaveLength(0);
   });
 });

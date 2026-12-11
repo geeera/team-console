@@ -364,7 +364,8 @@
       },
       "meta": "#{{n}} · {{time}}",
       "waiting": "aguardando a equipe",
-      "open": "Comentário no GitHub"
+      "open": "Comentário no GitHub",
+      "moreWaiting": "Ainda faltam {{n}} — responder um por um"
     },
     "confirm": {
       "goTitle": "Liberar o lançamento?",
@@ -4773,6 +4774,26 @@
       "unread": "Meta · leitura parcial",
       "plain": "Meta",
       "aria": "{{name}}: {{line}}. Abrir “Meta”"
+    }
+  },
+  "queue": {
+    "start": "Responder um por um · {{n}}",
+    "title": "Um por um",
+    "position": "{{pos}} de {{total}}",
+    "skip": "Pular",
+    "close": "Fechar",
+    "announceNext": "A seguir: {{pos}} de {{total}}, {{title}}.",
+    "goneSkipped": "O #{{n}} não espera mais por você — pulando.",
+    "endAnswered": "Respondidos: {{answered}}.",
+    "endSkipped": "Respondidos: {{answered}}. Pulados: {{skipped}} — eles continuam em “Pendências”.",
+    "reviewSkipped": "Rever os pulados",
+    "newArrived": "Enquanto você respondia, chegaram mais: {{n}}",
+    "answerNew": "Responder a eles também",
+    "leave": {
+      "title": "Sair sem responder?",
+      "message": "Sua escolha nesta pergunta não será salva.",
+      "ok": "Sair",
+      "stay": "Ficar"
     }
   },
   "limits": {

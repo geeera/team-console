@@ -140,6 +140,7 @@
       "@console/widgets/team-graph": ["./libs/console/widgets/team-graph/src/index.ts"],
       "@console/widgets/goal": ["./libs/console/widgets/goal/src/index.ts"],
       "@console/widgets/limits-panel": ["./libs/console/widgets/limits-panel/src/index.ts"],
+      "@console/widgets/answer-queue": ["./libs/console/widgets/answer-queue/src/index.ts"],
       "@console/entities/gate": ["./libs/console/entities/gate/src/index.ts"],
       "@console/features/gate-source": ["./libs/console/features/gate-source/src/index.ts"],
       "@console/entities/schedule": ["./libs/console/entities/schedule/src/index.ts"],

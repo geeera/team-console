@@ -39,6 +39,8 @@ export interface IssueOptions {
   readonly installationId?: number;
   /** The repository id GitHub sends; defaults to `repoIdOf(repo)`. A renamed repository keeps its id. */
   readonly repoId?: number;
+  /** The issue body (markdown); a plain sentence by default. */
+  readonly body?: string;
 }
 
 function issue(options: IssueOptions): Record<string, unknown> {
@@ -49,7 +51,7 @@ function issue(options: IssueOptions): Record<string, unknown> {
     labels: (options.labels ?? []).map((name) => ({ name, color: 'ededed' })),
     author_association: options.association ?? 'OWNER',
     user: user('geeera'),
-    body: 'Which of the two?',
+    body: options.body ?? 'Which of the two?',
   };
 }
 

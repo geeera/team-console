@@ -28,12 +28,29 @@ export interface PushNotification {
     readonly tag: string;
     readonly icon: string;
     readonly lang: PushLanguage;
+    /**
+     * #1323: a button beside the notification where the platform draws one (Android and desktop Chrome / Edge; iOS and
+     * Safari show none and the tap alone works). Each `action` has its own `onActionClick` entry.
+     */
+    readonly actions?: readonly PushAction[];
     readonly data: {
       readonly onActionClick: {
-        readonly default: { readonly operation: 'navigateLastFocusedOrOpen'; readonly url: string };
+        readonly default: PushNavigation;
+        readonly recommended?: PushNavigation;
       };
     };
   };
+}
+
+/** What ngsw does on a tap: only ever navigate to a same-origin path built here, never `sendRequest`. */
+export interface PushNavigation {
+  readonly operation: 'navigateLastFocusedOrOpen';
+  readonly url: string;
+}
+
+export interface PushAction {
+  readonly action: 'recommended';
+  readonly title: string;
 }
 
 export class InvalidPushTargetError extends Error {
@@ -85,6 +102,15 @@ export function questionPushUrl(slug: string, number: number): string {
   return `/p/${slug}/questions#${String(number)}`;
 }
 
+/**
+ * `/p/{slug}/questions/recommended#{n}` (#1323): the item with the confirmation of the recommended answer open. The
+ * console's `push-target.ts` admits exactly this form; opening it writes nothing, only «Подтвердить» on the page does.
+ */
+export function recommendedPushUrl(slug: string, number: number): string {
+  assertTarget(slug, number);
+  return `/p/${slug}/questions/recommended#${String(number)}`;
+}
+
 function notification(
   language: PushLanguage,
   title: string,
@@ -104,6 +130,12 @@ function notification(
   };
 }
 
+/**
+ * #1323: `decision` is an item the owner decides (a question, a design, a release), titled «… · нужно ваше решение»;
+ * `answer` is any other waiting item («… · нужен ваш ответ», answered «Готово»).
+ */
+export type QuestionPushKind = 'answer' | 'decision';
+
 export interface QuestionPushInput {
   readonly language: PushLanguage;
   readonly slug: string;
@@ -112,18 +144,47 @@ export interface QuestionPushInput {
   readonly number: number;
   /** The issue title from GitHub: untrusted. */
   readonly issueTitle: string;
+  readonly kind: QuestionPushKind;
+  /**
+   * #1323: the team's valid option card, so the «Как рекомендовано» button may lead to its confirmation. The caller
+   * decides it from the trusted author and the parsed body; nothing of the body reaches the payload.
+   */
+  readonly recommendedAction: boolean;
 }
 
-/** An item that waits for the owner's answer (built by the hooks Worker in #12). */
+/**
+ * An item that waits for the owner's answer (built by the hooks Worker in #12). The lock screen shows the project,
+ * the number and the issue title, never an option, a recommendation, a category or a cost (#1323).
+ */
 export function questionNotification(input: QuestionPushInput): PushNotification {
-  const url = questionPushUrl(input.slug, input.number);
-  return notification(
+  const copy = PUSH_COPY[input.language];
+  const project = cleanPushText(input.projectName);
+  const built = notification(
     input.language,
-    PUSH_COPY[input.language].questionTitle(cleanPushText(input.projectName)),
+    input.kind === 'decision' ? copy.decisionTitle(project) : copy.questionTitle(project),
     `#${String(input.number)} ${input.issueTitle}`,
     `p/${input.slug}/questions/${String(input.number)}`,
-    url,
+    questionPushUrl(input.slug, input.number),
   );
+  if (!input.recommendedAction) {
+    return built;
+  }
+  const { notification: shown } = built;
+  return {
+    notification: {
+      ...shown,
+      actions: [{ action: 'recommended', title: copy.recommendedAction }],
+      data: {
+        onActionClick: {
+          ...shown.data.onActionClick,
+          recommended: {
+            operation: 'navigateLastFocusedOrOpen',
+            url: recommendedPushUrl(input.slug, input.number),
+          },
+        },
+      },
+    },
+  };
 }
 
 /** A same-origin path, optionally with a digits-only fragment: never another origin, scheme or query. */

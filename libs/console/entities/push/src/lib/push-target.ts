@@ -2,16 +2,24 @@ import { isValidSlug } from '@shared/contracts';
 
 /**
  * Where a tapped notification may lead (#11 builds the URL on the server): the cross-project Needs you list, the
- * account owner's notices (#793), one question in its project, or the project's PM chat (#17). Anything else is
+ * account owner's notices (#793), one question in its project, the same question with the confirmation of the
+ * recommended answer open (#1323, the «Как рекомендовано» button), or the project's PM chat (#17). Anything else is
  * ignored — a notification never navigates the app anywhere else.
  */
 export type PushTarget =
   | { readonly kind: 'needs-you' }
   | { readonly kind: 'notices' }
   | { readonly kind: 'question'; readonly slug: string; readonly number: number }
+  | { readonly kind: 'question-recommended'; readonly slug: string; readonly number: number }
   | { readonly kind: 'chat'; readonly slug: string };
 
-const QUESTIONS_PATH = /^\/p\/([^/]+)\/questions$/;
+/**
+ * The path segment after `questions` of the push button's URL (`/p/{slug}/questions/recommended#n`, #1323): the
+ * questions screen opens the confirmation of the recommended answer for `#n`. Opening it writes nothing.
+ */
+export const RECOMMENDED_SEGMENT = 'recommended';
+
+const QUESTIONS_PATH = /^\/p\/([^/]+)\/questions(?:\/(recommended))?$/;
 const CHAT_PATH = /^\/p\/([^/]+)\/chat$/;
 // Any origin works as the base; the check is that the URL stays on it, i.e. is a same-origin path.
 const BASE = 'https://console.invalid';
@@ -55,5 +63,7 @@ export function pushTargetOf(url: unknown): PushTarget | null {
   if (slug === undefined || !isValidSlug(slug) || number === null || !parsed.hash.startsWith('#')) {
     return null;
   }
-  return { kind: 'question', slug, number };
+  return match?.[2] === RECOMMENDED_SEGMENT
+    ? { kind: 'question-recommended', slug, number }
+    : { kind: 'question', slug, number };
 }

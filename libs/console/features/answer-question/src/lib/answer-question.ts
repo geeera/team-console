@@ -1,5 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -10,7 +12,9 @@ import {
   input,
   output,
   signal,
+  TemplateRef,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -131,6 +135,7 @@ function isReasonCommand(command: AnswerCommand): command is ReasonCommand {
     Callout,
     Icon,
     LocalTimePipe,
+    NgTemplateOutlet,
     OptionAnswer,
     ProjectSetupLink,
     RouterLink,
@@ -187,50 +192,55 @@ function isReasonCommand(command: AnswerCommand): command is ReasonCommand {
         />
       }
     }
-    @if (!isAlreadyAnswered()) {
-      <div class="answer__actions" role="group" [attr.aria-label]="item().title">
-        @if (option() !== null) {
-          <button
-            tc-button
-            type="button"
-            variant="primary"
-            data-command="approve"
-            [loading]="pending() === 'approve'"
-            [attr.aria-disabled]="isBusy() ? 'true' : null"
-            (click)="answer('approve')"
-          >
-            {{ primaryLabelKey() | transloco }}
-          </button>
-          @if (item().allowedCommands.includes('reject')) {
-            <button
-              tc-button
-              type="button"
-              variant="secondary"
-              data-command="reject"
-              [loading]="pending() === 'reject'"
-              [attr.aria-disabled]="isBusy() ? 'true' : null"
-              (click)="answer('reject')"
-            >
-              {{ 'answer.command.reject' | transloco }}
-            </button>
-          }
-        } @else {
-          @for (command of item().allowedCommands; track command) {
-            <button
-              tc-button
-              type="button"
-              [variant]="variants[command]"
-              [loading]="pending() === command"
-              [attr.aria-disabled]="isBusy() ? 'true' : null"
-              [attr.data-command]="command"
-              (click)="answer(command)"
-            >
-              {{ 'answer.command.' + command | transloco }}
-            </button>
-          }
-        }
-      </div>
+    @if (!actionsOutside()) {
+      <ng-container [ngTemplateOutlet]="actionsTemplate" />
     }
+    <ng-template #actionsTemplate>
+      @if (!isAlreadyAnswered()) {
+        <div #actionsGroup class="answer__actions" role="group" [attr.aria-label]="item().title">
+          @if (option() !== null) {
+            <button
+              tc-button
+              type="button"
+              variant="primary"
+              data-command="approve"
+              [loading]="pending() === 'approve'"
+              [attr.aria-disabled]="isBusy() ? 'true' : null"
+              (click)="answer('approve')"
+            >
+              {{ primaryLabelKey() | transloco }}
+            </button>
+            @if (item().allowedCommands.includes('reject')) {
+              <button
+                tc-button
+                type="button"
+                variant="secondary"
+                data-command="reject"
+                [loading]="pending() === 'reject'"
+                [attr.aria-disabled]="isBusy() ? 'true' : null"
+                (click)="answer('reject')"
+              >
+                {{ 'answer.command.reject' | transloco }}
+              </button>
+            }
+          } @else {
+            @for (command of item().allowedCommands; track command) {
+              <button
+                tc-button
+                type="button"
+                [variant]="variants[command]"
+                [loading]="pending() === command"
+                [attr.aria-disabled]="isBusy() ? 'true' : null"
+                [attr.data-command]="command"
+                (click)="answer(command)"
+              >
+                {{ 'answer.command.' + command | transloco }}
+              </button>
+            }
+          }
+        </div>
+      }
+    </ng-template>
     <p class="tc-sr-only" aria-live="polite">
       @if (pending() !== null) {
         {{ 'answer.busy' | transloco: { n: item().number } }}
@@ -293,6 +303,14 @@ export class AnswerQuestion {
   readonly answered = output<AnswerGiven>();
   /** The item changed on GitHub (closed, no longer waiting): the list should be read again. */
   readonly refreshRequested = output<void>();
+  /**
+   * The actions outlet (#1323 slice 3b): the host pins the answer row elsewhere (the queue's footer) by rendering
+   * `actions` itself, and the card leaves it out. Off: the row stays under the card's questions.
+   */
+  readonly actionsOutside = input(false, { transform: booleanAttribute });
+  /** The answer row, for a host that pins it (`actionsOutside`); empty while the item is answered elsewhere. */
+  readonly actions = viewChild<TemplateRef<unknown>>('actionsTemplate');
+  private readonly actionsGroup = viewChild<ElementRef<HTMLElement>>('actionsGroup');
 
   protected readonly variants = VARIANTS;
   /** The command being written; set before any dialog opens, so a second tap is ignored. */
@@ -300,7 +318,8 @@ export class AnswerQuestion {
   private readonly asking = signal(false);
   /** Recorded: the card stamps and folds away; nothing on it takes another answer meanwhile. */
   private readonly recorded = signal(false);
-  protected readonly isBusy = computed(() => this.pending() !== null || this.asking() || this.recorded());
+  /** Writing, asking or recorded: the card takes nothing new (#1323: the push arrival checks it too). */
+  readonly isBusy = computed(() => this.pending() !== null || this.asking() || this.recorded());
   protected readonly failure = signal<AnswerFailure | null>(null);
   private lastSent: SentAnswer | null = null;
 
@@ -324,6 +343,10 @@ export class AnswerQuestion {
   protected readonly comment = signal('');
   protected readonly banner = signal<DecisionBanner | null>(null);
   protected readonly isAlreadyAnswered = computed(() => this.banner()?.kind === 'already');
+  /** #1323 slice 3: a changed choice or a typed comment not sent yet; the queue asks before it leaves them. */
+  readonly hasUnsent = computed(
+    () => !this.recorded() && (Object.keys(this.overrides()).length > 0 || this.comment().trim() !== ''),
+  );
   protected readonly primaryLabelKey = computed(() => {
     const option = this.option();
     return option !== null && changesOf(option.questions, this.overrides()).length > 0
@@ -364,6 +387,52 @@ export class AnswerQuestion {
       return;
     }
     await this.send(request);
+  }
+
+  /**
+   * #1323 slice 4: whether the push button «Как рекомендовано» can open its confirmation here — an option card that
+   * still takes «Как рекомендовано», with nothing in flight and no safety banner up.
+   */
+  canConfirmRecommended(): boolean {
+    return (
+      this.option() !== null &&
+      !this.isBusy() &&
+      this.banner() === null &&
+      this.item().allowedCommands.includes('approve')
+    );
+  }
+
+  /**
+   * #1323 slice 4: the push button «Как рекомендовано» led here. The choices go back to the recommendations and the
+   * confirmation opens — the category's sheet for money, legal, access or release, «Ответить как рекомендовано?»
+   * otherwise. Only its «Подтвердить» writes, `via: 'push'`; «Вернуться к вопросу» leaves the card as it is.
+   */
+  async confirmRecommended(): Promise<void> {
+    const option = this.option();
+    if (option === null || !this.canConfirmRecommended()) {
+      return;
+    }
+    this.overrides.set({});
+    const comment = this.comment().trim();
+    const ownerSaid = comment === '' ? this.transloco.translate('answer.decision.asRecommended') : comment;
+    const request = answerRequestOf(
+      'approve',
+      ownerSaid,
+      '',
+      { revision: option.revision, choices: decisionChoicesOf(option.questions, {}), confirmed: true },
+      'push',
+    );
+    await this.confirmAndSend(sensitiveCategoriesOf(categoriesOfItem(this.item())), option, request);
+  }
+
+  /**
+   * #1323 slice 4: the item changed between the push and the re-read: «Вопрос изменился» over the current questions,
+   * the choices reset to their recommendations, and no confirmation.
+   */
+  showQuestionChanged(): void {
+    this.overrides.set({});
+    this.lastSent = null;
+    this.showBanner({ kind: 'changed' });
   }
 
   /** Repeats the last request unchanged, so a comment that did get written is replayed, not posted again. */
@@ -558,7 +627,8 @@ export class AnswerQuestion {
     const root = this.host.nativeElement;
     const focused = root.ownerDocument.activeElement;
     if (focused !== null && root.querySelector('[data-testid="answer-error"]')?.contains(focused)) {
-      root.querySelector<HTMLElement>(`[data-command="${command}"]`)?.focus();
+      const actions = this.actionsGroup()?.nativeElement ?? root;
+      actions.querySelector<HTMLElement>(`[data-command="${command}"]`)?.focus();
     }
   }
 

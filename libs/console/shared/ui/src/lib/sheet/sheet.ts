@@ -42,9 +42,22 @@ export interface SheetOptions<D> {
    * owns the one scroller on screen. Takes precedence over `width`.
    */
   readonly size?: 'default' | 'full';
+  /**
+   * #1323: the sheet is one browser history entry. Back (the browser's, Android's) closes it in one step — through a
+   * close guard when its content set one — and never leaves the page under it; closing it any other way drops the
+   * entry again. Other sheets close on any back navigation, as the CDK does.
+   */
+  readonly historyEntry?: boolean;
 }
 
 let nextSheetId = 0;
+
+/** The `history.state` key that marks a sheet's own entry (`SheetOptions.historyEntry`). */
+const SHEET_HISTORY_KEY = 'tcSheet';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 /** A fixed subtitle, or one that follows the content (#107: «в <project>» as the project picker changes). */
 function subtitleOf(subtitle: string | Signal<string> | undefined): Signal<string> | null {
@@ -65,10 +78,28 @@ export class Sheet {
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly scrollLocks = new SheetScrollLocks(inject(DOCUMENT).documentElement);
+  private readonly document = inject(DOCUMENT);
+  private readonly scrollLocks = new SheetScrollLocks(this.document.documentElement);
 
   constructor() {
     inject(OpenSheets).attach(() => this.closeAll());
+    this.dropOrphanedHistoryMark();
+  }
+
+  /**
+   * A reload while a sheet held its history entry leaves that entry marked, with no sheet to own it (#1323 slice 3b).
+   * The kit starts with no sheet open, so any mark found now is such an orphan: it is replaced away, so no later sheet
+   * or Back handler takes the entry for a sheet's. The entry itself stays; a page cannot remove history entries.
+   */
+  private dropOrphanedHistoryMark(): void {
+    const history = this.document.defaultView?.history;
+    const state: unknown = history?.state;
+    if (history === undefined || !isRecord(state) || !(SHEET_HISTORY_KEY in state)) {
+      return;
+    }
+    const rest: Record<string, unknown> = { ...state };
+    delete rest[SHEET_HISTORY_KEY];
+    history.replaceState(rest, '');
   }
 
   open<R = unknown, D = unknown>(content: ComponentType<unknown>, options: SheetOptions<D>): DialogRef<R> {
@@ -94,8 +125,10 @@ export class Sheet {
         : 'tc-dialog-panel';
     const sheetPanel = isFull ? ['tc-sheet-panel', 'tc-sheet-panel--full'] : 'tc-sheet-panel';
 
-    return this.dialog.open<R, D, unknown>(content, {
+    const ref = this.dialog.open<R, D, unknown>(content, {
       data: options.data ?? null,
+      // A sheet with its own history entry decides what Back means itself (`holdHistoryEntry`).
+      closeOnNavigation: options.historyEntry !== true,
       role: options.role ?? 'dialog',
       ariaModal: true,
       ariaLabelledBy: frame.subtitle === null ? frame.titleId : `${frame.titleId} ${frame.subtitleId}`,
@@ -119,6 +152,46 @@ export class Sheet {
           { provide: SheetCloseGuard, useValue: closeGuard },
         ],
       },
+    });
+    if (options.historyEntry === true) {
+      this.holdHistoryEntry(ref, closeGuard);
+    }
+    return ref;
+  }
+
+  /**
+   * Pushes an entry with the page's own URL and state (the router sees no navigation), marked as this sheet's. Back
+   * pops it: the close guard decides, and while the sheet stays open the entry goes back. A close by any other way
+   * pops the entry itself — unless the app navigated meanwhile, when the entry on top is no longer the sheet's.
+   */
+  private holdHistoryEntry<R>(ref: DialogRef<R>, closeGuard: SheetCloseGuard): void {
+    const view = this.document.defaultView;
+    if (view === null) {
+      return;
+    }
+    const history = view.history;
+    const mark = `tc-sheet-${nextSheetId++}`;
+    const push = (): void => {
+      const state: unknown = history.state;
+      history.pushState({ ...(isRecord(state) ? state : {}), [SHEET_HISTORY_KEY]: mark }, '');
+    };
+    const onPop = (): void => {
+      if (closeGuard.request()) {
+        // The guard asks first; the sheet is still open, so it gets its entry back. Its own close pops it later.
+        push();
+        return;
+      }
+      view.removeEventListener('popstate', onPop);
+      ref.close();
+    };
+    push();
+    view.addEventListener('popstate', onPop);
+    ref.closed.subscribe(() => {
+      view.removeEventListener('popstate', onPop);
+      const state: unknown = history.state;
+      if (isRecord(state) && state[SHEET_HISTORY_KEY] === mark) {
+        history.back();
+      }
     });
   }
 

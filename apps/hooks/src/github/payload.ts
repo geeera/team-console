@@ -81,6 +81,8 @@ function labelNamesOf(item: JsonObject): string[] {
 export interface IssueRef {
   readonly number: number;
   readonly title: string;
+  /** Untrusted markdown; read only to decide whether the item is the team's option card (#1323), never sent on. */
+  readonly body: string;
   readonly labels: readonly string[];
   readonly author: IssueAuthor;
 }
@@ -94,6 +96,7 @@ export function issueOf(payload: JsonObject): IssueRef | null {
   return {
     number,
     title: stringAt(issue, 'title') ?? '',
+    body: stringAt(issue, 'body') ?? '',
     labels: labelNamesOf(issue),
     author: authorOf(issue),
   };
