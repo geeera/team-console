@@ -47,7 +47,10 @@ export const DECISION_LOG_TITLE_MAX = 300;
  * backfilled from before the log. The login of an unverified entry is a display placeholder, never a claim.
  */
 export type DecisionLogProvenance = 'verified' | 'unverified';
-export const DECISION_LOG_PROVENANCES: readonly DecisionLogProvenance[] = Object.freeze(['verified', 'unverified']);
+export const DECISION_LOG_PROVENANCES: readonly DecisionLogProvenance[] = Object.freeze([
+  'verified',
+  'unverified',
+]);
 
 export interface DecisionLogRef {
   readonly id: number;

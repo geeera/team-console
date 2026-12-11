@@ -25,7 +25,9 @@ describe('checkDecisionLogQuery', () => {
   });
 
   it('reads every filter, trims the search and parses the cursor', () => {
-    expect(check('project=tc&epic=12&kind=scope&q=%20хранилище%20&after=2026-12-01T10:00:00Z/42&limit=5')).toEqual({
+    expect(
+      check('project=tc&epic=12&kind=scope&q=%20хранилище%20&after=2026-12-01T10:00:00Z/42&limit=5'),
+    ).toEqual({
       ok: true,
       value: {
         project: 'tc',
@@ -115,7 +117,9 @@ describe('the DTO guards', () => {
   });
 
   it('refuse an entry without provenance, with an unknown kind, or a page with a malformed cursor', () => {
-    expect(isDecisionLogEntryDto({ ...ENTRY, decidedBy: { kind: 'owner', login: 'acme-owner' } })).toBe(false);
+    expect(isDecisionLogEntryDto({ ...ENTRY, decidedBy: { kind: 'owner', login: 'acme-owner' } })).toBe(
+      false,
+    );
     expect(isDecisionLogEntryDto({ ...ENTRY, kind: 'budget' })).toBe(false);
     expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later' })).toBe(false);
   });

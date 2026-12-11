@@ -167,7 +167,8 @@ const VISIBLE_COLUMNS = COLUMNS.split(', ')
  * The entries of `d` a caller may read: its project's current account must be the row's (a row whose project moved
  * accounts is nobody's until a migration says otherwise: fail closed), and the row must pass `visibilitySqlOf`.
  */
-const VISIBLE_FROM = 'decision_log d JOIN projects p ON p.slug = d.project_slug AND p.account_id = d.account_id';
+const PROJECT_JOIN = 'JOIN projects p ON p.slug = d.project_slug AND p.account_id = d.account_id';
+const VISIBLE_FROM = `decision_log d ${PROJECT_JOIN}`;
 
 /** Why an append wrote nothing: the comment is in the log already, or its revision was decided first by another. */
 export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';
@@ -388,7 +389,9 @@ export class DecisionLogRepo {
       terms.push(`d.kind = ${bind(filter.kind)}`);
     }
     if (filter.match !== null) {
-      terms.push(`d.id IN (SELECT rowid FROM decision_log_fts WHERE decision_log_fts MATCH ${bind(filter.match)})`);
+      terms.push(
+        `d.id IN (SELECT rowid FROM decision_log_fts WHERE decision_log_fts MATCH ${bind(filter.match)})`,
+      );
     }
     if (filter.after !== null) {
       const at = bind(filter.after.decidedAt);
@@ -431,11 +434,11 @@ export class DecisionLogRepo {
     const { results } = await this.db
       .prepare(
         `SELECT l.decision_id AS id, 'superseded-by' AS direction, d.id AS ref_id, d.decided_at AS ref_at
-         FROM decision_log_links l JOIN ${VISIBLE_FROM} ON d.id = l.superseded_by
+         FROM decision_log_links l JOIN decision_log d ON d.id = l.superseded_by ${PROJECT_JOIN}
          WHERE l.decision_id IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
          UNION ALL
          SELECT l.superseded_by AS id, 'supersedes' AS direction, d.id AS ref_id, d.decided_at AS ref_at
-         FROM decision_log_links l JOIN ${VISIBLE_FROM} ON d.id = l.decision_id
+         FROM decision_log_links l JOIN decision_log d ON d.id = l.decision_id ${PROJECT_JOIN}
          WHERE l.superseded_by IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
          ORDER BY ref_at, ref_id`,
       )

@@ -54,10 +54,9 @@ describe('visibilitySqlOf', () => {
   });
 
   it('counts an account in both lists as owned, and binds empty lists for a caller in no account', () => {
-    expect(visibilitySqlOf({ ownedAccountIds: ['a', 'a'], memberAccountIds: ['a', 'b'] }, 1, 'log').binds).toEqual([
-      '["a"]',
-      '["b"]',
-    ]);
+    expect(
+      visibilitySqlOf({ ownedAccountIds: ['a', 'a'], memberAccountIds: ['a', 'b'] }, 1, 'log').binds,
+    ).toEqual(['["a"]', '["b"]']);
     const empty = visibilitySqlOf({ ownedAccountIds: [], memberAccountIds: [] }, 1, 'log');
     expect(empty.sql).toContain('log.account_id IN (SELECT value FROM json_each(?1))');
     expect(empty.binds).toEqual(['[]', '[]']);
