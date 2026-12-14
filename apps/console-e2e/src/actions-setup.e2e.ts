@@ -11,6 +11,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { meetsMinTap } from './support/tap-target';
 import { apiClient, seed, useApiKey } from './support/stack';
+import { pickOption } from './support/select';
 
 /**
  * The customer's GitHub Actions setup page (#759 PR 5) end to end. The local stack names `LOCAL_CONSOLE_ORIGIN` as its
@@ -377,7 +378,7 @@ test('Runners: choosing GitHub Actions shows the readiness line; Save waits and 
     readiness({ secret: { status: 'missing' }, workflow: { status: 'missing' } }),
   );
   await page.goto('/settings/runners');
-  await page.getByTestId('runners-policy-pick').selectOption(SLUG);
+  await pickOption(page.getByTestId('runners-policy-pick'), SLUG);
   const editor = page.getByTestId('runners-dispatch');
   await expect(editor.getByTestId('project-dispatch-form')).toBeVisible();
   expect(calls()).toBe(0);

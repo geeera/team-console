@@ -32,7 +32,7 @@ export type SelectStep = -1 | 1 | 'first' | 'last';
 
 /**
  * Where a step from `current` lands when the disabled options are skipped: ±1 is one option, `first` / `last` the
- * ends. Like a native `<select>` the list does not wrap: a step past an end stays put. `-1` with nothing to land on.
+ * ends. Like the browser's own select the list does not wrap: a step past an end stays put. `-1` with nothing to land on.
  */
 export function stepIndex(options: readonly SelectOption[], current: number, move: SelectStep): number {
   const enabled = options.flatMap((option, index) => (option.disabled === true ? [] : [index]));
@@ -69,7 +69,11 @@ export function typeAheadIndexOf(options: readonly SelectOption[], current: numb
   for (let step = 0; step < options.length; step += 1) {
     const index = (from + step) % options.length;
     const option = options[index];
-    if (option !== undefined && option.disabled !== true && option.label.toLocaleLowerCase().startsWith(needle)) {
+    if (
+      option !== undefined &&
+      option.disabled !== true &&
+      option.label.toLocaleLowerCase().startsWith(needle)
+    ) {
       return index;
     }
   }

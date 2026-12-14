@@ -14,8 +14,9 @@ let nextFieldId = 0;
 /**
  * Label, control, hint and error wired together: the label points at the control, the
  * hint and the error are its `aria-describedby`, and an error also sets `aria-invalid`.
- * The control is the native `input`, `textarea` or `select` carrying `tcInput`. `note` is a third line that
- * stays under both (a preview of the value) and is part of the description too.
+ * The control is the native `input` or `textarea` carrying `tcInput`, or a kit control that reads the field itself
+ * (`tc-select`, `tc-date-picker`); a native `select` is never used (#1423, `tools/design-lint` fails on one). `note`
+ * is a third line that stays under both (a preview of the value) and is part of the description too.
  *
  * ```html
  * <tc-field [label]="t('repo.label')" [hint]="t('repo.hint')" [error]="repoError()" required>
@@ -68,7 +69,7 @@ export class Field {
 }
 
 @Directive({
-  selector: 'input[tcInput], textarea[tcInput], select[tcInput]',
+  selector: 'input[tcInput], textarea[tcInput]',
   host: {
     class: 'tc-input',
     '[id]': 'field?.controlId ?? null',

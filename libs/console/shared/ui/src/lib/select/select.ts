@@ -26,7 +26,7 @@ import { BREAKPOINTS } from '../../tokens/breakpoints';
 import { Field } from '../field/field';
 import { Icon } from '../icon/icon';
 import { Sheet } from '../sheet/sheet';
-import { groupsOf, type SelectGroup, type SelectOption } from './select-options';
+import { flattenOptions, groupsOf, type SelectGroup, type SelectOption } from './select-options';
 import { SelectPanel, type SelectPanelData } from './select-panel';
 
 export type { SelectGroup, SelectOption } from './select-options';
@@ -34,7 +34,7 @@ export type { SelectGroup, SelectOption } from './select-options';
 let nextSelectId = 0;
 
 /**
- * The kit's select (#1423, in place of every native `<select>`): a button showing the chosen option (or the
+ * The kit's select (#1423, in place of every browser-native select): a button showing the chosen option (or the
  * placeholder) that opens a listbox — a popover under the button on the Mac, a bottom `Sheet` on the phone — after
  * the APG select-only combobox: `role="combobox"`, `aria-expanded`, `aria-controls`; ↑ ↓ Home End, type-ahead, Enter
  * or Space pick, Escape closes, a click outside closes, and focus comes back to the button either way.
@@ -96,26 +96,40 @@ export class Select implements ControlValueAccessor {
   private readonly id = `tc-select-${nextSelectId++}`;
   protected readonly listboxId = `${this.id}-listbox`;
 
-  /** The committed value: the input's until a pick or a form write replaces it. */
-  readonly selected = linkedSignal<string | null>(() => this.value());
   protected readonly isOpen = signal(false);
   private readonly formDisabled = signal(false);
 
   protected readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
   protected readonly resolvedGroups = computed(() => groupsOf(this.options(), this.groups()));
+  private readonly flatOptions = computed(() => flattenOptions(this.resolvedGroups()));
+
+  /**
+   * The committed value. The `value` input is the truth whenever it changes; a pick (or a form write) the caller has
+   * not echoed back stays only while its option is listed, so an "add one" picker whose chosen option leaves the
+   * list shows its placeholder again, and a form control's value survives a list that is rebuilt around it.
+   */
+  readonly selected = linkedSignal<
+    { readonly value: string | null; readonly options: readonly SelectOption[] },
+    string | null
+  >({
+    source: () => ({ value: this.value(), options: this.flatOptions() }),
+    computation: (source, previous) => {
+      if (previous === undefined || previous.source.value !== source.value) {
+        return source.value;
+      }
+      const kept = previous.value;
+      return kept !== null && source.options.some((option) => option.value === kept) ? kept : source.value;
+    },
+  });
   protected readonly selectedOption = computed((): SelectOption | null => {
     const value = this.selected();
-    for (const group of this.resolvedGroups()) {
-      const match = group.options.find((option) => option.value === value);
-      if (match !== undefined) {
-        return match;
-      }
-    }
-    return null;
+    return this.flatOptions().find((option) => option.value === value) ?? null;
   });
   protected readonly shownLabel = computed(() => this.selectedOption()?.label ?? this.placeholder());
   protected readonly isPlaceholder = computed(() => this.selectedOption() === null);
-  protected readonly controlId = computed(() => this.inputId() ?? this.field?.controlId ?? `${this.id}-trigger`);
+  protected readonly controlId = computed(
+    () => this.inputId() ?? this.field?.controlId ?? `${this.id}-trigger`,
+  );
   protected readonly describedByIds = computed(() => this.describedBy() ?? this.field?.describedBy() ?? null);
   protected readonly isInvalid = computed(() => this.invalid() || (this.field?.error() ?? '') !== '');
   protected readonly listboxLabel = computed(() => this.label() || (this.field?.label() ?? ''));

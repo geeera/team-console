@@ -48,7 +48,8 @@ class Host {
 
 @Component({
   imports: [Select, ReactiveFormsModule],
-  template: `<label for="kind">Тип</label><tc-select inputId="kind" label="Тип" [options]="options" [formControl]="control" />`,
+  template: `<label for="kind">Тип</label
+    ><tc-select inputId="kind" label="Тип" [options]="options" [formControl]="control" />`,
 })
 class FormHost {
   readonly options = OPTIONS;
@@ -80,7 +81,9 @@ function activeOption(): HTMLElement | null {
 
 /** A key press, rendered: the panel lives in the overlay, which only the application tick redraws (zoneless). */
 function key(target: Element | null, name: string, init: KeyboardEventInit = {}): void {
-  target?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+  target?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }),
+  );
   TestBed.tick();
 }
 
@@ -91,7 +94,10 @@ describe('Select', () => {
     isPhone = false;
     await TestBed.configureTestingModule({
       imports: [Host, FormHost],
-      providers: [provideConsoleI18n(), { provide: BreakpointObserver, useValue: { isMatched: () => isPhone } }],
+      providers: [
+        provideConsoleI18n(),
+        { provide: BreakpointObserver, useValue: { isMatched: () => isPhone } },
+      ],
     }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
   });
@@ -273,6 +279,32 @@ describe('Select', () => {
     expect(host.picked()).toBeNull();
   });
 
+  it('keeps a pick the caller has not echoed only while its option is listed (an "add one" picker)', async () => {
+    const { host, trigger, open } = await render();
+    host.value.set(null);
+    await settle();
+    await open();
+    options()[4]?.click();
+    await settle();
+    expect(host.picked()).toBe('design');
+    expect(trigger.textContent?.trim()).toBe('Дизайн');
+
+    // The caller consumed the pick and took the option out of the list: nothing is chosen any more.
+    host.options.set(OPTIONS.slice(0, 4));
+    await settle();
+    expect(trigger.textContent?.trim()).toBe('Выберите…');
+
+    // It comes back: still nothing chosen, so picking it again is a change the caller hears.
+    host.options.set(OPTIONS);
+    host.picked.set(null);
+    await settle();
+    expect(trigger.textContent?.trim()).toBe('Выберите…');
+    await open();
+    options()[4]?.click();
+    await settle();
+    expect(host.picked()).toBe('design');
+  });
+
   it('is disabled as a whole: the button is disabled and a click opens nothing', async () => {
     const { host, trigger, open } = await render();
     host.disabled.set(true);
@@ -288,10 +320,11 @@ describe('Select', () => {
     await settle();
     await open();
     const groups = Array.from(document.querySelectorAll('[role="group"]'));
-    expect(groups.map((group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent)).toEqual([
-      'В сети',
-      'Не в сети',
-    ]);
+    expect(
+      groups.map(
+        (group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
+      ),
+    ).toEqual(['В сети', 'Не в сети']);
     expect(document.querySelectorAll('[role="separator"]')).toHaveLength(1);
     key(listbox(), 'End');
     expect(activeOption()?.getAttribute('data-value')).toBe('design');

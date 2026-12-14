@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
   output,
@@ -16,8 +15,9 @@ import {
   type JobFailure,
   type RunNowKind,
 } from '@console/entities/job';
-import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, Field, FieldControl, Icon } from '@console/shared/ui';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { Button, Field, Icon, Select } from '@console/shared/ui';
 import type { JobDto } from '@shared/contracts';
 
 let nextRunNowId = 0;
@@ -43,7 +43,7 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
  */
 @Component({
   selector: 'tc-run-now',
-  imports: [Button, Field, FieldControl, Icon, TranslocoPipe],
+  imports: [Button, Field, Icon, Select, TranslocoPipe],
   template: `
     <form class="run-now" data-testid="run-now" [attr.aria-labelledby]="titleId" (submit)="run($event)">
       <h4 class="run-now__title" [id]="titleId">{{ 'jobs.runNow.title' | transloco }}</h4>
@@ -54,19 +54,13 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
           [hint]="'jobs.runNow.hint' | transloco"
           required
         >
-          <select
-            #kindSelect
-            tcInput
+          <tc-select
             data-testid="run-now-kind"
+            [options]="kindOptions()"
+            [value]="selected()"
             [disabled]="submitting()"
-            (change)="choose($any($event.target).value)"
-          >
-            @for (kind of kinds; track kind) {
-              <option [value]="kind" [selected]="kind === selected()">
-                {{ 'jobs.kind.' + kind | transloco }}
-              </option>
-            }
-          </select>
+            (valueChange)="choose($event)"
+          />
         </tc-field>
         <button
           tc-button
@@ -135,6 +129,7 @@ const QUEUED_KEY: Readonly<Record<RunNowWait, string>> = {
 })
 export class RunNow {
   private readonly api = inject(JobsApi);
+  private readonly transloco = inject(TranslocoService);
 
   readonly slug = input.required<string>();
   /** Nothing can take the job now (a runner offline or paused, or the team paused): the outcome says what it waits for. */
@@ -142,10 +137,19 @@ export class RunNow {
   /** The job the Worker queued. */
   readonly enqueued = output<JobDto>();
 
-  private readonly kindSelect = viewChild.required<ElementRef<HTMLSelectElement>>('kindSelect');
+  private readonly kindSelect = viewChild.required(Select);
+  private readonly lang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  });
 
   protected readonly titleId = `tc-run-now-${nextRunNowId++}`;
-  protected readonly kinds = RUN_NOW_KINDS;
+  protected readonly kindOptions = computed(() => {
+    this.lang();
+    return RUN_NOW_KINDS.map((kind) => ({
+      value: kind,
+      label: this.transloco.translate(`jobs.kind.${kind}`),
+    }));
+  });
   protected readonly selected = signal<RunNowKind>(RUN_NOW_KINDS[0]);
   protected readonly submitting = signal(false);
   protected readonly failure = signal<JobFailure | null>(null);
@@ -157,7 +161,7 @@ export class RunNow {
 
   /** The header's «Run» lands here (#775): the kind picker is the form's first control. */
   focus(): void {
-    this.kindSelect().nativeElement.focus();
+    this.kindSelect().focus();
   }
 
   protected choose(value: string): void {

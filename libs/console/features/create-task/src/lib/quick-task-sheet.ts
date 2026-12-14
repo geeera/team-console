@@ -40,6 +40,7 @@ import {
   Icon,
   Segment,
   SegmentedRadio,
+  Select,
   Sheet,
   SheetFooter,
 } from '@console/shared/ui';
@@ -97,6 +98,7 @@ let nextFormId = 0;
     RouterLink,
     Segment,
     SegmentedRadio,
+    Select,
     SheetFooter,
     TranslocoPipe,
   ],
@@ -123,6 +125,10 @@ export class QuickTaskSheet {
   protected readonly targets: readonly SprintTarget[] = ['current', 'next', 'backlog'];
 
   protected readonly slug = signal(this.data.slug);
+  protected readonly projectOptions = this.data.projects.map((project) => ({
+    value: project.slug,
+    label: project.displayName,
+  }));
   protected readonly title = signal('');
   protected readonly body = signal('');
   protected readonly kind = signal<QuickTaskKind>('feature');

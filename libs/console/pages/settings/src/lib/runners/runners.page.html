@@ -191,13 +191,12 @@
       <h3 class="runners__policy-title">{{ 'runners.policy.project' | transloco }}</h3>
       @if (projectScope(); as scope) {
       <tc-field [label]="'runners.policy.pickProject' | transloco" required>
-        <select tcInput data-testid="runners-policy-pick" (change)="pickProject($any($event.target).value)">
-          @for (project of projects(); track project.slug) {
-          <option [value]="project.slug" [selected]="project.slug === projectSlug()">
-            {{ project.displayName }}
-          </option>
-          }
-        </select>
+        <tc-select
+          data-testid="runners-policy-pick"
+          [options]="projectOptions()"
+          [value]="projectSlug()"
+          (valueChange)="pickProject($event)"
+        />
       </tc-field>
       <tc-runner-policy-editor
         [scope]="scope"

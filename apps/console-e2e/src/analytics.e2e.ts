@@ -8,6 +8,7 @@ import { ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, useApiKey, type Stack } from './support/stack';
 import { createSprint, localD1, sqlText } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /**
  * The analytics page (#783 S5, #1165) on the real local stack at 1440 px (desktop) and 390 px (iphone), over three
@@ -355,7 +356,7 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   await range(page, '7d').check();
   await expect(page).toHaveURL(/\/analytics\?range=7d$/);
   await loaded(page, 4);
-  await scope(page).selectOption(API_KEY.slug);
+  await pickOption(scope(page), API_KEY.slug);
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}&range=7d$`));
   await loaded(page, 2);
   await range(page, '30d').check();

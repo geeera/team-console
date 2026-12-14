@@ -230,7 +230,9 @@ export class SelectPanel {
   }
 
   private listbox(): HTMLElement {
-    return this.host.nativeElement.querySelector<HTMLElement>('.tc-select-panel__list') ?? this.host.nativeElement;
+    return (
+      this.host.nativeElement.querySelector<HTMLElement>('.tc-select-panel__list') ?? this.host.nativeElement
+    );
   }
 
   private scrollActiveIntoView(): void {

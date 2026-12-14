@@ -1,9 +1,11 @@
 /**
- * Finds native date and time inputs in console templates and code (#307): their pickers are the browser's and the
- * OS's — other colours, fonts and buttons, different on iOS — so the console uses the kit's `DatePicker` instead.
+ * Finds native date and time inputs (#307) and native selects (#1423) in console templates and code: their pickers
+ * are the browser's and the OS's — other colours, fonts and buttons, different on iOS — so the console uses the kit's
+ * `DatePicker` and `Select` instead.
  */
 export interface NativePicker {
   readonly line: number;
+  /** The input's `type`, or `select` for a `<select>` element. */
   readonly type: string;
   readonly snippet: string;
 }
@@ -20,6 +22,9 @@ const PATTERNS: readonly RegExp[] = [
   new RegExp(`setAttribute\\(\\s*['"\`]type['"\`]\\s*,\\s*(['"\`])(${PICKER_TYPES})\\1`, 'gi'),
 ];
 
+/** A `<select>` tag in a template (the kit's own `<tc-select>` does not match). */
+const SELECT_TAG = /<select\b/gi;
+
 function lineOf(source: string, index: number): number {
   let line = 1;
   for (let i = 0; i < index; i += 1) {
@@ -30,6 +35,10 @@ function lineOf(source: string, index: number): number {
   return line;
 }
 
+function snippetOf(match: string): string {
+  return match.replace(/\s+/g, ' ').slice(0, 80);
+}
+
 export function findNativePickers(source: string): NativePicker[] {
   const found: NativePicker[] = [];
   for (const pattern of PATTERNS) {
@@ -37,9 +46,17 @@ export function findNativePickers(source: string): NativePicker[] {
       found.push({
         line: lineOf(source, match.index),
         type: (match[2] ?? '').toLowerCase(),
-        snippet: match[0].replace(/\s+/g, ' ').slice(0, 80),
+        snippet: snippetOf(match[0]),
       });
     }
   }
+  for (const match of source.matchAll(SELECT_TAG)) {
+    found.push({ line: lineOf(source, match.index), type: 'select', snippet: snippetOf(match[0]) });
+  }
   return found.sort((a, b) => a.line - b.line);
+}
+
+/** What to use instead, for the report line. */
+export function kitReplacementOf(type: string): string {
+  return type === 'select' ? "the kit's Select" : "the kit's DatePicker";
 }

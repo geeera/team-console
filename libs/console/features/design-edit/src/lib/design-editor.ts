@@ -21,7 +21,16 @@ import {
 } from '@console/entities/design-board';
 import { DesignRendererFrame, type DesignTextEdit } from '@console/entities/design';
 import { TranslocoService } from '@console/shared/i18n';
-import { Button, ConfirmFailure, Icon, isPhoneSignal, ModalLayer, Sheet } from '@console/shared/ui';
+import {
+  Button,
+  ConfirmFailure,
+  Icon,
+  isPhoneSignal,
+  ModalLayer,
+  Select,
+  Sheet,
+  type SelectOption,
+} from '@console/shared/ui';
 import {
   DESIGN_ALIGNS,
   DESIGN_JUSTIFIES,
@@ -76,7 +85,7 @@ let nextEditorId = 0;
  */
 @Component({
   selector: 'tc-design-editor',
-  imports: [Button, DesignRendererFrame, Icon],
+  imports: [Button, DesignRendererFrame, Icon, Select],
   providers: [DesignEditSession],
   // A full-screen layer over the shell (#1315): modal, so the hidden shell is out of the Tab order and the AT tree.
   hostDirectives: [ModalLayer],
@@ -224,6 +233,19 @@ export class DesignEditor {
     if (node.type !== 'component') return '';
     const value = node.props[key];
     return value === undefined ? '' : String(value);
+  }
+
+  /** An enum prop's choices: the registry's default first (`''`), then its values as they are spelled. */
+  protected enumOptions(spec: DesignPropSpec): readonly SelectOption[] {
+    const values = spec.kind === 'enum' ? spec.options : [];
+    return [
+      { value: '', label: this.t('designEdit.default') },
+      ...values.map((option) => ({ value: option, label: option })),
+    ];
+  }
+
+  protected layoutOptions(options: readonly string[]): readonly SelectOption[] {
+    return options.map((option) => ({ value: option, label: option }));
   }
 
   protected layoutControls(node: DesignNode): readonly LayoutControl[] {
