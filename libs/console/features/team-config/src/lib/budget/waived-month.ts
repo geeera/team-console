@@ -49,7 +49,10 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
         {{ 'teamConfig.budget.waivedTitle' | transloco: { month: words().month } }}
       </h3>
       <p class="waived__text" data-testid="team-waived-body">
-        {{ 'teamConfig.budget.waivedBody' | transloco: words() }}
+        {{
+          (words().spent === null ? 'teamConfig.budget.waivedBodyNoSpend' : 'teamConfig.budget.waivedBody')
+            | transloco: words()
+        }}
       </p>
       <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
         @if (editing(); as edit) {
@@ -97,7 +100,8 @@ export class WaivedMonth {
       month: capitalised(budgetMonthOf(month.month, lang)),
       monthLower: budgetMonthOf(month.month, lang),
       date: localDayOf(month.waivedAt, lang),
-      spent: budgetMoneyOf(month.spentUsd, lang),
+      // A member is not sent the spend (#1419): the line then names the budget alone.
+      spent: month.spentUsd === undefined ? null : budgetMoneyOf(month.spentUsd, lang),
       budget: budgetMoneyOf(month.budgetUsd, lang),
       until: end === null ? month.month : utcDayOf(end, lang),
     };

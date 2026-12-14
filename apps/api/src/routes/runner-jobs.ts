@@ -48,10 +48,8 @@ import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, TEXT_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
 import { wakeAfter } from '@worker/orchestration';
 import { wakeChatAfterFinish } from '../chat/chat-wake';
-import { jobDtoOf, type JobDtoView } from './jobs';
+import { RUNNER_JOB_VIEW, jobDtoOf } from './jobs';
 
-/** A runner is no account owner (#1407): it reports what a job cost and is never answered it. */
-const RUNNER_JOB_VIEW: JobDtoView = { costVisible: false };
 
 type Context = WorkerContext<ApiEnv>;
 export type RunnerIdentity = Extract<Identity, { kind: 'runner' }>;

@@ -39,7 +39,9 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   current month once it has reached its budget; a plain resume never waives. A finish or a save never replaces or
   lifts an owner's pause, only a `system:budget` one; a save that changes `budget.monthly_usd` ends the month's waiver
   (#737). On a console-tracker project `GET …/team/status` (state, and the month's `budget` with its waiver) and Run
-  now read `team_state` (#738, #731). Enqueue refuses a switched-off role (409 `role-disabled`) and sets
+  now read `team_state` (#738, #731). The month's spend (`budget.spentUsd`, Needs-you `budgetStop.spentUsd`) is the
+  account owner's alone (`canManageProject`, ADR 0013, #1419): a member's DTO has no `spentUsd` key and the console
+  words the row without it. Enqueue refuses a switched-off role (409 `role-disabled`) and sets
   `jobs.max_minutes = min(role.max_minutes, requested)`.
 - Design tokens only («Пульт», ADR 0012); no raw colours, spacing, durations or z-index in components —
   `tools/design-lint` (part of `nx run-many -t lint`) fails on one in any `libs/console/**` or `apps/console` css.

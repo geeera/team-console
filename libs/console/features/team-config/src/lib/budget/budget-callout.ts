@@ -5,7 +5,7 @@ import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, Callout, Icon } from '@console/shared/ui';
 import type { TeamBudgetMonthDto } from '@shared/contracts';
 
-/** A month the budget stopped: it has a budget, so the figures always read "spent of budget". */
+/** A month the budget stopped: it has a budget, so the figures read "spent of budget" (the budget alone for a member). */
 export type StoppedMonth = TeamBudgetMonthDto & { readonly budgetUsd: number };
 
 /**
@@ -23,7 +23,7 @@ export type StoppedMonth = TeamBudgetMonthDto & { readonly budgetUsd: number };
         <tc-icon name="pause" size="sm" />{{ 'teamConfig.budget.title' | transloco }}
       </h2>
       <p class="budget__body" data-testid="team-budget-body">
-        {{ 'budget.stop.body' | transloco: figures() }}
+        {{ (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures() }}
       </p>
       @if (canManage()) {
         <div class="budget__actions">
@@ -89,11 +89,12 @@ export class BudgetCallout {
 
   /** The confirm is open: a second press does not stack another. */
   private readonly busy = signal(false);
+  /** `spent` is `null` for a member (#1419): the server sends the month's spend to the account owner only. */
   protected readonly figures = computed(() => {
     const month = this.month();
     const lang = this.lang();
     return {
-      spent: budgetMoneyOf(month.spentUsd, lang),
+      spent: month.spentUsd === undefined ? null : budgetMoneyOf(month.spentUsd, lang),
       budget: budgetMoneyOf(month.budgetUsd, lang),
       month: budgetMonthOf(month.month, lang),
     };
