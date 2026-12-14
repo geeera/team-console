@@ -6,6 +6,7 @@ import {
   type DecisionImportStats,
 } from '@shared/contracts';
 import { ownerAnswerReadingOf } from '@shared/owner-grammar';
+import { withoutInvisibles } from '@shared/plain-text';
 import { errorFieldsOf, type Logger } from '@worker/core';
 import {
   DecisionImportsRepo,
@@ -390,7 +391,7 @@ class CommentJudge {
       const read = await this.client.getJson(githubPath`/repos/${this.repo}/issues/${number}`, isIssueRead);
       facts = {
         number: read.number,
-        title: read.title,
+        title: withoutInvisibles(read.title),
         url: githubUrlOrNull(read.html_url),
         labels: labelNamesOf(read.labels),
         isPullRequest: read.pull_request !== undefined && read.pull_request !== null,

@@ -13,7 +13,7 @@ import {
 export function importProjectFixture(slug: string, tracker?: 'console'): ProjectDto {
   return {
     slug,
-    repo: `geeera/${slug}`,
+    repo: `acme/${slug}`,
     displayName: slug.replace(/^./, (first) => first.toUpperCase()),
     routineId: null,
     addedAt: '2026-01-01T00:00:00.000Z',
@@ -30,7 +30,7 @@ export function importRunFixture(
   return {
     id: 1,
     project: slug,
-    repo: `geeera/${slug}`,
+    repo: `acme/${slug}`,
     state: 'running',
     startedAt: '2026-12-14T09:00:00.000Z',
     updatedAt: '2026-12-14T09:55:00.000Z',
@@ -82,7 +82,7 @@ export function importScreenProviders(fixture: ImportScreenFixture = {}): Provid
   ];
   const runs = new Map(Object.entries(fixture.runs ?? {}));
   const api: Pick<DecisionLogApi, 'importStatusOf' | 'startImport' | 'stopImport'> = {
-    importStatusOf: (slug) => Promise.resolve({ import: runs.get(slug) ?? null, ownerLogin: 'geeera' }),
+    importStatusOf: (slug) => Promise.resolve({ import: runs.get(slug) ?? null, ownerLogin: 'acme-owner' }),
     startImport: (slug) => {
       const run = importRunFixture(slug, { state: 'queued' });
       runs.set(slug, run);

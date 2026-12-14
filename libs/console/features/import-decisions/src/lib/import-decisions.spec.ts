@@ -40,7 +40,7 @@ describe('ImportDecisions', () => {
   it('starts with the facts, every GitHub project ticked and the console project without a box', async () => {
     const component = await render();
     const page = root(component);
-    expect(page.querySelector('[data-testid="import-start"]')?.textContent).toContain('geeera');
+    expect(page.querySelector('[data-testid="import-start"]')?.textContent).toContain('acme-owner');
     expect(page.querySelectorAll('[data-testid="import-project"] input:checked')).toHaveLength(2);
     expect(page.querySelector('.console-row')?.textContent).toContain('Notes');
   });
@@ -79,7 +79,7 @@ describe('ImportDecisions', () => {
       row.getAttribute('data-state'),
     );
     expect(states).toEqual(['stopped', 'none', 'paused']);
-    expect(page.textContent).toContain('geeera/landing');
+    expect(page.textContent).toContain('acme/landing');
     expect(page.querySelector('[data-testid="import-resume"]')).not.toBeNull();
   });
 
@@ -94,7 +94,7 @@ describe('ImportDecisions', () => {
     expect(page.querySelector('[data-testid="import-done"]')?.textContent).toContain('46');
     expect(page.querySelectorAll('[data-testid="import-skipped"] tr')).toHaveLength(5);
     const links = [...page.querySelectorAll<HTMLAnchorElement>('.samples a')].map((link) => link.href);
-    expect(links).toContain('https://github.com/geeera/team-console/issues/101#issuecomment-9001');
+    expect(links).toContain('https://github.com/acme/team-console/issues/101#issuecomment-9001');
     expect(page.querySelector('[data-testid="import-open-log"]')?.getAttribute('href')).toBe('/decisions');
   });
 });
