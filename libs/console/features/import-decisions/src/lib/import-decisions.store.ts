@@ -47,6 +47,8 @@ export class DecisionImportStore {
 
   readonly status = signal<ImportStatus>('idle');
   readonly busy = signal(false);
+  /** Whose comments the import reads: the connected owner's GitHub login. */
+  readonly ownerLogin = signal<string | null>(null);
   readonly actionFailure = signal<ImportActionFailure | null>(null);
   readonly rows = computed((): ImportProjectRow[] => importRowsOf(this.projects.active(), this.runs()));
   readonly phase = computed(() => importPhaseOf(this.rows()));
@@ -63,9 +65,10 @@ export class DecisionImportStore {
       await this.projects.ready();
       const slugs = this.rows().flatMap((row) => (row.kind === 'github' ? [row.project.slug] : []));
       const read = await Promise.all(
-        slugs.map(async (slug) => [slug, await this.api.importOf(slug)] as const),
+        slugs.map(async (slug) => [slug, await this.api.importStatusOf(slug)] as const),
       );
-      this.runs.set(new Map(read));
+      this.runs.set(new Map(read.map(([slug, status]) => [slug, status.import])));
+      this.ownerLogin.set(read[0]?.[1].ownerLogin ?? null);
       this.status.set('ready');
     } catch {
       if (this.status() !== 'ready') {

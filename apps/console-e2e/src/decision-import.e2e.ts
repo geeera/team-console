@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import type { DecisionImportStatusDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
-import { fakePost, runCron, seed, type Stack } from './support/stack';
+import { seedSessionOwners, signIn, type SessionOwner } from './support/session-owners';
+import { addProject, apiClient, fakePost, runCron, type Stack } from './support/stack';
 import { fetchResendingIdleResets } from './support/idle-reset';
 
 /**
@@ -93,10 +94,23 @@ async function captureStatus(page: Page): Promise<() => DecisionImportStatusDto 
   return () => latest;
 }
 
+// The run records who asked (`imports.requested_by`, a `users` row): a signed-in owner of the account.
+let owner: SessionOwner;
+
 test.beforeAll(async ({ stack }) => {
   requireLocalStack(stack);
-  await seed(stack, [REPO]);
+  [owner] = (await seedSessionOwners(stack, ['geeera'])) as [SessionOwner];
+  const api = await apiClient(stack);
+  try {
+    await addProject(api, REPO);
+  } finally {
+    await api.dispose();
+  }
   await seedHistory(stack);
+});
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page.context(), owner);
 });
 
 test.afterAll(async ({ stack }) => {

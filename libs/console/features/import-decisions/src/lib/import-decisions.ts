@@ -9,7 +9,6 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { GitHubConnectionStore } from '@console/entities/github-connection';
 import { NoticesStore } from '@console/entities/notice';
 import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Button, CheckRow, Chip, List, StateBlock, type ChipTone } from '@console/shared/ui';
@@ -50,14 +49,13 @@ const STATE_TONES: Readonly<Record<ImportRowState, ChipTone>> = {
 export class ImportDecisions {
   protected readonly store = inject(DecisionImportStore);
   private readonly notices = inject(NoticesStore);
-  private readonly github = inject(GitHubConnectionStore);
 
   protected readonly isOwner = computed(() => this.notices.status() === 'ready');
   protected readonly ownerChecked = computed(() => {
     const status = this.notices.status();
     return status !== 'idle' && status !== 'loading';
   });
-  protected readonly login = computed(() => this.github.ownerLogin() ?? '—');
+  protected readonly login = computed(() => this.store.ownerLogin() ?? '—');
   /** Projects the owner unticked on the start screen; every GitHub project is ticked by default. */
   protected readonly unticked = signal<ReadonlySet<string>>(new Set());
   protected readonly now = signal(new Date());
@@ -84,7 +82,6 @@ export class ImportDecisions {
 
   constructor() {
     void this.notices.ready();
-    void this.github.ready();
     const destroyRef = inject(DestroyRef);
     let watching = false;
     effect(() => {

@@ -1,7 +1,12 @@
 import { Hono } from 'hono';
 import { OWNER_ACCOUNT_ID, type DecisionImportDto, type DecisionImportStatusDto } from '@shared/contracts';
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
-import { DecisionImportsRepo, type DecisionImportRecord, type ProjectRow } from '@worker/db';
+import {
+  DecisionImportsRepo,
+  OwnerConnectionsRepo,
+  type DecisionImportRecord,
+  type ProjectRow,
+} from '@worker/db';
 import type { ApiEnv } from '../env';
 import { userOrOwnerMiddleware } from '../auth/owner-only.middleware';
 import { findProject, projectNotFound, projectOwnerRefusal } from '../projects/lookup';
@@ -80,8 +85,10 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
         return project;
       }
       const latest = await new DecisionImportsRepo(c.env.DB).latest(project.slug);
+      const connection = await new OwnerConnectionsRepo(c.env.DB).find(c.env.ENVIRONMENT);
       const body: DecisionImportStatusDto = {
         import: latest === null ? null : decisionImportDtoOf(latest, project),
+        ownerLogin: connection?.login ?? null,
       };
       c.header('Cache-Control', 'no-store');
       return c.json(body);

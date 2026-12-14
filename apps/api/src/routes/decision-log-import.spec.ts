@@ -60,7 +60,7 @@ describe('the decision import routes (#1327 S4)', () => {
     const { slug, owner } = await world();
     const none = await sendAsSession(owner, 'GET', importPath(slug));
     expect(none.status).toBe(200);
-    expect(await none.json()).toEqual({ import: null });
+    expect(await none.json()).toEqual({ import: null, ownerLogin: null });
 
     const started = await sendAsSession(owner, 'POST', importPath(slug));
     expect(started.status).toBe(202);
@@ -80,6 +80,8 @@ describe('the decision import routes (#1327 S4)', () => {
 
     const status: unknown = await (await sendAsSession(owner, 'GET', importPath(slug))).json();
     expect(isDecisionImportStatusDto(status) && status.import?.id).toBe(run.id);
+    // Whose comments it reads: the connected owner's login; this account never connected (the e2e has one).
+    expect(isDecisionImportStatusDto(status) && status.ownerLogin).toBeNull();
 
     const stopped = await sendAsSession(owner, 'POST', importPath(slug, '/stop'));
     expect(stopped.status).toBe(200);

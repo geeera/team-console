@@ -5,6 +5,7 @@ import {
   isDecisionImportStatusDto,
   isDecisionLogListDto,
   type DecisionImportDto,
+  type DecisionImportStatusDto,
   type DecisionLogListDto,
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -42,14 +43,14 @@ export class DecisionLogApi {
     return body;
   }
 
-  /** The project's latest import run, or `null` before the first one. */
-  async importOf(slug: string): Promise<DecisionImportDto | null> {
+  /** The project's latest import run (`null` before the first one) and whose comments it reads. */
+  async importStatusOf(slug: string): Promise<DecisionImportStatusDto> {
     const url = decisionImportUrlOf(slug);
     const body = await firstValueFrom(this.http.get<unknown>(url));
     if (!isDecisionImportStatusDto(body)) {
       throw new UnexpectedDecisionLogResponse(url);
     }
-    return body.import;
+    return body;
   }
 
   /** Queues a run (or resumes a stopped one from its cursor); 409 when one is live already. */

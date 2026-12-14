@@ -394,6 +394,8 @@ export interface DecisionImportDto {
 /** `GET …/decisions/import`: the latest run, or none yet. */
 export interface DecisionImportStatusDto {
   readonly import: DecisionImportDto | null;
+  /** The connected owner's GitHub login: whose comments the import reads (by its numeric id); `null` unconnected. */
+  readonly ownerLogin: string | null;
 }
 
 export function emptyDecisionImportStats(): DecisionImportStats {
@@ -464,5 +466,9 @@ export function isDecisionImportDto(value: unknown): value is DecisionImportDto 
 }
 
 export function isDecisionImportStatusDto(value: unknown): value is DecisionImportStatusDto {
-  return isRecord(value) && isNullable(value['import'], isDecisionImportDto);
+  return (
+    isRecord(value) &&
+    isNullable(value['import'], isDecisionImportDto) &&
+    (value['ownerLogin'] === null || typeof value['ownerLogin'] === 'string')
+  );
 }

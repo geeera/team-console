@@ -1,6 +1,5 @@
 import { signal, type Provider } from '@angular/core';
 import { DecisionLogApi } from '@console/entities/decision-log';
-import { GitHubConnectionStore } from '@console/entities/github-connection';
 import { NoticesStore } from '@console/entities/notice';
 import { ProjectsStore } from '@console/entities/project';
 import {
@@ -82,8 +81,8 @@ export function importScreenProviders(fixture: ImportScreenFixture = {}): Provid
     importProjectFixture('notes', 'console'),
   ];
   const runs = new Map(Object.entries(fixture.runs ?? {}));
-  const api: Pick<DecisionLogApi, 'importOf' | 'startImport' | 'stopImport'> = {
-    importOf: (slug) => Promise.resolve(runs.get(slug) ?? null),
+  const api: Pick<DecisionLogApi, 'importStatusOf' | 'startImport' | 'stopImport'> = {
+    importStatusOf: (slug) => Promise.resolve({ import: runs.get(slug) ?? null, ownerLogin: 'geeera' }),
     startImport: (slug) => {
       const run = importRunFixture(slug, { state: 'queued' });
       runs.set(slug, run);
@@ -107,10 +106,6 @@ export function importScreenProviders(fixture: ImportScreenFixture = {}): Provid
         status: signal(fixture.owner === false ? 'forbidden' : 'ready'),
         ready: () => Promise.resolve(),
       },
-    },
-    {
-      provide: GitHubConnectionStore,
-      useValue: { ownerLogin: signal('geeera'), ready: () => Promise.resolve() },
     },
   ];
 }
