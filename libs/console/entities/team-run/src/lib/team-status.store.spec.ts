@@ -65,6 +65,16 @@ describe('team status model', () => {
     expect(isTeamStatusDto({ ...teamStatus(), budget: undefined })).toBe(false);
   });
 
+  it('accepts a member’s month without spentUsd (#1419) and still refuses a present spend that is not dollars', () => {
+    const { spentUsd: _spent, ...memberMonth } = { month: '2026-11', spentUsd: 20, budgetUsd: 5, waivedAt: null };
+    expect(isTeamStatusDto({ ...teamStatus(), state: 'paused-by-budget', budget: memberMonth })).toBe(true);
+    for (const spentUsd of [-1, '1', null, Number.NaN, undefined]) {
+      expect(isTeamStatusDto({ ...teamStatus(), budget: { ...memberMonth, spentUsd } }), String(spentUsd)).toBe(
+        false,
+      );
+    }
+  });
+
   it('accepts the sprint, progress and calendar of #218 and refuses malformed ones', () => {
     const sprint = {
       number: 4,

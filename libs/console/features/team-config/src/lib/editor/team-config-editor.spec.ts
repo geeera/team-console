@@ -250,14 +250,27 @@ describe('TeamConfigEditor', () => {
     expect(testId(el, 'team-budget-stop')).toBeNull();
   });
 
-  it('a member sees the stop without its actions', async () => {
+  it('a member sees the stop without its actions and, sent no spend (#1419), without the amount', async () => {
     const status = teamStatusOf({
       state: 'paused-by-budget',
-      budget: { month: '2026-11', spentUsd: 200, budgetUsd: 200, waivedAt: null },
+      budget: { month: '2026-11', budgetUsd: 200, waivedAt: null },
     });
     const { el } = await open(teamConfigViewOf(stored, { canManage: false }), status);
     expect(testId(el, 'team-budget-readonly')).not.toBeNull();
     expect(testId(el, 'team-budget-resume')).toBeNull();
+    expect(testId(el, 'team-budget-body')?.textContent?.trim().replace(/\s/g, ' ')).toBe(
+      'Команда остановилась: бюджет 200 $ за ноябрь исчерпан (оценка Claude Code). Идущие задачи завершены, новые не начнутся.',
+    );
+  });
+
+  it('a member sees a waived month without the amount (#1419)', async () => {
+    const status = teamStatusOf({
+      budget: { month: '2026-11', budgetUsd: 200, waivedAt: '2026-11-16T09:00:00.000Z' },
+    });
+    const { el } = await open(teamConfigViewOf(stored, { canManage: false }), status);
+    const body = testId(el, 'team-waived-body')?.textContent?.trim().replace(/\s/g, ' ') ?? '';
+    expect(body).toContain('выбрано «Возобновить на этот месяц»: бюджет 200 $ не остановит команду до 1 декабря.');
+    expect(body).not.toContain('Потрачено');
   });
 
   it('says the month is waived and that a changed budget ends the waiver', async () => {

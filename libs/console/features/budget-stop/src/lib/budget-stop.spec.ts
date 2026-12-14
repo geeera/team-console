@@ -309,6 +309,28 @@ describe('BudgetStop', () => {
     expect(host().querySelector('[data-testid="budget-stop-body"]')).not.toBeNull();
   });
 
+  it('a member’s row, sent no spend (#1419), names the budget and the month without an amount', async () => {
+    const { spentUsd: _spent, ...memberStop } = STOP;
+    fixture.componentRef.setInput('stop', { ...memberStop, canManage: false });
+    fixture.componentRef.setInput('canManage', false);
+    await fixture.whenStable();
+    expect(
+      host().querySelector('[data-testid="budget-stop-body"]')?.textContent?.trim().replace(/\s/g, ' '),
+    ).toBe(
+      'Команда остановилась: бюджет 200 $ за ноябрь исчерпан (оценка Claude Code). Идущие задачи завершены, новые не начнутся.',
+    );
+    expect(button('budget-raise')).toBeNull();
+
+    const transloco = TestBed.inject(TranslocoService);
+    await firstValueFrom(transloco.load('en'));
+    transloco.setActiveLang('en');
+    await settle();
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="budget-stop-body"]')?.textContent?.trim()).toBe(
+      'The team stopped: the $200 budget for November is used up (Claude Code estimate). Running jobs finished; nothing new starts.',
+    );
+  });
+
   it('links "Open budget" to the page the caller names, beside the actions (#688)', async () => {
     expect(button('budget-open-limits')).toBeNull();
     fixture.componentRef.setInput('limitsLink', {
