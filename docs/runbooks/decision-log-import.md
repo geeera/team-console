@@ -48,11 +48,15 @@ decision log («Решения»). It runs once per project from the console; ru
 | --- | --- | --- |
 | В очереди / Читаем | `queued` / `running` | Nothing; the Cron advances it every 5 minutes |
 | Пауза: GitHub ограничил запросы… | `running`, `cursor.notBefore` set | Nothing; it resumes after the time shown |
-| Остановлено: вы остановили перенос | `failed` / `stopped` | «Продолжить» resumes from the saved point |
-| Остановлено: нет доступа к репозиторию | `failed` / `no-access` | Check the GitHub App is installed on the repository, then «Продолжить» |
+| Остановлено: вы остановили перенос | `failed` / `stopped` | «Продолжить» resumes from the saved point (a tick that was running keeps the comments it judged) |
+| Остановлено: нет доступа к репозиторию | `failed` / `no-access` | «Проверить подключение GitHub» opens Settings; check the GitHub App is installed on the repository, then «Продолжить» |
 | Остановлено: GitHub не подключён | `failed` / `owner-not-connected` | Connect GitHub in Settings, then «Продолжить» |
 | Остановлено: ошибка GitHub | `failed` / `github` | Try «Продолжить» later |
+| Остановлено: сбой консоли… | `failed` / `internal` | Three ticks in a row failed for the console's own reason (`cursor.failedTicks`); read the `decision import tick failed` errors, fix, then «Продолжить» |
 | Готово | `done` | Nothing |
+
+Every stop keeps the cursor past the last comment it judged, so «Продолжить» counts each comment once. A
+resumed run keeps a rate-limit wait (`cursor.notBefore`) that is still ahead.
 
 ## Re-running
 
@@ -70,4 +74,6 @@ npx wrangler d1 execute team-console-dev --env dev --remote --command \
 
 The api log has `decision import queued` and `decision import stopped by the owner` (the routes), then
 `decision import done`, `decision import rate limited`, `decision import stopped` (with the GitHub status) or
-`decision import tick failed` from the Cron; a `not-own-write` comment is a `decision import refused` warning.
+`decision import tick failed` (with `failedTicks`) from the Cron; a `not-own-write` comment is a `decision import
+refused` warning. An epic the app is refused for is set to none (`decision log epic not read`); any other epic
+failure is retried on a later tick without holding back the entries behind it.

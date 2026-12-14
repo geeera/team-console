@@ -157,16 +157,21 @@ test('the owner imports earlier decisions from GitHub and reads what was skipped
   await expect(skipped.getByRole('row', { name: ru('decisions.import.skipped.otherAuthor') })).toContainText(
     '1',
   );
-  await expect(skipped.getByRole('row', { name: ru('decisions.import.skipped.edited') })).toContainText('1');
+  // The edited row discloses its comments, so it is found by its disclosure rather than its name.
+  const editedRow = skipped.locator('tbody tr', { has: page.getByTestId('import-samples-edited') });
+  await expect(editedRow).toContainText(ru('decisions.import.skipped.edited'));
+  await expect(editedRow.locator('td')).toHaveText('1');
   await expect(skipped.getByRole('row', { name: ru('decisions.import.skipped.notAnswer') })).toContainText(
     '1',
   );
   await expect(skipped.getByRole('row', { name: ru('decisions.import.skipped.pullRequest') })).toContainText(
     '1',
   );
-  const edited = page.locator('.samples').first();
+  await expect(skipped.locator('thead')).toContainText(ru('decisions.import.skippedCount'));
+  const edited = page.getByTestId('import-samples-edited');
   await edited.locator('summary').click();
-  await expect(edited.getByRole('link', { name: `${REPO}#59 ↗` })).toHaveAttribute(
+  // «{{key}} · {{date}} ↗»: the arrow is decoration, the repository the link's title.
+  await expect(edited.getByRole('link', { name: /^#59 · \d{1,2} \S+$/ })).toHaveAttribute(
     'href',
     new RegExp(`^https://github\\.com/${REPO}/issues/59#issuecomment-\\d+$`),
   );
