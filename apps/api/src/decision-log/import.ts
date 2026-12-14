@@ -2,6 +2,7 @@ import {
   DECISION_IMPORT_SAMPLE_MAX,
   OWNER_ACCOUNT_ID,
   type DecisionImportError,
+  type DecisionImportSample,
   type DecisionImportSkipReason,
   type DecisionImportStats,
 } from '@shared/contracts';
@@ -144,7 +145,7 @@ class BudgetSpent extends Error {
   }
 }
 
-type SampleList = { issue: number; commentId: number }[];
+type SampleList = DecisionImportSample[];
 
 /** A run's counts as one tick adds to them. */
 interface TickCounts {
