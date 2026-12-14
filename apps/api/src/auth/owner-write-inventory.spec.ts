@@ -172,6 +172,9 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   'POST /api/v1/projects': 'owner-only',
   'PATCH /api/v1/projects/:slug': 'owner-only',
   'POST /api/v1/projects/:slug/archive': 'owner-only',
+  // #1327 S4: the one-time decision import is the owner's own act; the service identity has none to start or stop.
+  'POST /api/v1/projects/:slug/decisions/import': 'owner-only',
+  'POST /api/v1/projects/:slug/decisions/import/stop': 'owner-only',
 };
 
 const STATE_CHANGING: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

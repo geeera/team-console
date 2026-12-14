@@ -374,7 +374,7 @@ function repoCommentsOf(
 ): Readonly<Record<string, unknown>>[] {
   return Object.entries(fixture.comments ?? {})
     .flatMap(([number, comments]) =>
-      comments.map((comment) => ({
+      comments.map((comment): Readonly<Record<string, unknown>> => ({
         ...comment,
         issue_url: `${GITHUB_API_ORIGIN}/repos/${repo}/issues/${number}`,
       })),

@@ -3,6 +3,7 @@ import { OWNER_ACCOUNT_ID, type DecisionImportDto, type DecisionImportStatusDto 
 import { problem, type WorkerContext, type WorkerHonoEnv } from '@worker/core';
 import { DecisionImportsRepo, type DecisionImportRecord, type ProjectRow } from '@worker/db';
 import type { ApiEnv } from '../env';
+import { userOrOwnerMiddleware } from '../auth/owner-only.middleware';
 import { findProject, projectNotFound, projectOwnerRefusal } from '../projects/lookup';
 
 type Context = WorkerContext<ApiEnv>;
@@ -47,8 +48,8 @@ async function ownedProject(c: Context): Promise<ProjectRow | Response> {
 }
 
 /**
- * Who asked for the run (`imports.requested_by`, a `users` row): the signed-in owner, else — the local bypass and the
- * dev/stage service identity have no user — the account's first owner. `null` when the account has none on record.
+ * Who asked for the run (`imports.requested_by`, a `users` row): the signed-in owner, else — the Access door and the
+ * local bypass have no user — the account's first owner. `null` when the account has none on record.
  */
 async function requesterOf(c: Context, project: ProjectRow): Promise<string | null> {
   const identity = c.get('identity');
@@ -66,7 +67,8 @@ async function requesterOf(c: Context, project: ProjectRow): Promise<string | nu
 /**
  * `GET|POST /api/v1/projects/:slug/decisions/import` and `POST …/import/stop` (#1327 S4): the one-time import of the
  * owner's answer comments from GitHub. Owner of the project's account only (`projectOwnerRefusal`: a member, a job
- * token and a runner get 403; a job never reaches here past `jobScopeMiddleware`). Starting only queues a run: the Cron
+ * token and a runner get 403; a job never reaches here past `jobScopeMiddleware`); the writes also refuse the dev/stage
+ * service identity (`userOrOwnerMiddleware`): starting an import is the owner's own act. Starting only queues a run: the Cron
  * advances it under a subrequest budget (`decision-log/import.ts`). A start after a stopped run resumes its cursor and
  * counts; after a finished one it reads everything again, and the log's UNIQUE indexes make that write nothing twice.
  */
@@ -84,7 +86,7 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       c.header('Cache-Control', 'no-store');
       return c.json(body);
     })
-    .post('/:slug/decisions/import', async (c) => {
+    .post('/:slug/decisions/import', userOrOwnerMiddleware, async (c) => {
       const project = await ownedProject(c);
       if (project instanceof Response) {
         return project;
@@ -117,7 +119,7 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       });
       return c.json(decisionImportDtoOf(started, project), 202);
     })
-    .post('/:slug/decisions/import/stop', async (c) => {
+    .post('/:slug/decisions/import/stop', userOrOwnerMiddleware, async (c) => {
       const project = await ownedProject(c);
       if (project instanceof Response) {
         return project;
