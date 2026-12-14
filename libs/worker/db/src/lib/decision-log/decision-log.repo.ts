@@ -246,6 +246,19 @@ export function decisionLogDuplicateOf(error: unknown): DecisionLogDuplicate | n
   return null;
 }
 
+/**
+ * `decided_at` as every row stores it: one fixed-width UTC instant with milliseconds (`YYYY-MM-DDTHH:MM:SS.mmmZ`).
+ * GitHub sends `…:SSZ` and the console's clock `…:SS.mmmZ`; compared as text, `10:00:00Z` sorts after
+ * `10:00:00.500Z`, so mixed rows would list out of order. Anything that is not an instant is a writer bug: thrown.
+ */
+export function decidedAtOf(instant: string): string {
+  const ms = Date.parse(instant);
+  if (!Number.isFinite(ms)) {
+    throw new Error('decision log entry has no valid decided_at');
+  }
+  return new Date(ms).toISOString();
+}
+
 /** A console-tracker decision with no log entry yet (written before 0068), with what its entry needs. */
 export interface UnloggedTrackerDecision {
   readonly id: number;
@@ -347,7 +360,7 @@ export class DecisionLogRepo {
           entry.decidedBy.kind,
           entry.decidedBy.login,
           entry.decidedBy.userId,
-          entry.decidedAt,
+          decidedAtOf(entry.decidedAt),
           entry.via,
           entry.channel,
           decisionSearchTextOf(entry),

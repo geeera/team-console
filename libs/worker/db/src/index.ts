@@ -351,7 +351,7 @@ export type {
   DesignRevisionRecord,
   NewDesignRevision,
 } from './lib/design-revisions/design-revisions.repo';
-export { DecisionLogRepo, decisionLogDuplicateOf } from './lib/decision-log/decision-log.repo';
+export { DecisionLogRepo, decidedAtOf, decisionLogDuplicateOf } from './lib/decision-log/decision-log.repo';
 export type {
   DecisionLogDuplicate,
   DecisionLogLinkRef,
