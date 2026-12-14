@@ -36,7 +36,7 @@ function run(
   stats: Partial<DecisionImportStats> = {},
 ): DecisionImportDto {
   return {
-    id: `run-${slug}`,
+    id: 1,
     project: slug,
     repo: `geeera/${slug}`,
     state: 'running',
@@ -61,7 +61,7 @@ describe('importRowsOf', () => {
       ['beta', 'github'],
       ['zeta', 'github'],
     ]);
-    expect(rows[2]).toMatchObject({ kind: 'github', run: { id: 'run-zeta' } });
+    expect(rows[2]).toMatchObject({ kind: 'github', run: { project: 'zeta' } });
   });
 });
 

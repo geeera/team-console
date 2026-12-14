@@ -29,7 +29,7 @@ export function importRunFixture(
   stats: Partial<DecisionImportStats> = {},
 ): DecisionImportDto {
   return {
-    id: `run-${slug}`,
+    id: 1,
     project: slug,
     repo: `geeera/${slug}`,
     state: 'running',

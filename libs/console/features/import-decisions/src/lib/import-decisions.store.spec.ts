@@ -20,7 +20,7 @@ function project(slug: string, tracker?: 'console'): ProjectDto {
 
 function run(slug: string, state: DecisionImportDto['state']): DecisionImportDto {
   return {
-    id: `run-${slug}`,
+    id: 1,
     project: slug,
     repo: `geeera/${slug}`,
     state,
