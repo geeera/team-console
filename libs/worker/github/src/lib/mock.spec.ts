@@ -290,6 +290,27 @@ describe('createMockGitHub', () => {
     expect(other).toEqual([]);
   });
 
+  it('lists every thread comment repository-wide, oldest first, with its issue and `since` (#1327 S4)', async () => {
+    const repo = parseRepoName('geeera/team-console');
+    const isList = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value);
+    const github = client('geeera/team-console');
+    const all = await github.getJson(
+      githubPath`/repos/${repo}/issues/comments?sort=${'created'}&direction=${'asc'}&per_page=${100}`,
+      isList,
+    );
+    expect(all.length).toBeGreaterThan(5);
+    expect(all[0]?.['issue_url']).toBe('https://api.github.com/repos/geeera/team-console/issues/22');
+    const created = all.map((comment) => String(comment['created_at']));
+    expect(created).toEqual([...created].sort());
+    const last = String(all.at(-1)?.['updated_at']);
+    const since = await github.getJson(
+      githubPath`/repos/${repo}/issues/comments?since=${last}&per_page=${100}`,
+      isList,
+    );
+    expect(since.every((comment) => String(comment['updated_at']) >= last)).toBe(true);
+    expect(since.length).toBeLessThan(all.length);
+  });
+
   it('answers 409 github-app-not-installed for a repository without the app', async () => {
     const error = await rejection(auth.installationIdFor(parseRepoName('someone/else')));
     expect(error.problem.type).toBe('github-app-not-installed');

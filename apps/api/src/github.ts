@@ -64,7 +64,7 @@ export function fakeGitHubFetch(env: ApiEnv, base: FetchLike): FetchLike {
   };
 }
 
-const ISSUE_THREAD_PATH = /^\/repos\/[^/]+\/[^/]+\/issues\/[0-9]+(?:\/comments)?$/;
+const ISSUE_THREAD_PATH = /^\/repos\/[^/]+\/[^/]+\/issues\/(?:[0-9]+(?:\/comments)?|comments)$/;
 const MILESTONES_PATH = /^\/repos\/[^/]+\/[^/]+\/milestones$/;
 // #277: a seeded pull request list, so an e2e can move a design's head commit after the console loaded its list.
 const PULLS_PATH = /^\/repos\/[^/]+\/[^/]+\/pulls$/;

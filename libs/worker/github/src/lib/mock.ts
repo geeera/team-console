@@ -363,6 +363,30 @@ function ownerOf(fixture: MockRepository): { id: number; login: string } | null 
   return { id: owner['id'], login: owner['login'] };
 }
 
+/**
+ * Every fixture thread's comments as `GET /repos/{repo}/issues/comments?sort=created&direction=asc` lists them
+ * (#1327 S4): oldest first, each with its `issue_url`, `since` on `updated_at`.
+ */
+function repoCommentsOf(
+  repo: string,
+  fixture: MockRepository,
+  since: string | null,
+): Readonly<Record<string, unknown>>[] {
+  return Object.entries(fixture.comments ?? {})
+    .flatMap(([number, comments]) =>
+      comments.map((comment) => ({
+        ...comment,
+        issue_url: `${GITHUB_API_ORIGIN}/repos/${repo}/issues/${number}`,
+      })),
+    )
+    .filter((comment) => since === null || String(comment['updated_at'] ?? '') >= since)
+    .sort(
+      (a, b) =>
+        String(a['created_at'] ?? '').localeCompare(String(b['created_at'] ?? '')) ||
+        Number(a['id']) - Number(b['id']),
+    );
+}
+
 /** A positive integer query value, or the fallback. */
 function positiveIntOf(value: string | null, fallback: number): number {
   const parsed = Number(value);
@@ -517,7 +541,10 @@ class MockGitHubServer {
     const isContentsRead = segments.length > 4 && segments[3] === 'contents';
     const listed = segments.length === 4 ? segments[3] : undefined;
     const isListRead = listed === 'issues' || listed === 'milestones' || listed === 'pulls';
-    const isIssueRead = segments.length === 5 && segments[3] === 'issues';
+    // `…/issues/comments` (#1327 S4) is the repository-wide comment list, not issue "comments".
+    const isRepoCommentsRead =
+      segments.length === 5 && segments[3] === 'issues' && segments[4] === 'comments';
+    const isIssueRead = segments.length === 5 && segments[3] === 'issues' && !isRepoCommentsRead;
     const isCommentsRead = segments.length === 6 && segments[3] === 'issues' && segments[5] === 'comments';
     const isEventsRead = segments.length === 6 && segments[3] === 'issues' && segments[5] === 'events';
     const isBlockedByRead =
@@ -540,6 +567,7 @@ class MockGitHubServer {
         isContentsRead ||
         isListRead ||
         isIssueRead ||
+        isRepoCommentsRead ||
         isCommentsRead ||
         isEventsRead ||
         isBlockedByRead ||
@@ -606,6 +634,9 @@ class MockGitHubServer {
       }
       if (isIssueRead) {
         return this.issue(found.fixture, segments[4] ?? '');
+      }
+      if (isRepoCommentsRead) {
+        return pageOf(repoCommentsOf(found.name, found.fixture, url.searchParams.get('since')), url);
       }
       if (isCheckRunsRead) {
         const runs = found.fixture.checkRuns?.[segments[4] ?? ''] ?? [];

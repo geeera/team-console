@@ -108,6 +108,8 @@ interface FakeThreadComment {
   readonly id: number;
   readonly body: string;
   readonly author: string;
+  /** `user.id`: the numeric id the decision import trusts (#1327 S4); absent for a seed that names none. */
+  readonly authorId?: number;
   readonly authorType: 'User' | 'Bot';
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -117,6 +119,8 @@ interface FakeThreadComment {
 export interface FakeThreadCommentSeed {
   readonly body: string;
   readonly author: string;
+  /** `user.id` (#1327 S4): the owner's id makes the comment the owner's; a login alone proves nothing. */
+  readonly authorId?: number;
   /** `user.type`; `User` by default, `Bot` for an app's `…[bot]` login (#219). */
   readonly authorType?: 'User' | 'Bot';
   /** Milliseconds since the epoch. */
@@ -162,6 +166,7 @@ interface FakeIssue {
 const CODE_LIFETIME_MS = 10 * 60 * 1000;
 const COMMENTS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/comments$/;
 const ISSUE_PATH = /^\/repos\/([^/]+)\/([^/]+)\/issues\/([0-9]+)$/;
+const REPO_COMMENTS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/issues\/comments$/;
 const LABELS_PATH = /^\/repos\/([^/]+)\/([^/]+)\/issues\/([0-9]+)\/labels(?:\/([^/]+))?$/;
 const REPO_PATH = /^\/repos\/([^/]+)\/([^/]+)$/;
 const MILESTONES_PATH = /^\/repos\/([^/]+)\/([^/]+)\/milestones(?:\/([0-9]+))?$/;
@@ -203,6 +208,7 @@ function json(status: number, body: unknown): Response {
 export class FakeGitHubOAuth {
   readonly calls: FakeCall[] = [];
   readonly comments: FakeComment[] = [];
+  private threadComments = 0;
   /** The account that approves on the authorize page. */
   user: FakeUser = { login: 'geeera', id: 1001 };
   private readonly faults = new Set<FakeFault>();
@@ -300,11 +306,14 @@ export class FakeGitHubOAuth {
     if (issue === undefined) {
       throw new Error(`the fake GitHub serves no issue ${repo}#${number}`);
     }
-    const id = 6_000_000 + issue.comments.length + 1;
+    // Unique across threads, as GitHub's comment ids are: the repository-wide list pages by them.
+    this.threadComments += 1;
+    const id = 6_000_000 + this.threadComments;
     issue.comments.push({
       id,
       body: seed.body,
       author: seed.author,
+      ...(seed.authorId === undefined ? {} : { authorId: seed.authorId }),
       authorType: seed.authorType ?? 'User',
       createdAt: githubTime(seed.createdAt),
       updatedAt: githubTime(seed.updatedAt ?? seed.createdAt),
@@ -591,6 +600,10 @@ export class FakeGitHubOAuth {
       const issue = this.issueOf(issuePath[1], issuePath[2], issuePath[3]);
       return issue === undefined ? json(404, { message: 'Not Found' }) : json(200, this.issueJson(issue));
     }
+    const repoComments = REPO_COMMENTS_PATH.exec(url.pathname);
+    if (method === 'GET' && repoComments !== null) {
+      return this.repoCommentsJson(`${repoComments[1] ?? ''}/${repoComments[2] ?? ''}`, url);
+    }
     const commentsPath = COMMENTS_PATH.exec(url.pathname);
     if (method === 'GET' && commentsPath !== null) {
       const issue = this.issueOf(commentsPath[1], commentsPath[2], commentsPath[3]);
@@ -779,14 +792,51 @@ export class FakeGitHubOAuth {
     };
   }
 
+  /**
+   * `GET /repos/{repo}/issues/comments` (#1327 S4): every seeded thread's comments, issues and pull requests alike,
+   * oldest first (`sort=created&direction=asc`), `since` on `updated_at`, paged with a `Link: rel="next"`; 404 for a
+   * repository with no seeded thread, so the api's mock answers instead.
+   */
+  private repoCommentsJson(repo: string, url: URL): Response {
+    const threads = [...this.issues.values()].filter(
+      (issue) => issue.seed.repo.toLowerCase() === repo.toLowerCase(),
+    );
+    if (threads.length === 0) {
+      return json(404, { message: 'Not Found' });
+    }
+    const since = url.searchParams.get('since');
+    const all = threads
+      .flatMap((issue) => issue.comments.map((comment) => ({ issue, comment })))
+      .filter(({ comment }) => since === null || comment.updatedAt >= since)
+      .sort((a, b) => a.comment.createdAt.localeCompare(b.comment.createdAt) || a.comment.id - b.comment.id);
+    const perPage = Math.min(Math.max(Number(url.searchParams.get('per_page') ?? 30) || 30, 1), 100);
+    const page = Math.max(Number(url.searchParams.get('page') ?? 1) || 1, 1);
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (page * perPage < all.length) {
+      const next = new URL(url.href);
+      next.searchParams.set('page', String(page + 1));
+      next.searchParams.set('per_page', String(perPage));
+      headers['Link'] = `<${next.href}>; rel="next"`;
+    }
+    const items = all
+      .slice((page - 1) * perPage, page * perPage)
+      .map(({ issue, comment }) => this.commentJson(issue, comment));
+    return new Response(JSON.stringify(items), { status: 200, headers });
+  }
+
   private commentJson(issue: FakeIssue, comment: FakeThreadComment): Record<string, unknown> {
     return {
       id: comment.id,
       body: comment.body,
-      user: { login: comment.author, type: comment.authorType },
+      user: {
+        login: comment.author,
+        ...(comment.authorId === undefined ? {} : { id: comment.authorId }),
+        type: comment.authorType,
+      },
       author_association: comment.authorType === 'Bot' ? 'NONE' : 'OWNER',
       created_at: comment.createdAt,
       updated_at: comment.updatedAt,
+      issue_url: `https://api.github.com/repos/${issue.seed.repo}/issues/${String(issue.seed.number)}`,
       html_url: `https://github.com/${issue.seed.repo}/issues/${issue.seed.number}#issuecomment-${comment.id}`,
     };
   }
@@ -868,6 +918,7 @@ export class FakeGitHubOAuth {
       id: comment.id,
       body: comment.body,
       author: comment.author,
+      authorId: grant.user.id,
       authorType: 'User',
       createdAt: at,
       updatedAt: at,

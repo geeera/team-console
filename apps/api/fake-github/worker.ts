@@ -80,7 +80,8 @@ function isCommentSeed(value: unknown): value is CommentSeed {
     typeof record['body'] === 'string' &&
     typeof record['author'] === 'string' &&
     typeof record['createdAt'] === 'number' &&
-    (record['updatedAt'] === undefined || typeof record['updatedAt'] === 'number')
+    (record['updatedAt'] === undefined || typeof record['updatedAt'] === 'number') &&
+    (record['authorId'] === undefined || typeof record['authorId'] === 'number')
   );
 }
 
