@@ -52,7 +52,7 @@
 
 .tc-state-block__description {
   margin: 0;
-  max-width: var(--log-max);
+  max-width: var(--measure);
   font-size: var(--fs-sm);
 }
 

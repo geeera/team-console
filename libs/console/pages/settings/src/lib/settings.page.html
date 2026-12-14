@@ -1,4 +1,4 @@
-<div class="tc-page settings">
+<div class="tc-page tc-page--wide settings">
   <h1 #heading tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">{{ 'settings.title' | transloco }}</h1>
 
   <section class="settings__section" aria-labelledby="settings-gh">
@@ -36,7 +36,7 @@
 
   <section class="settings__section" aria-labelledby="settings-lang">
     <h2 id="settings-lang" class="settings__section-title">{{ 'settings.language' | transloco }}</h2>
-    <fieldset tc-segmented stackOnPhone [legend]="'settings.languageChoose' | transloco">
+    <fieldset tc-segmented stackOnPhone class="tc-form-row" [legend]="'settings.languageChoose' | transloco">
       @for (lang of languages; track lang) {
       <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
         <input

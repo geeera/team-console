@@ -78,7 +78,11 @@
     </div>
   </div>
   } @if (attention().length > 0) {
-  <ul class="overview__grid" [attr.aria-label]="'overview.listLabel' | transloco" data-testid="overview-list">
+  <ul
+    class="tc-grid tc-grid--tile"
+    [attr.aria-label]="'overview.listLabel' | transloco"
+    data-testid="overview-list"
+  >
     @for (row of attention(); track row.project.slug; let place = $index) {
     <ng-container *ngTemplateOutlet="tile; context: { $implicit: row, isQuiet: false, place }" />
     }
@@ -87,7 +91,7 @@
   <h2 class="overview__group tc-kicker" id="overview-quiet">
     {{ 'overview.quiet' | transloco }} <span class="overview__group-count">{{ quiet().length }}</span>
   </h2>
-  <ul class="overview__grid" aria-labelledby="overview-quiet" data-testid="overview-quiet">
+  <ul class="tc-grid tc-grid--tile" aria-labelledby="overview-quiet" data-testid="overview-quiet">
     @for (row of quiet(); track row.project.slug; let place = $index) {
     <ng-container
       *ngTemplateOutlet="tile; context: { $implicit: row, isQuiet: true, place: attention().length + place }"

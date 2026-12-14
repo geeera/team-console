@@ -137,7 +137,7 @@ const SCENE = new InjectionToken<Scene>('answer queue story scene');
 
 @Component({
   selector: 'tc-answer-queue-story',
-  template: `<main class="tc-page tc-page--cards"></main>`,
+  template: `<main class="tc-page"></main>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class AnswerQueueStory {

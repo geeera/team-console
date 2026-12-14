@@ -152,7 +152,7 @@ const SCENE = new InjectionToken<Scene>('option card story scene');
   selector: 'tc-option-card-story',
   imports: [AnswerQuestion, QuestionCard],
   template: `
-    <main class="tc-page tc-page--cards">
+    <main class="tc-page">
       <tc-question-card [item]="item()" showProject [readOnly]="scene === 'member'">
         <tc-answer-question tc-question-actions [item]="item()" />
       </tc-question-card>

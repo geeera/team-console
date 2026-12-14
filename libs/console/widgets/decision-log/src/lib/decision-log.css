@@ -3,8 +3,6 @@
   flex-direction: column;
   gap: var(--space-6);
   width: 100%;
-  /* The UX spec's ~880 px reading column: two decision cards wide, composed from an existing token. */
-  max-width: calc(var(--card-min-w) * 2);
   min-width: 0;
 }
 
@@ -156,14 +154,17 @@
   transition: opacity var(--dur-fast) var(--ease-standard);
 }
 
+/* #1423 S2: a day's entries are a card collection (the `.tc-grid` rule; the heading is in the same grid, so it is
+   written out here), as many across as the frame fits, rows sharing their height. */
 .day {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-min-card)), 1fr));
+  gap: var(--space-3) var(--grid-gap);
 }
 
 /* A day heading is a ruled kicker: the log reads like a ledger of dated pages. */
 .day__title {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--space-3);

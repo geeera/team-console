@@ -15,7 +15,7 @@ import { map } from 'rxjs';
   selector: 'tc-limits-page',
   imports: [LimitsPanel],
   template: `
-    <div class="tc-page tc-page--cards tc-page-grid">
+    <div class="tc-page tc-page-grid">
       <tc-limits-panel [focusRunner]="focusRunner() ?? null" />
     </div>
   `,
