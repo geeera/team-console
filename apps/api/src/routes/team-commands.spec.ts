@@ -1,6 +1,12 @@
 import { env } from 'cloudflare:test';
 import { OwnWritesRepo } from '@worker/db';
-import { isProblemDetails, problemSlugOf, type ProjectDto, type TeamStatusDto } from '@shared/contracts';
+import {
+  OWNER_ACCOUNT_ID,
+  isProblemDetails,
+  problemSlugOf,
+  type ProjectDto,
+  type TeamStatusDto,
+} from '@shared/contracts';
 import type { FakeGitHubOAuth } from '@worker/github/testing';
 import { FakeRoutines } from '@worker/routines/testing';
 import { pauseCommentBody, resumeCommentBody } from '@worker/run-log';
@@ -24,6 +30,7 @@ import {
   type GitHubCall,
 } from '../testing/github-kit';
 import { OWNER, fakeGitHub, resetOwnerConnections, seedConnection } from '../testing/owner-kit';
+import { seedMembership, seedSession, seedUser, sendAsSession } from '../testing/session-kit';
 import { MAX_COMMENT_PAGES } from '../team/run-log-reader';
 import { COMMAND_REPLAY_WINDOW_MS, REQUEST_LOCK_MS } from './team-commands';
 
@@ -795,6 +802,37 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
       state: 'running',
       budget: { month: '2026-10', spentUsd: 3, waivedAt: PAUSED_AT },
     });
+  });
+
+  // #1419 (ADR 0013): the month's spend is the account owner's; a member reads the month without the key.
+  it('answers an account member the budget month without spentUsd, and an owner with it', async () => {
+    const h = harness();
+    await pausedBy(BUDGET);
+    await env.DB.prepare(
+      `INSERT INTO project_spend (project_slug, month, spent_usd, jobs) VALUES ('tc', '2026-10', 7.25, 3)`,
+    ).run();
+    const statusAs = async (role: 'owner' | 'member'): Promise<TeamStatusDto> => {
+      const userId = await seedUser(role);
+      await seedMembership(OWNER_ACCOUNT_ID, userId, role);
+      const response = await sendAsSession(
+        { cookie: await seedSession(userId) },
+        'GET',
+        '/api/v1/projects/tc/team/status',
+        undefined,
+        { github: h.github },
+        localEnv({ ...SECRETS, AUTH_MODE: undefined }),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as TeamStatusDto;
+    };
+
+    const member = await statusAs('member');
+    expect(member.state).toBe('paused-by-budget');
+    expect(member.budget).toEqual({ month: '2026-10', budgetUsd: null, waivedAt: null });
+    expect(member.budget !== null && 'spentUsd' in member.budget).toBe(false);
+
+    const owner = await statusAs('owner');
+    expect(owner.budget).toEqual({ month: '2026-10', spentUsd: 7.25, budgetUsd: null, waivedAt: null });
   });
 
   it('a GitHub-tracker project carries no budget month', async () => {

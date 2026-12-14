@@ -8,9 +8,12 @@ import {
   type ClaimResponse,
   type JobDto,
   type NeedsYouDto,
+  type NeedsYouProjectDto,
   type TeamConfigDto,
 } from '@shared/contracts';
+import { localEnv } from '../testing/github-kit';
 import { enrolRunner, sendAsRunner, type TestRunner } from '../testing/runner-kit';
+import { seedMembership, seedSession, seedUser, sendAsSession } from '../testing/session-kit';
 import { seedTrackerProject, send, type SeededProject } from '../testing/tracker-kit';
 
 // #684 (ADR 0009 d.6, threat model C12 row 5 / T6): the budget stop through the whole app, from the runner's finish
@@ -170,6 +173,36 @@ describe('the budget stop and its Needs-you row', () => {
           .first<{ paused_by: string }>()
       )?.paused_by,
     ).toBe(BUDGET_PAUSER);
+  });
+
+  // #1419 (ADR 0013): the spend is the account owner's; a member keeps the row and its budget, not the amount.
+  it('answers an account member the row without spentUsd, and an account owner with it', async () => {
+    const { project } = await stoppedProject();
+    const rowAs = async (role: 'owner' | 'member'): Promise<NeedsYouProjectDto | undefined> => {
+      const userId = await seedUser(role);
+      await seedMembership(OWNER_ACCOUNT_ID, userId, role);
+      const response = await sendAsSession(
+        { cookie: await seedSession(userId) },
+        'GET',
+        '/api/v1/needs-you',
+        undefined,
+        {},
+        localEnv({ AUTH_MODE: undefined }),
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as NeedsYouDto).projects.find((row) => row.slug === project.slug);
+    };
+    const month = new Date().toISOString().slice(0, 7);
+
+    const member = await rowAs('member');
+    expect(member?.canManage).toBe(false);
+    expect(member?.budgetStop).toMatchObject({ month, budgetUsd: 5 });
+    expect(member?.budgetStop?.stoppedAt).toEqual(expect.any(String));
+    expect(Object.keys(member?.budgetStop ?? {})).not.toContain('spentUsd');
+
+    const owner = await rowAs('owner');
+    expect(owner?.canManage).toBe(true);
+    expect(owner?.budgetStop).toMatchObject({ month, spentUsd: 6, budgetUsd: 5 });
   });
 
   it('“Resume this month” (resume with waiveBudget) clears the row and the queue runs again this month', async () => {
