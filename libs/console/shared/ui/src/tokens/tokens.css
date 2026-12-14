@@ -183,6 +183,14 @@
   --gap-log: var(--space-5);
 }
 
+/* 4a · form-control glyphs (#1423 S3) — the kit draws its own checkbox and radio (`.tc-check-glyph`, controls.css):
+ *      an icon-sized box, the radio's dot and the indeterminate bar. The tap target stays the row, never the glyph. */
+:root {
+  --check-glyph: var(--icon-size);
+  --check-glyph-dot: 8px;
+  --check-glyph-bar: var(--border-w-strong);
+}
+
 /* 4b · touch density (#1145) — UX spec §5: on the phone or any coarse pointer every control is the 44px tap target;
  *      the "sm" size is narrower there, not shorter */
 @media (pointer: coarse), (max-width: 519.98px) {

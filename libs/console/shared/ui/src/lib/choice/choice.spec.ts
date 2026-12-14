@@ -51,6 +51,14 @@ describe('Choice', () => {
     expect(legend?.classList).toContain('tc-sr-only');
   });
 
+  it('draws every input as the kit glyph while keeping the native control (#1423)', async () => {
+    const root = await render();
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input')];
+    expect(inputs).toHaveLength(3);
+    expect(inputs.every((input) => input.classList.contains('tc-check-glyph'))).toBe(true);
+    expect(inputs.map((input) => input.type)).toEqual(['radio', 'radio', 'checkbox']);
+  });
+
   it('shows the legend by default', async () => {
     const root = await render();
     expect(root.querySelector('legend')?.classList).not.toContain('tc-sr-only');

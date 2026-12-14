@@ -1976,6 +1976,23 @@
       "min": "Escolha {{date}} ou uma data posterior.",
       "max": "Escolha {{date}} ou uma data anterior.",
       "unavailableDay": "Esta data não está disponível. Escolha outra."
+    },
+    "numberInput": {
+      "decrease": "Menos",
+      "increase": "Mais",
+      "invalid": "Isso não é um número. Digite um, por exemplo {{example}}.",
+      "min": "Não menos que {{min}}.",
+      "max": "Não mais que {{max}}.",
+      "step": "Em passos de {{step}}: por exemplo, {{example}}."
+    },
+    "searchField": {
+      "clear": "Limpar a busca"
+    },
+    "timeField": {
+      "placeholder": "HH:MM",
+      "invalid": "Esse horário não existe. Digite-o como HH:MM, por exemplo {{example}}.",
+      "min": "Escolha {{time}} ou mais tarde.",
+      "max": "Escolha {{time}} ou mais cedo."
     }
   },
   "stories": {
@@ -2299,7 +2316,11 @@
       "next": "No próximo",
       "nextHint": "Sprint 03, demo em 30 de outubro.",
       "backlog": "No backlog",
-      "backlogHint": "Sem sprint: planeje depois."
+      "backlogHint": "Sem sprint: planeje depois.",
+      "all": "Todas as perguntas",
+      "allHint": "2 de 3 marcadas.",
+      "consent": "Entendo o risco e confirmo a execução sem supervisão",
+      "consentMissing": "Marque a caixa primeiro."
     },
     "tabs": {
       "aria": "Seções do quadro",
@@ -2388,6 +2409,37 @@
       "pageTitle": "Todos os projetos",
       "pageNote": "Na aparência Pult a página fica sobre uma grade; na Clássica, não. O monitor é a tela escura nas duas.",
       "plainNote": "Um monitor simples: só o texto na aparência Clássica, uma linha escura na aparência Pult."
+    },
+    "numberInput": {
+      "sessions": "Sessões enquanto ocupado",
+      "sessionsHint": "De 0 a 10, um número inteiro.",
+      "share": "Parcela do orçamento",
+      "offlineAfter": "Offline após",
+      "minutes": "min",
+      "value": "Valor: {{value}}",
+      "empty": "vazio"
+    },
+    "searchField": {
+      "label": "Buscar decisões",
+      "placeholder": "Um título, um número ou uma palavra do texto",
+      "typed": "Consulta: {{value}}"
+    },
+    "timeField": {
+      "label": "Hora de início",
+      "hint": "No horário local da equipe, formato de 24 horas.",
+      "selected": "Selecionado: {{time}}",
+      "none": "nada selecionado"
+    },
+    "toggleChip": {
+      "filters": "Filtros de decisões",
+      "mine": "Só as minhas",
+      "reversed": "Revertidas",
+      "project": "Projeto",
+      "kind": "Tipo",
+      "pickProject": "Qual projeto mostrar",
+      "all": "Todos os projetos",
+      "offWhy": "Indisponível offline.",
+      "picked": "Escolhido: {{value}}"
     }
   },
   "review": {

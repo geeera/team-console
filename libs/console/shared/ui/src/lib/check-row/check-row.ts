@@ -2,8 +2,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } fr
 
 /**
  * A row of a `tc-list` the user ticks or unticks: a native checkbox and its label as one 44 px tap target, so the
- * browser keeps the semantics (Space toggles, the label names the box). The title and an optional quieter line are
- * projected and must stay text.
+ * browser keeps the semantics (Space toggles, the label names the box); the box is drawn by the kit
+ * (`.tc-check-glyph`, controls.css, #1423). The title and an optional quieter line are projected and must stay text.
  *
  * ```html
  * <tc-list aria-label="Questions to approve">
@@ -20,7 +20,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } fr
     <label class="tc-check-row__label">
       <input
         type="checkbox"
-        class="tc-check-row__box"
+        class="tc-check-row__box tc-check-glyph"
         [checked]="checked()"
         [disabled]="disabled()"
         (change)="checked.set($any($event.target).checked)"

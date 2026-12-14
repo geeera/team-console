@@ -1,0 +1,156 @@
+/*
+ * Form-control parts shared by two or more kit components (#1423 S3). Loaded with base.css by the console, the
+ * design renderer and Storybook; reads tokens only.
+ *
+ * `.tc-check-glyph` is the kit's own checkbox and radio. The native `<input>` stays for semantics, forms and the
+ * keyboard; `appearance: none` drops the browser's drawing and the box, dot and bar are drawn here from tokens, so
+ * both skins and both schemes follow with no own colours. Choice and CheckRow put the class on their input. The tap
+ * target is the row around the glyph (`--control-h`, 44 px on touch), never the glyph itself.
+ */
+.tc-check-glyph {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--check-glyph);
+  height: var(--check-glyph);
+  margin: 0;
+  padding: 0;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--accent-contrast);
+  cursor: inherit;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.tc-check-glyph[type='radio'] {
+  border-radius: var(--r-round);
+}
+
+.tc-check-glyph:hover:not(:disabled) {
+  border-color: var(--text-2);
+}
+
+.tc-check-glyph:checked,
+.tc-check-glyph:indeterminate {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* The mark grows in from the centre; under reduced motion the durations are a frame, so it just appears. */
+.tc-check-glyph::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-enter);
+}
+
+/* The kit's `check` icon (icon.ts) as a mask: only its alpha is read, so the SVG's own colour does not matter. */
+.tc-check-glyph[type='checkbox']::after {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.tc-check-glyph[type='radio']::after {
+  width: var(--check-glyph-dot);
+  height: var(--check-glyph-dot);
+  border-radius: var(--r-round);
+}
+
+.tc-check-glyph:indeterminate::after {
+  width: calc(var(--check-glyph) / 2);
+  height: var(--check-glyph-bar);
+  border-radius: var(--r-pill);
+  -webkit-mask: none;
+  mask: none;
+}
+
+.tc-check-glyph:checked::after,
+.tc-check-glyph:indeterminate::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* The field's invalid edge (field.css), e.g. a required tick left empty (TickConfirmSheet). */
+.tc-check-glyph[aria-invalid='true'] {
+  border-color: var(--danger-text);
+  box-shadow: 0 0 0 var(--border-w) var(--danger-text);
+}
+
+/* Dimming is the row's (Choice, CheckRow), so the glyph and its words fade together, once. */
+.tc-check-glyph:disabled {
+  cursor: default;
+}
+
+/* Windows High Contrast: the forced palette would paint the fill and the mark the same Canvas, so both are named. */
+@media (forced-colors: active) {
+  .tc-check-glyph {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: Canvas;
+    color: HighlightText;
+  }
+
+  .tc-check-glyph:checked,
+  .tc-check-glyph:indeterminate {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .tc-check-glyph:disabled {
+    border-color: GrayText;
+  }
+
+  .tc-check-glyph:disabled:checked,
+  .tc-check-glyph:disabled:indeterminate {
+    background: GrayText;
+  }
+
+  .tc-check-glyph[aria-invalid='true'] {
+    box-shadow: none;
+  }
+}
+
+/* The −/+ cell of a stepper (NumberStepper, NumberInput): flat, one control high, the icon centred. */
+.tc-step-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tc-step-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tc-step-btn:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+.tc-step-btn:disabled {
+  cursor: default;
+  opacity: var(--disabled-opacity);
+}
