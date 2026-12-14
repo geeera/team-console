@@ -5145,7 +5145,7 @@
     },
     "importBanner": "Wcześniejsze decyzje z GitHuba nie zostały jeszcze przeniesione.",
     "importBannerLink": "Przenieś",
-    "importRunning": "Przenoszenie wcześniejszych decyzji: przeczytano {{n}}",
+    "importRunning": "Przenoszenie wcześniejszych decyzji. Przeczytano: {{n}}",
     "importOpen": "Otwórz",
     "import": {
       "chip": "import",
@@ -5188,7 +5188,7 @@
       "stop": "Zatrzymaj",
       "resume": "Wznów",
       "openLog": "Otwórz decyzje",
-      "doneTitle": "Gotowe: przeniesione decyzje — {{n}}",
+      "doneTitle": "Gotowe. Przeniesione decyzje: {{n}}",
       "doneBody": "Przeczytane komentarze: {{read}}. Pominięte: {{skipped}}.",
       "skippedTitle": "Pominięte według powodu",
       "skipped": {

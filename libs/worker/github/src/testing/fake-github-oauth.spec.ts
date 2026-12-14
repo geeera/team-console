@@ -71,6 +71,16 @@ describe('FakeGitHubOAuth repository-wide comments (#1327 S4)', () => {
     expect(((await second.json()) as unknown[]).length).toBe(1);
     expect(second.headers.get('Link')).toBeNull();
   });
+
+  it('forgets the seeded threads of one repository on clearIssues', async () => {
+    const server = fake();
+    server.seedIssue({ repo: 'geeera/history', number: 1, title: '#1', author: 'geeera' });
+    server.seedIssue({ repo: 'geeera/other', number: 1, title: '#1', author: 'geeera' });
+    server.clearIssues('Geeera/History');
+    expect((await server.fetch(LIST, { method: 'GET' })).status).toBe(404);
+    const other = 'https://api.github.com/repos/geeera/other/issues/1';
+    expect((await server.fetch(other, { method: 'GET' })).status).toBe(200);
+  });
 });
 
 describe('FakeGitHubOAuth commits (#1173)', () => {

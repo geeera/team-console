@@ -5145,7 +5145,7 @@
     },
     "importBanner": "Frühere Entscheidungen auf GitHub sind noch nicht übernommen.",
     "importBannerLink": "Übernehmen",
-    "importRunning": "Frühere Entscheidungen werden übernommen: {{n}} gelesen",
+    "importRunning": "Frühere Entscheidungen werden übernommen. Gelesen: {{n}}",
     "importOpen": "Öffnen",
     "import": {
       "chip": "Import",
@@ -5188,7 +5188,7 @@
       "stop": "Stoppen",
       "resume": "Fortsetzen",
       "openLog": "Entscheidungen öffnen",
-      "doneTitle": "Fertig: {{n}} Entscheidungen übernommen",
+      "doneTitle": "Fertig. Übernommene Entscheidungen: {{n}}",
       "doneBody": "Gelesene Kommentare: {{read}}. Übersprungen: {{skipped}}.",
       "skippedTitle": "Übersprungen, nach Grund",
       "skipped": {

@@ -358,6 +358,19 @@ export class FakeGitHubOAuth {
   }
 
   /**
+   * Forgets every seeded issue thread of the repository (#1327 S4): its issue and comment reads answer 404 again, so
+   * the api's mock serves them, and the repository-wide comment list holds only what a spec seeds next.
+   */
+  clearIssues(repo: string): void {
+    const prefix = `${repo.toLowerCase()}#`;
+    for (const key of [...this.issues.keys()]) {
+      if (key.startsWith(prefix)) {
+        this.issues.delete(key);
+      }
+    }
+  }
+
+  /**
    * A commit that changed `files` (path → text) on top of the api's mock snapshot (#1173: the designer's job pushes a
    * new `design.json` to the design PR). `GET …/git/trees/{sha}` answers the changed files only, which the local api
    * lays over the mock's tree; `GET …/git/blobs/{sha}` serves their bytes. Seeding the same sha again replaces it.

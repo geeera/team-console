@@ -18,7 +18,8 @@ import {
  * written earlier into a seeded thread: repo, number, body, author, createdAt and an optional later updatedAt, in ms —
  * the board e2e, #132), POST /_fake/milestones {"repo","milestones":[{title,state,dueOn,number?}]} (the sprint
  * commands, #218; GET /_fake/milestones?repo= reads them back, DELETE /_fake/milestones?repo= drops the seed so the
- * api's mock answers again (#382), milestone writes are in the state), POST /_fake/issue-update
+ * api's mock answers again (#382), milestone writes are in the state), DELETE /_fake/issues?repo= (drops the seeded
+ * threads, #1327 S4), POST /_fake/issue-update
  * {repo, number, milestone?, state?} (#219: the PM moved or closed the issue meanwhile), POST /_fake/pulls
  * {repo, pulls: [GitHub pull request JSON]} (#277: the design's head commit moves after the console loaded its
  * list; DELETE /_fake/pulls?repo= drops the seed so the api's mock answers again, #858), POST /_fake/commit
@@ -199,6 +200,10 @@ async function control(server: FakeGitHubOAuth, request: Request, path: string):
   }
   if (path === '/_fake/pulls' && request.method === 'DELETE') {
     server.clearPulls(new URL(request.url).searchParams.get('repo') ?? '');
+    return json(200, { cleared: true });
+  }
+  if (path === '/_fake/issues' && request.method === 'DELETE') {
+    server.clearIssues(new URL(request.url).searchParams.get('repo') ?? '');
     return json(200, { cleared: true });
   }
   if (path === '/_fake/token') {

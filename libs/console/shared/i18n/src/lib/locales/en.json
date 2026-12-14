@@ -5145,7 +5145,7 @@
     },
     "importBanner": "Earlier decisions on GitHub are not imported yet.",
     "importBannerLink": "Import",
-    "importRunning": "Importing earlier decisions: {{n}} read",
+    "importRunning": "Importing earlier decisions. Read: {{n}}",
     "importOpen": "Open",
     "import": {
       "chip": "import",
@@ -5188,7 +5188,7 @@
       "stop": "Stop",
       "resume": "Resume",
       "openLog": "Open decisions",
-      "doneTitle": "Done: {{n}} decisions imported",
+      "doneTitle": "Done. Decisions imported: {{n}}",
       "doneBody": "Comments read: {{read}}. Skipped: {{skipped}}.",
       "skippedTitle": "Skipped, by reason",
       "skipped": {
