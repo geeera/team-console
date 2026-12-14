@@ -10,8 +10,14 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NoticesStore } from '@console/entities/notice';
-import { LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
-import { Button, CheckRow, Chip, List, StateBlock, type ChipTone } from '@console/shared/ui';
+import {
+  localCalendarDayOf,
+  LocalNumberPipe,
+  LocalTimePipe,
+  TranslocoPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
+import { Button, CheckRow, Chip, Icon, List, StateBlock, type ChipTone } from '@console/shared/ui';
 import { decisionImportSkippedTotal } from '@shared/contracts';
 import {
   rowStateOf,
@@ -21,6 +27,8 @@ import {
   type ImportPhase,
   type ImportProjectRow,
   type ImportRowState,
+  type SampleLink,
+  type SkippedGroupKey,
 } from './import-decisions.model';
 import { DecisionImportStore } from './import-decisions.store';
 
@@ -41,7 +49,18 @@ const STATE_TONES: Readonly<Record<ImportRowState, ChipTone>> = {
  */
 @Component({
   selector: 'tc-import-decisions',
-  imports: [Button, CheckRow, Chip, List, LocalTimePipe, RouterLink, StateBlock, TranslocoPipe],
+  imports: [
+    Button,
+    CheckRow,
+    Chip,
+    Icon,
+    List,
+    LocalNumberPipe,
+    LocalTimePipe,
+    RouterLink,
+    StateBlock,
+    TranslocoPipe,
+  ],
   templateUrl: './import-decisions.html',
   styleUrl: './import-decisions.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +68,7 @@ const STATE_TONES: Readonly<Record<ImportRowState, ChipTone>> = {
 export class ImportDecisions {
   protected readonly store = inject(DecisionImportStore);
   private readonly notices = inject(NoticesStore);
+  private readonly transloco = inject(TranslocoService);
 
   protected readonly isOwner = computed(() => this.notices.status() === 'ready');
   protected readonly ownerChecked = computed(() => {
@@ -105,6 +125,22 @@ export class ImportDecisions {
         }
       });
     });
+  }
+
+  /** The sample links a reason row discloses (§8.3): only «Изменён после публикации» and «Не разобран» have them. */
+  protected linksOf(key: SkippedGroupKey): readonly SampleLink[] {
+    switch (key) {
+      case 'edited':
+        return this.editedLinks();
+      case 'unparsed':
+        return this.unparsedLinks();
+      default:
+        return [];
+    }
+  }
+
+  protected dayOf(day: string): string {
+    return localCalendarDayOf(day, this.transloco.getActiveLang());
   }
 
   protected stateOf(row: ImportProjectRow): ImportRowState {

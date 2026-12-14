@@ -56,13 +56,13 @@ export const IMPORT_DONE_STATS: Partial<DecisionImportStats> = {
   },
   samples: {
     edited: [
-      { issue: 101, commentId: 9001 },
-      { issue: 140, commentId: 9002 },
-      { issue: 212, commentId: 9003 },
+      { issue: 101, commentId: 9001, day: '2026-11-14' },
+      { issue: 140, commentId: 9002, day: '2026-11-02' },
+      { issue: 212, commentId: 9003, day: '2026-10-21' },
     ],
     invalid: [
-      { issue: 77, commentId: 9101 },
-      { issue: 88, commentId: 9102 },
+      { issue: 77, commentId: 9101, day: '2026-10-18' },
+      { issue: 88, commentId: 9102, day: '2026-10-09' },
     ],
   },
 };

@@ -130,18 +130,31 @@ export function skippedGroupsOf(runs: readonly DecisionImportStats[]): SkippedGr
 }
 
 export interface SampleLink {
-  readonly label: string;
+  /** The item as the owner knows it: `TC-1120` under a key prefix, `#640` on GitHub. */
+  readonly key: string;
+  /** The comment's UTC calendar day, `YYYY-MM-DD`. */
+  readonly day: string;
+  readonly repo: string;
   readonly href: string;
 }
 
-/** A skipped comment the owner may re-answer by hand, as a link to it on GitHub; `null` for an odd repository name. */
-export function sampleLinkOf(repo: string, sample: DecisionImportSample): SampleLink | null {
+/**
+ * A skipped comment the owner may re-answer by hand, as a link to it on GitHub; `null` for an odd repository name
+ * (it goes into an `href`).
+ */
+export function sampleLinkOf(
+  repo: string,
+  keyPrefix: string | null,
+  sample: DecisionImportSample,
+): SampleLink | null {
   if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) {
     return null;
   }
   const issue = String(sample.issue);
   return {
-    label: `${repo}#${issue}`,
+    key: keyPrefix === null ? `#${issue}` : `${keyPrefix}-${issue}`,
+    day: sample.day,
+    repo,
     href: `https://github.com/${repo}/issues/${issue}#issuecomment-${String(sample.commentId)}`,
   };
 }
@@ -153,11 +166,13 @@ export function sampleLinksOf(
   max = 50,
 ): SampleLink[] {
   return rows
-    .flatMap((row) =>
-      row.kind === 'github' && row.run !== null
-        ? row.run.stats.samples[reason].map((sample) => sampleLinkOf(row.run?.repo ?? '', sample))
-        : [],
-    )
+    .flatMap((row) => {
+      if (row.kind !== 'github' || row.run === null) {
+        return [];
+      }
+      const { repo, stats } = row.run;
+      return stats.samples[reason].map((sample) => sampleLinkOf(repo, row.project.keyPrefix ?? null, sample));
+    })
     .filter((link): link is SampleLink => link !== null)
     .slice(0, max);
 }

@@ -5192,6 +5192,10 @@
       "doneTitle": "Done. Decisions imported: {{n}}",
       "doneBody": "Comments read: {{read}}. Skipped: {{skipped}}.",
       "skippedTitle": "Skipped, by reason",
+      "skippedReason": "Skipped",
+      "skippedCount": "Count",
+      "addedSince": "Added a project after the import?",
+      "checkConnection": "Check the GitHub connection",
       "skipped": {
         "otherAuthor": "Another author",
         "edited": "Edited after posting",
@@ -5202,7 +5206,7 @@
         "pullRequest": "On a pull request",
         "issueGone": "Task unavailable"
       },
-      "showSkipped": "show comments ({{n}})",
+      "showSkipped": "Show comments ({{n}})",
       "addProject": "Import {{name}}",
       "ownerOnly": "Only the account owner can import."
     },

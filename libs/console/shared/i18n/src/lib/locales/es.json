@@ -5192,6 +5192,10 @@
       "doneTitle": "Listo. Decisiones importadas: {{n}}",
       "doneBody": "Comentarios leídos: {{read}}. Omitidos: {{skipped}}.",
       "skippedTitle": "Omitidos, por motivo",
+      "skippedReason": "Omitidos",
+      "skippedCount": "Cantidad",
+      "addedSince": "¿Añadió un proyecto después de la importación?",
+      "checkConnection": "Comprobar la conexión con GitHub",
       "skipped": {
         "otherAuthor": "Otro autor",
         "edited": "Editado después de publicarse",
@@ -5202,7 +5206,7 @@
         "pullRequest": "En un pull request",
         "issueGone": "Tarea no disponible"
       },
-      "showSkipped": "mostrar comentarios ({{n}})",
+      "showSkipped": "Mostrar comentarios ({{n}})",
       "addProject": "Importar {{name}}",
       "ownerOnly": "Solo el propietario de la cuenta puede importar."
     },

@@ -83,23 +83,26 @@ function cursorOf(stored: string | null): DecisionImportCursor {
 }
 
 /**
- * `imports.stats` holds samples as `[issue, commentId]` pairs: 2 × 50 of them in the DTO's object form would not fit
- * 0068's 4 KiB CHECK.
+ * `imports.stats` holds samples as `[issue, commentId, day]` triples: 2 × 50 of them in the DTO's object form would
+ * not fit 0068's 4 KiB CHECK (the day, not the full timestamp, for the same reason).
  */
 function storedStatsOf(stats: DecisionImportStats): string {
-  const pairs = (samples: readonly DecisionImportSample[]): number[][] =>
-    samples.map((sample) => [sample.issue, sample.commentId]);
+  const triples = (samples: readonly DecisionImportSample[]): (number | string)[][] =>
+    samples.map((sample) => [sample.issue, sample.commentId, sample.day]);
   return JSON.stringify({
     ...stats,
-    samples: { edited: pairs(stats.samples.edited), invalid: pairs(stats.samples.invalid) },
+    samples: { edited: triples(stats.samples.edited), invalid: triples(stats.samples.invalid) },
   });
 }
 
 function samplesOf(value: unknown): DecisionImportSample[] {
   return Array.isArray(value)
-    ? value.flatMap((pair: unknown) =>
-        Array.isArray(pair) && Number.isSafeInteger(pair[0]) && Number.isSafeInteger(pair[1])
-          ? [{ issue: Number(pair[0]), commentId: Number(pair[1]) }]
+    ? value.flatMap((triple: unknown) =>
+        Array.isArray(triple) &&
+        Number.isSafeInteger(triple[0]) &&
+        Number.isSafeInteger(triple[1]) &&
+        typeof triple[2] === 'string'
+          ? [{ issue: Number(triple[0]), commentId: Number(triple[1]), day: triple[2] }]
           : [],
       )
     : [];

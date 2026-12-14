@@ -5192,6 +5192,10 @@
       "doneTitle": "Fertig. Übernommene Entscheidungen: {{n}}",
       "doneBody": "Gelesene Kommentare: {{read}}. Übersprungen: {{skipped}}.",
       "skippedTitle": "Übersprungen, nach Grund",
+      "skippedReason": "Übersprungen",
+      "skippedCount": "Anzahl",
+      "addedSince": "Nach der Übernahme ein Projekt hinzugefügt?",
+      "checkConnection": "GitHub-Verbindung prüfen",
       "skipped": {
         "otherAuthor": "Anderer Autor",
         "edited": "Nach dem Veröffentlichen bearbeitet",

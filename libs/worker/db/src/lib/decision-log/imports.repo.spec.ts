@@ -39,13 +39,20 @@ describe('DecisionImportsRepo', () => {
   it('saves progress with up to 50 samples per reason inside the 4 KiB stats', async () => {
     const slug = await seedGitHubProject();
     const run = await started(slug);
+    // Wider than today's GitHub: six-digit issues, ten-digit comment ids, seven-digit counts.
     const samples = Array.from({ length: 50 }, (_, index) => ({
-      issue: 10_000 + index,
-      commentId: 3_900_000_000 + index,
+      issue: 100_000 + index,
+      commentId: 9_900_000_000 + index,
+      day: '2026-11-14',
     }));
+    const empty = emptyDecisionImportStats();
+    const skipped = Object.fromEntries(Object.keys(empty.skipped).map((reason) => [reason, 1_234_567]));
     const stats = {
-      ...emptyDecisionImportStats(),
-      read: 120,
+      ...empty,
+      read: 9_876_543,
+      imported: 1_234_567,
+      pages: 98_765,
+      skipped: skipped as typeof empty.skipped,
       samples: { edited: samples, invalid: samples },
     };
     const cursor = {

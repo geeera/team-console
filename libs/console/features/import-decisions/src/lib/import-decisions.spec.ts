@@ -81,6 +81,10 @@ describe('ImportDecisions', () => {
     expect(states).toEqual(['stopped', 'none', 'paused']);
     expect(page.textContent).toContain('acme/landing');
     expect(page.querySelector('[data-testid="import-resume"]')).not.toBeNull();
+    // Only the no-access reason points at the GitHub connection.
+    const check = page.querySelectorAll('[data-testid="import-check-connection"]');
+    expect(check).toHaveLength(1);
+    expect(check[0]?.getAttribute('href')).toBe('/settings');
   });
 
   it('sums up with the skipped reasons and links to the comments to re-answer', async () => {
@@ -92,9 +96,28 @@ describe('ImportDecisions', () => {
     });
     const page = root(component);
     expect(page.querySelector('[data-testid="import-done"]')?.textContent).toContain('46');
-    expect(page.querySelectorAll('[data-testid="import-skipped"] tr')).toHaveLength(5);
-    const links = [...page.querySelectorAll<HTMLAnchorElement>('.samples a')].map((link) => link.href);
-    expect(links).toContain('https://github.com/acme/team-console/issues/101#issuecomment-9001');
+    expect(page.querySelectorAll('[data-testid="import-skipped"] tbody tr')).toHaveLength(5);
+    expect(page.querySelector('[data-testid="import-skipped"] thead')?.textContent).toContain('Сколько');
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('.samples a')];
+    expect(links.map((link) => link.href)).toContain(
+      'https://github.com/acme/team-console/issues/101#issuecomment-9001',
+    );
+    // «{{key}} · {{date}} ↗», the date a calendar day in the owner's language.
+    expect(links[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe('#101 · 14 ноября ↗');
+    // Only the two reasons worth re-answering disclose their comments.
+    expect(page.querySelector('[data-testid="import-samples-edited"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="import-samples-unparsed"]')).not.toBeNull();
+    expect(page.querySelectorAll('details.samples')).toHaveLength(2);
     expect(page.querySelector('[data-testid="import-open-log"]')?.getAttribute('href')).toBe('/decisions');
+  });
+  it('offers a project added after the import from the summary', async () => {
+    const component = await render({
+      runs: { 'team-console': importRunFixture('team-console', { state: 'done' }) },
+    });
+    const more = root(component).querySelector('.done__more');
+    expect(more?.textContent).toContain('Добавили проект после переноса?');
+    expect([...(more?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim())).toEqual(
+      ['Перенести Landing'],
+    );
   });
 });

@@ -141,29 +141,44 @@ describe('skippedGroupsOf', () => {
 });
 
 describe('sample links', () => {
-  it('links a skipped comment on GitHub', () => {
-    expect(sampleLinkOf('geeera/team-console', { issue: 12, commentId: 345 })).toEqual({
-      label: 'geeera/team-console#12',
+  const sample = { issue: 12, commentId: 345, day: '2026-11-14' };
+
+  it('links a skipped comment on GitHub by its item key and day', () => {
+    expect(sampleLinkOf('geeera/team-console', null, sample)).toEqual({
+      key: '#12',
+      day: '2026-11-14',
+      repo: 'geeera/team-console',
       href: 'https://github.com/geeera/team-console/issues/12#issuecomment-345',
     });
   });
 
+  it('keys the item by the project prefix when it has one', () => {
+    expect(sampleLinkOf('geeera/team-console', 'TC', sample)?.key).toBe('TC-12');
+  });
+
   it('refuses a repository name that is not owner/name', () => {
-    expect(sampleLinkOf('../evil', { issue: 1, commentId: 1 })).toBeNull();
-    expect(sampleLinkOf('a/b/c', { issue: 1, commentId: 1 })).toBeNull();
+    expect(sampleLinkOf('../evil', null, sample)).toBeNull();
+    expect(sampleLinkOf('a/b/c', null, sample)).toBeNull();
   });
 
   it('collects the samples of one reason across projects, up to the cap', () => {
-    const edited = Array.from({ length: 30 }, (_, n) => ({ issue: n + 1, commentId: n + 100 }));
+    const edited = Array.from({ length: 30 }, (_, n) => ({
+      issue: n + 1,
+      commentId: n + 100,
+      day: '2026-11-01',
+    }));
     const rows = importRowsOf(
       [project('a'), project('b')],
       new Map([
         ['a', run('a', {}, { samples: { edited, invalid: [] } })],
-        ['b', run('b', {}, { samples: { edited, invalid: [{ issue: 9, commentId: 9 }] } })],
+        [
+          'b',
+          run('b', {}, { samples: { edited, invalid: [{ issue: 9, commentId: 9, day: '2026-10-21' }] } }),
+        ],
       ]),
     );
     expect(sampleLinksOf(rows, 'edited')).toHaveLength(50);
-    expect(sampleLinksOf(rows, 'invalid').map((link) => link.label)).toEqual(['geeera/b#9']);
+    expect(sampleLinksOf(rows, 'invalid').map((link) => [link.key, link.repo])).toEqual([['#9', 'geeera/b']]);
   });
 });
 

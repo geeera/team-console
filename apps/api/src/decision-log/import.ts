@@ -328,12 +328,14 @@ function sample(
   comment: RepoComment,
 ): void {
   const issue = issueNumberOf(comment.issue_url);
-  if (issue === null || (reason !== 'edited' && reason !== 'invalid')) {
+  // A malformed GitHub timestamp loses the link, never the run's stats (their guard would refuse the whole object).
+  const day = /^\d{4}-\d{2}-\d{2}T/.test(comment.created_at) ? comment.created_at.slice(0, 10) : null;
+  if (issue === null || day === null || (reason !== 'edited' && reason !== 'invalid')) {
     return;
   }
   const list = samples[reason];
   if (list.length < DECISION_IMPORT_SAMPLE_MAX) {
-    list.push({ issue, commentId: comment.id });
+    list.push({ issue, commentId: comment.id, day });
   }
 }
 

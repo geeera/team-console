@@ -5192,6 +5192,10 @@
       "doneTitle": "Gotowe. Przeniesione decyzje: {{n}}",
       "doneBody": "Przeczytane komentarze: {{read}}. Pominięte: {{skipped}}.",
       "skippedTitle": "Pominięte według powodu",
+      "skippedReason": "Pominięte",
+      "skippedCount": "Liczba",
+      "addedSince": "Dodano projekt po przeniesieniu?",
+      "checkConnection": "Sprawdź połączenie z GitHubem",
       "skipped": {
         "otherAuthor": "Inny autor",
         "edited": "Edytowano po publikacji",
@@ -5202,7 +5206,7 @@
         "pullRequest": "W pull requeście",
         "issueGone": "Zadanie niedostępne"
       },
-      "showSkipped": "pokaż komentarze ({{n}})",
+      "showSkipped": "Pokaż komentarze ({{n}})",
       "addProject": "Przenieś {{name}}",
       "ownerOnly": "Przeniesienie jest dostępne tylko dla właściciela konta."
     },

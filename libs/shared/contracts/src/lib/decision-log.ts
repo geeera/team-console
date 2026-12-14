@@ -353,7 +353,11 @@ export const DECISION_IMPORT_SAMPLE_MAX = 50;
 export interface DecisionImportSample {
   readonly issue: number;
   readonly commentId: number;
+  /** The comment's UTC calendar day (`YYYY-MM-DD`), for the summary's «{{key}} · {{date}} ↗» link. */
+  readonly day: string;
 }
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface DecisionImportStats {
   readonly pages: number;
@@ -429,7 +433,12 @@ function isSampleList(value: unknown): value is DecisionImportSample[] {
     Array.isArray(value) &&
     value.length <= DECISION_IMPORT_SAMPLE_MAX &&
     value.every(
-      (sample) => isRecord(sample) && isPositive(sample['issue']) && isPositive(sample['commentId']),
+      (sample) =>
+        isRecord(sample) &&
+        isPositive(sample['issue']) &&
+        isPositive(sample['commentId']) &&
+        typeof sample['day'] === 'string' &&
+        CALENDAR_DAY.test(sample['day']),
     )
   );
 }
