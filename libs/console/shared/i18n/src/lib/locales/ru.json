@@ -2325,6 +2325,19 @@
       "marked": "текущая дата демо",
       "hatched": "заморозка"
     },
+    "select": {
+      "label": "Тип запуска",
+      "runnerLabel": "Раннер",
+      "timezoneLabel": "Часовой пояс",
+      "hint": "Что запустить вручную.",
+      "placeholder": "Выберите…",
+      "error": "Выберите тип запуска.",
+      "offHint": "роль выключена",
+      "groupLive": "В сети",
+      "groupOffline": "Не в сети",
+      "picked": "Выбрано: {{value}}",
+      "none": "ничего"
+    },
     "ledger": {
       "status": "Статус",
       "kind": "Тип",

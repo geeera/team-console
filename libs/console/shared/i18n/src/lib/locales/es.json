@@ -2325,6 +2325,19 @@
       "marked": "fecha actual de la demo",
       "hatched": "Freeze"
     },
+    "select": {
+      "label": "Tipo de ejecución",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Zona horaria",
+      "hint": "Qué ejecutar a mano.",
+      "placeholder": "Elija…",
+      "error": "Elija el tipo de ejecución.",
+      "offHint": "el rol está apagado",
+      "groupLive": "En línea",
+      "groupOffline": "Sin conexión",
+      "picked": "Elegido: {{value}}",
+      "none": "nada"
+    },
     "ledger": {
       "status": "Estado",
       "kind": "Tipo",

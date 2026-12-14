@@ -1,0 +1,139 @@
+/* #1423: the Menu's paper slip, as a listbox — at least the trigger's width on the Mac, a sheet body on the phone. */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  color: var(--text);
+}
+
+:host(:not(.tc-select-panel--sheet)) {
+  min-width: 100%;
+  max-width: var(--menu-w);
+  max-height: calc(100dvh - var(--space-16));
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  animation: tc-select-in var(--dur-fast) var(--ease-enter) both;
+}
+
+@keyframes tc-select-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(:not(.tc-select-panel--sheet)) {
+    animation: tc-select-fade var(--dur-fade) linear both;
+  }
+}
+
+@keyframes tc-select-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.tc-select-panel__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: inherit;
+  padding: var(--space-1) 0 var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+:host(.tc-select-panel--sheet) .tc-select-panel__list {
+  padding: 0;
+}
+
+/* The list holds the focus; the ring sits on the active option, where the keys act. */
+.tc-select-panel__list:focus-visible .tc-select-panel__option--active {
+  box-shadow: inset 0 0 0 var(--focus-w) var(--focus);
+}
+
+.tc-select-panel__group {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+}
+
+.tc-select-panel__sep {
+  height: var(--border-w);
+  margin: var(--space-2) var(--space-4);
+  background: var(--border);
+}
+
+:host(.tc-select-panel--sheet) .tc-select-panel__group,
+:host(.tc-select-panel--sheet) .tc-select-panel__option {
+  padding-inline: 0;
+}
+
+:host(.tc-select-panel--sheet) .tc-select-panel__sep {
+  margin-inline: 0;
+}
+
+.tc-select-panel__option {
+  display: grid;
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-items: start;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-4);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+:host(.tc-select-panel--sheet) .tc-select-panel__option {
+  font-size: var(--fs-md);
+}
+
+.tc-select-panel__icon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: calc(var(--fs-sm) * var(--lh-body));
+  color: var(--text-2);
+}
+
+.tc-select-panel__label {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.tc-select-panel__hint {
+  grid-column: 2;
+  font: var(--type-meta);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-select-panel__option--active,
+.tc-select-panel__option:hover {
+  background: var(--hover);
+}
+
+.tc-select-panel__option[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.tc-select-panel__option[aria-selected='true'] .tc-select-panel__label,
+.tc-select-panel__option[aria-selected='true'] .tc-select-panel__icon {
+  color: var(--accent-text);
+}
+
+/* A disabled option keeps its place and is read in --text-2 (AA), never faded by opacity. */
+.tc-select-panel__option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.tc-select-panel__option[aria-disabled='true'] .tc-select-panel__label {
+  color: var(--text-2);
+  font-weight: var(--fw-regular);
+}
+
+.tc-select-panel__option[aria-disabled='true']:hover {
+  background: none;
+}
