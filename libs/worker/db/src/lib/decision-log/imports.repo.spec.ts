@@ -48,7 +48,13 @@ describe('DecisionImportsRepo', () => {
       read: 120,
       samples: { edited: samples, invalid: samples },
     };
-    const cursor = { since: '2026-11-01T00:00:00.000Z', page: 2, lastCommentId: 77, notBefore: null };
+    const cursor = {
+      since: '2026-11-01T00:00:00.000Z',
+      page: 2,
+      lastCommentId: 77,
+      notBefore: null,
+      failedTicks: 0,
+    };
     expect(await repo().save(run.id, { state: 'running', cursor, stats, error: null, now: LATER })).toBe(
       true,
     );
@@ -69,12 +75,64 @@ describe('DecisionImportsRepo', () => {
     } as const;
     expect(await repo().save(run.id, progress)).toBe(false);
     expect((await repo().latest(slug))?.state).toBe('failed');
+    // The stopped tick's own progress is still kept, and the run stays stopped.
+    const cursor = { ...START_CURSOR, lastCommentId: 42 };
+    expect(await repo().keepStoppedProgress(run.id, { cursor, stats: progress.stats, now: LATER })).toBe(
+      true,
+    );
+    expect(await repo().latest(slug)).toMatchObject({ state: 'failed', error: 'stopped', cursor });
+    expect(await repo().isLive(run.id)).toBe(false);
+  });
+
+  it('keeps only stopped runs’ progress, never a finished or failed one’s', async () => {
+    const slug = await seedGitHubProject();
+    const run = await started(slug);
+    expect(await repo().isLive(run.id)).toBe(true);
+    const stats = emptyDecisionImportStats();
+    await repo().save(run.id, { state: 'failed', cursor: START_CURSOR, stats, error: 'github', now: LATER });
+    expect(await repo().keepStoppedProgress(run.id, { cursor: START_CURSOR, stats, now: LATER })).toBe(false);
+  });
+
+  it('resumes with a rate-limit wait still ahead, drops one already past, and starts the failed-tick streak over', async () => {
+    const slug = await seedGitHubProject();
+    const run = await started(slug);
+    const waiting = {
+      ...START_CURSOR,
+      lastCommentId: 7,
+      notBefore: '2026-11-04T10:30:00.000Z',
+      failedTicks: 2,
+    };
+    const stats = emptyDecisionImportStats();
+    await repo().save(run.id, { state: 'running', cursor: waiting, stats, error: null, now: LATER });
+    const stopped = await repo().stop(slug, LATER);
+    const resumed = await repo().start({
+      projectSlug: slug,
+      requestedBy: OWNER_USER_ID,
+      now: LATER,
+      resumes: stopped,
+    });
+    expect(resumed).toMatchObject({ cursor: { ...waiting, failedTicks: 0 } });
+
+    const later = resumed === 'active' ? null : await repo().stop(slug, '2026-11-04T11:00:00.000Z');
+    const past = await repo().start({
+      projectSlug: slug,
+      requestedBy: OWNER_USER_ID,
+      now: '2026-11-04T11:00:00.000Z',
+      resumes: later,
+    });
+    expect(past).toMatchObject({ cursor: { lastCommentId: 7, notBefore: null, failedTicks: 0 } });
   });
 
   it('resumes a stopped run from its cursor and counts, and lists only live runs as due', async () => {
     const slug = await seedGitHubProject();
     const run = await started(slug);
-    const cursor = { since: '2026-11-01T00:00:00.000Z', page: 1, lastCommentId: 9, notBefore: null };
+    const cursor = {
+      since: '2026-11-01T00:00:00.000Z',
+      page: 1,
+      lastCommentId: 9,
+      notBefore: null,
+      failedTicks: 0,
+    };
     const stats = { ...emptyDecisionImportStats(), read: 9, imported: 2 };
     await repo().save(run.id, { state: 'running', cursor, stats, error: null, now: LATER });
     const stopped = await repo().stop(slug, LATER);

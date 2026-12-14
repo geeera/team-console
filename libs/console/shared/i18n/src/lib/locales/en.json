@@ -5183,7 +5183,8 @@
         "offline": "no connection",
         "github": "a GitHub error, try later",
         "notConnected": "GitHub is not connected",
-        "stopped": "you stopped the import"
+        "stopped": "you stopped the import",
+        "internal": "a console failure, press Resume later"
       },
       "stop": "Stop",
       "resume": "Resume",

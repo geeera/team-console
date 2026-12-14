@@ -6,12 +6,13 @@ import {
 } from '@shared/contracts';
 import { decisionComment } from '@shared/owner-grammar';
 import { createLogger } from '@worker/core';
-import { DecisionImportsRepo, OwnWritesRepo, type DecisionImportRecord } from '@worker/db';
+import { DecisionImportsRepo, DecisionLogRepo, OwnWritesRepo, type DecisionImportRecord } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { ApiGitHub } from '../github';
 import { json, resetProjects, seedProject, stubGitHub, type GitHubCall } from '../testing/github-kit';
 import { OWNER, fakeGitHub, resetOwnerConnections, seedConnection } from '../testing/owner-kit';
 import { seedUser } from '../testing/session-kit';
+import { IMPORT_FAILED_TICKS_MAX } from './import';
 import { DECISION_LOG_SUBREQUESTS, sweepDecisionLog } from './sweep';
 
 // #1327 S4: the one-time import's Cron ticks against a scripted GitHub. Provenance is judged outside the bytes.
@@ -47,6 +48,11 @@ class FakeRepository {
   failure: (() => Response) | null = null;
   /** Fails the n-th read of the comment list (1-based) with a 500. */
   failListRead: number | null = null;
+  /**
+   * Runs before an issue read: a `Response` answers it instead (a rate limit, an outage mid-page); `null` lets the
+   * read through. It may act meanwhile, as the owner's «Остановить» while a tick works.
+   */
+  onIssueRead: ((issue: number) => Promise<Response | null>) | null = null;
   private listReads = 0;
   private seq = 0;
 
@@ -74,7 +80,7 @@ class FakeRepository {
     return comment;
   }
 
-  read = (call: GitHubCall): Response => {
+  read = async (call: GitHubCall): Promise<Response> => {
     if (this.failure !== null) {
       return this.failure();
     }
@@ -94,6 +100,12 @@ class FakeRepository {
           });
     }
     const issue = /^\/repos\/acme\/history\/issues\/(\d+)$/.exec(path);
+    if (issue !== null && this.onIssueRead !== null) {
+      const answer = await this.onIssueRead(Number(issue[1]));
+      if (answer !== null) {
+        return answer;
+      }
+    }
     const found = issue === null ? undefined : this.issues.get(Number(issue[1]));
     if (found === undefined) {
       return json(404, { message: 'Not Found' });
@@ -456,6 +468,109 @@ describe('the decision import tick (#1327 S4)', () => {
     expect(await rows()).toHaveLength(2);
   });
 
+  /** Five owner answers, each on its own issue (one issue read per answer). */
+  function fiveAnswers(): FakeRepository {
+    const fake = new FakeRepository();
+    for (let issue = 1; issue <= 5; issue += 1) {
+      fake.comment(issue, `/approve answer ${String(issue)}`);
+    }
+    return fake;
+  }
+
+  /** The run's counts and log rows add up exactly once: no comment re-read, no entry reported as a duplicate. */
+  async function expectCountedOnce(): Promise<void> {
+    const done = await latest();
+    expect(done.state).toBe('done');
+    expect(done.stats).toMatchObject({ read: 5, imported: 5 });
+    expect(decisionImportSkippedTotal(done.stats)).toBe(0);
+    expect(await rows()).toHaveLength(5);
+  }
+
+  it('a rate limit on an issue read mid-page keeps what was judged and goes on after it, counting each comment once', async () => {
+    const fake = fiveAnswers();
+    fake.onIssueRead = (issue) =>
+      Promise.resolve(
+        issue === 3
+          ? json(
+              403,
+              { message: 'API rate limit exceeded' },
+              { 'x-ratelimit-remaining': '0', 'retry-after': '60' },
+            )
+          : null,
+      );
+    await start();
+    await tick(fake, new Date('2026-12-14T10:00:00.000Z'));
+    const parked = await latest();
+    expect(parked).toMatchObject({
+      state: 'running',
+      stats: { read: 2, imported: 2 },
+      cursor: { notBefore: '2026-12-14T10:01:00.000Z' },
+    });
+    expect(parked.cursor.lastCommentId).toBe(fake.comments[1]?.id);
+
+    fake.onIssueRead = null;
+    await tick(fake, new Date('2026-12-14T10:05:00.000Z'));
+    await expectCountedOnce();
+  });
+
+  it('a GitHub 5xx on an issue read mid-page stops the run past what was judged; «Продолжить» counts each comment once', async () => {
+    const fake = fiveAnswers();
+    fake.onIssueRead = (issue) => Promise.resolve(issue === 4 ? json(502, { message: 'bad gateway' }) : null);
+    await start();
+    await tick(fake);
+    const failed = await latest();
+    expect(failed).toMatchObject({ state: 'failed', error: 'github', stats: { read: 3, imported: 3 } });
+    expect(failed.cursor.lastCommentId).toBe(fake.comments[2]?.id);
+
+    fake.onIssueRead = null;
+    await start(failed);
+    await tick(fake);
+    await expectCountedOnce();
+  });
+
+  it('«Остановить» while a tick works keeps the tick’s progress on the stopped run; «Продолжить» counts each comment once', async () => {
+    const fake = fiveAnswers();
+    const runs = new DecisionImportsRepo(env.DB);
+    fake.onIssueRead = async (issue) => {
+      if (issue === 3) {
+        await runs.stop(SLUG, '2026-12-14T10:00:01.000Z');
+      }
+      return null;
+    };
+    await start();
+    await tick(fake);
+    const stopped = await latest();
+    // The page in hand is judged to its end and kept; nothing more is read.
+    expect(stopped).toMatchObject({ state: 'failed', error: 'stopped', stats: { read: 5, imported: 5 } });
+    expect(stopped.cursor.lastCommentId).toBe(fake.comments[4]?.id);
+
+    fake.onIssueRead = null;
+    await start(stopped);
+    await tick(fake);
+    await expectCountedOnce();
+  });
+
+  it('stops a run whose ticks keep failing for the console’s own reason after IMPORT_FAILED_TICKS_MAX ticks', async () => {
+    const fake = fiveAnswers();
+    await start();
+    // The console's own failure, not GitHub's: the log's write throws (a D1 outage or a bug looks the same).
+    const append = vi
+      .spyOn(DecisionLogRepo.prototype, 'append')
+      .mockRejectedValue(new Error('D1_ERROR: boom'));
+    for (let n = 1; n < IMPORT_FAILED_TICKS_MAX; n += 1) {
+      await expect(tick(fake)).resolves.toBeDefined();
+      expect(await latest()).toMatchObject({ state: 'running', cursor: { failedTicks: n } });
+    }
+    await tick(fake);
+    expect(await latest()).toMatchObject({ state: 'failed', error: 'internal', stats: { read: 0 } });
+
+    append.mockRestore();
+    await start(await latest());
+    expect((await latest()).cursor.failedTicks).toBe(0);
+    await tick(fake);
+    await expectCountedOnce();
+  });
+
   it('fails a run whose owner is not connected, and never reads GitHub for it', async () => {
     await resetOwnerConnections();
     const fake = new FakeRepository();
@@ -484,5 +599,57 @@ describe('the decision import tick (#1327 S4)', () => {
     ]);
     const { calls } = await tick(fake);
     expect(calls.filter((call) => call.url.pathname.endsWith('/parent'))).toHaveLength(0);
+  });
+
+  it('one unreadable epic never holds back the entries behind it', async () => {
+    const fake = new FakeRepository();
+    fake.issue({ number: 1, title: 'Lost', parent: 70 });
+    fake.issue({ number: 2, title: 'Flaky', parent: 71 });
+    fake.issue({ number: 3, title: 'Fine', parent: 72 });
+    fake.comment(1, '/approve lost');
+    fake.comment(2, '/approve flaky');
+    fake.comment(3, '/approve fine');
+    const repository = fake.read;
+    let flaky = true;
+    fake.read = (call: GitHubCall): Promise<Response> => {
+      if (call.url.pathname.endsWith('/issues/1/parent')) {
+        // The app can no longer read this issue's links: no later tick will.
+        return Promise.resolve(json(403, { message: 'Resource not accessible by integration' }));
+      }
+      if (flaky && call.url.pathname.endsWith('/issues/2/parent')) {
+        return Promise.resolve(json(502, { message: 'bad gateway' }));
+      }
+      return repository(call);
+    };
+    await start();
+    // The import and, with the budget left, the epic pass.
+    await tick(fake);
+    const checked = async (): Promise<number[]> => {
+      const { results } = await env.DB.prepare(
+        `SELECT epic_checked_at IS NOT NULL AS checked FROM decision_log WHERE project_slug = ?1 ORDER BY item_number`,
+      )
+        .bind(SLUG)
+        .all<{ checked: number }>();
+      return results.map((row) => row.checked);
+    };
+    // The refused entry is checked with no epic; the flaky one waits; the one behind both is read.
+    expect((await rows()).map((row) => [row.item_number, row.epic_number])).toEqual([
+      [1, null],
+      [2, null],
+      [3, 72],
+    ]);
+    expect(await checked()).toEqual([1, 0, 1]);
+
+    flaky = false;
+    const { calls } = await tick(fake);
+    expect(
+      calls.filter((call) => call.url.pathname.endsWith('/parent')).map((call) => call.url.pathname),
+    ).toEqual([`/repos/${REPO}/issues/2/parent`]);
+    expect((await rows()).map((row) => [row.item_number, row.epic_number])).toEqual([
+      [1, null],
+      [2, 71],
+      [3, 72],
+    ]);
+    expect(await checked()).toEqual([1, 1, 1]);
   });
 });

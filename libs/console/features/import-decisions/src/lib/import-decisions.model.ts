@@ -171,6 +171,8 @@ export function stopReasonKeyOf(error: DecisionImportError | null): string {
       return 'decisions.import.reason.notConnected';
     case 'stopped':
       return 'decisions.import.reason.stopped';
+    case 'internal':
+      return 'decisions.import.reason.internal';
     case 'github':
     case null:
       return 'decisions.import.reason.github';

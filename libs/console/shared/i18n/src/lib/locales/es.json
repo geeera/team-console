@@ -5183,7 +5183,8 @@
         "offline": "sin conexión",
         "github": "un error de GitHub, inténtelo más tarde",
         "notConnected": "GitHub no está conectado",
-        "stopped": "usted detuvo la importación"
+        "stopped": "usted detuvo la importación",
+        "internal": "un fallo de la consola, pulse «Continuar» más tarde"
       },
       "stop": "Detener",
       "resume": "Continuar",

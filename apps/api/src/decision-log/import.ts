@@ -33,6 +33,12 @@ import type { SubrequestBudget } from './budget';
 /** GitHub's page size for the repository-wide comment list: one subrequest reads 100 comments. */
 export const IMPORT_COMMENTS_PER_PAGE = 100;
 /** A cold isolate mints a repository token first: the installation lookup and the mint. */
+/**
+ * Ticks in a row that may fail for a reason of the console's own (a D1 error, a bug) before the run stops with
+ * `internal`: three ticks is 15 minutes of the 5-minute Cron, enough to ride out a transient D1 or deploy blip, and
+ * a run never stays `running` forever on a failure that repeats. «Продолжить» starts the streak over.
+ */
+export const IMPORT_FAILED_TICKS_MAX = 3;
 export const IMPORT_TOKEN_SUBREQUESTS = 2;
 
 /** A comment of `GET /repos/{o}/{r}/issues/comments`, as much as the import judges. */
@@ -193,14 +199,18 @@ export async function advanceImport(
   const fields = { slug: project.slug, importId: run.id };
   let cursor = run.cursor;
   const stats = countsOf(run.stats);
+  /** False once the owner stopped the run: what this tick judged is still kept on the stopped row. */
   const save = async (
     state: DecisionImportRecord['state'],
     error: DecisionImportError | null = null,
-  ): Promise<void> => {
-    const saved = await runs.save(run.id, { state, cursor, stats, error, now: now.toISOString() });
-    if (!saved) {
-      logger.info('decision import no longer live', fields);
+  ): Promise<boolean> => {
+    const at = now.toISOString();
+    if (await runs.save(run.id, { state, cursor, stats, error, now: at })) {
+      return true;
     }
+    const kept = await runs.keepStoppedProgress(run.id, { cursor, stats, now: at });
+    logger.info('decision import no longer live', { ...fields, progressKept: kept });
+    return false;
   };
   if (cursor.notBefore !== null && Date.parse(cursor.notBefore) > now.getTime()) {
     return;
@@ -229,6 +239,10 @@ export async function advanceImport(
     userId: connection.user_id,
     login: connection.login,
   });
+  /** Moves the cursor past `comment`, the last one judged and counted: a retry starts after it, never on it. */
+  const passed = (comment: RepoComment): void => {
+    cursor = { ...cursor, since: comment.created_at, page: 1, lastCommentId: comment.id };
+  };
   try {
     while (budget.spend()) {
       const page = await client.paginateBounded(pagePathOf(repo, cursor), isRepoComment, { maxPages: 1 });
@@ -250,26 +264,35 @@ export async function advanceImport(
           last = comment;
         }
       } catch (error: unknown) {
+        // Whatever stopped the page (the budget, a rate limit, a GitHub or console failure), the comments judged so
+        // far are counted: the cursor passes them, so the next tick or «Продолжить» neither re-counts them nor
+        // reports their entries as duplicates (#1327 S4 QA).
+        if (last !== null) {
+          passed(last);
+        }
         if (!(error instanceof BudgetSpent)) {
           throw error;
-        }
-        if (last !== null) {
-          cursor = { since: last.created_at, page: 1, lastCommentId: last.id, notBefore: null };
         }
         await save('running');
         return;
       }
       stats.pages += 1;
-      cursor =
-        last === null
-          ? { ...cursor, page: cursor.page + 1 }
-          : { since: last.created_at, page: 1, lastCommentId: last.id, notBefore: null };
+      if (last === null) {
+        cursor = { ...cursor, page: cursor.page + 1 };
+      } else {
+        passed(last);
+      }
+      cursor = { ...cursor, failedTicks: 0 };
       if (page.complete) {
-        await save('done');
-        logger.info('decision import done', { ...fields, read: stats.read, imported: stats.imported });
+        if (await save('done')) {
+          logger.info('decision import done', { ...fields, read: stats.read, imported: stats.imported });
+        }
         return;
       }
-      await save('running');
+      // The owner may have stopped the run meanwhile: the page is kept, nothing more is read.
+      if (!(await save('running'))) {
+        return;
+      }
     }
     await save('running');
   } catch (error: unknown) {
@@ -286,7 +309,13 @@ export async function advanceImport(
       await save('failed', code);
       return;
     }
-    logger.error('decision import tick failed', { ...fields, error: errorFieldsOf(error) });
+    const failedTicks = cursor.failedTicks + 1;
+    cursor = { ...cursor, failedTicks };
+    logger.error('decision import tick failed', { ...fields, failedTicks, error: errorFieldsOf(error) });
+    if (failedTicks >= IMPORT_FAILED_TICKS_MAX) {
+      await save('failed', 'internal');
+      return;
+    }
     await save('running');
     throw error;
   }

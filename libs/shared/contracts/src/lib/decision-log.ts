@@ -372,7 +372,14 @@ export interface DecisionImportStats {
  * Why a run stopped (`failed`), as a code: `stopped` (the owner's «Остановить»), `no-access` (the app cannot read the
  * repository), `owner-not-connected`, `github` (any other GitHub failure). A new start resumes from the cursor.
  */
-export const DECISION_IMPORT_ERRORS = ['stopped', 'no-access', 'owner-not-connected', 'github'] as const;
+/** `internal`: the console's own failure, repeated `DECISION_IMPORT_FAILED_TICKS_MAX` ticks in a row. */
+export const DECISION_IMPORT_ERRORS = [
+  'stopped',
+  'no-access',
+  'owner-not-connected',
+  'github',
+  'internal',
+] as const;
 export type DecisionImportError = (typeof DECISION_IMPORT_ERRORS)[number];
 
 /** One project's import run (#1327 S4): `GET|POST /api/v1/projects/:slug/decisions/import`. */

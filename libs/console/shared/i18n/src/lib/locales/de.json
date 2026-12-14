@@ -5183,7 +5183,8 @@
         "offline": "keine Verbindung",
         "github": "ein GitHub-Fehler, versuchen Sie es später",
         "notConnected": "GitHub ist nicht verbunden",
-        "stopped": "Sie haben die Übernahme gestoppt"
+        "stopped": "Sie haben die Übernahme gestoppt",
+        "internal": "ein Fehler der Konsole, später auf „Fortsetzen“ klicken"
       },
       "stop": "Stoppen",
       "resume": "Fortsetzen",

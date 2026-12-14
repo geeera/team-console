@@ -5183,7 +5183,8 @@
         "offline": "brak połączenia",
         "github": "błąd GitHuba, warto spróbować później",
         "notConnected": "GitHub nie jest połączony",
-        "stopped": "przeniesienie zatrzymano ręcznie"
+        "stopped": "przeniesienie zatrzymano ręcznie",
+        "internal": "awaria konsoli, kliknij „Wznów” później"
       },
       "stop": "Zatrzymaj",
       "resume": "Wznów",

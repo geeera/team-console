@@ -100,9 +100,22 @@ async function advanceImports(
 }
 
 /**
+ * Refusals no later tick will change: the entry is checked with no epic rather than retried forever. `github-auth`
+ * here is a 401/403 on a read the repository's freshly minted token made, so the app cannot read that repository's
+ * issues; the cost is an epic left empty if the app is fixed later (it only feeds a filter).
+ */
+const PERMANENT_EPIC_FAILURES: ReadonlySet<string> = new Set([
+  'github-app-not-installed',
+  'github-auth',
+  'github-permission-not-accepted',
+]);
+
+/**
  * Each GitHub entry's epic, once: its issue's parent through the sub-issues API (`GET …/issues/{n}/parent`, the
- * structured link «До цели» uses, never a body mention); a 404 is "no epic". A rate limit, an unreachable repository or
- * any other failure leaves the rest for a later tick.
+ * structured link «До цели» uses, never a body mention); a 404 is "no epic". One entry's failure never holds back
+ * the entries behind it (#1327 S4 QA): a repository the app can no longer read gets its entries checked with no epic
+ * (the one-time set 0068 allows), any other failure skips that entry until a later tick, and only a rate limit or a
+ * lost connection ends the pass.
  */
 async function backfillEpics(
   env: ApiEnv,
@@ -120,18 +133,27 @@ async function backfillEpics(
   const clients = new Map<string, GitHubClient>();
   const checkedAt = now.toISOString();
   for (const entry of unchecked) {
+    let client: GitHubClient | null;
     try {
-      const client = await clientFor(entry, clients, connect, budget);
-      if (client === null || !budget.spend()) {
-        return;
-      }
+      client = await clientFor(entry, clients, connect, budget);
+    } catch (error: unknown) {
+      logger.warn('decision log epics not read', { error: errorFieldsOf(error) });
+      return;
+    }
+    if (client === null || !budget.spend()) {
+      return;
+    }
+    try {
       await repo.setEpic(entry.id, await parentOf(client, entry), checkedAt);
     } catch (error: unknown) {
-      logger.warn('decision log epic not read', {
-        decisionId: entry.id,
-        error: errorFieldsOf(error),
-      });
-      return;
+      const type = error instanceof GitHubError ? error.problem.type : null;
+      logger.warn('decision log epic not read', { decisionId: entry.id, error: errorFieldsOf(error) });
+      if (type === 'github-rate-limit') {
+        return;
+      }
+      if (type !== null && PERMANENT_EPIC_FAILURES.has(type)) {
+        await repo.setEpic(entry.id, null, checkedAt);
+      }
     }
   }
 }

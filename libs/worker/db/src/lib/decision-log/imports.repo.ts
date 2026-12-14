@@ -12,13 +12,15 @@ import { isConstraintError } from '../tracker/constraint-error';
 /**
  * Where a decision import stands on GitHub's repository-wide comment list (`imports.cursor`, ≤ 1 KiB): the `since`
  * lower bound, the page under it, the last comment already judged (ids grow with creation, so a re-read one is
- * passed over uncounted) and, after a rate limit, the instant before which nothing is asked of GitHub.
+ * passed over uncounted), after a rate limit the instant before which nothing is asked of GitHub, and how many ticks
+ * in a row failed for a reason of the console's own (a run that keeps failing so is stopped, never retried forever).
  */
 export interface DecisionImportCursor {
   readonly since: string | null;
   readonly page: number;
   readonly lastCommentId: number;
   readonly notBefore: string | null;
+  readonly failedTicks: number;
 }
 
 export const START_CURSOR: DecisionImportCursor = Object.freeze({
@@ -26,6 +28,7 @@ export const START_CURSOR: DecisionImportCursor = Object.freeze({
   page: 1,
   lastCommentId: 0,
   notBefore: null,
+  failedTicks: 0,
 });
 
 export interface DecisionImportRecord {
@@ -69,12 +72,13 @@ function cursorOf(stored: string | null): DecisionImportCursor {
   if (!isRecordValue(parsed)) {
     return START_CURSOR;
   }
-  const { since, page, lastCommentId, notBefore } = parsed;
+  const { since, page, lastCommentId, notBefore, failedTicks } = parsed;
   return {
     since: typeof since === 'string' ? since : null,
     page: Number.isSafeInteger(page) && Number(page) > 0 ? Number(page) : 1,
     lastCommentId: Number.isSafeInteger(lastCommentId) ? Number(lastCommentId) : 0,
     notBefore: typeof notBefore === 'string' ? notBefore : null,
+    failedTicks: Number.isSafeInteger(failedTicks) && Number(failedTicks) > 0 ? Number(failedTicks) : 0,
   };
 }
 
@@ -127,6 +131,19 @@ const toRecord = (row: ImportRow): DecisionImportRecord => ({
   error: isDecisionImportError(row.error) ? row.error : null,
 });
 
+/**
+ * The cursor a new run starts from: the start of the list, or the stopped run's place. A rate-limit wait still ahead
+ * is kept (resuming must not hammer GitHub before its reset); the failed-tick streak starts over.
+ */
+function resumedCursorOf(resumes: DecisionImportRecord | null, now: string): DecisionImportCursor {
+  if (resumes === null) {
+    return START_CURSOR;
+  }
+  const { notBefore } = resumes.cursor;
+  const isWaiting = notBefore !== null && Date.parse(notBefore) > Date.parse(now);
+  return { ...resumes.cursor, notBefore: isWaiting ? notBefore : null, failedTicks: 0 };
+}
+
 /** What a run starts from: the start of the list, or a stopped run's cursor and counts (resumed, never restarted). */
 export interface DecisionImportStart {
   readonly projectSlug: string;
@@ -165,7 +182,7 @@ export class DecisionImportsRepo {
           start.projectSlug,
           start.requestedBy,
           start.now,
-          JSON.stringify({ ...(resumes?.cursor ?? START_CURSOR), notBefore: null }),
+          JSON.stringify(resumedCursorOf(resumes, start.now)),
           storedStatsOf(resumes?.stats ?? emptyDecisionImportStats()),
         )
         .first<ImportRow>();
@@ -241,6 +258,34 @@ export class DecisionImportsRepo {
       )
       .run();
     return result.meta.changes === 1;
+  }
+
+  /**
+   * The progress of a tick that the owner stopped while it ran (#1327 S4 QA): the comments it judged are counted and
+   * passed by the cursor, so «Продолжить» neither counts them again nor reports their entries as duplicates. Only a
+   * run stopped by the owner takes it; its state stays `failed` / `stopped`.
+   */
+  async keepStoppedProgress(
+    id: number,
+    progress: Pick<DecisionImportProgress, 'cursor' | 'stats' | 'now'>,
+  ): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `UPDATE imports SET cursor = ?2, stats = ?3, updated_at = ?4
+         WHERE id = ?1 AND state = 'failed' AND error = 'stopped'`,
+      )
+      .bind(id, JSON.stringify(progress.cursor), storedStatsOf(progress.stats), progress.now)
+      .run();
+    return result.meta.changes === 1;
+  }
+
+  /** Whether the run is still `queued` or `running` (the owner may stop it while a tick works on it). */
+  async isLive(id: number): Promise<boolean> {
+    const row = await this.db
+      .prepare(`SELECT 1 AS live FROM imports WHERE id = ?1 AND state IN ('queued', 'running')`)
+      .bind(id)
+      .first<{ live: number }>();
+    return row !== null;
   }
 
   /** The owner's «Остановить»: the live run ends `failed` / `stopped`, its cursor kept for «Продолжить». */

@@ -173,6 +173,7 @@ describe('stopReasonKeyOf', () => {
     ['owner-not-connected', 'decisions.import.reason.notConnected'],
     ['stopped', 'decisions.import.reason.stopped'],
     ['github', 'decisions.import.reason.github'],
+    ['internal', 'decisions.import.reason.internal'],
     [null, 'decisions.import.reason.github'],
   ] as const)('%s → %s', (error, key) => {
     expect(stopReasonKeyOf(error)).toBe(key);
