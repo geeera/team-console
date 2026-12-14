@@ -334,6 +334,8 @@ export const DECISION_IMPORT_SKIP_REASONS = [
   'invalid',
   'not-own-write',
   'pull-request',
+  // The comment's issue no longer reads (deleted or moved): nothing to file the decision under.
+  'issue-gone',
   'duplicate',
   'duplicate-revision',
 ] as const;
@@ -360,7 +362,10 @@ export interface DecisionImportStats {
   readonly masked: number;
   readonly skipped: Readonly<Record<DecisionImportSkipReason, number>>;
   /** Up to `DECISION_IMPORT_SAMPLE_MAX` comments of each reason the owner can act on. */
-  readonly samples: { readonly edited: readonly DecisionImportSample[]; readonly invalid: readonly DecisionImportSample[] };
+  readonly samples: {
+    readonly edited: readonly DecisionImportSample[];
+    readonly invalid: readonly DecisionImportSample[];
+  };
 }
 
 /**
@@ -414,7 +419,9 @@ function isSampleList(value: unknown): value is DecisionImportSample[] {
   return (
     Array.isArray(value) &&
     value.length <= DECISION_IMPORT_SAMPLE_MAX &&
-    value.every((sample) => isRecord(sample) && isPositive(sample['issue']) && isPositive(sample['commentId']))
+    value.every(
+      (sample) => isRecord(sample) && isPositive(sample['issue']) && isPositive(sample['commentId']),
+    )
   );
 }
 

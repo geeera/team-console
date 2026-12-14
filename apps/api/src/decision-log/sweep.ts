@@ -1,12 +1,28 @@
 import { itemKeyOf } from '@shared/contracts';
 import { errorFieldsOf, type Logger } from '@worker/core';
-import { DecisionLogRepo, type UnloggedTrackerDecision } from '@worker/db';
+import {
+  DecisionImportsRepo,
+  DecisionLogRepo,
+  ProjectsRepo,
+  type UncheckedEpic,
+  type UnloggedTrackerDecision,
+} from '@worker/db';
 import { entryOfTrackerDecision, type DecisionLogEntry } from '@worker/decision-log';
+import { GitHubClient, GitHubError, githubPath, parseRepoName } from '@worker/github';
 import { trackerCategoriesOf } from '@worker/read-models';
 import type { ApiEnv } from '../env';
+import type { ApiGitHub, GitHubConnection } from '../github';
+import { SubrequestBudget } from './budget';
+import { IMPORT_TOKEN_SUBREQUESTS, advanceImport } from './import';
 
 /** Tracker decisions one tick copies into the log: a bounded batch; the rest wait for the next tick. */
 export const DECISION_LOG_BACKFILL_MAX = 50;
+/** GitHub subrequests one Cron invocation spends on the log: under the free plan's 50, which the other sweeps share. */
+export const DECISION_LOG_SUBREQUESTS = 40;
+/** Epic lookups per tick at most, from what the imports leave of the budget. */
+export const DECISION_LOG_EPIC_READS = 20;
+/** Live import runs one tick looks at; one project's run rarely leaves budget for the next. */
+const IMPORT_RUNS_PER_TICK = 10;
 
 function entryOf(decision: UnloggedTrackerDecision): DecisionLogEntry {
   return entryOfTrackerDecision(decision, {
@@ -25,14 +41,8 @@ function entryOf(decision: UnloggedTrackerDecision): DecisionLogEntry {
   });
 }
 
-/**
- * #1327 slice 1: the decision log's Cron work. Copies console-tracker decisions written before 0068 (dev test data:
- * no project has cut over) through the one writer, `DecisionLogRepo.appendStatements`, since a stem needs JS and SQL
- * cannot backfill it. Each decision is appended on its own, so one that fails (logged by id) never holds the others
- * back; one that got its entry meanwhile is a duplicate and writes nothing. Deletes nothing: the log has no retention
- * (#1332). The import ticks and the GitHub epic backfill join this sweep in slice 4.
- */
-export async function sweepDecisionLog(env: ApiEnv, now: Date, logger: Logger): Promise<void> {
+/** Console-tracker decisions written before 0068, copied through the one writer (a stem needs JS, SQL cannot). */
+async function backfillTrackerDecisions(env: ApiEnv, now: Date, logger: Logger): Promise<void> {
   const repo = new DecisionLogRepo(env.DB);
   const unlogged = await repo.unloggedTrackerDecisions(DECISION_LOG_BACKFILL_MAX);
   if (unlogged.length === 0) {
@@ -50,4 +60,144 @@ export async function sweepDecisionLog(env: ApiEnv, now: Date, logger: Logger): 
     }
   }
   logger.info('decision log backfilled', { decisions: unlogged.length, appended });
+}
+
+/** Advances the live import runs, the least recently advanced first, until the budget is spent. */
+async function advanceImports(
+  env: ApiEnv,
+  now: Date,
+  logger: Logger,
+  connect: () => Promise<GitHubConnection>,
+  budget: SubrequestBudget,
+): Promise<void> {
+  const runs = new DecisionImportsRepo(env.DB);
+  const projects = new ProjectsRepo(env.DB);
+  for (const run of await runs.due(IMPORT_RUNS_PER_TICK)) {
+    if (budget.remaining <= IMPORT_TOKEN_SUBREQUESTS) {
+      return;
+    }
+    try {
+      const project = await projects.findActiveBySlug(run.projectSlug);
+      if (project === null) {
+        // Archived since it started: nothing left to read it for.
+        await runs.save(run.id, { ...run, error: 'no-access', state: 'failed', now: now.toISOString() });
+        continue;
+      }
+      await advanceImport(
+        { db: env.DB, environment: env.ENVIRONMENT, github: await connect(), now, logger },
+        run,
+        project,
+        budget,
+      );
+    } catch (error: unknown) {
+      logger.error('decision import tick failed', {
+        slug: run.projectSlug,
+        importId: run.id,
+        error: errorFieldsOf(error),
+      });
+    }
+  }
+}
+
+/**
+ * Each GitHub entry's epic, once: its issue's parent through the sub-issues API (`GET …/issues/{n}/parent`, the
+ * structured link «До цели» uses, never a body mention); a 404 is "no epic". A rate limit, an unreachable repository or
+ * any other failure leaves the rest for a later tick.
+ */
+async function backfillEpics(
+  env: ApiEnv,
+  now: Date,
+  logger: Logger,
+  connect: () => Promise<GitHubConnection>,
+  budget: SubrequestBudget,
+): Promise<void> {
+  const reads = Math.min(DECISION_LOG_EPIC_READS, budget.remaining - IMPORT_TOKEN_SUBREQUESTS);
+  if (reads <= 0) {
+    return;
+  }
+  const repo = new DecisionLogRepo(env.DB);
+  const unchecked = await repo.uncheckedEpics(reads);
+  const clients = new Map<string, GitHubClient>();
+  const checkedAt = now.toISOString();
+  for (const entry of unchecked) {
+    try {
+      const client = await clientFor(entry, clients, connect, budget);
+      if (client === null || !budget.spend()) {
+        return;
+      }
+      await repo.setEpic(entry.id, await parentOf(client, entry), checkedAt);
+    } catch (error: unknown) {
+      logger.warn('decision log epic not read', {
+        decisionId: entry.id,
+        error: errorFieldsOf(error),
+      });
+      return;
+    }
+  }
+}
+
+async function clientFor(
+  entry: UncheckedEpic,
+  clients: Map<string, GitHubClient>,
+  connect: () => Promise<GitHubConnection>,
+  budget: SubrequestBudget,
+): Promise<GitHubClient | null> {
+  const cached = clients.get(entry.repo);
+  if (cached !== undefined) {
+    return cached;
+  }
+  if (!budget.spend(IMPORT_TOKEN_SUBREQUESTS)) {
+    return null;
+  }
+  const connection = await connect();
+  const client = new GitHubClient(
+    connection.fetch,
+    connection.auth.tokenSourceFor(parseRepoName(entry.repo)),
+  );
+  clients.set(entry.repo, client);
+  return client;
+}
+
+const isParent = (value: unknown): value is { number: number } =>
+  typeof value === 'object' && value !== null && Number.isSafeInteger((value as { number?: unknown }).number);
+
+async function parentOf(client: GitHubClient, entry: UncheckedEpic): Promise<number | null> {
+  try {
+    const repo = parseRepoName(entry.repo);
+    return (await client.getJson(githubPath`/repos/${repo}/issues/${entry.itemNumber}/parent`, isParent))
+      .number;
+  } catch (error: unknown) {
+    if (error instanceof GitHubError && error.problem.type === 'github-not-found') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * #1327: the decision log's Cron work, each part on its own so one failing does not hold the others. Copies
+ * console-tracker decisions written before 0068; advances the one-time GitHub imports (S4) under a fixed subrequest
+ * budget, resumable from each run's cursor; then looks up GitHub entries' epics with what is left. Deletes nothing:
+ * the log has no retention (#1332).
+ */
+export async function sweepDecisionLog(
+  env: ApiEnv,
+  now: Date,
+  logger: Logger,
+  github: Pick<ApiGitHub, 'connect'>,
+): Promise<void> {
+  try {
+    await backfillTrackerDecisions(env, now, logger);
+  } catch (error: unknown) {
+    logger.error('decision log backfill failed', { error: errorFieldsOf(error) });
+  }
+  const budget = new SubrequestBudget(DECISION_LOG_SUBREQUESTS);
+  let connection: Promise<GitHubConnection> | undefined;
+  const connect = (): Promise<GitHubConnection> => (connection ??= github.connect(env));
+  await advanceImports(env, now, logger, connect, budget);
+  try {
+    await backfillEpics(env, now, logger, connect, budget);
+  } catch (error: unknown) {
+    logger.error('decision log epic backfill failed', { error: errorFieldsOf(error) });
+  }
 }
