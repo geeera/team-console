@@ -1,0 +1,143 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: calc(var(--card-min-w) * 2);
+  min-width: 0;
+}
+
+.lead {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--text-2);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--inset-card);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+}
+
+.panel__title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-3);
+  font: var(--type-kicker);
+  letter-spacing: var(--ls-kicker);
+  text-transform: uppercase;
+}
+
+.facts dd {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-2);
+}
+
+.console-row {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.failure {
+  margin: 0;
+  color: var(--danger-text);
+}
+
+.overall {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.row__name {
+  min-width: 0;
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.row__counts {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.row__note {
+  flex-basis: 100%;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.row__note--stopped {
+  color: var(--danger-text);
+}
+
+.skipped {
+  border-collapse: collapse;
+}
+
+.skipped th,
+.skipped td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  text-align: start;
+}
+
+.skipped td {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.samples ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-4);
+}
+
+.samples a {
+  display: inline-block;
+  min-height: var(--control-h-touch);
+  padding-block: var(--space-2);
+}
