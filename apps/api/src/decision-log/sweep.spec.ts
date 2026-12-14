@@ -2,6 +2,8 @@ import { env } from 'cloudflare:test';
 import { createLogger } from '@worker/core';
 import { DecisionLogRepo, OwnerDecisionsRepo } from '@worker/db';
 import type { ApiEnv } from '../env';
+import { ApiGitHub } from '../github';
+import { json, stubGitHub } from '../testing/github-kit';
 import { seedAsk, seedItem, seedTrackerProject, type SeededProject } from '../testing/tracker-kit';
 import { DECISION_LOG_BACKFILL_MAX, sweepDecisionLog } from './sweep';
 
@@ -49,6 +51,8 @@ function sweep(logs: string[] = []): Promise<void> {
     env as unknown as ApiEnv,
     NOW,
     createLogger({ service: 'test' }, (line) => logs.push(line)),
+    // No import is live here: GitHub is never asked.
+    new ApiGitHub({ fetch: stubGitHub(() => json(404, { message: 'Not Found' })).fetch }),
   );
 }
 

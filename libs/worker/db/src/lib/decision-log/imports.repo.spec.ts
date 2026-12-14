@@ -1,10 +1,21 @@
 import { env } from 'cloudflare:test';
-import { OWNER_USER_ID, emptyDecisionImportStats } from '@shared/contracts';
+import { emptyDecisionImportStats } from '@shared/contracts';
 import { AT, seedGitHubProject } from '../../testing/tracker-kit';
 import { DecisionImportsRepo, START_CURSOR } from './imports.repo';
 
 const repo = (): DecisionImportsRepo => new DecisionImportsRepo(env.DB);
 const LATER = '2026-11-04T10:05:00.000Z';
+// `imports.requested_by` is a `users` row; a ULID-shaped id as the CHECK wants.
+const OWNER_USER_ID = '01HMP0RTREP000000000000000';
+
+beforeAll(async () => {
+  await env.DB.prepare(
+    `INSERT INTO users (id, provider, provider_user_id, login, created_at, last_seen_at)
+     VALUES (?1, 'github', '424299', 'importer', ?2, ?2)`,
+  )
+    .bind(OWNER_USER_ID, AT)
+    .run();
+});
 
 async function started(slug: string) {
   const run = await repo().start({ projectSlug: slug, requestedBy: OWNER_USER_ID, now: AT, resumes: null });
