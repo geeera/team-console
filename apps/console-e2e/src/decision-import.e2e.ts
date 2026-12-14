@@ -10,13 +10,13 @@ import { fetchResendingIdleResets } from './support/idle-reset';
  * The one-time import of earlier decisions (#1327 S4), end to end on the local stack: the owner's empty log offers
  * it, the start screen names what is read, a start queues the run, the api's Cron reads the repository's comments
  * from the fake GitHub, and the summary counts what was imported and why the rest was skipped. The comments cover the
- * provenance rule: only the connected owner's numeric id (the fake signs in `geeera` as 1001) and an unedited body
+ * provenance rule: only the connected owner's numeric id (the stack signs `geeera` in as 100001) and an unedited body
  * count; the same login with another id, an edited answer, a quoted command and a pull request are skipped.
  */
 
 const REPO = 'geeera/team-console';
 const SLUG = 'team-console';
-const OWNER_ID = 1001;
+const OWNER_ID = 100001;
 const DAY = 24 * 60 * 60 * 1000;
 
 interface SeededComment {

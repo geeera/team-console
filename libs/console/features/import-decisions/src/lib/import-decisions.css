@@ -72,7 +72,6 @@
 
 .overall {
   margin: 0;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -101,7 +100,7 @@
 }
 
 .row__counts {
-  font-family: var(--font-mono);
+  color: var(--text-2);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
