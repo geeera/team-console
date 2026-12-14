@@ -1,0 +1,83 @@
+import { env } from 'cloudflare:test';
+import { OWNER_USER_ID, emptyDecisionImportStats } from '@shared/contracts';
+import { AT, seedGitHubProject } from '../../testing/tracker-kit';
+import { DecisionImportsRepo, START_CURSOR } from './imports.repo';
+
+const repo = (): DecisionImportsRepo => new DecisionImportsRepo(env.DB);
+const LATER = '2026-11-04T10:05:00.000Z';
+
+async function started(slug: string) {
+  const run = await repo().start({ projectSlug: slug, requestedBy: OWNER_USER_ID, now: AT, resumes: null });
+  if (run === 'active') {
+    throw new Error('expected a new run');
+  }
+  return run;
+}
+
+describe('DecisionImportsRepo', () => {
+  it('starts a queued run at the start of the list, and refuses a second live run of the project', async () => {
+    const slug = await seedGitHubProject();
+    const run = await started(slug);
+    expect(run).toMatchObject({ state: 'queued', cursor: START_CURSOR, stats: emptyDecisionImportStats() });
+    expect(
+      await repo().start({ projectSlug: slug, requestedBy: OWNER_USER_ID, now: AT, resumes: null }),
+    ).toBe('active');
+    expect((await repo().latest(slug))?.id).toBe(run.id);
+  });
+
+  it('saves progress with up to 50 samples per reason inside the 4 KiB stats', async () => {
+    const slug = await seedGitHubProject();
+    const run = await started(slug);
+    const samples = Array.from({ length: 50 }, (_, index) => ({
+      issue: 10_000 + index,
+      commentId: 3_900_000_000 + index,
+    }));
+    const stats = {
+      ...emptyDecisionImportStats(),
+      read: 120,
+      samples: { edited: samples, invalid: samples },
+    };
+    const cursor = { since: '2026-11-01T00:00:00.000Z', page: 2, lastCommentId: 77, notBefore: null };
+    expect(await repo().save(run.id, { state: 'running', cursor, stats, error: null, now: LATER })).toBe(
+      true,
+    );
+    expect(await repo().latest(slug)).toMatchObject({ state: 'running', cursor, stats, updatedAt: LATER });
+  });
+
+  it('stops a live run once; a tick saving afterwards cannot revive it', async () => {
+    const slug = await seedGitHubProject();
+    const run = await started(slug);
+    expect(await repo().stop(slug, LATER)).toMatchObject({ state: 'failed', error: 'stopped' });
+    expect(await repo().stop(slug, LATER)).toBeNull();
+    const progress = {
+      state: 'running',
+      cursor: START_CURSOR,
+      stats: emptyDecisionImportStats(),
+      error: null,
+      now: LATER,
+    } as const;
+    expect(await repo().save(run.id, progress)).toBe(false);
+    expect((await repo().latest(slug))?.state).toBe('failed');
+  });
+
+  it('resumes a stopped run from its cursor and counts, and lists only live runs as due', async () => {
+    const slug = await seedGitHubProject();
+    const run = await started(slug);
+    const cursor = { since: '2026-11-01T00:00:00.000Z', page: 1, lastCommentId: 9, notBefore: null };
+    const stats = { ...emptyDecisionImportStats(), read: 9, imported: 2 };
+    await repo().save(run.id, { state: 'running', cursor, stats, error: null, now: LATER });
+    const stopped = await repo().stop(slug, LATER);
+    expect((await repo().due(10)).map((due) => due.id)).not.toContain(run.id);
+    const resumed = await repo().start({
+      projectSlug: slug,
+      requestedBy: OWNER_USER_ID,
+      now: LATER,
+      resumes: stopped,
+    });
+    expect(resumed).toMatchObject({ state: 'queued', cursor, stats });
+    expect((await repo().due(10)).map((due) => (resumed === 'active' ? -1 : due.id))).toContain(
+      resumed === 'active' ? -1 : resumed.id,
+    );
+    expect((await repo().latestOf([slug])).map((latest) => latest.state)).toEqual(['queued']);
+  });
+});

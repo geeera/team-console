@@ -259,6 +259,14 @@ export function decidedAtOf(instant: string): string {
   return new Date(ms).toISOString();
 }
 
+/** A GitHub entry waiting for its epic lookup. */
+export interface UncheckedEpic {
+  readonly id: number;
+  readonly projectSlug: string;
+  readonly repo: string;
+  readonly itemNumber: number;
+}
+
 /** A console-tracker decision with no log entry yet (written before 0068), with what its entry needs. */
 export interface UnloggedTrackerDecision {
   readonly id: number;
@@ -492,6 +500,37 @@ export class DecisionLogRepo {
       direction: row.direction,
       ref: { id: row.ref_id, decidedAt: row.ref_at },
     }));
+  }
+
+  /**
+   * GitHub entries whose epic was never looked up, oldest first, with their project's repository (#1327 S4: the
+   * Cron's backfill reads each item's parent once).
+   */
+  async uncheckedEpics(limit: number): Promise<UncheckedEpic[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT d.id, d.project_slug, p.repo, d.item_number FROM decision_log d JOIN projects p ON p.slug = d.project_slug
+         WHERE d.source = 'github' AND d.epic_checked_at IS NULL ORDER BY d.id LIMIT ?1`,
+      )
+      .bind(limit)
+      .all<{ id: number; project_slug: string; repo: string; item_number: number }>();
+    return results.map((row) => ({
+      id: row.id,
+      projectSlug: row.project_slug,
+      repo: row.repo,
+      itemNumber: row.item_number,
+    }));
+  }
+
+  /** Sets an entry's epic once (0068's one permitted UPDATE); `null`: the item has no parent. `false`: already set. */
+  async setEpic(id: number, epicNumber: number | null, checkedAt: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        'UPDATE decision_log SET epic_number = ?2, epic_checked_at = ?3 WHERE id = ?1 AND epic_checked_at IS NULL',
+      )
+      .bind(id, epicNumber, checkedAt)
+      .run();
+    return result.meta.changes === 1;
   }
 
   /**
