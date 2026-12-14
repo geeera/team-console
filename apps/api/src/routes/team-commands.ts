@@ -54,7 +54,13 @@ import type { ApiGitHub, GitHubConnection } from '../github';
 import { jsonBody } from '../json-body';
 import { isNotWritten, ownerWriter, sha256Hex } from '../owner/owner-writer';
 import { connectedOwnerSource, type OwnerConnectionSource } from '../projects/owner-connection';
-import { canManageProject, findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
+import {
+  canManageProject,
+  findProject,
+  projectNotFound,
+  projectOwnerRefusal,
+  repoOf,
+} from '../projects/lookup';
 import { ProjectReads, type SprintStatus } from '../read-models/project-reads';
 import {
   RunLogIncompleteError,

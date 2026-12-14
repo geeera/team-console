@@ -67,7 +67,9 @@ let nextBudgetStopId = 0;
         {{ 'budget.stop.title' | transloco: { project: stop().project.name } }}
       </h2>
       <p class="budget-stop__body" data-testid="budget-stop-body">
-        {{ (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures() }}
+        {{
+          (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures()
+        }}
       </p>
       @if (canManage()) {
         <div class="budget-stop__actions">

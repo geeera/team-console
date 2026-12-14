@@ -23,7 +23,9 @@ export type StoppedMonth = TeamBudgetMonthDto & { readonly budgetUsd: number };
         <tc-icon name="pause" size="sm" />{{ 'teamConfig.budget.title' | transloco }}
       </h2>
       <p class="budget__body" data-testid="team-budget-body">
-        {{ (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures() }}
+        {{
+          (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures()
+        }}
       </p>
       @if (canManage()) {
         <div class="budget__actions">

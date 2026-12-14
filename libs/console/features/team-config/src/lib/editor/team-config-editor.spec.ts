@@ -269,7 +269,9 @@ describe('TeamConfigEditor', () => {
     });
     const { el } = await open(teamConfigViewOf(stored, { canManage: false }), status);
     const body = testId(el, 'team-waived-body')?.textContent?.trim().replace(/\s/g, ' ') ?? '';
-    expect(body).toContain('выбрано «Возобновить на этот месяц»: бюджет 200 $ не остановит команду до 1 декабря.');
+    expect(body).toContain(
+      'выбрано «Возобновить на этот месяц»: бюджет 200 $ не остановит команду до 1 декабря.',
+    );
     expect(body).not.toContain('Потрачено');
   });
 

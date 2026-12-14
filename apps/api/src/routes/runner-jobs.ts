@@ -50,7 +50,6 @@ import { wakeAfter } from '@worker/orchestration';
 import { wakeChatAfterFinish } from '../chat/chat-wake';
 import { RUNNER_JOB_VIEW, jobDtoOf } from './jobs';
 
-
 type Context = WorkerContext<ApiEnv>;
 export type RunnerIdentity = Extract<Identity, { kind: 'runner' }>;
 
