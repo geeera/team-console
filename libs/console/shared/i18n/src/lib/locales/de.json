@@ -3395,6 +3395,7 @@
     "stop": {
       "title": "Budget aufgebraucht – {{project}}",
       "body": "Das Team ist gestoppt: {{spent}} von {{budget}} für {{month}} verbraucht (Schätzung von Claude Code). Laufende Jobs wurden abgeschlossen; es beginnt nichts Neues.",
+      "bodyNoSpend": "Das Team ist gestoppt: Das Budget von {{budget}} für {{month}} ist aufgebraucht (Schätzung von Claude Code). Laufende Jobs wurden abgeschlossen; es beginnt nichts Neues.",
       "resume": "Für diesen Monat fortsetzen",
       "raise": "Budget erhöhen",
       "readonly": "Über das Budget entscheidet nur der Projektinhaber.",
@@ -3794,6 +3795,7 @@
       "title": "Budget erschöpft",
       "waivedTitle": "{{month}} — kein Limit",
       "waivedBody": "Am {{date}} haben Sie „Für diesen Monat fortsetzen“ gewählt. Ausgegeben: {{spent}} von {{budget}}; das Budget hält das Team bis {{until}} nicht an.",
+      "waivedBodyNoSpend": "Am {{date}} wurde „Für diesen Monat fortsetzen“ gewählt: Das Budget von {{budget}} hält das Team bis {{until}} nicht an.",
       "waivedEnds": "Wenn Sie das Budget ändern, endet die Ausnahme: Das neue Budget gilt sofort, und das Team stoppt, sobald die Monatsausgaben es erreichen.",
       "waivedEditing": "Nach dem Speichern ist {{month}} wieder auf {{budget}} begrenzt.",
       "waivedEditingNone": "Nach dem Speichern gibt es kein Budget: Die Ausnahme wird nicht mehr benötigt.",

@@ -38,11 +38,23 @@ export async function consoleTeamStateOf(db: D1Database, projectSlug: string): P
   return teamStateOf(await new TeamStateRepo(db).get(projectSlug));
 }
 
-/** The UTC month of `now` against the budget saved now, with the month's waiver (#737). */
+/**
+ * #1419: what a month cost is the account owner's alone (ADR 0013), judged by the caller as `canManageProject`; any
+ * other reader gets no `spentUsd` key at all, so nothing tells a member the amount, not even a zero.
+ */
+export function spendFieldOf(spentUsd: number, isSpendVisible: boolean): { readonly spentUsd?: number } {
+  return isSpendVisible ? { spentUsd } : {};
+}
+
+/**
+ * The UTC month of `now` against the budget saved now, with the month's waiver (#737); the spend only when
+ * `isSpendVisible` (#1419).
+ */
 export async function budgetMonthOf(
   db: D1Database,
   projectSlug: string,
   now: string,
+  isSpendVisible: boolean,
 ): Promise<TeamBudgetMonthDto> {
   const [spend, config] = await Promise.all([
     new ProjectSpendRepo(db).findMonth(projectSlug, utcMonthOf(now)),
@@ -50,7 +62,7 @@ export async function budgetMonthOf(
   ]);
   return {
     month: spend.month,
-    spentUsd: spend.spentUsd,
+    ...spendFieldOf(spend.spentUsd, isSpendVisible),
     budgetUsd: budgetOf(config?.config ?? null).monthly_usd,
     waivedAt: spend.waivedAt,
   };

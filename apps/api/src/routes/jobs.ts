@@ -113,6 +113,9 @@ export interface JobDtoView {
   readonly held?: JobHeldDto | null | undefined;
 }
 
+/** A runner is no account owner (#1407): it reports what a job cost and is never answered it. */
+export const RUNNER_JOB_VIEW: JobDtoView = { costVisible: false };
+
 /** The view of a job read through a project route: cost only for an owner of the project's account. */
 export function jobDtoViewOf(c: WorkerContext<ApiEnv>, project: ProjectRow): JobDtoView {
   return { costVisible: canManageProject(c, project) };

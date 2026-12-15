@@ -34,7 +34,8 @@ function isBudgetMonth(value: unknown): value is TeamBudgetMonthDto | null {
     value === null ||
     (isRecord(value) &&
       isText(value['month']) &&
-      isDollars(value['spentUsd']) &&
+      // #1419: a member's month carries no spend at all; a present one must still be dollars.
+      (!('spentUsd' in value) || isDollars(value['spentUsd'])) &&
       (value['budgetUsd'] === null || isDollars(value['budgetUsd'])) &&
       isTextOrNull(value['waivedAt']))
   );

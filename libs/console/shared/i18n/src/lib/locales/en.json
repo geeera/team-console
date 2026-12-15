@@ -3395,6 +3395,7 @@
     "stop": {
       "title": "Budget used up — {{project}}",
       "body": "The team stopped: {{spent}} of {{budget}} spent in {{month}} (Claude Code estimate). Running jobs finished; nothing new starts.",
+      "bodyNoSpend": "The team stopped: the {{budget}} budget for {{month}} is used up (Claude Code estimate). Running jobs finished; nothing new starts.",
       "resume": "Resume this month",
       "raise": "Raise budget",
       "readonly": "Only the project owner decides on the budget.",
@@ -3794,6 +3795,7 @@
       "title": "Budget used up",
       "waivedTitle": "{{month}} — no limit",
       "waivedBody": "On {{date}} you chose “Resume this month”. Spent {{spent}} of {{budget}}; the budget will not stop the team until {{until}}.",
+      "waivedBodyNoSpend": "On {{date}}, “Resume this month” was chosen: the {{budget}} budget will not stop the team until {{until}}.",
       "waivedEnds": "If you change the budget, the waiver ends: the new budget applies at once, and the team stops when the month's spend reaches it.",
       "waivedEditing": "When you save, {{month}} is capped again at {{budget}}.",
       "waivedEditingNone": "When you save, there is no budget: the waiver is no longer needed.",

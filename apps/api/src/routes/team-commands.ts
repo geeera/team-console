@@ -54,7 +54,13 @@ import type { ApiGitHub, GitHubConnection } from '../github';
 import { jsonBody } from '../json-body';
 import { isNotWritten, ownerWriter, sha256Hex } from '../owner/owner-writer';
 import { connectedOwnerSource, type OwnerConnectionSource } from '../projects/owner-connection';
-import { findProject, projectNotFound, projectOwnerRefusal, repoOf } from '../projects/lookup';
+import {
+  canManageProject,
+  findProject,
+  projectNotFound,
+  projectOwnerRefusal,
+  repoOf,
+} from '../projects/lookup';
 import { ProjectReads, type SprintStatus } from '../read-models/project-reads';
 import {
   RunLogIncompleteError,
@@ -597,7 +603,10 @@ export function createTeamCommandsRoutes(
         pendingRequests: await new OwnerRequestsRepo(c.env.DB).countPending(project.slug),
         pauseHolds: consoleState !== null || view.consolePauseHolds,
         pauseLiftsAtNextRun: consoleState === null && view.liftedAtNextRun,
-        budget: consoleState === null ? null : await budgetMonthOf(c.env.DB, project.slug, iso(nowMs)),
+        budget:
+          consoleState === null
+            ? null
+            : await budgetMonthOf(c.env.DB, project.slug, iso(nowMs), canManageProject(c, project)),
       };
       c.header('Cache-Control', 'no-store');
       return c.json(body);
