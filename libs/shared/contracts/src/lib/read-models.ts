@@ -332,8 +332,11 @@ export interface NeedsYouConcurrencyStopDto {
 export interface NeedsYouBudgetStopDto {
   /** The UTC month `YYYY-MM` the row is about (this month, or the one an older budget pause began in); `spentUsd` is its. */
   readonly month: string;
-  /** A floor from Claude Code's own figures (`total_cost_usd`), dollars. */
-  readonly spentUsd: number;
+  /**
+   * A floor from Claude Code's own figures (`total_cost_usd`), dollars. #1419: the account owner's alone (ADR 0013);
+   * absent for a member.
+   */
+  readonly spentUsd?: number;
   /** `budget.monthly_usd` as configured now, whole dollars. */
   readonly budgetUsd: number;
   /** When the team was paused on the budget; `null` while an owner's pause holds or the claim alone refuses. */

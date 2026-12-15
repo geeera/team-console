@@ -354,9 +354,33 @@ describe('the budget stop (#684)', () => {
     expect(view.budgetStops[0]?.canManage).toBe(false);
   });
 
+  it('accepts a member’s row without spentUsd (#1419) and adds no spentUsd key to its view', () => {
+    const { spentUsd: _spent, ...memberStop } = stop;
+    const body = needsYou();
+    const dto = {
+      ...body,
+      projects: [
+        { ...body.projects[0]!, canManage: false, budgetStop: memberStop },
+        body.projects[1]!,
+        body.projects[2]!,
+      ],
+    };
+    expect(isNeedsYouDto(dto)).toBe(true);
+    const [row] = needsYouViewOf(dto).budgetStops;
+    expect(row).toEqual({
+      project: { slug: 'team-console', name: 'Team Console' },
+      ...memberStop,
+      paused: false,
+      canManage: false,
+    });
+    expect(Object.keys(row ?? {})).not.toContain('spentUsd');
+  });
+
   it.each([
     ['a month that is not YYYY-MM', { ...stop, month: 'November' }],
     ['a negative spend', { ...stop, spentUsd: -1 }],
+    ['a spend as text', { ...stop, spentUsd: '1' }],
+    ['a null spend', { ...stop, spentUsd: null }],
     ['a budget that is not a number', { ...stop, budgetUsd: '200' }],
     ['no stop time', { month: stop.month, spentUsd: 1, budgetUsd: 1 }],
   ])('refuses %s', (_name, budgetStop) => {

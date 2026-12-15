@@ -3447,6 +3447,7 @@
     "stop": {
       "title": "Budżet wyczerpany — {{project}}",
       "body": "Zespół zatrzymał się: wydano {{spent}} z {{budget}} za {{month}} (szacunek Claude Code). Trwające joby dokończono, nowe nie ruszą.",
+      "bodyNoSpend": "Zespół zatrzymał się: budżet {{budget}} za {{month}} wyczerpany (szacunek Claude Code). Trwające joby dokończono, nowe nie ruszą.",
       "resume": "Wznów na ten miesiąc",
       "raise": "Zwiększ budżet",
       "readonly": "O budżecie decyduje tylko właściciel projektu.",
@@ -3846,6 +3847,7 @@
       "title": "Budżet wyczerpany",
       "waivedTitle": "{{month}} — bez limitu",
       "waivedBody": "{{date}} wybrano „Wznów na ten miesiąc”. Wydano {{spent}} z {{budget}}; budżet nie zatrzyma zespołu do {{until}}.",
+      "waivedBodyNoSpend": "{{date}} wybrano „Wznów na ten miesiąc”: budżet {{budget}} nie zatrzyma zespołu do {{until}}.",
       "waivedEnds": "Zmiana budżetu zdejmuje wyjątek: nowy budżet zaczyna działać od razu, a zespół zatrzyma się, gdy wydatki miesiąca go osiągną.",
       "waivedEditing": "Po zapisie {{month}} będzie znów ograniczony kwotą {{budget}}.",
       "waivedEditingNone": "Po zapisie budżetu nie będzie: wyjątek przestaje być potrzebny.",
