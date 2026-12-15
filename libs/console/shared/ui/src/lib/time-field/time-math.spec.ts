@@ -1,4 +1,12 @@
-import { clampTime, isClockTime, minutesOf, parseTypedTime, shiftTime, timeOfMinutes, timeProblemOf } from './time-math';
+import {
+  clampTime,
+  isClockTime,
+  minutesOf,
+  parseTypedTime,
+  shiftTime,
+  timeOfMinutes,
+  timeProblemOf,
+} from './time-math';
 
 const OPEN = { min: null, max: null };
 const OFFICE = { min: '09:00', max: '18:00' };

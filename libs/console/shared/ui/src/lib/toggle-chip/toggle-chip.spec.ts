@@ -23,13 +23,36 @@ const PROJECTS: MenuSpec = {
   template: `
     <div tc-toggle-chip-group aria-label="Filters">
       <button tc-toggle-chip type="button" data-testid="mine" [(pressed)]="mine">Only mine</button>
-      <button tc-toggle-chip type="button" data-testid="reversed" [ngModel]="reversed()" (ngModelChange)="reversed.set($event)">
+      <button
+        tc-toggle-chip
+        type="button"
+        data-testid="reversed"
+        [ngModel]="reversed()"
+        (ngModelChange)="reversed.set($event)"
+      >
         Reversed
       </button>
-      <button tc-toggle-chip type="button" data-testid="project" [menu]="menu" [pressed]="project() !== null" count="2" (picked)="project.set($event)">
+      <button
+        tc-toggle-chip
+        type="button"
+        data-testid="project"
+        [menu]="menu"
+        [pressed]="project() !== null"
+        count="2"
+        (picked)="project.set($event)"
+      >
         Project
       </button>
-      <button tc-toggle-chip type="button" data-testid="off" off aria-describedby="why" [(pressed)]="offValue">Kind</button>
+      <button
+        tc-toggle-chip
+        type="button"
+        data-testid="off"
+        off
+        aria-describedby="why"
+        [(pressed)]="offValue"
+      >
+        Kind
+      </button>
       <p id="why">Not available offline.</p>
     </div>
   `,
@@ -71,7 +94,8 @@ describe('ToggleChip', () => {
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    const chip = (id: string): HTMLButtonElement => root.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
+    const chip = (id: string): HTMLButtonElement =>
+      root.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
     return { fixture, host: fixture.componentInstance, root, chip, settle: () => fixture.whenStable() };
   }
 

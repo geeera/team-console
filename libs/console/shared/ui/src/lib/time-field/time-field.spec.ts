@@ -9,7 +9,12 @@ import { TimeField, type TimeFieldProblem } from './time-field';
   imports: [TimeField, Field, ReactiveFormsModule],
   template: `
     <tc-field label="Время" [error]="problem()?.message ?? ''" required>
-      <tc-time-field [formControl]="control" [min]="min()" [max]="max()" (problemChange)="problem.set($event)" />
+      <tc-time-field
+        [formControl]="control"
+        [min]="min()"
+        [max]="max()"
+        (problemChange)="problem.set($event)"
+      />
     </tc-field>
   `,
 })
@@ -31,7 +36,10 @@ function key(target: Element, name: string): void {
 
 describe('TimeField', () => {
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideConsoleI18n()],
+    }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
   });
 

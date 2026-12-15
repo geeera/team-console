@@ -127,7 +127,9 @@ export class TimeField implements ControlValueAccessor, Validator {
 
   protected readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
   protected readonly controlId = computed(() => this.inputId() ?? this.field?.controlId ?? null);
-  protected readonly ownLabel = computed(() => (this.field === null && this.label() !== '' ? this.label() : null));
+  protected readonly ownLabel = computed(() =>
+    this.field === null && this.label() !== '' ? this.label() : null,
+  );
   protected readonly describedByIds = computed(() => this.describedBy() ?? this.field?.describedBy() ?? null);
   protected readonly isInvalid = computed(
     () => this.invalid() || this.problemState() !== null || (this.field?.error() ?? '') !== '',

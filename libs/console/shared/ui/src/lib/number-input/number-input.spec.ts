@@ -39,7 +39,10 @@ function key(target: Element, name: string): void {
 
 describe('NumberInput', () => {
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideConsoleI18n()],
+    }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
   });
 

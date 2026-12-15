@@ -31,7 +31,10 @@ function type(input: HTMLInputElement, text: string): void {
 
 describe('SearchField', () => {
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideConsoleI18n()],
+    }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
   });
 

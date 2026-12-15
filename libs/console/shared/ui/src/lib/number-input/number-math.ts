@@ -14,10 +14,7 @@ const TYPED_NUMBER = /^-?(?:\d+\.?\d*|\.\d+)$/;
  * are read as their ASCII twins. `null` when the text is not one number.
  */
 export function parseTypedNumber(text: string): number | null {
-  const cleaned = text
-    .replace(/\s+/g, '')
-    .replace(/[−–]/g, '-')
-    .replace(',', '.');
+  const cleaned = text.replace(/\s+/g, '').replace(/[−–]/g, '-').replace(',', '.');
   if (!TYPED_NUMBER.test(cleaned)) {
     return null;
   }

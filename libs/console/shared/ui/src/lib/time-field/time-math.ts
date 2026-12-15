@@ -106,7 +106,9 @@ export function shiftTime(time: string | null, delta: 1 | -1, step: number, boun
   const next = nextIndex * grid;
   // Bounds hold the time inside them; without bounds the clock wraps (23:55 + 5 is 00:00).
   const bounded = bounds.min !== null || bounds.max !== null;
-  return bounded ? clampTime(timeOfMinutes(Math.max(0, Math.min(next, MINUTES_PER_DAY - 1))), bounds) : timeOfMinutes(next);
+  return bounded
+    ? clampTime(timeOfMinutes(Math.max(0, Math.min(next, MINUTES_PER_DAY - 1))), bounds)
+    : timeOfMinutes(next);
 }
 
 /** Why a clock time is not acceptable to the field itself, or `null`. */

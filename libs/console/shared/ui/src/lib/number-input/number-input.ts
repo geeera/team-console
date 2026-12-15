@@ -82,8 +82,12 @@ let nextNumberInputId = 0;
 })
 export class NumberInput implements ControlValueAccessor, Validator {
   /** Bounds, both inclusive; `step` is the grid ↑/↓ and the cells move on (1 by default, fractions allowed). */
-  readonly min = input<number | null, number | string | null | undefined>(null, { transform: nullableNumber });
-  readonly max = input<number | null, number | string | null | undefined>(null, { transform: nullableNumber });
+  readonly min = input<number | null, number | string | null | undefined>(null, {
+    transform: nullableNumber,
+  });
+  readonly max = input<number | null, number | string | null | undefined>(null, {
+    transform: nullableNumber,
+  });
   readonly step = input(1, { transform: numberAttribute });
   /** −/+ cells either side of the number. */
   readonly steppers = input(false, { transform: booleanAttribute });
@@ -134,9 +138,14 @@ export class NumberInput implements ControlValueAccessor, Validator {
     return max !== null && value !== null && value >= max;
   });
   protected readonly controlId = computed(() => this.inputId() ?? this.field?.controlId ?? null);
-  protected readonly ownLabel = computed(() => (this.field === null && this.label() !== '' ? this.label() : null));
+  protected readonly ownLabel = computed(() =>
+    this.field === null && this.label() !== '' ? this.label() : null,
+  );
   protected readonly describedByIds = computed(() => {
-    const ids = [this.describedBy() ?? this.field?.describedBy() ?? null, this.suffix() ? this.suffixId : null];
+    const ids = [
+      this.describedBy() ?? this.field?.describedBy() ?? null,
+      this.suffix() ? this.suffixId : null,
+    ];
     const present = ids.filter((id): id is string => id !== null);
     return present.length === 0 ? null : present.join(' ');
   });
@@ -268,9 +277,15 @@ export class NumberInput implements ControlValueAccessor, Validator {
       case null:
         return null;
       case 'min':
-        return { kind, message: this.t('ui.numberInput.min', { min: formatNumber(bounds.min ?? 0, bounds.step) }) };
+        return {
+          kind,
+          message: this.t('ui.numberInput.min', { min: formatNumber(bounds.min ?? 0, bounds.step) }),
+        };
       case 'max':
-        return { kind, message: this.t('ui.numberInput.max', { max: formatNumber(bounds.max ?? 0, bounds.step) }) };
+        return {
+          kind,
+          message: this.t('ui.numberInput.max', { max: formatNumber(bounds.max ?? 0, bounds.step) }),
+        };
       case 'step':
         return {
           kind,
