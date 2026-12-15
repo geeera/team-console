@@ -4,17 +4,26 @@
   gap: var(--space-4);
 }
 
+/* #1423 S2: inside the wide Settings frame the notes read at the measure; a choice list, a runner field and the
+   fallback list stop at a form row's width (the `.tc-form-row` rule, written out here so the template stays S1's). */
 .policy__effective,
 .policy__note {
   margin: 0;
+  max-width: var(--measure);
   font-size: var(--fs-sm);
   color: var(--text-2);
+}
+
+.policy > [tc-choice-group],
+.policy > tc-field {
+  max-width: var(--page-w-read);
 }
 
 .policy__fallback {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  max-width: var(--page-w-read);
 }
 
 .policy__label {

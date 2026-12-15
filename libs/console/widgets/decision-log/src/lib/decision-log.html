@@ -180,7 +180,7 @@
 } } @else {
 <div class="log" [attr.aria-busy]="store.searching() ? 'true' : null" data-testid="decisions-list">
   @for (group of groups(); track group.day) {
-  <section class="day">
+  <section class="day tc-grid">
     <h2 class="day__title">
       @switch (dayHeading(group.day).kind) { @case ('today') { {{ 'decisions.day.today' | transloco }} } @case
       ('yesterday') { {{ 'decisions.day.yesterday' | transloco }} } @default { {{ dateOf(group.day) | localDay

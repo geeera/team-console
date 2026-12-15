@@ -4,11 +4,17 @@
   gap: var(--space-4);
 }
 
+/* #1423 S2: notes read at the measure; the dispatch choice list stops at a form row's width (CSS only, see S1). */
 .dispatch__note {
   margin: 0;
+  max-width: var(--measure);
   font-size: var(--fs-sm);
   color: var(--text-2);
   overflow-wrap: anywhere;
+}
+
+.dispatch > [tc-choice-group] {
+  max-width: var(--page-w-read);
 }
 
 .dispatch__actions {
@@ -33,6 +39,7 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
   margin: 0;
+  max-width: var(--measure);
   font-size: var(--fs-sm);
   color: var(--text-2);
 }

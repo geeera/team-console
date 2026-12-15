@@ -17,6 +17,10 @@ const SLUG = 'team-console';
 const PAD_X = 32;
 const WIDE = 1280;
 const HEIGHT = 1000;
+/** `--grid-min-tile`. */
+const TILE_MIN = 288;
+/** An upper bound for `--measure` (72ch) in px, whatever the UI face measures. */
+const MEASURE_MAX = 720;
 
 interface Screen {
   readonly path: string;
@@ -35,6 +39,17 @@ const NEEDS_YOU: Screen = {
   actions: '[data-testid="new-task-open"]',
 };
 
+const TEAM: Screen = {
+  path: `/settings/projects/${SLUG}/team`,
+  ready: '[data-testid="team-title"]',
+  width: 'wide',
+};
+const RUNNERS: Screen = {
+  path: '/settings/runners',
+  ready: '[data-testid="runners-machines"]',
+  width: 'wide',
+  actions: '.runners__section-actions',
+};
 const SCREENS: readonly Screen[] = [
   OVERVIEW,
   NEEDS_YOU,
@@ -43,14 +58,9 @@ const SCREENS: readonly Screen[] = [
   { path: '/limits', ready: '.panel__head', width: 'full', actions: '.panel__refresh' },
   { path: '/settings', ready: '[data-testid="app-section"]', width: 'wide' },
   { path: `/settings/projects/${SLUG}`, ready: '[data-testid="team-entry"]', width: 'wide' },
-  { path: `/settings/projects/${SLUG}/team`, ready: '[data-testid="team-title"]', width: 'wide' },
+  TEAM,
   { path: `/settings/projects/${SLUG}/actions`, ready: '[data-testid="actions-page"]', width: 'wide' },
-  {
-    path: '/settings/runners',
-    ready: '[data-testid="runners-machines"]',
-    width: 'wide',
-    actions: '.runners__section-actions',
-  },
+  RUNNERS,
 ];
 
 interface Box {
@@ -119,18 +129,49 @@ test.describe('the one page frame (#1423 S2)', () => {
     });
   }
 
-  test('All projects: tiles fill the frame, three across at 1440 and five at 1920', async ({ page }) => {
-    for (const [width, tracks] of [
+  test('All projects: tiles fill the frame, up to three across at 1440 and five at 1920; a short row stretches to the edge (#1145 X8)', async ({
+    page,
+  }) => {
+    for (const [width, fit] of [
       [1440, 3],
       [1920, 5],
     ] as const) {
       const { frame } = await open(page, OVERVIEW, width);
       const grid = page.getByTestId('overview-list');
-      expect((await boxOf(grid)).right, `grid edge at ${width}`).toBe(frame.right - PAD_X);
-      expect(
-        await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
-        `tracks at ${width}`,
-      ).toBe(tracks);
+      const gridBox = await boxOf(grid);
+      expect(gridBox.right, `grid edge at ${width}`).toBe(frame.right - PAD_X);
+      const tiles = grid.locator(':scope > li');
+      const count = await tiles.count();
+      expect(count, 'the seeded projects').toBeGreaterThan(0);
+      // `auto-fit` collapses the tracks no tile fills, so a first row shorter than the fit still ends at the edge.
+      const inFirstRow = Math.min(count, fit);
+      const first = await boxOf(tiles.first());
+      const last = await boxOf(tiles.nth(inFirstRow - 1));
+      expect(first.left, `first tile at ${width}`).toBe(gridBox.left);
+      expect(last.right, `last tile of the first row at ${width}`).toBe(gridBox.right);
+      expect(first.width, `a tile at ${width}`).toBeGreaterThanOrEqual(TILE_MIN);
+      if (count > fit) {
+        expect((await boxOf(tiles.nth(fit))).left, `the second row at ${width}`).toBe(gridBox.left);
+      }
+    }
+  });
+
+  test('Settings › Runners and Team at 1920: a prose note reads at the measure, not across the wide frame', async ({
+    page,
+  }) => {
+    for (const [screen, note] of [
+      [RUNNERS, `[data-testid="runners-policy-project"] .policy__note`],
+      [TEAM, `[data-testid="schedule"] .schedule__lead`],
+    ] as const) {
+      const { frame } = await open(page, screen, 1920);
+      expect(frame.width, `${screen.path} is the wide frame`).toBe(WIDE);
+      const prose = page.locator(note).first();
+      await expect(prose).toBeVisible();
+      const measure = await prose.evaluate((el) => parseFloat(getComputedStyle(el).maxWidth));
+      const box = await boxOf(prose);
+      // 72ch of the UI face is under 720 px; the frame's content column is 1216.
+      expect(measure, `${note} max-width`).toBeLessThan(MEASURE_MAX);
+      expect(box.width, `${note} width`).toBeLessThanOrEqual(Math.ceil(measure));
     }
   });
 
