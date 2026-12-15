@@ -36,7 +36,7 @@
             "login": "acme-owner",
             "provenance": "unverified"
           },
-          "decidedAt": "2026-12-04T10:00:00Z",
+          "decidedAt": "2026-12-04T10:00:00.000Z",
           "via": "web",
           "channel": "team console",
           "imported": false,
@@ -71,7 +71,7 @@
             "login": "acme-owner",
             "provenance": "verified"
           },
-          "decidedAt": "2026-12-03T10:00:00Z",
+          "decidedAt": "2026-12-03T10:00:00.000Z",
           "via": "web",
           "channel": "team console",
           "imported": false,
@@ -108,7 +108,7 @@
             "login": "acme-owner",
             "provenance": "verified"
           },
-          "decidedAt": "2026-12-02T10:00:00Z",
+          "decidedAt": "2026-12-02T10:00:00.000Z",
           "via": "web",
           "channel": "team console",
           "imported": false,
@@ -117,12 +117,12 @@
           "supersedes": [
             {
               "id": 4,
-              "decidedAt": "2026-12-01T10:00:00Z"
+              "decidedAt": "2026-12-01T10:00:00.000Z"
             }
           ]
         }
       ],
-      "next": "2026-12-02T10:00:00Z/3",
+      "next": "2026-12-02T10:00:00.000Z/3",
       "total": 4
     }
   }

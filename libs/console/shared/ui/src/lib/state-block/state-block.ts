@@ -34,6 +34,7 @@ const ICONS: Record<Exclude<StateKind, 'loading'>, IconName> = {
     '[class.tc-state-block--compact]': 'compact()',
     '[class.tc-state-block--custom-icon]': 'icon() !== null',
     '[class.tc-state-block--desk]': 'hasDesk()',
+    '[class.tc-state-block--sealed]': 'isSealed()',
     '[attr.role]': 'role()',
     '[attr.aria-live]': 'kind() === "loading" ? "polite" : null',
     '[attr.aria-busy]': 'kind() === "loading" ? "true" : null',
@@ -56,6 +57,16 @@ export class StateBlock {
   readonly stamp = input<string>('');
   /** The stamp is pressed on with its gesture instead of being there already. */
   readonly pressed = input(false, { transform: booleanAttribute });
+
+  /**
+   * A finished job's «Пульт» seal (#1327): the glyph inside a `--seal-size` ring, for a summary that closes a long
+   * run (an import done). Only an empty, regular block without desk stamp words shows it.
+   */
+  readonly sealed = input(false, { transform: booleanAttribute });
+
+  protected readonly isSealed = computed(
+    () => this.sealed() && this.kind() === 'empty' && !this.compact() && this.stamp() === '',
+  );
 
   protected readonly hasDesk = computed(
     () => this.kind() === 'empty' && !this.compact() && this.stamp() !== '',

@@ -13,6 +13,7 @@ import { StateBlock, StateKind } from './state-block';
     [stamp]="stamp()"
     [pressed]="pressed()"
     [compact]="compact()"
+    [sealed]="sealed()"
   />`,
 })
 class Host {
@@ -22,6 +23,7 @@ class Host {
   readonly stamp = signal('');
   readonly pressed = signal(false);
   readonly compact = signal(false);
+  readonly sealed = signal(false);
 }
 
 describe('StateBlock', () => {
@@ -90,6 +92,25 @@ describe('StateBlock', () => {
     fixture.componentInstance.icon.set(null);
     await fixture.whenStable();
     expect(glyph()).toBe(check);
+  });
+
+  it('rings the glyph in a seal for a finished job, only as a regular empty block', async () => {
+    const { fixture, block } = await render();
+    const seal = () => block.querySelector('[data-testid="state-seal"]');
+    fixture.componentInstance.kind.set('empty');
+    fixture.componentInstance.sealed.set(true);
+    await fixture.whenStable();
+    expect(seal()?.querySelector('tc-icon')).not.toBeNull();
+    expect(block.classList.contains('tc-state-block--sealed')).toBe(true);
+
+    fixture.componentInstance.compact.set(true);
+    await fixture.whenStable();
+    expect(seal()).toBeNull();
+    fixture.componentInstance.compact.set(false);
+    fixture.componentInstance.kind.set('error');
+    await fixture.whenStable();
+    expect(seal()).toBeNull();
+    expect(block.querySelector('tc-icon')).not.toBeNull();
   });
 
   describe('clear desk (#354)', () => {

@@ -47,9 +47,9 @@ export default {
     ctx.waitUntil(
       runLoggedSweep(logger, 'limit reading sweep failed', () => sweepLimitReadings(env, now, logger)),
     );
-    // #1327: the decision log's backfill of tracker decisions written before it (never a deletion).
+    // #1327: the decision log's backfills and the one-time GitHub import's ticks (never a deletion).
     ctx.waitUntil(
-      runLoggedSweep(logger, 'decision log sweep failed', () => sweepDecisionLog(env, now, logger)),
+      runLoggedSweep(logger, 'decision log sweep failed', () => sweepDecisionLog(env, now, logger, github)),
     );
   },
 } satisfies ExportedHandler<ApiEnv>;

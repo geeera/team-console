@@ -25,6 +25,8 @@ export async function purgeDecisionLog(db: D1Database): Promise<void> {
     db.prepare('DELETE FROM decision_log_links'),
     db.prepare('DELETE FROM decision_log'),
     db.prepare(`DELETE FROM import_map WHERE target_table = 'decision_log'`),
+    // Import runs reference projects too (mutable, no guard).
+    db.prepare(`DELETE FROM imports WHERE kind = 'decisions'`),
     ...results.map((guard) => db.prepare(guard.sql)),
   ]);
 }

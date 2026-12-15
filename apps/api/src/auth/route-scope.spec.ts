@@ -57,6 +57,10 @@ describe('the deny-by-default route inventory', () => {
         // #1327 S2: the decision log and one entry.
         'GET /api/v1/decisions',
         'GET /api/v1/decisions/:id',
+        // #1327 S4: the owner's one-time decision import.
+        'GET /api/v1/projects/:slug/decisions/import',
+        'POST /api/v1/projects/:slug/decisions/import',
+        'POST /api/v1/projects/:slug/decisions/import/stop',
         'GET /api/v1/github/installation/repositories',
         'PUT /api/v1/push/subscriptions',
         'GET /api/v1/environment/status',

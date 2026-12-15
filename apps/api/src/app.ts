@@ -51,6 +51,7 @@ import { createNeedsYouRoutes } from './routes/needs-you';
 import { createOverviewRoutes } from './routes/overview';
 import { createAnalyticsRoutes, createProjectCostRoutes } from './routes/analytics';
 import { createDecisionLogRoutes } from './routes/decision-log';
+import { createDecisionImportRoutes } from './routes/decision-log-import';
 import { createSprintCommandsRoutes } from './routes/sprint-commands';
 import { createTeamCommandsRoutes } from './routes/team-commands';
 import { createPushRoutes } from './routes/push';
@@ -145,6 +146,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): Hono<WorkerHono
   v1.route('/analytics', createAnalyticsRoutes(github));
   // #1327 S2: the decision log across the caller's projects, visibility per account.
   v1.route('/decisions', createDecisionLogRoutes());
+  // #1327 S4: the owner's one-time import of answer comments from GitHub; the Cron advances it.
+  v1.route('/projects', createDecisionImportRoutes());
   // #1326 S2: what a task or a run cost, the account owner's.
   v1.route('/projects', createProjectCostRoutes());
   v1.route('/projects', createAnswerRoutes(github));

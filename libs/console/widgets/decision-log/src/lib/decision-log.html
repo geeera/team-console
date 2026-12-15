@@ -12,7 +12,9 @@
   said) { {{ said.key | transloco: said.params }} }
 </p>
 
-@if (store.status() === 'forbidden') {
+@if (isOwner() && !isEmpty()) {
+<tc-decision-import-banner />
+} @if (store.status() === 'forbidden') {
 <tc-state-block
   kind="empty"
   icon="decisions"
@@ -158,6 +160,23 @@
   <button tc-button tc-state-action type="button" (click)="resetFilters()">
     {{ 'decisions.filter.reset' | transloco }}
   </button>
+</tc-state-block>
+} @else if (isOwner() && imports.isPending()) {
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  data-testid="decisions-empty"
+  [title]="'decisions.empty.ownerTitle' | transloco"
+  [description]="'decisions.empty.ownerBody' | transloco"
+>
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    routerLink="/decisions/import"
+    data-testid="decisions-import-cta"
+    >{{ 'decisions.empty.importCta' | transloco }}</a
+  >
 </tc-state-block>
 } @else if (isOwner()) {
 <tc-state-block

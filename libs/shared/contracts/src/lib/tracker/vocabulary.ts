@@ -1,5 +1,6 @@
 import type { AnswerCommand } from '../answer';
 import type { OwnerCategory } from '../batch-answer';
+import { isOneOf } from '../guards';
 
 /**
  * The console's own tracker (#410, ADR 0006 "Data model"): the enumerations and bounds migration 0013 enforces with
@@ -154,10 +155,6 @@ export const LABEL_NAME_PATTERN = /^[a-z][a-z0-9:-]{0,49}$/;
 export const LABEL_COLOR_PATTERN = /^[0-9a-f]{6}$/;
 /** `projects.key_prefix`: items read `TC-310`. */
 export const KEY_PREFIX_PATTERN = /^[A-Z]{2,5}$/;
-
-function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (values as readonly string[]).includes(value);
-}
 
 export const isTrackerMode = (value: unknown): value is TrackerMode => isOneOf(TRACKER_MODES, value);
 export const isItemKind = (value: unknown): value is ItemKind => isOneOf(ITEM_KINDS, value);

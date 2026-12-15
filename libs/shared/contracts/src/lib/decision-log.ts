@@ -1,6 +1,6 @@
 import type { AnswerCommand } from './answer';
 import type { OwnerCategory } from './batch-answer';
-import { isCount, isNullable, isString, isTimestamp } from './guards';
+import { isCount, isNullable, isOneOf, isString, isTimestamp } from './guards';
 import { isDecisionRevision, type DecidedQuestion, type DecisionChannel } from './owner-decision';
 import { isValidSlug } from './project-slug';
 import { InputError, checked, isRecord, type InputCheck } from './tracker/inputs';
@@ -327,28 +327,164 @@ export interface DecisionLogLinkDto {
   readonly linkedAt: string;
 }
 
-export type DecisionImportSkipReason =
-  | 'not-owner'
-  | 'edited'
-  | 'no-command'
-  | 'invalid'
-  | 'not-own-write'
-  | 'pull-request'
-  | 'duplicate'
-  | 'duplicate-revision';
+export const DECISION_IMPORT_SKIP_REASONS = [
+  'not-owner',
+  'edited',
+  'no-command',
+  'invalid',
+  'not-own-write',
+  'pull-request',
+  // The comment's issue no longer reads (deleted or moved): nothing to file the decision under.
+  'issue-gone',
+  'duplicate',
+  'duplicate-revision',
+] as const;
 
+/** Why the import passed a comment by: the reason is counted, the comment never stored. */
+export type DecisionImportSkipReason = (typeof DECISION_IMPORT_SKIP_REASONS)[number];
+
+export const DECISION_IMPORT_STATES = ['queued', 'running', 'done', 'failed'] as const;
+export type DecisionImportState = (typeof DECISION_IMPORT_STATES)[number];
+
+/** Comments listed per sampled reason (`edited`, `invalid`): enough to re-answer by hand, bounded for `imports.stats`. */
+export const DECISION_IMPORT_SAMPLE_MAX = 50;
+
+/** A comment the owner may want to re-answer by hand: its issue and its id (the link is built from the repository). */
+export interface DecisionImportSample {
+  readonly issue: number;
+  readonly commentId: number;
+  /** The comment's UTC calendar day (`YYYY-MM-DD`), for the summary's «{{key}} · {{date}} ↗» link. */
+  readonly day: string;
+}
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface DecisionImportStats {
+  readonly pages: number;
+  readonly read: number;
+  readonly imported: number;
+  readonly masked: number;
+  readonly skipped: Readonly<Record<DecisionImportSkipReason, number>>;
+  /** Up to `DECISION_IMPORT_SAMPLE_MAX` comments of each reason the owner can act on. */
+  readonly samples: {
+    readonly edited: readonly DecisionImportSample[];
+    readonly invalid: readonly DecisionImportSample[];
+  };
+}
+
+/**
+ * Why a run stopped (`failed`), as a code: `stopped` (the owner's «Остановить»), `no-access` (the app cannot read the
+ * repository), `owner-not-connected`, `github` (any other GitHub failure). A new start resumes from the cursor.
+ */
+/** `internal`: the console's own failure, repeated `DECISION_IMPORT_FAILED_TICKS_MAX` ticks in a row. */
+export const DECISION_IMPORT_ERRORS = [
+  'stopped',
+  'no-access',
+  'owner-not-connected',
+  'github',
+  'internal',
+] as const;
+export type DecisionImportError = (typeof DECISION_IMPORT_ERRORS)[number];
+
+/** One project's import run (#1327 S4): `GET|POST /api/v1/projects/:slug/decisions/import`. */
 export interface DecisionImportDto {
   readonly id: number;
-  readonly state: 'queued' | 'running' | 'done' | 'failed';
+  readonly project: string;
+  /** `owner/name`, for the links of the samples. */
+  readonly repo: string;
+  readonly state: DecisionImportState;
   readonly startedAt: string;
   readonly updatedAt: string;
   readonly finishedAt: string | null;
-  readonly stats: {
-    readonly pages: number;
-    readonly read: number;
-    readonly imported: number;
-    readonly masked: number;
-    readonly skipped: Readonly<Record<DecisionImportSkipReason, number>>;
+  /** GitHub limited the reads: the run waits on its own until this instant. */
+  readonly notBefore: string | null;
+  readonly stats: DecisionImportStats;
+  readonly error: DecisionImportError | null;
+}
+
+/** `GET …/decisions/import`: the latest run, or none yet. */
+export interface DecisionImportStatusDto {
+  readonly import: DecisionImportDto | null;
+  /** The connected owner's GitHub login: whose comments the import reads (by its numeric id); `null` unconnected. */
+  readonly ownerLogin: string | null;
+}
+
+export function emptyDecisionImportStats(): DecisionImportStats {
+  return {
+    pages: 0,
+    read: 0,
+    imported: 0,
+    masked: 0,
+    skipped: Object.fromEntries(DECISION_IMPORT_SKIP_REASONS.map((reason) => [reason, 0])) as Record<
+      DecisionImportSkipReason,
+      number
+    >,
+    samples: { edited: [], invalid: [] },
   };
-  readonly error: string | null;
+}
+
+/** How many comments a run passed by, every reason together. */
+export function decisionImportSkippedTotal(stats: DecisionImportStats): number {
+  return DECISION_IMPORT_SKIP_REASONS.reduce((total, reason) => total + stats.skipped[reason], 0);
+}
+
+function isSampleList(value: unknown): value is DecisionImportSample[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= DECISION_IMPORT_SAMPLE_MAX &&
+    value.every(
+      (sample) =>
+        isRecord(sample) &&
+        isPositive(sample['issue']) &&
+        isPositive(sample['commentId']) &&
+        typeof sample['day'] === 'string' &&
+        CALENDAR_DAY.test(sample['day']),
+    )
+  );
+}
+
+export function isDecisionImportStats(value: unknown): value is DecisionImportStats {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { skipped, samples } = value;
+  return (
+    isCount(value['pages']) &&
+    isCount(value['read']) &&
+    isCount(value['imported']) &&
+    isCount(value['masked']) &&
+    isRecord(skipped) &&
+    DECISION_IMPORT_SKIP_REASONS.every((reason) => isCount(skipped[reason])) &&
+    isRecord(samples) &&
+    isSampleList(samples['edited']) &&
+    isSampleList(samples['invalid'])
+  );
+}
+
+export const isDecisionImportError = (value: unknown): value is DecisionImportError =>
+  isOneOf(DECISION_IMPORT_ERRORS, value);
+
+export function isDecisionImportDto(value: unknown): value is DecisionImportDto {
+  return (
+    isRecord(value) &&
+    isPositive(value['id']) &&
+    isString(value['project']) &&
+    isValidSlug(value['project']) &&
+    isString(value['repo']) &&
+    isOneOf(DECISION_IMPORT_STATES, value['state']) &&
+    isTimestamp(value['startedAt']) &&
+    isTimestamp(value['updatedAt']) &&
+    isNullable(value['finishedAt'], isTimestamp) &&
+    isNullable(value['notBefore'], isTimestamp) &&
+    isDecisionImportStats(value['stats']) &&
+    isNullable(value['error'], isDecisionImportError)
+  );
+}
+
+export function isDecisionImportStatusDto(value: unknown): value is DecisionImportStatusDto {
+  return (
+    isRecord(value) &&
+    isNullable(value['import'], isDecisionImportDto) &&
+    (value['ownerLogin'] === null || typeof value['ownerLogin'] === 'string')
+  );
 }
