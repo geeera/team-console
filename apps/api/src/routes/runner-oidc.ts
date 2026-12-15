@@ -30,7 +30,7 @@ import { sightingOf } from '../auth/runner-auth';
 import type { ApiEnv } from '../env';
 import { jsonBody } from '../json-body';
 import { SMALL_WRITE_MAX_BYTES, writeLimit } from '../tracker/http';
-import { jobDtoOf } from './jobs';
+import { RUNNER_JOB_VIEW, jobDtoOf } from './jobs';
 
 type Context = WorkerContext<ApiEnv>;
 
@@ -258,7 +258,7 @@ export function createRunnerOidcRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       }
       logger.info('oidc exchange claimed a job', { jobId: job.id, runnerId, runId });
       const body: OidcExchangeResponse = {
-        job: jobDtoOf(outcome.job, { costVisible: false }),
+        job: jobDtoOf(outcome.job, RUNNER_JOB_VIEW),
         jobToken: token,
         leaseSeconds: JOB_LEASE_SECONDS,
         // #775: the identity exists for this one project; the run holds itself to exactly that.

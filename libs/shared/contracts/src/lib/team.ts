@@ -58,7 +58,8 @@ export function isTeamState(value: unknown): value is TeamState {
 export interface TeamBudgetMonthDto {
   /** UTC `YYYY-MM`. */
   readonly month: string;
-  readonly spentUsd: number;
+  /** Dollars spent in the month. #1419: the account owner's alone (ADR 0013); absent for a member. */
+  readonly spentUsd?: number;
   /** `budget.monthly_usd` now; `null` without a budget. */
   readonly budgetUsd: number | null;
   /** When "Resume this month" waived the month; `null` while the budget caps it. A save that changes the budget ends it. */

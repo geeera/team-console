@@ -3408,6 +3408,7 @@
     "stop": {
       "title": "Presupuesto agotado: {{project}}",
       "body": "El equipo se detuvo: se gastaron {{spent}} de {{budget}} en {{month}} (estimación de Claude Code). Los jobs en curso terminaron; no empezará ninguno nuevo.",
+      "bodyNoSpend": "El equipo se detuvo: se agotó el presupuesto de {{budget}} para {{month}} (estimación de Claude Code). Los jobs en curso terminaron; no empezará ninguno nuevo.",
       "resume": "Reanudar este mes",
       "raise": "Aumentar presupuesto",
       "readonly": "Solo el propietario del proyecto decide sobre el presupuesto.",
@@ -3807,6 +3808,7 @@
       "title": "Presupuesto agotado",
       "waivedTitle": "{{month}} — sin límite",
       "waivedBody": "El {{date}} eligió «Reanudar este mes». Gastado {{spent}} de {{budget}}; el presupuesto no detendrá al equipo hasta {{until}}.",
+      "waivedBodyNoSpend": "El {{date}} se eligió «Reanudar este mes»: el presupuesto de {{budget}} no detendrá al equipo hasta {{until}}.",
       "waivedEnds": "Si cambia el presupuesto, la exención termina: el nuevo presupuesto se aplica de inmediato y el equipo se detiene cuando el gasto del mes lo alcance.",
       "waivedEditing": "Al guardar, {{month}} vuelve a tener un tope de {{budget}}.",
       "waivedEditingNone": "Al guardar, no habrá presupuesto: la exención ya no es necesaria.",
