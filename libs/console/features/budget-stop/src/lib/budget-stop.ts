@@ -48,7 +48,8 @@ let nextBudgetStopId = 0;
  * team paused (#739) — beside an owner's own pause (`stoppedAt === null` and `stop().paused`) it says the pause
  * stays, since raising the budget never touches it. `canManage` is `false` for a project member (#735, the read-only
  * rule of the Settings › Team UX spec, #630): the row then shows the figures only, with neither action, since both
- * write as the project's owner and would refuse with "Это может сделать только владелец проекта." anyway.
+ * write as the project's owner and would refuse with "Это может сделать только владелец проекта." anyway. A member's
+ * row carries no spend (#1419, ADR 0013), so its figures name the budget and the month alone.
  */
 @Component({
   selector: 'tc-budget-stop',
@@ -66,7 +67,9 @@ let nextBudgetStopId = 0;
         {{ 'budget.stop.title' | transloco: { project: stop().project.name } }}
       </h2>
       <p class="budget-stop__body" data-testid="budget-stop-body">
-        {{ 'budget.stop.body' | transloco: figures() }}
+        {{
+          (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures()
+        }}
       </p>
       @if (canManage()) {
         <div class="budget-stop__actions">
@@ -137,11 +140,12 @@ export class BudgetStop {
   readonly resolved = output<void>();
 
   protected readonly titleId = `tc-budget-stop-${String(nextBudgetStopId++)}`;
+  /** `spent` is `null` for a member (#1419): the server sends the month's spend to the account owner only. */
   protected readonly figures = computed(() => {
     const stop = this.stop();
     const lang = this.lang();
     return {
-      spent: budgetMoneyOf(stop.spentUsd, lang),
+      spent: stop.spentUsd === undefined ? null : budgetMoneyOf(stop.spentUsd, lang),
       budget: budgetMoneyOf(stop.budgetUsd, lang),
       month: budgetMonthOf(stop.month, lang),
     };
@@ -166,7 +170,12 @@ export class BudgetStop {
 
   protected async raise(): Promise<void> {
     const stop = this.stop();
+    const spentUsd = stop.spentUsd;
     const { spent, month } = this.figures();
+    if (spentUsd === undefined || spent === null) {
+      // The dialog's floor is the spend, which only the owner is sent (#1419); never judge a budget without it.
+      return;
+    }
     const staysPaused = this.staysPaused();
     const isDone = await this.sheet.confirm({
       title: this.t('budget.raise.title', { project: stop.project.name }),
@@ -178,7 +187,7 @@ export class BudgetStop {
         value: String(stop.budgetUsd),
         maxLength: 6,
         check: (value: string): ConfirmCheck => {
-          const error = budgetInputErrorOf(value, stop.spentUsd);
+          const error = budgetInputErrorOf(value, spentUsd);
           return error === null ? {} : { error: this.t(error.key, { spent, ...error.params }) };
         },
       },

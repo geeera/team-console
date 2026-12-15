@@ -8,6 +8,7 @@ import {
 } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, type Stack } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -349,6 +350,64 @@ test('Needs you "Open budget" opens Team at the budget; the Team callout resumes
       budget: { waivedAt: string | null; budgetUsd: number | null };
     };
     expect(status.budget).toMatchObject({ waivedAt: null, budgetUsd: 30 });
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a member sees the stop on Needs you and in Team without the month’s spend, which the api never sends them (#1419)', async ({
+  context,
+  page,
+  stack,
+}, testInfo) => {
+  const { api, name } = await stopped(stack, testInfo.workerIndex);
+  try {
+    const member = await seedSessionMember(testInfo.workerIndex, 'teammate');
+    await signIn(context, member);
+    const bodies: { path: string; body: unknown }[] = [];
+    await page.route(
+      (url) =>
+        url.pathname === '/api/v1/needs-you' || url.pathname === `/api/v1/projects/${SLUG}/team/status`,
+      async (route) => {
+        const response = await route.fetch();
+        bodies.push({ path: new URL(route.request().url()).pathname, body: await response.json() });
+        await route.fulfill({ response });
+      },
+    );
+    const noSpend = spaced(ru('budget.stop.bodyNoSpend', { budget: money(1), month: month() }));
+
+    await page.goto('/needs-you');
+    const row = page.getByRole('region', { name: ru('budget.stop.title', { project: name }) });
+    await expect(row).toBeVisible();
+    expect(spaced((await row.getByTestId('budget-stop-body').textContent()) ?? '')).toBe(noSpend);
+    await expect(row.getByTestId('budget-stop-readonly')).toHaveText(ru('budget.stop.readonly'));
+    await expect(row.getByRole('button')).toHaveCount(0);
+    await expectAccessible(page, 'Needs you, budget used up, member');
+
+    await page.goto(`/settings/projects/${SLUG}/team`);
+    const callout = page.getByRole('region', { name: ru('teamConfig.budget.title') });
+    await expect(callout).toBeVisible();
+    expect(spaced((await callout.getByTestId('team-budget-body').textContent()) ?? '')).toBe(noSpend);
+    await expect(callout.getByRole('button')).toHaveCount(0);
+    await expectAccessible(page, 'Settings › Team, budget used up, member');
+
+    const needsYou = bodies.find((entry) => entry.path === '/api/v1/needs-you')?.body as {
+      projects: { slug: string; budgetStop?: Record<string, unknown> }[];
+    };
+    const stop = needsYou.projects.find((project) => project.slug === SLUG)?.budgetStop;
+    expect(stop).toMatchObject({ budgetUsd: 1 });
+    expect(Object.keys(stop ?? {})).not.toContain('spentUsd');
+    const status = bodies.find((entry) => entry.path.endsWith('/team/status'))?.body as {
+      budget: Record<string, unknown>;
+    };
+    expect(status.budget).toMatchObject({ budgetUsd: 1 });
+    expect(Object.keys(status.budget)).not.toContain('spentUsd');
+
+    // The owner reads the same month with its spend.
+    const owner = (await (await api.get(`/api/v1/projects/${SLUG}/team/status`)).json()) as {
+      budget: Record<string, unknown>;
+    };
+    expect(owner.budget).toMatchObject({ spentUsd: 1.5, budgetUsd: 1 });
   } finally {
     await api.dispose();
   }
