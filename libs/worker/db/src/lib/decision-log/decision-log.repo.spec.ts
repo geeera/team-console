@@ -180,6 +180,32 @@ describe('DecisionLogRepo.appendStatements', () => {
     ).toBe(0);
   });
 
+  it('stores decided_at as one fixed-width UTC instant, so GitHub and tracker times sort together', async () => {
+    const slug = await seedGitHubProject();
+    const at = (commentId: number, createdAt: string): DecisionLogEntry => {
+      const base = context(slug, commentId, ['owner:scope']);
+      return entryOfPlainAnswer(
+        { command: 'approve', text: '', ownerSaid: 'Берём R2', via: 'web', revision: null },
+        { ...base, comment: { ...base.comment, createdAt } },
+      );
+    };
+    // GitHub's whole second, the console's milliseconds, an offset: `…00Z` would sort after `…00.500Z` as text.
+    await log().append(at(9401, '2026-11-04T10:00:00Z'), AT);
+    await log().append(at(9402, '2026-11-04T10:00:00.500Z'), AT);
+    await log().append(at(9403, '2026-11-04T12:00:00.000+02:00'), AT);
+    const { results } = await env.DB.prepare(
+      'SELECT comment_id, decided_at FROM decision_log WHERE project_slug = ?1 ORDER BY decided_at DESC, id DESC',
+    )
+      .bind(slug)
+      .all<{ comment_id: number; decided_at: string }>();
+    expect(results).toEqual([
+      { comment_id: 9402, decided_at: '2026-11-04T10:00:00.500Z' },
+      { comment_id: 9403, decided_at: '2026-11-04T10:00:00.000Z' },
+      { comment_id: 9401, decided_at: '2026-11-04T10:00:00.000Z' },
+    ]);
+    await expect(log().append(at(9404, 'yesterday'), AT)).rejects.toThrow(/decided_at/);
+  });
+
   it('appends a tracker entry in the batch of its owner_decisions row', async () => {
     const { slug, keyPrefix } = await seedTrackerProject();
     const itemId = await seedTrackerItem(slug, 3);

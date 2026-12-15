@@ -23,7 +23,7 @@ export function shellAreaOf(url: string): ShellArea {
   if (path === '/notices') {
     return 'notices';
   }
-  if (path === '/decisions') {
+  if (path === '/decisions' || path === '/decisions/import') {
     return 'decisions';
   }
   if (path === '/overview' || path.startsWith('/overview/')) {

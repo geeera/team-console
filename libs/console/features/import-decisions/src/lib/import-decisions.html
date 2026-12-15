@@ -1,0 +1,213 @@
+<p class="tc-sr-only" role="status" aria-live="polite" data-testid="import-status">
+  @if (announcement(); as key) { {{ key | transloco }} }
+</p>
+
+@if (ownerChecked() && !isOwner()) {
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  data-testid="import-owner-only"
+  [title]="'decisions.import.ownerOnly' | transloco"
+/>
+} @else if (!ownerChecked() || store.status() === 'idle' || store.status() === 'loading') {
+<tc-state-block kind="loading" [title]="'decisions.loading' | transloco" />
+} @else if (store.status() === 'error') {
+<tc-state-block
+  kind="error"
+  [title]="'decisions.error.title' | transloco"
+  [description]="'decisions.error.later' | transloco"
+>
+  <button tc-button tc-state-action type="button" (click)="store.load()">
+    {{ 'decisions.search.retry' | transloco }}
+  </button>
+</tc-state-block>
+} @else {
+<p class="lead">{{ 'decisions.import.lead' | transloco }}</p>
+
+@if (store.actionFailure(); as failure) {
+<p class="failure" role="alert" data-testid="import-failure">
+  {{ (failure === 'offline' ? 'decisions.import.reason.offline' : 'decisions.import.reason.github') |
+  transloco }}
+</p>
+} @switch (store.phase()) { @case ('start') {
+<section class="panel" data-testid="import-start" aria-labelledby="import-facts-title">
+  <h2 id="import-facts-title" class="panel__title">{{ 'decisions.import.factsTitle' | transloco }}</h2>
+  <dl class="facts">
+    <dt>{{ 'decisions.import.readsTitle' | transloco }}</dt>
+    <dd>{{ 'decisions.import.reads' | transloco: { login: login() } }}</dd>
+    <dt>{{ 'decisions.import.skipsTitle' | transloco }}</dt>
+    <dd>{{ 'decisions.import.skips' | transloco }}</dd>
+    <dt>{{ 'decisions.import.meaningTitle' | transloco }}</dt>
+    <dd>{{ 'decisions.import.meaning' | transloco }}</dd>
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="import-projects-title">
+  <h2 id="import-projects-title" class="panel__title">{{ 'decisions.import.projectsTitle' | transloco }}</h2>
+  <tc-list [attr.aria-labelledby]="'import-projects-title'">
+    @for (row of store.rows(); track row.project.slug) { @if (row.kind === 'github') {
+    <tc-check-row
+      data-testid="import-project"
+      [checked]="isPicked(row.project.slug)"
+      (checkedChange)="setPicked(row.project.slug, $event)"
+    >
+      <span tc-check-title dir="auto">{{ row.project.displayName }}</span>
+      <span tc-check-detail dir="auto">{{ row.project.repo }}</span>
+    </tc-check-row>
+    } @else {
+    <p class="console-row" role="listitem" dir="auto">
+      {{ 'decisions.import.consoleProject' | transloco: { name: row.project.displayName } }}
+    </p>
+    } }
+  </tc-list>
+</section>
+
+<div class="actions">
+  <button
+    tc-button
+    variant="primary"
+    type="button"
+    data-testid="import-begin"
+    [disabled]="picked().length === 0 || store.busy()"
+    [loading]="store.busy()"
+    [attr.aria-describedby]="picked().length === 0 ? 'import-pick-one' : null"
+    (click)="start(picked())"
+  >
+    {{ 'decisions.import.start' | transloco }}
+  </button>
+  <a tc-button variant="quiet" routerLink="/decisions">{{ 'decisions.import.cancel' | transloco }}</a>
+  @if (picked().length === 0) {
+  <p id="import-pick-one" class="hint">{{ 'decisions.import.pickOne' | transloco }}</p>
+  }
+</div>
+} @case ('progress') {
+<section class="panel" data-testid="import-progress" aria-labelledby="import-progress-title">
+  <h2 id="import-progress-title" class="panel__title" tabindex="-1">
+    {{ 'decisions.import.progressTitle' | transloco }}
+  </h2>
+  <p class="overall" data-testid="import-overall">
+    {{ 'decisions.import.counts' | transloco: { read: store.totals().read, imported: store.totals().imported,
+    skipped: store.totals().skipped } }}
+  </p>
+  <ul class="rows">
+    @for (row of store.rows(); track row.project.slug) {
+    <li class="row" data-testid="import-row" [attr.data-state]="stateOf(row)">
+      <span class="row__name" dir="auto">{{ row.project.displayName }}</span>
+      @if (row.kind === 'console') {
+      <span class="row__note" dir="auto">{{ 'decisions.import.consoleShort' | transloco }}</span>
+      } @else if (row.run === null) {
+      <span class="row__note">{{ 'decisions.import.notStarted' | transloco }}</span>
+      } @else {
+      <tc-chip [tone]="stateTones[stateOf(row)]"
+        >{{ 'decisions.import.state.' + stateOf(row) | transloco }}</tc-chip
+      >
+      <span class="row__counts" data-testid="import-row-counts">
+        {{ 'decisions.import.counts' | transloco: { read: row.run.stats.read, imported:
+        row.run.stats.imported, skipped: skippedOf(row) } }}
+      </span>
+      @if (stateOf(row) === 'paused' && row.run.notBefore) {
+      <span class="row__note"
+        >{{ 'decisions.import.rateLimited' | transloco: { time: (row.run.notBefore | localTime) } }}</span
+      >
+      } @if (stateOf(row) === 'stopped') {
+      <span class="row__note row__note--stopped">
+        {{ 'decisions.import.stoppedLine' | transloco: { reason: (reasonKeyOf(row) | transloco: { repo:
+        row.run.repo }) } }} @if (row.run.error === 'no-access') {
+        <a class="row__link" routerLink="/settings" data-testid="import-check-connection"
+          >{{ 'decisions.import.checkConnection' | transloco }}</a
+        >
+        }
+      </span>
+      } }
+    </li>
+    }
+  </ul>
+  @if (store.isLive()) {
+  <p class="hint">{{ 'decisions.import.leaveOk' | transloco }}</p>
+  }
+</section>
+<div class="actions">
+  @if (stoppedSlugs().length > 0) {
+  <button
+    tc-button
+    variant="primary"
+    type="button"
+    data-testid="import-resume"
+    [disabled]="store.busy()"
+    (click)="start(stoppedSlugs())"
+  >
+    {{ 'decisions.import.resume' | transloco }}
+  </button>
+  } @if (store.isLive()) {
+  <button tc-button type="button" data-testid="import-stop" [disabled]="store.busy()" (click)="stop()">
+    {{ 'decisions.import.stop' | transloco }}
+  </button>
+  }
+  <a tc-button variant="quiet" routerLink="/decisions">{{ 'decisions.import.openLog' | transloco }}</a>
+</div>
+} @case ('done') {
+<section class="panel done" data-testid="import-done">
+  <tc-state-block
+    kind="empty"
+    sealed
+    [title]="'decisions.import.doneTitle' | transloco: { n: store.totals().imported }"
+    [description]="'decisions.import.doneBody' | transloco: { read: store.totals().read, skipped: store.totals().skipped }"
+  >
+    <a tc-button tc-state-action variant="primary" routerLink="/decisions" data-testid="import-open-log">
+      {{ 'decisions.import.openLog' | transloco }}
+    </a>
+  </tc-state-block>
+
+  @if (skippedGroups().length > 0) {
+  <table class="skipped" data-testid="import-skipped">
+    <caption class="tc-sr-only">
+      {{ 'decisions.import.skippedTitle' | transloco }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'decisions.import.skippedReason' | transloco }}</th>
+        <th scope="col" class="skipped__count">{{ 'decisions.import.skippedCount' | transloco }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (group of skippedGroups(); track group.key) {
+      <tr>
+        <th scope="row">
+          @let links = linksOf(group.key); @if (links.length > 0) {
+          <details class="samples" [attr.data-testid]="'import-samples-' + group.key">
+            <summary>
+              <tc-icon class="samples__chevron" name="chevron-right" size="sm" />
+              <span>{{ 'decisions.import.skipped.' + group.key | transloco }}</span>
+              <span class="samples__more">
+                · {{ 'decisions.import.showSkipped' | transloco: { n: links.length } }}</span
+              >
+            </summary>
+            <ul class="samples__links">
+              @for (link of links; track link.href) {
+              <li>
+                <a [href]="link.href" target="_blank" rel="noopener noreferrer" [attr.title]="link.repo"
+                  >{{ link.key }} · {{ dayOf(link.day) }} <span aria-hidden="true">↗</span></a
+                >
+              </li>
+              }
+            </ul>
+          </details>
+          } @else { {{ 'decisions.import.skipped.' + group.key | transloco }} }
+        </th>
+        <td class="skipped__count">{{ group.count | localNumber }}</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  } @if (startable().length > 0) {
+  <div class="done__more">
+    <span>{{ 'decisions.import.addedSince' | transloco }}</span>
+    @for (row of store.rows(); track row.project.slug) { @if (row.kind === 'github' && row.run === null) {
+    <button tc-button type="button" [disabled]="store.busy()" (click)="start([row.project.slug])">
+      {{ 'decisions.import.addProject' | transloco: { name: row.project.displayName } }}
+    </button>
+    } }
+  </div>
+  }
+</section>
+} } }

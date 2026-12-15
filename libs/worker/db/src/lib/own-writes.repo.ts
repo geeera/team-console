@@ -123,6 +123,18 @@ export class OwnWritesRepo {
   }
 
   /**
+   * The answer the console wrote as comment `commentId` (#1327 S4): what admits a `decision`-form comment into the
+   * log on import. Comment ids are global on GitHub, so the id alone names the write.
+   */
+  async answerOf(commentId: number): Promise<OwnWrite | null> {
+    const row = await this.db
+      .prepare(`SELECT ${COLUMNS} FROM own_writes WHERE comment_id = ?1 AND kind = 'answer'`)
+      .bind(commentId)
+      .first<OwnWriteRow>();
+    return row === null ? null : toOwnWrite(row);
+  }
+
+  /**
    * Whether the console wrote this comment (#12's own-write filter; GitHub comment ids are global), or is writing it
    * right now (#1131): the record lands only after GitHub answered the POST, so a delivery can come first, and an
    * unexpired claim on the comment's issue and body says it is ours. One statement, so a claim released for its

@@ -7,9 +7,13 @@
 >
 } @else if (kind() === 'loading') {
 <tc-spinner class="tc-state-block__icon" [size]="compact() ? 'sm' : 'lg'" />
-} @else if (glyph(); as name) {
+} @else if (glyph(); as name) { @if (isSealed()) {
+<span class="tc-state-block__seal" data-testid="state-seal"
+  ><tc-icon class="tc-state-block__icon" [name]="name" size="lg"
+/></span>
+} @else {
 <tc-icon class="tc-state-block__icon" [name]="name" [size]="compact() ? 'md' : 'xl'" />
-}
+} }
 <p class="tc-state-block__title">{{ title() || (defaultTitleKey() | transloco) }}</p>
 @if (description()) {
 <p class="tc-state-block__description">{{ description() }}</p>

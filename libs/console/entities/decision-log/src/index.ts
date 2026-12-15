@@ -1,4 +1,9 @@
-export { DECISIONS_URL, DecisionLogApi, UnexpectedDecisionLogResponse } from './lib/decision-log.api';
+export {
+  DECISIONS_URL,
+  DecisionLogApi,
+  UnexpectedDecisionLogResponse,
+  decisionImportUrlOf,
+} from './lib/decision-log.api';
 export {
   DECISION_SEARCH_DEBOUNCE_MS,
   DECISION_SEARCH_MIN,

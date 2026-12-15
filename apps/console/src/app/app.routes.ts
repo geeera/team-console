@@ -25,6 +25,10 @@ export const appRoutes: Route[] = [
   { path: 'notices', loadComponent: () => import('@console/pages/notices').then((m) => m.NoticesPage) },
   // The decision log (#1327): every owner decision, searchable; a member sees scope and design of their projects.
   { path: 'decisions', loadComponent: () => import('@console/pages/decisions').then((m) => m.DecisionsPage) },
+  {
+    path: 'decisions/import',
+    loadComponent: () => import('@console/pages/decisions').then((m) => m.DecisionsImportPage),
+  },
   { path: 'overview', loadComponent: () => import('@console/pages/overview').then((m) => m.OverviewPage) },
   // Delivery and quality of one project or of all (#783); `?project=&range=` carries the choice.
   { path: 'analytics', loadComponent: () => import('@console/pages/analytics').then((m) => m.AnalyticsPage) },
