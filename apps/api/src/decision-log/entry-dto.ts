@@ -4,9 +4,11 @@ import type { DecisionLogLinkRef, VisibleDecisionLogRecord } from '@worker/db';
 function refsOf(
   links: readonly DecisionLogLinkRef[],
   id: number,
-  direction: DecisionLogLinkRef['direction'],
+  direction: 'superseded-by' | 'supersedes',
 ): DecisionLogRef[] {
-  return links.filter((link) => link.id === id && link.direction === direction).map((link) => link.ref);
+  return links.flatMap((link) =>
+    link.id === id && link.direction === direction && 'ref' in link ? [link.ref] : [],
+  );
 }
 
 /**
@@ -44,5 +46,6 @@ export function decisionLogEntryDtoOf(
     sourceUrl: record.commentUrl,
     supersededBy: refsOf(links, record.id, 'superseded-by'),
     supersedes: refsOf(links, record.id, 'supersedes'),
+    supersededByHidden: links.some((link) => link.id === record.id && link.direction === 'superseded-by-hidden'),
   };
 }

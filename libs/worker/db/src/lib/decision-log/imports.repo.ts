@@ -63,7 +63,10 @@ const COLUMNS =
 const isRecordValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A stored cursor; anything unreadable starts over, which the import's idempotency makes safe. */
+/**
+ * A stored cursor. 0068 CHECKs the column is valid JSON, so `JSON.parse` failing means a broken database and is thrown;
+ * valid JSON of another shape starts over, which the import's idempotency makes safe.
+ */
 function cursorOf(stored: string | null): DecisionImportCursor {
   if (stored === null) {
     return START_CURSOR;
@@ -280,15 +283,6 @@ export class DecisionImportsRepo {
       .bind(id, JSON.stringify(progress.cursor), storedStatsOf(progress.stats), progress.now)
       .run();
     return result.meta.changes === 1;
-  }
-
-  /** Whether the run is still `queued` or `running` (the owner may stop it while a tick works on it). */
-  async isLive(id: number): Promise<boolean> {
-    const row = await this.db
-      .prepare(`SELECT 1 AS live FROM imports WHERE id = ?1 AND state IN ('queued', 'running')`)
-      .bind(id)
-      .first<{ live: number }>();
-    return row !== null;
   }
 
   /** The owner's «Остановить»: the live run ends `failed` / `stopped`, its cursor kept for «Продолжить». */

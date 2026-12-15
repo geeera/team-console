@@ -8,6 +8,7 @@ import {
   type ProjectRow,
 } from '@worker/db';
 import type { ApiEnv } from '../env';
+import { actingOwnerUserIdOf } from '../auth/acting-owner';
 import { userOrOwnerMiddleware } from '../auth/owner-only.middleware';
 import { findProject, projectNotFound, projectOwnerRefusal } from '../projects/lookup';
 
@@ -53,23 +54,6 @@ async function ownedProject(c: Context): Promise<ProjectRow | Response> {
 }
 
 /**
- * Who asked for the run (`imports.requested_by`, a `users` row): the signed-in owner, else — the Access door and the
- * local bypass have no user — the account's first owner. `null` when the account has none on record.
- */
-async function requesterOf(c: Context, project: ProjectRow): Promise<string | null> {
-  const identity = c.get('identity');
-  if (identity.kind === 'user' && identity.userId !== null) {
-    return identity.userId;
-  }
-  const row = await c.env.DB.prepare(
-    `SELECT user_id FROM account_members WHERE account_id = ?1 AND role = 'owner' ORDER BY joined_at, user_id LIMIT 1`,
-  )
-    .bind(project.account_id)
-    .first<{ user_id: string }>();
-  return row?.user_id ?? null;
-}
-
-/**
  * `GET|POST /api/v1/projects/:slug/decisions/import` and `POST …/import/stop` (#1327 S4): the one-time import of the
  * owner's answer comments from GitHub. Owner of the project's account only (`projectOwnerRefusal`: a member, a job
  * token and a runner get 403; a job never reaches here past `jobScopeMiddleware`); the writes also refuse the dev/stage
@@ -106,7 +90,7 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       if (latest !== null && (latest.state === 'queued' || latest.state === 'running')) {
         return conflict(c, 'import-active', 'An import of this project is already running');
       }
-      const requestedBy = await requesterOf(c, project);
+      const requestedBy = await actingOwnerUserIdOf(c, project.account_id);
       if (requestedBy === null) {
         return conflict(c, 'import-requester-unknown', 'The account has no owner on record to start it');
       }

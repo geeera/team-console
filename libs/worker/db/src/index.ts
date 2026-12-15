@@ -351,7 +351,12 @@ export type {
   DesignRevisionRecord,
   NewDesignRevision,
 } from './lib/design-revisions/design-revisions.repo';
-export { DecisionLogRepo, decidedAtOf, decisionLogDuplicateOf } from './lib/decision-log/decision-log.repo';
+export {
+  DecisionLogRepo,
+  decidedAtOf,
+  decisionLogDuplicateOf,
+  decisionLogLinkDuplicateOf,
+} from './lib/decision-log/decision-log.repo';
 export { DecisionImportsRepo, START_CURSOR } from './lib/decision-log/imports.repo';
 export type {
   DecisionImportCursor,
@@ -362,8 +367,11 @@ export type {
 export type {
   UncheckedEpic,
   DecisionLogDuplicate,
+  DecisionLogLinkOutcome,
+  DecisionLogLinkRecord,
   DecisionLogLinkRef,
   DecisionLogPageFilter,
+  NewDecisionLogLink,
   DecisionLogRecord,
   UnloggedTrackerDecision,
   VisibleDecisionLogRecord,

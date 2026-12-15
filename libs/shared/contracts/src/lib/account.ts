@@ -156,6 +156,8 @@ export const AUDIT_EVENT_KINDS = [
   // #1326: the owner saved the account's limit policy (usage → sessions). Details hold the revision and the policy's
   // numbers and enums, never text.
   'limit-policy.changed',
+  // #1327 S5: the owner marked a decision «Заменено» by a later one. Details hold the two entry ids and the link id.
+  'decision.superseded',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>
