@@ -190,7 +190,8 @@ interface LinkRow {
   idempotency_key: string | null;
 }
 
-const LINK_COLUMNS = 'id, account_id, decision_id, superseded_by, reason, linked_by, linked_at, idempotency_key';
+const LINK_COLUMNS =
+  'id, account_id, decision_id, superseded_by, reason, linked_by, linked_at, idempotency_key';
 
 const toLinkRecord = (row: LinkRow): DecisionLogLinkRecord => ({
   id: row.id,

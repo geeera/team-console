@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DECISION_LOG_PAGE_MAX,
   checkDecisionLogQuery,
+  checkSupersedeDecisionInput,
   decisionLogCursorOf,
   decisionLogCursorText,
   isDecisionLogEntryDto,
+  isDecisionLogLinkDto,
   isDecisionLogListDto,
   type DecisionLogEntryDto,
 } from './decision-log';
@@ -132,6 +134,7 @@ const ENTRY: DecisionLogEntryDto = {
   sourceUrl: 'https://github.com/acme/tc/issues/7#issuecomment-1',
   supersededBy: [],
   supersedes: [{ id: 2, decidedAt: '2026-11-01T10:00:00Z' }],
+  supersededByHidden: false,
 };
 
 describe('the DTO guards', () => {
@@ -148,5 +151,45 @@ describe('the DTO guards', () => {
     expect(isDecisionLogEntryDto({ ...ENTRY, kind: 'budget' })).toBe(false);
     expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later', total: 1 })).toBe(false);
     expect(isDecisionLogListDto({ decisions: [ENTRY], next: null })).toBe(false);
+  });
+
+  it('refuse an entry without the hidden-replacement flag (#1327 TD4)', () => {
+    const { supersededByHidden: _hidden, ...without } = ENTRY;
+    expect(isDecisionLogEntryDto(without)).toBe(false);
+    expect(isDecisionLogEntryDto({ ...ENTRY, supersededByHidden: 'yes' })).toBe(false);
+  });
+
+  it('accept a link and refuse one without its time', () => {
+    const link = { id: 1, decisionId: 2, supersededBy: 3, reason: '', linkedAt: '2026-12-11T10:00:00.000Z' };
+    expect(isDecisionLogLinkDto(link)).toBe(true);
+    expect(isDecisionLogLinkDto({ ...link, linkedAt: null })).toBe(false);
+  });
+});
+
+describe('checkSupersedeDecisionInput', () => {
+  it('takes a later entry id and a trimmed reason, empty by default', () => {
+    expect(checkSupersedeDecisionInput({ supersededBy: 12 })).toEqual({
+      ok: true,
+      value: { supersededBy: 12, reason: '' },
+    });
+    expect(checkSupersedeDecisionInput({ supersededBy: 12, reason: '  Новое решение ' })).toEqual({
+      ok: true,
+      value: { supersededBy: 12, reason: 'Новое решение' },
+    });
+  });
+
+  it.each([
+    [null, 'body'],
+    [[], 'body'],
+    [{}, 'supersededBy'],
+    [{ supersededBy: 0 }, 'supersededBy'],
+    [{ supersededBy: 1.5 }, 'supersededBy'],
+    [{ supersededBy: '12' }, 'supersededBy'],
+    [{ supersededBy: 12, reason: 7 }, 'reason'],
+    [{ supersededBy: 12, reason: 'я'.repeat(501) }, 'reason'],
+    [{ supersededBy: 12, decisionId: 3 }, 'decisionId'],
+  ])('refuses %j naming %s', (body, field) => {
+    const result = checkSupersedeDecisionInput(body);
+    expect(result.ok ? null : result.field).toBe(field);
   });
 });

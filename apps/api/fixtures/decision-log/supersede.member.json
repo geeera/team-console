@@ -1,0 +1,21 @@
+{
+  "route": "POST /api/v1/decisions/:id/supersede",
+  "as": "member",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/decisions/{design}/supersede",
+    "body": {
+      "supersededBy": "{money}"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "type": "https://team-console/problems/account-owner-only",
+      "title": "Forbidden",
+      "status": 403,
+      "instance": "request-id",
+      "detail": "Only an owner of the account can mark a decision as replaced"
+    }
+  }
+}

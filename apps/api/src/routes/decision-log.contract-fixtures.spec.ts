@@ -1,4 +1,5 @@
 import entryHidden from '../../fixtures/decision-log/entry.hidden.json';
+import entrySupersededHidden from '../../fixtures/decision-log/entry.superseded-hidden.json';
 import entryUnverified from '../../fixtures/decision-log/entry.unverified.json';
 import listMember from '../../fixtures/decision-log/list.member.json';
 import listOtherProject from '../../fixtures/decision-log/list.other-project.json';
@@ -6,6 +7,9 @@ import listOwnerOnlyKind from '../../fixtures/decision-log/list.owner-only-kind.
 import listOwner from '../../fixtures/decision-log/list.owner.json';
 import listQueryInvalid from '../../fixtures/decision-log/list.query-invalid.json';
 import listSearch from '../../fixtures/decision-log/list.search.json';
+import supersedeCreated from '../../fixtures/decision-log/supersede.created.json';
+import supersedeExists from '../../fixtures/decision-log/supersede.exists.json';
+import supersedeMember from '../../fixtures/decision-log/supersede.member.json';
 import { decisionWorld, seedDecision, seedLink, setEpic, type Caller } from '../testing/decision-log-kit';
 import { sendAsSession } from '../testing/session-kit';
 
@@ -15,16 +19,17 @@ import { sendAsSession } from '../testing/session-kit';
  * Not tracker routes, so the plugin's contract lock does not read them.
  *
  * Every fixture runs against the same seed: four entries of one project (`scope`, `design` with epic 40 replacing
- * `scope`, `money`, and a kindless one whose writer bound no user), an owner, a member and a member of another account
- * (`stranger`). A path's `{scope}`, `{design}`, `{money}` or `{none}` names that entry. The project reads `tc`,
- * entry ids and comment ids are renumbered 1, 2, … in order of appearance, and a problem's `instance` reads
+ * `scope`, `money` replacing `design`, and a kindless one whose writer bound no user), an owner, a member and a member
+ * of another account (`stranger`). A path's or a body's `{scope}`, `{design}`, `{money}` or `{none}` names that entry.
+ * The project reads `tc`, entry ids (and a link's `decisionId`/`supersededBy`), link ids and comment ids are
+ * renumbered 1, 2, … in order of appearance, a link's `linkedAt` reads `linked-at`, and a problem's `instance` reads
  * `request-id`. To update a fixture, run this spec and copy the `actual` it prints into the file's `response`.
  */
 
 interface Fixture {
   readonly route: string;
   readonly as: string;
-  readonly request: { readonly method: string; readonly path: string };
+  readonly request: { readonly method: string; readonly path: string; readonly body?: unknown };
   readonly response: { readonly status: number; readonly body: unknown } | null;
 }
 
@@ -37,6 +42,10 @@ const FIXTURES: Record<string, Fixture> = {
   'list.other-project': listOtherProject,
   'entry.unverified': entryUnverified,
   'entry.hidden': entryHidden,
+  'entry.superseded-hidden': entrySupersededHidden,
+  'supersede.created': supersedeCreated,
+  'supersede.member': supersedeMember,
+  'supersede.exists': supersedeExists,
 };
 
 interface Seeded {
@@ -78,6 +87,7 @@ async function seed(): Promise<Seeded> {
   };
   await setEpic(ids.design, 40);
   await seedLink(world, ids.scope, ids.design);
+  await seedLink(world, ids.design, ids.money);
   return {
     slug: world.slug,
     callers: { owner: world.owner, member: world.member, stranger: stranger.member },
@@ -99,15 +109,24 @@ function normalised(body: unknown, slug: string): unknown {
     value
       .replaceAll(slug, 'tc')
       .replace(/issuecomment-(\d+)/g, (_, id: string) => `issuecomment-${String(renumber('comment', id))}`);
-  const walk = (value: unknown, key: string | null): unknown => {
+  const walk = (value: unknown, key: string | null, isLink = false): unknown => {
     if (Array.isArray(value)) {
       return value.map((inner) => walk(inner, null));
     }
     if (typeof value === 'object' && value !== null) {
-      return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, walk(inner, name)]));
+      const link = 'decisionId' in value;
+      return Object.fromEntries(
+        Object.entries(value).map(([name, inner]) => [name, walk(inner, name, link)]),
+      );
     }
     if (key === 'id' && typeof value === 'number') {
+      return renumber(isLink ? 'link' : 'entry', String(value));
+    }
+    if ((key === 'decisionId' || key === 'supersededBy') && typeof value === 'number') {
       return renumber('entry', String(value));
+    }
+    if (key === 'linkedAt') {
+      return 'linked-at';
     }
     if (key === 'instance') {
       return 'request-id';
@@ -131,7 +150,15 @@ describe('decision log contract fixtures', () => {
     const path = fixture.request.path
       .replaceAll('=tc', `=${slug}`)
       .replace(/\{([a-z]+)\}/g, (_, entry: string) => String(ids[entry] ?? 0));
-    const response = await sendAsSession(caller, fixture.request.method, path);
+    const body =
+      fixture.request.body === undefined
+        ? undefined
+        : (JSON.parse(
+            JSON.stringify(fixture.request.body).replace(/"\{([a-z]+)\}"/g, (_, entry: string) =>
+              String(ids[entry] ?? 0),
+            ),
+          ) as unknown);
+    const response = await sendAsSession(caller, fixture.request.method, path, body);
     const actual = { status: response.status, body: normalised(await response.json(), slug) };
     if (fixture.response === null || JSON.stringify(actual) !== JSON.stringify(fixture.response)) {
       console.log(`${name} actual:\n${JSON.stringify(actual, null, 2)}`);

@@ -6,7 +6,10 @@ import type { ApiEnv } from '../env';
  * signed-in user, else — the Access door and the local bypass have no user — the account's first owner. `null` when
  * the account has none on record. The caller has already judged that the identity owns `accountId`.
  */
-export async function actingOwnerUserIdOf(c: WorkerContext<ApiEnv>, accountId: string): Promise<string | null> {
+export async function actingOwnerUserIdOf(
+  c: WorkerContext<ApiEnv>,
+  accountId: string,
+): Promise<string | null> {
   const identity = c.get('identity');
   if (identity.kind === 'user' && identity.userId !== null) {
     return identity.userId;

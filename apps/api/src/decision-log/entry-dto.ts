@@ -46,6 +46,8 @@ export function decisionLogEntryDtoOf(
     sourceUrl: record.commentUrl,
     supersededBy: refsOf(links, record.id, 'superseded-by'),
     supersedes: refsOf(links, record.id, 'supersedes'),
-    supersededByHidden: links.some((link) => link.id === record.id && link.direction === 'superseded-by-hidden'),
+    supersededByHidden: links.some(
+      (link) => link.id === record.id && link.direction === 'superseded-by-hidden',
+    ),
   };
 }
