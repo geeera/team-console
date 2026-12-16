@@ -161,7 +161,7 @@ test('the owner opens Team, edits roles, a model and the budget by keyboard alon
     expect(view.revision).toBe(1);
     expect(view.resolved.roles.dev.model).toBe('claude-fable-5-1');
     expect(view.resolved.roles['ui-designer'].enabled).toBe(false);
-    expect(view.budget.monthly_usd).toBe(250);
+    expect(view.budget?.monthly_usd).toBe(250);
     const revision = (await (await api.get(`${API}/revisions/1`)).json()) as { reason: string };
     expect(revision.reason).toBe(reason);
   } finally {
@@ -194,7 +194,7 @@ test('a revision saved meanwhile shows the conflict, never overwritten; keep my 
     await expect(banner.getByRole('heading')).toHaveText(
       ru('teamConfig.conflict.title', { who: ru('teamConfig.owner'), n: 1 }),
     );
-    expect((await stored(api)).budget.monthly_usd).toBeNull();
+    expect((await stored(api)).budget?.monthly_usd).toBeNull();
     await expectAccessible(page, 'Settings › Team, conflict');
 
     await tabTo(page, banner.getByTestId('conflict-show'));
@@ -213,7 +213,7 @@ test('a revision saved meanwhile shows the conflict, never overwritten; keep my 
     await expect(page.getByTestId('team-title')).toBeFocused();
     const view = await stored(api);
     expect(view.revision).toBe(2);
-    expect(view.budget.monthly_usd).toBe(300);
+    expect(view.budget?.monthly_usd).toBe(300);
     expect(view.resolved.sprint.length_days).toBe(21);
   } finally {
     await api.dispose();
@@ -272,7 +272,7 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
     answer = 'real';
     await dialog.getByTestId('review-save').click();
     await expect(page.getByTestId('team-title')).toBeFocused();
-    expect((await stored(api)).budget.monthly_usd).toBe(150);
+    expect((await stored(api)).budget?.monthly_usd).toBe(150);
 
     answer = 'forbidden';
     await editBudget(page, '175');
@@ -281,7 +281,7 @@ test('a 422 marks and focuses the named field; 403 and a dropped network keep th
     await expect(forbidden.getByRole('heading')).toHaveText(ru('teamConfig.notOwnerNow'));
     await expect(page.getByTestId('save-bar')).toHaveCount(0);
     await expect(page.getByTestId('value-budget.monthly_usd')).toHaveText('175');
-    expect((await stored(api)).budget.monthly_usd).toBe(150);
+    expect((await stored(api)).budget?.monthly_usd).toBe(150);
   } finally {
     await api.dispose();
   }
@@ -505,7 +505,7 @@ test('leaving with unsaved edits asks first; a failed load offers Try again', as
       .getByRole('button', { name: ru('teamConfig.leave.go') })
       .click();
     await expect(page).toHaveURL(new RegExp(`/settings/projects/${SLUG}$`));
-    expect((await stored(api)).budget.monthly_usd).toBeNull();
+    expect((await stored(api)).budget?.monthly_usd).toBeNull();
   } finally {
     await api.dispose();
   }

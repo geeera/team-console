@@ -3,6 +3,7 @@ import { TEAM_CONFIG_SCHEMA, type ClaimResponse, type TeamStatusDto } from '@sha
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner, type E2eRunner } from './support/runner';
+import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -87,6 +88,52 @@ test('after a budget stop the panel shows the budget pause, the banner and Resum
     // A plain resume waives nothing: the month is still at its budget, so the claim hands out no job.
     await api.post(`/api/v1/projects/${SLUG}/jobs`, { data: { kind: 'review', role: 'qa' } });
     expect(await claimStatus(api, runner)).toBe(204);
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a member sees the budget stop in the panel, and the status the api sends them carries no amount (#1428)', async ({
+  context,
+  page,
+  stack,
+}, testInfo) => {
+  await seed(stack, ['geeera/team-console']);
+  await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
+  const api = await apiClient(stack);
+  try {
+    const runner = await enrolRunner(api, SLUG);
+    await setBudget(api, 1);
+    await runJob(api, runner, 1.5);
+
+    const member = await seedSessionMember(testInfo.workerIndex, 'teammate');
+    await signIn(context, member);
+    const statuses: TeamStatusDto[] = [];
+    await page.route(
+      (url) => url.pathname === `/api/v1/projects/${SLUG}/team/status`,
+      async (route) => {
+        const response = await route.fetch();
+        statuses.push((await response.json()) as TeamStatusDto);
+        await route.fulfill({ response });
+      },
+    );
+
+    await page.goto(`/p/${SLUG}/questions`);
+    await expect(page.getByTestId('paused-banner')).toContainText(ru('commands.banner.budgetRest'));
+    await page.getByTestId('commands-open').click();
+    await expect(page.getByTestId('team-state')).toHaveText(ru('commands.status.budget'));
+    await expectAccessible(page, 'Commands, team stopped by the budget, member');
+
+    expect(statuses.length).toBeGreaterThan(0);
+    for (const status of statuses) {
+      expect(status.state).toBe('paused-by-budget');
+      // Absent, not `null`: `budgetUsd: null` would tell the member there is no budget.
+      expect(Object.keys(status.budget ?? {}).sort()).toEqual(['month', 'waivedAt']);
+    }
+
+    // The owner reads the same month with both amounts.
+    const owner = (await (await api.get(`/api/v1/projects/${SLUG}/team/status`)).json()) as TeamStatusDto;
+    expect(owner.budget).toMatchObject({ spentUsd: 1.5, budgetUsd: 1, waivedAt: null });
   } finally {
     await api.dispose();
   }
