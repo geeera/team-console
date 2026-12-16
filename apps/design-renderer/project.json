@@ -19,6 +19,7 @@
         "styles": [
           "libs/console/shared/ui/src/tokens/tokens.css",
           "libs/console/shared/ui/src/styles/base.css",
+          "libs/console/shared/ui/src/styles/controls.css",
           "libs/console/shared/ui/src/styles/motion.css"
         ]
       },

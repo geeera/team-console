@@ -67,3 +67,7 @@ export * from './lib/team-glyph/team-glyph';
 export * from './lib/tooltip/tooltip';
 export * from './lib/top-bar/top-bar';
 export * from './lib/top-bar/top-bar-action';
+export * from './lib/number-input/number-input';
+export * from './lib/search-field/search-field';
+export * from './lib/time-field/time-field';
+export * from './lib/toggle-chip/toggle-chip';

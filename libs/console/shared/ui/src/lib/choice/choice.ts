@@ -38,10 +38,15 @@ export class ChoiceGroup {
   readonly legendHidden = input(false, { transform: booleanAttribute });
 }
 
+/** The global class (controls.css) that draws a native checkbox or radio as the kit's own glyph. */
+export const CHECK_GLYPH_CLASS = 'tc-check-glyph';
+
 /**
  * One option: a native radio or checkbox, its words, and an optional quieter line (`[tc-choice-hint]`, give it an
  * id and point the input's `aria-describedby` at it). Standalone it is a checkbox row; inside a `tc-choice-group` a
- * row of the list. The whole row is the tap target (at least the touch control height).
+ * row of the list. The whole row is the tap target (at least the touch control height). The input keeps the
+ * browser's semantics and keyboard; its box or dot is the kit's (`.tc-check-glyph`, #1423), so it follows the skin,
+ * the scheme and forced colours like every other control.
  *
  * `off` (#107) is unavailable with a reason: the input stays focusable and in the radio group's arrow order, carries
  * `aria-disabled="true"`, and a click or an arrow key never checks it — so the reason in the hint is still read,
@@ -76,6 +81,8 @@ export class Choice {
   constructor() {
     afterRenderEffect(() => {
       const control = this.host.nativeElement.querySelector('input');
+      // The kit draws the box or the dot (`.tc-check-glyph`, controls.css, #1423); before the first paint.
+      control?.classList.add(CHECK_GLYPH_CLASS);
       if (this.off()) {
         control?.setAttribute('aria-disabled', 'true');
       } else {

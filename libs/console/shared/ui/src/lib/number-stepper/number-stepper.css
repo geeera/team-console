@@ -16,28 +16,7 @@
   box-shadow: 0 0 0 var(--border-w) var(--danger-text);
 }
 
-.tc-stepper__btn {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  place-items: center;
-  min-height: var(--control-h);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.tc-stepper__btn:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.tc-stepper__btn:disabled {
-  cursor: default;
-  opacity: var(--disabled-opacity);
-}
+/* The −/+ cells are `.tc-step-btn` (controls.css), shared with NumberInput. */
 
 .tc-stepper__value {
   display: flex;
