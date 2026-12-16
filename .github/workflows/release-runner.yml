@@ -202,9 +202,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # #1468: both actions default to Docker Hub images (tonistiigi/binfmt:latest, moby/buildkit:buildx-stable-1),
+      # which GitHub's runners are refused at times. The same images through mirror.gcr.io, pinned by version and by
+      # the digest Docker Hub publishes for that version, so the mirror can only serve those bytes or fail.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

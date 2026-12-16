@@ -84,15 +84,15 @@ function isStage(value) {
 
 /**
  * The image every stage starts from: the default of the Dockerfile's `ARG NODE_IMAGE`, which must be pinned by
- * digest.
+ * digest and named on ECR Public's copy of the Docker official images, never on Docker Hub (#1468).
  * @param {string} dockerfile the Dockerfile's text
  */
 export function baseImageOf(dockerfile) {
   const defaults = [...dockerfile.matchAll(/^ARG NODE_IMAGE=(.*)$/gm)].map((match) => match[1]);
   if (defaults.length !== 1) throw new Error(`expected one ARG NODE_IMAGE=…, found ${defaults.length}`);
   const image = defaults[0] ?? '';
-  if (!/^node:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/.test(image)) {
-    throw new Error('ARG NODE_IMAGE is not a node:<tag>@sha256:<digest> reference');
+  if (!/^public\.ecr\.aws\/docker\/library\/node:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/.test(image)) {
+    throw new Error('ARG NODE_IMAGE is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest> reference');
   }
   return image;
 }

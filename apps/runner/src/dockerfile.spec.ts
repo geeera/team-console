@@ -17,12 +17,20 @@ const runtime = instructions.slice(instructions.lastIndexOf('FROM '));
 
 describe('apps/runner/Dockerfile', () => {
   it('pins the base image by digest', () => {
-    expect(instructions).toMatch(/^ARG NODE_IMAGE=node:22-bookworm-slim@sha256:[0-9a-f]{64}$/m);
+    expect(instructions).toMatch(
+      /^ARG NODE_IMAGE=public\.ecr\.aws\/docker\/library\/node:22-bookworm-slim@sha256:[0-9a-f]{64}$/m,
+    );
     expect(instructions.match(/^FROM .*/gm)).toEqual([
       'FROM ${NODE_IMAGE} AS build',
       'FROM ${NODE_IMAGE} AS cli',
       'FROM ${NODE_IMAGE} AS runtime',
     ]);
+  });
+
+  it('takes the BuildKit frontend from the mirror, pinned by version and digest', () => {
+    expect(dockerfile.split('\n')[0]).toMatch(
+      /^# syntax=mirror\.gcr\.io\/docker\/dockerfile:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/,
+    );
   });
 
   it('pins the Claude Code CLI to one exact version', () => {
