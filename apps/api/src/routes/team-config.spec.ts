@@ -633,6 +633,78 @@ describe('revisions', () => {
   });
 });
 
+// #1428 (ADR 0013): the budget amount is the account owner's alone. A member reads the document, its history and
+// which paths changed, never the amount: no `budget` key, no `config.budget`, no `from`/`to` on a budget change.
+describe('the budget amount reaches the account owner only (#1428)', () => {
+  async function asRole(role: 'owner' | 'member', path: string): Promise<unknown> {
+    const user = await seedSessionUser(role);
+    await seedMembership(OWNER_ACCOUNT_ID, user.userId, role);
+    const response = await sendAsSession(user, 'GET', path);
+    expect(response.status, path).toBe(200);
+    return response.json();
+  }
+
+  it('GET …/team-config: a member gets neither budget nor config.budget; the owner gets both', async () => {
+    const project = await seedTrackerProject();
+    await saved(project, doc({ language: 'en', budget: { monthly_usd: 300 } }));
+
+    const member = (await asRole('member', base(project))) as TeamConfigDto;
+    expect(member.canManage).toBe(false);
+    expect(Object.keys(member)).not.toContain('budget');
+    expect(member.config).not.toBeNull();
+    expect(Object.keys(member.config ?? {})).not.toContain('budget');
+    expect(member.config?.language).toBe('en');
+    expect(JSON.stringify(member)).not.toContain('300');
+
+    const owner = (await asRole('owner', base(project))) as TeamConfigDto;
+    expect(owner.canManage).toBe(true);
+    expect(owner.budget).toEqual({ monthly_usd: 300 });
+    expect(owner.config?.budget).toEqual({ monthly_usd: 300 });
+  });
+
+  it('GET …/team-config with no budget: a member is not told "no budget" either', async () => {
+    const project = await seedTrackerProject();
+    const member = (await asRole('member', base(project))) as TeamConfigDto;
+    expect(Object.keys(member)).not.toContain('budget');
+    const owner = (await asRole('owner', base(project))) as TeamConfigDto;
+    expect(owner.budget).toEqual({ monthly_usd: null });
+  });
+
+  it('GET …/revisions/:n: a member gets the budget change marked ownerOnly, without values; the owner gets them', async () => {
+    const project = await seedTrackerProject();
+    await saved(project, doc({ budget: { monthly_usd: 300 } }));
+    await saved(project, doc({ language: 'en', budget: { monthly_usd: 450 } }), '"1"');
+    const path = `${base(project)}/revisions/2`;
+
+    const member = (await asRole('member', path)) as TeamConfigRevisionDto;
+    expect(Object.keys(member.config)).not.toContain('budget');
+    expect(member.diff).toEqual([
+      { path: 'budget.monthly_usd', ownerOnly: true },
+      { path: 'language', to: 'en' },
+    ]);
+    const raw = JSON.stringify(member);
+    expect(raw).not.toContain('300');
+    expect(raw).not.toContain('450');
+
+    const owner = (await asRole('owner', path)) as TeamConfigRevisionDto;
+    expect(owner.config.budget).toEqual({ monthly_usd: 450 });
+    expect(owner.diff).toEqual([
+      { path: 'budget.monthly_usd', from: 300, to: 450 },
+      { path: 'language', to: 'en' },
+    ]);
+
+    // The first revision adds the whole budget: still a path for the member, never its value.
+    const first = (await asRole('member', `${base(project)}/revisions/1`)) as TeamConfigRevisionDto;
+    expect(first.diff.filter((change) => change.path.startsWith('budget'))).toEqual([
+      { path: 'budget.monthly_usd', ownerOnly: true },
+    ]);
+
+    // The list names paths only, as before.
+    const list = (await asRole('member', `${base(project)}/revisions`)) as TeamConfigRevisionListDto;
+    expect(list.revisions.at(-1)?.paths).toEqual(['budget.monthly_usd', 'language']);
+  });
+});
+
 describe('POST …/team-config/reset', () => {
   it('applies a preset to every role and keeps the rest of the document', async () => {
     const project = await seedTrackerProject();

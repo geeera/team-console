@@ -804,8 +804,9 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
     });
   });
 
-  // #1419 (ADR 0013): the month's spend is the account owner's; a member reads the month without the key.
-  it('answers an account member the budget month without spentUsd, and an owner with it', async () => {
+  // #1419, #1428 (ADR 0013): the month's spend and the budget are the account owner's; a member reads the month
+  // without either key — absent is hidden, `budgetUsd: null` would claim "no budget".
+  it('answers an account member the budget month without spentUsd or budgetUsd, and an owner with both', async () => {
     const h = harness();
     await pausedBy(BUDGET);
     await env.DB.prepare(
@@ -828,8 +829,8 @@ describe('a console-tracker project: the state is team_state (#738), and Run now
 
     const member = await statusAs('member');
     expect(member.state).toBe('paused-by-budget');
-    expect(member.budget).toEqual({ month: '2026-10', budgetUsd: null, waivedAt: null });
-    expect(member.budget !== null && 'spentUsd' in member.budget).toBe(false);
+    expect(member.budget).toEqual({ month: '2026-10', waivedAt: null });
+    expect(Object.keys(member.budget ?? {}).sort()).toEqual(['month', 'waivedAt']);
 
     const owner = await statusAs('owner');
     expect(owner.budget).toEqual({ month: '2026-10', spentUsd: 7.25, budgetUsd: null, waivedAt: null });
