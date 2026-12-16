@@ -490,7 +490,11 @@ are no command), and a `decision`-form body there is a forgery candidate (#1402:
 stored). First decision per revision is a UNIQUE index; a GitHub row also maps its comment in `import_map` for #437.
 `via = 'import'` rows are history and never authorise anything. `sweepDecisionLog` (Cron) only backfills tracker
 decisions written before 0068, ≤ 50 per tick. Specs that reset projects clear the log with `purgeDecisionLog`
-(`@worker/db/testing`, test-only).
+(`@worker/db/testing`, test-only). «Заменено» (#1327 S5): `decision_log_links` is append-only too; the only writer
+is `POST /api/v1/decisions/:id/supersede` (owner of the account only, `Idempotency-Key` stored in the link, the later
+entry decided strictly later and in the same project, one replacement per entry by a conditional INSERT, duplicates
+caught from the trigger message via `decisionLogLinkDuplicateOf`, audit `decision.superseded`). A replacement hidden
+from the viewer is only `supersededByHidden: true` on the DTO, never its id or date.
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that
