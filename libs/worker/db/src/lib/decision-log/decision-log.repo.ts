@@ -163,7 +163,7 @@ export type DecisionLogLinkRef =
   | {
       readonly id: number;
       readonly direction: 'superseded-by' | 'supersedes';
-      readonly ref: { readonly id: number; readonly decidedAt: string };
+      readonly ref: { readonly id: number; readonly decidedAt: string; readonly ownerSaid: string };
     }
   | { readonly id: number; readonly direction: 'superseded-by-hidden' };
 
@@ -562,15 +562,15 @@ export class DecisionLogRepo {
     const visibility = visibilitySqlOf(viewer, 2);
     const { results } = await this.db
       .prepare(
-        `SELECT l.decision_id AS id, 'superseded-by' AS direction, d.id AS ref_id, d.decided_at AS ref_at
+        `SELECT l.decision_id AS id, 'superseded-by' AS direction, d.id AS ref_id, d.decided_at AS ref_at, d.owner_said AS ref_said
          FROM decision_log_links l JOIN decision_log d ON d.id = l.superseded_by ${PROJECT_JOIN}
          WHERE l.decision_id IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
          UNION ALL
-         SELECT l.superseded_by AS id, 'supersedes' AS direction, d.id AS ref_id, d.decided_at AS ref_at
+         SELECT l.superseded_by AS id, 'supersedes' AS direction, d.id AS ref_id, d.decided_at AS ref_at, d.owner_said AS ref_said
          FROM decision_log_links l JOIN decision_log d ON d.id = l.decision_id ${PROJECT_JOIN}
          WHERE l.superseded_by IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
          UNION ALL
-         SELECT DISTINCT l.decision_id AS id, 'superseded-by-hidden' AS direction, NULL AS ref_id, NULL AS ref_at
+         SELECT DISTINCT l.decision_id AS id, 'superseded-by-hidden' AS direction, NULL AS ref_id, NULL AS ref_at, NULL AS ref_said
          FROM decision_log_links l
          WHERE l.decision_id IN (SELECT value FROM json_each(?1))
            AND NOT EXISTS (
@@ -580,13 +580,23 @@ export class DecisionLogRepo {
       )
       .bind(JSON.stringify(ids), ...visibility.binds)
       .all<
-        | { id: number; direction: 'superseded-by' | 'supersedes'; ref_id: number; ref_at: string }
-        | { id: number; direction: 'superseded-by-hidden'; ref_id: null; ref_at: null }
+        | {
+            id: number;
+            direction: 'superseded-by' | 'supersedes';
+            ref_id: number;
+            ref_at: string;
+            ref_said: string;
+          }
+        | { id: number; direction: 'superseded-by-hidden'; ref_id: null; ref_at: null; ref_said: null }
       >();
     return results.map((row): DecisionLogLinkRef =>
       row.direction === 'superseded-by-hidden'
         ? { id: row.id, direction: row.direction }
-        : { id: row.id, direction: row.direction, ref: { id: row.ref_id, decidedAt: row.ref_at } },
+        : {
+            id: row.id,
+            direction: row.direction,
+            ref: { id: row.ref_id, decidedAt: row.ref_at, ownerSaid: row.ref_said },
+          },
     );
   }
 

@@ -12,7 +12,11 @@ import {
   showsOptionsOpen,
   viaKeyOf,
 } from '@console/entities/decision-log';
-import { SupersedeAction, type SupersedeMarked } from '@console/features/supersede-decision';
+import {
+  replacementWordsOf,
+  SupersedeAction,
+  type SupersedeMarked,
+} from '@console/features/supersede-decision';
 import { OwnerQuestionsReadOnly, type ReadOnlyQuestion } from '@console/entities/question';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
@@ -60,6 +64,7 @@ export class DecisionEntry {
   readonly canMark = input(false);
   readonly superseded = output<SupersedeMarked>();
 
+  protected readonly replacementWordsOf = replacementWordsOf;
   protected readonly isReplaced = computed(() => isSuperseded(this.entry()));
   protected readonly showsMark = computed(() => this.canMark() && !this.member() && !this.isReplaced());
 

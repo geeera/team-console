@@ -96,6 +96,23 @@ const problem = (status: number, slug: string, extensions: Record<string, unknow
   });
 
 describe('SupersedeSheet', () => {
+  it('shows each candidate with its date, key, title, decision line and words', async () => {
+    const { root } = await render([LATER, OTHER_TASK, EARLIER]);
+    const row = root.querySelector('[data-candidate="8"]');
+    expect(row?.querySelector('.supersede__meta')?.textContent).toContain('TC-1323');
+    expect(row?.querySelector('.supersede__title')?.textContent?.trim()).toBe('Другая задача');
+    expect(row?.querySelector('.supersede__words')?.textContent?.trim()).toBe('«Срок — 30 дней»');
+    expect(row?.textContent).toContain('Одобрено');
+  });
+
+  it('shows the title alone when a candidate has no words', async () => {
+    const quiet = decisionEntryFixture({ id: 7, decidedAt: '2026-12-07T10:00:00.000Z', ownerSaid: '' });
+    const { root } = await render([quiet]);
+    const row = root.querySelector('[data-candidate="7"]');
+    expect(row?.querySelector('.supersede__title')?.textContent?.trim()).toBe(quiet.item.title);
+    expect(row?.querySelector('.supersede__words')).toBeNull();
+  });
+
   it('lists later decisions, the same task first, with nothing picked and «Отметить» refused', async () => {
     const { root, testid, submit, calls } = await render([LATER, OTHER_TASK, EARLIER]);
     const groups = [...root.querySelectorAll('fieldset')].map((group) =>
@@ -116,8 +133,8 @@ describe('SupersedeSheet', () => {
     expect(calls).toEqual([{ id: 5, later: 9, key: expect.any(String) }]);
     expect(close).toHaveBeenCalledWith({
       kind: 'marked',
-      earlier: { id: 5, decidedAt: EARLIER.decidedAt },
-      later: { id: 9, decidedAt: LATER.decidedAt },
+      earlier: { id: 5, decidedAt: EARLIER.decidedAt, ownerSaid: EARLIER.ownerSaid },
+      later: { id: 9, decidedAt: LATER.decidedAt, ownerSaid: LATER.ownerSaid },
     });
   });
 

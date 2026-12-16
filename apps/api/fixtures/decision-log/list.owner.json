@@ -81,7 +81,8 @@
           "supersedes": [
             {
               "id": 3,
-              "decidedAt": "2026-12-02T10:00:00.000Z"
+              "decidedAt": "2026-12-02T10:00:00.000Z",
+              "ownerSaid": "Тёмная тема по умолчанию"
             }
           ],
           "supersededByHidden": false
@@ -123,13 +124,15 @@
           "supersededBy": [
             {
               "id": 2,
-              "decidedAt": "2026-12-03T10:00:00.000Z"
+              "decidedAt": "2026-12-03T10:00:00.000Z",
+              "ownerSaid": "Платный план позже"
             }
           ],
           "supersedes": [
             {
               "id": 4,
-              "decidedAt": "2026-12-01T10:00:00.000Z"
+              "decidedAt": "2026-12-01T10:00:00.000Z",
+              "ownerSaid": "Берём R2 для хранилища"
             }
           ],
           "supersededByHidden": false

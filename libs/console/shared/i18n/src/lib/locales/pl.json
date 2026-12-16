@@ -5314,6 +5314,7 @@
     "replaced": {
       "chip": "Zastąpiono",
       "by": "Zastąpiono decyzją z {{date}}",
+      "byWords": "Zastąpiono decyzją z {{date}}: „{{words}}”",
       "replaces": "Zastępuje decyzję z {{date}}",
       "hidden": "Zastąpiono późniejszą decyzją właściciela."
     },

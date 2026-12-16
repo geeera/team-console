@@ -98,14 +98,16 @@ export const REPLACED_DECISION = decisionEntryFixture({
   id: 5,
   questions: null,
   form: 'plain',
-  supersededBy: [{ id: 1, decidedAt: '2026-12-11T09:00:00.000Z' }],
+  supersededBy: [
+    { id: 1, decidedAt: '2026-12-11T09:00:00.000Z', ownerSaid: 'Перенесли в R2, S3 больше не нужен' },
+  ],
 });
 
 /** The later side of a «Заменено» pair: «Заменяет решение от …». */
 export const REPLACING_DECISION = decisionEntryFixture({
   id: 6,
   decidedAt: '2026-12-11T09:00:00.000Z',
-  supersedes: [{ id: 5, decidedAt: '2026-12-03T10:05:00.000Z' }],
+  supersedes: [{ id: 5, decidedAt: '2026-12-03T10:05:00.000Z', ownerSaid: 'Берём S3' }],
 });
 
 /** A member's view of an entry replaced by a later one hidden from them (TD4): the mark, no link. */

@@ -126,6 +126,46 @@ describe('DecisionLogStore', () => {
     expect(api.calls.at(-1)).toEqual({ kind: 'scope' });
   });
 
+  it('drops an epic with no decision for the project, like an unknown project (UX §5.2)', async () => {
+    api.answers.push(page([]));
+    api.answers.push(page([8, 9]));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'tc', epic: 99 });
+    expect(store.status()).toBe('ready');
+    expect(store.entries().map((entry) => entry.id)).toEqual([8, 9]);
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, project: 'tc' });
+    expect(api.calls).toEqual([{ project: 'tc', epic: '99' }, { project: 'tc' }]);
+  });
+
+  it('keeps an epic that has decisions when only the search or kind matched nothing', async () => {
+    api.answers.push(page([]));
+    api.answers.push(page([8], null, 1));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'tc', epic: 40, q: 'zzz' });
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, project: 'tc', epic: 40, q: 'zzz' });
+    expect(store.entries()).toEqual([]);
+    expect(api.calls).toEqual([
+      { project: 'tc', epic: '40', q: 'zzz' },
+      { project: 'tc', epic: '40', limit: '1' },
+    ]);
+  });
+
+  it('drops an epic the search narrowed to nothing when the epic itself holds no decision', async () => {
+    api.answers.push(page([]));
+    api.answers.push(page([]));
+    api.answers.push(page([3]));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'tc', epic: 99, q: 'r2' });
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, project: 'tc', q: 'r2' });
+    expect(store.entries().map((entry) => entry.id)).toEqual([3]);
+  });
+
+  it('leaves «Без эпика» and an epic-less read alone when nothing matches', async () => {
+    api.answers.push(page([]));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'tc', epic: 'none' });
+    expect(store.filters().epic).toBe('none');
+    api.answers.push(page([]));
+    await store.load({ ...NO_DECISION_FILTERS, q: 'zzz' });
+    expect(api.calls).toHaveLength(2);
+  });
+
   it('drops a filter a 422 names, and drops one filter after another', async () => {
     api.answers.push(problem(403, 'account-owner-only'));
     api.answers.push(problem(422, 'query-invalid', { field: 'project' }));
@@ -148,8 +188,8 @@ describe('DecisionLogStore', () => {
   it('draws a stored «Заменено» mark on both entries at once', async () => {
     api.answers.push(page([2, 1]));
     await store.load(NO_DECISION_FILTERS);
-    const earlier = { id: 1, decidedAt: '2026-12-01T10:00:00.000Z' };
-    const later = { id: 2, decidedAt: '2026-12-05T10:00:00.000Z' };
+    const earlier = { id: 1, decidedAt: '2026-12-01T10:00:00.000Z', ownerSaid: 'Берём D1' };
+    const later = { id: 2, decidedAt: '2026-12-05T10:00:00.000Z', ownerSaid: 'Переходим на R2' };
     store.markSuperseded(earlier, later);
     store.markSuperseded(earlier, later);
     const [newer, older] = store.entries();

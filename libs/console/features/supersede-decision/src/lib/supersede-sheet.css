@@ -47,12 +47,17 @@
 }
 
 /* One line, cut with «…»; the label keeps the whole text, so the radio's accessible name is complete. */
+.supersede__title,
 .supersede__words {
   overflow: hidden;
   color: var(--text);
   font-size: var(--fs-md);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.supersede__title {
+  font-weight: var(--fw-semibold);
 }
 
 .supersede__option:has(input:checked) {

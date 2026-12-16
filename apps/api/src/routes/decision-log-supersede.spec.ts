@@ -111,9 +111,13 @@ describe('POST /api/v1/decisions/:id/supersede', () => {
     const entries = (await listAs(world.owner)).decisions;
     const old = entries.find((entry) => entry.id === earlier);
     const replacement = entries.find((entry) => entry.id === later);
-    expect(old?.supersededBy).toEqual([{ id: later, decidedAt: '2026-12-10T10:00:00.000Z' }]);
+    expect(old?.supersededBy).toEqual([
+      { id: later, decidedAt: '2026-12-10T10:00:00.000Z', ownerSaid: 'Берём' },
+    ]);
     expect(old?.supersededByHidden).toBe(false);
-    expect(replacement?.supersedes).toEqual([{ id: earlier, decidedAt: '2026-12-03T10:00:00.000Z' }]);
+    expect(replacement?.supersedes).toEqual([
+      { id: earlier, decidedAt: '2026-12-03T10:00:00.000Z', ownerSaid: 'Берём' },
+    ]);
   });
 
   it('replays the same Idempotency-Key with the first link (200) and writes nothing twice', async () => {
@@ -329,8 +333,40 @@ describe('«Заменено» seen by a member (#1327 UX TD4)', () => {
 
     const owner = await sendAsSession(world.owner, 'GET', `/api/v1/decisions/${String(scope)}`);
     expect(await owner.json()).toMatchObject({
-      supersededBy: [{ id: money, decidedAt: '2026-12-10T10:00:00.000Z' }],
+      supersededBy: [{ id: money, decidedAt: '2026-12-10T10:00:00.000Z', ownerSaid: 'Платный план' }],
       supersededByHidden: false,
     });
+  });
+});
+
+describe('the words of a replacing decision (#1441)', () => {
+  it('gives a member the words of a replacement they see, and none of one they may not', async () => {
+    const world = await decisionWorld();
+    const first = await seedDecision(world.account, world.slug, {
+      kind: 'scope',
+      ownerSaid: 'Берём D1',
+      decidedAt: at(3),
+    });
+    const second = await seedDecision(world.account, world.slug, {
+      kind: 'scope',
+      ownerSaid: 'Переходим на R2',
+      decidedAt: at(10),
+    });
+    const money = await seedDecision(world.account, world.slug, {
+      kind: 'money',
+      ownerSaid: 'Платный план',
+      decidedAt: at(11),
+    });
+    await seedLink(world, first, second);
+    await seedLink(world, second, money);
+
+    const member = (await listAs(world.member)).decisions;
+    const replaced = member.find((row: DecisionLogEntryDto) => row.id === first);
+    expect(replaced?.supersededBy).toEqual([
+      { id: second, decidedAt: '2026-12-10T10:00:00.000Z', ownerSaid: 'Переходим на R2' },
+    ]);
+    const hiddenOne = member.find((row: DecisionLogEntryDto) => row.id === second);
+    expect(hiddenOne).toMatchObject({ supersededBy: [], supersededByHidden: true });
+    expect(JSON.stringify(member)).not.toContain('Платный');
   });
 });
