@@ -65,6 +65,6 @@ so those crashed with `minimatch_1.minimatch.makeRe is not a function`. No `11.x
 install with
 `--ignore-scripts` misses it.
 
-**Condition to remove them:** drop both entries, and the `postinstall` script with its Dockerfile `COPY`
+**Condition to remove them:** drop both entries, and the `postinstall` script with its `COPY` in `Dockerfile` and `apps/runner/Dockerfile`
 and spec, when the repo moves to `nx`/`@nx/devkit` `24.x`, or
 to a `23.x` release that pins `minimatch` `>= 11.0.1`.

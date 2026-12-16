@@ -8,6 +8,7 @@ import { join } from 'node:path';
 /** #1452: the root `postinstall` gives nx's minimatch 11 the `makeRe` nx 23 still calls. */
 
 const SCRIPT = join(workspaceRoot, 'tools/postinstall/nx-minimatch-compat.mjs');
+const read = (path: string): string => readFileSync(join(workspaceRoot, path), 'utf8');
 const run = (root: string): void => {
   execFileSync(process.execPath, [SCRIPT, root], { stdio: 'pipe' });
 };
@@ -42,14 +43,18 @@ describe('the nx minimatch compat patch', () => {
     expect(matcher.test('libs/console/ui')).toBe(false);
   });
 
-  it('runs on every install, also in the image before the sources are copied', () => {
-    const read = (path: string): string => readFileSync(join(workspaceRoot, path), 'utf8');
+  it('is the root postinstall', () => {
     const manifest = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
-    const dockerfile = read('Dockerfile');
 
     expect(manifest.scripts['postinstall']).toBe('node tools/postinstall/nx-minimatch-compat.mjs');
-    expect(dockerfile.indexOf('COPY tools/postinstall/')).toBeGreaterThan(-1);
-    expect(dockerfile.indexOf('COPY tools/postinstall/')).toBeLessThan(dockerfile.indexOf('&& npm ci'));
+  });
+
+  it.each(['Dockerfile', 'apps/runner/Dockerfile'])('%s copies the script before its npm ci', (path) => {
+    const dockerfile = read(path);
+    const copy = dockerfile.indexOf('\nCOPY tools/postinstall/nx-minimatch-compat.mjs ');
+
+    expect(copy).toBeGreaterThan(-1);
+    expect(copy).toBeLessThan(dockerfile.indexOf('&& npm ci'));
   });
 
   it('adds makeRe once', () => {
