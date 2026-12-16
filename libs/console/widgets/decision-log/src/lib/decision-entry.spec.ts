@@ -8,7 +8,7 @@ import {
   REPLACED_HIDDEN_DECISION,
   REPLACING_DECISION,
 } from '@console/entities/decision-log';
-import { provideConsoleI18n } from '@console/shared/i18n';
+import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import type { DecisionLogEntryDto } from '@shared/contracts';
 import { DecisionEntry } from './decision-entry';
 
@@ -109,6 +109,22 @@ describe('DecisionEntry', () => {
       const link = testid(render(replaced), 'decision-replaced-by');
       expect(link?.querySelector('[dir="auto"]')?.textContent).toBe('נעבור ל-R2');
       expect(link?.textContent).toContain('«נעבור ל-R2» →');
+    });
+
+    it('shows no stray text when the translation has no slot for the words', () => {
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'R2' }],
+      });
+      TestBed.configureTestingModule({ providers: [provideRouter([]), provideConsoleI18n()] });
+      TestBed.inject(TranslocoService).setTranslation({ 'decisions.replaced.byWords': 'Заменено' }, 'ru', {
+        merge: true,
+      });
+      const fixture = TestBed.createComponent(DecisionEntry);
+      fixture.componentRef.setInput('entry', replaced);
+      fixture.detectChanges();
+      const link = testid(fixture.nativeElement as HTMLElement, 'decision-replaced-by');
+      expect(link?.textContent).not.toContain('undefined');
+      expect(link?.textContent?.trim()).toMatch(/ →$/);
     });
 
     it('cuts long words of the replacing decision with «…»', () => {
