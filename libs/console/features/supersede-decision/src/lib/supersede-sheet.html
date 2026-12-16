@@ -92,10 +92,10 @@
         >{{ entry.decidedAt | localDay }} · {{ itemLabel(entry) }} · {{ commandKey(entry) | transloco }}@if
         (decisionLine(entry); as line) { · {{ line.key | transloco: line.params }} }</span
       >
-      @if (wordsOf(entry) !== '') {
+      @if (titleOf(entry); as title) {
+      <span class="supersede__title" dir="auto">{{ title }}</span>
+      } @if (wordsOf(entry) !== '') {
       <span class="supersede__words" dir="auto">«{{ wordsOf(entry) }}»</span>
-      } @else {
-      <span class="supersede__words" dir="auto">{{ entry.item.title }}</span>
       }
     </label>
     }

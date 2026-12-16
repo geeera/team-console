@@ -114,14 +114,15 @@
       }
     </p>
 
-    @for (ref of entry().supersededBy; track ref.id) {
+    @for (ref of entry().supersededBy; track ref.id) { @let words = replacementWordsOf(ref);
     <p class="replaced">
       <a
         class="entry__link"
         data-testid="decision-replaced-by"
         [routerLink]="['/decisions']"
         [queryParams]="{ focus: ref.id }"
-        >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
+        >{{ (words === null ? 'decisions.replaced.by' : 'decisions.replaced.byWords') | transloco: { date:
+        (ref.decidedAt | localDay), words: words } }} →</a
       >
     </p>
     } @empty { @if (entry().supersededByHidden) {

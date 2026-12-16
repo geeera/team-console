@@ -52,6 +52,10 @@ export type SupersedeSheetResult =
   | { readonly kind: 'marked'; readonly earlier: DecisionLogRef; readonly later: DecisionLogRef }
   | { readonly kind: 'stale' };
 
+function refOf(entry: DecisionLogEntryDto): DecisionLogRef {
+  return { id: entry.id, decidedAt: entry.decidedAt, ownerSaid: entry.ownerSaid };
+}
+
 type Phase = 'loading' | 'ready' | 'load-failed';
 
 /**
@@ -127,6 +131,10 @@ export class SupersedeSheet {
     return itemLabelOf(entry);
   }
 
+  protected titleOf(entry: DecisionLogEntryDto): string {
+    return entry.item.title.trim();
+  }
+
   protected wordsOf(entry: DecisionLogEntryDto): string {
     return entry.ownerSaid.trim();
   }
@@ -200,8 +208,8 @@ export class SupersedeSheet {
       await this.api.supersede(this.data.decision.id, later, key);
       this.ref.close({
         kind: 'marked',
-        earlier: { id: this.data.decision.id, decidedAt: this.data.decision.decidedAt },
-        later: { id: entry.id, decidedAt: entry.decidedAt },
+        earlier: refOf(this.data.decision),
+        later: refOf(entry),
       });
     } catch (error: unknown) {
       const failure = supersedeFailureOf(error);

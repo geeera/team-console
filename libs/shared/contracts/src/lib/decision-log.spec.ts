@@ -133,7 +133,7 @@ const ENTRY: DecisionLogEntryDto = {
   imported: false,
   sourceUrl: 'https://github.com/acme/tc/issues/7#issuecomment-1',
   supersededBy: [],
-  supersedes: [{ id: 2, decidedAt: '2026-11-01T10:00:00Z' }],
+  supersedes: [{ id: 2, decidedAt: '2026-11-01T10:00:00Z', ownerSaid: 'Берём S3' }],
   supersededByHidden: false,
 };
 
@@ -151,6 +151,12 @@ describe('the DTO guards', () => {
     expect(isDecisionLogEntryDto({ ...ENTRY, kind: 'budget' })).toBe(false);
     expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later', total: 1 })).toBe(false);
     expect(isDecisionLogListDto({ decisions: [ENTRY], next: null })).toBe(false);
+  });
+
+  it('refuse a link ref without the words of the other entry (#1441)', () => {
+    expect(
+      isDecisionLogEntryDto({ ...ENTRY, supersedes: [{ id: 2, decidedAt: '2026-11-01T10:00:00Z' }] }),
+    ).toBe(false);
   });
 
   it('refuse an entry without the hidden-replacement flag (#1327 TD4)', () => {
