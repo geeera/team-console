@@ -3864,7 +3864,7 @@
     "budget": {
       "title": "Orçamento esgotado",
       "waivedTitle": "{{month}} — sem limite",
-      "waivedTitleMember": "{{month}}: orçamento dispensado pelo proprietário",
+      "waivedTitleMember": "{{month}}: o proprietário fez uma exceção",
       "waivedBody": "Em {{date}} você escolheu “Retomar neste mês”. Gasto: {{spent}} de {{budget}}; o orçamento não vai parar a equipe até {{until}}.",
       "waivedBodyMember": "Em {{date}}, “Retomar neste mês” foi escolhido: o orçamento não vai parar a equipe até {{until}}.",
       "waivedEnds": "Se você mudar o orçamento, a isenção termina: o novo orçamento vale na hora, e a equipe para quando o gasto do mês chegar a ele.",

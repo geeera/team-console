@@ -3864,7 +3864,7 @@
     "budget": {
       "title": "Budżet wyczerpany",
       "waivedTitle": "{{month}} — bez limitu",
-      "waivedTitleMember": "{{month}}: budżet zniesiony przez właściciela",
+      "waivedTitleMember": "{{month}}: właściciel zrobił wyjątek",
       "waivedBody": "{{date}} wybrano „Wznów na ten miesiąc”. Wydano {{spent}} z {{budget}}; budżet nie zatrzyma zespołu do {{until}}.",
       "waivedBodyMember": "{{date}} wybrano „Wznów na ten miesiąc”: budżet nie zatrzyma zespołu do {{until}}.",
       "waivedEnds": "Zmiana budżetu zdejmuje wyjątek: nowy budżet zaczyna działać od razu, a zespół zatrzyma się, gdy wydatki miesiąca go osiągną.",
