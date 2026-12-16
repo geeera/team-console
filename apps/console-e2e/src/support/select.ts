@@ -20,6 +20,10 @@ export async function optionLabelsOf(trigger: Locator): Promise<string[]> {
   const listbox = page.getByRole('listbox');
   await trigger.click();
   await expect(listbox).toBeVisible();
+  // The panel paints its options and takes focus after it opens: read and press Escape only then, or the read is
+  // empty and the Escape lands on the page (seen flaking on the member's kind filter).
+  await expect(listbox.locator('[role="option"] .tc-select-panel__label').first()).toBeVisible();
+  await expect(listbox).toBeFocused();
   const labels = await listbox.locator('[role="option"] .tc-select-panel__label').allTextContents();
   await page.keyboard.press('Escape');
   await expect(listbox).toBeHidden();
