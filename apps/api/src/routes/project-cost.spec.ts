@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { isProjectCostDto } from '@shared/contracts';
+import { OWNER_ACCOUNT_ID, isProjectCostDto } from '@shared/contracts';
 import {
   seedAccountProject,
   seedMembership,
@@ -8,7 +8,7 @@ import {
   seedUser,
   sendAsSession,
 } from '../testing/session-kit';
-import { slugOf } from '../testing/tracker-kit';
+import { seedTrackerProject, sendAsService, slugOf } from '../testing/tracker-kit';
 
 // #1326 S2: `GET …/cost?item=|run=` — a task's or a run's cost, the account owner's alone.
 
@@ -96,5 +96,17 @@ describe('GET /projects/:slug/cost', () => {
     const asStranger = await sendAsSession(stranger, 'GET', costPath(slug, 'item=1'));
     expect(asStranger.status).toBe(404);
     expect(await slugOf(asStranger)).toBe('project-not-found');
+  });
+
+  // #1446 (ADR 0013): `canManageProject` always admits the dev/stage service identity (the team's own e2e
+  // perimeter, policy since #1419) — this route is not behind `trackerAccess`, so the service identity reaches
+  // that boolean and reads cost exactly like the owner. The route's `findProject` scopes it to the owner account.
+  it('the service identity (dev, ALLOW_SERVICE_TOKEN=true) reads cost like the owner', async () => {
+    const project = await seedTrackerProject();
+    await seedFinishedJob(OWNER_ACCOUNT_ID, project.slug, 'dev', { items: [12] }, 9.1);
+
+    const response = await sendAsService('GET', costPath(project.slug, 'item=12'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ usd: 9.1, jobs: 1 });
   });
 });

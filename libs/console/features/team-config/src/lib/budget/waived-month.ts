@@ -49,14 +49,15 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
       [attr.data-editing]="editing() === null ? null : 'true'"
     >
       <h3 tc-callout-title id="tc-team-waived-title">
-        {{ 'teamConfig.budget.waivedTitle' | transloco: { month: words().month } }}
+        {{
+          (isMember() ? 'teamConfig.budget.waivedTitleMember' : 'teamConfig.budget.waivedTitle')
+            | transloco: { month: words().month }
+        }}
       </h3>
       <p class="waived__text" data-testid="team-waived-body">
         {{
-          (words().spent === null || words().budget === null
-            ? 'teamConfig.budget.waivedBodyMember'
-            : 'teamConfig.budget.waivedBody'
-          ) | transloco: words()
+          (isMember() ? 'teamConfig.budget.waivedBodyMember' : 'teamConfig.budget.waivedBody')
+            | transloco: words()
         }}
       </p>
       <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
@@ -110,6 +111,13 @@ export class WaivedMonth {
       budget: month.budgetUsd === undefined ? null : budgetMoneyOf(month.budgetUsd, lang),
       until: end === null ? month.month : utcDayOf(end, lang),
     };
+  });
+
+  // #1446: a member is sent neither spend nor budget, so the title must not say "no limit" either — that still
+  // names the budget's shape (#1428 left only the body worded for a member).
+  protected readonly isMember = computed(() => {
+    const month = this.month();
+    return month.spentUsd === undefined || month.budgetUsd === undefined;
   });
 
   protected moneyOf(usd: number): string {

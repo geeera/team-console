@@ -3749,6 +3749,7 @@
       "new": "Now",
       "applies": "Applies to the next job; running jobs keep the old setup.",
       "reason": "Reason (optional, up to 500 characters)",
+      "reasonHint": "Members see this reason — do not name amounts.",
       "counter": "{{n}} / {{max}}",
       "save": "Save",
       "saving": "Saving…",
@@ -3862,6 +3863,7 @@
     "budget": {
       "title": "Budget used up",
       "waivedTitle": "{{month}} — no limit",
+      "waivedTitleMember": "{{month}}: budget waived by the owner",
       "waivedBody": "On {{date}} you chose “Resume this month”. Spent {{spent}} of {{budget}}; the budget will not stop the team until {{until}}.",
       "waivedBodyMember": "On {{date}}, “Resume this month” was chosen: the budget will not stop the team until {{until}}.",
       "waivedEnds": "If you change the budget, the waiver ends: the new budget applies at once, and the team stops when the month's spend reaches it.",

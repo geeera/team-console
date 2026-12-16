@@ -3749,6 +3749,7 @@
       "new": "Jest",
       "applies": "Zostanie zastosowane od następnego joba; trwające joby działają według starego ustawienia.",
       "reason": "Powód (opcjonalnie, do 500 znaków)",
+      "reasonHint": "Członkowie widzą ten powód — nie podawaj kwot.",
       "counter": "{{n}} / {{max}}",
       "save": "Zapisz",
       "saving": "Zapisywanie…",
@@ -3862,6 +3863,7 @@
     "budget": {
       "title": "Budżet wyczerpany",
       "waivedTitle": "{{month}} — bez limitu",
+      "waivedTitleMember": "{{month}}: budżet zniesiony przez właściciela",
       "waivedBody": "{{date}} wybrano „Wznów na ten miesiąc”. Wydano {{spent}} z {{budget}}; budżet nie zatrzyma zespołu do {{until}}.",
       "waivedBodyMember": "{{date}} wybrano „Wznów na ten miesiąc”: budżet nie zatrzyma zespołu do {{until}}.",
       "waivedEnds": "Zmiana budżetu zdejmuje wyjątek: nowy budżet zaczyna działać od razu, a zespół zatrzyma się, gdy wydatki miesiąca go osiągną.",

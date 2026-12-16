@@ -177,6 +177,12 @@ person's **runner**, through a grant, never the person's session).
 | Invite, change roles, remove members; admit or revoke a grant | yes | no | no | no | no |
 | Secrets (see "Secrets and access levels") | all classes the console holds | as their level | `maintain` set | `write` set | none |
 
+On dev/stage, with `ALLOW_SERVICE_TOKEN=true`, the Access service token pinned by `ACCESS_SERVICE_TOKEN_ID` counts
+as the account owner for `canManageProject` (`apps/api/src/projects/lookup.ts`) and so sees the "See money" row's
+cost and budget too — the team's own e2e perimeter, policy since #1419. The token cannot reach production: the
+auth middleware refuses a service token there even with `ALLOW_SERVICE_TOKEN=true` set, so the row stays owner-only
+in the deployed app.
+
 What a member's **runner** may do is the existing job matrix for the role of the job it claimed
 (`tracker-matrix.ts`), unchanged, with these structural limits for a job whose `for_user_id` is set or whose
 runner claims through a grant: never role `orchestrator`; never `…/jobs/:id/children`, `…/prs/:n/reviews` or the
