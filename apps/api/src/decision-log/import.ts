@@ -200,6 +200,8 @@ export async function advanceImport(
   const fields = { slug: project.slug, importId: run.id };
   let cursor = run.cursor;
   const stats = countsOf(run.stats);
+  // The run's place as last stored: what «Продолжить» copies if the owner stops and resumes while this tick works.
+  let stored = { cursor: run.cursor, stats: run.stats };
   /** False once the owner stopped the run: what this tick judged is still kept on the stopped row. */
   const save = async (
     state: DecisionImportRecord['state'],
@@ -207,9 +209,10 @@ export async function advanceImport(
   ): Promise<boolean> => {
     const at = now.toISOString();
     if (await runs.save(run.id, { state, cursor, stats, error, now: at })) {
+      stored = { cursor, stats: { ...countsOf(stats) } };
       return true;
     }
-    const outcome = await runs.keepStoppedProgress(run.id, { cursor, stats, now: at }, run);
+    const outcome = await runs.keepStoppedProgress(run.id, { cursor, stats, now: at }, stored);
     logger.info('decision import no longer live', {
       ...fields,
       progressKept: outcome.kept,

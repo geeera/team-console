@@ -70,7 +70,10 @@ async function backfillTrackerDecisions(env: ApiEnv, now: Date, logger: Logger):
         }
       } catch (error: unknown) {
         failedHere += 1;
-        logger.error('decision log backfill failed', { decisionId: decision.id, error: errorFieldsOf(error) });
+        logger.error('decision log backfill failed', {
+          decisionId: decision.id,
+          error: errorFieldsOf(error),
+        });
       }
     }
     read += unlogged.length;

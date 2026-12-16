@@ -248,6 +248,16 @@ describe('DecisionImportsRepo', () => {
       stats: { read: 9 },
     });
 
+    // Another project's live run at the very same place is never touched.
+    const otherSlug = await seedGitHubProject();
+    const other = await started(otherSlug);
+    await repo().save(other.id, { state: 'running', ...from, error: null, now: LATER });
+    await repo().keepStoppedProgress(run.id, progress, from);
+    expect(await repo().latest(otherSlug)).toMatchObject({
+      cursor: { lastCommentId: 5 },
+      stats: { read: 5 },
+    });
+
     // A resumed run that has read past `from` itself keeps its own place.
     const ahead = { cursor: { ...START_CURSOR, lastCommentId: 12 }, stats: { ...stats, read: 12 } };
     await repo().save(resumed.id, { state: 'running', ...ahead, error: null, now: LATER });

@@ -595,6 +595,34 @@ describe('the decision import tick (#1327 S4)', () => {
     await expectCountedOnce();
   });
 
+  it('«Продолжить» pressed while the tick reads a later page takes the progress after its last saved page (#1445 QA)', async () => {
+    const fake = new FakeRepository();
+    // A first full page of someone else's comments, saved before the owner's answers are read.
+    for (let index = 0; index < 100; index += 1) {
+      fake.comment(9, `note ${String(index)}`, { id: 77, login: 'someone' });
+    }
+    for (let issue = 101; issue <= 105; issue += 1) {
+      fake.comment(issue, `/approve answer ${String(issue)}`);
+    }
+    const runs = new DecisionImportsRepo(env.DB);
+    fake.onIssueRead = async (issue) => {
+      if (issue === 103) {
+        const at = '2026-12-14T10:00:01.000Z';
+        await start(await runs.stop(SLUG, at, importAudit('decision-import.stopped', at)));
+      }
+      return null;
+    };
+    await start();
+    await tick(fake);
+    fake.onIssueRead = null;
+    await untilDone(fake);
+    expect((await latest()).stats).toMatchObject({
+      read: 105,
+      imported: 5,
+      skipped: { 'not-owner': 100, duplicate: 0 },
+    });
+  });
+
   it('stops a run whose ticks keep failing for the console’s own reason after IMPORT_FAILED_TICKS_MAX ticks', async () => {
     const fake = fiveAnswers();
     await start();
