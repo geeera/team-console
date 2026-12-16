@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { Icon } from '@console/shared/ui';
 
 /**
@@ -51,7 +51,7 @@ export class TeamSection {
   readonly title = input.required<string>();
   /** The section's value in one line, shown while folded. */
   readonly summary = input('');
-  readonly foldable = input(false);
+  readonly foldable = input(false, { transform: booleanAttribute });
   readonly open = model(true);
   readonly busy = input(false);
 

@@ -45,7 +45,8 @@
       "supersedes": [
         {
           "id": 2,
-          "decidedAt": "2026-12-01T10:00:00.000Z"
+          "decidedAt": "2026-12-01T10:00:00.000Z",
+          "ownerSaid": "Берём R2 для хранилища"
         }
       ],
       "supersededByHidden": true

@@ -85,12 +85,35 @@ describe('DecisionEntry', () => {
 
     it('never offers it on a replaced entry, which links to its replacement', () => {
       const replaced = decisionEntryFixture({
-        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z' }],
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: '' }],
       });
       const root = render(replaced, { canMark: true });
       expect(testid(root, 'supersede-open')).toBeNull();
       expect(root.querySelector('article')?.classList).toContain('entry--replaced');
       expect(testid(root, 'decision-replaced-by')?.getAttribute('href')).toContain('focus=9');
+    });
+
+    it('names the replacing decision by its date and words, as plain text', () => {
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'Переходим на <b>R2</b>' }],
+      });
+      const link = testid(render(replaced), 'decision-replaced-by');
+      expect(link?.textContent).toMatch(/Заменено решением от .+: «Переходим на <b>R2<\/b>» →$/);
+      expect(link?.querySelector('b')).toBeNull();
+    });
+
+    it('cuts long words of the replacing decision with «…»', () => {
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'я'.repeat(200) }],
+      });
+      expect(testid(render(replaced), 'decision-replaced-by')?.textContent).toContain(`${'я'.repeat(80)}…`);
+    });
+
+    it('keeps the date-only link when the replacing decision has no words', () => {
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: '  ' }],
+      });
+      expect(testid(render(replaced), 'decision-replaced-by')?.textContent?.trim()).not.toContain(':');
     });
 
     it('links a replacing entry back to the one it replaces', () => {

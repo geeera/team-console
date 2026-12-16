@@ -111,7 +111,20 @@ export class DecisionLogStore {
     let current = filters;
     for (let dropped = 0; ; dropped += 1) {
       try {
-        return await this.api.list(decisionApiParamsOf(current, { focus }));
+        const page = await this.api.list(decisionApiParamsOf(current, { focus }));
+        if (focus !== null || page.total > 0 || typeof current.epic !== 'number') {
+          return page;
+        }
+        if (await this.epicHasDecisions(current)) {
+          return page;
+        }
+        if (generation !== this.generation) {
+          return null;
+        }
+        // An epic with no visible decision is dropped like an unknown project (UX §5.2); the API cannot say it is
+        // unknown (it would also tell whether a hidden epic exists), so the log's own answer decides.
+        current = { ...current, epic: null };
+        this.filters.set(current);
       } catch (error: unknown) {
         const narrower =
           focus === null && dropped < DROPPED_FILTERS_MAX
@@ -127,6 +140,19 @@ export class DecisionLogStore {
         this.filters.set(current);
       }
     }
+  }
+
+  /** Whether the chosen epic has any decision the caller sees, with the search, kind and item left out. */
+  private async epicHasDecisions(filters: DecisionLogFilters): Promise<boolean> {
+    const { q, kind, item } = filters;
+    if (q.trim() === '' && kind === null && item === null) {
+      return false;
+    }
+    const probe = await this.api.list({
+      ...decisionApiParamsOf({ ...NO_DECISION_FILTERS, project: filters.project, epic: filters.epic }),
+      limit: '1',
+    });
+    return probe.total > 0;
   }
 
   /**

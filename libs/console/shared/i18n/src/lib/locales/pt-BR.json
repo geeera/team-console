@@ -3511,6 +3511,7 @@
       "limits": "Limites",
       "rules": "Regras"
     },
+    "index": "Seções das configurações da equipe",
     "common": {
       "done": "Concluir",
       "cancel": "Cancelar",
@@ -5316,6 +5317,7 @@
     "replaced": {
       "chip": "Substituída",
       "by": "Substituída pela decisão de {{date}}",
+      "byWords": "Substituída pela decisão de {{date}}: “{{words}}”",
       "replaces": "Substitui a decisão de {{date}}",
       "hidden": "Substituída por uma decisão posterior do proprietário."
     },

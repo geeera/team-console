@@ -1,0 +1,42 @@
+:host {
+  --split-label-w: var(--section-label-w);
+
+  display: block;
+  min-width: 0;
+  container: tc-split / inline-size;
+}
+
+.tc-split__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.tc-split__label,
+.tc-split__main {
+  min-width: 0;
+}
+
+:host(.tc-split--index) {
+  --split-label-w: var(--section-index-w);
+}
+
+:host(.tc-split--hide-narrow) .tc-split__label {
+  display: none;
+}
+
+/* `--cq-split-min`: custom properties cannot drive @container, so the number is repeated (breakpoints.ts). */
+@container tc-split (min-width: 960px) {
+  .tc-split__grid {
+    grid-template-columns: var(--split-label-w) minmax(0, 1fr);
+    column-gap: var(--space-8);
+    align-items: start;
+  }
+
+  .tc-split__label,
+  :host(.tc-split--hide-narrow) .tc-split__label {
+    display: block;
+    position: sticky;
+    top: var(--space-5);
+  }
+}

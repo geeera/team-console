@@ -3,6 +3,8 @@ import { decisionEntryFixture } from '@console/entities/decision-log';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
 import {
   candidateCount,
+  canMarkSuperseded,
+  replacementWordsOf,
   isRetryable,
   matchingCandidates,
   supersedeCandidatesOf,
@@ -50,6 +52,43 @@ describe('supersedeCandidatesOf', () => {
     expect(matchingCandidates(candidates, 'r2').sameItem.map((entry) => entry.id)).toEqual([9]);
     expect(matchingCandidates(candidates, '  ')).toBe(candidates);
     expect(candidateCount(matchingCandidates(candidates, 'r2 kafka'))).toBe(0);
+  });
+});
+
+describe('canMarkSuperseded', () => {
+  const owned = { id: 'acc-1', role: 'owner' } as const;
+  const joined = { id: 'acc-2', role: 'member' } as const;
+
+  it('waits for the memberships: none loaded yet, no action', () => {
+    expect(canMarkSuperseded('acc-1', [])).toBe(false);
+  });
+
+  it('shows the action to the owner of the entry’s own account', () => {
+    expect(canMarkSuperseded('acc-1', [owned, joined])).toBe(true);
+  });
+
+  it('hides it from a member of the entry’s account, even when they own another', () => {
+    expect(canMarkSuperseded('acc-2', [owned, joined])).toBe(false);
+  });
+
+  it('hides it when the entry’s project is not in the caller’s active projects (no account known)', () => {
+    expect(canMarkSuperseded(undefined, [owned])).toBe(false);
+  });
+
+  it('hides it on an account the caller does not belong to', () => {
+    expect(canMarkSuperseded('acc-9', [owned, joined])).toBe(false);
+  });
+});
+
+describe('replacementWordsOf', () => {
+  it('gives the words on one line, and nothing for empty words', () => {
+    expect(replacementWordsOf({ ownerSaid: ' Переходим\n на  R2 ' })).toBe('Переходим на R2');
+    expect(replacementWordsOf({ ownerSaid: '   ' })).toBeNull();
+  });
+
+  it('cuts long words at 80 characters with «…»', () => {
+    expect(replacementWordsOf({ ownerSaid: 'я'.repeat(81) })).toBe(`${'я'.repeat(80)}…`);
+    expect(replacementWordsOf({ ownerSaid: 'я'.repeat(80) })).toBe('я'.repeat(80));
   });
 });
 

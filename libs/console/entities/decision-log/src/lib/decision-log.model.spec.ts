@@ -218,8 +218,8 @@ describe('the «Заменено» helpers', () => {
 
   it('adds a link to its two entries only', () => {
     const link = {
-      earlier: { id: 1, decidedAt: '2026-12-01T10:00:00.000Z' },
-      later: { id: 2, decidedAt: '2026-12-02T10:00:00.000Z' },
+      earlier: { id: 1, decidedAt: '2026-12-01T10:00:00.000Z', ownerSaid: 'Берём D1' },
+      later: { id: 2, decidedAt: '2026-12-02T10:00:00.000Z', ownerSaid: 'Переходим на R2' },
     };
     const other = decisionEntryFixture({ id: 3 });
     expect(withSupersedeLink(other, link)).toBe(other);

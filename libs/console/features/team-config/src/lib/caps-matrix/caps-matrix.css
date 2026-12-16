@@ -1,0 +1,36 @@
+.caps {
+  width: 100%;
+  max-width: var(--page-w-read);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.caps__caption {
+  margin-bottom: var(--space-2);
+  font: var(--type-row-title);
+  text-align: start;
+}
+
+.caps__corner {
+  width: 30%;
+}
+
+.caps__col {
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--text-2);
+  font: var(--type-meta);
+  text-align: start;
+  vertical-align: bottom;
+}
+
+.caps__row {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  font-weight: var(--fw-regular);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.caps__cell {
+  padding: var(--space-1) var(--space-2);
+  vertical-align: top;
+}

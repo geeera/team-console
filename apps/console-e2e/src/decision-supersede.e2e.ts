@@ -123,6 +123,9 @@ test('the owner marks a decision as replaced by a later one, and both entries li
   await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(sheet.getByTestId('supersede-submit')).toHaveAttribute('aria-disabled', 'true');
   await expect(sheet.getByText(ru('decisions.supersede.confirm'))).toBeVisible();
+  const candidate = sheet.getByTestId('supersede-candidate').filter({ hasText: LATER.said });
+  await expect(candidate).toContainText(LATER.title);
+  await expect(candidate).toContainText(ru('decisions.command.approve'));
   await expectAccessible(page, 'Supersede sheet');
   await sheet.getByRole('radio', { name: new RegExp(LATER.said) }).check();
   await page.screenshot({ path: testInfo.outputPath(`supersede-sheet-${testInfo.project.name}.png`) });
@@ -132,6 +135,7 @@ test('the owner marks a decision as replaced by a later one, and both entries li
   expect(writes).toEqual([201]);
   await expect(earlier.getByTestId('decision-replaced')).toBeVisible();
   await expect(earlier.getByTestId('decision-replaced-by')).toBeFocused();
+  await expect(earlier.getByTestId('decision-replaced-by')).toContainText(LATER.said);
   await expect(later.getByTestId('decision-replaces')).toBeVisible();
   await expect(earlier.getByTestId('supersede-open')).toHaveCount(0);
   const [, doneTail] = ru('decisions.supersede.done', { date: '§' }).split('§');
@@ -144,7 +148,7 @@ test('the owner marks a decision as replaced by a later one, and both entries li
   });
 
   await page.reload();
-  await expect(entryOf(page, EARLIER).getByTestId('decision-replaced-by')).toBeVisible();
+  await expect(entryOf(page, EARLIER).getByTestId('decision-replaced-by')).toContainText(LATER.said);
   await expect(entryOf(page, LATER).getByTestId('decision-replaces')).toBeVisible();
   await expect(entryOf(page, EARLIER).getByTestId('supersede-open')).toHaveCount(0);
   await expectAccessible(page, 'Decisions, linked pair');
@@ -185,4 +189,12 @@ test('an unknown project in the URL is dropped instead of a «Повторить
   await expect(entries(page)).toHaveCount(1);
   await expect(page).toHaveURL(/\/decisions\?kind=design$/);
   await expect(page.getByRole('button', { name: ru('answer.error.retry') })).toHaveCount(0);
+});
+
+test('an unknown epic in the URL is dropped like an unknown project', async ({ page }) => {
+  await signIn(page.context(), owner);
+  await page.goto(`/decisions?project=${SLUG}&epic=9999`);
+  await expect(entries(page)).toHaveCount(4);
+  await expect(page).toHaveURL(new RegExp(`/decisions\\?project=${SLUG}$`));
+  await expect(page.getByTestId('decisions-forbidden')).toHaveCount(0);
 });

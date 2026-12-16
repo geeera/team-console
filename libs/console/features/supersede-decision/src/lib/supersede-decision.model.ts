@@ -5,7 +5,7 @@ import {
   searchTermsOf,
   UnexpectedDecisionLogResponse,
 } from '@console/entities/decision-log';
-import type { DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
+import type { AccountMembershipDto, DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
 
 /** The later decisions of the same project that may replace one, the same task's first (UX §7.2 step 3). */
 export interface SupersedeCandidates {
@@ -66,7 +66,7 @@ export type SupersedeFailureKind =
 
 export interface SupersedeFailure {
   readonly kind: SupersedeFailureKind;
-  readonly replacement: DecisionLogRef | null;
+  readonly replacement: Pick<DecisionLogRef, 'id' | 'decidedAt'> | null;
 }
 
 const FAILURES: HttpFailureTable<SupersedeFailureKind> = {
@@ -80,6 +80,9 @@ const FAILURES: HttpFailureTable<SupersedeFailureKind> = {
   },
   otherwise: 'error',
 };
+
+/** Code points of the replacing decision's words in the link. */
+const REPLACEMENT_WORDS_MAX = 80;
 
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
@@ -106,4 +109,26 @@ export function supersedeFailureOf(error: unknown): SupersedeFailure {
 /** Whether «Повторить» may send the same request again: the outcome is unknown, not refused. */
 export function isRetryable(failure: SupersedeFailure): boolean {
   return failure.kind === 'offline' || failure.kind === 'error';
+}
+
+/**
+ * Whether the «Отметить как заменённое» action shows on an entry (#1441): only once the memberships have loaded and
+ * name the caller an owner of the entry's own account. An entry whose project the caller's list does not place
+ * (`accountId` unknown) and a caller who is a member there never see it; the API's 403 stays the backstop.
+ */
+export function canMarkSuperseded(
+  accountId: string | undefined,
+  memberships: readonly Pick<AccountMembershipDto, 'id' | 'role'>[],
+): boolean {
+  return accountId !== undefined && memberships.some((one) => one.id === accountId && one.role === 'owner');
+}
+
+/** The replacing entry's words as the «Заменено решением …» link shows them: one line, cut with «…»; `null`: none. */
+export function replacementWordsOf(ref: Pick<DecisionLogRef, 'ownerSaid'>): string | null {
+  const words = ref.ownerSaid.trim().replace(/\s+/g, ' ');
+  if (words === '') {
+    return null;
+  }
+  const chars = Array.from(words);
+  return chars.length > REPLACEMENT_WORDS_MAX ? `${chars.slice(0, REPLACEMENT_WORDS_MAX).join('')}…` : words;
 }

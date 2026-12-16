@@ -128,3 +128,49 @@
 .role-row__reset:empty {
   display: none;
 }
+
+/*
+ * #1423 S4a (R2): in a roles list wide enough, a role is one line: name with its reason under it, switch, model,
+ * limits. The switch stays beside the name, as on the phone, so the visual order is the DOM and Tab order on every
+ * width; the model and limits span both lines, so the reason never adds a row, and Reset (an overridden role only)
+ * gets a line of its own under them, so no column moves when a role is changed.
+ */
+@container team-roles (min-width: 680px) {
+  :host {
+    /* Fixed tracks after the name (a short field wide, the limits a quarter more), so every row lines up. */
+    grid-template-columns: minmax(0, 1fr) var(--switch-w) var(--field-w-short) calc(
+        var(--field-w-short) * 1.25
+      );
+    grid-template-areas:
+      'name switch model limits'
+      'reason switch model limits'
+      'reset reset reset reset'
+      'error error error error';
+    row-gap: 0;
+    padding-block: calc(var(--space-1) / 2);
+  }
+
+  /* Actions inside a row are the small size (#1423 V2); a coarse pointer still gets its 44 px target. */
+  .role-row__picker,
+  .role-row__limits-button {
+    min-height: var(--control-h-sm);
+  }
+
+  .role-row__name {
+    align-self: end;
+  }
+
+  .role-row__reason {
+    align-self: start;
+    font: var(--type-meta);
+  }
+
+  .role-row__reset {
+    justify-self: start;
+  }
+
+  :host(:not(:has(.role-row__reason))) .role-row__name {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+}

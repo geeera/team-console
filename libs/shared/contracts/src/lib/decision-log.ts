@@ -52,9 +52,14 @@ export const DECISION_LOG_PROVENANCES: readonly DecisionLogProvenance[] = Object
   'unverified',
 ]);
 
+/**
+ * The other end of a «Заменено» link, an entry the caller sees (so its words may be shown too, #1441). `ownerSaid`
+ * is the stored plain text of that entry, exactly as its own row would give it to this caller.
+ */
 export interface DecisionLogRef {
   readonly id: number;
   readonly decidedAt: string;
+  readonly ownerSaid: string;
 }
 
 export interface DecisionLogEntryDto {
@@ -247,7 +252,12 @@ export function checkDecisionLogQuery(
 const isPositive = (value: unknown): value is number => isCount(value) && value > 0;
 
 function isRef(value: unknown): value is DecisionLogRef {
-  return isRecord(value) && isPositive(value['id']) && isTimestamp(value['decidedAt']);
+  return (
+    isRecord(value) &&
+    isPositive(value['id']) &&
+    isTimestamp(value['decidedAt']) &&
+    isString(value['ownerSaid'])
+  );
 }
 
 function isQuestion(value: unknown): value is DecidedQuestion {

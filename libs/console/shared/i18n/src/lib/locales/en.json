@@ -3511,6 +3511,7 @@
       "limits": "Limits",
       "rules": "Rules"
     },
+    "index": "Team settings sections",
     "common": {
       "done": "Done",
       "cancel": "Cancel",
@@ -5316,6 +5317,7 @@
     "replaced": {
       "chip": "Replaced",
       "by": "Replaced by the decision of {{date}}",
+      "byWords": "Replaced by the decision of {{date}}: “{{words}}”",
       "replaces": "Replaces the decision of {{date}}",
       "hidden": "Replaced by a later decision of the owner."
     },

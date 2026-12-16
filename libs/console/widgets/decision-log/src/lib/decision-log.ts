@@ -31,7 +31,7 @@ import { NoticesStore } from '@console/entities/notice';
 import { DecisionImportBanner, DecisionImportStore } from '@console/features/import-decisions';
 import { ProjectsStore } from '@console/entities/project';
 import { RunnersStore } from '@console/entities/runner';
-import type { SupersedeMarked } from '@console/features/supersede-decision';
+import { canMarkSuperseded, type SupersedeMarked } from '@console/features/supersede-decision';
 import {
   localDayOf,
   LocalDayPipe,
@@ -139,16 +139,6 @@ export class DecisionLog {
   protected readonly announcement = signal<Announcement | null>(null);
   /** Owner copy and owner-only kinds once the Worker says the caller owns an account (the notices inbox). */
   protected readonly isOwner = computed(() => this.notices.status() === 'ready');
-  /** Accounts where the caller is only a member: no «Отметить как заменённое» there (the API's 403 is the backstop). */
-  private readonly memberAccounts = computed(
-    () =>
-      new Set(
-        this.runners
-          .memberships()
-          .filter((account) => account.role !== 'owner')
-          .map((account) => account.id),
-      ),
-  );
   protected readonly terms = computed(() => searchTermsOf(this.store.filters().q));
   protected readonly hasFilters = computed(() => hasDecisionFilters(this.filters()));
   protected readonly groups = computed(() => decisionDayGroupsOf(this.store.entries()));
@@ -286,7 +276,7 @@ export class DecisionLog {
     });
   }
 
-  /** The owner of the entry's account may mark it «Заменено»; a member never sees the action. */
+  /** Only a loaded owner of the entry's own account may mark it «Заменено» (#1441); the API's 403 is the backstop. */
   protected canMark(entry: DecisionLogEntryDto): boolean {
     if (!this.isOwner()) {
       return false;
@@ -294,7 +284,7 @@ export class DecisionLog {
     const accountId = this.projects
       .active()
       .find((project) => project.slug === entry.project.slug)?.accountId;
-    return accountId === undefined || !this.memberAccounts().has(accountId);
+    return canMarkSuperseded(accountId, this.runners.memberships());
   }
 
   /** A stored mark: announce it and put focus on the earlier entry's new «Заменено решением …» link (UX §11). */

@@ -3511,6 +3511,7 @@
       "limits": "Limits",
       "rules": "Regeln"
     },
+    "index": "Abschnitte der Teameinstellungen",
     "common": {
       "done": "Fertig",
       "cancel": "Abbrechen",
@@ -5316,6 +5317,7 @@
     "replaced": {
       "chip": "Ersetzt",
       "by": "Ersetzt durch die Entscheidung vom {{date}}",
+      "byWords": "Ersetzt durch die Entscheidung vom {{date}}: „{{words}}“",
       "replaces": "Ersetzt die Entscheidung vom {{date}}",
       "hidden": "Durch eine spätere Entscheidung des Inhabers ersetzt."
     },

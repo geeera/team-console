@@ -175,17 +175,17 @@ describe('GET /api/v1/decisions', () => {
       list.find((entry) => entry.id === id);
     const owner = (await listAs(world.owner)).decisions;
     expect(byId(owner, ids['scope'])?.supersededBy).toEqual([
-      { id: ids['design'], decidedAt: '2026-12-02T10:00:00.000Z' },
+      { id: ids['design'], decidedAt: '2026-12-02T10:00:00.000Z', ownerSaid: 'Хранилище design' },
     ]);
     expect(byId(owner, ids['design'])?.supersedes).toEqual([
-      { id: ids['scope'], decidedAt: '2026-12-01T10:00:00.000Z' },
+      { id: ids['scope'], decidedAt: '2026-12-01T10:00:00.000Z', ownerSaid: 'Хранилище scope' },
     ]);
     expect(byId(owner, ids['design'])?.supersededBy).toEqual([
-      { id: ids['money'], decidedAt: '2026-12-03T10:00:00.000Z' },
+      { id: ids['money'], decidedAt: '2026-12-03T10:00:00.000Z', ownerSaid: 'Хранилище money' },
     ]);
     const member = (await listAs(world.member)).decisions;
     expect(byId(member, ids['scope'])?.supersededBy).toEqual([
-      { id: ids['design'], decidedAt: '2026-12-02T10:00:00.000Z' },
+      { id: ids['design'], decidedAt: '2026-12-02T10:00:00.000Z', ownerSaid: 'Хранилище design' },
     ]);
     expect(byId(member, ids['design'])?.supersededBy).toEqual([]);
     const one = await sendAsSession(world.member, 'GET', `/api/v1/decisions/${String(ids['design'])}`);
