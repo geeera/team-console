@@ -1,0 +1,131 @@
+<div class="supersede" [attr.aria-busy]="phase() === 'loading' ? 'true' : null">
+  @if (failure(); as failed) { @switch (failed.kind) { @case ('exists') {
+  <section tc-callout tone="warning" class="supersede__notice" role="alert" data-testid="supersede-exists">
+    <p class="supersede__notice-title">
+      <tc-icon name="alert" size="sm" />{{ 'decisions.supersede.exists' | transloco }}
+    </p>
+    @if (failed.replacement; as ref) {
+    <a class="supersede__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+      >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
+    >
+    }
+  </section>
+  } @case ('not-later') {
+  <section tc-callout tone="danger" class="supersede__notice" role="alert" data-testid="supersede-not-later">
+    <p class="supersede__notice-title">
+      <tc-icon name="alert" size="sm" />{{ 'decisions.supersede.notLater' | transloco }}
+    </p>
+  </section>
+  } @case ('forbidden') {
+  <section tc-callout tone="danger" class="supersede__notice" role="alert" data-testid="supersede-failed">
+    <p class="supersede__notice-title">{{ 'decisions.supersede.forbidden' | transloco }}</p>
+  </section>
+  } @case ('not-found') {
+  <section tc-callout tone="danger" class="supersede__notice" role="alert" data-testid="supersede-failed">
+    <p class="supersede__notice-title">{{ 'decisions.supersede.notFound' | transloco }}</p>
+  </section>
+  } @default {
+  <section tc-callout tone="danger" class="supersede__notice" role="alert" data-testid="supersede-failed">
+    <p class="supersede__notice-title">
+      {{ (failed.kind === 'offline' ? 'answer.error.offline' : 'answer.error.unknown') | transloco }}
+    </p>
+    <p>{{ (failed.kind === 'offline' ? 'answer.error.offlineHint' : 'answer.error.unknownHint') | transloco }}</p>
+  </section>
+  } } } @switch (phase()) { @case ('loading') {
+  <div class="supersede__skeleton" aria-hidden="true" data-testid="supersede-loading">
+    @for (row of [1, 2, 3]; track row) {
+    <span class="tc-skeleton supersede__skeleton-row"></span>
+    }
+  </div>
+  } @case ('load-failed') {
+  <section tc-callout tone="danger" class="supersede__notice" role="alert" data-testid="supersede-load-failed">
+    <p class="supersede__notice-title">{{ 'decisions.supersede.loadFailed' | transloco }}</p>
+    <p>
+      {{ (loadFailure()?.kind === 'offline' ? 'decisions.error.offline' : 'decisions.error.later') | transloco }}
+    </p>
+    <button tc-button size="sm" type="button" (click)="loadCandidates()">
+      {{ 'answer.error.retry' | transloco }}
+    </button>
+  </section>
+  } @default { @if (!hasCandidates()) {
+  <p class="supersede__empty" data-testid="supersede-none">{{ 'decisions.supersede.none' | transloco }}</p>
+  } @else if (!isFinal()) {
+  <search class="supersede__search">
+    <tc-field [label]="'decisions.supersede.search' | transloco" [optionalHint]="false">
+      <input
+        tcInput
+        type="search"
+        autocomplete="off"
+        enterkeyhint="search"
+        data-testid="supersede-search"
+        [value]="query()"
+        (input)="onSearch($any($event.target).value)"
+      />
+    </tc-field>
+  </search>
+  @if (!hasShown()) {
+  <p class="supersede__empty" role="status">{{ 'decisions.supersede.noMatch' | transloco }}</p>
+  } @for (group of [ { key: 'decisions.supersede.sameItem', rows: shown().sameItem }, { key:
+  'decisions.supersede.others', rows: shown().others } ]; track group.key) { @if (group.rows.length > 0) {
+  <fieldset tc-choice-group class="supersede__group" [legend]="group.key | transloco">
+    @for (entry of group.rows; track entry.id) {
+    <label tc-choice class="supersede__option" [attr.data-candidate]="entry.id" data-testid="supersede-candidate">
+      <input
+        type="radio"
+        name="supersede-later"
+        [value]="entry.id"
+        [checked]="picked() === entry.id"
+        [attr.aria-disabled]="isSending() ? 'true' : null"
+        (change)="pick(entry.id)"
+      />
+      <span class="supersede__meta"
+        >{{ entry.decidedAt | localDay }} · {{ itemLabel(entry) }} · {{ commandKey(entry) | transloco }}@if
+        (decisionLine(entry); as line) { · {{ line.key | transloco: line.params }} }</span
+      >
+      @if (wordsOf(entry) !== '') {
+      <span class="supersede__words" dir="auto">«{{ wordsOf(entry) }}»</span>
+      } @else {
+      <span class="supersede__words" dir="auto">{{ entry.item.title }}</span>
+      }
+    </label>
+    }
+  </fieldset>
+  } }
+  <p class="supersede__confirm" [id]="confirmId">{{ 'decisions.supersede.confirm' | transloco }}</p>
+  } } }
+</div>
+
+@if (phase() === 'ready' && !isFinal()) {
+<ng-template tcSheetFooter="primary">
+  <button
+    tc-button
+    variant="primary"
+    type="button"
+    data-testid="supersede-submit"
+    [loading]="isSending()"
+    [attr.aria-disabled]="picked() === null || isSending() ? 'true' : null"
+    [attr.aria-describedby]="picked() === null ? 'tc-supersede-pick' : null"
+    (click)="submit()"
+  >
+    @if (canRetry()) {
+    <tc-icon name="refresh" size="sm" />{{ 'answer.error.retry' | transloco }} } @else {
+    {{ 'decisions.supersede.submit' | transloco }} }
+  </button>
+</ng-template>
+<ng-template tcSheetFooter="secondary">
+  <button tc-button type="button" data-testid="supersede-cancel" (click)="close()">
+    {{ 'decisions.supersede.cancel' | transloco }}
+  </button>
+</ng-template>
+<ng-template tcSheetFooter>
+  @if (picked() === null) {
+  <p class="supersede__pick" id="tc-supersede-pick">{{ 'decisions.supersede.pick' | transloco }}</p>
+  }
+</ng-template>
+} @else {
+<ng-template tcSheetFooter="secondary">
+  <button tc-button type="button" data-testid="supersede-close" (click)="close()">
+    {{ 'decisions.supersede.close' | transloco }}
+  </button>
+</ng-template>
+}

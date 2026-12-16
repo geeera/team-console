@@ -1,11 +1,13 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   isDecisionImportDto,
   isDecisionImportStatusDto,
+  isDecisionLogLinkDto,
   isDecisionLogListDto,
   type DecisionImportDto,
   type DecisionImportStatusDto,
+  type DecisionLogLinkDto,
   type DecisionLogListDto,
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
@@ -39,6 +41,25 @@ export class DecisionLogApi {
     );
     if (!isDecisionLogListDto(body)) {
       throw new UnexpectedDecisionLogResponse(DECISIONS_URL);
+    }
+    return body;
+  }
+
+  /**
+   * `POST /api/v1/decisions/:id/supersede` (#1327 S5): marks entry `id` «Заменено» by the later entry `supersededBy`.
+   * The same `idempotencyKey` on a retry replays the first answer, so a mark is never written twice.
+   */
+  async supersede(id: number, supersededBy: number, idempotencyKey: string): Promise<DecisionLogLinkDto> {
+    const url = `${DECISIONS_URL}/${String(id)}/supersede`;
+    const body = await firstValueFrom(
+      this.http.post<unknown>(
+        url,
+        { supersededBy },
+        { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) },
+      ),
+    );
+    if (!isDecisionLogLinkDto(body)) {
+      throw new UnexpectedDecisionLogResponse(url);
     }
     return body;
   }

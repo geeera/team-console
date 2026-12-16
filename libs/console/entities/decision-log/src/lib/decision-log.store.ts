@@ -1,17 +1,22 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import type { DecisionLogEntryDto } from '@shared/contracts';
+import type { DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
 import { DecisionLogApi } from './decision-log.api';
 import {
   decisionApiParamsOf,
   decisionLogFailureOf,
   NO_DECISION_FILTERS,
+  withoutRefusedFilter,
+  withSupersedeLink,
   type DecisionLogFailure,
   type DecisionLogFilters,
 } from './decision-log.model';
 
+/** A read refuses at most this many filters in a row (kind, project, then a 422 field) before it is an error. */
+const DROPPED_FILTERS_MAX = 4;
+
 /**
  * - `loading` until the first read answered (the skeleton);
- * - `forbidden` — 403 on the first read: no visible project;
+ * - `forbidden` — 403 on the first read that no dropped filter explains: no visible project;
  * - `error` — the first read failed (with `failure`);
  * - `ready` with the entries (possibly none: the empty and no-results states).
  */
@@ -50,7 +55,11 @@ export class DecisionLogStore {
 
   readonly hasMore = computed(() => this.next() !== null);
 
-  /** Reads the first page for `filters`, or the page that holds `focus`. */
+  /**
+   * Reads the first page for `filters`, or the page that holds `focus`. A filter the API refuses (a kind the caller
+   * may not filter on, a project it cannot see, a malformed value) is dropped and the rest read again, so a shared or
+   * stale URL shows the list rather than an error (UX §5.2); `filters` then holds what was read, for the URL to follow.
+   */
   async load(filters: DecisionLogFilters, focus: number | null = null): Promise<void> {
     const generation = ++this.generation;
     const hasList = this.status() === 'ready';
@@ -61,8 +70,8 @@ export class DecisionLogStore {
       this.status.set('loading');
     }
     try {
-      const page = await this.api.list(decisionApiParamsOf(filters, { focus }));
-      if (generation !== this.generation) {
+      const page = await this.readDroppingRefused(filters, focus, generation);
+      if (page === null || generation !== this.generation) {
         return;
       }
       this.entries.set(page.decisions);
@@ -91,6 +100,41 @@ export class DecisionLogStore {
         this.searching.set(false);
       }
     }
+  }
+
+  /** One read; each filter the API refuses is dropped (into `filters`) and the read repeated. `null`: superseded. */
+  private async readDroppingRefused(
+    filters: DecisionLogFilters,
+    focus: number | null,
+    generation: number,
+  ): Promise<Awaited<ReturnType<DecisionLogApi['list']>> | null> {
+    let current = filters;
+    for (let dropped = 0; ; dropped += 1) {
+      try {
+        return await this.api.list(decisionApiParamsOf(current, { focus }));
+      } catch (error: unknown) {
+        const narrower =
+          focus === null && dropped < DROPPED_FILTERS_MAX
+            ? withoutRefusedFilter(current, decisionLogFailureOf(error))
+            : null;
+        if (narrower === null) {
+          throw error;
+        }
+        if (generation !== this.generation) {
+          return null;
+        }
+        current = narrower;
+        this.filters.set(current);
+      }
+    }
+  }
+
+  /**
+   * The owner's «Заменено» mark landed (#1327 S5): both entries on screen show the link at once, as the next read
+   * would.
+   */
+  markSuperseded(earlier: DecisionLogRef, later: DecisionLogRef): void {
+    this.entries.update((rows) => rows.map((entry) => withSupersedeLink(entry, { earlier, later })));
   }
 
   /** Reads the current filters again with the list kept (on return to the app, back online). */

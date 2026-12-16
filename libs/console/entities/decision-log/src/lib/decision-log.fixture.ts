@@ -50,6 +50,7 @@ export function decisionEntryFixture(overrides: Partial<DecisionLogEntryDto> = {
     sourceUrl: 'https://github.com/acme/tc/issues/1323#issuecomment-1',
     supersededBy: [],
     supersedes: [],
+    supersededByHidden: false,
     ...overrides,
   };
 }
@@ -98,4 +99,19 @@ export const REPLACED_DECISION = decisionEntryFixture({
   questions: null,
   form: 'plain',
   supersededBy: [{ id: 1, decidedAt: '2026-12-11T09:00:00.000Z' }],
+});
+
+/** The later side of a «Заменено» pair: «Заменяет решение от …». */
+export const REPLACING_DECISION = decisionEntryFixture({
+  id: 6,
+  decidedAt: '2026-12-11T09:00:00.000Z',
+  supersedes: [{ id: 5, decidedAt: '2026-12-03T10:05:00.000Z' }],
+});
+
+/** A member's view of an entry replaced by a later one hidden from them (TD4): the mark, no link. */
+export const REPLACED_HIDDEN_DECISION = decisionEntryFixture({
+  id: 7,
+  questions: null,
+  ownerSaid: 'Берём S3, потом посмотрим',
+  supersededByHidden: true,
 });

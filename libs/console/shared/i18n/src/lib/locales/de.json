@@ -5246,9 +5246,34 @@
     "replaced": {
       "chip": "Ersetzt",
       "by": "Ersetzt durch die Entscheidung vom {{date}}",
-      "replaces": "Ersetzt die Entscheidung vom {{date}}"
+      "replaces": "Ersetzt die Entscheidung vom {{date}}",
+      "hidden": "Durch eine spätere Entscheidung des Inhabers ersetzt."
     },
     "inLog": "Im Protokoll",
-    "projectLink": "Entscheidungen des Projekts"
+    "projectLink": "Entscheidungen des Projekts",
+    "command": {
+      "approve": "Freigegeben"
+    },
+    "supersede": {
+      "action": "Als ersetzt markieren",
+      "title": "Durch welche Entscheidung ersetzt?",
+      "subtitle": "Entscheidung vom {{date}} · {{key}} · „{{words}}“",
+      "search": "Spätere Entscheidung suchen",
+      "sameItem": "Zur selben Aufgabe",
+      "others": "Weitere Entscheidungen des Projekts",
+      "none": "Für dieses Projekt gibt es keine späteren Entscheidungen. Beantworten Sie zuerst eine neue Frage und markieren Sie dann die alte Entscheidung.",
+      "noMatch": "Nichts gefunden.",
+      "confirm": "Beide Entscheidungen bleiben im Protokoll und verweisen aufeinander. Die Markierung lässt sich nicht entfernen.",
+      "submit": "Markieren",
+      "cancel": "Abbrechen",
+      "close": "Schließen",
+      "pick": "Wählen Sie eine Entscheidung",
+      "exists": "Diese Entscheidung ist bereits als ersetzt markiert.",
+      "notLater": "Wählbar ist nur eine später getroffene Entscheidung.",
+      "forbidden": "Nur der Inhaber des Kontos kann sie markieren.",
+      "notFound": "Eine der Entscheidungen ist nicht mehr verfügbar. Aktualisieren Sie die Liste.",
+      "loadFailed": "Die Entscheidungen des Projekts konnten nicht geladen werden.",
+      "done": "Die Entscheidung vom {{date}} ist als ersetzt markiert."
+    }
   }
 }

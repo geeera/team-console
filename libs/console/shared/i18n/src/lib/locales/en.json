@@ -5246,9 +5246,34 @@
     "replaced": {
       "chip": "Replaced",
       "by": "Replaced by the decision of {{date}}",
-      "replaces": "Replaces the decision of {{date}}"
+      "replaces": "Replaces the decision of {{date}}",
+      "hidden": "Replaced by a later decision of the owner."
     },
     "inLog": "In the log",
-    "projectLink": "Project decisions"
+    "projectLink": "Project decisions",
+    "command": {
+      "approve": "Approved"
+    },
+    "supersede": {
+      "action": "Mark as replaced",
+      "title": "Which decision replaces it?",
+      "subtitle": "Decision of {{date}} · {{key}} · “{{words}}”",
+      "search": "Find a later decision",
+      "sameItem": "On the same task",
+      "others": "Other decisions of the project",
+      "none": "This project has no later decisions. Answer a new question first, then mark the old decision.",
+      "noMatch": "Nothing found.",
+      "confirm": "Both decisions stay in the log and link to each other. The mark cannot be removed.",
+      "submit": "Mark",
+      "cancel": "Cancel",
+      "close": "Close",
+      "pick": "Choose a decision",
+      "exists": "This decision is already marked as replaced.",
+      "notLater": "Only a decision made later can be chosen.",
+      "forbidden": "Only the account owner can mark it.",
+      "notFound": "One of the decisions is no longer available. Refresh the list.",
+      "loadFailed": "Could not load the project’s decisions.",
+      "done": "The decision of {{date}} is marked as replaced."
+    }
   }
 }
