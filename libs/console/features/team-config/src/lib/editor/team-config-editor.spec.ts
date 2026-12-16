@@ -272,15 +272,18 @@ describe('TeamConfigEditor', () => {
     expect(testId(el, 'team-budget-stop')).toBeNull();
   });
 
-  it('a member sees a waived month without an amount (#1419, #1428)', async () => {
+  it('a member sees a waived month without an amount or "no limit" in the title (#1419, #1428, #1446)', async () => {
     const status = teamStatusOf({
       budget: { month: '2026-11', waivedAt: '2026-11-16T09:00:00.000Z' },
     });
-    const { el } = await open(teamConfigViewOf(stored, { canManage: false }), status);
+    const { el, t } = await open(teamConfigViewOf(stored, { canManage: false }), status);
     const body = testId(el, 'team-waived-body')?.textContent?.trim().replace(/\s/g, ' ') ?? '';
     expect(body).toContain('выбрано «Возобновить на этот месяц»: бюджет не остановит команду до 1 декабря.');
     expect(body).not.toContain('Потрачено');
     expect(body).not.toContain('$');
+    const title = testId(el, 'team-waived')?.querySelector('h3')?.textContent?.trim() ?? '';
+    expect(title).toBe(t('teamConfig.budget.waivedTitleMember', { month: 'Ноябрь' }));
+    expect(title).not.toContain('лимит');
   });
 
   it('a member’s Limits shows no budget amount and never "no limit" (#1428)', async () => {
@@ -293,6 +296,13 @@ describe('TeamConfigEditor', () => {
     );
     expect(el.textContent).not.toContain(t('teamConfig.value.noBudget'));
     expect(el.textContent).not.toContain('300');
+    // #1446: the generic overshoot help line also names the budget's shape, so a member gets neither.
+    expect(testId(el, 'team-budget-overshoot')).toBeNull();
+  });
+
+  it('the owner’s Limits keeps the overshoot help line (#1446 leaves the owner as is)', async () => {
+    const { el, t } = await open(teamConfigViewOf({ ...stored, budget: { monthly_usd: 300 } }));
+    expect(testId(el, 'team-budget-overshoot')?.textContent?.trim()).toBe(t('teamConfig.limits.overshoot'));
   });
 
   it('the owner’s Limits shows the budget field (#1428 leaves the owner as is)', async () => {
@@ -307,7 +317,9 @@ describe('TeamConfigEditor', () => {
     });
     const { el, t } = await open(teamConfigViewOf(stored), status);
     const waived = testId(el, 'team-waived') as HTMLElement;
-    expect(waived.querySelector('h3')?.textContent).toContain('Ноябрь');
+    expect(waived.querySelector('h3')?.textContent?.trim()).toBe(
+      t('teamConfig.budget.waivedTitle', { month: 'Ноябрь' }),
+    );
     expect(testId(waived, 'team-waived-body')?.textContent).toContain('1 декабря');
     expect(testId(waived, 'team-waived-ends')?.textContent?.trim()).toBe(t('teamConfig.budget.waivedEnds'));
     expect(testId(el, 'team-budget-stop')).toBeNull();

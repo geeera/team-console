@@ -50,6 +50,7 @@ let nextReviewId = 0;
       <p tc-callout class="review__applies">{{ 'teamConfig.review.applies' | transloco }}</p>
       <tc-field
         [label]="'teamConfig.review.reason' | transloco"
+        [hint]="'teamConfig.review.reasonHint' | transloco"
         [note]="'teamConfig.review.counter' | transloco: { n: reason().length, max: maxLength }"
       >
         <textarea

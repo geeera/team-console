@@ -3750,6 +3750,7 @@
       "new": "Ahora",
       "applies": "Se aplica al siguiente job; los jobs en curso conservan la configuración anterior.",
       "reason": "Motivo (opcional, hasta 500 caracteres)",
+      "reasonHint": "Los miembros ven este motivo: no indique importes.",
       "counter": "{{n}} / {{max}}",
       "save": "Guardar",
       "saving": "Guardando…",
@@ -3863,6 +3864,7 @@
     "budget": {
       "title": "Presupuesto agotado",
       "waivedTitle": "{{month}} — sin límite",
+      "waivedTitleMember": "{{month}}: presupuesto exento por el propietario",
       "waivedBody": "El {{date}} eligió «Reanudar este mes». Gastado {{spent}} de {{budget}}; el presupuesto no detendrá al equipo hasta {{until}}.",
       "waivedBodyMember": "El {{date}} se eligió «Reanudar este mes»: el presupuesto no detendrá al equipo hasta {{until}}.",
       "waivedEnds": "Si cambia el presupuesto, la exención termina: el nuevo presupuesto se aplica de inmediato y el equipo se detiene cuando el gasto del mes lo alcance.",

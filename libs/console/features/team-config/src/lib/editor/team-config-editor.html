@@ -314,7 +314,12 @@
       } @if (waivedMonth(); as month) {
       <tc-waived-month [month]="month" [editing]="budgetEdit()" />
       }
-      <p class="team__help">{{ 'teamConfig.limits.overshoot' | transloco }}</p>
+      <!-- #1446: the line is about the budget amount's shape, so it stays owner-only, same gate as the field above. -->
+      @if (!isBudgetHidden()) {
+      <p class="team__help" data-testid="team-budget-overshoot">
+        {{ 'teamConfig.limits.overshoot' | transloco }}
+      </p>
+      }
     </tc-team-section>
 
     <tc-team-section
