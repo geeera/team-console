@@ -28,6 +28,7 @@ import {
   type DecisionLogFilters,
 } from '@console/entities/decision-log';
 import { NoticesStore } from '@console/entities/notice';
+import { DecisionImportBanner, DecisionImportStore } from '@console/features/import-decisions';
 import { ProjectsStore } from '@console/entities/project';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import {
@@ -65,6 +66,7 @@ interface EpicOption {
 @Component({
   selector: 'tc-decision-log',
   imports: [
+    DecisionImportBanner,
     Banner,
     Button,
     DecisionEntry,
@@ -83,6 +85,8 @@ interface EpicOption {
 })
 export class DecisionLog {
   protected readonly store = inject(DecisionLogStore);
+  /** The owner's import state: the empty state offers the import until it is done (#1327 S4). */
+  protected readonly imports = inject(DecisionImportStore);
   private readonly notices = inject(NoticesStore);
   private readonly projects = inject(ProjectsStore);
   private readonly router = inject(Router);
@@ -154,6 +158,15 @@ export class DecisionLog {
   constructor() {
     void this.notices.ready();
     void this.projects.ready();
+    const destroyRef = inject(DestroyRef);
+    let watchesImports = false;
+    effect(() => {
+      // Owner only: a member's read of a project's import would be a 403 per project.
+      if (this.isOwner() && !watchesImports) {
+        watchesImports = true;
+        untracked(() => this.imports.watch(destroyRef));
+      }
+    });
     effect(() => {
       const filters = this.filters();
       const focus = this.focus();

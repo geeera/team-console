@@ -27,6 +27,13 @@ const clearDeskPressed = `
   <tc-state-block kind="empty" pressed [stamp]="'stories.stateBlock.deskStamp' | transloco" [title]="'stories.stateBlock.deskTitle' | transloco" />
 `;
 
+/** A long job closed (#1327, the import done): the glyph in the «Пульт» seal ring, the next step under it. */
+const sealed = `
+  <tc-state-block kind="empty" sealed [title]="'stories.stateBlock.emptyTitle' | transloco" [description]="'stories.stateBlock.emptyDescription' | transloco">
+    <button tc-button tc-state-action variant="primary" type="button">{{ 'ui.error.retry' | transloco }}</button>
+  </tc-state-block>
+`;
+
 const meta: Meta<StateBlock> = {
   title: 'Kit/State block',
   component: StateBlock,
@@ -48,6 +55,9 @@ export const Dark: Story = { ...darkTheme, render: () => ({ template: allKinds }
 export const ReducedMotion: Story = { ...reducedMotion, render: () => ({ template: allKinds }) };
 export const Phone: Story = { ...phoneViewport, render: () => ({ template: allKinds }) };
 export const ClearDesk: Story = { render: () => ({ template: clearDesk }) };
+export const Sealed: Story = { render: () => ({ template: sealed }) };
+export const SealedDark: Story = { ...darkTheme, render: () => ({ template: sealed }) };
+export const SealedPhone: Story = { ...phoneViewport, render: () => ({ template: sealed }) };
 /** Press-on gesture of `--dur-sig`; reload the story to see it again. */
 export const ClearDeskPressed: Story = { render: () => ({ template: clearDeskPressed }) };
 export const ClearDeskDark: Story = { ...darkTheme, render: () => ({ template: clearDeskPressed }) };

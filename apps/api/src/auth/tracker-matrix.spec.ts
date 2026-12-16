@@ -713,12 +713,15 @@ beforeEach(async () => {
 });
 
 describe('the route matrix covers the tracker', () => {
+  // The decision import (#1327 S4) sits under `…/decisions` but is not a tracker route: a `project` row of the
+  // route-scope inventory, owner-only (routes/decision-log-import.spec.ts).
   const trackerRoutes = [
     ...new Set(
       createApiApp()
         .routes.filter(
           (route) =>
             route.method !== 'ALL' &&
+            !route.path.startsWith('/api/v1/projects/:slug/decisions/import') &&
             /^\/api\/v1\/projects\/:slug\/(items|sprints|labels|prs|requests|decisions|jobs|runner-policy|team-config|dispatch|gate-source|schedule|actions-setup|orchestration|chat|team\/graph|goal|designs\/:issue\/revisions)\b/.test(
               route.path,
             ),

@@ -40,6 +40,10 @@
   Cache-Control: no-cache
 /decisions
   Cache-Control: no-cache
+/decisions/import
+  Cache-Control: no-cache
+/decisions/*
+  Cache-Control: no-cache
 /overview
   Cache-Control: no-cache
 /analytics

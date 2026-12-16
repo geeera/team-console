@@ -113,6 +113,10 @@ export const ROUTE_SCOPES = {
   [`POST ${P}/requests/:id/handled`]: PROJECT,
   // #445: the decisions feed and pull request links (the project-wide requests list is `GET ${P}/requests?state=`).
   [`GET ${P}/decisions`]: PROJECT,
+  // #1327 S4: the owner's one-time decision import (`projectOwnerRefusal`; a job is refused before it).
+  [`GET ${P}/decisions/import`]: PROJECT,
+  [`POST ${P}/decisions/import`]: PROJECT,
+  [`POST ${P}/decisions/import/stop`]: PROJECT,
   [`POST ${P}/items/:key/pr-links`]: PROJECT,
   [`GET ${P}/sprints`]: PROJECT,
   [`GET ${P}/sprints/:number`]: PROJECT,

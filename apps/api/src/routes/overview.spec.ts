@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import {
   OWNER_ACCOUNT_ID,
   type AnalyticsDto,
+  type NeedsYouDto,
   type OverviewDto,
   type OverviewProjectDto,
   type OverviewProjectReadDto,
@@ -200,6 +201,31 @@ describe('GET /api/v1/overview', () => {
       { snoozed: true, until: null, allowsUrgent: true, since: '2026-10-01T09:00:00Z' },
       { snoozed: false },
     ]);
+  });
+
+  it('lists for each project exactly the issues Needs you lists (#1424)', async () => {
+    const repos: Record<string, Repo> = {
+      'geeera/alpha': activeRepo(),
+      'geeera/beta': { projectYml: 'name: beta\n', issues: [], milestones: [] },
+      'geeera/gamma': activeRepo(),
+    };
+    await seedRepos(repos);
+    const github = githubOf(stubGitHub(overviewGitHub(repos)));
+    const body = await overview(github);
+    const needsYouResponse = await fetchApi('/api/v1/needs-you', localEnv(), { github });
+    expect(needsYouResponse.status).toBe(200);
+    const needsYou = (await needsYouResponse.json()) as NeedsYouDto;
+
+    const numbersOf = (slug: string): number[] =>
+      needsYou.items.filter((item) => item.project.slug === slug).map((item) => item.number);
+    for (const row of body.projects.map(read)) {
+      expect(
+        [...row.needsYou].sort((a, b) => a - b),
+        row.slug,
+      ).toEqual(numbersOf(row.slug).sort((a, b) => a - b));
+    }
+    expect(body.projects.map(read).flatMap((row) => row.needsYou)).toHaveLength(needsYou.items.length);
+    expect(needsYou.items.length).toBeGreaterThan(0);
   });
 
   it('leaves archived projects out', async () => {

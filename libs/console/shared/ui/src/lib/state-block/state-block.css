@@ -68,6 +68,18 @@
   display: none;
 }
 
+/* The «Пульт» seal (#1327): the glyph inside the release seal's ring, a job closed rather than a list emptied. */
+.tc-state-block__seal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: var(--seal-size);
+  height: var(--seal-size);
+  margin-bottom: var(--space-2);
+  border: var(--border-w-strong) solid var(--success-text);
+  border-radius: var(--r-round);
+}
+
 /* The clear desk: an empty sheet of paper with a green stamp, the title in the serif as its one line. */
 :host(.tc-state-block--desk) {
   padding: var(--space-8) var(--space-4);
