@@ -100,7 +100,7 @@
     >
   </tc-state-block>
   } @else {
-  <ul class="runners__grid" [class.runners__grid--single]="runners().length === 1">
+  <ul class="tc-grid">
     @for (runner of runners(); track runner.runnerId) {
     <li><tc-runner-limits-card [runner]="runner" [now]="now()" /></li>
     }
@@ -116,7 +116,7 @@
 <div class="skeleton" aria-busy="true" data-testid="limits-loading">
   <span class="tc-sr-only" role="status">{{ words().t('limits.loading') }}</span>
   <div class="skeleton__hero" aria-hidden="true"></div>
-  <div class="runners__grid" aria-hidden="true">
+  <div class="tc-grid" aria-hidden="true">
     <div tc-status-card loading></div>
     <div tc-status-card loading></div>
   </div>

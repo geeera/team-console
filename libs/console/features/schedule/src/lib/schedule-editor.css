@@ -32,6 +32,15 @@
   color: var(--text-2);
 }
 
+/* #1423 S2: the lead reads at the measure; the time zone field (a `<select>` until S1) is a form row. */
+.schedule__lead {
+  max-width: var(--measure);
+}
+
+.schedule__zone {
+  max-width: var(--page-w-read);
+}
+
 .schedule__muted {
   display: flex;
   align-items: center;

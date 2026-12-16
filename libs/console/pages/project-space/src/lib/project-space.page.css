@@ -44,9 +44,9 @@
   margin-left: 0;
 }
 
+/* #1423 S2: the banner and the body share the page frame; the banner's text keeps its own measure (banner.css). */
 .space__banner {
   display: block;
-  max-width: var(--log-max);
   width: 100%;
   margin: 0 auto;
   padding: var(--space-3) var(--pad-x) 0;
@@ -77,24 +77,15 @@
 
 .space__body {
   flex: 1;
-  max-width: var(--log-max);
   width: 100%;
   margin: 0 auto;
   padding: var(--space-4) var(--pad-x) var(--space-8);
-}
-
-.space__body--wide {
-  max-width: none;
 }
 
 /* A section that is a .tc-page (the PR page) already sits in this body's padding: no second inset. */
 .space__body ::ng-deep .tc-page {
   margin-inline: 0;
   padding-inline: 0;
-}
-
-:host(.tc-space--cards) .space__body {
-  max-width: var(--cards-max);
 }
 
 :host(.tc-space--phone) .space__body {
@@ -112,8 +103,7 @@
   }
 
   .space__banner,
-  .space__body,
-  :host(.tc-space--cards) .space__body {
+  .space__body {
     max-width: var(--page-max);
   }
 

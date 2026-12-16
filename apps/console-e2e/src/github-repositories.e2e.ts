@@ -189,10 +189,12 @@ test('#348: a private repository wears a lock badge with a hint, and rows new af
 });
 
 /**
- * #374: long enough to overflow the text column at 1440 px too, so the check means the same on both widths, and
- * within GitHub's 100 characters with its suffix (the client drops a longer name as not a repository).
+ * #374: within GitHub's 100 characters with its suffix (the client drops a longer name as not a repository). The
+ * full-width page frame (#1423) gives a row more room at 1440 px than such a name needs, so the desktop case runs at
+ * `NARROW_DESKTOP_WIDTH`, the narrowest width that keeps the sidebar layout, where the name still overflows.
  */
 const LONG_NAME = `a-really-long-repository-name-to-check-wrapping-${'x'.repeat(40)}`;
+const NARROW_DESKTOP_WIDTH = 900;
 const LONG_ROWS: readonly InstallationRepositoryDto[] = [
   { fullName: `geeera/${LONG_NAME}-add`, private: true, registration: { state: 'none' } },
   {
@@ -212,6 +214,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width > NARROW_DESKTOP_WIDTH) {
+      await page.setViewportSize({ width: NARROW_DESKTOP_WIDTH, height: viewport.height });
+    }
     // The installation's list is stretched in the browser: the api's mock repositories stay as other specs expect.
     await page.route(`**${INSTALLATION_REPOSITORIES_URL}*`, async (route) => {
       const response = await route.fetch();

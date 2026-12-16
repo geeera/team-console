@@ -12,18 +12,10 @@ import { NoticeList } from '@console/widgets/notice-list';
   selector: 'tc-notices-page',
   imports: [NoticeList, SrOnlyOnPhone, TranslocoPipe],
   template: `
-    <div class="tc-page notices">
+    <div class="tc-page">
       <h1 tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">{{ 'notices.title' | transloco }}</h1>
       <tc-notice-list />
     </div>
-  `,
-  styles: `
-    @media (min-width: 900px) {
-      .notices {
-        max-width: var(--page-max);
-        padding-inline: var(--pad-x);
-      }
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

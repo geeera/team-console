@@ -265,19 +265,28 @@ select {
   }
 }
 
-/* One column of content on a screen: the cross-project pages and Settings share it. */
+/*
+ * The one page frame (#1423 S2): every cross-project page and Settings screen is a `.tc-page`, as wide as the shell's
+ * main column up to `--page-w-full` (`--wide` and `--read` pick the narrower caps). Below 900 px the frame is the
+ * viewport less the gutters. What is narrower than the frame says so itself: prose at `--measure`, a collection in a
+ * `.tc-grid`; the page never caps its content for them, so the header's actions and the content share one right edge.
+ */
 .tc-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: var(--log-max);
+  width: 100%;
+  max-width: var(--page-w-full);
   margin: 0 auto;
   padding: var(--space-5) var(--space-4) calc(var(--space-8) + var(--safe-bottom));
 }
 
-/* A page of decision cards (#276): wide enough for two cards side by side on a Mac. */
-.tc-page--cards {
-  max-width: var(--cards-max);
+.tc-page--wide {
+  max-width: var(--page-w-wide);
+}
+
+.tc-page--read {
+  max-width: var(--page-w-read);
 }
 
 /* #1145: from 900 px a page starts at the same edge as a project's title instead of floating between two margins. */
@@ -286,6 +295,40 @@ select {
     margin-inline: var(--page-inset) auto;
     padding-inline: var(--pad-x);
   }
+}
+
+/*
+ * A collection of peers (#1423 S2): as many columns of at least `--grid-min` as fit the frame, every row sharing its
+ * height. `auto-fill` keeps one item at its own size, so a collection reads as one; `--fit` lets a lone item span.
+ * On a list element it also drops the bullets, so `<ul class="tc-grid tc-grid--tile">` needs no reset of its own.
+ */
+.tc-grid {
+  --grid-min: var(--grid-min-card);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-min)), 1fr));
+  gap: var(--grid-gap);
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tc-grid--tile {
+  --grid-min: var(--grid-min-tile);
+}
+
+.tc-grid--fit {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--grid-min)), 1fr));
+}
+
+/*
+ * A row of form controls (#1423 S2): a segmented group, a text field with its button. In a frame wider than a form
+ * reads at, the row stops at the reading column's width instead of stretching a control across 1100 px; a short
+ * field (a number, a date) keeps its own width and needs no row.
+ */
+.tc-form-row {
+  max-width: var(--page-w-read);
 }
 
 .tc-page__title {
@@ -300,7 +343,7 @@ select {
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-3);
-  max-width: var(--log-max);
+  max-width: var(--page-w-read);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }

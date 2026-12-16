@@ -8,7 +8,12 @@ import { Segment, SegmentedRadio } from '@console/shared/ui';
   selector: 'tc-skin-setting',
   imports: [Segment, SegmentedRadio, TranslocoPipe],
   template: `
-    <fieldset tc-segmented [legend]="'settings.skin.choose' | transloco" data-testid="skin-setting">
+    <fieldset
+      tc-segmented
+      class="tc-form-row"
+      [legend]="'settings.skin.choose' | transloco"
+      data-testid="skin-setting"
+    >
       @for (skin of skins; track skin) {
         <label tc-segment [attr.data-testid]="'skin-' + skin">
           <input

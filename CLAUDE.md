@@ -360,7 +360,10 @@ then delete the generated placeholder component, keep `src/index.ts` as the only
 an explicit `lint` target in `project.json`; remove it — `@nx/eslint/plugin` infers it.
 
 Shared libs that exist: `@console/shared/ui` (the kit, «Пульт» by default with Paper Desk as the classic skin — tokens in `src/tokens/tokens.css` + `breakpoints.ts`,
-global `src/styles/base.css`, `motion.css` (the `m-*` enter/leave classes, #506) and `overlay.css`; primitives `Button`/`IconButton`, `Card` (with the stamp), `Chip`,
+global `src/styles/base.css` (the one page frame, #1423 S2: `.tc-page` is as wide as the main column up to `--page-w-full`,
+`--wide`/`--read` cap it at `--page-w-wide`/`--page-w-read`; inside it text reads at `--measure`, a collection sits in a `.tc-grid`
+of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--log-max`/`--cards-max` are deprecated aliases),
+`motion.css` (the `m-*` enter/leave classes, #506) and `overlay.css`; primitives `Button`/`IconButton`, `Card` (with the stamp), `Chip`,
 `Field`/`FieldControl`, `DatePicker` (#307: typed `ДД.ММ.ГГГГ` + a CDK-overlay calendar popover, a `Sheet` below 520 px; CVA with ISO `YYYY-MM-DD`; `ConfirmInput.type: 'date'` renders it; `tools/design-lint` fails on any native date/time input), `Icon`, `List`/`ListRow`, `Sheet` service (bottom sheet on the phone, dialog elsewhere, on the
 CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --sheet-full-h` and hands the scrolling to
 the content, #277; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them

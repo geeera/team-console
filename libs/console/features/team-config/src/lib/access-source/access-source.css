@@ -4,8 +4,10 @@
   gap: var(--space-3);
 }
 
+/* #1423 S2: a choice list stops at a form row's width inside the wide Team frame. */
 .access__group {
   margin: 0;
+  max-width: var(--page-w-read);
 }
 
 .access__value {
