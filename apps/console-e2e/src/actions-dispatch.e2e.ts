@@ -5,6 +5,7 @@ import { ru } from './support/i18n';
 import { claimStatus, enrolRunner } from './support/runner';
 import { apiClient, seed, useApiKey } from './support/stack';
 import { localD1, switchToConsoleTracker } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /**
  * GitHub Actions dispatch (#670) end to end on the local stack: Settings › Runners tells the owner plainly that the
@@ -39,7 +40,7 @@ async function runNow(api: APIRequestContext, slug: string): Promise<JobDto> {
 async function openDispatch(page: Page, slug: string) {
   await page.goto('/settings/runners');
   await expect(page.getByRole('heading', { level: 1, name: ru('runners.title') })).toBeFocused();
-  await page.getByTestId('runners-policy-pick').selectOption(slug);
+  await pickOption(page.getByTestId('runners-policy-pick'), slug);
   const editor = page.getByTestId('runners-dispatch');
   await expect(editor.getByRole('heading', { name: ru('runners.dispatch.title') })).toBeVisible();
   await expect(editor.getByTestId('project-dispatch-form')).toBeVisible();
@@ -159,7 +160,7 @@ test('a pinned placement stays when the project goes to GitHub Actions, and pick
     const placement = page.getByTestId('runners-policy-project');
     await expect(placement.getByText(ru('runners.policy.note'))).toBeVisible();
     await placement.getByTestId('policy-mode-pinned').check();
-    await placement.getByTestId('policy-pinned').selectOption(mac.id);
+    await pickOption(placement.getByTestId('policy-pinned'), mac.id);
     await placement.getByTestId('runner-policy-save').click();
     await expect(placement.getByTestId('runner-policy-saved')).toHaveText(ru('runners.policy.saved'));
 

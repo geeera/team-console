@@ -622,7 +622,7 @@ describe('QuestionList', () => {
     expect(root.querySelector('tc-question-card')).toBeNull();
   });
 
-  it('names the projects it could not read, and those beyond the cap, while listing the rest', async () => {
+  it('names the projects it could not read, and those left unread, which it can ask for again', async () => {
     const { settle, root } = await render(null);
     const body = needsYouBody([needsYouItem(TC, 72)]);
     http.expectOne(NEEDS_YOU_ITEMS_URL).flush({
@@ -648,6 +648,11 @@ describe('QuestionList', () => {
     );
     expect(root.querySelector('[data-testid="omitted"]')?.textContent).toContain('Seventh');
     expect(root.querySelectorAll('tc-question-card')).toHaveLength(1);
+
+    root.querySelector<HTMLButtonElement>('[data-testid="omitted-load"]')?.click();
+    http.expectOne(NEEDS_YOU_ITEMS_URL).flush(body);
+    await settle();
+    expect(root.querySelector('[data-testid="omitted"]')).toBeNull();
   });
 
   it('names a project whose console app has new permissions to accept (#792)', async () => {

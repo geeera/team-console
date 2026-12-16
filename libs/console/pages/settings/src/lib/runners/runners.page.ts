@@ -29,7 +29,7 @@ import { ProjectDispatchEditor } from '@console/features/project-dispatch';
 import { RunnerPolicyEditor } from '@console/features/runner-policy';
 import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Field, FieldControl, Icon, injectRetryFocus, StateBlock } from '@console/shared/ui';
+import { Button, Field, Icon, injectRetryFocus, Select, StateBlock } from '@console/shared/ui';
 import {
   isRunnerScopeFixed,
   type LimitsRunnerDto,
@@ -48,13 +48,13 @@ import {
   imports: [
     Button,
     Field,
-    FieldControl,
     Icon,
     LocalTimePipe,
     ProjectDispatchEditor,
     RouterLink,
     RunnerCard,
     RunnerPolicyEditor,
+    Select,
     StateBlock,
     TranslocoPipe,
   ],
@@ -95,6 +95,9 @@ export class RunnersPage {
     const slug = this.projectSlug();
     return slug === null ? null : teamSettingsUrlOf(slug);
   });
+  protected readonly projectOptions = computed(() =>
+    this.projects().map((project) => ({ value: project.slug, label: project.displayName })),
+  );
   protected readonly projectSlug = computed(() => {
     const picked = this.pickedSlug();
     const projects = this.projects();

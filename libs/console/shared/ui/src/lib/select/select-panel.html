@@ -1,0 +1,47 @@
+<div
+  class="tc-select-panel__list"
+  role="listbox"
+  tabindex="0"
+  [id]="data.listboxId"
+  [attr.aria-label]="data.label"
+  [attr.aria-activedescendant]="activeId()"
+  (keydown)="onKeydown($event)"
+  (click)="onClick($event)"
+  (pointermove)="onPointerMove($event)"
+>
+  @for (group of groups; track $index; let g = $index) { @if (g > 0) {
+  <div class="tc-select-panel__sep" role="separator"></div>
+  } @if (group.label) {
+  <div role="group" [attr.aria-labelledby]="groupLabelId(g)">
+    <div class="tc-select-panel__group tc-kicker" [id]="groupLabelId(g)">{{ group.label }}</div>
+    <ng-container *ngTemplateOutlet="items; context: { $implicit: group.options, g: g }" />
+  </div>
+  } @else {
+  <ng-container *ngTemplateOutlet="items; context: { $implicit: group.options, g: g }" />
+  } }
+</div>
+
+<ng-template #items let-options let-g="g">
+  @for (option of options; track option.value; let i = $index) { @let index = flatIndex(g, i);
+  <div
+    class="tc-select-panel__option"
+    role="option"
+    [id]="optionId(index)"
+    [class.tc-select-panel__option--active]="active() === index"
+    [attr.aria-selected]="isSelected(option) ? 'true' : 'false'"
+    [attr.aria-disabled]="option.disabled ? 'true' : null"
+    [attr.data-value]="option.value"
+    [attr.data-index]="index"
+  >
+    <span class="tc-select-panel__icon">
+      @if (isSelected(option)) {
+      <tc-icon name="check" size="sm" />
+      }
+    </span>
+    <span class="tc-select-panel__label" dir="auto">{{ option.label }}</span>
+    @if (option.hint) {
+    <span class="tc-select-panel__hint">{{ option.hint }}</span>
+    }
+  </div>
+  }
+</ng-template>

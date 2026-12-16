@@ -16,14 +16,12 @@
   </div>
   <div class="page__controls">
     <tc-field class="page__scope" [label]="'analytics.scopeLabel' | transloco">
-      <select tcInput data-testid="analytics-scope" (change)="onScopeChange($event)">
-        <option value="" [selected]="(request()?.project ?? null) === null">
-          {{ 'analytics.scopeAll' | transloco }}
-        </option>
-        @for (scope of scopes(); track scope.slug) {
-        <option [value]="scope.slug" [selected]="request()?.project === scope.slug">{{ scope.name }}</option>
-        }
-      </select>
+      <tc-select
+        data-testid="analytics-scope"
+        [options]="scopeOptions()"
+        [value]="request()?.project ?? ''"
+        (valueChange)="onScopeChange($event)"
+      />
     </tc-field>
     <fieldset tc-segmented data-testid="analytics-range" [legend]="'analytics.rangeLabel' | transloco">
       @for (range of ranges(); track range) {

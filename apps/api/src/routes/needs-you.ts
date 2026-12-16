@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { renderRunnerWorkflow } from '@shared/actions-workflow';
 import {
-  NEEDS_YOU_MAX_PROJECTS,
   type NeedsYouActionsDriftDto,
   type NeedsYouBudgetStopDto,
   type NeedsYouConcurrencyStopDto,
@@ -17,8 +16,11 @@ import type { ApiGitHub } from '../github';
 import { orchestrationWaitsOf, stalledJobsOf } from '@worker/orchestration';
 import { canManageProject, scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
 import { ownerMoneyOf } from '../projects/owner-money';
+import { isGitHubProblem } from '../projects/repository-checks';
 import { projectProblemOf } from '../read-models/errors';
+import { FAN_OUT_CONCURRENCY, mapInOrder, NEEDS_YOU_GITHUB_BUDGET } from '../read-models/fan-out';
 import { ProjectReads } from '../read-models/project-reads';
+import { SubrequestBudget } from '../read-models/subrequest-budget';
 import { TrackerReads, readsRows } from '../read-models/tracker-reads';
 
 /** A project's inbox as read, before it is tagged with the project. */
@@ -28,12 +30,11 @@ type ProjectInbox = Omit<Extract<ProjectInboxResult, { readonly inbox: unknown }
  * `GET /api/v1/needs-you` (#35, #9 row 8): the inbox of every active project **of the request's scope** (ADR 0008
  * decision 2, #466), merged.
  *
- * Subrequest budget (Workers free plan: 50 per request). The first NEEDS_YOU_MAX_PROJECTS (6) GitHub-backed active
- * projects are read, each at most 6 subrequests on a cold isolate (installation lookup, token mint, ≤ 3 pages of
- * open issues, project.yml; see `ProjectReads`) → ≤ 36, plus 4 D1 queries (the registry, its tracker columns, the
- * budget stops, the concurrency stops, the Actions workflow judgements) and the Access key set → ≤ 41. Later GitHub-backed projects are listed in `omittedProjects`, not read. Within the read
- * cache's TTL a project costs nothing. A console-tracker project (#434) is one D1 query and no subrequest, so every
- * one is read and none counts against the cap.
+ * Subrequest budget (see `read-models/fan-out.ts`): GitHub-backed projects are read in registry order while
+ * `NEEDS_YOU_GITHUB_BUDGET` lasts, each at most 6 subrequests on a cold isolate (installation lookup, token mint,
+ * ≤ 3 pages of open issues, project.yml; see `ProjectReads`), usually 4. A project the budget cannot finish is listed
+ * in `omittedProjects`; the next request reads it, finding the others in the read cache, where they cost nothing. A
+ * console-tracker project (#434) is one D1 query and no subrequest, so every one is read.
  *
  * A project that fails is reported on its own row and the others are still shown — except a GitHub rate limit,
  * which the whole answer surfaces as 429 with `Retry-After` (the longest wait any project got), because the next
@@ -53,33 +54,32 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
   return new Hono<WorkerHonoEnv<ApiEnv>>().get('/', async (c) => {
     const active = await scopedProjectsOf(c);
     const trackers = new Map(active.map((row) => [row.slug, trackerProjectOf(row)]));
-    // The cap is GitHub's subrequest budget: row-backed projects are read in full, in registry order with the rest.
-    let githubBacked = 0;
-    const read = active.filter(
-      (row) => readsRows(trackers.get(row.slug)) || ++githubBacked <= NEEDS_YOU_MAX_PROJECTS,
-    );
-    const omitted: NeedsYouProjectRef[] = active
-      .filter((row) => !read.includes(row))
-      .map((row) => ({ slug: row.slug, name: row.display_name }));
-
-    const settled = await Promise.allSettled(
-      read.map(async (row): Promise<ProjectInbox> => {
-        const tracker = trackers.get(row.slug);
-        if (readsRows(tracker)) {
-          return TrackerReads.of(c.env.DB, tracker, c.get('logger')).needsYou();
-        }
-        return {
-          inbox: await new ProjectReads(github, c.env, row, parseRepoName(row.repo), github.now).inbox(),
-        };
-      }),
-    );
+    const budget = new SubrequestBudget(NEEDS_YOU_GITHUB_BUDGET);
+    const outcomes = await mapInOrder(active, FAN_OUT_CONCURRENCY, async (row) => {
+      const [outcome] = await Promise.allSettled([
+        (async (): Promise<ProjectInbox> => {
+          const tracker = trackers.get(row.slug);
+          if (readsRows(tracker)) {
+            return TrackerReads.of(c.env.DB, tracker, c.get('logger')).needsYou();
+          }
+          const repo = parseRepoName(row.repo);
+          const connection = await budget.connectionFor(await github.connect(c.env), repo);
+          return { inbox: await new ProjectReads(github, c.env, row, repo, github.now, connection).inbox() };
+        })(),
+      ]);
+      return { row, outcome };
+    });
+    // Not a failure of the project: the budget ran out before it, and the next request reads it.
+    const isPending = ({ outcome }: (typeof outcomes)[number]): boolean =>
+      outcome.status === 'rejected' && isGitHubProblem(outcome.reason, 'github-request-budget');
+    const omitted: NeedsYouProjectRef[] = outcomes
+      .filter(isPending)
+      .map(({ row }) => ({ slug: row.slug, name: row.display_name }));
+    const attempted = outcomes.filter((entry) => !isPending(entry));
+    const read = attempted.map(({ row }) => row);
 
     let rateLimit: GitHubError | undefined;
-    const results: ProjectInboxResult[] = settled.map((outcome, index) => {
-      const row = read[index];
-      if (row === undefined) {
-        throw new Error('settled results outnumber the projects read');
-      }
+    const results: ProjectInboxResult[] = attempted.map(({ row, outcome }) => {
       const project = { slug: row.slug, name: row.display_name };
       if (outcome.status === 'fulfilled') {
         return { project, ...outcome.value };

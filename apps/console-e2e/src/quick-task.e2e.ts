@@ -227,7 +227,7 @@ test('an identity the tracker refuses never sees New task', async ({ page }) => 
 test('Needs you offers New task, and the dot shows while a draft waits', async ({ page }, testInfo) => {
   await page.goto('/needs-you');
   let sheet = await openNewTask(page, testInfo);
-  await expect(sheet.getByTestId('quick-task-project')).toHaveValue(SLUG);
+  await expect(sheet.getByTestId('quick-task-project')).toHaveAttribute('data-value', SLUG);
   await sheet.getByTestId('quick-task-title').fill('Thought on the way');
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();

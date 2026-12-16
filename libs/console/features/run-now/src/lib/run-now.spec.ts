@@ -4,6 +4,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { queuedJobFixture, RUN_NOW_KINDS } from '@console/entities/job';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
 import { problemTypeOf, type JobDto } from '@shared/contracts';
 import { RunNow, type RunNowWait } from './run-now';
 
@@ -28,7 +29,7 @@ describe('RunNow', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const select = root.querySelector('[data-testid="run-now-kind"]') as HTMLSelectElement;
+    const select = root.querySelector('[data-testid="run-now-kind"]') as HTMLButtonElement;
     const submit = root.querySelector('[data-testid="run-now-submit"]') as HTMLButtonElement;
     return { fixture, root, select, submit, http: TestBed.inject(HttpTestingController) };
   }
@@ -41,18 +42,18 @@ describe('RunNow', () => {
     await fixture.whenStable();
   }
 
-  it('offers the Run now kinds under a labelled picker', () => {
+  it('offers the Run now kinds under a labelled picker', async () => {
     const { root, select } = setup();
-    expect([...select.options].map((option) => option.value)).toEqual([...RUN_NOW_KINDS]);
-    expect(select.options[1]?.textContent?.trim()).toBe('Слот разработки');
+    const options = await selectOptionsOf(select);
+    expect(options.map((option) => option.value)).toEqual([...RUN_NOW_KINDS]);
+    expect(options[1]?.label).toBe('Слот разработки');
     const label = root.querySelector(`label[for="${select.id}"]`);
     expect(label?.textContent).toContain('Что запустить');
   });
 
   it('queues the chosen kind, waits while the request is out, and emits the job', async () => {
     const { fixture, root, select, submit, http } = setup();
-    select.value = 'slot-qa';
-    select.dispatchEvent(new Event('change'));
+    await pickSelectOption(select, 'slot-qa');
     submit.click();
     fixture.detectChanges();
 

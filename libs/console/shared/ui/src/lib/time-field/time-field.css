@@ -1,0 +1,55 @@
+/* #1423 S3: the kit's input box (field.css) with a clock inside its left padding; same box as DatePicker. */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tc-time-field__group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.tc-time-field__icon {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.tc-time-field__input {
+  display: block;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--input-pad-y) var(--space-3) var(--input-pad-y)
+    calc(var(--space-3) + var(--icon-size-sm) + var(--space-2));
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+  line-height: var(--lh-snug);
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.tc-time-field__input::placeholder {
+  color: var(--text-3);
+}
+
+.tc-time-field__input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 var(--border-w) var(--focus);
+}
+
+:host(.tc-time-field--invalid) .tc-time-field__input {
+  border-color: var(--danger-text);
+}
+
+:host(.tc-time-field--disabled) .tc-time-field__input {
+  opacity: var(--disabled-opacity);
+}

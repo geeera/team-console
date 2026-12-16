@@ -87,6 +87,7 @@
     "emptyHint": "Los equipos están trabajando; recibirá una notificación cuando le necesiten.",
     "lead": "Esperan respuesta: {{n}} · proyectos: {{k}}",
     "omitted": "No se han leído esta vez: {{names}}",
+    "omittedAction": "Cargar el resto",
     "leadNoQuestions": "Sin preguntas · proyectos: {{k}}",
     "attention": {
       "label": "Proyectos que esperan su respuesta",
@@ -1976,6 +1977,23 @@
       "min": "Elija el {{date}} o una fecha posterior.",
       "max": "Elija el {{date}} o una fecha anterior.",
       "unavailableDay": "Esa fecha no está disponible. Elija otra."
+    },
+    "numberInput": {
+      "decrease": "Menos",
+      "increase": "Más",
+      "invalid": "Eso no es un número. Escriba uno, por ejemplo {{example}}.",
+      "min": "No menos de {{min}}.",
+      "max": "No más de {{max}}.",
+      "step": "En pasos de {{step}}: por ejemplo, {{example}}."
+    },
+    "searchField": {
+      "clear": "Borrar la búsqueda"
+    },
+    "timeField": {
+      "placeholder": "HH:MM",
+      "invalid": "Esa hora no existe. Escríbala como HH:MM, por ejemplo {{example}}.",
+      "min": "Elija las {{time}} o más tarde.",
+      "max": "Elija las {{time}} o más temprano."
     }
   },
   "stories": {
@@ -2299,7 +2317,11 @@
       "next": "En el siguiente",
       "nextHint": "Sprint 03, demo el 30 de octubre.",
       "backlog": "Al backlog",
-      "backlogHint": "Sin sprint: podrá incluirla en el plan más tarde."
+      "backlogHint": "Sin sprint: podrá incluirla en el plan más tarde.",
+      "all": "Todas las preguntas",
+      "allHint": "2 de 3 marcadas.",
+      "consent": "Entiendo el riesgo y confirmo la ejecución sin supervisión",
+      "consentMissing": "Marque primero la casilla."
     },
     "tabs": {
       "aria": "Secciones del tablero",
@@ -2324,6 +2346,19 @@
       "none": "sin seleccionar",
       "marked": "fecha actual de la demo",
       "hatched": "Freeze"
+    },
+    "select": {
+      "label": "Tipo de ejecución",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Zona horaria",
+      "hint": "Qué ejecutar a mano.",
+      "placeholder": "Elija…",
+      "error": "Elija el tipo de ejecución.",
+      "offHint": "el rol está apagado",
+      "groupLive": "En línea",
+      "groupOffline": "Sin conexión",
+      "picked": "Elegido: {{value}}",
+      "none": "nada"
     },
     "ledger": {
       "status": "Estado",
@@ -2388,6 +2423,37 @@
       "pageTitle": "Todos los proyectos",
       "pageNote": "En la vista Pult la página tiene una cuadrícula; en la Clásica no. El monitor es la pantalla oscura en ambas.",
       "plainNote": "Un monitor sencillo: solo el texto en la vista Clásica, una línea oscura en la vista Pult."
+    },
+    "numberInput": {
+      "sessions": "Sesiones mientras está ocupado",
+      "sessionsHint": "De 0 a 10, un número entero.",
+      "share": "Parte del presupuesto",
+      "offlineAfter": "Sin conexión tras",
+      "minutes": "min",
+      "value": "Valor: {{value}}",
+      "empty": "vacío"
+    },
+    "searchField": {
+      "label": "Buscar decisiones",
+      "placeholder": "Un título, un número o una palabra del texto",
+      "typed": "Consulta: {{value}}"
+    },
+    "timeField": {
+      "label": "Hora de inicio",
+      "hint": "En la hora local del equipo, formato de 24 horas.",
+      "selected": "Seleccionado: {{time}}",
+      "none": "nada seleccionado"
+    },
+    "toggleChip": {
+      "filters": "Filtros de decisiones",
+      "mine": "Solo las mías",
+      "reversed": "Revertidas",
+      "project": "Proyecto",
+      "kind": "Tipo",
+      "pickProject": "Qué proyecto mostrar",
+      "all": "Todos los proyectos",
+      "offWhy": "No disponible sin conexión.",
+      "picked": "Elegido: {{value}}"
     }
   },
   "review": {

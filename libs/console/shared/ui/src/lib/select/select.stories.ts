@@ -1,0 +1,153 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import type { Meta, StoryObj } from '@storybook/angular';
+import { expect, userEvent, waitFor } from 'storybook/test';
+import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
+import { Field } from '../field/field';
+import { Select, type SelectGroup, type SelectOption } from './select';
+
+type Variant = 'kinds' | 'runners' | 'timezones';
+
+const KINDS = ['slot-pm', 'slot-dev', 'slot-qa', 'burn', 'audit', 'review', 'digest'] as const;
+
+/** A long list: every IANA zone the runtime knows (hundreds), as the schedule's time-zone field shows. */
+function timezones(): readonly SelectOption[] {
+  const zones =
+    'supportedValuesOf' in Intl
+      ? (Intl as unknown as { supportedValuesOf(key: string): string[] }).supportedValuesOf('timeZone')
+      : ['Europe/Kyiv', 'Europe/Berlin', 'UTC'];
+  return zones.map((zone) => ({ value: zone, label: zone }));
+}
+
+@Component({
+  selector: 'tc-story-select',
+  imports: [Field, FormsModule, Select, TranslocoPipe],
+  template: `
+    <div
+      style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: var(--dialog-max-w)"
+    >
+      <tc-field
+        [label]="fieldLabel()"
+        [hint]="variant() === 'kinds' ? ('stories.select.hint' | transloco) : ''"
+        [error]="invalid() ? ('stories.select.error' | transloco) : ''"
+        required
+      >
+        <tc-select
+          [options]="options()"
+          [groups]="groups()"
+          [placeholder]="'stories.select.placeholder' | transloco"
+          [disabled]="disabled()"
+          [ngModel]="value()"
+          (ngModelChange)="value.set($event)"
+        />
+      </tc-field>
+      <p style="margin: 0; font-size: var(--fs-sm); color: var(--text-2)">
+        {{ 'stories.select.picked' | transloco: { value: value() ?? ('stories.select.none' | transloco) } }}
+      </p>
+    </div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SelectStory {
+  private readonly transloco = inject(TranslocoService);
+
+  readonly variant = input<Variant>('kinds');
+  readonly initial = input<string | null>('slot-dev');
+  readonly disabled = input(false);
+  readonly invalid = input(false);
+  /** A kind that cannot be picked now (the role is switched off). */
+  readonly disabledKind = input<string | null>(null);
+
+  readonly value = linkedSignal<string | null>(() => this.initial());
+
+  protected readonly fieldLabel = computed(() => {
+    const key = { kinds: 'label', runners: 'runnerLabel', timezones: 'timezoneLabel' }[this.variant()];
+    return this.transloco.translate(`stories.select.${key}`);
+  });
+
+  protected readonly options = computed((): readonly SelectOption[] => {
+    switch (this.variant()) {
+      case 'kinds':
+        return KINDS.map((kind) => ({
+          value: kind,
+          label: this.transloco.translate(`jobs.kind.${kind}`),
+          disabled: kind === this.disabledKind(),
+          hint: kind === this.disabledKind() ? this.transloco.translate('stories.select.offHint') : undefined,
+        }));
+      case 'timezones':
+        return timezones();
+      case 'runners':
+        return [];
+    }
+  });
+
+  protected readonly groups = computed((): readonly SelectGroup[] | null =>
+    this.variant() === 'runners'
+      ? [
+          {
+            label: this.transloco.translate('stories.select.groupLive'),
+            options: [
+              { value: 'mac', label: 'Mac mini', hint: 'darwin/arm64' },
+              { value: 'vps', label: 'VPS', hint: 'linux/amd64' },
+            ],
+          },
+          {
+            label: this.transloco.translate('stories.select.groupOffline'),
+            options: [{ value: 'old-mac', label: 'Old Mac', disabled: true }],
+          },
+        ]
+      : null,
+  );
+}
+
+const meta: Meta<SelectStory> = {
+  title: 'Kit/Select',
+  component: SelectStory,
+  argTypes: {
+    variant: { control: 'inline-radio', options: ['kinds', 'runners', 'timezones'] },
+    initial: { control: 'text' },
+    disabled: { control: 'boolean' },
+    invalid: { control: 'boolean' },
+    disabledKind: { control: 'text' },
+  },
+};
+
+export default meta;
+type Story = StoryObj<SelectStory>;
+
+const opened = async (): Promise<void> => {
+  await userEvent.click(document.querySelector('[role="combobox"]') as HTMLElement);
+  await waitFor(() => expect(document.querySelector('[role="listbox"]')).not.toBeNull());
+};
+
+export const Default: Story = {};
+
+export const Placeholder: Story = { args: { initial: null } };
+
+export const Open: Story = { play: opened };
+
+export const Disabled: Story = { args: { disabled: true } };
+
+export const DisabledOption: Story = { args: { disabledKind: 'slot-qa' }, play: opened };
+
+export const Invalid: Story = { args: { initial: null, invalid: true } };
+
+export const LongList: Story = { args: { variant: 'timezones', initial: 'Europe/Kyiv' }, play: opened };
+
+export const Groups: Story = { args: { variant: 'runners', initial: 'vps' }, play: opened };
+
+export const KeyboardTypeAhead: Story = {
+  play: async () => {
+    await opened();
+    await userEvent.keyboard('с');
+  },
+};
+
+export const Phone: Story = { ...phoneViewport, play: opened };
+export const PhoneField: Story = { ...phoneViewport };
+export const English: Story = { globals: { lang: 'en' }, play: opened };
+export const Dark: Story = { ...darkTheme, play: opened };
+export const ReducedMotion: Story = { ...reducedMotion, play: opened };
+export const PultDay: Story = { ...pultDay, play: opened };
+export const PultNight: Story = { ...pultNight, play: opened };

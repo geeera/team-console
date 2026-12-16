@@ -6,6 +6,7 @@ import { expectAccessibleInPult, startOnPaperDesk, tokenColorOf } from './suppor
 import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /** Marks a runner suspect in the worker's local D1, as a sighting from a second address would. */
 async function markSuspect(workerIndex: number, runnerId: string): Promise<void> {
@@ -143,7 +144,7 @@ test('enrol a runner with a one-time code, see it listed, pin placement to it, n
   // 3. Placement: the account default pinned to this runner, applied at the next claim.
   const account = page.getByTestId('runners-policy-account');
   await account.getByTestId('policy-mode-pinned').check();
-  await account.getByTestId('policy-pinned').selectOption(runnerId);
+  await pickOption(account.getByTestId('policy-pinned'), runnerId);
   await account.getByTestId('runner-policy-save').click();
   await expect(account.getByTestId('runner-policy-saved')).toHaveText(ru('runners.policy.saved'));
   await expect(account.getByTestId('runner-policy-effective')).toHaveText(

@@ -4,6 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { claimStatus, enrolRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
+import { pickOption } from './support/select';
 
 /**
  * Run now and «Team jobs» on a project still on GitHub Issues (#775): the section shows on every project a runner may
@@ -140,7 +141,7 @@ test('the owner: no runner, then an offline one, then a ready one, and Run now f
     const kind = runs.getByRole('combobox', { name: ru('jobs.runNow.kind') });
     await expect(kind).toBeFocused();
     await expect(kind).toHaveAccessibleDescription(ru('jobs.runNow.hint'));
-    await kind.selectOption('digest');
+    await pickOption(kind, 'digest');
     await runs.getByTestId('run-now-submit').click();
     await expect(runs.getByTestId('run-now-outcome')).toHaveText(
       ru('jobs.runNow.queued', { kind: ru('jobs.kind.digest') }),

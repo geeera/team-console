@@ -39,6 +39,7 @@ describe('CheckRow', () => {
     expect([...rows].map((row) => row.getAttribute('role'))).toEqual(['listitem', 'listitem']);
     expect(boxes[0]?.closest('label')?.textContent).toContain('#72 Plan');
     expect(boxes[0]?.closest('label')?.textContent).toContain('Team recommends: start');
+    expect(boxes.every((box) => box.classList.contains('tc-check-glyph'))).toBe(true);
   });
 
   it('reflects and updates the two-way checked state', async () => {

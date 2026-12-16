@@ -15,23 +15,15 @@
   cursor: pointer;
 }
 
+/* The box is `.tc-check-glyph` (controls.css); it lines up with the first line of the title. */
 .tc-check-row__box {
-  flex: none;
-  width: var(--space-4);
-  height: var(--space-4);
-  margin: var(--space-px) 0 0;
-  accent-color: var(--accent);
-  cursor: inherit;
+  margin-top: var(--space-px);
 }
 
-.tc-check-row__box:focus-visible {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
-.tc-check-row__box:disabled,
-.tc-check-row__box:disabled + .tc-check-row__text {
+/* The row fades as one, glyph and words together. */
+.tc-check-row__label:has(.tc-check-row__box:disabled) {
   cursor: default;
+  opacity: var(--disabled-opacity);
 }
 
 .tc-check-row__text {

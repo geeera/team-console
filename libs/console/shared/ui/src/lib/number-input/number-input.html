@@ -1,0 +1,50 @@
+<div class="tc-number-input__group">
+  @if (steppers()) {
+  <button
+    type="button"
+    class="tc-step-btn tc-number-input__step"
+    tabindex="-1"
+    data-testid="number-decrease"
+    [attr.aria-label]="decreaseLabel()"
+    [disabled]="isInert() || atMin()"
+    (click)="stepBy(-1)"
+  >
+    <tc-icon name="minus" size="sm" />
+  </button>
+  }
+  <input
+    #textInput
+    class="tc-number-input__input"
+    type="text"
+    autocomplete="off"
+    enterkeyhint="done"
+    [attr.inputmode]="inputMode()"
+    [id]="controlId()"
+    [attr.aria-label]="ownLabel()"
+    [attr.aria-describedby]="describedByIds()"
+    [attr.aria-invalid]="isInvalid() ? 'true' : null"
+    [attr.aria-required]="field?.required() ? 'true' : null"
+    [placeholder]="placeholder()"
+    [value]="text()"
+    [disabled]="isDisabled()"
+    [readOnly]="readonly()"
+    (input)="onInput($event)"
+    (blur)="onBlur()"
+    (keydown)="onKeydown($event)"
+  />
+  @if (suffix()) {
+  <span class="tc-number-input__suffix" [id]="suffixId">{{ suffix() }}</span>
+  } @if (steppers()) {
+  <button
+    type="button"
+    class="tc-step-btn tc-number-input__step"
+    tabindex="-1"
+    data-testid="number-increase"
+    [attr.aria-label]="increaseLabel()"
+    [disabled]="isInert() || atMax()"
+    (click)="stepBy(1)"
+  >
+    <tc-icon name="plus" size="sm" />
+  </button>
+  }
+</div>

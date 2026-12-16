@@ -12,6 +12,7 @@ import {
 } from '@console/entities/analytics';
 import { ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { pickSelectOption, selectValueOf } from '@console/shared/ui/testing';
 import { of } from 'rxjs';
 import { AnalyticsPage } from './analytics.page';
 
@@ -107,12 +108,11 @@ describe('AnalyticsPage', () => {
 
   it('switches the scope through the URL, leaving a sprint for every project', async () => {
     const { harness, router, root } = await open('/analytics?project=team-console&range=sprint');
-    const select = root.querySelector<HTMLSelectElement>('[data-testid="analytics-scope"]');
-    expect(select?.value).toBe('team-console');
-    if (select !== null) {
-      select.value = '';
-      select.dispatchEvent(new Event('change'));
-    }
+    const select = root.querySelector<HTMLButtonElement>(
+      '[data-testid="analytics-scope"]',
+    ) as HTMLButtonElement;
+    expect(selectValueOf(select)).toBe('team-console');
+    await pickSelectOption(select, '');
     await settle(harness);
     expect(router.url).toBe('/analytics?range=30d');
   });

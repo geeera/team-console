@@ -77,35 +77,25 @@
 
   @if (form().mode === 'pinned') {
   <tc-field [label]="'runners.policy.pinnedRunner' | transloco" [error]="errorOf('pinned')" required>
-    <select
-      tcInput
+    <tc-select
       data-testid="policy-pinned"
+      [options]="runnerOptions(form().pinned)"
+      [value]="form().pinned"
+      [placeholder]="'runners.policy.choose' | transloco"
       [disabled]="saving()"
-      (change)="setPinned($any($event.target).value)"
-    >
-      <option value="" [selected]="form().pinned === ''">{{ 'runners.policy.choose' | transloco }}</option>
-      @if (form().pinned !== '' && !canPinTo(form().pinned)) {
-      <option [value]="form().pinned" selected>{{ nameOf(form().pinned) }}</option>
-      } @for (runner of live(); track runner.id) {
-      <option [value]="runner.id" [selected]="form().pinned === runner.id">{{ runner.name }}</option>
-      }
-    </select>
+      (valueChange)="setPinned($event)"
+    />
   </tc-field>
   } @if (form().mode === 'failover') {
   <tc-field [label]="'runners.policy.preferred' | transloco" [error]="errorOf('preferred')" required>
-    <select
-      tcInput
+    <tc-select
       data-testid="policy-preferred"
+      [options]="runnerOptions(form().preferred)"
+      [value]="form().preferred"
+      [placeholder]="'runners.policy.choose' | transloco"
       [disabled]="saving()"
-      (change)="setPreferred($any($event.target).value)"
-    >
-      <option value="" [selected]="form().preferred === ''">{{ 'runners.policy.choose' | transloco }}</option>
-      @if (form().preferred !== '' && !canPinTo(form().preferred)) {
-      <option [value]="form().preferred" selected>{{ nameOf(form().preferred) }}</option>
-      } @for (runner of live(); track runner.id) {
-      <option [value]="runner.id" [selected]="form().preferred === runner.id">{{ runner.name }}</option>
-      }
-    </select>
+      (valueChange)="setPreferred($event)"
+    />
   </tc-field>
 
   <div class="policy__fallback" role="group" [attr.aria-labelledby]="id + '-fallback'">
@@ -145,19 +135,16 @@
       </li>
       }
     </ol>
-    } @if (fallbackChoices().length > 0) {
+    } @if (fallbackOptions().length > 0) {
     <tc-field [label]="'runners.policy.addFallback' | transloco" [error]="errorOf('fallback')">
-      <select
-        tcInput
+      <tc-select
         data-testid="policy-add-fallback"
+        [options]="fallbackOptions()"
+        [value]="null"
+        [placeholder]="'runners.policy.choose' | transloco"
         [disabled]="saving()"
-        (change)="addFallback($any($event.target).value); $any($event.target).value = ''"
-      >
-        <option value="" selected>{{ 'runners.policy.choose' | transloco }}</option>
-        @for (runner of fallbackChoices(); track runner.id) {
-        <option [value]="runner.id">{{ runner.name }}</option>
-        }
-      </select>
+        (valueChange)="addFallback($event)"
+      />
     </tc-field>
     } @else if (errorOf('fallback')) {
     <p class="policy__error" role="alert">{{ errorOf('fallback') }}</p>

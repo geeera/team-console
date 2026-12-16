@@ -72,16 +72,12 @@
   }
 
   <tc-field required [label]="'quickTask.project' | transloco">
-    <select
-      tcInput
+    <tc-select
       data-testid="quick-task-project"
+      [options]="projectOptions"
       [value]="slug()"
-      (change)="setProject($any($event.target).value)"
-    >
-      @for (option of data.projects; track option.slug) {
-      <option [value]="option.slug" [selected]="option.slug === slug()">{{ option.displayName }}</option>
-      }
-    </select>
+      (valueChange)="setProject($event)"
+    />
   </tc-field>
 
   <tc-field

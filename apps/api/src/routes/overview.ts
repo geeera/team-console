@@ -17,37 +17,10 @@ import type { ApiGitHub } from '../github';
 import { scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
 import { projectProblemOf } from '../read-models/errors';
 import { githubGoalLineOf } from '../read-models/goal-facts';
+import { FAN_OUT_CONCURRENCY, mapInOrder, OVERVIEW_GITHUB_BUDGET } from '../read-models/fan-out';
 import { ProjectReads } from '../read-models/project-reads';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
 import { readsRows } from '../read-models/tracker-reads';
-
-/**
- * GitHub subrequests one overview request may spend. The Workers free plan allows 50 per request: this, plus the
- * registry query and the Access key set, leaves 4 for what the budget does not count (a "not installed" lookup's
- * `GET /app`, a token renewed after a 401).
- */
-export const OVERVIEW_GITHUB_BUDGET = 44;
-/** Projects read at once, in registry order, so the budget finishes the first ones rather than starting all. */
-export const OVERVIEW_CONCURRENCY = 2;
-
-async function mapInOrder<T, R>(
-  items: readonly T[],
-  concurrency: number,
-  map: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array<R>(items.length);
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      const item = items[index] as T;
-      results[index] = await map(item);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
-  return results;
-}
 
 /** The first failure among settled reads, after all of them have stopped spending the budget. */
 function valuesOrThrow<A, B, C>(
@@ -178,7 +151,7 @@ export function createOverviewRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
     };
     const now = new Date(github.now());
     const [projects, merged] = await Promise.all([
-      mapInOrder(active, OVERVIEW_CONCURRENCY, (row) => overviewRowOf(context, row)),
+      mapInOrder(active, FAN_OUT_CONCURRENCY, (row) => overviewRowOf(context, row)),
       mergedOf(c.env.DB, active, timezone, now),
     ]);
     const body: OverviewDto = { projects, merged, checkedAt: new Date(github.now()).toISOString() };

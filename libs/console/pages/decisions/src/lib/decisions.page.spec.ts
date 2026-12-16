@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { DECISIONS_URL, decisionEntryFixture } from '@console/entities/decision-log';
 import { NOTICES_URL } from '@console/entities/notice';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { selectOptionsOf } from '@console/shared/ui/testing';
 import type { DecisionLogListDto } from '@shared/contracts';
 import { DecisionsPage } from './decisions.page';
 
@@ -51,9 +52,7 @@ describe('DecisionsPage (#1327 S3)', () => {
     expect(root.querySelector('[data-testid="decisions-empty"]')?.textContent).toContain(
       'По вашим проектам решений пока нет',
     );
-    const kinds = [...root.querySelectorAll('[data-testid="decisions-filter-kind"] option')].map((option) =>
-      option.getAttribute('value'),
-    );
-    expect(kinds).toEqual(['', 'scope', 'design']);
+    const kind = root.querySelector('[data-testid="decisions-filter-kind"]') as HTMLElement;
+    expect((await selectOptionsOf(kind)).map((option) => option.value)).toEqual(['', 'scope', 'design']);
   });
 });

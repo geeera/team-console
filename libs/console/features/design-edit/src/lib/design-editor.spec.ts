@@ -6,6 +6,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { DesignBoardStore, type LiveDocState } from '@console/entities/design-board';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Sheet, type ConfirmOptions } from '@console/shared/ui';
+import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
 import { designRevisionsUrlOf, type DesignRevisionDto } from '@shared/contracts';
 import { of } from 'rxjs';
 import { DesignEditor } from './design-editor';
@@ -122,17 +123,14 @@ describe('DesignEditor', () => {
     const { root, settle } = await setup();
     layer(root, 's2')?.click();
     await settle();
-    const tone = root.querySelector<HTMLSelectElement>('#de-prop-tone');
-    expect([...(tone?.options ?? [])].map((option) => option.value)).toEqual([
+    const tone = root.querySelector<HTMLButtonElement>('#de-prop-tone') as HTMLButtonElement;
+    expect((await selectOptionsOf(tone)).map((option) => option.value)).toEqual([
       '',
       'neutral',
       'success',
       'danger',
     ]);
-    if (tone !== null) {
-      tone.value = 'success';
-      tone.dispatchEvent(new Event('change'));
-    }
+    await pickSelectOption(tone, 'success');
     await settle();
     expect(saveButton(root)?.textContent).toContain('(1)');
     root.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }));
@@ -193,7 +191,7 @@ describe('DesignEditor', () => {
     expect(root.querySelector('.de__words li')?.textContent?.trim()).toBe('Stat «В работе»: скрыт');
     layer(root, 's2')?.click();
     await settle();
-    expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('#de-prop-tone')?.disabled).toBe(true);
     [...root.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === 'Отозвать')
       ?.click();
@@ -217,7 +215,7 @@ describe('DesignEditor', () => {
     expect(root.textContent).toContain('На телефоне можно смотреть');
     layer(root, 's2')?.click();
     await settle();
-    expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('#de-prop-tone')?.disabled).toBe(true);
     expect(root.querySelector('.de__actions')).toBeNull();
     expect(root.querySelector('[data-testid="design-edit-comment"]')).not.toBeNull();
   });
@@ -228,7 +226,7 @@ describe('DesignEditor', () => {
     layer(root, 's2')?.click();
     await settle();
     expect(layer(root, 's2')?.getAttribute('aria-selected')).toBe('true');
-    expect(root.querySelector<HTMLSelectElement>('#de-prop-tone')?.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('#de-prop-tone')?.disabled).toBe(true);
     expect(root.querySelector('.de__actions')).toBeNull();
     expect(root.querySelector('[data-testid="design-edit-comment"]')).toBeNull();
     expect(saveButton(root)).toBeNull();

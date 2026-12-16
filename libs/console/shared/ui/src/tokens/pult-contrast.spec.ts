@@ -127,12 +127,13 @@ describe.each(SCHEMES)('«Пульт» skin — contrast in %s', (_scheme, token
     expect(contrast(hex(tokens, text), hex(tokens, on))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(['border-strong', 'focus'].flatMap((edge) => ['surface', 'bg'].map((on) => [edge, on] as const)))(
-    '--%s holds 3:1 on --%s',
-    (edge, on) => {
-      expect(contrast(hex(tokens, edge), hex(tokens, on))).toBeGreaterThanOrEqual(3);
-    },
-  );
+  it.each(
+    ['border-strong', 'control-edge', 'focus'].flatMap((edge) =>
+      ['surface', 'bg'].map((on) => [edge, on] as const),
+    ),
+  )('--%s holds 3:1 on --%s', (edge, on) => {
+    expect(contrast(hex(tokens, edge), hex(tokens, on))).toBeGreaterThanOrEqual(3);
+  });
 });
 
 // The Monitor (#1180) is ink in every skin: `tc-night` text over its grid line (`--night-border`) and its ground.
