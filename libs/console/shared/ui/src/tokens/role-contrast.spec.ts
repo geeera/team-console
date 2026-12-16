@@ -56,6 +56,17 @@ describe('role and night tokens — contrast', () => {
     );
   });
 
+  // #1423 S3: a self-drawn checkbox or radio has no text to identify it, so its edge is held to WCAG 1.4.11.
+  describe.each([
+    ['light', light],
+    ['dark', dark],
+    ['dark by prefers-color-scheme', darkAuto],
+  ])('--control-edge in %s', (_theme, tokens) => {
+    it.each(['surface', 'surface-2', 'bg'])('holds 3:1 on --%s', (on) => {
+      expect(contrast(value(tokens, 'control-edge'), value(tokens, on))).toBeGreaterThanOrEqual(3);
+    });
+  });
+
   it('gives both dark selectors the same role hues', () => {
     for (const role of ROLES) {
       expect(darkAuto[`--role-${role}`]).toBe(dark[`--role-${role}`]);

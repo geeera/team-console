@@ -1,0 +1,104 @@
+/* #1423 S3: the kit's input box (field.css) around a numeric text field, with optional −/+ cells and a unit. */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tc-number-input__group {
+  display: flex;
+  align-items: stretch;
+  min-height: var(--control-h);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.tc-number-input__group:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 var(--border-w) var(--focus);
+}
+
+:host(.tc-number-input--invalid) .tc-number-input__group {
+  border-color: var(--danger-text);
+}
+
+.tc-number-input__input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: var(--input-pad-y) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+  line-height: var(--lh-snug);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.tc-number-input__input::placeholder {
+  color: var(--text-3);
+}
+
+/* Between two cells the number reads centred, like NumberStepper's value. */
+:host(.tc-number-input--steppers) .tc-number-input__input {
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+
+.tc-number-input__suffix {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+:host(.tc-number-input--steppers) .tc-number-input__suffix {
+  padding-inline-end: var(--space-2);
+}
+
+.tc-number-input__step {
+  flex: none;
+  width: var(--control-h);
+}
+
+.tc-number-input__step:first-child {
+  border-inline-end: var(--border-w) solid var(--border);
+}
+
+.tc-number-input__step:last-child {
+  border-inline-start: var(--border-w) solid var(--border);
+}
+
+:host(.tc-number-input--disabled) .tc-number-input__group {
+  opacity: var(--disabled-opacity);
+}
+
+/* `size="sm"`: a filter bar or a limits band; on touch --control-h-sm is the 44 px target anyway. */
+:host(.tc-number-input--sm) .tc-number-input__group {
+  min-height: var(--control-h-sm);
+}
+
+:host(.tc-number-input--sm) .tc-number-input__input {
+  padding-block: 0;
+  font-size: var(--fs-sm);
+}
+
+:host(.tc-number-input--sm) .tc-number-input__step {
+  width: var(--control-h-sm);
+  min-height: var(--control-h-sm);
+}
+
+@media (pointer: coarse), (max-width: 519.98px) {
+  /* The touch keyboard has the digits; the field keeps the iOS-safe size. */
+  :host(.tc-number-input--sm) .tc-number-input__input {
+    font-size: var(--fs-input);
+  }
+}

@@ -201,16 +201,14 @@
         <div class="de__field" [class.de__field--inline]="spec.kind === 'bool'">
           <label [for]="'de-prop-' + key">{{ key }}</label>
           @switch (spec.kind) { @case ('enum') {
-          <select
-            [id]="'de-prop-' + key"
+          <tc-select
+            [inputId]="'de-prop-' + key"
+            [label]="key"
+            [options]="enumOptions(spec)"
+            [value]="propValue(node, key)"
             [disabled]="!canEdit()"
-            (change)="setProp(node, key, spec, $any($event.target).value)"
-          >
-            <option value="" [selected]="propValue(node, key) === ''">{{ t('designEdit.default') }}</option>
-            @for (option of spec.options; track option) {
-            <option [value]="option" [selected]="propValue(node, key) === option">{{ option }}</option>
-            }
-          </select>
+            (valueChange)="setProp(node, key, spec, $event)"
+          />
           } @case ('bool') {
           <input
             [id]="'de-prop-' + key"
@@ -251,17 +249,14 @@
         <div class="de__field" [class.de__field--inline]="control.options === null">
           <label [for]="'de-layout-' + control.key">{{ t('designEdit.layout.' + control.key) }}</label>
           @if (control.options; as options) {
-          <select
-            [id]="'de-layout-' + control.key"
+          <tc-select
+            [inputId]="'de-layout-' + control.key"
+            [label]="t('designEdit.layout.' + control.key)"
+            [options]="layoutOptions(options)"
+            [value]="layoutValue(node, control.key)"
             [disabled]="!canEdit()"
-            (change)="setLayout(node, control, $any($event.target).value)"
-          >
-            @for (option of options; track option) {
-            <option [value]="option" [selected]="layoutValue(node, control.key) === option">
-              {{ option }}
-            </option>
-            }
-          </select>
+            (valueChange)="setLayout(node, control, $event)"
+          />
           } @else {
           <input
             [id]="'de-layout-' + control.key"

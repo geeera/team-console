@@ -53,16 +53,12 @@
   }
 
   <tc-field class="schedule__zone" [label]="'schedule.timezone' | transloco" required>
-    <select
-      tcInput
+    <tc-select
       data-testid="schedule-timezone"
+      [options]="timezoneOptions()"
       [ngModel]="d.timezone"
       (ngModelChange)="setTimezone($event)"
-    >
-      @for (zone of timezones(); track zone) {
-      <option [value]="zone">{{ zone }}</option>
-      }
-    </select>
+    />
   </tc-field>
 
   <ol class="schedule__entries" data-testid="schedule-entries">

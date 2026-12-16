@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   commandKeyOf,
@@ -17,8 +18,8 @@ import {
   DIALOG_DATA,
   DialogRef,
   Field,
-  FieldControl,
   Icon,
+  SearchField,
   SheetFooter,
 } from '@console/shared/ui';
 import { DECISION_LOG_PAGE_MAX, type DecisionLogEntryDto, type DecisionLogRef } from '@shared/contracts';
@@ -67,10 +68,11 @@ type Phase = 'loading' | 'ready' | 'load-failed';
     Choice,
     ChoiceGroup,
     Field,
-    FieldControl,
+    FormsModule,
     Icon,
     LocalDayPipe,
     RouterLink,
+    SearchField,
     SheetFooter,
     TranslocoPipe,
   ],

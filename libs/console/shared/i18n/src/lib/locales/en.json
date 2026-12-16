@@ -87,6 +87,7 @@
     "emptyHint": "The teams are working; you'll get a notification when that changes.",
     "lead": "Waiting: {{n}} · projects: {{k}}",
     "omitted": "Not read this time: {{names}}",
+    "omittedAction": "Load the rest",
     "leadNoQuestions": "No questions · projects: {{k}}",
     "attention": {
       "label": "Projects that need you",
@@ -1976,6 +1977,23 @@
       "min": "Choose {{date}} or later.",
       "max": "Choose {{date}} or earlier.",
       "unavailableDay": "That date isn't available. Choose another one."
+    },
+    "numberInput": {
+      "decrease": "Less",
+      "increase": "More",
+      "invalid": "That isn't a number. Type one, for example {{example}}.",
+      "min": "No less than {{min}}.",
+      "max": "No more than {{max}}.",
+      "step": "In steps of {{step}}: for example, {{example}}."
+    },
+    "searchField": {
+      "clear": "Clear search"
+    },
+    "timeField": {
+      "placeholder": "HH:MM",
+      "invalid": "That isn't a valid time. Type it as HH:MM, for example {{example}}.",
+      "min": "Choose {{time}} or later.",
+      "max": "Choose {{time}} or earlier."
     }
   },
   "stories": {
@@ -2299,7 +2317,11 @@
       "next": "Next",
       "nextHint": "Sprint 03, demo 30 October.",
       "backlog": "Backlog",
-      "backlogHint": "No sprint: plan it in later."
+      "backlogHint": "No sprint: plan it in later.",
+      "all": "All questions",
+      "allHint": "2 of 3 ticked.",
+      "consent": "I understand the risk and confirm the unattended run",
+      "consentMissing": "Tick the box first."
     },
     "tabs": {
       "aria": "Board sections",
@@ -2324,6 +2346,19 @@
       "none": "nothing selected",
       "marked": "current demo day",
       "hatched": "freeze"
+    },
+    "select": {
+      "label": "Run kind",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Time zone",
+      "hint": "What to run by hand.",
+      "placeholder": "Choose…",
+      "error": "Choose a run kind.",
+      "offHint": "the role is off",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Picked: {{value}}",
+      "none": "nothing"
     },
     "ledger": {
       "status": "Status",
@@ -2388,6 +2423,37 @@
       "pageTitle": "All projects",
       "pageNote": "In the Pult look the page sits on a grid; the Classic look has none. The monitor is the dark screen in both.",
       "plainNote": "A plain monitor: only its words in the Classic look, a dark line in the Pult look."
+    },
+    "numberInput": {
+      "sessions": "Sessions while busy",
+      "sessionsHint": "From 0 to 10, a whole number.",
+      "share": "Budget share",
+      "offlineAfter": "Offline after",
+      "minutes": "min",
+      "value": "Value: {{value}}",
+      "empty": "empty"
+    },
+    "searchField": {
+      "label": "Search decisions",
+      "placeholder": "A title, a number or a word from the text",
+      "typed": "Query: {{value}}"
+    },
+    "timeField": {
+      "label": "Start time",
+      "hint": "In the team's local time, 24-hour.",
+      "selected": "Selected: {{time}}",
+      "none": "nothing selected"
+    },
+    "toggleChip": {
+      "filters": "Decision filters",
+      "mine": "Only mine",
+      "reversed": "Reversed",
+      "project": "Project",
+      "kind": "Kind",
+      "pickProject": "Which project to show",
+      "all": "All projects",
+      "offWhy": "Not available offline.",
+      "picked": "Picked: {{value}}"
     }
   },
   "review": {

@@ -1,0 +1,99 @@
+/* #1423 S3: the kit's input box (field.css) with the search glyph inside its left padding and a clear button right. */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tc-search-field__group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.tc-search-field__group:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 var(--border-w) var(--focus);
+}
+
+.tc-search-field__icon {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.tc-search-field__input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: var(--input-pad-y) calc(var(--icon-button-size) + var(--space-1)) var(--input-pad-y)
+    calc(var(--space-3) + var(--icon-size-sm) + var(--space-2));
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+  line-height: var(--lh-snug);
+  outline: none;
+}
+
+.tc-search-field__input::placeholder {
+  color: var(--text-3);
+}
+
+/* The browser's own clear button goes; the kit's is a full tap target. */
+.tc-search-field__input::-webkit-search-cancel-button,
+.tc-search-field__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.tc-search-field__clear {
+  position: absolute;
+  right: 0;
+  border-radius: var(--r-md);
+}
+
+.tc-search-field__kbd {
+  position: absolute;
+  right: var(--space-3);
+  pointer-events: none;
+}
+
+:host(.tc-search-field--disabled) .tc-search-field__group {
+  opacity: var(--disabled-opacity);
+}
+
+/* `size="sm"`: filter bars beside sm buttons; the clear button shrinks with the box. */
+:host(.tc-search-field--sm) .tc-search-field__group {
+  min-height: var(--control-h-sm);
+}
+
+:host(.tc-search-field--sm) .tc-search-field__input {
+  padding-block: 0;
+  padding-right: calc(var(--control-h-sm) + var(--space-1));
+  font-size: var(--fs-sm);
+}
+
+:host(.tc-search-field--sm) .tc-search-field__clear {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+}
+
+@media (pointer: coarse), (max-width: 519.98px) {
+  /* No keyboard to press the hint on; the field keeps the iOS-safe text size. */
+  .tc-search-field__kbd {
+    display: none;
+  }
+
+  :host(.tc-search-field--sm) .tc-search-field__input {
+    font-size: var(--fs-input);
+  }
+}

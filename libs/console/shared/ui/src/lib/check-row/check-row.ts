@@ -1,9 +1,10 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { CHECK_GLYPH_CLASS } from '../choice/choice';
 
 /**
  * A row of a `tc-list` the user ticks or unticks: a native checkbox and its label as one 44 px tap target, so the
- * browser keeps the semantics (Space toggles, the label names the box). The title and an optional quieter line are
- * projected and must stay text.
+ * browser keeps the semantics (Space toggles, the label names the box); the box is drawn by the kit
+ * (`.tc-check-glyph`, controls.css, #1423). The title and an optional quieter line are projected and must stay text.
  *
  * ```html
  * <tc-list aria-label="Questions to approve">
@@ -21,6 +22,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } fr
       <input
         type="checkbox"
         class="tc-check-row__box"
+        [class]="glyphClass"
         [checked]="checked()"
         [disabled]="disabled()"
         (change)="checked.set($any($event.target).checked)"
@@ -36,6 +38,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } fr
   host: { class: 'tc-check-row', role: 'listitem' },
 })
 export class CheckRow {
+  protected readonly glyphClass = CHECK_GLYPH_CLASS;
   readonly checked = model(false);
   readonly disabled = input(false, { transform: booleanAttribute });
 }

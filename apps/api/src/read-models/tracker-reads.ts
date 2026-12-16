@@ -25,7 +25,7 @@ async function revisedInbox(inbox: InboxDto): Promise<InboxDto> {
 
 /**
  * The Needs-you reads of a console-tracker project (#434): one D1 query, no GitHub subrequest, so these projects
- * are read in full and never count against `NEEDS_YOU_MAX_PROJECTS`. Both paths produce the same DTOs.
+ * are read in full and spend nothing of the fan-out budget. Both paths produce the same DTOs.
  */
 export class TrackerReads {
   constructor(

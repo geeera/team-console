@@ -1,11 +1,12 @@
 import { env } from 'cloudflare:test';
-import { NEEDS_YOU_MAX_PROJECTS, type NeedsYouDto } from '@shared/contracts';
+import type { NeedsYouDto } from '@shared/contracts';
 import { ApiGitHub } from '../github';
+import { NEEDS_YOU_GITHUB_BUDGET } from '../read-models/fan-out';
 import { fetchApi } from '../testing/access-kit';
 import { json, localEnv, resetProjects, seedProject, stubGitHub } from '../testing/github-kit';
 import { issue, readModelGitHub, type RepoState } from '../testing/read-model-kit';
 
-// #35 / #9 threat row 8: the cross-project fan-out, its cap and its subrequest count.
+// #35 / #9 threat row 8: the cross-project fan-out, its budget and its subrequest count.
 
 const PATH = '/api/v1/needs-you';
 
@@ -78,18 +79,32 @@ describe('GET /api/v1/needs-you', () => {
     ]);
   });
 
-  it(`reads at most ${NEEDS_YOU_MAX_PROJECTS} projects and stays within the subrequest budget`, async () => {
-    const stub = stubGitHub(readModelGitHub(await seed(NEEDS_YOU_MAX_PROJECTS + 2)));
+  it('reads every project the budget covers, past the former cap of six', async () => {
+    const stub = stubGitHub(readModelGitHub(await seed(8)));
     const response = await fetchApi(PATH, localEnv(), { github: new ApiGitHub({ fetch: stub.fetch }) });
     const body = (await response.json()) as NeedsYouDto;
 
-    expect(body.projects).toHaveLength(NEEDS_YOU_MAX_PROJECTS);
-    expect(body.omittedProjects.map((p) => p.slug)).toEqual(['p07', 'p08']);
-    // Per project on a cold isolate: installation lookup, mint, open issues (1 page), project.yml.
-    expect(stub.calls).toHaveLength(NEEDS_YOU_MAX_PROJECTS * 4);
-    expect(new Set(stub.reads().map((call) => call.url.pathname.split('/')[3]))).toEqual(
-      new Set(['p01', 'p02', 'p03', 'p04', 'p05', 'p06']),
-    );
+    expect(body.projects).toHaveLength(8);
+    expect(body.omittedProjects).toEqual([]);
+  });
+
+  it('stays within the subrequest budget and reads the rest on the next request', async () => {
+    const stub = stubGitHub(readModelGitHub(await seed(12)));
+    const github = new ApiGitHub({ fetch: stub.fetch });
+    const read = async (): Promise<NeedsYouDto> =>
+      (await fetchApi(PATH, localEnv(), { github })).json<NeedsYouDto>();
+
+    const first = await read();
+    // Per project on a cold isolate: installation lookup, mint, open issues (1 page), project.yml. Two projects are
+    // read at once, so the last two only get as far as their tokens.
+    expect(stub.calls).toHaveLength(NEEDS_YOU_GITHUB_BUDGET);
+    expect(first.omittedProjects.map((p) => p.slug)).toEqual(['p09', 'p10', 'p11', 'p12']);
+    expect(first.projects).toHaveLength(8);
+
+    const second = await read();
+    expect(second.omittedProjects).toEqual([]);
+    expect(second.projects).toHaveLength(12);
+    expect(stub.calls).toHaveLength(12 * 4);
   });
 
   it('uses the per-project read cache: a second request makes no subrequest', async () => {

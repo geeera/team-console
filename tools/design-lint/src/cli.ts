@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { globSync } from 'node:fs';
 import { findGridsWithoutColumns, gridBaselineRaises, gridFilesOverBaseline } from './grid-columns.ts';
-import { findNativePickers } from './native-pickers.ts';
+import { findNativePickers, kitReplacementOf } from './native-pickers.ts';
 import { extractInlineStyles, findRawValues } from './raw-values.ts';
 import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
 
@@ -90,8 +90,9 @@ for (const file of inlineStyleFiles) {
   const source = readFileSync(resolve(root, file), 'utf8');
   for (const picker of findNativePickers(source)) {
     nativePickers += 1;
+    const what = picker.type === 'select' ? 'native select' : `native ${picker.type} input`;
     console.error(
-      `${relative(root, resolve(root, file))}:${picker.line}  native ${picker.type} input  "${picker.snippet}"; use the kit's DatePicker (@console/shared/ui)`,
+      `${relative(root, resolve(root, file))}:${picker.line}  ${what}  "${picker.snippet}"; use ${kitReplacementOf(picker.type)} (@console/shared/ui)`,
     );
   }
   for (const block of extractInlineStyles(source)) {

@@ -5,6 +5,7 @@ import { scrollsSideways } from './support/keyboard';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { seed } from './support/stack';
 import { localD1, sqlText } from './support/tracker-seed';
+import { optionLabelsOf, pickOption } from './support/select';
 
 /**
  * «Решения» (#1327 S3): the log's main flow on both layouts. The shell leads to /decisions; search finds a Russian
@@ -118,7 +119,7 @@ test('the owner finds a decision by a word form, keeps the search in the URL and
   await expect(page.getByTestId('decisions-search-field')).toHaveValue('хранилище');
   await expect(entries(page)).toHaveCount(1);
 
-  await page.getByTestId('decisions-filter-kind').selectOption('design');
+  await pickOption(page.getByTestId('decisions-filter-kind'), 'design');
   await expect(page).toHaveURL(/kind=design/);
   await expect(page.getByTestId('decisions-none')).toContainText(ru('decisions.none.title'));
   await expectAccessible(page, 'Decisions, nothing found');
@@ -141,8 +142,7 @@ test('a member reads scope and design only, with the member copy and no owner-on
   await expect(page.getByText('Платный план позже')).toHaveCount(0);
   await expect(page.getByText(ru('decisions.lead.member'))).toBeVisible();
   await expect(entries(page).first()).toContainText(ru('decisions.words.member'));
-  const kinds = page.getByTestId('decisions-filter-kind').locator('option');
-  await expect(kinds).toHaveText([
+  expect(await optionLabelsOf(page.getByTestId('decisions-filter-kind'))).toEqual([
     ru('decisions.filter.kindAll'),
     ru('decisions.kind.scope'),
     ru('decisions.kind.design'),

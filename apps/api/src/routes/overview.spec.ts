@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import {
   OWNER_ACCOUNT_ID,
   type AnalyticsDto,
+  type NeedsYouDto,
   type OverviewDto,
   type OverviewProjectDto,
   type OverviewProjectReadDto,
@@ -27,7 +28,7 @@ import {
   type RunLogCommentSeed,
   type RunLogRepoState,
 } from '../testing/read-model-kit';
-import { OVERVIEW_GITHUB_BUDGET } from './overview';
+import { OVERVIEW_GITHUB_BUDGET } from '../read-models/fan-out';
 
 // #27: the all-projects overview — one row per active project, a failing project confined to its row, and the
 // request's GitHub subrequests bounded however many projects there are.
@@ -200,6 +201,53 @@ describe('GET /api/v1/overview', () => {
       { snoozed: true, until: null, allowsUrgent: true, since: '2026-10-01T09:00:00Z' },
       { snoozed: false },
     ]);
+  });
+
+  it('lists for each project exactly the issues Needs you lists (#1424)', async () => {
+    const repos: Record<string, Repo> = {
+      'geeera/alpha': activeRepo(),
+      'geeera/beta': { projectYml: 'name: beta\n', issues: [], milestones: [] },
+      'geeera/gamma': activeRepo(),
+    };
+    await seedRepos(repos);
+    const github = githubOf(stubGitHub(overviewGitHub(repos)));
+    const body = await overview(github);
+    const needsYouResponse = await fetchApi('/api/v1/needs-you', localEnv(), { github });
+    expect(needsYouResponse.status).toBe(200);
+    const needsYou = (await needsYouResponse.json()) as NeedsYouDto;
+
+    const numbersOf = (slug: string): number[] =>
+      needsYou.items.filter((item) => item.project.slug === slug).map((item) => item.number);
+    for (const row of body.projects.map(read)) {
+      expect(
+        [...row.needsYou].sort((a, b) => a - b),
+        row.slug,
+      ).toEqual(numbersOf(row.slug).sort((a, b) => a - b));
+    }
+    expect(body.projects.map(read).flatMap((row) => row.needsYou)).toHaveLength(needsYou.items.length);
+    expect(needsYou.items.length).toBeGreaterThan(0);
+  });
+
+  it('counts the same as Needs you with more than six projects (#1433)', async () => {
+    const names = Array.from({ length: 8 }, (_, i) => `geeera/p${i + 1}`);
+    const repos: Record<string, Repo> = Object.fromEntries(names.map((name) => [name, activeRepo()]));
+    await seedRepos(repos);
+    const github = githubOf(stubGitHub(overviewGitHub(repos)));
+
+    // Each view asks again for what its budget left unread, as the screens' "load the rest" does.
+    let body = await overview(github);
+    for (let i = 0; i < names.length && body.projects.some((row) => row.kind === 'failed'); i += 1) {
+      body = await overview(github);
+    }
+    const needsYou = await (await fetchApi('/api/v1/needs-you', localEnv(), { github })).json<NeedsYouDto>();
+
+    expect(needsYou.omittedProjects).toEqual([]);
+    expect(body.projects).toHaveLength(8);
+    for (const row of body.projects.map(read)) {
+      const listed = needsYou.items.filter((item) => item.project.slug === row.slug);
+      expect(listed.length, row.slug).toBe(row.needsYou.length);
+      expect(row.needsYou.length, row.slug).toBeGreaterThan(0);
+    }
   });
 
   it('leaves archived projects out', async () => {

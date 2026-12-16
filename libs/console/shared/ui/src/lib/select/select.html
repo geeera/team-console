@@ -1,0 +1,23 @@
+<button
+  #trigger
+  type="button"
+  class="tc-select__trigger"
+  role="combobox"
+  aria-haspopup="listbox"
+  [id]="controlId()"
+  [class.tc-select__trigger--placeholder]="isPlaceholder()"
+  [attr.data-testid]="testId"
+  [attr.data-value]="selected()"
+  [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
+  [attr.aria-controls]="isOpen() ? listboxId : null"
+  [attr.aria-describedby]="describedByIds()"
+  [attr.aria-invalid]="isInvalid() ? 'true' : null"
+  [attr.aria-required]="field?.required() ? 'true' : null"
+  [disabled]="isDisabled()"
+  (click)="toggle()"
+  (keydown)="onTriggerKeydown($event)"
+  (blur)="onBlur()"
+>
+  <span class="tc-select__value" dir="auto">{{ shownLabel() }}</span>
+  <tc-icon class="tc-select__chevron" name="chevron-down" size="sm" />
+</button>

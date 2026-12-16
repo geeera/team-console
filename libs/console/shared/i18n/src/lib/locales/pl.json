@@ -87,6 +87,7 @@
     "emptyHint": "Zespoły pracują; gdy będzie potrzebna odpowiedź, przyjdzie powiadomienie.",
     "lead": "Do odpowiedzi: {{n}} · projektów: {{k}}",
     "omitted": "Nie wczytano tym razem: {{names}}",
+    "omittedAction": "Załaduj pozostałe",
     "leadNoQuestions": "Brak pytań · projektów: {{k}}",
     "attention": {
       "label": "Projekty czekające na odpowiedź",
@@ -1976,6 +1977,23 @@
       "min": "Data nie może być wcześniejsza niż {{date}}.",
       "max": "Data nie może być późniejsza niż {{date}}.",
       "unavailableDay": "Ta data jest niedostępna. Należy wybrać inną."
+    },
+    "numberInput": {
+      "decrease": "Mniej",
+      "increase": "Więcej",
+      "invalid": "To nie jest liczba. Należy wpisać liczbę, na przykład {{example}}.",
+      "min": "Nie mniej niż {{min}}.",
+      "max": "Nie więcej niż {{max}}.",
+      "step": "Krok {{step}}: na przykład {{example}}."
+    },
+    "searchField": {
+      "clear": "Wyczyść wyszukiwanie"
+    },
+    "timeField": {
+      "placeholder": "GG:MM",
+      "invalid": "Taka godzina nie istnieje. Format: GG:MM, na przykład {{example}}.",
+      "min": "Godzina nie może być wcześniejsza niż {{time}}.",
+      "max": "Godzina nie może być późniejsza niż {{time}}."
     }
   },
   "stories": {
@@ -2299,7 +2317,11 @@
       "next": "Do następnego",
       "nextHint": "Sprint 03, demo 30 października.",
       "backlog": "Do backlogu",
-      "backlogHint": "Bez sprintu: zadanie trafi do planu później."
+      "backlogHint": "Bez sprintu: zadanie trafi do planu później.",
+      "all": "Wszystkie pytania",
+      "allHint": "Zaznaczono 2 z 3.",
+      "consent": "Rozumiem ryzyko i potwierdzam uruchomienie bez nadzoru",
+      "consentMissing": "Najpierw należy zaznaczyć pole."
     },
     "tabs": {
       "aria": "Sekcje tablicy",
@@ -2324,6 +2346,19 @@
       "none": "nie wybrano",
       "marked": "obecna data demo",
       "hatched": "freeze"
+    },
+    "select": {
+      "label": "Rodzaj uruchomienia",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Strefa czasowa",
+      "hint": "Co uruchomić ręcznie.",
+      "placeholder": "Wybierz…",
+      "error": "Wybierz rodzaj uruchomienia.",
+      "offHint": "rola jest wyłączona",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Wybrano: {{value}}",
+      "none": "nic"
     },
     "ledger": {
       "status": "Status",
@@ -2388,6 +2423,37 @@
       "pageTitle": "Wszystkie projekty",
       "pageNote": "W widoku Pult strona leży na siatce, w Klasycznym siatki nie ma. Monitor to ciemny ekran w obu widokach.",
       "plainNote": "Prosty monitor: w widoku Klasycznym sam tekst, w widoku Pult ciemny wiersz."
+    },
+    "numberInput": {
+      "sessions": "Sesje przy obciążeniu",
+      "sessionsHint": "Od 0 do 10, liczba całkowita.",
+      "share": "Udział w budżecie",
+      "offlineAfter": "Offline po",
+      "minutes": "min",
+      "value": "Wartość: {{value}}",
+      "empty": "puste"
+    },
+    "searchField": {
+      "label": "Szukaj w decyzjach",
+      "placeholder": "Tytuł, numer lub słowo z treści",
+      "typed": "Zapytanie: {{value}}"
+    },
+    "timeField": {
+      "label": "Godzina uruchomienia",
+      "hint": "Czas lokalny zespołu, format 24-godzinny.",
+      "selected": "Wybrano: {{time}}",
+      "none": "nie wybrano"
+    },
+    "toggleChip": {
+      "filters": "Filtry decyzji",
+      "mine": "Tylko moje",
+      "reversed": "Cofnięte",
+      "project": "Projekt",
+      "kind": "Typ",
+      "pickProject": "Który projekt pokazać",
+      "all": "Wszystkie projekty",
+      "offWhy": "Niedostępne offline.",
+      "picked": "Wybrano: {{value}}"
     }
   },
   "review": {

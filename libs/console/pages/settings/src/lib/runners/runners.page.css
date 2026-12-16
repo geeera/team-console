@@ -4,9 +4,11 @@
   gap: var(--space-2);
 }
 
+/* #1423 S2: prose keeps the reading measure inside the wide frame. */
 .runners__lead,
 .runners__release {
   margin: 0;
+  max-width: var(--measure);
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
@@ -64,6 +66,7 @@
 
 .runners__note {
   flex-basis: 100%;
+  max-width: var(--measure);
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
@@ -118,4 +121,9 @@
 .runners__policy-title {
   margin: 0;
   font: var(--type-card-title);
+}
+
+/* #1423 S2: the project picker (a `<select>` until S1) stops at a form row's width. */
+.runners__policy > tc-field {
+  max-width: var(--page-w-read);
 }

@@ -17,6 +17,7 @@ import {
 } from './support/runner';
 import { apiClient, seed } from './support/stack';
 import { localD1, switchToConsoleTracker } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /**
  * The limits policy at claim time (#1326 S3) end to end on the local stack. A real runner reports a rejected
@@ -140,7 +141,7 @@ test('a rejected limit holds the runner at zero: 204 with an early Retry-After, 
     await page.screenshot({ path: testInfo.outputPath('board-limited-held.png') });
 
     // 3. Run now still queues while limited, and says the job starts after the reset.
-    await runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }).selectOption('digest');
+    await pickOption(runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }), 'digest');
     await runs.getByTestId('run-now-submit').click();
     await expect(runs.getByTestId('run-now-outcome')).toHaveText(
       ru('jobs.runNow.queuedLimited', { kind: ru('jobs.kind.digest') }),

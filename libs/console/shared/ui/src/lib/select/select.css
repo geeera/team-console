@@ -1,0 +1,65 @@
+/* #1423: the kit's input look (Field's `.tc-input`, DatePicker's text box) on a button, with a chevron at the end. */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tc-select__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--input-pad-y) var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+  line-height: var(--lh-snug);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+/* The value is never cut (#1145 F-G7): a long name wraps, and the button grows with it. */
+.tc-select__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tc-select__trigger--placeholder .tc-select__value {
+  color: var(--text-3);
+}
+
+.tc-select__chevron {
+  flex: none;
+  color: var(--text-2);
+}
+
+.tc-select__trigger:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 var(--border-w) var(--focus);
+}
+
+.tc-select__trigger[aria-expanded='true'] {
+  border-color: var(--focus);
+}
+
+.tc-select__trigger[aria-expanded='true'] .tc-select__chevron {
+  color: var(--text);
+}
+
+.tc-select__trigger[aria-invalid='true'] {
+  border-color: var(--danger-text);
+}
+
+.tc-select__trigger:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}

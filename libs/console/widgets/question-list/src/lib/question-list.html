@@ -15,13 +15,17 @@
 </tc-state-block>
 } @case ('ready') { @if (isAllProjects() && waiting().length > 0) {
 <!-- #1182: under «Пульт» the lead is a one-line monitor with the count; Paper Desk keeps the plain line. -->
+<!-- #1423 S2: the monitor spans the frame like every surface; only its text keeps the reading measure. -->
 <p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
-  <tc-live-dot class="tc-pult-only" />{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount()
-  } }}
+  <tc-live-dot class="tc-pult-only" /><span class="questions__lead-text"
+    >{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}</span
+  >
 </p>
 } @else if (isAllProjects() && attentionCount() > 0) {
 <p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
-  {{ 'needsYou.leadNoQuestions' | transloco: { k: projectCount() } }}
+  <span class="questions__lead-text"
+    >{{ 'needsYou.leadNoQuestions' | transloco: { k: projectCount() } }}</span
+  >
 </p>
 } @if (refreshFailed()) {
 <tc-state-block kind="error" compact data-testid="refresh-error" [title]="'questions.loadFailed' | transloco">
@@ -282,6 +286,9 @@
 <p class="questions__omitted" data-testid="omitted">
   {{ 'needsYou.omitted' | transloco: { names: omittedNames() } }}
 </p>
+<button tc-button type="button" data-testid="omitted-load" (click)="reload()">
+  {{ 'needsYou.omittedAction' | transloco }}
+</button>
 } } }
 
 <!-- The card's answers inside the design viewer's footer (#276 §2): the owner can decide without closing it. -->

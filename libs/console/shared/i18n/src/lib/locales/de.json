@@ -87,6 +87,7 @@
     "emptyHint": "Die Teams arbeiten; sobald sich das ändert, erhalten Sie eine Mitteilung.",
     "lead": "Offen: {{n}} · Projekte: {{k}}",
     "omitted": "Diesmal nicht gelesen: {{names}}",
+    "omittedAction": "Übrige laden",
     "leadNoQuestions": "Keine Fragen · Projekte: {{k}}",
     "attention": {
       "label": "Projekte, die auf Sie warten",
@@ -1976,6 +1977,23 @@
       "min": "Wählen Sie den {{date}} oder später.",
       "max": "Wählen Sie den {{date}} oder früher.",
       "unavailableDay": "Dieses Datum ist nicht verfügbar. Wählen Sie ein anderes."
+    },
+    "numberInput": {
+      "decrease": "Weniger",
+      "increase": "Mehr",
+      "invalid": "Das ist keine Zahl. Geben Sie eine ein, zum Beispiel {{example}}.",
+      "min": "Nicht weniger als {{min}}.",
+      "max": "Nicht mehr als {{max}}.",
+      "step": "In Schritten von {{step}}: zum Beispiel {{example}}."
+    },
+    "searchField": {
+      "clear": "Suche leeren"
+    },
+    "timeField": {
+      "placeholder": "HH:MM",
+      "invalid": "Diese Uhrzeit ist ungültig. Geben Sie sie als HH:MM ein, zum Beispiel {{example}}.",
+      "min": "Wählen Sie {{time}} Uhr oder später.",
+      "max": "Wählen Sie {{time}} Uhr oder früher."
     }
   },
   "stories": {
@@ -2299,7 +2317,11 @@
       "next": "In den nächsten",
       "nextHint": "Sprint 03, Demo am 30. Oktober.",
       "backlog": "Ins Backlog",
-      "backlogHint": "Ohne Sprint: Sie planen die Aufgabe später ein."
+      "backlogHint": "Ohne Sprint: Sie planen die Aufgabe später ein.",
+      "all": "Alle Fragen",
+      "allHint": "2 von 3 angekreuzt.",
+      "consent": "Ich verstehe das Risiko und bestätige den unbeaufsichtigten Lauf",
+      "consentMissing": "Setzen Sie zuerst das Häkchen."
     },
     "tabs": {
       "aria": "Board-Bereiche",
@@ -2324,6 +2346,19 @@
       "none": "nichts gewählt",
       "marked": "aktueller Demo-Tag",
       "hatched": "Freeze"
+    },
+    "select": {
+      "label": "Art des Laufs",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Zeitzone",
+      "hint": "Was von Hand gestartet wird.",
+      "placeholder": "Auswählen…",
+      "error": "Wählen Sie die Art des Laufs.",
+      "offHint": "die Rolle ist aus",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Ausgewählt: {{value}}",
+      "none": "nichts"
     },
     "ledger": {
       "status": "Status",
@@ -2388,6 +2423,37 @@
       "pageTitle": "Alle Projekte",
       "pageNote": "In der Ansicht „Pult“ liegt die Seite auf einem Raster, in „Klassisch“ nicht. Der Monitor ist in beiden Ansichten der dunkle Bildschirm.",
       "plainNote": "Ein schlichter Monitor: in „Klassisch“ nur der Text, in „Pult“ eine dunkle Zeile."
+    },
+    "numberInput": {
+      "sessions": "Sitzungen bei Auslastung",
+      "sessionsHint": "Von 0 bis 10, ganze Zahl.",
+      "share": "Budgetanteil",
+      "offlineAfter": "Offline nach",
+      "minutes": "Min.",
+      "value": "Wert: {{value}}",
+      "empty": "leer"
+    },
+    "searchField": {
+      "label": "Entscheidungen durchsuchen",
+      "placeholder": "Titel, Nummer oder ein Wort aus dem Text",
+      "typed": "Suchbegriff: {{value}}"
+    },
+    "timeField": {
+      "label": "Startzeit",
+      "hint": "Ortszeit des Teams, 24-Stunden-Format.",
+      "selected": "Gewählt: {{time}}",
+      "none": "nichts gewählt"
+    },
+    "toggleChip": {
+      "filters": "Entscheidungsfilter",
+      "mine": "Nur meine",
+      "reversed": "Zurückgenommen",
+      "project": "Projekt",
+      "kind": "Typ",
+      "pickProject": "Welches Projekt anzeigen",
+      "all": "Alle Projekte",
+      "offWhy": "Offline nicht verfügbar.",
+      "picked": "Gewählt: {{value}}"
     }
   },
   "review": {

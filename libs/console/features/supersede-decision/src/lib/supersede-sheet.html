@@ -61,14 +61,10 @@
   } @else if (!isFinal()) {
   <search class="supersede__search">
     <tc-field [label]="'decisions.supersede.search' | transloco" [optionalHint]="false">
-      <input
-        tcInput
-        type="search"
-        autocomplete="off"
-        enterkeyhint="search"
+      <tc-search-field
         data-testid="supersede-search"
-        [value]="query()"
-        (input)="onSearch($any($event.target).value)"
+        [ngModel]="query()"
+        (ngModelChange)="onSearch($event)"
       />
     </tc-field>
   </search>

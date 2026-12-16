@@ -18,12 +18,9 @@
   margin-top: var(--space-px);
 }
 
+/* The glyph itself is `.tc-check-glyph` (controls.css); the row is the tap target. */
 :host ::ng-deep input {
   flex: none;
-  width: var(--icon-size);
-  height: var(--icon-size);
-  margin: 0;
-  accent-color: var(--accent);
   cursor: inherit;
 }
 

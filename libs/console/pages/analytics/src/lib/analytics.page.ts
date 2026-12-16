@@ -17,7 +17,7 @@ import {
 } from '@console/entities/analytics';
 import { ProjectsStore } from '@console/entities/project';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Field, FieldControl, Segment, SegmentedRadio } from '@console/shared/ui';
+import { Field, Segment, SegmentedRadio, Select } from '@console/shared/ui';
 import {
   AnalyticsDashboard,
   isAnalyticsSection,
@@ -40,7 +40,7 @@ import {
  */
 @Component({
   selector: 'tc-analytics-page',
-  imports: [AnalyticsDashboard, Field, FieldControl, LocalTimePipe, Segment, SegmentedRadio, TranslocoPipe],
+  imports: [AnalyticsDashboard, Field, LocalTimePipe, Segment, SegmentedRadio, Select, TranslocoPipe],
   templateUrl: './analytics.page.html',
   styleUrl: './analytics.page.css',
   providers: [AnalyticsStore],
@@ -80,6 +80,15 @@ export class AnalyticsPage {
     return current == null || active.some((project) => project.slug === current)
       ? active
       : [...active, { slug: current, name: current }];
+  });
+
+  /** «Все проекты» (`''`) first, then every scope. */
+  protected readonly scopeOptions = computed(() => {
+    this.dictionary();
+    return [
+      { value: '', label: this.transloco.translate('analytics.scopeAll') },
+      ...this.scopes().map((scope) => ({ value: scope.slug, label: scope.name })),
+    ];
   });
 
   private readonly scopeName = computed(() => {
@@ -150,11 +159,8 @@ export class AnalyticsPage {
     });
   }
 
-  protected onScopeChange(event: Event): void {
-    if (!(event.target instanceof HTMLSelectElement)) {
-      return;
-    }
-    const project = event.target.value === '' ? null : event.target.value;
+  protected onScopeChange(value: string): void {
+    const project = value === '' ? null : value;
     const range = this.request()?.range ?? DEFAULT_ANALYTICS_RANGE;
     this.go(analyticsRequestOf(project, range));
   }

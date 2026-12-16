@@ -173,7 +173,7 @@ describe('SupersedeSheet', () => {
 
   it('narrows the list by the search field', async () => {
     const { root, testid, fixture } = await render([LATER, OTHER_TASK]);
-    const search = testid('supersede-search') as HTMLInputElement;
+    const search = testid('supersede-search')?.querySelector('input') as HTMLInputElement;
     search.value = 'R2';
     search.dispatchEvent(new Event('input'));
     await fixture.whenStable();

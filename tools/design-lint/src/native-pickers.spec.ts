@@ -22,6 +22,17 @@ describe('findNativePickers', () => {
     expect(types(`input.type = 'date';\nel.setAttribute('type', "week");`)).toEqual(['1:date', '2:week']);
   });
 
+  it('flags a native select element (#1423), never the kit Select', () => {
+    const template = `
+      <tc-select [options]="kinds()" />
+      <select tcInput data-testid="kind">
+        <option value="a">A</option>
+      </SELECT>
+    `;
+    expect(types(template)).toEqual(['3:select']);
+    expect(findNativePickers(template)[0]?.snippet).toBe('<select');
+  });
+
   it('passes text inputs, the kit DatePicker and selectors in specs', () => {
     const source = `
       <input type="text" inputmode="numeric" />
@@ -30,6 +41,7 @@ describe('findNativePickers', () => {
       const input: ConfirmInput = { type: 'date', label };
       dialog.querySelector('input[type="date"]');
       // the native <input type> picker is gone
+      const picked = selected.value;
     `;
     expect(findNativePickers(source)).toEqual([]);
   });

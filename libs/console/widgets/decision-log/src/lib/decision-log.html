@@ -56,39 +56,28 @@
 
   <div class="filters">
     <tc-field [label]="'decisions.filter.project' | transloco" [optionalHint]="false">
-      <select tcInput data-testid="decisions-filter-project" (change)="onProject($any($event.target).value)">
-        <option value="" [selected]="filters().project === null">
-          {{ 'decisions.filter.projectAll' | transloco }}
-        </option>
-        @for (project of projectOptions(); track project.slug) {
-        <option [value]="project.slug" [selected]="filters().project === project.slug">
-          {{ project.displayName }}
-        </option>
-        }
-      </select>
+      <tc-select
+        data-testid="decisions-filter-project"
+        [options]="projectChoices()"
+        [value]="filters().project ?? ''"
+        (valueChange)="onProject($event)"
+      />
     </tc-field>
     <tc-field [label]="'decisions.filter.epic' | transloco" [optionalHint]="false">
-      <select tcInput data-testid="decisions-filter-epic" (change)="onEpic($any($event.target).value)">
-        <option value="" [selected]="epicValue() === ''">{{ 'decisions.filter.epicAll' | transloco }}</option>
-        <option [value]="noEpic" [selected]="epicValue() === noEpic">
-          {{ 'decisions.filter.epicNone' | transloco }}
-        </option>
-        @for (epic of epicOptions(); track epic.value) {
-        <option [value]="epic.value" [selected]="epicValue() === epic.value">{{ epic.label }}</option>
-        }
-      </select>
+      <tc-select
+        data-testid="decisions-filter-epic"
+        [options]="epicChoices()"
+        [value]="epicValue()"
+        (valueChange)="onEpic($event)"
+      />
     </tc-field>
     <tc-field [label]="'decisions.filter.kind' | transloco" [optionalHint]="false">
-      <select tcInput data-testid="decisions-filter-kind" (change)="onKind($any($event.target).value)">
-        <option value="" [selected]="filters().kind === null">
-          {{ 'decisions.filter.kindAll' | transloco }}
-        </option>
-        @for (kind of kindOptions(); track kind) {
-        <option [value]="kind" [selected]="filters().kind === kind">
-          {{ 'decisions.kind.' + kind | transloco }}
-        </option>
-        }
-      </select>
+      <tc-select
+        data-testid="decisions-filter-kind"
+        [options]="kindChoices()"
+        [value]="filters().kind ?? ''"
+        (valueChange)="onKind($event)"
+      />
     </tc-field>
   </div>
 
@@ -212,7 +201,7 @@
 } } @else {
 <div class="log" [attr.aria-busy]="store.searching() ? 'true' : null" data-testid="decisions-list">
   @for (group of groups(); track group.day) {
-  <section class="day">
+  <section class="day tc-grid">
     <h2 class="day__title">
       @switch (dayHeading(group.day).kind) { @case ('today') { {{ 'decisions.day.today' | transloco }} } @case
       ('yesterday') { {{ 'decisions.day.yesterday' | transloco }} } @default { {{ dateOf(group.day) | localDay

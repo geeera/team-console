@@ -1,11 +1,7 @@
 import { env } from 'cloudflare:test';
-import {
-  NEEDS_YOU_MAX_PROJECTS,
-  type InboxDto,
-  type NeedsYouDto,
-  type QuestionsDto,
-} from '@shared/contracts';
+import type { InboxDto, NeedsYouDto, QuestionsDto } from '@shared/contracts';
 import { ApiGitHub } from '../github';
+import { NEEDS_YOU_GITHUB_BUDGET } from '../read-models/fan-out';
 import { fetchApi } from '../testing/access-kit';
 import { localEnv, stubGitHub } from '../testing/github-kit';
 import { issue, readModelGitHub, type RepoState } from '../testing/read-model-kit';
@@ -19,7 +15,7 @@ import {
 } from '../testing/tracker-kit';
 
 // #434 §6: Needs you, the inbox and the questions of a console-tracker project come from D1 rows, cost no GitHub
-// subrequest and do not count against the cap; GitHub-backed projects are read as before. Tracker rows are never
+// subrequest and spend nothing of the fan-out budget; GitHub-backed projects are read as before. Tracker rows are never
 // deleted, so this file archives what a case registered instead of clearing the registry.
 
 afterEach(async () => {
@@ -114,21 +110,19 @@ describe('GET /api/v1/needs-you over console-tracker rows', () => {
     });
   });
 
-  it(`reads every console project and caps only the GitHub-backed ones at ${NEEDS_YOU_MAX_PROJECTS}`, async () => {
-    const repos = await seedGitHubProjects(NEEDS_YOU_MAX_PROJECTS + 1);
+  it('reads every console project even when the budget leaves a GitHub-backed one unread', async () => {
+    const repos = await seedGitHubProjects(10);
     const first = await seedConsoleProject();
     const second = await seedConsoleProject();
     const stub = stubGitHub(readModelGitHub(repos));
     const body = (await (
       await fetchApi('/api/v1/needs-you', localEnv(), { github: new ApiGitHub({ fetch: stub.fetch }) })
     ).json()) as NeedsYouDto;
-    expect(body.projects).toHaveLength(NEEDS_YOU_MAX_PROJECTS + 2);
+    expect(body.projects).toHaveLength(10);
     expect(body.projects.map((row) => row.slug)).toEqual(expect.arrayContaining([first.slug, second.slug]));
-    expect(body.omittedProjects.map((row) => row.name)).toEqual([
-      `GitHub ${String(NEEDS_YOU_MAX_PROJECTS + 1)}`,
-    ]);
-    // Only the GitHub-backed projects cost subrequests: 4 each on a cold isolate.
-    expect(stub.calls).toHaveLength(NEEDS_YOU_MAX_PROJECTS * 4);
+    expect(body.omittedProjects.map((row) => row.name)).toEqual(['GitHub 9', 'GitHub 10']);
+    // Only the GitHub-backed projects cost subrequests.
+    expect(stub.calls).toHaveLength(NEEDS_YOU_GITHUB_BUDGET);
   });
 });
 
