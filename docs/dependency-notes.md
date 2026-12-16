@@ -25,6 +25,15 @@ against `@storybook/angular` `10.6.7` (latest) and `11.0.0-beta.2` (next) on 202
 still require them. Re-check with each new Storybook release; see geeera/team-console#524 for the
 history.
 
+## `vite` under `@angular/build` (`overrides["@angular/build"].vite`)
+
+`@angular/build` `22.2.x` pins `vite` to an exact version (`8.3.5`) that has a critical remote code
+execution advisory in its dev server (GHSA-p4f5-76q4-ffq7, first fixed in `8.3.7`, #1460). The override
+points it at the root `vite`.
+
+**Condition to remove it:** drop the entry once the repo is on an `@angular/build` release whose own
+`vite` pin is `>= 8.3.7`.
+
 ## `smol-toml` security floor (`overrides.smol-toml`)
 
 `package.json`'s `overrides` pins `"smol-toml": "1.9.1"`.
