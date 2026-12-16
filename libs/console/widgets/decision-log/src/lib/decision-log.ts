@@ -30,7 +30,7 @@ import {
 import { NoticesStore } from '@console/entities/notice';
 import { DecisionImportBanner, DecisionImportStore } from '@console/features/import-decisions';
 import { ProjectsStore } from '@console/entities/project';
-import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import { LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Banner,
   Button,
@@ -38,8 +38,10 @@ import {
   FieldControl,
   Icon,
   markArrival,
+  Select,
   StateBlock,
   type Arrival,
+  type SelectOption,
 } from '@console/shared/ui';
 import { ASK_CATEGORIES, DECISION_LOG_NO_EPIC, type OwnerCategory } from '@shared/contracts';
 import { DecisionEntry } from './decision-entry';
@@ -76,6 +78,7 @@ interface EpicOption {
     LocalDayPipe,
     LocalTimePipe,
     RouterLink,
+    Select,
     StateBlock,
     TranslocoPipe,
   ],
@@ -92,11 +95,15 @@ export class DecisionLog {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
+  private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  private readonly lang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  });
   private debounce: ReturnType<typeof setTimeout> | null = null;
   private arrival: Arrival | null = null;
 
@@ -153,6 +160,32 @@ export class DecisionLog {
     () => this.store.status() === 'ready' && this.store.entries().length === 0,
   );
   protected readonly noEpic = DECISION_LOG_NO_EPIC;
+  /** The three filter pickers: «all» is `''`, the one value a filter cannot hold. */
+  protected readonly projectChoices = computed((): readonly SelectOption[] => {
+    this.lang();
+    return [
+      { value: '', label: this.transloco.translate('decisions.filter.projectAll') },
+      ...this.projectOptions().map((project) => ({ value: project.slug, label: project.displayName })),
+    ];
+  });
+  protected readonly epicChoices = computed((): readonly SelectOption[] => {
+    this.lang();
+    return [
+      { value: '', label: this.transloco.translate('decisions.filter.epicAll') },
+      { value: this.noEpic, label: this.transloco.translate('decisions.filter.epicNone') },
+      ...this.epicOptions(),
+    ];
+  });
+  protected readonly kindChoices = computed((): readonly SelectOption[] => {
+    this.lang();
+    return [
+      { value: '', label: this.transloco.translate('decisions.filter.kindAll') },
+      ...this.kindOptions().map((kind) => ({
+        value: kind,
+        label: this.transloco.translate(`decisions.kind.${kind}`),
+      })),
+    ];
+  });
   protected readonly now = signal(new Date());
 
   constructor() {

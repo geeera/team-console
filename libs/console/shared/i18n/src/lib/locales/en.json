@@ -2347,6 +2347,19 @@
       "marked": "current demo day",
       "hatched": "freeze"
     },
+    "select": {
+      "label": "Run kind",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Time zone",
+      "hint": "What to run by hand.",
+      "placeholder": "Choose…",
+      "error": "Choose a run kind.",
+      "offHint": "the role is off",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Picked: {{value}}",
+      "none": "nothing"
+    },
     "ledger": {
       "status": "Status",
       "kind": "Kind",

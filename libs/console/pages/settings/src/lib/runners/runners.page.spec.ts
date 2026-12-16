@@ -16,6 +16,7 @@ import {
   type WithdrawOutcome,
 } from '@console/features/manage-runner';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
 import {
   OWNER_ACCOUNT_ID,
   type AccountMembershipDto,
@@ -145,10 +146,12 @@ describe('RunnersPage (/settings/runners, #464)', () => {
     expect(find('runners-policy-account')?.querySelector('tc-runner-policy-editor')).not.toBeNull();
     expect(api.policy).toHaveBeenCalledWith({ kind: 'account', accountId: OWNER_ACCOUNT_ID });
     expect(api.policy).toHaveBeenCalledWith({ kind: 'project', slug: 'team-console' });
-    const picker = find('runners-policy-pick') as HTMLSelectElement;
-    expect([...picker.options].map((option) => option.text)).toEqual(['Team Console', 'Storify']);
-    picker.value = 'storify';
-    picker.dispatchEvent(new Event('change'));
+    const picker = find('runners-policy-pick') as HTMLButtonElement;
+    expect((await selectOptionsOf(picker)).map((option) => option.label)).toEqual([
+      'Team Console',
+      'Storify',
+    ]);
+    await pickSelectOption(picker, 'storify');
     await settle();
     expect(api.policy).toHaveBeenCalledWith({ kind: 'project', slug: 'storify' });
     // #670: the picked project's dispatch, read for the same project.

@@ -8,6 +8,7 @@ import { ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, useApiKey, type Stack } from './support/stack';
 import { createSprint, localD1, sqlText } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /**
  * The analytics page (#783 S5, #1165) on the real local stack at 1440 px (desktop) and 390 px (iphone), over three
@@ -346,7 +347,7 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   }
   await expect(page).toHaveURL(/\/analytics\?range=30d$/);
   await loaded(page, 5);
-  await expect(scope(page)).toHaveValue('');
+  await expect(scope(page)).toHaveAttribute('data-value', '');
   // «Спринт» is a project's: every project together has none.
   await expect(range(page, 'sprint')).toHaveCount(0);
   await expectAccessible(page, 'Analytics, every project');
@@ -355,7 +356,7 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   await range(page, '7d').check();
   await expect(page).toHaveURL(/\/analytics\?range=7d$/);
   await loaded(page, 4);
-  await scope(page).selectOption(API_KEY.slug);
+  await pickOption(scope(page), API_KEY.slug);
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}&range=7d$`));
   await loaded(page, 2);
   await range(page, '30d').check();
@@ -373,18 +374,18 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   // 3. A URL opened as it is: its scope and range are the controls' own.
   await page.goto(`${PAGE}?project=${SUBSCRIPTION.slug}&range=7d`);
   await loaded(page, 1);
-  await expect(scope(page)).toHaveValue(SUBSCRIPTION.slug);
+  await expect(scope(page)).toHaveAttribute('data-value', SUBSCRIPTION.slug);
   await expect(range(page, '7d')).toBeChecked();
 
   // 4. The project's own entries: its header and its run page.
   await page.goto(`/p/${API_KEY.slug}`);
   await page.getByTestId('project-analytics').click();
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
-  await expect(scope(page)).toHaveValue(API_KEY.slug);
+  await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
   await page.goto(`/p/${API_KEY.slug}/run`);
   await page.getByTestId('run-analytics').click();
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
-  await expect(scope(page)).toHaveValue(API_KEY.slug);
+  await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
 });
 
 test('the owner splits spend by project, reads every card as tables and sees how each project pays', async ({

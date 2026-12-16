@@ -2347,6 +2347,19 @@
       "marked": "data atual da demo",
       "hatched": "freeze"
     },
+    "select": {
+      "label": "Tipo de execução",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Fuso horário",
+      "hint": "O que executar manualmente.",
+      "placeholder": "Escolha…",
+      "error": "Escolha o tipo de execução.",
+      "offHint": "o papel está desligado",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Escolhido: {{value}}",
+      "none": "nada"
+    },
     "ledger": {
       "status": "Status",
       "kind": "Tipo",

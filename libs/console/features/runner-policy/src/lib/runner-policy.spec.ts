@@ -7,6 +7,7 @@ import {
   type RunnerResult,
 } from '@console/entities/runner';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { pickSelectOption, selectLabelOf, selectOptionsOf } from '@console/shared/ui/testing';
 import { OWNER_ACCOUNT_ID, type RunnerDto, type RunnerPolicy, type RunnerPolicyDto } from '@shared/contracts';
 import { RunnerPolicyEditor } from './runner-policy-editor';
 import { EMPTY_POLICY_FORM, moveFallback, policyFormOf, policyOfForm } from './runner-policy-form';
@@ -127,9 +128,7 @@ describe('RunnerPolicyEditor (#464, ADR 0008 decision 12)', () => {
       await fixture.whenStable();
     };
     const select = async (id: string, value: string): Promise<void> => {
-      const element = find<HTMLSelectElement>(id) as HTMLSelectElement;
-      element.value = value;
-      element.dispatchEvent(new Event('change'));
+      await pickSelectOption(find(id) as HTMLElement, value);
       await fixture.whenStable();
     };
     const type = async (id: string, value: string): Promise<void> => {
@@ -176,10 +175,9 @@ describe('RunnerPolicyEditor (#464, ADR 0008 decision 12)', () => {
     expect(find('policy-mode-inherit')).toBeNull();
     expect(find('runner-policy-effective')?.textContent).toBe('Сейчас: любой разрешённый раннер.');
     await choose('pinned');
-    const options = [...(find<HTMLSelectElement>('policy-pinned')?.options ?? [])].map(
-      (option) => option.text,
-    );
-    expect(options).toEqual(['Выберите раннер', 'Mac', 'VPS']);
+    expect(selectLabelOf(find('policy-pinned') as HTMLElement)).toBe('Выберите раннер');
+    const options = await selectOptionsOf(find('policy-pinned') as HTMLElement);
+    expect(options.map((option) => option.label)).toEqual(['Mac', 'VPS']);
     await select('policy-pinned', VPS);
     await save();
     expect(writes).toEqual([{ scope: accountScope, policy: { mode: 'pinned', runner: VPS } }]);
@@ -255,7 +253,7 @@ describe('RunnerPolicyEditor (#464, ADR 0008 decision 12)', () => {
       }),
     });
     expect(find('runner-policy-effective')?.textContent).toBe('Сейчас: только Old Mac (отозван).');
-    expect(find<HTMLSelectElement>('policy-pinned')?.selectedOptions[0]?.text).toBe('Old Mac (отозван)');
+    expect(selectLabelOf(find('policy-pinned') as HTMLElement)).toBe('Old Mac (отозван)');
     await save();
     expect(find('runner-policy-error')?.textContent).toContain('отозван или не принадлежит аккаунту');
   });

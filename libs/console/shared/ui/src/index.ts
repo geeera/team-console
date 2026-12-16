@@ -45,6 +45,7 @@ export * from './lib/roll/roll';
 export * from './lib/save-bar/save-bar';
 export * from './lib/seal/seal';
 export * from './lib/segmented/segmented';
+export * from './lib/select/select';
 export * from './lib/sheet/sheet';
 export * from './lib/shortcut/letter-shortcut';
 export * from './lib/sheet/open-sheets';

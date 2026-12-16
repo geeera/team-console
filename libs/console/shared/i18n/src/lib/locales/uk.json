@@ -2347,6 +2347,19 @@
       "marked": "поточна дата демо",
       "hatched": "заморозка"
     },
+    "select": {
+      "label": "Тип запуску",
+      "runnerLabel": "Ранер",
+      "timezoneLabel": "Часовий пояс",
+      "hint": "Що запустити вручну.",
+      "placeholder": "Виберіть…",
+      "error": "Виберіть тип запуску.",
+      "offHint": "роль вимкнена",
+      "groupLive": "У мережі",
+      "groupOffline": "Не в мережі",
+      "picked": "Вибрано: {{value}}",
+      "none": "нічого"
+    },
     "ledger": {
       "status": "Статус",
       "kind": "Тип",

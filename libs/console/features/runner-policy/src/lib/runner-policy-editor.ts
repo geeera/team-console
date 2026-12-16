@@ -28,7 +28,9 @@ import {
   FieldControl,
   Icon,
   IconButton,
+  Select,
   StateBlock,
+  type SelectOption,
 } from '@console/shared/ui';
 import {
   RUNNER_POLICY_OFFLINE_MAX_SECONDS,
@@ -68,6 +70,7 @@ let nextEditorId = 0;
     Icon,
     IconButton,
     RouterLink,
+    Select,
     StateBlock,
     TranslocoPipe,
   ],
@@ -108,9 +111,12 @@ export class RunnerPolicyEditor {
   protected readonly live = computed(() => liveRunnersOf(this.runners()));
   protected readonly canPin = computed(() => this.live().length > 0);
   protected readonly canFailover = computed(() => this.live().length > 1);
-  protected readonly fallbackChoices = computed(() => {
+  /** The runners that can still join the fallback list; a pick leaves it, so the picker shows its placeholder again. */
+  protected readonly fallbackOptions = computed((): readonly SelectOption[] => {
     const { preferred, fallback } = this.form();
-    return this.live().filter((runner) => runner.id !== preferred && !fallback.includes(runner.id));
+    return this.live()
+      .filter((runner) => runner.id !== preferred && !fallback.includes(runner.id))
+      .map((runner) => ({ value: runner.id, label: runner.name }));
   });
   protected readonly loadFailureText = computed(() => {
     const failure = this.loadFailure();
@@ -192,9 +198,12 @@ export class RunnerPolicyEditor {
     this.patch({ offlineAfter: value });
   }
 
-  /** Whether a stored id is still a live runner (a revoked one is listed apart, so the owner sees why it fails). */
-  protected canPinTo(runnerId: string): boolean {
-    return this.live().some((runner) => runner.id === runnerId);
+  /** The live runners, plus a stored id that is no longer one (a revoked runner), so the owner sees why it fails. */
+  protected runnerOptions(stored: string): readonly SelectOption[] {
+    const live = this.live().map((runner) => ({ value: runner.id, label: runner.name }));
+    return stored === '' || live.some((runner) => runner.value === stored)
+      ? live
+      : [{ value: stored, label: this.nameOf(stored) }, ...live];
   }
 
   protected nameOf(runnerId: string): string {

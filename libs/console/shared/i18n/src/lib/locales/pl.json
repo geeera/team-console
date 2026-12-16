@@ -2347,6 +2347,19 @@
       "marked": "obecna data demo",
       "hatched": "freeze"
     },
+    "select": {
+      "label": "Rodzaj uruchomienia",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Strefa czasowa",
+      "hint": "Co uruchomić ręcznie.",
+      "placeholder": "Wybierz…",
+      "error": "Wybierz rodzaj uruchomienia.",
+      "offHint": "rola jest wyłączona",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Wybrano: {{value}}",
+      "none": "nic"
+    },
     "ledger": {
       "status": "Status",
       "kind": "Typ",

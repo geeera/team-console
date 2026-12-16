@@ -4,6 +4,7 @@ import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /**
  * Run now, the job view and the board's Run-log tile (#464, ADR 0008 row 2-E part B) end to end on a console-tracker
@@ -41,7 +42,7 @@ test('Run now queues a job, a runner claims it, and the board shows it with the 
     await expectAccessible(page, 'Board, console tracker, no jobs');
 
     // 1. Run now: the dev slot, queued; the card waits for a runner and the tile counts the queue.
-    await runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }).selectOption('slot-dev');
+    await pickOption(runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }), 'slot-dev');
     await runs.getByTestId('run-now-submit').click();
     const kind = ru('jobs.kind.slot-dev');
     await expect(runs.getByTestId('run-now-outcome')).toHaveText(ru('jobs.runNow.queued', { kind }));
@@ -113,7 +114,7 @@ test('with the team paused the tile is team-paused, Run now says the job waits, 
     await expect(availability).toHaveAttribute('data-availability', 'team-paused');
     await expect(availability).toHaveText('');
 
-    await runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }).selectOption('digest');
+    await pickOption(runs.getByRole('combobox', { name: ru('jobs.runNow.kind') }), 'digest');
     await runs.getByTestId('run-now-submit').click();
     await expect(runs.getByTestId('run-now-outcome')).toHaveText(
       ru('jobs.runNow.queuedTeamPaused', { kind: ru('jobs.kind.digest') }),

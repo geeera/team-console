@@ -18,6 +18,7 @@ import {
   Field,
   FieldControl,
   Icon,
+  Select,
   Sheet,
   Switch,
   TickConfirmSheet,
@@ -63,6 +64,7 @@ type EditorState =
     Icon,
     LocalDayPipe,
     LocalTimePipe,
+    Select,
     Switch,
     TranslocoPipe,
   ],
@@ -90,7 +92,9 @@ export class ScheduleEditor {
     return state.kind === 'ready' ? state.schedule : null;
   });
   protected readonly canManage = computed(() => this.schedule()?.canManage === true);
-  protected readonly timezones = computed(() => timezonesWith(this.draft()?.timezone ?? 'UTC'));
+  protected readonly timezoneOptions = computed(() =>
+    timezonesWith(this.draft()?.timezone ?? 'UTC').map((zone) => ({ value: zone, label: zone })),
+  );
   protected readonly problem = computed(() => {
     const draft = this.draft();
     return draft === null ? null : draftProblemOf(draft);

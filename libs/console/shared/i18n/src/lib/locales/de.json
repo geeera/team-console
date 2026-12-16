@@ -2347,6 +2347,19 @@
       "marked": "aktueller Demo-Tag",
       "hatched": "Freeze"
     },
+    "select": {
+      "label": "Art des Laufs",
+      "runnerLabel": "Runner",
+      "timezoneLabel": "Zeitzone",
+      "hint": "Was von Hand gestartet wird.",
+      "placeholder": "Auswählen…",
+      "error": "Wählen Sie die Art des Laufs.",
+      "offHint": "die Rolle ist aus",
+      "groupLive": "Online",
+      "groupOffline": "Offline",
+      "picked": "Ausgewählt: {{value}}",
+      "none": "nichts"
+    },
     "ledger": {
       "status": "Status",
       "kind": "Typ",

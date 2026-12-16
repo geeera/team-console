@@ -17,6 +17,7 @@ import { asRunner, claimStatus, enrolRunner, runnerJwt, type E2eRunner } from '.
 import { apiClient, clearFakePulls, fakePost, seed, type Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1 } from './support/tracker-seed';
+import { pickOption } from './support/select';
 
 /**
  * The design revision loop end to end (#1173, #780 S8): the owner edits a live frame in Правка on the design PR's
@@ -110,7 +111,7 @@ async function editAndSave(page: Page): Promise<DesignRevisionDto> {
   await expect(save(page)).toContainText('(1)');
 
   await layer(page, 'c6').click();
-  await editor(page).locator('#de-prop-variant').selectOption('primary');
+  await pickOption(editor(page).locator('#de-prop-variant'), 'primary');
 
   await layer(page, 'c9').click();
   await editor(page)
