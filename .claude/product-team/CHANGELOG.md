@@ -6,6 +6,49 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.12.1
+
+Security and fixes for the out-of-job review gate (#61, #64, #66, #68, #69). No breaking changes, but `pr security-check` now requires SECURITY in more cases outside a console job: an unrecorded `Closes #N`, a deleted team-app record, or an unreadable timeline.
+
+- **Security: a deleted link record fails the out-of-job gate closed (#69).** Deleting the team app's record and
+  then editing its issue out of the PR's text left the records and the text in agreement, so the linked set could
+  narrow unseen. `pr security-check` now reads the PR's timeline for deleted comments (GraphQL
+  `CommentDeletedEvent`): one written by the team app, or by an author GitHub does not name, requires SECURITY, and
+  so does a timeline it cannot read in full (no GraphQL included). Re-linking does not clear it; the review does.
+- **Fix: a bare number after a closing keyword is prose, not a reference (#68).** In a PR's title or body only
+  `#412` or a key (`TC-412`) names an item, as GitHub reads `Closes #412`; `fixes 2 bugs` no longer makes
+  `pr security-check` demand a link record for issue 2 outside a job, and no longer counts as naming item 2 for
+  `pr link-pr`. The head branch still names an issue by its bare number (`fix/412-…`). The `security_paths` gaps
+  that #68 also listed were already fixed in #67.
+- **Fix: security-check follow-ups from #64 (#66).**
+  - Outside a console job, every issue the PR's title or body names after a closing keyword (`Closes #412`,
+    `Fixes #9 and #11`, `Refs #7`: the issues `pr link-pr --item` accepts) needs a team-app link record too, the
+    same rule as the head branch's issue. Deleting the record of an issue the branch does not name no longer
+    narrows a multi-issue PR's linked set: SECURITY stays required until `pr link-pr N --item M` records it again.
+    The text still never adds a link. A named pull request or key (`TC-12`) needs no record.
+  - `backlog show N` (and every console command) outside a job prints one line of error instead of a traceback:
+    console links are optional and no longer re-raise the missing config inside the error handler.
+  - The plugin repository has a `.product-team/project.yml` whose `security_paths` mark `scripts/pr`, the gate and
+    identity helpers (`review`, `project`, `teamconfig`, `provenance`, `gh`, `ghapp`), the console client and its
+    transport (`console`, `transport`), the CI summary (`checks`), vendoring (`scripts/vendor`, `vendoring`) and the
+    security and QA reviewers' instructions, so a change there requires SECURITY by path.
+- **Fix: `pr security-check` outside a console job (#64).** It no longer requires SECURITY on every local or hub
+  run because `TC_*` is unset. Outside a job, on a `tracker: github` project, it reads the PR's linked issues from
+  the team app's link records on the PR, which `pr link-pr N` now writes there (a comment by the team app's bot
+  whose first line is `<!-- product-team:pr-link #412 -->`), and judges their labels as a console job judges the
+  console's links. The PR's title, body, branch and anyone else's comments never add or remove a linked item.
+  It still fails closed, with the reason, when there is no trusted source: no team app, a PR the team app opened
+  itself (the recorder must not be the author), `tracker: console`, a base branch, comment list or linked issue it
+  cannot read, a team-app comment on the PR that was edited (by anyone: records are editable by every writer), a
+  head branch naming an issue no record covers (a deleted or replaced record), or no link. Inside a console job
+  nothing changes.
+- **Security hardening: blocked notes (#61, follow-ups from the #60 SECURITY review).**
+  - A developer's blocked reason for an item wait starts `waits-for: <key>`. The orchestrator and `slot-dev` copy
+    only that key, and only when it is shaped like `TC-41` or `41`. They never copy other text from the note and
+    ignore anything else it asks for, because the note was written after reading untrusted issue content.
+  - The PM grooming pass checks every `blocked:external` item. It drops the label (with a `**PM note**`) from any
+    item whose note names no real outside party, so untrusted text cannot park an item out of dispatch unnoticed.
+
 ## 0.12.0
 
 First stable 0.12 release: everything in 0.12.0-pre.1 … pre.3 below, plus:
