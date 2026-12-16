@@ -354,6 +354,7 @@ export type {
 export {
   DecisionLogRepo,
   decidedAtOf,
+  DECISION_LOG_EDIT_MARKERS_MAX,
   decisionLogDuplicateOf,
   decisionLogLinkDuplicateOf,
 } from './lib/decision-log/decision-log.repo';

@@ -280,6 +280,31 @@ describe('GET /api/v1/decisions', () => {
     expect(top.prev).toBeNull();
   });
 
+  it('a before page under a filter says no older entries remain when none below it match (#1445)', async () => {
+    const world = await decisionWorld();
+    const oldest = await seedDecision(world.account, world.slug, {
+      kind: 'money',
+      decidedAt: '2026-12-01T10:00:00Z',
+    });
+    for (const day of [2, 3]) {
+      await seedDecision(world.account, world.slug, {
+        kind: 'scope',
+        decidedAt: `2026-12-0${String(day)}T10:00:00Z`,
+      });
+    }
+    const cursor = encodeURIComponent(`2026-12-01T10:00:00.000Z/${String(oldest)}`);
+    const scoped = await listAs(world.owner, `?before=${cursor}&kind=scope&limit=5`);
+    expect(scoped.decisions).toHaveLength(2);
+    expect(scoped.prev).toBeNull();
+    // The only entry below is `money`: following `next` would be an empty page.
+    expect(scoped.next).toBeNull();
+    const all = await listAs(
+      world.owner,
+      `?before=${encodeURIComponent(`2026-12-02T10:00:00.000Z/${String(oldest + 1)}`)}&limit=5`,
+    );
+    expect(all.next).not.toBeNull();
+  });
+
   it('refuses after together with before, and a before that is no cursor (#1445)', async () => {
     const world = await decisionWorld();
     const cursor = encodeURIComponent('2026-12-01T10:00:00.000Z/3');
@@ -389,12 +414,12 @@ describe('edits after the decision (#1445)', () => {
     if (entry === null || entry.commentId === null) {
       throw new Error('seeded entry has no comment');
     }
-    expect(await repo.markEdited(world.slug, entry.commentId, '2026-12-02T10:00:00Z', '2026-12-02T10:00:01.000Z')).toBe(
-      true,
-    );
-    expect(await repo.markEdited(world.slug, entry.commentId, '2026-12-03T09:00:00Z', '2026-12-03T09:00:01.000Z')).toBe(
-      true,
-    );
+    expect(
+      await repo.markEdited(world.slug, entry.commentId, '2026-12-02T10:00:00Z', '2026-12-02T10:00:01.000Z'),
+    ).toBe(true);
+    expect(
+      await repo.markEdited(world.slug, entry.commentId, '2026-12-03T09:00:00Z', '2026-12-03T09:00:01.000Z'),
+    ).toBe(true);
     const listed = await listAs(world.member, '');
     expect(listed.decisions.find((row) => row.id === id)).toMatchObject({
       editedAfter: '2026-12-03T09:00:00.000Z',

@@ -217,7 +217,12 @@ describe('an owner answer edited on GitHub after it was logged (#1445)', () => {
   it('appends one marker per body edit, keeps the entry as first written, and never marks a redelivery twice', async () => {
     await connectOwner();
     const { slug, repo } = await project();
-    await comment({ repo, commentId: 7_500_001, body: '/approve first words\n', createdAt: '2026-12-11T08:00:00Z' });
+    await comment({
+      repo,
+      commentId: 7_500_001,
+      body: '/approve first words\n',
+      createdAt: '2026-12-11T08:00:00Z',
+    });
     const first = await new DecisionLogRepo(env.DB).findByComment(slug, 7_500_001);
     const edit = {
       repo,

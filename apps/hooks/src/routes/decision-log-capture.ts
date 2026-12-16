@@ -137,7 +137,12 @@ export async function markEditedDecision(
   }
   const fields = { slug: project.slug, commentId: comment.id };
   try {
-    const marked = await new DecisionLogRepo(db).markEdited(project.slug, comment.id, editedAt, now.toISOString());
+    const marked = await new DecisionLogRepo(db).markEdited(
+      project.slug,
+      comment.id,
+      editedAt,
+      now.toISOString(),
+    );
     if (!marked) {
       return 'not-logged';
     }

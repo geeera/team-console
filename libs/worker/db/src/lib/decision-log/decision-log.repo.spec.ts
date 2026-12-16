@@ -16,7 +16,7 @@ import {
   seedTrackerProject,
 } from '../../testing/tracker-kit';
 import { OwnerDecisionsRepo } from '../tracker/owner-decisions.repo';
-import { DecisionLogRepo } from './decision-log.repo';
+import { DECISION_LOG_EDIT_MARKERS_MAX, DecisionLogRepo } from './decision-log.repo';
 
 const log = (): DecisionLogRepo => new DecisionLogRepo(env.DB);
 const REVISION = 'a'.repeat(64);
@@ -219,7 +219,11 @@ describe('DecisionLogRepo.appendStatements', () => {
       )
         .bind(OWNER_ACCOUNT_ID, slug, commentId, decidedAt, AT)
         .run();
-    for (const [index, shape] of ['2026-11-04T10:00:00Z', '2026-11-04T10:00:00.5Z', '2026-11-04 10:00:00'].entries()) {
+    for (const [index, shape] of [
+      '2026-11-04T10:00:00Z',
+      '2026-11-04T10:00:00.5Z',
+      '2026-11-04 10:00:00',
+    ].entries()) {
       await expect(insert(9410 + index, shape)).rejects.toThrow(/UTC instant with milliseconds/);
     }
     await insert(9419, '2026-11-04T10:00:00.000Z');
@@ -606,7 +610,9 @@ describe('decision_log_edits (0069, #1445)', () => {
     expect(await log().markEdited(slug, 9701, '2026-11-06T10:00:00Z', AT)).toBe(true);
     // A comment the log does not hold marks nothing.
     expect(await log().markEdited(slug, 9799, '2026-11-06T10:00:00Z', AT)).toBe(false);
-    expect(await count('SELECT count(*) AS n FROM decision_log_edits WHERE decision_id = ?1', before?.id)).toBe(2);
+    expect(
+      await count('SELECT count(*) AS n FROM decision_log_edits WHERE decision_id = ?1', before?.id),
+    ).toBe(2);
     expect(await log().findByComment(slug, 9701)).toEqual(before);
     await expect(log().markEdited(slug, 9701, '2026-11-06T10:00:00', AT)).rejects.toThrow(/decided_at/);
   });
@@ -628,7 +634,9 @@ describe('decision_log_edits (0069, #1445)', () => {
         .bind(id, AT)
         .run(),
     ).rejects.toThrow(/append-only/);
-    const tracker = await env.DB.prepare(`SELECT id FROM decision_log WHERE source = 'tracker' LIMIT 1`).first<{
+    const tracker = await env.DB.prepare(
+      `SELECT id FROM decision_log WHERE source = 'tracker' LIMIT 1`,
+    ).first<{
       id: number;
     }>();
     // The tracker entry `appendStatements` wrote above (storage is shared across this file's cases).
@@ -640,5 +648,75 @@ describe('decision_log_edits (0069, #1445)', () => {
         .bind(tracker?.id ?? 0, AT)
         .run(),
     ).rejects.toThrow(/GitHub entry only/);
+  });
+});
+
+describe('DecisionLogRepo.page with before (#1445)', () => {
+  it('lists the nearest newer entries newest first, ties broken by id, with the extra row last', async () => {
+    const slug = await seedGitHubProject();
+    const at = [
+      '2026-11-01T10:00:00.000Z',
+      '2026-11-02T10:00:00.000Z',
+      '2026-11-02T10:00:00.000Z',
+      '2026-11-03T10:00:00.000Z',
+      '2026-11-04T10:00:00.000Z',
+    ];
+    const ids: number[] = [];
+    for (const [index, decidedAt] of at.entries()) {
+      await log().append({ ...plain(slug, 9900 + index), decidedAt }, AT);
+      ids.push((await log().findByComment(slug, 9900 + index))?.id ?? 0);
+    }
+    const filter = {
+      viewer: { ownedAccountIds: [OWNER_ACCOUNT_ID], memberAccountIds: [] },
+      project: slug,
+      epic: null,
+      item: null,
+      kind: null,
+      match: null,
+      after: null,
+    };
+    const page = async (before: { decidedAt: string; id: number }, limit: number) =>
+      (await log().page({ ...filter, before, limit })).map((row) => row.id);
+    const [first, second, tied, fourth, fifth] = ids;
+    // Above the oldest: the two nearest (the tie, newer id first), then the extra row past the limit.
+    expect(await page({ decidedAt: at[0] ?? '', id: first ?? 0 }, 2)).toEqual([tied, second, fourth]);
+    // Above one of the tied pair: only its tie partner with the larger id counts as newer.
+    expect(await page({ decidedAt: at[1] ?? '', id: second ?? 0 }, 3)).toEqual([fifth, fourth, tied]);
+    // At the top: nothing newer.
+    expect(await page({ decidedAt: at[4] ?? '', id: fifth ?? 0 }, 2)).toEqual([]);
+  });
+});
+
+describe('DecisionLogRepo.markEdited limits (#1445)', () => {
+  it('keeps at most DECISION_LOG_EDIT_MARKERS_MAX markers per entry', async () => {
+    const slug = await seedGitHubProject();
+    await log().append(plain(slug, 9801), AT);
+    const id = (await log().findByComment(slug, 9801))?.id ?? 0;
+    for (let n = 0; n < DECISION_LOG_EDIT_MARKERS_MAX; n += 1) {
+      await env.DB.prepare(
+        'INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at) VALUES (?1, ?2, ?3)',
+      )
+        .bind(id, new Date(Date.UTC(2026, 10, 5, 0, n)).toISOString(), AT)
+        .run();
+    }
+    expect(await log().markEdited(slug, 9801, '2026-11-06T10:00:00Z', AT)).toBe(false);
+    expect(await count('SELECT count(*) AS n FROM decision_log_edits WHERE decision_id = ?1', id)).toBe(
+      DECISION_LOG_EDIT_MARKERS_MAX,
+    );
+  });
+
+  it('answers false when a racing delivery of the same edit wrote the marker first, and rethrows anything else', async () => {
+    const failing = (message: string): D1Database =>
+      ({
+        prepare: () => ({ bind: () => ({ run: () => Promise.reject(new Error(message)) }) }),
+      }) as unknown as D1Database;
+    await expect(
+      new DecisionLogRepo(
+        failing('D1_ERROR: decision_log_edits is append-only: the marker exists: SQLITE_CONSTRAINT'),
+      ).markEdited('s', 1, '2026-11-06T10:00:00Z', AT),
+    ).resolves.toBe(false);
+    await expect(
+      new DecisionLogRepo(failing('D1_ERROR: network lost')).markEdited('s', 1, '2026-11-06T10:00:00Z', AT),
+    ).rejects.toThrow(/network lost/);
   });
 });

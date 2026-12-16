@@ -314,6 +314,15 @@ const VISIBLE_SELECT =
 export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';
 
 /**
+ * Markers kept per entry (#1445 SECURITY): anyone who can write to the repository can edit the owner's comment, and
+ * markers are never deleted, so edits past this many add nothing. The newest marker still reads as «изменено».
+ */
+export const DECISION_LOG_EDIT_MARKERS_MAX = 50;
+
+/** 0069's `decision_log_edits_no_replace` message: the marker for this edit is already there. */
+const DECISION_LOG_EDIT_EXISTS = 'decision_log_edits is append-only: the marker exists';
+
+/**
  * Which of 0068's uniqueness rules refused a batch (its no-replace triggers, which fire before the UNIQUE indexes),
  * or `null` for any other failure. A tracker entry's
  * `owner_decision_id` counts as `duplicate`: that decision is in the log already.
@@ -723,16 +732,28 @@ export class DecisionLogRepo {
    */
   async markEdited(slug: string, commentId: number, editedAt: string, recordedAt: string): Promise<boolean> {
     const at = decidedAtOf(editedAt);
-    const result = await this.db
-      .prepare(
-        `INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at)
-         SELECT d.id, ?3, ?4 FROM decision_log d
-         WHERE d.project_slug = ?1 AND d.comment_id = ?2 AND d.source = 'github'
-           AND NOT EXISTS (SELECT 1 FROM decision_log_edits e WHERE e.decision_id = d.id AND e.edited_at = ?3)`,
-      )
-      .bind(slug, commentId, at, recordedAt)
-      .run();
-    return result.meta.changes === 1;
+    try {
+      const result = await this.db
+        .prepare(
+          `INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at)
+           SELECT d.id, ?3, ?4 FROM decision_log d
+           WHERE d.project_slug = ?1 AND d.comment_id = ?2 AND d.source = 'github'
+             AND NOT EXISTS (SELECT 1 FROM decision_log_edits e WHERE e.decision_id = d.id AND e.edited_at = ?3)
+             AND (SELECT COUNT(*) FROM decision_log_edits e WHERE e.decision_id = d.id) < ?5`,
+        )
+        .bind(slug, commentId, at, recordedAt, DECISION_LOG_EDIT_MARKERS_MAX)
+        .run();
+      return result.meta.changes === 1;
+    } catch (error: unknown) {
+      // Two deliveries of one edit raced past the NOT EXISTS: the other one marked it.
+      if (
+        isConstraintError(error, DECISION_LOG_EDIT_EXISTS) ||
+        isConstraintError(error, 'UNIQUE constraint failed: decision_log_edits.')
+      ) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**

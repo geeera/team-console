@@ -177,9 +177,21 @@ async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogL
   const last = page.at(-1);
   const cursorOf = (row: { readonly decidedAt: string; readonly id: number }): string =>
     decisionLogCursorText({ decidedAt: row.decidedAt, id: row.id });
-  // A `before` page always has older entries below it (its position); its `prev` says whether newer ones remain.
+  // A `before` page reads upwards, so its extra row says whether newer entries remain; whether older ones do is one
+  // more row below its last entry under the same filters (its position may be hidden now, or the cursor reused).
   const newerRemain = query.before !== null ? more : focusedFirst;
-  const olderRemain = query.before !== null || more;
+  const olderRemain =
+    query.before !== null
+      ? last !== undefined &&
+        (
+          await repo.page({
+            ...filter,
+            before: null,
+            after: { decidedAt: last.decidedAt, id: last.id },
+            limit: 0,
+          })
+        ).length > 0
+      : more;
   return {
     decisions: page.map((row) => decisionLogEntryDtoOf(row, links)),
     next: olderRemain && last !== undefined ? cursorOf(last) : null,
