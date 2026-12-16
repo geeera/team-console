@@ -145,6 +145,22 @@ test.describe('with two active projects', () => {
     expect(Math.round(originX)).toBe(Math.round(width));
   });
 
+  test('the number on a tile is the number of cards on Needs you (#1424)', async ({ page, request }) => {
+    const needsYou = (await (await request.get('/api/v1/needs-you')).json()) as NeedsYouDto;
+    const waiting = needsYou.items.filter((item) => item.project.slug === 'team-console').length;
+    expect(waiting, 'the fixture repository has items waiting').toBeGreaterThan(0);
+
+    await openOverview(page);
+    await expect(tileOf(page, 'team-console').getByTestId('needs-you')).toHaveText(
+      new RegExp(`^${waiting} жд(ёт|ут) вас$`),
+    );
+    // private-product has none, so every card on Needs you belongs to team-console.
+    await expect(tileOf(page, 'private-product').getByTestId('needs-you')).toHaveCount(0);
+
+    await page.goto('/needs-you');
+    await expect(page.locator('li[data-number]')).toHaveCount(waiting);
+  });
+
   test('the keyboard reaches a tile and Enter opens its board', async ({ page }) => {
     await openOverview(page);
     const target = tileOf(page, 'team-console');
