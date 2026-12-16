@@ -346,7 +346,11 @@ select {
   grid-column: 1 / -1;
 }
 
-/* #1423 S4b: a hint goes under its input here, so one field's hint never pushes its input below its neighbours'. */
+/*
+ * #1423 S4b: a hint goes under its input here, so one field's hint never pushes its input below its neighbours'.
+ * Only the visual order changes: the DOM, and so a screen reader, still reads the hint first, and the input's
+ * `aria-describedby` names it either way.
+ */
 .tc-field-grid .tc-field__hint {
   order: 1;
 }

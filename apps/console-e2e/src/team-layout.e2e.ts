@@ -4,6 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { settled } from './support/motion';
+import { scrollPageTo, scrollSettled } from './support/section-index';
 import { seed } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
 
@@ -144,23 +145,40 @@ test.describe('desktop', () => {
     await expect(page.getByTestId('save-bar-review')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  test('the index unfolds and focuses the section it names', async ({ page }) => {
+  test('the index unfolds and focuses the section it names, and marks the one being read', async ({
+    page,
+  }) => {
     await openTeam(page, 1440, 900);
+    const index = page.getByTestId('team-index');
+    const entry = (section: string) => index.getByRole('link', { name: ru(`teamConfig.section.${section}`) });
+    const current = index.locator('[aria-current="location"]');
+    // #1423 S4b: at the top, and 200 px down, Набор is the section being read.
+    await expect(current).toHaveCount(1);
+    await expect(entry('preset')).toHaveAttribute('aria-current', 'location');
+    await scrollPageTo(page, 200);
+    await expect(entry('preset')).toHaveAttribute('aria-current', 'location');
+    await scrollPageTo(page, 0);
+
     const toggle = page.getByTestId('section-toggle-limits');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page
-      .getByTestId('team-index')
-      .getByRole('link', { name: ru('teamConfig.section.limits') })
-      .click();
+    await entry('limits').click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toBeFocused();
     await expect(page.getByTestId('input-budget.monthly_usd')).toBeVisible();
-    // #1423 S4b: the index marks the section, and the jump leaves room above the toggle for its focus ring.
-    await expect(
-      page.getByTestId('team-index').getByRole('link', { name: ru('teamConfig.section.limits') }),
-    ).toHaveAttribute('aria-current', 'location');
-    const main = await boxOf(page.locator('main'));
-    expect((await boxOf(toggle)).top - main.top, 'room above the toggle').toBeGreaterThanOrEqual(16);
+    await scrollSettled(page);
+    // The pick holds through its own jump; the jump leaves room above the toggle for its focus ring.
+    await expect(entry('limits')).toHaveAttribute('aria-current', 'location');
+    await expect(current).toHaveCount(1);
+    // The document scrolls on a wide screen: the room is measured from the viewport's top.
+    expect((await boxOf(toggle)).top, 'room above the toggle').toBeGreaterThanOrEqual(16);
+
+    // Back to the first section by its link, then the owner scrolls to the end: the last section is read.
+    await entry('preset').click();
+    await expect(page.getByTestId('section-toggle-preset')).toBeFocused();
+    await scrollSettled(page);
+    await expect(entry('preset')).toHaveAttribute('aria-current', 'location');
+    await scrollPageTo(page, 'end');
+    await expect(entry('rules')).toHaveAttribute('aria-current', 'location');
   });
 
   test('between 1280 and 1366 a role’s glyph stays on its name’s line (#1423 S4b)', async ({ page }) => {

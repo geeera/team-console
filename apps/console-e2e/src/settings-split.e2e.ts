@@ -5,6 +5,7 @@ import { seedConsoleProjects } from './support/console-project';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { settled } from './support/motion';
+import { scrollPageTo, scrollSettled } from './support/section-index';
 
 /**
  * Settings on split sections (#1423 S4b; UX audit B2/O3, UI audit §2.3). From a 960 px frame a section's heading sits
@@ -117,13 +118,34 @@ test.describe('desktop', () => {
     await page.keyboard.press('Enter');
     const heading = page.getByTestId('runners-policy-project').getByRole('heading', { level: 3 });
     await expect(heading).toBeFocused();
+    await scrollSettled(page);
     await expect(project).toHaveAttribute('aria-current', 'location');
     await expect(machines).not.toHaveAttribute('aria-current', 'location');
     // The jump leaves room above the heading for its focus ring; the index stays in view beside it.
-    const main = await boxOf(page.locator('main'));
-    const top = (await boxOf(heading)).top;
-    expect(top - main.top, 'room above the heading').toBeGreaterThanOrEqual(16);
+    // The document scrolls on a wide screen: the room is measured from the viewport's top.
+    expect((await boxOf(heading)).top, 'room above the heading').toBeGreaterThanOrEqual(16);
     await expect(index).toBeInViewport();
+
+    // #1423 S4b rework: the account default, though the project's section follows close under it.
+    const account = index.getByRole('link', { name: ru('runners.policy.account') });
+    await account.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('runners-policy-account').getByRole('heading', { level: 3 })).toBeFocused();
+    await scrollSettled(page);
+    await expect(account).toHaveAttribute('aria-current', 'location');
+
+    // The short last section, which never reaches the top: picked, and again when the owner scrolls to the end.
+    const dispatch = index.getByRole('link', { name: ru('runners.dispatch.title') });
+    await dispatch.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('runners-dispatch').getByRole('heading', { level: 4 })).toBeFocused();
+    await scrollSettled(page);
+    await expect(dispatch).toHaveAttribute('aria-current', 'location');
+    await scrollPageTo(page, 0);
+    await expect(machines).toHaveAttribute('aria-current', 'location');
+    await scrollPageTo(page, 'end');
+    await expect(dispatch).toHaveAttribute('aria-current', 'location');
+    await expect(index.locator('[aria-current="location"]')).toHaveCount(1);
     await expectAccessible(page, 'Settings › Runners, section index at 1440');
   });
 
