@@ -23,7 +23,7 @@ import { ActionsSetupLedger } from '@console/features/actions-setup';
 import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { NetworkStatus } from '@console/shared/api';
 import { LocalTimePipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Callout, focusAfterRender, Icon, StateBlock } from '@console/shared/ui';
+import { Button, Callout, focusAfterRender, Icon, SplitSection, StateBlock } from '@console/shared/ui';
 import type { ProjectDispatchDto } from '@shared/contracts';
 
 /** After this long without an answer the loading state says the check can take up to ten seconds (UX spec §6). */
@@ -44,6 +44,7 @@ export const ACTIONS_SLOW_CHECK_MS = 3000;
     Icon,
     LocalTimePipe,
     RouterLink,
+    SplitSection,
     StateBlock,
     TranslocoPipe,
     TranslocoPluralPipe,
