@@ -18,11 +18,18 @@
   text-decoration: underline;
 }
 
-.subpage__title:focus {
+/* A heading focus is moved to: the page's title, or a section an index jump brings to the top (#1423 S4b). */
+.subpage__title:focus,
+.subpage__target:focus {
   outline: none;
 }
 
-.subpage__title:focus-visible {
+.subpage__target {
+  scroll-margin-top: var(--jump-margin);
+}
+
+.subpage__title:focus-visible,
+.subpage__target:focus-visible {
   outline: var(--focus-w) solid var(--focus);
   outline-offset: var(--focus-offset);
 }

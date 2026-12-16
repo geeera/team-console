@@ -9,221 +9,256 @@
   </header>
 
   @switch (store.status()) { @case ('ready') {
-  <section class="runners__section" aria-labelledby="runners-machines" data-testid="runners-machines">
-    <div class="runners__section-head">
-      <h2 id="runners-machines" class="runners__section-title">{{ 'runners.machines' | transloco }}</h2>
-      <div class="runners__section-actions">
-        <button tc-button size="sm" type="button" data-testid="runners-refresh" (click)="reload()">
-          <tc-icon name="refresh" size="sm" />{{ 'runners.refresh' | transloco }}
-        </button>
-        @if (!store.isEmpty()) {
-        <button
-          tc-button
-          size="sm"
-          type="button"
-          variant="primary"
-          data-testid="runners-enrol"
-          (click)="enrolRunner()"
-        >
-          <tc-icon name="plus" size="sm" />{{ 'runners.enrol.open' | transloco }}
-        </button>
-        }
-      </div>
-    </div>
-    @if (store.release().minimumVersion; as minimum) {
-    <p class="runners__release" data-testid="runners-release">
-      {{ 'runners.release' | transloco: { version: store.release().version ?? '—', minimum: minimum } }}
-    </p>
-    } @if (store.pendingEnrolments().length > 0) {
-    <div class="runners__pending" data-testid="runners-pending">
-      <h3 id="runners-pending-title" class="runners__policy-title">
-        {{ 'runners.pending.title' | transloco }}
-      </h3>
-      <p class="runners__lead">{{ 'runners.pending.lead' | transloco }}</p>
-      <ul class="runners__pending-list" role="list" aria-labelledby="runners-pending-title">
-        @for (enrolment of store.pendingEnrolments(); track enrolment.id) {
-        <li class="runners__pending-row" data-testid="runners-pending-code">
-          <span class="runners__pending-text">
-            <strong dir="auto">{{ enrolment.name }}</strong>
-            · {{ 'runners.pending.expires' | transloco: { time: enrolment.expiresAt | localTime } }} · @if
-            (enrolment.projectScope === 'all') { {{ 'runners.pending.scopeAll' | transloco }} } @else if
-            (enrolment.allowedProjects.length > 0) { {{ 'runners.pending.projects' | transloco: { projects:
-            enrolment.allowedProjects.join(', ') } }} } @else { {{ 'runners.pending.noProjects' | transloco }}
+  <tc-split-section whenNarrow="hide" labelKind="index">
+    <tc-section-index
+      tcSplitLabel
+      data-testid="runners-index"
+      [label]="'runners.index' | transloco"
+      [items]="sectionIndex()"
+      (picked)="goToSection($event)"
+    />
+    <div class="runners__sections">
+      <section
+        id="runners-sec-machines"
+        class="runners__section"
+        aria-labelledby="runners-machines"
+        data-testid="runners-machines"
+      >
+        <div class="runners__section-head">
+          <h2 id="runners-machines" class="runners__section-title subpage__target" tabindex="-1">
+            {{ 'runners.machines' | transloco }}
+          </h2>
+          <div class="runners__section-actions">
+            <button tc-button size="sm" type="button" data-testid="runners-refresh" (click)="reload()">
+              <tc-icon name="refresh" size="sm" />{{ 'runners.refresh' | transloco }}
+            </button>
+            @if (!store.isEmpty()) {
+            <button
+              tc-button
+              size="sm"
+              type="button"
+              variant="primary"
+              data-testid="runners-enrol"
+              (click)="enrolRunner()"
+            >
+              <tc-icon name="plus" size="sm" />{{ 'runners.enrol.open' | transloco }}
+            </button>
             }
-          </span>
+          </div>
+        </div>
+        @if (store.release().minimumVersion; as minimum) {
+        <p class="runners__release" data-testid="runners-release">
+          {{ 'runners.release' | transloco: { version: store.release().version ?? '—', minimum: minimum } }}
+        </p>
+        } @if (store.pendingEnrolments().length > 0) {
+        <div class="runners__pending" data-testid="runners-pending">
+          <h3 id="runners-pending-title" class="runners__policy-title">
+            {{ 'runners.pending.title' | transloco }}
+          </h3>
+          <p class="runners__lead">{{ 'runners.pending.lead' | transloco }}</p>
+          <ul class="runners__pending-list" role="list" aria-labelledby="runners-pending-title">
+            @for (enrolment of store.pendingEnrolments(); track enrolment.id) {
+            <li class="runners__pending-row" data-testid="runners-pending-code">
+              <span class="runners__pending-text">
+                <strong dir="auto">{{ enrolment.name }}</strong>
+                · {{ 'runners.pending.expires' | transloco: { time: enrolment.expiresAt | localTime } }} · @if
+                (enrolment.projectScope === 'all') { {{ 'runners.pending.scopeAll' | transloco }} } @else if
+                (enrolment.allowedProjects.length > 0) { {{ 'runners.pending.projects' | transloco: {
+                projects: enrolment.allowedProjects.join(', ') } }} } @else { {{ 'runners.pending.noProjects'
+                | transloco }} }
+              </span>
+              <button
+                tc-button
+                size="sm"
+                type="button"
+                variant="danger"
+                data-testid="runners-pending-withdraw"
+                [attr.aria-label]="'runners.pending.withdrawAria' | transloco: { name: enrolment.name }"
+                (click)="withdrawEnrolment(enrolment)"
+              >
+                {{ 'runners.pending.withdraw' | transloco }}
+              </button>
+            </li>
+            }
+          </ul>
+        </div>
+        } @if (store.isEmpty()) {
+        <tc-state-block
+          kind="empty"
+          icon="play"
+          data-testid="runners-empty"
+          [title]="'runners.empty.title' | transloco"
+          [description]="'runners.empty.body' | transloco"
+        >
           <button
             tc-button
-            size="sm"
+            tc-state-action
             type="button"
-            variant="danger"
-            data-testid="runners-pending-withdraw"
-            [attr.aria-label]="'runners.pending.withdrawAria' | transloco: { name: enrolment.name }"
-            (click)="withdrawEnrolment(enrolment)"
+            variant="primary"
+            data-testid="runners-enrol"
+            (click)="enrolRunner()"
           >
-            {{ 'runners.pending.withdraw' | transloco }}
+            <tc-icon name="plus" size="sm" />{{ 'runners.enrol.open' | transloco }}
           </button>
-        </li>
-        }
-      </ul>
-    </div>
-    } @if (store.isEmpty()) {
-    <tc-state-block
-      kind="empty"
-      icon="play"
-      data-testid="runners-empty"
-      [title]="'runners.empty.title' | transloco"
-      [description]="'runners.empty.body' | transloco"
-    >
-      <button
-        tc-button
-        tc-state-action
-        type="button"
-        variant="primary"
-        data-testid="runners-enrol"
-        (click)="enrolRunner()"
-      >
-        <tc-icon name="plus" size="sm" />{{ 'runners.enrol.open' | transloco }}
-      </button>
-    </tc-state-block>
-    } @else {
-    <ul class="runners__list" role="list">
-      @for (runner of store.runners(); track runner.id) {
-      <li>
-        <tc-runner-card [runner]="runner" [minimumVersion]="store.release().minimumVersion">
-          @if (runner.revokedAt === null) {
-          <span tc-runner-actions class="runners__actions">
-            @if (limitLine(runner); as line) {
-            <span class="runners__limits" data-testid="runner-limits-line">
-              <span>{{ line }}</span>
-              <a class="runners__limits-link" routerLink="/limits" [queryParams]="{ runner: runner.id }"
-                >{{ 'limits.open' | transloco }}</a
-              >
-            </span>
-            } @let scopeFixed = isScopeFixed(runner);
-            <button
-              tc-button
-              size="sm"
-              type="button"
-              data-testid="runner-edit-projects"
-              [off]="scopeFixed"
-              [attr.aria-disabled]="scopeFixed ? 'true' : null"
-              [attr.aria-describedby]="scopeFixed ? 'runner-scope-fixed-' + runner.id : null"
-              [attr.aria-label]="'runners.scope.editAria' | transloco: { name: runner.name }"
-              (click)="scopeFixed ? sayScopeFixed() : editProjects(runner)"
-            >
-              {{ 'runners.scope.edit' | transloco }}
-            </button>
-            @if (offersCheck(runner)) {
-            <button
-              tc-button
-              size="sm"
-              type="button"
-              data-testid="runner-check-open"
-              [attr.aria-label]="'runners.check.aria' | transloco: { name: runner.name }"
-              (click)="check(runner)"
-            >
-              {{ 'runners.check.open' | transloco }}
-            </button>
-            } @if (runner.enroller === 'claimable') {
-            <button
-              tc-button
-              size="sm"
-              type="button"
-              data-testid="runner-claim-enroller"
-              [attr.aria-label]="'runners.enroller.aria' | transloco: { name: runner.name }"
-              (click)="claimEnroller(runner)"
-            >
-              {{ 'runners.enroller.open' | transloco }}
-            </button>
-            } @if (runner.suspect !== null) {
-            <button
-              tc-button
-              size="sm"
-              type="button"
-              data-testid="runner-clear-suspect"
-              [attr.aria-label]="'runners.suspect.aria' | transloco: { name: runner.name }"
-              (click)="clearSuspect(runner)"
-            >
-              {{ 'runners.suspect.open' | transloco }}
-            </button>
-            }
-            <button
-              tc-button
-              size="sm"
-              type="button"
-              variant="danger"
-              data-testid="runner-revoke"
-              [attr.aria-label]="'runners.revoke.aria' | transloco: { name: runner.name }"
-              (click)="revoke(runner)"
-            >
-              {{ 'runners.revoke.open' | transloco }}
-            </button>
-            @if (scopeFixed) {
-            <span
-              class="runners__note"
-              data-testid="runner-scope-fixed"
-              [id]="'runner-scope-fixed-' + runner.id"
-            >
-              {{ 'runners.err.scopeFixed' | transloco }}
-            </span>
-            }
-          </span>
+        </tc-state-block>
+        } @else {
+        <ul class="runners__list" role="list">
+          @for (runner of store.runners(); track runner.id) {
+          <li>
+            <tc-runner-card [runner]="runner" [minimumVersion]="store.release().minimumVersion">
+              @if (runner.revokedAt === null) {
+              <span tc-runner-actions class="runners__actions">
+                @if (limitLine(runner); as line) {
+                <span class="runners__limits" data-testid="runner-limits-line">
+                  <span>{{ line }}</span>
+                  <a class="runners__limits-link" routerLink="/limits" [queryParams]="{ runner: runner.id }"
+                    >{{ 'limits.open' | transloco }}</a
+                  >
+                </span>
+                } @let scopeFixed = isScopeFixed(runner);
+                <button
+                  tc-button
+                  size="sm"
+                  type="button"
+                  data-testid="runner-edit-projects"
+                  [off]="scopeFixed"
+                  [attr.aria-disabled]="scopeFixed ? 'true' : null"
+                  [attr.aria-describedby]="scopeFixed ? 'runner-scope-fixed-' + runner.id : null"
+                  [attr.aria-label]="'runners.scope.editAria' | transloco: { name: runner.name }"
+                  (click)="scopeFixed ? sayScopeFixed() : editProjects(runner)"
+                >
+                  {{ 'runners.scope.edit' | transloco }}
+                </button>
+                @if (offersCheck(runner)) {
+                <button
+                  tc-button
+                  size="sm"
+                  type="button"
+                  data-testid="runner-check-open"
+                  [attr.aria-label]="'runners.check.aria' | transloco: { name: runner.name }"
+                  (click)="check(runner)"
+                >
+                  {{ 'runners.check.open' | transloco }}
+                </button>
+                } @if (runner.enroller === 'claimable') {
+                <button
+                  tc-button
+                  size="sm"
+                  type="button"
+                  data-testid="runner-claim-enroller"
+                  [attr.aria-label]="'runners.enroller.aria' | transloco: { name: runner.name }"
+                  (click)="claimEnroller(runner)"
+                >
+                  {{ 'runners.enroller.open' | transloco }}
+                </button>
+                } @if (runner.suspect !== null) {
+                <button
+                  tc-button
+                  size="sm"
+                  type="button"
+                  data-testid="runner-clear-suspect"
+                  [attr.aria-label]="'runners.suspect.aria' | transloco: { name: runner.name }"
+                  (click)="clearSuspect(runner)"
+                >
+                  {{ 'runners.suspect.open' | transloco }}
+                </button>
+                }
+                <button
+                  tc-button
+                  size="sm"
+                  type="button"
+                  variant="danger"
+                  data-testid="runner-revoke"
+                  [attr.aria-label]="'runners.revoke.aria' | transloco: { name: runner.name }"
+                  (click)="revoke(runner)"
+                >
+                  {{ 'runners.revoke.open' | transloco }}
+                </button>
+                @if (scopeFixed) {
+                <span
+                  class="runners__note"
+                  data-testid="runner-scope-fixed"
+                  [id]="'runner-scope-fixed-' + runner.id"
+                >
+                  {{ 'runners.err.scopeFixed' | transloco }}
+                </span>
+                }
+              </span>
+              }
+            </tc-runner-card>
+          </li>
           }
-        </tc-runner-card>
-      </li>
-      }
-    </ul>
-    }
-  </section>
+        </ul>
+        }
+      </section>
 
-  <section class="runners__section" aria-labelledby="runners-placement" data-testid="runners-placement">
-    <div class="runners__intro">
-      <h2 id="runners-placement" class="runners__section-title">{{ 'runners.policy.title' | transloco }}</h2>
-      <p class="runners__lead">{{ 'runners.policy.lead' | transloco }}</p>
-    </div>
-    @if (accountScope(); as scope) {
-    <div class="runners__policy" data-testid="runners-policy-account">
-      <h3 class="runners__policy-title">{{ 'runners.policy.account' | transloco }}</h3>
-      <tc-runner-policy-editor [scope]="scope" [runners]="store.runners()" (saved)="accountPolicySaved()" />
-    </div>
-    }
-    <div class="runners__policy" data-testid="runners-policy-project">
-      <h3 class="runners__policy-title">{{ 'runners.policy.project' | transloco }}</h3>
-      @if (projectScope(); as scope) {
-      <tc-field [label]="'runners.policy.pickProject' | transloco" required>
-        <tc-select
-          data-testid="runners-policy-pick"
-          [options]="projectOptions()"
-          [value]="projectSlug()"
-          (valueChange)="pickProject($event)"
-        />
-      </tc-field>
-      <tc-runner-policy-editor
-        [scope]="scope"
-        [runners]="store.runners()"
-        [revision]="accountRevision()"
-        [teamUrl]="teamUrl()"
-      />
-      @if (projectSlug(); as slug) {
-      <div
-        class="runners__dispatch"
-        data-testid="runners-dispatch"
-        role="group"
-        aria-labelledby="runners-dispatch-title"
-      >
+      <section class="runners__section" aria-labelledby="runners-placement" data-testid="runners-placement">
         <div class="runners__intro">
-          <h4 id="runners-dispatch-title" class="runners__policy-title">
-            {{ 'runners.dispatch.title' | transloco }}
-          </h4>
-          <p class="runners__lead">{{ 'runners.dispatch.lead' | transloco }}</p>
+          <h2 id="runners-placement" class="runners__section-title">
+            {{ 'runners.policy.title' | transloco }}
+          </h2>
+          <p class="runners__lead">{{ 'runners.policy.lead' | transloco }}</p>
+          <!-- #1423 S4b (UX audit B2): said once for both editors below, each Save points at it. -->
+          <p class="runners__lead" [id]="policyNoteId" data-testid="runners-policy-note">
+            {{ 'runners.policy.note' | transloco }}
+          </p>
         </div>
-        <tc-project-dispatch-editor [slug]="slug" [teamUrl]="teamUrl()" />
-      </div>
-      } } @else {
-      <p class="runners__lead">{{ 'runners.policy.noProjects' | transloco }}</p>
-      }
+        @if (accountScope(); as scope) {
+        <div id="runners-sec-account" class="runners__policy" data-testid="runners-policy-account">
+          <h3 class="runners__policy-title subpage__target" tabindex="-1">
+            {{ 'runners.policy.account' | transloco }}
+          </h3>
+          <tc-runner-policy-editor
+            [scope]="scope"
+            [runners]="store.runners()"
+            [noteId]="policyNoteId"
+            (saved)="accountPolicySaved()"
+          />
+        </div>
+        }
+        <div id="runners-sec-project" class="runners__policy" data-testid="runners-policy-project">
+          <h3 class="runners__policy-title subpage__target" tabindex="-1">
+            {{ 'runners.policy.project' | transloco }}
+          </h3>
+          @if (projectScope(); as scope) {
+          <tc-field [label]="'runners.policy.pickProject' | transloco" required>
+            <tc-select
+              data-testid="runners-policy-pick"
+              [options]="projectOptions()"
+              [value]="projectSlug()"
+              (valueChange)="pickProject($event)"
+            />
+          </tc-field>
+          <tc-runner-policy-editor
+            [scope]="scope"
+            [runners]="store.runners()"
+            [revision]="accountRevision()"
+            [teamUrl]="teamUrl()"
+            [noteId]="policyNoteId"
+          />
+          @if (projectSlug(); as slug) {
+          <div
+            id="runners-sec-dispatch"
+            class="runners__dispatch"
+            data-testid="runners-dispatch"
+            role="group"
+            aria-labelledby="runners-dispatch-title"
+          >
+            <div class="runners__intro">
+              <h4 id="runners-dispatch-title" class="runners__policy-title subpage__target" tabindex="-1">
+                {{ 'runners.dispatch.title' | transloco }}
+              </h4>
+              <p class="runners__lead">{{ 'runners.dispatch.lead' | transloco }}</p>
+            </div>
+            <tc-project-dispatch-editor [slug]="slug" [teamUrl]="teamUrl()" />
+          </div>
+          } } @else {
+          <p class="runners__lead">{{ 'runners.policy.noProjects' | transloco }}</p>
+          }
+        </div>
+      </section>
     </div>
-  </section>
+  </tc-split-section>
   } @case ('forbidden') {
   <tc-state-block
     kind="error"

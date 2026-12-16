@@ -2,59 +2,84 @@
   <h1 #heading tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">{{ 'settings.title' | transloco }}</h1>
 
   <section class="settings__section" aria-labelledby="settings-gh">
-    <h2 id="settings-gh" class="settings__section-title">{{ 'settings.gh.title' | transloco }}</h2>
-    <tc-github-connection-card [outcome]="outcome()" />
+    <tc-split-section>
+      <h2 tcSplitLabel id="settings-gh" class="settings__section-title">
+        {{ 'settings.gh.title' | transloco }}
+      </h2>
+      <tc-github-connection-card [outcome]="outcome()" />
+    </tc-split-section>
   </section>
 
   <section class="settings__section" aria-labelledby="settings-app" data-testid="app-section">
-    <h2 #appHeading id="settings-app" class="settings__section-title" tabindex="-1">
-      {{ 'settings.app.title' | transloco }}
-    </h2>
-    <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
+    <tc-split-section>
+      <h2 tcSplitLabel #appHeading id="settings-app" class="settings__section-title" tabindex="-1">
+        {{ 'settings.app.title' | transloco }}
+      </h2>
+      <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
+    </tc-split-section>
   </section>
 
   <section class="settings__section" aria-labelledby="settings-push" data-testid="push-section">
-    <div>
-      <h2 #pushHeading id="settings-push" class="settings__section-title" tabindex="-1">
-        {{ 'push.title' | transloco }}
-      </h2>
-      <p class="settings__lead">{{ 'push.lead' | transloco }}</p>
-    </div>
-    <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
+    <tc-split-section>
+      <div tcSplitLabel>
+        <h2 #pushHeading id="settings-push" class="settings__section-title" tabindex="-1">
+          {{ 'push.title' | transloco }}
+        </h2>
+        <p class="settings__lead">{{ 'push.lead' | transloco }}</p>
+      </div>
+      <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
+    </tc-split-section>
   </section>
 
   <section class="settings__section" aria-labelledby="settings-runners" data-testid="runners-section">
-    <h2 id="settings-runners" class="settings__section-title">{{ 'runners.entry.section' | transloco }}</h2>
-    <tc-list [attr.aria-labelledby]="'settings-runners'">
-      <tc-list-row link="/settings/runners" data-testid="runners-entry">
-        <tc-icon tc-row-leading name="play" />
-        <span tc-row-title>{{ 'runners.entry.row' | transloco }}</span>
-        <span tc-row-subtitle>{{ 'runners.entry.sub' | transloco }}</span>
-      </tc-list-row>
-    </tc-list>
+    <tc-split-section>
+      <h2 tcSplitLabel id="settings-runners" class="settings__section-title">
+        {{ 'runners.entry.section' | transloco }}
+      </h2>
+      <tc-list [attr.aria-labelledby]="'settings-runners'">
+        <tc-list-row link="/settings/runners" data-testid="runners-entry">
+          <tc-icon tc-row-leading name="play" />
+          <span tc-row-title>{{ 'runners.entry.row' | transloco }}</span>
+          <span tc-row-subtitle>{{ 'runners.entry.sub' | transloco }}</span>
+        </tc-list-row>
+      </tc-list>
+    </tc-split-section>
   </section>
 
   <section class="settings__section" aria-labelledby="settings-lang">
-    <h2 id="settings-lang" class="settings__section-title">{{ 'settings.language' | transloco }}</h2>
-    <fieldset tc-segmented stackOnPhone class="tc-form-row" [legend]="'settings.languageChoose' | transloco">
-      @for (lang of languages; track lang) {
-      <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
-        <input
-          type="radio"
-          name="interface-lang"
-          [value]="lang"
-          [checked]="lang === active()"
-          (change)="choose(lang, $event)"
-        />
-        {{ nativeNameOf(lang) }}
-      </label>
-      }
-    </fieldset>
+    <tc-split-section>
+      <h2 tcSplitLabel id="settings-lang" class="settings__section-title">
+        {{ 'settings.language' | transloco }}
+      </h2>
+      <fieldset
+        tc-segmented
+        stackOnPhone
+        class="tc-form-row"
+        [legend]="'settings.languageChoose' | transloco"
+      >
+        @for (lang of languages; track lang) {
+        <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
+          <input
+            type="radio"
+            name="interface-lang"
+            [value]="lang"
+            [checked]="lang === active()"
+            (change)="choose(lang, $event)"
+          />
+          {{ nativeNameOf(lang) }}
+        </label>
+        }
+      </fieldset>
+    </tc-split-section>
   </section>
 
   <section class="settings__section" aria-labelledby="settings-skin" data-testid="skin-section">
-    <h2 id="settings-skin" class="settings__section-title">{{ 'settings.skin.title' | transloco }}</h2>
-    <tc-skin-setting />
+    <tc-split-section>
+      <h2 tcSplitLabel id="settings-skin" class="settings__section-title">
+        {{ 'settings.skin.title' | transloco }}
+      </h2>
+      <tc-skin-setting />
+    </tc-split-section>
   </section>
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->
@@ -69,23 +94,27 @@
   </section>
   } @else if (environmentCopy.loaded()) {
   <section class="settings__section" aria-labelledby="settings-env" data-testid="env-section">
-    <h2 id="settings-env" class="settings__section-title">{{ 'env.console.section' | transloco }}</h2>
-    <tc-list [attr.aria-labelledby]="'settings-env'">
-      <tc-list-row [link]="environmentLink()" data-testid="env-entry">
-        <tc-icon tc-row-leading name="key" />
-        <span tc-row-title>{{ 'env.console.title' | transloco }}</span>
-        <span tc-row-subtitle>{{ 'env.console.sub' | transloco: { env: environmentName() } }}</span>
-        <tc-chip
-          tc-row-trailing
-          data-testid="env-entry-chip"
-          [tone]="entryChip().kind === 'missing' ? 'warning' : entryChip().kind === 'ok' ? 'success' : 'neutral'"
-        >
-          @switch (entryChip().kind) { @case ('missing') { {{ 'env.entry.missing' | transloco: { n:
-          entryMissing() } }} } @case ('ok') { {{ 'env.entry.ok' | transloco }} } @case ('checking') { {{
-          'env.entry.checking' | transloco }} } @default { {{ 'env.entry.unknown' | transloco }} } }
-        </tc-chip>
-      </tc-list-row>
-    </tc-list>
+    <tc-split-section>
+      <h2 tcSplitLabel id="settings-env" class="settings__section-title">
+        {{ 'env.console.section' | transloco }}
+      </h2>
+      <tc-list [attr.aria-labelledby]="'settings-env'">
+        <tc-list-row [link]="environmentLink()" data-testid="env-entry">
+          <tc-icon tc-row-leading name="key" />
+          <span tc-row-title>{{ 'env.console.title' | transloco }}</span>
+          <span tc-row-subtitle>{{ 'env.console.sub' | transloco: { env: environmentName() } }}</span>
+          <tc-chip
+            tc-row-trailing
+            data-testid="env-entry-chip"
+            [tone]="entryChip().kind === 'missing' ? 'warning' : entryChip().kind === 'ok' ? 'success' : 'neutral'"
+          >
+            @switch (entryChip().kind) { @case ('missing') { {{ 'env.entry.missing' | transloco: { n:
+            entryMissing() } }} } @case ('ok') { {{ 'env.entry.ok' | transloco }} } @case ('checking') { {{
+            'env.entry.checking' | transloco }} } @default { {{ 'env.entry.unknown' | transloco }} } }
+          </tc-chip>
+        </tc-list-row>
+      </tc-list>
+    </tc-split-section>
   </section>
   } }
 

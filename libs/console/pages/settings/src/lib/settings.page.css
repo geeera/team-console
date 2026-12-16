@@ -3,6 +3,9 @@
 }
 
 .settings__section {
+  /* #1423 S4b: the heading beside its control from a 960 px frame; stacked, the gap the phone always had. */
+  --split-stack-gap: var(--space-3);
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);

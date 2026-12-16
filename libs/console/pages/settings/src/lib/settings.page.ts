@@ -32,6 +32,7 @@ import {
   ListRow,
   Segment,
   SegmentedRadio,
+  SplitSection,
   SrOnlyOnPhone,
 } from '@console/shared/ui';
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
@@ -57,6 +58,7 @@ import { readNavigationState } from './settings-navigation';
     Segment,
     SegmentedRadio,
     SkinSetting,
+    SplitSection,
     SrOnlyOnPhone,
     TranslocoPipe,
   ],
