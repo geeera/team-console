@@ -7,6 +7,7 @@ import {
   type DecisionImportState,
   type DecisionImportStats,
 } from '@shared/contracts';
+import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 
 /**
@@ -156,6 +157,14 @@ export interface DecisionImportStart {
   readonly requestedBy: string;
   readonly now: string;
   readonly resumes: DecisionImportRecord | null;
+  /** `decision-import.started`, written in the insert's batch only when the run was created (#1445). */
+  readonly audit: NewAuditEvent;
+}
+
+/** What `keepStoppedProgress` did: the stopped run took the tick's progress; the run resumed from it took it too. */
+export interface StoppedProgressOutcome {
+  readonly kept: boolean;
+  readonly handedOn: boolean;
 }
 
 /** A tick's progress on a run: saved after every page, so a tick that dies loses one page at most. */
@@ -179,20 +188,27 @@ export class DecisionImportsRepo {
   async start(start: DecisionImportStart): Promise<DecisionImportRecord | 'active'> {
     const resumes = start.resumes;
     try {
-      const row = await this.db
-        .prepare(
-          `INSERT INTO imports (project_slug, source, kind, state, requested_by, started_at, updated_at, cursor, stats)
-           VALUES (?1, 'github', 'decisions', 'queued', ?2, ?3, ?3, ?4, ?5) RETURNING ${COLUMNS}`,
-        )
-        .bind(
-          start.projectSlug,
-          start.requestedBy,
-          start.now,
-          JSON.stringify(resumedCursorOf(resumes, start.now)),
-          storedStatsOf(resumes?.stats ?? emptyDecisionImportStats()),
-        )
-        .first<ImportRow>();
-      if (row === null) {
+      const [insert] = await this.db.batch<ImportRow>([
+        ...auditedWrite(
+          this.db,
+          this.db
+            .prepare(
+              `INSERT INTO imports (project_slug, source, kind, state, requested_by, started_at, updated_at, cursor,
+                 stats)
+               VALUES (?1, 'github', 'decisions', 'queued', ?2, ?3, ?3, ?4, ?5) RETURNING ${COLUMNS}`,
+            )
+            .bind(
+              start.projectSlug,
+              start.requestedBy,
+              start.now,
+              JSON.stringify(resumedCursorOf(resumes, start.now)),
+              storedStatsOf(resumes?.stats ?? emptyDecisionImportStats()),
+            ),
+          start.audit,
+        ),
+      ]);
+      const row = insert?.results[0];
+      if (row === undefined) {
         throw new Error('imports insert returned no row');
       }
       return toRecord(row);
@@ -270,30 +286,65 @@ export class DecisionImportsRepo {
    * The progress of a tick that the owner stopped while it ran (#1327 S4 QA): the comments it judged are counted and
    * passed by the cursor, so «Продолжить» neither counts them again nor reports their entries as duplicates. Only a
    * run stopped by the owner takes it; its state stays `failed` / `stopped`.
+   *
+   * «Продолжить» may have come before the tick ended (#1445): the new run then copied the stopped run's place as it was
+   * when the tick began (`from`), and would read the tick's comments again as «Уже есть в журнале». So the tick's
+   * progress also goes to that run, in the same batch, as long as it has not moved from `from` itself (same place,
+   * same count read); once it has, it keeps what it read.
    */
   async keepStoppedProgress(
     id: number,
     progress: Pick<DecisionImportProgress, 'cursor' | 'stats' | 'now'>,
-  ): Promise<boolean> {
-    const result = await this.db
-      .prepare(
-        `UPDATE imports SET cursor = ?2, stats = ?3, updated_at = ?4
-         WHERE id = ?1 AND state = 'failed' AND error = 'stopped'`,
-      )
-      .bind(id, JSON.stringify(progress.cursor), storedStatsOf(progress.stats), progress.now)
-      .run();
-    return result.meta.changes === 1;
+    from: { readonly cursor: DecisionImportCursor; readonly stats: DecisionImportStats },
+  ): Promise<StoppedProgressOutcome> {
+    const stats = storedStatsOf(progress.stats);
+    const [kept, handedOn] = await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE imports SET cursor = ?2, stats = ?3, updated_at = ?4
+           WHERE id = ?1 AND state = 'failed' AND error = 'stopped'`,
+        )
+        .bind(id, JSON.stringify(progress.cursor), stats, progress.now),
+      this.db
+        .prepare(
+          `UPDATE imports SET cursor = ?2, stats = ?3, updated_at = ?4
+           WHERE kind = 'decisions' AND state IN ('queued', 'running') AND id > ?1
+             AND project_slug = (SELECT project_slug FROM imports WHERE id = ?1 AND state = 'failed' AND error = 'stopped')
+             AND json_extract(cursor, '$.since') IS ?5 AND json_extract(cursor, '$.page') = ?6
+             AND json_extract(cursor, '$.lastCommentId') = ?7 AND json_extract(stats, '$.read') = ?8`,
+        )
+        .bind(
+          id,
+          JSON.stringify({ ...progress.cursor, notBefore: null, failedTicks: 0 }),
+          stats,
+          progress.now,
+          from.cursor.since,
+          from.cursor.page,
+          from.cursor.lastCommentId,
+          from.stats.read,
+        ),
+    ]);
+    return { kept: kept?.meta.changes === 1, handedOn: handedOn?.meta.changes === 1 };
   }
 
-  /** The owner's «Остановить»: the live run ends `failed` / `stopped`, its cursor kept for «Продолжить». */
-  async stop(projectSlug: string, now: string): Promise<DecisionImportRecord | null> {
-    const row = await this.db
-      .prepare(
-        `UPDATE imports SET state = 'failed', error = 'stopped', updated_at = ?2, finished_at = ?2
-         WHERE project_slug = ?1 AND kind = 'decisions' AND state IN ('queued', 'running') RETURNING ${COLUMNS}`,
-      )
-      .bind(projectSlug, now)
-      .first<ImportRow>();
-    return row === null ? null : toRecord(row);
+  /**
+   * The owner's «Остановить»: the live run ends `failed` / `stopped`, its cursor kept for «Продолжить»; `audit`
+   * (`decision-import.stopped`, #1445) is written in the same batch only when a run was stopped.
+   */
+  async stop(projectSlug: string, now: string, audit: NewAuditEvent): Promise<DecisionImportRecord | null> {
+    const [update] = await this.db.batch<ImportRow>([
+      ...auditedWrite(
+        this.db,
+        this.db
+          .prepare(
+            `UPDATE imports SET state = 'failed', error = 'stopped', updated_at = ?2, finished_at = ?2
+             WHERE project_slug = ?1 AND kind = 'decisions' AND state IN ('queued', 'running') RETURNING ${COLUMNS}`,
+          )
+          .bind(projectSlug, now),
+        audit,
+      ),
+    ]);
+    const row = update?.results[0];
+    return row === undefined ? null : toRecord(row);
   }
 }

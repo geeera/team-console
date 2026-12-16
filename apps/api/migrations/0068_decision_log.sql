@@ -148,6 +148,11 @@ WHEN NEW.owner_decision_id IS NOT NULL
 BEGIN
   SELECT RAISE(ABORT, 'decision_log already holds this owner decision');
 END;
+-- The first decision per revision (the UNIQUE index above). Which message a refused insert gets, in this order:
+--   same comment_id in the project      -> 'already holds this comment'        (a redelivered GitHub answer)
+--   same owner_decision_id              -> 'already holds this owner decision' (a tracker decision logged twice)
+--   same item and revision, neither one -> 'already holds a decision on this revision' (a second, later answer)
+-- The NOT clauses keep this one silent when an earlier guard already names the conflict, so one answer per refusal.
 CREATE TRIGGER decision_log_no_replace_revision BEFORE INSERT ON decision_log
 WHEN NEW.revision IS NOT NULL
   AND EXISTS (
