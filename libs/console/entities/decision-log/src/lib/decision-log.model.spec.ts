@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { UnexpectedDecisionLogResponse } from './decision-log.api';
 import { decisionEntryFixture, IMPORTED_DECISION } from './decision-log.fixture';
 import {
+  commandKeyOf,
   compactQuestionsOf,
   dayHeadingOf,
   decisionApiParamsOf,
@@ -12,11 +13,15 @@ import {
   decisionNoteOf,
   decisionQueryParamsOf,
   hasDecisionFilters,
+  isSuperseded,
   NO_DECISION_FILTERS,
   searchTermsOf,
   showsOptionsOpen,
   textSegmentsOf,
   viaKeyOf,
+  withoutRefusedFilter,
+  withSupersedeLink,
+  type DecisionLogFailure,
 } from './decision-log.model';
 
 const paramsOf = (query: string) => new URLSearchParams(query);
@@ -156,5 +161,63 @@ describe('decisionLogFailureOf', () => {
     expect(decisionLogFailureOf(new HttpErrorResponse({ status: 0 })).kind).toBe('offline');
     expect(decisionLogFailureOf(new HttpErrorResponse({ status: 503 })).kind).toBe('error');
     expect(decisionLogFailureOf(new UnexpectedDecisionLogResponse('/x')).kind).toBe('error');
+  });
+});
+
+describe('withoutRefusedFilter', () => {
+  const failure = (kind: DecisionLogFailure['kind'], slug: string | null, field: string | null = null) => ({
+    kind,
+    slug,
+    field,
+  });
+  const filters = { ...NO_DECISION_FILTERS, project: 'tc', epic: 'none' as const, item: 4, kind: 'money' as const };
+
+  it('drops the kind on 403 account-owner-only', () => {
+    expect(withoutRefusedFilter(filters, failure('forbidden', 'account-owner-only'))).toEqual({
+      ...filters,
+      kind: null,
+    });
+  });
+
+  it('drops the project and the item on 404 project-not-found, keeping «Без эпика»', () => {
+    expect(withoutRefusedFilter(filters, failure('not-found', 'project-not-found'))).toEqual({
+      ...filters,
+      project: null,
+      item: null,
+    });
+  });
+
+  it('drops the field a 422 names', () => {
+    expect(withoutRefusedFilter(filters, failure('invalid', 'query-invalid', 'item'))?.item).toBeNull();
+    expect(withoutRefusedFilter(filters, failure('invalid', 'query-invalid', 'q'))).toBeNull();
+  });
+
+  it('answers null for a failure that is not about a filter', () => {
+    expect(withoutRefusedFilter(NO_DECISION_FILTERS, failure('forbidden', 'account-owner-only'))).toBeNull();
+    expect(withoutRefusedFilter(filters, failure('offline', null))).toBeNull();
+    expect(withoutRefusedFilter(filters, failure('not-found', 'decision-not-found'))).toBeNull();
+  });
+});
+
+describe('the «Заменено» helpers', () => {
+  it('says approve as «Одобрено» in the log, other commands with the receipt’s words', () => {
+    expect(commandKeyOf({ command: 'approve' })).toBe('decisions.command.approve');
+    expect(commandKeyOf({ command: 'go' })).toBe('answer.receipt.status.go');
+  });
+
+  it('counts a hidden replacement as replaced', () => {
+    expect(isSuperseded({ supersededBy: [], supersededByHidden: true })).toBe(true);
+    expect(isSuperseded({ supersededBy: [], supersededByHidden: false })).toBe(false);
+  });
+
+  it('adds a link to its two entries only', () => {
+    const link = {
+      earlier: { id: 1, decidedAt: '2026-12-01T10:00:00.000Z' },
+      later: { id: 2, decidedAt: '2026-12-02T10:00:00.000Z' },
+    };
+    const other = decisionEntryFixture({ id: 3 });
+    expect(withSupersedeLink(other, link)).toBe(other);
+    expect(withSupersedeLink(decisionEntryFixture({ id: 1 }), link).supersededBy).toEqual([link.later]);
+    expect(withSupersedeLink(decisionEntryFixture({ id: 2 }), link).supersedes).toEqual([link.earlier]);
   });
 });

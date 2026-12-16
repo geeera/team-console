@@ -100,4 +100,60 @@ describe('DecisionLogStore', () => {
     expect(api.calls[0]).toEqual({ focus: '5' });
     expect(store.focused()).toBe(5);
   });
+
+  const problem = (status: number, slug: string, extra: Record<string, unknown> = {}) =>
+    new HttpErrorResponse({
+      status,
+      error: { type: `https://team-console/problems/${slug}`, title: 'x', status, ...extra },
+    });
+
+  it('drops a kind a member may not filter on and reads the rest (UX §5.2)', async () => {
+    api.answers.push(problem(403, 'account-owner-only'));
+    api.answers.push(page([4]));
+    await store.load({ ...NO_DECISION_FILTERS, kind: 'access', q: 'r2' });
+    expect(store.status()).toBe('ready');
+    expect(store.entries().map((entry) => entry.id)).toEqual([4]);
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, q: 'r2' });
+    expect(api.calls).toEqual([{ kind: 'access', q: 'r2' }, { q: 'r2' }]);
+  });
+
+  it('drops an unknown or hidden project with the epic number and item that need it', async () => {
+    api.answers.push(problem(404, 'project-not-found'));
+    api.answers.push(page([5]));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'gone', epic: 40, item: 7, kind: 'scope' });
+    expect(store.status()).toBe('ready');
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, kind: 'scope' });
+    expect(api.calls.at(-1)).toEqual({ kind: 'scope' });
+  });
+
+  it('drops a filter a 422 names, and drops one filter after another', async () => {
+    api.answers.push(problem(403, 'account-owner-only'));
+    api.answers.push(problem(422, 'query-invalid', { field: 'project' }));
+    api.answers.push(page([6]));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'x', kind: 'money' });
+    expect(store.status()).toBe('ready');
+    expect(store.filters()).toEqual(NO_DECISION_FILTERS);
+  });
+
+  it('keeps a 403 or 404 no filter explains an error, never a silent empty list', async () => {
+    api.answers.push(problem(404, 'project-not-found'));
+    await store.load(NO_DECISION_FILTERS);
+    expect(store.status()).toBe('error');
+    api.answers.push(problem(403, 'owner-only'));
+    await store.load({ ...NO_DECISION_FILTERS, kind: 'scope' });
+    expect(store.status()).toBe('forbidden');
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, kind: 'scope' });
+  });
+
+  it('draws a stored «Заменено» mark on both entries at once', async () => {
+    api.answers.push(page([2, 1]));
+    await store.load(NO_DECISION_FILTERS);
+    const earlier = { id: 1, decidedAt: '2026-12-01T10:00:00.000Z' };
+    const later = { id: 2, decidedAt: '2026-12-05T10:00:00.000Z' };
+    store.markSuperseded(earlier, later);
+    store.markSuperseded(earlier, later);
+    const [newer, older] = store.entries();
+    expect(older?.supersededBy).toEqual([later]);
+    expect(newer?.supersedes).toEqual([earlier]);
+  });
 });
