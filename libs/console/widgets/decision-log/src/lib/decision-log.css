@@ -158,6 +158,11 @@
   transition: opacity var(--dur-fast) var(--ease-standard);
 }
 
+/* #1435: the day's rows keep their pre-#1423 --space-3 gap, tighter than `.tc-grid`'s shared --grid-gap. */
+.day.tc-grid {
+  gap: var(--space-3);
+}
+
 /* #1423 S2: a day's entries are a card collection (`.tc-grid` on the section); its heading spans every track.
    A day heading is a ruled kicker: the log reads like a ledger of dated pages. */
 .day__title {

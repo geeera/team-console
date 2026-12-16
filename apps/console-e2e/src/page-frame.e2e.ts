@@ -156,22 +156,29 @@ test.describe('the one page frame (#1423 S2)', () => {
     }
   });
 
-  test('Settings › Runners and Team at 1920: a prose note reads at the measure, not across the wide frame', async ({
+  test('Settings › Runners and Team at 1440 and 1920: a prose note reads at the measure, not across the wide frame', async ({
     page,
   }) => {
     for (const [screen, note] of [
       [RUNNERS, `[data-testid="runners-policy-project"] .policy__note`],
       [TEAM, `[data-testid="schedule"] .schedule__lead`],
+      // #1435: the Team subscription note, a sibling prose block in the same schedule section.
+      [TEAM, `[data-testid="schedule"] .schedule__risk`],
     ] as const) {
-      const { frame } = await open(page, screen, 1920);
-      expect(frame.width, `${screen.path} is the wide frame`).toBe(WIDE);
-      const prose = page.locator(note).first();
-      await expect(prose).toBeVisible();
-      const measure = await prose.evaluate((el) => parseFloat(getComputedStyle(el).maxWidth));
-      const box = await boxOf(prose);
-      // 72ch of the UI face is under 720 px; the frame's content column is 1216.
-      expect(measure, `${note} max-width`).toBeLessThan(MEASURE_MAX);
-      expect(box.width, `${note} width`).toBeLessThanOrEqual(Math.ceil(measure));
+      for (const width of [1440, 1920]) {
+        const { frame } = await open(page, screen, width);
+        if (width === 1920) {
+          // At 1440 a wide page still fills the main column; the 1280 cap starts from about 1600 px.
+          expect(frame.width, `${screen.path} is the wide frame at ${width}`).toBe(WIDE);
+        }
+        const prose = page.locator(note).first();
+        await expect(prose).toBeVisible();
+        const measure = await prose.evaluate((el) => parseFloat(getComputedStyle(el).maxWidth));
+        const box = await boxOf(prose);
+        // 72ch of the UI face is under 720 px; the frame's content column is wider at both sizes.
+        expect(measure, `${note} max-width at ${width}`).toBeLessThan(MEASURE_MAX);
+        expect(box.width, `${note} width at ${width}`).toBeLessThanOrEqual(Math.ceil(measure));
+      }
     }
   });
 
