@@ -87,6 +87,7 @@
     "emptyHint": "The teams are working; you'll get a notification when that changes.",
     "lead": "Waiting: {{n}} · projects: {{k}}",
     "omitted": "Not read this time: {{names}}",
+    "omittedAction": "Load the rest",
     "leadNoQuestions": "No questions · projects: {{k}}",
     "attention": {
       "label": "Projects that need you",

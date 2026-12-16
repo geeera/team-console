@@ -87,6 +87,7 @@
     "emptyHint": "Die Teams arbeiten; sobald sich das ändert, erhalten Sie eine Mitteilung.",
     "lead": "Offen: {{n}} · Projekte: {{k}}",
     "omitted": "Diesmal nicht gelesen: {{names}}",
+    "omittedAction": "Übrige laden",
     "leadNoQuestions": "Keine Fragen · Projekte: {{k}}",
     "attention": {
       "label": "Projekte, die auf Sie warten",
