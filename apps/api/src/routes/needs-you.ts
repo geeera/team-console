@@ -16,7 +16,7 @@ import type { ApiEnv } from '../env';
 import type { ApiGitHub } from '../github';
 import { orchestrationWaitsOf, stalledJobsOf } from '@worker/orchestration';
 import { canManageProject, scopedProjectsOf, trackerProjectOf } from '../projects/lookup';
-import { spendFieldOf } from '../team/console-team-state';
+import { ownerMoneyOf } from '../projects/owner-money';
 import { projectProblemOf } from '../read-models/errors';
 import { ProjectReads } from '../read-models/project-reads';
 import { TrackerReads, readsRows } from '../read-models/tracker-reads';
@@ -113,7 +113,7 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
       throw rateLimit;
     }
     // #735: a hint only, read once per project here; the write routes refuse on their own regardless of it.
-    // #1419: the same standing decides whether a budget stop carries the month's spend.
+    // #1419, #1428: the same standing decides whether a budget stop carries the month's spend and its budget.
     const canManage = new Map(read.map((row) => [row.slug, canManageProject(c, row)]));
     // #684: one D1 query for every project read, whatever its tracker; no GitHub subrequest.
     const budgetStops = new Map<string, NeedsYouBudgetStopDto>();
@@ -128,8 +128,10 @@ export function createNeedsYouRoutes(github: ApiGitHub): Hono<WorkerHonoEnv<ApiE
       }
       budgetStops.set(stop.projectSlug, {
         month: stop.month,
-        ...spendFieldOf(stop.spentUsd, canManage.get(stop.projectSlug) === true),
-        budgetUsd: stop.budgetUsd,
+        ...ownerMoneyOf(
+          { spentUsd: stop.spentUsd, budgetUsd: stop.budgetUsd },
+          canManage.get(stop.projectSlug) === true,
+        ),
         stoppedAt: stop.stoppedAt,
       });
     }

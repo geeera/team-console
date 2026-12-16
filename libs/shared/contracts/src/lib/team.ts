@@ -60,8 +60,11 @@ export interface TeamBudgetMonthDto {
   readonly month: string;
   /** Dollars spent in the month. #1419: the account owner's alone (ADR 0013); absent for a member. */
   readonly spentUsd?: number;
-  /** `budget.monthly_usd` now; `null` without a budget. */
-  readonly budgetUsd: number | null;
+  /**
+   * `budget.monthly_usd` now; `null` without a budget. #1428: the account owner's alone (ADR 0013); absent for a
+   * member — absent means hidden, never "no budget".
+   */
+  readonly budgetUsd?: number | null;
   /** When "Resume this month" waived the month; `null` while the budget caps it. A save that changes the budget ends it. */
   readonly waivedAt: string | null;
 }

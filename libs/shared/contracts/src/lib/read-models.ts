@@ -337,8 +337,11 @@ export interface NeedsYouBudgetStopDto {
    * absent for a member.
    */
   readonly spentUsd?: number;
-  /** `budget.monthly_usd` as configured now, whole dollars. */
-  readonly budgetUsd: number;
+  /**
+   * `budget.monthly_usd` as configured now, whole dollars. #1428: the account owner's alone (ADR 0013); absent for a
+   * member, who still learns the month and that the team stopped on the budget.
+   */
+  readonly budgetUsd?: number;
   /** When the team was paused on the budget; `null` while an owner's pause holds or the claim alone refuses. */
   readonly stoppedAt: string | null;
 }
