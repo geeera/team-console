@@ -125,7 +125,7 @@
         @if (words === null) { {{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }}
         → } @else { @let around = ('decisions.replaced.byWords' | transloco: { date: (ref.decidedAt |
         localDay), words: wordsSlot }).split(wordsSlot); {{ around[0] }}<span dir="auto">{{ words }}</span>{{
-        around[1] + ' →' }} }</a
+        (around[1] ?? '') + ' →' }} }</a
       >
     </p>
     } @empty { @if (entry().supersededByHidden) {
