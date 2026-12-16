@@ -105,6 +105,18 @@ describe('the decision import routes (#1327 S4)', () => {
       .bind(next.id)
       .first<{ cursor: string }>();
     expect(JSON.parse(cursor?.cursor ?? '{}')).toMatchObject({ lastCommentId: 42 });
+
+    // #1445: each start and stop that took effect is audited, by ids and enums only; a refused one is not.
+    const { results } = await env.DB.prepare(
+      `SELECT kind, target, details FROM audit_events WHERE kind LIKE 'decision-import.%' AND target = ?1 ORDER BY id`,
+    )
+      .bind(slug)
+      .all<{ kind: string; target: string; details: string }>();
+    expect(results.map((row) => [row.kind, JSON.parse(row.details)])).toEqual([
+      ['decision-import.started', { resumed: false }],
+      ['decision-import.stopped', {}],
+      ['decision-import.started', { resumed: true }],
+    ]);
   });
 
   it('starts as the local owner, recording the account’s owner as the requester', async () => {

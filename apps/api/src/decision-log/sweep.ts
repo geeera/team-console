@@ -17,6 +17,11 @@ import { IMPORT_TOKEN_SUBREQUESTS, advanceImport } from './import';
 
 /** Tracker decisions one tick copies into the log: a bounded batch; the rest wait for the next tick. */
 export const DECISION_LOG_BACKFILL_MAX = 50;
+/**
+ * Pages of `DECISION_LOG_BACKFILL_MAX` unlogged decisions one tick reads at most: a page of rows that keep failing
+ * no longer holds back the rows behind it (#1445), and the reads stay bounded.
+ */
+export const DECISION_LOG_BACKFILL_PAGES = 4;
 /** GitHub subrequests one Cron invocation spends on the log: under the free plan's 50, which the other sweeps share. */
 export const DECISION_LOG_SUBREQUESTS = 40;
 /** Epic lookups per tick at most, from what the imports leave of the budget. */
@@ -41,25 +46,43 @@ function entryOf(decision: UnloggedTrackerDecision): DecisionLogEntry {
   });
 }
 
-/** Console-tracker decisions written before 0068, copied through the one writer (a stem needs JS, SQL cannot). */
+/**
+ * Console-tracker decisions written before 0068, copied through the one writer (a stem needs JS, SQL cannot): up to
+ * `DECISION_LOG_BACKFILL_MAX` appended per tick, read a page at a time past the rows that failed, so one that keeps
+ * failing (logged by id each tick) never starves the rows behind it.
+ */
 async function backfillTrackerDecisions(env: ApiEnv, now: Date, logger: Logger): Promise<void> {
   const repo = new DecisionLogRepo(env.DB);
-  const unlogged = await repo.unloggedTrackerDecisions(DECISION_LOG_BACKFILL_MAX);
-  if (unlogged.length === 0) {
-    return;
-  }
   const recordedAt = now.toISOString();
+  let read = 0;
   let appended = 0;
-  for (const decision of unlogged) {
-    try {
-      if ((await repo.append(entryOf(decision), recordedAt)) === 'appended') {
-        appended += 1;
+  let failed = 0;
+  let afterId = 0;
+  for (let page = 0; page < DECISION_LOG_BACKFILL_PAGES && appended < DECISION_LOG_BACKFILL_MAX; page += 1) {
+    const wanted = DECISION_LOG_BACKFILL_MAX - appended;
+    const unlogged = await repo.unloggedTrackerDecisions(wanted, afterId);
+    let failedHere = 0;
+    for (const decision of unlogged) {
+      afterId = decision.id;
+      try {
+        if ((await repo.append(entryOf(decision), recordedAt)) === 'appended') {
+          appended += 1;
+        }
+      } catch (error: unknown) {
+        failedHere += 1;
+        logger.error('decision log backfill failed', { decisionId: decision.id, error: errorFieldsOf(error) });
       }
-    } catch (error: unknown) {
-      logger.error('decision log backfill failed', { decisionId: decision.id, error: errorFieldsOf(error) });
+    }
+    read += unlogged.length;
+    failed += failedHere;
+    // Read on only past a full page that had failures: the rows behind them would otherwise wait forever.
+    if (unlogged.length < wanted || failedHere === 0) {
+      break;
     }
   }
-  logger.info('decision log backfilled', { decisions: unlogged.length, appended });
+  if (read > 0) {
+    logger.info('decision log backfilled', { decisions: read, appended, failed });
+  }
 }
 
 /** Advances the live import runs, the least recently advanced first, until the budget is spent. */

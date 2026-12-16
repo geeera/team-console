@@ -105,6 +105,40 @@ describe('sweepDecisionLog: the tracker backfill (#1327)', () => {
     expect(await count()).toEqual({ n: DECISION_LOG_BACKFILL_MAX + 2 });
   });
 
+  it('reads past a full page of failing decisions in the same tick, so they never hold the rest back (#1445)', async () => {
+    const project = await seedTrackerProject();
+    const failing = new Set<number>();
+    for (let index = 0; index < DECISION_LOG_BACKFILL_MAX; index += 1) {
+      failing.add(await seedUnlogged(project, `fail-${project.slug}-${String(index)}`));
+    }
+    const later = await seedUnlogged(project, `ok-${project.slug}`);
+    const append = DecisionLogRepo.prototype.append;
+    const spy = vi.spyOn(DecisionLogRepo.prototype, 'append').mockImplementation(async function (
+      this: DecisionLogRepo,
+      ...args: Parameters<DecisionLogRepo['append']>
+    ) {
+      const origin = args[0].origin;
+      if (
+        origin.source === 'tracker' &&
+        'id' in origin.ownerDecision &&
+        failing.has(origin.ownerDecision.id)
+      ) {
+        throw new Error('D1_ERROR: boom');
+      }
+      return append.apply(this, args);
+    });
+    const logs: string[] = [];
+    try {
+      await sweep(logs);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await new DecisionLogRepo(env.DB).findByOwnerDecision(later)).not.toBeNull();
+    expect(logs.filter((line) => line.includes('decision log backfill failed'))).toHaveLength(
+      DECISION_LOG_BACKFILL_MAX,
+    );
+  });
+
   it('does nothing when every tracker decision is logged', async () => {
     await sweep();
     const logs: string[] = [];

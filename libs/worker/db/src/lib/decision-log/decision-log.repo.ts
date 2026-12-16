@@ -690,10 +690,11 @@ export class DecisionLogRepo {
   }
 
   /**
-   * Console-tracker decisions with no entry, oldest first, at most `limit` (the Cron's backfill of rows written before
-   * 0068). Imported ones are #437's (ADR 0006 "Amendment (#1327)"): they never get an entry here.
+   * Console-tracker decisions with no entry, oldest first, after decision `afterId`, at most `limit` (the Cron's
+   * backfill of rows written before 0068; `afterId` lets it read past rows that keep failing, #1445). Imported ones
+   * are #437's (ADR 0006 "Amendment (#1327)"): they never get an entry here.
    */
-  async unloggedTrackerDecisions(limit: number): Promise<UnloggedTrackerDecision[]> {
+  async unloggedTrackerDecisions(limit: number, afterId = 0): Promise<UnloggedTrackerDecision[]> {
     const { results } = await this.db
       .prepare(
         `SELECT d.id, p.account_id, d.project_slug, p.key_prefix, i.number AS item_number, i.title AS item_title,
@@ -707,9 +708,10 @@ export class DecisionLogRepo {
          JOIN projects p ON p.slug = d.project_slug
          WHERE d.via IN ('web', 'push') AND d.command <> 'resume'
            AND NOT EXISTS (SELECT 1 FROM decision_log l WHERE l.owner_decision_id = d.id)
+           AND d.id > ?2
          ORDER BY d.id LIMIT ?1`,
       )
-      .bind(limit)
+      .bind(limit, afterId)
       .all<UnloggedRow>();
     return results.map((row) => ({
       id: row.id,

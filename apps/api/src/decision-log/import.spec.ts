@@ -1,12 +1,19 @@
 import { env } from 'cloudflare:test';
 import {
+  OWNER_ACCOUNT_ID,
   decisionImportSkippedTotal,
   emptyDecisionImportStats,
   type OwnerDecisionRecord,
 } from '@shared/contracts';
 import { decisionComment } from '@shared/owner-grammar';
 import { createLogger } from '@worker/core';
-import { DecisionImportsRepo, DecisionLogRepo, OwnWritesRepo, type DecisionImportRecord } from '@worker/db';
+import {
+  DecisionImportsRepo,
+  DecisionLogRepo,
+  OwnWritesRepo,
+  type DecisionImportRecord,
+  type NewAuditEvent,
+} from '@worker/db';
 import type { ApiEnv } from '../env';
 import { ApiGitHub } from '../github';
 import { json, resetProjects, seedProject, stubGitHub, type GitHubCall } from '../testing/github-kit';
@@ -203,12 +210,25 @@ async function tick(fake: FakeRepository, at = new Date('2026-12-14T10:00:00.000
   return { calls: stub.calls, logs };
 }
 
+function importAudit(kind: 'decision-import.started' | 'decision-import.stopped', at: string): NewAuditEvent {
+  return {
+    accountId: OWNER_ACCOUNT_ID,
+    at,
+    actorKind: 'user',
+    actor: requester,
+    kind,
+    target: SLUG,
+    details: {},
+  };
+}
+
 async function start(resumes: DecisionImportRecord | null = null): Promise<DecisionImportRecord> {
   const run = await new DecisionImportsRepo(env.DB).start({
     projectSlug: SLUG,
     requestedBy: requester,
     now: '2026-12-14T09:00:00.000Z',
     resumes,
+    audit: importAudit('decision-import.started', '2026-12-14T09:00:00.000Z'),
   });
   if (run === 'active') {
     throw new Error('an import is already live');
@@ -533,7 +553,11 @@ describe('the decision import tick (#1327 S4)', () => {
     const runs = new DecisionImportsRepo(env.DB);
     fake.onIssueRead = async (issue) => {
       if (issue === 3) {
-        await runs.stop(SLUG, '2026-12-14T10:00:01.000Z');
+        await runs.stop(
+          SLUG,
+          '2026-12-14T10:00:01.000Z',
+          importAudit('decision-import.stopped', '2026-12-14T10:00:01.000Z'),
+        );
       }
       return null;
     };
@@ -546,6 +570,27 @@ describe('the decision import tick (#1327 S4)', () => {
 
     fake.onIssueRead = null;
     await start(stopped);
+    await tick(fake);
+    await expectCountedOnce();
+  });
+
+  it('«Продолжить» pressed before the stopped tick ended takes the tick’s progress, so nothing is counted twice (#1445)', async () => {
+    const fake = fiveAnswers();
+    const runs = new DecisionImportsRepo(env.DB);
+    fake.onIssueRead = async (issue) => {
+      if (issue === 3) {
+        const at = '2026-12-14T10:00:01.000Z';
+        await start(await runs.stop(SLUG, at, importAudit('decision-import.stopped', at)));
+      }
+      return null;
+    };
+    await start();
+    await tick(fake);
+    // The resumed run was handed the stopped tick's place and counts.
+    expect(await latest()).toMatchObject({ state: 'queued', stats: { read: 5, imported: 5 } });
+    expect((await latest()).cursor.lastCommentId).toBe(fake.comments[4]?.id);
+
+    fake.onIssueRead = null;
     await tick(fake);
     await expectCountedOnce();
   });
@@ -651,5 +696,82 @@ describe('the decision import tick (#1327 S4)', () => {
       [3, 72],
     ]);
     expect(await checked()).toEqual([1, 1, 1]);
+  });
+
+  /** The import's entries with an epic still to check, by item. */
+  async function uncheckedItems(): Promise<number[]> {
+    const { results } = await env.DB.prepare(
+      `SELECT item_number FROM decision_log WHERE project_slug = ?1 AND epic_checked_at IS NULL ORDER BY item_number`,
+    )
+      .bind(SLUG)
+      .all<{ item_number: number }>();
+    return results.map((row) => row.item_number);
+  }
+
+  function twoChildren(): FakeRepository {
+    const fake = new FakeRepository();
+    fake.issue({ number: 1, title: 'First', parent: 70 });
+    fake.issue({ number: 2, title: 'Second', parent: 71 });
+    fake.comment(1, '/approve first');
+    fake.comment(2, '/approve second');
+    return fake;
+  }
+
+  it('a rate limit on an epic read ends the pass; the next tick reads every entry (#1445)', async () => {
+    const fake = twoChildren();
+    const repository = fake.read;
+    let limited = true;
+    fake.read = (call: GitHubCall): Promise<Response> =>
+      limited && call.url.pathname.endsWith('/parent')
+        ? Promise.resolve(
+            json(
+              403,
+              { message: 'API rate limit exceeded' },
+              { 'x-ratelimit-remaining': '0', 'retry-after': '60' },
+            ),
+          )
+        : repository(call);
+    await start();
+    const { calls, logs } = await tick(fake);
+    // The first refusal stops the pass: the entry behind it is not asked, and neither is marked checked.
+    expect(calls.filter((call) => call.url.pathname.endsWith('/parent'))).toHaveLength(1);
+    expect(logs.filter((line) => line.includes('decision log epic not read'))).toHaveLength(1);
+    expect(await uncheckedItems()).toEqual([1, 2]);
+
+    limited = false;
+    await tick(fake);
+    expect(await uncheckedItems()).toEqual([]);
+    expect((await rows()).map((row) => [row.item_number, row.epic_number])).toEqual([
+      [1, 70],
+      [2, 71],
+    ]);
+  });
+
+  it('a lost owner connection ends the epic pass without marking anything checked (#1445)', async () => {
+    const fake = twoChildren();
+    const repository = fake.read;
+    let down = true;
+    // The import itself completes; the parent reads fail so the epics are still unchecked afterwards.
+    fake.read = (call: GitHubCall): Promise<Response> =>
+      down && call.url.pathname.endsWith('/parent')
+        ? Promise.resolve(json(502, { message: 'bad gateway' }))
+        : repository(call);
+    await start();
+    await tick(fake);
+    expect(await uncheckedItems()).toEqual([1, 2]);
+
+    const logs: string[] = [];
+    await sweepDecisionLog(
+      env as unknown as ApiEnv,
+      new Date('2026-12-14T10:05:00.000Z'),
+      createLogger({ service: 'test' }, (line) => logs.push(line)),
+      { connect: () => Promise.reject(new Error('owner connection lost')) },
+    );
+    expect(logs.filter((line) => line.includes('decision log epics not read'))).toHaveLength(1);
+    expect(await uncheckedItems()).toEqual([1, 2]);
+
+    down = false;
+    await tick(fake);
+    expect(await uncheckedItems()).toEqual([]);
   });
 });

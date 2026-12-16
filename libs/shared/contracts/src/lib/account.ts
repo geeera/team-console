@@ -156,8 +156,13 @@ export const AUDIT_EVENT_KINDS = [
   // #1326: the owner saved the account's limit policy (usage → sessions). Details hold the revision and the policy's
   // numbers and enums, never text.
   'limit-policy.changed',
-  // #1327 S5: the owner marked a decision «Заменено» by a later one. Details hold the two entry ids and the link id.
+  // #1327 S5: the owner marked a decision «Заменено» by a later one. Details hold the two entry ids (the earlier as
+  // `decisionId`, the later as `supersededBy`); the target is the earlier entry's id.
   'decision.superseded',
+  // #1445: the owner started (or resumed) and stopped a project's decision import. The target is the project slug;
+  // a start's details hold `resumed` only, a stop's none.
+  'decision-import.started',
+  'decision-import.stopped',
 ] as const;
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
 export const isAuditEventKind = (value: unknown): value is AuditEventKind =>

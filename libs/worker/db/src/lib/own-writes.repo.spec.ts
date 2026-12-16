@@ -77,6 +77,14 @@ describe('OwnWritesRepo', () => {
     expect(results).toEqual([{ body_hash: null }]);
   });
 
+  it('finds the answer the console wrote as a comment by its id alone, and nothing for another kind (#1327 S4)', async () => {
+    await repo.record(write({ commentId: 9_900_000_001 }));
+    await repo.record(write({ commentId: 9_900_000_002, kind: 'chat', bodyHash: null }));
+    await expect(repo.answerOf(9_900_000_001)).resolves.toEqual(write({ commentId: 9_900_000_001 }));
+    await expect(repo.answerOf(9_900_000_002)).resolves.toBeNull();
+    await expect(repo.answerOf(9_900_000_003)).resolves.toBeNull();
+  });
+
   const delivered = (commentId: number, body = 'Approved.', issueNumber = 7) => ({
     commentId,
     repo: 'geeera/team-console',
