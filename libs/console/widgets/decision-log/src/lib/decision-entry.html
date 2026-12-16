@@ -34,7 +34,9 @@
       >{{ 'decisions.import.chip' | transloco }}</tc-chip
     >
     } @if (isReplaced()) {
-    <tc-chip tone="warning" data-testid="decision-replaced">{{ 'decisions.replaced.chip' | transloco }}</tc-chip>
+    <tc-chip tone="warning" data-testid="decision-replaced"
+      >{{ 'decisions.replaced.chip' | transloco }}</tc-chip
+    >
     }
   </p>
 
@@ -128,7 +130,11 @@
     </p>
     } } @for (ref of entry().supersedes; track ref.id) {
     <p class="replaced replaced--replaces">
-      <a class="entry__link" data-testid="decision-replaces" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+      <a
+        class="entry__link"
+        data-testid="decision-replaces"
+        [routerLink]="['/decisions']"
+        [queryParams]="{ focus: ref.id }"
         >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
       >
     </p>

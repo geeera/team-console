@@ -365,7 +365,9 @@ export function withSupersedeLink(
 }
 
 /** Whether the entry is replaced, by a later entry the reader sees or by one hidden from them (TD4). */
-export function isSuperseded(entry: Pick<DecisionLogEntryDto, 'supersededBy' | 'supersededByHidden'>): boolean {
+export function isSuperseded(
+  entry: Pick<DecisionLogEntryDto, 'supersededBy' | 'supersededByHidden'>,
+): boolean {
   return entry.supersededBy.length > 0 || entry.supersededByHidden;
 }
 

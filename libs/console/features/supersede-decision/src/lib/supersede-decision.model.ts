@@ -1,5 +1,10 @@
 import { httpFailureOf, kindBySlug, type HttpFailureTable } from '@console/shared/api';
-import { hasSearchHit, itemLabelOf, searchTermsOf, UnexpectedDecisionLogResponse } from '@console/entities/decision-log';
+import {
+  hasSearchHit,
+  itemLabelOf,
+  searchTermsOf,
+  UnexpectedDecisionLogResponse,
+} from '@console/entities/decision-log';
 import type { DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
 
 /** The later decisions of the same project that may replace one, the same task's first (UX §7.2 step 3). */
@@ -37,7 +42,9 @@ export function matchingCandidates(candidates: SupersedeCandidates, q: string): 
   }
   const matches = (entry: DecisionLogEntryDto): boolean => {
     const haystack = [entry.item.title, itemLabelOf(entry), entry.ownerSaid, entry.text].join(' ');
-    return terms.every((term) => hasSearchHit(haystack, [term]) || haystack.toLocaleLowerCase().includes(term));
+    return terms.every(
+      (term) => hasSearchHit(haystack, [term]) || haystack.toLocaleLowerCase().includes(term),
+    );
   };
   return { sameItem: candidates.sameItem.filter(matches), others: candidates.others.filter(matches) };
 }
@@ -55,13 +62,7 @@ export function candidateCount(candidates: SupersedeCandidates): number {
  * - `offline`, `session-expired`, `error` — the write may not have landed; «Повторить» sends the same request.
  */
 export type SupersedeFailureKind =
-  | 'exists'
-  | 'not-later'
-  | 'not-found'
-  | 'forbidden'
-  | 'offline'
-  | 'session-expired'
-  | 'error';
+  'exists' | 'not-later' | 'not-found' | 'forbidden' | 'offline' | 'session-expired' | 'error';
 
 export interface SupersedeFailure {
   readonly kind: SupersedeFailureKind;

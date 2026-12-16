@@ -32,7 +32,13 @@ import { DecisionImportBanner, DecisionImportStore } from '@console/features/imp
 import { ProjectsStore } from '@console/entities/project';
 import { RunnersStore } from '@console/entities/runner';
 import type { SupersedeMarked } from '@console/features/supersede-decision';
-import { localDayOf, LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import {
+  localDayOf,
+  LocalDayPipe,
+  LocalTimePipe,
+  TranslocoPipe,
+  TranslocoService,
+} from '@console/shared/i18n';
 import {
   Banner,
   Button,
@@ -253,7 +259,9 @@ export class DecisionLog {
     if (!this.isOwner()) {
       return false;
     }
-    const accountId = this.projects.active().find((project) => project.slug === entry.project.slug)?.accountId;
+    const accountId = this.projects
+      .active()
+      .find((project) => project.slug === entry.project.slug)?.accountId;
     return accountId === undefined || !this.memberAccounts().has(accountId);
   }
 

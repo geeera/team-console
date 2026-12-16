@@ -10,7 +10,10 @@ import {
 } from './supersede-decision.model';
 
 const problem = (status: number, slug: string, extensions: Record<string, unknown> = {}) =>
-  new HttpErrorResponse({ status, error: { type: `${PROBLEM_TYPE_PREFIX}${slug}`, title: 'x', status, ...extensions } });
+  new HttpErrorResponse({
+    status,
+    error: { type: `${PROBLEM_TYPE_PREFIX}${slug}`, title: 'x', status, ...extensions },
+  });
 
 describe('supersedeCandidatesOf', () => {
   const decision = decisionEntryFixture({ id: 5, decidedAt: '2026-12-05T10:00:00.000Z' });
@@ -22,10 +25,19 @@ describe('supersedeCandidatesOf', () => {
     const otherTask = at(8, '2026-12-08T10:00:00.000Z', {
       item: { ...decision.item, number: decision.item.number + 1 },
     });
-    const otherProject = at(7, '2026-12-07T10:00:00.000Z', { project: { slug: 'other', displayName: 'Other' } });
+    const otherProject = at(7, '2026-12-07T10:00:00.000Z', {
+      project: { slug: 'other', displayName: 'Other' },
+    });
     const earlier = at(4, '2026-12-04T10:00:00.000Z');
     const sameInstant = at(6, decision.decidedAt);
-    const candidates = supersedeCandidatesOf(decision, [sameTask, otherTask, otherProject, decision, sameInstant, earlier]);
+    const candidates = supersedeCandidatesOf(decision, [
+      sameTask,
+      otherTask,
+      otherProject,
+      decision,
+      sameInstant,
+      earlier,
+    ]);
     expect(candidates.sameItem.map((entry) => entry.id)).toEqual([9]);
     expect(candidates.others.map((entry) => entry.id)).toEqual([8]);
     expect(candidateCount(candidates)).toBe(2);
@@ -45,16 +57,22 @@ describe('supersedeFailureOf', () => {
   it('reads the replacement a 409 names', () => {
     expect(
       supersedeFailureOf(
-        problem(409, 'decision-link-exists', { supersededBy: 12, supersededByDecidedAt: '2026-12-09T10:00:00.000Z' }),
+        problem(409, 'decision-link-exists', {
+          supersededBy: 12,
+          supersededByDecidedAt: '2026-12-09T10:00:00.000Z',
+        }),
       ),
     ).toEqual({ kind: 'exists', replacement: { id: 12, decidedAt: '2026-12-09T10:00:00.000Z' } });
   });
 
   it('drops a malformed replacement instead of linking to it', () => {
-    expect(supersedeFailureOf(problem(409, 'decision-link-exists', { supersededBy: '12' })).replacement).toBeNull();
     expect(
-      supersedeFailureOf(problem(409, 'decision-link-exists', { supersededBy: 12, supersededByDecidedAt: 'soon' }))
-        .replacement,
+      supersedeFailureOf(problem(409, 'decision-link-exists', { supersededBy: '12' })).replacement,
+    ).toBeNull();
+    expect(
+      supersedeFailureOf(
+        problem(409, 'decision-link-exists', { supersededBy: 12, supersededByDecidedAt: 'soon' }),
+      ).replacement,
     ).toBeNull();
   });
 

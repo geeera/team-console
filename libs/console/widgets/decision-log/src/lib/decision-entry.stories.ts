@@ -5,6 +5,8 @@ import {
   MARKUP_DECISION,
   PLAIN_DECISION,
   REPLACED_DECISION,
+  REPLACED_HIDDEN_DECISION,
+  REPLACING_DECISION,
 } from '@console/entities/decision-log';
 import type { DecisionLogEntryDto } from '@shared/contracts';
 import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
@@ -14,6 +16,7 @@ interface Args {
   readonly entry: DecisionLogEntryDto;
   readonly terms: readonly string[];
   readonly member: boolean;
+  readonly canMark: boolean;
 }
 
 // The kit's story globals (`shared/ui/.storybook/stories.ts`), repeated as the other libs' stories do.
@@ -34,11 +37,11 @@ const meta: Meta<Args> = {
     props: args,
     template: `
       <div style="max-width: calc(var(--card-min-w) * 2)">
-        <tc-decision-entry [entry]="entry" [terms]="terms" [member]="member" />
+        <tc-decision-entry [entry]="entry" [terms]="terms" [member]="member" [canMark]="canMark" />
       </div>
     `,
   }),
-  args: { entry: decisionEntryFixture(), terms: [], member: false },
+  args: { entry: decisionEntryFixture(), terms: [], member: false, canMark: false },
 };
 
 export default meta;
@@ -73,6 +76,13 @@ export const ImportedHeadOnly: Story = { args: { entry: IMPORTED_DECISION } };
 export const LegacyMarkup: Story = { args: { entry: MARKUP_DECISION } };
 /** A replaced decision: dashed edge, «Заменено» chip and the link to the later one. */
 export const Replaced: Story = { args: { entry: REPLACED_DECISION } };
+/** #1327 S5: the later decision of a linked pair, «Заменяет решение от …». */
+export const Replacing: Story = { args: { entry: REPLACING_DECISION } };
+/** TD4: replaced by an entry this member may not see — the mark without any link, date or id. */
+export const ReplacedHidden: Story = { args: { entry: REPLACED_HIDDEN_DECISION, member: true } };
+/** The owner's quiet «Отметить как заменённое», last in the entry. */
+export const OwnerCanMark: Story = { args: { canMark: true } };
+export const OwnerCanMarkPhone: Story = { args: { canMark: true }, ...phoneViewport };
 /** Search hits marked; a hit among the options opens «Все варианты». */
 export const SearchHits: Story = { args: { terms: ['хранилище', 'seaweedfs'] } };
 /** A member reads «Слова владельца». */

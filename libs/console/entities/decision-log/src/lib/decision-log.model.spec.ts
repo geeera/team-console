@@ -170,7 +170,13 @@ describe('withoutRefusedFilter', () => {
     slug,
     field,
   });
-  const filters = { ...NO_DECISION_FILTERS, project: 'tc', epic: 'none' as const, item: 4, kind: 'money' as const };
+  const filters = {
+    ...NO_DECISION_FILTERS,
+    project: 'tc',
+    epic: 'none' as const,
+    item: 4,
+    kind: 'money' as const,
+  };
 
   it('drops the kind on 403 account-owner-only', () => {
     expect(withoutRefusedFilter(filters, failure('forbidden', 'account-owner-only'))).toEqual({

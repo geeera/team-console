@@ -9,7 +9,11 @@ import { PROBLEM_TYPE_PREFIX, type DecisionLogEntryDto, type DecisionLogLinkDto 
 import { SupersedeSheet } from './supersede-sheet';
 
 const EARLIER = decisionEntryFixture({ id: 5, decidedAt: '2026-12-05T10:00:00.000Z', ownerSaid: 'Берём D1' });
-const LATER = decisionEntryFixture({ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'Переходим на R2' });
+const LATER = decisionEntryFixture({
+  id: 9,
+  decidedAt: '2026-12-09T10:00:00.000Z',
+  ownerSaid: 'Переходим на R2',
+});
 const OTHER_TASK = decisionEntryFixture({
   id: 8,
   decidedAt: '2026-12-08T10:00:00.000Z',
@@ -86,7 +90,10 @@ async function render(
 }
 
 const problem = (status: number, slug: string, extensions: Record<string, unknown> = {}) =>
-  new HttpErrorResponse({ status, error: { type: `${PROBLEM_TYPE_PREFIX}${slug}`, title: 'x', status, ...extensions } });
+  new HttpErrorResponse({
+    status,
+    error: { type: `${PROBLEM_TYPE_PREFIX}${slug}`, title: 'x', status, ...extensions },
+  });
 
 describe('SupersedeSheet', () => {
   it('lists later decisions, the same task first, with nothing picked and «Отметить» refused', async () => {
@@ -132,7 +139,12 @@ describe('SupersedeSheet', () => {
   it('shows the replacement a 409 names, leaves only «Закрыть», and closes stale', async () => {
     const { pick, submit, testid, close } = await render(
       [LATER],
-      [problem(409, 'decision-link-exists', { supersededBy: 12, supersededByDecidedAt: '2026-12-07T10:00:00.000Z' })],
+      [
+        problem(409, 'decision-link-exists', {
+          supersededBy: 12,
+          supersededByDecidedAt: '2026-12-07T10:00:00.000Z',
+        }),
+      ],
     );
     await pick(9);
     await submit();
@@ -165,9 +177,9 @@ describe('SupersedeSheet', () => {
     search.value = 'R2';
     search.dispatchEvent(new Event('input'));
     await fixture.whenStable();
-    expect([...root.querySelectorAll('[data-candidate]')].map((row) => row.getAttribute('data-candidate'))).toEqual([
-      '9',
-    ]);
+    expect(
+      [...root.querySelectorAll('[data-candidate]')].map((row) => row.getAttribute('data-candidate')),
+    ).toEqual(['9']);
   });
 
   it('offers a retry when candidates cannot be read, and cancel writes nothing', async () => {

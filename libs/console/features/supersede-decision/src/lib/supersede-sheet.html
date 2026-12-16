@@ -29,7 +29,9 @@
     <p class="supersede__notice-title">
       {{ (failed.kind === 'offline' ? 'answer.error.offline' : 'answer.error.unknown') | transloco }}
     </p>
-    <p>{{ (failed.kind === 'offline' ? 'answer.error.offlineHint' : 'answer.error.unknownHint') | transloco }}</p>
+    <p>
+      {{ (failed.kind === 'offline' ? 'answer.error.offlineHint' : 'answer.error.unknownHint') | transloco }}
+    </p>
   </section>
   } } } @switch (phase()) { @case ('loading') {
   <div class="supersede__skeleton" aria-hidden="true" data-testid="supersede-loading">
@@ -38,10 +40,17 @@
     }
   </div>
   } @case ('load-failed') {
-  <section tc-callout tone="danger" class="supersede__notice" role="alert" data-testid="supersede-load-failed">
+  <section
+    tc-callout
+    tone="danger"
+    class="supersede__notice"
+    role="alert"
+    data-testid="supersede-load-failed"
+  >
     <p class="supersede__notice-title">{{ 'decisions.supersede.loadFailed' | transloco }}</p>
     <p>
-      {{ (loadFailure()?.kind === 'offline' ? 'decisions.error.offline' : 'decisions.error.later') | transloco }}
+      {{ (loadFailure()?.kind === 'offline' ? 'decisions.error.offline' : 'decisions.error.later') | transloco
+      }}
     </p>
     <button tc-button size="sm" type="button" (click)="loadCandidates()">
       {{ 'answer.error.retry' | transloco }}
@@ -69,7 +78,12 @@
   'decisions.supersede.others', rows: shown().others } ]; track group.key) { @if (group.rows.length > 0) {
   <fieldset tc-choice-group class="supersede__group" [legend]="group.key | transloco">
     @for (entry of group.rows; track entry.id) {
-    <label tc-choice class="supersede__option" [attr.data-candidate]="entry.id" data-testid="supersede-candidate">
+    <label
+      tc-choice
+      class="supersede__option"
+      [attr.data-candidate]="entry.id"
+      data-testid="supersede-candidate"
+    >
       <input
         type="radio"
         name="supersede-later"
@@ -108,8 +122,8 @@
     (click)="submit()"
   >
     @if (canRetry()) {
-    <tc-icon name="refresh" size="sm" />{{ 'answer.error.retry' | transloco }} } @else {
-    {{ 'decisions.supersede.submit' | transloco }} }
+    <tc-icon name="refresh" size="sm" />{{ 'answer.error.retry' | transloco }} } @else { {{
+    'decisions.supersede.submit' | transloco }} }
   </button>
 </ng-template>
 <ng-template tcSheetFooter="secondary">

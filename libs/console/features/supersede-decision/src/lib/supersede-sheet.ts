@@ -147,7 +147,11 @@ export class SupersedeSheet {
         entries.push(...read.decisions);
         const oldest = read.decisions.at(-1);
         // Newest first: once a page reaches the decision's own time, nothing older can replace it.
-        if (read.next === null || oldest === undefined || Date.parse(oldest.decidedAt) <= Date.parse(decision.decidedAt)) {
+        if (
+          read.next === null ||
+          oldest === undefined ||
+          Date.parse(oldest.decidedAt) <= Date.parse(decision.decidedAt)
+        ) {
           break;
         }
         after = read.next;

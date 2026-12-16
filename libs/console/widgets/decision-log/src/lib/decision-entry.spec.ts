@@ -78,11 +78,15 @@ describe('DecisionEntry', () => {
     });
 
     it('never offers it to a member', () => {
-      expect(testid(render(decisionEntryFixture(), { canMark: true, member: true }), 'supersede-open')).toBeNull();
+      expect(
+        testid(render(decisionEntryFixture(), { canMark: true, member: true }), 'supersede-open'),
+      ).toBeNull();
     });
 
     it('never offers it on a replaced entry, which links to its replacement', () => {
-      const replaced = decisionEntryFixture({ supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z' }] });
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z' }],
+      });
       const root = render(replaced, { canMark: true });
       expect(testid(root, 'supersede-open')).toBeNull();
       expect(root.querySelector('article')?.classList).toContain('entry--replaced');

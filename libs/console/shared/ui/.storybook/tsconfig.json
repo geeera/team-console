@@ -39,9 +39,12 @@
     "../../../entities/orchestration/src/**/*.ts",
     "../../../features/schedule/src/**/*.ts",
     "../../../entities/schedule/src/**/*.ts",
-    "../../../features/run-now/src/**/*.ts"
+    "../../../features/run-now/src/**/*.ts",
+    "../../../features/supersede-decision/src/**/*.ts"
   ],
   "exclude": [
+    "../../../features/supersede-decision/src/**/*.spec.ts",
+    "../../../features/supersede-decision/src/test-setup.ts",
     "../../../widgets/run-view/src/**/*.spec.ts",
     "../../../widgets/run-view/src/test-setup.ts",
     "../../../widgets/team-graph/src/**/*.spec.ts",
