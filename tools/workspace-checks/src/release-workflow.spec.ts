@@ -48,6 +48,31 @@ describe('release-runner.yml', () => {
     }
   });
 
+  // #1468: the QEMU and buildx actions default to floating Docker Hub tags; the image job names them pinned, through
+  // the mirror, and the privileged binfmt image is never taken from the Actions cache instead.
+  it.each([
+    ['docker/setup-qemu-action@', (step: Step) => step.with?.['image']],
+    [
+      'docker/setup-buildx-action@',
+      (step: Step) => /^image=(.*)$/.exec(String(step.with?.['driver-opts']))?.[1],
+    ],
+  ])('pins the image %s pulls by version and digest, through the mirror', (action, imageOf) => {
+    const steps = Object.values(jobs).flatMap((job) =>
+      (job.steps ?? []).filter((step) => step.uses?.startsWith(action) === true),
+    );
+    expect(steps).toHaveLength(1);
+    expect(imageOf(steps[0] as Step)).toMatch(
+      /^mirror\.gcr\.io\/[a-z0-9-]+\/[a-z0-9-]+:[a-z-]*v?[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$/,
+    );
+  });
+
+  it('never runs the privileged binfmt image from the Actions cache', () => {
+    const qemu = Object.values(jobs).flatMap((job) =>
+      (job.steps ?? []).filter((step) => step.uses?.startsWith('docker/setup-qemu-action@') === true),
+    );
+    expect(qemu.map((step) => step.with?.['cache-image'])).toEqual([false]);
+  });
+
   it('hands the image build no secret, ssh agent or token', () => {
     const builds = Object.values(jobs).flatMap((job) =>
       (job.steps ?? []).filter((step) => step.uses?.startsWith('docker/build-push-action@') === true),
