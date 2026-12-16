@@ -77,7 +77,12 @@ function isRevisionSummary(value: unknown): value is TeamConfigRevisionSummaryDt
 }
 
 function isChange(value: unknown): value is TeamConfigChange {
-  return isRecord(value) && isText(value['path']);
+  return (
+    isRecord(value) &&
+    isText(value['path']) &&
+    // #1428: a member's budget change carries `ownerOnly: true` instead of values; any other value is malformed.
+    (!('ownerOnly' in value) || value['ownerOnly'] === true)
+  );
 }
 
 export function isTeamConfigRevision(value: unknown): value is TeamConfigRevisionDto {
@@ -148,8 +153,10 @@ export function isTeamConfigView(value: unknown): value is TeamConfigDto {
   return (
     (config === null || (isRecord(config) && config['schema'] === TEAM_CONFIG_SCHEMA)) &&
     Number.isSafeInteger(value['revision']) &&
-    isRecord(budget) &&
-    (budget['monthly_usd'] === null || Number.isSafeInteger(budget['monthly_usd'])) &&
+    // #1428: absent for a member (the amount is the owner's alone); a present one must still be whole dollars or null.
+    (!('budget' in value) ||
+      (isRecord(budget) &&
+        (budget['monthly_usd'] === null || Number.isSafeInteger(budget['monthly_usd'])))) &&
     isResolvedTeamConfig(value['resolved']) &&
     (value['updatedAt'] === null || typeof value['updatedAt'] === 'string') &&
     isTextOrNull(value['updatedByName']) &&

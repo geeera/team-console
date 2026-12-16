@@ -55,6 +55,7 @@ import type { ApiGitHub } from '../github';
 import { jsonBody } from '../json-body';
 import { noticeDepsOf, type NoticePushOptions } from '../notices/notice-deps';
 import { canManageProject, repoOf } from '../projects/lookup';
+import { ownerMoneyOf, teamConfigDiffSeenBy, teamConfigSeenBy } from '../projects/owner-money';
 import type { OwnerConnectionSource } from '../projects/owner-connection';
 import { repoIdOf } from '../read-models/repo-id';
 import { SubrequestBudget } from '../read-models/subrequest-budget';
@@ -151,17 +152,18 @@ async function viewOf(c: Context, row: ProjectRow, current: TeamConfigRecord | n
   const config = current?.config ?? null;
   const revision = current?.revision ?? 0;
   const repo = new TeamConfigRepo(c.env.DB);
+  const canManage = canManageProject(c, row);
   return {
-    config,
+    config: config === null ? null : teamConfigSeenBy(config, canManage),
     revision,
     preset: presetViewOf(config),
-    budget: budgetOf(config),
+    ...ownerMoneyOf({ budget: budgetOf(config) }, canManage),
     resolved: resolveTeamConfig(config, { revision, accessSource: await accessSourceOf(c, row, repo) }),
     updatedAt: current?.updatedAt ?? null,
     updatedBy: current?.updatedBy ?? null,
     updatedByName: await authorNameOf(c, current?.updatedBy ?? null),
     reason: current === null ? null : ((await repo.findRevision(row.slug, current.revision))?.reason ?? null),
-    canManage: canManageProject(c, row),
+    canManage,
     subscriptionBlocked: await repo.isSubscriptionBlocked(row.slug),
   };
 }
@@ -503,15 +505,19 @@ export function createTeamConfigRoutes(
           'The project has no such revision',
         );
       }
+      // #1428: the budget amount is the account owner's; a member reads which paths changed, not the amounts.
+      const canManage = canManageProject(c, row);
       const body: TeamConfigRevisionDto = {
         revision: found.revision,
-        config: found.config,
-        diff: found.diff,
+        config: teamConfigSeenBy(found.config, canManage),
+        diff: teamConfigDiffSeenBy(found.diff, canManage),
         createdAt: found.createdAt,
         createdBy: found.createdBy,
         createdByName: await authorNameOf(c, found.createdBy),
         reason: found.reason,
       };
+      // The body depends on who asks (#1428): never a cached copy across a sign-in.
+      c.header('Cache-Control', 'no-store');
       return c.json(body);
     })
 

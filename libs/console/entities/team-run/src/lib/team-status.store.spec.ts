@@ -81,6 +81,18 @@ describe('team status model', () => {
     }
   });
 
+  it('accepts a member’s month without budgetUsd (#1428), keeps null for "no budget", refuses a bad one', () => {
+    const memberMonth = { month: '2026-11', waivedAt: null };
+    expect(isTeamStatusDto({ ...teamStatus(), state: 'paused-by-budget', budget: memberMonth })).toBe(true);
+    expect(isTeamStatusDto({ ...teamStatus(), budget: { ...memberMonth, budgetUsd: null } })).toBe(true);
+    for (const budgetUsd of [-1, '200', Number.NaN, undefined, {}]) {
+      expect(
+        isTeamStatusDto({ ...teamStatus(), budget: { ...memberMonth, budgetUsd } }),
+        String(budgetUsd),
+      ).toBe(false);
+    }
+  });
+
   it('accepts the sprint, progress and calendar of #218 and refuses malformed ones', () => {
     const sprint = {
       number: 4,

@@ -5,7 +5,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Toaster } from '@console/shared/ui';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
-import { BudgetResume, budgetFailureOf, budgetMoneyOf, budgetMonthOf, teamResumeUrl } from './budget-resume';
+import {
+  BudgetResume,
+  budgetFailureOf,
+  budgetMoneyOf,
+  budgetMonthOf,
+  budgetStopLineOf,
+  teamResumeUrl,
+} from './budget-resume';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
@@ -30,6 +37,20 @@ describe('budget figures', () => {
     expect(budgetMoneyOf(201.5, 'en')).toBe('$201.50');
     expect(budgetMonthOf('2026-11', 'ru')).toBe('ноябрь');
     expect(budgetMonthOf('not-a-month', 'en')).toBe('not-a-month');
+  });
+
+  it('gives the owner spend of budget, and a member — sent neither (#1419, #1428) — the month alone', () => {
+    expect(budgetStopLineOf({ month: '2026-11', spentUsd: 212, budgetUsd: 200 }, 'en')).toEqual({
+      key: 'budget.stop.body',
+      params: { spent: '$212', budget: '$200', month: 'November' },
+    });
+    expect(budgetStopLineOf({ month: '2026-11' }, 'en')).toEqual({
+      key: 'budget.stop.bodyMember',
+      params: { month: 'November' },
+    });
+    // Never half a figure: a spend without its budget (or the reverse) reads as a member's line.
+    expect(budgetStopLineOf({ month: '2026-11', spentUsd: 212 }, 'en').key).toBe('budget.stop.bodyMember');
+    expect(budgetStopLineOf({ month: '2026-11', budgetUsd: 200 }, 'en').key).toBe('budget.stop.bodyMember');
   });
 });
 

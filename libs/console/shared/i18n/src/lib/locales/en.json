@@ -3461,7 +3461,7 @@
     "stop": {
       "title": "Budget used up — {{project}}",
       "body": "The team stopped: {{spent}} of {{budget}} spent in {{month}} (Claude Code estimate). Running jobs finished; nothing new starts.",
-      "bodyNoSpend": "The team stopped: the {{budget}} budget for {{month}} is used up (Claude Code estimate). Running jobs finished; nothing new starts.",
+      "bodyMember": "The team stopped: the budget for {{month}} is used up. Running jobs finished; nothing new starts.",
       "resume": "Resume this month",
       "raise": "Raise budget",
       "readonly": "Only the project owner decides on the budget.",
@@ -3608,6 +3608,7 @@
       "range": "Allowed from {{min}} to {{max}}.",
       "budget": "Monthly budget, USD (empty = no limit)",
       "budgetHelp": "An estimate from Claude Code, not a hard cap. The hard cap is your Anthropic workspace limit.",
+      "budgetOwnerOnly": "Only the project owner sees the budget amount.",
       "budgetRange": "Enter whole dollars from {{min}} to {{max}}, or leave it empty.",
       "suggest": "For the {{preset}} preset we suggest {{usd}} a month.",
       "perMonth": "{{usd}} a month",
@@ -3717,6 +3718,7 @@
       "yes": "on",
       "no": "off",
       "noBudget": "no limit",
+      "ownerOnly": "visible to the project owner only",
       "none": "none",
       "api_key": "API key",
       "subscription": "Claude subscription"
@@ -3862,7 +3864,7 @@
       "title": "Budget used up",
       "waivedTitle": "{{month}} — no limit",
       "waivedBody": "On {{date}} you chose “Resume this month”. Spent {{spent}} of {{budget}}; the budget will not stop the team until {{until}}.",
-      "waivedBodyNoSpend": "On {{date}}, “Resume this month” was chosen: the {{budget}} budget will not stop the team until {{until}}.",
+      "waivedBodyMember": "On {{date}}, “Resume this month” was chosen: the budget will not stop the team until {{until}}.",
       "waivedEnds": "If you change the budget, the waiver ends: the new budget applies at once, and the team stops when the month's spend reaches it.",
       "waivedEditing": "When you save, {{month}} is capped again at {{budget}}.",
       "waivedEditingNone": "When you save, there is no budget: the waiver is no longer needed.",

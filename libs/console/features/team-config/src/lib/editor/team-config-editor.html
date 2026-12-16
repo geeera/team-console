@@ -289,6 +289,11 @@
       [summary]="budgetSummary()"
       [(open)]="open.limits"
     >
+      @if (isBudgetHidden()) {
+      <p class="team__help" data-testid="team-budget-owner-only">
+        {{ 'teamConfig.limits.budgetOwnerOnly' | transloco }}
+      </p>
+      } @else {
       <tc-team-number
         path="budget.monthly_usd"
         [label]="'teamConfig.limits.budget' | transloco"
@@ -306,7 +311,7 @@
         (valueChange)="edit('budget.monthly_usd', $event)"
         (typedInvalid)="markTyped('budget.monthly_usd', $event)"
       />
-      @if (waivedMonth(); as month) {
+      } @if (waivedMonth(); as month) {
       <tc-waived-month [month]="month" [editing]="budgetEdit()" />
       }
       <p class="team__help">{{ 'teamConfig.limits.overshoot' | transloco }}</p>

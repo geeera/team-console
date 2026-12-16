@@ -3461,7 +3461,7 @@
     "stop": {
       "title": "Budżet wyczerpany — {{project}}",
       "body": "Zespół zatrzymał się: wydano {{spent}} z {{budget}} za {{month}} (szacunek Claude Code). Trwające joby dokończono, nowe nie ruszą.",
-      "bodyNoSpend": "Zespół zatrzymał się: budżet {{budget}} za {{month}} wyczerpany (szacunek Claude Code). Trwające joby dokończono, nowe nie ruszą.",
+      "bodyMember": "Zespół zatrzymał się: budżet za {{month}} wyczerpany. Trwające joby dokończono, nowe nie ruszą.",
       "resume": "Wznów na ten miesiąc",
       "raise": "Zwiększ budżet",
       "readonly": "O budżecie decyduje tylko właściciel projektu.",
@@ -3608,6 +3608,7 @@
       "range": "Dozwolone od {{min}} do {{max}}.",
       "budget": "Budżet miesięczny, USD (puste — bez limitu)",
       "budgetHelp": "Szacunek na podstawie danych Claude Code, nie twardy limit. Twardy limit ustawia się w przestrzeni roboczej Anthropic.",
+      "budgetOwnerOnly": "Kwotę budżetu widzi tylko właściciel projektu.",
       "budgetRange": "Wymagana jest liczba całkowita dolarów od {{min}} do {{max}} albo puste pole.",
       "suggest": "Dla zestawu „{{preset}}” zalecane: {{usd}} miesięcznie.",
       "perMonth": "{{usd}} miesięcznie",
@@ -3717,6 +3718,7 @@
       "yes": "wł.",
       "no": "wył.",
       "noBudget": "bez limitu",
+      "ownerOnly": "widoczne tylko dla właściciela projektu",
       "none": "brak",
       "api_key": "Klucz API",
       "subscription": "Subskrypcja Claude"
@@ -3862,7 +3864,7 @@
       "title": "Budżet wyczerpany",
       "waivedTitle": "{{month}} — bez limitu",
       "waivedBody": "{{date}} wybrano „Wznów na ten miesiąc”. Wydano {{spent}} z {{budget}}; budżet nie zatrzyma zespołu do {{until}}.",
-      "waivedBodyNoSpend": "{{date}} wybrano „Wznów na ten miesiąc”: budżet {{budget}} nie zatrzyma zespołu do {{until}}.",
+      "waivedBodyMember": "{{date}} wybrano „Wznów na ten miesiąc”: budżet nie zatrzyma zespołu do {{until}}.",
       "waivedEnds": "Zmiana budżetu zdejmuje wyjątek: nowy budżet zaczyna działać od razu, a zespół zatrzyma się, gdy wydatki miesiąca go osiągną.",
       "waivedEditing": "Po zapisie {{month}} będzie znów ograniczony kwotą {{budget}}.",
       "waivedEditingNone": "Po zapisie budżetu nie będzie: wyjątek przestaje być potrzebny.",
