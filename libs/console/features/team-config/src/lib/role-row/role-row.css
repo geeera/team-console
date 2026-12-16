@@ -137,8 +137,8 @@
  */
 @container team-roles (min-width: 680px) {
   :host {
-    /* Fixed tracks after the name, so the switch, model and limits of every row line up as columns. */
-    grid-template-columns: minmax(0, 1fr) var(--switch-w) 13rem 15rem;
+    /* Fixed tracks after the name (a short field wide, the limits a quarter more), so every row lines up. */
+    grid-template-columns: minmax(0, 1fr) var(--switch-w) var(--field-w-short) calc(var(--field-w-short) * 1.25);
     grid-template-areas:
       'name switch model limits'
       'reason switch model limits'
