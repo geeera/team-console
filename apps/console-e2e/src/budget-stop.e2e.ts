@@ -308,6 +308,8 @@ test('Needs you "Open budget" opens Team at the budget; the Team callout resumes
     expect(spaced((await callout.getByTestId('team-budget-body').textContent()) ?? '')).toBe(
       spaced(ru('budget.stop.body', { spent: money(1.5), budget: money(1), month: month() })),
     );
+    // #1446: the owner keeps the overshoot help line next to the budget field (hidden for a member).
+    await expect(page.getByTestId('team-budget-overshoot')).toHaveText(ru('teamConfig.limits.overshoot'));
     await expectAccessible(page, 'Settings › Team, budget used up');
 
     // Raise budget is an ordinary edit: it takes the owner to the same field.
@@ -405,6 +407,8 @@ test('a member sees the stop on Needs you and in Team without the spend or the b
     );
     await expect(page.getByTestId('input-budget.monthly_usd')).toHaveCount(0);
     await expect(page.getByText(ru('teamConfig.value.noBudget'))).toHaveCount(0);
+    // #1446: the generic overshoot line also names the budget's shape, so a member gets neither.
+    await expect(page.getByTestId('team-budget-overshoot')).toHaveCount(0);
     await expectAccessible(page, 'Settings › Team, budget used up, member');
 
     const needsYou = bodies.find((entry) => entry.path === '/api/v1/needs-you')?.body as {
