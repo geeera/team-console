@@ -130,15 +130,21 @@ const toRecord = (row: DecisionLogRow): DecisionLogRecord => ({
 const toVisibleRecord = (row: VisibleRow): VisibleDecisionLogRecord => ({
   ...toRecord(row),
   projectName: row.project_name,
+  editedAfter: row.edited_after,
 });
 
-/** An entry as the read API lists it: the record and its project's display name. */
+/**
+ * An entry as the read API lists it: the record, its project's display name and the last time its GitHub comment was
+ * edited after it was recorded (`decision_log_edits`, 0069), if ever.
+ */
 export interface VisibleDecisionLogRecord extends DecisionLogRecord {
   readonly projectName: string;
+  readonly editedAfter: string | null;
 }
 
 interface VisibleRow extends DecisionLogRow {
   project_name: string;
+  edited_after: string | null;
 }
 
 /** One read of the log as a caller may see it; every filter is ANDed with the caller's visibility. */
@@ -148,10 +154,13 @@ export interface DecisionLogPageFilter {
   /** An epic's number, or `'none'`: entries outside any epic. */
   readonly epic: number | 'none' | null;
   readonly item: number | null;
-  readonly kind: OwnerCategory | null;
+  /** A kind, or `'none'`: entries with no kind. */
+  readonly kind: OwnerCategory | 'none' | null;
   /** An FTS5 `MATCH` string from `ftsQueryOf` (quoted terms only), bound as one parameter; `null`: no search. */
   readonly match: string | null;
   readonly after: DecisionLogCursor | null;
+  /** The entries strictly newer than this position; never together with `after`. */
+  readonly before: DecisionLogCursor | null;
   readonly limit: number;
 }
 
@@ -275,7 +284,9 @@ function whereOf(filter: DecisionLogPageFilter): WhereClause {
   if (filter.item !== null) {
     terms.push(`d.item_number = ${bind(filter.item)}`);
   }
-  if (filter.kind !== null) {
+  if (filter.kind === 'none') {
+    terms.push('d.kind IS NULL');
+  } else if (filter.kind !== null) {
     terms.push(`d.kind = ${bind(filter.kind)}`);
   }
   if (filter.match !== null) {
@@ -287,9 +298,17 @@ function whereOf(filter: DecisionLogPageFilter): WhereClause {
     const at = bind(filter.after.decidedAt);
     terms.push(`(d.decided_at < ${at} OR (d.decided_at = ${at} AND d.id < ${bind(filter.after.id)}))`);
   }
+  if (filter.before !== null) {
+    const at = bind(filter.before.decidedAt);
+    terms.push(`(d.decided_at > ${at} OR (d.decided_at = ${at} AND d.id > ${bind(filter.before.id)}))`);
+  }
   return { terms, binds, bind };
 }
 const VISIBLE_FROM = `decision_log d ${PROJECT_JOIN}`;
+/** The read API's columns: the entry, its project's name and its newest edit marker (0069's unique index serves it). */
+const VISIBLE_SELECT =
+  `${VISIBLE_COLUMNS}, p.display_name AS project_name, ` +
+  '(SELECT MAX(e.edited_at) FROM decision_log_edits e WHERE e.decision_id = d.id) AS edited_after';
 
 /** Why an append wrote nothing: the comment is in the log already, or its revision was decided first by another. */
 export type DecisionLogDuplicate = 'duplicate' | 'duplicate-revision';
@@ -323,13 +342,17 @@ export function decisionLogDuplicateOf(error: unknown): DecisionLogDuplicate | n
   return null;
 }
 
+// An ISO 8601 date-time that names its offset: `Z` or `±HH:MM`. Without one `Date.parse` reads local time.
+const ZONED_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+
 /**
- * `decided_at` as every row stores it: one fixed-width UTC instant with milliseconds (`YYYY-MM-DDTHH:MM:SS.mmmZ`).
- * GitHub sends `…:SSZ` and the console's clock `…:SS.mmmZ`; compared as text, `10:00:00Z` sorts after
- * `10:00:00.500Z`, so mixed rows would list out of order. Anything that is not an instant is a writer bug: thrown.
+ * `decided_at` as every row stores it: one fixed-width UTC instant with milliseconds (`YYYY-MM-DDTHH:MM:SS.mmmZ`,
+ * 0069's insert trigger). GitHub sends `…:SSZ` and the console's clock `…:SS.mmmZ`; compared as text, `10:00:00Z`
+ * sorts after `10:00:00.500Z`, so mixed rows would list out of order. Anything that is not an instant with a time zone
+ * is a writer bug: thrown, never read as the Worker's local time.
  */
 export function decidedAtOf(instant: string): string {
-  const ms = Date.parse(instant);
+  const ms = ZONED_INSTANT.test(instant) ? Date.parse(instant) : Number.NaN;
   if (!Number.isFinite(ms)) {
     throw new Error('decision log entry has no valid decided_at');
   }
@@ -516,20 +539,58 @@ export class DecisionLogRepo {
   async page(filter: DecisionLogPageFilter): Promise<VisibleDecisionLogRecord[]> {
     const where = whereOf(filter);
     const limit = where.bind(filter.limit + 1);
+    // `before` reads upwards from its position (the nearest newer entries), then lists them newest first like any page.
+    const newer = filter.before !== null;
+    const order = newer ? 'ASC' : 'DESC';
     const { results } = await this.db
       .prepare(
-        `SELECT ${VISIBLE_COLUMNS}, p.display_name AS project_name FROM ${VISIBLE_FROM}
+        `SELECT ${VISIBLE_SELECT} FROM ${VISIBLE_FROM}
          WHERE ${where.terms.join(' AND ')}
-         ORDER BY d.decided_at DESC, d.id DESC LIMIT ${limit}`,
+         ORDER BY d.decided_at ${order}, d.id ${order} LIMIT ${limit}`,
       )
       .bind(...where.binds)
       .all<VisibleRow>();
-    return results.map(toVisibleRecord);
+    if (!newer) {
+      return results.map(toVisibleRecord);
+    }
+    // The extra row (the one past `limit`) stays last, so the caller's "is there more" check reads the same way.
+    const page = results.slice(0, filter.limit).reverse();
+    return [...page, ...results.slice(filter.limit)].map(toVisibleRecord);
+  }
+
+  /**
+   * How many entries the caller sees that are newer than `entry`, unfiltered, counted up to `cap` only (a focused
+   * read needs to know whether the first page of `cap` entries holds it, nothing more).
+   */
+  async newerCount(
+    viewer: DecisionViewerScope,
+    entry: { readonly id: number; readonly decidedAt: string },
+    cap: number,
+  ): Promise<number> {
+    const where = whereOf({
+      viewer,
+      project: null,
+      epic: null,
+      item: null,
+      kind: null,
+      match: null,
+      after: null,
+      before: entry,
+      limit: cap,
+    });
+    const limit = where.bind(cap);
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM (SELECT 1 FROM ${VISIBLE_FROM} WHERE ${where.terms.join(' AND ')} LIMIT ${limit})`,
+      )
+      .bind(...where.binds)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
   }
 
   /** How many entries `filter` matches for the caller across every page (`after` and `limit` are ignored). */
   async count(filter: DecisionLogPageFilter): Promise<number> {
-    const where = whereOf({ ...filter, after: null });
+    const where = whereOf({ ...filter, after: null, before: null });
     const row = await this.db
       .prepare(`SELECT COUNT(*) AS n FROM ${VISIBLE_FROM} WHERE ${where.terms.join(' AND ')}`)
       .bind(...where.binds)
@@ -541,10 +602,7 @@ export class DecisionLogRepo {
   async findVisible(id: number, viewer: DecisionViewerScope): Promise<VisibleDecisionLogRecord | null> {
     const visibility = visibilitySqlOf(viewer, 2);
     const row = await this.db
-      .prepare(
-        `SELECT ${VISIBLE_COLUMNS}, p.display_name AS project_name FROM ${VISIBLE_FROM}
-         WHERE d.id = ?1 AND ${visibility.sql}`,
-      )
+      .prepare(`SELECT ${VISIBLE_SELECT} FROM ${VISIBLE_FROM} WHERE d.id = ?1 AND ${visibility.sql}`)
       .bind(id, ...visibility.binds)
       .first<VisibleRow>();
     return row === null ? null : toVisibleRecord(row);
@@ -656,6 +714,25 @@ export class DecisionLogRepo {
       }
       throw error;
     }
+  }
+
+  /**
+   * Marks the GitHub entry of comment `commentId` as edited at `editedAt` (#1445, 0069's `decision_log_edits`): one
+   * append-only marker row per edit GitHub reports, the entry itself untouched. `false` when the comment is not in the
+   * log (or not as a GitHub entry) or this edit is marked already; nothing is written then.
+   */
+  async markEdited(slug: string, commentId: number, editedAt: string, recordedAt: string): Promise<boolean> {
+    const at = decidedAtOf(editedAt);
+    const result = await this.db
+      .prepare(
+        `INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at)
+         SELECT d.id, ?3, ?4 FROM decision_log d
+         WHERE d.project_slug = ?1 AND d.comment_id = ?2 AND d.source = 'github'
+           AND NOT EXISTS (SELECT 1 FROM decision_log_edits e WHERE e.decision_id = d.id AND e.edited_at = ?3)`,
+      )
+      .bind(slug, commentId, at, recordedAt)
+      .run();
+    return result.meta.changes === 1;
   }
 
   /**

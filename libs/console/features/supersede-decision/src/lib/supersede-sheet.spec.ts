@@ -54,7 +54,7 @@ async function render(
             if (entries instanceof HttpErrorResponse) {
               throw entries;
             }
-            return { decisions: entries, next: null, total: entries.length };
+            return { decisions: entries, next: null, prev: null, total: entries.length };
           },
           supersede: async (id: number, later: number, key: string) => {
             calls.push({ id, later, key });

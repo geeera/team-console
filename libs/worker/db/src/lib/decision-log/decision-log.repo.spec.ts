@@ -204,6 +204,37 @@ describe('DecisionLogRepo.appendStatements', () => {
       { comment_id: 9401, decided_at: '2026-11-04T10:00:00.000Z' },
     ]);
     await expect(log().append(at(9404, 'yesterday'), AT)).rejects.toThrow(/decided_at/);
+    // #1445: an instant without a zone would be read as the Worker's local time: refused, never guessed.
+    await expect(log().append(at(9405, '2026-11-04T10:00:00'), AT)).rejects.toThrow(/decided_at/);
+    await expect(log().append(at(9406, '2026-11-04T10:00:00.000'), AT)).rejects.toThrow(/decided_at/);
+  });
+
+  it('refuses, in the schema (0069), a decided_at that is not the fixed-width UTC shape', async () => {
+    const slug = await seedGitHubProject();
+    const insert = (commentId: number, decidedAt: string) =>
+      env.DB.prepare(
+        `INSERT INTO decision_log (account_id, project_slug, source, comment_id, item_number, form, command,
+           decided_by_kind, decided_by, decided_at, via, search_text, recorded_at)
+         VALUES (?1, ?2, 'github', ?3, 7, 'plain', 'approve', 'owner', 'acme-owner', ?4, 'github', '', ?5)`,
+      )
+        .bind(OWNER_ACCOUNT_ID, slug, commentId, decidedAt, AT)
+        .run();
+    for (const [index, shape] of ['2026-11-04T10:00:00Z', '2026-11-04T10:00:00.5Z', '2026-11-04 10:00:00'].entries()) {
+      await expect(insert(9410 + index, shape)).rejects.toThrow(/UTC instant with milliseconds/);
+    }
+    await insert(9419, '2026-11-04T10:00:00.000Z');
+    // The backfill's expression: GitHub's whole second and an offset come out in the stored shape, the stored shape
+    // unchanged (so the migration's WHERE leaves it alone).
+    const row = await env.DB.prepare(
+      `SELECT strftime('%Y-%m-%dT%H:%M:%fZ', '2026-11-04T10:00:00Z') AS github,
+         strftime('%Y-%m-%dT%H:%M:%fZ', '2026-11-04T12:00:00.250+02:00') AS offset,
+         strftime('%Y-%m-%dT%H:%M:%fZ', '2026-11-04T10:00:00.500Z') AS stored`,
+    ).first<{ github: string; offset: string; stored: string }>();
+    expect(row).toEqual({
+      github: '2026-11-04T10:00:00.000Z',
+      offset: '2026-11-04T10:00:00.250Z',
+      stored: '2026-11-04T10:00:00.500Z',
+    });
   });
 
   it('appends a tracker entry in the batch of its owner_decisions row', async () => {
@@ -560,6 +591,54 @@ describe('decision_log_links (0068)', () => {
       .run();
     await expect(link(OWNER_ACCOUNT_ID, later, earlier)).rejects.toThrow(/the later replacing the earlier/);
     await expect(link(OWNER_ACCOUNT_ID, earlier, earlier)).rejects.toThrow(/CHECK|the later replacing/);
-    await expect(link(OTHER_ACCOUNT, earlier, later)).rejects.toThrow(/one account/);
+    await expect(link(OTHER_ACCOUNT, earlier, later)).rejects.toThrow(/one project/);
+  });
+});
+
+describe('decision_log_edits (0069, #1445)', () => {
+  it('marks each body edit of a logged GitHub comment once, and never edits the entry', async () => {
+    const slug = await seedGitHubProject();
+    await log().append(plain(slug, 9701), AT);
+    const before = await log().findByComment(slug, 9701);
+    expect(await log().markEdited(slug, 9701, '2026-11-05T10:00:00Z', AT)).toBe(true);
+    // A redelivery of the same edit marks nothing twice; a later edit is a second marker.
+    expect(await log().markEdited(slug, 9701, '2026-11-05T10:00:00.000Z', AT)).toBe(false);
+    expect(await log().markEdited(slug, 9701, '2026-11-06T10:00:00Z', AT)).toBe(true);
+    // A comment the log does not hold marks nothing.
+    expect(await log().markEdited(slug, 9799, '2026-11-06T10:00:00Z', AT)).toBe(false);
+    expect(await count('SELECT count(*) AS n FROM decision_log_edits WHERE decision_id = ?1', before?.id)).toBe(2);
+    expect(await log().findByComment(slug, 9701)).toEqual(before);
+    await expect(log().markEdited(slug, 9701, '2026-11-06T10:00:00', AT)).rejects.toThrow(/decided_at/);
+  });
+
+  it('refuses an edit, a delete, a REPLACE and a marker on a tracker entry', async () => {
+    const slug = await seedGitHubProject();
+    await log().append(plain(slug, 9702), AT);
+    const id = (await log().findByComment(slug, 9702))?.id ?? 0;
+    await log().markEdited(slug, 9702, '2026-11-05T10:00:00Z', AT);
+    await expect(
+      env.DB.prepare("UPDATE decision_log_edits SET edited_at = '2026-11-07T10:00:00.000Z'").run(),
+    ).rejects.toThrow(/append-only/);
+    await expect(env.DB.prepare('DELETE FROM decision_log_edits').run()).rejects.toThrow(/never deleted/);
+    await expect(
+      env.DB.prepare(
+        `INSERT OR REPLACE INTO decision_log_edits (decision_id, edited_at, recorded_at)
+         VALUES (?1, '2026-11-05T10:00:00.000Z', ?2)`,
+      )
+        .bind(id, AT)
+        .run(),
+    ).rejects.toThrow(/append-only/);
+    const tracker = await env.DB.prepare(`SELECT id FROM decision_log WHERE source = 'tracker' LIMIT 1`).first<{
+      id: number;
+    }>();
+    // The tracker entry `appendStatements` wrote above (storage is shared across this file's cases).
+    expect(tracker).not.toBeNull();
+    await expect(
+      env.DB.prepare(
+        `INSERT INTO decision_log_edits (decision_id, edited_at, recorded_at) VALUES (?1, '2026-11-05T10:00:00.000Z', ?2)`,
+      )
+        .bind(tracker?.id ?? 0, AT)
+        .run(),
+    ).rejects.toThrow(/GitHub entry only/);
   });
 });

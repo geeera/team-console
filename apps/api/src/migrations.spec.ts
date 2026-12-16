@@ -32,6 +32,7 @@ describe('migrations on a fresh D1', () => {
       'comments',
       'd1_migrations',
       'decision_log',
+      'decision_log_edits',
       'decision_log_fts',
       'decision_log_fts_config',
       'decision_log_fts_data',
@@ -155,6 +156,7 @@ describe('migrations on a fresh D1', () => {
       '0066_runner_limits.sql',
       '0067_labels_epic_blocked_external.sql',
       '0068_decision_log.sql',
+      '0069_decision_log_hardening.sql',
     ]);
   });
 
@@ -196,13 +198,14 @@ describe('migrations on a fresh D1', () => {
 
   // #1327: the decision log is append-only and never trimmed; what each guard refuses is
   // `libs/worker/db/src/lib/decision-log/decision-log.repo.spec.ts`.
-  it('guards the decision log and its links against every edit and delete (0068)', async () => {
+  it('guards the decision log, its links and its edit markers against every edit and delete (0068, 0069)', async () => {
     const { results } = await env.DB.prepare(
       `SELECT tbl_name || '.' || name AS guard FROM sqlite_master
-       WHERE type = 'trigger' AND tbl_name IN ('decision_log', 'decision_log_links') ORDER BY 1`,
+       WHERE type = 'trigger' AND tbl_name IN ('decision_log', 'decision_log_links', 'decision_log_edits') ORDER BY 1`,
     ).all<{ guard: string }>();
     expect(results.map((row) => row.guard)).toEqual([
       'decision_log.decision_log_append_only_update',
+      'decision_log.decision_log_decided_at_shape',
       'decision_log.decision_log_fts_insert',
       'decision_log.decision_log_never_deleted',
       'decision_log.decision_log_no_replace_comment',
@@ -210,10 +213,14 @@ describe('migrations on a fresh D1', () => {
       'decision_log.decision_log_no_replace_owner_decision',
       'decision_log.decision_log_no_replace_revision',
       'decision_log.decision_log_questions_shape',
+      'decision_log_edits.decision_log_edits_append_only_update',
+      'decision_log_edits.decision_log_edits_github_only',
+      'decision_log_edits.decision_log_edits_never_deleted',
+      'decision_log_edits.decision_log_edits_no_replace',
       'decision_log_links.decision_log_links_append_only_delete',
       'decision_log_links.decision_log_links_append_only_update',
       'decision_log_links.decision_log_links_no_replace',
-      'decision_log_links.decision_log_links_same_account',
+      'decision_log_links.decision_log_links_same_project',
     ]);
   });
 

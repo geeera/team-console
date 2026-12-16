@@ -41,7 +41,8 @@
       "sourceUrl": "https://github.com/acme/tc/issues/10#issuecomment-1",
       "supersededBy": [],
       "supersedes": [],
-      "supersededByHidden": false
+      "supersededByHidden": false,
+      "editedAfter": null
     }
   }
 }

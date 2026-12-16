@@ -49,7 +49,8 @@
           "ownerSaid": "Берём R2 для хранилища"
         }
       ],
-      "supersededByHidden": true
+      "supersededByHidden": true,
+      "editedAfter": null
     }
   }
 }

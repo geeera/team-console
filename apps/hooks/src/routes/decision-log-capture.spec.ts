@@ -202,3 +202,74 @@ describe('the decision log captures an owner answer typed on GitHub (#1327)', ()
     expect(await rowsOf(slug)).toBe(0);
   });
 });
+
+describe('an owner answer edited on GitHub after it was logged (#1445)', () => {
+  async function marksOf(slug: string, commentId: number): Promise<string[]> {
+    const { results } = await env.DB.prepare(
+      `SELECT e.edited_at FROM decision_log_edits e JOIN decision_log d ON d.id = e.decision_id
+       WHERE d.project_slug = ?1 AND d.comment_id = ?2 ORDER BY e.edited_at`,
+    )
+      .bind(slug, commentId)
+      .all<{ edited_at: string }>();
+    return results.map((row) => row.edited_at);
+  }
+
+  it('appends one marker per body edit, keeps the entry as first written, and never marks a redelivery twice', async () => {
+    await connectOwner();
+    const { slug, repo } = await project();
+    await comment({ repo, commentId: 7_500_001, body: '/approve first words\n', createdAt: '2026-12-11T08:00:00Z' });
+    const first = await new DecisionLogRepo(env.DB).findByComment(slug, 7_500_001);
+    const edit = {
+      repo,
+      commentId: 7_500_001,
+      action: 'edited',
+      body: '/reject other words\n',
+      createdAt: '2026-12-11T08:00:00Z',
+      updatedAt: '2026-12-11T09:30:00Z',
+    } as const;
+    const { logs } = await comment(edit);
+    await comment(edit);
+    expect(await marksOf(slug, 7_500_001)).toEqual(['2026-12-11T09:30:00.000Z']);
+    expect(await new DecisionLogRepo(env.DB).findByComment(slug, 7_500_001)).toEqual(first);
+    expect(await rowsOf(slug)).toBe(1);
+    // Ids only: neither body reaches a log line.
+    expect(JSON.stringify(logs)).not.toContain('other words');
+  });
+
+  it('marks an edit of the console’s own answer comment too, before the own write is dropped', async () => {
+    await connectOwner();
+    const { slug, repo } = await project();
+    await comment({ repo, commentId: 7_500_002, body: '/approve\n', createdAt: '2026-12-11T08:00:00Z' });
+    await env.DB.prepare(
+      `INSERT INTO own_writes (comment_id, repo, issue_number, kind, body_hash, url, created_at)
+       VALUES (?1, ?2, 42, 'answer', 'x', 'https://github.com/x', ?3)`,
+    )
+      .bind(7_500_002, repo, T0)
+      .run();
+    await comment({
+      repo,
+      commentId: 7_500_002,
+      action: 'edited',
+      body: '/approve, edited\n',
+      createdAt: '2026-12-11T08:00:00Z',
+      updatedAt: '2026-12-11T10:00:00Z',
+    });
+    expect(await marksOf(slug, 7_500_002)).toEqual(['2026-12-11T10:00:00.000Z']);
+  });
+
+  it('marks nothing for a comment the log does not hold, or an edit that did not change the body', async () => {
+    await connectOwner();
+    const { slug, repo } = await project();
+    await comment({
+      repo,
+      commentId: 7_500_003,
+      action: 'edited',
+      body: 'just a note\n',
+      updatedAt: '2026-12-11T10:00:00Z',
+    });
+    await comment({ repo, commentId: 7_500_004, body: '/approve\n', createdAt: '2026-12-11T08:00:00Z' });
+    await comment({ repo, commentId: 7_500_004, action: 'edited', body: '/approve\n' });
+    expect(await marksOf(slug, 7_500_003)).toEqual([]);
+    expect(await marksOf(slug, 7_500_004)).toEqual([]);
+  });
+});

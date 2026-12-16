@@ -30,7 +30,7 @@ import { sha256Hex, webhookSecretsOf } from '../github/signature';
 import type { PushLanguage, PushNotification } from '@worker/push';
 import { linkNotificationOf, mapEvent, settingsLinkOf, type MappedProject } from '../mapping/map-event';
 import { applySnooze } from '../mapping/snooze';
-import { captureOwnerDecision } from './decision-log-capture';
+import { captureOwnerDecision, markEditedDecision } from './decision-log-capture';
 import { wakeOnOwnerComment } from './owner-comment-wake';
 import type { NotificationSenderFactory } from '../push/push-sender';
 
@@ -361,6 +361,8 @@ async function handleRepositoryEvent(
   if (event === 'issue_comment') {
     const comment = commentOf(payload);
     const issue = issueOf(payload);
+    // Before the own-write drop: an edit of the console's own answer comment changes a logged decision too.
+    await markEditedDecision(db, row, envelope, payload, new Date(nowMs), logger);
     if (
       comment !== null &&
       (await new OwnWritesRepo(db).isOwnComment(

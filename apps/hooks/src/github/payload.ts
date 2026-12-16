@@ -139,6 +139,17 @@ export function commentOf(payload: JsonObject): CommentRef | null {
   };
 }
 
+/**
+ * An `issue_comment.edited` delivery's comment body edit (#1445): GitHub's `updated_at` of the comment when the edit
+ * changed its body (`changes.body` present), else `null` (no body change, or no readable time).
+ */
+export function commentBodyEditedAtOf(payload: JsonObject): string | null {
+  const changes = objectAt(payload, 'changes');
+  const body = changes === null ? null : objectAt(changes, 'body');
+  const comment = objectAt(payload, 'comment');
+  return body === null || comment === null ? null : stringAt(comment, 'updated_at');
+}
+
 /** The numeric GitHub id of a comment's author (`null` for a deleted account): who wrote it, never the login. */
 export function commentAuthorIdOf(payload: JsonObject): number | null {
   const comment = objectAt(payload, 'comment');

@@ -51,7 +51,8 @@
               "ownerSaid": "Берём R2 для хранилища"
             }
           ],
-          "supersededByHidden": true
+          "supersededByHidden": true,
+          "editedAfter": null
         },
         {
           "id": 2,
@@ -93,10 +94,12 @@
             }
           ],
           "supersedes": [],
-          "supersededByHidden": false
+          "supersededByHidden": false,
+          "editedAfter": null
         }
       ],
       "next": null,
+      "prev": null,
       "total": 2
     }
   }

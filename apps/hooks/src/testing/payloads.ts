@@ -77,11 +77,14 @@ export function issueCommentEvent(
     /** The comment's author (#219: the team's app posts handled markers). */
     readonly commentAuthor?: { readonly login: string; readonly type: 'User' | 'Bot' };
     readonly createdAt?: string;
+    /** The comment's `updated_at` (default: its `createdAt`); an `edited` delivery with it carries `changes.body`. */
+    readonly updatedAt?: string;
   } = {},
 ): Record<string, unknown> {
   const repo = options.repo ?? 'geeera/storify';
   return {
     action: options.action ?? 'created',
+    ...(options.updatedAt === undefined ? {} : { changes: { body: { from: 'the body before the edit' } } }),
     issue: issue(options),
     comment: {
       id: options.commentId ?? 9_000_001,
@@ -89,7 +92,7 @@ export function issueCommentEvent(
       author_association: options.commentAssociation ?? 'OWNER',
       user: user(options.commentAuthor?.login ?? 'geeera', options.commentAuthor?.type ?? 'User'),
       created_at: options.createdAt ?? '2026-10-06T12:00:00Z',
-      updated_at: options.createdAt ?? '2026-10-06T12:00:00Z',
+      updated_at: options.updatedAt ?? options.createdAt ?? '2026-10-06T12:00:00Z',
       html_url: `https://github.com/${repo}/issues/42#issuecomment-${String(options.commentId ?? 9_000_001)}`,
     },
     ...envelope(repo, options.installationId ?? TEST_INSTALLATION_ID),

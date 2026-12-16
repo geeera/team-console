@@ -49,10 +49,12 @@
             }
           ],
           "supersedes": [],
-          "supersededByHidden": false
+          "supersededByHidden": false,
+          "editedAfter": null
         }
       ],
       "next": null,
+      "prev": null,
       "total": 1
     }
   }

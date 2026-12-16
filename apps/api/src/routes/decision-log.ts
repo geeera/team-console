@@ -4,7 +4,6 @@ import {
   checkSupersedeDecisionInput,
   decisionLogCursorText,
   type DecisionLinkInvalidReason,
-  type DecisionLogCursor,
   type DecisionLogLinkDto,
   type DecisionLogListDto,
   type DecisionLogQuery,
@@ -20,16 +19,22 @@ import type { ApiEnv } from '../env';
 import { trackerWriteOf } from '../tracker/idempotency';
 import {
   canManageProject,
-  findProject,
   ownsAccount,
   projectNotFound,
   scopedAccountIdsOf,
+  scopedProjectsOf,
 } from '../projects/lookup';
 
 type Context = WorkerContext<ApiEnv>;
 
-/** An entry id in the path: a positive SQLite rowid. */
+/** An entry id in the path: a positive SQLite rowid that a JavaScript number holds exactly. */
 const ENTRY_ID = /^[1-9][0-9]{0,15}$/;
+
+/** The id in the path, or `null` when it is no decision id (a 16-digit id past 2^53 would round to a neighbour). */
+function entryIdOf(raw: string): number | null {
+  const id = ENTRY_ID.test(raw) ? Number(raw) : Number.NaN;
+  return Number.isSafeInteger(id) ? id : null;
+}
 
 function queryInvalid(c: Context, field: string, detail: string): Response {
   c.get('logger').info('decision log query refused', { field });
@@ -90,29 +95,45 @@ function viewerOf(c: Context): DecisionViewerScope {
   };
 }
 
-const EMPTY_PAGE: DecisionLogListDto = { decisions: [], next: null, total: 0 };
+const EMPTY_PAGE: DecisionLogListDto = { decisions: [], next: null, prev: null, total: 0 };
+
+/**
+ * The project of `?project=` in the caller's scope, archived ones included (#1445, owner decision: a decision log is
+ * history, so an archived project's decisions stay readable everywhere). Another account's slug and a missing one are
+ * the same `null`, as `findProject` answers them.
+ */
+async function logProjectOf(c: Context, slug: string): Promise<ProjectRow | null> {
+  const projects = await scopedProjectsOf(c, 'all');
+  return projects.find((project) => project.slug === slug) ?? null;
+}
 
 async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogListDto | Response> {
   const viewer = viewerOf(c);
   const repo = new DecisionLogRepo(c.env.DB);
   let after = query.after;
+  let focusedFirst = false;
   if (query.focus !== null) {
     // Hidden or missing: the same 404 as `GET /decisions/:id`.
     const focused = await repo.findVisible(query.focus, viewer);
     if (focused === null) {
       return decisionNotFound(c);
     }
-    after = await focusCursorOf(repo, viewer, focused, query.limit);
+    // The first page when it holds the entry; else a page starting at it, with `prev` for the newer ones.
+    if ((await repo.newerCount(viewer, focused, query.limit)) >= query.limit) {
+      after = { decidedAt: focused.decidedAt, id: focused.id + 1 };
+      focusedFirst = true;
+    }
   }
   let project: ProjectRow | null = null;
   if (query.project !== null) {
-    project = await findProject(c, query.project);
+    project = await logProjectOf(c, query.project);
     if (project === null) {
       return projectNotFound(c);
     }
   }
-  // Filtering on a kind the caller can never see is refused rather than answered empty: the UI offers it to owners only.
-  if (query.kind !== null && !isMemberVisibleKind(query.kind)) {
+  // Filtering on a kind the caller can never see is refused rather than answered empty: the UI offers it to owners
+  // only. An entry with no kind (`none`) is the owner's alone too.
+  if (query.kind !== null && (query.kind === 'none' || !isMemberVisibleKind(query.kind))) {
     const owns = project === null ? viewer.ownedAccountIds.length > 0 : canManageProject(c, project);
     if (!owns) {
       return ownerOnlyKind(c);
@@ -142,48 +163,29 @@ async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogL
     kind: query.kind,
     match,
     after,
+    before: query.before,
     limit: query.limit,
   };
   const [rows, total] = await Promise.all([repo.page(filter), repo.count(filter)]);
+  const more = rows.length > query.limit;
   const page = rows.slice(0, query.limit);
   const links = await repo.linksOf(
     page.map((row) => row.id),
     viewer,
   );
+  const first = page[0];
   const last = page.at(-1);
+  const cursorOf = (row: { readonly decidedAt: string; readonly id: number }): string =>
+    decisionLogCursorText({ decidedAt: row.decidedAt, id: row.id });
+  // A `before` page always has older entries below it (its position); its `prev` says whether newer ones remain.
+  const newerRemain = query.before !== null ? more : focusedFirst;
+  const olderRemain = query.before !== null || more;
   return {
     decisions: page.map((row) => decisionLogEntryDtoOf(row, links)),
-    next:
-      rows.length > query.limit && last !== undefined
-        ? decisionLogCursorText({ decidedAt: last.decidedAt, id: last.id })
-        : null,
+    next: olderRemain && last !== undefined ? cursorOf(last) : null,
+    prev: newerRemain && first !== undefined ? cursorOf(first) : null,
     total,
   };
-}
-
-/**
- * Where a focused read starts: the first page when it already holds the entry, otherwise at the entry itself, so the
- * page always holds it. A cursor just past the entry (same instant, id + 1) makes the entry the page's first row.
- */
-async function focusCursorOf(
-  repo: DecisionLogRepo,
-  viewer: DecisionViewerScope,
-  focused: { readonly id: number; readonly decidedAt: string },
-  limit: number,
-): Promise<DecisionLogCursor | null> {
-  const first = await repo.page({
-    viewer,
-    project: null,
-    epic: null,
-    item: null,
-    kind: null,
-    match: null,
-    after: null,
-    limit,
-  });
-  return first.slice(0, limit).some((row) => row.id === focused.id)
-    ? null
-    : { decidedAt: focused.decidedAt, id: focused.id + 1 };
 }
 
 /**
@@ -208,8 +210,8 @@ export function createDecisionLogRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       return c.json(list);
     })
     .get('/:id', async (c) => {
-      const raw = c.req.param('id');
-      if (!ENTRY_ID.test(raw)) {
+      const id = entryIdOf(c.req.param('id'));
+      if (id === null) {
         return queryInvalid(c, 'id', 'id must be a decision id');
       }
       const unknown = [...new URL(c.req.url).searchParams.keys()][0];
@@ -218,7 +220,7 @@ export function createDecisionLogRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       }
       const viewer = viewerOf(c);
       const repo = new DecisionLogRepo(c.env.DB);
-      const row = await repo.findVisible(Number(raw), viewer);
+      const row = await repo.findVisible(id, viewer);
       if (row === null) {
         return decisionNotFound(c);
       }
@@ -240,11 +242,10 @@ export function createDecisionLogRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
  * the existing one); the same `Idempotency-Key` replays the first answer (200) and is refused on another request.
  */
 async function supersede(c: Context): Promise<Response> {
-  const raw = c.req.param('id') ?? '';
-  if (!ENTRY_ID.test(raw)) {
+  const id = entryIdOf(c.req.param('id') ?? '');
+  if (id === null) {
     return queryInvalid(c, 'id', 'id must be a decision id');
   }
-  const id = Number(raw);
   const write = await trackerWriteOf(c);
   if (write instanceof Response) {
     return write;
@@ -256,10 +257,6 @@ async function supersede(c: Context): Promise<Response> {
   const { supersededBy, reason } = input.value;
   const repo = new DecisionLogRepo(c.env.DB);
   const viewer = viewerOf(c);
-  const replay = await replayOf(c, repo, write.claimKey, id, supersededBy);
-  if (replay !== null) {
-    return replay;
-  }
   const earlier = await repo.findVisible(id, viewer);
   if (earlier === null) {
     return decisionNotFound(c);
@@ -272,6 +269,11 @@ async function supersede(c: Context): Promise<Response> {
       status: 403,
       detail: 'Only an owner of the account can mark a decision as replaced',
     });
+  }
+  // After the ownership check (#1445): a former owner never reads back a link it made, even under its own key.
+  const replay = await replayOf(c, repo, write.claimKey, id, supersededBy);
+  if (replay !== null) {
+    return replay;
   }
   if (supersededBy === id) {
     return linkInvalid(c, 'self');
@@ -286,8 +288,10 @@ async function supersede(c: Context): Promise<Response> {
   if (later.projectSlug !== earlier.projectSlug) {
     return linkInvalid(c, 'other-project');
   }
-  // 0068 admits an equal instant; the log's rule is strictly later (UX §7.1).
-  if (Date.parse(later.decidedAt) <= Date.parse(earlier.decidedAt)) {
+  // Strictly later (UX §7.1; 0069's trigger holds the same). A date that does not parse never counts as later.
+  const laterAt = Date.parse(later.decidedAt);
+  const earlierAt = Date.parse(earlier.decidedAt);
+  if (!Number.isFinite(laterAt) || !Number.isFinite(earlierAt) || laterAt <= earlierAt) {
     return linkInvalid(c, 'not-later');
   }
   const existing = await repo.replacementOf(id);

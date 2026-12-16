@@ -98,15 +98,23 @@ export interface DecisionLogEntryDto {
    * later entry is given, not even its id; `supersededBy` holds only entries the caller sees.
    */
   readonly supersededByHidden: boolean;
+  /**
+   * When the GitHub comment behind the entry was last edited after it was recorded (#1445), else `null`. The entry
+   * keeps the words as first written; this is an append-only marker («изменено после решения»), never an update.
+   */
+  readonly editedAfter: string | null;
 }
 
 /**
- * `next` is `${decidedAt}/${id}` of the last entry, or `null` on the last page. `total` counts every entry the read's
- * filters match for this caller, across all pages; hidden entries are never in it.
+ * `next` is `${decidedAt}/${id}` of the last entry, or `null` on the last page. `prev` is the same of the first entry
+ * when newer entries exist before this page (a `focus` read that starts at an older entry, or a `before` read that did
+ * not reach the newest), else `null`: `before=<prev>` reads them. `total` counts every entry the read's filters match
+ * for this caller, across all pages; hidden entries are never in it.
  */
 export interface DecisionLogListDto {
   readonly decisions: readonly DecisionLogEntryDto[];
   readonly next: string | null;
+  readonly prev: string | null;
   readonly total: number;
 }
 
@@ -126,13 +134,16 @@ export interface DecisionLogQuery {
   readonly epic: number | 'none' | null;
   /** One item's number of `project` (the task screen's «В журнале»). */
   readonly item: number | null;
-  readonly kind: OwnerCategory | null;
+  /** A kind, `'none'` for entries with no kind (an owner's filter: a member never sees one), or `null`. */
+  readonly kind: OwnerCategory | typeof DECISION_LOG_NO_KIND | null;
   /** Trimmed; `null` when absent or blank (no search). */
   readonly q: string | null;
   readonly after: DecisionLogCursor | null;
+  /** The entries strictly newer than this one (a page's `prev`), nearest first in the usual newest-first order. */
+  readonly before: DecisionLogCursor | null;
   /**
-   * An entry to open the log at (a «Заменено» link): the first page that holds it, unfiltered. Never combined with a
-   * filter, a search or `after`.
+   * An entry to open the log at (a «Заменено» link): the first page when it holds the entry, else a page starting at
+   * it with `prev` set. Unfiltered: never combined with a filter, a search, `after` or `before`.
    */
   readonly focus: number | null;
   readonly limit: number;
@@ -140,6 +151,8 @@ export interface DecisionLogQuery {
 
 /** The `epic` value that asks for entries outside any epic (the filter's «Без эпика»). */
 export const DECISION_LOG_NO_EPIC = 'none';
+/** The `kind` value that asks for entries with no kind (the owner's «Без вида»). */
+export const DECISION_LOG_NO_KIND = 'none';
 
 const DECISION_LOG_QUERY_NAMES: readonly string[] = [
   'project',
@@ -148,6 +161,7 @@ const DECISION_LOG_QUERY_NAMES: readonly string[] = [
   'kind',
   'q',
   'after',
+  'before',
   'focus',
   'limit',
 ];
@@ -185,7 +199,7 @@ export function decisionLogCursorText(cursor: DecisionLogCursor): string {
 
 /**
  * `GET /api/v1/decisions`'s query (422 `query-invalid` with `field`): every parameter known and given once, an epic
- * number and `item` only with `project`, `focus` alone (with `limit` at most), `q` at most `DECISION_LOG_QUERY_MAX` code points, `limit` 1–`DECISION_LOG_PAGE_MAX`.
+ * number and `item` only with `project`, `focus` alone (with `limit` at most), `after` or `before` but not both, `q` at most `DECISION_LOG_QUERY_MAX` code points, `limit` 1–`DECISION_LOG_PAGE_MAX`.
  */
 export function checkDecisionLogQuery(
   params: Iterable<readonly [string, string]>,
@@ -229,8 +243,11 @@ export function checkDecisionLogQuery(
       throw new InputError(besideFocus, `${besideFocus} cannot be combined with focus`);
     }
     const rawKind = values.get('kind');
-    if (rawKind !== undefined && !isAskCategory(rawKind)) {
-      throw new InputError('kind', `kind must be one of ${ASK_CATEGORIES.join(', ')}`);
+    if (rawKind !== undefined && rawKind !== DECISION_LOG_NO_KIND && !isAskCategory(rawKind)) {
+      throw new InputError(
+        'kind',
+        `kind must be one of ${ASK_CATEGORIES.join(', ')} or ${DECISION_LOG_NO_KIND}`,
+      );
     }
     const rawQ = values.get('q');
     if (rawQ !== undefined && Array.from(rawQ).length > DECISION_LOG_QUERY_MAX) {
@@ -242,10 +259,18 @@ export function checkDecisionLogQuery(
     if (rawAfter !== undefined && after === null) {
       throw new InputError('after', 'after must be the next cursor of a previous page');
     }
+    const rawBefore = values.get('before');
+    const before = rawBefore === undefined ? null : decisionLogCursorOf(rawBefore);
+    if (rawBefore !== undefined && before === null) {
+      throw new InputError('before', 'before must be the prev cursor of a previous page');
+    }
+    if (after !== null && before !== null) {
+      throw new InputError('before', 'before cannot be combined with after');
+    }
     const rawLimit = values.get('limit');
     const limit =
       rawLimit === undefined ? DECISION_LOG_PAGE_MAX : positiveOf('limit', rawLimit, DECISION_LOG_PAGE_MAX);
-    return { project, epic, item, kind: rawKind ?? null, q, after, focus, limit };
+    return { project, epic, item, kind: rawKind ?? null, q, after, before, focus, limit };
   });
 }
 
@@ -316,9 +341,13 @@ export function isDecisionLogEntryDto(value: unknown): value is DecisionLogEntry
     supersededBy.every(isRef) &&
     Array.isArray(supersedes) &&
     supersedes.every(isRef) &&
-    typeof value['supersededByHidden'] === 'boolean'
+    typeof value['supersededByHidden'] === 'boolean' &&
+    isNullable(value['editedAfter'], isTimestamp)
   );
 }
+
+const isCursorOrNull = (value: unknown): boolean =>
+  value === null || (isString(value) && decisionLogCursorOf(value) !== null);
 
 export function isDecisionLogListDto(value: unknown): value is DecisionLogListDto {
   return (
@@ -326,7 +355,8 @@ export function isDecisionLogListDto(value: unknown): value is DecisionLogListDt
     Array.isArray(value['decisions']) &&
     value['decisions'].every(isDecisionLogEntryDto) &&
     isCount(value['total']) &&
-    (value['next'] === null || (isString(value['next']) && decisionLogCursorOf(value['next']) !== null))
+    isCursorOrNull(value['next']) &&
+    isCursorOrNull(value['prev'])
   );
 }
 

@@ -4,7 +4,14 @@ import { errorFieldsOf, type Logger } from '@worker/core';
 import { DecisionLogRepo, OwnerConnectionsRepo, type ProjectRow } from '@worker/db';
 import { entryOfReading, isStorableReading } from '@worker/decision-log';
 import { githubUrlOrNull } from '@worker/read-models';
-import { commentAuthorIdOf, commentOf, issueOf, type Envelope, type JsonObject } from '../github/payload';
+import {
+  commentAuthorIdOf,
+  commentBodyEditedAtOf,
+  commentOf,
+  issueOf,
+  type Envelope,
+  type JsonObject,
+} from '../github/payload';
 import { commentedAtOf } from './owner-comment-wake';
 
 /** What became of one comment: an entry, or why not (ids and these words are all that is ever logged). */
@@ -98,6 +105,46 @@ export async function captureOwnerDecision(
     return 'recorded';
   } catch (error: unknown) {
     logger.error('decision log not recorded', { ...fields, error: errorFieldsOf(error) });
+    return 'failed';
+  }
+}
+
+/** What an `edited` delivery did to the log: a new marker, or why none. */
+export type DecisionEditOutcome = 'marked' | 'not-edited' | 'not-logged' | 'failed';
+
+/**
+ * #1445 (owner decision): a GitHub comment the log holds was edited after it was recorded. The entry keeps the words
+ * as first written (#1402 reads only the `created` delivery); this appends one «изменено после решения» marker per
+ * body edit, keyed by GitHub's `updated_at`, so a redelivery marks nothing twice. It names no content and no editor,
+ * so any body edit of a logged comment counts, the console's own answer comments included (an own write is dropped
+ * after this). Never throws into the delivery.
+ */
+export async function markEditedDecision(
+  db: D1Database,
+  project: ProjectRow,
+  envelope: Envelope,
+  payload: JsonObject,
+  now: Date,
+  logger: Logger,
+): Promise<DecisionEditOutcome> {
+  if (envelope.action !== 'edited') {
+    return 'not-edited';
+  }
+  const comment = commentOf(payload);
+  const editedAt = commentBodyEditedAtOf(payload);
+  if (comment === null || editedAt === null || !Number.isFinite(Date.parse(editedAt))) {
+    return 'not-edited';
+  }
+  const fields = { slug: project.slug, commentId: comment.id };
+  try {
+    const marked = await new DecisionLogRepo(db).markEdited(project.slug, comment.id, editedAt, now.toISOString());
+    if (!marked) {
+      return 'not-logged';
+    }
+    logger.info('decision log edit marked', fields);
+    return 'marked';
+  } catch (error: unknown) {
+    logger.error('decision log edit not marked', { ...fields, error: errorFieldsOf(error) });
     return 'failed';
   }
 }
