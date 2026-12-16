@@ -92,7 +92,9 @@ export function baseImageOf(dockerfile) {
   if (defaults.length !== 1) throw new Error(`expected one ARG NODE_IMAGE=…, found ${defaults.length}`);
   const image = defaults[0] ?? '';
   if (!/^public\.ecr\.aws\/docker\/library\/node:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/.test(image)) {
-    throw new Error('ARG NODE_IMAGE is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest> reference');
+    throw new Error(
+      'ARG NODE_IMAGE is not a public.ecr.aws/docker/library/node:<tag>@sha256:<digest> reference',
+    );
   }
   return image;
 }
