@@ -1,23 +1,42 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Field, FieldControl } from '@console/shared/ui';
 import { boundedIntegerOf } from '../team-fields';
 
 /**
  * A bounded whole number of the team setup (#688): the typed text stays as typed, a valid value goes to the draft at
  * once, an invalid one stays on screen with the range as its error and never reaches the draft. `allowEmpty` makes
- * an empty field a value of its own (`null`: the budget's "no limit"). Read-only shows the value as text.
+ * an empty field a value of its own (`null`: the budget's "no limit"). Read-only shows the value as text; `compact` is a
+ * matrix cell (#1423 S4a): the label names the input for assistive tech only.
  */
 @Component({
   selector: 'tc-team-number',
   imports: [Field, FieldControl],
   template: `
-    @if (readOnly()) {
+    @if (readOnly() && compact()) {
+      <span class="number__value" [attr.data-testid]="'value-' + path()">{{ shown() }}</span>
+    } @else if (readOnly()) {
       <div class="number__read">
         <span class="number__label">{{ label() }}</span>
         <span class="number__value" [attr.data-testid]="'value-' + path()">{{ shown() }}</span>
       </div>
     } @else {
-      <tc-field [label]="label()" [hint]="hint()" [note]="note()" [error]="errorText()">
+      <tc-field
+        [label]="label()"
+        [labelHidden]="compact()"
+        [optionalHint]="!compact()"
+        [hint]="hint()"
+        [note]="note()"
+        [error]="errorText()"
+      >
         <input
           tcInput
           type="text"
@@ -52,6 +71,7 @@ import { boundedIntegerOf } from '../team-fields';
     .number__input {
       max-width: calc(var(--control-h) * 4);
     }
+
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'number' },
@@ -68,6 +88,8 @@ export class NumberField {
   readonly max = input.required<number>();
   readonly allowEmpty = input(false);
   readonly readOnly = input(false);
+  /** A cell of a matrix: the label is for assistive tech only (the row and column say it on screen). */
+  readonly compact = input(false, { transform: booleanAttribute });
   /** The worded error from the page (a 422 on this path); the range error is this field's own. */
   readonly error = input<string | null>(null);
   /** The empty value in words for read-only ("no limit"). */

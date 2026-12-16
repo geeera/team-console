@@ -1,4 +1,5 @@
 <header class="team__head">
+  <div class="team__head-text">
   <h1 #heading class="tc-page__title team__title" tabindex="-1" data-testid="team-title">
     {{ 'teamConfig.title' | transloco }}
   </h1>
@@ -11,7 +12,9 @@
   </p>
   } @else {
   <p class="team__revision" data-testid="team-not-customised">{{ 'teamConfig.notCustomised' | transloco }}</p>
-  }
+  } }
+  </div>
+  @if (store.status() === 'ready' && view()) {
   <div class="team__head-actions">
     @if (!readOnly()) {
     <button tc-button type="button" data-testid="team-import" (click)="openImport()">
@@ -46,6 +49,25 @@
 } @case ('not-found') {
 <tc-state-block kind="empty" data-testid="team-not-found" [title]="'teamConfig.load.notFound' | transloco" />
 } @case ('ready') { @if (draft(); as draft) {
+<tc-split-section whenNarrow="hide" labelKind="index">
+<nav tcSplitLabel class="team__index" data-testid="team-index" [attr.aria-label]="'teamConfig.index' | transloco">
+  <ul class="team__index-list">
+    @for (section of sectionIndex(); track section.name) {
+    <li>
+      <a
+        class="team__index-link"
+        [href]="'#tc-team-section-' + section.name"
+        (click)="$event.preventDefault(); goToSection(section.name)"
+        >{{ section.title }}</a
+      >
+      @if (section.summary !== '') {
+      <span class="team__index-summary">{{ section.summary }}</span>
+      }
+    </li>
+    }
+  </ul>
+</nav>
+<div class="team__sections">
 <div class="team__banners">
   @if (!view()?.canManage) {
   <p tc-callout class="team__note" data-testid="team-read-only">{{ 'teamConfig.readOnly' | transloco }}</p>
@@ -158,7 +180,7 @@
 <tc-team-section
   name="preset"
   [title]="'teamConfig.section.preset' | transloco"
-  [foldable]="isPhone()"
+  foldable
   [summary]="'teamConfig.preset.' + draft.preset | transloco"
   [(open)]="open.preset"
 >
@@ -210,7 +232,7 @@
 <tc-team-section
   name="access"
   [title]="'teamConfig.section.access' | transloco"
-  [foldable]="isPhone()"
+  foldable
   [summary]="'teamConfig.value.' + draft.source | transloco"
   [(open)]="open.access"
 >
@@ -226,7 +248,7 @@
 <tc-team-section
   name="roles"
   [title]="'teamConfig.section.roles' | transloco"
-  [foldable]="isPhone()"
+  foldable
   [summary]="'teamConfig.role.summary' | transloco: { on: rolesOn(), total: roles.length }"
   [(open)]="open.roles"
 >
@@ -251,7 +273,7 @@
 <tc-team-section
   name="limits"
   [title]="'teamConfig.section.limits' | transloco"
-  [foldable]="isPhone()"
+  foldable
   [summary]="budgetSummary()"
   [(open)]="open.limits"
 >
@@ -281,7 +303,7 @@
 <tc-team-section
   name="rules"
   [title]="'teamConfig.section.rules' | transloco"
-  [foldable]="isPhone()"
+  foldable
   [summary]="rulesSummary()"
   [(open)]="open.rules"
 >
@@ -366,56 +388,21 @@
     }
   </div>
 
-  <tc-team-number
-    path="gates.max_rework_rounds"
-    [label]="'teamConfig.field.gates.max_rework_rounds' | transloco"
-    [hint]="'teamConfig.rules.reworkHint' | transloco"
-    [value]="draft.gates.max_rework_rounds"
-    [min]="bounds.maxReworkRounds.min"
-    [max]="bounds.maxReworkRounds.max"
-    [readOnly]="readOnly()"
-    [epoch]="epoch()"
-    [rangeText]="range(bounds.maxReworkRounds.min, bounds.maxReworkRounds.max)"
-    [error]="errorOf('gates.max_rework_rounds')"
-    (valueChange)="edit('gates.max_rework_rounds', $event)"
-    (typedInvalid)="markTyped('gates.max_rework_rounds', $event)"
-  />
-
-  <div class="team__group">
-    <h3 class="team__subtitle">{{ 'teamConfig.rules.caps.title' | transloco }}</h3>
-    <div class="team__grid">
-      @for (mode of capModes; track mode) {
-      <tc-team-number
-        [path]="'caps.' + mode + '.dev_tasks'"
-        [label]="capLabel(mode, 'dev_tasks')"
-        [value]="draft.caps[mode].dev_tasks"
-        [min]="bounds.devTasks.min"
-        [max]="bounds.devTasks.max"
-        [readOnly]="readOnly()"
-        [epoch]="epoch()"
-        [rangeText]="range(bounds.devTasks.min, bounds.devTasks.max)"
-        [error]="errorOf('caps.' + mode + '.dev_tasks')"
-        (valueChange)="edit('caps.' + mode + '.dev_tasks', $event)"
-        (typedInvalid)="markTyped('caps.' + mode + '.dev_tasks', $event)"
-      />
-      <tc-team-number
-        [path]="'caps.' + mode + '.parallel_devs'"
-        [label]="capLabel(mode, 'parallel_devs')"
-        [value]="draft.caps[mode].parallel_devs"
-        [min]="bounds.parallelDevs.min"
-        [max]="bounds.parallelDevs.max"
-        [readOnly]="readOnly()"
-        [epoch]="epoch()"
-        [rangeText]="range(bounds.parallelDevs.min, bounds.parallelDevs.max)"
-        [error]="errorOf('caps.' + mode + '.parallel_devs')"
-        (valueChange)="edit('caps.' + mode + '.parallel_devs', $event)"
-        (typedInvalid)="markTyped('caps.' + mode + '.parallel_devs', $event)"
-      />
-      }
-    </div>
-  </div>
-
-  <div class="team__grid">
+  <div class="tc-field-grid" data-testid="rules-numbers">
+    <tc-team-number
+      path="gates.max_rework_rounds"
+      [label]="'teamConfig.field.gates.max_rework_rounds' | transloco"
+      [hint]="'teamConfig.rules.reworkHint' | transloco"
+      [value]="draft.gates.max_rework_rounds"
+      [min]="bounds.maxReworkRounds.min"
+      [max]="bounds.maxReworkRounds.max"
+      [readOnly]="readOnly()"
+      [epoch]="epoch()"
+      [rangeText]="range(bounds.maxReworkRounds.min, bounds.maxReworkRounds.max)"
+      [error]="errorOf('gates.max_rework_rounds')"
+      (valueChange)="edit('gates.max_rework_rounds', $event)"
+      (typedInvalid)="markTyped('gates.max_rework_rounds', $event)"
+    />
     <tc-team-number
       path="sprint.length_days"
       [label]="'teamConfig.field.sprint.length_days' | transloco"
@@ -443,6 +430,17 @@
       (typedInvalid)="markTyped('sprint.freeze_days', $event)"
     />
   </div>
+
+  <tc-caps-matrix
+    [caps]="draft.caps"
+    [readOnly]="readOnly()"
+    [epoch]="epoch()"
+    [labelOf]="capLabelOf"
+    [rangeTextOf]="rangeOf"
+    [errorOf]="errorOfPath"
+    (edited)="edit($event.path, $event.value)"
+    (typed)="markTyped($event.path, $event.isInvalid)"
+  />
 
   @if (readOnly()) {
   <p class="team__pair">
@@ -565,6 +563,9 @@
     }
   </div>
 </tc-team-section>
+
+</div>
+</tc-split-section>
 
 @if (showBar()) {
 <tc-save-bar

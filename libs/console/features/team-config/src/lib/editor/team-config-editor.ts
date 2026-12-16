@@ -32,11 +32,11 @@ import {
   Callout,
   Chip,
   Icon,
-  isPhoneSignal,
   Segment,
   SaveBar,
   SegmentedRadio,
   Sheet,
+  SplitSection,
   StateBlock,
   Switch,
   TickConfirmSheet,
@@ -62,6 +62,7 @@ import {
 } from '@shared/contracts';
 import { firstValueFrom } from 'rxjs';
 import { AccessSource } from '../access-source/access-source';
+import { CapsMatrix, type CapKey } from '../caps-matrix/caps-matrix';
 import { BudgetCallout, type StoppedMonth } from '../budget/budget-callout';
 import { WaivedMonth, type WaivedMonthDto } from '../budget/waived-month';
 import { ChangesTable, type ChangeRow } from '../changes-table/changes-table';
@@ -109,6 +110,7 @@ const ANNOUNCE_DEBOUNCE_MS = 700;
     BudgetCallout,
     Button,
     Callout,
+    CapsMatrix,
     ChangesTable,
     Chip,
     FormsModule,
@@ -119,6 +121,7 @@ const ANNOUNCE_DEBOUNCE_MS = 700;
     SaveBar,
     Segment,
     SegmentedRadio,
+    SplitSection,
     StateBlock,
     Switch,
     TeamSection,
@@ -151,7 +154,6 @@ export class TeamConfigEditor {
   readonly fragment = input<string | null>(null);
 
   protected readonly online = inject(NetworkStatus).online;
-  protected readonly isPhone = isPhoneSignal();
   protected readonly lang = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
   });
@@ -165,7 +167,10 @@ export class TeamConfigEditor {
   protected readonly capModes = CAP_MODES;
   protected readonly bounds = TEAM_CONFIG_BOUNDS;
 
-  /** Phone folding (owner, 2026-11-17): Preset and Roles start open, Access, Limits and Rules folded. */
+  /**
+   * Folding (owner, 2026-11-17, on the phone; #1423 S4a D6, on every width): Preset and Roles start open, Access, Limits
+   * and Rules folded, each showing its value in one line.
+   */
   protected readonly open = {
     preset: signal(true),
     access: signal(false),
@@ -207,6 +212,25 @@ export class TeamConfigEditor {
     return draft === null
       ? ''
       : `${this.t('teamConfig.rules.gate.qa')}: ${valueTextOf(this.t, this.lang(), 'gates.qa', draft.gates.qa)}`;
+  });
+  /** The section index beside the form from a 960 px column (#1423 S4a, O3): each section's title and value. */
+  protected readonly sectionIndex = computed(() => {
+    this.lang();
+    const draft = this.draft();
+    if (draft === null) {
+      return [];
+    }
+    return [
+      { name: 'preset', title: this.t('teamConfig.section.preset'), summary: this.t(`teamConfig.preset.${draft.preset}`) },
+      { name: 'access', title: this.t('teamConfig.section.access'), summary: this.t(`teamConfig.value.${draft.source}`) },
+      {
+        name: 'roles',
+        title: this.t('teamConfig.section.roles'),
+        summary: this.t('teamConfig.role.summary', { on: this.rolesOn(), total: TEAM_ROLES.length }),
+      },
+      { name: 'limits', title: this.t('teamConfig.section.limits'), summary: this.budgetSummary() },
+      { name: 'rules', title: this.t('teamConfig.section.rules'), summary: this.rulesSummary() },
+    ] satisfies readonly { readonly name: TeamSectionName; readonly title: string; readonly summary: string }[];
   });
   /** Why "Review and save" cannot open now; `null` when it can. */
   protected readonly reviewOffReason = computed((): string | null => {
@@ -709,8 +733,23 @@ export class TeamConfigEditor {
     return valueTextOf(this.t, this.lang(), path, value);
   }
 
-  protected capLabel(mode: CapMode, key: 'dev_tasks' | 'parallel_devs'): string {
-    return `${this.t(`teamConfig.rules.caps.${mode}`)}: ${this.t(`teamConfig.field.caps.${key}`)}`;
+  protected readonly capLabelOf = (mode: CapMode, key: CapKey): string =>
+    `${this.t(`teamConfig.rules.caps.${mode}`)}: ${this.t(`teamConfig.field.caps.${key}`)}`;
+  protected readonly rangeOf = (min: number, max: number): string => this.range(min, max);
+  protected readonly errorOfPath = (path: string): string | null => this.errorOf(path);
+
+  /** The index's link: unfold the section, bring it to the top and put focus on its heading's toggle. */
+  protected goToSection(name: TeamSectionName): void {
+    this.open[name].set(true);
+    afterNextRender(
+      () => {
+        const toggle = this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="section-toggle-${name}"]`);
+        // jsdom has no scrollIntoView.
+        toggle?.scrollIntoView?.({ block: 'start' });
+        toggle?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected range(min: number, max: number): string {

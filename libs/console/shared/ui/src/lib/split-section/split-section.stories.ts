@@ -71,7 +71,7 @@ export const SectionIndex: Story = {
   render: () => ({
     template: `
       <main class="tc-page tc-page--wide">
-        <tc-split-section whenNarrow="hide">
+        <tc-split-section whenNarrow="hide" labelKind="index">
           <nav tcSplitLabel [attr.aria-label]="'stories.list.ariaProjects' | transloco">
             <ul class="demo__index">
               <li><a href="#one">{{ 'stories.field.langLabel' | transloco }}</a></li>

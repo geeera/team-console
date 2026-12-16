@@ -1,4 +1,6 @@
 :host {
+  --split-label-w: var(--section-label-w);
+
   display: block;
   min-width: 0;
   container: tc-split / inline-size;
@@ -15,6 +17,10 @@
   min-width: 0;
 }
 
+:host(.tc-split--index) {
+  --split-label-w: var(--section-index-w);
+}
+
 :host(.tc-split--hide-narrow) .tc-split__label {
   display: none;
 }
@@ -22,7 +28,7 @@
 /* `--cq-split-min`: custom properties cannot drive @container, so the number is repeated (breakpoints.ts). */
 @container tc-split (min-width: 960px) {
   .tc-split__grid {
-    grid-template-columns: var(--section-label-w) minmax(0, 1fr);
+    grid-template-columns: var(--split-label-w) minmax(0, 1fr);
     column-gap: var(--space-8);
     align-items: start;
   }

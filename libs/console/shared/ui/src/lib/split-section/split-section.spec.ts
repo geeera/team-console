@@ -1,11 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SplitSection, type SplitLabelWhenNarrow } from './split-section';
+import { SplitSection, type SplitLabelKind, type SplitLabelWhenNarrow } from './split-section';
 
 @Component({
   imports: [SplitSection],
   template: `
-    <tc-split-section [whenNarrow]="whenNarrow()">
+    <tc-split-section [whenNarrow]="whenNarrow()" [labelKind]="labelKind()">
       <nav tcSplitLabel data-testid="label">Index</nav>
       <section data-testid="content">Sections</section>
     </tc-split-section>
@@ -13,6 +13,7 @@ import { SplitSection, type SplitLabelWhenNarrow } from './split-section';
 })
 class Host {
   readonly whenNarrow = signal<SplitLabelWhenNarrow>('stack');
+  readonly labelKind = signal<SplitLabelKind>('label');
 }
 
 describe('SplitSection', () => {
@@ -39,5 +40,13 @@ describe('SplitSection', () => {
     fixture.componentInstance.whenNarrow.set('hide');
     await fixture.whenStable();
     expect(split.classList).toContain('tc-split--hide-narrow');
+  });
+
+  it('narrows the label column for a section index', async () => {
+    const { fixture, split } = await render();
+    expect(split.classList).not.toContain('tc-split--index');
+    fixture.componentInstance.labelKind.set('index');
+    await fixture.whenStable();
+    expect(split.classList).toContain('tc-split--index');
   });
 });
