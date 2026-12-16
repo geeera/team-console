@@ -162,7 +162,7 @@
     </p>
     @if (showsMark()) {
     <div class="mark">
-      <tc-supersede-action [entry]="entry()" (marked)="marked.emit($event)" />
+      <tc-supersede-action [entry]="entry()" (marked)="superseded.emit($event)" />
     </div>
     }
   </div>

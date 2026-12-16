@@ -58,7 +58,7 @@ export class DecisionEntry {
   readonly member = input(false);
   /** The owner may mark this entry «Заменено» (#1327 S5): shown only while it is not replaced yet. */
   readonly canMark = input(false);
-  readonly marked = output<SupersedeMarked>();
+  readonly superseded = output<SupersedeMarked>();
 
   protected readonly isReplaced = computed(() => isSuperseded(this.entry()));
   protected readonly showsMark = computed(() => this.canMark() && !this.member() && !this.isReplaced());
