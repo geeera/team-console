@@ -888,7 +888,9 @@ describe('ci.yml scope decisions', () => {
       }
       // Every unsharded entry is its own project (e.g. iphone-webkit, desktop-firefox): no project mixes
       // sharded and unsharded matrix rows.
-      const unshardedProjects = include.filter((entry) => entry['shard'] === undefined).map((entry) => entry['project']);
+      const unshardedProjects = include
+        .filter((entry) => entry['shard'] === undefined)
+        .map((entry) => entry['project']);
       for (const project of unshardedProjects) expect(byProject.has(project ?? '')).toBe(false);
     });
 
