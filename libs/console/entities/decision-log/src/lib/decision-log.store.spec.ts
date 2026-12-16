@@ -188,8 +188,8 @@ describe('DecisionLogStore', () => {
   it('draws a stored «Заменено» mark on both entries at once', async () => {
     api.answers.push(page([2, 1]));
     await store.load(NO_DECISION_FILTERS);
-    const earlier = { id: 1, decidedAt: '2026-12-01T10:00:00.000Z' };
-    const later = { id: 2, decidedAt: '2026-12-05T10:00:00.000Z' };
+    const earlier = { id: 1, decidedAt: '2026-12-01T10:00:00.000Z', ownerSaid: 'Берём D1' };
+    const later = { id: 2, decidedAt: '2026-12-05T10:00:00.000Z', ownerSaid: 'Переходим на R2' };
     store.markSuperseded(earlier, later);
     store.markSuperseded(earlier, later);
     const [newer, older] = store.entries();

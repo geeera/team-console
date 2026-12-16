@@ -99,7 +99,7 @@ describe('SupersedeSheet', () => {
   it('shows each candidate with its date, key, title, decision line and words', async () => {
     const { root } = await render([LATER, OTHER_TASK, EARLIER]);
     const row = root.querySelector('[data-candidate="8"]');
-    expect(row?.querySelector('.supersede__meta')?.textContent).toContain('#');
+    expect(row?.querySelector('.supersede__meta')?.textContent).toContain('TC-1323');
     expect(row?.querySelector('.supersede__title')?.textContent?.trim()).toBe('Другая задача');
     expect(row?.querySelector('.supersede__words')?.textContent?.trim()).toBe('«Срок — 30 дней»');
     expect(row?.textContent).toContain('Одобрено');
@@ -133,8 +133,8 @@ describe('SupersedeSheet', () => {
     expect(calls).toEqual([{ id: 5, later: 9, key: expect.any(String) }]);
     expect(close).toHaveBeenCalledWith({
       kind: 'marked',
-      earlier: { id: 5, decidedAt: EARLIER.decidedAt },
-      later: { id: 9, decidedAt: LATER.decidedAt },
+      earlier: { id: 5, decidedAt: EARLIER.decidedAt, ownerSaid: EARLIER.ownerSaid },
+      later: { id: 9, decidedAt: LATER.decidedAt, ownerSaid: LATER.ownerSaid },
     });
   });
 
