@@ -52,28 +52,13 @@
 <tc-state-block kind="empty" data-testid="team-not-found" [title]="'teamConfig.load.notFound' | transloco" />
 } @case ('ready') { @if (draft(); as draft) {
 <tc-split-section whenNarrow="hide" labelKind="index">
-  <nav
+  <tc-section-index
     tcSplitLabel
-    class="team__index"
     data-testid="team-index"
-    [attr.aria-label]="'teamConfig.index' | transloco"
-  >
-    <ul class="team__index-list">
-      @for (section of sectionIndex(); track section.name) {
-      <li>
-        <a
-          class="team__index-link"
-          [href]="'#tc-team-section-' + section.name"
-          (click)="$event.preventDefault(); goToSection(section.name)"
-          >{{ section.title }}</a
-        >
-        @if (section.summary !== '') {
-        <span class="team__index-summary">{{ section.summary }}</span>
-        }
-      </li>
-      }
-    </ul>
-  </nav>
+    [label]="'teamConfig.index' | transloco"
+    [items]="sectionIndex()"
+    (picked)="pickSection($event)"
+  />
   <div class="team__sections">
     <div class="team__banners">
       @if (!view()?.canManage) {

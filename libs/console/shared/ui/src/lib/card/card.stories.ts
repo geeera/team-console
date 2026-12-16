@@ -24,11 +24,11 @@ const meta: Meta<Card> = {
   component: Card,
   decorators: [moduleMetadata({ imports: [Card, Button, Chip, LiveDot, TranslocoPipe] })],
   argTypes: { stamp: { control: 'select', options: [null, 'positive', 'negative', 'neutral'] } },
-  args: { stamp: null, flush: false, live: false },
+  args: { stamp: null, flush: false, live: false, stampAside: false },
   render: (args) => ({
     props: args,
     template: `
-      <tc-card [stamp]="stamp" [flush]="flush" [live]="live" tabindex="0" aria-labelledby="card-title">
+      <tc-card [stamp]="stamp" [flush]="flush" [live]="live" [stampAside]="stampAside" tabindex="0" aria-labelledby="card-title">
         <span tc-card-kind>{{ 'stories.card.kind' | transloco }}</span>
         <span tc-card-number>#13</span>
         <h3 tc-card-title id="card-title">{{ 'stories.card.title' | transloco }}</h3>
@@ -88,6 +88,10 @@ export const Minimal: Story = {
     `,
   }),
 };
+
+/** #1423 S4b (V6): a long body stops short of the stamp instead of running under it; compare with `Phone`. */
+export const StampAside: Story = { args: { stamp: 'positive', stampAside: true } };
+export const StampAsidePhone: Story = { ...phoneViewport, args: { stamp: 'positive', stampAside: true } };
 
 export const Dark: Story = { ...darkTheme, args: { stamp: 'positive' } };
 export const ReducedMotion: Story = { ...reducedMotion, args: { stamp: 'positive' } };

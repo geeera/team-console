@@ -13,6 +13,8 @@
 }
 
 .team-section__toggle {
+  /* An index jump leaves room above the heading for its focus ring (#1423 S4b). */
+  scroll-margin-top: var(--jump-margin);
   display: flex;
   align-items: center;
   justify-content: space-between;

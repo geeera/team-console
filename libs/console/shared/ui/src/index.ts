@@ -58,6 +58,7 @@ export * from './lib/sheet/tick-confirm-sheet';
 export * from './lib/toast/toast';
 export * from './lib/sr-only-on-phone/sr-only-on-phone';
 export * from './lib/spinner/spinner';
+export * from './lib/section-index/section-index';
 export * from './lib/split-section/split-section';
 export * from './lib/stat/stat';
 export * from './lib/state-block/state-block';

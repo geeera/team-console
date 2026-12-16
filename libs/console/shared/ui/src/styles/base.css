@@ -346,6 +346,11 @@ select {
   grid-column: 1 / -1;
 }
 
+/* #1423 S4b: a hint goes under its input here, so one field's hint never pushes its input below its neighbours'. */
+.tc-field-grid .tc-field__hint {
+  order: 1;
+}
+
 .tc-page__title {
   margin: 0;
   font: var(--type-page-title);

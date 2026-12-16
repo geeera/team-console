@@ -39,6 +39,7 @@ const STAMP_GLYPH: Record<CardStamp, IconName> = {
     '[class.tc-card--sealed]': 'isSealed()',
     '[class.tc-card--flush]': 'flush()',
     '[class.tc-card--live]': 'live()',
+    '[class.tc-card--stamp-aside]': 'stampAside() && stamp() !== null',
   },
 })
 export class Card {
@@ -55,6 +56,12 @@ export class Card {
    * so in words or with a `tc-live-dot`, since colour and glow never carry the meaning alone.
    */
   readonly live = input(false, { transform: booleanAttribute });
+
+  /**
+   * The stamp keeps a column of its own (#1423 S4b, UI audit V6): the text stops short of it instead of running under
+   * it. For a card whose body is long enough to reach the stamp (project setup's result); a short receipt needs none.
+   */
+  readonly stampAside = input(false, { transform: booleanAttribute });
 
   protected readonly isSealed = computed(() => this.stamp() !== null && !!this.seal());
 

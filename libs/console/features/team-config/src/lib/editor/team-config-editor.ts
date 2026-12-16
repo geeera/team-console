@@ -34,6 +34,7 @@ import {
   Icon,
   Segment,
   SaveBar,
+  SectionIndex,
   SegmentedRadio,
   Sheet,
   SplitSection,
@@ -91,7 +92,7 @@ import {
 import { controlPathOf, sectionOf, type TeamSectionName } from '../team-fields';
 import { draftChangeRowsOf, fieldLabelOf, valueTextOf } from '../team-words';
 import { NumberField } from './number-field';
-import { TeamSection } from './team-section';
+import { TeamSection, teamSectionIdOf } from './team-section';
 
 /** "{n} unsaved changes" is announced once the owner pauses, not on every keystroke (UX spec §6). */
 const ANNOUNCE_DEBOUNCE_MS = 700;
@@ -120,6 +121,7 @@ const ANNOUNCE_DEBOUNCE_MS = 700;
     NumberField,
     RoleRow,
     SaveBar,
+    SectionIndex,
     Segment,
     SegmentedRadio,
     SplitSection,
@@ -222,7 +224,10 @@ export class TeamConfigEditor {
       ? ''
       : `${this.t('teamConfig.rules.gate.qa')}: ${valueTextOf(this.t, this.lang(), 'gates.qa', draft.gates.qa)}`;
   });
-  /** The section index beside the form from a 960 px column (#1423 S4a, O3): each section's title and value. */
+  /**
+   * The section index beside the form from a 960 px column (#1423 S4a, O3): each section's title and value, and the
+   * id of the section it marks while it is read.
+   */
   protected readonly sectionIndex = computed(() => {
     this.lang();
     const draft = this.draft();
@@ -232,23 +237,37 @@ export class TeamConfigEditor {
     return [
       {
         name: 'preset',
+        id: teamSectionIdOf('preset'),
         title: this.t('teamConfig.section.preset'),
         summary: this.t(`teamConfig.preset.${draft.preset}`),
       },
       {
         name: 'access',
+        id: teamSectionIdOf('access'),
         title: this.t('teamConfig.section.access'),
         summary: this.t(`teamConfig.value.${draft.source}`),
       },
       {
         name: 'roles',
+        id: teamSectionIdOf('roles'),
         title: this.t('teamConfig.section.roles'),
         summary: this.t('teamConfig.role.summary', { on: this.rolesOn(), total: TEAM_ROLES.length }),
       },
-      { name: 'limits', title: this.t('teamConfig.section.limits'), summary: this.budgetSummary() },
-      { name: 'rules', title: this.t('teamConfig.section.rules'), summary: this.rulesSummary() },
+      {
+        name: 'limits',
+        id: teamSectionIdOf('limits'),
+        title: this.t('teamConfig.section.limits'),
+        summary: this.budgetSummary(),
+      },
+      {
+        name: 'rules',
+        id: teamSectionIdOf('rules'),
+        title: this.t('teamConfig.section.rules'),
+        summary: this.rulesSummary(),
+      },
     ] satisfies readonly {
       readonly name: TeamSectionName;
+      readonly id: string;
       readonly title: string;
       readonly summary: string;
     }[];
@@ -758,6 +777,14 @@ export class TeamConfigEditor {
     `${this.t(`teamConfig.rules.caps.${mode}`)}: ${this.t(`teamConfig.field.caps.${key}`)}`;
   protected readonly rangeOf = (min: number, max: number): string => this.range(min, max);
   protected readonly errorOfPath = (path: string): string | null => this.errorOf(path);
+
+  /** The index answers with a section's id; the index entries are this page's own. */
+  protected pickSection(id: string): void {
+    const section = this.sectionIndex().find((entry) => entry.id === id);
+    if (section !== undefined) {
+      this.goToSection(section.name);
+    }
+  }
 
   /** The index's link: unfold the section, bring it to the top and put focus on its heading's toggle. */
   protected goToSection(name: TeamSectionName): void {

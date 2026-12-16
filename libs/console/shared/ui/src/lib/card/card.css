@@ -18,6 +18,14 @@
   margin-left: 0;
 }
 
+:host(.tc-card--stamp-aside) {
+  padding-inline-end: calc(var(--stamp-size) + var(--space-5) + var(--space-3));
+}
+
+:host(.tc-card--stamp-aside.tc-card--sealed) {
+  padding-inline-end: calc(var(--seal-size) + var(--space-5) + var(--space-3));
+}
+
 /* `live` (#1181): the glow is a «Пульт» rule in base.css, shared with StatusCard. */
 
 :host(:focus-visible) {
