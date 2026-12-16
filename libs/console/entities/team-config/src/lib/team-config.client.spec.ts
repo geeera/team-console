@@ -1,8 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { TeamConfigRevisionSummaryDto } from '@shared/contracts';
-import { HISTORY_WINDOW, TeamConfigClient, teamConfigRevisionsUrlOf } from './team-config.client';
+import { TEAM_CONFIG_SCHEMA, type TeamConfigRevisionSummaryDto } from '@shared/contracts';
+import { teamConfigViewOf } from '../testing';
+import {
+  HISTORY_WINDOW,
+  TeamConfigClient,
+  isTeamConfigRevision,
+  isTeamConfigView,
+  teamConfigRevisionsUrlOf,
+} from './team-config.client';
 
 const URL = teamConfigRevisionsUrlOf('acme');
 
@@ -92,5 +99,38 @@ describe('TeamConfigClient.history', () => {
     await flush();
     http.expectOne((req) => req.url === URL).flush({ revisions: range(1, 1), nextCursor: 0 });
     expect(await stuck).toEqual({ ok: false });
+  });
+});
+
+describe('the budget amount is the account owner’s (#1428)', () => {
+  const config = { schema: TEAM_CONFIG_SCHEMA, budget: { monthly_usd: 300 } } as const;
+
+  it('accepts a member’s view without budget, and still refuses a present malformed one', () => {
+    const member = teamConfigViewOf(config, { canManage: false });
+    expect(Object.keys(member)).not.toContain('budget');
+    expect(isTeamConfigView(member)).toBe(true);
+    expect(isTeamConfigView(teamConfigViewOf(config))).toBe(true);
+    for (const budget of [null, undefined, {}, { monthly_usd: '300' }, { monthly_usd: 1.5 }]) {
+      expect(isTeamConfigView({ ...member, budget }), JSON.stringify(budget)).toBe(false);
+    }
+  });
+
+  it('accepts a revision whose budget change is ownerOnly, and refuses any other ownerOnly value', () => {
+    const revision = {
+      revision: 2,
+      config: { schema: TEAM_CONFIG_SCHEMA },
+      diff: [{ path: 'budget.monthly_usd', ownerOnly: true }],
+      createdAt: '2026-11-14T16:20:00.000Z',
+      createdBy: 'local-owner',
+      createdByName: null,
+      reason: null,
+    };
+    expect(isTeamConfigRevision(revision)).toBe(true);
+    for (const ownerOnly of [false, 'true', 1, null]) {
+      expect(
+        isTeamConfigRevision({ ...revision, diff: [{ path: 'budget.monthly_usd', ownerOnly }] }),
+        String(ownerOnly),
+      ).toBe(false);
+    }
   });
 });

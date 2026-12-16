@@ -309,17 +309,17 @@ describe('BudgetStop', () => {
     expect(host().querySelector('[data-testid="budget-stop-body"]')).not.toBeNull();
   });
 
-  it('a member’s row, sent no spend (#1419), names the budget and the month without an amount', async () => {
-    const { spentUsd: _spent, ...memberStop } = STOP;
+  it('a member’s row, sent no spend (#1419) and no budget (#1428), names the month without an amount', async () => {
+    const { spentUsd: _spent, budgetUsd: _budget, ...memberStop } = STOP;
     fixture.componentRef.setInput('stop', { ...memberStop, canManage: false });
     fixture.componentRef.setInput('canManage', false);
     await fixture.whenStable();
     expect(
       host().querySelector('[data-testid="budget-stop-body"]')?.textContent?.trim().replace(/\s/g, ' '),
-    ).toBe(
-      'Команда остановилась: бюджет 200 $ за ноябрь исчерпан (оценка Claude Code). Идущие задачи завершены, новые не начнутся.',
-    );
+    ).toBe('Команда остановилась: бюджет за ноябрь исчерпан. Идущие задачи завершены, новые не начнутся.');
+    expect(host().textContent).not.toContain('$');
     expect(button('budget-raise')).toBeNull();
+    expect(button('budget-resume')).toBeNull();
 
     const transloco = TestBed.inject(TranslocoService);
     await firstValueFrom(transloco.load('en'));
@@ -327,7 +327,7 @@ describe('BudgetStop', () => {
     await settle();
     fixture.detectChanges();
     expect(host().querySelector('[data-testid="budget-stop-body"]')?.textContent?.trim()).toBe(
-      'The team stopped: the $200 budget for November is used up (Claude Code estimate). Running jobs finished; nothing new starts.',
+      'The team stopped: the budget for November is used up. Running jobs finished; nothing new starts.',
     );
   });
 

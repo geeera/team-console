@@ -5,6 +5,7 @@ import { ru } from './support/i18n';
 import { scrollsSideways, tabTo } from './support/keyboard';
 import { seedConsoleProjects } from './support/console-project';
 import { apiClient, type Stack } from './support/stack';
+import { seedSessionMember, signIn } from './support/session-owners';
 import { meetsMinTap } from './support/tap-target';
 
 /**
@@ -153,9 +154,60 @@ test('the history lists revisions, opens one as a diff in words and raw JSON, an
     const view = await stored(api);
     expect(view.revision).toBe(3);
     expect(view.resolved.roles.qa.model).toBe('claude-sonnet-5');
-    expect(view.budget.monthly_usd).toBe(200);
+    expect(view.budget?.monthly_usd).toBe(200);
     expect(view.resolved.language).toBe(firstLanguage);
     expect(dialogs).toEqual([]);
+  } finally {
+    await api.dispose();
+  }
+});
+
+test('a member opens a revision that changed the budget and reads the change as owner-only, never its amounts (#1428)', async ({
+  context,
+  page,
+  stack,
+}, testInfo) => {
+  const api = await prepared(stack, testInfo.workerIndex);
+  try {
+    await save(api, { budget: { monthly_usd: 200 } }, 0);
+    await save(api, { budget: { monthly_usd: 450 } }, 1);
+    const member = await seedSessionMember(testInfo.workerIndex, 'teammate');
+    await signIn(context, member);
+    const revisions: unknown[] = [];
+    await page.route(
+      (url) => url.pathname === `${API}/revisions/2`,
+      async (route) => {
+        const response = await route.fetch();
+        revisions.push(await response.json());
+        await route.fulfill({ response });
+      },
+    );
+
+    await openTeam(page);
+    await page.getByTestId('team-history').click();
+    const sheet = page.getByRole('dialog', { name: ru('teamConfig.history.title') });
+    await sheet.getByTestId('history-row-2').getByRole('button').click();
+    const revision = sheet.getByTestId('revision');
+    await expect(
+      revision.getByRole('heading', { name: ru('teamConfig.history.revision', { n: 2 }) }),
+    ).toBeVisible();
+    const row = revision.getByRole('table').locator('[data-path="budget.monthly_usd"]');
+    await expect(row).toContainText(ru('teamConfig.value.ownerOnly'));
+    await expect(row).not.toContainText(ru('teamConfig.history.removed'));
+    await expect(revision).not.toContainText('200');
+    await expect(revision).not.toContainText('450');
+    // A member cannot take a revision as a draft.
+    await expect(revision.getByTestId('revision-use')).toHaveCount(0);
+    await expectAccessible(page, 'Settings › Team, revision diff, member');
+
+    expect(revisions).toHaveLength(1);
+    const body = revisions[0] as { config: Record<string, unknown>; diff: unknown[] };
+    expect(Object.keys(body.config)).not.toContain('budget');
+    expect(body.diff).toEqual([{ path: 'budget.monthly_usd', ownerOnly: true }]);
+
+    // The owner reads the same revision with its amounts.
+    const owner = (await (await api.get(`${API}/revisions/2`)).json()) as { diff: unknown[] };
+    expect(owner.diff).toEqual([{ path: 'budget.monthly_usd', from: 200, to: 450 }]);
   } finally {
     await api.dispose();
   }
@@ -253,7 +305,7 @@ test('import from project.yml: a failure offers Try again, the draft shows what 
     const view = await stored(api);
     expect(view.revision).toBe(1);
     expect(view.resolved.gates.qa).toBe('code');
-    expect(view.budget.monthly_usd).toBe(120);
+    expect(view.budget?.monthly_usd).toBe(120);
   } finally {
     await api.dispose();
   }

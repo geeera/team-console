@@ -319,7 +319,8 @@ function isBudgetStop(value: unknown): value is NeedsYouBudgetStopDto {
     /^\d{4}-\d{2}$/.test(value['month']) &&
     // #1419: a member's row carries no spend at all; a present one must still be dollars.
     (!('spentUsd' in value) || isDollars(value['spentUsd'])) &&
-    isDollars(value['budgetUsd']) &&
+    // #1428: nor the budget; a present one must still be dollars.
+    (!('budgetUsd' in value) || isDollars(value['budgetUsd'])) &&
     (value['stoppedAt'] === null || typeof value['stoppedAt'] === 'string')
   );
 }
@@ -468,7 +469,9 @@ export function needsYouViewOf(dto: NeedsYouDto): NeedsYouView {
               project: { slug: project.slug, name: project.name },
               month: project.budgetStop.month,
               ...(project.budgetStop.spentUsd === undefined ? {} : { spentUsd: project.budgetStop.spentUsd }),
-              budgetUsd: project.budgetStop.budgetUsd,
+              ...(project.budgetStop.budgetUsd === undefined
+                ? {}
+                : { budgetUsd: project.budgetStop.budgetUsd }),
               stoppedAt: project.budgetStop.stoppedAt,
               // Only `true` counts (the guard leaves `paused` unchecked, as it does `setup`): a malformed value
               // never invents a pause the row did not get from the server.

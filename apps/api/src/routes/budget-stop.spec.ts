@@ -175,8 +175,9 @@ describe('the budget stop and its Needs-you row', () => {
     ).toBe(BUDGET_PAUSER);
   });
 
-  // #1419 (ADR 0013): the spend is the account owner's; a member keeps the row and its budget, not the amount.
-  it('answers an account member the row without spentUsd, and an account owner with it', async () => {
+  // #1419, #1428 (ADR 0013): the spend and the budget are the account owner's; a member keeps the row, its month and
+  // when it stopped, not an amount.
+  it('answers an account member the row without spentUsd or budgetUsd, and an account owner with both', async () => {
     const { project } = await stoppedProject();
     const rowAs = async (role: 'owner' | 'member'): Promise<NeedsYouProjectDto | undefined> => {
       const userId = await seedUser(role);
@@ -196,9 +197,9 @@ describe('the budget stop and its Needs-you row', () => {
 
     const member = await rowAs('member');
     expect(member?.canManage).toBe(false);
-    expect(member?.budgetStop).toMatchObject({ month, budgetUsd: 5 });
+    expect(member?.budgetStop?.month).toBe(month);
     expect(member?.budgetStop?.stoppedAt).toEqual(expect.any(String));
-    expect(Object.keys(member?.budgetStop ?? {})).not.toContain('spentUsd');
+    expect(Object.keys(member?.budgetStop ?? {}).sort()).toEqual(['month', 'stoppedAt']);
 
     const owner = await rowAs('owner');
     expect(owner?.canManage).toBe(true);

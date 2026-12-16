@@ -29,6 +29,31 @@ export function budgetMonthOf(month: string, lang: string): string {
   return new Intl.DateTimeFormat(intlLocaleOf(lang), { month: 'long', timeZone: 'UTC' }).format(at);
 }
 
+/** A budget stop's line as a translation key and its parameters. */
+export interface BudgetStopLine {
+  readonly key: 'budget.stop.body' | 'budget.stop.bodyMember';
+  readonly params: Readonly<Record<string, string>>;
+}
+
+/**
+ * The line of a budget stop, shared by the Needs-you row and the Settings › Team callout: "{spent} of {budget} spent
+ * in {month}" for the account owner; a member is sent neither amount (#1419, #1428, ADR 0013), so their line names
+ * the month alone — never a made-up figure.
+ */
+export function budgetStopLineOf(
+  stop: { readonly month: string; readonly spentUsd?: number; readonly budgetUsd?: number | null },
+  lang: string,
+): BudgetStopLine {
+  const month = budgetMonthOf(stop.month, lang);
+  if (stop.spentUsd === undefined || stop.budgetUsd === undefined || stop.budgetUsd === null) {
+    return { key: 'budget.stop.bodyMember', params: { month } };
+  }
+  return {
+    key: 'budget.stop.body',
+    params: { spent: budgetMoneyOf(stop.spentUsd, lang), budget: budgetMoneyOf(stop.budgetUsd, lang), month },
+  };
+}
+
 const BUDGET_FAILURES: HttpFailureTable<BudgetActionFailure> = {
   sessionExpired: 'failed',
   offline: 'offline',

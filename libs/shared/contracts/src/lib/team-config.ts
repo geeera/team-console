@@ -196,7 +196,8 @@ export interface TeamConfigDto {
   readonly config: TeamConfig | null;
   readonly revision: number;
   readonly preset: TeamConfigPresetView;
-  readonly budget: TeamBudget;
+  /** #1428: the account owner's alone (ADR 0013); absent for a member, whose `config` has no `budget` either. */
+  readonly budget?: TeamBudget;
   readonly resolved: ResolvedTeamConfigDto;
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;
@@ -225,11 +226,16 @@ export interface PutTeamConfigInput {
   readonly reason: string | null;
 }
 
-/** One changed leaf of a revision (arrays are leaves); `from`/`to` absent when the member was absent. */
+/**
+ * One changed leaf of a revision (arrays are leaves); `from`/`to` absent when the member was absent. #1428: a budget
+ * path (`budget`, `budget.*`) read by a member comes as `{ path, ownerOnly: true }` — the change happened, its values
+ * are the account owner's alone (ADR 0013).
+ */
 export interface TeamConfigChange {
   readonly path: string;
   readonly from?: unknown;
   readonly to?: unknown;
+  readonly ownerOnly?: true;
 }
 
 export interface TeamConfigRevisionSummaryDto {
@@ -249,7 +255,9 @@ export interface TeamConfigRevisionListDto {
 
 export interface TeamConfigRevisionDto {
   readonly revision: number;
+  /** #1428: a member's has no `budget` member (ADR 0013: the amount is the account owner's alone). */
   readonly config: TeamConfig;
+  /** #1428: a member's budget changes carry `ownerOnly` instead of `from`/`to`. */
   readonly diff: readonly TeamConfigChange[];
   readonly createdAt: string;
   readonly createdBy: string;

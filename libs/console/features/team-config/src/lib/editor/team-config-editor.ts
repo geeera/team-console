@@ -63,6 +63,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { AccessSource } from '../access-source/access-source';
 import { BudgetCallout, type StoppedMonth } from '../budget/budget-callout';
+import { monthWithBudgetOf } from '../budget/budget-month';
 import { WaivedMonth, type WaivedMonthDto } from '../budget/waived-month';
 import { ChangesTable, type ChangeRow } from '../changes-table/changes-table';
 import { RoleRow } from '../role-row/role-row';
@@ -196,7 +197,15 @@ export class TeamConfigEditor {
     const usd = draft === null ? null : SUGGESTED_MONTHLY_BUDGET_USD[draft.preset];
     return usd === null ? null : localUsdOf(usd, this.lang());
   });
+  /** The budget amount is the account owner's alone (#1428, ADR 0013): a member's view comes without it. */
+  protected readonly isBudgetHidden = computed(() => {
+    const view = this.view();
+    return view !== null && view.budget === undefined;
+  });
   protected readonly budgetSummary = computed(() => {
+    if (this.isBudgetHidden()) {
+      return this.t('teamConfig.value.ownerOnly');
+    }
     const usd = this.draft()?.monthlyUsd ?? null;
     return usd === null
       ? this.t('teamConfig.value.noBudget')
@@ -228,15 +237,15 @@ export class TeamConfigEditor {
   protected readonly stoppedMonth = computed((): StoppedMonth | null => {
     const status = this.store.teamStatus();
     const month = status?.budget ?? null;
-    return status?.state === 'paused-by-budget' && month !== null && month.budgetUsd !== null
-      ? { ...month, budgetUsd: month.budgetUsd }
-      : null;
+    // A member's month has no budget key (#1428): still a stop, worded without amounts.
+    return status?.state === 'paused-by-budget' && month !== null ? monthWithBudgetOf(month) : null;
   });
   /** "Resume this month" waived the month (#737): Limits says so and that a changed budget ends it. */
   protected readonly waivedMonth = computed((): WaivedMonthDto | null => {
     const month = this.store.teamStatus()?.budget ?? null;
-    return month !== null && month.waivedAt !== null && month.budgetUsd !== null
-      ? { ...month, budgetUsd: month.budgetUsd, waivedAt: month.waivedAt }
+    const withBudget = month === null ? null : monthWithBudgetOf(month);
+    return withBudget !== null && withBudget.waivedAt !== null
+      ? { ...withBudget, waivedAt: withBudget.waivedAt }
       : null;
   });
   /** The budget being changed from the stored one, for the waived-month note; `null` while it is not. */
