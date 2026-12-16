@@ -868,6 +868,44 @@ describe('ci.yml scope decisions', () => {
     expect([...reached.keys()].some((file) => file.startsWith('libs/shared/plain-text/'))).toBe(true);
   });
 
+  // #1443: a matrix that lists iphone 1/3, 2/3 but forgets 3/3 would be green with a third of the project's
+  // tests never run, and a renamed `name` would silently vanish from branch rules and job summaries.
+  describe('e2e-shard matrix', () => {
+    const include = ci.jobs['e2e-shard']?.strategy?.matrix?.include ?? [];
+
+    it('shards every project that has one as a complete 1/N..N/N set, one N per project', () => {
+      expect(include.length).toBeGreaterThan(0);
+      const sharded = include.filter((entry) => entry['shard'] !== undefined);
+      expect(sharded.length).toBeGreaterThan(0);
+      const byProject = new Map<string, string[]>();
+      for (const entry of sharded) {
+        const project = entry['project'] ?? '';
+        byProject.set(project, [...(byProject.get(project) ?? []), entry['shard'] ?? '']);
+      }
+      expect(byProject.size).toBeGreaterThan(0);
+      for (const [project, shards] of byProject) {
+        expect([...shards].sort(), project).toEqual(shards.map((_, at) => `${at + 1}/${shards.length}`));
+      }
+      // Every unsharded entry is its own project (e.g. iphone-webkit, desktop-firefox): no project mixes
+      // sharded and unsharded matrix rows.
+      const unshardedProjects = include.filter((entry) => entry['shard'] === undefined).map((entry) => entry['project']);
+      for (const project of unshardedProjects) expect(byProject.has(project ?? '')).toBe(false);
+    });
+
+    it('gives every matrix row its own display name', () => {
+      const names = include.map((entry) => entry['name']);
+      expect(names.length).toBeGreaterThan(0);
+      expect(new Set(names).size).toBe(names.length);
+    });
+
+    it('keeps e2e as the aggregator check consumers read, behind the whole matrix', () => {
+      const aggregator = ci.jobs['e2e'];
+      expect(aggregator).toBeDefined();
+      expect(aggregator?.needs).toBe('e2e-shard');
+      expect(aggregator?.if).toBe('always()');
+    });
+  });
+
   // #998 (#818.3): the root Dockerfile is built in CI when the change can reach its build context.
   describe('the root image job', () => {
     const paths = patternOf(imageScope, 'paths');
