@@ -17,7 +17,7 @@ import { Icon } from '@console/shared/ui';
   selector: 'tc-team-page',
   imports: [GateSourceSwitch, Icon, RouterLink, ScheduleEditor, TeamConfigEditor, TranslocoPipe],
   template: `
-    <div class="tc-page subpage team-page">
+    <div class="tc-page tc-page--wide subpage team-page">
       <nav class="subpage__crumbs" [attr.aria-label]="'settings.breadcrumb' | transloco">
         <a [routerLink]="['/settings/projects', slug()]" data-testid="team-back">
           <tc-icon name="chevron-left" size="sm" />{{ projectName() }}

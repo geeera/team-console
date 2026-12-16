@@ -11,18 +11,10 @@ import { DecisionLog } from '@console/widgets/decision-log';
   selector: 'tc-decisions-page',
   imports: [DecisionLog, SrOnlyOnPhone, TranslocoPipe],
   template: `
-    <div class="tc-page decisions">
+    <div class="tc-page tc-page--wide">
       <h1 tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">{{ 'decisions.title' | transloco }}</h1>
       <tc-decision-log />
     </div>
-  `,
-  styles: `
-    @media (min-width: 900px) {
-      .decisions {
-        max-width: var(--page-max);
-        padding-inline: var(--pad-x);
-      }
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

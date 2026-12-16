@@ -1,4 +1,4 @@
-/* Paper Desk `.log` (#17): the thread reads at the log width; the composer stays at the bottom of the screen. */
+/* Paper Desk `.log` (#17): the thread reads at the reading width; the composer stays at the bottom of the screen. */
 :host {
   display: block;
 }
@@ -7,7 +7,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: var(--log-max);
+  max-width: var(--page-w-read);
   /* #1145: the thread starts at the page's edge, like every other reading column. */
   margin: 0;
 }

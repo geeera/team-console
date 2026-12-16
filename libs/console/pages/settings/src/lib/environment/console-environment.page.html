@@ -1,5 +1,5 @@
 @if (copy.failed()) {
-<div class="tc-page subpage" data-testid="env-copy-failed">
+<div class="tc-page tc-page--wide subpage" data-testid="env-copy-failed">
   <nav class="subpage__crumbs" [attr.aria-label]="'settings.breadcrumb' | transloco">
     <a routerLink="/settings"><tc-icon name="chevron-left" size="sm" />{{ 'settings.title' | transloco }}</a>
   </nav>
@@ -13,7 +13,7 @@
   </div>
 </div>
 } @else {
-<div class="tc-page env" [class.env--guide-open]="screen.openId() !== null">
+<div class="tc-page tc-page--wide env" [class.env--guide-open]="screen.openId() !== null">
   <div class="env__list subpage">
     <nav class="subpage__crumbs" [attr.aria-label]="'settings.breadcrumb' | transloco">
       <a routerLink="/settings"><tc-icon name="chevron-left" size="sm" />{{ 'env.crumb' | transloco }}</a>

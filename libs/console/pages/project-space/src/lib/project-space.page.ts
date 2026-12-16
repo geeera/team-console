@@ -95,7 +95,6 @@ const SECTION_ICONS: Record<SpaceSection, IconName> = {
     class: 'tc-space m-route-skip',
     '[class.tc-space--phone]': 'isPhone()',
     '[class.tc-space--pane]': 'isPaneOpen()',
-    '[class.tc-space--cards]': 'hasCardGrid()',
     '(document:keydown)': 'onKeydown($event)',
   },
 })
@@ -253,11 +252,5 @@ export class ProjectSpacePage {
       return 'board';
     }
     return isSpaceSection(first) ? first : null;
-  });
-
-  /** Sections that list decision cards get the wider body, two cards side by side on a Mac (#276). */
-  protected readonly hasCardGrid = computed(() => {
-    const section = this.currentSection();
-    return section === 'questions' || section === 'demo';
   });
 }

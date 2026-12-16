@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: var(--log-max);
+  max-width: var(--page-w-read);
   margin: 0 auto;
   padding: var(--space-6) var(--space-6) var(--space-10);
 }
