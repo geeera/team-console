@@ -60,8 +60,8 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
             | transloco: words()
         }}
       </p>
-      <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
-        @if (editing(); as edit) {
+      @if (editing(); as edit) {
+        <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
           @if (edit.usd === null) {
             {{ 'teamConfig.budget.waivedEditingNone' | transloco }}
           } @else {
@@ -70,10 +70,13 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
                 | transloco: { month: words().monthLower, budget: moneyOf(edit.usd) }
             }}
           }
-        } @else {
+        </p>
+      } @else if (!isMember()) {
+        <!-- #1457: "changing the budget ends the waiver" names an owner-only action (#1428 budget, #1446 title) -->
+        <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
           {{ 'teamConfig.budget.waivedEnds' | transloco }}
-        }
-      </p>
+        </p>
+      }
     </section>
   `,
   styles: `

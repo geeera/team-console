@@ -3864,7 +3864,7 @@
     "budget": {
       "title": "Budget erschöpft",
       "waivedTitle": "{{month}} — kein Limit",
-      "waivedTitleMember": "{{month}}: Budget vom Inhaber aufgehoben",
+      "waivedTitleMember": "{{month}}: der Inhaber hat eine Ausnahme gemacht",
       "waivedBody": "Am {{date}} haben Sie „Für diesen Monat fortsetzen“ gewählt. Ausgegeben: {{spent}} von {{budget}}; das Budget hält das Team bis {{until}} nicht an.",
       "waivedBodyMember": "Am {{date}} wurde „Für diesen Monat fortsetzen“ gewählt: Das Budget hält das Team bis {{until}} nicht an.",
       "waivedEnds": "Wenn Sie das Budget ändern, endet die Ausnahme: Das neue Budget gilt sofort, und das Team stoppt, sobald die Monatsausgaben es erreichen.",

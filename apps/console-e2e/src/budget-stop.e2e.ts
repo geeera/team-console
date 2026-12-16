@@ -442,3 +442,44 @@ test('a member sees the stop on Needs you and in Team without the spend or the b
     await api.dispose();
   }
 });
+
+test('a member on a waived month sees the member title, no amount and no waivedEnds line (#1457)', async ({
+  context,
+  page,
+  stack,
+}, testInfo) => {
+  const { api } = await stopped(stack, testInfo.workerIndex);
+  try {
+    const resumed = await api.post(`/api/v1/projects/${SLUG}/team/resume`, {
+      data: { waiveBudget: true },
+    });
+    expect(resumed.status(), await resumed.text()).toBeLessThan(300);
+
+    const member = await seedSessionMember(testInfo.workerIndex, 'teammate');
+    await signIn(context, member);
+
+    await page.goto(`/settings/projects/${SLUG}/team`);
+    // Limits starts folded (the waived-month callout is inside it); wait for the app to render before reading it.
+    const limits = page.getByTestId('section-toggle-limits');
+    await expect(limits).toBeVisible();
+    if ((await limits.getAttribute('aria-expanded')) === 'false') {
+      await limits.click();
+      await expect(limits).toHaveAttribute('aria-expanded', 'true');
+    }
+    const waived = page.getByTestId('team-waived');
+    const monthName = month();
+    await expect(waived.getByRole('heading')).toHaveText(
+      ru('teamConfig.budget.waivedTitleMember', {
+        month: monthName.charAt(0).toUpperCase() + monthName.slice(1),
+      }),
+    );
+    const body = spaced((await waived.getByTestId('team-waived-body').textContent()) ?? '');
+    expect(body).not.toContain('$');
+    expect(body).not.toContain('Потрачено');
+    // #1457: "a changed budget ends the exception" names an owner-only action; a member gets no such line.
+    await expect(waived.getByTestId('team-waived-ends')).toHaveCount(0);
+    await expectAccessible(page, 'Settings › Team, waived month, member');
+  } finally {
+    await api.dispose();
+  }
+});

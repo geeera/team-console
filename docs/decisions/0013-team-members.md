@@ -178,10 +178,25 @@ person's **runner**, through a grant, never the person's session).
 | Secrets (see "Secrets and access levels") | all classes the console holds | as their level | `maintain` set | `write` set | none |
 
 On dev/stage, with `ALLOW_SERVICE_TOKEN=true`, the Access service token pinned by `ACCESS_SERVICE_TOKEN_ID` counts
-as the account owner for `canManageProject` (`apps/api/src/projects/lookup.ts`) and so sees the "See money" row's
-cost and budget too — the team's own e2e perimeter, policy since #1419. The token cannot reach production: the
-auth middleware refuses a service token there even with `ALLOW_SERVICE_TOKEN=true` set, so the row stays owner-only
-in the deployed app.
+as the account owner for `canManageProject` (`apps/api/src/projects/lookup.ts`) — the team's own e2e perimeter,
+policy since #1419. Which routes that reaches depends on how each gates the read (#1457):
+
+- **Reaches it, amounts included** — routes that decide visibility with `canManageProject` alone, with no
+  `trackerAccess` gate in front: `GET …/projects/:slug/cost` (what a task or run cost, `createProjectCostRoutes`
+  in `routes/analytics.ts`, tested in `project-cost.spec.ts`); `GET …/analytics` and `…/analytics/items` (the "See
+  money" row's cost metric, same file); `GET …/projects/:slug/team/status` (the budget stop's
+  `spentUsd`/`budgetUsd`, `routes/team-commands.ts`); `GET /api/v1/needs-you` (the same per-project budget
+  figures, `routes/needs-you.ts`); and `GET /api/v1/decisions` filtered to an owner-only kind (`money`, `legal`,
+  `access`, `release` — `isMemberVisibleKind`, `routes/decision-log.ts`).
+- **Refused before the owner check** — routes the route matrix gates with `trackerAccess`
+  (`auth/tracker-access.middleware.ts`): "an identity with no policy actor (the service) gets 403 `owner-only`"
+  (`auth/tracker-matrix.ts`), whatever the row would otherwise admit. That is every `…/team-config` route (`GET`,
+  `PUT`, `/reset`, `/import`, `/revisions`, `/revisions/:n`, `routes/team-config.ts`), a job's cost as part of
+  `GET …/jobs` or `GET …/jobs/:id` (`routes/jobs.ts`), and `GET`/`PUT …/schedule` (`routes/schedule.ts`) — so
+  "budget" here is never read as covering the team-config document itself, only the figures above.
+
+The token cannot reach production: the auth middleware refuses a service token there even with
+`ALLOW_SERVICE_TOKEN=true` set, so every row above stays owner-only in the deployed app.
 
 What a member's **runner** may do is the existing job matrix for the role of the job it claimed
 (`tracker-matrix.ts`), unchanged, with these structural limits for a job whose `for_user_id` is set or whose
