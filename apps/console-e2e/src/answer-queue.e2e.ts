@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page, TestInfo } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { settled } from './support/motion';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, type Stack } from './support/stack';
 import { createItem, patchItem, switchToConsoleTracker } from './support/tracker-seed';
@@ -285,6 +286,8 @@ test('the answer row stays pinned in view on a long card: a bottom bar on the ph
   const foot = queue(page).locator('.tc-sheet__foot');
   await expect(foot.getByRole('button', { name: ru('answer.decision.asRecommended') })).toBeVisible();
   await expect(card(page).getByRole('button', { name: ru('answer.decision.asRecommended') })).toHaveCount(0);
+  // The sheet rises from below the screen: a box read on the way is pixels low (#1451), so measure where it lands.
+  await settled(page);
 
   const viewport = page.viewportSize();
   if (viewport === null) {

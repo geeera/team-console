@@ -80,6 +80,27 @@ function keysOf(value: unknown): string[] {
   return [];
 }
 
+/** Every primitive value of a JSON value, at any depth. */
+function leavesOf(value: unknown): unknown[] {
+  if (typeof value === 'object' && value !== null) {
+    return Object.values(value).flatMap(leavesOf);
+  }
+  return [value];
+}
+
+/**
+ * No budget field and none of the amounts anywhere in a member's DTO. Judged on the parsed value: a substring of the
+ * serialized body also matches ids and timestamps (#1456).
+ */
+function expectNoBudgetAmount(dto: unknown, ...amounts: number[]): void {
+  expect(keysOf(dto).filter((key) => /budget|monthly_usd/i.test(key))).toEqual([]);
+  const leaves = leavesOf(dto);
+  for (const amount of amounts) {
+    expect(leaves).not.toContain(amount);
+    expect(leaves).not.toContain(String(amount));
+  }
+}
+
 const CREDENTIAL_KEYS = /credential|token|^kind$|secret|password|api_?key/i;
 
 describe('GET …/team-config', () => {
@@ -654,7 +675,7 @@ describe('the budget amount reaches the account owner only (#1428)', () => {
     expect(member.config).not.toBeNull();
     expect(Object.keys(member.config ?? {})).not.toContain('budget');
     expect(member.config?.language).toBe('en');
-    expect(JSON.stringify(member)).not.toContain('300');
+    expectNoBudgetAmount(member, 300);
 
     const owner = (await asRole('owner', base(project))) as TeamConfigDto;
     expect(owner.canManage).toBe(true);
@@ -682,9 +703,7 @@ describe('the budget amount reaches the account owner only (#1428)', () => {
       { path: 'budget.monthly_usd', ownerOnly: true },
       { path: 'language', to: 'en' },
     ]);
-    const raw = JSON.stringify(member);
-    expect(raw).not.toContain('300');
-    expect(raw).not.toContain('450');
+    expectNoBudgetAmount(member, 300, 450);
 
     const owner = (await asRole('owner', path)) as TeamConfigRevisionDto;
     expect(owner.config.budget).toEqual({ monthly_usd: 450 });

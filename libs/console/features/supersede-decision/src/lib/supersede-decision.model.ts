@@ -5,6 +5,7 @@ import {
   searchTermsOf,
   UnexpectedDecisionLogResponse,
 } from '@console/entities/decision-log';
+import { projectAccountRoleOf } from '@console/entities/runner';
 import type { AccountMembershipDto, DecisionLogEntryDto, DecisionLogRef } from '@shared/contracts';
 
 /** The later decisions of the same project that may replace one, the same task's first (UX §7.2 step 3). */
@@ -118,17 +119,19 @@ export function isRetryable(failure: SupersedeFailure): boolean {
  */
 export function canMarkSuperseded(
   accountId: string | undefined,
-  memberships: readonly Pick<AccountMembershipDto, 'id' | 'role'>[],
+  memberships: readonly AccountMembershipDto[],
 ): boolean {
-  return accountId !== undefined && memberships.some((one) => one.id === accountId && one.role === 'owner');
+  return accountId !== undefined && projectAccountRoleOf(memberships, accountId) === 'owner';
+}
+
+/** `text` cut to `max` code points with «…», never inside a surrogate pair. */
+export function truncateWords(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : text;
 }
 
 /** The replacing entry's words as the «Заменено решением …» link shows them: one line, cut with «…»; `null`: none. */
 export function replacementWordsOf(ref: Pick<DecisionLogRef, 'ownerSaid'>): string | null {
   const words = ref.ownerSaid.trim().replace(/\s+/g, ' ');
-  if (words === '') {
-    return null;
-  }
-  const chars = Array.from(words);
-  return chars.length > REPLACEMENT_WORDS_MAX ? `${chars.slice(0, REPLACEMENT_WORDS_MAX).join('')}…` : words;
+  return words === '' ? null : truncateWords(words, REPLACEMENT_WORDS_MAX);
 }

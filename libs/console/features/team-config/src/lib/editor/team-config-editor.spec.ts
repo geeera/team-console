@@ -284,6 +284,8 @@ describe('TeamConfigEditor', () => {
     const title = testId(el, 'team-waived')?.querySelector('h3')?.textContent?.trim() ?? '';
     expect(title).toBe(t('teamConfig.budget.waivedTitleMember', { month: 'Ноябрь' }));
     expect(title).not.toContain('лимит');
+    // #1457: "a changed budget ends the exception" names an owner-only action, so a member gets no such line.
+    expect(testId(el, 'team-waived-ends')).toBeNull();
   });
 
   it('a member’s Limits shows no budget amount and never "no limit" (#1428)', async () => {
