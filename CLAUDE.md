@@ -41,7 +41,10 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   (#737). On a console-tracker project `GET …/team/status` (state, and the month's `budget` with its waiver) and Run
   now read `team_state` (#738, #731). The month's spend (`budget.spentUsd`, Needs-you `budgetStop.spentUsd`) is the
   account owner's alone (`canManageProject`, ADR 0013, #1419): a member's DTO has no `spentUsd` key and the console
-  words the row without it. Enqueue refuses a switched-off role (409 `role-disabled`) and sets
+  words the row without it. So is the budget amount (#1428): `team/status` `budget.budgetUsd`, Needs-you
+  `budgetStop.budgetUsd`, `team-config` `budget` and `config.budget`, and `revisions/:n` `config.budget` (a budget diff
+  entry comes as `{ path, ownerOnly: true }`) are absent for a member — absent is hidden, `budgetUsd: null` stays the
+  owner's "no budget"; one helper, `ownerMoneyOf` in `apps/api/src/projects/owner-money.ts`. Enqueue refuses a switched-off role (409 `role-disabled`) and sets
   `jobs.max_minutes = min(role.max_minutes, requested)`.
 - Design tokens only («Пульт», ADR 0012); no raw colours, spacing, durations or z-index in components —
   `tools/design-lint` (part of `nx run-many -t lint`) fails on one in any `libs/console/**` or `apps/console` css.
