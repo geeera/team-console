@@ -71,7 +71,6 @@ import { boundedIntegerOf } from '../team-fields';
     .number__input {
       max-width: calc(var(--control-h) * 4);
     }
-
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'number' },

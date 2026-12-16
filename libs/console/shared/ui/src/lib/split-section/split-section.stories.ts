@@ -52,7 +52,11 @@ const section = (title: string): string => `
 
 const meta: Meta = {
   title: 'Kit/Split section',
-  decorators: [moduleMetadata({ imports: [Card, Field, FieldControl, FormsModule, NumberInput, SplitSection, TranslocoPipe] })],
+  decorators: [
+    moduleMetadata({
+      imports: [Card, Field, FieldControl, FormsModule, NumberInput, SplitSection, TranslocoPipe],
+    }),
+  ],
   parameters: { layout: 'fullscreen' },
   render: () => ({
     template: `<main class="tc-page tc-page--wide">${section('stories.field.langLabel')}${section('stories.field.reasonLabel')}</main>`,

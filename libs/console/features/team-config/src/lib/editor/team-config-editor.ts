@@ -221,8 +221,16 @@ export class TeamConfigEditor {
       return [];
     }
     return [
-      { name: 'preset', title: this.t('teamConfig.section.preset'), summary: this.t(`teamConfig.preset.${draft.preset}`) },
-      { name: 'access', title: this.t('teamConfig.section.access'), summary: this.t(`teamConfig.value.${draft.source}`) },
+      {
+        name: 'preset',
+        title: this.t('teamConfig.section.preset'),
+        summary: this.t(`teamConfig.preset.${draft.preset}`),
+      },
+      {
+        name: 'access',
+        title: this.t('teamConfig.section.access'),
+        summary: this.t(`teamConfig.value.${draft.source}`),
+      },
       {
         name: 'roles',
         title: this.t('teamConfig.section.roles'),
@@ -230,7 +238,11 @@ export class TeamConfigEditor {
       },
       { name: 'limits', title: this.t('teamConfig.section.limits'), summary: this.budgetSummary() },
       { name: 'rules', title: this.t('teamConfig.section.rules'), summary: this.rulesSummary() },
-    ] satisfies readonly { readonly name: TeamSectionName; readonly title: string; readonly summary: string }[];
+    ] satisfies readonly {
+      readonly name: TeamSectionName;
+      readonly title: string;
+      readonly summary: string;
+    }[];
   });
   /** Why "Review and save" cannot open now; `null` when it can. */
   protected readonly reviewOffReason = computed((): string | null => {
@@ -743,7 +755,9 @@ export class TeamConfigEditor {
     this.open[name].set(true);
     afterNextRender(
       () => {
-        const toggle = this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="section-toggle-${name}"]`);
+        const toggle = this.host.nativeElement.querySelector<HTMLElement>(
+          `[data-testid="section-toggle-${name}"]`,
+        );
         // jsdom has no scrollIntoView.
         toggle?.scrollIntoView?.({ block: 'start' });
         toggle?.focus({ preventScroll: true });

@@ -99,7 +99,9 @@ test.describe('desktop', () => {
     await expectAccessible(page, 'Settings › Team, compact at 1440');
   });
 
-  test('a role is one line from 900 px: name, model, limits and switch share a row', async ({ page }) => {
+  test('a role is one line in a wide frame: name, switch, model and limits share a row in Tab order', async ({
+    page,
+  }) => {
     await openTeam(page, 1440, 900);
     const row = page.getByTestId('role-dev');
     const [name, model, limits, toggle] = await Promise.all([
@@ -111,9 +113,13 @@ test.describe('desktop', () => {
     for (const box of [model, limits, toggle]) {
       expect(Math.abs(box.top - name.top)).toBeLessThanOrEqual(12);
     }
-    expect(name.right).toBeLessThanOrEqual(model.left);
+    // Left to right in the DOM's order, so Tab moves the way the eye reads.
+    expect(name.right).toBeLessThanOrEqual(toggle.left);
+    expect(toggle.right).toBeLessThanOrEqual(model.left);
     expect(model.right).toBeLessThanOrEqual(limits.left);
-    expect(limits.right).toBeLessThanOrEqual(toggle.left);
+    // Fixed columns: every row's model starts at the same x.
+    const other = await boxOf(page.getByTestId('role-security').getByTestId('role-model'));
+    expect(other.left).toBe(model.left);
   });
 
   test('the caps are one matrix: three modes by two numbers, each cell named by its row and column', async ({
@@ -125,6 +131,8 @@ test.describe('desktop', () => {
       await rules.click();
     }
     const matrix = page.getByTestId('caps-matrix');
+    await expect(matrix).toBeVisible();
+    await shoot(page, 'team-1440-rules');
     await expect(matrix.getByRole('rowheader')).toHaveCount(3);
     await expect(matrix.getByRole('columnheader')).toHaveCount(2);
     const cell = matrix.getByTestId('input-caps.normal.dev_tasks');
@@ -140,7 +148,10 @@ test.describe('desktop', () => {
     await openTeam(page, 1440, 900);
     const toggle = page.getByTestId('section-toggle-limits');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.getByTestId('team-index').getByRole('link', { name: ru('teamConfig.section.limits') }).click();
+    await page
+      .getByTestId('team-index')
+      .getByRole('link', { name: ru('teamConfig.section.limits') })
+      .click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toBeFocused();
     await expect(page.getByTestId('input-budget.monthly_usd')).toBeVisible();

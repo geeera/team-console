@@ -28,7 +28,11 @@ export interface CapTyped {
   imports: [NumberField, TranslocoPipe],
   template: `
     <table class="caps" data-testid="caps-matrix">
-      <caption class="caps__caption">{{ 'teamConfig.rules.caps.title' | transloco }}</caption>
+      <caption class="caps__caption">
+        {{
+          'teamConfig.rules.caps.title' | transloco
+        }}
+      </caption>
       <thead>
         <tr>
           <td class="caps__corner"></td>
