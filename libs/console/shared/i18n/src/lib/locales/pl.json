@@ -87,6 +87,7 @@
     "emptyHint": "Zespoły pracują; gdy będzie potrzebna odpowiedź, przyjdzie powiadomienie.",
     "lead": "Do odpowiedzi: {{n}} · projektów: {{k}}",
     "omitted": "Nie wczytano tym razem: {{names}}",
+    "omittedAction": "Załaduj pozostałe",
     "leadNoQuestions": "Brak pytań · projektów: {{k}}",
     "attention": {
       "label": "Projekty czekające na odpowiedź",

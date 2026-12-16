@@ -87,6 +87,7 @@
     "emptyHint": "Los equipos están trabajando; recibirá una notificación cuando le necesiten.",
     "lead": "Esperan respuesta: {{n}} · proyectos: {{k}}",
     "omitted": "No se han leído esta vez: {{names}}",
+    "omittedAction": "Cargar el resto",
     "leadNoQuestions": "Sin preguntas · proyectos: {{k}}",
     "attention": {
       "label": "Proyectos que esperan su respuesta",

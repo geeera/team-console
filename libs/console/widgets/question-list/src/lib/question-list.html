@@ -282,6 +282,9 @@
 <p class="questions__omitted" data-testid="omitted">
   {{ 'needsYou.omitted' | transloco: { names: omittedNames() } }}
 </p>
+<button tc-button type="button" data-testid="omitted-load" (click)="reload()">
+  {{ 'needsYou.omittedAction' | transloco }}
+</button>
 } } }
 
 <!-- The card's answers inside the design viewer's footer (#276 §2): the owner can decide without closing it. -->

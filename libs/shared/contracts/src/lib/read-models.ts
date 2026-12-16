@@ -345,7 +345,7 @@ export interface NeedsYouBudgetStopDto {
 
 /**
  * `GET /api/v1/needs-you`: every active project's inbox, items sorted by inbox order, then project (registry
- * order), then issue number. At most `NEEDS_YOU_MAX_PROJECTS` projects are read per request (subrequest budget).
+ * order), then issue number. Projects the request's subrequest budget could not cover are in `omittedProjects`; a later request reads them.
  */
 export interface NeedsYouDto {
   readonly items: readonly NeedsYouItemDto[];
@@ -353,6 +353,3 @@ export interface NeedsYouDto {
   /** Active projects beyond the cap, not read in this request (registry order). */
   readonly omittedProjects: readonly NeedsYouProjectRef[];
 }
-
-/** Projects "Needs you" reads per request; see `apps/api/src/routes/needs-you.ts` for the subrequest budget. */
-export const NEEDS_YOU_MAX_PROJECTS = 6;
