@@ -29,7 +29,7 @@ describe('readingSectionOf', () => {
 @Component({
   imports: [SectionIndex],
   template: `
-    <div data-testid="scroller" style="overflow-y: auto; --jump-margin: 20px">
+    <div data-testid="scroller" style="overflow-y: auto">
       <tc-section-index label="Sections" [items]="items()" (picked)="picked.set($event)" />
       <section id="one">One</section>
       <section id="two">Two</section>
@@ -49,7 +49,7 @@ class Host {
 @Component({
   imports: [SectionIndex],
   template: `
-    <div style="--jump-margin: 20px">
+    <div>
       <tc-section-index label="Sections" [items]="items" />
       <section id="doc-one">One</section>
       <section id="doc-two">Two</section>
@@ -64,6 +64,7 @@ class DocumentHost {
 }
 
 describe('SectionIndex', () => {
+  // jsdom has no token sheet, so `--jump-margin` reads 0 and the reading line is the scroller's top plus the slack.
   /** jsdom lays nothing out: each section's top and the scroller's metrics are set by hand. */
   function layOut(
     root: HTMLElement,
@@ -123,7 +124,7 @@ describe('SectionIndex', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     (root.querySelector('#doc-one') as HTMLElement).getBoundingClientRect = () => ({ top: -400 }) as DOMRect;
-    (root.querySelector('#doc-two') as HTMLElement).getBoundingClientRect = () => ({ top: 12 }) as DOMRect;
+    (root.querySelector('#doc-two') as HTMLElement).getBoundingClientRect = () => ({ top: 5 }) as DOMRect;
     window.dispatchEvent(new Event('scroll'));
     for (const frame of frames.splice(0)) {
       frame(0);
@@ -144,14 +145,14 @@ describe('SectionIndex', () => {
 
   it('marks the first section at the top of the page', async () => {
     const { scrollTo, current } = await render();
-    scrollTo([-700, 10, 900], { top: 800 });
+    scrollTo([-700, 5, 900], { top: 800 });
     scrollTo([100, 900, 1800], { top: 0 });
     expect(current()).toBe('section-index-one');
   });
 
   it('marks a middle section once its top passes the reading line, and only one entry', async () => {
     const { root, scrollTo, current } = await render();
-    scrollTo([-700, 10, 900], { top: 800 });
+    scrollTo([-700, 5, 900], { top: 800 });
     expect(current()).toBe('section-index-two');
     expect(root.querySelectorAll('[aria-current]')).toHaveLength(1);
   });
@@ -188,10 +189,10 @@ describe('SectionIndex', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     link('three').click();
     fixture.detectChanges();
-    scrollTo([-700, 10, 900], { top: 800 });
+    scrollTo([-700, 5, 900], { top: 800 });
     expect(current()).toBe('section-index-three');
     vi.advanceTimersByTime(250);
-    scrollTo([-700, 10, 900], { top: 800 });
+    scrollTo([-700, 5, 900], { top: 800 });
     expect(current()).toBe('section-index-two');
   });
 });
