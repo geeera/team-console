@@ -25,6 +25,9 @@ const limitsPath = (accountId: string, tz = 'Europe/Moscow'): string =>
   `/api/v1/accounts/${accountId}/limits?tz=${encodeURIComponent(tz)}`;
 const policyPath = (accountId: string): string => `/api/v1/accounts/${accountId}/limit-policy`;
 
+// A Wednesday noon in Moscow (#1434): "30 minutes ago" stays in the same day, week and month.
+const NOW = new Date('2026-11-18T09:00:00Z');
+
 const inHours = (hours: number): string => new Date(Date.now() + hours * 3_600_000).toISOString();
 const agoMinutes = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -47,6 +50,14 @@ async function readLimits(owner: SessionUser): Promise<AccountLimitsDto> {
   expect(isAccountLimitsDto(body)).toBe(true);
   return body as AccountLimitsDto;
 }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('GET /accounts/:id/limits', () => {
   it('answers the owner’s runners: windows and the policy’s cap for a subscription, spend for an API key', async () => {
