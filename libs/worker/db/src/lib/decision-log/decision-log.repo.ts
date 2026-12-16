@@ -14,6 +14,7 @@ import {
   type DecisionLogEntry,
   type DecisionViewerScope,
 } from '@worker/decision-log';
+import { auditedWrite, type NewAuditEvent } from '../accounts/audit.repo';
 import { isConstraintError } from '../tracker/constraint-error';
 import { questionsOf, storedQuestionsOf } from '../tracker/owner-decisions.repo';
 
@@ -154,11 +155,87 @@ export interface DecisionLogPageFilter {
   readonly limit: number;
 }
 
-/** A «Заменено» link seen from entry `id`: `superseded-by` names the later entry, `supersedes` the earlier one. */
-export interface DecisionLogLinkRef {
+/**
+ * A «Заменено» link seen from entry `id`: `superseded-by` names the later entry, `supersedes` the earlier one;
+ * `superseded-by-hidden` says a later entry the caller may not see replaces it, and names nothing of it (UX TD4).
+ */
+export type DecisionLogLinkRef =
+  | {
+      readonly id: number;
+      readonly direction: 'superseded-by' | 'supersedes';
+      readonly ref: { readonly id: number; readonly decidedAt: string };
+    }
+  | { readonly id: number; readonly direction: 'superseded-by-hidden' };
+
+/** A stored «Заменено» link (`decision_log_links`, append-only). */
+export interface DecisionLogLinkRecord {
   readonly id: number;
-  readonly direction: 'superseded-by' | 'supersedes';
-  readonly ref: { readonly id: number; readonly decidedAt: string };
+  readonly accountId: string;
+  readonly decisionId: number;
+  readonly supersededBy: number;
+  readonly reason: string;
+  readonly linkedBy: string;
+  readonly linkedAt: string;
+  readonly idempotencyKey: string | null;
+}
+
+interface LinkRow {
+  id: number;
+  account_id: string;
+  decision_id: number;
+  superseded_by: number;
+  reason: string;
+  linked_by: string;
+  linked_at: string;
+  idempotency_key: string | null;
+}
+
+const LINK_COLUMNS =
+  'id, account_id, decision_id, superseded_by, reason, linked_by, linked_at, idempotency_key';
+
+const toLinkRecord = (row: LinkRow): DecisionLogLinkRecord => ({
+  id: row.id,
+  accountId: row.account_id,
+  decisionId: row.decision_id,
+  supersededBy: row.superseded_by,
+  reason: row.reason,
+  linkedBy: row.linked_by,
+  linkedAt: row.linked_at,
+  idempotencyKey: row.idempotency_key,
+});
+
+/** A «Заменено» mark to store; the caller checked both entries (same account and project, the later one newer). */
+export interface NewDecisionLogLink {
+  readonly accountId: string;
+  readonly decisionId: number;
+  readonly supersededBy: number;
+  readonly reason: string;
+  /** A `users.id`. */
+  readonly linkedBy: string;
+  readonly linkedAt: string;
+  /** The caller-scoped `Idempotency-Key`; a second link under it is refused by 0068's trigger. */
+  readonly idempotencyKey: string;
+}
+
+/**
+ * - `linked` — the link and its audit row are written;
+ * - `already-superseded` — the entry has a replacement already (one per entry, UX §7.1); nothing written;
+ * - `exists` — 0068 refused the insert as a duplicate (the pair, the id or the idempotency key); nothing written.
+ */
+export type DecisionLogLinkOutcome =
+  | { readonly kind: 'linked'; readonly link: DecisionLogLinkRecord }
+  | { readonly kind: 'already-superseded' }
+  | { readonly kind: 'exists' };
+
+/**
+ * Whether 0068's link triggers refused an insert as a duplicate (the pair, the id or the idempotency key), read from
+ * their messages because a conflict clause (`OR IGNORE`, `ON CONFLICT`) is refused by the same triggers.
+ */
+export function decisionLogLinkDuplicateOf(error: unknown): boolean {
+  return (
+    isConstraintError(error, 'decision_log_links is append-only: the link exists') ||
+    isConstraintError(error, 'UNIQUE constraint failed: decision_log_links.')
+  );
 }
 
 const VISIBLE_COLUMNS = COLUMNS.split(', ')
@@ -474,8 +551,9 @@ export class DecisionLogRepo {
   }
 
   /**
-   * The «Заменено» links of `ids`, each naming the other entry only when the caller may see it (a hidden later
-   * decision is not named; #1327 UX TD4 is slice 5's). Oldest linked entry first.
+   * The «Заменено» links of `ids`, each naming the other entry only when the caller may see it, oldest linked entry
+   * first. An entry replaced by a later one the caller may not see gets one `superseded-by-hidden` ref instead, with
+   * nothing of the hidden entry (#1327 UX TD4); a hidden earlier entry is simply absent.
    */
   async linksOf(ids: readonly number[], viewer: DecisionViewerScope): Promise<DecisionLogLinkRef[]> {
     if (ids.length === 0) {
@@ -491,15 +569,83 @@ export class DecisionLogRepo {
          SELECT l.superseded_by AS id, 'supersedes' AS direction, d.id AS ref_id, d.decided_at AS ref_at
          FROM decision_log_links l JOIN decision_log d ON d.id = l.decision_id ${PROJECT_JOIN}
          WHERE l.superseded_by IN (SELECT value FROM json_each(?1)) AND ${visibility.sql}
+         UNION ALL
+         SELECT DISTINCT l.decision_id AS id, 'superseded-by-hidden' AS direction, NULL AS ref_id, NULL AS ref_at
+         FROM decision_log_links l
+         WHERE l.decision_id IN (SELECT value FROM json_each(?1))
+           AND NOT EXISTS (
+             SELECT 1 FROM decision_log d ${PROJECT_JOIN} WHERE d.id = l.superseded_by AND ${visibility.sql}
+           )
          ORDER BY ref_at, ref_id`,
       )
       .bind(JSON.stringify(ids), ...visibility.binds)
-      .all<{ id: number; direction: DecisionLogLinkRef['direction']; ref_id: number; ref_at: string }>();
-    return results.map((row) => ({
-      id: row.id,
-      direction: row.direction,
-      ref: { id: row.ref_id, decidedAt: row.ref_at },
-    }));
+      .all<
+        | { id: number; direction: 'superseded-by' | 'supersedes'; ref_id: number; ref_at: string }
+        | { id: number; direction: 'superseded-by-hidden'; ref_id: null; ref_at: null }
+      >();
+    return results.map((row): DecisionLogLinkRef =>
+      row.direction === 'superseded-by-hidden'
+        ? { id: row.id, direction: row.direction }
+        : { id: row.id, direction: row.direction, ref: { id: row.ref_id, decidedAt: row.ref_at } },
+    );
+  }
+
+  /** The link stored under a caller-scoped idempotency key, if any. */
+  async linkByKey(idempotencyKey: string): Promise<DecisionLogLinkRecord | null> {
+    const row = await this.db
+      .prepare(`SELECT ${LINK_COLUMNS} FROM decision_log_links WHERE idempotency_key = ?1`)
+      .bind(idempotencyKey)
+      .first<LinkRow>();
+    return row === null ? null : toLinkRecord(row);
+  }
+
+  /** The link that replaces entry `decisionId` (the first, should a row from before slice 5 hold two), if any. */
+  async replacementOf(decisionId: number): Promise<DecisionLogLinkRecord | null> {
+    const row = await this.db
+      .prepare(`SELECT ${LINK_COLUMNS} FROM decision_log_links WHERE decision_id = ?1 ORDER BY id LIMIT 1`)
+      .bind(decisionId)
+      .first<LinkRow>();
+    return row === null ? null : toLinkRecord(row);
+  }
+
+  /**
+   * Stores a «Заменено» link with its audit row in one batch, never touching either entry (#1327 AC6). The insert is
+   * conditional on the entry having no replacement yet, judged in the statement itself, so of two marks racing on one
+   * entry only one lands; a duplicate pair or key is refused by 0068's triggers and read from their messages.
+   */
+  async supersede(link: NewDecisionLogLink, audit: NewAuditEvent): Promise<DecisionLogLinkOutcome> {
+    try {
+      const [write] = await this.db.batch<LinkRow>([
+        ...auditedWrite(
+          this.db,
+          this.db
+            .prepare(
+              `INSERT INTO decision_log_links
+                 (account_id, decision_id, superseded_by, reason, linked_by, linked_at, idempotency_key)
+               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+               WHERE NOT EXISTS (SELECT 1 FROM decision_log_links WHERE decision_id = ?2)
+               RETURNING ${LINK_COLUMNS}`,
+            )
+            .bind(
+              link.accountId,
+              link.decisionId,
+              link.supersededBy,
+              link.reason,
+              link.linkedBy,
+              link.linkedAt,
+              link.idempotencyKey,
+            ),
+          audit,
+        ),
+      ]);
+      const row = write?.results[0];
+      return row === undefined ? { kind: 'already-superseded' } : { kind: 'linked', link: toLinkRecord(row) };
+    } catch (error: unknown) {
+      if (decisionLogLinkDuplicateOf(error)) {
+        return { kind: 'exists' };
+      }
+      throw error;
+    }
   }
 
   /**

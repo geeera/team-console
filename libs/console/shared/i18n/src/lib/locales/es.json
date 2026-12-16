@@ -5312,9 +5312,34 @@
     "replaced": {
       "chip": "Reemplazada",
       "by": "Reemplazada por la decisión del {{date}}",
-      "replaces": "Reemplaza la decisión del {{date}}"
+      "replaces": "Reemplaza la decisión del {{date}}",
+      "hidden": "Reemplazada por una decisión posterior del propietario."
     },
     "inLog": "En el registro",
-    "projectLink": "Decisiones del proyecto"
+    "projectLink": "Decisiones del proyecto",
+    "command": {
+      "approve": "Aprobado"
+    },
+    "supersede": {
+      "action": "Marcar como reemplazada",
+      "title": "¿Qué decisión la reemplaza?",
+      "subtitle": "Decisión del {{date}} · {{key}} · «{{words}}»",
+      "search": "Buscar una decisión posterior",
+      "sameItem": "De la misma tarea",
+      "others": "Otras decisiones del proyecto",
+      "none": "Este proyecto no tiene decisiones posteriores. Responda primero a una pregunta nueva y luego marque la decisión antigua.",
+      "noMatch": "No se encontró nada.",
+      "confirm": "Ambas decisiones quedan en el registro y se enlazan entre sí. La marca no se puede quitar.",
+      "submit": "Marcar",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "pick": "Elija una decisión",
+      "exists": "Esta decisión ya está marcada como reemplazada.",
+      "notLater": "Solo se puede elegir una decisión tomada después.",
+      "forbidden": "Solo el propietario de la cuenta puede marcarla.",
+      "notFound": "Una de las decisiones ya no está disponible. Actualice la lista.",
+      "loadFailed": "No se pudieron cargar las decisiones del proyecto.",
+      "done": "La decisión del {{date}} está marcada como reemplazada."
+    }
   }
 }

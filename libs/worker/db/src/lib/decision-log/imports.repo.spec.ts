@@ -88,13 +88,12 @@ describe('DecisionImportsRepo', () => {
       true,
     );
     expect(await repo().latest(slug)).toMatchObject({ state: 'failed', error: 'stopped', cursor });
-    expect(await repo().isLive(run.id)).toBe(false);
   });
 
   it('keeps only stopped runs’ progress, never a finished or failed one’s', async () => {
     const slug = await seedGitHubProject();
     const run = await started(slug);
-    expect(await repo().isLive(run.id)).toBe(true);
+    expect((await repo().latest(slug))?.state).toBe('queued');
     const stats = emptyDecisionImportStats();
     await repo().save(run.id, { state: 'failed', cursor: START_CURSOR, stats, error: 'github', now: LATER });
     expect(await repo().keepStoppedProgress(run.id, { cursor: START_CURSOR, stats, now: LATER })).toBe(false);

@@ -88,6 +88,11 @@ export interface DecisionLogEntryDto {
   readonly sourceUrl: string | null;
   readonly supersededBy: readonly DecisionLogRef[];
   readonly supersedes: readonly DecisionLogRef[];
+  /**
+   * Replaced by a later entry the caller may not see (#1327 UX TD4): the «Заменено» mark without a link. Nothing of the
+   * later entry is given, not even its id; `supersededBy` holds only entries the caller sees.
+   */
+  readonly supersededByHidden: boolean;
 }
 
 /**
@@ -300,7 +305,8 @@ export function isDecisionLogEntryDto(value: unknown): value is DecisionLogEntry
     Array.isArray(supersededBy) &&
     supersededBy.every(isRef) &&
     Array.isArray(supersedes) &&
-    supersedes.every(isRef)
+    supersedes.every(isRef) &&
+    typeof value['supersededByHidden'] === 'boolean'
   );
 }
 
@@ -314,11 +320,42 @@ export function isDecisionLogListDto(value: unknown): value is DecisionLogListDt
   );
 }
 
+/** The longest «Заменено» reason, in code points (0068's CHECK counts the same). */
+export const DECISION_LINK_REASON_MAX = 500;
+
+/** `POST /api/v1/decisions/:id/supersede`: entry `:id` is replaced by the later entry `supersededBy`. */
 export interface SupersedeDecisionInput {
   readonly supersededBy: number;
-  readonly reason?: string;
+  /** Trimmed; `''` when none was given. */
+  readonly reason: string;
 }
 
+/** The body of a «Заменено» mark (422 `query-invalid` with `field`): a later entry's id and an optional reason. */
+export function checkSupersedeDecisionInput(body: unknown): InputCheck<SupersedeDecisionInput> {
+  return checked(() => {
+    if (!isRecord(body)) {
+      throw new InputError('body', 'the body must be a JSON object');
+    }
+    const unknown = Object.keys(body).find((name) => name !== 'supersededBy' && name !== 'reason');
+    if (unknown !== undefined) {
+      throw new InputError(unknown, `${unknown} is not a field of this write`);
+    }
+    const supersededBy = body['supersededBy'];
+    if (typeof supersededBy !== 'number' || !Number.isSafeInteger(supersededBy) || supersededBy < 1) {
+      throw new InputError('supersededBy', 'supersededBy must be a decision id');
+    }
+    const reason = body['reason'] ?? '';
+    if (typeof reason !== 'string' || Array.from(reason.trim()).length > DECISION_LINK_REASON_MAX) {
+      throw new InputError(
+        'reason',
+        `reason must be text of at most ${String(DECISION_LINK_REASON_MAX)} characters`,
+      );
+    }
+    return { supersededBy, reason: reason.trim() };
+  });
+}
+
+/** A stored «Заменено» link: `decisionId` is replaced by `supersededBy`. */
 export interface DecisionLogLinkDto {
   readonly id: number;
   readonly decisionId: number;
@@ -326,6 +363,23 @@ export interface DecisionLogLinkDto {
   readonly reason: string;
   readonly linkedAt: string;
 }
+
+export function isDecisionLogLinkDto(value: unknown): value is DecisionLogLinkDto {
+  return (
+    isRecord(value) &&
+    isPositive(value['id']) &&
+    isPositive(value['decisionId']) &&
+    isPositive(value['supersededBy']) &&
+    isString(value['reason']) &&
+    isTimestamp(value['linkedAt'])
+  );
+}
+
+/**
+ * Why a «Заменено» mark was refused as `decision-link-invalid` (422, `field` names `supersededBy`): the same entry, an
+ * entry of another account or project, or one decided no later than the entry it would replace.
+ */
+export type DecisionLinkInvalidReason = 'self' | 'other-account' | 'other-project' | 'not-later';
 
 export const DECISION_IMPORT_SKIP_REASONS = [
   'not-owner',
@@ -374,9 +428,9 @@ export interface DecisionImportStats {
 
 /**
  * Why a run stopped (`failed`), as a code: `stopped` (the owner's «Остановить»), `no-access` (the app cannot read the
- * repository), `owner-not-connected`, `github` (any other GitHub failure). A new start resumes from the cursor.
+ * repository), `owner-not-connected`, `github` (any other GitHub failure), `internal` (the console's own failure,
+ * `IMPORT_FAILED_TICKS_MAX` ticks in a row, `apps/api/src/decision-log/import.ts`). A new start resumes from the cursor.
  */
-/** `internal`: the console's own failure, repeated `DECISION_IMPORT_FAILED_TICKS_MAX` ticks in a row. */
 export const DECISION_IMPORT_ERRORS = [
   'stopped',
   'no-access',

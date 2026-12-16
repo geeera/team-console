@@ -5312,9 +5312,34 @@
     "replaced": {
       "chip": "Substituída",
       "by": "Substituída pela decisão de {{date}}",
-      "replaces": "Substitui a decisão de {{date}}"
+      "replaces": "Substitui a decisão de {{date}}",
+      "hidden": "Substituída por uma decisão posterior do proprietário."
     },
     "inLog": "No registro",
-    "projectLink": "Decisões do projeto"
+    "projectLink": "Decisões do projeto",
+    "command": {
+      "approve": "Aprovado"
+    },
+    "supersede": {
+      "action": "Marcar como substituída",
+      "title": "Qual decisão a substitui?",
+      "subtitle": "Decisão de {{date}} · {{key}} · “{{words}}”",
+      "search": "Buscar uma decisão posterior",
+      "sameItem": "Da mesma tarefa",
+      "others": "Outras decisões do projeto",
+      "none": "Este projeto não tem decisões posteriores. Responda primeiro a uma nova pergunta e depois marque a decisão antiga.",
+      "noMatch": "Nada encontrado.",
+      "confirm": "As duas decisões ficam no registro e apontam uma para a outra. A marcação não pode ser removida.",
+      "submit": "Marcar",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "pick": "Escolha uma decisão",
+      "exists": "Esta decisão já está marcada como substituída.",
+      "notLater": "Só é possível escolher uma decisão tomada depois.",
+      "forbidden": "Só o proprietário da conta pode marcá-la.",
+      "notFound": "Uma das decisões não está mais disponível. Atualize a lista.",
+      "loadFailed": "Não foi possível carregar as decisões do projeto.",
+      "done": "A decisão de {{date}} foi marcada como substituída."
+    }
   }
 }

@@ -78,6 +78,8 @@ export const ROUTE_SCOPES = {
   // #1327 S2: the decision log; `?project=` through `findProject`, visibility per account in the one SQL read.
   'GET /api/v1/decisions': 'projects',
   'GET /api/v1/decisions/:id': 'projects',
+  // #1327 S5: «Заменено», the owner of the entry's account only (both entries through the same visibility read).
+  'POST /api/v1/decisions/:id/supersede': 'projects',
   [`POST ${P}/issues/:number/answer`]: PROJECT,
   [`POST ${P}/issues/:number/answer/lookup`]: PROJECT,
   [`POST ${P}/answers/batch`]: PROJECT,

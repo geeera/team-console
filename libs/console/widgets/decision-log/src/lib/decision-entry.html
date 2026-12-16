@@ -1,6 +1,6 @@
 <article
   class="entry"
-  [class.entry--replaced]="entry().supersededBy.length > 0"
+  [class.entry--replaced]="isReplaced()"
   [attr.aria-labelledby]="titleId"
   [attr.data-decision-id]="entry().id"
   data-testid="decision-entry"
@@ -33,8 +33,10 @@
     <tc-chip class="entry__import" data-testid="decision-imported"
       >{{ 'decisions.import.chip' | transloco }}</tc-chip
     >
-    } @if (entry().supersededBy.length > 0) {
-    <tc-chip tone="warning">{{ 'decisions.replaced.chip' | transloco }}</tc-chip>
+    } @if (isReplaced()) {
+    <tc-chip tone="warning" data-testid="decision-replaced"
+      >{{ 'decisions.replaced.chip' | transloco }}</tc-chip
+    >
     }
   </p>
 
@@ -114,13 +116,25 @@
 
     @for (ref of entry().supersededBy; track ref.id) {
     <p class="replaced">
-      <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+      <a
+        class="entry__link"
+        data-testid="decision-replaced-by"
+        [routerLink]="['/decisions']"
+        [queryParams]="{ focus: ref.id }"
         >{{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
       >
     </p>
-    } @for (ref of entry().supersedes; track ref.id) {
+    } @empty { @if (entry().supersededByHidden) {
+    <p class="replaced" data-testid="decision-replaced-hidden">
+      <tc-icon name="eye-off" size="sm" />{{ 'decisions.replaced.hidden' | transloco }}
+    </p>
+    } } @for (ref of entry().supersedes; track ref.id) {
     <p class="replaced replaced--replaces">
-      <a class="entry__link" [routerLink]="['/decisions']" [queryParams]="{ focus: ref.id }"
+      <a
+        class="entry__link"
+        data-testid="decision-replaces"
+        [routerLink]="['/decisions']"
+        [queryParams]="{ focus: ref.id }"
         >{{ 'decisions.replaced.replaces' | transloco: { date: (ref.decidedAt | localDay) } }} →</a
       >
     </p>
@@ -146,6 +160,11 @@
       >
       }
     </p>
+    @if (showsMark()) {
+    <div class="mark">
+      <tc-supersede-action [entry]="entry()" (marked)="superseded.emit($event)" />
+    </div>
+    }
   </div>
 </article>
 

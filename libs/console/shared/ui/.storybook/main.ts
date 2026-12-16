@@ -32,6 +32,8 @@ const config: StorybookConfig = {
     '../../../widgets/decision-log/src/**/*.stories.ts',
     // The one-time import of earlier decisions (#1327 S4, /decisions/import).
     '../../../features/import-decisions/src/**/*.stories.ts',
+    // «Заменено»: the owner's sheet that links a decision to the later one (#1327 S5).
+    '../../../features/supersede-decision/src/**/*.stories.ts',
     // The job card's states (#464, the board's runs section).
     '../../../entities/job/src/**/*.stories.ts',
     // The PM chat's message row and the wake line under the thread (#17).

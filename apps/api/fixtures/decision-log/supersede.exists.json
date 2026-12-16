@@ -1,0 +1,23 @@
+{
+  "route": "POST /api/v1/decisions/:id/supersede",
+  "as": "owner",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/decisions/{scope}/supersede",
+    "body": {
+      "supersededBy": "{money}"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "type": "https://team-console/problems/decision-link-exists",
+      "title": "Conflict",
+      "status": 409,
+      "instance": "request-id",
+      "detail": "This decision is already marked as replaced",
+      "supersededBy": 1,
+      "supersededByDecidedAt": "2026-12-02T10:00:00.000Z"
+    }
+  }
+}

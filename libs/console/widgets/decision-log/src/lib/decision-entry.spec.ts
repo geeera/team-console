@@ -5,6 +5,8 @@ import {
   IMPORTED_DECISION,
   MARKUP_DECISION,
   PLAIN_DECISION,
+  REPLACED_HIDDEN_DECISION,
+  REPLACING_DECISION,
 } from '@console/entities/decision-log';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import type { DecisionLogEntryDto } from '@shared/contracts';
@@ -12,13 +14,14 @@ import { DecisionEntry } from './decision-entry';
 
 function render(
   entry: DecisionLogEntryDto,
-  inputs: { terms?: string[]; member?: boolean } = {},
+  inputs: { terms?: string[]; member?: boolean; canMark?: boolean } = {},
 ): HTMLElement {
   TestBed.configureTestingModule({ providers: [provideRouter([]), provideConsoleI18n()] });
   const fixture = TestBed.createComponent(DecisionEntry);
   fixture.componentRef.setInput('entry', entry);
   fixture.componentRef.setInput('terms', inputs.terms ?? []);
   fixture.componentRef.setInput('member', inputs.member ?? false);
+  fixture.componentRef.setInput('canMark', inputs.canMark ?? false);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -61,5 +64,49 @@ describe('DecisionEntry', () => {
     const root = render(decisionEntryFixture(), { terms: ['seaweedfs'] });
     expect(root.querySelector('details')?.open).toBe(true);
     expect(root.querySelector('mark')?.textContent).toBe('SeaweedFS');
+  });
+
+  describe('«Заменено» (#1327 S5)', () => {
+    const testid = (root: HTMLElement, id: string) => root.querySelector(`[data-testid="${id}"]`);
+
+    it('offers the owner «Отметить как заменённое» on an entry not replaced yet', () => {
+      expect(testid(render(decisionEntryFixture(), { canMark: true }), 'supersede-open')).not.toBeNull();
+    });
+
+    it('offers nothing without the owner’s right', () => {
+      expect(testid(render(decisionEntryFixture()), 'supersede-open')).toBeNull();
+    });
+
+    it('never offers it to a member', () => {
+      expect(
+        testid(render(decisionEntryFixture(), { canMark: true, member: true }), 'supersede-open'),
+      ).toBeNull();
+    });
+
+    it('never offers it on a replaced entry, which links to its replacement', () => {
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z' }],
+      });
+      const root = render(replaced, { canMark: true });
+      expect(testid(root, 'supersede-open')).toBeNull();
+      expect(root.querySelector('article')?.classList).toContain('entry--replaced');
+      expect(testid(root, 'decision-replaced-by')?.getAttribute('href')).toContain('focus=9');
+    });
+
+    it('links a replacing entry back to the one it replaces', () => {
+      const root = render(REPLACING_DECISION);
+      expect(testid(root, 'decision-replaces')?.getAttribute('href')).toContain('focus=5');
+      expect(root.querySelector('article')?.classList).not.toContain('entry--replaced');
+    });
+
+    it('says a hidden replacement exists without any link, date or id', () => {
+      const root = render(REPLACED_HIDDEN_DECISION, { member: true });
+      expect(testid(root, 'decision-replaced')).not.toBeNull();
+      expect(root.querySelector('article')?.classList).toContain('entry--replaced');
+      const line = testid(root, 'decision-replaced-hidden');
+      expect(line?.textContent).toContain('Заменено более поздним решением владельца');
+      expect(line?.querySelector('a')).toBeNull();
+      expect(testid(root, 'decision-replaced-by')).toBeNull();
+    });
   });
 });

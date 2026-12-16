@@ -5312,9 +5312,34 @@
     "replaced": {
       "chip": "Zastąpiono",
       "by": "Zastąpiono decyzją z {{date}}",
-      "replaces": "Zastępuje decyzję z {{date}}"
+      "replaces": "Zastępuje decyzję z {{date}}",
+      "hidden": "Zastąpiono późniejszą decyzją właściciela."
     },
     "inLog": "W dzienniku",
-    "projectLink": "Decyzje projektu"
+    "projectLink": "Decyzje projektu",
+    "command": {
+      "approve": "Zatwierdzono"
+    },
+    "supersede": {
+      "action": "Oznacz jako zastąpioną",
+      "title": "Która decyzja ją zastępuje?",
+      "subtitle": "Decyzja z {{date}} · {{key}} · „{{words}}”",
+      "search": "Znajdź późniejszą decyzję",
+      "sameItem": "W tym samym zadaniu",
+      "others": "Inne decyzje projektu",
+      "none": "Ten projekt nie ma późniejszych decyzji. Najpierw należy odpowiedzieć na nowe pytanie, a potem oznaczyć starą decyzję.",
+      "noMatch": "Nic nie znaleziono.",
+      "confirm": "Obie decyzje zostaną w dzienniku i będą do siebie odsyłać. Oznaczenia nie można cofnąć.",
+      "submit": "Oznacz",
+      "cancel": "Anuluj",
+      "close": "Zamknij",
+      "pick": "Wybierz decyzję",
+      "exists": "Ta decyzja jest już oznaczona jako zastąpiona.",
+      "notLater": "Można wybrać tylko decyzję podjętą później.",
+      "forbidden": "Oznaczyć może tylko właściciel konta.",
+      "notFound": "Jedna z decyzji jest już niedostępna. Należy odświeżyć listę.",
+      "loadFailed": "Nie udało się wczytać decyzji projektu.",
+      "done": "Decyzję z {{date}} oznaczono jako zastąpioną."
+    }
   }
 }

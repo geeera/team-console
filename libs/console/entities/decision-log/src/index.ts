@@ -21,6 +21,7 @@ export {
   decisionQueryParamsOf,
   hasDecisionFilters,
   hasSearchHit,
+  isSuperseded,
   itemLabelOf,
   localDayKeyOf,
   searchQueryOf,
@@ -28,6 +29,8 @@ export {
   showsOptionsOpen,
   textSegmentsOf,
   viaKeyOf,
+  withoutRefusedFilter,
+  withSupersedeLink,
 } from './lib/decision-log.model';
 export type {
   CompactQuestion,

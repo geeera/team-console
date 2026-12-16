@@ -1,0 +1,21 @@
+{
+  "route": "POST /api/v1/decisions/:id/supersede",
+  "as": "owner",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/decisions/{money}/supersede",
+    "body": {
+      "supersededBy": "{none}"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": 1,
+      "decisionId": 1,
+      "supersededBy": 2,
+      "reason": "",
+      "linkedAt": "linked-at"
+    }
+  }
+}

@@ -279,6 +279,11 @@
   .allopts > summary {
     min-height: var(--control-h);
   }
+
+  .mark {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* WCAG 2.5.8: the line box alone is under 24 px with some system fonts (as question-card's links). */
@@ -297,4 +302,16 @@
   outline: var(--focus-w) solid var(--focus);
   outline-offset: var(--focus-offset);
   border-radius: var(--r-xs);
+}
+
+/* The owner's quiet «Отметить как заменённое», last in the entry, under a rule (UX §4.2 item 7). */
+.mark {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+  border-top: var(--border-w) solid var(--border);
+}
+
+.replaced tc-icon {
+  color: var(--warning-text);
 }

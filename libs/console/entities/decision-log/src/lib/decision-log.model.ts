@@ -4,6 +4,7 @@ import {
   DECISION_LOG_NO_EPIC,
   type DecidedQuestion,
   type DecisionLogEntryDto,
+  type DecisionLogRef,
   type OwnerCategory,
 } from '@shared/contracts';
 import { UnexpectedDecisionLogResponse } from './decision-log.api';
@@ -131,6 +132,8 @@ export type DecisionLogFailureKind =
 export interface DecisionLogFailure {
   readonly kind: DecisionLogFailureKind;
   readonly slug: string | null;
+  /** The refused query parameter of a 422 `query-invalid`, else `null`. */
+  readonly field: string | null;
 }
 
 const FAILURES: HttpFailureTable<DecisionLogFailureKind> = {
@@ -143,10 +146,51 @@ const FAILURES: HttpFailureTable<DecisionLogFailureKind> = {
 /** Branches on the status and the problem slug only; a non-HTTP error is rethrown. */
 export function decisionLogFailureOf(error: unknown): DecisionLogFailure {
   if (error instanceof UnexpectedDecisionLogResponse) {
-    return { kind: 'error', slug: null };
+    return { kind: 'error', slug: null, field: null };
   }
   const { kind, problem } = httpFailureOf(error, FAILURES);
-  return { kind, slug: problem?.slug ?? null };
+  const field = problem?.extensions['field'];
+  return { kind, slug: problem?.slug ?? null, field: typeof field === 'string' ? field : null };
+}
+
+/**
+ * The filters without the one a failed read refused, or `null` when the failure is not about a filter (UX §5.2: an
+ * unknown or hidden value in the URL is ignored, never an error page):
+ * - 403 `account-owner-only` — a kind the caller may not filter on;
+ * - 404 `project-not-found` — an unknown, archived or invisible project, with the epic number and item that need it;
+ * - 422 `query-invalid` naming `project`, `epic`, `item` or `kind`.
+ */
+export function withoutRefusedFilter(
+  filters: DecisionLogFilters,
+  failure: DecisionLogFailure,
+): DecisionLogFilters | null {
+  const withoutProject = (): DecisionLogFilters => ({
+    ...filters,
+    project: null,
+    epic: filters.epic === DECISION_LOG_NO_EPIC ? DECISION_LOG_NO_EPIC : null,
+    item: null,
+  });
+  if (failure.kind === 'forbidden' && failure.slug === 'account-owner-only' && filters.kind !== null) {
+    return { ...filters, kind: null };
+  }
+  if (failure.kind === 'not-found' && failure.slug === 'project-not-found' && filters.project !== null) {
+    return withoutProject();
+  }
+  if (failure.kind !== 'invalid' || failure.slug !== 'query-invalid') {
+    return null;
+  }
+  switch (failure.field) {
+    case 'project':
+      return filters.project === null ? null : withoutProject();
+    case 'epic':
+      return filters.epic === null ? null : { ...filters, epic: null };
+    case 'item':
+      return filters.item === null ? null : { ...filters, item: null };
+    case 'kind':
+      return filters.kind === null ? null : { ...filters, kind: null };
+    default:
+      return null;
+  }
 }
 
 /** A local calendar day, `YYYY-MM-DD`, of an instant. */
@@ -298,9 +342,33 @@ export function viaKeyOf(entry: Pick<DecisionLogEntryDto, 'via' | 'channel' | 'i
   return `decisions.via.${entry.via}`;
 }
 
-/** The command as a word: the decided receipt's words, reused (#1323). */
+/**
+ * The command as a word: the decided receipt's words (#1323), except approve, which the log says as «Одобрено» (UX
+ * §4.2) while the receipt keeps «Утверждено».
+ */
 export function commandKeyOf(entry: Pick<DecisionLogEntryDto, 'command'>): string {
-  return `answer.receipt.status.${entry.command}`;
+  return entry.command === 'approve' ? 'decisions.command.approve' : `answer.receipt.status.${entry.command}`;
+}
+
+/** An entry with a «Заменено» link added on one side, as the server now stores it; any other entry unchanged. */
+export function withSupersedeLink(
+  entry: DecisionLogEntryDto,
+  link: { readonly earlier: DecisionLogRef; readonly later: DecisionLogRef },
+): DecisionLogEntryDto {
+  if (entry.id === link.earlier.id && !entry.supersededBy.some((ref) => ref.id === link.later.id)) {
+    return { ...entry, supersededBy: [...entry.supersededBy, link.later] };
+  }
+  if (entry.id === link.later.id && !entry.supersedes.some((ref) => ref.id === link.earlier.id)) {
+    return { ...entry, supersedes: [...entry.supersedes, link.earlier] };
+  }
+  return entry;
+}
+
+/** Whether the entry is replaced, by a later entry the reader sees or by one hidden from them (TD4). */
+export function isSuperseded(
+  entry: Pick<DecisionLogEntryDto, 'supersededBy' | 'supersededByHidden'>,
+): boolean {
+  return entry.supersededBy.length > 0 || entry.supersededByHidden;
 }
 
 /** «TC-1323» on a console-tracker project, «#1323» on GitHub. */
