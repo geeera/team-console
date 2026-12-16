@@ -32,8 +32,13 @@
   color: var(--text-2);
 }
 
-/* #1423 S2: the lead reads at the measure; the time zone field (a `<select>` until S1) is a form row. */
+/* #1423 S2: the lead reads at the measure; the time zone field (a kit Select since #1432) is a form row. */
 .schedule__lead {
+  max-width: var(--measure);
+}
+
+/* #1435: the subscription note is prose too; it caps at the same measure as the lead, not the wide frame. */
+.schedule__risk {
   max-width: var(--measure);
 }
 

@@ -123,7 +123,7 @@
   font: var(--type-card-title);
 }
 
-/* #1423 S2: the project picker (a `<select>` until S1) stops at a form row's width. */
+/* #1423 S2: the project picker (a kit Select since #1432) stops at a form row's width. */
 .runners__policy > tc-field {
   max-width: var(--page-w-read);
 }
