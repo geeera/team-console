@@ -30,7 +30,9 @@ import {
 import { NoticesStore } from '@console/entities/notice';
 import { DecisionImportBanner, DecisionImportStore } from '@console/features/import-decisions';
 import { ProjectsStore } from '@console/entities/project';
-import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
+import { RunnersStore } from '@console/entities/runner';
+import type { SupersedeMarked } from '@console/features/supersede-decision';
+import { localDayOf, LocalDayPipe, LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Banner,
   Button,
@@ -41,7 +43,12 @@ import {
   StateBlock,
   type Arrival,
 } from '@console/shared/ui';
-import { ASK_CATEGORIES, DECISION_LOG_NO_EPIC, type OwnerCategory } from '@shared/contracts';
+import {
+  ASK_CATEGORIES,
+  DECISION_LOG_NO_EPIC,
+  type DecisionLogEntryDto,
+  type OwnerCategory,
+} from '@shared/contracts';
 import { DecisionEntry } from './decision-entry';
 
 /** What a member may filter on (#1327 Q2 a); the API refuses the other kinds to a member with 403. */
@@ -50,7 +57,12 @@ const FOCUS = /^[1-9][0-9]{0,15}$/;
 
 interface Announcement {
   readonly key: string;
-  readonly params: Readonly<Record<string, number>>;
+  readonly params: Readonly<Record<string, number | string>>;
+}
+
+/** Whether two reads ask for the same thing (the URL after a refused filter was dropped). */
+function sameFilters(a: DecisionLogFilters, b: DecisionLogFilters): boolean {
+  return JSON.stringify(decisionQueryParamsOf(a)) === JSON.stringify(decisionQueryParamsOf(b));
 }
 
 interface EpicOption {
@@ -89,6 +101,10 @@ export class DecisionLog {
   protected readonly imports = inject(DecisionImportStore);
   private readonly notices = inject(NoticesStore);
   private readonly projects = inject(ProjectsStore);
+  private readonly runners = inject(RunnersStore);
+  private readonly transloco = inject(TranslocoService);
+  /** The URL a dropped filter was cleaned to: its navigation must not read the same list again. */
+  private cleaned: DecisionLogFilters | null = null;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
@@ -111,6 +127,16 @@ export class DecisionLog {
   protected readonly announcement = signal<Announcement | null>(null);
   /** Owner copy and owner-only kinds once the Worker says the caller owns an account (the notices inbox). */
   protected readonly isOwner = computed(() => this.notices.status() === 'ready');
+  /** Accounts where the caller is only a member: no «Отметить как заменённое» there (the API's 403 is the backstop). */
+  private readonly memberAccounts = computed(
+    () =>
+      new Set(
+        this.runners
+          .memberships()
+          .filter((account) => account.role !== 'owner')
+          .map((account) => account.id),
+      ),
+  );
   protected readonly terms = computed(() => searchTermsOf(this.store.filters().q));
   protected readonly hasFilters = computed(() => hasDecisionFilters(this.filters()));
   protected readonly groups = computed(() => decisionDayGroupsOf(this.store.entries()));
@@ -164,7 +190,10 @@ export class DecisionLog {
       // Owner only: a member's read of a project's import would be a 403 per project.
       if (this.isOwner() && !watchesImports) {
         watchesImports = true;
-        untracked(() => this.imports.watch(destroyRef));
+        untracked(() => {
+          this.imports.watch(destroyRef);
+          void this.runners.ready();
+        });
       }
     });
     effect(() => {
@@ -173,6 +202,11 @@ export class DecisionLog {
       untracked(() => {
         if (this.document.activeElement !== this.search()?.nativeElement) {
           this.text.set(filters.q);
+        }
+        const cleaned = this.cleaned;
+        this.cleaned = null;
+        if (cleaned !== null && focus === null && sameFilters(cleaned, filters)) {
+          return;
         }
         this.now.set(new Date());
         void this.read(filters, focus);
@@ -212,6 +246,29 @@ export class DecisionLog {
       }
       this.arrival?.clear();
     });
+  }
+
+  /** The owner of the entry's account may mark it «Заменено»; a member never sees the action. */
+  protected canMark(entry: DecisionLogEntryDto): boolean {
+    if (!this.isOwner()) {
+      return false;
+    }
+    const accountId = this.projects.active().find((project) => project.slug === entry.project.slug)?.accountId;
+    return accountId === undefined || !this.memberAccounts().has(accountId);
+  }
+
+  /** A stored mark: announce it and put focus on the earlier entry's new «Заменено решением …» link (UX §11). */
+  protected onMarked(marked: SupersedeMarked): void {
+    this.announceKey('decisions.supersede.done', {
+      date: localDayOf(marked.earlier.decidedAt, this.transloco.getActiveLang()),
+    });
+    this.afterRender(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>(
+          `[data-decision-id="${String(marked.earlier.id)}"] [data-testid="decision-replaced-by"]`,
+        )
+        ?.focus(),
+    );
   }
 
   protected dayHeading(day: string): ReturnType<typeof dayHeadingOf> {
@@ -294,6 +351,13 @@ export class DecisionLog {
 
   private async read(filters: DecisionLogFilters, focus: number | null): Promise<void> {
     await this.store.load(filters, focus);
+    const read = this.store.filters();
+    if (focus === null && !sameFilters(read, filters)) {
+      // A refused filter was dropped (UX §5.2): the URL follows what was read, replaced, without a second read.
+      this.cleaned = read;
+      this.text.set(read.q);
+      this.navigate(read, true);
+    }
     if (this.store.status() !== 'ready' || this.store.searchFailed()) {
       return;
     }
@@ -320,7 +384,7 @@ export class DecisionLog {
   }
 
   /** The status region is cleared first and filled after render, so the same text is announced again. */
-  private announceKey(key: string, params: Readonly<Record<string, number>> = {}): void {
+  private announceKey(key: string, params: Readonly<Record<string, number | string>> = {}): void {
     this.announcement.set(null);
     this.afterRender(() => this.announcement.set({ key, params }));
   }

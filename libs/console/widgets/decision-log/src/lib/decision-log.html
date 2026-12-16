@@ -14,7 +14,7 @@
 
 @if (isOwner() && !isEmpty()) {
 <tc-decision-import-banner />
-} @if (store.status() === 'forbidden') {
+} @if (store.status() === 'forbidden' && !hasFilters()) {
 <tc-state-block
   kind="empty"
   icon="decisions"
@@ -137,7 +137,20 @@
     </button>
   </div>
 </div>
-} @switch (store.status()) { @case ('error') {
+} @switch (store.status()) { @case ('forbidden') {
+<!-- A 403 no dropped filter explained, with filters in the URL: the controls stay, so they can be reset. -->
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  data-testid="decisions-forbidden"
+  [title]="'decisions.forbidden.title' | transloco"
+  [description]="'decisions.forbidden.body' | transloco"
+>
+  <button tc-button tc-state-action type="button" (click)="resetFilters()">
+    {{ 'decisions.filter.reset' | transloco }}
+  </button>
+</tc-state-block>
+} @case ('error') {
 <tc-state-block
   kind="error"
   [title]="'decisions.error.title' | transloco"
@@ -206,7 +219,13 @@
       }}@if (group.day.slice(0, 4) !== now().getFullYear().toString()) { {{ group.day.slice(0, 4) }} } } }
     </h2>
     @for (entry of group.entries; track entry.id) {
-    <tc-decision-entry [entry]="entry" [terms]="terms()" [member]="!isOwner()" />
+    <tc-decision-entry
+      [entry]="entry"
+      [terms]="terms()"
+      [member]="!isOwner()"
+      [canMark]="canMark(entry)"
+      (marked)="onMarked($event)"
+    />
     }
   </section>
   }

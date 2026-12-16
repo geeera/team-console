@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   commandKeyOf,
@@ -7,10 +7,12 @@ import {
   decisionNoteOf,
   DecisionText,
   hasSearchHit,
+  isSuperseded,
   itemLabelOf,
   showsOptionsOpen,
   viaKeyOf,
 } from '@console/entities/decision-log';
+import { SupersedeAction, type SupersedeMarked } from '@console/features/supersede-decision';
 import { OwnerQuestionsReadOnly, type ReadOnlyQuestion } from '@console/entities/question';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
@@ -41,6 +43,7 @@ const VERDICT_TONES: Readonly<Record<DecisionLogEntryDto['command'], ChipTone>> 
     LocalTimePipe,
     OwnerQuestionsReadOnly,
     RouterLink,
+    SupersedeAction,
     TranslocoPipe,
   ],
   templateUrl: './decision-entry.html',
@@ -53,6 +56,12 @@ export class DecisionEntry {
   readonly terms = input<readonly string[]>([]);
   /** A member reads «Слова владельца» instead of «Ваши слова». */
   readonly member = input(false);
+  /** The owner may mark this entry «Заменено» (#1327 S5): shown only while it is not replaced yet. */
+  readonly canMark = input(false);
+  readonly marked = output<SupersedeMarked>();
+
+  protected readonly isReplaced = computed(() => isSuperseded(this.entry()));
+  protected readonly showsMark = computed(() => this.canMark() && !this.member() && !this.isReplaced());
 
   protected readonly titleId = `tc-decision-title-${String(nextEntryId++)}`;
   protected readonly itemLabel = computed(() => itemLabelOf(this.entry()));
