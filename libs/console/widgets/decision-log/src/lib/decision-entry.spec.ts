@@ -98,8 +98,17 @@ describe('DecisionEntry', () => {
         supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'Переходим на <b>R2</b>' }],
       });
       const link = testid(render(replaced), 'decision-replaced-by');
-      expect(link?.textContent).toMatch(/Заменено решением от .+: «Переходим на <b>R2<\/b>» →$/);
+      expect(link?.textContent?.trim()).toMatch(/Заменено решением от .+: «Переходим на <b>R2<\/b>» →$/);
       expect(link?.querySelector('b')).toBeNull();
+    });
+
+    it('gives the words their own direction, so right-to-left text reads right', () => {
+      const replaced = decisionEntryFixture({
+        supersededBy: [{ id: 9, decidedAt: '2026-12-09T10:00:00.000Z', ownerSaid: 'נעבור ל-R2' }],
+      });
+      const link = testid(render(replaced), 'decision-replaced-by');
+      expect(link?.querySelector('[dir="auto"]')?.textContent).toBe('נעבור ל-R2');
+      expect(link?.textContent).toContain('«נעבור ל-R2» →');
     });
 
     it('cuts long words of the replacing decision with «…»', () => {

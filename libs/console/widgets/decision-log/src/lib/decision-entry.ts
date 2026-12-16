@@ -24,6 +24,9 @@ import type { DecisionLogEntryDto } from '@shared/contracts';
 
 let nextEntryId = 0;
 
+/** Stands where the words go in the translated link, so they can be an element of their own. */
+const WORDS_SLOT = '\uE000';
+
 const VERDICT_TONES: Readonly<Record<DecisionLogEntryDto['command'], ChipTone>> = {
   approve: 'success',
   reject: 'danger',
@@ -65,6 +68,7 @@ export class DecisionEntry {
   readonly superseded = output<SupersedeMarked>();
 
   protected readonly replacementWordsOf = replacementWordsOf;
+  protected readonly wordsSlot = WORDS_SLOT;
   protected readonly isReplaced = computed(() => isSuperseded(this.entry()));
   protected readonly showsMark = computed(() => this.canMark() && !this.member() && !this.isReplaced());
 
