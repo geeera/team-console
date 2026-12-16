@@ -155,6 +155,35 @@ test.describe('desktop', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toBeFocused();
     await expect(page.getByTestId('input-budget.monthly_usd')).toBeVisible();
+    // #1423 S4b: the index marks the section, and the jump leaves room above the toggle for its focus ring.
+    await expect(
+      page.getByTestId('team-index').getByRole('link', { name: ru('teamConfig.section.limits') }),
+    ).toHaveAttribute('aria-current', 'location');
+    const main = await boxOf(page.locator('main'));
+    expect((await boxOf(toggle)).top - main.top, 'room above the toggle').toBeGreaterThanOrEqual(16);
+  });
+
+  test('between 1280 and 1366 a role’s glyph stays on its name’s line (#1423 S4b)', async ({ page }) => {
+    for (const width of [1280, 1366]) {
+      await openTeam(page, width, 900);
+      const rows = page.locator('tc-role-row');
+      expect(await rows.count()).toBeGreaterThan(0);
+      for (const row of await rows.all()) {
+        const role = await row.getAttribute('data-testid');
+        const glyph = await row.getByTestId('role-glyph').boundingBox();
+        const title = await row.locator('.role-row__title').boundingBox();
+        if (glyph === null || title === null || glyph.width === 0) {
+          continue;
+        }
+        expect(glyph.y, `${role} glyph at ${width}`).toBeGreaterThanOrEqual(title.y - 8);
+        expect(glyph.y + glyph.height, `${role} glyph at ${width}`).toBeLessThanOrEqual(
+          title.y + title.height + 8,
+        );
+        expect(glyph.x + glyph.width, `${role} glyph left of its name at ${width}`).toBeLessThanOrEqual(
+          title.x,
+        );
+      }
+    }
   });
 
   test('at 1920 the wide frame holds the same layout', async ({ page }) => {
