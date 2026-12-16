@@ -175,6 +175,8 @@ const RULES: Readonly<Record<string, ServiceRule>> = {
   // #1327 S4: the one-time decision import is the owner's own act; the service identity has none to start or stop.
   'POST /api/v1/projects/:slug/decisions/import': 'owner-only',
   'POST /api/v1/projects/:slug/decisions/import/stop': 'owner-only',
+  // #1327 S5: «Заменено» is the account owner's own mark (`userOrOwnerMiddleware`); the service identity has none.
+  'POST /api/v1/decisions/:id/supersede': 'owner-only',
 };
 
 const STATE_CHANGING: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
