@@ -13,6 +13,8 @@ ARG NODE_IMAGE=node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+# The root `postinstall` script (#1452), which `npm ci` runs.
+COPY tools/postinstall/nx-minimatch-compat.mjs tools/postinstall/
 RUN wanted="$(node -p "require('./package.json').packageManager.replace(/^npm@/, '')")" \
   && npm install --global --no-audit --no-fund "npm@${wanted}" \
   && npm ci --no-audit --no-fund

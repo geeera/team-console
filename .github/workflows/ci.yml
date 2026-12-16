@@ -316,7 +316,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          paths='^([^/]+$|apps/|libs/|tools/runtime-image/|tools/nx-plugins/|tools/[^/]+/project\.json$|\.claude/product-team/|\.github/workflows/ci\.yml$|tools/ci/changed-paths\.mjs$)'
+          paths='^([^/]+$|apps/|libs/|tools/runtime-image/|tools/nx-plugins/|tools/postinstall/|tools/[^/]+/project\.json$|\.claude/product-team/|\.github/workflows/ci\.yml$|tools/ci/changed-paths\.mjs$)'
           # One plain assignment: a failing script stops the step (set -e) instead of reading as "no change".
           run=$(node tools/ci/changed-paths.mjs --event-scope "${paths}")
           # The job output gates the build on the exact string 'true'; anything else must not reach it.
