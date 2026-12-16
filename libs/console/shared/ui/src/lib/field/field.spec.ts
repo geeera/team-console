@@ -13,6 +13,7 @@ import { Field, FieldControl } from './field';
       [note]="note()"
       [required]="required()"
       [optionalHint]="optionalHint()"
+      [labelHidden]="labelHidden()"
     >
       <input tcInput type="text" />
     </tc-field>
@@ -24,6 +25,7 @@ class Host {
   readonly note = signal('');
   readonly required = signal(true);
   readonly optionalHint = signal(true);
+  readonly labelHidden = signal(false);
 }
 
 describe('Field', () => {
@@ -51,6 +53,16 @@ describe('Field', () => {
     expect(input.getAttribute('aria-invalid')).toBeNull();
     expect(input.getAttribute('aria-required')).toBe('true');
     expect(label.textContent).not.toContain('необязательно');
+  });
+
+  it('hides the label from sight only: it still names the control', async () => {
+    const { fixture, input, label } = await render();
+    expect(label.classList).not.toContain('tc-sr-only');
+    fixture.componentInstance.labelHidden.set(true);
+    await fixture.whenStable();
+    expect(label.classList).toContain('tc-sr-only');
+    expect(label.htmlFor).toBe(input.id);
+    expect(label.textContent).toContain('Repository');
   });
 
   it('reads label, then hint, then the control (hint explains it before it is reached)', async () => {

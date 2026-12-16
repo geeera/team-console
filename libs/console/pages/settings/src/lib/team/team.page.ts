@@ -11,7 +11,7 @@ import { Icon } from '@console/shared/ui';
 /**
  * `/settings/projects/:slug/team` (#688): Settings › project › Team, in the sub-page frame of Settings › Runners and
  * its own lazy chunk. The page is the frame and the way back; the editor owns the form, its states and its save. The
- * schedule (#1037) and the gate-source switch (#1106, drawn only for the owner) sit below it.
+ * schedule (#1037) and the gate-source switch (#1106, drawn only for the owner) sit below it, side by side on a Mac.
  */
 @Component({
   selector: 'tc-team-page',
@@ -29,21 +29,19 @@ import { Icon } from '@console/shared/ui';
         [focus]="focus() ?? null"
         [fragment]="fragment()"
       />
-      <!-- #1037: the scheduled start; its own draft and explicit save, outside the editor's save bar. -->
-      <tc-schedule-editor class="team-page__schedule" [slug]="slug()" />
-      <!-- #1106: an immediate, audited action of its own, outside the editor's draft and save bar. -->
-      <tc-gate-source-switch class="team-page__gate" [slug]="slug()" />
+      <!-- #1423 S4a: two peers side by side once the frame holds two --grid-min-card columns. -->
+      <div class="tc-grid">
+        <!-- #1037: the scheduled start; its own draft and explicit save, outside the editor's save bar. -->
+        <tc-schedule-editor [slug]="slug()" />
+        <!-- #1106: an immediate, audited action of its own, outside the editor's draft and save bar. -->
+        <tc-gate-source-switch [slug]="slug()" />
+      </div>
     </div>
   `,
   styleUrls: ['../settings-subpage.css'],
   styles: `
     .team-page {
       padding-bottom: var(--space-8);
-    }
-
-    .team-page__schedule,
-    .team-page__gate {
-      margin-top: var(--space-6);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

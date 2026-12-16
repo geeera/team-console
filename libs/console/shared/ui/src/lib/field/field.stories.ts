@@ -34,6 +34,9 @@ const form = `
     <tc-field [label]="'stories.field.searchLabel' | transloco" [hint]="'stories.field.searchHint' | transloco" [required]="false" [optionalHint]="false">
       <input tcInput type="search" name="search" placeholder="geeera/team-console" />
     </tc-field>
+    <tc-field [label]="'stories.field.repoLabel' | transloco" labelHidden [optionalHint]="false">
+      <input tcInput type="text" name="label-hidden" value="geeera/team-console" />
+    </tc-field>
   </form>
 `;
 

@@ -44,6 +44,11 @@ export class Field {
   readonly required = input(false, { transform: booleanAttribute });
   /** Turn off for search and filter boxes: they are never required, so the suffix is only noise (and read aloud). */
   readonly optionalHint = input(true, { transform: booleanAttribute });
+  /**
+   * The label names the control for assistive tech only (#1423 S4a): a cell of a table whose row and column headers
+   * already say it on screen. It stays a `<label for>`, so a click on it and the accessible name still work.
+   */
+  readonly labelHidden = input(false, { transform: booleanAttribute });
 
   readonly showsOptional = computed(() => !this.required() && this.optionalHint());
 

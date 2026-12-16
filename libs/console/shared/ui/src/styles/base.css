@@ -331,6 +331,21 @@ select {
   max-width: var(--page-w-read);
 }
 
+/*
+ * Short fields side by side (#1423 S4a): a number, a short select or a date take a `--field-w-short` column each, as
+ * many as fit, instead of one full-width row apiece; `.tc-field-grid__wide` spans the row (a long text, a group).
+ */
+.tc-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--field-w-short)), 1fr));
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+.tc-field-grid__wide {
+  grid-column: 1 / -1;
+}
+
 .tc-page__title {
   margin: 0;
   font: var(--type-page-title);
