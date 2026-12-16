@@ -5,6 +5,7 @@ import {
   decisionApiParamsOf,
   decisionLogFailureOf,
   NO_DECISION_FILTERS,
+  searchQueryOf,
   withoutRefusedFilter,
   withSupersedeLink,
   type DecisionLogFailure,
@@ -145,7 +146,7 @@ export class DecisionLogStore {
   /** Whether the chosen epic has any decision the caller sees, with the search, kind and item left out. */
   private async epicHasDecisions(filters: DecisionLogFilters): Promise<boolean> {
     const { q, kind, item } = filters;
-    if (q.trim() === '' && kind === null && item === null) {
+    if (searchQueryOf(q) === null && kind === null && item === null) {
       return false;
     }
     const probe = await this.api.list({

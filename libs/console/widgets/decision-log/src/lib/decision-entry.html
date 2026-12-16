@@ -121,8 +121,11 @@
         data-testid="decision-replaced-by"
         [routerLink]="['/decisions']"
         [queryParams]="{ focus: ref.id }"
-        >{{ (words === null ? 'decisions.replaced.by' : 'decisions.replaced.byWords') | transloco: { date:
-        (ref.decidedAt | localDay), words: words } }} →</a
+      >
+        @if (words === null) { {{ 'decisions.replaced.by' | transloco: { date: (ref.decidedAt | localDay) } }}
+        → } @else { @let around = ('decisions.replaced.byWords' | transloco: { date: (ref.decidedAt |
+        localDay), words: wordsSlot }).split(wordsSlot); {{ around[0] }}<span dir="auto">{{ words }}</span>{{
+        (around[1] ?? '') + ' →' }} }</a
       >
     </p>
     } @empty { @if (entry().supersededByHidden) {

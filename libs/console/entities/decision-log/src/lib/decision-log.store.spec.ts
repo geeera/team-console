@@ -157,6 +157,13 @@ describe('DecisionLogStore', () => {
     expect(store.entries().map((entry) => entry.id)).toEqual([3]);
   });
 
+  it('asks no second time for a one-letter search, which the first read never sent', async () => {
+    api.answers.push(page([]));
+    api.answers.push(page([4]));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'tc', epic: 99, q: 'r' });
+    expect(api.calls).toEqual([{ project: 'tc', epic: '99' }, { project: 'tc' }]);
+  });
+
   it('leaves «Без эпика» and an epic-less read alone when nothing matches', async () => {
     api.answers.push(page([]));
     await store.load({ ...NO_DECISION_FILTERS, project: 'tc', epic: 'none' });

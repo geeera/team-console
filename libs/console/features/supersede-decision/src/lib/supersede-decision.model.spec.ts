@@ -9,6 +9,7 @@ import {
   matchingCandidates,
   supersedeCandidatesOf,
   supersedeFailureOf,
+  truncateWords,
 } from './supersede-decision.model';
 
 const problem = (status: number, slug: string, extensions: Record<string, unknown> = {}) =>
@@ -56,8 +57,8 @@ describe('supersedeCandidatesOf', () => {
 });
 
 describe('canMarkSuperseded', () => {
-  const owned = { id: 'acc-1', role: 'owner' } as const;
-  const joined = { id: 'acc-2', role: 'member' } as const;
+  const owned = { id: 'acc-1', slug: 'one', name: 'One', role: 'owner' } as const;
+  const joined = { id: 'acc-2', slug: 'two', name: 'Two', role: 'member' } as const;
 
   it('waits for the memberships: none loaded yet, no action', () => {
     expect(canMarkSuperseded('acc-1', [])).toBe(false);
@@ -89,6 +90,13 @@ describe('replacementWordsOf', () => {
   it('cuts long words at 80 characters with «…»', () => {
     expect(replacementWordsOf({ ownerSaid: 'я'.repeat(81) })).toBe(`${'я'.repeat(80)}…`);
     expect(replacementWordsOf({ ownerSaid: 'я'.repeat(80) })).toBe('я'.repeat(80));
+  });
+});
+
+describe('truncateWords', () => {
+  it('counts code points and never splits a surrogate pair', () => {
+    expect(truncateWords('😀😀😀', 3)).toBe('😀😀😀');
+    expect(truncateWords('😀😀😀', 2)).toBe('😀😀…');
   });
 });
 
