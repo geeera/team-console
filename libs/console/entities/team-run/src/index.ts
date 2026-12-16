@@ -22,7 +22,13 @@ export {
   budgetFailureOf,
   budgetMoneyOf,
   budgetMonthOf,
+  budgetStopLineOf,
   teamResumeUrl,
   throwIfBudgetFailed,
 } from './lib/budget-resume';
-export type { BudgetActionFailure, BudgetActionResult, BudgetResumeTarget } from './lib/budget-resume';
+export type {
+  BudgetActionFailure,
+  BudgetActionResult,
+  BudgetResumeTarget,
+  BudgetStopLine,
+} from './lib/budget-resume';

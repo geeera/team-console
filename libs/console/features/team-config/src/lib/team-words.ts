@@ -87,8 +87,9 @@ const NOT_A_SETTING = new Set(['schema']);
 
 /**
  * A stored revision's diff in words (#688, UX spec §6 "Diff view"): Setting · Was · Now; a value that was not there
- * reads "not set" and its new value "Added: …", a removed one "Removed" — text, never colour alone. Every word is
- * interpolated, never HTML (threat model T4).
+ * reads "not set" and its new value "Added: …", a removed one "Removed" — text, never colour alone. A change a member
+ * is not sent the values of (`ownerOnly`, the budget, #1428) reads "visible to the owner only" on both sides, never as
+ * added or removed. Every word is interpolated, never HTML (threat model T4).
  */
 export function revisionChangesOf(
   t: Translate,
@@ -98,6 +99,10 @@ export function revisionChangesOf(
   return diff
     .filter((change) => !NOT_A_SETTING.has(change.path))
     .map((change) => {
+      if (change.ownerOnly === true) {
+        const hidden = t('teamConfig.value.ownerOnly');
+        return { path: change.path, label: fieldLabelOf(t, change.path), from: hidden, to: hidden };
+      }
       const hasFrom = Object.hasOwn(change, 'from');
       const hasTo = Object.hasOwn(change, 'to');
       const to = valueTextOf(t, lang, change.path, change.to);
@@ -122,6 +127,7 @@ export function rawDiffOf(diff: readonly TeamConfigChange[]): string {
       {
         ...(Object.hasOwn(change, 'from') ? { from: change.from } : {}),
         ...(Object.hasOwn(change, 'to') ? { to: change.to } : {}),
+        ...(change.ownerOnly === true ? { ownerOnly: true } : {}),
       },
     ]),
   );

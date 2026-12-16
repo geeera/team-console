@@ -70,7 +70,9 @@ export function draftOf(view: TeamConfigDto): TeamDraft {
     caps: resolved.caps,
     sprint: resolved.sprint,
     language: resolved.language,
-    monthlyUsd: view.budget.monthly_usd,
+    // A member is not sent the budget (#1428): their draft is read-only and never saved, and the page hides the row
+    // (`isBudgetHidden`), so this `null` is never shown or written as "no budget".
+    monthlyUsd: view.budget?.monthly_usd ?? null,
     cost: resolved.cost,
   };
 }

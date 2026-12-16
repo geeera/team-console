@@ -7,6 +7,7 @@ import {
   budgetDialogLabelsOf,
   budgetMoneyOf,
   budgetMonthOf,
+  budgetStopLineOf,
   throwIfBudgetFailed,
 } from '@console/entities/team-run';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
@@ -47,9 +48,9 @@ let nextBudgetStopId = 0;
  * reads Needs you again; the toast after a successful raise says "Team resumed" only when nothing else holds the
  * team paused (#739) — beside an owner's own pause (`stoppedAt === null` and `stop().paused`) it says the pause
  * stays, since raising the budget never touches it. `canManage` is `false` for a project member (#735, the read-only
- * rule of the Settings › Team UX spec, #630): the row then shows the figures only, with neither action, since both
+ * rule of the Settings › Team UX spec, #630): the row then shows its line only, with neither action, since both
  * write as the project's owner and would refuse with "Это может сделать только владелец проекта." anyway. A member's
- * row carries no spend (#1419, ADR 0013), so its figures name the budget and the month alone.
+ * row carries no spend (#1419) and no budget (#1428, ADR 0013), so its line names the month alone.
  */
 @Component({
   selector: 'tc-budget-stop',
@@ -67,9 +68,7 @@ let nextBudgetStopId = 0;
         {{ 'budget.stop.title' | transloco: { project: stop().project.name } }}
       </h2>
       <p class="budget-stop__body" data-testid="budget-stop-body">
-        {{
-          (figures().spent === null ? 'budget.stop.bodyNoSpend' : 'budget.stop.body') | transloco: figures()
-        }}
+        {{ line().key | transloco: line().params }}
       </p>
       @if (canManage()) {
         <div class="budget-stop__actions">
@@ -130,7 +129,7 @@ export class BudgetStop {
 
   readonly stop = input.required<QuestionBudgetStop>();
   /**
-   * Whether this identity may use the two actions (#735): `false` for a project member, who sees the figures only.
+   * Whether this identity may use the two actions (#735): `false` for a project member, who sees the line only.
    * Defaults to `true` so every caller that does not yet carry the owner/member signal keeps today's behaviour.
    */
   readonly canManage = input<boolean>(true);
@@ -140,16 +139,8 @@ export class BudgetStop {
   readonly resolved = output<void>();
 
   protected readonly titleId = `tc-budget-stop-${String(nextBudgetStopId++)}`;
-  /** `spent` is `null` for a member (#1419): the server sends the month's spend to the account owner only. */
-  protected readonly figures = computed(() => {
-    const stop = this.stop();
-    const lang = this.lang();
-    return {
-      spent: stop.spentUsd === undefined ? null : budgetMoneyOf(stop.spentUsd, lang),
-      budget: budgetMoneyOf(stop.budgetUsd, lang),
-      month: budgetMonthOf(stop.month, lang),
-    };
-  });
+  /** The owner's figures, or a member's month alone (#1419, #1428): the server sends amounts to the owner only. */
+  protected readonly line = computed(() => budgetStopLineOf(this.stop(), this.lang()));
   /** A non-budget pause holds beside this row (#739): raising the budget will not start the team again. */
   protected readonly staysPaused = computed(() => {
     const stop = this.stop();
@@ -158,6 +149,10 @@ export class BudgetStop {
 
   protected async resume(): Promise<void> {
     const stop = this.stop();
+    if (stop.budgetUsd === undefined) {
+      // Only the owner is sent the budget (#1428), and only the owner has this action: no confirm without its figure.
+      return;
+    }
     const isDone = await this.budgetResume.confirmResume({
       slug: stop.project.slug,
       projectName: stop.project.name,
@@ -170,12 +165,14 @@ export class BudgetStop {
 
   protected async raise(): Promise<void> {
     const stop = this.stop();
-    const spentUsd = stop.spentUsd;
-    const { spent, month } = this.figures();
-    if (spentUsd === undefined || spent === null) {
-      // The dialog's floor is the spend, which only the owner is sent (#1419); never judge a budget without it.
+    const { spentUsd, budgetUsd } = stop;
+    if (spentUsd === undefined || budgetUsd === undefined) {
+      // The dialog's floor is the spend and its start the budget, which only the owner is sent (#1419, #1428).
       return;
     }
+    const lang = this.lang();
+    const spent = budgetMoneyOf(spentUsd, lang);
+    const month = budgetMonthOf(stop.month, lang);
     const staysPaused = this.staysPaused();
     const isDone = await this.sheet.confirm({
       title: this.t('budget.raise.title', { project: stop.project.name }),
@@ -184,7 +181,7 @@ export class BudgetStop {
       input: {
         label: this.t('budget.raise.label'),
         hint: this.t('budget.raise.hint'),
-        value: String(stop.budgetUsd),
+        value: String(budgetUsd),
         maxLength: 6,
         check: (value: string): ConfirmCheck => {
           const error = budgetInputErrorOf(value, spentUsd);

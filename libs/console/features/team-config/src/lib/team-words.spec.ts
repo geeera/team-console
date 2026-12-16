@@ -86,6 +86,17 @@ describe('revisionChangesOf', () => {
     ]);
   });
 
+  it('words a member’s budget change (ownerOnly, #1428) as owner-only on both sides, never added or removed', () => {
+    expect(revisionChangesOf(t, 'en', [{ path: 'budget.monthly_usd', ownerOnly: true }])).toEqual([
+      {
+        path: 'budget.monthly_usd',
+        label: 'teamConfig.field.budget.monthly_usd',
+        from: 'teamConfig.value.ownerOnly',
+        to: 'teamConfig.value.ownerOnly',
+      },
+    ]);
+  });
+
   it('keeps markup in a stored value as plain text (T4)', () => {
     const [row] = revisionChangesOf(t, 'en', [
       { path: 'gates.code_paths', from: ['apps/**'], to: ['<img src=x onerror=alert(1)>'] },
@@ -103,6 +114,12 @@ describe('rawDiffOf', () => {
     expect(JSON.parse(raw)).toEqual({
       'roles.qa.effort': { from: 'high', to: 'medium' },
       'budget.monthly_usd': { to: 200 },
+    });
+  });
+
+  it('marks a member’s budget change ownerOnly, with no value (#1428)', () => {
+    expect(JSON.parse(rawDiffOf([{ path: 'budget.monthly_usd', ownerOnly: true }]))).toEqual({
+      'budget.monthly_usd': { ownerOnly: true },
     });
   });
 });

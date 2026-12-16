@@ -76,7 +76,8 @@ function withFakes(fakes: Fakes) {
     config: stored,
     revision,
     preset: presetViewOf(stored),
-    budget: { monthly_usd: null },
+    // As the Worker answers (#1428): a member is not sent the budget.
+    ...(fakes.canManage === false ? {} : { budget: { monthly_usd: null } }),
     resolved: resolveTeamConfig(stored, { revision, accessSource: 'subscription' }),
     updatedAt: null,
     updatedBy: null,

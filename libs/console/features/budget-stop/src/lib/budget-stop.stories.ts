@@ -56,15 +56,14 @@ export const BesideAnOwnerPause: Story = {
   args: { stop: { ...STOP, stoppedAt: null, paused: true } },
 };
 /**
- * A project member (#735): the figures only, no `Resume this month` or `Raise budget`. The server sends a member no
- * spend (#1419), so the row names the budget and the month alone.
+ * A project member (#735): the line only, no `Resume this month` or `Raise budget`. The server sends a member neither
+ * the spend (#1419) nor the budget (#1428), so the row names the month alone.
  */
 export const MemberReadOnly: Story = {
   args: {
     stop: {
       project: STOP.project,
       month: STOP.month,
-      budgetUsd: STOP.budgetUsd,
       stoppedAt: STOP.stoppedAt,
       paused: false,
       canManage: false,

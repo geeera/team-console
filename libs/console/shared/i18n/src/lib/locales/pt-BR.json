@@ -3395,7 +3395,7 @@
     "stop": {
       "title": "Orçamento esgotado — {{project}}",
       "body": "A equipe parou: {{spent}} de {{budget}} gastos em {{month}} (estimativa do Claude Code). Os jobs em execução foram concluídos; nada novo começa.",
-      "bodyNoSpend": "A equipe parou: o orçamento de {{budget}} para {{month}} se esgotou (estimativa do Claude Code). Os jobs em execução foram concluídos; nada novo começa.",
+      "bodyMember": "A equipe parou: o orçamento para {{month}} se esgotou. Os jobs em execução foram concluídos; nada novo começa.",
       "resume": "Retomar neste mês",
       "raise": "Aumentar orçamento",
       "readonly": "Somente o proprietário do projeto decide sobre o orçamento.",
@@ -3541,6 +3541,7 @@
       "range": "Permitido de {{min}} a {{max}}.",
       "budget": "Orçamento mensal, USD (vazio = sem limite)",
       "budgetHelp": "Uma estimativa do Claude Code, não um limite rígido. O limite rígido é o do seu workspace da Anthropic.",
+      "budgetOwnerOnly": "Somente o proprietário do projeto vê o valor do orçamento.",
       "budgetRange": "Informe dólares inteiros de {{min}} a {{max}}, ou deixe vazio.",
       "suggest": "Para a predefinição {{preset}}, sugerimos {{usd}} por mês.",
       "perMonth": "{{usd}} por mês",
@@ -3650,6 +3651,7 @@
       "yes": "ativado",
       "no": "desativado",
       "noBudget": "sem limite",
+      "ownerOnly": "visível somente para o proprietário do projeto",
       "none": "nenhum",
       "api_key": "Chave de API",
       "subscription": "Assinatura do Claude"
@@ -3795,7 +3797,7 @@
       "title": "Orçamento esgotado",
       "waivedTitle": "{{month}} — sem limite",
       "waivedBody": "Em {{date}} você escolheu “Retomar neste mês”. Gasto: {{spent}} de {{budget}}; o orçamento não vai parar a equipe até {{until}}.",
-      "waivedBodyNoSpend": "Em {{date}}, “Retomar neste mês” foi escolhido: o orçamento de {{budget}} não vai parar a equipe até {{until}}.",
+      "waivedBodyMember": "Em {{date}}, “Retomar neste mês” foi escolhido: o orçamento não vai parar a equipe até {{until}}.",
       "waivedEnds": "Se você mudar o orçamento, a isenção termina: o novo orçamento vale na hora, e a equipe para quando o gasto do mês chegar a ele.",
       "waivedEditing": "Ao salvar, {{month}} volta a ter o limite de {{budget}}.",
       "waivedEditingNone": "Ao salvar, não haverá orçamento: a isenção deixa de ser necessária.",

@@ -3,10 +3,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { budgetMoneyOf, budgetMonthOf } from '@console/entities/team-run';
 import { intlLocaleOf, localDayOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Callout } from '@console/shared/ui';
-import type { TeamBudgetMonthDto } from '@shared/contracts';
+import type { MonthWithBudget } from './budget-month';
 
-/** A waived month (#737): "Resume this month" was chosen, so `waivedAt` is set and the month has a budget. */
-export type WaivedMonthDto = TeamBudgetMonthDto & { readonly budgetUsd: number; readonly waivedAt: string };
+/**
+ * A waived month (#737): "Resume this month" was chosen, so `waivedAt` is set and the month has a budget — whose amount
+ * only the owner is sent (#1428).
+ */
+export type WaivedMonthDto = MonthWithBudget & { readonly waivedAt: string };
 
 /** The first day of the UTC month after `month` (`YYYY-MM`), when the budget caps the team again; `null` if malformed. */
 export function waiverEndOf(month: string): Date | null {
@@ -50,8 +53,10 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
       </h3>
       <p class="waived__text" data-testid="team-waived-body">
         {{
-          (words().spent === null ? 'teamConfig.budget.waivedBodyNoSpend' : 'teamConfig.budget.waivedBody')
-            | transloco: words()
+          (words().spent === null || words().budget === null
+            ? 'teamConfig.budget.waivedBodyMember'
+            : 'teamConfig.budget.waivedBody'
+          ) | transloco: words()
         }}
       </p>
       <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
@@ -100,9 +105,9 @@ export class WaivedMonth {
       month: capitalised(budgetMonthOf(month.month, lang)),
       monthLower: budgetMonthOf(month.month, lang),
       date: localDayOf(month.waivedAt, lang),
-      // A member is not sent the spend (#1419): the line then names the budget alone.
+      // A member is sent neither the spend (#1419) nor the budget (#1428): the line then names the dates alone.
       spent: month.spentUsd === undefined ? null : budgetMoneyOf(month.spentUsd, lang),
-      budget: budgetMoneyOf(month.budgetUsd, lang),
+      budget: month.budgetUsd === undefined ? null : budgetMoneyOf(month.budgetUsd, lang),
       until: end === null ? month.month : utcDayOf(end, lang),
     };
   });

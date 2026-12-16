@@ -3395,7 +3395,7 @@
     "stop": {
       "title": "Budget aufgebraucht – {{project}}",
       "body": "Das Team ist gestoppt: {{spent}} von {{budget}} für {{month}} verbraucht (Schätzung von Claude Code). Laufende Jobs wurden abgeschlossen; es beginnt nichts Neues.",
-      "bodyNoSpend": "Das Team ist gestoppt: Das Budget von {{budget}} für {{month}} ist aufgebraucht (Schätzung von Claude Code). Laufende Jobs wurden abgeschlossen; es beginnt nichts Neues.",
+      "bodyMember": "Das Team ist gestoppt: Das Budget für {{month}} ist aufgebraucht. Laufende Jobs wurden abgeschlossen; es beginnt nichts Neues.",
       "resume": "Für diesen Monat fortsetzen",
       "raise": "Budget erhöhen",
       "readonly": "Über das Budget entscheidet nur der Projektinhaber.",
@@ -3541,6 +3541,7 @@
       "range": "Zulässig sind {{min}} bis {{max}}.",
       "budget": "Monatsbudget in USD (leer = kein Limit)",
       "budgetHelp": "Eine Schätzung auf Basis von Claude Code, kein hartes Limit. Das harte Limit setzen Sie im Anthropic-Arbeitsbereich.",
+      "budgetOwnerOnly": "Die Höhe des Budgets sieht nur der Projektinhaber.",
       "budgetRange": "Geben Sie ganze Dollar von {{min}} bis {{max}} ein oder lassen Sie das Feld leer.",
       "suggest": "Für das Set „{{preset}}“ empfehlen wir {{usd}} pro Monat.",
       "perMonth": "{{usd}} pro Monat",
@@ -3650,6 +3651,7 @@
       "yes": "an",
       "no": "aus",
       "noBudget": "kein Limit",
+      "ownerOnly": "nur für den Projektinhaber sichtbar",
       "none": "keine",
       "api_key": "API-Schlüssel",
       "subscription": "Claude-Abo"
@@ -3795,7 +3797,7 @@
       "title": "Budget erschöpft",
       "waivedTitle": "{{month}} — kein Limit",
       "waivedBody": "Am {{date}} haben Sie „Für diesen Monat fortsetzen“ gewählt. Ausgegeben: {{spent}} von {{budget}}; das Budget hält das Team bis {{until}} nicht an.",
-      "waivedBodyNoSpend": "Am {{date}} wurde „Für diesen Monat fortsetzen“ gewählt: Das Budget von {{budget}} hält das Team bis {{until}} nicht an.",
+      "waivedBodyMember": "Am {{date}} wurde „Für diesen Monat fortsetzen“ gewählt: Das Budget hält das Team bis {{until}} nicht an.",
       "waivedEnds": "Wenn Sie das Budget ändern, endet die Ausnahme: Das neue Budget gilt sofort, und das Team stoppt, sobald die Monatsausgaben es erreichen.",
       "waivedEditing": "Nach dem Speichern ist {{month}} wieder auf {{budget}} begrenzt.",
       "waivedEditingNone": "Nach dem Speichern gibt es kein Budget: Die Ausnahme wird nicht mehr benötigt.",
