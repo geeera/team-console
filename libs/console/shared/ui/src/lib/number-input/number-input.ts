@@ -158,13 +158,15 @@ export class NumberInput implements ControlValueAccessor, Validator {
   protected readonly increaseLabel = computed(() => this.t('ui.numberInput.increase'));
 
   private onChange: (value: number | null) => void = () => undefined;
+  private isReporting = false;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
 
   writeValue(value: unknown): void {
     const next = typeof value === 'number' && Number.isFinite(value) ? value : null;
-    // An echo of what the field just reported (`null` back for text that is not a number) keeps the text as typed.
-    if (next === this.value() && (next !== null || this.text() !== '')) {
+    // A parent that writes our own report straight back (`null` for «1,» mid-typing) must not wipe the text; any
+    // other write — `reset()`, `setValue(null)` — is the form's word and replaces the text and the problem.
+    if (this.isReporting && next === this.value()) {
       return;
     }
     this.value.set(next);
@@ -208,7 +210,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
     }
     if (parsed !== this.value()) {
       this.value.set(parsed);
-      this.onChange(parsed);
+      this.report(parsed);
     }
   }
 
@@ -241,7 +243,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
     this.setProblem(this.problemOf(next));
     if (next !== this.value()) {
       this.value.set(next);
-      this.onChange(next);
+      this.report(next);
     }
   }
 
@@ -251,7 +253,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
       this.setProblem(null);
       if (this.value() !== null) {
         this.value.set(null);
-        this.onChange(null);
+        this.report(null);
       }
       return;
     }
@@ -262,7 +264,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
       this.setProblem({ kind: 'invalid', message: this.t('ui.numberInput.invalid', { example }) });
       if (this.value() !== null) {
         this.value.set(null);
-        this.onChange(null);
+        this.report(null);
       }
       return;
     }
@@ -296,6 +298,15 @@ export class NumberInput implements ControlValueAccessor, Validator {
         };
       case 'invalid':
         return { kind, message: this.t('ui.numberInput.invalid', { example: formatNumber(0, bounds.step) }) };
+    }
+  }
+
+  private report(value: number | null): void {
+    this.isReporting = true;
+    try {
+      this.onChange(value);
+    } finally {
+      this.isReporting = false;
     }
   }
 

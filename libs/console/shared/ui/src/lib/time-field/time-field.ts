@@ -137,13 +137,15 @@ export class TimeField implements ControlValueAccessor, Validator {
   protected readonly placeholder = computed(() => this.t('ui.timeField.placeholder'));
 
   private onChange: (value: string | null) => void = () => undefined;
+  private isReporting = false;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
 
   writeValue(value: unknown): void {
     const time = isClockTime(value) ? value : null;
-    // An echo of what the field just reported (`null` back for text that is not a time) keeps the text as typed.
-    if (time === this.value() && (time !== null || this.text() !== '')) {
+    // A parent that writes our own report straight back (`null` for text that is not a time) must not wipe the
+    // text; any other write — `reset()`, `setValue(null)` — is the form's word and replaces the text and the problem.
+    if (this.isReporting && time === this.value()) {
       return;
     }
     this.value.set(time);
@@ -194,8 +196,10 @@ export class TimeField implements ControlValueAccessor, Validator {
     }
     if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !this.isDisabled() && !this.readonly()) {
       event.preventDefault();
-      // What is typed but not yet committed counts, so ↑ on «9» gives 09:05, not 00:05.
-      const from = this.value() ?? parseTypedTime(this.text());
+      // What is typed but not yet committed comes first, so ↑ on «14» over a committed 09:00 gives 14:05; text
+      // that does not read as a time steps from the committed value, and an emptied field starts over.
+      const typed = this.text().trim();
+      const from = typed === '' ? null : (parseTypedTime(typed) ?? this.value());
       this.commit(shiftTime(from, event.key === 'ArrowUp' ? 1 : -1, this.step(), this.bounds()));
     }
   }
@@ -205,7 +209,7 @@ export class TimeField implements ControlValueAccessor, Validator {
     this.setProblem(this.problemOf(time));
     if (time !== this.value()) {
       this.value.set(time);
-      this.onChange(time);
+      this.report(time);
     }
   }
 
@@ -215,7 +219,7 @@ export class TimeField implements ControlValueAccessor, Validator {
       this.setProblem(null);
       if (this.value() !== null) {
         this.value.set(null);
-        this.onChange(null);
+        this.report(null);
       }
       return;
     }
@@ -225,7 +229,7 @@ export class TimeField implements ControlValueAccessor, Validator {
       this.setProblem({ kind: 'invalid', message: this.t('ui.timeField.invalid', { example: '09:30' }) });
       if (this.value() !== null) {
         this.value.set(null);
-        this.onChange(null);
+        this.report(null);
       }
       return;
     }
@@ -245,6 +249,15 @@ export class TimeField implements ControlValueAccessor, Validator {
         return { kind, message: this.t('ui.timeField.max', { time: bounds.max }) };
       case 'invalid':
         return { kind, message: this.t('ui.timeField.invalid', { example: '09:30' }) };
+    }
+  }
+
+  private report(value: string | null): void {
+    this.isReporting = true;
+    try {
+      this.onChange(value);
+    } finally {
+      this.isReporting = false;
     }
   }
 

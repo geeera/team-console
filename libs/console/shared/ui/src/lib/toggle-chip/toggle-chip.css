@@ -71,15 +71,18 @@
   color: inherit;
 }
 
-:host(:disabled),
-:host([aria-disabled='true']) {
+:host(:disabled) {
   cursor: default;
   opacity: var(--disabled-opacity);
 }
 
+/* Unavailable with a reason (#107, after `Button[off]`): a dashed edge, still readable, never faded below AA. */
+:host([aria-disabled='true']),
 :host([aria-disabled='true']:hover) {
+  border-style: dashed;
   background: var(--surface);
   color: var(--text-2);
+  cursor: default;
 }
 
 /* Windows High Contrast: the on state would lose its fill, so it takes the system highlight. */

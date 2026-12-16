@@ -118,6 +118,52 @@ describe('TimeField', () => {
     expect(input.value).toBe('09:05');
   });
 
+  it('steps from the typed text over a committed value, and from the start once the text is emptied', async () => {
+    const { host, input, settle } = await render();
+    type(input, '14');
+    key(input, 'ArrowUp');
+    await settle();
+    expect(host.control.value).toBe('14:05');
+    expect(input.value).toBe('14:05');
+
+    type(input, 'abc');
+    key(input, 'ArrowDown');
+    await settle();
+    expect(host.control.value).toBe('14:00');
+
+    type(input, '');
+    key(input, 'ArrowUp');
+    await settle();
+    expect(host.control.value).toBe('00:00');
+  });
+
+  it('drops text that is not a time, its problem and the validator error on reset() and setValue(null)', async () => {
+    const { host, input, settle } = await render();
+    type(input, 'noon');
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(host.problem()?.kind).toBe('invalid');
+    expect(host.control.errors).toEqual({ timeField: { kind: 'invalid' } });
+
+    host.control.reset();
+    await settle();
+    expect(input.value).toBe('');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(host.problem()).toBeNull();
+    expect(host.control.errors).toBeNull();
+
+    host.min.set('10:00');
+    await settle();
+    host.control.setValue('09:00');
+    await settle();
+    expect(host.problem()?.kind).toBe('min');
+    host.control.setValue(null);
+    await settle();
+    expect(input.value).toBe('');
+    expect(host.problem()).toBeNull();
+    expect(host.control.valid).toBe(true);
+  });
+
   it('empties with the text and follows a disabled form control', async () => {
     const { host, input, settle } = await render();
     type(input, '  ');

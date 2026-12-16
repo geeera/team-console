@@ -132,6 +132,46 @@ describe('NumberInput', () => {
     expect(host.problem()).toBeNull();
   });
 
+  it('drops text that is not a number, its problem and the validator error on reset() and setValue(null)', async () => {
+    const { host, input, settle } = await render();
+    type(input, 'abc');
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(host.problem()?.kind).toBe('invalid');
+    expect(host.control.errors).toEqual({ numberInput: { kind: 'invalid' } });
+
+    host.control.reset();
+    await settle();
+    expect(input.value).toBe('');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(host.problem()).toBeNull();
+    expect(host.control.errors).toBeNull();
+
+    type(input, '12');
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(host.problem()?.kind).toBe('max');
+    host.control.setValue(null);
+    await settle();
+    expect(input.value).toBe('');
+    expect(host.problem()).toBeNull();
+    expect(host.control.valid).toBe(true);
+  });
+
+  it('keeps «1,» while a parent writes the reported value straight back, so typing is not interrupted', async () => {
+    const { host, input, settle } = await render();
+    host.control.setValue(null);
+    await settle();
+    const echo = host.control.valueChanges.subscribe((value) =>
+      host.control.setValue(value, { emitEvent: false }),
+    );
+    type(input, '1,');
+    await settle();
+    echo.unsubscribe();
+    expect(host.control.value).toBe(1);
+    expect(input.value).toBe('1,');
+  });
+
   it('empties with the text and follows a disabled form control', async () => {
     const { host, root, input, settle } = await render();
     type(input, '');

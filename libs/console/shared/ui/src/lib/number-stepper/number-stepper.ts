@@ -16,7 +16,7 @@ import { Icon } from '../icon/icon';
   imports: [Icon],
   template: `
     <button
-      class="tc-stepper__btn tc-step-btn"
+      class="tc-step-btn"
       type="button"
       tabindex="-1"
       data-testid="stepper-decrease"
@@ -43,7 +43,7 @@ import { Icon } from '../icon/icon';
       >{{ valueText() }}</span
     >
     <button
-      class="tc-stepper__btn tc-step-btn"
+      class="tc-step-btn"
       type="button"
       tabindex="-1"
       data-testid="stepper-increase"

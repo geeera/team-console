@@ -20,7 +20,8 @@
   height: var(--check-glyph);
   margin: 0;
   padding: 0;
-  border: var(--border-w) solid var(--border-strong);
+  /* An unfilled box has no text to identify it, so its edge is the 3:1 `--control-edge`, not the hairline. */
+  border: var(--border-w) solid var(--control-edge);
   border-radius: var(--r-xs);
   background: var(--surface);
   color: var(--accent-contrast);
@@ -34,7 +35,8 @@
   border-radius: var(--r-round);
 }
 
-.tc-check-glyph:hover:not(:disabled) {
+/* Only an unfilled, valid box darkens on hover; the checked, invalid and forced-colors edges are their own. */
+.tc-check-glyph:hover:not(:disabled, :checked, :indeterminate, [aria-invalid='true']) {
   border-color: var(--text-2);
 }
 
@@ -106,10 +108,19 @@
     color: HighlightText;
   }
 
+  .tc-check-glyph:hover:not(:disabled, :checked, :indeterminate, [aria-invalid='true']) {
+    border-color: ButtonText;
+  }
+
   .tc-check-glyph:checked,
   .tc-check-glyph:indeterminate {
     border-color: Highlight;
     background: Highlight;
+  }
+
+  /* `forced-color-adjust: none` would let base.css's `--focus` ring through in its own colour. */
+  .tc-check-glyph:focus-visible {
+    outline-color: Highlight;
   }
 
   .tc-check-glyph:disabled {

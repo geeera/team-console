@@ -1,4 +1,5 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { CHECK_GLYPH_CLASS } from '../choice/choice';
 
 /**
  * A row of a `tc-list` the user ticks or unticks: a native checkbox and its label as one 44 px tap target, so the
@@ -20,7 +21,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } fr
     <label class="tc-check-row__label">
       <input
         type="checkbox"
-        class="tc-check-row__box tc-check-glyph"
+        class="tc-check-row__box"
+        [class]="glyphClass"
         [checked]="checked()"
         [disabled]="disabled()"
         (change)="checked.set($any($event.target).checked)"
@@ -36,6 +38,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } fr
   host: { class: 'tc-check-row', role: 'listitem' },
 })
 export class CheckRow {
+  protected readonly glyphClass = CHECK_GLYPH_CLASS;
   readonly checked = model(false);
   readonly disabled = input(false, { transform: booleanAttribute });
 }

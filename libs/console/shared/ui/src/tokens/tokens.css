@@ -712,6 +712,40 @@
   --night-chart-other: #9270c6;
 }
 
+/* 11f · control edge (#1423 S3) — the edge of an unfilled form control the kit draws itself (`.tc-check-glyph`): a
+ *       checkbox or radio has no text to identify it, so its edge is WCAG 1.4.11's ≥ 3:1 on `--surface` and `--bg`
+ *       (`role-contrast.spec.ts`, `pult-contrast.spec.ts`). Paper Desk's `--border-strong` is a hairline at 1.6:1 and
+ *       keeps that job; «Пульт» and `tc-night` edges already pass, so they reuse theirs. Every themed selector of 9–11d
+ *       is repeated so the pair wins the cascade it would lose to the scheme block of the same specificity. */
+:root,
+[data-theme='light'] {
+  --control-edge: #8a8071;
+}
+
+[data-theme='dark'] {
+  --control-edge: #7d7669;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --control-edge: #7d7669;
+  }
+}
+
+.tc-night,
+[data-skin='pult'],
+[data-theme='dark'][data-skin='pult'],
+[data-theme='dark'] [data-skin='pult'] {
+  --control-edge: var(--border-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'])[data-skin='pult'],
+  :root:not([data-theme='light']) [data-skin='pult'] {
+    --control-edge: var(--border-strong);
+  }
+}
+
 /* 12 · reduced motion — durations collapse to a frame; components read them and animate nothing.
  *      --dur-fade stays at 120ms: the "Signature moment" direction keeps an instant swap with a
  *      120ms fade for the stamp even with reduced motion, it is not part of the collapse. */
