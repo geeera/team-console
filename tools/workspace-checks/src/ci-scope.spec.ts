@@ -68,6 +68,17 @@ function patternOf(script: string, name: string): RegExp {
   return new RegExp(source, 'i');
 }
 
+/**
+ * Whether `shards` is exactly the complete set `1/N..N/N`, one of each, in any order: sorted by each shard's
+ * numeric index rather than as a string, so `10/10` sorting before `2/10` as text does not hide a missing
+ * shard once a matrix reaches 10 (#992 `lint-test-build-shard`, #1443 `e2e-shard` matrix — both use this).
+ */
+const isCompleteShardSet = (shards: readonly (string | undefined)[]): boolean => {
+  const indexOf = (shard: string | undefined): number => Number(shard?.split('/')[0]);
+  const byIndex = [...shards].sort((a, b) => indexOf(a) - indexOf(b));
+  return JSON.stringify(byIndex) === JSON.stringify(shards.map((_, at) => `${at + 1}/${shards.length}`));
+};
+
 /** The repository scripts a step runs with `node`. */
 const nodeScripts = (script: string): readonly string[] =>
   [...withoutComments(script).matchAll(/\bnode (tools\/[\w./-]+)/g)].flatMap((match) => match[1] ?? []);
@@ -311,6 +322,17 @@ function emptyShardProblems(script: string): readonly string[] {
 }
 
 describe('ci.yml scope decisions', () => {
+  describe('isCompleteShardSet', () => {
+    it('passes a complete set of 10, where a string sort would put 10/10 right after 1/10', () => {
+      const shards = Array.from({ length: 10 }, (_, at) => `${at + 1}/10`);
+      expect(isCompleteShardSet(shards)).toBe(true);
+    });
+
+    it('fails a set that is missing a shard', () => {
+      expect(isCompleteShardSet(['1/4', '2/4', '4/4'])).toBe(false);
+    });
+  });
+
   it('never lists changed paths with a line-based git command', () => {
     const lineBased = allRuns.filter((run) =>
       /\bgit\b[^\n|;&]*\b(diff|diff-tree|log|show|status|ls-files)\b[^\n]*--name-(only|status)/.test(run),
@@ -490,7 +512,7 @@ describe('ci.yml scope decisions', () => {
     expect(include.filter((entry) => entry['kind'] !== 'static' && entry['kind'] !== 'test')).toEqual([]);
     const shards = include.filter((entry) => entry['kind'] === 'test').map((entry) => entry['shard']);
     expect(shards.length).toBeGreaterThan(0);
-    expect([...shards].sort()).toEqual(shards.map((_, at) => `${at + 1}/${shards.length}`));
+    expect(isCompleteShardSet(shards)).toBe(true);
     expect(new Set(include.map((entry) => entry['name'])).size).toBe(include.length);
     // Each target still has a step, and only the job of its kind runs it.
     const steps = stepsOf('lint-test-build-shard') as readonly (Step & { readonly if?: string })[];
@@ -884,7 +906,7 @@ describe('ci.yml scope decisions', () => {
       }
       expect(byProject.size).toBeGreaterThan(0);
       for (const [project, shards] of byProject) {
-        expect([...shards].sort(), project).toEqual(shards.map((_, at) => `${at + 1}/${shards.length}`));
+        expect(isCompleteShardSet(shards), project).toBe(true);
       }
       // Every unsharded entry is its own project (e.g. iphone-webkit, desktop-firefox): no project mixes
       // sharded and unsharded matrix rows.
@@ -892,6 +914,19 @@ describe('ci.yml scope decisions', () => {
         .filter((entry) => entry['shard'] === undefined)
         .map((entry) => entry['project']);
       for (const project of unshardedProjects) expect(byProject.has(project ?? '')).toBe(false);
+    });
+
+    // #1455: the test above checks the shape of whichever sharded projects exist, not which ones they are — it
+    // would still pass if every `desktop` row were deleted. Pin the projects the suite actually relies on.
+    it('keeps iphone and desktop sharded, and desktop-firefox/iphone-webkit as their own unsharded rows', () => {
+      const sharded = new Set(
+        include.filter((entry) => entry['shard'] !== undefined).map((entry) => entry['project']),
+      );
+      for (const project of ['iphone', 'desktop']) expect(sharded.has(project)).toBe(true);
+      const unsharded = new Set(
+        include.filter((entry) => entry['shard'] === undefined).map((entry) => entry['project']),
+      );
+      for (const project of ['desktop-firefox', 'iphone-webkit']) expect(unsharded.has(project)).toBe(true);
     });
 
     it('gives every matrix row its own display name', () => {
