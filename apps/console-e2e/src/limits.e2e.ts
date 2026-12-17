@@ -7,6 +7,7 @@ import { enrolRunner } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, type Stack } from './support/stack';
 import { localD1, sqlText } from './support/tracker-seed';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * «Лимиты» (#1326 S2) on the real local stack at 1440 px and 390 px. A runner enrolled through the owner's code has
@@ -112,9 +113,9 @@ test('the owner reads a runner’s window and changes the concurrency rule throu
   await page.route(
     (url) => url.pathname === `/api/v1/accounts/${OWNER_ACCOUNT_ID}/limit-policy`,
     async (route) => {
-      const response = await route.fetch();
-      saves.push(response.status());
-      await route.fulfill({ response });
+      const fetched = await fetchRoute(route);
+      saves.push(fetched.response.status());
+      await route.fulfill(forwarded(fetched));
     },
   );
 
@@ -178,9 +179,9 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
   await page.route(
     (url) => url.pathname.endsWith('/limits') || url.pathname.endsWith('/cost'),
     async (route) => {
-      const response = await route.fetch();
-      answers.push({ path: new URL(route.request().url()).pathname, status: response.status() });
-      await route.fulfill({ response });
+      const fetched = await fetchRoute(route);
+      answers.push({ path: new URL(route.request().url()).pathname, status: fetched.response.status() });
+      await route.fulfill(forwarded(fetched));
     },
   );
 

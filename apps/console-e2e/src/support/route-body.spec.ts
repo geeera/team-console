@@ -1,6 +1,6 @@
 import type { APIResponse, Route } from '@playwright/test';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchRoute, forwarded, observeRoute, rewriteJson, sendThenDrop } from './route-body';
+import { fetchRoute, forwarded, observeRoute, rewriteJson } from './route-body';
 
 function routeAnswering(payload: unknown) {
   const raw = Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload));
@@ -9,7 +9,6 @@ function routeAnswering(payload: unknown) {
   const route = {
     fetch: vi.fn(async () => response),
     fulfill: vi.fn(async () => undefined),
-    abort: vi.fn(async () => undefined),
   };
   return { route: route as unknown as Route, raw, response, calls: route, body };
 }
@@ -58,14 +57,5 @@ describe('forwarded', () => {
   it('keeps only the response and its bytes', async () => {
     const { route, raw, response } = routeAnswering('x');
     expect(forwarded(await fetchRoute(route))).toEqual({ response, body: raw });
-  });
-});
-
-describe('sendThenDrop', () => {
-  it('runs the request and then aborts it', async () => {
-    const { route, calls } = routeAnswering({});
-    await sendThenDrop(route, 'connectionreset');
-    expect(calls.fetch).toHaveBeenCalledTimes(1);
-    expect(calls.abort).toHaveBeenCalledWith('connectionreset');
   });
 });

@@ -11,6 +11,7 @@ import { ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, type Stack } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * The budget stop (#684) end to end: the owner sets a monthly budget, a real runner (enrolled through the owner's code,
@@ -373,9 +374,9 @@ test('a member sees the stop on Needs you and in Team without the spend or the b
         url.pathname === `/api/v1/projects/${SLUG}/team/status` ||
         url.pathname === `/api/v1/projects/${SLUG}/team-config`,
       async (route) => {
-        const response = await route.fetch();
-        bodies.push({ path: new URL(route.request().url()).pathname, body: await response.json() });
-        await route.fulfill({ response });
+        const fetched = await fetchRoute(route);
+        bodies.push({ path: new URL(route.request().url()).pathname, body: fetched.json() });
+        await route.fulfill(forwarded(fetched));
       },
     );
     const noAmount = spaced(ru('budget.stop.bodyMember', { month: month() }));

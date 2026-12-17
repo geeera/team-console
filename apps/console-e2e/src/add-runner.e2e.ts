@@ -6,6 +6,7 @@ import { ru } from './support/i18n';
 import { claimStatus } from './support/runner';
 import { E2E_RUNNER_IMAGE_DIGEST } from './stack/local-stack';
 import { seed } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * Settings › Runners › «Подключить раннер» (#634 PR 4) end to end: the wizard shows the API's `setup` command (the
@@ -207,9 +208,9 @@ test('an expired request says so and closes without asking', async ({ page }) =>
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const body = (await response.json()) as EnrolmentIntentDto;
-    await route.fulfill({ response, json: { ...body, state: 'expired' } });
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as EnrolmentIntentDto;
+    await route.fulfill({ response: fetched.response, json: { ...body, state: 'expired' } });
   });
   const { dialog } = await commandFor(page, 'E2E Expired');
   await expect(dialog.getByTestId('wizard-expired')).toContainText(ru('runners.wizard.expired.title'));
@@ -248,15 +249,15 @@ test('a 409 "changed" on approve shows the server’s code again and never appro
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const body = (await response.json()) as EnrolmentIntentDto;
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as EnrolmentIntentDto;
     if (body.state !== 'bound' || body.fingerprint === null) {
-      await route.fulfill({ response, json: body });
+      await route.fulfill({ response: fetched.response, json: body });
       return;
     }
     tamper = false;
     await route.fulfill({
-      response,
+      response: fetched.response,
       json: { ...body, fingerprint: body.fingerprint.split('-').reverse().join('-') },
     });
   });

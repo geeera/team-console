@@ -33,6 +33,7 @@ interface TestFixtures {
   allowedPageErrors: readonly RegExp[];
   pageErrors: void;
   stackHealth: void;
+  lateRoutes: void;
 }
 
 function externalStack(baseURL: string): Stack {

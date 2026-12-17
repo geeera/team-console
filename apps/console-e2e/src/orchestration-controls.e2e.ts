@@ -4,6 +4,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { asRunner, claimStatus, enrolRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * The team's Start and Stop beside Run now (#1042, ADR 0010) on the real local stack: the owner presses Start, the
@@ -29,8 +30,8 @@ async function routeJobs(page: Page, change: (list: JobListDto) => JobListDto): 
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    await route.fulfill({ response, json: change((await response.json()) as JobListDto) });
+    const fetched = await fetchRoute(route);
+    await route.fulfill({ response: fetched.response, json: change(fetched.json() as JobListDto) });
   });
 }
 

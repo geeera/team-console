@@ -4,6 +4,7 @@ import { contextDay } from './support/dates';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * All projects (#27): one tile per active project from one request — team state, sprint and demo day, done / total
@@ -121,14 +122,14 @@ test.describe('with two active projects', () => {
     await page.route(
       (url) => url.pathname === OVERVIEW,
       async (route) => {
-        const response = await route.fetch();
-        const body = (await response.json()) as OverviewDto;
+        const fetched = await fetchRoute(route);
+        const body = fetched.json() as OverviewDto;
         const projects = body.projects.map((project) =>
           project.kind === 'read' && project.slug === 'team-console' && project.sprint !== null
             ? { ...project, sprint: { ...project.sprint, dueOn } }
             : project,
         );
-        await route.fulfill({ response, json: { ...body, projects } });
+        await route.fulfill({ response: fetched.response, json: { ...body, projects } });
       },
     );
   }
@@ -226,8 +227,8 @@ test.describe('with two active projects', () => {
     await page.route(
       (url) => url.pathname === OVERVIEW,
       async (route) => {
-        const response = await route.fetch();
-        const body = (await response.json()) as OverviewDto;
+        const fetched = await fetchRoute(route);
+        const body = fetched.json() as OverviewDto;
         const projects = body.projects.map((project) =>
           project.slug === 'private-product'
             ? {
@@ -242,7 +243,7 @@ test.describe('with two active projects', () => {
               }
             : project,
         );
-        await route.fulfill({ response, json: { ...body, projects } });
+        await route.fulfill({ response: fetched.response, json: { ...body, projects } });
       },
     );
     await openOverview(page);

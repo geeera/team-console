@@ -3,6 +3,7 @@ import { LANGUAGES, type GoalDto, type OverviewDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { copyIn, ru } from './support/i18n';
 import { seed } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * «До цели» (#1324): the goal screen of the fixture repository — its sprint, the epic #90008 (1 of 3 sub-issues
@@ -25,10 +26,10 @@ async function routeGoal(
   await page.route(
     (url) => url.pathname === GOAL,
     async (route: Route) => {
-      const response = await route.fetch();
-      const goal = change((await response.json()) as GoalDto);
+      const fetched = await fetchRoute(route);
+      const goal = change(fetched.json() as GoalDto);
       seen = goal;
-      await route.fulfill({ response, json: goal });
+      await route.fulfill({ response: fetched.response, json: goal });
     },
   );
   return () => {
@@ -259,9 +260,9 @@ test.describe('the overview card', () => {
     await page.route(
       (url) => url.pathname === OVERVIEW,
       async (route) => {
-        const response = await route.fetch();
-        overview = (await response.json()) as OverviewDto;
-        await route.fulfill({ response, json: overview });
+        const fetched = await fetchRoute(route);
+        overview = fetched.json() as OverviewDto;
+        await route.fulfill({ response: fetched.response, json: overview });
       },
     );
     await page.goto('/overview');

@@ -5,6 +5,7 @@ import { pushAlreadyOn, tapNotification, tapRecommendedAction } from './support/
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed } from './support/stack';
 import { createItem, patchItem, switchToConsoleTracker } from './support/tracker-seed';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * A push for an owner decision (#1323 slice 4), end to end on the built Worker and the console tracker. A tap opens the
@@ -47,16 +48,18 @@ async function recordDecisions(page: Page): Promise<Written[]> {
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const text = await response.text();
+    const fetched = await fetchRoute(route);
+    const text = fetched.text();
     // Evidence for the PR: the request the confirmation sent and the Worker's answer.
-    console.log(`PUSH-DECISION ${route.request().postData() ?? ''} -> ${String(response.status())} ${text}`);
+    console.log(
+      `PUSH-DECISION ${route.request().postData() ?? ''} -> ${String(fetched.response.status())} ${text}`,
+    );
     written.push({
-      status: response.status(),
+      status: fetched.response.status(),
       body: JSON.parse(text) as Record<string, unknown>,
       request: route.request().postDataJSON() as Record<string, unknown>,
     });
-    await route.fulfill({ response, body: text });
+    await route.fulfill(forwarded(fetched));
   });
   return written;
 }
@@ -69,11 +72,11 @@ async function countReads(page: Page, onRead?: (index: number) => Promise<void>)
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
+    const fetched = await fetchRoute(route);
     const index = reads;
     reads += 1;
     await onRead?.(index);
-    await route.fulfill({ response });
+    await route.fulfill(forwarded(fetched));
   });
   return () => reads;
 }

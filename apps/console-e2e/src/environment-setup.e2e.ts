@@ -3,6 +3,7 @@ import type { TeamStatusDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed, seedFakeRunLog, type Stack } from './support/stack';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * Environment setup (#104), split by #750: the console's own rows on the operator screen `/admin/environment/:env`,
@@ -210,10 +211,10 @@ test.describe('a project’s environment (/settings/projects/:slug/environment)'
     // Every status call passes through here, so its URL and body are kept as the browser got them.
     const answers: { url: string; body: string }[] = [];
     await page.route(`**${STATUS}*`, async (route) => {
-      const response = await route.fetch();
-      const body = await response.text();
+      const fetched = await fetchRoute(route);
+      const body = fetched.text();
       answers.push({ url: route.request().url(), body });
-      await route.fulfill({ response, body });
+      await route.fulfill(forwarded(fetched));
     });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/settings/projects/${SLUG}`);
@@ -361,10 +362,10 @@ test.describe('a project’s environment (/settings/projects/:slug/environment)'
     await seedFakeRunLog(stack);
     // Locally no slot has a trigger token; the status is told otherwise so Run now can be pressed and refused.
     await page.route(`**/api/v1/projects/${SLUG}/team/status*`, async (route) => {
-      const response = await route.fetch();
-      const status = (await response.json()) as TeamStatusDto;
+      const fetched = await fetchRoute(route);
+      const status = fetched.json() as TeamStatusDto;
       await route.fulfill({
-        response,
+        response: fetched.response,
         json: { ...status, slots: status.slots.map((slot) => ({ ...slot, setup: 'present' })) },
       });
     });
@@ -436,13 +437,13 @@ test('environment copy: Try again that fails again falls back to a full reload, 
   page,
 }) => {
   await page.route('**/*.js', async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
+    const fetched = await fetchRoute(route);
+    const body = fetched.text();
     if (COPY_CHUNK_MARKERS.some((marker) => body.includes(marker))) {
       await route.abort('failed');
       return;
     }
-    await route.fulfill({ response });
+    await route.fulfill(forwarded(fetched));
   });
 
   await page.goto('/admin/environment/local');

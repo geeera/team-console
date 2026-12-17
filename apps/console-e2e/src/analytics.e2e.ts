@@ -9,6 +9,7 @@ import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, useApiKey, type Stack } from './support/stack';
 import { createSprint, localD1, sqlText } from './support/tracker-seed';
 import { pickOption } from './support/select';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * The analytics page (#783 S5, #1165) on the real local stack at 1440 px (desktop) and 390 px (iphone), over three
@@ -291,9 +292,9 @@ const isAnalyticsRead = (url: string | URL): boolean => new URL(url).pathname ==
 async function keepAnalyticsAnswers(page: Page): Promise<string[]> {
   const answers: string[] = [];
   await page.route(isAnalyticsRead, async (route) => {
-    const response = await route.fetch();
-    answers.push(await response.text());
-    await route.fulfill({ response });
+    const fetched = await fetchRoute(route);
+    answers.push(fetched.text());
+    await route.fulfill(forwarded(fetched));
   });
   return answers;
 }
@@ -604,9 +605,9 @@ test('a member reads the numbers with no money and no runner names, on the page 
   await page.route(
     (url) => url.origin === new URL(stack.baseURL).origin && url.pathname.startsWith('/api/'),
     async (route) => {
-      const response = await route.fetch();
-      bodies.push({ url: route.request().url(), text: await response.text() });
-      await route.fulfill({ response });
+      const fetched = await fetchRoute(route);
+      bodies.push({ url: route.request().url(), text: fetched.text() });
+      await route.fulfill(forwarded(fetched));
     },
   );
 

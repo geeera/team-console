@@ -13,7 +13,7 @@ export interface FetchedRoute {
   readonly response: APIResponse;
   readonly body: Buffer;
   text(): string;
-  json<T>(): T;
+  json<T = unknown>(): T;
 }
 
 /** What `fulfill` needs to forward the answer untouched. */
@@ -29,7 +29,7 @@ export async function fetchRoute(route: Route): Promise<FetchedRoute> {
     response,
     body,
     text: () => body.toString('utf8'),
-    json: <T>() => JSON.parse(body.toString('utf8')) as T,
+    json: <T = unknown>() => JSON.parse(body.toString('utf8')) as T,
   };
 }
 
@@ -38,20 +38,20 @@ export function forwarded(fetched: FetchedRoute): ForwardedBody {
 }
 
 /** Lets the real answer through and hands the spec what it carried (status, body) on the way. */
-export async function observeRoute(route: Route, observe: (fetched: FetchedRoute) => void | Promise<void>): Promise<void> {
+export async function observeRoute(
+  route: Route,
+  observe: (fetched: FetchedRoute) => void | Promise<void>,
+): Promise<void> {
   const fetched = await fetchRoute(route);
   await observe(fetched);
   await route.fulfill(forwarded(fetched));
 }
 
 /** Answers with the real response's status and headers and a JSON body made from the real one. */
-export async function rewriteJson<T>(route: Route, change: (body: T, fetched: FetchedRoute) => unknown): Promise<void> {
+export async function rewriteJson<T>(
+  route: Route,
+  change: (body: T, fetched: FetchedRoute) => unknown,
+): Promise<void> {
   const fetched = await fetchRoute(route);
   await route.fulfill({ response: fetched.response, json: change(fetched.json<T>(), fetched) });
-}
-
-/** Runs the request for real and then drops the answer, as a connection that died after the Worker wrote. */
-export async function sendThenDrop(route: Route, error: Parameters<Route['abort']>[0]): Promise<void> {
-  await route.fetch();
-  await route.abort(error);
 }
