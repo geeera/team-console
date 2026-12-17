@@ -28,6 +28,9 @@
   --fs-lg: 18px;
   --fs-xl: 22px;
   --fs-2xl: 28px;
+  /* #1423 S8 (B5): a hero tile's value follows its tile (`cqi`), from --fs-lg in a narrow tile up to --fs-2xl, so a
+     long word such as «неизвестно» shrinks with the tile instead of being cut by it. Needs an inline-size container. */
+  --fs-tile-value: clamp(var(--fs-lg), 14cqi, var(--fs-2xl));
 
   --lh-none: 1;
   --lh-tight: 1.25;
@@ -140,6 +143,12 @@
   /* The bottom tab bar's rendered box (top padding + one tab + bottom padding + its top border), safe-area
      excluded since that is added where this is consumed (#192: scroll-padding on the shell; the bar's min-height). */
   --tab-bar-h: calc(var(--tab-bar-tab-h) + 2 * var(--space-1) + var(--border-w));
+  /* The phone's top bar (`tc-top-bar`): one tap target and --space-1 above and under it, its bottom border; the
+     safe area is added where this is consumed (#1423 S8: the Artifacts canvas sizes to what the two bars leave). */
+  --top-bar-h: calc(var(--control-h-touch) + 2 * var(--space-1) + var(--border-w));
+  /* #1423 S8 (F3): what a folding top bar keeps beside its title — three tap targets and the environment mark — so
+     a long title ends in "…" there instead of squeezing the actions out. */
+  --top-bar-actions-min: 12rem;
 
   --sidebar-w: 256px;
   --pane-w: 392px;

@@ -151,8 +151,16 @@
 }
 
 .shell__actions {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 0;
   align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The bar's icon buttons sit as close as the top bar's own items. */
+.shell__bar-actions {
   gap: var(--space-1);
 }
 

@@ -20,6 +20,7 @@ export * from './lib/count-badge/count-badge';
 export * from './lib/date-picker/date-picker';
 export * from './lib/field/field';
 export * from './lib/focus/focus-after-render';
+export * from './lib/focus/input-modality';
 export * from './lib/focus/restore-retry-focus';
 export * from './lib/frame/frame';
 export * from './lib/frame/frame-src.public';

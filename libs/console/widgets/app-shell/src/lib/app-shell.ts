@@ -29,6 +29,8 @@ import { PersistedStateStore, scrollKeyOf } from '@console/shared/persisted-stat
 import { AppBadge, RouteChunkRecovery } from '@console/shared/platform';
 import { EnvironmentMark } from '@console/entities/app-info';
 import {
+  ActionBar,
+  ActionBarItem,
   BREAKPOINTS,
   Button,
   CountBadge,
@@ -60,6 +62,8 @@ interface LoadedNotices {
 @Component({
   selector: 'tc-app-shell',
   imports: [
+    ActionBar,
+    ActionBarItem,
     Button,
     CountBadge,
     EnvironmentMark,

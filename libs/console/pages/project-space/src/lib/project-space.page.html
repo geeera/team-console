@@ -71,11 +71,14 @@
   </div>
   } @else {
   <!-- The phone: in the shell's top bar, as the design places it. -->
+  <!-- #1423 S8 (F3): New task and Commands stay beside the project's name; the rest folds into the bar's «Ещё». -->
   <ng-template tcTopBarAction>
-    <tc-new-task-button compact [slug]="slug()" />
+    <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" [slug]="slug()" />
     <a
       tc-icon-button
       data-testid="project-analytics"
+      tcActionIcon="chart"
+      [tcAction]="'analytics.projectLink' | transloco"
       [attr.aria-label]="'analytics.projectLink' | transloco"
       [routerLink]="analyticsLink().path"
       [queryParams]="analyticsLink().queryParams"
@@ -87,6 +90,8 @@
       tc-icon-button
       type="button"
       data-testid="find-open"
+      tcActionIcon="search"
+      [tcAction]="'find.title' | transloco"
       [attr.aria-label]="'find.title' | transloco"
       (click)="openFind()"
     >
@@ -100,6 +105,9 @@
       class="space__commands-phone"
       data-testid="commands-open"
       aria-haspopup="dialog"
+      tcActionPinned
+      tcActionIcon="sliders"
+      [tcAction]="'commands.open' | transloco"
       [attr.aria-label]="'commands.openAria' | transloco: { name: commandsProject().name }"
       (click)="toggleCommands()"
     >

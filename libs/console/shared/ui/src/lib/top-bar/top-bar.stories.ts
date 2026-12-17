@@ -2,6 +2,7 @@ import { TranslocoPipe } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
 import { darkTheme, phoneViewport, reducedMotion, withMainLandmark } from '../../../.storybook/stories';
+import { ActionBar, ActionBarItem } from '../action-bar/action-bar';
 import { Button, IconButton } from '../button/button';
 import { Icon } from '../icon/icon';
 import { TopBar } from './top-bar';
@@ -65,6 +66,27 @@ export const ScreenAction: Story = {
           <button tc-button size="sm" type="button"><tc-icon name="sliders" size="sm" />{{ 'stories.topBar.commands' | transloco }}</button>
           <button tc-icon-button type="button" [attr.aria-label]="'stories.common.settings' | transloco"><tc-icon name="settings" size="lg" /></button>
         </span>
+      </header>
+    `,
+  }),
+};
+
+/**
+ * #1423 S8 (F3): a project's top bar on the phone. `fold` keeps the title at its own width and gives the actions the
+ * rest; a `compact` action bar moves the ones that do not fit into the «Ещё» icon, pinned ones stay.
+ */
+export const Folding: Story = {
+  ...phoneViewport,
+  decorators: [moduleMetadata({ imports: [ActionBar, ActionBarItem] })],
+  render: () => ({
+    template: `
+      <header tc-top-bar fold>
+        <h1 tc-top-bar-title>team-console</h1>
+        <tc-action-bar tc-top-bar-trailing compact style="gap: var(--space-1)">
+          <button tc-icon-button type="button" tcActionPinned tcActionIcon="sliders" [tcAction]="'stories.topBar.commands' | transloco" [attr.aria-label]="'stories.topBar.commands' | transloco"><tc-icon name="sliders" size="lg" /></button>
+          <button tc-icon-button type="button" tcActionIcon="search" [tcAction]="'stories.topBar.search' | transloco" [attr.aria-label]="'stories.topBar.search' | transloco"><tc-icon name="search" size="lg" /></button>
+          <button tc-icon-button type="button" tcActionIcon="settings" [tcAction]="'stories.common.settings' | transloco" [attr.aria-label]="'stories.common.settings' | transloco"><tc-icon name="settings" size="lg" /></button>
+        </tc-action-bar>
       </header>
     `,
   }),

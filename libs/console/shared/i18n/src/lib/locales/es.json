@@ -984,6 +984,10 @@
     "stale": "Se muestra el lienzo de las {{time}}: no se pudo actualizar.",
     "jump": "Ir a…",
     "jumpLabel": "Ir a un diseño",
+    "viewMenu": {
+      "open": "Vista",
+      "active": "Vista · {{filter}}"
+    },
     "jumpNone": "Nada encontrado para «{{q}}»",
     "find": "Buscar",
     "fit": "Ajustar",

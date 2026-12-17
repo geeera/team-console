@@ -1,10 +1,18 @@
 import { By } from '@angular/platform-browser';
-import { ApplicationInitStatus, Component, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ApplicationInitStatus,
+  Component,
+  computed,
+  signal,
+  type TemplateRef,
+  viewChild,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Button } from '../button/button';
 import { Menu, type MenuSpec } from '../menu/menu';
-import { ActionBar, ActionBarItem, actionsToCollapse } from './action-bar';
+import { ACTION_BAR, ActionBar, ActionBarItem, actionsToCollapse, inDocumentOrder } from './action-bar';
 
 describe('actionsToCollapse', () => {
   it('keeps every action when the row fits', () => {
@@ -197,5 +205,112 @@ describe('ActionBarItem', () => {
     (first as HTMLElement).getBoundingClientRect = () => ({ left: 10, right: 90, width: 80 }) as DOMRect;
     (last as HTMLElement).getBoundingClientRect = () => ({ left: 100, right: 160, width: 60 }) as DOMRect;
     expect(item.width()).toBe(150);
+  });
+});
+
+describe('ActionBar with actions from another view (#1423 S8)', () => {
+  /** A screen that offers its actions as a template, the way a page offers its top-bar actions to the shell. */
+  @Component({
+    selector: 'tc-test-screen',
+    imports: [ActionBarItem],
+    template: `<ng-template #actions>
+      <button
+        type="button"
+        data-testid="find"
+        tcAction="Find"
+        tcActionIcon="search"
+        (click)="pressed.set('find')"
+      >
+        Find
+      </button>
+      <button type="button" data-testid="commands" tcAction="Commands" tcActionPinned>Commands</button>
+    </ng-template>`,
+  })
+  class Screen {
+    readonly actions = viewChild.required<TemplateRef<unknown>>('actions');
+    readonly pressed = signal<string | null>(null);
+  }
+
+  @Component({
+    imports: [ActionBar, ActionBarItem, NgTemplateOutlet, Screen],
+    template: `
+      <tc-test-screen />
+      <tc-action-bar #bar compact>
+        <ng-container [ngTemplateOutlet]="template()" [ngTemplateOutletInjector]="bar.outletInjector" />
+        <button type="button" data-testid="settings" tcAction="Settings">Settings</button>
+      </tc-action-bar>
+    `,
+  })
+  class Shell {
+    readonly screen = viewChild.required(Screen);
+    readonly template = computed(() => this.screen().actions());
+  }
+
+  async function renderShell(available: number) {
+    TestBed.configureTestingModule({ imports: [Shell], providers: [provideConsoleI18n()] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(Shell);
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const bar = root.querySelector('tc-action-bar') as HTMLElement;
+    Object.defineProperty(bar, 'clientWidth', { configurable: true, value: available });
+    bar.querySelectorAll<HTMLElement>('button').forEach((button) => {
+      const width = button.dataset['testid'] === 'action-bar-more' ? MORE_WIDTH : WIDTH;
+      button.getBoundingClientRect = () => ({ width }) as DOMRect;
+    });
+    fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance.measure();
+    fixture.detectChanges();
+    return { fixture, root, more: root.querySelector('[data-testid="action-bar-more"]') as HTMLElement };
+  }
+
+  it('folds the template’s actions with its own, in the order they stand, pinned ones kept', async () => {
+    // find, commands, settings: 3 × 100 + 2 gaps > 250 → find goes first; commands is pinned, settings next.
+    const { root, more } = await renderShell(250);
+    expect(shown(root.querySelector('[data-testid="find"]'))).toBe(false);
+    expect(shown(root.querySelector('[data-testid="commands"]'))).toBe(true);
+    expect(shown(root.querySelector('[data-testid="settings"]'))).toBe(false);
+    expect(shown(more)).toBe(true);
+  });
+
+  it('presses a template’s action picked from «Ещё», whose handler stays the screen’s', async () => {
+    const { fixture, more } = await renderShell(250);
+    let spec: MenuSpec | null = null;
+    vi.spyOn(TestBed.inject(Menu), 'open').mockImplementation(async (_opener, given) => {
+      spec = given;
+      return '0';
+    });
+    more.click();
+    await fixture.whenStable();
+    expect((spec as MenuSpec | null)?.groups[0]?.items.map((item) => item.label)).toEqual([
+      'Find',
+      'Settings',
+    ]);
+    expect(fixture.componentInstance.screen().pressed()).toBe('find');
+  });
+
+  it('draws a compact «Ещё» as an icon button named by its label', async () => {
+    const { more } = await renderShell(250);
+    expect(more.matches('[tc-icon-button]')).toBe(true);
+    expect(more.textContent?.trim()).toBe('');
+    expect(more.getAttribute('aria-label')).toBe('Другие действия');
+  });
+
+  it('keeps the outlet injector to the bar alone, so the template’s other tokens still come from its own view', async () => {
+    const { fixture } = await renderShell(400);
+    const bar = fixture.debugElement.query((node) => node.name === 'tc-action-bar')
+      .componentInstance as ActionBar;
+    expect(bar.outletInjector.get(ACTION_BAR)).toBe(bar);
+    expect(bar.outletInjector.get(Menu, null)).toBeNull();
+  });
+});
+
+describe('inDocumentOrder', () => {
+  it('sorts by position in the document and drops repeats', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(() => ({ element: document.createElement('span') }));
+    document.body.append(a!.element, b!.element, c!.element);
+    expect(inDocumentOrder([c!, a!, b!, a!])).toEqual([a, b, c]);
+    [a, b, c].forEach((item) => item!.element.remove());
   });
 });

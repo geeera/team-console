@@ -23,6 +23,10 @@
 
 :host(.task-section--phone) {
   display: block;
+  /* #1423 S8 (UX audit D3): the task's page runs edge to edge on the phone, no card frame inset in the space's padding;
+     its own 16 px inset puts the words where every other phone screen starts them. */
+  margin: calc(-1 * var(--space-body-pad-top, var(--space-0)))
+    calc(-1 * var(--space-body-pad-x, var(--space-0))) calc(-1 * var(--space-body-pad-bottom, var(--space-0)));
 }
 
 :host(.task-section--phone) .task-section__task {

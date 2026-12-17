@@ -41,6 +41,7 @@ import {
   Callout,
   Icon,
   isPhoneSignal,
+  Menu,
   StateBlock,
 } from '@console/shared/ui';
 import { type DesignBoardDecisionDto, type DesignStamp, type DesignTheme } from '@shared/contracts';
@@ -48,6 +49,7 @@ import { CanvasDetails } from './canvas-details';
 import { CanvasFrame } from './canvas-frame';
 import { CanvasSlot } from './canvas-slot';
 import { ImageLoadQueue } from './image-load-queue';
+import { canvasViewPickOf, viewButtonLabelOf, viewMenuOf } from './view-menu';
 import {
   cameraFor,
   cameraShowing,
@@ -142,6 +144,7 @@ export class DesignCanvas {
 
   private readonly store = inject(DesignBoardStore);
   private readonly viewer = inject(DesignViewer);
+  private readonly menus = inject(Menu);
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -210,6 +213,12 @@ export class DesignCanvas {
     this.frames().filter((frame) => frame.feature.stamp === 'awaiting'),
   );
   protected readonly shownCount = computed(() => this.frames().filter((frame) => !frame.isDimmed).length);
+  /** The phone's «Вид» menu is open (#1423 S8). */
+  protected readonly viewOpen = signal(false);
+  protected readonly viewLabel = computed(() => {
+    this.lang();
+    return viewButtonLabelOf(this.filter(), (key, params) => this.t(key, params));
+  });
 
   // ───────────── the camera ─────────────
 
@@ -558,6 +567,33 @@ export class DesignCanvas {
     const { w, h } = this.size();
     this.startFlight();
     this.setCamera((camera) => zoomedAt(camera, factor, w / 2, h / 2));
+  }
+
+  /** The phone's «Вид»: the filter and the theme as one menu, one pick per opening (#1423 S8, UX audit F4). */
+  protected async openView(event: Event): Promise<void> {
+    const opener = event.currentTarget;
+    if (this.viewOpen() || !(opener instanceof HTMLElement)) {
+      return;
+    }
+    const spec = viewMenuOf(
+      { filter: this.filter(), theme: this.themeMode() },
+      this.filters,
+      this.themes,
+      (key, params) => this.t(key, params),
+      { n: this.shownCount(), total: this.frames().length },
+    );
+    this.viewOpen.set(true);
+    try {
+      const picked = await this.menus.open(opener, spec);
+      const pick = picked === null ? null : canvasViewPickOf(picked, this.filters, this.themes);
+      if (pick?.kind === 'filter') {
+        this.filter.set(pick.value);
+      } else if (pick?.kind === 'theme') {
+        this.themeMode.set(pick.value);
+      }
+    } finally {
+      this.viewOpen.set(false);
+    }
   }
 
   protected toggleJump(): void {

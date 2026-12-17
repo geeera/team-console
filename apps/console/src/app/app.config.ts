@@ -15,6 +15,7 @@ import { provideConsoleApi } from '@console/shared/api';
 import { provideAppConfig } from '@console/shared/config';
 import { provideConsoleAppI18n } from '@console/shared/i18n';
 import { provideRouteChunkRecovery } from '@console/shared/platform';
+import { provideInputModality } from '@console/shared/ui';
 import { provideAppUpdates } from './app-updates';
 import { appRoutes } from './app.routes';
 import { buildInfo } from './build-info';
@@ -41,5 +42,7 @@ export const appConfig: ApplicationConfig = {
     provideEnvironmentInitializer(() => void inject(SkinApplier)),
     // The browser chrome and the iOS status bar take the skin's page colour (#1184).
     provideEnvironmentInitializer(() => void inject(ThemeColorSync)),
+    // A route's heading takes focus for screen readers; its ring shows after a key only, never a click (#1423 S8).
+    provideInputModality(),
   ],
 };

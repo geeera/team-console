@@ -115,7 +115,7 @@
   </tc-list>
 </nav>
 } @else {
-<header tc-top-bar sticky class="shell__bar">
+<header tc-top-bar sticky fold class="shell__bar">
   <button
     tc-top-bar-title
     type="button"
@@ -127,7 +127,7 @@
     <!-- #506 "project-to-project switch": the shell persists across projects, so the name is keyed on the
          project (or the cross-project screen) to replay the crossfade instead of the text changing in place. -->
     @for (key of [currentProject()?.slug ?? titleKey()]; track key) {
-    <span class="shell__switch-name m-fade"
+    <span class="shell__switch-name m-fade" data-testid="shell-switch-name"
       >{{ currentProject()?.displayName ?? (titleKey() | transloco) }}</span
     >
     }
@@ -135,33 +135,46 @@
   </button>
   <span tc-top-bar-trailing class="shell__actions">
     <tc-environment-mark />
-    <ng-container [ngTemplateOutlet]="screenAction()" />
-    @if (showsNotices()) {
-    <a
-      tc-icon-button
-      class="shell__notices"
-      routerLink="/notices"
-      data-testid="bar-notices"
-      [attr.aria-current]="area() === 'notices' ? 'page' : null"
-      [attr.aria-label]="
-        noticeCount() > 0
-          ? ('shell.noticesBadge' | translocoPlural: noticeCount())
-          : ('shell.noticesOpen' | transloco)
-      "
-    >
-      <tc-icon name="bell" size="lg" />
-      <tc-count-badge
-        class="shell__notices-badge"
-        aria-hidden="true"
-        [count]="noticeCount()"
-        [text]="noticeBadgeText()"
-        [label]="''"
-      />
-    </a>
-    }
-    <a tc-icon-button routerLink="/settings" [attr.aria-label]="'shell.settings' | transloco">
-      <tc-icon name="settings" size="lg" />
-    </a>
+    <!-- #1423 S8 (F3): the name keeps its room; what does not fit beside it moves into «Ещё». The screen's own actions
+         join this bar through the outlet's injector, so they fold with the shell's. -->
+    <tc-action-bar #bar compact class="shell__bar-actions">
+      <ng-container [ngTemplateOutlet]="screenAction()" [ngTemplateOutletInjector]="bar.outletInjector" />
+      @if (showsNotices()) {
+      <a
+        tc-icon-button
+        class="shell__notices"
+        routerLink="/notices"
+        data-testid="bar-notices"
+        tcActionIcon="bell"
+        [tcAction]="'shell.notices' | transloco"
+        [attr.aria-current]="area() === 'notices' ? 'page' : null"
+        [attr.aria-label]="
+          noticeCount() > 0
+            ? ('shell.noticesBadge' | translocoPlural: noticeCount())
+            : ('shell.noticesOpen' | transloco)
+        "
+      >
+        <tc-icon name="bell" size="lg" />
+        <tc-count-badge
+          class="shell__notices-badge"
+          aria-hidden="true"
+          [count]="noticeCount()"
+          [text]="noticeBadgeText()"
+          [label]="''"
+        />
+      </a>
+      }
+      <a
+        tc-icon-button
+        routerLink="/settings"
+        data-testid="bar-settings"
+        tcActionIcon="settings"
+        [tcAction]="'shell.settings' | transloco"
+        [attr.aria-label]="'shell.settings' | transloco"
+      >
+        <tc-icon name="settings" size="lg" />
+      </a>
+    </tc-action-bar>
   </span>
 </header>
 }

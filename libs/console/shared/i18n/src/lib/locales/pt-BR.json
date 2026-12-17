@@ -984,6 +984,10 @@
     "stale": "Mostrando o canvas das {{time}}: não foi possível atualizar.",
     "jump": "Ir para…",
     "jumpLabel": "Ir para um design",
+    "viewMenu": {
+      "open": "Exibição",
+      "active": "Exibição · {{filter}}"
+    },
     "jumpNone": "Nada encontrado para “{{q}}”",
     "find": "Buscar",
     "fit": "Ajustar",

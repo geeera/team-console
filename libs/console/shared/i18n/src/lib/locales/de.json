@@ -984,6 +984,10 @@
     "stale": "Canvas vom Stand {{time}}: Aktualisieren fehlgeschlagen.",
     "jump": "Springen zu…",
     "jumpLabel": "Zu einem Entwurf springen",
+    "viewMenu": {
+      "open": "Ansicht",
+      "active": "Ansicht · {{filter}}"
+    },
     "jumpNone": "Nichts gefunden für „{{q}}“",
     "find": "Suchen",
     "fit": "Einpassen",

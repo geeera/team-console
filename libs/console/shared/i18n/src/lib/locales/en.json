@@ -984,6 +984,10 @@
     "stale": "Showing the canvas from {{time}}: it could not be refreshed.",
     "jump": "Jump to…",
     "jumpLabel": "Jump to a design",
+    "viewMenu": {
+      "open": "View",
+      "active": "View · {{filter}}"
+    },
     "jumpNone": "Nothing found for “{{q}}”",
     "find": "Find",
     "fit": "Fit",

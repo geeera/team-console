@@ -12,6 +12,9 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
  *   <button tc-icon-button tc-top-bar-trailing [attr.aria-label]="t('search')"><tc-icon name="search" /></button>
  * </header>
  * ```
+ *
+ * `fold` (#1423 S8): the title keeps its own width (up to all but `--top-bar-actions-min`) and the trailing slot takes
+ * the rest, for a `tc-action-bar compact` there that moves what does not fit into «Ещё» instead of squeezing the title.
  */
 @Component({
   selector: 'header[tc-top-bar], div[tc-top-bar]',
@@ -25,8 +28,10 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
   host: {
     class: 'tc-top-bar',
     '[class.tc-top-bar--sticky]': 'sticky()',
+    '[class.tc-top-bar--fold]': 'fold()',
   },
 })
 export class TopBar {
   readonly sticky = input(false, { transform: booleanAttribute });
+  readonly fold = input(false, { transform: booleanAttribute });
 }

@@ -35,6 +35,18 @@
   padding: 0 var(--space-2);
 }
 
+/* #1423 S8 (F3): the title as wide as its words, the actions in what is left; they fold, the title does not. */
+:host(.tc-top-bar--fold) .tc-top-bar__title {
+  flex: 0 1 auto;
+  max-width: calc(100% - var(--top-bar-actions-min));
+}
+
+:host(.tc-top-bar--fold) .tc-top-bar__trailing {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
 /* A button title (the shell's project switcher) pads itself for its hover and focus ring: a second inset here only
    took width the title needs on a phone (#1219). */
 .tc-top-bar__title:has(> button[tc-top-bar-title]) {

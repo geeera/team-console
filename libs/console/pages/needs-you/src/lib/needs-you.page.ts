@@ -15,7 +15,15 @@ import { NewTaskButton } from '@console/features/create-task';
 import { InstallCard, InstallOffer } from '@console/features/install-app';
 import { PushNudge } from '@console/features/push-subscribe';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, isPhoneSignal, Receipt, SrOnlyOnPhone, StateBlock, TopBarAction } from '@console/shared/ui';
+import {
+  ActionBarItem,
+  Button,
+  isPhoneSignal,
+  Receipt,
+  SrOnlyOnPhone,
+  StateBlock,
+  TopBarAction,
+} from '@console/shared/ui';
 import type { QuestionItem } from '@console/entities/question';
 import { AnswerQueueButton, AnswerQueueOpener } from '@console/widgets/answer-queue';
 import { QuestionList } from '@console/widgets/question-list';
@@ -31,6 +39,7 @@ import { QuestionList } from '@console/widgets/question-list';
 @Component({
   selector: 'tc-needs-you-page',
   imports: [
+    ActionBarItem,
     AnswerQueueButton,
     BatchApprove,
     Button,
@@ -58,7 +67,9 @@ import { QuestionList } from '@console/widgets/question-list';
         @if (!isPhone()) {
           <tc-new-task-button />
         } @else {
-          <ng-template tcTopBarAction><tc-new-task-button compact /></ng-template>
+          <ng-template tcTopBarAction>
+            <tc-new-task-button compact tcActionPinned [tcAction]="'quickTask.new' | transloco" />
+          </ng-template>
         }
       </div>
       @if (batchDone(); as done) {
