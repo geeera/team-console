@@ -15,7 +15,7 @@ import {
   Injector,
   signal,
   untracked,
-  viewChild,
+
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -49,7 +49,7 @@ import {
   isCommandsShortcut,
   type CommandsProject,
 } from '@console/widgets/commands-panel';
-import { GitHubRepositoriesBlock } from '@console/widgets/github-repositories';
+import { AddProjectLauncher, GitHubRepositoriesLine } from '@console/widgets/github-repositories';
 import { NOT_SNOOZED, type OverviewMergedDto, type SnoozeDto } from '@shared/contracts';
 import { OVERVIEW_PENDING_PROBLEM, OverviewTile } from './overview-tile';
 
@@ -92,8 +92,9 @@ interface TileRow {
  * `/overview` (#27, ADR 0001 decision 24): every active project at a glance, read-only, from one request. Projects
  * with something for the owner — or that could not be read — come first, the quiet ones below (Paper Desk
  * direction). Tapping a project opens its board. When the Worker's request budget left some projects unread, they
- * say so in their tile and "Load the rest" asks again; the Worker continues from its cache. Below the projects,
- * "Available on GitHub" (#194) lists the repositories to add from; every "Add project" entry point lands there.
+ * say so in their tile and "Load the rest" asks again; the Worker continues from its cache. The page holds projects
+ * only (#1423 O2): one line under the cards, «Доступны на GitHub: N», opens the Add project sheet with the
+ * repositories to add from (#194), and every "Add project" entry point (`ADD_PROJECT_URL`) lands here and opens it.
  * Each card has its own Commands (#222): the same panel as the space's, a pane on a wide screen (K on a focused card
  * opens it for that card) and a bottom sheet on the phone; closing it returns focus to that card's button.
  */
@@ -103,7 +104,7 @@ interface TileRow {
     Banner,
     Button,
     CommandsPane,
-    GitHubRepositoriesBlock,
+    GitHubRepositoriesLine,
     Icon,
     LiveDot,
     LocalNumberPipe,
@@ -127,7 +128,7 @@ export class OverviewPage {
   private readonly answered = inject(AnsweredItems);
   private readonly errors = inject(ErrorHandler);
   protected readonly projects = inject(ProjectsStore);
-  private readonly repositories = viewChild.required(GitHubRepositoriesBlock);
+  private readonly addProject = inject(AddProjectLauncher);
   private readonly sheet = inject(Sheet);
   private readonly dialog = inject(Dialog);
   private readonly teamStatus = inject(TeamStatusStore);
@@ -191,9 +192,11 @@ export class OverviewPage {
     }
     return pulse;
   });
-  /** Read projects with nothing waiting go below the others, as the direction's "quiet projects". */
-  protected readonly attention = computed(() => this.rows().filter((row) => !this.isQuiet(row)));
-  protected readonly quiet = computed(() => this.rows().filter((row) => this.isQuiet(row)));
+  /** One grid (#1423 O2): projects that need the owner first, the quiet ones after them, dimmed. */
+  protected readonly tiles = computed(() => {
+    const rows = this.rows().map((row) => ({ row, isQuiet: this.isQuiet(row) }));
+    return [...rows.filter((tile) => !tile.isQuiet), ...rows.filter((tile) => tile.isQuiet)];
+  });
   protected readonly isPartial = computed(() =>
     this.rows().some(
       (row) => row.project.kind === 'failed' && row.project.problem === OVERVIEW_PENDING_PROBLEM,
@@ -230,24 +233,25 @@ export class OverviewPage {
       }
     });
 
-    // Every "Add project" entry point lands here with #add-project: the GitHub section, its heading focused. The
-    // fragment is dropped once used, so the next entry point is a new navigation and lands there again.
+    // Every "Add project" entry point lands here with #add-project and opens the Add project sheet. The fragment is
+    // dropped first, so the next entry point is a new navigation and opens it again.
     const router = inject(Router);
-    const injector = inject(Injector);
     inject(ActivatedRoute)
       .fragment.pipe(takeUntilDestroyed())
       .subscribe((fragment) => {
-        if (fragment !== ADD_PROJECT_FRAGMENT) {
-          return;
+        if (fragment === ADD_PROJECT_FRAGMENT) {
+          void this.openAddProject(router);
         }
-        afterNextRender(
-          () => {
-            this.repositories().revealHeading();
-          },
-          { injector },
-        );
-        void router.navigate([], { replaceUrl: true });
       });
+  }
+
+  protected showAddProject(): void {
+    this.addProject.show();
+  }
+
+  private async openAddProject(router: Router): Promise<void> {
+    await router.navigate([], { replaceUrl: true });
+    this.addProject.show();
   }
 
   protected async reload(): Promise<void> {

@@ -1192,8 +1192,6 @@
     },
     "countdownToday": "Demo dziś",
     "listLabel": "Projekty i ich sprinty",
-    "quiet": "Nic do odpowiedzi",
-    "quietLabel": "Projekty bez pytań do właściciela",
     "loading": "Ładowanie zestawienia…",
     "team": {
       "running": "Pracuje",
@@ -1245,7 +1243,6 @@
       "refreshing": "Odświeżanie…",
       "refreshedLive": "Lista odświeżona. Liczba repozytoriów: {{n}}.",
       "loading": "Ładowanie repozytoriów z GitHuba…",
-      "already": "Już w konsoli",
       "more": "Pokaż jeszcze {{n}}",
       "row": {
         "private": "Prywatne",
@@ -1254,7 +1251,6 @@
         "adding": "Sprawdzanie…",
         "project": "Projekt",
         "projectAria": "{{repo}}: projekt. Otwórz konfigurację",
-        "archived": "Zarchiwizowane",
         "notAdded": "Nie dodano: brakuje kroku {{n}}",
         "notAddedOther": "Nie dodano",
         "seeWhy": "Dlaczego",

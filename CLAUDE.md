@@ -368,7 +368,8 @@ of `--grid-min-tile`/`--grid-min-card` tracks, a form row in `.tc-form-row`; `--
 CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --sheet-full-h` and hands the scrolling to
 the content, #277; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
 in reading order — primary on top on the phone, Cancel then primary in the dialog row — so DOM, Tab and visual
-order agree, #282; a bare `tcSheetFooter` is free-form), `Spinner`, `StateBlock`, `Tooltip` (non-interactive, `aria-hidden`), `TopBar`; Storybook in `.storybook/` with theme, motion and language
+order agree, #282; a bare `tcSheetFooter` is free-form), `Spinner`, `StateBlock` (`start`, #1423 O5: an empty column's state sits top-left, says why, offers one
+`[tc-state-action]` and carries `[tc-state-context]`; never centred in an empty canvas), `Tooltip` (non-interactive, `aria-hidden`), `TopBar`; Storybook in `.storybook/` with theme, motion and language
 toolbars: `npx nx storybook console-shared-ui` on :4400, `npx nx build-storybook console-shared-ui` into
 `dist/storybook/console-shared-ui` — the `storybook` contract command), `@console/shared/i18n` (Transloco,
 `ru.json`/`en.json`; the app calls `provideConsoleAppI18n()` — every catalogue a lazy chunk, #433 — and specs and
@@ -722,8 +723,12 @@ before any JWT when no owner is connected; the installation by `account.id` = th
 `SubrequestBudget(20)` (`listConnectionFor`), `partial` when the cap or the budget stops it; GitHub's part cached 60 s, the
 registry merged per request from D1. Console: `@console/entities/installation-repository` (store, guard, `repositoryGroupsOf`),
 `AddProject`/`AddJob`/`AddRepositorySheet` in `@console/features/add-project`, `@console/widgets/github-repositories`
-(`GitHubRepositoriesBlock` + presenter `RepositoryListView`, stories in the kit Storybook) on All projects; every "Add
-project" entry point is `ADD_PROJECT_URL` (`/overview#add-project`); Settings holds settings only. Kit: `SheetFooter`,
+(`GitHubRepositoriesBlock` + presenter `RepositoryListView`, stories in the kit Storybook) inside the «Добавить проект»
+sheet (`AddProjectSheet`, `Sheet.open({ width: 'wide' })` through `AddProjectLauncher`; a row's Add opens its
+`AddRepositorySheet` over it; projects already in the console are not listed again). All projects holds projects only
+(#1423 O2): one line under the cards, `GitHubRepositoriesLine` («Доступны на GitHub: N ›», the addable count once the
+list is read), opens that sheet; every "Add project" entry point is `ADD_PROJECT_URL` (`/overview#add-project`), which
+opens it there; Settings holds settings only. Kit: `SheetFooter`,
 `Sheet.open({ width: 'wide' })` (`--sheet-dialog-w`), `ListRow` `link`/`label`/`muted`/`tc-row-trailing-text`/`tc-row-detail`.
 
 Team commands (#114): `routes/team-commands.ts` (`GET /projects/:slug/team/status`, `POST …/team/pause|resume` on the

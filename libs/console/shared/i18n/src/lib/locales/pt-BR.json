@@ -1192,8 +1192,6 @@
     },
     "countdownToday": "Demo hoje",
     "listLabel": "Projetos e seus sprints",
-    "quiet": "Nada para você",
-    "quietLabel": "Projetos sem nada para você",
     "loading": "Carregando a visão geral…",
     "team": {
       "running": "Em execução",
@@ -1245,7 +1243,6 @@
       "refreshing": "Atualizando…",
       "refreshedLive": "Lista atualizada. Repositórios: {{n}}.",
       "loading": "Carregando repositórios do GitHub…",
-      "already": "Já está no console",
       "more": "Mostrar mais {{n}}",
       "row": {
         "private": "Privado",
@@ -1254,7 +1251,6 @@
         "adding": "Verificando…",
         "project": "Projeto",
         "projectAria": "{{repo}} é um projeto. Abrir o setup",
-        "archived": "Arquivado",
         "notAdded": "Não adicionado: falta a etapa {{n}}",
         "notAddedOther": "Não adicionado",
         "seeWhy": "Ver motivo",

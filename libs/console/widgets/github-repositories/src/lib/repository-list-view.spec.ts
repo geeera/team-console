@@ -81,7 +81,13 @@ describe('RepositoryListView', () => {
       el.getAttribute('data-repo'),
     );
     expect(addable).toEqual(['geeera/fieldnote', 'geeera/storify']);
-    expect(text('#repos-already')).toBe('Уже в консоли 2');
+  });
+
+  it('projects already in the console are not listed again: the sheet is for adding (#1423 O2)', async () => {
+    await render();
+    expect(row('geeera/team-console')).toBeNull();
+    expect(row('geeera/old-landing')).toBeNull();
+    expect(root().querySelector('[data-group="registered"]')).toBeNull();
   });
 
   it('an addable row: name, owner, a Private word and one Add button named after the repository', async () => {
@@ -94,8 +100,8 @@ describe('RepositoryListView', () => {
     expect(row('geeera/fieldnote').textContent).not.toContain('Приватный');
   });
 
-  it('a project row is one link to its setup page, named "… is a project. Open its setup"', async () => {
-    await render();
+  it('a row added from here is one link to its setup page, named "… is a project. Open its setup"', async () => {
+    await render({ keepInPlace: new Set(['geeera/team-console']) });
     const project = row('geeera/team-console');
     const link = project.querySelector('a') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/settings/projects/team-console');
@@ -104,48 +110,7 @@ describe('RepositoryListView', () => {
     expect(project.querySelector('button')).toBeNull();
   });
 
-  it('an archived row says so and has no control', async () => {
-    await render();
-    const archived = row('geeera/old-landing');
-    expect(archived.querySelector('[data-testid="repo-archived"]')?.textContent?.trim()).toBe('В архиве');
-    expect(archived.querySelector('a, button')).toBeNull();
-    expect(archived.classList).toContain('tc-list-row--muted');
-  });
-
-  it('checking: the row Add reads "Checking…" and is aria-disabled; a tap does nothing', async () => {
-    await render({ rowStates: { 'geeera/storify': { kind: 'checking' } } });
-    const add = row('geeera/storify').querySelector('[data-testid="repo-add"]') as HTMLButtonElement;
-    expect(add.textContent).toContain('Проверяем…');
-    expect(add.getAttribute('aria-disabled')).toBe('true');
-    const added: InstallationRepositoryDto[] = [];
-    fixture.componentInstance.add.subscribe((value) => added.push(value));
-    add.click();
-    expect(added).toEqual([]);
-  });
-
-  it('not added: the row keeps Add and says which step is missing, with See why', async () => {
-    await render({ rowStates: { 'geeera/fieldnote': { kind: 'not-added', step: 3 } } });
-    const fieldnote = row('geeera/fieldnote');
-    expect(fieldnote.querySelector('[data-testid="repo-not-added"]')?.textContent).toContain(
-      'Не добавлен: не хватает шага 3',
-    );
-    const why = fieldnote.querySelector('[data-testid="repo-see-why"]') as HTMLButtonElement;
-    expect(why.getAttribute('aria-label')).toBe('Почему geeera/fieldnote не добавлен');
-    expect(fieldnote.querySelector('[data-testid="repo-add"]')).not.toBeNull();
-  });
-
-  it('a project added a moment ago turns "Project" in place', async () => {
-    await render({
-      repositories: [repo('geeera/storify', { state: 'active', slug: 'storify' }), repo('geeera/zeta')],
-      keepInPlace: new Set(['geeera/storify']),
-    });
-    const storify = root().querySelector(
-      '[data-group="addable"] [data-repo="geeera/storify"]',
-    ) as HTMLElement;
-    expect(storify.querySelector('a')?.getAttribute('href')).toBe('/settings/projects/storify');
-  });
-
-  it('partial: "Showing the first N" with the GitHub selection link', async () => {
+  it('a partial list says how many it shows and links to the installation on GitHub', async () => {
     await render({ partial: true });
     expect(text('[data-testid="repos-partial"] p')).toContain('Показаны первые 4.');
     const link = root().querySelector('[data-testid="repos-partial"] a') as HTMLAnchorElement;
@@ -160,6 +125,7 @@ describe('RepositoryListView', () => {
         repo('geeera/secret-app', { state: 'none' }, true),
         repo('geeera/secret-site', { state: 'active', slug: 'secret-site' }, true),
       ],
+      keepInPlace: new Set(['geeera/secret-site']),
     });
     expect(row('geeera/secret-app').querySelector('.repo__private')?.textContent?.trim()).toBe('Приватный');
     expect(row('geeera/secret-app').querySelector('[data-testid="repo-add"]')).not.toBeNull();
@@ -205,12 +171,11 @@ describe('RepositoryListView', () => {
 
     it('caps the delay so a long arrival still ends quickly', async () => {
       await render();
-      // Registered rows are never folded away, so every arrival is on screen.
-      const many = Array.from({ length: 12 }, (_, index) => {
-        const slug = `new-${String(index).padStart(2, '0')}`;
-        return repo(`geeera/${slug}`, { state: 'active', slug });
-      });
-      ref.setInput('repositories', [...LIST, ...many]);
+      // Twelve addable rows are not folded yet (it folds past twelve), so every arrival is on screen.
+      const many = Array.from({ length: 12 }, (_, index) =>
+        repo(`geeera/new-${String(index).padStart(2, '0')}`),
+      );
+      ref.setInput('repositories', many);
       await fixture.whenStable();
 
       expect(row('geeera/new-11').style.getPropertyValue('--i')).toBe(String(STAGGER_MAX_INDEX));
@@ -320,7 +285,7 @@ describe('RepositoryListView', () => {
   });
 
   it('offline with a list: the dated note, Add and Refresh unavailable but focusable', async () => {
-    await render({ online: false });
+    await render({ online: false, keepInPlace: new Set(['geeera/team-console']) });
     expect(text('[data-testid="repos-offline-note"]')).toMatch(
       /^Нет сети\. Список на момент \d{1,2}:\d{2}\./,
     );

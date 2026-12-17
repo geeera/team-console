@@ -221,53 +221,7 @@
   >
     <tc-icon name="chevron-down" size="sm" />{{ 'overview.repos.more' | transloco: { n: hiddenCount() } }}
   </button>
-  } } @if (groups().registered.length > 0) {
-  <h3 class="repos__group tc-kicker" id="repos-already">
-    {{ 'overview.repos.already' | transloco }}
-    <span class="repos__group-count">{{ groups().registered.length }}</span>
-  </h3>
-  <tc-list
-    class="repos__list"
-    aria-labelledby="repos-already"
-    data-group="registered"
-    data-testid="repos-registered"
-  >
-    @for (repo of groups().registered; track keyOf(repo)) { @let route = setupRouteOf(repo);
-    <tc-list-row
-      [link]="route"
-      [label]="route ? ('overview.repos.row.projectAria' | transloco: { repo: repo.fullName }) : ''"
-      [muted]="!route"
-      [class.repo--new]="isFresh(repo)"
-      [style.--i]="freshIndexOf(repo)"
-      [attr.data-repo]="keyOf(repo)"
-      [attr.data-registration]="repo.registration.state"
-    >
-      <span tc-row-title class="repo__name">{{ nameOf(repo) }}</span>
-      <span tc-row-subtitle class="repo__meta">
-        <span class="repo__owner">{{ ownerOf(repo) }}</span>
-        @if (repo.private) {
-        <span class="repo__dot" aria-hidden="true">·</span>
-        <tc-icon-badge
-          class="repo__private"
-          icon="lock"
-          size="sm"
-          [label]="'overview.repos.row.private' | transloco"
-        />
-        }
-      </span>
-      @if (route) {
-      <span tc-row-trailing-text data-testid="repo-project">
-        {{ 'overview.repos.row.project' | transloco }}<tc-icon name="chevron-right" size="sm" />
-      </span>
-      } @else {
-      <span tc-row-trailing-text data-testid="repo-archived">
-        <tc-icon name="archive" size="sm" />{{ 'overview.repos.row.archived' | transloco }}
-      </span>
-      }
-    </tc-list-row>
-    }
-  </tc-list>
-  } @if (showsMissingStep()) {
+  } } @if (showsMissingStep()) {
   <section tc-callout class="repos__missing" aria-labelledby="repos-missing" data-testid="repos-missing">
     <h3 tc-callout-title id="repos-missing">{{ 'overview.repos.missing.title' | transloco }}</h3>
     <p>{{ 'overview.repos.missing.body' | transloco: { app: appName() } }}</p>

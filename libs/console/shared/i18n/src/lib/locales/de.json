@@ -1192,8 +1192,6 @@
     },
     "countdownToday": "Heute ist Demo",
     "listLabel": "Projekte und ihre Sprints",
-    "quiet": "Nichts für Sie",
-    "quietLabel": "Projekte, in denen nichts auf Sie wartet",
     "loading": "Übersicht wird geladen…",
     "team": {
       "running": "Läuft",
@@ -1245,7 +1243,6 @@
       "refreshing": "Wird aktualisiert…",
       "refreshedLive": "Liste aktualisiert. Repositories: {{n}}.",
       "loading": "Repositories werden von GitHub geladen…",
-      "already": "Bereits in der Konsole",
       "more": "{{n}} weitere anzeigen",
       "row": {
         "private": "Privat",
@@ -1254,7 +1251,6 @@
         "adding": "Wird geprüft…",
         "project": "Projekt",
         "projectAria": "{{repo}}: Projekt. Setup öffnen",
-        "archived": "Archiviert",
         "notAdded": "Nicht hinzugefügt: Schritt {{n}} fehlt",
         "notAddedOther": "Nicht hinzugefügt",
         "seeWhy": "Warum",

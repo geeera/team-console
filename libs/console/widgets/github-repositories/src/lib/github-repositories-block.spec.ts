@@ -131,9 +131,8 @@ describe('GitHubRepositoriesBlock', () => {
     await render();
     await listed();
     expect(row('geeera/storify').querySelector('[data-testid="repo-add"]')).not.toBeNull();
-    expect(row('geeera/team-console').querySelector('a')?.getAttribute('href')).toBe(
-      '/settings/projects/team-console',
-    );
+    // Already a project: not offered again (#1423 O2).
+    expect(row('geeera/team-console')).toBeNull();
   });
 
   it('switches to Connect when the list answers 403 not connected', async () => {

@@ -29,6 +29,7 @@ import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Callout, Icon, Sheet, Toaster } from '@console/shared/ui';
 import { slugFromRepoName, type InstallationRepositoryDto } from '@shared/contracts';
+import { loadRepositoriesWhenConnected } from './repositories-autoload';
 import { RepositoryListView, type RepositoryRowState } from './repository-list-view';
 
 /** The checklist position (1–3) of the step a refusal names. */
@@ -56,8 +57,8 @@ function rowStateOf(state: AddJobState): RepositoryRowState | null {
 }
 
 /**
- * "Available on GitHub" on All projects (#194): the installation's repositories with Add on each, the #24 add
- * flow in the kit Sheet, and "Add by name" collapsed at the end. Nothing is requested while GitHub is not connected;
+ * "Available on GitHub" (#194), inside the Add project sheet since #1423 O2: the installation's repositories with Add
+ * on each, the #24 add flow in the kit Sheet, and "Add by name" collapsed at the end. Nothing is requested while GitHub is not connected;
  * the list re-reads itself once (bypassing the Worker's cache) when the page is visible again after a GitHub link
  * from here, and when the browser is back online.
  */
@@ -105,14 +106,7 @@ export class GitHubRepositoriesBlock {
   });
 
   constructor() {
-    void this.connection.ready();
-
-    // The list is read once GitHub is connected, and never before: no list request while not connected.
-    effect(() => {
-      if (this.connection.view() === 'connected' && this.store.status() === 'idle') {
-        untracked(() => void this.store.load());
-      }
-    });
+    loadRepositoriesWhenConnected();
 
     // A 403 from the list means the connection is gone: the screen switches to Connect (#24's behaviour).
     effect(() => {
@@ -144,11 +138,6 @@ export class GitHubRepositoriesBlock {
     };
     page.addEventListener('visibilitychange', onVisible);
     inject(DestroyRef).onDestroy(() => page.removeEventListener('visibilitychange', onVisible));
-  }
-
-  /** The entry points' target (#194): the section scrolled to the top, its heading focused. */
-  revealHeading(): void {
-    this.view().revealHeading();
   }
 
   protected noteExternalLink(event: Event): void {
