@@ -10,7 +10,10 @@ const owner: WaivedMonthDto = {
 };
 const member: WaivedMonthDto = { month: '2026-11', waivedAt: '2026-11-16T09:00:00.000Z' };
 
-function mount(month: WaivedMonthDto, editing: { usd: number | null } | null = null): ComponentFixture<WaivedMonth> {
+function mount(
+  month: WaivedMonthDto,
+  editing: { usd: number | null } | null = null,
+): ComponentFixture<WaivedMonth> {
   TestBed.configureTestingModule({ providers: [provideConsoleI18n()] });
   const fixture = TestBed.createComponent(WaivedMonth);
   fixture.componentRef.setInput('month', month);
