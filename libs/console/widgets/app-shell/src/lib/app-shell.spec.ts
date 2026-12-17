@@ -65,6 +65,8 @@ describe('AppShell', () => {
     readonly manualDefer?: boolean;
     /** Where a screen whose chunk failed reloads to, and the tab's mark of the reload already spent (#1316). */
     readonly chunkPlatform?: ChunkRecoveryPlatform;
+    /** Leave the first notices read pending; `setup` returns its request for the spec to answer. */
+    readonly holdNotices?: boolean;
   }
 
   async function setup(
@@ -131,6 +133,9 @@ describe('AppShell', () => {
     http.expectOne(NEEDS_YOU_URL).flush([{ project: 'a' }, { project: 'a' }]);
     // The inbox loads with its own chunk after the shell is up (#123).
     const noticesRead = await vi.waitFor(() => http.expectOne(NOTICES_URL));
+    if (options.holdNotices === true) {
+      return noticesRead;
+    }
     if (typeof notices === 'number') {
       noticesRead.flush(
         { type: 'https://team-console/problems/account-owner-only', title: 'x', status: notices },
@@ -142,6 +147,7 @@ describe('AppShell', () => {
     // The counts land a microtask after the flush; give the signal a turn before the next render.
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
+    return noticesRead;
   }
 
   afterEach(() => {
@@ -315,6 +321,25 @@ describe('AppShell', () => {
     await fixture.whenStable();
     expect(dialog.querySelector('tc-project-switcher')).not.toBeNull();
     expect(dialog.textContent).toContain('Добавить проект');
+    dialog.querySelector<HTMLButtonElement>('.tc-sheet__close')?.click();
+    await fixture.whenStable();
+  });
+
+  it('phone: the projects sheet gains «Лимиты» when the notices read lands while it is open (#1493)', async () => {
+    const noticesRead = await setup(false, undefined, 403, { holdNotices: true });
+    root().querySelector<HTMLButtonElement>('header button[aria-haspopup="dialog"]')?.click();
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    await fixture.whenStable();
+    expect(dialog.querySelector('[data-testid="sheet-limits"]')).toBeNull();
+
+    noticesRead.flush({ notices: [], unreadCount: 0 });
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(dialog.querySelector('[data-testid="sheet-limits"]')).not.toBeNull();
     dialog.querySelector<HTMLButtonElement>('.tc-sheet__close')?.click();
     await fixture.whenStable();
   });
