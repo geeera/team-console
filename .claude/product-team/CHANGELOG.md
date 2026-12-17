@@ -6,6 +6,38 @@ first `slot-pm` of the day runs `vendor self-update` and opens a PR with the ent
 
 ## Unreleased
 
+## 0.12.3
+
+Security-routing fixes and a console lock bump (#77, #80, #82). No breaking changes.
+
+- **Fix: security work stays off Fable whatever the label's case (#77).** The tiering guard now matches the
+  `security` label case-insensitively (`Security` counts), as the gate's label-history check does.
+- **Fix: a project specialist never takes security work on Fable (#80).** `backlog next` reads the `model:` each
+  `.claude/agents/<name>.md` pins. When the issue carries the `security` label (any case) and the `agent:<name>`
+  specialist is pinned to Fable, inherits the session's model (`inherit`, or no `model:` line), or pins a value the
+  picker cannot read safely, it is routed to the tier's developer instead,
+  with a `tier_notes` line that says why.
+- **Console lock moved to team-console `8af8c04c` (#82).** The gate's golden fixtures are re-copied from
+  team-console #1467, which regenerated them for the #68 rule (a bare number after a closing keyword names no item).
+  The tracker fixtures and the vendored `tc-design` build follow the same lock: four new decision fixtures, three new
+  icons. The console's label seed now carries `epic` and `blocked:external`, so `backlog init` no longer reports
+  them missing against it.
+
+## 0.12.2
+
+Follow-ups to the out-of-job security-check gate (#72, #75). No breaking changes; `pr security-check` can now
+require SECURITY in a few more cases outside a console job (a removed `security` label, an unreadable history).
+
+- **Security-check follow-ups from #69 (#72).**
+  - Without GraphQL (cloud sessions) the out-of-job gate no longer requires SECURITY on every PR: it reads the PR's
+    REST events, which list deleted comments without their author, and fails closed only when there is one (or when
+    neither GraphQL nor REST can be read).
+  - Taking the `security` label off a linked issue, renaming it or deleting it no longer narrows the gate: a linked
+    issue whose history shows `security` (added or removed) but which does not carry it now keeps SECURITY required,
+    and a history it cannot read fails closed (a label renamed to `Security` counts as removed).
+  - Docs: a renamed head branch cannot narrow the linked set without deleting a record (tested); the team app's key
+    is trusted (an author deleting its own comment may leave no trace); a deletion keeps SECURITY required for good.
+
 ## 0.12.1
 
 Security and fixes for the out-of-job review gate (#61, #64, #66, #68, #69). No breaking changes, but `pr security-check` now requires SECURITY in more cases outside a console job: an unrecorded `Closes #N`, a deleted team-app record, or an unreadable timeline.

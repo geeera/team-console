@@ -1,10 +1,10 @@
 {
   "plugin": {
-    "version": "0.12.1",
+    "version": "0.12.3",
     "sources": {
       "scripts/runlog": "ddc722f524f65c74021b499a2557bb67d6e338a8e4fa0bc7b9b2704200d3041a",
       "scripts/ptlib/runstate.py": "1ed923bf718fcc6d8f43b679493e737e15c5d981c7a52afb5b3206864b29ac77",
-      "scripts/ptlib/provenance.py": "553f1927e3fae1d574af2415e8416f577435f86d4a75d2432669b15981b75352",
+      "scripts/ptlib/provenance.py": "0b14955fcf02228cf562ef69d6c4c5be9f47a1934f9cb216fb569266510aafe5",
       "scripts/ptlib/commands.py": "3df2ed46e68b12283b58e2f34a7988c8699d7d3e93d6bee2a583f0a3ef1500bc"
     }
   },
