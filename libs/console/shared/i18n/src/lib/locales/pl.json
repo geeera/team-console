@@ -2685,7 +2685,8 @@
         "preferred": "Należy wybrać główny runner.",
         "fallback": "Należy dodać co najmniej jeden zapasowy runner.",
         "offlineAfter": "Należy podać liczbę całkowitą sekund od 30 do 86400."
-      }
+      },
+      "offlineUnit": "s"
     },
     "err": {
       "forbidden": "Może to zrobić tylko właściciel konta. Nic się nie zmieniło.",
@@ -3908,6 +3909,11 @@
       "waivedEditing": "Po zapisie {{month}} będzie znów ograniczony kwotą {{budget}}.",
       "waivedEditingNone": "Po zapisie budżetu nie będzie: wyjątek przestaje być potrzebny.",
       "waivedReview": "zdejmie wyjątek na {{month}}"
+    },
+    "unit": {
+      "usd": "USD",
+      "days": "dni",
+      "minutes": "min"
     }
   },
   "actions": {

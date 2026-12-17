@@ -66,12 +66,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
         // Add the prefilled time (Mon–Fri 23:15), switch on, save: the consent comes first.
         await section.getByTestId('schedule-add').click();
         await expect(section.getByTestId('schedule-time')).toHaveValue('23:15');
-        // AC 7: the prefilled entry is Mon–Fri.
+        // AC 7: the prefilled entry is Mon–Fri; a weekday is a kit toggle chip (#1423 S7), pressed when chosen.
         for (const day of ['mon', 'tue', 'wed', 'thu', 'fri']) {
-          await expect(section.getByTestId(`schedule-day-${day}`)).toBeChecked();
+          await expect(section.getByTestId(`schedule-day-${day}`)).toHaveAttribute('aria-pressed', 'true');
         }
         for (const day of ['sat', 'sun']) {
-          await expect(section.getByTestId(`schedule-day-${day}`)).not.toBeChecked();
+          await expect(section.getByTestId(`schedule-day-${day}`)).toHaveAttribute('aria-pressed', 'false');
         }
         await section.getByTestId('schedule-enabled').click();
         await section.getByTestId('schedule-save').click();

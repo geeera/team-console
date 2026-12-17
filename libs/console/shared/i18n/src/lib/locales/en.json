@@ -2685,7 +2685,8 @@
         "preferred": "Choose the preferred runner.",
         "fallback": "Add at least one fallback runner.",
         "offlineAfter": "Enter a whole number of seconds from 30 to 86400."
-      }
+      },
+      "offlineUnit": "s"
     },
     "err": {
       "forbidden": "Only the account owner can do this. Nothing changed.",
@@ -3908,6 +3909,11 @@
       "waivedEditing": "When you save, {{month}} is capped again at {{budget}}.",
       "waivedEditingNone": "When you save, there is no budget: the waiver is no longer needed.",
       "waivedReview": "ends the waiver for {{month}}"
+    },
+    "unit": {
+      "usd": "USD",
+      "days": "days",
+      "minutes": "min"
     }
   },
   "actions": {

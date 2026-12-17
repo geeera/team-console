@@ -19,19 +19,20 @@ import { FOCUS_APP_SETTINGS_STATE, PushSettingsCard } from '@console/features/pu
 import { SkinSetting } from '@console/features/skin-setting';
 import {
   CONSOLE_LANGS,
-  ConsoleLang,
   ConsoleLanguage,
+  isConsoleLang,
   nativeNameOf,
   TranslocoPipe,
 } from '@console/shared/i18n';
 import {
   Button,
   Chip,
+  Field,
   Icon,
   List,
   ListRow,
-  Segment,
-  SegmentedRadio,
+  Select,
+  type SelectOption,
   SplitSection,
   SrOnlyOnPhone,
 } from '@console/shared/ui';
@@ -49,14 +50,14 @@ import { readNavigationState } from './settings-navigation';
   imports: [
     Button,
     Chip,
+    Field,
     GitHubConnectionCard,
     Icon,
     InstallSettings,
     List,
     ListRow,
     PushSettingsCard,
-    Segment,
-    SegmentedRadio,
+    Select,
     SkinSetting,
     SplitSection,
     SrOnlyOnPhone,
@@ -108,9 +109,14 @@ export class SettingsPage {
     connectOutcomeOf(this.query().get('github'), this.query().get('login')),
   );
 
-  protected readonly languages = CONSOLE_LANGS;
   protected readonly active = this.language.active;
-  protected readonly nativeNameOf = nativeNameOf;
+  /** Every language in its own tongue, whatever the active one, marked with its `lang` for speech. */
+  protected readonly languageOptions: readonly SelectOption[] = CONSOLE_LANGS.map((lang) => ({
+    value: lang,
+    label: nativeNameOf(lang),
+    lang,
+  }));
+  private readonly languageSelect = viewChild.required(Select);
 
   constructor() {
     void this.deployment.ensureLoaded();
@@ -148,14 +154,13 @@ export class SettingsPage {
   }
 
   /** The whole interface follows at once, and the choice is remembered on this device (#4, #125). */
-  protected async choose(lang: ConsoleLang, event: Event): Promise<void> {
-    const group = (event.target as HTMLInputElement).closest('fieldset');
-    await this.language.use(lang);
-    const active = this.active();
-    // A native radio group keeps the clicked one checked; when the switch did not apply (its dictionary could not
-    // load) the group must show the language the interface is actually in, which a signal alone cannot force.
-    for (const input of group?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []) {
-      input.checked = input.value === active;
+  protected async choose(value: string): Promise<void> {
+    if (!isConsoleLang(value)) {
+      return;
     }
+    await this.language.use(value);
+    // When the switch did not apply (its dictionary could not load) the picker must show the language the interface
+    // is actually in; the Select keeps a pick its value input did not echo, so it is put back here.
+    this.languageSelect().selected.set(this.active());
   }
 }

@@ -2685,7 +2685,8 @@
         "preferred": "Wählen Sie den bevorzugten Runner.",
         "fallback": "Fügen Sie mindestens einen Ersatz-Runner hinzu.",
         "offlineAfter": "Geben Sie eine ganze Zahl von Sekunden zwischen 30 und 86400 ein."
-      }
+      },
+      "offlineUnit": "s"
     },
     "err": {
       "forbidden": "Das kann nur der Kontoinhaber tun. Es wurde nichts geändert.",
@@ -3908,6 +3909,11 @@
       "waivedEditing": "Nach dem Speichern ist {{month}} wieder auf {{budget}} begrenzt.",
       "waivedEditingNone": "Nach dem Speichern gibt es kein Budget: Die Ausnahme wird nicht mehr benötigt.",
       "waivedReview": "hebt die Ausnahme für {{month}} auf"
+    },
+    "unit": {
+      "usd": "USD",
+      "days": "Tage",
+      "minutes": "Min."
     }
   },
   "actions": {

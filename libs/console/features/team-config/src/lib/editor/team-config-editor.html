@@ -285,6 +285,7 @@
         [hint]="'teamConfig.limits.budgetHelp' | transloco"
         [note]="suggestedUsd() === null ? '' : ('teamConfig.limits.suggest' | transloco: { preset: ('teamConfig.preset.' + draft.preset | transloco), usd: suggestedUsd() })"
         [value]="draft.monthlyUsd"
+        [suffix]="'teamConfig.unit.usd' | transloco"
         [min]="bounds.monthlyUsd.min"
         [max]="bounds.monthlyUsd.max"
         [allowEmpty]="true"
@@ -415,6 +416,7 @@
         <tc-team-number
           path="sprint.length_days"
           [label]="'teamConfig.field.sprint.length_days' | transloco"
+          [suffix]="'teamConfig.unit.days' | transloco"
           [value]="draft.sprint.length_days"
           [min]="bounds.lengthDays.min"
           [max]="bounds.lengthDays.max"
@@ -428,6 +430,7 @@
         <tc-team-number
           path="sprint.freeze_days"
           [label]="'teamConfig.field.sprint.freeze_days' | transloco"
+          [suffix]="'teamConfig.unit.days' | transloco"
           [value]="draft.sprint.freeze_days"
           [min]="bounds.freezeDays.min"
           [max]="bounds.freezeDays.max"
@@ -457,28 +460,16 @@
         <span class="team__strong">{{ valueText('language', draft.language) }}</span>
       </p>
       } @else {
-      <fieldset
-        tc-segmented
-        stackOnPhone
-        wrap
-        class="tc-form-row"
-        [legend]="'teamConfig.field.language' | transloco"
-      >
-        @for (language of languages; track language) {
-        <label tc-segment>
-          <input
-            type="radio"
-            name="tc-team-language"
-            [attr.data-control]="language === languages[0] ? 'language' : null"
-            [attr.data-testid]="'language-' + language"
-            [value]="language"
-            [checked]="draft.language === language"
-            (change)="edit('language', language)"
-          />
-          {{ 'teamConfig.rules.language.' + language | transloco }}
-        </label>
-        }
-      </fieldset>
+      <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
+      <tc-field class="tc-form-row" [optionalHint]="false" [label]="'teamConfig.field.language' | transloco">
+        <tc-select
+          data-control="language"
+          data-testid="team-language"
+          [options]="languageOptions"
+          [value]="draft.language"
+          (valueChange)="edit('language', $event)"
+        />
+      </tc-field>
       }
 
       <div class="team__group" data-testid="cost">

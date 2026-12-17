@@ -178,7 +178,8 @@
   <aside class="de__inspector" [attr.aria-label]="t('designEdit.inspector')">
     @if (selectedNode(); as node) {
     <h3 class="de__heading" dir="auto">{{ nameOf(node) }}</h3>
-    <form class="de__form" (submit)="$event.preventDefault()">
+    <!-- ngNoForm: the kit controls bind through ngModel; the form stays a plain one that never submits. -->
+    <form class="de__form" ngNoForm (submit)="$event.preventDefault()">
       @if (node.type === 'text') {
       <label class="de__field">
         <span
@@ -210,23 +211,26 @@
             (valueChange)="setProp(node, key, spec, $event)"
           />
           } @case ('bool') {
-          <input
+          <button
+            tc-switch
+            type="button"
             [id]="'de-prop-' + key"
-            type="checkbox"
-            [checked]="propValue(node, key) === 'true'"
+            [attr.aria-label]="key"
             [disabled]="!canEdit()"
-            (change)="setProp(node, key, spec, $any($event.target).checked)"
-          />
+            [ngModel]="propValue(node, key) === 'true'"
+            (ngModelChange)="setProp(node, key, spec, $event)"
+          ></button>
           } @case ('number') {
-          <input
-            [id]="'de-prop-' + key"
-            type="number"
+          <tc-number-input
+            [inputId]="'de-prop-' + key"
             [min]="spec.min"
             [max]="spec.max"
-            [step]="spec.integer ? 1 : 'any'"
-            [value]="propValue(node, key)"
+            [step]="spec.integer ? 1 : anyStep"
             [disabled]="!canEdit()"
-            (change)="setProp(node, key, spec, $any($event.target).value)"
+            [ngModel]="numberOf(propValue(node, key))"
+            (ngModelChange)="readNumber(node, key, $event)"
+            (focusout)="commitNumber(node, key, spec)"
+            (keydown.enter)="commitNumber(node, key, spec)"
           />
           } @default {
           <input
@@ -258,13 +262,15 @@
             (valueChange)="setLayout(node, control, $event)"
           />
           } @else {
-          <input
+          <button
+            tc-switch
+            type="button"
             [id]="'de-layout-' + control.key"
-            type="checkbox"
-            [checked]="layoutValue(node, control.key) === 'true'"
+            [attr.aria-label]="t('designEdit.layout.' + control.key)"
             [disabled]="!canEdit()"
-            (change)="setLayout(node, control, $any($event.target).checked)"
-          />
+            [ngModel]="layoutValue(node, control.key) === 'true'"
+            (ngModelChange)="setLayout(node, control, $event)"
+          ></button>
           }
         </div>
         }

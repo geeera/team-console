@@ -66,19 +66,21 @@
     <li class="schedule__entry" data-testid="schedule-entry">
       <fieldset class="schedule__days">
         <legend class="schedule__legend">{{ 'schedule.days' | transloco: { n: i + 1 } }}</legend>
-        @for (day of weekdays; track day) {
-        <label class="schedule__day">
-          <input
-            type="checkbox"
-            class="schedule__day-input"
+        <div tc-toggle-chip-group class="schedule__chips">
+          @for (day of weekdays; track day) {
+          <button
+            tc-toggle-chip
+            type="button"
+            class="schedule__day"
             [attr.data-testid]="'schedule-day-' + day"
             [attr.aria-label]="'schedule.dayFull.' + day | transloco"
-            [checked]="entry.days.includes(day)"
-            (change)="toggleDay(i, day)"
-          />
-          <span class="schedule__day-chip">{{ 'schedule.dayShort.' + day | transloco }}</span>
-        </label>
-        }
+            [pressed]="entry.days.includes(day)"
+            (pressedChange)="toggleDay(i, day)"
+          >
+            {{ 'schedule.dayShort.' + day | transloco }}
+          </button>
+          }
+        </div>
       </fieldset>
       <tc-field
         class="schedule__time"
@@ -87,15 +89,10 @@
         [error]="entryError(entry) ?? ''"
         required
       >
-        <input
-          tcInput
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          maxlength="5"
+        <tc-time-field
           data-testid="schedule-time"
-          [ngModel]="entry.time"
-          (ngModelChange)="setTime(i, $event)"
+          [ngModel]="timeOf(entry.time)"
+          (ngModelChange)="setTime(i, $event ?? '')"
         />
       </tc-field>
       <button

@@ -5,7 +5,7 @@
 }
 
 /* #1423 S2: inside the wide Settings frame the notes read at the measure; a choice list, a runner field and the
-   fallback list stop at a form row's width (the `.tc-form-row` rule, written out here so the template stays S1's). */
+   fallback list stop at a form row's width (the `.tc-form-row` width, set on the direct children). */
 .policy__effective,
 .policy__note {
   margin: 0;

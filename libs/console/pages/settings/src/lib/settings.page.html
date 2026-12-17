@@ -51,25 +51,15 @@
       <h2 tcSplitLabel id="settings-lang" class="settings__section-title">
         {{ 'settings.language' | transloco }}
       </h2>
-      <fieldset
-        tc-segmented
-        stackOnPhone
-        class="tc-form-row"
-        [legend]="'settings.languageChoose' | transloco"
-      >
-        @for (lang of languages; track lang) {
-        <label tc-segment [attr.data-testid]="'lang-' + lang" [attr.lang]="lang">
-          <input
-            type="radio"
-            name="interface-lang"
-            [value]="lang"
-            [checked]="lang === active()"
-            (change)="choose(lang, $event)"
-          />
-          {{ nativeNameOf(lang) }}
-        </label>
-        }
-      </fieldset>
+      <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
+      <tc-field class="tc-form-row" [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
+        <tc-select
+          data-testid="interface-language"
+          [options]="languageOptions"
+          [value]="active()"
+          (valueChange)="choose($event)"
+        />
+      </tc-field>
     </tc-split-section>
   </section>
 

@@ -3,9 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
+import { openSelect } from '@console/shared/ui/testing';
 import {
+  LANGUAGE_INFO,
   NEVER_OFF_ROLES,
   TEAM_CONFIG_SCHEMA,
+  TEAM_LANGUAGES,
   type TeamConfig,
   type TeamConfigDto,
   type TeamStatusDto,
@@ -196,6 +199,35 @@ describe('TeamConfigEditor', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(testId(el, 'save-bar-review')?.getAttribute('aria-disabled')).toBe('true');
     expect(testId(el, 'save-bar-reason')?.textContent).toContain(t('teamConfig.bar.invalid'));
+
+    // QA on #1500: leaving the field keeps the text and its error, and correcting it lets the review go.
+    field.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(field.value).toBe('99');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(testId(el, 'save-bar-review')?.getAttribute('aria-disabled')).toBe('true');
+    field.value = '21';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    expect(testId(el, 'save-bar-review')?.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('names every team language in its own tongue and marks each with its lang (#1423 V8)', async () => {
+    const { fixture, el } = await open(teamConfigViewOf(stored));
+    const trigger = testId(el, 'team-language') as HTMLElement;
+    expect(trigger.querySelector('.tc-select__value')?.getAttribute('lang')).toBe('ru');
+    const listbox = await openSelect(trigger);
+    const options = Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')).map((option) => {
+      const label = option.querySelector('.tc-select-panel__label');
+      return [option.dataset['value'], label?.textContent?.trim(), label?.getAttribute('lang')];
+    });
+    expect(options).toEqual(
+      TEAM_LANGUAGES.map((language) => [language, LANGUAGE_INFO[language].nativeName, language]),
+    );
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle(fixture);
   });
 
   it('shows the current reason as text beside the revision, Import and History to the owner, History alone to a member', async () => {

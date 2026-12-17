@@ -16,12 +16,14 @@ import {
   Button,
   Callout,
   Field,
-  FieldControl,
   Icon,
   Select,
   Sheet,
   Switch,
   TickConfirmSheet,
+  TimeField,
+  ToggleChip,
+  ToggleChipGroup,
   type TickConfirmData,
 } from '@console/shared/ui';
 import { firstValueFrom } from 'rxjs';
@@ -59,13 +61,15 @@ type EditorState =
     Button,
     Callout,
     Field,
-    FieldControl,
     FormsModule,
     Icon,
     LocalDayPipe,
     LocalTimePipe,
     Select,
     Switch,
+    TimeField,
+    ToggleChip,
+    ToggleChipGroup,
     TranslocoPipe,
   ],
   templateUrl: './schedule-editor.html',
@@ -135,6 +139,11 @@ export class ScheduleEditor {
 
   protected toggleDay(index: number, day: Weekday): void {
     this.edit((draft) => withDayToggled(draft, index, day));
+  }
+
+  /** The kit time field holds `HH:MM` or nothing; an emptied entry is nothing, so the field keeps what is typed. */
+  protected timeOf(time: string): string | null {
+    return time === '' ? null : time;
   }
 
   protected setTime(index: number, time: string): void {

@@ -2,7 +2,21 @@
 
 `node tools/design-lint/src/cli.ts` runs as the `lint` target of this project (so `nx run-many -t lint` and CI include it).
 It fails on raw colours, lengths, durations and z-index values in console styles, on native date/time inputs (#307) and
-on `display: grid` rules without a column template (#839).
+selects (#1423), on native checkbox, radio and number inputs the kit does not draw (#1423 S7) and on `display: grid`
+rules without a column template (#839).
+
+## Native controls (`native-controls.ts`, #1423 S7)
+
+In `libs/console/**` and `apps/console/src/**` templates and components (specs aside), an `<input>` whose `type` is
+`checkbox`, `radio` or `number` (static or bound), or a text input given `inputmode="numeric|decimal"` by hand, fails:
+the browser draws it, so it has the OS's height, edge and font. Use the kit: `Switch`, `Choice`/`CheckRow`,
+`SegmentedRadio` (≤ 4 values; more is a `Select`), `ToggleChip`, `NumberInput`, `TimeField`. It passes when:
+
+- the checkbox or radio sits inside `<label tc-choice>` or `<label tc-segment>`, whose row draws it (`.tc-check-glyph`,
+  the segment) over the native input that keeps the semantics;
+- the file is a kit primitive (`libs/console/shared/ui/src/lib/**`, stories excluded), where native inputs are wrapped;
+- the element directly follows `<!-- native-control-ok: <why> -->` (only whitespace between, a reason required). The
+  comment covers that one element. There is none today.
 
 ## Grid baseline (`grid-columns-baseline.json`)
 

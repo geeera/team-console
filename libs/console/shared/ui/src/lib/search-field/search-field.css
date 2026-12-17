@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   min-height: var(--control-h);
-  border: var(--border-w) solid var(--border-strong);
+  border: var(--border-w) solid var(--control-edge);
   border-radius: var(--r-md);
   background: var(--surface);
   transition:

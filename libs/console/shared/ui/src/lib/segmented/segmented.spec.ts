@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Segment, SegmentedRadio, segmentsFit } from './segmented';
+import { Segment, SegmentedRadio, SEGMENTED_MAX_OPTIONS, segmentsFit } from './segmented';
 
 @Component({
   imports: [Segment, SegmentedRadio],
@@ -42,13 +42,16 @@ class StackedHost {}
 @Component({
   imports: [Segment, SegmentedRadio],
   template: `
-    <fieldset tc-segmented legend="Language" wrap>
-      <label tc-segment><input type="radio" name="language" value="en" checked /> English</label>
-      <label tc-segment><input type="radio" name="language" value="uk" /> Українська</label>
+    <fieldset tc-segmented legend="Language">
+      @for (lang of langs(); track lang) {
+        <label tc-segment><input type="radio" name="language" [value]="lang" /> {{ lang }}</label>
+      }
     </fieldset>
   `,
 })
-class WrapHost {}
+class CountHost {
+  readonly langs = signal(['ru', 'en', 'uk', 'de']);
+}
 
 @Component({
   imports: [Segment, SegmentedRadio],
@@ -93,17 +96,22 @@ describe('SegmentedRadio', () => {
     );
   });
 
-  it('breaks a long list into rows only when asked to', async () => {
-    const wrapped = TestBed.createComponent(WrapHost);
-    await wrapped.whenStable();
-    expect((wrapped.nativeElement as HTMLElement).querySelector('fieldset')?.classList).toContain(
-      'tc-segmented--wrap',
-    );
-    const plain = TestBed.createComponent(Host);
-    await plain.whenStable();
-    expect((plain.nativeElement as HTMLElement).querySelector('fieldset')?.classList).not.toContain(
-      'tc-segmented--wrap',
-    );
+  it('says in dev mode that more than four values is a Select, and is quiet at four (#1423 V8)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const four = TestBed.createComponent(CountHost);
+      await four.whenStable();
+      expect(errors).not.toHaveBeenCalled();
+
+      const five = TestBed.createComponent(CountHost);
+      five.componentInstance.langs.set(['ru', 'en', 'uk', 'de', 'es']);
+      await five.whenStable();
+      expect(SEGMENTED_MAX_OPTIONS).toBe(4);
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(String(errors.mock.calls[0]?.[0])).toContain('«Language» has 5 values');
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   async function render(): Promise<HTMLElement> {

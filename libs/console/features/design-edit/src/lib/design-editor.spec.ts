@@ -140,6 +140,56 @@ describe('DesignEditor', () => {
     expect(root.querySelector('.de__tokens code')?.textContent).toBe('--font-display');
   });
 
+  it('edits a number prop in the kit number field: one op on blur, as a number, never one per keystroke (#1423 S7)', async () => {
+    const { root, http, confirm, settle } = await setup();
+    layer(root, 'stats')?.click();
+    await settle();
+    const columns = root.querySelector<HTMLInputElement>('#de-prop-columns') as HTMLInputElement;
+    expect(columns.closest('tc-number-input')).not.toBeNull();
+    expect(root.querySelector('label[for="de-prop-columns"]')?.textContent?.trim()).toBe('columns');
+    expect(columns.value).toBe('3');
+    for (const text of ['4', '45', '4']) {
+      columns.value = text;
+      columns.dispatchEvent(new Event('input'));
+    }
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(0)');
+    columns.dispatchEvent(new Event('blur'));
+    columns.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(1)');
+    saveButton(root)?.click();
+    await settle();
+    expect(confirm).toHaveBeenCalled();
+    const post = http.expectOne((request) => request.method === 'POST' && request.url === LIST_URL);
+    expect((post.request.body as { ops: unknown[] }).ops).toEqual([
+      { op: 'setProp', id: 'stats', key: 'columns', value: 4 },
+    ]);
+  });
+
+  it('turns a bool prop and a layout flag with the kit switch (#1423 S7)', async () => {
+    const { root, settle } = await setup();
+    layer(root, 'card')?.click();
+    await settle();
+    const flush = root.querySelector<HTMLButtonElement>('#de-prop-flush') as HTMLButtonElement;
+    expect(flush.getAttribute('role')).toBe('switch');
+    expect(flush.getAttribute('aria-checked')).toBe('false');
+    expect(root.querySelector('label[for="de-prop-flush"]')?.textContent?.trim()).toBe('flush');
+    flush.click();
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(1)');
+    expect(root.querySelector('#de-prop-flush')?.getAttribute('aria-checked')).toBe('true');
+
+    layer(root, 'root')?.click();
+    await settle();
+    const wrap = root.querySelector<HTMLButtonElement>('#de-layout-wrap') as HTMLButtonElement;
+    expect(wrap.getAttribute('role')).toBe('switch');
+    wrap.click();
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(2)');
+    expect(root.querySelector('input[type="checkbox"], input[type="number"]')).toBeNull();
+  });
+
   it('reorders with ⌥↓ in the layers', async () => {
     const { root, settle } = await setup();
     layer(root, 's1')?.dispatchEvent(

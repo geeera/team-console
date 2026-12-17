@@ -132,11 +132,48 @@ describe('ScheduleEditor', () => {
     const time = byTestId('schedule-time') as HTMLInputElement;
     time.value = '25:00';
     time.dispatchEvent(new Event('input'));
+    // The kit time field reads what was typed on blur (a click on Save blurs it first in a browser).
+    time.dispatchEvent(new Event('blur'));
     await settle();
-    expect(root.textContent).toContain('ЧЧ:ММ');
+    expect(root.textContent).toContain('Введите время как ЧЧ:ММ, от 00:00 до 23:59.');
+    expect(time.value).toBe('25:00');
+    expect(time.getAttribute('aria-invalid')).toBe('true');
     byTestId('schedule-save')?.click();
     await settle();
     expect(fake.sent).toEqual([]);
+  });
+
+  it('toggles a weekday chip and reads a typed time on blur, saving the same payload shape (#1423 S7)', async () => {
+    const { byTestId, fake, settle } = await render((api) => {
+      api.read = { ok: true, value: scheduleFixture() };
+    });
+    const saturday = byTestId('schedule-day-sat') as HTMLButtonElement;
+    expect(saturday.tagName).toBe('BUTTON');
+    expect(saturday.getAttribute('aria-pressed')).toBe('false');
+    expect(byTestId('schedule-day-mon')?.getAttribute('aria-pressed')).toBe('true');
+    saturday.click();
+    await settle();
+    expect(saturday.getAttribute('aria-pressed')).toBe('true');
+
+    const time = byTestId('schedule-time') as HTMLInputElement;
+    expect(time.value).toBe('23:15');
+    time.value = '7:5';
+    time.dispatchEvent(new Event('input'));
+    time.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(time.value).toBe('07:05');
+
+    byTestId('schedule-save')?.click();
+    await settle();
+    await settle();
+    expect(fake.sent).toEqual([
+      {
+        enabled: true,
+        timezone: 'Europe/Kyiv',
+        entries: [{ days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], time: '07:05' }],
+        acceptUnattendedRisk: false,
+      },
+    ]);
   });
 
   it('names the day of the next start, not only its time, and of a skip', async () => {
@@ -158,7 +195,7 @@ describe('ScheduleEditor', () => {
     );
   });
 
-  it('labels each weekday box with the full day name', async () => {
+  it('labels each weekday chip with the full day name', async () => {
     const { byTestId } = await render((api) => {
       api.read = { ok: true, value: scheduleFixture() };
     });

@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import {
   DesignBoardStore,
   DesignRevisionsStore,
@@ -27,8 +28,11 @@ import {
   Icon,
   isPhoneSignal,
   ModalLayer,
+  NumberInput,
+  numberInputValueOf,
   Select,
   Sheet,
+  Switch,
   type SelectOption,
 } from '@console/shared/ui';
 import {
@@ -85,7 +89,7 @@ let nextEditorId = 0;
  */
 @Component({
   selector: 'tc-design-editor',
-  imports: [Button, DesignRendererFrame, Icon, Select],
+  imports: [Button, DesignRendererFrame, FormsModule, Icon, NumberInput, Select, Switch],
   providers: [DesignEditSession],
   // A full-screen layer over the shell (#1315): modal, so the hidden shell is out of the Tab order and the AT tree.
   hostDirectives: [ModalLayer],
@@ -292,6 +296,25 @@ export class DesignEditor {
     if (spec.kind === 'number' && value !== null && !Number.isFinite(value)) return;
     if (value === (node.type === 'component' ? (node.props[key] ?? null) : null)) return;
     this.apply({ op: 'setProp', id: node.id, key, value });
+  }
+
+  /** A number prop that is not an integer has no grid: a step this fine never calls a typed value off it. */
+  protected readonly anyStep = 0.0001;
+  protected readonly numberOf = numberInputValueOf;
+  /** What a number field reads while it is edited, by node and prop; applied once, as a native `change` was. */
+  private readonly typedNumbers = new Map<string, number | null>();
+
+  protected readNumber(node: DesignNode, key: string, read: number | null): void {
+    this.typedNumbers.set(`${node.id} ${key}`, read);
+  }
+
+  /** On blur or Enter: one op (and one undo step) per edit, never one per keystroke or ↑/↓ press. */
+  protected commitNumber(node: DesignNode, key: string, spec: DesignPropSpec): void {
+    const id = `${node.id} ${key}`;
+    if (!this.typedNumbers.has(id)) return;
+    const read = this.typedNumbers.get(id) ?? null;
+    this.typedNumbers.delete(id);
+    this.setProp(node, key, spec, read === null ? '' : String(read));
   }
 
   protected setLayout(node: DesignNode, control: LayoutControl, raw: string | boolean): void {

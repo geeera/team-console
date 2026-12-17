@@ -62,6 +62,10 @@ let nextSelectId = 0;
     '[class.tc-select--disabled]': 'isDisabled()',
     // The test id moves to the button, which is what a spec presses, focuses and reads.
     '[attr.data-testid]': 'null',
+    // Focusing the host focuses the button (a caller focusing «the first invalid field» by a selector); -1 keeps the
+    // host itself out of the Tab order.
+    tabindex: '-1',
+    '(focus)': 'focus()',
   },
 })
 export class Select implements ControlValueAccessor {

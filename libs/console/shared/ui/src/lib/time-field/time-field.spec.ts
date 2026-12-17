@@ -10,6 +10,7 @@ import { TimeField, type TimeFieldProblem } from './time-field';
   template: `
     <tc-field label="Время" [error]="problem()?.message ?? ''" required>
       <tc-time-field
+        data-testid="time"
         [formControl]="control"
         [min]="min()"
         [max]="max()"
@@ -59,6 +60,14 @@ describe('TimeField', () => {
     expect(input.value).toBe('09:30');
     expect(root.querySelector('label')?.getAttribute('for')).toBe(input.id);
     expect(input.getAttribute('aria-required')).toBe('true');
+  });
+
+  it('moves its test id to the text input (#1423 S7)', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('tc-time-field')?.hasAttribute('data-testid')).toBe(false);
+    expect(root.querySelector('[data-testid="time"]')?.tagName).toBe('INPUT');
   });
 
   it('reads what was typed on blur, in the lenient shapes, and leaves the value alone per keystroke', async () => {
