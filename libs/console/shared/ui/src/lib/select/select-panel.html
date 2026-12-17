@@ -38,7 +38,9 @@
       <tc-icon name="check" size="sm" />
       }
     </span>
-    <span class="tc-select-panel__label" dir="auto">{{ option.label }}</span>
+    <span class="tc-select-panel__label" dir="auto" [attr.lang]="option.lang ?? null">{{
+      option.label
+    }}</span>
     @if (option.hint) {
     <span class="tc-select-panel__hint">{{ option.hint }}</span>
     }

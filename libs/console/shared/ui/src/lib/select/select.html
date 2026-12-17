@@ -18,6 +18,8 @@
   (keydown)="onTriggerKeydown($event)"
   (blur)="onBlur()"
 >
-  <span class="tc-select__value" dir="auto">{{ shownLabel() }}</span>
+  <span class="tc-select__value" dir="auto" [attr.lang]="selectedOption()?.lang ?? null">{{
+    shownLabel()
+  }}</span>
   <tc-icon class="tc-select__chevron" name="chevron-down" size="sm" />
 </button>

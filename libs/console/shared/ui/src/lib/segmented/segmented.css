@@ -60,14 +60,6 @@
   }
 }
 
-@media (min-width: 520px) {
-  /* Rows of equal cells for a long list of values (one per language). */
-  :host(.tc-segmented--wrap) .tc-segmented__options {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(var(--segment-min-w), 1fr));
-  }
-}
-
 /* `off`: every segment keeps focus and its checked look; it just stops answering the pointer. */
 :host(.tc-segmented--off) ::ng-deep .tc-segment {
   cursor: default;

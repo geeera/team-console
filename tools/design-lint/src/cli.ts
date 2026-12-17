@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { globSync } from 'node:fs';
 import { findGridsWithoutColumns, gridBaselineRaises, gridFilesOverBaseline } from './grid-columns.ts';
+import { controlReplacementOf, findNativeControls, isKitPrimitive } from './native-controls.ts';
 import { findNativePickers, kitReplacementOf } from './native-pickers.ts';
 import { extractInlineStyles, findRawValues } from './raw-values.ts';
 import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
@@ -11,7 +12,8 @@ import { findTouchHeightUses, isTouchHeightAllowed } from './touch-height.ts';
  * Fails when a console stylesheet — or an inline `style="…"`/`styles: [...]` — uses a raw
  * colour, length, duration or z-index instead of a Paper Desk token. Runs as the `lint` target
  * of this project, so `nx run-many -t lint` (the contract command and CI) includes it. It also fails on a native
- * date or time input (#307): the console's date field is the kit's `DatePicker`. And on a `display: grid` rule with
+ * date or time input (#307): the console's date field is the kit's `DatePicker`; on a native select (#1423), and on a
+ * native checkbox, radio or number input the kit does not wrap (#1423 S7, `native-controls.ts`). And on a `display: grid` rule with
  * no `grid-template-columns` (#839), beyond the files in `grid-columns-baseline.json` that predate the rule: a file may
  * not get more such rules than its baseline count.
  *
@@ -85,6 +87,7 @@ for (const file of [...styleFiles, ...inlineStyleFiles]) {
 }
 
 let nativePickers = 0;
+let nativeControls = 0;
 
 for (const file of inlineStyleFiles) {
   const source = readFileSync(resolve(root, file), 'utf8');
@@ -94,6 +97,16 @@ for (const file of inlineStyleFiles) {
     console.error(
       `${relative(root, resolve(root, file))}:${picker.line}  ${what}  "${picker.snippet}"; use ${kitReplacementOf(picker.type)} (@console/shared/ui)`,
     );
+  }
+  // Specs build throwaway hosts; what ships is a template, a component or a story.
+  if (!file.endsWith('.spec.ts') && !isKitPrimitive(file)) {
+    for (const control of findNativeControls(source)) {
+      nativeControls += 1;
+      const what = control.kind === 'inputmode' ? 'numeric text input' : `native ${control.kind} input`;
+      console.error(
+        `${relative(root, resolve(root, file))}:${control.line}  ${what}  "${control.snippet}"; use ${controlReplacementOf(control.kind)} (@console/shared/ui), or mark it <!-- native-control-ok: <why> -->`,
+      );
+    }
   }
   for (const block of extractInlineStyles(source)) {
     stylesheetsChecked += 1;
@@ -112,7 +125,12 @@ for (const file of inlineStyleFiles) {
 
 if (nativePickers > 0) {
   console.error(
-    `\ndesign-lint: ${nativePickers} native date/time input(s); the console uses the kit's DatePicker.`,
+    `\ndesign-lint: ${nativePickers} native select or date/time input(s); the console uses the kit's Select and DatePicker.`,
+  );
+}
+if (nativeControls > 0) {
+  console.error(
+    `\ndesign-lint: ${nativeControls} native checkbox, radio or number input(s) the kit does not draw (#1423 S7).`,
   );
 }
 
@@ -187,9 +205,9 @@ if (touchHeights > 0) {
     `\ndesign-lint: ${touchHeights} control(s) read --control-h-touch; controls read --control-h, which is 44px on touch already.`,
   );
 }
-if (failures > 0 || nativePickers > 0 || touchHeights > 0 || gridOver.length > 0 || gridRaised.length > 0) {
+if (failures > 0 || nativePickers > 0 || nativeControls > 0 || touchHeights > 0 || gridOver.length > 0 || gridRaised.length > 0) {
   process.exit(1);
 }
 console.log(
-  `design-lint: ${stylesheetsChecked} stylesheet(s) use tokens only; no native date/time inputs; no new implicit grid columns.`,
+  `design-lint: ${stylesheetsChecked} stylesheet(s) use tokens only; no native selects, date/time, checkbox, radio or number inputs; no new implicit grid columns.`,
 );

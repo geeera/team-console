@@ -78,34 +78,9 @@
   font-size: var(--fs-sm);
 }
 
-.band__boundary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
+/* The kit's NumberInput (#1423 S7) inside the band's sentence: two digits and the % unit. */
 .band__input {
-  width: calc(var(--space-16) + var(--space-2));
-  min-height: var(--control-h);
-  padding: var(--input-pad-y) var(--space-3);
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--fs-input);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-.band__input:focus-visible {
-  outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
-.band__input[aria-invalid='true'] {
-  border-color: var(--danger-text);
+  width: calc(var(--space-16) + var(--space-4));
 }
 
 .band > tc-number-stepper {

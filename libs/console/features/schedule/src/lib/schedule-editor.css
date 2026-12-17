@@ -93,10 +93,7 @@
 }
 
 .schedule__days {
-  display: flex;
   flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: var(--space-1);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -111,40 +108,11 @@
   color: var(--text-2);
 }
 
+/* A weekday is a kit toggle chip (#1423 S7) a full control high, so the seven read as one row of targets. */
 .schedule__day {
-  position: relative;
-}
-
-.schedule__day-input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.schedule__day-chip {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
   min-width: var(--control-h);
   min-height: var(--control-h);
-  border: var(--border-w) solid var(--border);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-
-.schedule__day-input:checked + .schedule__day-chip {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-  font-weight: var(--fw-semibold);
-}
-
-.schedule__day-input:focus-visible + .schedule__day-chip {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: var(--focus-offset);
 }
 
 .schedule__time {

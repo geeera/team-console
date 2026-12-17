@@ -23,6 +23,7 @@ import {
   TranslocoService,
 } from '@console/shared/i18n';
 import { signal } from '@angular/core';
+import { pickSelectOption, selectLabelOf, selectOptionsOf, selectValueOf } from '@console/shared/ui/testing';
 import { settingsRoutes } from './settings.routes';
 
 const CONNECTED = {
@@ -138,15 +139,22 @@ describe('SettingsPage', () => {
 
   it('switches the language without a reload and remembers it on the device (#4, #125)', async () => {
     await open('/settings');
-    const choice = (lang: string): HTMLLabelElement =>
-      root().querySelector(`[data-testid="lang-${lang}"]`) as HTMLLabelElement;
-    expect(
-      Array.from(root().querySelectorAll('[data-testid^="lang-"]')).map((e) => e.textContent?.trim()),
-    ).toEqual(['Русский', 'English', 'Українська', 'Deutsch', 'Español', 'Polski', 'Português']);
-    expect(choice('en').lang).toBe('en');
-    expect((choice('ru').querySelector('input') as HTMLInputElement).checked).toBe(true);
+    const picker = (): HTMLElement => root().querySelector('[data-testid="interface-language"]') as HTMLElement;
+    // #1423 V8: seven languages are a kit Select, named by its field label, each name in its own tongue.
+    expect(picker().getAttribute('role')).toBe('combobox');
+    expect(root().querySelector(`label[for="${picker().id}"]`)?.textContent?.trim()).toBe('Выберите язык');
+    expect((await selectOptionsOf(picker())).map((option) => option.label)).toEqual([
+      'Русский',
+      'English',
+      'Українська',
+      'Deutsch',
+      'Español',
+      'Polski',
+      'Português',
+    ]);
+    expect(selectValueOf(picker())).toBe('ru');
 
-    choice('en').click();
+    await pickSelectOption(picker(), 'en');
     // English is a lazy chunk (#123): the switch applies once it has loaded.
     await vi.waitFor(() => expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('en'));
     await settle();
@@ -161,11 +169,13 @@ describe('SettingsPage', () => {
       'Console operator',
     ]);
     expect(languageStorage.value).toBe('en');
+    expect(selectValueOf(picker())).toBe('en');
+    expect(selectLabelOf(picker())).toBe('English');
+    expect(picker().querySelector('.tc-select__value')?.getAttribute('lang')).toBe('en');
 
     // And back: every language is named in its own tongue, whatever the active one.
-    expect(choice('ru').textContent?.trim()).toBe('Русский');
-    expect((choice('en').querySelector('input') as HTMLInputElement).checked).toBe(true);
-    choice('ru').click();
+    expect((await selectOptionsOf(picker()))[0]?.label).toBe('Русский');
+    await pickSelectOption(picker(), 'ru');
     await settle();
     expect(text('h1')).toBe('Настройки');
     expect(languageStorage.value).toBe('ru');
@@ -175,14 +185,13 @@ describe('SettingsPage', () => {
     await open('/settings');
     // `use` keeps the language as it is when its dictionary cannot load.
     vi.spyOn(TestBed.inject(ConsoleLanguage), 'use').mockResolvedValue(undefined);
-    const radio = (lang: string): HTMLInputElement =>
-      root().querySelector(`[data-testid="lang-${lang}"] input`) as HTMLInputElement;
+    const picker = root().querySelector('[data-testid="interface-language"]') as HTMLElement;
 
-    radio('uk').click();
+    await pickSelectOption(picker, 'uk');
     await settle();
 
-    expect(radio('ru').checked).toBe(true);
-    expect(radio('uk').checked).toBe(false);
+    expect(selectValueOf(picker)).toBe('ru');
+    expect(selectLabelOf(picker)).toBe('Русский');
   });
 
   it("ends with the console operator's row, which opens /admin/environment with the missing count (#750)", async () => {

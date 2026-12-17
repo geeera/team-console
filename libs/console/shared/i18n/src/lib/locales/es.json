@@ -2685,7 +2685,8 @@
         "preferred": "Elija el runner preferido.",
         "fallback": "Añada al menos un runner de reserva.",
         "offlineAfter": "Escriba un número entero de segundos entre 30 y 86400."
-      }
+      },
+      "offlineUnit": "s"
     },
     "err": {
       "forbidden": "Solo el propietario de la cuenta puede hacerlo. No se cambió nada.",
@@ -3908,6 +3909,11 @@
       "waivedEditing": "Al guardar, {{month}} vuelve a tener un tope de {{budget}}.",
       "waivedEditingNone": "Al guardar, no habrá presupuesto: la exención ya no es necesaria.",
       "waivedReview": "termina la exención de {{month}}"
+    },
+    "unit": {
+      "usd": "USD",
+      "days": "días",
+      "minutes": "min"
     }
   },
   "actions": {

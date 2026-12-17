@@ -17,6 +17,7 @@ import {
   type RunnerFailure,
   type RunnerPolicyScope,
 } from '@console/entities/runner';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
@@ -25,9 +26,10 @@ import {
   Choice,
   ChoiceGroup,
   Field,
-  FieldControl,
   Icon,
   IconButton,
+  NumberInput,
+  numberInputValueOf,
   Select,
   StateBlock,
   type SelectOption,
@@ -66,9 +68,10 @@ let nextEditorId = 0;
     Choice,
     ChoiceGroup,
     Field,
-    FieldControl,
+    FormsModule,
     Icon,
     IconButton,
+    NumberInput,
     RouterLink,
     Select,
     StateBlock,
@@ -199,7 +202,14 @@ export class RunnerPolicyEditor {
     this.patch({ fallback: moveFallback(this.form().fallback, index, by) });
   }
 
-  protected setOfflineAfter(value: string): void {
+  protected readonly offlineNumberOf = numberInputValueOf;
+
+  /** The field reads a number, or `null` (empty, or text that is no number): both fail the save's check. */
+  protected setOfflineSeconds(read: number | null): void {
+    this.setOfflineAfter(read === null ? '' : String(read));
+  }
+
+  private setOfflineAfter(value: string): void {
     this.patch({ offlineAfter: value });
   }
 

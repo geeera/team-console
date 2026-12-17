@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   forwardRef,
+  HostAttributeToken,
   inject,
   input,
   numberAttribute,
@@ -70,6 +71,7 @@ export interface TimeFieldProblem {
         autocomplete="off"
         enterkeyhint="done"
         [id]="controlId()"
+        [attr.data-testid]="testId"
         [attr.aria-label]="ownLabel()"
         [attr.aria-describedby]="describedByIds()"
         [attr.aria-invalid]="isInvalid() ? 'true' : null"
@@ -92,6 +94,8 @@ export interface TimeFieldProblem {
   ],
   host: {
     class: 'tc-time-field',
+    // The test id moves to the text input, which is what a spec fills and reads.
+    '[attr.data-testid]': 'null',
     '[class.tc-time-field--disabled]': 'isDisabled()',
     '[class.tc-time-field--invalid]': 'isInvalid()',
   },
@@ -114,6 +118,8 @@ export class TimeField implements ControlValueAccessor, Validator {
   readonly problemChange = output<TimeFieldProblem | null>();
 
   protected readonly field = inject(Field, { optional: true });
+  /** The host's static `data-testid`, moved to the text input. */
+  protected readonly testId = inject(new HostAttributeToken('data-testid'), { optional: true });
   private readonly transloco = inject(TranslocoService);
   private readonly textInput = viewChild.required<ElementRef<HTMLInputElement>>('textInput');
 

@@ -1,29 +1,40 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, DIALOG_DATA, DialogRef, Field, FieldControl, SheetFooter } from '@console/shared/ui';
+import { FormsModule } from '@angular/forms';
+import { Button, DIALOG_DATA, DialogRef, Field, NumberInput, numberInputValueOf, SheetFooter } from '@console/shared/ui';
 import { TEAM_CONFIG_BOUNDS, type TeamRoleSettings } from '@shared/contracts';
 import { boundedIntegerOf } from '../team-fields';
 
 export type RoleLimits = Pick<TeamRoleSettings, 'max_minutes' | 'max_turns' | 'max_parallel'>;
 
 const LIMITS = [
-  { key: 'max_minutes', label: 'teamConfig.limits.minutes', bound: TEAM_CONFIG_BOUNDS.maxMinutes },
-  { key: 'max_turns', label: 'teamConfig.limits.turns', bound: TEAM_CONFIG_BOUNDS.maxTurns },
-  { key: 'max_parallel', label: 'teamConfig.limits.parallel', bound: TEAM_CONFIG_BOUNDS.maxParallel },
+  {
+    key: 'max_minutes',
+    label: 'teamConfig.limits.minutes',
+    unit: 'teamConfig.unit.minutes',
+    bound: TEAM_CONFIG_BOUNDS.maxMinutes,
+  },
+  { key: 'max_turns', label: 'teamConfig.limits.turns', unit: null, bound: TEAM_CONFIG_BOUNDS.maxTurns },
+  {
+    key: 'max_parallel',
+    label: 'teamConfig.limits.parallel',
+    unit: null,
+    bound: TEAM_CONFIG_BOUNDS.maxParallel,
+  },
 ] as const;
 
 let nextLimitsId = 0;
 
 /**
  * A role's per-job limits (#688, ADR 0009 d.6): minutes, turns and parallel jobs, each a whole number inside the
- * schema's bound with the range said under the field. Done with a value out of range marks the field and focuses
- * it; the draft changes only once all three are valid.
+ * schema's bound with the range said under the field, in the kit's `NumberInput` (#1423 S7; minutes with their unit).
+ * Done with a value out of range marks the field and focuses it; the draft changes only once all three are valid.
  */
 @Component({
   selector: 'tc-role-limits-sheet',
-  imports: [Button, Field, FieldControl, SheetFooter, TranslocoPipe],
+  imports: [Button, Field, FormsModule, NumberInput, SheetFooter, TranslocoPipe],
   template: `
-    <form class="limits" novalidate [id]="id" (submit)="done($event)">
+    <form class="limits" ngNoForm novalidate [id]="id" (submit)="done($event)">
       @for (limit of limits; track limit.key) {
         <tc-field
           [label]="limit.label | transloco"
@@ -34,14 +45,13 @@ let nextLimitsId = 0;
               : ''
           "
         >
-          <input
-            tcInput
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            [attr.data-testid]="'limit-' + limit.key"
-            [value]="values()[limit.key]"
-            (input)="onInput(limit.key, $event)"
+          <tc-number-input
+            [testId]="'limit-' + limit.key"
+            [min]="limit.bound.min"
+            [max]="limit.bound.max"
+            [suffix]="limit.unit === null ? '' : (limit.unit | transloco)"
+            [ngModel]="numberOf(values()[limit.key])"
+            (ngModelChange)="onNumber(limit.key, $event)"
           />
         </tc-field>
       }
@@ -80,12 +90,12 @@ export class RoleLimitsSheet {
   });
   protected readonly invalid = signal<readonly (keyof RoleLimits)[]>([]);
 
-  protected onInput(key: keyof RoleLimits, event: Event): void {
-    const target = event.target;
-    if (target instanceof HTMLInputElement) {
-      this.values.update((values) => ({ ...values, [key]: target.value }));
-      this.invalid.update((keys) => keys.filter((invalid) => invalid !== key));
-    }
+  protected readonly numberOf = numberInputValueOf;
+
+  /** The field reads a number (or `null`: empty, or text that is no number); Done judges it against the bound. */
+  protected onNumber(key: keyof RoleLimits, read: number | null): void {
+    this.values.update((values) => ({ ...values, [key]: read === null ? '' : String(read) }));
+    this.invalid.update((keys) => keys.filter((invalid) => invalid !== key));
   }
 
   protected done(event: Event): void {

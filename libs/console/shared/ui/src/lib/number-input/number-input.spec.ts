@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Field } from '../field/field';
-import { NumberInput, type NumberInputProblem } from './number-input';
+import { NumberInput, numberInputValueOf, type NumberInputProblem } from './number-input';
 
 @Component({
   imports: [NumberInput, Field, ReactiveFormsModule],
@@ -16,12 +16,15 @@ import { NumberInput, type NumberInputProblem } from './number-input';
         [step]="step()"
         [steppers]="steppers()"
         suffix="шт."
+        data-testid="sessions"
+        [testId]="testId()"
         (problemChange)="problem.set($event)"
       />
     </tc-field>
   `,
 })
 class Host {
+  readonly testId = signal<string | null>(null);
   readonly control = new FormControl<number | null>(4);
   readonly step = signal(1);
   readonly steppers = signal(true);
@@ -184,5 +187,40 @@ describe('NumberInput', () => {
     await settle();
     expect(input.disabled).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('[data-testid="number-increase"]')?.disabled).toBe(true);
+  });
+  it('keeps a value off the step grid as typed on blur, so the text and the step problem agree (#1423 S7)', async () => {
+    const { host, input, settle } = await render();
+    type(input, '2.5');
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(input.value).toBe('2.5');
+    expect(host.control.value).toBe(2.5);
+    expect(host.problem()?.kind).toBe('step');
+  });
+
+  it('moves the test id to the text input and hands the host focus to it (#1423 S7)', async () => {
+    const { host, root, input, settle } = await render();
+    const element = root.querySelector('tc-number-input') as HTMLElement;
+    expect(element.hasAttribute('data-testid')).toBe(false);
+    expect(input.getAttribute('data-testid')).toBe('sessions');
+    host.testId.set('limit-max_turns');
+    await settle();
+    expect(input.getAttribute('data-testid')).toBe('limit-max_turns');
+
+    expect(element.tabIndex).toBe(-1);
+    element.focus();
+    expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('numberInputValueOf', () => {
+  it('reads a draft text the way the field does: empty and text that is no number are null', () => {
+    expect(numberInputValueOf('42')).toBe(42);
+    expect(numberInputValueOf(' 7 ')).toBe(7);
+    expect(numberInputValueOf('2,5')).toBe(2.5);
+    expect(numberInputValueOf('')).toBeNull();
+    expect(numberInputValueOf('  ')).toBeNull();
+    expect(numberInputValueOf('abc')).toBeNull();
+    expect(numberInputValueOf('1e3')).toBeNull();
   });
 });

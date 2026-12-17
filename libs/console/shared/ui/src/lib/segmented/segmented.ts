@@ -7,8 +7,15 @@ import {
   ElementRef,
   inject,
   input,
+  isDevMode,
   signal,
 } from '@angular/core';
+
+/**
+ * The most values a segmented control holds (#1423 V8): more do not fit side by side on a phone or read at a glance,
+ * so a longer list (seven languages) is the kit's `Select`.
+ */
+export const SEGMENTED_MAX_OPTIONS = 4;
 
 /**
  * A few mutually exclusive values side by side (#107: Feature / Bug / Chore), drawn as a sunken track with the chosen
@@ -25,6 +32,9 @@ import {
  *
  * A value is never cut (#1145 F-G7): each segment is at least as wide as its words, and when the words no longer fit
  * side by side the group stacks into one value per row. It measures itself, so a longer locale stacks by itself.
+ *
+ * At most `SEGMENTED_MAX_OPTIONS` (4) values (#1423 V8): a longer list is a `Select`. In dev mode (`nx serve`,
+ * Storybook, unit tests) a group with more logs an error naming its legend.
  *
  * ```html
  * <fieldset tc-segmented [legend]="t('task.kind')">
@@ -46,7 +56,6 @@ import {
   host: {
     class: 'tc-segmented',
     '[class.tc-segmented--stack-phone]': 'stackOnPhone()',
-    '[class.tc-segmented--wrap]': 'wrap()',
     '[class.tc-segmented--off]': 'off()',
     '[class.tc-segmented--stacked]': 'stacked()',
     '(click)': 'onClick($event)',
@@ -65,26 +74,27 @@ export class SegmentedRadio {
    * and a truncated name is not an answer). Same radio group, same keys; only the layout changes.
    */
   readonly stackOnPhone = input(false, { transform: booleanAttribute });
-  /**
-   * Beyond the phone, a long list of values (one per language) breaks into rows of equal cells instead of squeezing
-   * every name into one line, where the longest would be cut.
-   */
-  readonly wrap = input(false, { transform: booleanAttribute });
   /** Unavailable for now but still focusable; see the class doc. */
   readonly off = input(false, { transform: booleanAttribute });
 
-  /** The segments' words do not fit side by side, so they stack (F-G7). A `wrap` list breaks into rows instead. */
+  /** The segments' words do not fit side by side, so they stack (F-G7). */
   protected readonly stacked = signal(false);
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
+      const count = host.querySelectorAll('.tc-segment').length;
+      if (isDevMode() && count > SEGMENTED_MAX_OPTIONS) {
+        console.error(
+          `SegmentedRadio «${this.legend()}» has ${count} values; more than ${SEGMENTED_MAX_OPTIONS} is a Select (#1423 V8).`,
+        );
+      }
       const options = host.querySelector<HTMLElement>('.tc-segmented__options');
       if (options === null || typeof ResizeObserver === 'undefined') {
         return;
       }
-      const measure = (): void => this.stacked.set(!this.wrap() && !segmentsFit(options));
+      const measure = (): void => this.stacked.set(!segmentsFit(options));
       // The words change with the locale and the values with the caller's @for, so the words are watched too.
       const sizes = new ResizeObserver(measure);
       const watch = (): void => {

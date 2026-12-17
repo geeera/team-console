@@ -59,8 +59,10 @@ describe('LimitPolicyEditor', () => {
   const typeBoundary = async (index: number, value: string): Promise<void> => {
     const input = testId(`limit-policy-boundary-${index}`) as HTMLInputElement;
     input.value = value;
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    // A browser's blur: `blur` for the kit field itself, then the bubbling `focusout` the band listens to.
     input.dispatchEvent(new Event('blur'));
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await settle(fixture);
   };
 
@@ -93,6 +95,47 @@ describe('LimitPolicyEditor', () => {
     expect(message?.textContent?.trim()).toBe('Граница должна быть больше, чем в строке выше (50 %).');
     expect(testId('save-bar-review')?.getAttribute('aria-disabled')).toBe('true');
     expect(testId('save-bar-reason')?.textContent?.trim()).toBe('Исправьте поля: 1');
+  });
+
+  it('is the kit number field with its % unit, and text that is no number is the boundary error (#1423 S7)', async () => {
+    const input = testId('limit-policy-boundary-0') as HTMLInputElement;
+    expect(input.closest('tc-number-input')?.classList).toContain('tc-number-input--sm');
+    const unit = host().querySelector('.tc-number-input__suffix');
+    expect(unit?.textContent?.trim()).toBe('%');
+    expect(input.getAttribute('aria-label')).toBe('Граница строки 1, процентов');
+    expect(input.getAttribute('aria-describedby')).toBe(unit?.id);
+
+    await typeBoundary(0, 'abc');
+    expect(input.value).toBe('abc');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(unit?.id);
+    expect(input.getAttribute('aria-describedby')?.split(' ')[0]).toBe('tc-limit-policy-error-boundary-0');
+    expect(document.getElementById('tc-limit-policy-error-boundary-0')?.textContent?.trim()).toBe(
+      'Введите целое число от 1 до 99.',
+    );
+    expect(testId('save-bar-review')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('steps a boundary with ↑ and saves it as the same whole number (#1423 S7)', async () => {
+    const saved: AccountLimitPolicyDto = {
+      policy: {
+        ...DEFAULT_LIMIT_POLICY,
+        tiers: [{ belowPercent: 51, sessions: 4 }, ...DEFAULT_LIMIT_POLICY.tiers.slice(1)],
+      },
+      isDefault: false,
+      revision: 1,
+      changed: { at: NOW.toISOString(), byYou: true },
+    };
+    saves.push({ ok: true, value: saved });
+    const input = testId('limit-policy-boundary-0') as HTMLInputElement;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    await settle(fixture);
+    expect(input.value).toBe('51');
+    testId('save-bar-review')?.click();
+    await settle(fixture);
+    document.querySelector<HTMLButtonElement>('.tc-confirm__ok')?.click();
+    await settle(fixture);
+    expect(api.savePolicy).toHaveBeenCalledWith('acc-1', { policy: saved.policy, revision: 0 });
   });
 
   it('saves after the confirm, compare-and-set on the read revision', async () => {

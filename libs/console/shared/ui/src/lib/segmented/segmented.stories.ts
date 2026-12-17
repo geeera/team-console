@@ -15,7 +15,6 @@ import { Segment, SegmentedRadio } from './segmented';
       style="max-width: var(--dialog-max-w)"
       [legend]="'stories.segmented.kind' | transloco"
       [stackOnPhone]="stackOnPhone()"
-      [wrap]="wrap()"
       [off]="off()"
       [legendHidden]="legendHidden()"
       [attr.aria-busy]="off() ? 'true' : null"
@@ -40,7 +39,6 @@ import { Segment, SegmentedRadio } from './segmented';
 })
 class SegmentedStory {
   readonly stackOnPhone = input(false);
-  readonly wrap = input(false);
   readonly off = input(false);
   readonly legendHidden = input(false);
   protected readonly kinds = ['feature', 'bug', 'chore'] as const;
@@ -116,10 +114,6 @@ export const Phone: Story = { ...phoneViewport };
 export const StackedOnPhone: Story = {
   ...phoneViewport,
   render: () => ({ template: '<tc-story-segmented [stackOnPhone]="true" />' }),
-};
-/** #782: a long list (one value per language) breaks into rows of equal cells beyond the phone. */
-export const Wrapped: Story = {
-  render: () => ({ template: '<tc-story-segmented [wrap]="true" />' }),
 };
 export const Disabled: Story = { render: () => ({ template: '<tc-story-segmented-disabled />' }) };
 /** #1222: busy while the choice is saved — still focusable, a click changes nothing. */

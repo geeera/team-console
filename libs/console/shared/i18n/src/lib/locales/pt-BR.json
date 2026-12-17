@@ -2685,7 +2685,8 @@
         "preferred": "Escolha o runner principal.",
         "fallback": "Adicione pelo menos um runner de reserva.",
         "offlineAfter": "Informe um número inteiro de segundos entre 30 e 86400."
-      }
+      },
+      "offlineUnit": "s"
     },
     "err": {
       "forbidden": "Só o proprietário da conta pode fazer isso. Nada foi alterado.",
@@ -3908,6 +3909,11 @@
       "waivedEditing": "Ao salvar, {{month}} volta a ter o limite de {{budget}}.",
       "waivedEditingNone": "Ao salvar, não haverá orçamento: a isenção deixa de ser necessária.",
       "waivedReview": "encerra a isenção de {{month}}"
+    },
+    "unit": {
+      "usd": "USD",
+      "days": "dias",
+      "minutes": "min"
     }
   },
   "actions": {

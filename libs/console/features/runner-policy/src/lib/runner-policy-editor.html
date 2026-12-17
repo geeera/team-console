@@ -7,7 +7,8 @@
   </button>
 </tc-state-block>
 } @default {
-<form class="policy" novalidate [id]="id" (submit)="save($event)" data-testid="runner-policy-form">
+<!-- ngNoForm: the kit number field binds through ngModel, and the form stays a plain one (its submit is save()). -->
+<form class="policy" ngNoForm novalidate [id]="id" (submit)="save($event)" data-testid="runner-policy-form">
   <p class="policy__effective" data-testid="runner-policy-effective">{{ effectiveText() }}</p>
   @if (noteId() === null) {
   <p class="policy__note" [id]="id + '-note'">{{ 'runners.policy.note' | transloco }}</p>
@@ -159,15 +160,14 @@
     [error]="errorOf('offlineAfter')"
     required
   >
-    <input
-      tcInput
-      type="text"
-      inputmode="numeric"
-      autocomplete="off"
+    <tc-number-input
       data-testid="policy-offline"
-      [readOnly]="saving()"
-      [value]="form().offlineAfter"
-      (input)="setOfflineAfter($any($event.target).value)"
+      [min]="offlineMin"
+      [max]="offlineMax"
+      [suffix]="'runners.policy.offlineUnit' | transloco"
+      [readonly]="saving()"
+      [ngModel]="offlineNumberOf(form().offlineAfter)"
+      (ngModelChange)="setOfflineSeconds($event)"
     />
   </tc-field>
   } @if (saveFailure(); as message) {

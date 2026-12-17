@@ -5,6 +5,8 @@ export interface SelectOption {
   /** A second line under the label: "2 runners · offline". */
   readonly hint?: string;
   readonly disabled?: boolean;
+  /** The language the label is written in, when it is not the page's («English» in a Russian list), for speech. */
+  readonly lang?: string;
 }
 
 /** A run of options under a small-caps heading; groups are split by a rule. */

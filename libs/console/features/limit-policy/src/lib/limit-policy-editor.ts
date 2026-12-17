@@ -20,6 +20,8 @@ import {
   Chip,
   ConfirmFailure,
   focusAfterRender,
+  NumberInput,
+  numberInputValueOf,
   NumberStepper,
   SaveBar,
   Sheet,
@@ -53,7 +55,7 @@ const SAVE_FAILURE_KEYS = {
  */
 @Component({
   selector: 'tc-limit-policy-editor',
-  imports: [Button, Chip, FormsModule, NumberStepper, SaveBar, Switch],
+  imports: [Button, Chip, FormsModule, NumberInput, NumberStepper, SaveBar, Switch],
   templateUrl: './limit-policy-editor.html',
   styleUrl: './limit-policy-editor.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -150,7 +152,14 @@ export class LimitPolicyEditor {
     this.draft.update((draft) => ({ ...draft, enabled }));
   }
 
-  protected setBoundary(index: number, text: string): void {
+  protected readonly boundaryNumberOf = numberInputValueOf;
+
+  /** The field reads a number, or `null` (empty, or text that is no number): both are the boundary error. */
+  protected setBoundaryNumber(index: number, read: number | null): void {
+    this.setBoundary(index, read === null ? '' : String(read));
+  }
+
+  private setBoundary(index: number, text: string): void {
     this.draft.update((draft) => ({
       ...draft,
       boundaries: draft.boundaries.map((value, at) => (at === index ? text : value)),

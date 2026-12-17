@@ -31,11 +31,14 @@ import {
   Button,
   Callout,
   Chip,
+  Field,
   Icon,
   Segment,
   SaveBar,
   SectionIndex,
   SegmentedRadio,
+  Select,
+  type SelectOption,
   Sheet,
   SplitSection,
   StateBlock,
@@ -115,6 +118,7 @@ const ANNOUNCE_DEBOUNCE_MS = 700;
     CapsMatrix,
     ChangesTable,
     Chip,
+    Field,
     FormsModule,
     Icon,
     LocalDayPipe,
@@ -124,6 +128,7 @@ const ANNOUNCE_DEBOUNCE_MS = 700;
     SectionIndex,
     Segment,
     SegmentedRadio,
+    Select,
     SplitSection,
     StateBlock,
     Switch,
@@ -165,7 +170,14 @@ export class TeamConfigEditor {
   protected readonly presets = TEAM_CONFIG_PRESETS;
   protected readonly gatePolicies = GATE_POLICIES;
   protected readonly gates = ['qa', 'reviewer'] as const;
-  protected readonly languages = TEAM_LANGUAGES;
+  /** The team's language choices, named in the interface language. */
+  protected readonly languageOptions = computed((): readonly SelectOption[] => {
+    this.lang();
+    return TEAM_LANGUAGES.map((language) => ({
+      value: language,
+      label: this.t(`teamConfig.rules.language.${language}`),
+    }));
+  });
   protected readonly contexts = REVIEWER_CONTEXTS;
   protected readonly capModes = CAP_MODES;
   protected readonly bounds = TEAM_CONFIG_BOUNDS;

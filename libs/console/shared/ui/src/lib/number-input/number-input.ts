@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   forwardRef,
+  HostAttributeToken,
   inject,
   input,
   numberAttribute,
@@ -52,7 +53,9 @@ let nextNumberInputId = 0;
  * native number input does, with or without the cells.
  *
  * Inside `tc-field` it takes the field's id, description and error; elsewhere `label`, `inputId`, `describedBy` and
- * `invalid` say the same. Its own problems — text that is not a number, a value outside the bounds or off the step —
+ * `invalid` say the same. The test id (a static `data-testid` on the host, or `testId` when it is bound) moves to the
+ * text input, which is what a spec fills and reads, and focusing the host focuses the text input, so a caller that
+ * focuses a field by a selector («the first invalid field») needs no special case. Its own problems — text that is not a number, a value outside the bounds or off the step —
  * are `problem()` (and `problemChange`), and a validator error for forms. The unit is read as part of the field's
  * description. Unlike `NumberStepper`, whose value is words («4 сессии»), this one is for a number the owner types.
  *
@@ -74,6 +77,10 @@ let nextNumberInputId = 0;
   ],
   host: {
     class: 'tc-number-input',
+    // The host hands focus to the text input; -1 keeps it out of the Tab order.
+    tabindex: '-1',
+    '(focus)': 'focus()',
+    '[attr.data-testid]': 'null',
     '[class.tc-number-input--steppers]': 'steppers()',
     '[class.tc-number-input--sm]': 'size() === "sm"',
     '[class.tc-number-input--disabled]': 'isDisabled()',
@@ -103,12 +110,17 @@ export class NumberInput implements ControlValueAccessor, Validator {
   readonly inputId = input<string | null>(null);
   readonly describedBy = input<string | null>(null);
   readonly invalid = input(false, { transform: booleanAttribute });
+  /** A test id for the text input that changes with the data (`'limit-' + key`); a static one goes on the host. */
+  readonly testId = input<string | null>(null);
 
   readonly problemChange = output<NumberInputProblem | null>();
 
   protected readonly field = inject(Field, { optional: true });
   private readonly transloco = inject(TranslocoService);
   private readonly textInput = viewChild.required<ElementRef<HTMLInputElement>>('textInput');
+
+  private readonly hostTestId = inject(new HostAttributeToken('data-testid'), { optional: true });
+  protected readonly inputTestId = computed(() => this.testId() ?? this.hostTestId);
 
   protected readonly suffixId = `tc-number-input-${nextNumberInputId++}-suffix`;
 
@@ -170,7 +182,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
       return;
     }
     this.value.set(next);
-    this.text.set(next === null ? '' : formatNumber(next, this.bounds().step));
+    this.text.set(next === null ? '' : this.textOf(next));
     this.setProblem(next === null ? null : this.problemOf(next));
   }
 
@@ -239,7 +251,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
   }
 
   private commit(next: number): void {
-    this.text.set(formatNumber(next, this.bounds().step));
+    this.text.set(this.textOf(next));
     this.setProblem(this.problemOf(next));
     if (next !== this.value()) {
       this.value.set(next);
@@ -269,6 +281,15 @@ export class NumberInput implements ControlValueAccessor, Validator {
       return;
     }
     this.commit(parsed);
+  }
+
+  /**
+   * The value as the field shows it: on the step's decimals, except a value off the grid, which shows as it is —
+   * rounded to the grid, «12.5» would read «13» while the value and its step problem are still 12.5.
+   */
+  private textOf(value: number): string {
+    const bounds = this.bounds();
+    return numberProblemOf(value, bounds) === 'step' ? String(value) : formatNumber(value, bounds.step);
   }
 
   /** Out-of-bounds values are still the value: the caller's own check may explain them better. */
@@ -323,6 +344,15 @@ export class NumberInput implements ControlValueAccessor, Validator {
   private t(key: string, params?: Record<string, unknown>): string {
     return this.transloco.translate(key, params);
   }
+}
+
+/**
+ * A draft that keeps a number field as text (a form whose rules judge the text) handing it to `NumberInput`: the
+ * number the field would read, `null` for empty or text that is no number. The field reports `null` for both too,
+ * so the two stay in step and the field never rewrites what the owner is typing.
+ */
+export function numberInputValueOf(text: string): number | null {
+  return text.trim() === '' ? null : parseTypedNumber(text);
 }
 
 /** `[min]="0"`, `min="0"` and an unset bound all read as intended. */

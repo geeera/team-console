@@ -26,24 +26,21 @@
       <span class="band__label">
         @if (index === 0) { {{ words().t('limits.policy.bandFirstLabel') }} } @else { {{
         words().t('limits.policy.bandMiddleLabel', { from: draft().boundaries[index - 1] }) }} }
-        <span class="band__boundary">
-          <input
-            class="band__input"
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            maxlength="2"
-            [attr.data-field]="boundaryOf(index)"
-            [attr.data-testid]="'limit-policy-boundary-' + index"
-            [attr.aria-label]="words().t('limits.policy.boundaryAria', { n: index + 1 })"
-            [attr.aria-invalid]="errorOf(boundaryOf(index)) === null ? null : 'true'"
-            [attr.aria-describedby]="errorOf(boundaryOf(index)) === null ? null : errorId(boundaryOf(index))"
-            [value]="boundary"
-            (input)="setBoundary(index, $any($event.target).value)"
-            (blur)="touch(boundaryOf(index))"
-          />
-          <span aria-hidden="true">%</span>
-        </span>
+        <tc-number-input
+          class="band__input"
+          size="sm"
+          suffix="%"
+          [min]="1"
+          [max]="99"
+          [attr.data-field]="boundaryOf(index)"
+          [testId]="'limit-policy-boundary-' + index"
+          [label]="words().t('limits.policy.boundaryAria', { n: index + 1 })"
+          [invalid]="errorOf(boundaryOf(index)) !== null"
+          [describedBy]="errorOf(boundaryOf(index)) === null ? null : errorId(boundaryOf(index))"
+          [ngModel]="boundaryNumberOf(boundary)"
+          (ngModelChange)="setBoundaryNumber(index, $event)"
+          (focusout)="touch(boundaryOf(index))"
+        />
       </span>
       <tc-number-stepper
         [attr.data-field]="sessionsOf(index)"

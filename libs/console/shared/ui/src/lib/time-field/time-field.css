@@ -23,7 +23,7 @@
   min-height: var(--control-h);
   padding: var(--input-pad-y) var(--space-3) var(--input-pad-y)
     calc(var(--space-3) + var(--icon-size-sm) + var(--space-2));
-  border: var(--border-w) solid var(--border-strong);
+  border: var(--border-w) solid var(--control-edge);
   border-radius: var(--r-md);
   background: var(--surface);
   color: var(--text);

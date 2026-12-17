@@ -136,6 +136,14 @@ describe('Select', () => {
     expect(root.querySelector('tc-select')?.hasAttribute('data-testid')).toBe(false);
   });
 
+  it('hands focus from its host to the button, and keeps the host out of the Tab order (#1423 S7)', async () => {
+    const { root, trigger } = await render();
+    const host = root.querySelector('tc-select') as HTMLElement;
+    expect(host.tabIndex).toBe(-1);
+    host.focus();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('shows the placeholder while nothing (or nothing it knows) is chosen', async () => {
     const { host, trigger } = await render();
     host.value.set(null);
@@ -146,6 +154,25 @@ describe('Select', () => {
     host.value.set('gone');
     await settle();
     expect(trigger.textContent?.trim()).toBe('Выберите…');
+  });
+
+  it('marks an option written in another language with its lang, on the button and in the list (#1423 S7)', async () => {
+    const { host, trigger, open } = await render();
+    host.options.set([
+      { value: 'ru', label: 'Русский', lang: 'ru' },
+      { value: 'en', label: 'English', lang: 'en' },
+      { value: 'plain', label: 'Без языка' },
+    ]);
+    host.value.set('en');
+    await settle();
+    expect(trigger.querySelector('.tc-select__value')?.getAttribute('lang')).toBe('en');
+    await open();
+    const labels = options().map((option) => option.querySelector('.tc-select-panel__label'));
+    expect(labels.map((label) => label?.getAttribute('lang') ?? null)).toEqual(['ru', 'en', null]);
+    key(listbox(), 'Escape');
+    host.value.set('plain');
+    await settle();
+    expect(trigger.querySelector('.tc-select__value')?.hasAttribute('lang')).toBe(false);
   });
 
   it('marks the field error on the button', async () => {

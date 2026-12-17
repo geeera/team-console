@@ -4,22 +4,27 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
+  inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
-import { Field, FieldControl } from '@console/shared/ui';
-import { boundedIntegerOf } from '../team-fields';
+import { FormsModule } from '@angular/forms';
+import { Field, NumberInput } from '@console/shared/ui';
 
 /**
- * A bounded whole number of the team setup (#688): the typed text stays as typed, a valid value goes to the draft at
- * once, an invalid one stays on screen with the range as its error and never reaches the draft. `allowEmpty` makes
- * an empty field a value of its own (`null`: the budget's "no limit"). Read-only shows the value as text; `compact` is a
+ * A bounded whole number of the team setup (#688) in the kit's `NumberInput` (#1423 S7): the typed text stays as
+ * typed, a valid value goes to the draft at once, an invalid one stays on screen with the range as its error and never
+ * reaches the draft. `allowEmpty` makes an empty field a value of its own (`null`: the budget's "no limit"); text
+ * that is not a number is never empty, so it is never "no limit". ↑/↓ step inside the range. `suffix` is the unit
+ * after the number, read as part of the field's description. Read-only shows the value as text; `compact` is a
  * matrix cell (#1423 S4a): the label names the input for assistive tech only.
  */
 @Component({
   selector: 'tc-team-number',
-  imports: [Field, FieldControl],
+  imports: [Field, FormsModule, NumberInput],
   template: `
     @if (readOnly() && compact()) {
       <span class="number__value" [attr.data-testid]="'value-' + path()">{{ shown() }}</span>
@@ -37,17 +42,16 @@ import { boundedIntegerOf } from '../team-fields';
         [note]="note()"
         [error]="errorText()"
       >
-        <input
-          tcInput
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
+        <tc-number-input
           class="number__input"
           [attr.data-control]="path()"
-          [attr.data-testid]="'input-' + path()"
-          [attr.placeholder]="placeholder()"
-          [value]="text()"
-          (input)="onInput($event)"
+          [testId]="'input-' + path()"
+          [min]="min()"
+          [max]="max()"
+          [suffix]="suffix()"
+          [placeholder]="placeholder() ?? ''"
+          [ngModel]="value()"
+          (ngModelChange)="onNumber($event)"
         />
       </tc-field>
     }
@@ -69,7 +73,7 @@ import { boundedIntegerOf } from '../team-fields';
     }
 
     .number__input {
-      max-width: calc(var(--control-h) * 4);
+      max-width: var(--field-w-short);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +86,8 @@ export class NumberField {
   readonly hint = input('');
   readonly note = input('');
   readonly placeholder = input<string | null>(null);
+  /** The unit after the number («дн.», «USD»), already translated. */
+  readonly suffix = input('');
   readonly value = input.required<number | null>();
   readonly min = input.required<number>();
   readonly max = input.required<number>();
@@ -103,10 +109,8 @@ export class NumberField {
   /** The typed text is invalid (`true`) or valid again (`false`), for the page to block the review. */
   readonly typedInvalid = output<boolean>();
 
-  private readonly typed = signal<string | null>(null);
-  protected readonly text = computed(
-    () => this.typed() ?? (this.value() === null ? '' : String(this.value())),
-  );
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly numberInput = viewChild(NumberInput);
   protected readonly isRangeError = signal(false);
   protected readonly errorText = computed(() =>
     this.isRangeError() ? this.rangeText() : (this.error() ?? ''),
@@ -117,31 +121,29 @@ export class NumberField {
   });
 
   constructor() {
-    // A value set from outside (Discard, a preset, a merge) replaces whatever was typed.
+    // A value set from outside (Discard, a preset, a merge) replaces whatever was typed, even the same value.
     effect(() => {
-      this.value();
+      const value = this.value();
       this.epoch();
-      this.typed.set(null);
+      this.numberInput()?.writeValue(value);
       this.isRangeError.set(false);
     });
   }
 
-  protected onInput(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) {
-      return;
-    }
-    const text = target.value;
-    const parsed =
-      text.trim() === '' && this.allowEmpty() ? null : boundedIntegerOf(text, this.min(), this.max());
-    const isValid = parsed !== null || (text.trim() === '' && this.allowEmpty());
+  /** What the field reads, per keystroke and per ↑/↓: `null` is either an empty field or text that is no number. */
+  protected onNumber(read: number | null): void {
+    const isEmpty = read === null && this.typedText().trim() === '';
+    const isValid = isEmpty
+      ? this.allowEmpty()
+      : read !== null && Number.isInteger(read) && read >= this.min() && read <= this.max();
     this.isRangeError.set(!isValid);
     this.typedInvalid.emit(!isValid);
     if (isValid) {
-      this.typed.set(null);
-      this.valueChange.emit(parsed);
-    } else {
-      this.typed.set(text);
+      this.valueChange.emit(isEmpty ? null : read);
     }
+  }
+
+  private typedText(): string {
+    return this.host.nativeElement.querySelector<HTMLInputElement>('.tc-number-input__input')?.value ?? '';
   }
 }
