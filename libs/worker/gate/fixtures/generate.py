@@ -273,7 +273,14 @@ def review_cases(review, project, teamconfig) -> dict:
                   ("", "Closes https://c.example/p/tc/t/412",
                    "Closes https://c.example/p/tc/t/412\nFixes geeera/team-console#412\nFixes the typo\nCloses TC-1",
                    False),
-                  ("feature/tc-412-x", "Closes TC-412", "Resolved TC-412 and tc-412", False)]
+                  ("feature/tc-412-x", "Closes TC-412", "Resolved TC-412 and tc-412", False),
+                  # A bare number in the title or body is prose (team-console#1466, plugin #68); the branch keeps it.
+                  ("chore/tidy", "This fixes 2 bugs", "Refs 3 and 4 tests\nCloses: 412", False),
+                  ("", "", "Fixes #9 and 2 bugs, closes TC-4 and 5 more", False),
+                  ("fix/412-typo", "fixes 2 bugs", "", False),
+                  # Text in an HTML comment counts like any other (team-console#1466): it can only demand more.
+                  ("", "", "<!-- Closes #9 -->", False),
+                  ("", "", "`<!--` Closes #9, fixes 2 bugs\n<!-- fixes TC-4, 5 -->", False)]
     item_refs = [{"head": h, "title": t, "body": b, "branch_only": o,
                   "result": review.item_refs(h, t, b, branch_only=o)} for h, t, b, o in ref_inputs]
     names_item = [{"refs": r, "key": k, "result": review.names_item(r, k)} for r, k in (
@@ -345,6 +352,10 @@ def pr_gate_cases(pr, gh, console, teamconfig) -> list:
          "gates": {"qa": "always", "reviewer": "code", "code_paths": ["apps/{a,b}/**"], "max_rework_rounds": 1},
          "reviews": [rv("QA: APPROVED"), rv("REVIEW: APPROVED")]},
     ]
+
+    def not_cut_over(_pr):
+        raise console.ConsoleError("no console gate", status=409, type=console.NOT_CUT_OVER)
+
     cases = []
     for s in scenarios:
         gates = s.get("gates", base_gates)
@@ -360,6 +371,7 @@ def pr_gate_cases(pr, gh, console, teamconfig) -> list:
         gh.app_mode = lambda: False
         gh.review_login = lambda: BOT
         gh.acts_as_owner = lambda _repo: False
+        console.pr_gate = not_cut_over  # no console shadow: the GitHub-era gate is what the port mirrors
         console.pr_items = lambda _n, items=s["items"]: {"provider": "github", "repo": repo, "items": items}
         teamconfig.in_job = lambda environ=None: True
         teamconfig.load = lambda view=view: view
