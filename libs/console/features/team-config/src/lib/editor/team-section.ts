@@ -10,7 +10,8 @@ export function teamSectionIdOf(name: string): string {
  * One section card of Settings › Team (#688): a `section` with its `h2`. A `foldable` section's heading is a
  * disclosure button that still shows the section's value when folded ("API key", "$200 a month"), so the page reads
  * as a short list of lines. Since #1423 S4a (D6) the page folds its sections on every width, not only on the phone
- * as the owner's first answer on the design (2026-11-17) had it; a section without `foldable` is always open.
+ * as the owner's first answer on the design (2026-11-17) had it; a section without `foldable` is always shown.
+ * `open` defaults to true, but the page starts Access, Limits and Rules folded.
  */
 @Component({
   selector: 'tc-team-section',

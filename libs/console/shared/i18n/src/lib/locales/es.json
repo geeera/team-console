@@ -3889,7 +3889,7 @@
     "budget": {
       "title": "Presupuesto agotado",
       "waivedTitle": "{{month}} — sin límite",
-      "waivedTitleMember": "{{month}}: el propietario hizo una excepción",
+      "waivedTitleMember": "{{month}}: el propietario ha hecho una excepción",
       "waivedBody": "El {{date}} eligió «Reanudar este mes». Gastado {{spent}} de {{budget}}; el presupuesto no detendrá al equipo hasta {{until}}.",
       "waivedBodyMember": "El {{date}} se eligió «Reanudar este mes»: el presupuesto no detendrá al equipo hasta {{until}}.",
       "waivedEnds": "Si cambia el presupuesto, la exención termina: el nuevo presupuesto se aplica de inmediato y el equipo se detiene cuando el gasto del mes lo alcance.",
