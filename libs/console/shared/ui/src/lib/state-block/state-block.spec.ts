@@ -15,6 +15,7 @@ import { StateBlock, StateKind } from './state-block';
     [compact]="compact()"
     [sealed]="sealed()"
     [start]="start()"
+    [headingLevel]="headingLevel()"
   >
     <a tc-state-action href="/next">Next</a>
     @if (hasContext()) {
@@ -31,6 +32,7 @@ class Host {
   readonly compact = signal(false);
   readonly sealed = signal(false);
   readonly start = signal(false);
+  readonly headingLevel = signal<2 | 3 | null>(null);
   readonly hasContext = signal(false);
 }
 
@@ -146,6 +148,19 @@ describe('StateBlock', () => {
       const context = block.querySelector('.tc-state-block__context');
       expect(context?.textContent?.trim()).toBe('Context');
       expect(block.querySelector('.tc-state-block__actions')?.nextElementSibling).toBe(context);
+    });
+
+    it('titles a region as a heading at the level asked for, and is a plain line otherwise', async () => {
+      const { fixture, block } = await startBlock();
+      const titleOf = () => block.querySelector('.tc-state-block__title') as HTMLElement;
+      expect(titleOf().getAttribute('role')).toBeNull();
+      expect(titleOf().getAttribute('aria-level')).toBeNull();
+
+      fixture.componentInstance.headingLevel.set(2);
+      await fixture.whenStable();
+      expect(titleOf().getAttribute('role')).toBe('heading');
+      expect(titleOf().getAttribute('aria-level')).toBe('2');
+      expect(titleOf().textContent?.trim()).toBe('Nothing waits');
     });
 
     it('gives way to compact, which stays a single quiet line', async () => {

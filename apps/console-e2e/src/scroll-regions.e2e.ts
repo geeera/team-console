@@ -34,7 +34,8 @@ const DESIGN_ISSUE = 90004;
  */
 const SCREENS: readonly { path: string; isTall: boolean; waitFor?: string }[] = [
   { path: '/needs-you', isTall: true },
-  { path: '/overview', isTall: false, waitFor: 'repos-missing' },
+  // The repositories moved into the Add project sheet (#1423 O2); the line's count means the list has loaded.
+  { path: '/overview', isTall: false, waitFor: 'overview-github-count' },
   { path: '/p/team-console/questions', isTall: true },
   { path: '/p/team-console/demo', isTall: true },
   // #275: the compact board fits the first screen with this sprint; it still never scrolls inside itself.

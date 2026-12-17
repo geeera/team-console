@@ -227,7 +227,7 @@ describe('App', () => {
     // The sheet lives in the CDK overlay, outside the app's root.
     expect(
       document
-        .querySelector('[data-testid="add-project-sheet"] [data-testid="github-repositories"] h2')
+        .querySelector('[data-testid="add-project-sheet"] [data-testid="github-repositories"] h3')
         ?.textContent?.trim(),
     ).toBe('Доступны на GitHub');
     http

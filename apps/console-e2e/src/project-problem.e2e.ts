@@ -67,7 +67,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(meetsMinTap((await row.boundingBox())?.height)).toBe(true);
 
       // No questions: «Всё отвечено» says the projects below need the owner, and holds the row (#1423 C1).
-      const panel = page.getByTestId('empty');
+      const panel = page.getByTestId('caught-up');
       await expect(panel).toContainText(ru('needsYou.caughtUp.title'));
       await expect(panel).toContainText(ru('needsYou.caughtUp.bodyAttention'));
       await expect(panel.getByTestId('project-problem')).toHaveCount(1);

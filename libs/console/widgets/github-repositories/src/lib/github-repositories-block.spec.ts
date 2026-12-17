@@ -244,7 +244,7 @@ describe('GitHubRepositoriesBlock', () => {
     await settle(fixture);
     http.expectOne(`${INSTALLATION_REPOSITORIES_URL}?fresh=1`).flush(LIST);
     await settle(fixture);
-    expect(document.activeElement).toBe(root().querySelector('h2'));
+    expect(document.activeElement).toBe(root().querySelector('h3'));
   });
 
   it('Refresh keeps the rows, reads fresh and stays focused', async () => {

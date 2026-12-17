@@ -51,7 +51,7 @@ const TC: NeedsYouProjectRef = { slug: 'team-console', name: 'Team Console' };
 
 /** #1423 C1: with nothing waiting, the attention rows sit inside «Всё отвечено», and there is no lead line. */
 function expectCaughtUpWithRows(root: HTMLElement): void {
-  const panel = root.querySelector('[data-testid="empty"]') as HTMLElement;
+  const panel = root.querySelector('[data-testid="caught-up"]') as HTMLElement;
   expect(panel.textContent).toContain('Всё отвечено');
   expect(panel.textContent).toContain('Вопросов нет, но проектам ниже нужно ваше внимание.');
   expect(panel.querySelector('[data-testid="project-attention"]')).not.toBeNull();
@@ -591,7 +591,7 @@ describe('QuestionList', () => {
     http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
     await settle();
 
-    expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Всё отвечено');
+    expect(root.querySelector('[data-testid="caught-up"]')?.textContent).toContain('Всё отвечено');
   });
 
   describe('nothing waits (#1423 C1, C3)', () => {
@@ -619,8 +619,13 @@ describe('QuestionList', () => {
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
       await settle();
 
-      const panel = root.querySelector('[data-testid="empty"]') as HTMLElement;
+      const panel = root.querySelector('[data-testid="caught-up"]') as HTMLElement;
       expect(panel.classList).toContain('tc-state-block--start');
+      // «Всё отвечено» heads the panel; «Что делают команды» is a section under it.
+      const heading = panel.querySelector('[role="heading"]') as HTMLElement;
+      expect(heading.getAttribute('aria-level')).toBe('2');
+      expect(heading.textContent?.trim()).toBe('Всё отвечено');
+      expect(panel.querySelector('h3#caught-up-teams')).not.toBeNull();
       expect(panel.textContent).toContain('Всё отвечено');
       expect(panel.textContent).toContain('Ни один проект не ждёт вашего ответа.');
       expect(panel.querySelector('[data-testid="desk-stamp"]')).toBeNull();
@@ -645,7 +650,7 @@ describe('QuestionList', () => {
       expect(root.querySelector('[data-testid="caught-up-teams-failed"]')?.textContent).toContain(
         'Не удалось прочитать, чем заняты команды.',
       );
-      expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Всё отвечено');
+      expect(root.querySelector('[data-testid="caught-up"]')?.textContent).toContain('Всё отвечено');
     });
 
     it('one project’s empty Questions offers its PM chat, and claims nothing about the team before the poll', async () => {
@@ -856,7 +861,7 @@ describe('QuestionList', () => {
 
       expect(root.querySelector('[data-testid="project-attention"]')).toBeNull();
       expect(root.querySelector('[data-testid="lead"]')).toBeNull();
-      expect(root.querySelector('[data-testid="empty"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="caught-up"]')).not.toBeNull();
     });
 
     it('one project’s Questions never shows the cross-project rows', async () => {
@@ -901,7 +906,7 @@ describe('QuestionList', () => {
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
       await settle();
       expect(root.querySelector('[data-testid="budget-stop"]')).toBeNull();
-      expect(root.querySelector('[data-testid="empty"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="caught-up"]')).not.toBeNull();
       overlay.remove();
     });
 
@@ -1149,7 +1154,7 @@ describe('QuestionList', () => {
 
       expect(root.querySelector('[data-testid="stalled-job"]')).toBeNull();
       expect(root.querySelector('[data-testid="orchestration-wait"]')).toBeNull();
-      expect(root.querySelector('[data-testid="empty"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="caught-up"]')).not.toBeNull();
     });
   });
 });

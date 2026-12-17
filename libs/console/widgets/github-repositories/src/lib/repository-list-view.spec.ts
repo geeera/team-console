@@ -73,7 +73,7 @@ describe('RepositoryListView', () => {
 
   it('loaded: the heading, the lead naming the app and the account, addable rows first', async () => {
     await render();
-    expect(text('h2')).toBe('Доступны на GitHub');
+    expect(text('h3')).toBe('Доступны на GitHub');
     expect(text('.repos__lead')).toBe(
       'Репозитории, которые видит приложение team-console-dev в вашем аккаунте geeera.',
     );
@@ -185,7 +185,7 @@ describe('RepositoryListView', () => {
   it('a loaded list ends with the missing step: a heading, the GitHub access link and Refresh (#278)', async () => {
     await render();
     const step = root().querySelector('[data-testid="repos-missing"]') as HTMLElement;
-    const heading = step.querySelector('h3') as HTMLElement;
+    const heading = step.querySelector('h4') as HTMLElement;
     expect(heading.textContent?.trim()).toBe('Нет нужного репозитория?');
     expect(step.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(step.textContent).toContain('team-console-dev');

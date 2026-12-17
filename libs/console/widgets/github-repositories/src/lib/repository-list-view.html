@@ -1,9 +1,9 @@
 <section #root class="repos" aria-labelledby="repos-title" data-testid="github-repositories">
   <div class="repos__head">
     <div class="repos__head-text">
-      <h2 #heading id="repos-title" class="repos__title" tabindex="-1">
+      <h3 #heading id="repos-title" class="repos__title" tabindex="-1">
         {{ 'overview.repos.title' | transloco }}
-      </h2>
+      </h3>
       @if (connection() === 'connected') {
       <p class="repos__lead">
         @if (login(); as login) { {{ 'overview.repos.lead' | transloco: { app: appName(), login: login } }} }
@@ -223,7 +223,7 @@
   </button>
   } } @if (showsMissingStep()) {
   <section tc-callout class="repos__missing" aria-labelledby="repos-missing" data-testid="repos-missing">
-    <h3 tc-callout-title id="repos-missing">{{ 'overview.repos.missing.title' | transloco }}</h3>
+    <h4 tc-callout-title id="repos-missing">{{ 'overview.repos.missing.title' | transloco }}</h4>
     <p>{{ 'overview.repos.missing.body' | transloco: { app: appName() } }}</p>
     <div class="repos__missing-actions">
       @if (selectionUrl(); as selectionUrl) {

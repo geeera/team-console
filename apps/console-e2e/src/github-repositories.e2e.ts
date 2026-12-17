@@ -4,6 +4,7 @@ import {
   type InstallationRepositoriesDto,
   type InstallationRepositoryDto,
 } from '@shared/contracts';
+import { expectSetupChecklistWithNoDialog } from './support/add-flow';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
@@ -50,7 +51,7 @@ test('lists the repositories that can still be added, each with its marker; a pr
   await openAddProject(page);
 
   await expect(
-    section(page).getByRole('heading', { level: 2, name: ru('overview.repos.title') }),
+    section(page).getByRole('heading', { level: 3, name: ru('overview.repos.title') }),
   ).toBeVisible();
   await expect(row(page, 'geeera/team-console')).toHaveCount(0);
   for (const fullName of ['geeera/no-yml', 'geeera/private-product']) {
@@ -126,6 +127,38 @@ test('a successful Add: Done, the row turns "Project" and the project is in the 
   } else {
     await expect(page.locator('tc-project-switcher')).toContainText(/private/i);
   }
+});
+
+test('#1423: «Открыть настройку» after an Add lands on the checklist with both sheets closed', async ({
+  page,
+}) => {
+  await openAddProject(page);
+  await row(page, 'geeera/private-product')
+    .getByRole('button', { name: ru('overview.repos.row.addAria', { repo: 'geeera/private-product' }) })
+    .click();
+  await expect(sheet(page).getByTestId('add-result')).toBeVisible();
+
+  await sheet(page).getByTestId('sheet-open-setup').click();
+  await expectSetupChecklistWithNoDialog(page, 'private-product');
+  await expectAccessible(page, 'Setup checklist after Open setup');
+});
+
+test('#1423: the row’s «Проект ›» after an Add lands on the checklist with the Add project sheet closed', async ({
+  page,
+}) => {
+  await openAddProject(page);
+  await row(page, 'geeera/private-product')
+    .getByRole('button', { name: ru('overview.repos.row.addAria', { repo: 'geeera/private-product' }) })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: ru('overview.repos.sheet.done') })
+    .click();
+  await expect(sheet(page)).toBeHidden();
+
+  await row(page, 'geeera/private-product')
+    .getByRole('link', { name: ru('overview.repos.row.projectAria', { repo: 'geeera/private-product' }) })
+    .click();
+  await expectSetupChecklistWithNoDialog(page, 'private-product');
 });
 
 test('#278: private repositories from GitHub are marked, and the missing step links to GitHub and refreshes', async ({
@@ -273,7 +306,11 @@ test('the Add project entry point opens All projects with the Add project sheet 
   }
   await expect(page).toHaveURL(/\/overview$/);
   await expect(addProjectSheet(page)).toBeVisible();
+  // The sheet's own title is the h2; the list under it is an h3 (#1423 QA).
   await expect(
-    section(page).getByRole('heading', { level: 2, name: ru('overview.repos.title') }),
+    addProjectSheet(page).getByRole('heading', { level: 2, name: ru('shell.addProject') }),
+  ).toBeVisible();
+  await expect(
+    section(page).getByRole('heading', { level: 3, name: ru('overview.repos.title') }),
   ).toBeVisible();
 });

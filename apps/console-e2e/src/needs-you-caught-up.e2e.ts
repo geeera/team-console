@@ -33,8 +33,11 @@ test('an empty «Ждут вас» is caught up: why, the setup row, and what ea
   await serveNoQuestions(page);
   await page.goto('/needs-you');
 
-  const panel = page.getByTestId('empty');
-  await expect(panel).toContainText(ru('needsYou.caughtUp.title'));
+  const panel = page.getByTestId('caught-up');
+  // «Всё отвечено» heads the panel; «Что делают команды» is a section under it.
+  await expect(panel.getByRole('heading', { level: 2, name: ru('needsYou.caughtUp.title') })).toBeVisible();
+  await expect(panel.getByRole('heading', { level: 3, name: ru('needsYou.caughtUp.teams') })).toBeVisible();
+  await expect(page.getByTestId('empty')).toHaveCount(0);
   await expect(panel).toContainText(ru('needsYou.caughtUp.bodyAttention'));
   // The setup warning is an actionable row inside the panel, not a strip above an empty canvas.
   const setup = panel.locator('[data-testid="project-setup"][data-project="private-product"]');

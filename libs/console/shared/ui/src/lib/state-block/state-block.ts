@@ -58,6 +58,12 @@ export class StateBlock {
   readonly start = input(false, { transform: booleanAttribute });
 
   /**
+   * Makes the title a heading at this level, for a block that heads a region of its own (a caught-up panel with
+   * sections under it). Without it the title is a plain line; its look never changes.
+   */
+  readonly headingLevel = input<2 | 3 | 4 | 5 | 6 | null>(null);
+
+  /**
    * Replaces the kind's glyph (✓ for empty, ⚠ for error) when that would say the wrong thing — e.g. a question mark
    * for "this could not be read", which is neither "nothing here" nor an alert. Ignored while loading.
    */

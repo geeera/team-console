@@ -369,7 +369,8 @@ CDK dialog; `confirm()`; `size: 'full'` fills the screen / `--sheet-full-w × --
 the content, #277; footer actions are `tcSheetFooter="primary" | "secondary"` templates and the frame renders them
 in reading order — primary on top on the phone, Cancel then primary in the dialog row — so DOM, Tab and visual
 order agree, #282; a bare `tcSheetFooter` is free-form), `Spinner`, `StateBlock` (`start`, #1423 O5: an empty column's state sits top-left, says why, offers one
-`[tc-state-action]` and carries `[tc-state-context]`; never centred in an empty canvas), `Tooltip` (non-interactive, `aria-hidden`), `TopBar`; Storybook in `.storybook/` with theme, motion and language
+`[tc-state-action]` and carries `[tc-state-context]`; never centred in an empty canvas; `headingLevel` makes the title a
+heading when the block heads a region), `Tooltip` (non-interactive, `aria-hidden`), `TopBar`; Storybook in `.storybook/` with theme, motion and language
 toolbars: `npx nx storybook console-shared-ui` on :4400, `npx nx build-storybook console-shared-ui` into
 `dist/storybook/console-shared-ui` — the `storybook` contract command), `@console/shared/i18n` (Transloco,
 `ru.json`/`en.json`; the app calls `provideConsoleAppI18n()` — every catalogue a lazy chunk, #433 — and specs and
@@ -725,7 +726,8 @@ registry merged per request from D1. Console: `@console/entities/installation-re
 `AddProject`/`AddJob`/`AddRepositorySheet` in `@console/features/add-project`, `@console/widgets/github-repositories`
 (`GitHubRepositoriesBlock` + presenter `RepositoryListView`, stories in the kit Storybook) inside the «Добавить проект»
 sheet (`AddProjectSheet`, `Sheet.open({ width: 'wide' })` through `AddProjectLauncher`; a row's Add opens its
-`AddRepositorySheet` over it; projects already in the console are not listed again). All projects holds projects only
+`AddRepositorySheet` over it; projects already in the console are not listed again; any navigation away from
+All projects closes it and every sheet over it, so the setup checklist never lands under a dialog). All projects holds projects only
 (#1423 O2): one line under the cards, `GitHubRepositoriesLine` («Доступны на GitHub: N ›», the addable count once the
 list is read), opens that sheet; every "Add project" entry point is `ADD_PROJECT_URL` (`/overview#add-project`), which
 opens it there; Settings holds settings only. Kit: `SheetFooter`,

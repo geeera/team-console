@@ -38,9 +38,9 @@ type TeamsState =
     @switch (state().kind) {
       @case ('ready') {
         @if (projects().length > 0) {
-          <h2 class="tc-kicker caught-up__kicker" id="caught-up-teams">
+          <h3 class="tc-kicker caught-up__kicker" id="caught-up-teams">
             {{ 'needsYou.caughtUp.teams' | transloco }}
-          </h2>
+          </h3>
           <tc-list aria-labelledby="caught-up-teams" data-testid="caught-up-teams">
             @for (project of projects(); track project.slug) {
               <tc-list-row [link]="boardUrlOf(project)" [attr.data-project]="project.slug">
