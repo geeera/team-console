@@ -132,3 +132,10 @@ a.questions__attention-row:hover [tc-banner-text] {
 .questions__receipt-fallback {
   color: var(--text-2);
 }
+
+/* #1423 C1: the caught-up panel's context — the attention rows, then what each team is doing. */
+.questions__caught-up-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}

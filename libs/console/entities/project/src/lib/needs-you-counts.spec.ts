@@ -5,7 +5,13 @@ import { TestBed } from '@angular/core/testing';
 import type { NeedsYouDto } from '@shared/contracts';
 import { throwError } from 'rxjs';
 import { ANSWERED_ITEMS_STORAGE, AnsweredItems } from './answered-items';
-import { countNeedsYouBySlug, NEEDS_YOU_REFRESH_MS, NEEDS_YOU_URL, NeedsYouCounts } from './needs-you-counts';
+import {
+  countNeedsYouBySlug,
+  NEEDS_YOU_REFRESH_MS,
+  NEEDS_YOU_URL,
+  NeedsYouCounts,
+  needsYouSetupsOf,
+} from './needs-you-counts';
 import { PROJECTS_URL, ProjectsStore } from './projects.store';
 
 const counted = (entries: Record<string, number>): ReadonlyMap<string, number> =>
@@ -66,6 +72,34 @@ describe('countNeedsYouBySlug', () => {
   });
 });
 
+describe('needsYouSetupsOf (#1423 C3)', () => {
+  it('names the projects whose setup is unfinished, with a GitHub setup page or none', () => {
+    const body = {
+      items: [],
+      projects: [
+        { slug: 'a', setup: true, setupUrl: 'https://github.com/geeera/a/blob/HEAD/checklist.md' },
+        { slug: 'b', setup: true, setupUrl: null },
+        { slug: 'c', setup: false, setupUrl: null },
+        { slug: 'd', setup: true, setupUrl: 'https://evil.example/phish' },
+        { slug: '', setup: true },
+        'junk',
+      ],
+    };
+    expect(needsYouSetupsOf(body)).toEqual(
+      new Map([
+        ['a', { url: 'https://github.com/geeera/a/blob/HEAD/checklist.md' }],
+        ['b', { url: null }],
+        ['d', { url: null }],
+      ]),
+    );
+  });
+
+  it('is empty for a body without projects', () => {
+    expect(needsYouSetupsOf([{ project: 'a' }]).size).toBe(0);
+    expect(needsYouSetupsOf(null).size).toBe(0);
+  });
+});
+
 describe('NeedsYouCounts', () => {
   let counts: NeedsYouCounts;
   let http: HttpTestingController;
@@ -103,6 +137,19 @@ describe('NeedsYouCounts', () => {
     expect(counts.countOf('a')).toBe(2);
     expect(counts.countOf('b')).toBe(0);
     expect(counts.total()).toBe(2);
+  });
+
+  it('knows a project’s unfinished setup from the same read, and nothing before the first one (#1423 C3)', async () => {
+    expect(counts.setupOf('a')).toBeUndefined();
+    const done = counts.refresh();
+    http.expectOne(NEEDS_YOU_URL).flush({
+      items: [],
+      projects: [{ slug: 'a', setup: true, setupUrl: null }],
+      omittedProjects: [],
+    });
+    await done;
+    expect(counts.setupOf('a')).toEqual({ url: null });
+    expect(counts.setupOf('b')).toBeNull();
   });
 
   it('leaves an archived project out of the total once the project list is known', async () => {

@@ -69,7 +69,6 @@
     "noAnswer": "El PM no ha respondido. El mensaje está guardado: inténtelo de nuevo.",
     "sent": "Enviado",
     "notSent": "No enviado. Reintentar",
-    "empty": "Aún no hay nada. Cuéntele al PM lo que necesita.",
     "emptyTitle": "Aún no hay nada",
     "emptyHint": "Cuéntele al PM lo que necesita: una tarea, una pregunta o una idea. La respuesta aparecerá aquí.",
     "emptyHintReadOnly": "La conversación del equipo con el PM aparecerá aquí."
@@ -91,7 +90,6 @@
     "lead": "Esperan respuesta: {{n}} · proyectos: {{k}}",
     "omitted": "No se han leído esta vez: {{names}}",
     "omittedAction": "Cargar el resto",
-    "leadNoQuestions": "Sin preguntas · proyectos: {{k}}",
     "attention": {
       "label": "Proyectos que esperan su respuesta",
       "setup": "{{name}}: requiere configuración",

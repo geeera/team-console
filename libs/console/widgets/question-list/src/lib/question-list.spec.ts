@@ -1,11 +1,18 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { queuedJobFixture } from '@console/entities/job';
-import { ANSWERED_ITEMS_STORAGE, AnsweredItems, NEEDS_YOU_URL } from '@console/entities/project';
+import {
+  ANSWERED_ITEMS_STORAGE,
+  AnsweredItems,
+  NEEDS_YOU_URL,
+  NeedsYouCounts,
+  OverviewApi,
+  type Overview,
+} from '@console/entities/project';
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
 import { localShortDayOf, provideConsoleI18n } from '@console/shared/i18n';
@@ -40,6 +47,15 @@ function goldenInbox(name: string): GoldenItem[] {
 }
 
 const TC: NeedsYouProjectRef = { slug: 'team-console', name: 'Team Console' };
+
+/** #1423 C1: with nothing waiting, the attention rows sit inside «Всё отвечено», and there is no lead line. */
+function expectCaughtUpWithRows(root: HTMLElement): void {
+  const panel = root.querySelector('[data-testid="empty"]') as HTMLElement;
+  expect(panel.textContent).toContain('Всё отвечено');
+  expect(panel.textContent).toContain('Вопросов нет, но проектам ниже нужно ваше внимание.');
+  expect(panel.querySelector('[data-testid="project-attention"]')).not.toBeNull();
+  expect(root.querySelector('[data-testid="lead"]')).toBeNull();
+}
 
 function needsYouItem(
   project: NeedsYouProjectRef,
@@ -93,6 +109,8 @@ class Host {
 
 describe('QuestionList', () => {
   let http: HttpTestingController;
+  /** The caught-up panel's «Что делают команды» read (#1423 C1); pending unless a test answers it. */
+  let overviewLoad: ReturnType<typeof vi.fn<() => Promise<Overview>>>;
 
   async function tick(): Promise<void> {
     for (let index = 0; index < 5; index += 1) {
@@ -101,9 +119,11 @@ describe('QuestionList', () => {
   }
 
   async function render(project: NeedsYouProjectRef | null) {
+    overviewLoad = vi.fn<() => Promise<Overview>>(() => new Promise<Overview>(() => undefined));
     await TestBed.configureTestingModule({
       imports: [Host],
       providers: [
+        { provide: OverviewApi, useValue: { load: () => overviewLoad() } },
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -570,46 +590,110 @@ describe('QuestionList', () => {
     http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
     await settle();
 
-    expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Стол чист. Команда работает');
+    expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Всё отвечено');
   });
 
-  describe('clear desk (#354)', () => {
-    const stampOf = (root: HTMLElement): HTMLElement | null =>
-      root.querySelector('[data-testid="desk-stamp"]');
+  describe('nothing waits (#1423 C1, C3)', () => {
+    const READ_PROJECT = {
+      kind: 'read',
+      slug: 'team-console',
+      name: 'Team Console',
+      team: 'running',
+      sprint: { number: 3, title: 'Sprint 03', dueOn: '2026-10-16', planned: 8, shipped: 3 },
+      needsYou: [],
+      setup: false,
+      snooze: { until: null },
+      goal: null,
+    } as const;
 
-    it('an inbox that opens empty shows the stamp already there, with the one serif line', async () => {
+    it('«Ждут вас» is caught up: why, and one line per team from the All projects read', async () => {
       const { settle, root } = await render(null);
+      overviewLoad.mockResolvedValue({
+        projects: [
+          READ_PROJECT,
+          { kind: 'failed', slug: 'broken', name: 'Broken', problem: 'github-app-not-installed' },
+        ],
+        merged: null,
+      });
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
       await settle();
 
-      expect(stampOf(root)?.textContent?.trim()).toBe('Всё решено');
-      expect(stampOf(root)?.classList.contains('tc-state-block__stamp--pressed')).toBe(false);
-      expect(root.querySelector('[data-testid="empty"] .tc-state-block__title')?.textContent?.trim()).toBe(
-        'Стол чист. Команда работает',
+      const panel = root.querySelector('[data-testid="empty"]') as HTMLElement;
+      expect(panel.classList).toContain('tc-state-block--start');
+      expect(panel.textContent).toContain('Всё отвечено');
+      expect(panel.textContent).toContain('Ни один проект не ждёт вашего ответа.');
+      expect(panel.querySelector('[data-testid="desk-stamp"]')).toBeNull();
+      const teams = panel.querySelector('[data-testid="caught-up-teams"]') as HTMLElement;
+      const rows = teams.querySelectorAll('tc-list-row');
+      // A project that could not be read is left to the attention rows, which say why.
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('/p/team-console/board');
+      expect(rows[0]?.textContent).toContain('Team Console');
+      expect(rows[0]?.querySelector('[data-testid="caught-up-sprint"]')?.textContent).toContain(
+        'Sprint 03 · демо 16 октября',
       );
+      expect(rows[0]?.querySelector('[data-testid="caught-up-team"]')?.textContent?.trim()).toBe('В работе');
     });
 
-    it('presses the stamp on when the list becomes empty while the page is open', async () => {
-      const { fixture, settle, root } = await render(null);
-      http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([needsYouItem(TC, 72)]));
-      await settle();
-      expect(stampOf(root)).toBeNull();
-
-      void fixture.debugElement.query(By.directive(QuestionList)).componentInstance.reload();
-      await tick();
+    it('says so in one quiet line when the teams cannot be read', async () => {
+      const { settle, root } = await render(null);
+      overviewLoad.mockRejectedValue(new HttpErrorResponse({ status: 503 }));
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush(needsYouBody([]));
       await settle();
 
-      expect(stampOf(root)?.classList.contains('tc-state-block__stamp--pressed')).toBe(true);
+      expect(root.querySelector('[data-testid="caught-up-teams-failed"]')?.textContent).toContain(
+        'Не удалось прочитать, чем заняты команды.',
+      );
+      expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Всё отвечено');
     });
 
-    it('one project’s questions keep the plain empty block', async () => {
+    it('one project’s empty Questions offers its PM chat, and claims nothing about the team before the poll', async () => {
       const { settle, root } = await render(TC);
       http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
       await settle();
 
-      expect(root.querySelector('[data-testid="empty"]')).not.toBeNull();
-      expect(stampOf(root)).toBeNull();
+      const empty = root.querySelector('[data-testid="empty"]') as HTMLElement;
+      expect(empty.classList).toContain('tc-state-block--start');
+      expect(empty.textContent).toContain('В этом проекте от вас ничего не нужно');
+      expect(empty.textContent).not.toContain('Команды работают');
+      expect(empty.querySelector('[data-testid="empty-action"]')?.getAttribute('href')).toBe(
+        '/p/team-console/chat',
+      );
+      expect(root.querySelector('[data-testid="caught-up-teams"]')).toBeNull();
+    });
+
+    it('one project’s empty Questions puts an unfinished setup first, never «Команды работают» (C3)', async () => {
+      const { settle, root } = await render(TC);
+      const counts = TestBed.inject(NeedsYouCounts);
+      const polled = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush({
+        items: [],
+        projects: [{ slug: TC.slug, setup: true, setupUrl: null }],
+        omittedProjects: [],
+      });
+      await polled;
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      await settle();
+
+      const empty = root.querySelector('[data-testid="empty"]') as HTMLElement;
+      expect(empty.dataset['health']).toBe('setup');
+      expect(empty.textContent).toContain('Вопросов нет, но проекту нужна настройка');
+      expect(empty.textContent).not.toContain('Команды работают');
+      expect(empty.querySelector('[data-testid="empty-setup"]')?.getAttribute('href')).toBe(
+        '/settings/projects/team-console',
+      );
+    });
+
+    it('one project that is set up says the team is at work once the poll knows it', async () => {
+      const { settle, root } = await render(TC);
+      const counts = TestBed.inject(NeedsYouCounts);
+      const polled = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush({ items: [], projects: [], omittedProjects: [] });
+      await polled;
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      await settle();
+
+      expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Команды работают');
     });
   });
 
@@ -754,15 +838,14 @@ describe('QuestionList', () => {
       expect(row.getAttribute('href')).toBe('/settings/projects/broken');
     });
 
-    it('with no questions, the rows replace "nothing needs you" and the summary still counts them', async () => {
+    it('with no questions, the rows sit inside «Всё отвечено» as its actionable context (#1423 C1)', async () => {
       const { settle, root } = await render(null);
       http.expectOne(NEEDS_YOU_ITEMS_URL).flush({ ...needsYouBody([]), projects: [PRIVATE, BROKEN] });
       await settle();
 
       expect(root.querySelectorAll('.questions__attention > li')).toHaveLength(2);
-      expect(root.querySelector('[data-testid="empty"]')).toBeNull();
       expect(root.querySelector('.questions__list')).toBeNull();
-      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('Вопросов нет · проектов: 2');
+      expectCaughtUpWithRows(root);
     });
 
     it('when no project needs setup, nothing extra is shown', async () => {
@@ -804,8 +887,7 @@ describe('QuestionList', () => {
       const rows = root.querySelectorAll('[data-testid="project-attention"] [data-testid="budget-stop"]');
       expect(rows).toHaveLength(1);
       expect(rows[0]?.querySelector('h2')?.textContent?.trim()).toBe('Бюджет исчерпан — Acme');
-      expect(root.querySelector('[data-testid="empty"]')).toBeNull();
-      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('проектов: 1');
+      expectCaughtUpWithRows(root);
 
       // Resume this month: one confirm, the resume, then Needs you is read again and the row is gone.
       (root.querySelector('[data-testid="budget-resume"]') as HTMLButtonElement).click();
@@ -864,8 +946,7 @@ describe('QuestionList', () => {
       );
       // Nothing to press: the operator, not the owner, lifts it.
       expect(rows[0]?.querySelector('a, button')).toBeNull();
-      expect(root.querySelector('[data-testid="empty"]')).toBeNull();
-      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('проектов: 1');
+      expectCaughtUpWithRows(root);
     });
   });
   describe('an Actions project whose workflow drifted (#874)', () => {
@@ -897,8 +978,7 @@ describe('QuestionList', () => {
       expect(row.querySelector('[data-testid="actions-drift-checked"]')?.textContent).toMatch(
         /^Проверено 20 ноября в \d{2}:\d{2}$/,
       );
-      expect(root.querySelector('[data-testid="empty"]')).toBeNull();
-      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('проектов: 1');
+      expectCaughtUpWithRows(root);
     });
 
     it('an older release is a warning that asks for an update, not a breakage', async () => {
@@ -981,8 +1061,7 @@ describe('QuestionList', () => {
         'Слот разработки остановился без отчёта. Напоминаний раннера: 2.',
       );
       expect(row.querySelector('[data-testid="stalled-job-again"]')).not.toBeNull();
-      expect(root.querySelector('[data-testid="empty"]')).toBeNull();
-      expect(root.querySelector('[data-testid="lead"]')?.textContent).toContain('проектов: 2');
+      expectCaughtUpWithRows(root);
     });
 
     it('Run again queues the kind, announces it, reads the list again and moves focus off the gone row', async () => {

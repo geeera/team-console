@@ -69,7 +69,6 @@
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "sent": "Wysłano",
     "notSent": "Nie wysłano. Ponów",
-    "empty": "Na razie pusto. Można napisać do PM, czego potrzeba.",
     "emptyTitle": "Na razie pusto",
     "emptyHint": "Można napisać do PM, czego potrzeba: zadanie, pytanie lub pomysł. Odpowiedź pojawi się tutaj.",
     "emptyHintReadOnly": "Rozmowa zespołu z PM pojawi się tutaj."
@@ -91,7 +90,6 @@
     "lead": "Do odpowiedzi: {{n}} · projektów: {{k}}",
     "omitted": "Nie wczytano tym razem: {{names}}",
     "omittedAction": "Załaduj pozostałe",
-    "leadNoQuestions": "Brak pytań · projektów: {{k}}",
     "attention": {
       "label": "Projekty czekające na odpowiedź",
       "setup": "{{name}}: wymagana konfiguracja",

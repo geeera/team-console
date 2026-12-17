@@ -69,7 +69,6 @@
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
-    "empty": "Hier ist noch nichts. Sagen Sie dem PM, was Sie brauchen.",
     "emptyTitle": "Hier ist noch nichts",
     "emptyHint": "Sagen Sie dem PM, was Sie brauchen: eine Aufgabe, eine Frage oder eine Idee. Die Antwort erscheint hier.",
     "emptyHintReadOnly": "Der Austausch des Teams mit dem PM erscheint hier."
@@ -91,7 +90,6 @@
     "lead": "Offen: {{n}} · Projekte: {{k}}",
     "omitted": "Diesmal nicht gelesen: {{names}}",
     "omittedAction": "Übrige laden",
-    "leadNoQuestions": "Keine Fragen · Projekte: {{k}}",
     "attention": {
       "label": "Projekte, die auf Sie warten",
       "setup": "{{name}}: Setup nötig",

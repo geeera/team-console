@@ -69,7 +69,6 @@
     "noAnswer": "O PM não respondeu. A mensagem foi salva — tente novamente.",
     "sent": "Enviada",
     "notSent": "Não enviada. Tentar de novo",
-    "empty": "Nada aqui ainda. Diga ao PM o que você precisa.",
     "emptyTitle": "Nada aqui ainda",
     "emptyHint": "Diga ao PM o que você precisa: uma tarefa, uma pergunta ou uma ideia. A resposta aparece aqui.",
     "emptyHintReadOnly": "A conversa da equipe com o PM aparece aqui."
@@ -91,7 +90,6 @@
     "lead": "Aguardando: {{n}} · projetos: {{k}}",
     "omitted": "Não lidos desta vez: {{names}}",
     "omittedAction": "Carregar o restante",
-    "leadNoQuestions": "Sem perguntas · projetos: {{k}}",
     "attention": {
       "label": "Projetos que precisam de você",
       "setup": "{{name}}: setup necessário",

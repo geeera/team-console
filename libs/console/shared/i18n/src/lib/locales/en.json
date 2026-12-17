@@ -69,7 +69,6 @@
     "noAnswer": "The PM did not answer. Your message is saved — try again.",
     "sent": "Sent",
     "notSent": "Not sent. Retry",
-    "empty": "Nothing here yet. Tell the PM what you need.",
     "emptyTitle": "Nothing here yet",
     "emptyHint": "Tell the PM what you need: a task, a question or an idea. The reply appears here.",
     "emptyHintReadOnly": "The team's conversation with the PM appears here."
@@ -91,7 +90,6 @@
     "lead": "Waiting: {{n}} · projects: {{k}}",
     "omitted": "Not read this time: {{names}}",
     "omittedAction": "Load the rest",
-    "leadNoQuestions": "No questions · projects: {{k}}",
     "attention": {
       "label": "Projects that need you",
       "setup": "{{name}}: setup needed",

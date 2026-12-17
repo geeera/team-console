@@ -129,6 +129,19 @@ describe('AnalyticsPage', () => {
     expect(labels(one.root)).toEqual(['7 дней', '30 дней', '90 дней', 'Спринт']);
   });
 
+  it('hides the scope and the period while nothing is counted for the whole account (#1423 C5)', async () => {
+    const empty: AnalyticsResult = { ok: true, value: analyticsFixture('empty') };
+    const all = await open('/analytics?range=30d', { answer: empty });
+    await settle(all.harness);
+    expect(all.root.querySelector('[data-testid="analytics-controls"]')).toBeNull();
+    expect(all.root.querySelector('[data-testid="analytics-empty"]')?.textContent).toContain('Пока нечего считать');
+    TestBed.resetTestingModule();
+    // A project scope keeps them, so the way back to every project stays on screen.
+    const one = await open('/analytics?project=team-console&range=30d', { answer: empty });
+    await settle(one.harness);
+    expect(one.root.querySelector('[data-testid="analytics-controls"]')).not.toBeNull();
+  });
+
   it('changes the range through the URL', async () => {
     const { harness, router, root, requests } = await open('/analytics?range=30d');
     const seven = root.querySelector<HTMLInputElement>('[data-testid="analytics-range"] input[value="7d"]');

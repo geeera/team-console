@@ -21,19 +21,188 @@
     >{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}</span
   >
 </p>
-} @else if (isAllProjects() && attentionCount() > 0) {
-<p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
-  <span class="questions__lead-text"
-    >{{ 'needsYou.leadNoQuestions' | transloco: { k: projectCount() } }}</span
-  >
-</p>
 } @if (refreshFailed()) {
 <tc-state-block kind="error" compact data-testid="refresh-error" [title]="'questions.loadFailed' | transloco">
   <button tc-button tc-state-action size="sm" type="button" (click)="retry()">
     {{ 'ui.error.retry' | transloco }}
   </button>
 </tc-state-block>
-} @if (attentionCount() > 0) {
+} @if (isCaughtUp()) {
+<!-- #1423 C1: nothing waits — «Всё отвечено» with what needs the owner outside a card and what each team is doing. -->
+<tc-state-block
+  kind="empty"
+  start
+  class="questions__caught-up"
+  data-testid="empty"
+  [title]="'needsYou.caughtUp.title' | transloco"
+  [description]="(attentionCount() > 0 ? 'needsYou.caughtUp.bodyAttention' : 'needsYou.caughtUp.body') | transloco"
+>
+  <div tc-state-context class="questions__caught-up-context">
+    @if (attentionCount() > 0) {
+    <ng-container *ngTemplateOutlet="attentionList" />
+    }
+    <tc-caught-up-teams />
+  </div>
+</tc-state-block>
+} @else if (attentionCount() > 0) {
+<ng-container *ngTemplateOutlet="attentionList" />
+} @if (goneNumber(); as gone) {
+<section
+  tc-callout
+  class="questions__gone"
+  tabindex="-1"
+  data-testid="push-gone"
+  aria-labelledby="questions-gone-title"
+>
+  <h2 tc-callout-title id="questions-gone-title">{{ 'push.arrive.goneTitle' | transloco: { n: gone } }}</h2>
+  <p>{{ 'push.arrive.goneBody' | transloco }}</p>
+  @if (goneUrl(); as url) {
+  <a class="questions__receipt-link" [href]="url" target="_blank" rel="noopener noreferrer"
+    >{{ 'push.arrive.goneLink' | transloco: { n: gone } }}<span class="tc-sr-only">
+      {{ 'push.arrive.external' | transloco }}</span
+    ><tc-icon name="external" size="sm"
+  /></a>
+  }
+</section>
+} @if (rows().length === 0 && !isAllProjects()) { @if (projectSetup(); as setup) {
+<!-- #1423 C3: an unfinished setup comes first; the screen never says the team is at work while it is not set up. -->
+<tc-state-block
+  kind="empty"
+  start
+  icon="lock"
+  data-testid="empty"
+  data-health="setup"
+  [title]="'questions.empty.setupTitle' | transloco"
+  [description]="'questions.empty.setupBody' | transloco"
+>
+  @if (setup.url; as url) {
+  <a tc-button tc-state-action variant="primary" data-testid="empty-setup" [href]="url" target="_blank" rel="noopener noreferrer"
+    >{{ 'questions.empty.openSetup' | transloco }}<span class="tc-sr-only"> {{ 'push.arrive.external' | transloco }}</span
+    ><tc-icon name="external" size="sm"
+  /></a>
+  } @else {
+  <a tc-button tc-state-action variant="primary" data-testid="empty-setup" [routerLink]="settingsLinkOf(project()?.slug ?? '')"
+    >{{ 'questions.empty.openSetup' | transloco }}<tc-icon name="chevron-right" size="sm"
+  /></a>
+  }
+</tc-state-block>
+} @else {
+<tc-state-block
+  kind="empty"
+  start
+  data-testid="empty"
+  [title]="emptyTitle() || ('questions.emptyTitle' | transloco)"
+  [description]="emptyHint() || ((isHealthKnown() ? 'needsYou.emptyHint' : 'questions.empty.hint') | transloco)"
+>
+  @if (shownEmptyAction(); as action) {
+  <a tc-button tc-state-action data-testid="empty-action" [routerLink]="action.route">{{ action.labelKey | transloco }}</a>
+  }
+</tc-state-block>
+} } @else if (rows().length > 0) {
+<ul class="questions__list" [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
+  @for (row of visibleRows(); track row.key) {
+  <li
+    class="questions__row"
+    [attr.data-row]="row.key"
+    [attr.data-number]="row.item.number"
+    [style.--i]="row.leaveIndex"
+  >
+    @if (row.answer === null || row.stamping || row.leaveIndex !== null) {
+    <tc-question-card
+      [item]="row.item"
+      [showProject]="isAllProjects()"
+      [stamp]="row.answer !== null ? toneOf(row.answer.command) : null"
+      [seal]="sealOf(row)"
+      [embedOrigins]="embedOrigins()"
+      [readOnly]="isReadOnly(row.item)"
+    >
+      <!-- #276/#290: only the team's own design items; content is created even where the card would not show it. -->
+      @if (row.item.section === 'design' && row.item.authorTrusted) {
+      <tc-question-design-previews
+        tc-question-previews
+        [slug]="row.item.project.slug"
+        [issue]="row.item.number"
+        (opened)="openDesign(row, $event)"
+      />
+      } @if (hasControls(row) && !isReadOnly(row.item)) {
+      <tc-answer-question
+        tc-question-actions
+        [item]="row.item"
+        (answered)="onAnswered($event)"
+        (refreshRequested)="reload()"
+      />
+      }
+    </tc-question-card>
+    } @else {
+    <tc-receipt [tone]="toneOf(row.answer.command)" flush [hasGlyph]="false" [attr.data-receipt]="row.key">
+      <!-- #1182: the «Пульт» stamp on an answered item; Paper Desk keeps the chip alone. -->
+      <span tc-receipt-verb class="questions__receipt-verb">
+        <tc-seal
+          class="tc-pult-only"
+          tone="ink"
+          data-testid="receipt-seal"
+          [label]="'questions.accepted' | transloco"
+        />
+        <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
+          ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ decidedOf(row.answer) === null ?
+          statusOf(row.answer.command) : ('answer.receipt.status.decided' | transloco) }}</tc-chip
+        ></span
+      >
+      <span tc-receipt-detail dir="auto" [class.questions__receipt-fallback]="!row.item.context?.summary"
+        >{{ row.item.context?.summary || row.item.title }}@if (decidedOf(row.answer); as decided) {
+        <span data-testid="receipt-decided">— {{ decided }}</span>
+        }</span
+      >
+      <span tc-receipt-meta>
+        {{ 'answer.receipt.meta' | transloco: { n: row.item.number, time: timeOf(row.answer) } }} · {{
+        'answer.receipt.waiting' | transloco }} @if (receiptUrl(row.answer); as url) { ·
+        <a class="questions__receipt-link" [href]="url" target="_blank" rel="noopener noreferrer"
+          >{{ 'answer.receipt.open' | transloco }}<span class="tc-sr-only">
+            {{ 'push.arrive.external' | transloco }}</span
+          ><tc-icon name="external" size="sm"
+        /></a>
+        } @else if (row.item.key) { ·
+        <a
+          class="questions__receipt-link"
+          data-testid="receipt-task"
+          [routerLink]="['/p', row.item.project.slug, 't', row.item.number]"
+          >{{ 'questions.openTaskHistory' | transloco }}</a
+        >
+        } @if (moreWaitingOf(row); as more) {
+        <!-- #1323: the rest, one by one, starting after this item. -->
+        <span class="questions__more-waiting">
+          <button
+            tc-button
+            variant="quiet"
+            size="sm"
+            type="button"
+            data-testid="receipt-queue"
+            aria-haspopup="dialog"
+            (click)="queueRequested.emit(row.item)"
+          >
+            {{ 'answer.receipt.moreWaiting' | transloco: { n: more } }}<tc-icon
+              name="chevron-right"
+              size="sm"
+            />
+          </button>
+        </span>
+        }
+      </span>
+    </tc-receipt>
+    }
+  </li>
+  }
+</ul>
+} @if (omitted().length > 0) {
+<p class="questions__omitted" data-testid="omitted">
+  {{ 'needsYou.omitted' | transloco: { names: omittedNames() } }}
+</p>
+<button tc-button type="button" data-testid="omitted-load" (click)="reload()">
+  {{ 'needsYou.omittedAction' | transloco }}
+</button>
+} } }
+
+<ng-template #attentionList>
 <ul
   class="questions__attention"
   data-testid="project-attention"
@@ -153,143 +322,7 @@
   </li>
   }
 </ul>
-} @if (goneNumber(); as gone) {
-<section
-  tc-callout
-  class="questions__gone"
-  tabindex="-1"
-  data-testid="push-gone"
-  aria-labelledby="questions-gone-title"
->
-  <h2 tc-callout-title id="questions-gone-title">{{ 'push.arrive.goneTitle' | transloco: { n: gone } }}</h2>
-  <p>{{ 'push.arrive.goneBody' | transloco }}</p>
-  @if (goneUrl(); as url) {
-  <a class="questions__receipt-link" [href]="url" target="_blank" rel="noopener noreferrer"
-    >{{ 'push.arrive.goneLink' | transloco: { n: gone } }}<span class="tc-sr-only">
-      {{ 'push.arrive.external' | transloco }}</span
-    ><tc-icon name="external" size="sm"
-  /></a>
-  }
-</section>
-} @if (rows().length === 0 && attentionCount() === 0) { @if (isAllProjects() && !emptyTitle()) {
-<!-- #354: the whole inbox is clear. The stamp is pressed on only when the list emptied while this page was open. -->
-<tc-state-block
-  kind="empty"
-  data-testid="empty"
-  [stamp]="'needsYou.clear.stamp' | transloco"
-  [pressed]="hadRows()"
-  [title]="'needsYou.clear.title' | transloco"
-/>
-} @else {
-<tc-state-block
-  kind="empty"
-  data-testid="empty"
-  [title]="emptyTitle() || ('questions.emptyTitle' | transloco)"
-  [description]="emptyHint() || ('needsYou.emptyHint' | transloco)"
-/>
-} } @else if (rows().length > 0) {
-<ul class="questions__list" [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
-  @for (row of visibleRows(); track row.key) {
-  <li
-    class="questions__row"
-    [attr.data-row]="row.key"
-    [attr.data-number]="row.item.number"
-    [style.--i]="row.leaveIndex"
-  >
-    @if (row.answer === null || row.stamping || row.leaveIndex !== null) {
-    <tc-question-card
-      [item]="row.item"
-      [showProject]="isAllProjects()"
-      [stamp]="row.answer !== null ? toneOf(row.answer.command) : null"
-      [seal]="sealOf(row)"
-      [embedOrigins]="embedOrigins()"
-      [readOnly]="isReadOnly(row.item)"
-    >
-      <!-- #276/#290: only the team's own design items; content is created even where the card would not show it. -->
-      @if (row.item.section === 'design' && row.item.authorTrusted) {
-      <tc-question-design-previews
-        tc-question-previews
-        [slug]="row.item.project.slug"
-        [issue]="row.item.number"
-        (opened)="openDesign(row, $event)"
-      />
-      } @if (hasControls(row) && !isReadOnly(row.item)) {
-      <tc-answer-question
-        tc-question-actions
-        [item]="row.item"
-        (answered)="onAnswered($event)"
-        (refreshRequested)="reload()"
-      />
-      }
-    </tc-question-card>
-    } @else {
-    <tc-receipt [tone]="toneOf(row.answer.command)" flush [hasGlyph]="false" [attr.data-receipt]="row.key">
-      <!-- #1182: the «Пульт» stamp on an answered item; Paper Desk keeps the chip alone. -->
-      <span tc-receipt-verb class="questions__receipt-verb">
-        <tc-seal
-          class="tc-pult-only"
-          tone="ink"
-          data-testid="receipt-seal"
-          [label]="'questions.accepted' | transloco"
-        />
-        <tc-chip [tone]="chipToneOf(row.answer.command)" data-testid="receipt-status"
-          ><tc-icon [name]="statusIconOf(row.answer.command)" size="sm" />{{ decidedOf(row.answer) === null ?
-          statusOf(row.answer.command) : ('answer.receipt.status.decided' | transloco) }}</tc-chip
-        ></span
-      >
-      <span tc-receipt-detail dir="auto" [class.questions__receipt-fallback]="!row.item.context?.summary"
-        >{{ row.item.context?.summary || row.item.title }}@if (decidedOf(row.answer); as decided) {
-        <span data-testid="receipt-decided">— {{ decided }}</span>
-        }</span
-      >
-      <span tc-receipt-meta>
-        {{ 'answer.receipt.meta' | transloco: { n: row.item.number, time: timeOf(row.answer) } }} · {{
-        'answer.receipt.waiting' | transloco }} @if (receiptUrl(row.answer); as url) { ·
-        <a class="questions__receipt-link" [href]="url" target="_blank" rel="noopener noreferrer"
-          >{{ 'answer.receipt.open' | transloco }}<span class="tc-sr-only">
-            {{ 'push.arrive.external' | transloco }}</span
-          ><tc-icon name="external" size="sm"
-        /></a>
-        } @else if (row.item.key) { ·
-        <a
-          class="questions__receipt-link"
-          data-testid="receipt-task"
-          [routerLink]="['/p', row.item.project.slug, 't', row.item.number]"
-          >{{ 'questions.openTaskHistory' | transloco }}</a
-        >
-        } @if (moreWaitingOf(row); as more) {
-        <!-- #1323: the rest, one by one, starting after this item. -->
-        <span class="questions__more-waiting">
-          <button
-            tc-button
-            variant="quiet"
-            size="sm"
-            type="button"
-            data-testid="receipt-queue"
-            aria-haspopup="dialog"
-            (click)="queueRequested.emit(row.item)"
-          >
-            {{ 'answer.receipt.moreWaiting' | transloco: { n: more } }}<tc-icon
-              name="chevron-right"
-              size="sm"
-            />
-          </button>
-        </span>
-        }
-      </span>
-    </tc-receipt>
-    }
-  </li>
-  }
-</ul>
-} @if (omitted().length > 0) {
-<p class="questions__omitted" data-testid="omitted">
-  {{ 'needsYou.omitted' | transloco: { names: omittedNames() } }}
-</p>
-<button tc-button type="button" data-testid="omitted-load" (click)="reload()">
-  {{ 'needsYou.omittedAction' | transloco }}
-</button>
-} } }
+</ng-template>
 
 <!-- The card's answers inside the design viewer's footer (#276 §2): the owner can decide without closing it. -->
 <ng-template #viewerActions>
