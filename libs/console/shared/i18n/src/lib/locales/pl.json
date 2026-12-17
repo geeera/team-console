@@ -2013,7 +2013,9 @@
       "invalid": "Taka godzina nie istnieje. Format: GG:MM, na przykład {{example}}.",
       "min": "Godzina nie może być wcześniejsza niż {{time}}.",
       "max": "Godzina nie może być późniejsza niż {{time}}."
-    }
+    },
+    "more": "Więcej",
+    "moreActions": "Więcej działań"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2479,14 @@
       "all": "Wszystkie projekty",
       "offWhy": "Niedostępne offline.",
       "picked": "Wybrano: {{value}}"
+    },
+    "actionBar": {
+      "title": "Raport tygodniowy",
+      "export": "Eksportuj",
+      "share": "Udostępnij",
+      "duplicate": "Duplikuj",
+      "create": "Utwórz",
+      "pressed": "Naciśnięto: {{action}}"
     }
   },
   "review": {

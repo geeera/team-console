@@ -2013,7 +2013,9 @@
       "invalid": "Esse horário não existe. Digite-o como HH:MM, por exemplo {{example}}.",
       "min": "Escolha {{time}} ou mais tarde.",
       "max": "Escolha {{time}} ou mais cedo."
-    }
+    },
+    "more": "Mais",
+    "moreActions": "Mais ações"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2479,14 @@
       "all": "Todos os projetos",
       "offWhy": "Indisponível offline.",
       "picked": "Escolhido: {{value}}"
+    },
+    "actionBar": {
+      "title": "Relatório semanal",
+      "export": "Exportar",
+      "share": "Compartilhar",
+      "duplicate": "Duplicar",
+      "create": "Criar",
+      "pressed": "Pressionado: {{action}}"
     }
   },
   "review": {

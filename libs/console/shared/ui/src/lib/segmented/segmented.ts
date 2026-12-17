@@ -37,7 +37,7 @@ import {
 @Component({
   selector: 'fieldset[tc-segmented]',
   template: `
-    <legend class="tc-segmented__legend">{{ legend() }}</legend>
+    <legend class="tc-segmented__legend" [class.tc-sr-only]="legendHidden()">{{ legend() }}</legend>
     <div class="tc-segmented__options tc-track"><ng-content select="[tc-segment]" /></div>
     <ng-content select="[tc-segmented-hint]" />
   `,
@@ -55,6 +55,11 @@ import {
 })
 export class SegmentedRadio {
   readonly legend = input.required<string>();
+  /**
+   * The legend is read but not shown (#1423 O8): a view switch in a toolbar row, whose values already say what it
+   * switches («Схема | Шаги»), keeps the group's name for assistive tech without a label line above it.
+   */
+  readonly legendHidden = input(false, { transform: booleanAttribute });
   /**
    * On the phone the segments stack into one column (#688: three preset names do not fit side by side at 375 px,
    * and a truncated name is not an answer). Same radio group, same keys; only the layout changes.

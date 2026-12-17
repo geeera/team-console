@@ -2013,7 +2013,9 @@
       "invalid": "That isn't a valid time. Type it as HH:MM, for example {{example}}.",
       "min": "Choose {{time}} or later.",
       "max": "Choose {{time}} or earlier."
-    }
+    },
+    "more": "More",
+    "moreActions": "More actions"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2479,14 @@
       "all": "All projects",
       "offWhy": "Not available offline.",
       "picked": "Picked: {{value}}"
+    },
+    "actionBar": {
+      "title": "Weekly report",
+      "export": "Export",
+      "share": "Share",
+      "duplicate": "Duplicate",
+      "create": "Create",
+      "pressed": "Pressed: {{action}}"
     }
   },
   "review": {

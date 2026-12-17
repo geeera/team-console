@@ -2013,7 +2013,9 @@
       "invalid": "Diese Uhrzeit ist ungültig. Geben Sie sie als HH:MM ein, zum Beispiel {{example}}.",
       "min": "Wählen Sie {{time}} Uhr oder später.",
       "max": "Wählen Sie {{time}} Uhr oder früher."
-    }
+    },
+    "more": "Mehr",
+    "moreActions": "Weitere Aktionen"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2479,14 @@
       "all": "Alle Projekte",
       "offWhy": "Offline nicht verfügbar.",
       "picked": "Gewählt: {{value}}"
+    },
+    "actionBar": {
+      "title": "Wochenbericht",
+      "export": "Exportieren",
+      "share": "Teilen",
+      "duplicate": "Duplizieren",
+      "create": "Erstellen",
+      "pressed": "Gedrückt: {{action}}"
     }
   },
   "review": {
