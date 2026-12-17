@@ -34,7 +34,8 @@ interface Screen {
 const OVERVIEW: Screen = { path: '/overview', ready: '[data-testid="overview-list"]', width: 'full' };
 const NEEDS_YOU: Screen = {
   path: '/needs-you',
-  ready: '[data-testid="lead"]',
+  // The console projects have no questions: «Всё отвечено» stands where the lead would (#1423 C1).
+  ready: '[data-testid="lead"], [data-testid="caught-up"]',
   width: 'full',
   actions: '[data-testid="new-task-open"]',
 };
@@ -182,15 +183,20 @@ test.describe('the one page frame (#1423 S2)', () => {
     }
   });
 
-  test('Needs you: the lead monitor spans the frame; only its text keeps the reading measure', async ({
+  test('Needs you caught up: the panel spans the frame; only its words keep the reading measure (#1423 C1)', async ({
     page,
   }) => {
     const { frame } = await open(page, NEEDS_YOU, 1440);
-    const lead = await boxOf(page.getByTestId('lead'));
-    const text = await boxOf(page.locator('.questions__lead-text'));
-    expect(lead.right).toBe(frame.right - PAD_X);
-    expect(lead.left).toBe(frame.left + PAD_X);
-    // 72ch of the 14 px UI face is well under 600 px; the strip itself is the 1120 px frame.
-    expect(text.width).toBeLessThan(600);
+    const panel = await boxOf(page.getByTestId('caught-up'));
+    const teams = await boxOf(page.getByTestId('caught-up-teams'));
+    const titleLocator = page.getByTestId('caught-up').locator('.tc-state-block__title');
+    const title = await boxOf(titleLocator);
+    const measure = await titleLocator.evaluate((element) => parseFloat(getComputedStyle(element).maxWidth));
+    expect(panel.left).toBe(frame.left + PAD_X);
+    expect(panel.right).toBe(frame.right - PAD_X);
+    // The teams list is context, as wide as the column; the title stops at the measure.
+    expect(teams.right).toBe(frame.right - PAD_X);
+    expect(measure, 'the title is capped').toBeLessThan(panel.width);
+    expect(title.width).toBeLessThanOrEqual(Math.ceil(measure));
   });
 });

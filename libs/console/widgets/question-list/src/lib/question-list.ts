@@ -16,14 +16,17 @@ import {
   viewChildren,
   type TemplateRef,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import {
   AnsweredItem,
   AnsweredItems,
   answeredKeyOf,
+  NeedsYouCounts,
   projectActionsRouteOf,
   projectSetupRouteOf,
   ProjectsStore,
+  spaceUrlOf,
 } from '@console/entities/project';
 import { rewriteRecommendedArrival, type QuestionArrival } from '@console/entities/push';
 import {
@@ -91,6 +94,8 @@ import {
 import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contracts';
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
 
+import { CaughtUpTeams } from './caught-up-teams';
+
 export { STAMP_HOLD_MS };
 
 const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
@@ -114,6 +119,12 @@ const STATUS_ICONS: Readonly<Record<CardStamp, IconName>> = {
 };
 
 type LoadState = 'loading' | 'ready' | 'error';
+
+/** Where an empty list sends the owner next (#1423 O5): the label's catalogue key and an in-app link. */
+export interface QuestionsEmptyAction {
+  readonly labelKey: string;
+  readonly route: string | readonly string[];
+}
 
 /** #1323 slice 4: an arrival by the push button, with the item's revision as the list held it before the re-read. */
 interface RecommendedArrival {
@@ -139,6 +150,7 @@ interface Row {
   selector: 'tc-question-list',
   imports: [
     AnswerQuestion,
+    CaughtUpTeams,
     Banner,
     BudgetStop,
     Button,
@@ -147,6 +159,7 @@ interface Row {
     Icon,
     LiveDot,
     Monitor,
+    NgTemplateOutlet,
     OrchestrationWait,
     QuestionCard,
     QuestionDesignPreviews,
@@ -172,6 +185,7 @@ export class QuestionList implements AnswerQueueSource {
   private readonly projects = inject(ProjectsStore);
   private readonly viewer = inject(DesignViewer);
   private readonly router = inject(Router);
+  private readonly needsYouCounts = inject(NeedsYouCounts);
   /** The cards' answer controls: the push button's arrival opens its confirmation on one of them (#1323). */
   private readonly answerControls = viewChildren(AnswerQuestion);
 
@@ -187,6 +201,8 @@ export class QuestionList implements AnswerQueueSource {
   readonly listLabel = input('');
   readonly emptyTitle = input('');
   readonly emptyHint = input('');
+  /** The empty list's one next action (#1423 O5); `null` offers the project's PM chat. */
+  readonly emptyAction = input<QuestionsEmptyAction | null>(null);
   /** Answered items fold into receipts here; the Demo screen lists only what still waits (#328). */
   readonly showReceipts = input(true);
   /**
@@ -324,15 +340,28 @@ export class QuestionList implements AnswerQueueSource {
       .join(', '),
   );
 
-  /** True once the list has shown a row; an empty state after that is a transition, not where the page opened. */
-  protected readonly hadRows = signal(false);
+  /** «Ждут вас» with nothing waiting (#1423 C1): the caught-up panel instead of a lead line. */
+  protected readonly isCaughtUp = computed(() => this.isAllProjects() && this.waiting().length === 0);
+  /** One project's unfinished setup, from the shell's Needs-you poll (#1423 C3); `null` when set up or unknown. */
+  protected readonly projectSetup = computed(() => {
+    const project = this.project();
+    return project === null ? null : (this.needsYouCounts.setupOf(project.slug) ?? null);
+  });
+  /** Whether the poll has read the project's health yet: until then the empty copy claims nothing about the team. */
+  protected readonly isHealthKnown = computed(() => this.needsYouCounts.refreshedAt() !== null);
+  /** The empty list's one next action: the caller's, else the project's PM chat for someone who may write it. */
+  protected readonly shownEmptyAction = computed<QuestionsEmptyAction | null>(() => {
+    const project = this.project();
+    if (this.emptyAction() !== null || project === null || this.readOnly()) {
+      return this.emptyAction();
+    }
+    return {
+      labelKey: 'questions.empty.writePm',
+      route: spaceUrlOf(project.slug, 'chat'),
+    };
+  });
 
   constructor() {
-    effect(() => {
-      if (this.rows().length > 0) {
-        untracked(() => this.hadRows.set(true));
-      }
-    });
     effect(() => {
       const project = this.project();
       untracked(() => {

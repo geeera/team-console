@@ -188,13 +188,6 @@ export class RepositoryListView {
     this.heading().nativeElement.focus();
   }
 
-  revealHeading(): void {
-    const heading = this.heading().nativeElement;
-    // Optional: jsdom (unit tests) has no layout and no scrollIntoView.
-    heading.scrollIntoView?.({ block: 'start' });
-    heading.focus({ preventScroll: true });
-  }
-
   /** Focus a row's control: its link once it is a project, else its Add button. */
   focusRow(fullName: string): boolean {
     const row = this.root().nativeElement.querySelector<HTMLElement>(

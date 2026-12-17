@@ -9,10 +9,10 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { EmbedOriginsApi, ProjectsStore } from '@console/entities/project';
+import { EmbedOriginsApi, ProjectsStore, spaceUrlOf } from '@console/entities/project';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { StateBlock } from '@console/shared/ui';
-import { QuestionList } from '@console/widgets/question-list';
+import { QuestionList, type QuestionsEmptyAction } from '@console/widgets/question-list';
 import type { NeedsYouProjectRef, Section } from '@shared/contracts';
 import { map } from 'rxjs';
 
@@ -51,6 +51,7 @@ type OriginsState =
             [listLabel]="'review.listLabel' | transloco"
             [emptyTitle]="'review.emptyTitle' | transloco"
             [emptyHint]="'review.emptyHint' | transloco"
+            [emptyAction]="boardAction()"
           />
         }
       }
@@ -111,6 +112,14 @@ export class DemoSectionPage {
     },
     { equal: (a, b) => a?.slug === b?.slug && a?.name === b?.name },
   );
+
+  /** #1423 O5: with nothing to approve, the board is where the sprint's work shows. */
+  protected readonly boardAction = computed<QuestionsEmptyAction | null>(() => {
+    const project = this.project();
+    return project === null
+      ? null
+      : { labelKey: 'review.emptyAction', route: spaceUrlOf(project.slug, 'board') };
+  });
 
   private loadToken = 0;
 

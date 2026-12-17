@@ -55,6 +55,8 @@ test('a drifted workflow is one row on Needs you, with when it was checked, to t
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(ru('needsYou.attention.actionsDrift.broken', { name }));
   await expect(row.getByTestId('actions-drift-checked')).toHaveText(/^Проверено 20 ноября в \d{2}:\d{2}$/);
+  // No questions: the row sits in «Всё отвечено» (#1423 C1), never in a plain empty state.
+  await expect(page.getByTestId('caught-up').getByTestId('actions-drift')).toHaveCount(1);
   await expect(page.getByTestId('empty')).toHaveCount(0);
   await expectAccessible(page, 'Needs you, Actions workflow drift');
   await page
@@ -69,11 +71,11 @@ test('a drifted workflow is one row on Needs you, with when it was checked, to t
 test('no row once the project is back on pull, or its file was last found ok', async ({ page }, testInfo) => {
   await storeJudgement(testInfo.workerIndex, 'pull', 'modified');
   await page.goto('/needs-you');
-  await expect(page.getByTestId('lead').or(page.getByTestId('empty')).first()).toBeVisible();
+  await expect(page.getByTestId('lead').or(page.getByTestId('caught-up')).first()).toBeVisible();
   await expect(page.getByTestId('actions-drift')).toHaveCount(0);
 
   await storeJudgement(testInfo.workerIndex, 'actions', 'ok');
   await page.reload();
-  await expect(page.getByTestId('lead').or(page.getByTestId('empty')).first()).toBeVisible();
+  await expect(page.getByTestId('lead').or(page.getByTestId('caught-up')).first()).toBeVisible();
   await expect(page.getByTestId('actions-drift')).toHaveCount(0);
 });
