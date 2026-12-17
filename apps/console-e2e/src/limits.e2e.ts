@@ -83,9 +83,7 @@ async function seedLimits(stack: Stack, workerIndex: number): Promise<string> {
 async function openLimits(page: Page, testInfo: TestInfo): Promise<void> {
   await page.goto('/overview');
   if (isPhone(testInfo)) {
-    // The sheet takes the owner signal (the first notices read) as it opens and never updates (#1487): tapped
-    // before that read lands, it has no «Лимиты» row. The top bar's bell is the same signal, shown once it has.
-    await expect(page.getByTestId('bar-notices')).toBeVisible();
+    // No wait for the first notices read: the sheet follows the live owner signal (#1493).
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     await page
       .getByRole('dialog')
@@ -186,6 +184,14 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
 
   await page.goto('/overview');
   await expect(page.getByTestId('sidebar-limits')).toHaveCount(0);
+  if (isPhone(testInfo)) {
+    // The sidebar never renders on the phone, so the check above proves nothing there (#1494).
+    await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: ru('shell.analytics') })).toBeVisible();
+    await expect(sheet.getByTestId('sheet-limits')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
   await page.goto('/limits');
   await expect(page.getByTestId('limits-forbidden')).toBeVisible();
   await expectAccessible(page, 'limits forbidden');

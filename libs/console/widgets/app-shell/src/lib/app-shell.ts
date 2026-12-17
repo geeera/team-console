@@ -245,7 +245,7 @@ export class AppShell {
     this.openingProjects = true;
     try {
       const { openProjectsSheet } = await import('./projects-sheet');
-      openProjectsSheet(this.injector, this.transloco.translate('shell.projects'), this.showsNotices());
+      openProjectsSheet(this.injector, this.transloco.translate('shell.projects'), this.showsLimits);
     } finally {
       this.openingProjects = false;
     }

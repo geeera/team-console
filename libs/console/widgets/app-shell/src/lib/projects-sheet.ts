@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, Injector } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Injector, type Signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore } from '@console/entities/project';
 import { ProjectSwitcher } from '@console/features/project-switcher';
@@ -17,8 +17,8 @@ import {
 } from '@console/shared/ui';
 
 export interface ProjectsSheetData {
-  /** The caller owns an account (the shell's notices signal): the «Лимиты» row shows (#1326). */
-  readonly showsLimits: boolean;
+  /** The caller owns an account (the shell's live notices signal): the «Лимиты» row shows (#1326). Live, because the sheet can open before the first notices read lands (#1493). */
+  readonly showsLimits: Signal<boolean>;
 }
 
 /** The phone's "Projects" sheet: Needs you, the switcher, then Add project (All projects, #194) and Settings. */
@@ -64,6 +64,6 @@ export class ProjectsSheet {
 }
 
 /** Opens the sheet; `AppShell` reaches it through a dynamic import, so neither it nor `Sheet` is in the initial bundle. */
-export function openProjectsSheet(injector: Injector, title: string, showsLimits = false): void {
+export function openProjectsSheet(injector: Injector, title: string, showsLimits: Signal<boolean>): void {
   injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data: { showsLimits } });
 }
