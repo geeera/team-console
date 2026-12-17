@@ -6,6 +6,7 @@ import { settled } from './support/motion';
 import { press } from './support/press';
 import { enrolRunner } from './support/runner';
 import { apiClient } from './support/stack';
+import { pressTopBarAction } from './support/top-bar';
 import { createItem } from './support/tracker-seed';
 
 /**
@@ -16,7 +17,9 @@ import { createItem } from './support/tracker-seed';
  * - B5: the Limits hero tiles never cut a value.
  * - D3: a task on the phone runs edge to edge, its words at the screen's 16 px inset.
  * - F1/V9: a route's heading takes focus with no ring after a click or a tap, and a ring that hugs its words after a key.
- * - D4: the setup result's stamp stands beside its text; the canvas overlays stack in one corner; Go to never truncates.
+ * - D4: the setup result's stamp stands beside its text; the canvas overlays stack in one corner, which a fitted view
+ *   keeps every card title out of; Go to never truncates.
+ * - Folded notices: with unread notices the bell's menu name carries the count and «Ещё» a dot it also says.
  */
 const SLUG = 'team-console';
 const PHONE_INSET = 16;
@@ -180,6 +183,20 @@ test.describe('#1423 S8: the phone pass', () => {
       await press(menu.getByRole('menuitemradio', { name: ru('canvas.filter.waiting') }));
       await expect(view).toHaveText(ru('canvas.viewMenu.active', { filter: ru('canvas.filter.waiting') }));
       await expectAccessible(page, 'Artifacts at 390');
+
+      // The header reads title, «Вид», refresh — at 390 and at 375 — with no one-item «Ещё».
+      for (const narrow of [390, 375]) {
+        await page.setViewportSize({ width: narrow, height: 844 });
+        const header = page.locator('.dc__head').first();
+        const refresh = header.getByTestId('canvas-check-again');
+        await expect(refresh, `refresh in the row at ${narrow}`).toBeVisible();
+        await expect(refresh).toHaveAccessibleName(ru('artifacts.checkAgain'));
+        await expect(header.getByTestId('canvas-view-open')).toBeVisible();
+        await expect(header.getByTestId('action-bar-more'), `no «Ещё» at ${narrow}`).toBeHidden();
+        const row = await boxOf(header);
+        expect(row.bottom - row.top, `one row at ${narrow}`).toBeLessThanOrEqual(56);
+        expect((await boxOf(refresh)).right).toBeLessThanOrEqual(narrow);
+      }
       return;
     }
 
@@ -191,6 +208,74 @@ test.describe('#1423 S8: the phone pass', () => {
     expect(overlaps(minimap, zoom), 'the minimap clear of the zoom bar').toBe(false);
     expect(minimap.right).toBeLessThanOrEqual(canvas.right);
     expect(zoom.bottom).toBeLessThanOrEqual(canvas.bottom);
+
+    // A fitted view — the one the canvas opens on, and «Вписать» — keeps every card title clear of that corner.
+    const corner = page.getByTestId('canvas-corner');
+    const titlesUnderCorner = async (): Promise<string[]> => {
+      const box = await boxOf(corner);
+      const under: string[] = [];
+      for (const title of await page.locator('[data-testid="canvas-frame"] .cf__title').all()) {
+        const rect = await title.boundingBox();
+        if (rect === null || rect.width === 0) continue;
+        const titleBox = {
+          left: rect.x,
+          right: rect.x + rect.width,
+          top: rect.y,
+          bottom: rect.y + rect.height,
+          width: rect.width,
+        };
+        if (titleBox.right <= canvas.left || titleBox.left >= canvas.right) continue;
+        if (titleBox.bottom <= canvas.top || titleBox.top >= canvas.bottom) continue;
+        if (overlaps(titleBox, box)) under.push((await title.textContent())?.trim() ?? '');
+      }
+      return under;
+    };
+    expect(await titlesUnderCorner(), 'the opening view').toEqual([]);
+    await press(page.locator('.dc__zoom').getByTestId('canvas-fit'));
+    await settled(page);
+    await page.waitForTimeout(500);
+    expect(await titlesUnderCorner(), 'after «Вписать»').toEqual([]);
+  });
+
+  test('folded notices keep their count: the menu name says it and «Ещё» carries a dot it also says', async ({
+    page,
+  }) => {
+    test.skip(!isPhone(page), 'the bell stands in the sidebar from 900 px');
+    // The local owner has no notice inbox (notices.e2e.ts); the shell's one read answers three unread instead.
+    await page.route(/\/api\/v1\/notices(\?.*)?$/, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        json: {
+          notices: [0, 1, 2].map((i) => ({
+            id: `01M6YSNJ00000000000000000${String(i)}`,
+            accountId: '01M6YSNJ000000000000000001',
+            kind: 'runner.scope_serving',
+            payload: { projectSlug: SLUG, trigger: 'created', runnerCount: 1 },
+            createdAt: '2026-11-20T10:00:00.000Z',
+            readAt: null,
+          })),
+          unreadCount: 3,
+        },
+      });
+    });
+    await page.goto(`/p/${SLUG}/board`);
+    const bar = page.locator('header.shell__bar');
+    const more = bar.getByTestId('action-bar-more');
+    const attention = ru('ui.moreActionsAttention', { attention: ru('shell.noticesAttention') });
+    await expect(more).toHaveAccessibleName(attention);
+    await expect(more).toHaveClass(/tc-icon-button--dot/);
+    await expect(more.locator('.tc-draft-dot')).toBeVisible();
+    await expectAccessible(page, 'top bar with unread notices folded');
+    await press(more);
+    const item = page
+      .getByRole('menu', { name: ru('ui.moreActions') })
+      .getByRole('menuitem', { name: ru('shell.noticesMenu', { count: '3' }) });
+    await expect(item).toBeVisible();
+    await press(item);
+    await expect(page).toHaveURL(/\/notices$/);
   });
 
   test('B5: the Limits hero cuts no value at 375, 390, 768 and 1440', async ({ page }) => {
@@ -268,6 +353,70 @@ test.describe('#1423 S8: the phone pass', () => {
     const ring = await ringOf(runnersHeading);
     expect(ring.outline, 'a ring after a key').toBe('solid');
     expect(ring.slack, 'the ring hugs the words').toBeLessThanOrEqual(1);
+
+    // The project's settings page, reached back from its Team page, by pointer then by key.
+    const teamBack = page.getByTestId('team-back');
+    const projectHeading = page.locator('h1.subpage__title');
+    const projectName = new RegExp(`/settings/projects/${SLUG}$`);
+    await page.goto(`/settings/projects/${SLUG}/team`);
+    await press(teamBack);
+    await expect(page).toHaveURL(projectName);
+    await expect(projectHeading).toBeFocused();
+    expect((await ringOf(projectHeading)).outline, 'no ring on the project after a pointer').toBe('none');
+    await page.goto(`/settings/projects/${SLUG}/team`);
+    await expect(teamBack).toBeVisible();
+    await teamBack.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(projectName);
+    await expect(projectHeading).toBeFocused();
+    const projectRing = await ringOf(projectHeading);
+    expect(projectRing.outline, 'a ring on the project after a key').toBe('solid');
+    expect(projectRing.slack, 'the project ring hugs the words').toBeLessThanOrEqual(1);
+
+    // A task opened from Find's results, by pointer then by key.
+    const taskHeading = page.getByTestId('task-title');
+    const findTask = async (): Promise<Locator> => {
+      await page.goto(`/p/${SLUG}/questions`);
+      if (isPhone(page)) {
+        await pressTopBarAction(page, 'find-open', 'find.title');
+      } else {
+        await press(page.getByTestId('find-open'));
+      }
+      await page.getByLabel(ru('find.label')).fill('paper sound');
+      const result = page.getByTestId('find-results').getByRole('link').first();
+      await expect(result).toBeVisible();
+      return result;
+    };
+    await press(await findTask());
+    await expect(page).toHaveURL(new RegExp(`/p/${SLUG}/t/${String(task)}$`));
+    await expect(taskHeading).toBeFocused();
+    expect((await ringOf(taskHeading)).outline, 'no ring on the task after a pointer').toBe('none');
+    const result = await findTask();
+    await result.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/p/${SLUG}/t/${String(task)}$`));
+    await expect(taskHeading).toBeFocused();
+    const taskRing = await ringOf(taskHeading);
+    expect(taskRing.outline, 'a ring on the task after a key').toBe('solid');
+    expect(taskRing.slack, 'the task ring hugs the words').toBeLessThanOrEqual(1);
+
+    // The phone's goal: its heading takes focus on arrival there (on a Mac focus stays on the pressed tab).
+    if (isPhone(page)) {
+      const goalTab = page.locator('nav[tc-tab-bar]').getByRole('link', { name: ru('space.goal') });
+      const goalHeading = page.getByTestId('goal-title');
+      await page.goto(`/p/${SLUG}/board`);
+      await press(goalTab);
+      await expect(goalHeading).toBeFocused();
+      expect((await ringOf(goalHeading)).outline, 'no ring on the goal after a tap').toBe('none');
+      await page.goto(`/p/${SLUG}/board`);
+      await expect(goalTab).toBeVisible();
+      await goalTab.focus();
+      await page.keyboard.press('Enter');
+      await expect(goalHeading).toBeFocused();
+      const goalRing = await ringOf(goalHeading);
+      expect(goalRing.outline, 'a ring on the goal after a key').toBe('solid');
+      expect(goalRing.slack, 'the goal ring hugs the words').toBeLessThanOrEqual(1);
+    }
   });
 
   test('D4: the setup result’s stamp stands beside its words, never over them', async ({ page }) => {

@@ -24,6 +24,8 @@
       "other": "{{n}} непрочитаного сповіщення"
     },
     "noticesOpen": "Відкрити сповіщення",
+    "noticesMenu": "Сповіщення ({{count}})",
+    "noticesAttention": "є нові сповіщення",
     "overview": "Усі проєкти",
     "settings": "Налаштування",
     "addProject": "Додати проєкт",
@@ -2020,6 +2022,7 @@
     },
     "more": "Ще",
     "moreActions": "Інші дії",
+    "moreActionsAttention": "Інші дії, {{attention}}",
     "actionUnavailable": "Зараз недоступно",
     "actionBusy": "Уже виконується"
   },

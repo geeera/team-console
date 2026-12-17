@@ -27,12 +27,15 @@ import type { MenuItem, MenuSpec } from '../menu/menu';
  * One action of a `tc-action-bar`: the element it sits on is the action itself (a `tc-button`, a link, or a component
  * whose first button or link is the action). `tcAction` is its name in the «Ещё» menu, already translated, so a
  * shortcut hint inside the button never reaches the menu. A `pinned` action never moves into the menu.
+ * `tcActionAttention` is what the action has to say while it is folded (unread items, say), already translated: the
+ * compact «Ещё» then shows a dot and adds it to its accessible name, so folding never hides that something waits.
  */
 @Directive({ selector: '[tcAction]' })
 export class ActionBarItem {
   readonly label = input.required<string>({ alias: 'tcAction' });
   readonly icon = input<IconName | null>(null, { alias: 'tcActionIcon' });
   readonly pinned = input(false, { alias: 'tcActionPinned', transform: booleanAttribute });
+  readonly attention = input<string | null>(null, { alias: 'tcActionAttention' });
   readonly element: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
@@ -181,7 +184,12 @@ export function actionsToCollapse(
         class="tc-action-bar__more"
         data-testid="action-bar-more"
         aria-haspopup="menu"
-        [attr.aria-label]="'ui.moreActions' | transloco"
+        [dot]="attention() !== null"
+        [attr.aria-label]="
+          attention() === null
+            ? ('ui.moreActions' | transloco)
+            : ('ui.moreActionsAttention' | transloco: { attention: attention() })
+        "
         [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
         (click)="openMore()"
       >
@@ -240,6 +248,14 @@ export class ActionBar {
   /** The actions shown only in «Ещё» now, in DOM order. */
   private readonly collapsed = signal<readonly ActionBarItem[]>([]);
   protected readonly collapsedCount = signal(0);
+  /** What the folded actions have to say (`tcActionAttention`), joined; `null` while none says anything. */
+  protected readonly attention = computed(() => {
+    const said = this.collapsed().flatMap((item) => {
+      const text = item.attention();
+      return text === null || text === '' ? [] : [text];
+    });
+    return said.length === 0 ? null : said.join(', ');
+  });
   protected readonly isOpen = signal(false);
   private sizes: ResizeObserver | null = null;
   /** Measuring waits for the first render: before it the row has no layout and «Ещё» is not in the view yet. */

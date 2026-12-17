@@ -24,6 +24,8 @@
       "other": "{{n}} avisos sin leer"
     },
     "noticesOpen": "Abrir avisos",
+    "noticesMenu": "Avisos ({{count}})",
+    "noticesAttention": "hay avisos nuevos",
     "overview": "Todos los proyectos",
     "settings": "Configuración",
     "addProject": "Añadir proyecto",
@@ -2020,6 +2022,7 @@
     },
     "more": "Más",
     "moreActions": "Más acciones",
+    "moreActionsAttention": "Más acciones, {{attention}}",
     "actionUnavailable": "No disponible ahora",
     "actionBusy": "Ya en curso"
   },

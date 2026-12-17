@@ -449,9 +449,30 @@
 }
 
 :host(.dc--phone) .dc__heading {
+  flex: none;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-0);
+}
+
+/*
+ * #1423 S8 rework: «Вид» and refresh are both pinned, so the row never folds one action into «Ещё»; on a narrow screen
+ * the picked filter in «Вид»'s label gives way (ellipsis) instead of the row wrapping. Its accessible name stays whole.
+ */
+:host(.dc--phone) .dc__head tc-action-bar {
+  flex-wrap: nowrap;
+}
+
+:host(.dc--phone) .dc__head .dc__view {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dc__view-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Explicit line heights, so the header's height is known to the canvas's below. */

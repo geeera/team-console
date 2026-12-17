@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { DOCUMENT } from '@angular/common';
 import { ApplicationInitStatus, Component } from '@angular/core';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { HEALTH_URL } from '@console/entities/app-info';
 import { NEEDS_YOU_URL, PROJECTS_URL, ProjectsStore } from '@console/entities/project';
@@ -14,6 +15,7 @@ import {
   RouteChunkRecovery,
   type ChunkRecoveryPlatform,
 } from '@console/shared/platform';
+import { ActionBarItem } from '@console/shared/ui';
 import { documentWithLocation } from '@console/shared/utils';
 import {
   emptyPersistedState,
@@ -212,6 +214,24 @@ describe('AppShell', () => {
       const bell = root().querySelector('[data-testid="bar-notices"]') as HTMLAnchorElement;
       expect(bell.getAttribute('href')).toBe('/notices');
       expect(bell.getAttribute('aria-label')).toBe('1 непрочитанное уведомление');
+    });
+
+    it('phone: folded into «Ещё», the bell keeps its count in the menu name and asks for the dot (#1423 S8)', async () => {
+      await setup(false, undefined, unread(3));
+      const item = fixture.debugElement
+        .query(By.css('[data-testid="bar-notices"]'))
+        .injector.get(ActionBarItem);
+      expect(item.label()).toBe('Уведомления (3)');
+      expect(item.attention()).toBe('есть новые уведомления');
+    });
+
+    it('phone: with nothing unread the folded bell is plain and asks for no dot', async () => {
+      await setup(false, undefined, { notices: [], unreadCount: 0 });
+      const item = fixture.debugElement
+        .query(By.css('[data-testid="bar-notices"]'))
+        .injector.get(ActionBarItem);
+      expect(item.label()).toBe('Уведомления');
+      expect(item.attention()).toBeNull();
     });
 
     it('phone: with nothing unread the bell is a plain link to the list', async () => {

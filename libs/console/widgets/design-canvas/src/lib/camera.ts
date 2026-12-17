@@ -38,6 +38,69 @@ export function cameraFor(rect: Rect, viewport: Size, pad: number): Camera {
   return { k, x: viewport.w / 2 - (rect.x + rect.w / 2) * k, y: viewport.h / 2 - (rect.y + rect.h / 2) * k };
 }
 
+/** Where `rect` lands on screen under `camera`. */
+export function screenRectOf(rect: Rect, camera: Camera): Rect {
+  return {
+    x: rect.x * camera.k + camera.x,
+    y: rect.y * camera.k + camera.y,
+    w: rect.w * camera.k,
+    h: rect.h * camera.k,
+  };
+}
+
+/** The zooms, as parts of the plain fit, a corner-clear fit may step down through before it settles for the fewest. */
+const CLEAR_FIT_SCALES = [1, 0.9, 0.8, 0.7, 0.6] as const;
+
+/**
+ * Fits `rect` like `cameraFor` while keeping `frames` out from under the chrome in the viewport's bottom-right
+ * corner (`corner`: its size measured from the right and bottom edges, #1423 S8 D4). Frames beyond `rect` count too:
+ * on a board the neighbours of the fitted ones are in view. It tries the plain fit, then the same rectangle placed at
+ * the other edges, then at a slightly smaller zoom each time, and takes the first framing that keeps `rect` whole inside
+ * the padding and no frame under the corner; when none does, the one with the fewest frames there.
+ */
+export function cameraClearOf(
+  rect: Rect,
+  viewport: Size,
+  pad: number,
+  corner: Size,
+  frames: readonly Rect[],
+): Camera {
+  const whole = cameraFor(rect, viewport, pad);
+  if (corner.w <= 0 || corner.h <= 0) return whole;
+  const box: Rect = { x: viewport.w - corner.w, y: viewport.h - corner.h, w: corner.w, h: corner.h };
+  const hits = (camera: Camera): number =>
+    frames.filter((frame) => intersects(screenRectOf(frame, camera), box)).length;
+  const fitsInside = (camera: Camera): boolean => {
+    const r = screenRectOf(rect, camera);
+    const slack = 0.5;
+    return (
+      r.x >= pad - slack &&
+      r.y >= pad - slack &&
+      r.x + r.w <= viewport.w - pad + slack &&
+      r.y + r.h <= viewport.h - pad + slack
+    );
+  };
+  let best = { camera: whole, hits: hits(whole) };
+  if (best.hits === 0) return whole;
+  for (const scale of CLEAR_FIT_SCALES) {
+    const k = clampZoom(whole.k * scale);
+    const w = rect.w * k;
+    const h = rect.h * k;
+    const lefts = [(viewport.w - w) / 2, pad, viewport.w - pad - w];
+    const tops = [(viewport.h - h) / 2, pad, viewport.h - pad - h];
+    for (const left of lefts) {
+      for (const top of tops) {
+        const camera = { k, x: left - rect.x * k, y: top - rect.y * k };
+        if (!fitsInside(camera)) continue;
+        const count = hits(camera);
+        if (count === 0) return camera;
+        if (count < best.hits) best = { camera, hits: count };
+      }
+    }
+  }
+  return best.camera;
+}
+
 /** Zooms by `factor` keeping the board point under (cx, cy) in place: the cursor or the pinch centre. */
 export function zoomedAt(camera: Camera, factor: number, cx: number, cy: number): Camera {
   const k = clampZoom(camera.k * factor);

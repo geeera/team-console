@@ -40,6 +40,7 @@ import {
   Button,
   Callout,
   Icon,
+  IconButton,
   isPhoneSignal,
   Menu,
   StateBlock,
@@ -51,6 +52,7 @@ import { CanvasSlot } from './canvas-slot';
 import { ImageLoadQueue } from './image-load-queue';
 import { canvasViewPickOf, viewButtonLabelOf, viewMenuOf } from './view-menu';
 import {
+  cameraClearOf,
   cameraFor,
   cameraShowing,
   clampZoom,
@@ -75,6 +77,8 @@ const PAN_STEP = 120;
 /** The part of a frame the phone opens on: the header and the first columns, readable on a 390 px screen. */
 const PHONE_FOCUS = { w: 900, h: 1300 } as const;
 const ZOOM_STEP = 1.4;
+/** Air between a fitted board and the minimap/zoom corner, in screen pixels. */
+const CORNER_GAP = 12;
 const FLIGHT_MS = 420;
 const DRAG_SLOP = 4;
 const FILTERS: readonly BoardFilter[] = ['all', 'waiting', 'inWork', 'merged'];
@@ -121,6 +125,7 @@ function shotIdOf(shot: BoardShot): string {
     CanvasSlot,
     DesignEditor,
     Icon,
+    IconButton,
     ProjectSetupLink,
     StateBlock,
     TranslocoPipe,
@@ -155,6 +160,7 @@ export class DesignCanvas {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly jumpInput = viewChild<ElementRef<HTMLInputElement>>('jumpInput');
+  private readonly corner = viewChild<ElementRef<HTMLElement>>('corner');
 
   protected readonly isPhone = isPhoneSignal();
   private readonly lang = toSignal(this.transloco.langChanges$, {
@@ -543,14 +549,14 @@ export class DesignCanvas {
     const rect = unionOf(this.waiting());
     if (first === undefined || rect === null) return;
     this.selectedIssue.set(first.feature.issue);
-    this.fly(rect);
+    this.flyClear(rect);
     this.announce(this.t('a11y.jumped', { n: first.feature.issue, count: first.screenCount }));
   }
 
   protected fitAll(): void {
     const bounds = this.layout()?.bounds;
     if (bounds === undefined) return;
-    this.fly(bounds, 48);
+    this.flyClear(bounds, 48);
     this.announce(this.t('a11y.fitAll'));
   }
 
@@ -896,10 +902,19 @@ export class DesignCanvas {
     const waiting = unionOf(this.waiting());
     if (this.isPhone() && first !== undefined) {
       this.camera.set(cameraFor(this.focusRectOf(first), this.size(), this.pad()));
-    } else if (waiting !== null) {
-      this.camera.set(cameraFor(waiting, this.size(), this.pad()));
     } else {
-      this.camera.set(cameraFor(layout.bounds, this.size(), 48));
+      const rect = waiting ?? layout.bounds;
+      const pad = waiting === null ? 48 : this.pad();
+      const opening = cameraFor(rect, this.size(), pad);
+      this.camera.set(opening);
+      // The corner (minimap, zoom bar) draws with this first camera; once it has a size, the opening view keeps every
+      // frame out from under it, unless the owner has already moved the board.
+      afterNextRender(
+        () => {
+          if (this.camera() === opening) this.camera.set(this.clearCameraOf(rect, pad));
+        },
+        { injector: this.injector },
+      );
     }
   }
 
@@ -913,6 +928,27 @@ export class DesignCanvas {
   private fly(rect: Rect, pad = this.pad()): void {
     this.startFlight();
     this.setCamera(() => cameraFor(rect, this.size(), pad));
+  }
+
+  private flyClear(rect: Rect, pad = this.pad()): void {
+    this.startFlight();
+    this.setCamera(() => this.clearCameraOf(rect, pad));
+  }
+
+  /** A whole view (fit, the waiting screens) keeps every frame out from under the minimap and zoom corner (#1423 S8 D4). */
+  private clearCameraOf(rect: Rect, pad: number): Camera {
+    return cameraClearOf(rect, this.size(), pad, this.cornerSize(), this.layout()?.frames ?? []);
+  }
+
+  /** The corner's size from the viewport's right and bottom edges, with air; none on the phone or before layout. */
+  private cornerSize(): Size {
+    const corner = this.corner()?.nativeElement;
+    const viewport = this.viewport()?.nativeElement;
+    if (corner === undefined || viewport === undefined) return { w: 0, h: 0 };
+    const box = corner.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return { w: 0, h: 0 };
+    const frame = viewport.getBoundingClientRect();
+    return { w: frame.right - box.left + CORNER_GAP, h: frame.bottom - box.top + CORNER_GAP };
   }
 
   /** The camera eases to its target (`--dur-slow`, a frame under reduced motion); a drag cancels nothing. */

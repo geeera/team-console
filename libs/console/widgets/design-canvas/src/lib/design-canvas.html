@@ -16,6 +16,7 @@
     <button
       tc-button
       type="button"
+      class="dc__view"
       data-testid="canvas-view-open"
       aria-haspopup="menu"
       tcActionPinned
@@ -24,7 +25,7 @@
       [attr.aria-expanded]="viewOpen()"
       (click)="openView($event)"
     >
-      <tc-icon name="sliders" size="sm" /> {{ viewLabel() }}
+      <tc-icon name="sliders" size="sm" /><span class="dc__view-label">{{ viewLabel() }}</span>
     </button>
     } @if (!isPhone() && frames().length > 0) {
     <button
@@ -40,7 +41,23 @@
     >
       <tc-icon name="search" size="sm" /> {{ t('jumpLabel') }}
     </button>
-    }
+    } @if (isPhone()) {
+    <!-- #1423 S8 rework: pinned as an icon beside «Вид», so the phone row never folds one action into «Ещё». -->
+    <button
+      tc-icon-button
+      type="button"
+      data-testid="canvas-check-again"
+      tcActionPinned
+      tcActionIcon="refresh"
+      [tcAction]="'artifacts.checkAgain' | transloco"
+      [attr.aria-label]="'artifacts.checkAgain' | transloco"
+      [attr.aria-busy]="refreshing() || null"
+      [disabled]="refreshing()"
+      (click)="checkAgain()"
+    >
+      <tc-icon name="refresh" />
+    </button>
+    } @else {
     <button
       tc-button
       type="button"
@@ -53,6 +70,7 @@
     >
       {{ 'artifacts.checkAgain' | transloco }}
     </button>
+    }
   </tc-action-bar>
   }
 </div>
@@ -258,7 +276,7 @@
     </button>
     } @if (!isPhone()) {
     <!-- #1423 S8 (D4): the minimap and the zoom bar share one corner, stacked, so neither covers the other. -->
-    <div class="dc__chrome dc__corner">
+    <div #corner class="dc__chrome dc__corner" data-testid="canvas-corner">
       @if (showMinimap()) {
       <div class="dc__minimap dc__panel" data-testid="canvas-minimap">
         <svg

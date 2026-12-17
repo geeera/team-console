@@ -24,6 +24,8 @@
       "other": "{{n}} ungelesene Hinweise"
     },
     "noticesOpen": "Hinweise öffnen",
+    "noticesMenu": "Hinweise ({{count}})",
+    "noticesAttention": "neue Hinweise",
     "overview": "Alle Projekte",
     "settings": "Einstellungen",
     "addProject": "Projekt hinzufügen",
@@ -2020,6 +2022,7 @@
     },
     "more": "Mehr",
     "moreActions": "Weitere Aktionen",
+    "moreActionsAttention": "Weitere Aktionen, {{attention}}",
     "actionUnavailable": "Gerade nicht verfügbar",
     "actionBusy": "Läuft bereits"
   },

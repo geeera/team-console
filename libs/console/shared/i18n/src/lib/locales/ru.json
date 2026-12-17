@@ -24,6 +24,8 @@
       "other": "{{n}} непрочитанного уведомления"
     },
     "noticesOpen": "Открыть уведомления",
+    "noticesMenu": "Уведомления ({{count}})",
+    "noticesAttention": "есть новые уведомления",
     "overview": "Все проекты",
     "settings": "Настройки",
     "addProject": "Добавить проект",
@@ -2020,6 +2022,7 @@
     },
     "more": "Ещё",
     "moreActions": "Другие действия",
+    "moreActionsAttention": "Другие действия, {{attention}}",
     "actionUnavailable": "Сейчас недоступно",
     "actionBusy": "Уже выполняется"
   },

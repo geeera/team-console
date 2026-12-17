@@ -237,19 +237,23 @@ describe('ActionBar with actions from another view (#1423 S8)', () => {
       <tc-test-screen />
       <tc-action-bar #bar compact>
         <ng-container [ngTemplateOutlet]="template()" [ngTemplateOutletInjector]="bar.outletInjector" />
-        <button type="button" data-testid="settings" tcAction="Settings">Settings</button>
+        <button type="button" data-testid="settings" tcAction="Settings" [tcActionAttention]="attention()">
+          Settings
+        </button>
       </tc-action-bar>
     `,
   })
   class Shell {
     readonly screen = viewChild.required(Screen);
+    readonly attention = signal<string | null>(null);
     readonly template = computed(() => this.screen().actions());
   }
 
-  async function renderShell(available: number) {
+  async function renderShell(available: number, attention: string | null = null) {
     TestBed.configureTestingModule({ imports: [Shell], providers: [provideConsoleI18n()] });
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(Shell);
+    fixture.componentInstance.attention.set(attention);
     const root = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     await fixture.whenStable();
@@ -294,6 +298,21 @@ describe('ActionBar with actions from another view (#1423 S8)', () => {
     const { more } = await renderShell(250);
     expect(more.matches('[tc-icon-button]')).toBe(true);
     expect(more.textContent?.trim()).toBe('');
+    expect(more.getAttribute('aria-label')).toBe('Другие действия');
+  });
+
+  it('puts a dot on a compact «Ещё» and says why in its name while a folded action has something to say', async () => {
+    const { more } = await renderShell(250, 'есть новые уведомления');
+    expect(more.classList.contains('tc-icon-button--dot')).toBe(true);
+    expect(more.querySelector('.tc-draft-dot')?.getAttribute('aria-hidden')).toBe('true');
+    expect(more.getAttribute('aria-label')).toBe('Другие действия, есть новые уведомления');
+  });
+
+  it('keeps «Ещё» plain when the action with something to say still stands in the row', async () => {
+    // 3 × 100 > 280, so find folds; commands + settings + «Ещё» (260) then fit.
+    const { root, more } = await renderShell(280, 'есть новые уведомления');
+    expect(shown(root.querySelector('[data-testid="settings"]'))).toBe(true);
+    expect(more.classList.contains('tc-icon-button--dot')).toBe(false);
     expect(more.getAttribute('aria-label')).toBe('Другие действия');
   });
 

@@ -146,7 +146,12 @@
         routerLink="/notices"
         data-testid="bar-notices"
         tcActionIcon="bell"
-        [tcAction]="'shell.notices' | transloco"
+        [tcAction]="
+          noticeCount() > 0
+            ? ('shell.noticesMenu' | transloco: { count: noticeBadgeText() })
+            : ('shell.notices' | transloco)
+        "
+        [tcActionAttention]="noticeCount() > 0 ? ('shell.noticesAttention' | transloco) : null"
         [attr.aria-current]="area() === 'notices' ? 'page' : null"
         [attr.aria-label]="
           noticeCount() > 0
