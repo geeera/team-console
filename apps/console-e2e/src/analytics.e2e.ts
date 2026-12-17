@@ -9,6 +9,7 @@ import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, useApiKey, type Stack } from './support/stack';
 import { createSprint, localD1, sqlText } from './support/tracker-seed';
 import { pickOption } from './support/select';
+import { pressTopBarAction } from './support/top-bar';
 import { fetchRoute, forwarded } from './support/route-body';
 
 /**
@@ -328,6 +329,15 @@ test.beforeEach(({ stack }) => {
   requireLocalStack(stack);
 });
 
+/** The project's analytics entry: its header on a Mac, the top bar's «Ещё» on the phone (#1423 S8). */
+async function openProjectAnalytics(page: Page, testInfo: TestInfo): Promise<void> {
+  if (isPhone(testInfo)) {
+    await pressTopBarAction(page, 'project-analytics', 'analytics.projectLink');
+  } else {
+    await page.getByTestId('project-analytics').click();
+  }
+}
+
 test('the owner reaches analytics from the nav, the project and the run, and the URL drives scope and range', async ({
   page,
   stack,
@@ -380,13 +390,13 @@ test('the owner reaches analytics from the nav, the project and the run, and the
 
   // 4. The project's own entry: its header, on every section; the run page no longer repeats it (#1423 O8).
   await page.goto(`/p/${API_KEY.slug}`);
-  await page.getByTestId('project-analytics').click();
+  await openProjectAnalytics(page, testInfo);
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
   await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
   await page.goto(`/p/${API_KEY.slug}/run`);
   await expect(page.getByTestId('run-view')).toBeVisible();
   await expect(page.getByTestId('run-analytics')).toHaveCount(0);
-  await page.getByTestId('project-analytics').click();
+  await openProjectAnalytics(page, testInfo);
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
   await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
 });

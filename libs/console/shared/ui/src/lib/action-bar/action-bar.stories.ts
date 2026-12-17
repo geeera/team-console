@@ -20,7 +20,7 @@ type Width = 'full' | 'pane' | 'measure';
     >
       <header style="display: flex; align-items: center; gap: var(--space-3)">
         <h2 style="margin: 0; font: var(--type-section-title)">{{ t('stories.actionBar.title') }}</h2>
-        <tc-action-bar [collapse]="collapse()">
+        <tc-action-bar [collapse]="collapse()" [compact]="compact()">
           <button
             tc-button
             variant="quiet"
@@ -79,6 +79,7 @@ type Width = 'full' | 'pane' | 'measure';
 class ActionBarStory {
   readonly width = input<Width>('full');
   readonly collapse = input(true);
+  readonly compact = input(false);
 
   private readonly transloco = inject(TranslocoService);
   protected readonly pressed = signal<string | null>(null);
@@ -95,16 +96,17 @@ class ActionBarStory {
 interface StoryArgs {
   readonly width: Width;
   readonly collapse: boolean;
+  readonly compact: boolean;
 }
 
 const meta: Meta<StoryArgs> = {
   title: 'Kit/ActionBar',
   decorators: [moduleMetadata({ imports: [ActionBarStory] })],
-  args: { width: 'full', collapse: true },
+  args: { width: 'full', collapse: true, compact: false },
   argTypes: { width: { control: 'inline-radio', options: ['full', 'pane', 'measure'] } },
   render: (args) => ({
     props: args,
-    template: `<tc-story-action-bar [width]="width" [collapse]="collapse" />`,
+    template: `<tc-story-action-bar [width]="width" [collapse]="collapse" [compact]="compact" />`,
   }),
 };
 
@@ -123,4 +125,6 @@ export const PultDay: Story = { ...pultDay, args: { width: 'pane' } };
 export const PultNight: Story = { ...pultNight, args: { width: 'pane' } };
 /** On the phone «Ещё» opens a bottom sheet. */
 export const Phone: Story = { ...phoneViewport };
+/** #1423 S8: `compact`, the phone top bar's «Ещё» as an icon button beside icon actions. */
+export const Compact: Story = { ...phoneViewport, args: { width: 'pane', compact: true } };
 export const ReducedMotion: Story = { ...reducedMotion, args: { width: 'pane' } };
