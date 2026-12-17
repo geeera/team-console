@@ -28,8 +28,9 @@ export default defineConfig({
   globalSetup: './src/stack/global-setup.ts',
   // #1454: `false` sharded by file, so the heavy tail files always landed in the same contiguous block and one
   // shard carried most of the load. `true` has `--shard` distribute individual tests instead, which still splits
-  // by test count, not duration — the measured spread between `iphone`/`desktop` shards was still ~46-51% after
-  // this change (see ci.yml); the small projects below are unsharded and unaffected either way. Every file that
+  // by test count, not duration — the slowest shard was still over budget after this change (#1454), rebalanced
+  // by ci.yml's PWTEST_SHARD_WEIGHTS in #1488; the small projects below are unsharded and unaffected either
+  // way. Every file that
   // needs its tests to run in order and on one worker (a later test reads an earlier one's write, with no reset
   // between them) says so with `test.describe.configure({ mode: 'serial' })` — grep the suite for it before
   // adding a test that depends on another.

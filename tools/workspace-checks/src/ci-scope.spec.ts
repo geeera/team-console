@@ -1,4 +1,5 @@
 import { createProjectGraphAsync, workspaceRoot } from '@nx/devkit';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -894,10 +895,10 @@ describe('ci.yml scope decisions', () => {
   // tests never run, and a renamed `name` would silently vanish from branch rules and job summaries.
   describe('e2e-shard matrix', () => {
     const include = ci.jobs['e2e-shard']?.strategy?.matrix?.include ?? [];
+    const sharded = include.filter((entry) => entry['shard'] !== undefined);
 
     it('shards every project that has one as a complete 1/N..N/N set, one N per project', () => {
       expect(include.length).toBeGreaterThan(0);
-      const sharded = include.filter((entry) => entry['shard'] !== undefined);
       expect(sharded.length).toBeGreaterThan(0);
       const byProject = new Map<string, string[]>();
       for (const entry of sharded) {
@@ -940,6 +941,85 @@ describe('ci.yml scope decisions', () => {
       expect(aggregator).toBeDefined();
       expect(aggregator?.needs).toBe('e2e-shard');
       expect(aggregator?.if).toBe('always()');
+    });
+
+    // #1488: PWTEST_SHARD_WEIGHTS is an undocumented @playwright/test CLI env var (confirmed by reading
+    // node_modules/playwright/lib/cli/testActions.js's `resolveShardWeightsOption` and lib/runner/index.js's
+    // `filterForShard` in the installed 1.63) that skews `--shard`'s split away from even, by test count. A
+    // stale or malformed weights string must fail here rather than silently fall back to an even split in CI.
+    describe('PWTEST_SHARD_WEIGHTS', () => {
+      const rowsByProject = new Map<string, Readonly<Record<string, string>>[]>();
+      for (const entry of sharded) {
+        const project = entry['project'] ?? '';
+        rowsByProject.set(project, [...(rowsByProject.get(project) ?? []), entry]);
+      }
+      const e2eStep = stepsOf('e2e-shard').find((step) => step.name === 'e2e (${{ matrix.name }})');
+
+      it('gives every sharded row one weight per shard, all positive integers', () => {
+        expect(rowsByProject.size).toBeGreaterThan(0);
+        for (const [project, rows] of rowsByProject) {
+          for (const row of rows) {
+            const weights = (row['weights'] ?? '').split(':');
+            expect(weights.length, `${project} ${row['shard'] ?? ''}`).toBe(rows.length);
+            for (const weight of weights) {
+              expect(weight, `${project} ${row['shard'] ?? ''} weight "${weight}"`).toMatch(/^[1-9][0-9]*$/);
+            }
+          }
+        }
+      });
+
+      // One decision per project, not one per row: PWTEST_SHARD_WEIGHTS is read whole against the shard total,
+      // so two rows of the same project disagreeing would mean Playwright sizes the same shard two different
+      // ways depending which job happened to read it.
+      it('uses the same weights string for every shard of one project', () => {
+        for (const [project, rows] of rowsByProject) {
+          expect(new Set(rows.map((row) => row['weights'])).size, project).toBe(1);
+        }
+      });
+
+      it('is wired from the matrix row into the step Playwright reads it from', () => {
+        expect(e2eStep?.env?.['PWTEST_SHARD_WEIGHTS']).toBe('${{ matrix.weights }}');
+      });
+
+      // #1488: the one check that Playwright still honours the variable at all. ~1 s per call (no browser, no
+      // stack — `--list` never reaches globalSetup): cheap enough to run here instead of only finding out from
+      // a lopsided CI run. An even split despite non-even weights means a @playwright/test bump silently
+      // stopped reading PWTEST_SHARD_WEIGHTS; recheck the source above whenever that happens.
+      it('skews the desktop project away from an even split, the way its weights imply', () => {
+        const rows = rowsByProject.get('desktop') ?? [];
+        const weights = rows[0]?.['weights'] ?? '';
+        expect(weights).not.toBe('');
+        const total = rows.length;
+        const countOf = (shard: string, shardWeights: string): number => {
+          const output = execFileSync(
+            process.execPath,
+            [
+              join(workspaceRoot, 'node_modules/playwright/cli.js'),
+              'test',
+              '--config',
+              'apps/console-e2e/playwright.config.ts',
+              '--project=desktop',
+              `--shard=${shard}`,
+              '--list',
+              '--reporter=json',
+            ],
+            {
+              cwd: workspaceRoot,
+              env: { ...process.env, PWTEST_SHARD_WEIGHTS: shardWeights, E2E_PORT_BASE: '10900' },
+              stdio: 'pipe',
+            },
+          ).toString('utf8');
+          return (JSON.parse(output) as { stats: { skipped: number } }).stats.skipped;
+        };
+        const lastShard = `${total}/${total}`;
+        const weightedLast = countOf(lastShard, weights);
+        const evenLast = countOf(lastShard, '');
+        const weightedFirst = countOf(`1/${total}`, weights);
+        expect(weightedLast, 'the weighted last shard against an even split').toBeLessThan(evenLast);
+        expect(weightedLast, 'the weighted last shard against the weighted first shard').toBeLessThan(
+          weightedFirst,
+        );
+      }, 30_000);
     });
   });
 

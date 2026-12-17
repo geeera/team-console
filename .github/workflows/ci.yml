@@ -629,6 +629,22 @@ jobs:
   # a full container — checkout, `npm ci`, `nx build api`, typecheck, Playwright global setup — roughly 2 min of
   # fixed overhead before a single test runs. `timeout-minutes: 18` guards against that imbalance; it does not
   # fix it.
+  # `project` and `shard` stay their own matrix fields rather than folding into `name`: the e2e step reads them
+  # straight into `--project=`/`--shard=`, so a rename of the display `name` can never desync the flags from the
+  # row, and neither flag has to be parsed back out of a string meant for a job list.
+  # #1488: `weights` carries PWTEST_SHARD_WEIGHTS (read by the step below) — a Playwright CLI env var with no
+  # public doc, confirmed by reading @playwright/test 1.63's own source: `resolveShardWeightsOption`
+  # (lib/cli/testActions.js) splits it on `:` into non-negative integers, one per `--shard` total, and
+  # `filterForShard` (lib/runner/index.js) uses them (instead of an even split) to size each shard's slice of
+  # the test count, heavier shards first. tools/workspace-checks/src/ci-scope.spec.ts holds the shape (one
+  # weight per shard, every one positive) and, since the variable is undocumented and could silently stop being
+  # read on a @playwright/test bump, lists the actual per-shard test count it produces today — recheck both
+  # when bumping @playwright/test. `4:4:4:3` (derived in #1488 from the e2e-shard job logs of dev run
+  # 50084832525, PR #1486's run 50108824054 and dev run 50108671261 — see the PR body for the numbers) moves
+  # roughly a fifth of the tests off the shard that was consistently heaviest into the other three. Refresh:
+  # once three more green runs exist, pull each e2e-shard job's "e2e (…)" step duration (`gh run view <run>
+  # --json jobs`), subtract the ~120 s of fixed overhead above, and retune the ratio so the heaviest shard's
+  # wall time (step + overhead) stays at or under 756 s (70% of the 18 min timeout).
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     strategy:
@@ -638,27 +654,35 @@ jobs:
           - name: iphone-1
             project: iphone
             shard: '1/4'
+            weights: '4:4:4:3'
           - name: iphone-2
             project: iphone
             shard: '2/4'
+            weights: '4:4:4:3'
           - name: iphone-3
             project: iphone
             shard: '3/4'
+            weights: '4:4:4:3'
           - name: iphone-4
             project: iphone
             shard: '4/4'
+            weights: '4:4:4:3'
           - name: desktop-1
             project: desktop
             shard: '1/4'
+            weights: '4:4:4:3'
           - name: desktop-2
             project: desktop
             shard: '2/4'
+            weights: '4:4:4:3'
           - name: desktop-3
             project: desktop
             shard: '3/4'
+            weights: '4:4:4:3'
           - name: desktop-4
             project: desktop
             shard: '4/4'
+            weights: '4:4:4:3'
           - name: desktop-firefox
             project: desktop-firefox
           - name: iphone-webkit
@@ -697,6 +721,9 @@ jobs:
           # The image runs as root while GitHub mounts HOME at /github/home (owned by pwuser): Firefox refuses to start
           # as root in another user's HOME, so it gets root's own, as Playwright's CI guide sets it.
           HOME: /root
+          # Empty (unset) for the unsharded rows, where Playwright never looks at it: no `--shard` means no
+          # shard to weigh.
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
         # `matrix.shard` is unset (empty string) for the unsharded projects.
         # `shell: bash` because the Playwright container defaults steps to `sh`, which has neither `pipefail` nor
         # array syntax.
