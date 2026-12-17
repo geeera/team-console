@@ -91,8 +91,12 @@ describe('LimitPolicyEditor', () => {
     await typeBoundary(1, '40');
     const input = testId('limit-policy-boundary-1') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    const message = document.getElementById(input.getAttribute('aria-describedby') ?? '');
-    expect(message?.textContent?.trim()).toBe('Граница должна быть больше, чем в строке выше (50 %).');
+    // The message first, then the field's % unit (#1423 S7).
+    const [messageId, unitId] = (input.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(document.getElementById(messageId ?? '')?.textContent?.trim()).toBe(
+      'Граница должна быть больше, чем в строке выше (50 %).',
+    );
+    expect(document.getElementById(unitId ?? '')?.textContent?.trim()).toBe('%');
     expect(testId('save-bar-review')?.getAttribute('aria-disabled')).toBe('true');
     expect(testId('save-bar-reason')?.textContent?.trim()).toBe('Исправьте поля: 1');
   });

@@ -461,7 +461,7 @@
       </p>
       } @else {
       <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
-      <tc-field class="tc-form-row" [label]="'teamConfig.field.language' | transloco">
+      <tc-field class="tc-form-row" [optionalHint]="false" [label]="'teamConfig.field.language' | transloco">
         <tc-select
           data-control="language"
           data-testid="team-language"

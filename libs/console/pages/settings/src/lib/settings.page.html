@@ -52,7 +52,7 @@
         {{ 'settings.language' | transloco }}
       </h2>
       <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
-      <tc-field class="tc-form-row" [label]="'settings.languageChoose' | transloco">
+      <tc-field class="tc-form-row" [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
         <tc-select
           data-testid="interface-language"
           [options]="languageOptions"
