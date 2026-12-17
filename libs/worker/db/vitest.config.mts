@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { defineConfig } from 'vitest/config';
 
 const PLUGIN = resolve(import.meta.dirname, '../../../.claude/product-team');
@@ -32,10 +31,12 @@ function librarySources(): Record<string, string> {
 // Runs inside workerd with an in-memory D1. The migrations are the api Worker's — the one place they live —
 // so the repository is tested against the schema that will be deployed.
 export default defineConfig(async () => ({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: import.meta.dirname,
   cacheDir: '../../../node_modules/.vite/libs/worker/db',
   plugins: [
-    nxViteTsPaths(),
     cloudflareTest({
       miniflare: {
         compatibilityDate: '2026-08-15',

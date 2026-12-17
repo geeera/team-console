@@ -1,12 +1,13 @@
 /// <reference types='vitest' />
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig(() => ({
+  // local-stack.ts imports the shared workflow lib for the local console origin.
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/console-e2e',
-  // local-stack.ts imports the shared workflow lib for the local console origin.
-  plugins: [nxViteTsPaths()],
   test: {
     name: 'console-e2e',
     watch: false,

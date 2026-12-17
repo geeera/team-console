@@ -1,14 +1,15 @@
 /// <reference types='vitest' />
 import { cloudflareTest } from '@cloudflare/vitest-plugin';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { defineConfig } from 'vitest/config';
 
 // Inside workerd, so the WebCrypto the Worker uses (ECDH P-256, HKDF, AES-GCM, ECDSA) is the one under test.
 export default defineConfig(() => ({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: import.meta.dirname,
   cacheDir: '../../../node_modules/.vite/libs/worker/push',
   plugins: [
-    nxViteTsPaths(),
     cloudflareTest({
       miniflare: { compatibilityDate: '2026-08-15' },
     }),

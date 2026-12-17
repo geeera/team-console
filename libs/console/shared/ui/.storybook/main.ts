@@ -1,5 +1,4 @@
 import type { StorybookConfig } from '@analogjs/storybook-angular';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { mergeConfig, type UserConfig } from 'vite';
 
 /**
@@ -80,7 +79,7 @@ const config: StorybookConfig = {
   },
   core: { disableTelemetry: true },
   viteFinal(viteConfig: UserConfig) {
-    return mergeConfig(viteConfig, { plugins: [nxViteTsPaths()] });
+    return mergeConfig(viteConfig, { resolve: { tsconfigPaths: true } });
   },
 };
 
