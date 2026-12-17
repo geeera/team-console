@@ -614,62 +614,21 @@ jobs:
       - name: Darwin job-exec sweep (apps/runner)
         run: npx vitest run --config apps/runner/vitest.config.mts src/install/templates.spec.ts
 
-  # #14: the Playwright suite (apps/console-e2e) on every PR, whatever it touches — it is the regression guard for
-  # the demo path. Each Playwright worker starts its own fake GitHub and the api bundle on a fresh local D1 (the
-  # bundle the Docker image runs, on Miniflare directly rather than `wrangler dev`, #957); nothing reaches GitHub or
-  # Cloudflare.
-  # One job per Playwright project instead of one job for all three (#404): `iphone` and `desktop` run the full
-  # suite (the bulk of the ~350 tests) and are now the long pole at roughly half the old wall time each; the much
-  # smaller `iphone-webkit` project (the demo path only) stays quick. Each shard rebuilds the app itself — no
-  # cross-job cache — so this costs more total minutes than the single job did, in exchange for reliably finishing
-  # instead of hitting the timeout (#404: a cancelled run at 20 min wasted the full 20 min for nothing).
-  # #404 follow-up / #959: every shard runs inside Microsoft's own Playwright image, which ships all three browsers
-  # and every OS dependency (pulled from MCR, not through apt). The chromium/firefox shards used to stay on the bare
-  # runner with `playwright install-deps`, and on the Ubuntu 26.04 runner image that apt step pulled ~20-35 MB of
-  # fonts from an Azure mirror that intermittently crawls at ~50 kB/s: 13 shards in 12 runs (2026-12-07..09) failed
-  # "browser install failed after 2 attempts". The retry could never help either: `timeout` killed `npx`, not the
-  # `sudo apt-get` under it, so attempt 2 always waited on the dpkg lock that orphan still held. Container init
-  # costs ~25 s, about what a good apt run took.
-  # The suite kept growing past this: `iphone`/`desktop` were at ~12-15 min against the 15 min timeout (one PR's
-  # `iphone` shard was cancelled at the limit with every executed test passing). Each of those two chromium
-  # projects was Playwright-sharded 1/2 + 2/2 (matrix `name` iphone-1/iphone-2, desktop-1/desktop-2) so the
-  # ~223 tests each run split two ways instead of growing the single job past budget again; `iphone-webkit`
-  # (10 tests, already quick) stays a single unsharded shard. `project`/`shard` stay separate matrix fields from
-  # the display `name` so the `--project`/`--shard` flags below don't have to parse the display name back apart.
+  # #14: the Playwright suite (apps/console-e2e) on every PR, whatever it touches — the regression guard for the
+  # demo path. Each Playwright worker starts its own fake GitHub and the api bundle on a fresh local D1 (the
+  # bundle the Docker image runs, on Miniflare directly rather than `wrangler dev`, #957); nothing reaches GitHub
+  # or Cloudflare.
   #
-  # #776: the suite grew again this chunk (team-config, team-config-history, environment-setup,
-  # entitled-concurrency, team-state-panel) and `desktop-1`/`desktop-2` were measured at 8-15 min against the
-  # same 15 min timeout; `desktop-1` on PR #776 (run 44144498245) and `iphone-2` on a push-to-dev run
-  # (44148277729, same dev head) each hit the 15 min wall and were cancelled. Per-file timing from the job logs
-  # shows the 2-way split isn't even by duration even though it is by test count: Playwright's `--shard`
-  # divides the discovered test list into contiguous blocks, so whichever half happens to contain
-  # `team-config.e2e.ts` (~21s/test, by far the heaviest file in the suite — a11y.e2e.ts, the next biggest file
-  # by test count, averages ~1.5s/test) runs 4-6 minutes longer than the other half. `iphone`/`desktop` are now
-  # sharded 1/3 + 2/3 + 3/3 instead: each new shard carries roughly two-thirds of a former shard's load (~5-6
-  # min of test time at this suite's current size) plus its own fixed per-shard overhead (stack startup,
-  # typecheck, global setup: ~2.5-4 min), landing around 8-10 min — comfortably under 15 — and splits the
-  # `team-config`-anchored cluster across more boundaries instead of keeping it whole in one shard.
-  # `iphone-webkit` is unaffected (still the single unsharded demo-path project).
-  #
-  # #1443: the 3/3 shard stayed the long pole as the suite kept growing — desktop-3 771-863s, iphone-3 598-798s
-  # over the last 4 successful push-to-dev runs, both above 70% of the 900s timeout (desktop-2/iphone-2 trailed
-  # at 505-698s). Per-file timing confirms contiguous `--shard` blocks still land unevenly: the heaviest files
-  # (runner-check.e2e.ts, runners.e2e.ts, team-config*.e2e.ts) cluster late in discovery order, so whichever
-  # shard's block contains that tail carries most of the load. `iphone`/`desktop` move to 1/4 + 2/4 + 3/4 + 4/4:
-  # one more shard spreads that tail across two boundaries instead of one, each shard now closer to three
-  # quarters of a former third. `timeout-minutes` also moves 15 -> 18 as a guard against the run-to-run variance
-  # in the baseline above (desktop-3's worst observed run, scaled down for the extra shard, still sits close to
-  # 70% of 15 min) — most of the margin comes from the split, the bump covers the tail risk rather than the
-  # expected case. Each extra shard is a full container: checkout + `npm ci` + `nx build api` + typecheck +
-  # Playwright global setup before it runs a single test, so the +2 jobs cost Actions minutes even though no
-  # shard runs longer than before.
-  #
-  # #1454: the 4-way split still wasn't even (desktop-4 707s vs desktop-2 385s on PR #1447's own run) because
-  # `--shard` on a file-by-file suite still hands each shard a contiguous block of files, and the heavy tail
-  # files land together regardless of how many blocks there are. `fullyParallel: true` (playwright.config.ts)
-  # has `--shard` distribute individual tests instead, so a shard's size no longer depends on which files it
-  # happened to get. The matrix and `timeout-minutes` stay as they are; every file that needs its tests kept in
-  # order now says so with `test.describe.configure({ mode: 'serial' })`.
+  # One job per Playwright project (#404), each inside Microsoft's own Playwright image (#959: `playwright
+  # install-deps` on the bare runner hit an intermittent apt font-mirror flake). `iphone`/`desktop` carry the
+  # bulk of the suite and are sharded 1/4..4/4 (#1443); `iphone-webkit` (demo path only) and `desktop-firefox`
+  # (one Firefox test) stay unsharded. `fullyParallel` (playwright.config.ts, #1454) has `--shard` split by
+  # individual test rather than by file, but still evenly by test count, not duration: the slow tail
+  # (runner-check.e2e.ts, runners.e2e.ts, team-config*.e2e.ts) and any file kept serial with
+  # `test.describe.configure({ mode: 'serial' })` still land together, so 4/4 stays the long pole. Each shard is
+  # a full container — checkout, `npm ci`, `nx build api`, typecheck, Playwright global setup — roughly 2 min of
+  # fixed overhead before a single test runs. `timeout-minutes: 18` guards against that imbalance; it does not
+  # fix it.
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     strategy:
