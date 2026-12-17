@@ -292,6 +292,22 @@ export class BoardFolder {
       arrivals: this.arrivals,
     });
     this.state.set({ kind: 'loaded', items });
+    if (move.isUndo && move.to === mine && this.preview()) {
+      this.revealRow(move.item.number);
+    }
+  }
+
+  /**
+   * The lifted backlog shows a short preview (#1423 S6), so a row Undo brings back may land past it: the lane opens
+   * up to that row, so the focus `itemsAfterMove` returns to its ⋯ has a row to land on.
+   */
+  private revealRow(number: number): void {
+    for (const lane of this.lanes() ?? []) {
+      const index = lane.issues.findIndex((issue) => issue.number === number);
+      if (index >= this.limitOf(lane.status)) {
+        this.shown.update((shown) => new Map(shown).set(lane.status, index + 1));
+      }
+    }
   }
 
   /** One of this folder's tasks took another place in its lane (#456): the lane follows, focus stays on its ⋯. */

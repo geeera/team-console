@@ -3,7 +3,7 @@ import { contextDay } from './support/dates';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
-import { createItem, createSprint, switchToConsoleTracker } from './support/tracker-seed';
+import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
  * #1423 S6: a board without sprint work. No sprint, then an empty one: each is a one-row strip at the top of the tasks
@@ -13,6 +13,7 @@ import { createItem, createSprint, switchToConsoleTracker } from './support/trac
 
 const SLUG = 'team-console';
 const BOARD = `/p/${SLUG}/board`;
+let backlogNumbers: number[] = [];
 
 test.describe.configure({ mode: 'serial' });
 
@@ -22,13 +23,17 @@ test.beforeAll(async ({ stack }, testInfo) => {
   await switchToConsoleTracker(testInfo.workerIndex, SLUG, 'TC');
   const api = await apiClient(stack);
   try {
+    const numbers: number[] = [];
     for (let index = 1; index <= 7; index += 1) {
-      await createItem(api, SLUG, {
-        title: `Backlog idea ${String(index)}`,
-        status: 'proposed',
-        sprint: null,
-      });
+      numbers.push(
+        await createItem(api, SLUG, {
+          title: `Backlog idea ${String(index)}`,
+          status: 'proposed',
+          sprint: null,
+        }),
+      );
     }
+    backlogNumbers = numbers;
   } finally {
     await api.dispose();
   }
@@ -142,6 +147,60 @@ test('a task moved from the risen backlog into the empty sprint keeps the backlo
   await expectAccessible(page, 'Board after a move from the risen backlog');
 });
 
+test('Undo of a move out of the risen backlog brings the row back into view with focus on its ⋯', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name.startsWith('iphone'),
+    'the phone keeps the backlog as a closed folder, not a preview',
+  );
+  requireLocalStack(stack);
+  // Every task back in the backlog: the sprint is empty again, so the board lifts the backlog on this load.
+  const api = await apiClient(stack);
+  try {
+    for (const number of backlogNumbers) {
+      await patchItem(api, SLUG, number, { sprint: null });
+    }
+  } finally {
+    await api.dispose();
+  }
+  await page.goto(BOARD);
+  const backlog = backlogFolder(page);
+  await expect(backlog.getByTestId('folder-open-count')).toHaveText(/^7\D/);
+  const undo = page.getByTestId('undo-toast').getByRole('button', { name: ru('plan.undo') });
+
+  const moveFirstToSprint = async (): Promise<string> => {
+    const row = backlog.locator('tc-list-row').first();
+    const number = (await row.getAttribute('data-number')) ?? '';
+    await row.locator('[aria-haspopup="menu"]').click();
+    await page
+      .getByRole('menu')
+      .getByRole('menuitem', { name: /В Sprint 01/ })
+      .click();
+    await expect(backlog.locator(`tc-list-row[data-number="${number}"]`)).toHaveCount(0);
+    return number;
+  };
+  const expectBackWithFocus = async (number: string): Promise<void> => {
+    const row = backlog.locator(`tc-list-row[data-number="${number}"]`);
+    await expect(row).toBeVisible();
+    await expect(row.locator('[aria-haspopup="menu"]')).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  };
+
+  // One move, then Undo.
+  const first = await moveFirstToSprint();
+  await undo.click();
+  await expectBackWithFocus(first);
+
+  // Two moves on the same load (the sprint is no longer empty), then Undo of the second.
+  await moveFirstToSprint();
+  const second = await moveFirstToSprint();
+  await undo.click();
+  await expectBackWithFocus(second);
+  await expectAccessible(page, 'Risen backlog after Undo');
+});
+
 /** Every visible action in `row` sits on the line of its `title`. */
 async function expectOneRow(row: Locator, title: Locator): Promise<void> {
   const titleBox = await title.boundingBox();
@@ -210,8 +269,14 @@ test('the run page header is one row: title, view switch and Start', async ({ pa
     await expect(title).toBeVisible();
     const tools = row.locator('.run-view__tools');
     await expect(tools.getByTestId('run-view-switch')).toBeVisible();
-    const [titleBox, toolsBox] = await Promise.all([title.boundingBox(), tools.boundingBox()]);
-    expect(toolsBox?.y ?? Infinity).toBeLessThan((titleBox?.y ?? 0) + (titleBox?.height ?? 0));
+    await expect(tools.getByTestId('orchestration-action')).toBeVisible();
+    // Polled: Start settles its label and reason once the run and the runners are read.
+    await expect
+      .poll(async () => {
+        const [titleBox, toolsBox] = await Promise.all([title.boundingBox(), tools.boundingBox()]);
+        return (toolsBox?.y ?? Infinity) < (titleBox?.y ?? 0) + (titleBox?.height ?? 0);
+      })
+      .toBe(true);
     await expect(page.getByTestId('run-analytics')).toHaveCount(0);
   }
   await expectAccessible(page, 'Run page header');

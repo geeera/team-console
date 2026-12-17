@@ -470,6 +470,39 @@ describe('BoardFolders under an empty sprint (#1423 O6)', () => {
     expect(backlog.querySelector('[data-testid="folder-more"]')?.textContent).toContain('Показать ещё 2');
   });
 
+  it('opens the preview up to a row Undo brings back past it, and puts focus on its ⋯', async () => {
+    const fake = new FakeItems();
+    fake.sprintRead = { ok: true, value: list() };
+    const {
+      root,
+      fake: items,
+      settle,
+    } = await setup(FoldersHost, fake, memoryPersistedStateStorage(), lifted);
+    await settle();
+    items.calls[0]?.answer({
+      ok: true,
+      value: Array.from({ length: 7 }, (_, index) => task(index + 1, { sprint: null, status: 'proposed' })),
+    });
+    await settle();
+    const backlog = root.querySelector('[data-folder="backlog"]') as HTMLElement;
+    document.body.appendChild(root);
+
+    // Task 9 went to the sprint earlier and comes back by Undo: it is the eighth row, past the preview of five.
+    TestBed.inject(BoardMoves).handlers.moved({
+      item: task(9, { sprint: null, status: 'proposed' }),
+      from: 4,
+      to: null,
+      isUndo: true,
+    });
+    await settle();
+
+    const row = backlog.querySelector('tc-list-row[data-number="9"]');
+    expect(row).not.toBeNull();
+    expect(backlog.querySelectorAll('tc-list-row')).toHaveLength(8);
+    expect(document.activeElement).toBe(backlog.querySelector('[data-move="9"]'));
+    document.body.removeChild(root);
+  });
+
   it('drops the no-next-sprint line: the sprint already offers Create a sprint', async () => {
     const fake = new FakeItems();
     fake.sprintRead = { ok: true, value: { sprints: [trackerSprint(4, '2026-11-27')], backlogOpenCount: 2 } };
