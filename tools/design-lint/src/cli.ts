@@ -205,7 +205,14 @@ if (touchHeights > 0) {
     `\ndesign-lint: ${touchHeights} control(s) read --control-h-touch; controls read --control-h, which is 44px on touch already.`,
   );
 }
-if (failures > 0 || nativePickers > 0 || nativeControls > 0 || touchHeights > 0 || gridOver.length > 0 || gridRaised.length > 0) {
+if (
+  failures > 0 ||
+  nativePickers > 0 ||
+  nativeControls > 0 ||
+  touchHeights > 0 ||
+  gridOver.length > 0 ||
+  gridRaised.length > 0
+) {
   process.exit(1);
 }
 console.log(

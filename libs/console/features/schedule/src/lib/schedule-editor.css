@@ -108,7 +108,12 @@
   color: var(--text-2);
 }
 
-/* A weekday is a kit toggle chip (#1423 S7) a full control high, so the seven read as one row of targets. */
+/* A weekday is a kit toggle chip (#1423 S7) a full control high; the week keeps its tighter gap, so the seven fit one
+   row on a 390 px phone. */
+.schedule__chips {
+  gap: var(--space-1);
+}
+
 .schedule__day {
   justify-content: center;
   min-width: var(--control-h);

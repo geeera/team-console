@@ -33,7 +33,9 @@ describe('RoleLimitsSheet (#1423 S7: the kit NumberInput)', () => {
     await fixture.whenStable();
   };
   const done = async (): Promise<void> => {
-    root().querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    root()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
     await fixture.whenStable();
   };
 
@@ -43,7 +45,9 @@ describe('RoleLimitsSheet (#1423 S7: the kit NumberInput)', () => {
     expect(field('max_parallel').value).toBe('2');
     const minutes = field('max_minutes').closest('tc-number-input');
     expect(minutes?.querySelector('.tc-number-input__suffix')?.textContent?.trim()).toBe('мин');
-    expect(field('max_turns').closest('tc-number-input')?.querySelector('.tc-number-input__suffix')).toBeNull();
+    expect(
+      field('max_turns').closest('tc-number-input')?.querySelector('.tc-number-input__suffix'),
+    ).toBeNull();
     expect(root().querySelector(`label[for="${field('max_minutes').id}"]`)?.textContent).toContain(
       'Минут на задачу',
     );

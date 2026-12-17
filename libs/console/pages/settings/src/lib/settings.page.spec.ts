@@ -139,7 +139,8 @@ describe('SettingsPage', () => {
 
   it('switches the language without a reload and remembers it on the device (#4, #125)', async () => {
     await open('/settings');
-    const picker = (): HTMLElement => root().querySelector('[data-testid="interface-language"]') as HTMLElement;
+    const picker = (): HTMLElement =>
+      root().querySelector('[data-testid="interface-language"]') as HTMLElement;
     // #1423 V8: seven languages are a kit Select, named by its field label, each name in its own tongue.
     expect(picker().getAttribute('role')).toBe('combobox');
     expect(root().querySelector(`label[for="${picker().id}"]`)?.textContent?.trim()).toBe('Выберите язык');

@@ -2,6 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, test } from './support/fixtures';
 import type { Language } from '@shared/contracts';
 import { copyIn, en, ru } from './support/i18n';
+import { languagePicker, switchLanguage } from './support/language';
+import { optionLabelsOf } from './support/select';
 
 /**
  * The interface language (#4, finding #125): the first launch follows the device language, Settings switches the
@@ -32,26 +34,36 @@ async function expectSettingsIn(page: Page, lang: Language): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
 
-const choice = (page: Page, lang: Language): Locator => page.getByTestId(`lang-${lang}`);
-
 test.describe('on a Russian device', () => {
   test('starts in Russian; Settings switches to English at once and the choice survives a reload', async ({
     page,
   }) => {
     await page.goto('/settings');
     await expectSettingsIn(page, 'ru');
-    await expect(choice(page, 'ru')).toHaveText('Русский');
-    await expect(choice(page, 'en')).toHaveText('English');
-    await expect(choice(page, 'ru').getByRole('radio')).toBeChecked();
+    // #1423 V8: seven languages are a kit Select, each named in its own tongue.
+    const picker = languagePicker(page);
+    await expect(picker).toHaveAccessibleName(ru('settings.languageChoose'));
+    await expect(picker).toHaveAttribute('data-value', 'ru');
+    await expect(picker).toHaveText('Русский');
+    expect(await optionLabelsOf(picker)).toEqual([
+      'Русский',
+      'English',
+      'Українська',
+      'Deutsch',
+      'Español',
+      'Polski',
+      'Português',
+    ]);
 
     // No reload: the same document switches, the shell included.
     const before = await page.evaluate(() => performance.timeOrigin);
-    await choice(page, 'en').click();
+    await switchLanguage(page, 'en');
     await expectSettingsIn(page, 'en');
     expect(await page.evaluate(() => performance.timeOrigin), 'the switch must not reload the page').toBe(
       before,
     );
-    await expect(choice(page, 'en').getByRole('radio')).toBeChecked();
+    await expect(picker).toHaveText('English');
+    await expect(picker.locator('[lang="en"]')).toHaveCount(1);
     await expectAccessible(page, 'Settings in English');
 
     await page.reload();
@@ -63,7 +75,7 @@ test.describe('on a Russian device', () => {
 
     // And back to Russian, remembered as well.
     await page.goto('/settings');
-    await choice(page, 'ru').click();
+    await switchLanguage(page, 'ru');
     await expectSettingsIn(page, 'ru');
     await page.reload();
     await expectSettingsIn(page, 'ru');

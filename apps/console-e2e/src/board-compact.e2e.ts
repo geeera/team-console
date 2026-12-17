@@ -13,6 +13,7 @@ import {
   type Stack,
 } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
+import { switchLanguage } from './support/language';
 
 /**
  * The compact board (#275) at 390×844 (iphone) and 1440×900 (desktop), on the mock repository (20 sprint issues,
@@ -236,9 +237,8 @@ for (const lang of LANGUAGES) {
   test(`no button, chip, tab or tile label wraps (${lang})`, async ({ page }) => {
     if (lang !== 'ru') {
       await page.goto('/settings');
-      await page.getByTestId(`lang-${lang}`).click();
       // The choice is stored once the language has loaded; the full load below must not race it.
-      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await switchLanguage(page, lang);
     }
     await openBoard(page);
     expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), 'the board').toEqual([]);
@@ -284,8 +284,7 @@ for (const lang of LANGUAGES) {
     await switchToConsoleTracker(testInfo.workerIndex, 'team-console', 'TC');
     if (lang !== 'ru') {
       await page.goto('/settings');
-      await page.getByTestId(`lang-${lang}`).click();
-      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await switchLanguage(page, lang);
     }
     await page.goto('/needs-you');
     await expect(page.getByTestId('new-task-open')).toBeVisible();

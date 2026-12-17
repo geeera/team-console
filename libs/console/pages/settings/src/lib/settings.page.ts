@@ -163,5 +163,4 @@ export class SettingsPage {
     // is actually in; the Select keeps a pick its value input did not echo, so it is put back here.
     this.languageSelect().selected.set(this.active());
   }
-
 }

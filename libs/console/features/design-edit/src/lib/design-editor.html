@@ -215,6 +215,7 @@
             tc-switch
             type="button"
             [id]="'de-prop-' + key"
+            [attr.aria-label]="key"
             [disabled]="!canEdit()"
             [ngModel]="propValue(node, key) === 'true'"
             (ngModelChange)="setProp(node, key, spec, $event)"
@@ -265,6 +266,7 @@
             tc-switch
             type="button"
             [id]="'de-layout-' + control.key"
+            [attr.aria-label]="t('designEdit.layout.' + control.key)"
             [disabled]="!canEdit()"
             [ngModel]="layoutValue(node, control.key) === 'true'"
             (ngModelChange)="setLayout(node, control, $event)"

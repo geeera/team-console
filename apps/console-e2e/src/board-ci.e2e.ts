@@ -3,6 +3,7 @@ import type { SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, test } from './support/fixtures';
 import { en, ru } from './support/i18n';
 import { seed } from './support/stack';
+import { switchLanguage } from './support/language';
 
 /**
  * CI on the board (#131): every open pull request shows its head commit's checks as an icon and words, and the "CI"
@@ -72,8 +73,7 @@ test('each open pull request shows its CI with an icon and words, and the CI til
 
 test('the CI copy follows the language', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByTestId('lang-en').click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await switchLanguage(page, 'en');
   // A full load: the choice is persisted, as after a PWA restart.
   await page.goto('/p/team-console/board?tab=pr');
 

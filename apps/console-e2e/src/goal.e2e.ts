@@ -3,6 +3,7 @@ import { LANGUAGES, type GoalDto, type OverviewDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { copyIn, ru } from './support/i18n';
 import { seed } from './support/stack';
+import { switchLanguage } from './support/language';
 
 /**
  * «До цели» (#1324): the goal screen of the fixture repository — its sprint, the epic #90008 (1 of 3 sub-issues
@@ -213,8 +214,7 @@ test.describe('the goal of a project', () => {
     for (const lang of LANGUAGES) {
       if (lang !== 'ru') {
         await page.goto('/settings');
-        await page.getByTestId(`lang-${lang}`).click();
-        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await switchLanguage(page, lang);
       }
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 844 });

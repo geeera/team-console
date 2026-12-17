@@ -3,6 +3,7 @@ import type { SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, test } from './support/fixtures';
 import { en, ru } from './support/i18n';
 import { fakePost, seed, seedFakeRunLog, type Stack } from './support/stack';
+import { switchLanguage } from './support/language';
 
 /**
  * The team's run state on the board (#132): the "Run log" tile says running / paused / failing / unknown as the
@@ -175,8 +176,7 @@ test('under reduced motion the dot stays still', async ({ page }) => {
 
 test('the run state follows the language', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByTestId('lang-en').click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await switchLanguage(page, 'en');
   await page.goto('/p/team-console/board?tab=runs');
 
   await expect(page.getByTestId('team-stat').locator('dt')).toHaveText(en('board.stat.runs'));

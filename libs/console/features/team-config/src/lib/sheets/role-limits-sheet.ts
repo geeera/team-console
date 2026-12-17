@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { FormsModule } from '@angular/forms';
-import { Button, DIALOG_DATA, DialogRef, Field, NumberInput, numberInputValueOf, SheetFooter } from '@console/shared/ui';
+import {
+  Button,
+  DIALOG_DATA,
+  DialogRef,
+  Field,
+  NumberInput,
+  numberInputValueOf,
+  SheetFooter,
+} from '@console/shared/ui';
 import { TEAM_CONFIG_BOUNDS, type TeamRoleSettings } from '@shared/contracts';
 import { boundedIntegerOf } from '../team-fields';
 
@@ -34,7 +42,7 @@ let nextLimitsId = 0;
   selector: 'tc-role-limits-sheet',
   imports: [Button, Field, FormsModule, NumberInput, SheetFooter, TranslocoPipe],
   template: `
-    <form class="limits" ngNoForm novalidate [id]="id" (submit)="done($event)">
+    <form class="tc-field-grid" ngNoForm novalidate [id]="id" (submit)="done($event)">
       @for (limit of limits; track limit.key) {
         <tc-field
           [label]="limit.label | transloco"
@@ -66,13 +74,6 @@ let nextLimitsId = 0;
         {{ 'teamConfig.common.cancel' | transloco }}
       </button>
     </ng-template>
-  `,
-  styles: `
-    .limits {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
