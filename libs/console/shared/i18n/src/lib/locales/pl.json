@@ -69,7 +69,10 @@
     "noAnswer": "PM nie odpowiedział. Wiadomość zapisano — można wysłać ją ponownie.",
     "sent": "Wysłano",
     "notSent": "Nie wysłano. Ponów",
-    "empty": "Na razie pusto. Można napisać do PM, czego potrzeba."
+    "empty": "Na razie pusto. Można napisać do PM, czego potrzeba.",
+    "emptyTitle": "Na razie pusto",
+    "emptyHint": "Można napisać do PM, czego potrzeba: zadanie, pytanie lub pomysł. Odpowiedź pojawi się tutaj.",
+    "emptyHintReadOnly": "Rozmowa zespołu z PM pojawi się tutaj."
   },
   "notFound": {
     "projectTitle": "Nie znaleziono projektu",
@@ -103,6 +106,13 @@
       "body": "{{kind}}: zatrzymano bez raportu. Przypomnienia runnera: {{nudges}}. Zakończono {{day}} o {{time}}.",
       "again": "Uruchom ponownie",
       "open": "Otwórz joby zespołu"
+    },
+    "caughtUp": {
+      "title": "Na wszystko odpowiedziano",
+      "body": "Żaden projekt nie czeka na odpowiedź. Gdy będzie potrzebna, przyjdzie powiadomienie.",
+      "bodyAttention": "Brak pytań, ale projekty poniżej wymagają uwagi.",
+      "teams": "Co robią zespoły",
+      "teamsFailed": "Nie udało się odczytać, czym zajmują się zespoły."
     }
   },
   "notices": {
@@ -141,7 +151,8 @@
       "few": "{{n}} komunikaty w ciągu minuty",
       "many": "{{n}} komunikatów w ciągu minuty",
       "other": "{{n}} komunikatu w ciągu minuty"
-    }
+    },
+    "emptyHint": "Tutaj pojawiają się komunikaty o runnerach obsługujących projekty."
   },
   "push": {
     "title": "Powiadomienia",
@@ -343,7 +354,14 @@
       "access": "dostępy",
       "release": "wydanie"
     },
-    "projectDecisions": "Decyzje projektu"
+    "projectDecisions": "Decyzje projektu",
+    "empty": {
+      "hint": "Gdy zespół będzie potrzebował decyzji, pytanie pojawi się tutaj i przyjdzie powiadomienie.",
+      "setupTitle": "Brak pytań, ale projekt wymaga konfiguracji",
+      "setupBody": "Należy dokończyć konfigurację projektu: otworzyć ją i przejść pozostałe kroki.",
+      "openSetup": "Otwórz konfigurację",
+      "writePm": "Napisz do PM"
+    }
   },
   "answer": {
     "command": {
@@ -1290,7 +1308,7 @@
     },
     "empty": {
       "title": "Brak projektów",
-      "body": "Wybierz repozytorium w sekcji „Dostępne na GitHubie” poniżej — pojawi się tutaj."
+      "body": "Po dodaniu repozytorium z GitHuba jego projekt pojawi się tutaj."
     },
     "waiting": {
       "one": "Do odpowiedzi: {{n}}",
@@ -1306,6 +1324,10 @@
       "mergedMonth": "ostatnie 30 dni",
       "unknown": "brak danych",
       "announce": "Puls zespołów: w pracy {{running}}, do odpowiedzi {{waiting}}, scalone dziś {{today}}, ostatnie 30 dni {{month}}"
+    },
+    "github": {
+      "line": "Dostępne na GitHubie: {{n}}",
+      "add": "Dodaj projekt z GitHuba"
     }
   },
   "settings": {
@@ -2087,7 +2109,11 @@
       "errorDescription": "GitHub nie odpowiedział. Należy sprawdzić połączenie i spróbować ponownie.",
       "compactEmptyTitle": "Ta kolumna jest pusta",
       "unavailableTitle": "Nie udało się odczytać",
-      "unavailableDescription": "Źródło nie odpowiedziało lub nie można mu ufać."
+      "unavailableDescription": "Źródło nie odpowiedziało lub nie można mu ufać.",
+      "startTitle": "Nic nie czeka na odpowiedź",
+      "startDescription": "Gdy zespół będzie potrzebował decyzji, pytanie pojawi się tutaj i przyjdzie powiadomienie.",
+      "startAction": "Napisz do PM",
+      "startContext": "Ostatnia decyzja: „Limit 5 godzin” · wczoraj"
     },
     "sheet": {
       "paused": "Wstrzymano",
@@ -2464,7 +2490,8 @@
     "listLabel": "Makiety i demo do decyzji",
     "emptyTitle": "Obecnie brak makiet do zatwierdzenia i otwartego demo",
     "emptyHint": "Gdy zespół przyśle makietę lub otworzy demo, pojawią się tutaj.",
-    "originsFailed": "Nie udało się odczytać adresu Storybooka projektu, więc podglądy pokazano jako linki."
+    "originsFailed": "Nie udało się odczytać adresu Storybooka projektu, więc podglądy pokazano jako linki.",
+    "emptyAction": "Otwórz tablicę"
   },
   "runners": {
     "title": "Runnery",

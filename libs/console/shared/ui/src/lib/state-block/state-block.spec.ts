@@ -14,7 +14,13 @@ import { StateBlock, StateKind } from './state-block';
     [pressed]="pressed()"
     [compact]="compact()"
     [sealed]="sealed()"
-  />`,
+    [start]="start()"
+  >
+    <a tc-state-action href="/next">Next</a>
+    @if (hasContext()) {
+      <p tc-state-context>Context</p>
+    }
+  </tc-state-block>`,
 })
 class Host {
   readonly kind = signal<StateKind>('loading');
@@ -24,6 +30,8 @@ class Host {
   readonly pressed = signal(false);
   readonly compact = signal(false);
   readonly sealed = signal(false);
+  readonly start = signal(false);
+  readonly hasContext = signal(false);
 }
 
 describe('StateBlock', () => {
@@ -111,6 +119,42 @@ describe('StateBlock', () => {
     await fixture.whenStable();
     expect(seal()).toBeNull();
     expect(block.querySelector('tc-icon')).not.toBeNull();
+  });
+
+  describe('start (#1423 O5)', () => {
+    async function startBlock() {
+      const view = await render();
+      view.fixture.componentInstance.kind.set('empty');
+      view.fixture.componentInstance.title.set('Nothing waits');
+      view.fixture.componentInstance.start.set(true);
+      await view.fixture.whenStable();
+      return view;
+    }
+
+    it('starts top-left with the action under the title, and no context slot when none is given', async () => {
+      const { block, title } = await startBlock();
+      expect(block.classList.contains('tc-state-block--start')).toBe(true);
+      expect(title()).toBe('Nothing waits');
+      expect(block.querySelector('.tc-state-block__actions a')?.getAttribute('href')).toBe('/next');
+      expect(block.querySelector('.tc-state-block__context')?.childElementCount).toBe(0);
+    });
+
+    it('carries the context the caller projects after the action', async () => {
+      const { fixture, block } = await startBlock();
+      fixture.componentInstance.hasContext.set(true);
+      await fixture.whenStable();
+      const context = block.querySelector('.tc-state-block__context');
+      expect(context?.textContent?.trim()).toBe('Context');
+      expect(block.querySelector('.tc-state-block__actions')?.nextElementSibling).toBe(context);
+    });
+
+    it('gives way to compact, which stays a single quiet line', async () => {
+      const { fixture, block } = await startBlock();
+      fixture.componentInstance.compact.set(true);
+      await fixture.whenStable();
+      expect(block.classList.contains('tc-state-block--start')).toBe(false);
+      expect(block.classList.contains('tc-state-block--compact')).toBe(true);
+    });
   });
 
   describe('clear desk (#354)', () => {
