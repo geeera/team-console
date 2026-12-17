@@ -21,6 +21,7 @@ concurrency:
 
 # The gitleaks and Semgrep pins (exact version and image digest) live in .github/scanners/*.Dockerfile, where
 # Dependabot's `docker` ecosystem bumps them (#48); tools/ci/scanner-image.sh reads them and refuses a looser pin.
+# A Docker Hub pin (Semgrep) is pulled by the same digest through mirror.gcr.io, never from Docker Hub (#1468).
 env:
   ACTIONLINT_VERSION: 1.7.12
   ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8

@@ -42,8 +42,8 @@ GITLEAKS="ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:${DIGEST}"
 SEMGREP="semgrep/semgrep:1.177.0@sha256:${DIGEST}"
 
 accepts 'a gitleaks pin under comments' gitleaks $'# why\n\n  # indented comment\nFROM '"${GITLEAKS}"$'\n' "${GITLEAKS}"
-accepts 'a semgrep pin without a trailing newline' semgrep "FROM ${SEMGREP}" "${SEMGREP}"
-accepts 'a multi-digit version' semgrep $'FROM semgrep/semgrep:10.200.31@sha256:'"${DIGEST}"$'\n' "semgrep/semgrep:10.200.31@sha256:${DIGEST}"
+accepts 'a semgrep pin without a trailing newline, pulled through the mirror' semgrep "FROM ${SEMGREP}" "mirror.gcr.io/${SEMGREP}"
+accepts 'a multi-digit version' semgrep $'FROM semgrep/semgrep:10.200.31@sha256:'"${DIGEST}"$'\n' "mirror.gcr.io/semgrep/semgrep:10.200.31@sha256:${DIGEST}"
 
 refuses 'a tag without a digest' semgrep $'FROM semgrep/semgrep:1.177.0\n'
 refuses 'a digest without a tag' semgrep $'FROM semgrep/semgrep@sha256:'"${DIGEST}"$'\n'
@@ -54,6 +54,7 @@ refuses 'an upper-case digest' semgrep $'FROM semgrep/semgrep:1.177.0@sha256:'"$
 refuses 'another image under the scanner name' semgrep "FROM ${GITLEAKS}"$'\n'
 refuses 'the same image from another registry' gitleaks $'FROM evil.example/gitleaks/gitleaks:v8.30.1@sha256:'"${DIGEST}"$'\n'
 refuses 'a look-alike registry host' gitleaks $'FROM ghcrXio/gitleaks/gitleaks:v8.30.1@sha256:'"${DIGEST}"$'\n'
+refuses 'the mirror written into the pin' semgrep $'FROM mirror.gcr.io/semgrep/semgrep:1.177.0@sha256:'"${DIGEST}"$'\n'
 refuses 'a second FROM' semgrep "FROM ${SEMGREP}"$'\n'"FROM ${SEMGREP}"$'\n'
 refuses 'an instruction after the pin' semgrep "FROM ${SEMGREP}"$'\nRUN true\n'
 refuses 'a build stage name' semgrep "FROM ${SEMGREP} AS scanner"$'\n'
