@@ -152,6 +152,10 @@ describe('DecisionsPage (#1327 S3, #1445)', () => {
     await settle();
     expect(decisionCalls.at(-1)?.get('focus')).toBe('20');
     expect(decisionCalls.some((params) => params.toString() === '')).toBe(false);
+    expect(
+      [...root.querySelectorAll('[data-decision-id]')].map((row) => row.getAttribute('data-decision-id')),
+    ).toEqual(['22', '21', '20']);
+    expect(testid(root, 'decisions-newer')).toBeNull();
   });
 
   it('says a search over the cap is too long, with no retry that could never succeed', async () => {

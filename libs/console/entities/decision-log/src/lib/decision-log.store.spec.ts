@@ -235,6 +235,22 @@ describe('DecisionLogStore', () => {
       expect(store.focused()).toBe(20);
     });
 
+    it('keeps the newer entries already shown, and their cursor, when a refresh reads the focused page again', async () => {
+      api.answers.push(page([20, 19], null, 30, PREV));
+      await store.load(NO_DECISION_FILTERS, 20);
+      api.answers.push(page([22, 21], null, 30, '2026-12-07T10:00:00.000Z/22'));
+      await store.newer();
+      api.answers.push(page([21, 20, 19], null, 31, PREV));
+      await store.refresh();
+      expect(store.entries().map((entry) => entry.id)).toEqual([22, 21, 20, 19]);
+      expect(store.total()).toBe(31);
+      expect(store.hasNewer()).toBe(true);
+      api.answers.push(page([23], null, 31, null));
+      await store.newer();
+      expect(api.calls.at(-1)).toEqual({ before: '2026-12-07T10:00:00.000Z/22' });
+      expect(store.entries().map((entry) => entry.id)).toEqual([23, 22, 21, 20, 19]);
+    });
+
     it('marks the list stale when the newer page fails, keeping what is shown', async () => {
       api.answers.push(page([20], null, 30, PREV));
       await store.load(NO_DECISION_FILTERS, 20);

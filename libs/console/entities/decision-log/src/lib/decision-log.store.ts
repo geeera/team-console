@@ -42,6 +42,8 @@ export class DecisionLogStore {
   private readonly api = inject(DecisionLogApi);
   /** Bumped by every read; an answer for an older number is dropped. */
   private generation = 0;
+  /** How many entries at the top «Показать новее» added above the focused page since the last load. */
+  private prepended = 0;
 
   readonly status = signal<DecisionLogStatus>('idle');
   readonly entries = signal<readonly DecisionLogEntryDto[]>([]);
@@ -95,6 +97,7 @@ export class DecisionLogStore {
         return;
       }
       this.entries.set(page.decisions);
+      this.prepended = 0;
       this.total.set(page.total);
       this.next.set(page.next);
       this.prev.set(page.prev);
@@ -188,7 +191,8 @@ export class DecisionLogStore {
 
   /**
    * Reads the current filters again with the list kept (on return to the app, back online). A focused list reads its
-   * focused page again, never the first page: the reader stays where the link put them.
+   * focused page again, never the first page: the reader stays where the link put them, and the newer entries
+   * «Показать новее» put above it stay too, with the cursor above them.
    */
   async refresh(): Promise<void> {
     const focus = this.focused();
@@ -201,10 +205,15 @@ export class DecisionLogStore {
       if (generation !== this.generation) {
         return;
       }
-      this.entries.set(page.decisions);
+      const kept = this.entries().slice(0, this.prepended);
+      const keptIds = new Set(kept.map((entry) => entry.id));
+      this.entries.set([...kept, ...page.decisions.filter((entry) => !keptIds.has(entry.id))]);
+      this.prepended = kept.length;
       this.total.set(page.total);
       this.next.set(page.next);
-      this.prev.set(page.prev);
+      if (kept.length === 0) {
+        this.prev.set(page.prev);
+      }
       this.staleSince.set(null);
       this.readAt.set(new Date());
     } catch (error: unknown) {
@@ -265,6 +274,7 @@ export class DecisionLogStore {
       const known = new Set(this.entries().map((entry) => entry.id));
       const added = page.decisions.filter((entry) => !known.has(entry.id));
       this.entries.update((rows) => [...added, ...rows]);
+      this.prepended += added.length;
       this.total.set(page.total);
       this.prev.set(page.prev);
       this.staleSince.set(null);
