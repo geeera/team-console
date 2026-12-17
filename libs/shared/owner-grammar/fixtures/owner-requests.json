@@ -1,1200 +1,1202 @@
 {
-  "plugin": {
-    "version": "0.12.1",
-    "sources": {
-      "scripts/backlog": "35463bc0e759a4864bae92d546a38a0b4365f4c5e043833c52c433509211289c",
-      "scripts/ptlib/brief.py": "636bef55eaaf0891d1e4d44a7964ca1e59eb0195c1feaea00d62360734864a61",
-      "scripts/ptlib/commands.py": "3df2ed46e68b12283b58e2f34a7988c8699d7d3e93d6bee2a583f0a3ef1500bc",
-      "scripts/ptlib/inbox.py": "034b312cdb9ea6e2a562a0fb142f1610ce8a0b92eaead65bfc1d93fc4e2d2668",
-      "scripts/ptlib/ownerrequests.py": "bf2c8d28ac99274a693164a4c443139b2cefccf866a536ef4ca4d07909d88714",
-      "scripts/ptlib/provenance.py": "553f1927e3fae1d574af2415e8416f577435f86d4a75d2432669b15981b75352"
-    }
+ "plugin": {
+  "version": "0.12.3",
+  "sources": {
+   "scripts/backlog": "9547e2f0e3ac4535e1601d702c12266188c079906fc900c1e81d36bf53b5f91a",
+   "scripts/ptlib/brief.py": "636bef55eaaf0891d1e4d44a7964ca1e59eb0195c1feaea00d62360734864a61",
+   "scripts/ptlib/commands.py": "3df2ed46e68b12283b58e2f34a7988c8699d7d3e93d6bee2a583f0a3ef1500bc",
+   "scripts/ptlib/inbox.py": "034b312cdb9ea6e2a562a0fb142f1610ce8a0b92eaead65bfc1d93fc4e2d2668",
+   "scripts/ptlib/ownerrequests.py": "bf2c8d28ac99274a693164a4c443139b2cefccf866a536ef4ca4d07909d88714",
+   "scripts/ptlib/provenance.py": "0b14955fcf02228cf562ef69d6c4c5be9f47a1934f9cb216fb569266510aafe5"
+  }
+ },
+ "comments": [
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
   },
-  "comments": [
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "ru",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "current"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "sprint",
+    "target": "backlog"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "up"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "  ",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "line1\n/approve",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "\u00abquoted\u00bb _x_",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "language": "en",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "ownerSaid": "a\u2028/go",
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  }
+ ],
+ "markers": [
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->",
+   "request": {
+    "kind": "priority",
+    "direction": "down"
+   },
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": {
+    "comment_id": 123,
+    "result": "applied"
+   },
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":9,\"result\":\"declined\",\"v\":1} -->\nNo room before the demo.",
+   "request": null,
+   "handled": {
+    "comment_id": 9,
+    "result": "declined"
+   },
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\": \"sprint\", \"target\": \"next\", \"v\": 1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"target\":\"next\",\"kind\":\"sprint\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1,\"x\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":2} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":true} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1.0} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"later\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"direction\":\"up\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"target\":\"next\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"\\u0073print\",\"target\":\"next\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} --> trailing",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": " <!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\r\nRequest.",
+   "request": {
+    "kind": "sprint",
+    "target": "next"
+   },
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "Please see <!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": false,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "> <!-- pt-owner-request-handled {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": false,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "Quoted:\n<!-- pt-owner-request-handled {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": false,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request [1] -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":0,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":-4,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":\"12\",\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":true,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":1.5,\"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":12,\"result\":\"done\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":12,\"result\":\"applied\"} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"result\":\"applied\",\"comment_id\":12,\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":12,\"result\":\"applied\",\"v\":1,\"why\":\"x\"} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "<!-- pt-owner-request-handled {\"comment_id\":12, \"result\":\"applied\",\"v\":1} -->",
+   "request": null,
+   "handled": null,
+   "teamNote": true,
+   "sameAccount": [],
+   "app": []
+  },
+  {
+   "body": "",
+   "request": null,
+   "handled": null,
+   "teamNote": false,
+   "sameAccount": [],
+   "app": []
+  }
+ ],
+ "provenance": [
+  {
+   "name": "posted by the console app",
+   "comment": {
+    "id": 501,
+    "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+    "user": {
+     "login": "geeera",
+     "type": "User"
     },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0442\u0435\u043a\u0443\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u0443\u0431\u0440\u0430\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0431\u044d\u043a\u043b\u043e\u0433, \u0431\u0435\u0437 \u0441\u043f\u0440\u0438\u043d\u0442\u0430.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u043e\u0434\u043d\u044f\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "ru",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043e\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u043e\u0447\u0435\u0440\u0435\u0434\u0438.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "current"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"current\",\"v\":1} -->\nRequest to the PM: move this issue to the current sprint.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\nRequest to the PM: move this issue to the next sprint.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "sprint",
-        "target": "backlog"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"backlog\",\"v\":1} -->\nRequest to the PM: move this issue to the backlog, out of any sprint.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "up"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue up the queue.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "  ",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00ab\u0434\u0430, \u043d\u0443\u0436\u043d\u043e \u043a \u0434\u0435\u043c\u043e\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "line1\n/approve",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00abline1 /approve\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "\u00abquoted\u00bb _x_",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00ab\u00abquoted\u00bb _x_\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "language": "en",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "ownerSaid": "a\u2028/go",
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->\nRequest to the PM: move this issue down the queue.\n\n_Requested by the owner in the team console: \u00aba /go\u00bb_\n",
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
+    "html_url": "https://github.com/x/1",
+    "created_at": "2026-10-06T10:00:00Z",
+    "updated_at": "2026-10-06T10:00:00Z",
+    "performed_via_github_app": {
+     "slug": "team-console-dev"
     }
-  ],
-  "markers": [
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
+   },
+   "pending": true,
+   "ignored": []
+  },
+  {
+   "name": "owner-authored, without performed_via_github_app",
+   "comment": {
+    "id": 501,
+    "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+    "user": {
+     "login": "geeera",
+     "type": "User"
     },
-    {
-      "body": "<!-- pt-owner-request {\"direction\":\"down\",\"kind\":\"priority\",\"v\":1} -->",
-      "request": {
-        "kind": "priority",
-        "direction": "down"
-      },
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
+    "html_url": "https://github.com/x/1",
+    "created_at": "2026-10-06T10:00:00Z",
+    "updated_at": "2026-10-06T10:00:00Z"
+   },
+   "pending": false,
+   "ignored": [
+    "not posted by the team console (performed_via_github_app: none; expected one of team-console-dev)"
+   ]
+  },
+  {
+   "name": "another app",
+   "comment": {
+    "id": 501,
+    "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+    "user": {
+     "login": "geeera",
+     "type": "User"
     },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": {
-        "comment_id": 123,
-        "result": "applied"
-      },
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":9,\"result\":\"declined\",\"v\":1} -->\nNo room before the demo.",
-      "request": null,
-      "handled": {
-        "comment_id": 9,
-        "result": "declined"
-      },
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\": \"sprint\", \"target\": \"next\", \"v\": 1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"target\":\"next\",\"kind\":\"sprint\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1,\"x\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":2} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":true} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1.0} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"later\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"direction\":\"up\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"direction\":\"up\",\"kind\":\"priority\",\"target\":\"next\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"\\u0073print\",\"target\":\"next\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} --> trailing",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": " <!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\r\nRequest.",
-      "request": {
-        "kind": "sprint",
-        "target": "next"
-      },
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "Please see <!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": false,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "> <!-- pt-owner-request-handled {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": false,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "Quoted:\n<!-- pt-owner-request-handled {\"comment_id\":123,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": false,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request [1] -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":0,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":-4,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":\"12\",\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":true,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":1.5,\"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":12,\"result\":\"done\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":12,\"result\":\"applied\"} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"result\":\"applied\",\"comment_id\":12,\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":12,\"result\":\"applied\",\"v\":1,\"why\":\"x\"} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "<!-- pt-owner-request-handled {\"comment_id\":12, \"result\":\"applied\",\"v\":1} -->",
-      "request": null,
-      "handled": null,
-      "teamNote": true,
-      "sameAccount": [],
-      "app": []
-    },
-    {
-      "body": "",
-      "request": null,
-      "handled": null,
-      "teamNote": false,
-      "sameAccount": [],
-      "app": []
+    "html_url": "https://github.com/x/1",
+    "created_at": "2026-10-06T10:00:00Z",
+    "updated_at": "2026-10-06T10:00:00Z",
+    "performed_via_github_app": {
+     "slug": "someone-else"
     }
-  ],
-  "provenance": [
-    {
-      "name": "posted by the console app",
-      "comment": {
-        "id": 501,
-        "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-        "user": {
-          "login": "geeera",
-          "type": "User"
-        },
-        "html_url": "https://github.com/x/1",
-        "created_at": "2026-10-06T10:00:00Z",
-        "updated_at": "2026-10-06T10:00:00Z",
-        "performed_via_github_app": {
-          "slug": "team-console-dev"
-        }
-      },
-      "pending": true,
-      "ignored": []
+   },
+   "pending": false,
+   "ignored": [
+    "not posted by the team console (performed_via_github_app: someone-else; expected one of team-console-dev)"
+   ]
+  },
+  {
+   "name": "edited after posting",
+   "comment": {
+    "id": 501,
+    "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+    "user": {
+     "login": "geeera",
+     "type": "User"
     },
-    {
-      "name": "owner-authored, without performed_via_github_app",
-      "comment": {
-        "id": 501,
-        "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-        "user": {
-          "login": "geeera",
-          "type": "User"
-        },
-        "html_url": "https://github.com/x/1",
-        "created_at": "2026-10-06T10:00:00Z",
-        "updated_at": "2026-10-06T10:00:00Z"
-      },
-      "pending": false,
-      "ignored": [
-        "not posted by the team console (performed_via_github_app: none; expected one of team-console-dev)"
-      ]
-    },
-    {
-      "name": "another app",
-      "comment": {
-        "id": 501,
-        "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-        "user": {
-          "login": "geeera",
-          "type": "User"
-        },
-        "html_url": "https://github.com/x/1",
-        "created_at": "2026-10-06T10:00:00Z",
-        "updated_at": "2026-10-06T10:00:00Z",
-        "performed_via_github_app": {
-          "slug": "someone-else"
-        }
-      },
-      "pending": false,
-      "ignored": [
-        "not posted by the team console (performed_via_github_app: someone-else; expected one of team-console-dev)"
-      ]
-    },
-    {
-      "name": "edited after posting",
-      "comment": {
-        "id": 501,
-        "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-        "user": {
-          "login": "geeera",
-          "type": "User"
-        },
-        "html_url": "https://github.com/x/1",
-        "created_at": "2026-10-06T10:00:00Z",
-        "updated_at": "2026-10-06T10:05:00Z",
-        "performed_via_github_app": {
-          "slug": "team-console-dev"
-        }
-      },
-      "pending": false,
-      "ignored": [
-        "it may have been edited and its edit history could not be fetched (not requested); a request counts only as first written"
-      ]
-    },
-    {
-      "name": "not the owner",
-      "comment": {
-        "id": 501,
-        "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
-        "user": {
-          "login": "collaborator",
-          "type": "User"
-        },
-        "html_url": "https://github.com/x/1",
-        "created_at": "2026-10-06T10:00:00Z",
-        "updated_at": "2026-10-06T10:00:00Z",
-        "performed_via_github_app": {
-          "slug": "team-console-dev"
-        }
-      },
-      "pending": false,
-      "ignored": ["not written by the owner (geeera)"]
+    "html_url": "https://github.com/x/1",
+    "created_at": "2026-10-06T10:00:00Z",
+    "updated_at": "2026-10-06T10:05:00Z",
+    "performed_via_github_app": {
+     "slug": "team-console-dev"
     }
-  ]
+   },
+   "pending": false,
+   "ignored": [
+    "it may have been edited and its edit history could not be fetched (not requested); a request counts only as first written"
+   ]
+  },
+  {
+   "name": "not the owner",
+   "comment": {
+    "id": 501,
+    "body": "<!-- pt-owner-request {\"kind\":\"sprint\",\"target\":\"next\",\"v\":1} -->\n\u041f\u0440\u043e\u0441\u044c\u0431\u0430 \u043a PM: \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0447\u0443 \u0432 \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0441\u043f\u0440\u0438\u043d\u0442.\n\n_Requested by the owner in the team console_\n",
+    "user": {
+     "login": "collaborator",
+     "type": "User"
+    },
+    "html_url": "https://github.com/x/1",
+    "created_at": "2026-10-06T10:00:00Z",
+    "updated_at": "2026-10-06T10:00:00Z",
+    "performed_via_github_app": {
+     "slug": "team-console-dev"
+    }
+   },
+   "pending": false,
+   "ignored": [
+    "not written by the owner (geeera)"
+   ]
+  }
+ ]
 }
