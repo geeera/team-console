@@ -43,7 +43,8 @@
     </h2>
   </section>
   } @else if (summary().ready) {
-  <tc-card stamp="positive" flush data-testid="setup-result">
+  <!-- #1423 S4b (UI audit V6): the body stops short of the stamp instead of running under it. -->
+  <tc-card stamp="positive" stampAside flush data-testid="setup-result">
     <h2 #result tc-card-title tabindex="-1">
       @if (summary().waiting > 0) { {{ 'settings.setup.readyWaiting.title' | transloco }} } @else { {{
       'settings.setup.ready.title' | transloco: { name: project.displayName } }} }

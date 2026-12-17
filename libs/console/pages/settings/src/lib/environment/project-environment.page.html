@@ -72,51 +72,58 @@
         [attr.data-environment]="section.environment"
         [attr.aria-labelledby]="'env-s-' + section.environment"
       >
-        <h2 class="penv__title" [id]="'env-s-' + section.environment">
-          <code>{{ section.environment }}</code>
-          @if (section.isThisConsole) {
-          <span class="penv__this"
-            ><span class="tc-sr-only">, </span><i class="penv__dot" aria-hidden="true"></i>{{
-            'env.project.this' | transloco }}</span
-          >
-          }
-        </h2>
-        <tc-environment-summary
-          [status]="status()"
-          [environment]="section.environment"
-          [isThisConsole]="section.isThisConsole"
-          [missing]="section.missing"
-          [optionalMissing]="section.optionalMissing"
-          [title]="summaryTitle(section)"
-          [missingBody]="'env.project.sum.missingBody' | transloco"
-          [otherLine]="otherLine(section)"
-          [errorTitle]="'env.project.err.load' | transloco"
-          [headingLevel]="3"
-          (jump)="jumpToFirstMissing(section)"
-        />
-        @for (part of [{ key: 'required', rows: section.required }, { key: 'optional', rows: section.optional
-        }]; track part.key) { @if (part.rows.length > 0) {
-        <div class="penv__part" [attr.data-part]="part.key">
-          <h3 class="penv__part-title tc-kicker" [id]="'env-s-' + section.environment + '-' + part.key">
-            {{ 'env.project.' + part.key | transloco }}
-          </h3>
-          <div
-            class="env__rows"
-            role="list"
-            [attr.aria-labelledby]="'env-s-' + section.environment + '-' + part.key"
-          >
-            @for (row of part.rows; track row.row.id) {
-            <tc-environment-row
-              [quietOptional]="true"
-              [view]="row"
-              [environment]="section.environment"
-              [link]="linkOf(section.environment, row)"
-              [current]="screen.openId() === row.row.id"
-            />
-            }
+        <!-- #1423 S4b: the environment's name beside its summary and rows in a wide list. -->
+        <tc-split-section>
+          <div tcSplitLabel>
+            <h2 class="penv__title" [id]="'env-s-' + section.environment">
+              <code>{{ section.environment }}</code>
+              @if (section.isThisConsole) {
+              <span class="penv__this"
+                ><span class="tc-sr-only">, </span><i class="penv__dot" aria-hidden="true"></i>{{
+                'env.project.this' | transloco }}</span
+              >
+              }
+            </h2>
           </div>
-        </div>
-        } }
+          <div class="penv__body">
+            <tc-environment-summary
+              [status]="status()"
+              [environment]="section.environment"
+              [isThisConsole]="section.isThisConsole"
+              [missing]="section.missing"
+              [optionalMissing]="section.optionalMissing"
+              [title]="summaryTitle(section)"
+              [missingBody]="'env.project.sum.missingBody' | transloco"
+              [otherLine]="otherLine(section)"
+              [errorTitle]="'env.project.err.load' | transloco"
+              [headingLevel]="3"
+              (jump)="jumpToFirstMissing(section)"
+            />
+            @for (part of [{ key: 'required', rows: section.required }, { key: 'optional', rows:
+            section.optional }]; track part.key) { @if (part.rows.length > 0) {
+            <div class="penv__part" [attr.data-part]="part.key">
+              <h3 class="penv__part-title tc-kicker" [id]="'env-s-' + section.environment + '-' + part.key">
+                {{ 'env.project.' + part.key | transloco }}
+              </h3>
+              <div
+                class="env__rows"
+                role="list"
+                [attr.aria-labelledby]="'env-s-' + section.environment + '-' + part.key"
+              >
+                @for (row of part.rows; track row.row.id) {
+                <tc-environment-row
+                  [quietOptional]="true"
+                  [view]="row"
+                  [environment]="section.environment"
+                  [link]="linkOf(section.environment, row)"
+                  [current]="screen.openId() === row.row.id"
+                />
+                }
+              </div>
+            </div>
+            } }
+          </div>
+        </tc-split-section>
       </section>
       } @if (quietList(); as list) {
       <p class="penv__quiet" data-testid="env-quiet">{{ 'env.project.none' | transloco: { list } }}</p>

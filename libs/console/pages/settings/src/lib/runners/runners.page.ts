@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import {
@@ -29,7 +30,17 @@ import { ProjectDispatchEditor } from '@console/features/project-dispatch';
 import { RunnerPolicyEditor } from '@console/features/runner-policy';
 import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Field, Icon, injectRetryFocus, Select, StateBlock } from '@console/shared/ui';
+import {
+  Button,
+  Field,
+  Icon,
+  injectRetryFocus,
+  SectionIndex,
+  type SectionIndexItem,
+  Select,
+  SplitSection,
+  StateBlock,
+} from '@console/shared/ui';
 import {
   isRunnerScopeFixed,
   type LimitsRunnerDto,
@@ -54,7 +65,9 @@ import {
     RouterLink,
     RunnerCard,
     RunnerPolicyEditor,
+    SectionIndex,
     Select,
+    SplitSection,
     StateBlock,
     TranslocoPipe,
   ],
@@ -70,6 +83,7 @@ export class RunnersPage {
   private readonly manage = inject(ManageRunner);
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly restoreRetryFocus = injectRetryFocus(() => this.heading());
   private readonly limitsApi = inject(RunnerLimitsApi);
@@ -110,6 +124,27 @@ export class RunnersPage {
     return slug === null ? null : { kind: 'project', slug };
   });
 
+  /** The placement note, said once above both editors (#1423 S4b, UX audit B2); each Save names it. */
+  protected readonly policyNoteId = 'runners-policy-note';
+
+  private readonly lang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  });
+  /** The section index beside the sections from a 960 px column (#1423 S4b, O3), as on Settings › Team. */
+  protected readonly sectionIndex = computed((): readonly SectionIndexItem[] => {
+    this.lang();
+    const entry = (id: string, key: string): SectionIndexItem => ({
+      id,
+      title: this.transloco.translate(key),
+    });
+    return [
+      entry('runners-sec-machines', 'runners.machines'),
+      ...(this.accountScope() === null ? [] : [entry('runners-sec-account', 'runners.policy.account')]),
+      entry('runners-sec-project', 'runners.policy.project'),
+      ...(this.projectSlug() === null ? [] : [entry('runners-sec-dispatch', 'runners.dispatch.title')]),
+    ];
+  });
+
   /** #797: a hosted or Actions runner keeps the scope the console gave it; its card shows «Изменить проекты» locked. */
   protected readonly isScopeFixed = isRunnerScopeFixed;
 
@@ -127,6 +162,14 @@ export class RunnersPage {
       const accountId = this.store.account()?.id ?? null;
       untracked(() => void this.readLimits(accountId));
     });
+  }
+
+  /** The index's link: bring the section's heading to the top and focus it, so reading goes on from there. */
+  protected goToSection(id: string): void {
+    const heading = this.host.nativeElement.querySelector<HTMLElement>(`#${id} .subpage__target`);
+    // jsdom has no scrollIntoView.
+    heading?.scrollIntoView?.({ block: 'start' });
+    heading?.focus({ preventScroll: true });
   }
 
   /** «Лимиты Claude: 5 часов — 62 %, сброс в 18:00» on a subscription runner's card; `null` for no line. */

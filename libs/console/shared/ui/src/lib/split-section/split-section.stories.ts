@@ -6,6 +6,7 @@ import { darkTheme, phoneViewport, pultDay, pultNight } from '../../../.storyboo
 import { Card } from '../card/card';
 import { Field, FieldControl } from '../field/field';
 import { NumberInput } from '../number-input/number-input';
+import { SectionIndex } from '../section-index/section-index';
 import { SplitSection } from './split-section';
 
 /**
@@ -17,9 +18,6 @@ import { SplitSection } from './split-section';
 const styles = `
   .demo__title { margin: 0; font: var(--type-section-title); }
   .demo__lead { margin: var(--space-2) 0 0; max-width: var(--measure); color: var(--text-2); font: var(--type-meta); }
-  .demo__index { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0;
-    list-style: none; }
-  .demo__index a { color: var(--text-2); }
   .demo__stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 `;
 
@@ -54,7 +52,16 @@ const meta: Meta = {
   title: 'Kit/Split section',
   decorators: [
     moduleMetadata({
-      imports: [Card, Field, FieldControl, FormsModule, NumberInput, SplitSection, TranslocoPipe],
+      imports: [
+        Card,
+        Field,
+        FieldControl,
+        FormsModule,
+        NumberInput,
+        SectionIndex,
+        SplitSection,
+        TranslocoPipe,
+      ],
     }),
   ],
   parameters: { layout: 'fullscreen' },
@@ -70,18 +77,23 @@ type Story = StoryObj;
 /** Label column beside the controls from a 960 px container; the field grid fills the control column. */
 export const Sections: Story = {};
 
-/** A long page's section index: sticky beside the sections, hidden once they stack. */
-export const SectionIndex: Story = {
+/**
+ * A long page's section index (`tc-section-index`, #1423 S4b): sticky beside the sections, hidden once they stack; the
+ * section being read is marked `aria-current`. A field's hint sits under its input, so the inputs stay in one row.
+ */
+export const Index: Story = {
   render: () => ({
     template: `
       <main class="tc-page tc-page--wide">
         <tc-split-section whenNarrow="hide" labelKind="index">
-          <nav tcSplitLabel [attr.aria-label]="'stories.list.ariaProjects' | transloco">
-            <ul class="demo__index">
-              <li><a href="#one">{{ 'stories.field.langLabel' | transloco }}</a></li>
-              <li><a href="#two">{{ 'stories.field.reasonLabel' | transloco }}</a></li>
-            </ul>
-          </nav>
+          <tc-section-index
+            tcSplitLabel
+            [label]="'stories.list.ariaProjects' | transloco"
+            [items]="[
+              { id: 'one', title: 'stories.field.langLabel' | transloco, summary: 'stories.card.body' | transloco },
+              { id: 'two', title: 'stories.field.reasonLabel' | transloco }
+            ]"
+          />
           <div class="demo__stack">
             <tc-card id="one">${numbers}</tc-card>
             <tc-card id="two">${numbers}</tc-card>

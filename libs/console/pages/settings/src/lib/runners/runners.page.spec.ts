@@ -161,6 +161,37 @@ describe('RunnersPage (/settings/runners, #464)', () => {
     expect(api.dispatch).toHaveBeenCalledWith('storify');
   });
 
+  it('indexes its sections, says the placement note once for both editors, and jumps to a picked section (#1423 S4b)', async () => {
+    const { root, find } = await open();
+    const links = [...(find('runners-index')?.querySelectorAll('a') ?? [])];
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Машины',
+      'По умолчанию для аккаунта',
+      'Для проекта',
+      'Где выполнять задания',
+    ]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#runners-sec-machines',
+      '#runners-sec-account',
+      '#runners-sec-project',
+      '#runners-sec-dispatch',
+    ]);
+    for (const link of links) {
+      expect(root.querySelector(link.getAttribute('href') ?? '')).not.toBeNull();
+    }
+
+    expect(find('runners-policy-note')?.textContent).toContain('Подключать раннеры заново не нужно.');
+    expect(root.querySelectorAll('.policy__note')).toHaveLength(0);
+    for (const save of root.querySelectorAll('[data-testid="runner-policy-save"]')) {
+      expect(save.getAttribute('aria-describedby')).toBe('runners-policy-note');
+    }
+
+    links[2]?.click();
+    await settle();
+    expect(document.activeElement).toBe(find('runners-policy-project')?.querySelector('h3'));
+    expect(links[2]?.getAttribute('aria-current')).toBe('location');
+  });
+
   it('shows the empty state with the enrolment call to action, which opens the wizard for the account', async () => {
     const { find, wizard, enrol, api } = await open({
       list: () => ({

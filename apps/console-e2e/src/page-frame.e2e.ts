@@ -160,7 +160,7 @@ test.describe('the one page frame (#1423 S2)', () => {
     page,
   }) => {
     for (const [screen, note] of [
-      [RUNNERS, `[data-testid="runners-policy-project"] .policy__note`],
+      [RUNNERS, `[data-testid="runners-policy-note"]`],
       [TEAM, `[data-testid="schedule"] .schedule__lead`],
       // #1435: the Team subscription note, a sibling prose block in the same schedule section.
       [TEAM, `[data-testid="schedule"] .schedule__risk`],

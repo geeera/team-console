@@ -15,7 +15,7 @@ import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { EnvironmentCopy, type ProjectSectionView, type RowView } from '@console/entities/environment';
 import { projectSetupRouteOf, ProjectsStore } from '@console/entities/project';
 import { ConsoleLanguage, pluralKeyOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Icon, StateBlock } from '@console/shared/ui';
+import { Button, Icon, SplitSection, StateBlock } from '@console/shared/ui';
 import type { Environment } from '@shared/contracts';
 import { EnvironmentRow } from './environment-row';
 import { EnvironmentScreen, ProjectEnvironmentScreen } from './environment-screen';
@@ -36,6 +36,7 @@ import { EnvironmentSummary } from './environment-summary';
     Icon,
     RouterLink,
     RouterOutlet,
+    SplitSection,
     StateBlock,
     TranslocoPipe,
   ],
