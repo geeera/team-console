@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * Error recovery leads where the fix happens (#366). Settings no longer lists projects (#194), so the console app
@@ -113,9 +114,9 @@ test.describe('error recovery (#366)', () => {
     page,
   }) => {
     await page.route(`**/api/v1/projects/${SLUG}/team/status`, async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as Record<string, unknown>;
-      await route.fulfill({ response, json: { ...body, ownerConnected: false } });
+      const fetched = await fetchRoute(route);
+      const body = fetched.json() as Record<string, unknown>;
+      await route.fulfill({ response: fetched.response, json: { ...body, ownerConnected: false } });
     });
     // The fake stack would leave for github.com; an address that is not GitHub's keeps the owner here with the reason.
     let connectStarted = false;

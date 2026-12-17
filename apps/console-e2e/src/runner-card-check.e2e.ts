@@ -5,6 +5,7 @@ import { ru } from './support/i18n';
 import { claimCheck, enrolRunner, finishCheck, type E2eRunner } from './support/runner';
 import { startOnPaperDesk } from './support/skin';
 import { seed, type Stack } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * «Проверить» on the runner card in Settings › Runners (#1062): the #1059 check, its routes and its panel, started
@@ -133,10 +134,10 @@ test('a runner below the minimum version shows C8 in the card’s check and star
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const body = (await response.json()) as { runners: { belowMinimum: boolean }[] };
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as { runners: { belowMinimum: boolean }[] };
     await route.fulfill({
-      response,
+      response: fetched.response,
       json: { ...body, runners: body.runners.map((row) => ({ ...row, belowMinimum: true })) },
     });
   });

@@ -5,6 +5,7 @@ import { ru } from './support/i18n';
 import { seedSessionOwners, signIn, type SessionOwner } from './support/session-owners';
 import { addProject, apiClient, fakePost, runCron, type Stack } from './support/stack';
 import { fetchResendingIdleResets } from './support/idle-reset';
+import { observeRoute } from './support/route-body';
 
 /**
  * The one-time import of earlier decisions (#1327 S4), end to end on the local stack: the owner's empty log offers
@@ -86,18 +87,16 @@ async function seedHistory(stack: Stack): Promise<void> {
 }
 
 /**
- * The status read the screen makes, captured from the wire (the body the console really got). The body is read once
- * and handed to `fulfill`, so the browser gets the same bytes the spec parsed.
+ * The status read the screen makes, captured from the wire (the body the console really got).
  */
 async function captureStatus(page: Page): Promise<() => DecisionImportStatusDto | null> {
   let latest: DecisionImportStatusDto | null = null;
   await page.route(`**/api/v1/projects/${SLUG}/decisions/import`, async (route) => {
-    const response = await route.fetch();
-    const body = await response.body();
-    if (route.request().method() === 'GET' && response.ok()) {
-      latest = JSON.parse(body.toString('utf8')) as DecisionImportStatusDto;
-    }
-    await route.fulfill({ response, body });
+    await observeRoute(route, (fetched) => {
+      if (route.request().method() === 'GET' && fetched.response.ok()) {
+        latest = fetched.json<DecisionImportStatusDto>();
+      }
+    });
   });
   return () => latest;
 }
@@ -119,12 +118,6 @@ test.beforeAll(async ({ stack }) => {
 
 test.beforeEach(async ({ page }) => {
   await signIn(page.context(), owner);
-});
-
-// The screens keep reading the status after the last assertion; a read still in `captureStatus` when the context
-// closes finds its response disposed (#1487). Nothing reads the capture past this point, so drop those late calls.
-test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test.afterAll(async ({ stack }) => {

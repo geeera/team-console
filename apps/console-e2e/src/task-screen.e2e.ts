@@ -4,6 +4,7 @@ import { expectAccessibleInPult, pseudoBackgroundOf, startOnPaperDesk, tokenColo
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
 import { createItem, createSprint, patchItem, switchToConsoleTracker } from './support/tracker-seed';
+import { fetchRoute } from './support/route-body';
 
 /**
  * The task screen (#435, #409 §2.1): read, edit title and details, status and kind pickers, History, comments, the
@@ -79,8 +80,8 @@ test('names the role working the task with its glyph, and hues the History dots 
   page,
 }) => {
   await page.route(`**/api/v1/projects/${SLUG}/jobs?*`, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { jobs: unknown[] };
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as { jobs: unknown[] };
     const now = new Date().toISOString();
     const running = {
       id: '01M6YSNJ00000000000001259A',
@@ -103,7 +104,7 @@ test('names the role working the task with its glyph, and hues the History dots 
       finishedAt: null,
       result: null,
     };
-    await route.fulfill({ response, json: { ...body, jobs: [running, ...body.jobs] } });
+    await route.fulfill({ response: fetched.response, json: { ...body, jobs: [running, ...body.jobs] } });
   });
   // «Пульт» is the default skin (#1253): no switch and reload, which raced the console's own state write.
   await openTask(page);

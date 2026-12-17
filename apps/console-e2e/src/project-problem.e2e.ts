@@ -3,6 +3,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
 import { meetsMinTap } from './support/tap-target';
+import { fetchRoute } from './support/route-body';
 
 /**
  * The «Ждут вас» row of a project whose inbox could not be read (#214). The stack cannot cause the problem for real:
@@ -30,7 +31,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       page,
     }) => {
       await page.route('**/api/v1/needs-you', async (route) => {
-        const real = (await (await route.fetch()).json()) as NeedsYouDto;
+        const real = (await fetchRoute(route)).json<NeedsYouDto>();
         const unreadable: NeedsYouDto = {
           items: [],
           omittedProjects: [],

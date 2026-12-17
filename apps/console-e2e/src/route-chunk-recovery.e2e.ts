@@ -12,6 +12,7 @@ import {
   routeDeploys,
   writeNextBuild,
 } from './support/service-worker';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * A screen whose lazy chunk does not load (#1316) — seen right after an installed PWA switched to a new build, when
@@ -107,14 +108,14 @@ test('a screen chunk that keeps failing shows an error state after one reload, a
 }) => {
   const cutOff: string[] = [];
   await page.route(/\.js(\?.*)?$/, async (route: Route) => {
-    const response = await route.fetch();
-    const body = await response.text();
+    const fetched = await fetchRoute(route);
+    const body = fetched.text();
     if (OVERVIEW_DEFINITION.test(body)) {
       cutOff.push(route.request().url());
       await route.abort('aborted');
       return;
     }
-    await route.fulfill({ response, body });
+    await route.fulfill(forwarded(fetched));
   });
 
   await page.goto('/overview');

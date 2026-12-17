@@ -3,6 +3,7 @@ import type { SprintDto } from '@shared/contracts';
 import { expect, expectAccessible, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * The CI chip paints when the checks pass (#356). The mock GitHub's pull request #92 is running; the owner sees it on
@@ -36,8 +37,8 @@ test.beforeEach(async ({ request }) => {
 async function passAfterFirstRead(page: Page): Promise<void> {
   let reads = 0;
   await page.route(SPRINT, async (route) => {
-    const response = await route.fetch();
-    const read = (await response.json()) as SprintDto;
+    const fetched = await fetchRoute(route);
+    const read = fetched.json() as SprintDto;
     reads += 1;
     const body: SprintDto =
       reads > 1
@@ -48,7 +49,7 @@ async function passAfterFirstRead(page: Page): Promise<void> {
             ),
           }
         : read;
-    await route.fulfill({ response, json: body });
+    await route.fulfill({ response: fetched.response, json: body });
   });
 }
 
