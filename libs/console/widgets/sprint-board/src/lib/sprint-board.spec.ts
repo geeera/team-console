@@ -51,6 +51,7 @@ import {
   tileLayoutOf,
   visibleItemsOf,
 } from './sprint-board';
+import { BoardMoves } from './board-moves';
 
 // The plugin's own sprint (`backlog list --milestone`, `sprint-metrics`) for real repositories, written by
 // libs/worker/read-models/fixtures/golden.py.
@@ -2219,6 +2220,42 @@ describe('SprintBoard', () => {
       expect(root.querySelector('[data-testid="pulls"] a')?.getAttribute('href')).toBe(
         '/p/team-console/prs/45',
       );
+    });
+
+    it('#1423 S6: a task moved from the risen backlog into the empty sprint keeps the same backlog under the lanes', async () => {
+      const { root, settle, lanes } = await render(false, (host) => {
+        host.project.set(CONSOLE);
+        host.withBacklog.set(true);
+      });
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint());
+      http
+        .expectOne(JOBS)
+        .flush({ jobs: [], nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
+      http
+        .expectOne('/api/v1/accounts')
+        .flush({ accounts: [{ id: OWNER_ACCOUNT_ID, slug: 'o', name: 'O', role: 'member' }] });
+      http.expectOne(sprintsUrl(TC.slug)).flush({ sprints: [trackerSprint(4, '2026-10-16')] });
+      await settle();
+      http.expectOne((request) => request.url === itemsUrl(TC.slug)).flush({ items: [], next: null });
+      await settle();
+      const backlog = root.querySelector('[data-testid="backlog-stub"]');
+      expect(root.querySelector('.board__tasks')?.contains(backlog)).toBe(true);
+
+      TestBed.inject(BoardMoves).handlers.moved({
+        item: itemFixture({ key: 'TC-21', number: 21, title: 'Task 21', sprint: 4, status: 'approved' }),
+        from: null,
+        to: 4,
+        isUndo: false,
+      });
+      await settle();
+
+      expect(lanes()['approved']).toBe(1);
+      expect(root.querySelector('[data-testid="empty-sprint"]')).toBeNull();
+      // The very same node: the folders were not destroyed, so their rows and the focus in them stay.
+      expect(root.querySelector('[data-testid="backlog-stub"]')).toBe(backlog);
+      expect(root.querySelector('.board__tasks')?.contains(backlog)).toBe(true);
+      const tabs = root.querySelector('tc-tabs') as HTMLElement;
+      expect(tabs.nextElementSibling?.matches('[data-testid="backlog-stub"]') ?? false).toBe(false);
     });
 
     it('says there is no current sprint when the tracker has no open one, and reads no items', async () => {

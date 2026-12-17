@@ -17,7 +17,7 @@ import {
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, type ButtonSize } from '../button/button';
 import { Icon, type IconName } from '../icon/icon';
-import { Menu, type MenuSpec } from '../menu/menu';
+import { Menu, type MenuItem, type MenuSpec } from '../menu/menu';
 
 /**
  * One action of a `tc-action-bar`: the element it sits on is the action itself (a `tc-button`, a link, or a component
@@ -55,10 +55,41 @@ export class ActionBarItem {
 
   /** Does what a press on the action does: its own click, or its first button or link's. */
   activate(): void {
-    const target = this.element.matches('button, a')
+    this.target()?.click();
+  }
+
+  /**
+   * Why the action cannot be pressed now, as its button says it: `disabled`, `aria-disabled` (with the visible reason
+   * it points at through `aria-describedby`, else `unavailable`), or `aria-busy` (`busy`). `null` while it can be.
+   */
+  blocked(): { readonly kind: 'unavailable' | 'busy'; readonly reason: string | null } | null {
+    const target = this.target();
+    if (target === null) {
+      return null;
+    }
+    if (target.getAttribute('aria-busy') === 'true') {
+      return { kind: 'busy', reason: null };
+    }
+    const isDisabled =
+      (target instanceof HTMLButtonElement && target.disabled) ||
+      target.getAttribute('aria-disabled') === 'true';
+    if (!isDisabled) {
+      return null;
+    }
+    const reason = (target.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .flatMap((id) => {
+        const text = id === '' ? '' : (target.ownerDocument.getElementById(id)?.textContent ?? '');
+        return text.trim() === '' ? [] : [text.replace(/\s+/g, ' ').trim()];
+      })
+      .join(' ');
+    return { kind: 'unavailable', reason: reason === '' ? null : reason };
+  }
+
+  private target(): HTMLElement | null {
+    return this.element.matches('button, a')
       ? this.element
       : this.element.querySelector<HTMLElement>('button, a');
-    target?.click();
   }
 }
 
@@ -215,10 +246,23 @@ export class ActionBar {
       label,
       groups: [
         {
-          items: collapsed.map((item, index) => {
+          items: collapsed.map((item, index): MenuItem => {
             const icon = item.icon();
-            const entry = { id: String(index), label: item.label() };
-            return icon === null ? entry : { ...entry, icon };
+            // A hidden action that is off or busy stays off in the menu, saying why, instead of doing nothing.
+            const blocked = item.blocked();
+            const off: string | undefined =
+              blocked === null
+                ? undefined
+                : (blocked.reason ??
+                  this.transloco.translate<string>(
+                    blocked.kind === 'busy' ? 'ui.actionBusy' : 'ui.actionUnavailable',
+                  ));
+            return {
+              id: String(index),
+              label: item.label(),
+              ...(icon === null ? {} : { icon }),
+              ...(off === undefined ? {} : { off }),
+            };
           }),
         },
       ],
@@ -226,8 +270,9 @@ export class ActionBar {
     this.isOpen.set(true);
     try {
       const picked = await this.menus.open(this.more().nativeElement, spec);
-      if (picked !== null) {
-        collapsed[Number(picked)]?.activate();
+      const item = picked === null ? undefined : collapsed[Number(picked)];
+      if (item !== undefined && item.blocked() === null) {
+        item.activate();
       }
     } finally {
       this.isOpen.set(false);

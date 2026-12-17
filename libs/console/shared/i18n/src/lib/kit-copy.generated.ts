@@ -62,6 +62,8 @@ export const KIT_COPY = {
       },
       more: 'Mehr',
       moreActions: 'Weitere Aktionen',
+      actionUnavailable: 'Gerade nicht verfügbar',
+      actionBusy: 'Läuft bereits',
     },
   },
   en: {
@@ -126,6 +128,8 @@ export const KIT_COPY = {
       },
       more: 'More',
       moreActions: 'More actions',
+      actionUnavailable: 'Not available right now',
+      actionBusy: 'Already in progress',
     },
   },
   es: {
@@ -190,6 +194,8 @@ export const KIT_COPY = {
       },
       more: 'Más',
       moreActions: 'Más acciones',
+      actionUnavailable: 'No disponible ahora',
+      actionBusy: 'Ya en curso',
     },
   },
   pl: {
@@ -254,6 +260,8 @@ export const KIT_COPY = {
       },
       more: 'Więcej',
       moreActions: 'Więcej działań',
+      actionUnavailable: 'Teraz niedostępne',
+      actionBusy: 'Już trwa',
     },
   },
   'pt-BR': {
@@ -318,6 +326,8 @@ export const KIT_COPY = {
       },
       more: 'Mais',
       moreActions: 'Mais ações',
+      actionUnavailable: 'Indisponível no momento',
+      actionBusy: 'Já em andamento',
     },
   },
   ru: {
@@ -382,6 +392,8 @@ export const KIT_COPY = {
       },
       more: 'Ещё',
       moreActions: 'Другие действия',
+      actionUnavailable: 'Сейчас недоступно',
+      actionBusy: 'Уже выполняется',
     },
   },
   uk: {
@@ -446,6 +458,8 @@ export const KIT_COPY = {
       },
       more: 'Ще',
       moreActions: 'Інші дії',
+      actionUnavailable: 'Зараз недоступно',
+      actionBusy: 'Уже виконується',
     },
   },
 } as const;

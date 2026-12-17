@@ -593,7 +593,7 @@
     "emptyTitle": "Aún no hay tareas en {{sprint}}",
     "emptyHint": "El PM las añadirá en la planificación.",
     "noSprintTitle": "No hay ningún sprint activo",
-    "noSprintHint": "El PM creará un sprint en la próxima planificación. Los PR y las ejecuciones están más abajo.",
+    "noSprintHint": "El PM creará un sprint en la próxima planificación.",
     "error": {
       "unavailable": {
         "title": "No se pudo cargar el tablero",
@@ -2015,7 +2015,9 @@
       "max": "Elija las {{time}} o más temprano."
     },
     "more": "Más",
-    "moreActions": "Más acciones"
+    "moreActions": "Más acciones",
+    "actionUnavailable": "No disponible ahora",
+    "actionBusy": "Ya en curso"
   },
   "stories": {
     "demoLeaf": {

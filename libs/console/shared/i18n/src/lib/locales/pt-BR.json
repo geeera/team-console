@@ -593,7 +593,7 @@
     "emptyTitle": "Ainda não há issues em {{sprint}}",
     "emptyHint": "O PM as adiciona no planejamento.",
     "noSprintTitle": "Nenhum sprint ativo",
-    "noSprintHint": "O PM cria um no próximo planejamento. PRs e execuções estão abaixo.",
+    "noSprintHint": "O PM cria um no próximo planejamento.",
     "error": {
       "unavailable": {
         "title": "Não foi possível carregar o quadro",
@@ -2015,7 +2015,9 @@
       "max": "Escolha {{time}} ou mais cedo."
     },
     "more": "Mais",
-    "moreActions": "Mais ações"
+    "moreActions": "Mais ações",
+    "actionUnavailable": "Indisponível no momento",
+    "actionBusy": "Já em andamento"
   },
   "stories": {
     "demoLeaf": {

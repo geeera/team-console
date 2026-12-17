@@ -106,6 +106,42 @@ test('an empty sprint: one strip, the backlog under it, the rail beside', async 
   await expectAccessible(page, 'Board with an empty sprint');
 });
 
+test('a task moved from the risen backlog into the empty sprint keeps the backlog, one task fewer, and the focus', async ({
+  page,
+}, testInfo) => {
+  await page.goto(BOARD);
+  const backlog = backlogFolder(page);
+  await expect(backlog.getByTestId('folder-open-count')).toHaveText(/^7\D/);
+  const isPhone = testInfo.project.name.startsWith('iphone');
+  if (isPhone) {
+    // On the phone the backlog stays a folder under the tabs, closed until asked.
+    await backlog.getByRole('button', { name: /Показать задачи/ }).click();
+  }
+  const first = backlog.locator('tc-list-row').first();
+  const number = await first.getAttribute('data-number');
+  await first.locator('[aria-haspopup="menu"]').click();
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /В Sprint 01/ })
+    .click();
+
+  await expect(page.getByTestId('undo-toast')).toContainText('→ Sprint 01');
+  await expect(page.getByTestId('empty-sprint')).toHaveCount(0);
+  await expect(backlog.getByTestId('folder-open-count')).toHaveText(/^6\D/);
+  await expect(backlog.locator('tc-list-row')).toHaveCount(isPhone ? 6 : 5);
+  await expect(backlog.locator(`tc-list-row[data-number="${number ?? ''}"]`)).toHaveCount(0);
+  if (!isPhone) {
+    await expect(page.locator(`tc-lanes tc-list-row[data-number="${number ?? ''}"]`)).toBeVisible();
+    await expect(
+      page.locator('.board__tasks').locator('tc-board-folder[data-folder="backlog"]'),
+    ).toBeVisible();
+  }
+  // Focus stays in the backlog, on the ⋯ of the row that took the moved one's place.
+  await expect(backlog.locator(':focus')).toHaveCount(1);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await expectAccessible(page, 'Board after a move from the risen backlog');
+});
+
 /** Every visible action in `row` sits on the line of its `title`. */
 async function expectOneRow(row: Locator, title: Locator): Promise<void> {
   const titleBox = await title.boundingBox();

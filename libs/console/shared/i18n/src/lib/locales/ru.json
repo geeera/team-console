@@ -593,7 +593,7 @@
     "emptyTitle": "В {{sprint}} пока нет задач",
     "emptyHint": "PM добавит их на планировании.",
     "noSprintTitle": "Активного спринта нет",
-    "noSprintHint": "PM создаст спринт на ближайшем планировании. PR и прогоны — ниже.",
+    "noSprintHint": "PM создаст спринт на ближайшем планировании.",
     "error": {
       "unavailable": {
         "title": "Не удалось загрузить доску",
@@ -2015,7 +2015,9 @@
       "max": "Выберите {{time}} или раньше."
     },
     "more": "Ещё",
-    "moreActions": "Другие действия"
+    "moreActions": "Другие действия",
+    "actionUnavailable": "Сейчас недоступно",
+    "actionBusy": "Уже выполняется"
   },
   "stories": {
     "demoLeaf": {

@@ -593,7 +593,7 @@
     "emptyTitle": "Noch keine Aufgaben in {{sprint}}",
     "emptyHint": "Der PM fügt sie bei der Planung hinzu.",
     "noSprintTitle": "Kein aktiver Sprint",
-    "noSprintHint": "Der PM legt bei der nächsten Planung einen an. PRs und Läufe stehen unten.",
+    "noSprintHint": "Der PM legt bei der nächsten Planung einen an.",
     "error": {
       "unavailable": {
         "title": "Board konnte nicht geladen werden",
@@ -2015,7 +2015,9 @@
       "max": "Wählen Sie {{time}} Uhr oder früher."
     },
     "more": "Mehr",
-    "moreActions": "Weitere Aktionen"
+    "moreActions": "Weitere Aktionen",
+    "actionUnavailable": "Gerade nicht verfügbar",
+    "actionBusy": "Läuft bereits"
   },
   "stories": {
     "demoLeaf": {

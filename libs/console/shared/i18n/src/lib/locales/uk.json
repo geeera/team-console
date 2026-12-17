@@ -593,7 +593,7 @@
     "emptyTitle": "У {{sprint}} поки немає завдань",
     "emptyHint": "PM додасть їх на плануванні.",
     "noSprintTitle": "Активного спринту немає",
-    "noSprintHint": "PM створить спринт на найближчому плануванні. PR і запуски — нижче.",
+    "noSprintHint": "PM створить спринт на найближчому плануванні.",
     "error": {
       "unavailable": {
         "title": "Не вдалося завантажити дошку",
@@ -2015,7 +2015,9 @@
       "max": "Виберіть {{time}} або раніше."
     },
     "more": "Ще",
-    "moreActions": "Інші дії"
+    "moreActions": "Інші дії",
+    "actionUnavailable": "Зараз недоступно",
+    "actionBusy": "Уже виконується"
   },
   "stories": {
     "demoLeaf": {

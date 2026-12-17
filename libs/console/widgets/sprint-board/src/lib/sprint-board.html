@@ -178,9 +178,7 @@
       [title]="'board.emptyTitle' | transloco: { sprint: milestone.title }"
       [description]="'board.emptyHint' | transloco"
     />
-    @if (isLifted()) {
-    <ng-container *ngTemplateOutlet="backlogSlot" />
-    } } @else {
+    } @else {
     <!-- The phone has no hover, so the tier bars are explained once, before the list. &ngsp; keeps the words apart
          for screen readers ("Сложность: лёгкая средняя тяжёлая"). -->
     <p class="board__legend" data-testid="tier-legend">
@@ -235,6 +233,11 @@
       </tc-lane>
       }
     </tc-lanes>
+    }
+    <!-- Its own block, outside the empty check: the first task moved into the sprint swaps the strip for the lanes
+         while the same folders stay, with their rows, open state and focus. -->
+    @if (isLifted()) {
+    <ng-container *ngTemplateOutlet="backlogSlot" />
     }
   </tc-tab-panel>
   } @else if (!compact()) {

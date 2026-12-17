@@ -37,11 +37,20 @@ describe('actionsToCollapse', () => {
         data-testid="export"
         tcAction="Export"
         tcActionIcon="share"
+        [attr.aria-busy]="exportBusy() ? 'true' : null"
         (click)="pressed.set('export')"
       >
         Export <kbd>E</kbd>
       </button>
-      <button tc-button type="button" data-testid="share" tcAction="Share" (click)="pressed.set('share')">
+      <button
+        tc-button
+        type="button"
+        data-testid="share"
+        tcAction="Share"
+        [attr.aria-disabled]="shareOff() ? 'true' : null"
+        [attr.aria-describedby]="shareOff() ? 'share-why' : null"
+        (click)="pressed.set('share')"
+      >
         Share
       </button>
       <button
@@ -55,11 +64,14 @@ describe('actionsToCollapse', () => {
         Create
       </button>
     </tc-action-bar>
+    <p id="share-why">Nothing to share yet</p>
   `,
 })
 class Host {
   readonly collapse = signal(true);
   readonly pressed = signal<string | null>(null);
+  readonly shareOff = signal(false);
+  readonly exportBusy = signal(false);
 }
 
 const WIDTH = 100;
@@ -122,6 +134,36 @@ describe('ActionBar', () => {
       ['Share', null],
     ]);
     expect(fixture.componentInstance.pressed()).toBe('export');
+  });
+
+  it('keeps a hidden action that is off or busy off in the menu, with its reason, and never presses it', async () => {
+    const { fixture, more } = await render(250);
+    fixture.componentInstance.shareOff.set(true);
+    fixture.componentInstance.exportBusy.set(true);
+    fixture.detectChanges();
+    let spec: MenuSpec | null = null;
+    let pick: string | null = '1';
+    vi.spyOn(TestBed.inject(Menu), 'open').mockImplementation(async (_opener, given) => {
+      spec = given;
+      return pick;
+    });
+    more.click();
+    await fixture.whenStable();
+    const opened = spec as MenuSpec | null;
+    expect(opened?.groups[0]?.items.map((item) => [item.label, item.off ?? null])).toEqual([
+      ['Export', 'Уже выполняется'],
+      ['Share', 'Nothing to share yet'],
+    ]);
+    expect(fixture.componentInstance.pressed()).toBeNull();
+
+    // Disabled without a reason to point at: it says it is unavailable now.
+    const button = fixture.nativeElement.querySelector('[data-testid="export"]') as HTMLButtonElement;
+    button.removeAttribute('aria-busy');
+    button.disabled = true;
+    pick = null;
+    more.click();
+    await fixture.whenStable();
+    expect((spec as MenuSpec | null)?.groups[0]?.items[0]?.off).toBe('Сейчас недоступно');
   });
 
   it('wraps instead of collapsing when collapse is off', async () => {

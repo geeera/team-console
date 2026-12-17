@@ -593,7 +593,7 @@
     "emptyTitle": "W {{sprint}} nie ma jeszcze zadań",
     "emptyHint": "PM doda je na planowaniu.",
     "noSprintTitle": "Brak aktywnego sprintu",
-    "noSprintHint": "PM utworzy sprint na najbliższym planowaniu. PR i przebiegi są poniżej.",
+    "noSprintHint": "PM utworzy sprint na najbliższym planowaniu.",
     "error": {
       "unavailable": {
         "title": "Nie udało się wczytać tablicy",
@@ -2015,7 +2015,9 @@
       "max": "Godzina nie może być późniejsza niż {{time}}."
     },
     "more": "Więcej",
-    "moreActions": "Więcej działań"
+    "moreActions": "Więcej działań",
+    "actionUnavailable": "Teraz niedostępne",
+    "actionBusy": "Już trwa"
   },
   "stories": {
     "demoLeaf": {

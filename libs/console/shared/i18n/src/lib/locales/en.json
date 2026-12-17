@@ -593,7 +593,7 @@
     "emptyTitle": "No issues in {{sprint}} yet",
     "emptyHint": "The PM adds them at planning.",
     "noSprintTitle": "No active sprint",
-    "noSprintHint": "The PM creates one at the next planning. PRs and runs are below.",
+    "noSprintHint": "The PM creates one at the next planning.",
     "error": {
       "unavailable": {
         "title": "Couldn't load the board",
@@ -2015,7 +2015,9 @@
       "max": "Choose {{time}} or earlier."
     },
     "more": "More",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "actionUnavailable": "Not available right now",
+    "actionBusy": "Already in progress"
   },
   "stories": {
     "demoLeaf": {
