@@ -663,6 +663,13 @@ jobs:
   # expected case. Each extra shard is a full container: checkout + `npm ci` + `nx build api` + typecheck +
   # Playwright global setup before it runs a single test, so the +2 jobs cost Actions minutes even though no
   # shard runs longer than before.
+  #
+  # #1454: the 4-way split still wasn't even (desktop-4 707s vs desktop-2 385s on PR #1447's own run) because
+  # `--shard` on a file-by-file suite still hands each shard a contiguous block of files, and the heavy tail
+  # files land together regardless of how many blocks there are. `fullyParallel: true` (playwright.config.ts)
+  # has `--shard` distribute individual tests instead, so a shard's size no longer depends on which files it
+  # happened to get. The matrix and `timeout-minutes` stay as they are; every file that needs its tests kept in
+  # order now says so with `test.describe.configure({ mode: 'serial' })`.
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     strategy:

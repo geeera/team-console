@@ -10,18 +10,20 @@
   </button>
 </tc-state-block>
 } @case ('ready') { @if (data(); as data) { @if (isEmpty()) {
-<section class="empty" aria-labelledby="tc-analytics-empty" data-testid="analytics-empty">
-  <div class="empty__art" aria-hidden="true">
-    @for (h of [28, 44, 36, 60, 52, 72]; track $index) {
-    <span class="empty__bar" [style.block-size.%]="h"></span>
-    }
-  </div>
-  <h2 id="tc-analytics-empty" class="empty__title">{{ format().translate('analytics.empty.title') }}</h2>
-  <p class="empty__body">{{ format().translate('analytics.empty.body') }}</p>
-  <a tc-button variant="primary" routerLink="/overview">
+<!-- #1423 O5: top-left in the column the dashboard would fill, on a solid surface so its words read over the grid. -->
+<tc-state-block
+  kind="empty"
+  start
+  icon="chart"
+  class="empty"
+  data-testid="analytics-empty"
+  [title]="format().translate('analytics.empty.title')"
+  [description]="format().translate('analytics.empty.body')"
+>
+  <a tc-button tc-state-action variant="primary" routerLink="/overview">
     {{ format().translate('analytics.empty.cta') }}<tc-icon name="chevron-right" size="sm" />
   </a>
-</section>
+</tc-state-block>
 } @else {
 <tc-analytics-monitor
   [tiles]="tiles()"

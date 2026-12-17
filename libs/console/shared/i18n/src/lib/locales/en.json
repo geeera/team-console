@@ -69,7 +69,9 @@
     "noAnswer": "The PM did not answer. Your message is saved — try again.",
     "sent": "Sent",
     "notSent": "Not sent. Retry",
-    "empty": "Nothing here yet. Tell the PM what you need."
+    "emptyTitle": "Nothing here yet",
+    "emptyHint": "Tell the PM what you need: a task, a question or an idea. The reply appears here.",
+    "emptyHintReadOnly": "The team's conversation with the PM appears here."
   },
   "notFound": {
     "projectTitle": "Project not found",
@@ -88,7 +90,6 @@
     "lead": "Waiting: {{n}} · projects: {{k}}",
     "omitted": "Not read this time: {{names}}",
     "omittedAction": "Load the rest",
-    "leadNoQuestions": "No questions · projects: {{k}}",
     "attention": {
       "label": "Projects that need you",
       "setup": "{{name}}: setup needed",
@@ -103,6 +104,13 @@
       "body": "{{kind}} stopped without its report. Runner reminders: {{nudges}}. Ended {{day}} at {{time}}.",
       "again": "Run again",
       "open": "Open team jobs"
+    },
+    "caughtUp": {
+      "title": "All caught up",
+      "body": "No project is waiting for your answer. You'll get a notification when one is.",
+      "bodyAttention": "No questions, but the projects below need your attention.",
+      "teams": "What the teams are doing",
+      "teamsFailed": "Couldn't read what the teams are doing."
     }
   },
   "notices": {
@@ -141,7 +149,8 @@
       "few": "{{n}} notices within a minute",
       "many": "{{n}} notices within a minute",
       "other": "{{n}} notices within a minute"
-    }
+    },
+    "emptyHint": "Notices about the runners that serve your projects appear here."
   },
   "push": {
     "title": "Notifications",
@@ -343,7 +352,14 @@
       "access": "access",
       "release": "release"
     },
-    "projectDecisions": "Project decisions"
+    "projectDecisions": "Project decisions",
+    "empty": {
+      "hint": "When the team needs your decision, the question appears here and you get a notification.",
+      "setupTitle": "No questions, but the project needs setup",
+      "setupBody": "Finish the project's setup: open it and complete the remaining steps.",
+      "openSetup": "Open setup",
+      "writePm": "Message the PM"
+    }
   },
   "answer": {
     "command": {
@@ -1174,8 +1190,6 @@
     },
     "countdownToday": "Demo today",
     "listLabel": "Projects and their sprints",
-    "quiet": "Nothing for you",
-    "quietLabel": "Projects with nothing for you",
     "loading": "Loading the overview…",
     "team": {
       "running": "Running",
@@ -1227,7 +1241,6 @@
       "refreshing": "Refreshing…",
       "refreshedLive": "List updated. Repositories: {{n}}.",
       "loading": "Loading repositories from GitHub…",
-      "already": "Already in the console",
       "more": "Show {{n}} more",
       "row": {
         "private": "Private",
@@ -1236,7 +1249,6 @@
         "adding": "Checking…",
         "project": "Project",
         "projectAria": "{{repo}} is a project. Open its setup",
-        "archived": "Archived",
         "notAdded": "Not added: step {{n}} is missing",
         "notAddedOther": "Not added",
         "seeWhy": "See why",
@@ -1290,7 +1302,7 @@
     },
     "empty": {
       "title": "No projects yet",
-      "body": "Pick a repository under “Available on GitHub” below and it appears here."
+      "body": "Add a repository from GitHub and its project appears here."
     },
     "waiting": {
       "one": "{{n}} waiting for you",
@@ -1306,6 +1318,10 @@
       "mergedMonth": "last 30 days",
       "unknown": "no data",
       "announce": "Team pulse: at work {{running}}, need you {{waiting}}, merged today {{today}}, last 30 days {{month}}"
+    },
+    "github": {
+      "line": "Available on GitHub: {{n}}",
+      "add": "Add a project from GitHub"
     }
   },
   "settings": {
@@ -2087,7 +2103,11 @@
       "errorDescription": "GitHub didn't respond. Check your connection and try again.",
       "compactEmptyTitle": "This column is empty",
       "unavailableTitle": "Couldn't be read",
-      "unavailableDescription": "The source didn't answer, or it can't be trusted."
+      "unavailableDescription": "The source didn't answer, or it can't be trusted.",
+      "startTitle": "No questions for you",
+      "startDescription": "When the team needs your decision, the question appears here and you get a notification.",
+      "startAction": "Message the PM",
+      "startContext": "Last decision: “5-hour limit” · yesterday"
     },
     "sheet": {
       "paused": "Paused",
@@ -2464,7 +2484,8 @@
     "listLabel": "Designs and demo for your decision",
     "emptyTitle": "No designs to approve and no open demo right now",
     "emptyHint": "When the team sends a design or opens a demo, it shows up here.",
-    "originsFailed": "Couldn't read the project's Storybook address, so previews are shown as links."
+    "originsFailed": "Couldn't read the project's Storybook address, so previews are shown as links.",
+    "emptyAction": "Open the board"
   },
   "runners": {
     "title": "Runners",

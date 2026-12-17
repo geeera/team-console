@@ -24,10 +24,10 @@
     aria-labelledby="repos-connect"
     data-testid="repos-need-connect"
   >
-    <h3 tc-callout-title id="repos-connect">
+    <h4 tc-callout-title id="repos-connect">
       {{ (connection.view() === 'lost' ? 'settings.gh.lost.title' : 'settings.gh.needConnect.title') |
       transloco }}
-    </h3>
+    </h4>
     <p>
       @if (connection.view() === 'lost') { {{ 'overview.repos.lost.body' | transloco }} } @else { {{
       'overview.repos.needConnect.body' | transloco: { app: appName() } }} }

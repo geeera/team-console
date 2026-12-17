@@ -675,13 +675,19 @@ test('a member reads the numbers with no money and no runner names, on the page 
   }
 });
 
-test('a project with nothing counted yet shows the empty state', async ({ page, stack }) => {
+test('a project with nothing counted yet shows the empty state, with no scope or period to pick (#1423 C5)', async ({
+  page,
+  stack,
+}) => {
   await seed(stack, [`geeera/${API_KEY.slug}`]);
   // The page is ink in both themes; the light one is where the primary button lost its contrast (#1221).
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(`${PAGE}?range=30d`);
   await expect(page.getByTestId('analytics-empty')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: ru('analytics.empty.title') })).toBeVisible();
+  await expect(page.getByTestId('analytics-empty')).toContainText(ru('analytics.empty.title'));
+  await expect(page.getByTestId('analytics-empty')).toContainText(ru('analytics.empty.body'));
+  await expect(scope(page)).toHaveCount(0);
+  await expect(page.getByTestId('analytics-range')).toHaveCount(0);
   const cta = page.getByTestId('analytics-empty').getByRole('link', { name: ru('analytics.empty.cta') });
   const [ink, fill] = await cta.evaluate((link) => {
     const style = getComputedStyle(link);

@@ -24,6 +24,13 @@ test('the shell leads to /notices, which shows its state and passes axe', async 
 
   await expect(page).toHaveURL(/\/notices$/);
   await expect(page.getByRole('heading', { level: 1, name: ru('notices.title') })).toBeAttached();
-  await expect(page.getByTestId('notices-empty')).toContainText(ru('notices.empty'));
+  // #1423 O5: why it is empty, and the one place notices are about.
+  const empty = page.getByTestId('notices-empty');
+  await expect(empty).toContainText(ru('notices.empty'));
+  await expect(empty).toContainText(ru('notices.emptyHint'));
+  await expect(empty.getByRole('link', { name: ru('notices.openRunners') })).toHaveAttribute(
+    'href',
+    '/settings/runners',
+  );
   await expectAccessible(page, 'Notices');
 });

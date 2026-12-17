@@ -79,6 +79,8 @@ test('max_concurrency 0 starts no job, and Needs you says why until the operator
     await expect(row).toHaveCount(1);
     await expect(row).toHaveText(ru('needsYou.attention.noConcurrency', { name, n: 1 }));
     await expect(page.getByRole('list', { name: ru('needsYou.attention.label') })).toContainText(name);
+    // No questions: the row sits in «Всё отвечено» (#1423 C1), never in a plain empty state.
+    await expect(page.getByTestId('caught-up').getByTestId('concurrency-stop')).toHaveCount(1);
     await expect(page.getByTestId('empty')).toHaveCount(0);
     await expectAccessible(page, 'Needs you, no concurrency entitled');
     await page
@@ -87,7 +89,7 @@ test('max_concurrency 0 starts no job, and Needs you says why until the operator
 
     await setOwnerAccount(testInfo.workerIndex, 'team', '{}');
     await page.reload();
-    await expect(page.getByTestId('lead').or(page.getByTestId('empty')).first()).toBeVisible();
+    await expect(page.getByTestId('lead').or(page.getByTestId('caught-up')).first()).toBeVisible();
     await expect(page.getByTestId('concurrency-stop')).toHaveCount(0);
     expect(await claimStatus(api, mac)).toBe(200);
   } finally {

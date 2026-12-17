@@ -34,6 +34,22 @@ const sealed = `
   </tc-state-block>
 `;
 
+/**
+ * The empty-state rule (#1423 O5): top-left in the column it replaces, why it is empty, one next action, and context
+ * as wide as the column. Shown inside a bordered column so the alignment reads.
+ */
+const startEmpty = `
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding: var(--space-4); border: var(--border-w) dashed var(--border)">
+    <tc-state-block kind="empty" start [title]="'stories.stateBlock.startTitle' | transloco" [description]="'stories.stateBlock.startDescription' | transloco">
+      <a tc-button tc-state-action variant="primary" href="#">{{ 'stories.stateBlock.startAction' | transloco }}</a>
+    </tc-state-block>
+    <tc-state-block kind="empty" start icon="chat" [title]="'stories.stateBlock.startTitle' | transloco" [description]="'stories.stateBlock.startDescription' | transloco">
+      <a tc-button tc-state-action href="#">{{ 'stories.stateBlock.startAction' | transloco }}</a>
+      <p tc-state-context style="margin: 0; padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--r-md)">{{ 'stories.stateBlock.startContext' | transloco }}</p>
+    </tc-state-block>
+  </div>
+`;
+
 const meta: Meta<StateBlock> = {
   title: 'Kit/State block',
   component: StateBlock,
@@ -66,4 +82,7 @@ export const ClearDeskReducedMotion: Story = {
   ...reducedMotion,
   render: () => ({ template: clearDeskPressed }),
 };
+export const StartEmpty: Story = { render: () => ({ template: startEmpty }) };
+export const StartEmptyDark: Story = { ...darkTheme, render: () => ({ template: startEmpty }) };
+export const StartEmptyPhone: Story = { ...phoneViewport, render: () => ({ template: startEmpty }) };
 export const ClearDeskPhone: Story = { ...phoneViewport, render: () => ({ template: clearDesk }) };

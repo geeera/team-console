@@ -123,15 +123,20 @@ test('K on a focused card opens that project’s panel, not while typing; Escape
 }) => {
   test.skip(!isWide(page), 'K is the Mac keyboard shortcut; the phone has no pane');
   await openOverview(page);
-  await expect(page.getByRole('heading', { name: ru('overview.repos.title') })).toBeVisible();
 
-  // Typing K into a field on the page ("Add by name") is a letter, never the shortcut.
-  await page.getByTestId('by-name-toggle').click();
-  const field = page.locator('#repos-by-name').getByRole('textbox').first();
+  // Typing K into a field over the page ("Add by name" in the Add project sheet, #1423 O2) is a letter, never the
+  // shortcut.
+  await page.getByTestId('overview-github-line').click();
+  const addProject = page.getByRole('dialog', { name: ru('shell.addProject') });
+  await expect(addProject.getByRole('heading', { name: ru('overview.repos.title') })).toBeVisible();
+  await addProject.getByTestId('by-name-toggle').click();
+  const field = addProject.locator('#repos-by-name').getByRole('textbox').first();
   await field.focus();
   await page.keyboard.press('k');
   await expect(field).toHaveValue(/k$/);
   await expect(page.locator('#tc-overview-commands')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(addProject).toHaveCount(0);
 
   // Off the cards K does nothing either.
   await page.getByRole('heading', { level: 1 }).click();

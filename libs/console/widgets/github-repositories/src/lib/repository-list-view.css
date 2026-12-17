@@ -76,17 +76,6 @@
   font-weight: var(--fw-semibold);
 }
 
-.repos__group {
-  display: flex;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-}
-
-.repos__group-count {
-  font-weight: var(--fw-regular);
-  font-variant-numeric: tabular-nums;
-}
-
 /* #278: the way to a repository GitHub does not list yet; the callout keeps its own body type and rule. */
 .repos__missing p {
   margin: 0;

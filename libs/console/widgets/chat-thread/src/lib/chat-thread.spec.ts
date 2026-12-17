@@ -119,17 +119,19 @@ describe('ChatThread', () => {
     http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
     http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
     await settle();
-    expect(root.querySelector('[data-testid="chat-empty"]')?.textContent).toContain('Здесь пока пусто');
+    const empty = root.querySelector('[data-testid="chat-empty"]') as HTMLElement;
+    expect(empty.textContent).toContain('Здесь пока пусто');
+    expect(empty.textContent).toContain('Напишите PM, что нужно');
     expect(root.querySelector('tc-send-message')).not.toBeNull();
-    // #1145 F-E7: a neutral glyph, not the done tick, and the thread fills the screen so the composer sits low.
-    expect(root.querySelector('[data-testid="chat-empty"]')?.classList).toContain(
-      'tc-state-block--custom-icon',
-    );
-    expect(root.querySelector('[data-testid="chat-thread"]')?.classList).toContain('thread--empty');
+    // A neutral glyph, not the done tick (#1145 F-E7); the empty-state rule's top-left block (#1423 O5).
+    expect(empty.classList).toContain('tc-state-block--custom-icon');
+    expect(empty.classList).toContain('tc-state-block--start');
 
     host.canWrite.set(false);
     fixture.detectChanges();
     expect(root.querySelector('tc-send-message')).toBeNull();
+    // A member is not asked to write what they cannot send.
+    expect(empty.textContent).toContain('Переписка команды с PM появится здесь');
   });
 
   it('hides the composer once the Worker refuses a send with 403', async () => {

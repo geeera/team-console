@@ -69,7 +69,9 @@
     "noAnswer": "Der PM hat nicht geantwortet. Ihre Nachricht ist gespeichert — versuchen Sie es erneut.",
     "sent": "Gesendet",
     "notSent": "Nicht gesendet. Wiederholen",
-    "empty": "Hier ist noch nichts. Sagen Sie dem PM, was Sie brauchen."
+    "emptyTitle": "Hier ist noch nichts",
+    "emptyHint": "Sagen Sie dem PM, was Sie brauchen: eine Aufgabe, eine Frage oder eine Idee. Die Antwort erscheint hier.",
+    "emptyHintReadOnly": "Der Austausch des Teams mit dem PM erscheint hier."
   },
   "notFound": {
     "projectTitle": "Projekt nicht gefunden",
@@ -88,7 +90,6 @@
     "lead": "Offen: {{n}} · Projekte: {{k}}",
     "omitted": "Diesmal nicht gelesen: {{names}}",
     "omittedAction": "Übrige laden",
-    "leadNoQuestions": "Keine Fragen · Projekte: {{k}}",
     "attention": {
       "label": "Projekte, die auf Sie warten",
       "setup": "{{name}}: Setup nötig",
@@ -103,6 +104,13 @@
       "body": "{{kind}}: ohne Bericht angehalten. Erinnerungen des Runners: {{nudges}}. Beendet am {{day}} um {{time}}.",
       "again": "Erneut starten",
       "open": "Team-Jobs öffnen"
+    },
+    "caughtUp": {
+      "title": "Alles beantwortet",
+      "body": "Kein Projekt wartet auf Ihre Antwort. Wenn Sie gebraucht werden, erhalten Sie eine Mitteilung.",
+      "bodyAttention": "Keine Fragen, aber die Projekte unten brauchen Ihre Aufmerksamkeit.",
+      "teams": "Woran die Teams arbeiten",
+      "teamsFailed": "Woran die Teams arbeiten, ließ sich nicht lesen."
     }
   },
   "notices": {
@@ -141,7 +149,8 @@
       "few": "{{n}} Hinweise innerhalb einer Minute",
       "many": "{{n}} Hinweise innerhalb einer Minute",
       "other": "{{n}} Hinweise innerhalb einer Minute"
-    }
+    },
+    "emptyHint": "Hier erscheinen Hinweise zu den Runnern, die Ihre Projekte bedienen."
   },
   "push": {
     "title": "Mitteilungen",
@@ -343,7 +352,14 @@
       "access": "Zugriff",
       "release": "Release"
     },
-    "projectDecisions": "Entscheidungen des Projekts"
+    "projectDecisions": "Entscheidungen des Projekts",
+    "empty": {
+      "hint": "Wenn das Team Ihre Entscheidung braucht, erscheint die Frage hier und Sie erhalten eine Benachrichtigung.",
+      "setupTitle": "Keine Fragen, aber das Projekt braucht noch Setup",
+      "setupBody": "Schließen Sie das Setup des Projekts ab: Öffnen Sie es und erledigen Sie die übrigen Schritte.",
+      "openSetup": "Setup öffnen",
+      "writePm": "Dem PM schreiben"
+    }
   },
   "answer": {
     "command": {
@@ -1174,8 +1190,6 @@
     },
     "countdownToday": "Heute ist Demo",
     "listLabel": "Projekte und ihre Sprints",
-    "quiet": "Nichts für Sie",
-    "quietLabel": "Projekte, in denen nichts auf Sie wartet",
     "loading": "Übersicht wird geladen…",
     "team": {
       "running": "Läuft",
@@ -1227,7 +1241,6 @@
       "refreshing": "Wird aktualisiert…",
       "refreshedLive": "Liste aktualisiert. Repositories: {{n}}.",
       "loading": "Repositories werden von GitHub geladen…",
-      "already": "Bereits in der Konsole",
       "more": "{{n}} weitere anzeigen",
       "row": {
         "private": "Privat",
@@ -1236,7 +1249,6 @@
         "adding": "Wird geprüft…",
         "project": "Projekt",
         "projectAria": "{{repo}}: Projekt. Setup öffnen",
-        "archived": "Archiviert",
         "notAdded": "Nicht hinzugefügt: Schritt {{n}} fehlt",
         "notAddedOther": "Nicht hinzugefügt",
         "seeWhy": "Warum",
@@ -1290,7 +1302,7 @@
     },
     "empty": {
       "title": "Noch keine Projekte",
-      "body": "Wählen Sie unten unter „Auf GitHub verfügbar“ ein Repository aus – es erscheint dann hier."
+      "body": "Fügen Sie ein Repository von GitHub hinzu – sein Projekt erscheint dann hier."
     },
     "waiting": {
       "one": "{{n}} wartet auf Sie",
@@ -1306,6 +1318,10 @@
       "mergedMonth": "letzte 30 Tage",
       "unknown": "keine Daten",
       "announce": "Puls der Teams: bei der Arbeit {{running}}, warten auf Sie {{waiting}}, heute gemergt {{today}}, letzte 30 Tage {{month}}"
+    },
+    "github": {
+      "line": "Auf GitHub verfügbar: {{n}}",
+      "add": "Projekt von GitHub hinzufügen"
     }
   },
   "settings": {
@@ -2087,7 +2103,11 @@
       "errorDescription": "GitHub hat nicht geantwortet. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
       "compactEmptyTitle": "Diese Spalte ist leer",
       "unavailableTitle": "Nicht lesbar",
-      "unavailableDescription": "Die Quelle hat nicht geantwortet oder ist nicht vertrauenswürdig."
+      "unavailableDescription": "Die Quelle hat nicht geantwortet oder ist nicht vertrauenswürdig.",
+      "startTitle": "Keine Fragen an Sie",
+      "startDescription": "Wenn das Team Ihre Entscheidung braucht, erscheint die Frage hier und Sie erhalten eine Benachrichtigung.",
+      "startAction": "Dem PM schreiben",
+      "startContext": "Letzte Entscheidung: „5-Stunden-Limit“ · gestern"
     },
     "sheet": {
       "paused": "Pausiert",
@@ -2464,7 +2484,8 @@
     "listLabel": "Entwürfe und Demo zur Entscheidung",
     "emptyTitle": "Derzeit keine Entwürfe zur Freigabe und keine offene Demo",
     "emptyHint": "Sobald das Team einen Entwurf schickt oder die Demo öffnet, erscheint das hier.",
-    "originsFailed": "Die Storybook-Adresse des Projekts konnte nicht ermittelt werden, daher werden Vorschauen als Links angezeigt."
+    "originsFailed": "Die Storybook-Adresse des Projekts konnte nicht ermittelt werden, daher werden Vorschauen als Links angezeigt.",
+    "emptyAction": "Board öffnen"
   },
   "runners": {
     "title": "Runner",

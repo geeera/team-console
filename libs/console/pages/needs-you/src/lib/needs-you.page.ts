@@ -81,6 +81,7 @@ import { QuestionList } from '@console/widgets/question-list';
       } @else {
         <tc-state-block
           kind="empty"
+          start
           data-testid="no-projects"
           [title]="'shell.noProjects' | transloco"
           [description]="'shell.noProjectsHint' | transloco"

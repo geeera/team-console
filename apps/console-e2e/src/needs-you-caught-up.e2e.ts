@@ -1,0 +1,85 @@
+import type { Page } from '@playwright/test';
+import type { NeedsYouDto } from '@shared/contracts';
+import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { ru } from './support/i18n';
+import { seed } from './support/stack';
+
+/**
+ * #1423 C1/C3 on the mock stack (team-console with a sprint, private-product without one and with project.yml that
+ * still needs setup). With nothing waiting, «Ждут вас» is caught up: «Всё отвечено», why, the setup row as an
+ * actionable row and one line per team from the All projects read — not a dark strip on an empty canvas. A project's
+ * empty Questions checks its health first and never says the team is at work while it still needs setup.
+ */
+
+const NEEDS_YOU = '**/api/v1/needs-you';
+
+test.beforeAll(async ({ stack }) => {
+  requireLocalStack(stack);
+  await seed(stack, ['geeera/team-console', 'geeera/private-product']);
+});
+
+/** The stack's own Needs-you read with its cards taken out: every project's rows stay as the Worker reports them. */
+async function serveNoQuestions(page: Page): Promise<void> {
+  await page.route(NEEDS_YOU, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as NeedsYouDto;
+    await route.fulfill({ response, json: { ...body, items: [] } });
+  });
+}
+
+test('an empty «Ждут вас» is caught up: why, the setup row, and what each team is doing', async ({
+  page,
+}) => {
+  await serveNoQuestions(page);
+  await page.goto('/needs-you');
+
+  const panel = page.getByTestId('caught-up');
+  // «Всё отвечено» heads the panel; «Что делают команды» is a section under it.
+  await expect(panel.getByRole('heading', { level: 2, name: ru('needsYou.caughtUp.title') })).toBeVisible();
+  await expect(panel.getByRole('heading', { level: 3, name: ru('needsYou.caughtUp.teams') })).toBeVisible();
+  await expect(page.getByTestId('empty')).toHaveCount(0);
+  await expect(panel).toContainText(ru('needsYou.caughtUp.bodyAttention'));
+  // The setup warning is an actionable row inside the panel, not a strip above an empty canvas.
+  const setup = panel.locator('[data-testid="project-setup"][data-project="private-product"]');
+  await expect(setup).toBeVisible();
+  await expect(setup).toHaveAttribute('href', /.+/);
+  await expect(page.getByTestId('lead')).toHaveCount(0);
+  await expect(page.getByTestId('desk-stamp')).toHaveCount(0);
+
+  const teams = panel.getByTestId('caught-up-teams');
+  await expect(teams.getByRole('link')).toHaveCount(2);
+  const tc = teams.locator('[data-project="team-console"]');
+  await expect(tc.getByRole('link')).toHaveAttribute('href', '/p/team-console/board');
+  await expect(tc.getByTestId('caught-up-sprint')).toContainText(/Sprint/);
+  await expect(teams.locator('[data-project="private-product"]').getByTestId('caught-up-sprint')).toHaveText(
+    ru('overview.noSprint'),
+  );
+
+  // The panel starts at the column's left edge, where the page title does; nothing is centred in the frame.
+  const [title, block] = [
+    await page.getByRole('heading', { level: 1 }).boundingBox(),
+    await panel.boundingBox(),
+  ];
+  const titleLeft = title?.x ?? 0;
+  if ((page.viewportSize()?.width ?? 0) >= 900) {
+    expect(Math.abs((block?.x ?? 0) - titleLeft)).toBeLessThanOrEqual(1);
+  }
+  await expectAccessible(page, 'Needs you, caught up');
+
+  await tc.getByRole('link').click();
+  await expect(page).toHaveURL(/\/p\/team-console\/board$/);
+});
+
+test('a project that needs setup: its empty Questions puts the setup first, never «Команды работают»', async ({
+  page,
+}) => {
+  await page.goto('/p/private-product/questions');
+
+  const empty = page.getByTestId('empty');
+  await expect(empty).toHaveAttribute('data-health', 'setup');
+  await expect(empty).toContainText(ru('questions.empty.setupTitle'));
+  await expect(empty).toContainText(ru('questions.empty.setupBody'));
+  await expect(empty.getByTestId('empty-setup')).toContainText(ru('questions.empty.openSetup'));
+  await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
+  await expectAccessible(page, 'Questions, empty, project needs setup');
+});

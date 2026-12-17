@@ -60,7 +60,8 @@ test('send: queued, then the PM types and its reply appears without a reload; a 
 
     const name = await displayNameOf(stack);
     await page.goto(`/p/${SLUG}/chat`);
-    await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.empty'));
+    await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyTitle'));
+    await expect(page.getByTestId('chat-empty')).toContainText(ru('chat.emptyHint'));
     const field = page.getByTestId('chat-field');
     await expect(field).toHaveAttribute('placeholder', ru('chat.composer.placeholder', { name }));
     await expectAccessible(page, 'Chat, empty thread');

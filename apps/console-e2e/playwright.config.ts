@@ -26,7 +26,13 @@ export default defineConfig({
   // A run with its own E2E_PORT_BASE keeps its own output, so runs side by side do not clear each other's (#982).
   outputDir: `../../dist/.playwright/apps/console-e2e/test-output${streamSuffix()}`,
   globalSetup: './src/stack/global-setup.ts',
-  fullyParallel: false,
+  // #1454: `false` sharded by file, so the heavy tail files always landed in the same contiguous block and one
+  // shard carried most of the load. `true` has `--shard` distribute individual tests, which balances `iphone`/
+  // `desktop` far better; the small projects below are unsharded and unaffected either way. Every file that needs
+  // its tests to run in order and on one worker (a later test reads an earlier one's write, with no reset between
+  // them) says so with `test.describe.configure({ mode: 'serial' })` — grep the suite for it before adding a test
+  // that depends on another.
+  fullyParallel: true,
   forbidOnly: isCI,
   // No retries: a flaky step is a bug to fix, and a retried answer would hit the 60 s replay window anyway.
   retries: 0,
