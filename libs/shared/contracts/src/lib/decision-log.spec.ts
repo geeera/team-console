@@ -6,6 +6,7 @@ import {
   decisionLogCursorOf,
   decisionLogCursorText,
   isDecisionLogEntryDto,
+  isDecisionLogEpicsDto,
   isDecisionLogLinkDto,
   isDecisionLogListDto,
   type DecisionLogEntryDto,
@@ -227,5 +228,44 @@ describe('checkSupersedeDecisionInput', () => {
   ])('refuses %j naming %s', (body, field) => {
     const result = checkSupersedeDecisionInput(body);
     expect(result.ok ? null : result.field).toBe(field);
+  });
+});
+
+describe('isDecisionLogEpicsDto (#1445)', () => {
+  const valid = {
+    projects: [
+      {
+        project: 'acme',
+        epics: [
+          { number: 40, key: 'TC-40', title: 'Хранилище' },
+          { number: 50, key: null, title: null },
+        ],
+      },
+    ],
+    truncated: false,
+  };
+
+  it('accepts epics grouped by project, named or not', () => {
+    expect(isDecisionLogEpicsDto(valid)).toBe(true);
+    expect(isDecisionLogEpicsDto({ projects: [], truncated: true })).toBe(true);
+  });
+
+  it.each([
+    ['no truncated flag', { projects: [] }],
+    ['a project that is no slug', { projects: [{ project: 'Not A Slug', epics: [] }], truncated: false }],
+    [
+      'epic number zero',
+      { projects: [{ project: 'acme', epics: [{ number: 0, key: null, title: null }] }], truncated: false },
+    ],
+    [
+      'a missing title member',
+      { projects: [{ project: 'acme', epics: [{ number: 4, key: null }] }], truncated: false },
+    ],
+    [
+      'a numeric key',
+      { projects: [{ project: 'acme', epics: [{ number: 4, key: 4, title: null }] }], truncated: false },
+    ],
+  ])('refuses %s', (_name, value) => {
+    expect(isDecisionLogEpicsDto(value)).toBe(false);
   });
 });

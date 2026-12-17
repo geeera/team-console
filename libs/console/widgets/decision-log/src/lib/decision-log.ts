@@ -7,12 +7,14 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  ErrorHandler,
   inject,
   Injector,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,8 +23,12 @@ import {
   DECISION_SEARCH_DEBOUNCE_MS,
   decisionDayGroupsOf,
   decisionFiltersOf,
+  DecisionLogApi,
   DecisionLogStore,
   decisionQueryParamsOf,
+  epicChoiceOf,
+  epicChoicesOf,
+  epicChoiceValueOf,
   hasDecisionFilters,
   NO_DECISION_FILTERS,
   searchTermsOf,
@@ -50,6 +56,7 @@ import {
   Select,
   StateBlock,
   type Arrival,
+  type SelectGroup,
   type SelectOption,
 } from '@console/shared/ui';
 import {
@@ -57,6 +64,7 @@ import {
   DECISION_LOG_NO_EPIC,
   DECISION_LOG_NO_KIND,
   DECISION_LOG_QUERY_MAX,
+  type DecisionLogEpicsDto,
   type DecisionLogEntryDto,
   type OwnerCategory,
 } from '@shared/contracts';
@@ -74,11 +82,6 @@ interface Announcement {
 /** Whether two reads ask for the same thing (the URL after a refused filter was dropped). */
 function sameFilters(a: DecisionLogFilters, b: DecisionLogFilters): boolean {
   return JSON.stringify(decisionQueryParamsOf(a)) === JSON.stringify(decisionQueryParamsOf(b));
-}
-
-interface EpicOption {
-  readonly value: string;
-  readonly label: string;
 }
 
 /**
@@ -111,6 +114,8 @@ interface EpicOption {
 export class DecisionLog {
   protected readonly queryMax = DECISION_LOG_QUERY_MAX;
   protected readonly store = inject(DecisionLogStore);
+  private readonly decisionApi = inject(DecisionLogApi);
+  private readonly errorHandler = inject(ErrorHandler);
   /** The owner's import state: the empty state offers the import until it is done (#1327 S4). */
   protected readonly imports = inject(DecisionImportStore);
   private readonly projects = inject(ProjectsStore);
@@ -167,24 +172,20 @@ export class DecisionLog {
       ? MEMBER_KINDS
       : [...MEMBER_KINDS, kind];
   });
-  /** Epics of the chosen project as the log has met them (the log stores epic numbers only). */
+  /** Epics the loaded entries named, per project: the choices until (or if never) the facets answer. */
   private readonly seenEpics = signal<ReadonlyMap<string, ReadonlySet<number>>>(new Map());
-  protected readonly epicOptions = computed((): readonly EpicOption[] => {
+  /** `GET /api/v1/decisions/epics` (#1445): every visible epic with its key and title, by project. */
+  private readonly epicFacets = signal<DecisionLogEpicsDto | null>(null);
+  private readonly epicGroups = computed(() => {
     const { project, epic } = this.filters();
-    if (project === null) {
-      return [];
-    }
-    const numbers = new Set(this.seenEpics().get(project) ?? []);
-    if (typeof epic === 'number') {
-      numbers.add(epic);
-    }
-    const prefix = this.projects.active().find((row) => row.slug === project)?.keyPrefix ?? null;
-    return [...numbers]
-      .sort((a, b) => a - b)
-      .map((n) => ({
-        value: String(n),
-        label: prefix === null ? `#${String(n)}` : `${prefix}-${String(n)}`,
-      }));
+    const projects = this.projects.active();
+    return epicChoicesOf({
+      facets: this.epicFacets(),
+      seen: this.seenEpics(),
+      project,
+      epic: typeof epic === 'number' ? epic : null,
+      keyPrefixOf: (slug) => projects.find((row) => row.slug === slug)?.keyPrefix ?? null,
+    });
   });
   protected readonly epicValue = computed(() => {
     const { epic } = this.filters();
@@ -210,14 +211,40 @@ export class DecisionLog {
       ...this.projectOptions().map((project) => ({ value: project.slug, label: project.displayName })),
     ];
   });
-  protected readonly epicChoices = computed((): readonly SelectOption[] => {
-    this.lang();
-    return [
-      { value: '', label: this.transloco.translate('decisions.filter.epicAll') },
-      { value: this.noEpic, label: this.transloco.translate('decisions.filter.epicNone') },
-      ...this.epicOptions(),
-    ];
-  });
+  /**
+   * «Все эпики», «Без эпика», then the epics: with a project chosen its own, flat; otherwise one group per project
+   * (UX §5.2), each value carrying its project, since an epic number means nothing without one.
+   */
+  protected readonly epicPicker = computed(
+    (): { options: readonly SelectOption[]; groups: readonly SelectGroup[] | null } => {
+      this.lang();
+      const fixed: readonly SelectOption[] = [
+        { value: '', label: this.transloco.translate('decisions.filter.epicAll') },
+        { value: this.noEpic, label: this.transloco.translate('decisions.filter.epicNone') },
+      ];
+      const groups = this.epicGroups();
+      if (this.filters().project !== null) {
+        const epics = groups[0]?.epics ?? [];
+        return {
+          options: [...fixed, ...epics.map((epic) => ({ value: String(epic.number), label: epic.label }))],
+          groups: null,
+        };
+      }
+      const names = new Map(this.projectOptions().map((row) => [row.slug, row.displayName]));
+      const projectGroups = groups.map((group) => ({
+        label: names.get(group.project) ?? group.project,
+        options: group.epics.map((epic) => ({
+          value: epicChoiceValueOf(group.project, epic.number),
+          label: epic.label,
+        })),
+      }));
+      const all = [{ options: fixed }, ...projectGroups];
+      return {
+        options: all.flatMap((group) => group.options),
+        groups: projectGroups.length === 0 ? null : all,
+      };
+    },
+  );
   protected readonly kindChoices = computed((): readonly SelectOption[] => {
     this.lang();
     // «Без вида» is the owner's: a member never sees an entry without a kind (#1445).
@@ -238,6 +265,7 @@ export class DecisionLog {
 
   constructor() {
     void this.projects.ready();
+    void this.loadEpicFacets();
     void this.runners.ready();
     const destroyRef = inject(DestroyRef);
     let watchesImports = false;
@@ -265,21 +293,20 @@ export class DecisionLog {
       });
     });
     effect(() => {
-      const { project } = this.store.filters();
       const entries = this.store.entries();
       untracked(() => {
-        if (project === null) {
-          return;
-        }
-        const epics = new Set(this.seenEpics().get(project) ?? []);
-        const before = epics.size;
+        // Each entry's epic is filed under the entry's own project: the filter may hold none, or another.
+        const seen = new Map(this.seenEpics());
+        let changed = false;
         for (const entry of entries) {
-          if (entry.epic !== null) {
-            epics.add(entry.epic.number);
+          const epics = seen.get(entry.project.slug) ?? new Set<number>();
+          if (entry.epic !== null && !epics.has(entry.epic.number)) {
+            seen.set(entry.project.slug, new Set([...epics, entry.epic.number]));
+            changed = true;
           }
         }
-        if (epics.size !== before) {
-          this.seenEpics.update((map) => new Map(map).set(project, epics));
+        if (changed) {
+          this.seenEpics.set(seen);
         }
       });
     });
@@ -367,8 +394,23 @@ export class DecisionLog {
   }
 
   protected onEpic(value: string): void {
-    const epic = value === '' ? null : value === DECISION_LOG_NO_EPIC ? DECISION_LOG_NO_EPIC : Number(value);
-    this.navigate({ ...this.filters(), epic });
+    const filters = this.filters();
+    if (value === '' || value === DECISION_LOG_NO_EPIC) {
+      this.navigate({ ...filters, epic: value === '' ? null : DECISION_LOG_NO_EPIC });
+      return;
+    }
+    const choice = epicChoiceOf(value);
+    if (choice === null) {
+      return;
+    }
+    // A grouped choice names its project: picking it narrows the project too, as the API reads an epic per project.
+    const project = choice.project ?? filters.project;
+    this.navigate({
+      ...filters,
+      project,
+      epic: choice.epic,
+      item: project === filters.project ? filters.item : null,
+    });
   }
 
   protected onKind(value: string): void {
@@ -414,6 +456,20 @@ export class DecisionLog {
     this.announceShown();
     if (first !== null) {
       this.afterRender(() => this.titleOf(first)?.focus());
+    }
+  }
+
+  /**
+   * The epic facets, read once per visit. A failed read leaves the choices the entries name (the pre-#1445 picker);
+   * an answer of the wrong shape is a defect and goes to the ErrorHandler, an HTTP failure is the network's.
+   */
+  private async loadEpicFacets(): Promise<void> {
+    try {
+      this.epicFacets.set(await this.decisionApi.epics());
+    } catch (error: unknown) {
+      if (!(error instanceof HttpErrorResponse)) {
+        this.errorHandler.handleError(error);
+      }
     }
   }
 

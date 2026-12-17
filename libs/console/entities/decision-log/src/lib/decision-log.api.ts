@@ -3,10 +3,12 @@ import { inject, Injectable } from '@angular/core';
 import {
   isDecisionImportDto,
   isDecisionImportStatusDto,
+  isDecisionLogEpicsDto,
   isDecisionLogLinkDto,
   isDecisionLogListDto,
   type DecisionImportDto,
   type DecisionImportStatusDto,
+  type DecisionLogEpicsDto,
   type DecisionLogLinkDto,
   type DecisionLogListDto,
 } from '@shared/contracts';
@@ -41,6 +43,16 @@ export class DecisionLogApi {
     );
     if (!isDecisionLogListDto(body)) {
       throw new UnexpectedDecisionLogResponse(DECISIONS_URL);
+    }
+    return body;
+  }
+
+  /** `GET /api/v1/decisions/epics` (#1445): the epic filter's choices across the caller's projects, by project. */
+  async epics(): Promise<DecisionLogEpicsDto> {
+    const url = `${DECISIONS_URL}/epics`;
+    const body = await firstValueFrom(this.http.get<unknown>(url));
+    if (!isDecisionLogEpicsDto(body)) {
+      throw new UnexpectedDecisionLogResponse(url);
     }
     return body;
   }

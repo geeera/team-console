@@ -65,7 +65,8 @@
     <tc-field [label]="'decisions.filter.epic' | transloco" [optionalHint]="false">
       <tc-select
         data-testid="decisions-filter-epic"
-        [options]="epicChoices()"
+        [options]="epicPicker().options"
+        [groups]="epicPicker().groups"
         [value]="epicValue()"
         (valueChange)="onEpic($event)"
       />

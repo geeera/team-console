@@ -1,9 +1,13 @@
 import { Hono } from 'hono';
 import {
+  DECISION_LOG_EPICS_MAX,
   checkDecisionLogQuery,
   checkSupersedeDecisionInput,
   decisionLogCursorText,
+  isValidSlug,
   type DecisionLinkInvalidReason,
+  type DecisionLogEpicDto,
+  type DecisionLogEpicsDto,
   type DecisionLogLinkDto,
   type DecisionLogListDto,
   type DecisionLogQuery,
@@ -201,6 +205,45 @@ async function listOf(c: Context, query: DecisionLogQuery): Promise<DecisionLogL
 }
 
 /**
+ * `GET /api/v1/decisions/epics[?project=]` (#1445): the epic filter's choices from D1 alone, grouped by project. The
+ * same visibility as the list, so a member never learns an epic only owner-kind entries name; `project` through the
+ * caller's scope, archived projects included (the log is history), another account's slug the same 404.
+ */
+async function epicsOf(c: Context): Promise<DecisionLogEpicsDto | Response> {
+  const params = new URL(c.req.url).searchParams;
+  const unknown = [...params.keys()].find((name) => name !== 'project');
+  if (unknown !== undefined) {
+    return queryInvalid(c, unknown, `${unknown} is not a parameter of this read`);
+  }
+  const slug = params.getAll('project');
+  if (slug.length > 1 || (slug[0] !== undefined && !isValidSlug(slug[0]))) {
+    return queryInvalid(c, 'project', 'project must be one project slug');
+  }
+  let project: ProjectRow | null = null;
+  if (slug[0] !== undefined) {
+    project = await logProjectOf(c, slug[0]);
+    if (project === null) {
+      return projectNotFound(c);
+    }
+  }
+  const rows = await new DecisionLogRepo(c.env.DB).epicsOf(
+    viewerOf(c),
+    project === null ? null : project.slug,
+    DECISION_LOG_EPICS_MAX + 1,
+  );
+  const groups = new Map<string, DecisionLogEpicDto[]>();
+  for (const row of rows.slice(0, DECISION_LOG_EPICS_MAX)) {
+    const epics = groups.get(row.projectSlug) ?? [];
+    epics.push({ number: row.number, key: row.key, title: row.title });
+    groups.set(row.projectSlug, epics);
+  }
+  return {
+    projects: [...groups].map(([group, epics]) => ({ project: group, epics })),
+    truncated: rows.length > DECISION_LOG_EPICS_MAX,
+  };
+}
+
+/**
  * `GET /api/v1/decisions` and `GET /api/v1/decisions/:id` (#1327 slice 2): the decision log across the caller's
  * projects, newest first, with filters, a Russian and English word-form search and keyset paging. Route-scope rule
  * `projects`: an account identity only, never a job or a runner. Visibility (#1327 Q2 a) is a term of the one SQL
@@ -220,6 +263,14 @@ export function createDecisionLogRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       }
       c.header('Cache-Control', 'no-store');
       return c.json(list);
+    })
+    .get('/epics', async (c) => {
+      const epics = await epicsOf(c);
+      if (epics instanceof Response) {
+        return epics;
+      }
+      c.header('Cache-Control', 'no-store');
+      return c.json(epics);
     })
     .get('/:id', async (c) => {
       const id = entryIdOf(c.req.param('id'));

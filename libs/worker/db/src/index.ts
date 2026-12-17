@@ -375,5 +375,6 @@ export type {
   NewDecisionLogLink,
   DecisionLogRecord,
   UnloggedTrackerDecision,
+  DecisionLogEpicRecord,
   VisibleDecisionLogRecord,
 } from './lib/decision-log/decision-log.repo';

@@ -44,6 +44,8 @@ export type {
   DecisionLogViewer,
   TextSegment,
 } from './lib/decision-log.model';
+export { epicChoiceOf, epicChoiceValueOf, epicChoicesOf } from './lib/epic-choices';
+export type { EpicChoice, EpicChoiceGroup, EpicChoicesInput } from './lib/epic-choices';
 export { DecisionLogStore } from './lib/decision-log.store';
 export type { DecisionLogReadChange, DecisionLogStatus } from './lib/decision-log.store';
 export { DecisionText } from './lib/decision-text';

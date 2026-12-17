@@ -1,5 +1,11 @@
 import { env } from 'cloudflare:test';
-import { isDecisionLogEntryDto, isDecisionLogListDto, type DecisionLogEntryDto } from '@shared/contracts';
+import {
+  isDecisionLogEntryDto,
+  isDecisionLogEpicsDto,
+  isDecisionLogListDto,
+  type DecisionLogEntryDto,
+  type DecisionLogEpicsDto,
+} from '@shared/contracts';
 import { DecisionLogRepo } from '@worker/db';
 import {
   decisionWorld,
@@ -425,5 +431,78 @@ describe('edits after the decision (#1445)', () => {
       editedAfter: '2026-12-03T09:00:00.000Z',
       ownerSaid: 'Берём R2',
     });
+  });
+});
+
+describe('GET /api/v1/decisions/epics (#1445)', () => {
+  async function epicsAs(caller: { readonly cookie: string }, query = ''): Promise<Response> {
+    return sendAsSession(caller, 'GET', `/api/v1/decisions/epics${query}`);
+  }
+
+  async function epicsOf(caller: { readonly cookie: string }, query = ''): Promise<DecisionLogEpicsDto> {
+    const response = await epicsAs(caller, query);
+    expect(response.status).toBe(200);
+    const body: unknown = await response.json();
+    if (!isDecisionLogEpicsDto(body)) {
+      throw new Error(`not an epics answer: ${JSON.stringify(body)}`);
+    }
+    return body;
+  }
+
+  it('groups the epics of the visible entries by project, named by the epic’s own entry', async () => {
+    const world = await decisionWorld();
+    const { slug: second } = await seedAccountProject(world.account);
+    // Epic 40 is decided on itself (its title), and named by a scope entry of item 41.
+    await seedDecision(world.account, world.slug, { number: 40, title: 'Хранилище', kind: 'scope' });
+    await setEpic(await seedDecision(world.account, world.slug, { number: 41, kind: 'scope' }), 40);
+    // Epic 50 is named only by a money entry: an owner's alone.
+    await setEpic(await seedDecision(world.account, world.slug, { number: 51, kind: 'money' }), 50);
+    // Epic 60 is decided on itself only as money: a member sees the epic, never that title.
+    await seedDecision(world.account, second, { number: 60, title: 'Бюджет', kind: 'money' });
+    await setEpic(await seedDecision(world.account, second, { number: 61, kind: 'design' }), 60);
+
+    const owner = await epicsOf(world.owner);
+    const sorted = [world.slug, second].sort();
+    expect(owner.truncated).toBe(false);
+    expect(owner.projects.map((group) => group.project)).toEqual(sorted);
+    const groupOf = (dto: DecisionLogEpicsDto, slug: string) =>
+      dto.projects.find((group) => group.project === slug)?.epics;
+    expect(groupOf(owner, world.slug)).toEqual([
+      { number: 40, key: null, title: 'Хранилище' },
+      { number: 50, key: null, title: null },
+    ]);
+    expect(groupOf(owner, second)).toEqual([{ number: 60, key: null, title: 'Бюджет' }]);
+
+    const member = await epicsOf(world.member);
+    expect(groupOf(member, world.slug)).toEqual([{ number: 40, key: null, title: 'Хранилище' }]);
+    expect(groupOf(member, second)).toEqual([{ number: 60, key: null, title: null }]);
+
+    const one = await epicsOf(world.owner, `?project=${second}`);
+    expect(one.projects).toEqual([{ project: second, epics: [{ number: 60, key: null, title: 'Бюджет' }] }]);
+  });
+
+  it('names a console-tracker epic by its key and title', async () => {
+    const world = await decisionWorld();
+    await env.DB.prepare(`UPDATE projects SET key_prefix = 'TC' WHERE slug = ?1`).bind(world.slug).run();
+    await env.DB.prepare(
+      `INSERT INTO items (project_slug, number, kind, status, title, created_by_kind, created_by, created_at, updated_at)
+       VALUES (?1, 70, 'feature', 'proposed', 'Журнал решений', 'owner', 'owner', ?2, ?2)`,
+    )
+      .bind(world.slug, '2026-12-01T10:00:00.000Z')
+      .run();
+    await setEpic(await seedDecision(world.account, world.slug, { number: 71, kind: 'scope' }), 70);
+    expect((await epicsOf(world.member)).projects).toEqual([
+      { project: world.slug, epics: [{ number: 70, key: 'TC-70', title: 'Журнал решений' }] },
+    ]);
+  });
+
+  it('answers 404 for another account’s project and 422 for an unknown parameter or a bad slug', async () => {
+    const world = await decisionWorld();
+    const other = await decisionWorld();
+    expect((await epicsAs(world.owner, `?project=${other.slug}`)).status).toBe(404);
+    expect((await epicsAs(world.owner, '?epic=4')).status).toBe(422);
+    expect((await epicsAs(world.owner, '?project=Not%20A%20Slug')).status).toBe(422);
+    expect((await epicsAs(world.owner, `?project=${world.slug}&project=${world.slug}`)).status).toBe(422);
+    expect(await epicsOf(other.member)).toEqual({ projects: [], truncated: false });
   });
 });

@@ -10,8 +10,8 @@ import { provideRouter, Router } from '@angular/router';
 import { DECISIONS_URL, decisionEntryFixture } from '@console/entities/decision-log';
 import { ACCOUNTS_URL } from '@console/entities/runner';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import { selectOptionsOf } from '@console/shared/ui/testing';
-import { ASK_CATEGORIES, type DecisionLogListDto } from '@shared/contracts';
+import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
+import { ASK_CATEGORIES, type DecisionLogEpicsDto, type DecisionLogListDto } from '@shared/contracts';
 import { DecisionsPage } from './decisions.page';
 
 /** `pending`: `GET /accounts` never answers, so the screen does not know whose log it is. */
@@ -29,6 +29,7 @@ describe('DecisionsPage (#1327 S3, #1445)', () => {
   /** Answers for `GET /decisions`, in order; the last one repeats. */
   let answers: DecisionsAnswer[];
   let decisionCalls: URLSearchParams[];
+  let epics: DecisionLogEpicsDto = { projects: [], truncated: false };
 
   function answerPending(): void {
     for (const request of http.match((req) => req.url === ACCOUNTS_URL)) {
@@ -41,6 +42,9 @@ describe('DecisionsPage (#1327 S3, #1445)', () => {
     }
     for (const request of http.match((req) => req.url.startsWith('/api/v1/projects'))) {
       request.flush([]);
+    }
+    for (const request of http.match((req) => req.url === `${DECISIONS_URL}/epics`)) {
+      request.flush(epics);
     }
     for (const request of http.match((req) => req.url === DECISIONS_URL)) {
       decisionCalls.push(new URLSearchParams(request.request.params.toString()));
@@ -156,6 +160,32 @@ describe('DecisionsPage (#1327 S3, #1445)', () => {
       [...root.querySelectorAll('[data-decision-id]')].map((row) => row.getAttribute('data-decision-id')),
     ).toEqual(['22', '21', '20']);
     expect(testid(root, 'decisions-newer')).toBeNull();
+  });
+
+  it('offers every project’s epics with their key and title, and a grouped pick narrows the project too', async () => {
+    epics = {
+      projects: [
+        { project: 'acme', epics: [{ number: 40, key: 'TC-40', title: 'Хранилище' }] },
+        { project: 'beta', epics: [{ number: 7, key: null, title: null }] },
+      ],
+      truncated: false,
+    };
+    const root = await render('owner', [ONE]);
+    const picker = testid(root, 'decisions-filter-epic') as HTMLElement;
+    expect((await selectOptionsOf(picker)).map((option) => [option.value, option.label])).toEqual([
+      ['', 'Все эпики'],
+      ['none', 'Без эпика'],
+      ['acme/40', 'TC-40 Хранилище'],
+      ['beta/7', '#7'],
+      // The loaded entry's own epic, named by the entry until the facets know it.
+      ['tc/1300', '#1300'],
+    ]);
+    await pickSelectOption(picker, 'acme/40');
+    await settle();
+    expect(decisionCalls.at(-1)?.get('project')).toBe('acme');
+    expect(decisionCalls.at(-1)?.get('epic')).toBe('40');
+    expect((await selectOptionsOf(picker)).map((option) => option.value)).toEqual(['', 'none', '40']);
+    epics = { projects: [], truncated: false };
   });
 
   it('says a search over the cap is too long, with no retry that could never succeed', async () => {

@@ -514,6 +514,10 @@ own batch. Console (#1445 S2): the screen's owner flag is `accountWideRoleOf` ov
 store; while unknown neither variant shows), a focused page pages upwards with «Показать новее» (`before=<prev>`) and a
 refresh keeps the focus, an over-long search (422 `q`) offers no retry, entries link only through `safeGitHubUrl`, and
 `editedAfter` shows «Комментарий изменён после решения» (the editor is not recorded, so the copy never says who).
+The epic filter reads `GET /api/v1/decisions/epics[?project=]` (`DecisionLogEpicsDto`, route-scope `projects`, the
+list's visibility term, at most `DECISION_LOG_EPICS_MAX`): an epic's key and title come from the tracker item, else
+from a log entry about the epic itself that the caller also sees, never a hidden one; without a project the picker
+groups epics by project and a pick sets the project too (`epicChoicesOf`, `epicChoiceOf`).
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that
