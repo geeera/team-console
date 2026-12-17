@@ -632,19 +632,25 @@ jobs:
   # `project` and `shard` stay their own matrix fields rather than folding into `name`: the e2e step reads them
   # straight into `--project=`/`--shard=`, so a rename of the display `name` can never desync the flags from the
   # row, and neither flag has to be parsed back out of a string meant for a job list.
-  # #1488: `weights` carries PWTEST_SHARD_WEIGHTS (read by the step below) — a Playwright CLI env var with no
-  # public doc, confirmed by reading @playwright/test 1.63's own source: `resolveShardWeightsOption`
-  # (lib/cli/testActions.js) splits it on `:` into non-negative integers, one per `--shard` total, and
-  # `filterForShard` (lib/runner/index.js) uses them (instead of an even split) to size each shard's slice of
-  # the test count, heavier shards first. tools/workspace-checks/src/ci-scope.spec.ts holds the shape (one
-  # weight per shard, every one positive) and, since the variable is undocumented and could silently stop being
-  # read on a @playwright/test bump, lists the actual per-shard test count it produces today — recheck both
-  # when bumping @playwright/test. `4:4:4:3` (derived in #1488 from the e2e-shard job logs of dev run
-  # 50084832525, PR #1486's run 50108824054 and dev run 50108671261 — see the PR body for the numbers) moves
-  # roughly a fifth of the tests off the shard that was consistently heaviest into the other three. Refresh:
-  # once three more green runs exist, pull each e2e-shard job's "e2e (…)" step duration (`gh run view <run>
-  # --json jobs`), subtract the ~120 s of fixed overhead above, and retune the ratio so the heaviest shard's
-  # wall time (step + overhead) stays at or under 756 s (70% of the 18 min timeout).
+  # #1488: `weights` carries PWTEST_SHARD_WEIGHTS (read by the step below) — a Playwright CLI env var with no public
+  # doc, confirmed by reading @playwright/test 1.63's own source: `resolveShardWeightsOption` (lib/cli/testActions.js)
+  # splits it on `:` into non-negative integers, one per `--shard` total, and `filterForShard` (lib/runner/index.js)
+  # uses them (instead of an even split) to size each shard's slice of the test count, heavier shards first, moving
+  # whole test groups — a file under `test.describe.configure({ mode: 'serial' })` lands as one block, at its first
+  # test's index. tools/workspace-checks/src/ci-scope.spec.ts holds the shape (one weight per shard, every one
+  # positive) and, since the variable is undocumented and could silently stop being read on a @playwright/test bump,
+  # checks that the weighted last shard still comes out smaller than both an even split's last shard and the weighted
+  # first shard — recheck the source above when bumping @playwright/test.
+  # `4:4:4:3` (derived in #1488 from the e2e-shard job logs of dev run 50084832525, PR #1486's run 50108824054 and dev
+  # run 50108671261 — see the PR body for the numbers) was tuned from each shard's step total; because
+  # `filterForShard` moves contiguous groups rather than spreading them, that concentrated the heavy block into shard
+  # 3 instead of breaking it up. Refresh from per-test durations instead: pull each e2e-shard job's per-test `✓ …
+  # (Ns)` lines in `npx playwright test --list` order, simulate `filterForShard`'s split per candidate weights, and
+  # rank candidates by test-seconds per shard — that sum is test-seconds, not wall time (`workers: 2`, plus
+  # serial-file overlap), so it only ranks relative balance. Check the 756 s line (70% of the 18 min timeout) against
+  # measured job wall time (`completed_at − started_at`, jobs API) on later green dev runs, never against the
+  # simulated total. The slowest shard now alternates (desktop-3 / iphone-3 / desktop-1) run to run; 4:4:3:3 is the
+  # next candidate if one goes over (#1499).
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     strategy:
