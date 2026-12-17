@@ -1,5 +1,25 @@
 import type { StorybookConfig } from '@analogjs/storybook-angular';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { mergeConfig, type UserConfig } from 'vite';
+
+const WORKSPACE_ROOT = resolve(import.meta.dirname, '../../../../..');
+
+/**
+ * The workspace aliases from tsconfig.base.json. Vite's own `resolve.tsconfigPaths` reads the nearest tsconfig that
+ * includes a file, and no lib tsconfig includes its `*.stories.ts`, so stories would not resolve `@console/*` (#1497).
+ */
+function workspaceAliases(): Record<string, string> {
+  const base = JSON.parse(readFileSync(resolve(WORKSPACE_ROOT, 'tsconfig.base.json'), 'utf8')) as {
+    compilerOptions: { paths: Record<string, [string]> };
+  };
+  return Object.fromEntries(
+    Object.entries(base.compilerOptions.paths).map(([name, [target]]) => [
+      name,
+      resolve(WORKSPACE_ROOT, target),
+    ]),
+  );
+}
 
 /**
  * Vite-built Storybook for the kit (the Analog framework reuses the same Angular Vite plugin as
@@ -79,7 +99,7 @@ const config: StorybookConfig = {
   },
   core: { disableTelemetry: true },
   viteFinal(viteConfig: UserConfig) {
-    return mergeConfig(viteConfig, { resolve: { tsconfigPaths: true } });
+    return mergeConfig(viteConfig, { resolve: { alias: workspaceAliases() } });
   },
 };
 
