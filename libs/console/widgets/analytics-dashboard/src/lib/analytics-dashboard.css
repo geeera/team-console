@@ -7,6 +7,11 @@
   min-inline-size: 0;
 }
 
+/* `tc-night` paints the host solid; with only the short empty block in it that read as a band across the page. */
+:host:has(> .empty) {
+  background-color: transparent;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -38,7 +43,8 @@
   margin: 0;
 }
 
-.empty {
+/* Scoped from the host so its padding outranks the kit's own start-variant padding. */
+:host > .empty {
   align-self: flex-start;
   max-inline-size: 100%;
   padding: var(--space-4) var(--space-5);

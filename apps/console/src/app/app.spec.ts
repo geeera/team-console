@@ -219,19 +219,24 @@ describe('App', () => {
     );
   });
 
-  it('sends the old New project address to All projects at its GitHub section (#194)', async () => {
+  it('sends the old New project address to All projects with the Add project sheet open (#194, #1423 O2)', async () => {
     await boot('/settings/projects/new');
 
-    // The fragment is consumed by All projects (heading focused) and dropped from the address.
+    // The fragment is consumed by All projects (it opens the sheet) and dropped from the address.
     expect(router.url).toBe('/overview');
-    expect(text('[data-testid="github-repositories"] h2')).toBe('Доступны на GitHub');
+    // The sheet lives in the CDK overlay, outside the app's root.
+    expect(
+      document
+        .querySelector('[data-testid="add-project-sheet"] [data-testid="github-repositories"] h2')
+        ?.textContent?.trim(),
+    ).toBe('Доступны на GitHub');
     http
       .match((request) => request.url.endsWith('/github/connection'))
       .forEach((request) =>
         request.flush({ state: 'not-connected', ownerLogin: 'geeera', appName: 'team-console-local' }),
       );
     http
-      .match((request) => request.url.endsWith('/overview'))
+      .match((request) => request.url.includes('/api/v1/overview'))
       .forEach((request) => request.flush({ projects: [], merged: null, checkedAt: '2026-10-05T12:00:00Z' }));
   });
 
