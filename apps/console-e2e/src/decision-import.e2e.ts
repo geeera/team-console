@@ -14,6 +14,10 @@ import { fetchResendingIdleResets } from './support/idle-reset';
  * count; the same login with another id, an edited answer, a quoted command and a pull request are skipped.
  */
 
+// #1454: "a second run imports nothing twice" asserts on the import the first test already ran (the duplicate
+// count, the entries left in the log) — order-dependent by design, so fullyParallel must keep both on one worker.
+test.describe.configure({ mode: 'serial' });
+
 const REPO = 'geeera/team-console';
 const SLUG = 'team-console';
 const OWNER_ID = 100001;
