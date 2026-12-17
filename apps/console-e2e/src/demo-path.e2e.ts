@@ -1,6 +1,7 @@
 import { ANSWER_REPLAY_WINDOW_MS } from '@shared/contracts';
 import { commandLines } from '@shared/owner-grammar';
 import type { Page, Request } from '@playwright/test';
+import { expectSetupChecklistWithNoDialog } from './support/add-flow';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { press } from './support/press';
@@ -21,7 +22,8 @@ const isAnswerPost = (request: Request): boolean =>
 
 /** #24's typed path, now collapsed under "Add by name" on All projects (#194). */
 async function openAddByName(page: Page): Promise<void> {
-  await page.goto('/overview');
+  // In the Add project sheet since #1423 O2; the deep link opens it.
+  await page.goto('/overview#add-project');
   await page.getByTestId('by-name-toggle').click();
   await expect(page.getByTestId('repo-field')).toBeFocused();
 }
@@ -116,7 +118,8 @@ test('adds the project and shows its setup checklist', async ({ page }) => {
   await page.getByTestId('repo-field').fill('geeera/team-console');
   await page.getByTestId('add-submit').click();
 
-  await expect(page).toHaveURL(/\/settings\/projects\/team-console$/);
+  // The sheet Add by name sat in closes on the way: the checklist lands with no dialog over it.
+  await expectSetupChecklistWithNoDialog(page, 'team-console');
   const steps = page.locator('[data-step]');
   await expect(steps).toHaveCount(5);
   // The mock repository is set up except for webhook events, which only a deployed hooks Worker receives.
@@ -136,7 +139,7 @@ test('shows a missing setup step with how to fix it', async ({ page }) => {
   await page.getByTestId('repo-field').fill('geeera/private-product');
   await page.getByTestId('add-submit').click();
 
-  await expect(page).toHaveURL(/\/settings\/projects\/private-product$/);
+  await expectSetupChecklistWithNoDialog(page, 'private-product');
   const routine = page.locator('[data-step="routine"]');
   // No ROUTINE_TOKEN_PRIVATE_PRODUCT on the stack: the routine step is the one left to do.
   await expect(routine.getByTestId('step-state')).toHaveText(ru('settings.step.missing'));

@@ -12,10 +12,17 @@
   ><tc-icon class="tc-state-block__icon" [name]="name" size="lg"
 /></span>
 } @else {
-<tc-icon class="tc-state-block__icon" [name]="name" [size]="compact() ? 'md' : 'xl'" />
+<tc-icon class="tc-state-block__icon" [name]="name" [size]="compact() ? 'md' : isStart() ? 'lg' : 'xl'" />
 } }
-<p class="tc-state-block__title">{{ title() || (defaultTitleKey() | transloco) }}</p>
+<p
+  class="tc-state-block__title"
+  [attr.role]="headingLevel() === null ? null : 'heading'"
+  [attr.aria-level]="headingLevel()"
+>
+  {{ title() || (defaultTitleKey() | transloco) }}
+</p>
 @if (description()) {
 <p class="tc-state-block__description">{{ description() }}</p>
 }
 <div class="tc-state-block__actions"><ng-content select="[tc-state-action]" /></div>
+<div class="tc-state-block__context"><ng-content select="[tc-state-context]" /></div>

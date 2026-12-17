@@ -4,7 +4,7 @@
 <header class="page__head">
   <div>
     <h1 class="page__title" tabindex="-1">{{ 'analytics.title' | transloco }}</h1>
-    @if (request(); as request) {
+    @if (request(); as request) { @if (!isEmptyAccount()) {
     <p class="page__meta">
       <span>{{ 'analytics.compare.' + request.range | transloco }}</span>
       @if (store.readAt(); as readAt) {
@@ -12,9 +12,10 @@
       <span>{{ 'analytics.updated' | transloco: { time: (readAt | localTime) } }}</span>
       }
     </p>
-    }
+    } }
   </div>
-  <div class="page__controls">
+  @if (!isEmptyAccount()) {
+  <div class="page__controls" data-testid="analytics-controls">
     <tc-field class="page__scope" [label]="'analytics.scopeLabel' | transloco">
       <tc-select
         data-testid="analytics-scope"
@@ -38,6 +39,7 @@
       }
     </fieldset>
   </div>
+  }
 </header>
 
 <tc-analytics-dashboard

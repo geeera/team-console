@@ -12,6 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   AnalyticsMemory,
   AnalyticsStore,
+  isAnalyticsEmpty,
   isMergedNews,
   type AnalyticsRequest,
 } from '@console/entities/analytics';
@@ -65,6 +66,20 @@ export class AnalyticsPage {
       return null;
     }
     return analyticsRequestOf(params.get('project'), params.get('range'));
+  });
+
+  /**
+   * #1423 C5: nothing counted for the whole account yet — no scope or period to choose, the empty state carries the one
+   * action. A project scope keeps them, so the way back to all projects stays on screen.
+   */
+  protected readonly isEmptyAccount = computed(() => {
+    const data = this.store.data();
+    return (
+      this.store.status() === 'ready' &&
+      data !== null &&
+      isAnalyticsEmpty(data) &&
+      (this.request()?.project ?? null) === null
+    );
   });
 
   protected readonly ranges = computed(() =>

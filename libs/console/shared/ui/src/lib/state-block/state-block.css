@@ -17,11 +17,39 @@
   text-align: left;
 }
 
-/* compact: the icon beside the title; a description and actions sit under the title, not in a third column */
+/* #1423 O5: an empty column's state starts where the column's content would, never centred in the page. */
+:host(.tc-state-block--start) {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  text-align: start;
+}
+
+/* compact and start: the icon beside the title; a description and actions sit under the title, not in a third column */
 :host(.tc-state-block--compact) .tc-state-block__title,
 :host(.tc-state-block--compact) .tc-state-block__description,
-:host(.tc-state-block--compact) .tc-state-block__actions {
+:host(.tc-state-block--compact) .tc-state-block__actions,
+:host(.tc-state-block--start) .tc-state-block__title,
+:host(.tc-state-block--start) .tc-state-block__description,
+:host(.tc-state-block--start) .tc-state-block__actions {
   grid-column: 2;
+}
+
+:host(.tc-state-block--start) .tc-state-block__title {
+  max-width: var(--measure);
+}
+
+:host(.tc-state-block--start) .tc-state-block__actions {
+  justify-content: flex-start;
+}
+
+/* Context reads under the words, as wide as the column it replaces. */
+.tc-state-block__context {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  margin-top: var(--space-2);
 }
 
 .tc-state-block__icon {
@@ -64,7 +92,8 @@
   margin-top: var(--space-2);
 }
 
-.tc-state-block__actions:empty {
+.tc-state-block__actions:empty,
+.tc-state-block__context:empty {
   display: none;
 }
 

@@ -49,7 +49,19 @@ export const NOTICE_RUNNERS_URL = '/settings/runners';
           </p>
         }
         @if (store.notices().length === 0) {
-          <tc-state-block kind="empty" data-testid="notices-empty" [title]="'notices.empty' | transloco" />
+          <!-- #1423 O5: why it is empty, and the one place notices are about. -->
+          <tc-state-block
+            kind="empty"
+            start
+            icon="bell"
+            data-testid="notices-empty"
+            [title]="'notices.empty' | transloco"
+            [description]="'notices.emptyHint' | transloco"
+          >
+            <a tc-button tc-state-action data-testid="notices-empty-runners" [routerLink]="runnersUrl">
+              {{ 'notices.openRunners' | transloco }}
+            </a>
+          </tc-state-block>
         } @else {
           @if (store.hasUnread()) {
             <div class="notice-list__actions">

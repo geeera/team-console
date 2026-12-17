@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   ANSWERED_ITEMS_STORAGE,
   AnsweredItems,
@@ -23,7 +23,7 @@ import { Sheet } from '@console/shared/ui';
 import { deviceTimezoneOf } from '@console/shared/utils';
 import { CommandsSheet } from '@console/widgets/commands-panel';
 import type { OverviewDto, OverviewProjectDto, ProjectDto } from '@shared/contracts';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, NEVER, of } from 'rxjs';
 import { OverviewPage } from './overview.page';
 
 const projectDto = (slug: string): ProjectDto => ({
@@ -95,13 +95,13 @@ const isHeroRead = (request: { url: string }): boolean =>
 
 describe('OverviewPage', () => {
   let http: HttpTestingController;
-  let sheet: { open: ReturnType<typeof vi.fn> };
+  let sheet: { open: ReturnType<typeof vi.fn>; hasOpen: () => boolean };
 
   async function render(
     list: ProjectDto[],
     { phone = false, skin = 'pult' }: { phone?: boolean; skin?: Skin } = {},
   ) {
-    sheet = { open: vi.fn() };
+    sheet = { open: vi.fn(() => ({ closed: NEVER })), hasOpen: () => false };
     await TestBed.configureTestingModule({
       imports: [OverviewPage],
       providers: [
@@ -148,37 +148,57 @@ describe('OverviewPage', () => {
   const tile = (root: HTMLElement, slug: string): HTMLElement =>
     root.querySelector(`[data-project="${slug}"]`) as HTMLElement;
 
-  it('with no projects it is a short note above the GitHub list, and reads no overview', async () => {
-    const { root } = await render([]);
+  it('with no projects it says why, top-left, with Add project as its one action; reads no overview (#1423 O5)', async () => {
+    const { root, fixture } = await render([]);
     expect(root.querySelector('h1')?.textContent?.trim()).toBe('Все проекты');
     const note = root.querySelector('[data-testid="no-projects"]') as HTMLElement;
+    expect(note.classList).toContain('tc-state-block--start');
     expect(note.textContent).toContain('Проектов пока нет');
-    expect(note.textContent).toContain('Доступны на GitHub');
-    expect(root.querySelector('tc-github-repositories-block')).not.toBeNull();
+    expect(note.textContent).toContain('Добавьте репозиторий с GitHub');
+    (note.querySelector('[tc-state-action]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(sheet.open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ title: 'Добавить проект', width: 'wide' }),
+    );
     http.expectNone(isOverviewRead);
   });
 
-  it('shows "Available on GitHub" under the projects (#194)', async () => {
-    const { root } = await render([projectDto('alpha')]);
-    expect(root.querySelector('[data-testid="github-repositories"] h2')?.textContent?.trim()).toBe(
-      'Доступны на GitHub',
+  it('holds projects only: the repositories to add are one line that opens the Add project sheet (#1423 O2)', async () => {
+    const { root, fixture } = await render([projectDto('alpha')]);
+    await answer(fixture, { projects: [alpha], checkedAt: '2026-10-01T12:00:00Z' });
+    expect(root.querySelector('[data-testid="github-repositories"]')).toBeNull();
+    const line = root.querySelector('[data-testid="overview-github-line"]') as HTMLButtonElement;
+    expect(line.getAttribute('aria-haspopup')).toBe('dialog');
+    line.click();
+    expect(sheet.open).toHaveBeenCalledTimes(1);
+    expect(sheet.open.mock.calls[0]?.[1]).toEqual(
+      expect.objectContaining({ title: 'Добавить проект', width: 'wide' }),
     );
   });
 
-  it('shows one tile per project, linking to its board; the quiet ones below', async () => {
+  it('opens the Add project sheet on #add-project, and drops the fragment (ADD_PROJECT_URL)', async () => {
+    const { fixture } = await render([projectDto('alpha')]);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/#add-project');
+    await settle(fixture);
+    expect(sheet.open).toHaveBeenCalledTimes(1);
+    expect(router.url).toBe('/');
+  });
+
+  it('shows one tile per project in one grid, linking to its board; the quiet ones last, dimmed', async () => {
     const { root, fixture } = await render([projectDto('alpha'), projectDto('quiet'), projectDto('broken')]);
     expect(root.querySelector('[data-testid="loading"]')).not.toBeNull();
     await answer(fixture, { projects: [alpha, quietOne, broken], checkedAt: '2026-10-01T12:00:00Z' });
 
     expect(root.querySelector('[data-testid="count"]')?.textContent?.trim()).toBe('3 проекта');
     const main = root.querySelector('[data-testid="overview-list"]') as HTMLElement;
-    const quiet = root.querySelector('[data-testid="overview-quiet"]') as HTMLElement;
     expect([...main.querySelectorAll('[data-project]')].map((el) => el.getAttribute('data-project'))).toEqual(
-      ['alpha', 'broken'],
+      ['alpha', 'broken', 'quiet'],
     );
-    expect(
-      [...quiet.querySelectorAll('[data-project]')].map((el) => el.getAttribute('data-project')),
-    ).toEqual(['quiet']);
+    expect(root.querySelectorAll('[data-testid="overview-list"]')).toHaveLength(1);
+    expect(tile(root, 'quiet').closest('tc-overview-tile')?.classList).toContain('ov--quiet');
+    expect(tile(root, 'alpha').closest('tc-overview-tile')?.classList).not.toContain('ov--quiet');
 
     const a = tile(root, 'alpha');
     expect(a.tagName).toBe('A');
@@ -362,15 +382,15 @@ describe('OverviewPage', () => {
     });
 
     const main = root.querySelector('[data-testid="overview-list"]') as HTMLElement;
-    const quiet = root.querySelector('[data-testid="overview-quiet"]') as HTMLElement;
     // A team that stopped itself, or whose run log cannot be trusted, needs a look even with no open question;
     // the owner's own pause (`quietOne`, team: 'paused') is still "no questions for you".
     expect([...main.querySelectorAll('[data-project]')].map((el) => el.getAttribute('data-project'))).toEqual(
-      ['alpha', 'failing', 'unknown'],
+      ['alpha', 'failing', 'unknown', 'quiet'],
     );
-    expect(
-      [...quiet.querySelectorAll('[data-project]')].map((el) => el.getAttribute('data-project')),
-    ).toEqual(['quiet']);
+    const dimmed = [...main.querySelectorAll('tc-overview-tile.ov--quiet')].map((el) =>
+      el.getAttribute('data-card-slug'),
+    );
+    expect(dimmed).toEqual(['quiet']);
   });
 
   it('leaves out an item answered from this device while GitHub still lists it', async () => {

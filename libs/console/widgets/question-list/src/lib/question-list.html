@@ -21,138 +21,32 @@
     >{{ 'needsYou.lead' | transloco: { n: waiting().length, k: projectCount() } }}</span
   >
 </p>
-} @else if (isAllProjects() && attentionCount() > 0) {
-<p tc-monitor paper="plain" class="questions__lead" data-testid="lead">
-  <span class="questions__lead-text"
-    >{{ 'needsYou.leadNoQuestions' | transloco: { k: projectCount() } }}</span
-  >
-</p>
 } @if (refreshFailed()) {
 <tc-state-block kind="error" compact data-testid="refresh-error" [title]="'questions.loadFailed' | transloco">
   <button tc-button tc-state-action size="sm" type="button" (click)="retry()">
     {{ 'ui.error.retry' | transloco }}
   </button>
 </tc-state-block>
-} @if (attentionCount() > 0) {
-<ul
-  class="questions__attention"
-  data-testid="project-attention"
-  tabindex="-1"
-  [attr.aria-label]="'needsYou.attention.label' | transloco"
+} @if (isCaughtUp()) {
+<!-- #1423 C1: nothing waits — «Всё отвечено» with what needs the owner outside a card and what each team is doing. -->
+<tc-state-block
+  kind="empty"
+  start
+  class="questions__caught-up"
+  data-testid="caught-up"
+  [headingLevel]="2"
+  [title]="'needsYou.caughtUp.title' | transloco"
+  [description]="(attentionCount() > 0 ? 'needsYou.caughtUp.bodyAttention' : 'needsYou.caughtUp.body') | transloco"
 >
-  @for (stop of budgetStops(); track stop.project.slug) {
-  <li>
-    <tc-budget-stop
-      [stop]="stop"
-      [canManage]="stop.canManage"
-      [limitsLink]="limitsLinkOf(stop.project.slug)"
-      (resolved)="reload()"
-    />
-  </li>
-  } @for (wait of orchestrationWaits(); track wait.project.slug) {
-  <li>
-    <tc-orchestration-wait [wait]="wait" (resolved)="reload()" />
-  </li>
-  } @for (stalled of stalledJobs(); track stalled.jobId) {
-  <li>
-    <tc-stalled-job
-      [job]="stalled"
-      (queued)="onStalledQueued($event, stalled.project.slug)"
-      (resolved)="reload()"
-    />
-  </li>
-  } @for (stop of concurrencyStops(); track stop.project.slug) {
-  <li>
-    <div
-      tc-banner
-      tone="danger"
-      class="questions__attention-row"
-      data-testid="concurrency-stop"
-      [attr.data-project]="stop.project.slug"
-    >
-      <tc-icon tc-banner-icon name="alert" size="sm" />
-      <span tc-banner-text
-        >{{ 'needsYou.attention.noConcurrency' | transloco: { name: stop.project.name, n: stop.queuedJobs }
-        }}</span
-      >
-    </div>
-  </li>
-  } @for (drift of actionsDrifts(); track drift.project.slug) {
-  <li>
-    <a
-      tc-banner
-      [tone]="isDriftBroken(drift) ? 'danger' : 'warning'"
-      class="questions__attention-row"
-      data-testid="actions-drift"
-      [attr.data-project]="drift.project.slug"
-      [attr.data-drift]="drift.drift"
-      [routerLink]="actionsLinkOf(drift.project.slug)"
-    >
-      <tc-icon tc-banner-icon [name]="isDriftBroken(drift) ? 'alert' : 'refresh'" size="sm" />
-      <span tc-banner-text
-        >{{ (isDriftBroken(drift) ? 'needsYou.attention.actionsDrift.broken' :
-        'needsYou.attention.actionsDrift.update') | transloco: { name: drift.project.name } }}
-        <span class="questions__attention-meta" data-testid="actions-drift-checked"
-          >{{ driftCheckedOf(drift) }}</span
-        ><tc-icon class="questions__attention-go" name="chevron-right" size="sm"
-      /></span>
-    </a>
-  </li>
-  } @for (setup of setups(); track setup.project.slug) {
-  <li>
-    @if (setup.url; as url) {
-    <a
-      tc-banner
-      class="questions__attention-row"
-      data-testid="project-setup"
-      [attr.data-project]="setup.project.slug"
-      [href]="url"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <tc-icon tc-banner-icon name="lock" size="sm" />
-      <span tc-banner-text
-        >{{ 'needsYou.attention.setup' | transloco: { name: setup.project.name } }}<span class="tc-sr-only">
-          {{ 'push.arrive.external' | transloco }}</span
-        ><tc-icon class="questions__attention-go" name="external" size="sm"
-      /></span>
-    </a>
-    } @else {
-    <a
-      tc-banner
-      class="questions__attention-row"
-      data-testid="project-setup"
-      [attr.data-project]="setup.project.slug"
-      [routerLink]="settingsLinkOf(setup.project.slug)"
-    >
-      <tc-icon tc-banner-icon name="lock" size="sm" />
-      <span tc-banner-text
-        >{{ 'needsYou.attention.setup' | transloco: { name: setup.project.name } }}<tc-icon
-          class="questions__attention-go"
-          name="chevron-right"
-          size="sm"
-      /></span>
-    </a>
+  <div tc-state-context class="questions__caught-up-context">
+    @if (attentionCount() > 0) {
+    <ng-container *ngTemplateOutlet="attentionList" />
     }
-  </li>
-  } @for (problem of problems(); track problem.project.slug) {
-  <li>
-    <a
-      tc-banner
-      class="questions__attention-row"
-      data-testid="project-problem"
-      [attr.data-project]="problem.project.slug"
-      [routerLink]="settingsLinkOf(problem.project.slug)"
-    >
-      <tc-icon tc-banner-icon name="alert" size="sm" />
-      <span tc-banner-text
-        >{{ 'questions.projectProblem' | transloco: { name: problem.project.name, reason:
-        problemReason(problem) } }}<tc-icon class="questions__attention-go" name="chevron-right" size="sm"
-      /></span>
-    </a>
-  </li>
-  }
-</ul>
+    <tc-caught-up-teams />
+  </div>
+</tc-state-block>
+} @else if (attentionCount() > 0) {
+<ng-container *ngTemplateOutlet="attentionList" />
 } @if (goneNumber(); as gone) {
 <section
   tc-callout
@@ -171,22 +65,55 @@
   /></a>
   }
 </section>
-} @if (rows().length === 0 && attentionCount() === 0) { @if (isAllProjects() && !emptyTitle()) {
-<!-- #354: the whole inbox is clear. The stamp is pressed on only when the list emptied while this page was open. -->
+} @if (rows().length === 0 && !isAllProjects()) { @if (projectSetup(); as setup) {
+<!-- #1423 C3: an unfinished setup comes first; the screen never says the team is at work while it is not set up. -->
 <tc-state-block
   kind="empty"
+  start
+  icon="lock"
   data-testid="empty"
-  [stamp]="'needsYou.clear.stamp' | transloco"
-  [pressed]="hadRows()"
-  [title]="'needsYou.clear.title' | transloco"
-/>
+  data-health="setup"
+  [title]="'questions.empty.setupTitle' | transloco"
+  [description]="'questions.empty.setupBody' | transloco"
+>
+  @if (setup.url; as url) {
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    data-testid="empty-setup"
+    [href]="url"
+    target="_blank"
+    rel="noopener noreferrer"
+    >{{ 'questions.empty.openSetup' | transloco }}<span class="tc-sr-only">
+      {{ 'push.arrive.external' | transloco }}</span
+    ><tc-icon name="external" size="sm"
+  /></a>
+  } @else {
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    data-testid="empty-setup"
+    [routerLink]="settingsLinkOf(project()?.slug ?? '')"
+    >{{ 'questions.empty.openSetup' | transloco }}<tc-icon name="chevron-right" size="sm"
+  /></a>
+  }
+</tc-state-block>
 } @else {
 <tc-state-block
   kind="empty"
+  start
   data-testid="empty"
   [title]="emptyTitle() || ('questions.emptyTitle' | transloco)"
-  [description]="emptyHint() || ('needsYou.emptyHint' | transloco)"
-/>
+  [description]="emptyHint() || ((isHealthKnown() ? 'needsYou.emptyHint' : 'questions.empty.hint') | transloco)"
+>
+  @if (shownEmptyAction(); as action) {
+  <a tc-button tc-state-action data-testid="empty-action" [routerLink]="action.route"
+    >{{ action.labelKey | transloco }}</a
+  >
+  }
+</tc-state-block>
 } } @else if (rows().length > 0) {
 <ul class="questions__list" [attr.aria-label]="listLabel() || ('questions.listLabel' | transloco)">
   @for (row of visibleRows(); track row.key) {
@@ -290,6 +217,128 @@
   {{ 'needsYou.omittedAction' | transloco }}
 </button>
 } } }
+
+<ng-template #attentionList>
+  <ul
+    class="questions__attention"
+    data-testid="project-attention"
+    tabindex="-1"
+    [attr.aria-label]="'needsYou.attention.label' | transloco"
+  >
+    @for (stop of budgetStops(); track stop.project.slug) {
+    <li>
+      <tc-budget-stop
+        [stop]="stop"
+        [canManage]="stop.canManage"
+        [limitsLink]="limitsLinkOf(stop.project.slug)"
+        (resolved)="reload()"
+      />
+    </li>
+    } @for (wait of orchestrationWaits(); track wait.project.slug) {
+    <li>
+      <tc-orchestration-wait [wait]="wait" (resolved)="reload()" />
+    </li>
+    } @for (stalled of stalledJobs(); track stalled.jobId) {
+    <li>
+      <tc-stalled-job
+        [job]="stalled"
+        (queued)="onStalledQueued($event, stalled.project.slug)"
+        (resolved)="reload()"
+      />
+    </li>
+    } @for (stop of concurrencyStops(); track stop.project.slug) {
+    <li>
+      <div
+        tc-banner
+        tone="danger"
+        class="questions__attention-row"
+        data-testid="concurrency-stop"
+        [attr.data-project]="stop.project.slug"
+      >
+        <tc-icon tc-banner-icon name="alert" size="sm" />
+        <span tc-banner-text
+          >{{ 'needsYou.attention.noConcurrency' | transloco: { name: stop.project.name, n: stop.queuedJobs }
+          }}</span
+        >
+      </div>
+    </li>
+    } @for (drift of actionsDrifts(); track drift.project.slug) {
+    <li>
+      <a
+        tc-banner
+        [tone]="isDriftBroken(drift) ? 'danger' : 'warning'"
+        class="questions__attention-row"
+        data-testid="actions-drift"
+        [attr.data-project]="drift.project.slug"
+        [attr.data-drift]="drift.drift"
+        [routerLink]="actionsLinkOf(drift.project.slug)"
+      >
+        <tc-icon tc-banner-icon [name]="isDriftBroken(drift) ? 'alert' : 'refresh'" size="sm" />
+        <span tc-banner-text
+          >{{ (isDriftBroken(drift) ? 'needsYou.attention.actionsDrift.broken' :
+          'needsYou.attention.actionsDrift.update') | transloco: { name: drift.project.name } }}
+          <span class="questions__attention-meta" data-testid="actions-drift-checked"
+            >{{ driftCheckedOf(drift) }}</span
+          ><tc-icon class="questions__attention-go" name="chevron-right" size="sm"
+        /></span>
+      </a>
+    </li>
+    } @for (setup of setups(); track setup.project.slug) {
+    <li>
+      @if (setup.url; as url) {
+      <a
+        tc-banner
+        class="questions__attention-row"
+        data-testid="project-setup"
+        [attr.data-project]="setup.project.slug"
+        [href]="url"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <tc-icon tc-banner-icon name="lock" size="sm" />
+        <span tc-banner-text
+          >{{ 'needsYou.attention.setup' | transloco: { name: setup.project.name } }}<span class="tc-sr-only">
+            {{ 'push.arrive.external' | transloco }}</span
+          ><tc-icon class="questions__attention-go" name="external" size="sm"
+        /></span>
+      </a>
+      } @else {
+      <a
+        tc-banner
+        class="questions__attention-row"
+        data-testid="project-setup"
+        [attr.data-project]="setup.project.slug"
+        [routerLink]="settingsLinkOf(setup.project.slug)"
+      >
+        <tc-icon tc-banner-icon name="lock" size="sm" />
+        <span tc-banner-text
+          >{{ 'needsYou.attention.setup' | transloco: { name: setup.project.name } }}<tc-icon
+            class="questions__attention-go"
+            name="chevron-right"
+            size="sm"
+        /></span>
+      </a>
+      }
+    </li>
+    } @for (problem of problems(); track problem.project.slug) {
+    <li>
+      <a
+        tc-banner
+        class="questions__attention-row"
+        data-testid="project-problem"
+        [attr.data-project]="problem.project.slug"
+        [routerLink]="settingsLinkOf(problem.project.slug)"
+      >
+        <tc-icon tc-banner-icon name="alert" size="sm" />
+        <span tc-banner-text
+          >{{ 'questions.projectProblem' | transloco: { name: problem.project.name, reason:
+          problemReason(problem) } }}<tc-icon class="questions__attention-go" name="chevron-right" size="sm"
+        /></span>
+      </a>
+    </li>
+    }
+  </ul>
+</ng-template>
 
 <!-- The card's answers inside the design viewer's footer (#276 §2): the owner can decide without closing it. -->
 <ng-template #viewerActions>

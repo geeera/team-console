@@ -1,10 +1,4 @@
-<section
-  tcPinnedColumn
-  class="thread"
-  data-testid="chat-thread"
-  [class.thread--empty]="isEmpty()"
-  [attr.aria-label]="'space.chat' | transloco"
->
+<section tcPinnedColumn class="thread" data-testid="chat-thread" [attr.aria-label]="'space.chat' | transloco">
   @switch (store.status()) { @case ('ready') {
   <div class="thread__log" role="log">
     @if (store.hasOlder()) {
@@ -20,12 +14,14 @@
       } }
     </div>
     } @if (isEmpty()) {
+    <!-- #1423 O5: the empty thread says what to write; the composer follows right under it. -->
     <tc-state-block
       kind="empty"
-      compact
+      start
       icon="chat"
       data-testid="chat-empty"
-      [title]="'chat.empty' | transloco"
+      [title]="'chat.emptyTitle' | transloco"
+      [description]="(showsComposer() ? 'chat.emptyHint' : 'chat.emptyHintReadOnly') | transloco"
     />
     }
     <ol #list class="thread__list" data-testid="chat-messages">
