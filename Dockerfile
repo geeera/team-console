@@ -16,8 +16,6 @@ ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:43ac6c
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-# The root `postinstall` script (#1452), which `npm ci` runs.
-COPY tools/postinstall/nx-minimatch-compat.mjs tools/postinstall/
 RUN wanted="$(node -p "require('./package.json').packageManager.replace(/^npm@/, '')")" \
   && npm install --global --no-audit --no-fund "npm@${wanted}" \
   && npm ci --no-audit --no-fund

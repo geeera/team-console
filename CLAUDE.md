@@ -258,8 +258,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
   `<slug>:orchestrator`, 24 h), both for `canManage` callers only. Runbook «Stall watcher».
 
 ## Workspace
-Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 23 / Angular 22 (Nx 22 does not
-support Angular 22). Commands: `npx nx run-many -t lint`, `-t test`, `-t build`; a single project with
+Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 24 / Angular 22 (`affected.legacy`
+keeps `nx affected` selecting whole projects). Commands: `npx nx run-many -t lint`, `-t test`, `-t build`; a single project with
 `npx nx test console-pages-settings`. Unit tests are Vitest through `@analogjs/vitest-angular`; the app is zoneless.
 The CI scripts in `tools/ci/` are not an Nx project: their tests are plain Node files (`security.yml` runs each one
 by name). Run them all with `node --test "tools/ci/*.test.mjs"`, the glob quoted, not `node --test tools/ci/`, which
@@ -325,7 +325,7 @@ severity, an `npm audit` exit that yields no parsed advisories, a malformed allo
 owner grants one, is removed in the PR that makes its advisory go away (bump the dependency, confirm with `npm
 audit --json` locally) — never left to expire — with a comment on its issue saying so.
 Transitive fixes the lockfile cannot reach inside a parent's range are exact `overrides` in `package.json` (#395:
-`miniflare.undici`, `nx.follow-redirects`, `@cloudflare/vitest-plugin.zod`); the deprecated
+`miniflare.undici`, `@cloudflare/vitest-plugin.zod`); the deprecated
 `@angular-devkit/build-angular` and `@angular/platform-browser-dynamic` (Storybook peers) are pinned there to the
 Angular release too, since npm otherwise resolves them to the last non-deprecated major and fails on the peers.
 
