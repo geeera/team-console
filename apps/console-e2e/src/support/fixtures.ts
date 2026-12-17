@@ -163,6 +163,16 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     { auto: true },
   ],
 
+  // Every test: a route handler still reading when the context closes finds its response disposed (#1487). Nothing
+  // reads a capture past the test's end, so drop the late calls.
+  lateRoutes: [
+    async ({ page }, use) => {
+      await use();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    },
+    { auto: true },
+  ],
+
   pageErrors: [
     async ({ context, allowedPageErrors }, use) => {
       const errors: string[] = [];
