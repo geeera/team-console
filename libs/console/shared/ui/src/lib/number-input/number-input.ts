@@ -127,7 +127,11 @@ export class NumberInput implements ControlValueAccessor, Validator {
   /** The committed value. */
   readonly value = signal<number | null>(null);
   /** What the input shows: the value on the step's decimals, or what the owner typed. */
-  protected readonly text = signal('');
+  private readonly text = signal('');
+  /** The text as it stands, typed or written, for a caller that judges text the value cannot carry. */
+  readonly typed = this.text.asReadonly();
+  /** The number the text reads as under this field's rules; `null` for an empty field or text that is no number. */
+  readonly typedNumber = computed(() => this.readText(this.text()));
   private readonly problemState = signal<NumberInputProblem | null>(null);
   readonly problem = this.problemState.asReadonly();
   private readonly formDisabled = signal(false);
@@ -216,7 +220,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
     const text = (event.target as HTMLInputElement).value;
     this.text.set(text);
     // The number goes out as soon as it reads as one; the bounds wait for the blur.
-    const parsed = text.trim() === '' ? null : parseTypedNumber(text);
+    const parsed = this.readText(text);
     if (parsed !== null || text.trim() === '') {
       this.setProblem(null);
     }
@@ -269,7 +273,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
       }
       return;
     }
-    const parsed = parseTypedNumber(text);
+    const parsed = this.readText(text);
     if (parsed === null) {
       // The text stays as typed so it can be fixed; the value is gone until it reads as a number.
       const example = formatNumber(this.min() ?? 0, this.bounds().step);
@@ -281,6 +285,12 @@ export class NumberInput implements ControlValueAccessor, Validator {
       return;
     }
     this.commit(parsed);
+  }
+
+  private readText(text: string): number | null {
+    return text.trim() === ''
+      ? null
+      : parseTypedNumber(text, { wholeNumbers: decimalsOf(this.bounds().step) === 0 });
   }
 
   /**

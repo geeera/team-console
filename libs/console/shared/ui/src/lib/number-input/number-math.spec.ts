@@ -29,6 +29,18 @@ describe('parseTypedNumber', () => {
   it.each(['', 'abc', '1e3', '1.2.3', '--1', '12%', '1,000.5'])('refuses %j', (text) => {
     expect(parseTypedNumber(text)).toBeNull();
   });
+
+  it.each(['1,000', '1,0', '2,5', '1,'])(
+    'refuses %j in a field of whole numbers, where a comma is ambiguous',
+    (text) => {
+      expect(parseTypedNumber(text, { wholeNumbers: true })).toBeNull();
+    },
+  );
+
+  it('still groups digits with spaces in a field of whole numbers', () => {
+    expect(parseTypedNumber('1 000', { wholeNumbers: true })).toBe(1000);
+    expect(parseTypedNumber('7', { wholeNumbers: true })).toBe(7);
+  });
 });
 
 describe('decimalsOf and formatNumber', () => {

@@ -4,11 +4,10 @@ import {
   Component,
   computed,
   effect,
-  ElementRef,
-  inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -52,6 +51,7 @@ import { Field, NumberInput } from '@console/shared/ui';
           [placeholder]="placeholder() ?? ''"
           [ngModel]="value()"
           (ngModelChange)="onNumber($event)"
+          (input)="onTyped()"
         />
       </tc-field>
     }
@@ -109,7 +109,6 @@ export class NumberField {
   /** The typed text is invalid (`true`) or valid again (`false`), for the page to block the review. */
   readonly typedInvalid = output<boolean>();
 
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly numberInput = viewChild(NumberInput);
   protected readonly isRangeError = signal(false);
   protected readonly errorText = computed(() =>
@@ -121,29 +120,60 @@ export class NumberField {
   });
 
   constructor() {
-    // A value set from outside (Discard, a preset, a merge) replaces whatever was typed, even the same value.
+    // A value set from outside (Discard bumps the epoch; a preset, a merge) replaces whatever was typed. Only the
+    // value, the epoch and the field are tracked: the kit's own state (its problem on blur) must never write the
+    // saved value back over invalid text, and the draft echoing the value this field just sent keeps the text.
+    let lastEpoch: number | null = null;
     effect(() => {
       const value = this.value();
-      this.epoch();
-      this.numberInput()?.writeValue(value);
-      this.isRangeError.set(false);
+      const epoch = this.epoch();
+      const field = this.numberInput();
+      untracked(() => {
+        const isEcho = epoch === lastEpoch && field !== undefined && field.value() === value;
+        lastEpoch = epoch;
+        if (field === undefined || isEcho) {
+          return;
+        }
+        field.writeValue(value);
+        if (this.isRangeError()) {
+          this.isRangeError.set(false);
+          this.typedInvalid.emit(false);
+        }
+      });
     });
   }
 
-  /** What the field reads, per keystroke and per ↑/↓: `null` is either an empty field or text that is no number. */
+  /** What the field reports, per keystroke and per ↑/↓: `null` is either an empty field or text that is no number. */
   protected onNumber(read: number | null): void {
-    const isEmpty = read === null && this.typedText().trim() === '';
-    const isValid = isEmpty
-      ? this.allowEmpty()
-      : read !== null && Number.isInteger(read) && read >= this.min() && read <= this.max();
-    this.isRangeError.set(!isValid);
-    this.typedInvalid.emit(!isValid);
-    if (isValid) {
-      this.valueChange.emit(isEmpty ? null : read);
+    if (this.judge(read)) {
+      this.valueChange.emit(read);
     }
   }
 
-  private typedText(): string {
-    return this.host.nativeElement.querySelector<HTMLInputElement>('.tc-number-input__input')?.value ?? '';
+  /**
+   * Every keystroke, after the report: text that is no number while the value is already `null` (an empty budget,
+   * then «abc») reports nothing, so it is judged from the text here.
+   */
+  protected onTyped(): void {
+    const field = this.numberInput();
+    if (field !== undefined) {
+      this.judge(field.typedNumber());
+    }
+  }
+
+  /**
+   * Marks the range error and tells the page when it appears or clears; `true` when `read` may go to the draft
+   * (`null`: an empty field).
+   */
+  private judge(read: number | null): boolean {
+    const isEmpty = read === null && (this.numberInput()?.typed() ?? '').trim() === '';
+    const isValid = isEmpty
+      ? this.allowEmpty()
+      : read !== null && Number.isInteger(read) && read >= this.min() && read <= this.max();
+    if (this.isRangeError() === isValid) {
+      this.isRangeError.set(!isValid);
+      this.typedInvalid.emit(!isValid);
+    }
+    return isValid;
   }
 }

@@ -467,6 +467,83 @@ test('on a 375 px phone the sections fold, nothing scrolls sideways and every ta
   }
 });
 
+test('a number left invalid keeps its text and error and blocks the review until it is fixed; languages carry their lang (#1423 S7)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  const api = await prepared(stack, testInfo.workerIndex);
+  try {
+    await page.setViewportSize(
+      testInfo.project.name === 'desktop' ? { width: 1440, height: 900 } : { width: 390, height: 844 },
+    );
+    await openTeam(page);
+    const bar = page.getByRole('region', { name: ru('teamConfig.bar.label') });
+    const review = bar.getByTestId('save-bar-review');
+    const errorOf = (path: string) =>
+      page
+        .locator('tc-field')
+        .filter({ has: page.getByTestId(`input-${path}`) })
+        .locator('.tc-field__error');
+
+    // Below the range, then Tab away: the text and its error stay, the saved 14 never comes back over it.
+    const length = page.getByTestId('input-sprint.length_days');
+    await length.fill('3');
+    await length.press('Tab');
+    await expect(length).toHaveValue('3');
+    await expect(length).toHaveAttribute('aria-invalid', 'true');
+    await expect(errorOf('sprint.length_days')).toHaveText(
+      ru('teamConfig.limits.range', { min: 7, max: 28 }),
+    );
+    await expect(review).toHaveAttribute('aria-disabled', 'true');
+    await expect(bar.getByTestId('save-bar-reason')).toContainText(ru('teamConfig.bar.invalid'));
+
+    // Text that is no number in the empty budget is an error too, never «no limit».
+    const budget = page.getByTestId('input-budget.monthly_usd');
+    await expect(budget).toHaveValue('');
+    await budget.fill('abc');
+    await budget.press('Tab');
+    await expect(budget).toHaveValue('abc');
+    await expect(budget).toHaveAttribute('aria-invalid', 'true');
+    await expect(errorOf('budget.monthly_usd')).toBeVisible();
+    await expectAccessible(page, 'Settings › Team, two numbers left invalid');
+
+    // Fixed one by one: the review stays blocked until the last one is right, then goes.
+    await budget.fill('');
+    await budget.press('Tab');
+    await expect(errorOf('budget.monthly_usd')).toHaveCount(0);
+    await expect(review).toHaveAttribute('aria-disabled', 'true');
+    await length.fill('21');
+    await length.press('Tab');
+    await expect(length).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(errorOf('sprint.length_days')).toHaveCount(0);
+    await expect(review).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(bar.getByTestId('save-bar-count')).toHaveText(ru('teamConfig.bar.count.one', { n: 1 }));
+
+    // V8: the team language is a Select; every option is its own language's name in that language.
+    const language = page.getByTestId('team-language');
+    await expect(language).toHaveAttribute('data-value', 'ru');
+    await language.click();
+    const listbox = page.getByRole('listbox');
+    await expect(listbox).toBeFocused();
+    const labels = listbox.locator('[role="option"] .tc-select-panel__label');
+    await expect(labels).toHaveCount(7);
+    expect(await labels.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('lang')))).toEqual([
+      'ru',
+      'en',
+      'uk',
+      'de',
+      'es',
+      'pl',
+      'pt-BR',
+    ]);
+    await expect(listbox.locator('[role="option"][data-value="uk"]')).toContainText('Українська');
+    await page.keyboard.press('Escape');
+    await expect(listbox).toBeHidden();
+  } finally {
+    await api.dispose();
+  }
+});
+
 test('leaving with unsaved edits asks first; a failed load offers Try again', async ({
   page,
   stack,

@@ -9,11 +9,22 @@ export type NumberProblemKind = 'invalid' | 'min' | 'max' | 'step';
 
 const TYPED_NUMBER = /^-?(?:\d+\.?\d*|\.\d+)$/;
 
+export interface TypedNumberOptions {
+  /**
+   * A field of whole numbers: a comma is refused rather than read. «1,000» is a thousand to one reader and one to
+   * another, and a field with no decimals cannot tell which was meant; spaces still group digits («1 000»).
+   */
+  readonly wholeNumbers?: boolean;
+}
+
 /**
- * Reads what the owner typed as a number: spaces are ignored, a decimal comma and a typographic minus («−», «–»)
- * are read as their ASCII twins. `null` when the text is not one number.
+ * Reads what the owner typed as a number: spaces are ignored, a decimal comma (outside `wholeNumbers`) and a
+ * typographic minus («−», «–») are read as their ASCII twins. `null` when the text is not one number.
  */
-export function parseTypedNumber(text: string): number | null {
+export function parseTypedNumber(text: string, options: TypedNumberOptions = {}): number | null {
+  if (options.wholeNumbers === true && text.includes(',')) {
+    return null;
+  }
   const cleaned = text.replace(/\s+/g, '').replace(/[−–]/g, '-').replace(',', '.');
   if (!TYPED_NUMBER.test(cleaned)) {
     return null;

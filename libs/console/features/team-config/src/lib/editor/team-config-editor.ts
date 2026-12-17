@@ -51,6 +51,7 @@ import { debounce } from '@console/shared/utils';
 import {
   CAP_MODES,
   GATE_POLICIES,
+  LANGUAGE_INFO,
   REVIEWER_CONTEXTS,
   SUGGESTED_MONTHLY_BUDGET_USD,
   TEAM_CONFIG_BOUNDS,
@@ -171,13 +172,12 @@ export class TeamConfigEditor {
   protected readonly gatePolicies = GATE_POLICIES;
   protected readonly gates = ['qa', 'reviewer'] as const;
   /** The team's language choices, named in the interface language. */
-  protected readonly languageOptions = computed((): readonly SelectOption[] => {
-    this.lang();
-    return TEAM_LANGUAGES.map((language) => ({
-      value: language,
-      label: this.t(`teamConfig.rules.language.${language}`),
-    }));
-  });
+  /** Each language by its own name in its own `lang`, as the interface-language picker in Settings shows it. */
+  protected readonly languageOptions: readonly SelectOption[] = TEAM_LANGUAGES.map((language) => ({
+    value: language,
+    label: LANGUAGE_INFO[language].nativeName,
+    lang: language,
+  }));
   protected readonly contexts = REVIEWER_CONTEXTS;
   protected readonly capModes = CAP_MODES;
   protected readonly bounds = TEAM_CONFIG_BOUNDS;

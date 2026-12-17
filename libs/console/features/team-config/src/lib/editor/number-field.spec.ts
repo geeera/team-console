@@ -44,7 +44,7 @@ describe('NumberField (#1423 S7: the kit NumberInput)', () => {
     root().querySelector('[data-testid="input-budget.monthly_usd"]') as HTMLInputElement;
   const type = async (text: string): Promise<void> => {
     input().value = text;
-    input().dispatchEvent(new Event('input'));
+    input().dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
   };
 
@@ -60,7 +60,7 @@ describe('NumberField (#1423 S7: the kit NumberInput)', () => {
   it('sends a whole number in range at once, as a number', async () => {
     await type('250');
     expect(fixture.componentInstance.emitted).toEqual([250]);
-    expect(fixture.componentInstance.invalid).toEqual([false]);
+    expect(fixture.componentInstance.invalid).toEqual([]);
   });
 
   it('sends an emptied field as null («no limit») only when empty is allowed', async () => {
@@ -84,7 +84,8 @@ describe('NumberField (#1423 S7: the kit NumberInput)', () => {
       expect(root().textContent).toContain('От 1 до 1000');
     }
     expect(fixture.componentInstance.emitted).toEqual([]);
-    expect(fixture.componentInstance.invalid).toEqual([true, true, true, true]);
+    // Reported once as it appears; it stays until the text is fixed.
+    expect(fixture.componentInstance.invalid).toEqual([true]);
   });
 
   it('steps with ↑/↓ inside the range and sends each step', async () => {
@@ -101,5 +102,55 @@ describe('NumberField (#1423 S7: the kit NumberInput)', () => {
     expect(input().value).toBe('300');
     expect(input().getAttribute('aria-invalid')).toBeNull();
     expect(root().textContent).not.toContain('От 1 до 1000');
+    expect(fixture.componentInstance.invalid).toEqual([true, false]);
   });
+
+  const blur = async (): Promise<void> => {
+    input().dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+  };
+
+  it.each(['0', '500000', '1,000'])(
+    'keeps %j and its error after blur, the saved value untouched, until it is fixed (QA on #1500)',
+    async (text) => {
+      await type(text);
+      await blur();
+      expect(input().value).toBe(text);
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+      expect(root().textContent).toContain('От 1 до 1000');
+      expect(fixture.componentInstance.value()).toBe(300);
+      expect(fixture.componentInstance.emitted).toEqual([]);
+      expect(fixture.componentInstance.invalid).toEqual([true]);
+
+      await type('7');
+      await blur();
+      expect(input().value).toBe('7');
+      expect(input().getAttribute('aria-invalid')).toBeNull();
+      expect(root().textContent).not.toContain('От 1 до 1000');
+      expect(fixture.componentInstance.emitted).toEqual([7]);
+      expect(fixture.componentInstance.invalid).toEqual([true, false]);
+    },
+  );
+
+  it.each(['$500', 'abc'])(
+    'judges %j typed into an empty budget (the value already null): an error, never «no limit» (QA on #1500)',
+    async (text) => {
+      await type('');
+      await blur();
+      expect(fixture.componentInstance.value()).toBeNull();
+      fixture.componentInstance.emitted.length = 0;
+
+      await type(text);
+      expect(fixture.componentInstance.invalid).toEqual([true]);
+      await blur();
+      expect(input().value).toBe(text);
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+      expect(root().textContent).toContain('От 1 до 1000');
+      expect(fixture.componentInstance.emitted).toEqual([]);
+
+      await type('');
+      expect(fixture.componentInstance.invalid).toEqual([true, false]);
+      expect(root().textContent).not.toContain('От 1 до 1000');
+    },
+  );
 });

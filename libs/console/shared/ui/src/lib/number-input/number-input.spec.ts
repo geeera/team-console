@@ -1,5 +1,6 @@
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Field } from '../field/field';
@@ -161,18 +162,18 @@ describe('NumberInput', () => {
     expect(host.control.valid).toBe(true);
   });
 
-  it('keeps «1,» while a parent writes the reported value straight back, so typing is not interrupted', async () => {
+  it('keeps «1.» while a parent writes the reported value straight back, so typing is not interrupted', async () => {
     const { host, input, settle } = await render();
     host.control.setValue(null);
     await settle();
     const echo = host.control.valueChanges.subscribe((value) =>
       host.control.setValue(value, { emitEvent: false }),
     );
-    type(input, '1,');
+    type(input, '1.');
     await settle();
     echo.unsubscribe();
     expect(host.control.value).toBe(1);
-    expect(input.value).toBe('1,');
+    expect(input.value).toBe('1.');
   });
 
   it('empties with the text and follows a disabled form control', async () => {
@@ -196,6 +197,20 @@ describe('NumberInput', () => {
     expect(input.value).toBe('2.5');
     expect(host.control.value).toBe(2.5);
     expect(host.problem()?.kind).toBe('step');
+  });
+
+  it('refuses «1,000» in a field of whole numbers instead of reading it as 1, and keeps the text (#1423 S7)', async () => {
+    const { fixture, host, input, settle } = await render();
+    type(input, '1,000');
+    await settle();
+    const field = fixture.debugElement.query(By.directive(NumberInput)).componentInstance as NumberInput;
+    expect(field.typed()).toBe('1,000');
+    expect(field.typedNumber()).toBeNull();
+    input.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(input.value).toBe('1,000');
+    expect(host.control.value).toBeNull();
+    expect(host.problem()?.kind).toBe('invalid');
   });
 
   it('moves the test id to the text input and hands the host focus to it (#1423 S7)', async () => {
