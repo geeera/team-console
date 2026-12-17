@@ -377,13 +377,15 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   await expect(scope(page)).toHaveAttribute('data-value', SUBSCRIPTION.slug);
   await expect(range(page, '7d')).toBeChecked();
 
-  // 4. The project's own entries: its header and its run page.
+  // 4. The project's own entry: its header, on every section; the run page no longer repeats it (#1423 O8).
   await page.goto(`/p/${API_KEY.slug}`);
   await page.getByTestId('project-analytics').click();
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
   await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
   await page.goto(`/p/${API_KEY.slug}/run`);
-  await page.getByTestId('run-analytics').click();
+  await expect(page.getByTestId('run-view')).toBeVisible();
+  await expect(page.getByTestId('run-analytics')).toHaveCount(0);
+  await page.getByTestId('project-analytics').click();
   await expect(page).toHaveURL(new RegExp(`/analytics\\?project=${API_KEY.slug}`));
   await expect(scope(page)).toHaveAttribute('data-value', API_KEY.slug);
 });

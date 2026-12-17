@@ -85,11 +85,12 @@ class FolderHost {
 
 @Component({
   imports: [BoardFolders],
-  template: `<tc-board-folders [slug]="slug()" [initialSection]="initialSection()" />`,
+  template: `<tc-board-folders [slug]="slug()" [initialSection]="initialSection()" [lifted]="lifted()" />`,
 })
 class FoldersHost {
   readonly slug = signal('team-console');
   readonly initialSection = signal<string | null>(null);
+  readonly lifted = signal(false);
 }
 
 async function setup<T>(
@@ -413,6 +414,69 @@ describe('BoardFolders, remembered folders and the ?section= deep link (#562)', 
     );
     await settle();
     expect(toggles(root).map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+  });
+});
+
+describe('BoardFolders under an empty sprint (#1423 O6)', () => {
+  const list = (): TrackerSprintListDto => ({
+    sprints: [trackerSprint(4, '2026-11-27', 0), trackerSprint(5, '2026-12-11', 2)],
+    backlogOpenCount: 7,
+  });
+  const lifted = (host: FoldersHost) => host.lifted.set(true);
+
+  it('puts the backlog first and open, reading it at once, without remembering that', async () => {
+    const fake = new FakeItems();
+    fake.sprintRead = { ok: true, value: list() };
+    const {
+      root,
+      fake: items,
+      settle,
+      persisted,
+    } = await setup(FoldersHost, fake, memoryPersistedStateStorage(), lifted);
+    await settle();
+
+    expect(
+      [...root.querySelectorAll('tc-board-folder')].map((folder) => folder.getAttribute('data-folder')),
+    ).toEqual(['backlog', 'next']);
+    const [backlogToggle, nextToggle] = [...root.querySelectorAll('[data-testid="folder-toggle"]')];
+    expect(backlogToggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(nextToggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(items.calls.map((call) => call.query)).toEqual([{ sprint: 'none', state: 'open' }]);
+
+    (backlogToggle as HTMLButtonElement).click();
+    await settle();
+    expect(backlogToggle?.getAttribute('aria-expanded')).toBe('false');
+    persisted.flush();
+    expect(persisted.projectState('team-console')?.boardFolders ?? []).toEqual([]);
+  });
+
+  it("shows the backlog's first five rows a lane, then the usual «Show more»", async () => {
+    const fake = new FakeItems();
+    fake.sprintRead = { ok: true, value: list() };
+    const {
+      root,
+      fake: items,
+      settle,
+    } = await setup(FoldersHost, fake, memoryPersistedStateStorage(), lifted);
+    await settle();
+    items.calls[0]?.answer({
+      ok: true,
+      value: Array.from({ length: 7 }, (_, index) => task(index + 1, { sprint: null, status: 'proposed' })),
+    });
+    await settle();
+
+    const backlog = root.querySelector('[data-folder="backlog"]') as HTMLElement;
+    expect(backlog.querySelectorAll('tc-list-row')).toHaveLength(5);
+    expect(backlog.querySelector('[data-testid="folder-more"]')?.textContent).toContain('Показать ещё 2');
+  });
+
+  it('drops the no-next-sprint line: the sprint already offers Create a sprint', async () => {
+    const fake = new FakeItems();
+    fake.sprintRead = { ok: true, value: { sprints: [trackerSprint(4, '2026-11-27')], backlogOpenCount: 2 } };
+    const { root, settle } = await setup(FoldersHost, fake, memoryPersistedStateStorage(), lifted);
+    await settle();
+    expect(root.querySelector('[data-testid="no-next"]')).toBeNull();
+    expect(root.querySelector('[data-folder="backlog"]')).not.toBeNull();
   });
 });
 

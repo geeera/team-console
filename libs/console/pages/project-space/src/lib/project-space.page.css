@@ -19,9 +19,9 @@
   border-bottom: 0;
 }
 
-.space__commands,
-.space__find {
-  margin-left: auto;
+/* #1423 O8: the actions keep the header's own spacing between them. */
+.space__actions {
+  gap: var(--space-3);
 }
 
 /* #1145: the section tabs take a row of their own under the title and its actions. */
@@ -29,19 +29,6 @@
   display: flex;
   flex-basis: 100%;
   min-width: 0;
-}
-
-.space__find + .space__commands {
-  margin-left: 0;
-}
-
-.space__analytics {
-  margin-left: auto;
-}
-
-.space__analytics ~ .space__find,
-.space__analytics ~ .space__commands {
-  margin-left: 0;
 }
 
 /* #1423 S2: the banner and the body share the page frame; the banner's text keeps its own measure (banner.css). */

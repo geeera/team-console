@@ -168,6 +168,18 @@ describe('RunView (#1036)', () => {
     expect(view.text('orchestration-action')).toContain('Запустить команду');
   });
 
+  it('#1423 O8: one header row — the view switch and Start beside the title, no second analytics link', async () => {
+    const view = await render({ reads: [ok(orchestrationRunFixture())] });
+    const row = view.root.querySelector('.run-view__heading-row') as HTMLElement;
+    expect(row.querySelector('h1')).not.toBeNull();
+    const tools = row.querySelector('.run-view__tools') as HTMLElement;
+    expect(tools.querySelector('[data-testid="run-view-switch"]')).not.toBeNull();
+    expect(tools.querySelector('[data-testid="orchestration-action"]')).not.toBeNull();
+    // The switch keeps its name for assistive tech, without a «Вид» line over it.
+    expect(tools.querySelector('legend')?.classList).toContain('tc-sr-only');
+    expect(view.has('run-analytics')).toBe(false);
+  });
+
   it('S1: the first step queued, and the line for an away runner', async () => {
     const view = await render({ reads: [ok(orchestrationRunFixture())], availability: 'offline' });
     expect(view.text('run-now')).toBe('Прогон начинается: первый шаг в очереди.');

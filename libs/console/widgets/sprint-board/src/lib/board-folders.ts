@@ -105,7 +105,7 @@ export function folderKeyOf(folder: BoardFolderSpec): string {
         [description]="'board.sections.emptyProjectHint' | transloco"
       />
     } @else if (folders(); as folders) {
-      @if (!hasFuture()) {
+      @if (!hasFuture() && !lifted()) {
         <section class="folders__no-next" data-testid="no-next" [attr.aria-labelledby]="noNextId">
           <h2 class="folders__no-next-title" [id]="noNextId">{{ 'board.sections.next' | transloco }}</h2>
           <p class="folders__no-next-text">{{ 'board.sections.noNext' | transloco }}</p>
@@ -125,6 +125,7 @@ export function folderKeyOf(folder: BoardFolderSpec): string {
         <tc-board-folder
           [slug]="slug()"
           [folder]="folder"
+          [preview]="lifted() && folder.sprint === null"
           [open]="isOpen(folder)"
           (openChange)="setOpen(folder, $event)"
           [attr.data-folder]="folder.kind"
@@ -173,6 +174,13 @@ export class BoardFolders {
   readonly initialSection = input<string | null>(null);
   /** «Create a sprint» in the no-next-sprint state: the page opens its dialog, then calls `reload()`. */
   readonly createSprint = output<void>();
+  /**
+   * #1423 O6: the folders sit in the tasks column under an empty (or missing) sprint. The backlog comes first and
+   * open with its first rows, as the board's next work; the no-next-sprint line goes, since the sprint's own strip or
+   * action row already offers Create a sprint. Opening or closing it here is not remembered: it says nothing about
+   * how the owner wants the folder once the sprint has tasks.
+   */
+  readonly lifted = input(false);
 
   protected readonly state = signal<FoldersState>({ kind: 'loading' });
   protected readonly noNextId = `tc-board-folders-no-next-${String(nextFoldersId++)}`;
@@ -183,9 +191,21 @@ export class BoardFolders {
   /** The sprint list's folders are known for the first time this visit: prune stale keys, apply the deep link once. */
   private readyHandled = false;
 
+  /** The lifted backlog's own open state (#1423 O6), outside the remembered folders. */
+  private readonly liftedBacklogOpen = signal(true);
+
   protected readonly folders = computed(() => {
     const state = this.state();
-    return state.kind === 'ready' ? boardFoldersOf(state.list) : null;
+    if (state.kind !== 'ready') {
+      return null;
+    }
+    const folders = boardFoldersOf(state.list);
+    return this.lifted()
+      ? [
+          ...folders.filter((folder) => folder.sprint === null),
+          ...folders.filter((folder) => folder.sprint !== null),
+        ]
+      : folders;
   });
   protected readonly hasFuture = computed(() =>
     (this.folders() ?? []).some((folder) => folder.sprint !== null),
@@ -252,11 +272,18 @@ export class BoardFolders {
   }
 
   protected isOpen(folder: BoardFolderSpec): boolean {
+    if (this.lifted() && folder.sprint === null) {
+      return this.liftedBacklogOpen();
+    }
     return this.openKeys().has(folderKeyOf(folder));
   }
 
   /** A shown or hidden folder (#562): kept in the device's state so the next visit opens on the same ones. */
   protected setOpen(folder: BoardFolderSpec, open: boolean): void {
+    if (this.lifted() && folder.sprint === null) {
+      this.liftedBacklogOpen.set(open);
+      return;
+    }
     const key = folderKeyOf(folder);
     const before = this.openKeys();
     if (before.has(key) === open) {

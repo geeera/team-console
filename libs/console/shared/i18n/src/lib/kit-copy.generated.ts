@@ -60,6 +60,8 @@ export const KIT_COPY = {
         min: 'Wählen Sie {{time}} Uhr oder später.',
         max: 'Wählen Sie {{time}} Uhr oder früher.',
       },
+      more: 'Mehr',
+      moreActions: 'Weitere Aktionen',
     },
   },
   en: {
@@ -122,6 +124,8 @@ export const KIT_COPY = {
         min: 'Choose {{time}} or later.',
         max: 'Choose {{time}} or earlier.',
       },
+      more: 'More',
+      moreActions: 'More actions',
     },
   },
   es: {
@@ -184,6 +188,8 @@ export const KIT_COPY = {
         min: 'Elija las {{time}} o más tarde.',
         max: 'Elija las {{time}} o más temprano.',
       },
+      more: 'Más',
+      moreActions: 'Más acciones',
     },
   },
   pl: {
@@ -246,6 +252,8 @@ export const KIT_COPY = {
         min: 'Godzina nie może być wcześniejsza niż {{time}}.',
         max: 'Godzina nie może być późniejsza niż {{time}}.',
       },
+      more: 'Więcej',
+      moreActions: 'Więcej działań',
     },
   },
   'pt-BR': {
@@ -308,6 +316,8 @@ export const KIT_COPY = {
         min: 'Escolha {{time}} ou mais tarde.',
         max: 'Escolha {{time}} ou mais cedo.',
       },
+      more: 'Mais',
+      moreActions: 'Mais ações',
     },
   },
   ru: {
@@ -370,6 +380,8 @@ export const KIT_COPY = {
         min: 'Выберите {{time}} или позже.',
         max: 'Выберите {{time}} или раньше.',
       },
+      more: 'Ещё',
+      moreActions: 'Другие действия',
     },
   },
   uk: {
@@ -432,6 +444,8 @@ export const KIT_COPY = {
         min: 'Виберіть {{time}} або пізніше.',
         max: 'Виберіть {{time}} або раніше.',
       },
+      more: 'Ще',
+      moreActions: 'Інші дії',
     },
   },
 } as const;

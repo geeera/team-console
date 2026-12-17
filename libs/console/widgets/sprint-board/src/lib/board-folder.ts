@@ -42,7 +42,7 @@ import {
   movesSection,
   placedInLane,
 } from './board-moves';
-import { hiddenCountOf, laneNameOf, PREFERRED_LANES, visibleItemsOf } from './sprint-board';
+import { BOARD_LIST_LIMIT, hiddenCountOf, laneNameOf, PREFERRED_LANES, visibleItemsOf } from './sprint-board';
 
 /** Rows a folder lane adds per «Show 30 more» (#108 §2). */
 export const FOLDER_LANE_PAGE = 30;
@@ -90,6 +90,11 @@ export class BoardFolder {
   readonly folder = input.required<BoardFolderSpec>();
   /** Shown or collapsed; showing an unloaded folder loads it. */
   readonly open = model(false);
+  /**
+   * #1423 O6: the folder is the board's next work under an empty sprint, so a lane starts with the board's first
+   * `BOARD_LIST_LIMIT` rows, like the sprint's own lanes; «Show more» then adds the usual page.
+   */
+  readonly preview = input(false);
 
   readonly state = signal<BoardFolderState>({ kind: 'idle' });
   /** Tasks moved in during this visit, shown at the end of their lane (#558). */
@@ -303,7 +308,7 @@ export class BoardFolder {
   }
 
   private limitOf(status: string): number {
-    return this.shown().get(status) ?? FOLDER_LANE_PAGE;
+    return this.shown().get(status) ?? (this.preview() ? BOARD_LIST_LIMIT : FOLDER_LANE_PAGE);
   }
 
   /** The folder's open items, every page; a later load or the folder's end drops an earlier answer. */

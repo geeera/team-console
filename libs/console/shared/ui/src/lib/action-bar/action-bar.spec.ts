@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { ApplicationInitStatus, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
@@ -132,5 +133,27 @@ describe('ActionBar', () => {
       ['export', 'share', 'create'].every((id) => shown(root.querySelector(`[data-testid="${id}"]`))),
     ).toBe(true);
     expect(shown(more)).toBe(false);
+  });
+});
+
+describe('ActionBarItem', () => {
+  @Component({
+    imports: [ActionBarItem],
+    template: `<span tcAction="Wrapped" style="display: contents"
+      ><button type="button">A</button><a href="/b">B</a></span
+    >`,
+  })
+  class ContentsHost {}
+
+  it("measures a display: contents host by its children, from the first one's left to the last one's right", () => {
+    TestBed.configureTestingModule({ imports: [ContentsHost] });
+    const fixture = TestBed.createComponent(ContentsHost);
+    fixture.detectChanges();
+    const item = fixture.debugElement.query(By.directive(ActionBarItem)).injector.get(ActionBarItem);
+    const [first, last] = item.boxes();
+    expect(item.boxes()).toHaveLength(2);
+    (first as HTMLElement).getBoundingClientRect = () => ({ left: 10, right: 90, width: 80 }) as DOMRect;
+    (last as HTMLElement).getBoundingClientRect = () => ({ left: 100, right: 160, width: 60 }) as DOMRect;
+    expect(item.width()).toBe(150);
   });
 });

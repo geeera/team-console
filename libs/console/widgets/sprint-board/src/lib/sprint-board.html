@@ -38,21 +38,32 @@
       >{{ 'board.sections.open' | translocoPlural: openCount() }}</span
     >
     } @if (sprintActions() || jobs.canRunNow() || planAction()) {
-    <div class="board__actions">
+    <!-- #1423 O8: one row beside the title; what does not fit goes into «Ещё» (the phone wraps instead). -->
+    <tc-action-bar class="board__actions" [collapse]="!compact()">
       @if (planAction(); as plan) {
-      <ng-container *ngTemplateOutlet="plan" />
+      <span [tcAction]="'sprintNew.create' | transloco" tcActionIcon="plus"
+        ><ng-container *ngTemplateOutlet="plan"
+      /></span>
       } @if (jobs.canRunNow()) {
       <!-- #775: the owner's way to Run now from the top; it opens the runs and lands on the form. -->
-      <button tc-button size="sm" type="button" data-testid="board-run-now" (click)="goToRunNow()">
+      <button
+        tc-button
+        type="button"
+        data-testid="board-run-now"
+        tcActionIcon="play"
+        [tcAction]="'board.runNow' | transloco"
+        (click)="goToRunNow()"
+      >
         <tc-icon name="play" size="sm" />
         {{ 'board.runNow' | transloco }}
       </button>
       } @if (sprintActions()) {
       <button
         tc-button
-        size="sm"
         type="button"
         data-testid="board-move-demo"
+        tcActionIcon="calendar"
+        [tcAction]="'board.moveDemo' | transloco"
         [loading]="isMovingDemo()"
         [attr.aria-label]="'commands.sprint.demoAria' | transloco: { sprint: milestone.title }"
         (click)="moveDemo()"
@@ -62,10 +73,10 @@
       </button>
       <button
         tc-button
-        size="sm"
         type="button"
         data-testid="board-ask"
         aria-haspopup="dialog"
+        [tcAction]="'board.ask' | transloco"
         [loading]="isAsking()"
         [attr.aria-label]="'board.askAria' | transloco"
         (click)="askPm()"
@@ -73,7 +84,7 @@
         {{ 'board.ask' | transloco }}
       </button>
       }
-    </div>
+    </tc-action-bar>
     }
   </header>
   }
@@ -144,6 +155,7 @@
 <tc-tabs
   class="board__sections"
   [class.board__sections--no-sprint]="!board.milestone"
+  [class.board__sections--lean]="isLean()"
   [label]="'board.tabs.label' | transloco"
   [enabled]="compact()"
   [selected]="tab()"
@@ -158,13 +170,17 @@
     @if (moveFailure(); as failed) {
     <tc-tracker-failure [failure]="failed.failure" (retry)="retryMove()" (refresh)="refreshAfterFailure()" />
     } @if (board.issues.length === 0) {
+    <!-- #1423 O6: an empty sprint is one strip at the top of its column; the backlog rises right under it. -->
     <tc-state-block
       kind="empty"
+      start
       data-testid="empty-sprint"
       [title]="'board.emptyTitle' | transloco: { sprint: milestone.title }"
       [description]="'board.emptyHint' | transloco"
     />
-    } @else {
+    @if (isLifted()) {
+    <ng-container *ngTemplateOutlet="backlogSlot" />
+    } } @else {
     <!-- The phone has no hover, so the tier bars are explained once, before the list. &ngsp; keeps the words apart
          for screen readers ("Сложность: лёгкая средняя тяжёлая"). -->
     <p class="board__legend" data-testid="tier-legend">
@@ -222,7 +238,12 @@
     }
   </tc-tab-panel>
   } @else if (!compact()) {
-  <div class="board__tasks"><ng-container *ngTemplateOutlet="noSprint" /></div>
+  <div class="board__tasks">
+    <ng-container *ngTemplateOutlet="noSprint" />
+    @if (isLifted()) {
+    <ng-container *ngTemplateOutlet="backlogSlot" />
+    }
+  </div>
   }
 
   <tc-tab-panel
@@ -231,7 +252,7 @@
     data-testid="pulls"
     [label]="'board.tabs.pulls' | transloco: { n: (board.pullRequests.length | localNumber) }"
   >
-    <h2 #pullsHeading class="board__section-title" tabindex="-1" [class.tc-sr-only]="compact()">
+    <h2 #pullsHeading class="board__section-title tc-kicker" tabindex="-1" [class.tc-sr-only]="compact()">
       {{ 'board.pulls' | transloco }}&ngsp;<span class="board__section-count"
         >{{ board.pullRequests.length | localNumber }}</span
       >
@@ -258,12 +279,8 @@
     data-testid="runs"
     [label]="'board.tabs.runs' | transloco: { n: (runsCount() | localNumber) }"
   >
-    <h2 #runsHeading class="board__section-title" tabindex="-1" [class.tc-sr-only]="compact()">
-      {{ 'board.runs.title' | transloco }}&ngsp;<span class="board__section-count"
-        >{{ runsCount() | localNumber }}</span
-      >
-    </h2>
-    <!-- #775: the team's jobs on every project, whatever its tracker; Run now is the owner's. -->
+    <!-- #775: the team's jobs on every project, whatever its tracker; Run now is the owner's. #1423 C6: «Team jobs»
+         (Run now, the team's Start) heads the column at the kicker level, and the runs heading sits over the runs. -->
     <tc-board-jobs
       [slug]="project().slug"
       [projectName]="project().name"
@@ -271,13 +288,21 @@
       [pause]="jobsPauseLine()"
       [d3Runner]="d3Runner()"
       [ownsAccount]="ownsAccount()"
-    />
+    >
+      <h2 #runsHeading class="board__section-title tc-kicker" tabindex="-1" [class.tc-sr-only]="compact()">
+        {{ 'board.runs.title' | transloco }}&ngsp;<span class="board__section-count"
+          >{{ runsCount() | localNumber }}</span
+        >
+      </h2>
+    </tc-board-jobs>
     @if (!isJobsBoard()) {
     <!-- Scheduled routines still report to the run log on GitHub (owner answer Q1 on #775). -->
     <tc-board-run-log [team]="board.team" />
     }
   </tc-tab-panel>
 </tc-tabs>
+} @if (backlogBelow()) {
+<ng-container *ngTemplateOutlet="backlogSlot" />
 }
 
 <ng-template #moveAction let-issue>
@@ -287,14 +312,24 @@
 </ng-template>
 
 <ng-template #noSprint>
+  <!-- #1423 O6: «no sprint» is the same strip as an empty one, with Create a sprint where the page offers it. -->
   <tc-state-block
     kind="empty"
+    start
     data-testid="no-sprint"
     [title]="'board.noSprintTitle' | transloco"
     [description]="'board.noSprintHint' | transloco"
-  />
-  @if (planAction(); as plan) {
-  <div class="board__plan"><ng-container *ngTemplateOutlet="plan" /></div>
+  >
+    @if (planAction(); as plan) {
+    <span tc-state-action><ng-container *ngTemplateOutlet="plan" /></span>
+    }
+  </tc-state-block>
+</ng-template>
+
+<!-- The page's backlog (#557 folders): under the empty or missing sprint's strip, else under the whole board. -->
+<ng-template #backlogSlot>
+  @if (backlog(); as folders) {
+  <ng-container *ngTemplateOutlet="folders; context: { $implicit: isLifted() }" />
   }
 </ng-template>
 

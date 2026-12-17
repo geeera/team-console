@@ -15,12 +15,24 @@
   gap: var(--space-2);
 }
 
+/*
+ * The title and its meta from the start, the tools pushed to the end; a narrow pane wraps the tools under them. On the
+ * baseline, so a reason under Start grows the row downwards instead of pushing the title off the tools' line.
+ */
 .run-view__heading-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
+}
+
+.run-view__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin-inline-start: auto;
 }
 
 .run-view__title {
@@ -117,12 +129,7 @@
 }
 
 .run-view__switch {
-  align-self: flex-start;
-}
-
-/* «Аналитика проекта» (#783): a quiet link under the title, never stretched across the header. */
-.run-view__analytics {
-  align-self: flex-start;
+  flex: none;
 }
 
 /* #1326: the summary's held line; the hourglass carries the wait, the words the meaning. */

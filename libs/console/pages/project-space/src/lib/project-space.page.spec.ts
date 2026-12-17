@@ -8,7 +8,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { PROJECTS_URL, ProjectsStore } from '@console/entities/project';
 import { projectSprintUrl } from '@console/entities/sprint';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import { Sheet, TopBarActions } from '@console/shared/ui';
+import { ActionBar, Menu, Sheet, TopBarActions } from '@console/shared/ui';
+import { By } from '@angular/platform-browser';
 import { CommandsSheet } from '@console/widgets/commands-panel';
 import {
   memoryPersistedStateStorage,
@@ -177,6 +178,40 @@ describe('ProjectSpacePage', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'л', code: 'KeyK', bubbles: true }));
     harness.detectChanges();
     expect(root.querySelector('#tc-space-commands')).not.toBeNull();
+  });
+
+  it('#1423 O8: keeps the header one row, moving analytics into «Ещё» first while Commands and New task stay', async () => {
+    const { harness, router } = await setup();
+    await harness.navigateByUrl('/p/tc/questions');
+    const root = harness.routeNativeElement as HTMLElement;
+    const bar = root.querySelector('.space__head tc-action-bar') as HTMLElement;
+    expect([...bar.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))).toEqual([
+      'project-analytics',
+      'commands-open',
+      'action-bar-more',
+    ]);
+
+    // Room for one 150 px action and «Ещё» (80 px) in a 250 px bar: analytics goes first, Commands is pinned.
+    Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 250 });
+    bar.querySelectorAll<HTMLElement>('a, button').forEach((element) => {
+      element.getBoundingClientRect = () =>
+        ({ width: element.dataset['testid'] === 'action-bar-more' ? 80 : 150 }) as DOMRect;
+    });
+    harness.fixture.debugElement.query(By.directive(ActionBar)).componentInstance.measure();
+    harness.detectChanges();
+
+    const shown = (id: string) =>
+      (bar.querySelector(`[data-testid="${id}"]`) as HTMLElement).style.display !== 'none';
+    expect(shown('project-analytics')).toBe(false);
+    expect(shown('commands-open')).toBe(true);
+    expect(shown('action-bar-more')).toBe(true);
+
+    // Picking it in «Ещё» presses the hidden link itself.
+    vi.spyOn(TestBed.inject(Menu), 'open').mockResolvedValue('0');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    (bar.querySelector('[data-testid="action-bar-more"]') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(String(navigate.mock.calls[0]?.[0])).toBe('/analytics?project=tc');
   });
 
   it('K is ignored while typing or with a modifier', async () => {

@@ -31,6 +31,28 @@ export class ActionBarItem {
   readonly pinned = input(false, { alias: 'tcActionPinned', transform: booleanAttribute });
   readonly element: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  /**
+   * The boxes the action takes in the row. A component host with `display: contents` (the new-task button) has no
+   * box of its own, so its children stand in for it.
+   */
+  boxes(): readonly HTMLElement[] {
+    if (getComputedStyle(this.element).display !== 'contents') {
+      return [this.element];
+    }
+    return [...this.element.children].filter((child): child is HTMLElement => child instanceof HTMLElement);
+  }
+
+  /** Its width in the row: from the left of its first box to the right of its last. */
+  width(): number {
+    const rects = this.boxes()
+      .map((box) => box.getBoundingClientRect())
+      .filter((rect) => rect.width > 0);
+    if (rects.length <= 1) {
+      return rects[0]?.width ?? 0;
+    }
+    return Math.max(...rects.map((rect) => rect.right)) - Math.min(...rects.map((rect) => rect.left));
+  }
+
   /** Does what a press on the action does: its own click, or its first button or link's. */
   activate(): void {
     const target = this.element.matches('button, a')
@@ -141,9 +163,10 @@ export class ActionBar {
       }
       this.measure();
     });
-    // New, removed or relabelled actions (a loading spinner, another language): watch them and measure again.
+    // New or removed actions: watch them and measure again. A relabelled one (a loading spinner, another language)
+    // changes its own size, which the observer sees.
     effect(() => {
-      this.items().forEach((item) => item.label());
+      this.items();
       this.collapse();
       untracked(() => {
         if (this.isRendered) {
@@ -166,7 +189,7 @@ export class ActionBar {
       const row = getComputedStyle(this.host);
       const gap = parseFloat(row.columnGap) || 0;
       const indexes = actionsToCollapse(
-        items.map((item) => item.element.getBoundingClientRect().width),
+        items.map((item) => item.width()),
         items.map((item) => item.pinned()),
         gap,
         more.getBoundingClientRect().width,
@@ -218,6 +241,6 @@ export class ActionBar {
     }
     sizes.disconnect();
     sizes.observe(this.host);
-    this.items().forEach((item) => sizes.observe(item.element));
+    this.items().forEach((item) => item.boxes().forEach((box) => sizes.observe(box)));
   }
 }

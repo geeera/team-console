@@ -64,6 +64,8 @@ import {
 } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
 import {
+  ActionBar,
+  ActionBarItem,
   BREAKPOINTS,
   Button,
   focusAfterRender,
@@ -238,6 +240,11 @@ export interface SprintBoardProject {
 
 let nextBoardId = 0;
 
+/** What the page's backlog template is told (#1423 O6): `true` when it sits in the tasks column under the strip. */
+export interface BoardBacklogContext {
+  readonly $implicit: boolean;
+}
+
 /** The list a tile jumps to. */
 type TileTarget = 'pulls' | 'runs' | 'questions';
 
@@ -252,6 +259,8 @@ type TileTarget = 'pulls' | 'runs' | 'questions';
 @Component({
   selector: 'tc-sprint-board',
   imports: [
+    ActionBar,
+    ActionBarItem,
     BoardJobs,
     BoardRunLog,
     BoardMoveButton,
@@ -309,6 +318,12 @@ export class SprintBoard {
   readonly sprintActions = input(true);
   /** #1145: the page's plan action (Create sprint) — in the sprint's own action row, or under the no-sprint state. */
   readonly planAction = input<TemplateRef<unknown> | null>(null);
+  /**
+   * #1423 O6: the page's backlog (the #557 folders). Under the whole board as before, but when the sprint came back
+   * empty, or there is none, it rises into the tasks column right under the strip on a wide board; the phone keeps it
+   * under the tabs. It is placed once the board has loaded, so the folders read their list once.
+   */
+  readonly backlog = input<TemplateRef<BoardBacklogContext> | null>(null);
 
   protected readonly titleId = `tc-sprint-board-title-${nextBoardId++}`;
   protected readonly state = signal<BoardState>({ kind: 'loading' });
@@ -350,6 +365,24 @@ export class SprintBoard {
   protected readonly board = computed(() => {
     const state = this.state();
     return state.kind === 'ready' ? state.board : null;
+  });
+  /**
+   * The sprint as last loaded had no tasks, or there was no sprint (#1423 O6). Kept from the load, not from moves:
+   * a task moved into the sprint from the risen backlog must not send the backlog, and the focus in it, elsewhere.
+   */
+  private readonly hadNoTasks = signal(false);
+  /** The backlog sits in the tasks column under the empty strip. */
+  protected readonly isLifted = computed(
+    () => this.backlog() !== null && !this.compact() && this.board() !== null && this.hadNoTasks(),
+  );
+  /** Nothing to lift (no backlog on this tracker): the strip spans the board, PRs and runs share the row under it. */
+  protected readonly isLean = computed(
+    () => this.backlog() === null && !this.compact() && this.board() !== null && this.hadNoTasks(),
+  );
+  /** The backlog under the whole board: once loaded and not lifted, or under a board that failed to load. */
+  protected readonly backlogBelow = computed(() => {
+    const kind = this.state().kind;
+    return this.backlog() !== null && (kind === 'failed' || (kind === 'ready' && !this.isLifted()));
   });
   /** A console-tracker project's current sprint as read; `null` on the GitHub board. */
   private readonly tracker = signal<TrackerSprintRead | null>(null);
@@ -830,6 +863,7 @@ export class SprintBoard {
       if (token === this.loadToken) {
         this.tracker.set(tracker);
         this.arrivals.set([]);
+        this.hadNoTasks.set(board.milestone === null || board.issues.length === 0);
         this.state.set({ kind: 'ready', board });
       }
     } catch (error: unknown) {
