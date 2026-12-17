@@ -191,7 +191,7 @@ policy since #1419. Which routes that reaches depends on how each gates the read
 - **Refused before the owner check** — routes the route matrix gates with `trackerAccess`
   (`auth/tracker-access.middleware.ts`): "an identity with no policy actor (the service) gets 403 `owner-only`"
   (`auth/tracker-matrix.ts`), whatever the row would otherwise admit. That is every `…/team-config` route (`GET`,
-  `PUT`, `/reset`, `/import`, `/revisions`, `/revisions/:n`, `routes/team-config.ts`), a job's cost as part of
+  `PUT`, `/reset`, `/import`, `/resolved`, `/revisions`, `/revisions/:n`, `routes/team-config.ts`), a job's cost as part of
   `GET …/jobs` or `GET …/jobs/:id` (`routes/jobs.ts`), and `GET`/`PUT …/schedule` (`routes/schedule.ts`) — so
   "budget" here is never read as covering the team-config document itself, only the figures above.
 

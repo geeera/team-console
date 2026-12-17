@@ -476,8 +476,8 @@ test('a member on a waived month sees the member title, no amount and no waivedE
     const body = spaced((await waived.getByTestId('team-waived-body').textContent()) ?? '');
     expect(body).not.toContain('$');
     expect(body).not.toContain('Потрачено');
-    // #1457: "a changed budget ends the exception" names an owner-only action; a member gets no such line.
-    await expect(waived.getByTestId('team-waived-ends')).toHaveCount(0);
+    // #1457: "a changed budget ends the exception" names an owner-only action; a member's line stays empty.
+    await expect(waived.getByTestId('team-waived-ends')).toHaveText('');
     await expectAccessible(page, 'Settings › Team, waived month, member');
   } finally {
     await api.dispose();

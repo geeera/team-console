@@ -35,7 +35,8 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
  * The waived month in Settings › Team › Limits (#688 from #737): the owner chose "Resume this month", so the budget no
  * longer stops the team this month, and a changed budget ends the waiver at once. While the budget is being changed
  * the note turns moss and says the month is capped again at the new figure (the approved wireframe). Read from `GET …/team/status`
- * `budget.waivedAt`, never decided here.
+ * `budget.waivedAt`, never decided here. The `waivedEnds` line ("changing the budget ends the waiver") is owner-only: a
+ * member is not sent the budget, so their line stays empty.
  */
 @Component({
   selector: 'tc-waived-month',
@@ -60,23 +61,15 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
             | transloco: words()
         }}
       </p>
-      @if (editing(); as edit) {
-        <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
-          @if (edit.usd === null) {
-            {{ 'teamConfig.budget.waivedEditingNone' | transloco }}
-          } @else {
-            {{
-              'teamConfig.budget.waivedEditing'
-                | transloco: { month: words().monthLower, budget: moneyOf(edit.usd) }
-            }}
-          }
-        </p>
-      } @else if (!isMember()) {
-        <!-- #1457: "changing the budget ends the waiver" names an owner-only action (#1428 budget, #1446 title) -->
-        <p class="waived__text waived__ends" data-testid="team-waived-ends" aria-live="polite">
-          {{ 'teamConfig.budget.waivedEnds' | transloco }}
-        </p>
-      }
+      <!-- One persistent live region: one created together with its text is often not announced. -->
+      <p
+        class="waived__text waived__ends"
+        [class.waived__ends--empty]="endsText() === ''"
+        data-testid="team-waived-ends"
+        aria-live="polite"
+      >
+        {{ endsText() }}
+      </p>
     </section>
   `,
   styles: `
@@ -87,6 +80,10 @@ const capitalised = (text: string): string => text.charAt(0).toLocaleUpperCase()
     .waived__ends {
       margin-top: var(--space-2);
       color: var(--text-2);
+    }
+
+    .waived__ends--empty {
+      display: none;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,6 +111,23 @@ export class WaivedMonth {
       budget: month.budgetUsd === undefined ? null : budgetMoneyOf(month.budgetUsd, lang),
       until: end === null ? month.month : utcDayOf(end, lang),
     };
+  });
+
+  /**
+   * The line under the body: while the budget is edited, that the month is capped again; otherwise "changing the budget
+   * ends the waiver", which names an owner-only action (#1428, #1446, #1457), so a member's line is empty.
+   */
+  protected readonly endsText = computed(() => {
+    const edit = this.editing();
+    if (edit !== null) {
+      return edit.usd === null
+        ? this.transloco.translate('teamConfig.budget.waivedEditingNone')
+        : this.transloco.translate('teamConfig.budget.waivedEditing', {
+            month: this.words().monthLower,
+            budget: this.moneyOf(edit.usd),
+          });
+    }
+    return this.isMember() ? '' : this.transloco.translate('teamConfig.budget.waivedEnds');
   });
 
   // #1446: a member is sent neither spend nor budget, so the title must not say "no limit" either — that still
