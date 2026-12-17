@@ -2468,6 +2468,7 @@
   },
   "runners": {
     "title": "Runners",
+    "index": "Seções da página de runners",
     "lead": "Runners são os computadores em que a equipe executa os jobs: seu Mac, um servidor ou um contêiner. Cada runner assume os jobs de todos os projetos da conta ou só dos projetos que você escolher para ele.",
     "loading": "Carregando runners…",
     "loadFailed": "Não foi possível carregar os runners",

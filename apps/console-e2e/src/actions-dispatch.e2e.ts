@@ -158,7 +158,12 @@ test('a pinned placement stays when the project goes to GitHub Actions, and pick
 
     // The project's own placement: pinned to one of the account's two runners.
     const placement = page.getByTestId('runners-policy-project');
-    await expect(placement.getByText(ru('runners.policy.note'))).toBeVisible();
+    // #1423 S4b: the note is said once above both editors, and the project's Save points at it.
+    await expect(page.getByTestId('runners-policy-note')).toHaveText(ru('runners.policy.note'));
+    await expect(placement.getByTestId('runner-policy-save')).toHaveAttribute(
+      'aria-describedby',
+      'runners-policy-note',
+    );
     await placement.getByTestId('policy-mode-pinned').check();
     await pickOption(placement.getByTestId('policy-pinned'), mac.id);
     await placement.getByTestId('runner-policy-save').click();

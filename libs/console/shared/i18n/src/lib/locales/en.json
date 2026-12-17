@@ -2468,6 +2468,7 @@
   },
   "runners": {
     "title": "Runners",
+    "index": "Runners page sections",
     "lead": "Runners are the machines the team runs its jobs on: your Mac, a server or a container. Each runner takes jobs of every project of the account, or only of the projects you chose for it.",
     "loading": "Loading runners…",
     "loadFailed": "Couldn't load the runners",

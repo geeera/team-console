@@ -5,11 +5,13 @@ import {
   DecisionImportsRepo,
   OwnerConnectionsRepo,
   type DecisionImportRecord,
+  type NewAuditEvent,
   type ProjectRow,
 } from '@worker/db';
 import type { ApiEnv } from '../env';
 import { actingOwnerUserIdOf } from '../auth/acting-owner';
 import { userOrOwnerMiddleware } from '../auth/owner-only.middleware';
+import { auditActorOf } from '../auth/scope';
 import { findProject, projectNotFound, projectOwnerRefusal } from '../projects/lookup';
 
 type Context = WorkerContext<ApiEnv>;
@@ -37,6 +39,27 @@ function isImportable(project: ProjectRow): boolean {
   return (
     project.account_id === OWNER_ACCOUNT_ID && project.provider === 'github' && project.tracker === 'github'
   );
+}
+
+/** The audit row of the owner's start or stop (#1445): the project slug and enums only. */
+function importAudit(
+  c: Context,
+  project: ProjectRow,
+  kind: 'decision-import.started' | 'decision-import.stopped',
+  at: string,
+  details: Readonly<Record<string, unknown>> = {},
+): NewAuditEvent {
+  const actor = auditActorOf(c.get('identity'));
+  return {
+    accountId: project.account_id,
+    at,
+    actorKind: actor.kind,
+    actor: actor.actor,
+    kind,
+    target: project.slug,
+    details,
+    ipCountry: c.req.header('CF-IPCountry') ?? null,
+  };
 }
 
 function conflict(c: Context, type: string, detail: string): Response {
@@ -94,11 +117,14 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       if (requestedBy === null) {
         return conflict(c, 'import-requester-unknown', 'The account has no owner on record to start it');
       }
+      const now = new Date().toISOString();
+      const resumed = latest?.state === 'failed';
       const started = await repo.start({
         projectSlug: project.slug,
         requestedBy,
-        now: new Date().toISOString(),
-        resumes: latest?.state === 'failed' ? latest : null,
+        now,
+        resumes: resumed ? latest : null,
+        audit: importAudit(c, project, 'decision-import.started', now, { resumed }),
       });
       if (started === 'active') {
         return conflict(c, 'import-active', 'An import of this project is already running');
@@ -106,7 +132,7 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       c.get('logger').info('decision import queued', {
         slug: project.slug,
         importId: started.id,
-        resumed: latest?.state === 'failed',
+        resumed,
       });
       return c.json(decisionImportDtoOf(started, project), 202);
     })
@@ -115,7 +141,12 @@ export function createDecisionImportRoutes(): Hono<WorkerHonoEnv<ApiEnv>> {
       if (project instanceof Response) {
         return project;
       }
-      const stopped = await new DecisionImportsRepo(c.env.DB).stop(project.slug, new Date().toISOString());
+      const now = new Date().toISOString();
+      const stopped = await new DecisionImportsRepo(c.env.DB).stop(
+        project.slug,
+        now,
+        importAudit(c, project, 'decision-import.stopped', now),
+      );
       if (stopped === null) {
         return conflict(c, 'import-not-active', 'No import of this project is running');
       }

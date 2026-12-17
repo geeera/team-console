@@ -13,6 +13,13 @@
   color: var(--text-2);
 }
 
+/* #1423 S4b: the sections beside the section index from a 960 px frame. */
+.runners__sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
 .runners__section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

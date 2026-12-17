@@ -156,8 +156,14 @@
     min-height: var(--control-h-sm);
   }
 
+  /* The glyph stays beside the name: in a 1280–1366 px window the name wraps inside its own words instead. */
   .role-row__name {
+    flex-wrap: nowrap;
     align-self: end;
+  }
+
+  .role-row__title {
+    min-width: 0;
   }
 
   .role-row__reason {

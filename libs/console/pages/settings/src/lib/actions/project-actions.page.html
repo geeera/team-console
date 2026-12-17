@@ -72,76 +72,80 @@
     </tc-state-block>
   </div>
   } } } @else {
-  <section
-    tc-callout
-    aria-labelledby="actions-result"
-    data-testid="actions-summary"
-    [attr.aria-busy]="isChecking() ? 'true' : null"
-    [tone]="summaryTone()"
-  >
-    <h2 #result tc-callout-title id="actions-result" tabindex="-1">
-      @if (summary(); as summary) { @switch (summary.kind) { @case ('ready') { {{ 'actions.sum.ready' |
-      transloco }} } @case ('on') { {{ 'actions.sum.on' | transloco }} } @case ('missing') { {{
-      'actions.sum.missing' | translocoPlural: summary.n }} } @case ('drift') { {{ 'actions.sum.on' |
-      transloco }} } } } @else { {{ 'settings.step.pending' | transloco }} }
-    </h2>
-    @if (summary(); as summary) { @if (summary.kind === 'drift') {
-    <p data-testid="actions-drift">{{ 'actions.sum.drift' | translocoPlural: summary.n }}</p>
-    <a class="actions__link" routerLink="/settings/runners"
-      >{{ 'actions.sum.driftLink' | transloco }}<tc-icon name="chevron-right" size="sm"
-    /></a>
-    } } @if (isChecking() && snapshot() === null) {
-    <p class="tc-sr-only">{{ 'actions.checkingSr' | transloco: { repo: project.repo } }}</p>
-    @if (isSlow()) {
-    <p data-testid="actions-slow">{{ 'actions.checkingSlow' | transloco }}</p>
-    } } @if (isOfflineSnapshot() && snapshot(); as snapshot) {
-    <p role="status" data-testid="actions-offline">
-      {{ 'actions.err.offline' | transloco: { time: (snapshot.checkedAt | localTime) } }}
-    </p>
-    } @else if (snapshot(); as snapshot) {
-    <p class="actions__time">
-      {{ 'settings.setup.checkedAt' | transloco: { time: (snapshot.checkedAt | localTime) } }}
-    </p>
-    } @if (rateRetryAt(); as time) {
-    <p role="status" data-testid="actions-rate">
-      {{ 'actions.err.rate' | transloco: { time: (time | localTime) } }}
-    </p>
-    } @if (status().state() === 'error' && !isOfflineSnapshot() && rateRetryAt() === null && snapshot() !==
-    null) {
-    <p role="alert" data-testid="actions-recheck-failed">
-      {{ problemTitle(problem()?.kind ?? 'failed') | transloco }}
-    </p>
-    }
-    <div class="actions__recheck">
-      <button
-        tc-button
-        type="button"
-        data-testid="actions-check-again"
-        [loading]="isChecking()"
-        [attr.aria-disabled]="isRecheckBlocked() ? 'true' : null"
-        (click)="recheck()"
+  <!-- #1423 S4b: the outcome and the minutes note beside the steps from a 960 px frame, stacked above them below. -->
+  <tc-split-section class="actions__split">
+    <div tcSplitLabel class="actions__status">
+      <section
+        tc-callout
+        aria-labelledby="actions-result"
+        data-testid="actions-summary"
+        [attr.aria-busy]="isChecking() ? 'true' : null"
+        [tone]="summaryTone()"
       >
-        <tc-icon name="refresh" size="sm" />{{ 'settings.setup.checkAgain' | transloco }}
-      </button>
+        <h2 #result tc-callout-title id="actions-result" tabindex="-1">
+          @if (summary(); as summary) { @switch (summary.kind) { @case ('ready') { {{ 'actions.sum.ready' |
+          transloco }} } @case ('on') { {{ 'actions.sum.on' | transloco }} } @case ('missing') { {{
+          'actions.sum.missing' | translocoPlural: summary.n }} } @case ('drift') { {{ 'actions.sum.on' |
+          transloco }} } } } @else { {{ 'settings.step.pending' | transloco }} }
+        </h2>
+        @if (summary(); as summary) { @if (summary.kind === 'drift') {
+        <p data-testid="actions-drift">{{ 'actions.sum.drift' | translocoPlural: summary.n }}</p>
+        <a class="actions__link" routerLink="/settings/runners"
+          >{{ 'actions.sum.driftLink' | transloco }}<tc-icon name="chevron-right" size="sm"
+        /></a>
+        } } @if (isChecking() && snapshot() === null) {
+        <p class="tc-sr-only">{{ 'actions.checkingSr' | transloco: { repo: project.repo } }}</p>
+        @if (isSlow()) {
+        <p data-testid="actions-slow">{{ 'actions.checkingSlow' | transloco }}</p>
+        } } @if (isOfflineSnapshot() && snapshot(); as snapshot) {
+        <p role="status" data-testid="actions-offline">
+          {{ 'actions.err.offline' | transloco: { time: (snapshot.checkedAt | localTime) } }}
+        </p>
+        } @else if (snapshot(); as snapshot) {
+        <p class="actions__time">
+          {{ 'settings.setup.checkedAt' | transloco: { time: (snapshot.checkedAt | localTime) } }}
+        </p>
+        } @if (rateRetryAt(); as time) {
+        <p role="status" data-testid="actions-rate">
+          {{ 'actions.err.rate' | transloco: { time: (time | localTime) } }}
+        </p>
+        } @if (status().state() === 'error' && !isOfflineSnapshot() && rateRetryAt() === null && snapshot()
+        !== null) {
+        <p role="alert" data-testid="actions-recheck-failed">
+          {{ problemTitle(problem()?.kind ?? 'failed') | transloco }}
+        </p>
+        }
+        <div class="actions__recheck">
+          <button
+            tc-button
+            type="button"
+            data-testid="actions-check-again"
+            [loading]="isChecking()"
+            [attr.aria-disabled]="isRecheckBlocked() ? 'true' : null"
+            (click)="recheck()"
+          >
+            <tc-icon name="refresh" size="sm" />{{ 'settings.setup.checkAgain' | transloco }}
+          </button>
+        </div>
+      </section>
+
+      <p class="actions__minutes">
+        <tc-icon name="clock" size="sm" />{{ 'runners.dispatch.minutes' | transloco }}
+      </p>
     </div>
-  </section>
-
-  <p class="actions__minutes">
-    <tc-icon name="clock" size="sm" />{{ 'runners.dispatch.minutes' | transloco }}
-  </p>
-
-  <tc-actions-setup-ledger
-    [slug]="project.slug"
-    [repo]="project.repo"
-    [projectName]="project.displayName"
-    [setup]="snapshot()"
-    [branch]="branch()"
-    [branchLabel]="branchLabel()"
-    [teamUrl]="teamUrl()"
-    [firstJob]="firstJob()"
-    (recheck)="recheck()"
-    (switched)="onSwitched($event)"
-  />
+    <tc-actions-setup-ledger
+      [slug]="project.slug"
+      [repo]="project.repo"
+      [projectName]="project.displayName"
+      [setup]="snapshot()"
+      [branch]="branch()"
+      [branchLabel]="branchLabel()"
+      [teamUrl]="teamUrl()"
+      [firstJob]="firstJob()"
+      (recheck)="recheck()"
+      (switched)="onSwitched($event)"
+    />
+  </tc-split-section>
 
   @if (justSwitched() || summary()?.kind === 'on') {
   <div class="subpage__actions">

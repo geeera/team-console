@@ -2468,6 +2468,7 @@
   },
   "runners": {
     "title": "Runner",
+    "index": "Abschnitte der Runner-Seite",
     "lead": "Runner sind die Computer, auf denen das Team seine Jobs ausführt: Ihr Mac, ein Server oder ein Container. Jeder Runner übernimmt entweder die Jobs aller Projekte des Kontos oder nur die der Projekte, die Sie für ihn ausgewählt haben.",
     "loading": "Runner werden geladen…",
     "loadFailed": "Runner konnten nicht geladen werden",

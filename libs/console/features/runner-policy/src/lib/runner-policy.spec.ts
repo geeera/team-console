@@ -186,6 +186,18 @@ describe('RunnerPolicyEditor (#464, ADR 0008 decision 12)', () => {
     expect(root.textContent).toContain('Подключать раннеры заново не нужно.');
   });
 
+  it('points Save at its own note, or at the page’s when the page says it once for two editors (#1423 S4b)', async () => {
+    const own = await render(accountScope);
+    const note = own.root.querySelector('.policy__note') as HTMLElement;
+    expect(note.textContent).toContain('Подключать раннеры заново не нужно.');
+    expect(own.find('runner-policy-save')?.getAttribute('aria-describedby')).toBe(note.id);
+
+    own.fixture.componentRef.setInput('noteId', 'page-note');
+    await own.settle();
+    expect(own.root.querySelector('.policy__note')).toBeNull();
+    expect(own.find('runner-policy-save')?.getAttribute('aria-describedby')).toBe('page-note');
+  });
+
   it('builds a failover with ordered fallbacks and a threshold', async () => {
     const third = runnerFixture({ id: '01M6YSNJ000000000000000R04', name: 'Box' });
     const { root, find, choose, select, type, save, writes, fixture } = await render(accountScope, {

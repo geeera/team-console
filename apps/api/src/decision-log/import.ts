@@ -33,13 +33,13 @@ import type { SubrequestBudget } from './budget';
 
 /** GitHub's page size for the repository-wide comment list: one subrequest reads 100 comments. */
 export const IMPORT_COMMENTS_PER_PAGE = 100;
-/** A cold isolate mints a repository token first: the installation lookup and the mint. */
 /**
  * Ticks in a row that may fail for a reason of the console's own (a D1 error, a bug) before the run stops with
  * `internal`: three ticks is 15 minutes of the 5-minute Cron, enough to ride out a transient D1 or deploy blip, and
  * a run never stays `running` forever on a failure that repeats. «Продолжить» starts the streak over.
  */
 export const IMPORT_FAILED_TICKS_MAX = 3;
+/** A cold isolate mints a repository token first: the installation lookup and the mint. */
 export const IMPORT_TOKEN_SUBREQUESTS = 2;
 
 /** A comment of `GET /repos/{o}/{r}/issues/comments`, as much as the import judges. */
@@ -200,6 +200,8 @@ export async function advanceImport(
   const fields = { slug: project.slug, importId: run.id };
   let cursor = run.cursor;
   const stats = countsOf(run.stats);
+  // The run's place as last stored: what «Продолжить» copies if the owner stops and resumes while this tick works.
+  let stored = { cursor: run.cursor, stats: run.stats };
   /** False once the owner stopped the run: what this tick judged is still kept on the stopped row. */
   const save = async (
     state: DecisionImportRecord['state'],
@@ -207,10 +209,15 @@ export async function advanceImport(
   ): Promise<boolean> => {
     const at = now.toISOString();
     if (await runs.save(run.id, { state, cursor, stats, error, now: at })) {
+      stored = { cursor, stats: { ...countsOf(stats) } };
       return true;
     }
-    const kept = await runs.keepStoppedProgress(run.id, { cursor, stats, now: at });
-    logger.info('decision import no longer live', { ...fields, progressKept: kept });
+    const outcome = await runs.keepStoppedProgress(run.id, { cursor, stats, now: at }, stored);
+    logger.info('decision import no longer live', {
+      ...fields,
+      progressKept: outcome.kept,
+      progressHandedOn: outcome.handedOn,
+    });
     return false;
   };
   if (cursor.notBefore !== null && Date.parse(cursor.notBefore) > now.getTime()) {

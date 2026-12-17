@@ -90,6 +90,11 @@ export class RunnerPolicyEditor {
   readonly revision = input(0);
   /** Settings › Team of the project in scope (#688): linked from an `access-source-hosted` refusal. */
   readonly teamUrl = input<string | null>(null);
+  /**
+   * The id of the page's own «when a change applies» note (#1423 S4b): a page with two editors says it once above
+   * them, and Save points at that one instead of a copy in each editor.
+   */
+  readonly noteId = input<string | null>(null);
   /** The policy as the Worker stored it after a save. */
   readonly saved = output<RunnerPolicyDto>();
 

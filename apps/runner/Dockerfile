@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=mirror.gcr.io/docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # The runner image (ADR 0008 decision 12 as the architect note on #468 settles it): one image for the runner and for
 # each job's container. The one-file bundle, git, the Claude Code CLI pinned by version, the `job-exec` entrypoint
 # and the managed settings at the CLI's managed path, all root-owned and read-only; jobs run as a non-root user on a
@@ -7,13 +7,16 @@
 #   docker build -f apps/runner/Dockerfile -t team-console-runner .
 #   docker run --rm team-console-runner version
 #
-# node:22-bookworm-slim, pinned by the index digest (the root Dockerfile's; bump both together).
-ARG NODE_IMAGE=node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
+# node:22-bookworm-slim, pinned by the index digest (the root Dockerfile's; bump both together), from ECR Public and the
+# syntax frontend through mirror.gcr.io, never Docker Hub (#1468, docs/runbooks/container-images.md).
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
 
 # --- build: the lockfile's exact versions, the npm package.json pins, then the bundle ---
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+# The root `postinstall` script (#1452), which `npm ci` runs.
+COPY tools/postinstall/nx-minimatch-compat.mjs tools/postinstall/
 RUN wanted="$(node -p "require('./package.json').packageManager.replace(/^npm@/, '')")" \
   && npm install --global --no-audit --no-fund "npm@${wanted}" \
   && npm ci --no-audit --no-fund

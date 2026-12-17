@@ -70,6 +70,9 @@
 }
 
 .env__group {
+  /* Stacked (a phone, the guide's pane), the group's head sits as close to its rows as before #1423 S4b. */
+  --split-stack-gap: var(--space-3);
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);

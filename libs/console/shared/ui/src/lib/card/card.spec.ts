@@ -5,7 +5,7 @@ import { Card, CardStamp } from './card';
 @Component({
   imports: [Card],
   template: `
-    <tc-card [stamp]="stamp()" [seal]="seal()" [live]="live()">
+    <tc-card [stamp]="stamp()" [seal]="seal()" [live]="live()" [stampAside]="stampAside()">
       <span tc-card-kind>Question</span>
       <h3 tc-card-title>Ship it?</h3>
       <p>Body</p>
@@ -16,6 +16,7 @@ class Host {
   readonly stamp = signal<CardStamp | null>(null);
   readonly seal = signal<string | null>(null);
   readonly live = signal(false);
+  readonly stampAside = signal(false);
 }
 
 describe('Card', () => {
@@ -64,6 +65,21 @@ describe('Card', () => {
     expect(stamp.querySelector('.tc-card__seal-text')?.textContent).toBe('Release · 16.10');
     expect(stamp.querySelector('tc-icon')).toBeNull();
     expect(card.classList.contains('tc-card--sealed')).toBe(true);
+  });
+
+  it('keeps the stamp a column of its own only on a stamped card that asks for it (V6)', async () => {
+    const { fixture, card } = await render();
+    fixture.componentInstance.stampAside.set(true);
+    await fixture.whenStable();
+    expect(card.classList).not.toContain('tc-card--stamp-aside');
+
+    fixture.componentInstance.stamp.set('positive');
+    await fixture.whenStable();
+    expect(card.classList).toContain('tc-card--stamp-aside');
+
+    fixture.componentInstance.stampAside.set(false);
+    await fixture.whenStable();
+    expect(card.classList).not.toContain('tc-card--stamp-aside');
   });
 
   it('marks running work only while it is live', async () => {

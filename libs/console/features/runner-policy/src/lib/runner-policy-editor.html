@@ -9,7 +9,9 @@
 } @default {
 <form class="policy" novalidate [id]="id" (submit)="save($event)" data-testid="runner-policy-form">
   <p class="policy__effective" data-testid="runner-policy-effective">{{ effectiveText() }}</p>
+  @if (noteId() === null) {
   <p class="policy__note" [id]="id + '-note'">{{ 'runners.policy.note' | transloco }}</p>
+  }
   <fieldset tc-choice-group [legend]="'runners.policy.mode' | transloco">
     @if (canInherit()) {
     <label tc-choice>
@@ -186,7 +188,7 @@
       data-testid="runner-policy-save"
       [loading]="saving()"
       [attr.aria-disabled]="saving() ? 'true' : null"
-      [attr.aria-describedby]="id + '-note'"
+      [attr.aria-describedby]="noteId() ?? id + '-note'"
     >
       {{ (saving() ? 'runners.policy.busy' : 'runners.policy.save') | transloco }}
     </button>

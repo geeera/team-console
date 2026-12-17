@@ -1,11 +1,16 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { Icon } from '@console/shared/ui';
 
+/** The section's element id: the target of its section index entry. */
+export function teamSectionIdOf(name: string): string {
+  return `tc-team-${name}`;
+}
+
 /**
- * One section card of Settings › Team (#688): a `section` with its `h2`. On the phone (`foldable`) the heading is a
- * disclosure button that still shows the section's value when folded ("API key", "$200 a month"), so the page is a
- * short list of lines; elsewhere the section is always open. The owner's answer on the design (2026-11-17): keep the
- * iPhone folding of Access, Limits and Rules.
+ * One section card of Settings › Team (#688): a `section` with its `h2`. A `foldable` section's heading is a
+ * disclosure button that still shows the section's value when folded ("API key", "$200 a month"), so the page reads
+ * as a short list of lines. Since #1423 S4a (D6) the page folds its sections on every width, not only on the phone
+ * as the owner's first answer on the design (2026-11-17) had it; a section without `foldable` is always open.
  */
 @Component({
   selector: 'tc-team-section',
@@ -41,6 +46,7 @@ import { Icon } from '@console/shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'team-section',
+    '[id]': 'sectionId()',
     '[attr.aria-labelledby]': 'headingId()',
     '[attr.data-testid]': '"section-" + name()',
     '[attr.aria-busy]': 'busy() ? "true" : null',
@@ -55,6 +61,7 @@ export class TeamSection {
   readonly open = model(true);
   readonly busy = input(false);
 
+  protected readonly sectionId = computed(() => teamSectionIdOf(this.name()));
   protected readonly headingId = computed(() => `tc-team-section-${this.name()}`);
   protected readonly bodyId = computed(() => `tc-team-section-${this.name()}-body`);
 }

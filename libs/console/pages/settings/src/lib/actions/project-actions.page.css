@@ -41,3 +41,14 @@
   font-size: var(--fs-sm);
   line-height: var(--lh-body);
 }
+
+/* Stacked on the phone, the page's own gap between the outcome, the note and the steps, as before #1423 S4b. */
+.actions__split {
+  --split-stack-gap: var(--space-6);
+}
+
+.actions__status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}

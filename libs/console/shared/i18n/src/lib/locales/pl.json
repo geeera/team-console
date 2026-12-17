@@ -2468,6 +2468,7 @@
   },
   "runners": {
     "title": "Runnery",
+    "index": "Sekcje strony runnerów",
     "lead": "Runnery to komputery, na których zespół wykonuje joby: Mac, serwer lub kontener. Każdy runner przyjmuje joby wszystkich projektów konta albo tylko tych, które zostały mu wskazane.",
     "loading": "Ładowanie runnerów…",
     "loadFailed": "Nie udało się załadować runnerów",

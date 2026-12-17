@@ -9,7 +9,8 @@
 .tc-split__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  /* A page whose stacked sections always had a tighter gap sets `--split-stack-gap` (inherited, so not set here). */
+  gap: var(--split-stack-gap, var(--space-4));
 }
 
 .tc-split__label,

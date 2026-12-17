@@ -17,7 +17,7 @@ import {
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { EnvironmentCopy, type RowView } from '@console/entities/environment';
 import { ConsoleLanguage, pluralKeyOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Icon, StateBlock, TabPanel, Tabs } from '@console/shared/ui';
+import { Button, Icon, SplitSection, StateBlock, TabPanel, Tabs } from '@console/shared/ui';
 import { ENVIRONMENTS, type Environment } from '@shared/contracts';
 import { EnvironmentRow } from './environment-row';
 import { ConsoleEnvironmentScreen, EnvironmentScreen } from './environment-screen';
@@ -39,6 +39,7 @@ import { EnvironmentSummary } from './environment-summary';
     Icon,
     RouterLink,
     RouterOutlet,
+    SplitSection,
     StateBlock,
     TabPanel,
     Tabs,

@@ -313,6 +313,60 @@ describe('TeamConfigEditor', () => {
     expect(testId(el, 'input-budget.monthly_usd')).not.toBeNull();
   });
 
+  describe('the section index (#1423 S4a/S4b)', () => {
+    const entries = (el: HTMLElement): { title: string; summary: string }[] =>
+      [...(testId(el, 'team-index')?.querySelectorAll('li') ?? [])].map((item) => ({
+        title: item.querySelector('a')?.textContent?.trim() ?? '',
+        summary: item.querySelector('.tc-section-index__summary')?.textContent?.trim() ?? '',
+      }));
+
+    it('names every section with its value: preset, access, roles on, the month’s budget, the QA gate', async () => {
+      const { el, t } = await open(teamConfigViewOf({ ...stored, budget: { monthly_usd: 300 } }));
+      const index = entries(el);
+      expect(index.map((entry) => entry.title)).toEqual(
+        ['preset', 'access', 'roles', 'limits', 'rules'].map((name) => t(`teamConfig.section.${name}`)),
+      );
+      expect(index[1]?.summary).toBe(t('teamConfig.value.api_key'));
+      expect(index[2]?.summary).toMatch(/\d+/);
+      expect(index[3]?.summary).toContain('300');
+      expect(index[4]?.summary.startsWith(`${t('teamConfig.rules.gate.qa')}: `)).toBe(true);
+    });
+
+    it('says «no budget» to an owner without one and never names an amount to a member', async () => {
+      const owner = await open(teamConfigViewOf(stored));
+      expect(entries(owner.el)[3]?.summary).toBe(owner.t('teamConfig.value.noBudget'));
+      TestBed.resetTestingModule();
+      const member = await open(
+        teamConfigViewOf({ ...stored, budget: { monthly_usd: 300 } }, { canManage: false }),
+      );
+      expect(entries(member.el)[3]?.summary).toBe(member.t('teamConfig.value.ownerOnly'));
+      expect(testId(member.el, 'team-index')?.textContent).not.toContain('300');
+    });
+
+    it('follows the draft: switching a role changes the roles count, the rest stays', async () => {
+      const { fixture, el, t } = await open(teamConfigViewOf(stored));
+      const before = entries(el)[2]?.summary;
+      (testId(el, 'role-architect')?.querySelector('[role="switch"]') as HTMLElement).click();
+      await settle(fixture);
+      expect(entries(el)[2]?.summary).not.toBe(before);
+      expect(entries(el)[1]?.summary).toBe(t('teamConfig.value.api_key'));
+    });
+
+    it('a pick unfolds the section, marks it current and focuses its heading toggle', async () => {
+      const { fixture, el } = await open(teamConfigViewOf(stored));
+      const toggle = testId(el, 'section-toggle-limits') as HTMLElement;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      const link = el.querySelector('[data-testid="section-index-tc-team-limits"]') as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe('#tc-team-limits');
+      expect(el.querySelector('#tc-team-limits')?.getAttribute('data-testid')).toBe('section-limits');
+      link.click();
+      await settle(fixture);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(toggle);
+      expect(link.getAttribute('aria-current')).toBe('location');
+    });
+  });
+
   it('says the month is waived and that a changed budget ends the waiver', async () => {
     const status = teamStatusOf({
       budget: { month: '2026-11', spentUsd: 212, budgetUsd: 200, waivedAt: '2026-11-16T09:00:00.000Z' },
