@@ -115,7 +115,10 @@ test('the Run log tile and the last runs show icon and words; an edited run is u
 
   const lane = page.getByTestId('runs');
   await lane.scrollIntoViewIfNeeded();
-  await expect(lane.getByRole('heading', { level: 2 })).toContainText(ru('board.runs.title'));
+  // #1423 C6: «Team jobs» and the runs are sibling headings in the lane.
+  await expect(
+    lane.getByRole('heading', { level: 2, name: new RegExp(ru('board.runs.title')) }),
+  ).toBeVisible();
   await expect(lane.getByRole('list', { name: ru('board.runs.githubLog') })).toBeVisible();
   await expect(runsOf(page)).toHaveCount(EXPECTED.length);
   for (const [index, { slot, state }] of EXPECTED.entries()) {

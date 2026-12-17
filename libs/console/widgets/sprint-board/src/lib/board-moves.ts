@@ -68,9 +68,20 @@ export function arrivalsLast(lanes: readonly StatusColumn[], arrivals: readonly 
   }));
 }
 
+/**
+ * The elements matching `selector` that belong to `root`'s own section: the board hosts the folders (#1423 S6), so a
+ * board-wide query skips whatever a folder inside it renders, and a folder's query stays within that folder.
+ */
+function ownOf(root: HTMLElement, selector: string): HTMLElement[] {
+  const section = root.closest('tc-board-folder');
+  return [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.closest('tc-board-folder') === section,
+  );
+}
+
 /** The ⋯ of a row, as `BoardMoveButton` renders it. */
 export function moveButtonOf(root: HTMLElement, number: number): HTMLElement | null {
-  return root.querySelector<HTMLElement>(`[data-move="${String(number)}"]`);
+  return ownOf(root, `[data-move="${String(number)}"]`)[0] ?? null;
 }
 
 /**
@@ -83,7 +94,7 @@ export function focusAfterLeaving(
   number: number,
   fallback: () => HTMLElement | null,
 ): () => HTMLElement | null {
-  const row = root.querySelector<HTMLElement>(`tc-list-row[data-number="${String(number)}"]`);
+  const row = ownOf(root, `tc-list-row[data-number="${String(number)}"]`)[0];
   const numberOf = (element: Element | null | undefined): number | null =>
     element instanceof HTMLElement && element.dataset['number'] !== undefined
       ? Number(element.dataset['number'])
@@ -95,9 +106,7 @@ export function focusAfterLeaving(
     if (button !== null) {
       return button;
     }
-    const lane = [...root.querySelectorAll<HTMLElement>('tc-lane')].find(
-      (element) => element.dataset['status'] === status,
-    );
+    const lane = ownOf(root, 'tc-lane').find((element) => element.dataset['status'] === status);
     const landing = lane?.querySelector<HTMLElement>('[role="heading"]') ?? fallback();
     // A heading is not a tab stop; it takes focus once, as a landing point.
     if (landing !== null && !landing.hasAttribute('tabindex')) {

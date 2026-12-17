@@ -51,7 +51,8 @@ test.afterEach(async ({ stack }) => {
 });
 
 const key = (): string => `TC-${String(number)}`;
-const current = (page: Page): Locator => page.locator('tc-sprint-board');
+// The sprint's own column: the board also hosts the backlog folders, under it, since #1423 S6.
+const current = (page: Page): Locator => page.locator('tc-sprint-board .board__tasks').first();
 const nextFolder = (page: Page): Locator => page.locator('tc-board-folder[data-folder="next"]');
 const backlogFolder = (page: Page): Locator => page.locator('tc-board-folder[data-folder="backlog"]');
 const row = (section: Locator): Locator => section.locator(`tc-list-row[data-number="${String(number)}"]`);
@@ -109,8 +110,8 @@ test('moves a row to the next sprint at once and Undo puts it back, focus follow
   await expect(row(nextFolder(page))).toBeVisible();
   await expect(page.getByTestId('open-count')).toHaveText(counted(currentCount - 1));
   await expect(nextFolder(page).getByTestId('folder-open-count')).toHaveText(counted(nextCount + 1));
-  // The row that took its place, or the lane heading when it was the last one.
-  await expect(current(page).locator(':focus')).toHaveCount(1);
+  // The row that took its place, or the sprint title when it was the last one: on the board, not in its folders.
+  await expect(page.locator('tc-sprint-board :focus:not(tc-board-folders *)')).toHaveCount(1);
 
   await page
     .getByTestId('undo-toast')
