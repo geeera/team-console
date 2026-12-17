@@ -23,50 +23,6 @@
   outline: none;
 }
 
-.tc-find__form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-/* tc-field already draws a border via its shared .tc-input style; this wrapper only adds the
-   leading icon, so the input's own box styling is reset here to keep a single border, not two. */
-.tc-find__field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: calc(var(--control-h) + var(--space-2));
-  padding: 0 var(--space-3);
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text-2);
-}
-
-.tc-find__field:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--border-w) var(--focus);
-}
-
-.tc-find__field input.tc-input {
-  flex: 1;
-  min-width: 0;
-  min-height: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  outline: none;
-  font: inherit;
-  font-size: var(--fs-input);
-  color: var(--text);
-}
-
-.tc-find__field input.tc-input:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
 .tc-find__count {
   margin: 0;
   font-size: var(--fs-xs);

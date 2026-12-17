@@ -107,7 +107,7 @@ test('the owner finds a decision by a word form, keeps the search in the URL and
   await expectAccessible(page, 'Decisions');
   expect(await scrollsSideways(page)).toBe(false);
 
-  const search = page.getByTestId('decisions-search-field');
+  const search = page.getByTestId('decisions-search-field').locator('input');
   await search.fill('хранилище');
   await expect(page).toHaveURL(/[?&]q=%D1%85/);
   await expect(entries(page)).toHaveCount(1);
@@ -116,7 +116,7 @@ test('the owner finds a decision by a word form, keeps the search in the URL and
   await expect(page.getByTestId('decisions-status')).toHaveText(ru('decisions.found', { n: 1 }));
 
   await page.reload();
-  await expect(page.getByTestId('decisions-search-field')).toHaveValue('хранилище');
+  await expect(page.getByTestId('decisions-search-field').locator('input')).toHaveValue('хранилище');
   await expect(entries(page)).toHaveCount(1);
 
   await pickOption(page.getByTestId('decisions-filter-kind'), 'design');
@@ -127,7 +127,7 @@ test('the owner finds a decision by a word form, keeps the search in the URL and
   await page.getByTestId('decisions-reset').click();
   await expect(page).toHaveURL(/\/decisions$/);
   await expect(entries(page)).toHaveCount(3);
-  await expect(page.getByTestId('decisions-search-field')).toBeFocused();
+  await expect(page.getByTestId('decisions-search-field').locator('input')).toBeFocused();
 });
 
 test('a member reads scope and design only, with the member copy and no owner-only kinds', async ({

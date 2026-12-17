@@ -1,12 +1,14 @@
 import { provideRouter } from '@angular/router';
 import {
   decisionEntryFixture,
+  EDITED_DECISION,
   IMPORTED_DECISION,
   MARKUP_DECISION,
   PLAIN_DECISION,
   REPLACED_DECISION,
   REPLACED_HIDDEN_DECISION,
   REPLACING_DECISION,
+  type DecisionLogViewer,
 } from '@console/entities/decision-log';
 import type { DecisionLogEntryDto } from '@shared/contracts';
 import { applicationConfig, moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
@@ -15,7 +17,7 @@ import { DecisionEntry } from './decision-entry';
 interface Args {
   readonly entry: DecisionLogEntryDto;
   readonly terms: readonly string[];
-  readonly member: boolean;
+  readonly viewer: DecisionLogViewer;
   readonly canMark: boolean;
 }
 
@@ -37,11 +39,12 @@ const meta: Meta<Args> = {
     props: args,
     template: `
       <div style="max-width: calc(var(--card-min-w) * 2)">
-        <tc-decision-entry [entry]="entry" [terms]="terms" [member]="member" [canMark]="canMark" />
+        <tc-decision-entry [entry]="entry" [terms]="terms" [viewer]="viewer" [canMark]="canMark" />
       </div>
     `,
   }),
-  args: { entry: decisionEntryFixture(), terms: [], member: false, canMark: false },
+  args: { entry: decisionEntryFixture(), terms: [], viewer: 'owner', canMark: false },
+  argTypes: { viewer: { control: 'inline-radio', options: ['owner', 'member', 'unknown'] } },
 };
 
 export default meta;
@@ -79,14 +82,18 @@ export const Replaced: Story = { args: { entry: REPLACED_DECISION } };
 /** #1327 S5: the later decision of a linked pair, «Заменяет решение от …». */
 export const Replacing: Story = { args: { entry: REPLACING_DECISION } };
 /** TD4: replaced by an entry this member may not see — the mark without any link, date or id. */
-export const ReplacedHidden: Story = { args: { entry: REPLACED_HIDDEN_DECISION, member: true } };
+export const ReplacedHidden: Story = { args: { entry: REPLACED_HIDDEN_DECISION, viewer: 'member' } };
 /** The owner's quiet «Отметить как заменённое», last in the entry. */
 export const OwnerCanMark: Story = { args: { canMark: true } };
 export const OwnerCanMarkPhone: Story = { args: { canMark: true }, ...phoneViewport };
 /** Search hits marked; a hit among the options opens «Все варианты». */
 export const SearchHits: Story = { args: { terms: ['хранилище', 'seaweedfs'] } };
 /** A member reads «Слова владельца». */
-export const Member: Story = { args: { member: true } };
+export const Member: Story = { args: { viewer: 'member' } };
+/** #1445: the role is not read yet — neither «Ваши слова» nor «Слова владельца», no «без вида» chip. */
+export const RoleUnknown: Story = { args: { viewer: 'unknown' } };
+/** #1445: the GitHub comment was edited after the decision; the chip never says who edited it. */
+export const EditedAfter: Story = { args: { entry: EDITED_DECISION } };
 export const Dark: Story = { ...darkTheme };
 export const Phone: Story = { ...phoneViewport };
 export const PultDay: Story = { ...pultDay };

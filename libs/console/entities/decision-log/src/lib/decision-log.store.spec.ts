@@ -25,10 +25,15 @@ class FakeDecisionLogApi {
   }
 }
 
-const page = (ids: number[], next: string | null = null, total = ids.length): DecisionLogListDto => ({
+const page = (
+  ids: number[],
+  next: string | null = null,
+  total = ids.length,
+  prev: string | null = null,
+): DecisionLogListDto => ({
   decisions: ids.map((id) => decisionEntryFixture({ id })),
   next,
-  prev: null,
+  prev,
   total,
 });
 
@@ -191,6 +196,105 @@ describe('DecisionLogStore', () => {
     await store.load({ ...NO_DECISION_FILTERS, kind: 'scope' });
     expect(store.status()).toBe('forbidden');
     expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, kind: 'scope' });
+  });
+
+  describe('a focused page (#1445)', () => {
+    const PREV = '2026-12-05T10:00:00.000Z/20';
+
+    it('prepends the newer pages above it, with no repeat and no gap, and keeps the total', async () => {
+      api.answers.push(page([20, 19], '2026-12-04T10:00:00.000Z/19', 30, PREV));
+      await store.load({ ...NO_DECISION_FILTERS, q: 'r2' }, 20);
+      expect(store.hasNewer()).toBe(true);
+      expect(store.filters()).toEqual(NO_DECISION_FILTERS);
+
+      // The API's page above may overlap the top of the list after new entries; the repeat is dropped.
+      api.answers.push(page([22, 21, 20], null, 31, '2026-12-07T10:00:00.000Z/22'));
+      expect(await store.newer()).toBe(22);
+      expect(api.calls.at(-1)).toEqual({ before: PREV });
+      expect(store.entries().map((entry) => entry.id)).toEqual([22, 21, 20, 19]);
+      expect(store.total()).toBe(31);
+      expect(store.hasNewer()).toBe(true);
+      expect(store.hasMore()).toBe(true);
+
+      api.answers.push(page([23], null, 31, null));
+      await store.newer();
+      expect(store.entries().map((entry) => entry.id)).toEqual([23, 22, 21, 20, 19]);
+      expect(store.hasNewer()).toBe(false);
+      expect(await store.newer()).toBeNull();
+      expect(api.calls).toHaveLength(3);
+    });
+
+    it('reads the focused page again on a refresh, never the first page', async () => {
+      api.answers.push(page([20, 19], null, 30, PREV));
+      await store.load(NO_DECISION_FILTERS, 20);
+      api.answers.push(page([20, 19], null, 30, PREV));
+      await store.refresh();
+      expect(api.calls.at(-1)).toEqual({ focus: '20' });
+      expect(store.entries().map((entry) => entry.id)).toEqual([20, 19]);
+      expect(store.hasNewer()).toBe(true);
+      expect(store.focused()).toBe(20);
+    });
+
+    it('marks the list stale when the newer page fails, keeping what is shown', async () => {
+      api.answers.push(page([20], null, 30, PREV));
+      await store.load(NO_DECISION_FILTERS, 20);
+      api.answers.push(new HttpErrorResponse({ status: 0 }));
+      expect(await store.newer()).toBeNull();
+      expect(store.staleSince()).not.toBeNull();
+      expect(store.entries().map((entry) => entry.id)).toEqual([20]);
+      expect(store.hasNewer()).toBe(true);
+    });
+
+    it('a later unfiltered read is the first page again, with nothing above it', async () => {
+      api.answers.push(page([20], null, 30, PREV));
+      await store.load(NO_DECISION_FILTERS, 20);
+      api.answers.push(page([30, 29]));
+      await store.load(NO_DECISION_FILTERS);
+      expect(store.focused()).toBeNull();
+      expect(store.hasNewer()).toBe(false);
+      api.answers.push(page([30, 29]));
+      await store.refresh();
+      expect(api.calls.at(-1)).toEqual({});
+    });
+  });
+
+  it("sends kind=none for the owner's «Без вида», and drops it when the API says it is not the caller's", async () => {
+    api.answers.push(page([7]));
+    await store.load({ ...NO_DECISION_FILTERS, kind: 'none' });
+    expect(api.calls.at(-1)).toEqual({ kind: 'none' });
+    api.answers.push(problem(403, 'account-owner-only'));
+    api.answers.push(page([8]));
+    await store.load({ ...NO_DECISION_FILTERS, kind: 'none', project: 'tc' });
+    expect(store.filters()).toEqual({ ...NO_DECISION_FILTERS, project: 'tc' });
+  });
+
+  it('tells a failed search from a failed filter read, and a search over the cap from both', async () => {
+    api.answers.push(page([1]));
+    await store.load(NO_DECISION_FILTERS);
+    api.answers.push(new HttpErrorResponse({ status: 503 }));
+    await store.load({ ...NO_DECISION_FILTERS, project: 'tc' });
+    expect(store.failedChange()).toBe('filter');
+    expect(store.queryTooLong()).toBe(false);
+
+    api.answers.push(new HttpErrorResponse({ status: 503 }));
+    await store.load({ ...NO_DECISION_FILTERS, q: 'r2' });
+    expect(store.failedChange()).toBe('search');
+    // Retrying the same failed search is still a search.
+    api.answers.push(new HttpErrorResponse({ status: 503 }));
+    await store.load({ ...NO_DECISION_FILTERS, q: 'r2' });
+    expect(store.failedChange()).toBe('search');
+
+    api.answers.push(problem(422, 'query-invalid', { field: 'q' }));
+    await store.load({ ...NO_DECISION_FILTERS, q: 'x'.repeat(201) });
+    expect(store.queryTooLong()).toBe(true);
+    expect(store.searchFailed()).toBe(true);
+    expect(store.entries().map((entry) => entry.id)).toEqual([1]);
+    expect(api.calls).toHaveLength(5);
+
+    api.answers.push(page([2]));
+    await store.load(NO_DECISION_FILTERS);
+    expect(store.queryTooLong()).toBe(false);
+    expect(store.searchFailed()).toBe(false);
   });
 
   it('draws a stored «Заменено» mark on both entries at once', async () => {

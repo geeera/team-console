@@ -12,11 +12,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ItemsApi, itemRouteOf, shownStatusOf } from '@console/entities/item';
 import { NetworkStatus } from '@console/shared/api';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Field, FieldControl, Icon } from '@console/shared/ui';
+import { Field, Icon, SearchField } from '@console/shared/ui';
 import { debounce } from '@console/shared/utils';
 import type { ItemSummaryDto } from '@shared/contracts';
 import { findQueryOf, githubIssueUrl, matchesOf, type FindProject, type FindQuery } from './find-query';
@@ -42,7 +43,7 @@ type Outcome =
  */
 @Component({
   selector: 'tc-find-item',
-  imports: [Field, FieldControl, Icon, RouterLink, TranslocoPipe],
+  imports: [Field, FormsModule, Icon, RouterLink, SearchField, TranslocoPipe],
   templateUrl: './find-item.html',
   styleUrl: './find-item.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,7 +54,7 @@ export class FindItem implements OnInit {
   private readonly network = inject(NetworkStatus);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+  private readonly field = viewChild.required(SearchField);
 
   readonly here = input.required<FindProject>();
   readonly projects = input<readonly FindProject[]>([]);
@@ -79,7 +80,7 @@ export class FindItem implements OnInit {
     if (this.initialQuery() !== '') {
       void this.search(this.initialQuery());
     }
-    afterNextRender(() => this.field().nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.field().focus(), { injector: this.injector });
   }
 
   protected onInput(value: string): void {
@@ -88,8 +89,8 @@ export class FindItem implements OnInit {
   }
 
   /** Enter on an exact number opens it directly. */
-  protected async onEnter(event: Event): Promise<void> {
-    event.preventDefault();
+  protected async onEnter(value: string): Promise<void> {
+    this.text.set(value);
     const query = this.queryOf(this.text());
     if (query.kind === 'number') {
       await this.open(query.number);

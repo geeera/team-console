@@ -1,8 +1,9 @@
 <p class="log-head">
+  @if (viewer() !== 'unknown') {
   <span class="log-head__lead"
     >{{ (isOwner() ? 'decisions.lead.owner' : 'decisions.lead.member') | transloco }}</span
   >
-  @if (store.readAt(); as at) {
+  } @if (store.readAt(); as at) {
   <span class="log-head__updated">{{ 'decisions.updated' | transloco: { time: (at | localTime) } }}</span>
   }
 </p>
@@ -23,34 +24,32 @@
 />
 } @else {
 <search class="find" data-testid="decisions-search">
-  <form class="find__form" role="presentation" (submit)="onEnter($event)">
-    <tc-field
-      [label]="'decisions.search.label' | transloco"
-      [hint]="'decisions.search.hint' | transloco"
-      [optionalHint]="false"
-    >
-      <div class="find__field">
-        <tc-icon name="search" size="sm" />
-        <input
-          #search
-          tcInput
-          type="search"
-          class="find__input"
-          autocomplete="off"
-          enterkeyhint="search"
-          data-testid="decisions-search-field"
-          [value]="text()"
-          (input)="onInput($any($event.target).value)"
-        />
-      </div>
-    </tc-field>
-  </form>
+  <tc-field
+    [label]="'decisions.search.label' | transloco"
+    [hint]="'decisions.search.hint' | transloco"
+    [optionalHint]="false"
+  >
+    <tc-search-field
+      #search
+      data-testid="decisions-search-field"
+      [ngModel]="text()"
+      (ngModelChange)="onInput($event)"
+      (submitted)="onEnter($event)"
+    />
+  </tc-field>
   @if (store.searchFailed()) {
   <p class="find__failed" data-testid="decisions-search-failed">
-    {{ 'decisions.search.failed' | transloco }}
+    @if (store.queryTooLong()) {
+    <!-- The API's cap: the same search can never succeed, so there is nothing to retry. -->
+    <span data-testid="decisions-search-too-long"
+      >{{ 'decisions.search.tooLong' | transloco: { max: queryMax } }}</span
+    >
+    } @else { {{ (store.failedChange() === 'filter' ? 'decisions.filter.failed' : 'decisions.search.failed') |
+    transloco }}
     <button tc-button size="sm" variant="quiet" type="button" (click)="retry()">
       {{ 'decisions.search.retry' | transloco }}
     </button>
+    }
   </p>
   }
 
@@ -139,7 +138,18 @@
     {{ 'decisions.filter.reset' | transloco }}
   </button>
 </tc-state-block>
-} @case ('error') {
+} @case ('error') { @if (store.queryTooLong()) {
+<tc-state-block
+  kind="error"
+  data-testid="decisions-too-long"
+  [title]="'decisions.error.title' | transloco"
+  [description]="'decisions.search.tooLong' | transloco: { max: queryMax }"
+>
+  <button tc-button tc-state-action type="button" (click)="resetFilters()">
+    {{ 'decisions.filter.reset' | transloco }}
+  </button>
+</tc-state-block>
+} @else {
 <tc-state-block
   kind="error"
   [title]="'decisions.error.title' | transloco"
@@ -151,7 +161,7 @@
     {{ 'decisions.search.retry' | transloco }}
   </button>
 </tc-state-block>
-} @case ('ready') { @if (isEmpty()) { @if (hasFilters()) {
+} } @case ('ready') { @if (isEmpty()) { @if (hasFilters()) {
 <tc-state-block
   kind="empty"
   icon="search"
@@ -190,7 +200,7 @@
 >
   <a tc-button tc-state-action routerLink="/needs-you">{{ 'decisions.empty.doneCta' | transloco }}</a>
 </tc-state-block>
-} @else {
+} @else if (viewer() === 'member') {
 <tc-state-block
   kind="empty"
   icon="decisions"
@@ -198,7 +208,27 @@
   [title]="'decisions.empty.memberTitle' | transloco"
   [description]="'decisions.empty.memberBody' | transloco"
 />
-} } @else {
+} @else {
+<!-- Whose log this is is not known yet: no owner or member promise until it is. -->
+<tc-state-block
+  kind="empty"
+  icon="decisions"
+  data-testid="decisions-empty"
+  [title]="'decisions.empty.doneTitle' | transloco"
+/>
+} } @else { @if (store.hasNewer()) {
+<div class="more">
+  <button
+    tc-button
+    type="button"
+    data-testid="decisions-newer"
+    [loading]="store.loadingNewer()"
+    (click)="newer()"
+  >
+    {{ 'decisions.newer' | transloco }}
+  </button>
+</div>
+}
 <div class="log" [attr.aria-busy]="store.searching() ? 'true' : null" data-testid="decisions-list">
   @for (group of groups(); track group.day) {
   <section class="day tc-grid">
@@ -211,7 +241,7 @@
     <tc-decision-entry
       [entry]="entry"
       [terms]="terms()"
-      [member]="!isOwner()"
+      [viewer]="viewer()"
       [canMark]="canMark(entry)"
       (superseded)="onMarked($event)"
     />

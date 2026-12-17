@@ -1,5 +1,5 @@
 import type { AccountMembershipDto } from '@shared/contracts';
-import { d3RunnerOf, projectAccountRoleOf, runnerNameOf } from './runner.model';
+import { accountWideRoleOf, d3RunnerOf, projectAccountRoleOf, runnerNameOf } from './runner.model';
 import { RUNNER_FIXTURE_IDS, runnerFixture } from './runner.fixture';
 
 const SLUG = 'storify';
@@ -59,6 +59,12 @@ describe('projectAccountRoleOf (#759, #848)', () => {
     expect(projectAccountRoleOf([account('a', 'owner')])).toBe('owner');
     expect(projectAccountRoleOf([account('a', 'member')])).toBe('member');
     expect(projectAccountRoleOf([account('a', 'owner'), account('b', 'owner')])).toBe('owner');
+  });
+
+  it('across every account (#1445): an owner of any account, a member of only some, unknown with none', () => {
+    expect(accountWideRoleOf([account('a', 'member'), account('b', 'owner')])).toBe('owner');
+    expect(accountWideRoleOf([account('a', 'member')])).toBe('member');
+    expect(accountWideRoleOf([])).toBe('unknown');
   });
 
   it('cannot tell with no account, or when owning one account and only belonging to another', () => {

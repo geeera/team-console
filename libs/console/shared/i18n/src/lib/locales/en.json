@@ -342,7 +342,8 @@
       "legal": "legal",
       "access": "access",
       "release": "release"
-    }
+    },
+    "projectDecisions": "Project decisions"
   },
   "answer": {
     "command": {
@@ -922,7 +923,9 @@
     },
     "decisionHeading": "Waiting for your decision",
     "decisionMeta": "{{key}} · {{time}} · the team reads it on its next run",
-    "prLink": "PR #{{n}}"
+    "prLink": "PR #{{n}}",
+    "inLog": "In the log",
+    "inLogAria": "Decisions on {{key}} in the log"
   },
   "artifacts": {
     "title": "Artifacts",
@@ -5162,7 +5165,8 @@
       "label": "Search decisions",
       "hint": "Words, questions, options, a task's title or number. Works in Russian and English, in any word form.",
       "failed": "Search failed.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "tooLong": "The search is too long: shorten it to {{max}} characters."
     },
     "filter": {
       "project": "Project",
@@ -5175,7 +5179,9 @@
       "epicReset": "Epic filter reset.",
       "reset": "Clear filters",
       "item": "Only {{key}}",
-      "itemRemove": "Show all decisions of the project"
+      "itemRemove": "Show all decisions of the project",
+      "failed": "Couldn't apply the filter.",
+      "kindNone": "No kind"
     },
     "found": "Found: {{n}}",
     "searching": "Searching…",
@@ -5346,6 +5352,11 @@
       "notFound": "One of the decisions is no longer available. Refresh the list.",
       "loadFailed": "Could not load the project’s decisions.",
       "done": "The decision of {{date}} is marked as replaced."
+    },
+    "newer": "Show newer",
+    "edited": {
+      "chip": "Comment edited after the decision",
+      "when": "Edited {{date}} at {{time}}"
     }
   }
 }

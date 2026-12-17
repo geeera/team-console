@@ -27,7 +27,7 @@
     <span class="entry__id">{{ itemLabel() }}</span>
     @for (kind of kinds(); track kind) {
     <tc-chip>{{ 'decisions.kind.' + kind | transloco }}</tc-chip>
-    } @empty { @if (!member()) {
+    } @empty { @if (viewer() === 'owner') {
     <tc-chip>{{ 'decisions.kind.none' | transloco }}</tc-chip>
     } } @if (entry().imported) {
     <tc-chip class="entry__import" data-testid="decision-imported"
@@ -36,6 +36,16 @@
     } @if (isReplaced()) {
     <tc-chip tone="warning" data-testid="decision-replaced"
       >{{ 'decisions.replaced.chip' | transloco }}</tc-chip
+    >
+    } @if (entry().editedAfter; as editedAt) {
+    <!-- Who edited the comment is not recorded, so the words never name the owner as its author. -->
+    <tc-chip
+      data-testid="decision-edited"
+      [attr.title]="'decisions.edited.when' | transloco: { date: (editedAt | localDay), time: (editedAt | localTime) }"
+      >{{ 'decisions.edited.chip' | transloco }}<span class="tc-sr-only"
+        >, {{ 'decisions.edited.when' | transloco: { date: (editedAt | localDay), time: (editedAt | localTime)
+        } }}</span
+      ></tc-chip
     >
     }
   </p>
@@ -52,9 +62,11 @@
 
     @if (hasWords()) {
     <div class="words">
+      @if (viewer() !== 'unknown') {
       <p class="words__label">
-        {{ (member() ? 'decisions.words.member' : 'decisions.words.owner') | transloco }}
+        {{ (viewer() === 'member' ? 'decisions.words.member' : 'decisions.words.owner') | transloco }}
       </p>
+      }
       <blockquote dir="auto" data-testid="decision-words">
         <tc-decision-text [text]="entry().ownerSaid" [terms]="terms()" />@if (entry().textTruncated) {…}
       </blockquote>

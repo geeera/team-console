@@ -235,7 +235,21 @@
     }
 
     <section class="tc-task-screen__section" aria-labelledby="tc-task-history">
-      <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
+      <div class="tc-task-screen__section-head">
+        <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
+        <!-- The log filtered to this task (#1445): the API's own «В журнале» query, project + item. -->
+        <a
+          tc-button
+          size="sm"
+          variant="quiet"
+          data-testid="task-decision-log"
+          [routerLink]="['/decisions']"
+          [queryParams]="{ project: slug(), item: item.number }"
+          [attr.aria-label]="'item.inLogAria' | transloco: { key: item.key }"
+        >
+          <tc-icon name="decisions" size="sm" />{{ 'item.inLog' | transloco }}
+        </a>
+      </div>
       <tc-task-history [history]="history()" [names]="names" [slug]="slug()" />
       @if (!isClosed()) {
       <tc-item-comment
