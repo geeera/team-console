@@ -29,6 +29,7 @@ describe('checkDecisionLogQuery', () => {
         kind: null,
         q: null,
         after: null,
+        before: null,
         focus: null,
         limit: DECISION_LOG_PAGE_MAX,
       },
@@ -47,6 +48,7 @@ describe('checkDecisionLogQuery', () => {
         kind: 'scope',
         q: 'хранилище',
         after: { decidedAt: '2026-12-01T10:00:00Z', id: 42 },
+        before: null,
         focus: null,
         limit: 5,
       },
@@ -58,6 +60,13 @@ describe('checkDecisionLogQuery', () => {
     expect(none.ok && none.value.epic).toBe('none');
     const focus = check('focus=42&limit=10');
     expect(focus.ok && focus.value.focus).toBe(42);
+  });
+
+  it('reads the kindless filter and a before cursor (#1445)', () => {
+    const none = check('kind=none');
+    expect(none.ok && none.value.kind).toBe('none');
+    const before = check('before=2026-12-01T10:00:00.000Z/42&limit=5');
+    expect(before.ok && before.value.before).toEqual({ decidedAt: '2026-12-01T10:00:00.000Z', id: 42 });
   });
 
   it('treats a blank search as no search', () => {
@@ -91,6 +100,10 @@ describe('checkDecisionLogQuery', () => {
     ['limit=0', 'limit'],
     ['limit=51', 'limit'],
     ['limit=ten', 'limit'],
+    ['kind=None', 'kind'],
+    ['before=42', 'before'],
+    ['after=2026-12-01T10:00:00Z/42&before=2026-12-02T10:00:00Z/43', 'before'],
+    ['focus=4&before=2026-12-01T10:00:00Z/42', 'before'],
   ])('refuses %s on %s', (query, field) => {
     expect(refusedField(query)).toBe(field);
   });
@@ -135,13 +148,22 @@ const ENTRY: DecisionLogEntryDto = {
   supersededBy: [],
   supersedes: [{ id: 2, decidedAt: '2026-11-01T10:00:00Z', ownerSaid: 'Берём S3' }],
   supersededByHidden: false,
+  editedAfter: null,
 };
 
 describe('the DTO guards', () => {
   it('accept an entry and a page', () => {
     expect(isDecisionLogEntryDto(ENTRY)).toBe(true);
-    expect(isDecisionLogListDto({ decisions: [ENTRY], next: '2026-12-01T10:00:00Z/1', total: 3 })).toBe(true);
-    expect(isDecisionLogListDto({ decisions: [], next: null, total: 0 })).toBe(true);
+    expect(
+      isDecisionLogListDto({
+        decisions: [ENTRY],
+        next: '2026-12-01T10:00:00Z/1',
+        prev: '2026-12-02T10:00:00Z/4',
+        total: 3,
+      }),
+    ).toBe(true);
+    expect(isDecisionLogListDto({ decisions: [], next: null, prev: null, total: 0 })).toBe(true);
+    expect(isDecisionLogEntryDto({ ...ENTRY, editedAfter: '2026-12-02T10:00:00.000Z' })).toBe(true);
   });
 
   it('refuse an entry without provenance, with an unknown kind, or a page with a malformed cursor', () => {
@@ -149,8 +171,10 @@ describe('the DTO guards', () => {
       false,
     );
     expect(isDecisionLogEntryDto({ ...ENTRY, kind: 'budget' })).toBe(false);
-    expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later', total: 1 })).toBe(false);
-    expect(isDecisionLogListDto({ decisions: [ENTRY], next: null })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: 'later', prev: null, total: 1 })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: null, prev: null })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: null, total: 1 })).toBe(false);
+    expect(isDecisionLogListDto({ decisions: [ENTRY], next: null, prev: 'earlier', total: 1 })).toBe(false);
   });
 
   it('refuse a link ref without the words of the other entry (#1441)', () => {
@@ -163,6 +187,12 @@ describe('the DTO guards', () => {
     const { supersededByHidden: _hidden, ...without } = ENTRY;
     expect(isDecisionLogEntryDto(without)).toBe(false);
     expect(isDecisionLogEntryDto({ ...ENTRY, supersededByHidden: 'yes' })).toBe(false);
+  });
+
+  it('refuse an entry without the edited marker, or with one that is no instant (#1445)', () => {
+    const { editedAfter: _edited, ...without } = ENTRY;
+    expect(isDecisionLogEntryDto(without)).toBe(false);
+    expect(isDecisionLogEntryDto({ ...ENTRY, editedAfter: 'yesterday' })).toBe(false);
   });
 
   it('accept a link and refuse one without its time', () => {

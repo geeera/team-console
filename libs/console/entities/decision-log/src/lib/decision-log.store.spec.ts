@@ -28,6 +28,7 @@ class FakeDecisionLogApi {
 const page = (ids: number[], next: string | null = null, total = ids.length): DecisionLogListDto => ({
   decisions: ids.map((id) => decisionEntryFixture({ id })),
   next,
+  prev: null,
   total,
 });
 

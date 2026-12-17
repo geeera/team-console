@@ -501,6 +501,14 @@ is `POST /api/v1/decisions/:id/supersede` (owner of the account only, `Idempoten
 entry decided strictly later and in the same project, one replacement per entry by a conditional INSERT, duplicates
 caught from the trigger message via `decisionLogLinkDuplicateOf`, audit `decision.superseded`). A replacement hidden
 from the viewer is only `supersededByHidden: true` on the DTO, never its id or date.
+Hardening (#1445, migration 0069): `decided_at` is one fixed-width UTC shape (`strftime('%Y-%m-%dT%H:%M:%fZ', x) IS x`,
+older rows rewritten once by 0069; `decidedAtOf` refuses an instant without a zone); the links trigger holds same
+project and strictly later too; the ownership check runs before an idempotent replay. «Изменено после решения» is
+`decision_log_edits` (append-only, GitHub entries only, one row per body edit keyed by GitHub's `updated_at`), written
+only by the hooks Worker's `markEditedDecision` on `issue_comment.edited` (before the own-write drop) through
+`DecisionLogRepo.markEdited`; the entry DTO's `editedAfter` is the newest marker and the entry's words never change.
+`GET /api/v1/decisions` also takes `kind=none` (owner only) and `before=<prev>` (the newer page above a focused one;
+`prev` on the list); `?project=` reaches an archived project of the scope (owner decision: the log is history).
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that

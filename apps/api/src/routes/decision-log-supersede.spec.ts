@@ -15,7 +15,14 @@ import {
   type DecisionWorld,
 } from '../testing/decision-log-kit';
 import { enrolRunner, sendAsRunner } from '../testing/runner-kit';
-import { seedAccount, seedAccountProject, seedMembership, sendAsSession } from '../testing/session-kit';
+import {
+  seedAccount,
+  seedAccountProject,
+  seedMembership,
+  seedSession,
+  seedUser,
+  sendAsSession,
+} from '../testing/session-kit';
 import { jobActor, send, sendAsService, slugOf } from '../testing/tracker-kit';
 
 // #1327 S5: «Заменено» — the owner links a decision to the later one that replaces it; nothing is edited or deleted.
@@ -304,6 +311,41 @@ describe('POST /api/v1/decisions/:id/supersede', () => {
     ).toBe('already-superseded');
     expect(await linkCount(world.account.id)).toBe(1);
     expect(await auditRows(world.account.id)).toHaveLength(1);
+  });
+});
+
+describe('«Заменено» hardening (#1445)', () => {
+  it('judges ownership before a replay: a former owner never reads back its own link', async () => {
+    const { world, earlier, later } = await pair();
+    const formerId = await seedUser('former-owner');
+    await seedMembership(world.account.id, formerId, 'owner');
+    const former = { cookie: await seedSession(formerId) };
+    const key = 'supersede-former-0001';
+    expect((await mark(former, earlier, later, key)).status).toBe(201);
+    await env.DB.prepare(`UPDATE account_members SET role = 'member' WHERE account_id = ?1 AND user_id = ?2`)
+      .bind(world.account.id, formerId)
+      .run();
+    const replay = await mark(former, earlier, later, key);
+    expect(replay.status).toBe(403);
+    expect(await slugOf(replay)).toBe('account-owner-only');
+  });
+
+  it('refuses, in the schema too, a link across projects or between decisions of the same instant', async () => {
+    const { world, earlier } = await pair();
+    const sameInstant = await seedDecision(world.account, world.slug, { kind: 'scope', decidedAt: at(3) });
+    const { slug: otherSlug } = await seedAccountProject(world.account);
+    const otherProject = await seedDecision(world.account, otherSlug, { kind: 'scope', decidedAt: at(20) });
+    for (const supersededBy of [sameInstant, otherProject]) {
+      await expect(
+        env.DB.prepare(
+          `INSERT INTO decision_log_links (account_id, decision_id, superseded_by, reason, linked_by, linked_at)
+           VALUES (?1, ?2, ?3, '', ?4, '2026-12-21T10:00:00.000Z')`,
+        )
+          .bind(world.account.id, earlier, supersededBy, world.ownerId)
+          .run(),
+      ).rejects.toThrow(/one project, the later replacing the earlier/);
+    }
+    expect(await linkCount(world.account.id)).toBe(0);
   });
 });
 

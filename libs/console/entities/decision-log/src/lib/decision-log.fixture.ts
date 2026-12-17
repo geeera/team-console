@@ -51,6 +51,7 @@ export function decisionEntryFixture(overrides: Partial<DecisionLogEntryDto> = {
     supersededBy: [],
     supersedes: [],
     supersededByHidden: false,
+    editedAfter: null,
     ...overrides,
   };
 }

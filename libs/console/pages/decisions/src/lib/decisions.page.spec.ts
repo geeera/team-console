@@ -40,7 +40,12 @@ describe('DecisionsPage (#1327 S3)', () => {
   }
 
   it('is titled Decisions and lists the entries with the owner copy', async () => {
-    const root = await render('owner', { decisions: [decisionEntryFixture()], next: null, total: 1 });
+    const root = await render('owner', {
+      decisions: [decisionEntryFixture()],
+      next: null,
+      prev: null,
+      total: 1,
+    });
     expect(root.querySelector('h1')?.textContent?.trim()).toBe('Решения');
     expect(root.textContent).toContain('Всё, что вы решили');
     expect(root.querySelectorAll('[data-testid="decision-entry"]')).toHaveLength(1);
@@ -48,7 +53,7 @@ describe('DecisionsPage (#1327 S3)', () => {
   });
 
   it('tells a member that nothing of their projects is decided yet, with no owner kinds to filter on', async () => {
-    const root = await render('member', { decisions: [], next: null, total: 0 });
+    const root = await render('member', { decisions: [], next: null, prev: null, total: 0 });
     expect(root.querySelector('[data-testid="decisions-empty"]')?.textContent).toContain(
       'По вашим проектам решений пока нет',
     );

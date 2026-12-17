@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { isDecisionLogEntryDto, isDecisionLogListDto, type DecisionLogEntryDto } from '@shared/contracts';
+import { DecisionLogRepo } from '@worker/db';
 import {
   decisionWorld,
   decisionsAs,
@@ -197,7 +198,7 @@ describe('GET /api/v1/decisions', () => {
     await everyKind(world);
     for (const q of ['%22', '*', '%22%22%22']) {
       const list = await listAs(world.owner, `?q=${q}`);
-      expect(list).toEqual({ decisions: [], next: null, total: 0 });
+      expect(list).toEqual({ decisions: [], next: null, prev: null, total: 0 });
     }
   });
 
@@ -267,6 +268,61 @@ describe('GET /api/v1/decisions', () => {
     expect(far.decisions.map((entry) => entry.id)).toEqual([second, oldest]);
     expect(far.total).toBe(5);
     expect(far.next).toBeNull();
+    expect(near.prev).toBeNull();
+    // #1445: the newer entries stay reachable above a focused page, nearest first, without a repeat or a gap.
+    expect(far.prev).not.toBeNull();
+    const above = await listAs(world.owner, `?before=${encodeURIComponent(far.prev ?? '')}&limit=2`);
+    expect(above.decisions.map((entry) => entry.id)).toEqual([ids[3], ids[2]]);
+    expect(above.total).toBe(5);
+    expect(above.next).not.toBeNull();
+    const top = await listAs(world.owner, `?before=${encodeURIComponent(above.prev ?? '')}&limit=2`);
+    expect(top.decisions.map((entry) => entry.id)).toEqual([ids[4]]);
+    expect(top.prev).toBeNull();
+  });
+
+  it('a before page under a filter says no older entries remain when none below it match (#1445)', async () => {
+    const world = await decisionWorld();
+    const oldest = await seedDecision(world.account, world.slug, {
+      kind: 'money',
+      decidedAt: '2026-12-01T10:00:00Z',
+    });
+    for (const day of [2, 3]) {
+      await seedDecision(world.account, world.slug, {
+        kind: 'scope',
+        decidedAt: `2026-12-0${String(day)}T10:00:00Z`,
+      });
+    }
+    const cursor = encodeURIComponent(`2026-12-01T10:00:00.000Z/${String(oldest)}`);
+    const scoped = await listAs(world.owner, `?before=${cursor}&kind=scope&limit=5`);
+    expect(scoped.decisions).toHaveLength(2);
+    expect(scoped.prev).toBeNull();
+    // The only entry below is `money`: following `next` would be an empty page.
+    expect(scoped.next).toBeNull();
+    const all = await listAs(
+      world.owner,
+      `?before=${encodeURIComponent(`2026-12-02T10:00:00.000Z/${String(oldest + 1)}`)}&limit=5`,
+    );
+    expect(all.next).not.toBeNull();
+  });
+
+  it('refuses after together with before, and a before that is no cursor (#1445)', async () => {
+    const world = await decisionWorld();
+    const cursor = encodeURIComponent('2026-12-01T10:00:00.000Z/3');
+    const both = await decisionsAs(world.owner, `?after=${cursor}&before=${cursor}`);
+    expect(both.status).toBe(422);
+    expect(await slugOf(both)).toBe('query-invalid');
+    expect((await decisionsAs(world.owner, '?before=yesterday')).status).toBe(422);
+  });
+
+  it('lists the kindless entries for an owner with kind=none, and refuses a member (#1445)', async () => {
+    const world = await decisionWorld();
+    const ids = await everyKind(world);
+    const none = await listAs(world.owner, '?kind=none');
+    expect(none.decisions.map((entry) => entry.id)).toEqual([ids['none']]);
+    expect(none.total).toBe(1);
+    const member = await decisionsAs(world.member, '?kind=none');
+    expect(member.status).toBe(403);
+    expect(await slugOf(member)).toBe('account-owner-only');
   });
 
   it('answers a focus on a hidden entry with 404, and a focus with a filter with 422', async () => {
@@ -282,13 +338,19 @@ describe('GET /api/v1/decisions', () => {
     );
   });
 
-  it('answers a filter on an archived project with 404 project-not-found', async () => {
+  it('keeps an archived project’s decisions readable through ?project= (#1445: the log is history)', async () => {
     const world = await decisionWorld();
-    await seedDecision(world.account, world.slug, { kind: 'scope' });
+    const id = await seedDecision(world.account, world.slug, { kind: 'scope' });
     await env.DB.prepare('UPDATE projects SET archived_at = ?2 WHERE slug = ?1')
       .bind(world.slug, '2026-12-10T10:00:00Z')
       .run();
-    const response = await decisionsAs(world.owner, `?project=${world.slug}`);
+    const owned = await listAs(world.owner, `?project=${world.slug}`);
+    expect(owned.decisions.map((entry) => entry.id)).toEqual([id]);
+    const member = await listAs(world.member, `?project=${world.slug}`);
+    expect(member.decisions.map((entry) => entry.id)).toEqual([id]);
+    // Another account's archived project stays the same 404 as a slug that does not exist.
+    const stranger = await decisionWorld();
+    const response = await decisionsAs(stranger.owner, `?project=${world.slug}`);
     expect(response.status).toBe(404);
     expect(await slugOf(response)).toBe('project-not-found');
   });
@@ -327,10 +389,41 @@ describe('GET /api/v1/decisions/:id', () => {
 
   it('refuses a malformed id or a query parameter with 422', async () => {
     const world = await decisionWorld();
-    for (const path of ['/api/v1/decisions/0', '/api/v1/decisions/1e3', '/api/v1/decisions/1?kind=scope']) {
+    // 9007199254740993 is past 2^53: as a number it would round to …992, a neighbour (#1445).
+    for (const path of [
+      '/api/v1/decisions/0',
+      '/api/v1/decisions/1e3',
+      '/api/v1/decisions/1?kind=scope',
+      '/api/v1/decisions/9007199254740993',
+    ]) {
       const response = await sendAsSession(world.owner, 'GET', path);
       expect(response.status).toBe(422);
       expect(await slugOf(response)).toBe('query-invalid');
     }
+  });
+});
+
+describe('edits after the decision (#1445)', () => {
+  it('gives an entry editedAfter from its newest edit marker, and leaves the entry’s words as first written', async () => {
+    const world = await decisionWorld();
+    const id = await seedDecision(world.account, world.slug, { kind: 'scope', ownerSaid: 'Берём R2' });
+    const before = await sendAsSession(world.owner, 'GET', `/api/v1/decisions/${String(id)}`);
+    expect(((await before.json()) as DecisionLogEntryDto).editedAfter).toBeNull();
+    const repo = new DecisionLogRepo(env.DB);
+    const entry = await repo.find(id);
+    if (entry === null || entry.commentId === null) {
+      throw new Error('seeded entry has no comment');
+    }
+    expect(
+      await repo.markEdited(world.slug, entry.commentId, '2026-12-02T10:00:00Z', '2026-12-02T10:00:01.000Z'),
+    ).toBe(true);
+    expect(
+      await repo.markEdited(world.slug, entry.commentId, '2026-12-03T09:00:00Z', '2026-12-03T09:00:01.000Z'),
+    ).toBe(true);
+    const listed = await listAs(world.member, '');
+    expect(listed.decisions.find((row) => row.id === id)).toMatchObject({
+      editedAfter: '2026-12-03T09:00:00.000Z',
+      ownerSaid: 'Берём R2',
+    });
   });
 });

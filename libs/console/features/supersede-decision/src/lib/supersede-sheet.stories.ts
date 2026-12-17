@@ -58,7 +58,7 @@ function withAnswers(read: Answer, supersede: Answer = 'pending'): Partial<Story
               list: async () =>
                 answer(read, () => {
                   const decisions = Array.isArray(read) ? read : [];
-                  return { decisions, next: null, total: decisions.length };
+                  return { decisions, next: null, prev: null, total: decisions.length };
                 }),
               supersede: async (): Promise<DecisionLogLinkDto> =>
                 answer(supersede, () => ({

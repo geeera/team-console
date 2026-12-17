@@ -43,7 +43,8 @@
           "sourceUrl": "https://github.com/acme/tc/issues/10#issuecomment-1",
           "supersededBy": [],
           "supersedes": [],
-          "supersededByHidden": false
+          "supersededByHidden": false,
+          "editedAfter": null
         },
         {
           "id": 2,
@@ -85,7 +86,8 @@
               "ownerSaid": "Тёмная тема по умолчанию"
             }
           ],
-          "supersededByHidden": false
+          "supersededByHidden": false,
+          "editedAfter": null
         },
         {
           "id": 3,
@@ -135,10 +137,12 @@
               "ownerSaid": "Берём R2 для хранилища"
             }
           ],
-          "supersededByHidden": false
+          "supersededByHidden": false,
+          "editedAfter": null
         }
       ],
       "next": "2026-12-02T10:00:00.000Z/3",
+      "prev": null,
       "total": 4
     }
   }

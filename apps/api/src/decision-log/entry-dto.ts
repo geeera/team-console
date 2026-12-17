@@ -49,5 +49,6 @@ export function decisionLogEntryDtoOf(
     supersededByHidden: links.some(
       (link) => link.id === record.id && link.direction === 'superseded-by-hidden',
     ),
+    editedAfter: record.editedAfter,
   };
 }
