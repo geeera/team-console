@@ -83,6 +83,9 @@ async function seedLimits(stack: Stack, workerIndex: number): Promise<string> {
 async function openLimits(page: Page, testInfo: TestInfo): Promise<void> {
   await page.goto('/overview');
   if (isPhone(testInfo)) {
+    // The sheet takes the owner signal (the first notices read) as it opens and never updates (#1487): tapped
+    // before that read lands, it has no «Лимиты» row. The top bar's bell is the same signal, shown once it has.
+    await expect(page.getByTestId('bar-notices')).toBeVisible();
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     await page
       .getByRole('dialog')
