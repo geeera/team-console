@@ -4,7 +4,6 @@ import { cp, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { defineConfig } from 'vitest/config';
 
 // A GitHub App key generated for this run only: no test may read a real GitHub credential (ADR 0003, #9).
@@ -72,10 +71,12 @@ export default defineConfig(async () => {
   const ownerFlow = generateOwnerFlowSecrets();
   const vapid = await generateTestVapidKeys();
   return {
+    resolve: {
+      tsconfigPaths: true,
+    },
     root: import.meta.dirname,
     cacheDir: '../../node_modules/.vite/apps/api',
     plugins: [
-      nxViteTsPaths(),
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc', environment: 'dev' },
         miniflare: {
