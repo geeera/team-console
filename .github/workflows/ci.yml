@@ -638,13 +638,17 @@ jobs:
   # `filterForShard` (lib/runner/index.js) uses them (instead of an even split) to size each shard's slice of
   # the test count, heavier shards first. tools/workspace-checks/src/ci-scope.spec.ts holds the shape (one
   # weight per shard, every one positive) and, since the variable is undocumented and could silently stop being
-  # read on a @playwright/test bump, lists the actual per-shard test count it produces today — recheck both
-  # when bumping @playwright/test. `4:4:4:3` (derived in #1488 from the e2e-shard job logs of dev run
-  # 50084832525, PR #1486's run 50108824054 and dev run 50108671261 — see the PR body for the numbers) moves
-  # roughly a fifth of the tests off the shard that was consistently heaviest into the other three. Refresh:
-  # once three more green runs exist, pull each e2e-shard job's "e2e (…)" step duration (`gh run view <run>
-  # --json jobs`), subtract the ~120 s of fixed overhead above, and retune the ratio so the heaviest shard's
-  # wall time (step + overhead) stays at or under 756 s (70% of the 18 min timeout).
+  # read on a @playwright/test bump, checks that the weighted last shard still comes out smaller than both an
+  # even split's last shard and the weighted first shard — recheck the source above when bumping
+  # @playwright/test. `4:4:4:3` (derived in #1488 from the e2e-shard job logs of dev run 50084832525, PR
+  # #1486's run 50108824054 and dev run 50108671261 — see the PR body for the numbers) moves roughly a fifth of
+  # the tests off the shard that was consistently heaviest into the other three. Refresh: pull each e2e-shard
+  # job's per-test `✓ … (12.3s)` lines (not the per-shard step total, which can't show where the heavy tests
+  # sit) in `npx playwright test --list` order, then simulate `filterForShard`'s split (each shard gets a
+  # contiguous floor(w*n/sum) slice, remainder to the earliest shards) against candidate weights until the
+  # heaviest shard's wall time (durations + ~120 s overhead) stays at or under 756 s (70% of the 18 min
+  # timeout). That is how 4:4:4:3 moved the hotspot from shard 4 to shard 3: the slowest shard now alternates
+  # (desktop-3 / iphone-3 / desktop-1) run to run; 4:4:3:3 is the next candidate if one goes over (#1499).
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     strategy:
