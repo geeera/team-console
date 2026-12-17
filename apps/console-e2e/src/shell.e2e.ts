@@ -65,7 +65,7 @@ test.describe('with two active projects', () => {
     await seed(stack, ['geeera/team-console', 'geeera/private-product']);
   });
 
-  test('Settings shows the connection and no project list; All projects lists them (#194)', async ({
+  test('Settings shows the connection and no project list; All projects shows them as cards (#194, #1423 O2)', async ({
     page,
   }) => {
     await page.goto('/settings');
@@ -74,10 +74,13 @@ test.describe('with two active projects', () => {
     await expect(page.getByTestId('project-list')).toHaveCount(0);
 
     await page.goto('/overview');
-    const registered = page.getByTestId('repos-registered');
-    await expect(registered.locator('[data-registration="active"]')).toHaveCount(2);
-    await expect(registered.locator('[data-repo="geeera/team-console"]')).toBeVisible();
-    await expect(registered.locator('[data-repo="geeera/private-product"]')).toBeVisible();
+    await expect(page.getByTestId('overview-row')).toHaveCount(2);
+    await expect(page.locator('[data-testid="overview-row"][data-project="team-console"]')).toBeVisible();
+    await expect(page.locator('[data-testid="overview-row"][data-project="private-product"]')).toBeVisible();
+    // Already in the console: not listed again where projects are added.
+    await page.getByTestId('overview-github-line').click();
+    await expect(page.getByTestId('repos-addable')).toBeVisible();
+    await expect(page.getByTestId('repos-registered')).toHaveCount(0);
   });
 
   test('A → B → A restores the screen and its scroll position', async ({ page }) => {
@@ -175,7 +178,7 @@ test.describe('with two active projects', () => {
       'GET /api/v1/needs-you',
       // With the «Пульт» hero's merged figures in it (#1257, #1299): no read of their own.
       'GET /api/v1/overview',
-      // "Available on GitHub" on All projects (#194): the connection, then the installation's repositories.
+      // All projects' GitHub line (#194, #1423 O2): the connection, then the installation's repositories.
       'GET /api/v1/github/connection',
       'GET /api/v1/github/installation/repositories',
       `GET ${TEAM_STATUS}`,

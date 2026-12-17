@@ -1,9 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { GitHubConnectionStore } from '@console/entities/github-connection';
-import {
-  InstallationRepositoriesStore,
-  repositoryGroupsOf,
-} from '@console/entities/installation-repository';
+import { InstallationRepositoriesStore, repositoryGroupsOf } from '@console/entities/installation-repository';
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, Icon } from '@console/shared/ui';
 import { AddProjectLauncher } from './add-project-sheet';
@@ -27,7 +24,9 @@ import { loadRepositoriesWhenConnected } from './repositories-autoload';
     >
       <tc-icon name="github" size="sm" />
       @if (addable(); as count) {
-        <span data-testid="overview-github-count">{{ 'overview.github.line' | transloco: { n: count.n } }}</span>
+        <span data-testid="overview-github-count">{{
+          'overview.github.line' | transloco: { n: count.n }
+        }}</span>
       } @else {
         <span>{{ 'overview.github.add' | transloco }}</span>
       }

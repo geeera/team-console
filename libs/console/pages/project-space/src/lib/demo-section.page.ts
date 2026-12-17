@@ -116,7 +116,9 @@ export class DemoSectionPage {
   /** #1423 O5: with nothing to approve, the board is where the sprint's work shows. */
   protected readonly boardAction = computed<QuestionsEmptyAction | null>(() => {
     const project = this.project();
-    return project === null ? null : { labelKey: 'review.emptyAction', route: spaceUrlOf(project.slug, 'board') };
+    return project === null
+      ? null
+      : { labelKey: 'review.emptyAction', route: spaceUrlOf(project.slug, 'board') };
   });
 
   private loadToken = 0;

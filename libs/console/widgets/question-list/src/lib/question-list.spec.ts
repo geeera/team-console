@@ -12,6 +12,7 @@ import {
   NeedsYouCounts,
   OverviewApi,
   type Overview,
+  type OverviewProject,
 } from '@console/entities/project';
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
@@ -594,7 +595,7 @@ describe('QuestionList', () => {
   });
 
   describe('nothing waits (#1423 C1, C3)', () => {
-    const READ_PROJECT = {
+    const READ_PROJECT: OverviewProject = {
       kind: 'read',
       slug: 'team-console',
       name: 'Team Console',
@@ -602,9 +603,9 @@ describe('QuestionList', () => {
       sprint: { number: 3, title: 'Sprint 03', dueOn: '2026-10-16', planned: 8, shipped: 3 },
       needsYou: [],
       setup: false,
-      snooze: { until: null },
+      snooze: { snoozed: false },
       goal: null,
-    } as const;
+    };
 
     it('«Ждут вас» is caught up: why, and one line per team from the All projects read', async () => {
       const { settle, root } = await render(null);

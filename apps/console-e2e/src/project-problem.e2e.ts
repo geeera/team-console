@@ -66,10 +66,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(row).toHaveAttribute('href', `/settings/projects/${SLUG}`);
       expect(meetsMinTap((await row.boundingBox())?.height)).toBe(true);
 
-      // Counted in the summary line: no questions, one project that needs the owner.
-      await expect(page.getByTestId('lead')).toHaveText(ru('needsYou.leadNoQuestions', { k: 1 }));
-      // The row stands in for the clear desk.
-      await expect(page.getByTestId('empty')).toHaveCount(0);
+      // No questions: «Всё отвечено» says the projects below need the owner, and holds the row (#1423 C1).
+      const panel = page.getByTestId('empty');
+      await expect(panel).toContainText(ru('needsYou.caughtUp.title'));
+      await expect(panel).toContainText(ru('needsYou.caughtUp.bodyAttention'));
+      await expect(panel.getByTestId('project-problem')).toHaveCount(1);
+      await expect(page.getByTestId('lead')).toHaveCount(0);
       await expect(page.getByTestId('desk-stamp')).toHaveCount(0);
 
       await expectAccessible(page, `needs you with an unreadable project (${colorScheme})`);

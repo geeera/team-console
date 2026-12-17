@@ -20,8 +20,9 @@ test('Add by name on an installation without the new permission names it and lin
   page,
   stack,
 }) => {
-  await page.goto('/overview');
-  await expect(page.getByTestId('repos-registered')).toBeVisible();
+  // Add by name sits in the Add project sheet (#1423 O2).
+  await page.goto('/overview#add-project');
+  await expect(page.getByTestId('repos-addable')).toBeVisible();
   await page.getByTestId('by-name-toggle').click();
   await page.getByTestId('repo-field').fill(REPO);
   await page.getByTestId('add-submit').click();

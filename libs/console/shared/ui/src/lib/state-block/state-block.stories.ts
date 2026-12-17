@@ -39,7 +39,7 @@ const sealed = `
  * as wide as the column. Shown inside a bordered column so the alignment reads.
  */
 const startEmpty = `
-  <div style="display: grid; gap: var(--space-8); padding: var(--space-4); border: var(--border-w) dashed var(--border)">
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding: var(--space-4); border: var(--border-w) dashed var(--border)">
     <tc-state-block kind="empty" start [title]="'stories.stateBlock.startTitle' | transloco" [description]="'stories.stateBlock.startDescription' | transloco">
       <a tc-button tc-state-action variant="primary" href="#">{{ 'stories.stateBlock.startAction' | transloco }}</a>
     </tc-state-block>

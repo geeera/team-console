@@ -44,7 +44,9 @@ describe('GitHubRepositoriesLine (#1423 O2)', () => {
   let fixture: ComponentFixture<GitHubRepositoriesLine>;
 
   const button = (): HTMLButtonElement =>
-    (fixture.nativeElement as HTMLElement).querySelector('[data-testid="overview-github-line"]') as HTMLButtonElement;
+    (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="overview-github-line"]',
+    ) as HTMLButtonElement;
   const overlay = (): HTMLElement | null => document.querySelector('.cdk-overlay-container');
 
   async function render(connection: object): Promise<void> {

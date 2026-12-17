@@ -56,7 +56,7 @@ const SCREENS: readonly Screen[] = [
   {
     name: 'All projects, Add by name',
     open: async (page) => {
-      await visit(page, '/overview', (p) => expect(p.getByTestId('repos-registered')).toBeVisible());
+      await visit(page, '/overview#add-project', (p) => expect(p.getByTestId('repos-addable')).toBeVisible());
       await page.getByTestId('by-name-toggle').click();
       await expect(page.getByTestId('repo-field')).toBeVisible();
     },
@@ -64,7 +64,7 @@ const SCREENS: readonly Screen[] = [
   {
     name: 'All projects, Add by name refused',
     open: async (page) => {
-      await visit(page, '/overview', (p) => expect(p.getByTestId('repos-registered')).toBeVisible());
+      await visit(page, '/overview#add-project', (p) => expect(p.getByTestId('repos-addable')).toBeVisible());
       await page.getByTestId('by-name-toggle').click();
       await page.getByTestId('repo-field').fill('acme/site');
       await page.getByTestId('add-submit').click();

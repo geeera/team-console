@@ -250,8 +250,8 @@ for (const lang of LANGUAGES) {
         expect(await page.evaluate(wrappedLabelsOf, BOARD_SCOPE), tab).toEqual([]);
       }
     }
-    // All projects: «Доступны на GitHub» beside or above «Обновить», and the repository rows (#275 §7.9).
-    await page.goto('/overview');
+    // The Add project sheet: «Доступны на GitHub» beside or above «Обновить», and the repository rows (#275 §7.9).
+    await page.goto('/overview#add-project');
     await expect(
       page.getByTestId('github-repositories').locator('[data-repo="geeera/private-product"]'),
     ).toBeVisible();

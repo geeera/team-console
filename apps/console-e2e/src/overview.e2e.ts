@@ -59,7 +59,7 @@ test.describe('with two active projects', () => {
     await expect(tc.getByTestId('needs-you')).toHaveText(new RegExp(`^${waiting} жд(ёт|ут) вас$`));
 
     // No sprint, nothing waiting and project.yml without reviewer_logins: a quiet project that needs setup.
-    const pp = page.getByTestId('overview-quiet').locator('[data-project="private-product"]');
+    const pp = tileOf(page, 'private-product');
     await expect(pp.getByTestId('sprint')).toHaveText(ru('overview.noSprint'));
     await expect(pp.getByTestId('setup')).toHaveText(ru('overview.setup'));
     await expect(pp.getByTestId('needs-you')).toHaveCount(0);
@@ -69,6 +69,50 @@ test.describe('with two active projects', () => {
     await tc.click();
     await expect(page).toHaveURL(/\/p\/team-console\/board$/);
     await expect(page.getByTestId('stats').or(page.getByTestId('no-sprint'))).toBeVisible();
+  });
+
+  test('#1423 O2: projects only, one card grid; «Доступны на GitHub: N» opens the Add project sheet', async ({
+    page,
+  }) => {
+    await openOverview(page);
+    // No repository list and no second «already in the console» list on the page itself.
+    await expect(page.getByTestId('github-repositories')).toHaveCount(0);
+    await expect(page.getByTestId('repos-registered')).toHaveCount(0);
+    await expect(page.getByTestId('overview-list')).toHaveCount(1);
+    if ((page.viewportSize()?.width ?? 0) >= 900) {
+      // Peers side by side in the grid, not one card per row.
+      const [tc, pp] = [
+        await tileOf(page, 'team-console').boundingBox(),
+        await tileOf(page, 'private-product').boundingBox(),
+      ];
+      expect(Math.abs((tc?.y ?? 0) - (pp?.y ?? 0))).toBeLessThanOrEqual(1);
+    }
+
+    // The mock installation lists design-board and no-yml besides the two projects.
+    const line = page.getByTestId('overview-github-line');
+    await expect(line).toHaveText(new RegExp(ru('overview.github.line', { n: 2 })));
+    await line.click();
+    const sheet = page.getByRole('dialog', { name: ru('shell.addProject') });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-group="addable"] [data-repo]')).toHaveCount(2);
+    await expect(sheet.locator('[data-repo="geeera/team-console"]')).toHaveCount(0);
+    await expectAccessible(page, 'All projects, the Add project sheet');
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(line).toBeFocused();
+  });
+
+  test('#1423 O2: the #add-project deep link (ADD_PROJECT_URL) opens the sheet and drops the fragment', async ({
+    page,
+  }) => {
+    await page.goto('/overview#add-project');
+    const sheet = page.getByRole('dialog', { name: ru('shell.addProject') });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('github-repositories')).toBeVisible();
+    await expect(page).toHaveURL(/\/overview$/);
+    await expect(page.getByTestId('overview-row')).toHaveCount(2);
+    await expectAccessible(page, 'All projects opened at Add project');
   });
 
   /** The stack's own overview, with the first project's sprint moved to the day asked for. */

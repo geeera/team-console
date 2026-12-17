@@ -18,7 +18,14 @@
     [title]="'overview.empty.title' | transloco"
     [description]="'overview.empty.body' | transloco"
   >
-    <button tc-button tc-state-action variant="primary" type="button" aria-haspopup="dialog" (click)="showAddProject()">
+    <button
+      tc-button
+      tc-state-action
+      variant="primary"
+      type="button"
+      aria-haspopup="dialog"
+      (click)="showAddProject()"
+    >
       <tc-icon name="plus" size="sm" />{{ 'shell.addProject' | transloco }}
     </button>
   </tc-state-block>
@@ -93,7 +100,9 @@
     data-testid="overview-list"
   >
     @for (tile of tiles(); track tile.row.project.slug; let place = $index) {
-    <ng-container *ngTemplateOutlet="tileTemplate; context: { $implicit: tile.row, isQuiet: tile.isQuiet, place }" />
+    <ng-container
+      *ngTemplateOutlet="tileTemplate; context: { $implicit: tile.row, isQuiet: tile.isQuiet, place }"
+    />
     }
   </ul>
   <tc-github-repositories-line />

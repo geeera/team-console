@@ -15,7 +15,6 @@ import {
   Injector,
   signal,
   untracked,
-
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';

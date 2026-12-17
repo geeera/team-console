@@ -134,7 +134,9 @@ describe('AnalyticsPage', () => {
     const all = await open('/analytics?range=30d', { answer: empty });
     await settle(all.harness);
     expect(all.root.querySelector('[data-testid="analytics-controls"]')).toBeNull();
-    expect(all.root.querySelector('[data-testid="analytics-empty"]')?.textContent).toContain('Пока нечего считать');
+    expect(all.root.querySelector('[data-testid="analytics-empty"]')?.textContent).toContain(
+      'Пока нечего считать',
+    );
     TestBed.resetTestingModule();
     // A project scope keeps them, so the way back to every project stays on screen.
     const one = await open('/analytics?project=team-console&range=30d', { answer: empty });

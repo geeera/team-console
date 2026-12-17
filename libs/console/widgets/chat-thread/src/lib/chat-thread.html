@@ -1,9 +1,4 @@
-<section
-  tcPinnedColumn
-  class="thread"
-  data-testid="chat-thread"
-  [attr.aria-label]="'space.chat' | transloco"
->
+<section tcPinnedColumn class="thread" data-testid="chat-thread" [attr.aria-label]="'space.chat' | transloco">
   @switch (store.status()) { @case ('ready') {
   <div class="thread__log" role="log">
     @if (store.hasOlder()) {
