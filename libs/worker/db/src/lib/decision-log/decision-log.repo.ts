@@ -137,6 +137,14 @@ const toVisibleRecord = (row: VisibleRow): VisibleDecisionLogRecord => ({
  * An entry as the read API lists it: the record, its project's display name and the last time its GitHub comment was
  * edited after it was recorded (`decision_log_edits`, 0069), if ever.
  */
+/** One choice of the epic filter (`epicsOf`). */
+export interface DecisionLogEpicRecord {
+  readonly projectSlug: string;
+  readonly number: number;
+  readonly key: string | null;
+  readonly title: string | null;
+}
+
 export interface VisibleDecisionLogRecord extends DecisionLogRecord {
   readonly projectName: string;
   readonly editedAfter: string | null;
@@ -605,6 +613,58 @@ export class DecisionLogRepo {
       .bind(...where.binds)
       .first<{ n: number }>();
     return row?.n ?? 0;
+  }
+
+  /**
+   * The epic filter's choices (#1445): the distinct epics of the entries the caller sees (of `project` alone when
+   * given), project then number, at most `limit`. The name comes from the console tracker's item, else from the
+   * newest log entry about the epic itself that the caller also sees, so a hidden entry never lends its title.
+   */
+  async epicsOf(
+    viewer: DecisionViewerScope,
+    project: string | null,
+    limit: number,
+  ): Promise<DecisionLogEpicRecord[]> {
+    const where = whereOf({
+      viewer,
+      project,
+      epic: null,
+      item: null,
+      kind: null,
+      match: null,
+      after: null,
+      before: null,
+      limit,
+    });
+    const own = visibilitySqlOf(viewer, where.binds.length + 1, 'x');
+    const binds = [...where.binds, ...own.binds, limit];
+    const { results } = await this.db
+      .prepare(
+        `SELECT e.project_slug, e.epic_number,
+           CASE WHEN i.number IS NOT NULL AND p.key_prefix IS NOT NULL THEN p.key_prefix || '-' || i.number
+             ELSE (SELECT x.item_key FROM decision_log x WHERE x.project_slug = e.project_slug
+               AND x.item_number = e.epic_number AND ${own.sql} ORDER BY x.id DESC LIMIT 1) END AS epic_key,
+           COALESCE(i.title, (SELECT NULLIF(x.item_title, '') FROM decision_log x WHERE x.project_slug = e.project_slug
+               AND x.item_number = e.epic_number AND ${own.sql} ORDER BY x.id DESC LIMIT 1)) AS epic_title
+         FROM (SELECT DISTINCT d.project_slug, d.epic_number FROM ${VISIBLE_FROM}
+               WHERE ${where.terms.join(' AND ')} AND d.epic_number IS NOT NULL) e
+         JOIN projects p ON p.slug = e.project_slug
+         LEFT JOIN items i ON i.project_slug = e.project_slug AND i.number = e.epic_number
+         ORDER BY e.project_slug, e.epic_number LIMIT ?${String(binds.length)}`,
+      )
+      .bind(...binds)
+      .all<{
+        project_slug: string;
+        epic_number: number;
+        epic_key: string | null;
+        epic_title: string | null;
+      }>();
+    return results.map((row) => ({
+      projectSlug: row.project_slug,
+      number: row.epic_number,
+      key: row.epic_key,
+      title: row.epic_title,
+    }));
   }
 
   /** The entry `id` if the caller may see it; a hidden entry and a missing one are the same `null`. */

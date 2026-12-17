@@ -720,3 +720,19 @@ describe('DecisionLogRepo.markEdited limits (#1445)', () => {
     ).rejects.toThrow(/network lost/);
   });
 });
+
+describe('DecisionLogRepo.epicsOf (#1445)', () => {
+  it('lists each visible epic once, project then number, no more than the limit', async () => {
+    const slug = await seedGitHubProject();
+    const viewer = { ownedAccountIds: [OWNER_ACCOUNT_ID], memberAccountIds: [] };
+    for (const [index, epic] of [30, 10, 30, 20].entries()) {
+      await log().append({ ...plain(slug, 9800 + index), epicNumber: epic }, AT);
+    }
+    await log().append(plain(slug, 9810), AT);
+    const numbers = async (limit: number) =>
+      (await log().epicsOf(viewer, slug, limit)).map((epic) => epic.number);
+    expect(await numbers(10)).toEqual([10, 20, 30]);
+    expect(await numbers(2)).toEqual([10, 20]);
+    expect(await log().epicsOf({ ownedAccountIds: [], memberAccountIds: [] }, slug, 10)).toEqual([]);
+  });
+});

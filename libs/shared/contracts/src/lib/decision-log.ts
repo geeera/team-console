@@ -360,6 +360,56 @@ export function isDecisionLogListDto(value: unknown): value is DecisionLogListDt
   );
 }
 
+/**
+ * `GET /api/v1/decisions/epics[?project=]` (#1445): the epic filter's choices, the distinct epics of the entries the
+ * caller sees, grouped by project in slug order. `key`/`title` come from the console tracker's item, else from the
+ * epic's own log entry the caller sees; both `null` when D1 holds neither (a GitHub epic nobody decided on), and the
+ * console then names it by number. `truncated` when the scope holds more than `DECISION_LOG_EPICS_MAX` epics.
+ */
+export interface DecisionLogEpicDto {
+  readonly number: number;
+  readonly key: string | null;
+  readonly title: string | null;
+}
+
+export interface DecisionLogEpicGroupDto {
+  readonly project: string;
+  readonly epics: readonly DecisionLogEpicDto[];
+}
+
+export interface DecisionLogEpicsDto {
+  readonly projects: readonly DecisionLogEpicGroupDto[];
+  readonly truncated: boolean;
+}
+
+export const DECISION_LOG_EPICS_MAX = 500;
+
+function isDecisionLogEpicDto(value: unknown): value is DecisionLogEpicDto {
+  return (
+    isRecord(value) &&
+    isCount(value['number']) &&
+    value['number'] > 0 &&
+    isNullable(value['key'], isString) &&
+    isNullable(value['title'], isString)
+  );
+}
+
+export function isDecisionLogEpicsDto(value: unknown): value is DecisionLogEpicsDto {
+  return (
+    isRecord(value) &&
+    typeof value['truncated'] === 'boolean' &&
+    Array.isArray(value['projects']) &&
+    value['projects'].every(
+      (group: unknown) =>
+        isRecord(group) &&
+        typeof group['project'] === 'string' &&
+        isValidSlug(group['project']) &&
+        Array.isArray(group['epics']) &&
+        group['epics'].every(isDecisionLogEpicDto),
+    )
+  );
+}
+
 /** The longest «Заменено» reason, in code points (0068's CHECK counts the same). */
 export const DECISION_LINK_REASON_MAX = 500;
 
