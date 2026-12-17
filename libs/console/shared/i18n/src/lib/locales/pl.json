@@ -342,7 +342,8 @@
       "legal": "prawne",
       "access": "dostępy",
       "release": "wydanie"
-    }
+    },
+    "projectDecisions": "Decyzje projektu"
   },
   "answer": {
     "command": {
@@ -922,7 +923,9 @@
     },
     "decisionHeading": "Czeka na decyzję",
     "decisionMeta": "{{key}} · {{time}} · zespół przeczyta przy najbliższym przebiegu",
-    "prLink": "PR #{{n}}"
+    "prLink": "PR #{{n}}",
+    "inLog": "W dzienniku",
+    "inLogAria": "Decyzje dotyczące {{key}} w dzienniku"
   },
   "artifacts": {
     "title": "Artefakty",
@@ -5163,7 +5166,8 @@
       "label": "Szukaj w decyzjach",
       "hint": "Słowa, pytania, opcje, tytuł lub numer zadania. Szuka po rosyjsku i angielsku, w każdej formie wyrazu.",
       "failed": "Wyszukiwanie nie powiodło się.",
-      "retry": "Ponów"
+      "retry": "Ponów",
+      "tooLong": "Wyszukiwanie jest za długie: skróć je do {{max}} znaków."
     },
     "filter": {
       "project": "Projekt",
@@ -5176,7 +5180,9 @@
       "epicReset": "Filtr epika zresetowany.",
       "reset": "Wyczyść filtry",
       "item": "Tylko {{key}}",
-      "itemRemove": "Pokaż wszystkie decyzje projektu"
+      "itemRemove": "Pokaż wszystkie decyzje projektu",
+      "failed": "Nie udało się zastosować filtra.",
+      "kindNone": "Bez rodzaju"
     },
     "found": "Znaleziono: {{n}}",
     "searching": "Szukamy…",
@@ -5347,6 +5353,11 @@
       "notFound": "Jedna z decyzji jest już niedostępna. Należy odświeżyć listę.",
       "loadFailed": "Nie udało się wczytać decyzji projektu.",
       "done": "Decyzję z {{date}} oznaczono jako zastąpioną."
+    },
+    "newer": "Pokaż nowsze",
+    "edited": {
+      "chip": "Komentarz zmieniony po decyzji",
+      "when": "Zmieniono {{date}} o {{time}}"
     }
   }
 }

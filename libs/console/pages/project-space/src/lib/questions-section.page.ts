@@ -7,7 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProjectsStore } from '@console/entities/project';
 import {
   injectQuestionArrival,
@@ -19,6 +19,8 @@ import type { QuestionItem } from '@console/entities/question';
 import { injectCanWriteProject } from '@console/entities/runner';
 import { AnswerQueueButton, AnswerQueueOpener } from '@console/widgets/answer-queue';
 import { QuestionList } from '@console/widgets/question-list';
+import { TranslocoPipe } from '@console/shared/i18n';
+import { Button, Icon } from '@console/shared/ui';
 import type { NeedsYouProjectRef } from '@shared/contracts';
 import { map } from 'rxjs';
 
@@ -29,18 +31,29 @@ import { map } from 'rxjs';
  * button «Как рекомендовано», #1323) also asks it to open the confirmation of the recommended answer. A member of the
  * project's account reads the cards and answers none (#1323, `injectCanWriteProject`); the answer route refuses a
  * member anyway.
- * «Ответить по очереди» (#1323) heads the list for the owner while two or more items wait.
+ * «Ответить по очереди» (#1323) heads the list for the owner while two or more items wait; «Решения проекта» (#1445)
+ * opens the decision log filtered to this project, for everyone who reads the list.
  */
 @Component({
   selector: 'tc-questions-section-page',
-  imports: [AnswerQueueButton, QuestionList],
+  imports: [AnswerQueueButton, Button, Icon, QuestionList, RouterLink, TranslocoPipe],
   template: `
     @if (project(); as project) {
-      @if (list(); as questions) {
-        <div class="questions-section__head">
-          <tc-answer-queue-button [source]="questions" />
-        </div>
-      }
+      <div class="questions-section__head">
+        <a
+          tc-button
+          size="sm"
+          variant="quiet"
+          data-testid="questions-decision-log"
+          [routerLink]="['/decisions']"
+          [queryParams]="{ project: project.slug }"
+        >
+          <tc-icon name="decisions" size="sm" />{{ 'questions.projectDecisions' | transloco }}
+        </a>
+        @if (list(); as questions) {
+          <tc-answer-queue-button class="questions-section__queue" [source]="questions" />
+        }
+      </div>
       <tc-question-list
         [project]="project"
         [arrival]="arrival()"
@@ -52,11 +65,13 @@ import { map } from 'rxjs';
   styles: `
     .questions-section__head {
       display: flex;
-      justify-content: flex-end;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
     }
 
-    .questions-section__head:has(> tc-answer-queue-button:empty) {
-      display: none;
+    .questions-section__queue {
+      margin-inline-start: auto;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

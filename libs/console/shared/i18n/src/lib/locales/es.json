@@ -342,7 +342,8 @@
       "legal": "legal",
       "access": "accesos",
       "release": "lanzamiento"
-    }
+    },
+    "projectDecisions": "Decisiones del proyecto"
   },
   "answer": {
     "command": {
@@ -922,7 +923,9 @@
     },
     "decisionHeading": "Espera su decisión",
     "decisionMeta": "{{key}} · {{time}} · el equipo lo leerá en su próxima ejecución",
-    "prLink": "PR #{{n}}"
+    "prLink": "PR #{{n}}",
+    "inLog": "En el registro",
+    "inLogAria": "Decisiones sobre {{key}} en el registro"
   },
   "artifacts": {
     "title": "Artefactos",
@@ -5163,7 +5166,8 @@
       "label": "Buscar decisiones",
       "hint": "Palabras, preguntas, opciones, el título o el número de una tarea. Busca en ruso y en inglés, en cualquier forma de la palabra.",
       "failed": "La búsqueda falló.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "tooLong": "La búsqueda es demasiado larga: acórtela a {{max}} caracteres."
     },
     "filter": {
       "project": "Proyecto",
@@ -5176,7 +5180,9 @@
       "epicReset": "Filtro de épica restablecido.",
       "reset": "Quitar filtros",
       "item": "Solo {{key}}",
-      "itemRemove": "Mostrar todas las decisiones del proyecto"
+      "itemRemove": "Mostrar todas las decisiones del proyecto",
+      "failed": "No se pudo aplicar el filtro.",
+      "kindNone": "Sin tipo"
     },
     "found": "Encontradas: {{n}}",
     "searching": "Buscando…",
@@ -5347,6 +5353,11 @@
       "notFound": "Una de las decisiones ya no está disponible. Actualice la lista.",
       "loadFailed": "No se pudieron cargar las decisiones del proyecto.",
       "done": "La decisión del {{date}} está marcada como reemplazada."
+    },
+    "newer": "Mostrar más recientes",
+    "edited": {
+      "chip": "Comentario editado después de la decisión",
+      "when": "Editado el {{date}} a las {{time}}"
     }
   }
 }

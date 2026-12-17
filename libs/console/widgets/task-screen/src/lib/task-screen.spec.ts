@@ -172,6 +172,18 @@ describe('TaskScreen', () => {
     expect(root.querySelector('[data-testid="comment-field"]')).not.toBeNull();
   });
 
+  it('links the History to the decision log filtered to this task (#1445)', async () => {
+    const { fixture, root, http } = setup();
+    await answerLoad(http, ITEM);
+    fixture.detectChanges();
+    const link = root.querySelector('[data-testid="task-decision-log"]');
+    const href = new URL(link?.getAttribute('href') ?? '', 'http://x');
+    expect(href.pathname).toBe('/decisions');
+    expect(href.searchParams.get('item')).toBe(String(ITEM.number));
+    expect(href.searchParams.get('project')).toBe('team-console');
+    expect(link?.getAttribute('aria-label')).toBe(`Решения по ${ITEM.key} в журнале`);
+  });
+
   it('names who works the task from its jobs and History, never «Автор» (#1259)', async () => {
     const { fixture, root, http } = setup();
     await answerLoad(http, ITEM, [jobFixture({ role: 'reviewer', items: [7] })]);

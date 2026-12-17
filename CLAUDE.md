@@ -509,6 +509,11 @@ only by the hooks Worker's `markEditedDecision` on `issue_comment.edited` (befor
 `DecisionLogRepo.markEdited`; the entry DTO's `editedAfter` is the newest marker and the entry's words never change.
 `GET /api/v1/decisions` also takes `kind=none` (owner only) and `before=<prev>` (the newer page above a focused one;
 `prev` on the list); `?project=` reaches an archived project of the scope (owner decision: the log is history).
+The import's start and stop are audited `decision-import.started {resumed}` / `decision-import.stopped` in the run's
+own batch. Console (#1445 S2): the screen's owner flag is `accountWideRoleOf` over `GET /accounts` (never the notices
+store; while unknown neither variant shows), a focused page pages upwards with «Показать новее» (`before=<prev>`) and a
+refresh keeps the focus, an over-long search (422 `q`) offers no retry, entries link only through `safeGitHubUrl`, and
+`editedAfter` shows «Комментарий изменён после решения» (the editor is not recorded, so the copy never says who).
 Route matrix and the local job stand-in (#444, ADR 0006 decision 11; Phase 2 keeps the table and swaps the token):
 `auth/tracker-matrix.ts` (`TRACKER_MATRIX`, one row per tracker route) enforced by `trackerAccess(route)` in
 `auth/tracker-access.middleware.ts`, which replaces `ownerOnlyMiddleware` on every tracker route — an identity that

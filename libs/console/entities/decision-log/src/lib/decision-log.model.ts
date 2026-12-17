@@ -2,6 +2,7 @@ import { httpFailureOf, type HttpFailureTable } from '@console/shared/api';
 import {
   ASK_CATEGORIES,
   DECISION_LOG_NO_EPIC,
+  DECISION_LOG_NO_KIND,
   type DecidedQuestion,
   type DecisionLogEntryDto,
   type DecisionLogRef,
@@ -14,7 +15,8 @@ export interface DecisionLogFilters {
   readonly q: string;
   readonly project: string | null;
   readonly epic: number | typeof DECISION_LOG_NO_EPIC | null;
-  readonly kind: OwnerCategory | null;
+  /** A kind, or `'none'` for entries without one (the owner's «Без вида», #1445). */
+  readonly kind: OwnerCategory | typeof DECISION_LOG_NO_KIND | null;
   /** One item of `project`, reached from the task screen only. */
   readonly item: number | null;
 }
@@ -52,9 +54,12 @@ export function decisionFiltersOf(params: { get(name: string): string | null }):
     q: params.get('q') ?? '',
     project,
     epic: rawEpic === DECISION_LOG_NO_EPIC ? DECISION_LOG_NO_EPIC : epicNumber,
-    kind: (ASK_CATEGORIES as readonly (string | null)[]).includes(rawKind)
-      ? (rawKind as OwnerCategory)
-      : null,
+    kind:
+      rawKind === DECISION_LOG_NO_KIND
+        ? DECISION_LOG_NO_KIND
+        : (ASK_CATEGORIES as readonly (string | null)[]).includes(rawKind)
+          ? (rawKind as OwnerCategory)
+          : null,
     item: project === null ? null : positiveOf(params.get('item')),
   };
 }
@@ -90,7 +95,11 @@ export function hasDecisionFilters(filters: DecisionLogFilters): boolean {
 /** `GET /api/v1/decisions`'s query for one read. */
 export function decisionApiParamsOf(
   filters: DecisionLogFilters,
-  page: { readonly after?: string | null; readonly focus?: number | null } = {},
+  page: {
+    readonly after?: string | null;
+    readonly before?: string | null;
+    readonly focus?: number | null;
+  } = {},
 ): Record<string, string> {
   if (page.focus !== undefined && page.focus !== null) {
     return { focus: String(page.focus) };
@@ -114,6 +123,9 @@ export function decisionApiParamsOf(
   }
   if (page.after !== undefined && page.after !== null) {
     params['after'] = page.after;
+  }
+  if (page.before !== undefined && page.before !== null) {
+    params['before'] = page.before;
   }
   return params;
 }
@@ -152,6 +164,17 @@ export function decisionLogFailureOf(error: unknown): DecisionLogFailure {
   const field = problem?.extensions['field'];
   return { kind, slug: problem?.slug ?? null, field: typeof field === 'string' ? field : null };
 }
+
+/** A 422 on the search itself: over `DECISION_LOG_QUERY_MAX` characters, so the same read can never succeed. */
+export function isQueryTooLong(failure: DecisionLogFailure | null): boolean {
+  return failure?.kind === 'invalid' && failure.slug === 'query-invalid' && failure.field === 'q';
+}
+
+/**
+ * Whose view of the log the screen draws (#1445): `owner` and `member` once the caller's accounts are read; `unknown`
+ * until then (or when the read failed), when neither the owner-only nor the member-only copy is shown.
+ */
+export type DecisionLogViewer = 'owner' | 'member' | 'unknown';
 
 /**
  * The filters without the one a failed read refused, or `null` when the failure is not about a filter (UX §5.2: an
@@ -245,7 +268,8 @@ export interface TextSegment {
   readonly kind: 'plain' | 'hit' | 'redacted';
 }
 
-const REDACTION = /\[redacted:[a-z0-9-]+\]/g;
+// The kind may be empty (`[redacted:]`): the mark is still a redaction, never plain text (#1445).
+const REDACTION = /\[redacted:[a-z0-9-]*\]/g;
 const WORD = /[\p{L}\p{N}]+/gu;
 
 /** The words of a search worth marking, lower-cased; one character marks nothing. */

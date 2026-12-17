@@ -120,6 +120,16 @@ export function projectAccountRoleOf(
   return role === 'owner' ? 'owner' : 'member';
 }
 
+/**
+ * The caller's role over an account-wide read (the decision log, #1445): `owner` once it owns any account, as the API
+ * judges the owner-only kinds there; `member` when it only belongs to accounts as a member; `unknown` while no
+ * membership is known (not read yet, the read failed, or none), so neither role's copy is shown by guess.
+ */
+export function accountWideRoleOf(accounts: readonly AccountMembershipDto[]): ProjectAccountRole {
+  const managed = managedAccountOf(accounts);
+  return managed.kind === 'none' ? 'unknown' : managed.kind;
+}
+
 /** A runner's name on one line, as the Worker stores it (`checkCreateEnrolmentCodeInput` trims). */
 export function runnerNameOf(value: string): string {
   return value.replace(/\s+/gu, ' ').trim();

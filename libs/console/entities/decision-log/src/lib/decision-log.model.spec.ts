@@ -13,6 +13,7 @@ import {
   decisionNoteOf,
   decisionQueryParamsOf,
   hasDecisionFilters,
+  isQueryTooLong,
   isSuperseded,
   NO_DECISION_FILTERS,
   searchTermsOf,
@@ -44,6 +45,13 @@ describe('decisionFiltersOf', () => {
     expect(decisionFiltersOf(paramsOf('epic=none')).epic).toBe('none');
   });
 
+  it("reads the owner's «Без вида» as kind none (#1445)", () => {
+    const filters = decisionFiltersOf(paramsOf('kind=none'));
+    expect(filters.kind).toBe('none');
+    expect(decisionApiParamsOf(filters)).toEqual({ kind: 'none' });
+    expect(decisionQueryParamsOf(filters)['kind']).toBe('none');
+  });
+
   it('round-trips through the router params and clears a focus', () => {
     const filters = decisionFiltersOf(paramsOf('q=r2&project=tc&epic=none'));
     expect(decisionQueryParamsOf(filters)).toEqual({
@@ -72,6 +80,11 @@ describe('decisionApiParamsOf', () => {
       kind: 'scope',
       after: '2026-12-01T10:00:00Z/4',
     });
+    expect(decisionApiParamsOf(filters, { before: '2026-12-09T10:00:00Z/9' })).toEqual({
+      project: 'tc',
+      kind: 'scope',
+      before: '2026-12-09T10:00:00Z/9',
+    });
   });
 });
 
@@ -92,6 +105,14 @@ describe('textSegmentsOf', () => {
       'GitHub',
     ]);
     expect(segments.find((segment) => segment.kind === 'redacted')?.text).toBe('[redacted:github-token]');
+  });
+
+  it('keeps a redaction with an empty kind a redaction, never plain text (#1445)', () => {
+    expect(textSegmentsOf('token [redacted:] here')).toEqual([
+      { text: 'token ', kind: 'plain' },
+      { text: '[redacted:]', kind: 'redacted' },
+      { text: ' here', kind: 'plain' },
+    ]);
   });
 
   it('marks nothing for a one-character search', () => {
@@ -161,6 +182,20 @@ describe('decisionLogFailureOf', () => {
     expect(decisionLogFailureOf(new HttpErrorResponse({ status: 0 })).kind).toBe('offline');
     expect(decisionLogFailureOf(new HttpErrorResponse({ status: 503 })).kind).toBe('error');
     expect(decisionLogFailureOf(new UnexpectedDecisionLogResponse('/x')).kind).toBe('error');
+  });
+});
+
+describe('isQueryTooLong', () => {
+  it('is a 422 query-invalid on q only', () => {
+    const failure = (field: string | null): DecisionLogFailure => ({
+      kind: 'invalid',
+      slug: 'query-invalid',
+      field,
+    });
+    expect(isQueryTooLong(failure('q'))).toBe(true);
+    expect(isQueryTooLong(failure('kind'))).toBe(false);
+    expect(isQueryTooLong({ kind: 'error', slug: null, field: 'q' })).toBe(false);
+    expect(isQueryTooLong(null)).toBe(false);
   });
 });
 

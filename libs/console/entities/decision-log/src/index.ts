@@ -21,6 +21,7 @@ export {
   decisionQueryParamsOf,
   hasDecisionFilters,
   hasSearchHit,
+  isQueryTooLong,
   isSuperseded,
   itemLabelOf,
   localDayKeyOf,
@@ -40,9 +41,10 @@ export type {
   DecisionLogFailure,
   DecisionLogFailureKind,
   DecisionLogFilters,
+  DecisionLogViewer,
   TextSegment,
 } from './lib/decision-log.model';
 export { DecisionLogStore } from './lib/decision-log.store';
-export type { DecisionLogStatus } from './lib/decision-log.store';
+export type { DecisionLogReadChange, DecisionLogStatus } from './lib/decision-log.store';
 export { DecisionText } from './lib/decision-text';
 export * from './lib/decision-log.fixture';

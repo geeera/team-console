@@ -118,3 +118,13 @@ export const REPLACED_HIDDEN_DECISION = decisionEntryFixture({
   ownerSaid: 'Берём S3, потом посмотрим',
   supersededByHidden: true,
 });
+
+/** #1445: a GitHub entry whose comment was edited after the decision was recorded; the words stay as first written. */
+export const EDITED_DECISION = decisionEntryFixture({
+  id: 8,
+  via: 'github',
+  questions: null,
+  ownerSaid: '/approve — берём R2',
+  sourceUrl: 'https://github.com/acme/tc/issues/1323#issuecomment-2',
+  editedAfter: '2026-12-03T09:15:00.000Z',
+});

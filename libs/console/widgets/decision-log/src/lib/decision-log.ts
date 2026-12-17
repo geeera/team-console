@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   dayHeadingOf,
@@ -26,11 +27,11 @@ import {
   NO_DECISION_FILTERS,
   searchTermsOf,
   type DecisionLogFilters,
+  type DecisionLogViewer,
 } from '@console/entities/decision-log';
-import { NoticesStore } from '@console/entities/notice';
 import { DecisionImportBanner, DecisionImportStore } from '@console/features/import-decisions';
 import { ProjectsStore } from '@console/entities/project';
-import { RunnersStore } from '@console/entities/runner';
+import { accountWideRoleOf, RunnersStore } from '@console/entities/runner';
 import { canMarkSuperseded, type SupersedeMarked } from '@console/features/supersede-decision';
 import {
   localDayOf,
@@ -43,9 +44,9 @@ import {
   Banner,
   Button,
   Field,
-  FieldControl,
   Icon,
   markArrival,
+  SearchField,
   Select,
   StateBlock,
   type Arrival,
@@ -54,6 +55,8 @@ import {
 import {
   ASK_CATEGORIES,
   DECISION_LOG_NO_EPIC,
+  DECISION_LOG_NO_KIND,
+  DECISION_LOG_QUERY_MAX,
   type DecisionLogEntryDto,
   type OwnerCategory,
 } from '@shared/contracts';
@@ -91,11 +94,12 @@ interface EpicOption {
     Button,
     DecisionEntry,
     Field,
-    FieldControl,
+    FormsModule,
     Icon,
     LocalDayPipe,
     LocalTimePipe,
     RouterLink,
+    SearchField,
     Select,
     StateBlock,
     TranslocoPipe,
@@ -105,10 +109,10 @@ interface EpicOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DecisionLog {
+  protected readonly queryMax = DECISION_LOG_QUERY_MAX;
   protected readonly store = inject(DecisionLogStore);
   /** The owner's import state: the empty state offers the import until it is done (#1327 S4). */
   protected readonly imports = inject(DecisionImportStore);
-  private readonly notices = inject(NoticesStore);
   private readonly projects = inject(ProjectsStore);
   private readonly runners = inject(RunnersStore);
   /** The URL a dropped filter was cleaned to: its navigation must not read the same list again. */
@@ -120,7 +124,8 @@ export class DecisionLog {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly search = viewChild(SearchField);
+  private readonly searchHost = viewChild('search', { read: ElementRef<HTMLElement> });
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
   private readonly lang = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
@@ -137,15 +142,31 @@ export class DecisionLog {
   protected readonly text = signal('');
   /** The polite status region's text: set once per completed read, never while typing. */
   protected readonly announcement = signal<Announcement | null>(null);
-  /** Owner copy and owner-only kinds once the Worker says the caller owns an account (the notices inbox). */
-  protected readonly isOwner = computed(() => this.notices.status() === 'ready');
+  /**
+   * Owner copy and owner-only kinds once `GET /accounts` says the caller owns an account, as the API judges the
+   * owner-only kinds (#1445); member copy once it says the caller only belongs. Until then, neither.
+   */
+  protected readonly viewer = computed((): DecisionLogViewer =>
+    accountWideRoleOf(this.runners.memberships()),
+  );
+  protected readonly isOwner = computed(() => this.viewer() === 'owner');
   protected readonly terms = computed(() => searchTermsOf(this.store.filters().q));
   protected readonly hasFilters = computed(() => hasDecisionFilters(this.filters()));
   protected readonly groups = computed(() => decisionDayGroupsOf(this.store.entries()));
   protected readonly projectOptions = computed(() =>
     [...this.projects.active()].sort((a, b) => a.displayName.localeCompare(b.displayName)),
   );
-  protected readonly kindOptions = computed(() => (this.isOwner() ? ASK_CATEGORIES : MEMBER_KINDS));
+  /** Unknown role: the kinds both roles may filter on, plus the URL's own, so the picker can show it. */
+  protected readonly kindOptions = computed((): readonly OwnerCategory[] => {
+    const viewer = this.viewer();
+    if (viewer !== 'unknown') {
+      return viewer === 'owner' ? ASK_CATEGORIES : MEMBER_KINDS;
+    }
+    const { kind } = this.filters();
+    return kind === null || kind === DECISION_LOG_NO_KIND || MEMBER_KINDS.includes(kind)
+      ? MEMBER_KINDS
+      : [...MEMBER_KINDS, kind];
+  });
   /** Epics of the chosen project as the log has met them (the log stores epic numbers only). */
   private readonly seenEpics = signal<ReadonlyMap<string, ReadonlySet<number>>>(new Map());
   protected readonly epicOptions = computed((): readonly EpicOption[] => {
@@ -199,8 +220,14 @@ export class DecisionLog {
   });
   protected readonly kindChoices = computed((): readonly SelectOption[] => {
     this.lang();
+    // «Без вида» is the owner's: a member never sees an entry without a kind (#1445).
+    const noKind =
+      this.isOwner() || (this.viewer() === 'unknown' && this.filters().kind === DECISION_LOG_NO_KIND)
+        ? [{ value: DECISION_LOG_NO_KIND, label: this.transloco.translate('decisions.filter.kindNone') }]
+        : [];
     return [
       { value: '', label: this.transloco.translate('decisions.filter.kindAll') },
+      ...noKind,
       ...this.kindOptions().map((kind) => ({
         value: kind,
         label: this.transloco.translate(`decisions.kind.${kind}`),
@@ -210,25 +237,22 @@ export class DecisionLog {
   protected readonly now = signal(new Date());
 
   constructor() {
-    void this.notices.ready();
     void this.projects.ready();
+    void this.runners.ready();
     const destroyRef = inject(DestroyRef);
     let watchesImports = false;
     effect(() => {
       // Owner only: a member's read of a project's import would be a 403 per project.
       if (this.isOwner() && !watchesImports) {
         watchesImports = true;
-        untracked(() => {
-          this.imports.watch(destroyRef);
-          void this.runners.ready();
-        });
+        untracked(() => this.imports.watch(destroyRef));
       }
     });
     effect(() => {
       const filters = this.filters();
       const focus = this.focus();
       untracked(() => {
-        if (this.document.activeElement !== this.search()?.nativeElement) {
+        if (!(this.searchHost()?.nativeElement.contains(this.document.activeElement) ?? false)) {
           this.text.set(filters.q);
         }
         const cleaned = this.cleaned;
@@ -322,13 +346,13 @@ export class DecisionLog {
     }, DECISION_SEARCH_DEBOUNCE_MS);
   }
 
-  protected onEnter(event: Event): void {
-    event.preventDefault();
+  protected onEnter(value: string): void {
     if (this.debounce !== null) {
       clearTimeout(this.debounce);
       this.debounce = null;
     }
-    this.navigate({ ...this.filters(), q: this.text() }, true);
+    this.text.set(value);
+    this.navigate({ ...this.filters(), q: value }, true);
   }
 
   protected onProject(value: string): void {
@@ -348,19 +372,24 @@ export class DecisionLog {
   }
 
   protected onKind(value: string): void {
-    const kind = (ASK_CATEGORIES as readonly string[]).includes(value) ? (value as OwnerCategory) : null;
+    const kind =
+      value === DECISION_LOG_NO_KIND
+        ? DECISION_LOG_NO_KIND
+        : (ASK_CATEGORIES as readonly string[]).includes(value)
+          ? (value as OwnerCategory)
+          : null;
     this.navigate({ ...this.filters(), kind });
   }
 
   protected resetFilters(): void {
     this.text.set('');
     this.navigate(NO_DECISION_FILTERS);
-    this.search()?.nativeElement.focus();
+    this.search()?.focus();
   }
 
   protected removeItem(): void {
     this.navigate({ ...this.filters(), item: null });
-    this.search()?.nativeElement.focus();
+    this.search()?.focus();
   }
 
   protected retry(): void {
@@ -373,6 +402,15 @@ export class DecisionLog {
 
   protected async more(): Promise<void> {
     const first = await this.store.more();
+    this.announceShown();
+    if (first !== null) {
+      this.afterRender(() => this.titleOf(first)?.focus());
+    }
+  }
+
+  /** «Показать новее» (#1445): the newer page above a focused one; focus moves to its first entry. */
+  protected async newer(): Promise<void> {
+    const first = await this.store.newer();
     this.announceShown();
     if (first !== null) {
       this.afterRender(() => this.titleOf(first)?.focus());
@@ -392,6 +430,9 @@ export class DecisionLog {
       return;
     }
     if (focus !== null) {
+      if (this.store.total() > this.store.entries().length) {
+        this.announceShown();
+      }
       this.afterRender(() => {
         const title = this.titleOf(focus);
         const article = title?.closest('article');

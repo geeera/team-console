@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   githubNumberOf,
   githubSourceUrlOf,
@@ -86,6 +87,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
     LedgerRow,
     LocalDayPipe,
     LocalTimePipe,
+    RouterLink,
     SprintTierIcon,
     TaskDecision,
     TaskHistory,

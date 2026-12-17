@@ -11,13 +11,14 @@ import {
   itemLabelOf,
   showsOptionsOpen,
   viaKeyOf,
+  type DecisionLogViewer,
 } from '@console/entities/decision-log';
 import {
   replacementWordsOf,
   SupersedeAction,
   type SupersedeMarked,
 } from '@console/features/supersede-decision';
-import { OwnerQuestionsReadOnly, type ReadOnlyQuestion } from '@console/entities/question';
+import { OwnerQuestionsReadOnly, safeGitHubUrl, type ReadOnlyQuestion } from '@console/entities/question';
 import { LocalDayPipe, LocalTimePipe, TranslocoPipe } from '@console/shared/i18n';
 import { Chip, Icon, type ChipTone } from '@console/shared/ui';
 import type { DecisionLogEntryDto } from '@shared/contracts';
@@ -61,8 +62,11 @@ export class DecisionEntry {
   readonly entry = input.required<DecisionLogEntryDto>();
   /** Lower-cased search words to mark. */
   readonly terms = input<readonly string[]>([]);
-  /** A member reads «Слова владельца» instead of «Ваши слова». */
-  readonly member = input(false);
+  /**
+   * A member reads «Слова владельца» instead of «Ваши слова» and no «без вида» chip; while the role is `unknown`
+   * neither label nor that chip is shown (#1445).
+   */
+  readonly viewer = input<DecisionLogViewer>('owner');
   /** The owner may mark this entry «Заменено» (#1327 S5): shown only while it is not replaced yet. */
   readonly canMark = input(false);
   readonly superseded = output<SupersedeMarked>();
@@ -70,7 +74,9 @@ export class DecisionEntry {
   protected readonly replacementWordsOf = replacementWordsOf;
   protected readonly wordsSlot = WORDS_SLOT;
   protected readonly isReplaced = computed(() => isSuperseded(this.entry()));
-  protected readonly showsMark = computed(() => this.canMark() && !this.member() && !this.isReplaced());
+  protected readonly showsMark = computed(
+    () => this.canMark() && this.viewer() === 'owner' && !this.isReplaced(),
+  );
 
   protected readonly titleId = `tc-decision-title-${String(nextEntryId++)}`;
   protected readonly itemLabel = computed(() => itemLabelOf(this.entry()));
@@ -94,14 +100,9 @@ export class DecisionEntry {
     const { project, item } = this.entry();
     return item.key === null ? null : ['/p', project.slug, 't', String(item.number)];
   });
-  protected readonly githubUrl = computed(() => {
-    const url = this.entry().item.url;
-    return url !== null && url.startsWith('https://') ? url : null;
-  });
-  protected readonly sourceUrl = computed(() => {
-    const url = this.entry().sourceUrl;
-    return url !== null && url.startsWith('https://') ? url : null;
-  });
+  /** The server gives github.com links only; the client checks the host too rather than take that on trust. */
+  protected readonly githubUrl = computed(() => safeGitHubUrl(this.entry().item.url));
+  protected readonly sourceUrl = computed(() => safeGitHubUrl(this.entry().sourceUrl));
   protected readonly title = computed(() => {
     const { item } = this.entry();
     return item.title.trim() === '' ? `#${String(item.number)}` : item.title;

@@ -2,11 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
   decisionEntryFixture,
+  EDITED_DECISION,
   IMPORTED_DECISION,
   MARKUP_DECISION,
   PLAIN_DECISION,
   REPLACED_HIDDEN_DECISION,
   REPLACING_DECISION,
+  type DecisionLogViewer,
 } from '@console/entities/decision-log';
 import { provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import type { DecisionLogEntryDto } from '@shared/contracts';
@@ -14,13 +16,13 @@ import { DecisionEntry } from './decision-entry';
 
 function render(
   entry: DecisionLogEntryDto,
-  inputs: { terms?: string[]; member?: boolean; canMark?: boolean } = {},
+  inputs: { terms?: string[]; viewer?: DecisionLogViewer; canMark?: boolean } = {},
 ): HTMLElement {
   TestBed.configureTestingModule({ providers: [provideRouter([]), provideConsoleI18n()] });
   const fixture = TestBed.createComponent(DecisionEntry);
   fixture.componentRef.setInput('entry', entry);
   fixture.componentRef.setInput('terms', inputs.terms ?? []);
-  fixture.componentRef.setInput('member', inputs.member ?? false);
+  fixture.componentRef.setInput('viewer', inputs.viewer ?? 'owner');
   fixture.componentRef.setInput('canMark', inputs.canMark ?? false);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -66,6 +68,82 @@ describe('DecisionEntry', () => {
     expect(root.querySelector('mark')?.textContent).toBe('SeaweedFS');
   });
 
+  describe('the reader and the source (#1445)', () => {
+    const testid = (root: HTMLElement, id: string) => root.querySelector(`[data-testid="${id}"]`);
+    const noKind = decisionEntryFixture({ kind: null, categories: [] });
+
+    it('gives the owner «Ваши слова» and the «без вида» chip', () => {
+      const text = render(noKind).textContent;
+      expect(text).toContain('Ваши слова');
+      expect(text).toContain('без вида');
+    });
+
+    it('gives a member «Слова владельца» and no «без вида» chip', () => {
+      const text = render(noKind, { viewer: 'member' }).textContent;
+      expect(text).toContain('Слова владельца');
+      expect(text).not.toContain('без вида');
+    });
+
+    it('shows neither label, nor the chip, nor the mark while the role is unknown', () => {
+      const root = render(noKind, { viewer: 'unknown', canMark: true });
+      expect(root.textContent).not.toContain('Ваши слова');
+      expect(root.textContent).not.toContain('Слова владельца');
+      expect(root.textContent).not.toContain('без вида');
+      expect(testid(root, 'supersede-open')).toBeNull();
+    });
+
+    it('marks a comment edited after the decision, with its date, never naming who edited it', () => {
+      const chip = testid(render(EDITED_DECISION), 'decision-edited');
+      expect(chip?.textContent).toContain('Комментарий изменён после решения');
+      expect(chip?.getAttribute('title')).toMatch(/^Изменён .+ в .+$/);
+      expect(chip?.textContent).not.toMatch(/\bвы\b/);
+    });
+
+    it('has no edited chip on an entry never edited', () => {
+      expect(testid(render(decisionEntryFixture()), 'decision-edited')).toBeNull();
+    });
+
+    it('links to nothing on another host or scheme', () => {
+      const root = render(
+        decisionEntryFixture({
+          item: {
+            number: 12,
+            key: null,
+            title: 'Задача',
+            url: 'https://github.com.evil.example/x/y/issues/12',
+          },
+          sourceUrl: 'javascript:alert(1)',
+        }),
+      );
+      expect(root.querySelector('a[href*="evil"]')).toBeNull();
+      expect(root.querySelector('a[href^="javascript"]')).toBeNull();
+      expect(root.textContent).toContain('Задача недоступна');
+    });
+
+    it('links the item and the comment on github.com', () => {
+      const root = render(
+        decisionEntryFixture({
+          item: {
+            number: 12,
+            key: null,
+            title: 'Задача',
+            url: 'https://github.com/geeera/team-console/issues/12',
+          },
+          sourceUrl: 'https://github.com/geeera/team-console/issues/12#issuecomment-3',
+        }),
+      );
+      const links = [...root.querySelectorAll('a[target="_blank"]')].map((a) => a.getAttribute('href'));
+      expect(links).toContain('https://github.com/geeera/team-console/issues/12');
+      expect(links).toContain('https://github.com/geeera/team-console/issues/12#issuecomment-3');
+    });
+
+    it('draws an empty-kind redaction as the redaction mark', () => {
+      const root = render(decisionEntryFixture({ ownerSaid: 'ключ [redacted:] тут', questions: null }));
+      expect(root.querySelector('.decision-text__secret')).not.toBeNull();
+      expect(root.textContent).not.toContain('[redacted:]');
+    });
+  });
+
   describe('«Заменено» (#1327 S5)', () => {
     const testid = (root: HTMLElement, id: string) => root.querySelector(`[data-testid="${id}"]`);
 
@@ -79,7 +157,7 @@ describe('DecisionEntry', () => {
 
     it('never offers it to a member', () => {
       expect(
-        testid(render(decisionEntryFixture(), { canMark: true, member: true }), 'supersede-open'),
+        testid(render(decisionEntryFixture(), { canMark: true, viewer: 'member' }), 'supersede-open'),
       ).toBeNull();
     });
 
@@ -148,7 +226,7 @@ describe('DecisionEntry', () => {
     });
 
     it('says a hidden replacement exists without any link, date or id', () => {
-      const root = render(REPLACED_HIDDEN_DECISION, { member: true });
+      const root = render(REPLACED_HIDDEN_DECISION, { viewer: 'member' });
       expect(testid(root, 'decision-replaced')).not.toBeNull();
       expect(root.querySelector('article')?.classList).toContain('entry--replaced');
       const line = testid(root, 'decision-replaced-hidden');

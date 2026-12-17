@@ -4,6 +4,7 @@ import { DecisionLogApi } from './decision-log.api';
 import {
   decisionApiParamsOf,
   decisionLogFailureOf,
+  isQueryTooLong,
   NO_DECISION_FILTERS,
   searchQueryOf,
   withoutRefusedFilter,
@@ -24,27 +25,43 @@ const DROPPED_FILTERS_MAX = 4;
 export type DecisionLogStatus = 'idle' | 'loading' | 'ready' | 'forbidden' | 'error';
 
 /**
+ * What a failed read with a list on screen was asked to change: the search (a new `q`) or a filter. A retry of a
+ * failed search stays a search: the comparison is with the list on screen, not with the read that failed.
+ */
+export type DecisionLogReadChange = 'search' | 'filter';
+
+/**
  * The decision log as the «Решения» screen reads it (#1327 S3): one page at a time, newest first, for the filters in
- * the URL. A later read that fails keeps the list on screen: a refresh or «Показать ещё» sets `staleSince`, a search
- * sets `searchFailed`. Only the newest read lands, so a slow answer never overwrites a newer one. Never throws.
+ * the URL. A focused read (#1445) may start at an older entry: `prev` then reads the newer pages above it, prepended
+ * by `newer()`, and a refresh reads the focused page again rather than the first one. A later read that fails keeps
+ * the list on screen: a refresh, «Показать ещё» or «Показать новее» sets `staleSince`, a search or filter read sets
+ * `failedChange`. Only the newest read lands, so a slow answer never overwrites a newer one. Never throws.
  */
 @Injectable({ providedIn: 'root' })
 export class DecisionLogStore {
   private readonly api = inject(DecisionLogApi);
   /** Bumped by every read; an answer for an older number is dropped. */
   private generation = 0;
+  /** How many entries at the top «Показать новее» added above the focused page since the last load. */
+  private prepended = 0;
 
   readonly status = signal<DecisionLogStatus>('idle');
   readonly entries = signal<readonly DecisionLogEntryDto[]>([]);
   readonly total = signal(0);
   readonly next = signal<string | null>(null);
+  /** The cursor of the newer entries above a focused page, while there are any. */
+  readonly prev = signal<string | null>(null);
   readonly filters = signal<DecisionLogFilters>(NO_DECISION_FILTERS);
   readonly failure = signal<DecisionLogFailure | null>(null);
   /** A search or filter read is in flight with a list on screen. */
   readonly searching = signal(false);
   readonly loadingMore = signal(false);
-  /** The last search or filter read failed; the previous list stays. */
-  readonly searchFailed = signal(false);
+  readonly loadingNewer = signal(false);
+  /** The last search or filter read failed, and what it changed; the previous list stays. */
+  readonly failedChange = signal<DecisionLogReadChange | null>(null);
+  readonly searchFailed = computed(() => this.failedChange() !== null);
+  /** The last failure is a search over the API's length cap: repeating it cannot help (422 `q`). */
+  readonly queryTooLong = computed(() => isQueryTooLong(this.failure()));
   /** When the list on screen was read, if a refresh or «Показать ещё» failed since. */
   readonly staleSince = signal<Date | null>(null);
   /** When the list on screen was read. */
@@ -55,6 +72,9 @@ export class DecisionLogStore {
   readonly focused = signal<number | null>(null);
 
   readonly hasMore = computed(() => this.next() !== null);
+  readonly hasNewer = computed(() => this.prev() !== null);
+  /** The filters of the list on screen, so a failed read can tell a new search from a filter change. */
+  private shownFilters: DecisionLogFilters = NO_DECISION_FILTERS;
 
   /**
    * Reads the first page for `filters`, or the page that holds `focus`. A filter the API refuses (a kind the caller
@@ -64,7 +84,8 @@ export class DecisionLogStore {
   async load(filters: DecisionLogFilters, focus: number | null = null): Promise<void> {
     const generation = ++this.generation;
     const hasList = this.status() === 'ready';
-    this.filters.set(filters);
+    // A focused read is unfiltered (the API refuses focus with a filter), so its pages are read without them too.
+    this.filters.set(focus === null ? filters : NO_DECISION_FILTERS);
     if (hasList) {
       this.searching.set(true);
     } else {
@@ -76,11 +97,14 @@ export class DecisionLogStore {
         return;
       }
       this.entries.set(page.decisions);
+      this.prepended = 0;
       this.total.set(page.total);
       this.next.set(page.next);
+      this.prev.set(page.prev);
       this.focused.set(focus);
+      this.shownFilters = this.filters();
       this.failure.set(null);
-      this.searchFailed.set(false);
+      this.failedChange.set(null);
       this.staleSince.set(null);
       this.readAt.set(new Date());
       this.status.set('ready');
@@ -92,7 +116,8 @@ export class DecisionLogStore {
       const failure = decisionLogFailureOf(error);
       this.failure.set(failure);
       if (hasList) {
-        this.searchFailed.set(true);
+        const searched = searchQueryOf(filters.q) !== searchQueryOf(this.shownFilters.q);
+        this.failedChange.set(searched ? 'search' : 'filter');
       } else {
         this.status.set(failure.kind === 'forbidden' && focus === null ? 'forbidden' : 'error');
       }
@@ -164,20 +189,31 @@ export class DecisionLogStore {
     this.entries.update((rows) => rows.map((entry) => withSupersedeLink(entry, { earlier, later })));
   }
 
-  /** Reads the current filters again with the list kept (on return to the app, back online). */
+  /**
+   * Reads the current filters again with the list kept (on return to the app, back online). A focused list reads its
+   * focused page again, never the first page: the reader stays where the link put them, and the newer entries
+   * «Показать новее» put above it stay too, with the cursor above them.
+   */
   async refresh(): Promise<void> {
+    const focus = this.focused();
     if (this.status() !== 'ready') {
-      return this.load(this.filters());
+      return this.load(this.filters(), focus);
     }
     const generation = ++this.generation;
     try {
-      const page = await this.api.list(decisionApiParamsOf(this.filters()));
+      const page = await this.api.list(decisionApiParamsOf(this.filters(), { focus }));
       if (generation !== this.generation) {
         return;
       }
-      this.entries.set(page.decisions);
+      const kept = this.entries().slice(0, this.prepended);
+      const keptIds = new Set(kept.map((entry) => entry.id));
+      this.entries.set([...kept, ...page.decisions.filter((entry) => !keptIds.has(entry.id))]);
+      this.prepended = kept.length;
       this.total.set(page.total);
       this.next.set(page.next);
+      if (kept.length === 0) {
+        this.prev.set(page.prev);
+      }
       this.staleSince.set(null);
       this.readAt.set(new Date());
     } catch (error: unknown) {
@@ -216,6 +252,41 @@ export class DecisionLogStore {
       return null;
     } finally {
       this.loadingMore.set(false);
+    }
+  }
+
+  /**
+   * «Показать новее» (#1445): the page of entries just newer than the top of the list, prepended. Entries already on
+   * screen are skipped, so a page never repeats one. Returns the first new entry's id, or `null`.
+   */
+  async newer(): Promise<number | null> {
+    const before = this.prev();
+    if (before === null || this.loadingNewer()) {
+      return null;
+    }
+    const generation = this.generation;
+    this.loadingNewer.set(true);
+    try {
+      const page = await this.api.list(decisionApiParamsOf(this.filters(), { before }));
+      if (generation !== this.generation) {
+        return null;
+      }
+      const known = new Set(this.entries().map((entry) => entry.id));
+      const added = page.decisions.filter((entry) => !known.has(entry.id));
+      this.entries.update((rows) => [...added, ...rows]);
+      this.prepended += added.length;
+      this.total.set(page.total);
+      this.prev.set(page.prev);
+      this.staleSince.set(null);
+      return added[0]?.id ?? null;
+    } catch (error: unknown) {
+      if (generation === this.generation) {
+        this.failure.set(decisionLogFailureOf(error));
+        this.staleSince.set(this.readAt());
+      }
+      return null;
+    } finally {
+      this.loadingNewer.set(false);
     }
   }
 }
