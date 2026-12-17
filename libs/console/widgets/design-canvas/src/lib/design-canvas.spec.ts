@@ -120,6 +120,22 @@ describe('DesignCanvas', () => {
     ]);
   });
 
+  it('#1423 O8: one header row (title, «updated», Go to and Check again), the view switches in the toolbar under it', async () => {
+    const { answer, all, one } = await setup();
+    await answer();
+    const [head, toolbar] = all('.dc__head');
+    expect(head?.querySelector('h2')).not.toBeNull();
+    expect(head?.querySelector('[data-testid="canvas-loaded"]')).not.toBeNull();
+    const bar = head?.querySelector('tc-action-bar');
+    expect(bar?.querySelector('[data-testid="canvas-jump-open"]')).not.toBeNull();
+    expect(bar?.querySelector('[data-testid="canvas-check-again"]')?.classList).not.toContain(
+      'tc-button--sm',
+    );
+    expect(toolbar?.querySelector('[data-filter]')).not.toBeNull();
+    expect(toolbar?.querySelector('[data-theme-mode]')).not.toBeNull();
+    expect(one('[data-testid="canvas-jump-open"]')?.closest('.dc__head')).toBe(head);
+  });
+
   it('opens on the «Ждут вас» frame and offers to fly to it', async () => {
     const { answer, one } = await setup();
     await answer();

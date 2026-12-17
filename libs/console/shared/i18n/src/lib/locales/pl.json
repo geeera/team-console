@@ -593,7 +593,7 @@
     "emptyTitle": "W {{sprint}} nie ma jeszcze zadań",
     "emptyHint": "PM doda je na planowaniu.",
     "noSprintTitle": "Brak aktywnego sprintu",
-    "noSprintHint": "PM utworzy sprint na najbliższym planowaniu. PR i przebiegi są poniżej.",
+    "noSprintHint": "PM utworzy sprint na najbliższym planowaniu.",
     "error": {
       "unavailable": {
         "title": "Nie udało się wczytać tablicy",
@@ -2013,7 +2013,11 @@
       "invalid": "Taka godzina nie istnieje. Format: GG:MM, na przykład {{example}}.",
       "min": "Godzina nie może być wcześniejsza niż {{time}}.",
       "max": "Godzina nie może być późniejsza niż {{time}}."
-    }
+    },
+    "more": "Więcej",
+    "moreActions": "Więcej działań",
+    "actionUnavailable": "Teraz niedostępne",
+    "actionBusy": "Już trwa"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2481,14 @@
       "all": "Wszystkie projekty",
       "offWhy": "Niedostępne offline.",
       "picked": "Wybrano: {{value}}"
+    },
+    "actionBar": {
+      "title": "Raport tygodniowy",
+      "export": "Eksportuj",
+      "share": "Udostępnij",
+      "duplicate": "Duplikuj",
+      "create": "Utwórz",
+      "pressed": "Naciśnięto: {{action}}"
     }
   },
   "review": {

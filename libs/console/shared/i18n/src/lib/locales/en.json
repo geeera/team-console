@@ -593,7 +593,7 @@
     "emptyTitle": "No issues in {{sprint}} yet",
     "emptyHint": "The PM adds them at planning.",
     "noSprintTitle": "No active sprint",
-    "noSprintHint": "The PM creates one at the next planning. PRs and runs are below.",
+    "noSprintHint": "The PM creates one at the next planning.",
     "error": {
       "unavailable": {
         "title": "Couldn't load the board",
@@ -2013,7 +2013,11 @@
       "invalid": "That isn't a valid time. Type it as HH:MM, for example {{example}}.",
       "min": "Choose {{time}} or later.",
       "max": "Choose {{time}} or earlier."
-    }
+    },
+    "more": "More",
+    "moreActions": "More actions",
+    "actionUnavailable": "Not available right now",
+    "actionBusy": "Already in progress"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2481,14 @@
       "all": "All projects",
       "offWhy": "Not available offline.",
       "picked": "Picked: {{value}}"
+    },
+    "actionBar": {
+      "title": "Weekly report",
+      "export": "Export",
+      "share": "Share",
+      "duplicate": "Duplicate",
+      "create": "Create",
+      "pressed": "Pressed: {{action}}"
     }
   },
   "review": {

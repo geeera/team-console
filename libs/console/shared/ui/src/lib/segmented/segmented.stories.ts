@@ -17,6 +17,7 @@ import { Segment, SegmentedRadio } from './segmented';
       [stackOnPhone]="stackOnPhone()"
       [wrap]="wrap()"
       [off]="off()"
+      [legendHidden]="legendHidden()"
       [attr.aria-busy]="off() ? 'true' : null"
     >
       @for (kind of kinds; track kind) {
@@ -41,6 +42,7 @@ class SegmentedStory {
   readonly stackOnPhone = input(false);
   readonly wrap = input(false);
   readonly off = input(false);
+  readonly legendHidden = input(false);
   protected readonly kinds = ['feature', 'bug', 'chore'] as const;
   protected readonly chosen = signal<(typeof this.kinds)[number]>('feature');
   protected readonly hintKey = computed(() => `stories.segmented.${this.chosen()}Hint`);
@@ -122,6 +124,10 @@ export const Wrapped: Story = {
 export const Disabled: Story = { render: () => ({ template: '<tc-story-segmented-disabled />' }) };
 /** #1222: busy while the choice is saved — still focusable, a click changes nothing. */
 export const Off: Story = { render: () => ({ template: '<tc-story-segmented [off]="true" />' }) };
+/** #1423 O8: a view switch in a toolbar row; the legend is read, not shown. */
+export const LegendHidden: Story = {
+  render: () => ({ template: '<tc-story-segmented [legendHidden]="true" />' }),
+};
 /** #1145 T5: raised paper on a sunken track in «Пульт», day and night. */
 export const PultDay: Story = { ...pultDay };
 export const PultNight: Story = { ...pultNight };

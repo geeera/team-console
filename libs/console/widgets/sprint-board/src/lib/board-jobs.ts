@@ -45,8 +45,8 @@ export function isolatedName(name: string): string {
  * `runnerAvailability` and the caller's role on this project: the owner's Run now (with an offline or paused line
  * above it) and the team's Start/Stop under it (#1042, kept with its reason beside the «no runner» block), the
  * member's one line, or the «no runner» block instead of the form. The form waits until availability
- * is known, so it never flashes before a «no runner» block. Then the jobs a runner holds and the queue, then the last
- * jobs that ended. Reads the board's `JobsStore`; runner names, the pause and the D3 runner come from the caller, who
+ * is known, so it never flashes before a «no runner» block. Then the projected content (the board's runs heading,
+ * #1423 C6) and one tray with the jobs a runner holds, the queue and the last jobs that ended. Reads the board's `JobsStore`; runner names, the pause and the D3 runner come from the caller, who
  * reads the account's runners.
  */
 @Component({
@@ -68,7 +68,8 @@ export function isolatedName(name: string): string {
     TranslocoPipe,
   ],
   template: `
-    <h3 #heading class="board-jobs__heading" tabindex="-1">{{ 'jobs.view.title' | transloco }}</h3>
+    <!-- #1423 C6: a kicker at the level of the column's other sections (PR, runs), not a title over them. -->
+    <h2 #heading class="board-jobs__heading tc-kicker" tabindex="-1">{{ 'jobs.view.title' | transloco }}</h2>
 
     @if (isLoading()) {
       <tc-state-block
@@ -182,7 +183,12 @@ export function isolatedName(name: string): string {
           <tc-run-board-line [slug]="slug()" />
         }
       }
+    }
 
+    <!-- The board's runs heading (#1423 C6): over the jobs a runner holds and the last ones, under Run now. -->
+    <ng-content />
+
+    @if (!isLoading()) {
       @switch (store.status()) {
         @case ('forbidden') {
           <tc-state-block
@@ -208,77 +214,82 @@ export function isolatedName(name: string): string {
           </tc-state-block>
         }
         @case ('ready') {
-          <div class="board-jobs__head">
-            <h4 class="board-jobs__title">{{ 'jobs.view.current' | transloco }}</h4>
-            <button
-              tc-button
-              size="sm"
-              variant="quiet"
-              type="button"
-              class="board-jobs__refresh"
-              data-testid="jobs-refresh"
-              [loading]="store.refreshing()"
-              (click)="refresh()"
-            >
-              <tc-icon name="refresh" size="sm" />
-              {{ 'jobs.view.refresh' | transloco }}
-            </button>
+          <!-- #1423 V10: both lists on one surface instead of bare text between cards. -->
+          <div class="board-jobs__lists" data-testid="jobs-lists">
+            <div class="board-jobs__head">
+              <h3 class="board-jobs__title">{{ 'jobs.view.current' | transloco }}</h3>
+              <button
+                tc-button
+                size="sm"
+                variant="quiet"
+                type="button"
+                class="board-jobs__refresh"
+                data-testid="jobs-refresh"
+                [loading]="store.refreshing()"
+                (click)="refresh()"
+              >
+                <tc-icon name="refresh" size="sm" />
+                {{ 'jobs.view.refresh' | transloco }}
+              </button>
+            </div>
+            @if (store.failure(); as stale) {
+              <p class="board-jobs__note" role="status" data-testid="jobs-stale">
+                {{ 'jobs.view.staleNote' | transloco }} {{ failureKey(stale) | transloco }}
+              </p>
+            }
+            @if (store.current().length > 0) {
+              <ul class="board-jobs__list" data-testid="jobs-current">
+                @for (job of store.current(); track job.id) {
+                  <li>
+                    <tc-job-card
+                      [job]="job"
+                      [runnerName]="runnerOf(job)"
+                      [events]="store.eventsOf(job.id)"
+                      [eventsFailed]="store.eventFailures().has(job.id)"
+                      [actionsSetupLink]="actionsSetupLink()"
+                      [isOwner]="canRun()"
+                      [heldRunnerName]="heldRunnerOf(job)"
+                      [limitsLink]="limitsLink"
+                      [showsCost]="ownsAccount()"
+                    />
+                  </li>
+                }
+              </ul>
+            } @else {
+              <tc-state-block
+                kind="empty"
+                compact
+                data-testid="jobs-empty"
+                [title]="'jobs.view.empty' | transloco"
+                [description]="
+                  (canRun() && noneKind() === null ? 'jobs.view.emptyHint' : 'jobs.view.emptyHintMember')
+                    | transloco
+                "
+              />
+            }
+            @if (store.recent().length > 0) {
+              <h3 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h3>
+              <ul class="board-jobs__list" data-testid="jobs-recent">
+                @for (job of store.recent(); track job.id) {
+                  <li>
+                    <tc-job-card
+                      [job]="job"
+                      [runnerName]="runnerOf(job)"
+                      [events]="store.eventsOf(job.id)"
+                      [actionsSetupLink]="actionsSetupLink()"
+                      [showsCost]="ownsAccount()"
+                    />
+                  </li>
+                }
+              </ul>
+            } @else if (store.current().length > 0) {
+              <!-- With nothing running either, the empty line above already says the whole section is empty. -->
+              <h3 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h3>
+              <p class="board-jobs__note" data-testid="jobs-recent-empty">
+                {{ 'jobs.view.recentEmpty' | transloco }}
+              </p>
+            }
           </div>
-          @if (store.failure(); as stale) {
-            <p class="board-jobs__note" role="status" data-testid="jobs-stale">
-              {{ 'jobs.view.staleNote' | transloco }} {{ failureKey(stale) | transloco }}
-            </p>
-          }
-          @if (store.current().length > 0) {
-            <ul class="board-jobs__list" data-testid="jobs-current">
-              @for (job of store.current(); track job.id) {
-                <li>
-                  <tc-job-card
-                    [job]="job"
-                    [runnerName]="runnerOf(job)"
-                    [events]="store.eventsOf(job.id)"
-                    [eventsFailed]="store.eventFailures().has(job.id)"
-                    [actionsSetupLink]="actionsSetupLink()"
-                    [isOwner]="canRun()"
-                    [heldRunnerName]="heldRunnerOf(job)"
-                    [limitsLink]="limitsLink"
-                    [showsCost]="ownsAccount()"
-                  />
-                </li>
-              }
-            </ul>
-          } @else {
-            <tc-state-block
-              kind="empty"
-              compact
-              data-testid="jobs-empty"
-              [title]="'jobs.view.empty' | transloco"
-              [description]="
-                (canRun() && noneKind() === null ? 'jobs.view.emptyHint' : 'jobs.view.emptyHintMember')
-                  | transloco
-              "
-            />
-          }
-          <h4 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h4>
-          @if (store.recent().length > 0) {
-            <ul class="board-jobs__list" data-testid="jobs-recent">
-              @for (job of store.recent(); track job.id) {
-                <li>
-                  <tc-job-card
-                    [job]="job"
-                    [runnerName]="runnerOf(job)"
-                    [events]="store.eventsOf(job.id)"
-                    [actionsSetupLink]="actionsSetupLink()"
-                    [showsCost]="ownsAccount()"
-                  />
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="board-jobs__note" data-testid="jobs-recent-empty">
-              {{ 'jobs.view.recentEmpty' | transloco }}
-            </p>
-          }
         }
       }
     }
@@ -299,10 +310,8 @@ export function isolatedName(name: string): string {
       gap: var(--space-3);
     }
 
-    /* #1246: the column's top level, one step above the 14px card titles and list headers under it. */
     .board-jobs__heading {
       margin: 0;
-      font: var(--type-card-title);
     }
 
     .board-jobs__heading:focus {
@@ -329,6 +338,17 @@ export function isolatedName(name: string): string {
       border: var(--border-w) solid var(--border);
       border-radius: var(--r-surface);
       background: var(--surface);
+    }
+
+    /* A tray the job cards lie on: one surface for the two lists, whatever they hold. */
+    .board-jobs__lists {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border: var(--border-w) solid var(--border);
+      border-radius: var(--r-surface);
+      background: var(--bg-sunken);
     }
 
     .board-jobs__member {

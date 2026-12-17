@@ -5,6 +5,7 @@
 export * from './tokens/breakpoints';
 export * from './tokens/motion';
 
+export * from './lib/action-bar/action-bar';
 export * from './lib/app-tile/app-tile';
 export * from './lib/arrival/arrival';
 export * from './lib/banner/banner';

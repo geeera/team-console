@@ -593,7 +593,7 @@
     "emptyTitle": "Noch keine Aufgaben in {{sprint}}",
     "emptyHint": "Der PM fügt sie bei der Planung hinzu.",
     "noSprintTitle": "Kein aktiver Sprint",
-    "noSprintHint": "Der PM legt bei der nächsten Planung einen an. PRs und Läufe stehen unten.",
+    "noSprintHint": "Der PM legt bei der nächsten Planung einen an.",
     "error": {
       "unavailable": {
         "title": "Board konnte nicht geladen werden",
@@ -2013,7 +2013,11 @@
       "invalid": "Diese Uhrzeit ist ungültig. Geben Sie sie als HH:MM ein, zum Beispiel {{example}}.",
       "min": "Wählen Sie {{time}} Uhr oder später.",
       "max": "Wählen Sie {{time}} Uhr oder früher."
-    }
+    },
+    "more": "Mehr",
+    "moreActions": "Weitere Aktionen",
+    "actionUnavailable": "Gerade nicht verfügbar",
+    "actionBusy": "Läuft bereits"
   },
   "stories": {
     "demoLeaf": {
@@ -2477,6 +2481,14 @@
       "all": "Alle Projekte",
       "offWhy": "Offline nicht verfügbar.",
       "picked": "Gewählt: {{value}}"
+    },
+    "actionBar": {
+      "title": "Wochenbericht",
+      "export": "Exportieren",
+      "share": "Teilen",
+      "duplicate": "Duplizieren",
+      "create": "Erstellen",
+      "pressed": "Gedrückt: {{action}}"
     }
   },
   "review": {

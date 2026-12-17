@@ -222,8 +222,9 @@ test('the key status is on the first screen: sprint, demo date and the four tile
     );
     await expectAboveFold(
       page,
-      page.getByTestId('runs').getByRole('heading', { level: 2 }),
-      'the runs heading',
+      // #1423 C6: the lane opens with «Team jobs», the runs heading follows it.
+      page.getByTestId('runs').getByRole('heading', { level: 2 }).first(),
+      'the runs lane heading',
     );
     await expect(page.getByRole('tablist')).toHaveCount(0);
   }
@@ -401,7 +402,9 @@ test('the runs tile shows the runs and moves focus to them; «Ждут вас» 
     await expect(runs).toBeFocused();
     await expect(page.getByRole('tab', { name: RUNS_TAB })).toHaveAttribute('aria-selected', 'true');
   } else {
-    await expect(runs.getByRole('heading', { level: 2 })).toBeFocused();
+    await expect(
+      runs.getByRole('heading', { level: 2, name: new RegExp(ru('board.runs.title')) }),
+    ).toBeFocused();
     await expect(runs).toHaveClass(/tc-arrival/);
   }
   await expectAccessible(page, 'board after a tile jump');

@@ -22,7 +22,7 @@ import {
   type RunPhase,
 } from '@console/entities/orchestration';
 import { projectQuestionsRouteOf } from '@console/entities/project';
-import { costTextOf, projectAnalyticsLinkOf, ProjectCostApi } from '@console/entities/analytics';
+import { costTextOf, ProjectCostApi } from '@console/entities/analytics';
 import { ScheduleLine } from '@console/entities/schedule';
 import type { TeamGraphPhase, TeamGraphRunState } from '@console/entities/team-graph';
 import { TeamStatusStore } from '@console/entities/team-run';
@@ -186,8 +186,6 @@ export class RunView {
         };
   });
   protected readonly questionsLink = computed(() => projectQuestionsRouteOf(this.slug()));
-  /** «Аналитика проекта» (#783): how this team has delivered, from the page that shows it working. */
-  protected readonly analyticsLink = computed(() => projectAnalyticsLinkOf(this.slug()));
 
   protected readonly pauseReasonKey = computed(() => {
     if (!this.isActive() || this.teamStatus.slug() !== this.slug()) {

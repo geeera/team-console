@@ -19,10 +19,22 @@ import { SpacePane } from './space-pane';
   imports: [BoardFolders, Button, Icon, SprintBoard, TranslocoPipe],
   template: `
     <ng-template #plan>
-      <button tc-button size="sm" type="button" data-testid="create-sprint" (click)="createSprint()">
+      <button tc-button type="button" data-testid="create-sprint" (click)="createSprint()">
         <tc-icon name="plus" size="sm" />
         {{ 'sprintNew.create' | transloco }}
       </button>
+    </ng-template>
+    <!-- #557: the next sprints and the backlog; the board places them (#1423 O6: under an empty sprint's strip). -->
+    <ng-template #backlog let-lifted>
+      @if (project(); as project) {
+        <tc-board-folders
+          [class.board-section__folders]="!lifted"
+          [slug]="project.slug"
+          [lifted]="lifted"
+          [initialSection]="section()"
+          (createSprint)="createSprint()"
+        />
+      }
     </ng-template>
     @if (project(); as project) {
       <!-- #766: with the Commands pane beside the board, its Move demo and Ask the PM are already on screen. -->
@@ -31,21 +43,13 @@ import { SpacePane } from './space-pane';
         [initialTab]="tab()"
         [sprintActions]="!isPaneOpen()"
         [planAction]="isTracker() ? plan : null"
+        [backlog]="project.isOnConsoleTracker ? backlog : null"
       />
-      @if (project.isOnConsoleTracker) {
-        <!-- #557: the next sprints and the backlog, under the current sprint and its lists. -->
-        <tc-board-folders
-          class="board-section__folders"
-          [slug]="project.slug"
-          [initialSection]="section()"
-          (createSprint)="createSprint()"
-        />
-      }
     }
   `,
   styles: `
     .board-section__folders {
-      margin-top: var(--space-6);
+      margin-top: var(--space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

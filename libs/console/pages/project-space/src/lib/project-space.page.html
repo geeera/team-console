@@ -8,47 +8,56 @@
     {{ project()?.displayName ?? slug() }}
   </h1>
   } @if (!isPhone()) {
-  <a
-    tc-button
-    variant="quiet"
-    class="space__analytics"
-    data-testid="project-analytics"
-    [routerLink]="analyticsLink().path"
-    [queryParams]="analyticsLink().queryParams"
-  >
-    <tc-icon name="chart" size="sm" />
-    {{ 'analytics.projectLink' | transloco }}
-  </a>
-  } @if (!isPhone() && canFind()) {
-  <button
-    tc-button
-    type="button"
-    class="space__find"
-    data-testid="find-open"
-    aria-keyshortcuts="/"
-    (click)="openFind()"
-  >
-    <tc-icon name="search" size="sm" />
-    {{ 'find.title' | transloco }}
-    <kbd class="tc-kbd" aria-hidden="true">/</kbd>
-  </button>
-  } @if (!isPhone()) {
-  <button
-    tc-button
-    type="button"
-    class="space__commands"
-    data-testid="commands-open"
-    aria-controls="tc-space-commands"
-    aria-keyshortcuts="K"
-    [attr.aria-label]="'commands.openAria' | transloco: { name: commandsProject().name }"
-    [attr.aria-expanded]="isPaneOpen()"
-    (click)="toggleCommands()"
-  >
-    <tc-icon name="sliders" size="sm" />
-    {{ 'commands.open' | transloco }}
-    <kbd class="tc-kbd" aria-hidden="true">K</kbd>
-  </button>
-  <tc-new-task-button [slug]="slug()" />
+  <!-- #1423 O8: the header is one row; what does not fit beside the name goes into «Ещё», Commands and New task stay. -->
+  <tc-action-bar class="space__actions">
+    <a
+      tc-button
+      variant="quiet"
+      class="space__analytics"
+      data-testid="project-analytics"
+      tcActionIcon="chart"
+      [tcAction]="'analytics.projectLink' | transloco"
+      [routerLink]="analyticsLink().path"
+      [queryParams]="analyticsLink().queryParams"
+    >
+      <tc-icon name="chart" size="sm" />
+      {{ 'analytics.projectLink' | transloco }}
+    </a>
+    @if (canFind()) {
+    <button
+      tc-button
+      type="button"
+      class="space__find"
+      data-testid="find-open"
+      aria-keyshortcuts="/"
+      tcActionIcon="search"
+      [tcAction]="'find.title' | transloco"
+      (click)="openFind()"
+    >
+      <tc-icon name="search" size="sm" />
+      {{ 'find.title' | transloco }}
+      <kbd class="tc-kbd" aria-hidden="true">/</kbd>
+    </button>
+    }
+    <button
+      tc-button
+      type="button"
+      class="space__commands"
+      data-testid="commands-open"
+      aria-controls="tc-space-commands"
+      aria-keyshortcuts="K"
+      tcActionPinned
+      [tcAction]="'commands.open' | transloco"
+      [attr.aria-label]="'commands.openAria' | transloco: { name: commandsProject().name }"
+      [attr.aria-expanded]="isPaneOpen()"
+      (click)="toggleCommands()"
+    >
+      <tc-icon name="sliders" size="sm" />
+      {{ 'commands.open' | transloco }}
+      <kbd class="tc-kbd" aria-hidden="true">K</kbd>
+    </button>
+    <tc-new-task-button tcActionPinned [tcAction]="'quickTask.new' | transloco" [slug]="slug()" />
+  </tc-action-bar>
   <!-- #1145: the section tabs on a row of their own under the title and its actions, so nothing wraps alone. -->
   <div class="space__tabs">
     <nav tc-tab-bar [attr.aria-label]="'space.sections' | transloco">

@@ -5,7 +5,7 @@ export {
   SprintBoard,
   retryDelaySeconds,
 } from './lib/sprint-board';
-export type { BoardFailure, SprintBoardProject } from './lib/sprint-board';
+export type { BoardBacklogContext, BoardFailure, SprintBoardProject } from './lib/sprint-board';
 export { BoardFolder, FOLDER_LANE_PAGE } from './lib/board-folder';
 export type { BoardFolderSpec, BoardFolderState } from './lib/board-folder';
 export {

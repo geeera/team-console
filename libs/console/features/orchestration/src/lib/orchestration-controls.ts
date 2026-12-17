@@ -51,6 +51,7 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
     <section
       class="orchestration"
       data-testid="orchestration"
+      [class.orchestration--headless]="headless()"
       [attr.data-state]="store.run()?.state ?? store.status()"
       [attr.aria-labelledby]="headless() ? null : titleId"
       [attr.aria-label]="headless() ? ('orchestration.title' | transloco) : null"
@@ -113,6 +114,13 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
       flex-direction: column;
       align-items: flex-start;
       gap: var(--space-2);
+    }
+
+    /* In a header row (#1423 O8) the lines under the button take its width instead of widening the row past it. */
+    .orchestration--headless .orchestration__reason,
+    .orchestration--headless .orchestration__outcome {
+      width: 0;
+      min-width: 100%;
     }
 
     .orchestration__title {

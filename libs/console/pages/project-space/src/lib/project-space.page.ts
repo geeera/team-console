@@ -27,6 +27,8 @@ import { NewTaskButton } from '@console/features/create-task';
 import { InstallCard } from '@console/features/install-app';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
+  ActionBar,
+  ActionBarItem,
   Button,
   focusAfterRender,
   Icon,
@@ -73,6 +75,8 @@ const SECTION_ICONS: Record<SpaceSection, IconName> = {
 @Component({
   selector: 'tc-project-space-page',
   imports: [
+    ActionBar,
+    ActionBarItem,
     Button,
     CommandsPane,
     Icon,

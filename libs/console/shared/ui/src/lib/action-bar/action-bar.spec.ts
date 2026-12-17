@@ -1,0 +1,201 @@
+import { By } from '@angular/platform-browser';
+import { ApplicationInitStatus, Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideConsoleI18n } from '@console/shared/i18n';
+import { Button } from '../button/button';
+import { Menu, type MenuSpec } from '../menu/menu';
+import { ActionBar, ActionBarItem, actionsToCollapse } from './action-bar';
+
+describe('actionsToCollapse', () => {
+  it('keeps every action when the row fits', () => {
+    expect(actionsToCollapse([100, 100, 100], [false, false, false], 8, 60, 316)).toEqual([]);
+  });
+
+  it('moves the first unpinned actions out until the row and «Ещё» fit', () => {
+    // 3 × 100 + 2 gaps = 316 > 300; with «Ещё»: 316 + 8 + 60 = 384 → drop the first (276), then fits.
+    expect(actionsToCollapse([100, 100, 100], [false, false, false], 8, 60, 300)).toEqual([0]);
+    expect(actionsToCollapse([100, 100, 100], [false, false, false], 8, 60, 200)).toEqual([0, 1]);
+  });
+
+  it('never moves a pinned action, even when the pinned ones alone do not fit', () => {
+    expect(actionsToCollapse([100, 100, 100], [false, true, true], 8, 60, 150)).toEqual([0]);
+    expect(actionsToCollapse([100, 100], [true, true], 8, 60, 50)).toEqual([]);
+  });
+
+  it('skips pinned actions in DOM order and takes the next unpinned one', () => {
+    expect(actionsToCollapse([100, 100, 100], [true, false, false], 8, 60, 280)).toEqual([1]);
+  });
+});
+
+@Component({
+  imports: [ActionBar, ActionBarItem, Button],
+  template: `
+    <tc-action-bar [collapse]="collapse()">
+      <button
+        tc-button
+        type="button"
+        data-testid="export"
+        tcAction="Export"
+        tcActionIcon="share"
+        [attr.aria-busy]="exportBusy() ? 'true' : null"
+        (click)="pressed.set('export')"
+      >
+        Export <kbd>E</kbd>
+      </button>
+      <button
+        tc-button
+        type="button"
+        data-testid="share"
+        tcAction="Share"
+        [attr.aria-disabled]="shareOff() ? 'true' : null"
+        [attr.aria-describedby]="shareOff() ? 'share-why' : null"
+        (click)="pressed.set('share')"
+      >
+        Share
+      </button>
+      <button
+        tc-button
+        type="button"
+        data-testid="create"
+        tcAction="Create"
+        tcActionPinned
+        (click)="pressed.set('create')"
+      >
+        Create
+      </button>
+    </tc-action-bar>
+    <p id="share-why">Nothing to share yet</p>
+  `,
+})
+class Host {
+  readonly collapse = signal(true);
+  readonly pressed = signal<string | null>(null);
+  readonly shareOff = signal(false);
+  readonly exportBusy = signal(false);
+}
+
+const WIDTH = 100;
+const MORE_WIDTH = 60;
+
+async function render(available: number) {
+  TestBed.configureTestingModule({ imports: [Host], providers: [provideConsoleI18n()] });
+  await TestBed.inject(ApplicationInitStatus).donePromise;
+  const fixture = TestBed.createComponent(Host);
+  const root = fixture.nativeElement as HTMLElement;
+  fixture.detectChanges();
+  const bar = root.querySelector('tc-action-bar') as HTMLElement;
+  Object.defineProperty(bar, 'clientWidth', { configurable: true, value: available });
+  bar.querySelectorAll<HTMLElement>('button').forEach((button) => {
+    const width = button.dataset['testid'] === 'action-bar-more' ? MORE_WIDTH : WIDTH;
+    button.getBoundingClientRect = () => ({ width }) as DOMRect;
+  });
+  await fixture.whenStable();
+  fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance.measure();
+  fixture.detectChanges();
+  return { fixture, root, bar, more: root.querySelector('[data-testid="action-bar-more"]') as HTMLElement };
+}
+
+const shown = (element: Element | null): boolean => (element as HTMLElement).style.display !== 'none';
+
+describe('ActionBar', () => {
+  it('shows every action and no «Ещё» when they fit', async () => {
+    const { root, more } = await render(400);
+    expect(
+      ['export', 'share', 'create'].every((id) => shown(root.querySelector(`[data-testid="${id}"]`))),
+    ).toBe(true);
+    expect(shown(more)).toBe(false);
+  });
+
+  it('moves the first actions into «Ещё», which says it opens a menu', async () => {
+    const { root, bar, more } = await render(250);
+    expect(shown(root.querySelector('[data-testid="export"]'))).toBe(false);
+    expect(shown(root.querySelector('[data-testid="share"]'))).toBe(false);
+    expect(shown(root.querySelector('[data-testid="create"]'))).toBe(true);
+    expect(shown(more)).toBe(true);
+    expect(more.textContent).toContain('Ещё');
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(bar.dataset['collapsed']).toBe('2');
+  });
+
+  it('lists the hidden actions by their names and presses the one picked', async () => {
+    const { fixture, more } = await render(250);
+    let spec: MenuSpec | null = null;
+    vi.spyOn(TestBed.inject(Menu), 'open').mockImplementation(async (_opener, given) => {
+      spec = given;
+      return '0';
+    });
+    more.click();
+    await fixture.whenStable();
+    const opened = spec as MenuSpec | null;
+    expect(opened?.label).toBe('Другие действия');
+    expect(opened?.groups[0]?.items.map((item) => [item.label, item.icon ?? null])).toEqual([
+      ['Export', 'share'],
+      ['Share', null],
+    ]);
+    expect(fixture.componentInstance.pressed()).toBe('export');
+  });
+
+  it('keeps a hidden action that is off or busy off in the menu, with its reason, and never presses it', async () => {
+    const { fixture, more } = await render(250);
+    fixture.componentInstance.shareOff.set(true);
+    fixture.componentInstance.exportBusy.set(true);
+    fixture.detectChanges();
+    let spec: MenuSpec | null = null;
+    let pick: string | null = '1';
+    vi.spyOn(TestBed.inject(Menu), 'open').mockImplementation(async (_opener, given) => {
+      spec = given;
+      return pick;
+    });
+    more.click();
+    await fixture.whenStable();
+    const opened = spec as MenuSpec | null;
+    expect(opened?.groups[0]?.items.map((item) => [item.label, item.off ?? null])).toEqual([
+      ['Export', 'Уже выполняется'],
+      ['Share', 'Nothing to share yet'],
+    ]);
+    expect(fixture.componentInstance.pressed()).toBeNull();
+
+    // Disabled without a reason to point at: it says it is unavailable now.
+    const button = fixture.nativeElement.querySelector('[data-testid="export"]') as HTMLButtonElement;
+    button.removeAttribute('aria-busy');
+    button.disabled = true;
+    pick = null;
+    more.click();
+    await fixture.whenStable();
+    expect((spec as MenuSpec | null)?.groups[0]?.items[0]?.off).toBe('Сейчас недоступно');
+  });
+
+  it('wraps instead of collapsing when collapse is off', async () => {
+    const { fixture, root, more } = await render(250);
+    fixture.componentInstance.collapse.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(
+      ['export', 'share', 'create'].every((id) => shown(root.querySelector(`[data-testid="${id}"]`))),
+    ).toBe(true);
+    expect(shown(more)).toBe(false);
+  });
+});
+
+describe('ActionBarItem', () => {
+  @Component({
+    imports: [ActionBarItem],
+    template: `<span tcAction="Wrapped" style="display: contents"
+      ><button type="button">A</button><a href="/b">B</a></span
+    >`,
+  })
+  class ContentsHost {}
+
+  it("measures a display: contents host by its children, from the first one's left to the last one's right", () => {
+    TestBed.configureTestingModule({ imports: [ContentsHost] });
+    const fixture = TestBed.createComponent(ContentsHost);
+    fixture.detectChanges();
+    const item = fixture.debugElement.query(By.directive(ActionBarItem)).injector.get(ActionBarItem);
+    const [first, last] = item.boxes();
+    expect(item.boxes()).toHaveLength(2);
+    (first as HTMLElement).getBoundingClientRect = () => ({ left: 10, right: 90, width: 80 }) as DOMRect;
+    (last as HTMLElement).getBoundingClientRect = () => ({ left: 100, right: 160, width: 60 }) as DOMRect;
+    expect(item.width()).toBe(150);
+  });
+});

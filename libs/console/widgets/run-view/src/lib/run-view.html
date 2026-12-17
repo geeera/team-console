@@ -1,4 +1,6 @@
 <section class="run-view__frame" aria-labelledby="tc-run-view-title" data-testid="run-view">
+  <!-- #1423 O8: one row — the title and its meta left, the view switch and Start right; the project header already
+       links the project's analytics, so the run no longer repeats it. -->
   <header class="run-view__header">
     <div class="run-view__heading-row">
       <h1 #heading id="tc-run-view-title" class="run-view__title" tabindex="-1">
@@ -13,69 +15,62 @@
         <tc-live-dot [paused]="phase() === 'stalled' || pauseReasonKey() !== null" />{{ 'run.boardLine' |
         transloco: { n: story.orchestration.steps, max: max } }}
       </span>
-      } }
+      } } @if (startedAt(); as started) {
+      <p class="run-view__since" data-testid="run-started">
+        {{ 'jobs.card.startedAt' | transloco }}
+        <time [attr.datetime]="started">{{ started | localTime }}</time>
+        @if (elapsedMs(); as ms) { · {{ 'run.child.elapsed' | transloco: { duration: (ms | localDuration) } }}
+        }
+      </p>
+      }
+      <div class="run-view__tools">
+        <fieldset
+          tc-segmented
+          legendHidden
+          class="run-view__switch"
+          data-testid="run-view-switch"
+          [legend]="'teamGraph.view.legend' | transloco"
+        >
+          <label tc-segment>
+            <input
+              type="radio"
+              name="tc-run-view"
+              value="graph"
+              [checked]="view() === 'graph'"
+              (change)="setView('graph')"
+            />
+            {{ 'teamGraph.view.graph' | transloco }}
+          </label>
+          <label tc-segment>
+            <input
+              type="radio"
+              name="tc-run-view"
+              value="steps"
+              [checked]="view() === 'steps'"
+              (change)="setView('steps')"
+            />
+            {{ 'teamGraph.view.steps' | transloco }}
+          </label>
+        </fieldset>
+        @if (canManage()) {
+        <tc-orchestration-controls
+          class="run-view__controls"
+          headless
+          [slug]="slug()"
+          [availability]="jobs.availability()"
+          [startKey]="phase() === 'ended' ? 'run.last.again' : 'orchestration.start'"
+          (changed)="onChanged()"
+        />
+        }
+      </div>
     </div>
-    @if (startedAt(); as started) {
-    <p class="run-view__since" data-testid="run-started">
-      {{ 'jobs.card.startedAt' | transloco }}
-      <time [attr.datetime]="started">{{ started | localTime }}</time>
-      @if (elapsedMs(); as ms) { · {{ 'run.child.elapsed' | transloco: { duration: (ms | localDuration) } }} }
-    </p>
-    }
-    <a
-      tc-button
-      variant="quiet"
-      size="sm"
-      class="run-view__analytics"
-      data-testid="run-analytics"
-      [routerLink]="analyticsLink().path"
-      [queryParams]="analyticsLink().queryParams"
-    >
-      <tc-icon name="chart" size="sm" />{{ 'analytics.projectLink' | transloco }}
-    </a>
     <!-- #1037: the next scheduled start, or why the last one was skipped; nothing while the schedule is off. -->
     <tc-schedule-line class="run-view__schedule" [slug]="slug()" />
-    @if (canManage()) {
-    <tc-orchestration-controls
-      class="run-view__controls"
-      headless
-      [slug]="slug()"
-      [availability]="jobs.availability()"
-      [startKey]="phase() === 'ended' ? 'run.last.again' : 'orchestration.start'"
-      (changed)="onChanged()"
-    />
-    } @else if (isMember()) {
+    @if (!canManage() && isMember()) {
     <p class="run-view__member" data-testid="run-member">
       <tc-icon name="lock" size="sm" /><span>{{ 'run.member' | transloco }}</span>
     </p>
     }
-    <fieldset
-      tc-segmented
-      class="run-view__switch"
-      data-testid="run-view-switch"
-      [legend]="'teamGraph.view.legend' | transloco"
-    >
-      <label tc-segment>
-        <input
-          type="radio"
-          name="tc-run-view"
-          value="graph"
-          [checked]="view() === 'graph'"
-          (change)="setView('graph')"
-        />
-        {{ 'teamGraph.view.graph' | transloco }}
-      </label>
-      <label tc-segment>
-        <input
-          type="radio"
-          name="tc-run-view"
-          value="steps"
-          [checked]="view() === 'steps'"
-          (change)="setView('steps')"
-        />
-        {{ 'teamGraph.view.steps' | transloco }}
-      </label>
-    </fieldset>
   </header>
 
   <p class="tc-sr-only" role="status" data-testid="run-announcement">{{ announcement() }}</p>

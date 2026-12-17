@@ -53,6 +53,17 @@ class WrapHost {}
 @Component({
   imports: [Segment, SegmentedRadio],
   template: `
+    <fieldset tc-segmented legend="View" legendHidden>
+      <label tc-segment><input type="radio" name="view" value="graph" checked /> Graph</label>
+      <label tc-segment><input type="radio" name="view" value="steps" /> Steps</label>
+    </fieldset>
+  `,
+})
+class LegendHiddenHost {}
+
+@Component({
+  imports: [Segment, SegmentedRadio],
+  template: `
     <fieldset tc-segmented legend="Model" [off]="off()">
       <label tc-segment
         ><input type="radio" name="model" value="opus" checked (change)="changes = changes + 1" /> Opus</label
@@ -110,6 +121,17 @@ describe('SegmentedRadio', () => {
     ];
     expect(radios.map((radio) => radio.value)).toEqual(['feature', 'bug', 'chore']);
     expect(group?.lastElementChild?.id).toBe('h');
+  });
+
+  it('shows its legend unless asked to keep it for assistive tech only', async () => {
+    const root = await render();
+    expect(root.querySelector('legend')?.classList.contains('tc-sr-only')).toBe(false);
+
+    const hidden = TestBed.createComponent(LegendHiddenHost);
+    hidden.detectChanges();
+    const legend = (hidden.nativeElement as HTMLElement).querySelector('legend');
+    expect(legend?.textContent?.trim()).toBe('View');
+    expect(legend?.classList.contains('tc-sr-only')).toBe(true);
   });
 
   it('makes the whole segment the label of its radio, so a tap chooses it', async () => {

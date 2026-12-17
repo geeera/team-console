@@ -46,24 +46,11 @@
   color: var(--text-2);
 }
 
-.board__plan {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--space-3);
-}
-
-.board__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-
-/* The iPhone layout: the actions get their own row under the title. */
+/* The iPhone layout: the actions get their own row under the title, from its start, wrapping as they need. */
 @media (max-width: 899.98px) {
   .board__actions {
     flex-basis: 100%;
-    margin-left: 0;
+    justify-content: flex-start;
   }
 }
 
@@ -126,6 +113,20 @@
 }
 
 /*
+ * #1423 O6: an empty or missing sprint with no backlog to lift (a GitHub-tracker project) leaves the tasks column one
+ * strip high: the strip spans the board and the PRs and runs share the row under it, instead of a void beside them.
+ */
+@container (min-width: 560px) {
+  .board__sections--lean:not(.tc-tabs--active) {
+    grid-template-areas:
+      'tasks tasks'
+      'pulls runs';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+}
+
+/*
  * #1145 X3: beside a task or run pane (the page's `beside-pane` container) the board is the secondary column; under
  * `--cq-split-min` it falls back to one column (issues, then PRs and runs) instead of squeezing cards to 230 px.
  * Without a pane there is no such container, so the 1024 px screen and the Commands pane keep two columns (#294).
@@ -154,19 +155,23 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto;
   }
+
+  .board__sections--lean:not(.tc-tabs--active) {
+    grid-template-areas:
+      'tasks tasks'
+      'pulls runs';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
 }
 
+/* The look is the kit's one kicker (`.tc-kicker`), shared with the column's «Team jobs»; only the layout is here. */
 .board__section-title {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
   white-space: nowrap;
-  color: var(--text-2);
   scroll-margin-top: var(--space-4);
 }
 

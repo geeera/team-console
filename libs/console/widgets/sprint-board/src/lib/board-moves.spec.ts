@@ -3,7 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { itemFixture } from '@console/entities/item';
 import type { ItemMove } from '@console/features/move-item';
 import type { ItemDto, ItemSummaryDto } from '@shared/contracts';
-import { itemsAfterMove, movesSection, placedInLane, type MoveFocusContext } from './board-moves';
+import {
+  focusAfterLeaving,
+  itemsAfterMove,
+  moveButtonOf,
+  movesSection,
+  placedInLane,
+  type MoveFocusContext,
+} from './board-moves';
 
 // #456: after a reorder the section shows the lane as the server answered it, without a reload.
 
@@ -167,5 +174,39 @@ describe('itemsAfterMove', () => {
     itemsAfterMove(move, 5, items, context(arrivals));
     await settle();
     expect(document.activeElement).toBe(button4);
+  });
+});
+
+describe('focus after a move on a board that hosts its folders (#1423 S6)', () => {
+  // The sprint's lane holds only the leaving row; the backlog folder inside the board has a lane of the same status.
+  function board(): HTMLElement {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <h2 class="board__title" tabindex="-1">Sprint 01</h2>
+      <tc-lane data-status="in-progress"><div role="heading">В работе</div>
+        <tc-list-row data-number="1"><button data-move="1">⋯</button></tc-list-row>
+      </tc-lane>
+      <tc-board-folder data-folder="backlog">
+        <tc-lane data-status="in-progress"><div role="heading">В работе (backlog)</div>
+          <tc-list-row data-number="2"><button data-move="2">⋯</button></tc-list-row>
+        </tc-lane>
+      </tc-board-folder>`;
+    return root;
+  }
+
+  it("never lands in a folder: the board's own lane heading, or its fallback once the lane is gone", () => {
+    const root = board();
+    const fallback = () => root.querySelector<HTMLElement>('.board__title');
+    const target = focusAfterLeaving(root, 1, fallback);
+    expect(target()?.textContent).toBe('В работе');
+    root.querySelector('tc-lane')?.remove();
+    expect(target()).toBe(root.querySelector('.board__title'));
+  });
+
+  it('finds a ⋯ only in its own section', () => {
+    const root = board();
+    expect(moveButtonOf(root, 2)).toBeNull();
+    const folder = root.querySelector<HTMLElement>('tc-board-folder') as HTMLElement;
+    expect(moveButtonOf(folder, 2)?.dataset['move']).toBe('2');
   });
 });

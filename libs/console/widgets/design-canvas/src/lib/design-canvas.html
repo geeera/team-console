@@ -1,19 +1,38 @@
+<!-- #1423 O8: the header is one row — title and «updated» left, Go to and Check again right («Ещё» when narrow);
+     the view switches (filter, theme) make the toolbar row under it. -->
 <div class="dc__head">
   <h2 class="dc__title">{{ 'artifacts.title' | transloco }}</h2>
   @if (board()) {
   <p class="dc__note" data-testid="canvas-loaded">
     {{ 'artifacts.loadedAt' | transloco: { time: loadedTime() } }}
   </p>
-  <button
-    tc-button
-    size="sm"
-    type="button"
-    data-testid="canvas-check-again"
-    [loading]="refreshing()"
-    (click)="checkAgain()"
-  >
-    {{ 'artifacts.checkAgain' | transloco }}
-  </button>
+  <tc-action-bar [collapse]="!isPhone()">
+    @if (frames().length > 0) {
+    <button
+      tc-button
+      type="button"
+      data-testid="canvas-jump-open"
+      aria-controls="dc-jump"
+      tcActionIcon="search"
+      [tcAction]="t('jump')"
+      [attr.aria-expanded]="jumpOpen()"
+      (click)="toggleJump()"
+    >
+      <tc-icon name="search" size="sm" /> {{ t('jump') }}
+    </button>
+    }
+    <button
+      tc-button
+      type="button"
+      data-testid="canvas-check-again"
+      tcActionIcon="refresh"
+      [tcAction]="'artifacts.checkAgain' | transloco"
+      [loading]="refreshing()"
+      (click)="checkAgain()"
+    >
+      {{ 'artifacts.checkAgain' | transloco }}
+    </button>
+  </tc-action-bar>
   }
 </div>
 
@@ -31,17 +50,6 @@
 </section>
 } @if (frames().length > 0) {
 <div class="dc__head">
-  <button
-    tc-button
-    size="sm"
-    type="button"
-    data-testid="canvas-jump-open"
-    aria-controls="dc-jump"
-    [attr.aria-expanded]="jumpOpen()"
-    (click)="toggleJump()"
-  >
-    <tc-icon name="search" size="sm" /> {{ t('jump') }}
-  </button>
   <div class="dc__segments" role="group" [attr.aria-label]="t('filter.legend')">
     @for (item of filters; track item) {
     <button

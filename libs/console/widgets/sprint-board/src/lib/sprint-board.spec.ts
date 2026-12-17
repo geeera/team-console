@@ -20,7 +20,7 @@ import { runnerFixture } from '@console/entities/runner';
 import { CORE_STATUSES, projectSprintUrl } from '@console/entities/sprint';
 import { localTimeOf, provideConsoleI18n, TranslocoService } from '@console/shared/i18n';
 import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
-import { BREAKPOINTS, Icon } from '@console/shared/ui';
+import { ActionBar, BREAKPOINTS, Icon } from '@console/shared/ui';
 import { OWNER_ACCOUNT_ID, problemTypeOf } from '@shared/contracts';
 import type {
   ItemSummaryDto,
@@ -51,6 +51,7 @@ import {
   tileLayoutOf,
   visibleItemsOf,
 } from './sprint-board';
+import { BoardMoves } from './board-moves';
 
 // The plugin's own sprint (`backlog list --milestone`, `sprint-metrics`) for real repositories, written by
 // libs/worker/read-models/fixtures/golden.py.
@@ -128,16 +129,25 @@ function sprint(overrides: Partial<SprintDto> = {}): SprintDto {
 
 @Component({
   imports: [SprintBoard],
-  template: `<tc-sprint-board
-    [project]="project()"
-    [initialTab]="tab()"
-    [sprintActions]="sprintActions()"
-  />`,
+  template: `<ng-template #plan><button type="button" data-testid="plan">Plan</button></ng-template>
+    <ng-template #backlog let-lifted
+      ><p data-testid="backlog-stub" [attr.data-lifted]="lifted">Backlog</p></ng-template
+    >
+    <tc-sprint-board
+      [project]="project()"
+      [initialTab]="tab()"
+      [sprintActions]="sprintActions()"
+      [planAction]="withPlan() ? plan : null"
+      [backlog]="withBacklog() ? backlog : null"
+    />`,
 })
 class Host {
   readonly project = signal<SprintBoardProject>(TC);
   readonly tab = signal<string | null>(null);
   readonly sprintActions = signal(true);
+  /** The page's Create a sprint and backlog folders (#1423 O6), stood in for by plain markup. */
+  readonly withPlan = signal(false);
+  readonly withBacklog = signal(false);
 }
 
 /** The shell's «waiting for you» counts; `null` until the first read answered. */
@@ -548,7 +558,10 @@ describe('SprintBoard', () => {
       await settle();
 
       const lane = root.querySelector('[data-testid="runs"]') as HTMLElement;
-      expect(lane.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Последние прогоны 5');
+      // #1423 C6: «Team jobs» and the runs are sibling kickers, the runs heading over the runs themselves.
+      expect([...lane.querySelectorAll('h2')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(
+        ['Задачи команды', 'Последние прогоны 5'],
+      );
       expect(lane.querySelector('tc-list')?.getAttribute('aria-label')).toBe('Журнал прогонов GitHub');
       const rows = [...lane.querySelectorAll<HTMLElement>('[data-testid="run"]')].map((row) => [
         row.querySelector('[tc-row-title]')?.textContent?.trim(),
@@ -694,6 +707,111 @@ describe('SprintBoard', () => {
     );
     expect(root.querySelector('tc-lanes')).toBeNull();
     expect(root.querySelector('[data-testid="pulls"]')?.textContent).toContain('Открытых пул-реквестов нет');
+  });
+
+  describe('#1423 O6: an empty or missing sprint lifts the backlog into the tasks column', () => {
+    const empty = () =>
+      sprint({ issues: [], byStatus: {}, planned: 0, shipped: 0, carriedOver: 0, openPullRequests: [] });
+    const none = () => ({ ...empty(), milestone: null });
+    const withBacklog = (host: Host) => {
+      host.withBacklog.set(true);
+      host.withPlan.set(true);
+    };
+    const stub = (root: HTMLElement) => root.querySelector('[data-testid="backlog-stub"]');
+
+    it('an empty sprint is a one-row strip at the start of its column, the backlog right under it', async () => {
+      const { root, settle } = await render(false, withBacklog);
+      http.expectOne(projectSprintUrl(TC.slug)).flush(empty());
+      await settle();
+
+      const strip = root.querySelector('[data-testid="empty-sprint"]') as HTMLElement;
+      expect(strip.classList).toContain('tc-state-block--start');
+      const tasks = root.querySelector('.board__tasks') as HTMLElement;
+      expect(tasks.contains(stub(root))).toBe(true);
+      expect(stub(root)?.getAttribute('data-lifted')).toBe('true');
+      // The strip first, then the backlog: the board's next work reads straight on.
+      expect(
+        strip.compareDocumentPosition(stub(root) as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(root.querySelector('.board__sections')?.classList).not.toContain('board__sections--lean');
+    });
+
+    it('no sprint is the same strip, with Create a sprint in it and the backlog under it', async () => {
+      const { root, settle } = await render(false, withBacklog);
+      http.expectOne(projectSprintUrl(TC.slug)).flush(none());
+      await settle();
+
+      const strip = root.querySelector('[data-testid="no-sprint"]') as HTMLElement;
+      expect(strip.classList).toContain('tc-state-block--start');
+      expect(strip.querySelector('.tc-state-block__actions [data-testid="plan"]')).not.toBeNull();
+      expect(root.querySelector('.board__tasks')?.contains(stub(root))).toBe(true);
+      expect(stub(root)?.getAttribute('data-lifted')).toBe('true');
+    });
+
+    it('a sprint with tasks keeps the backlog under the whole board', async () => {
+      const { root, settle } = await render(false, withBacklog);
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint());
+      await settle();
+
+      expect(root.querySelector('.board__tasks')?.contains(stub(root))).toBe(false);
+      expect(stub(root)?.getAttribute('data-lifted')).toBe('false');
+      const tabs = root.querySelector('tc-tabs') as HTMLElement;
+      expect(
+        tabs.compareDocumentPosition(stub(root) as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('places the backlog once the board answered, and under a board that failed to load', async () => {
+      const { root, settle } = await render(false, withBacklog);
+      expect(stub(root)).toBeNull();
+      http.expectOne(projectSprintUrl(TC.slug)).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      expect(root.querySelector('[data-testid="load-error"]')).not.toBeNull();
+      expect(stub(root)?.getAttribute('data-lifted')).toBe('false');
+    });
+
+    it('on the phone the backlog stays under the tabs', async () => {
+      const { root, settle } = await render(true, withBacklog);
+      http.expectOne(projectSprintUrl(TC.slug)).flush(empty());
+      await settle();
+      expect(root.querySelector('.board__tasks')?.contains(stub(root))).toBe(false);
+      expect(stub(root)?.getAttribute('data-lifted')).toBe('false');
+    });
+
+    it('with no backlog to lift, the strip spans the board and PRs and runs share the row under it', async () => {
+      const { root, settle } = await render();
+      http.expectOne(projectSprintUrl(TC.slug)).flush(empty());
+      await settle();
+      expect(root.querySelector('.board__sections')?.classList).toContain('board__sections--lean');
+      expect(stub(root)).toBeNull();
+    });
+  });
+
+  describe('#1423 O8: the sprint head is one row', () => {
+    it('puts the sprint actions in one bar of md buttons that collapses into «Ещё» on a wide board', async () => {
+      const { root, settle } = await render(false, (host) => host.withPlan.set(true));
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint());
+      await settle();
+
+      const bar = root.querySelector('.board__head tc-action-bar') as HTMLElement;
+      expect(bar).not.toBeNull();
+      expect(bar.querySelector('[data-testid="plan"]')).not.toBeNull();
+      for (const id of ['board-move-demo', 'board-ask']) {
+        const button = bar.querySelector(`[data-testid="${id}"]`) as HTMLElement;
+        expect(button.classList).not.toContain('tc-button--sm');
+      }
+      expect(bar.querySelector('[data-testid="action-bar-more"]')).not.toBeNull();
+    });
+
+    it('on the phone the actions wrap under the title instead, with no «Ещё»', async () => {
+      const { fixture, root, settle } = await render(true);
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint());
+      await settle();
+      const bar = fixture.debugElement.query(By.directive(ActionBar)).componentInstance as ActionBar;
+      expect(bar.collapse()).toBe(false);
+      const more = root.querySelector('.board__head [data-testid="action-bar-more"]') as HTMLElement;
+      expect(more.style.display).toBe('none');
+    });
   });
 
   it('without a current sprint on the phone has only the PR and runs tabs', async () => {
@@ -1205,7 +1323,7 @@ describe('SprintBoard', () => {
       await settle();
       expect(runs.classList).toContain('tc-arrival');
       expect(pulls.classList).not.toContain('tc-arrival');
-      expect(document.activeElement).toBe(root.querySelector('[data-testid="runs"] h2'));
+      expect(document.activeElement).toBe(root.querySelector('[data-testid="runs"] h2.board__section-title'));
     });
 
     it('folds Done to its heading until Show, and Show keeps focus as «Свернуть»', async () => {
@@ -1508,7 +1626,7 @@ describe('SprintBoard', () => {
       expect(root.querySelector('[data-testid="team-stat"]')?.getAttribute('data-jobs')).toBe('running');
     });
 
-    it('with no jobs yet says nothing runs and offers Run now; the tile says no runs', async () => {
+    it('with no jobs yet says nothing runs in one line and offers Run now; the tile says no runs', async () => {
       const { root, settle } = await renderConsole();
       http
         .expectOne(JOBS)
@@ -1519,7 +1637,9 @@ describe('SprintBoard', () => {
       expect(root.querySelector('[data-testid="jobs-empty"]')?.textContent).toContain(
         'Сейчас ничего не выполняется',
       );
-      expect(root.querySelector('[data-testid="jobs-recent-empty"]')).not.toBeNull();
+      // #1423 C6: one empty line for the whole section, not a second one for the jobs that ended.
+      expect(root.querySelector('[data-testid="jobs-recent-empty"]')).toBeNull();
+      expect(root.querySelector('[data-testid="jobs-lists"]')?.textContent).not.toContain('Последние задачи');
     });
 
     it('names an unknown runner by a short id for a member, and shows the last failure on the tile', async () => {
@@ -2100,6 +2220,42 @@ describe('SprintBoard', () => {
       expect(root.querySelector('[data-testid="pulls"] a')?.getAttribute('href')).toBe(
         '/p/team-console/prs/45',
       );
+    });
+
+    it('#1423 S6: a task moved from the risen backlog into the empty sprint keeps the same backlog under the lanes', async () => {
+      const { root, settle, lanes } = await render(false, (host) => {
+        host.project.set(CONSOLE);
+        host.withBacklog.set(true);
+      });
+      http.expectOne(projectSprintUrl(TC.slug)).flush(sprint());
+      http
+        .expectOne(JOBS)
+        .flush({ jobs: [], nextCursor: null, runnerAvailability: 'ready', canRunNow: true });
+      http
+        .expectOne('/api/v1/accounts')
+        .flush({ accounts: [{ id: OWNER_ACCOUNT_ID, slug: 'o', name: 'O', role: 'member' }] });
+      http.expectOne(sprintsUrl(TC.slug)).flush({ sprints: [trackerSprint(4, '2026-10-16')] });
+      await settle();
+      http.expectOne((request) => request.url === itemsUrl(TC.slug)).flush({ items: [], next: null });
+      await settle();
+      const backlog = root.querySelector('[data-testid="backlog-stub"]');
+      expect(root.querySelector('.board__tasks')?.contains(backlog)).toBe(true);
+
+      TestBed.inject(BoardMoves).handlers.moved({
+        item: itemFixture({ key: 'TC-21', number: 21, title: 'Task 21', sprint: 4, status: 'approved' }),
+        from: null,
+        to: 4,
+        isUndo: false,
+      });
+      await settle();
+
+      expect(lanes()['approved']).toBe(1);
+      expect(root.querySelector('[data-testid="empty-sprint"]')).toBeNull();
+      // The very same node: the folders were not destroyed, so their rows and the focus in them stay.
+      expect(root.querySelector('[data-testid="backlog-stub"]')).toBe(backlog);
+      expect(root.querySelector('.board__tasks')?.contains(backlog)).toBe(true);
+      const tabs = root.querySelector('tc-tabs') as HTMLElement;
+      expect(tabs.nextElementSibling?.matches('[data-testid="backlog-stub"]') ?? false).toBe(false);
     });
 
     it('says there is no current sprint when the tracker has no open one, and reads no items', async () => {

@@ -42,7 +42,7 @@ import {
   movesSection,
   placedInLane,
 } from './board-moves';
-import { hiddenCountOf, laneNameOf, PREFERRED_LANES, visibleItemsOf } from './sprint-board';
+import { BOARD_LIST_LIMIT, hiddenCountOf, laneNameOf, PREFERRED_LANES, visibleItemsOf } from './sprint-board';
 
 /** Rows a folder lane adds per «Show 30 more» (#108 §2). */
 export const FOLDER_LANE_PAGE = 30;
@@ -90,6 +90,11 @@ export class BoardFolder {
   readonly folder = input.required<BoardFolderSpec>();
   /** Shown or collapsed; showing an unloaded folder loads it. */
   readonly open = model(false);
+  /**
+   * #1423 O6: the folder is the board's next work under an empty sprint, so a lane starts with the board's first
+   * `BOARD_LIST_LIMIT` rows, like the sprint's own lanes; «Show more» then adds the usual page.
+   */
+  readonly preview = input(false);
 
   readonly state = signal<BoardFolderState>({ kind: 'idle' });
   /** Tasks moved in during this visit, shown at the end of their lane (#558). */
@@ -287,6 +292,22 @@ export class BoardFolder {
       arrivals: this.arrivals,
     });
     this.state.set({ kind: 'loaded', items });
+    if (move.isUndo && move.to === mine && this.preview()) {
+      this.revealRow(move.item.number);
+    }
+  }
+
+  /**
+   * The lifted backlog shows a short preview (#1423 S6), so a row Undo brings back may land past it: the lane opens
+   * up to that row, so the focus `itemsAfterMove` returns to its ⋯ has a row to land on.
+   */
+  private revealRow(number: number): void {
+    for (const lane of this.lanes() ?? []) {
+      const index = lane.issues.findIndex((issue) => issue.number === number);
+      if (index >= this.limitOf(lane.status)) {
+        this.shown.update((shown) => new Map(shown).set(lane.status, index + 1));
+      }
+    }
   }
 
   /** One of this folder's tasks took another place in its lane (#456): the lane follows, focus stays on its ⋯. */
@@ -303,7 +324,7 @@ export class BoardFolder {
   }
 
   private limitOf(status: string): number {
-    return this.shown().get(status) ?? FOLDER_LANE_PAGE;
+    return this.shown().get(status) ?? (this.preview() ? BOARD_LIST_LIMIT : FOLDER_LANE_PAGE);
   }
 
   /** The folder's open items, every page; a later load or the folder's end drops an earlier answer. */

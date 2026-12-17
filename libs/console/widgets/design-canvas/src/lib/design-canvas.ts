@@ -34,7 +34,15 @@ import { ProjectSetupLink } from '@console/entities/project';
 import { DesignEditor } from '@console/features/design-edit';
 import { DesignViewer } from '@console/features/design-viewer';
 import { localTimeOf, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, Callout, Icon, isPhoneSignal, StateBlock } from '@console/shared/ui';
+import {
+  ActionBar,
+  ActionBarItem,
+  Button,
+  Callout,
+  Icon,
+  isPhoneSignal,
+  StateBlock,
+} from '@console/shared/ui';
 import { type DesignBoardDecisionDto, type DesignStamp, type DesignTheme } from '@shared/contracts';
 import { CanvasDetails } from './canvas-details';
 import { CanvasFrame } from './canvas-frame';
@@ -102,6 +110,8 @@ function shotIdOf(shot: BoardShot): string {
 @Component({
   selector: 'tc-design-canvas',
   imports: [
+    ActionBar,
+    ActionBarItem,
     Button,
     Callout,
     CanvasDetails,

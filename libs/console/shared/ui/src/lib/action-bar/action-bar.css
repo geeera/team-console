@@ -1,0 +1,18 @@
+/*
+ * The room the parent leaves, not the actions' own width: the bar measures what is free beside the title. Wrapping
+ * stays as the last resort, for pinned actions wider than the row and for `collapse=false` (the phone).
+ */
+:host {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* An action keeps its own width; it never shrinks into a truncated label (#1423 D4). */
+:host ::ng-deep > * {
+  flex: none;
+}
