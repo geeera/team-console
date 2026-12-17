@@ -4,6 +4,7 @@ import { ru } from './support/i18n';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed } from './support/stack';
 import { createItem, patchItem, switchToConsoleTracker } from './support/tracker-seed';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * One-tap owner decisions on the option card (#1323 slice 2b), on the built Worker and the console tracker: the
@@ -44,16 +45,18 @@ async function recordDecisions(page: Page): Promise<Written[]> {
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const text = await response.text();
+    const fetched = await fetchRoute(route);
+    const text = fetched.text();
     // Evidence for the PR: the request the card sent and the Worker's answer.
-    console.log(`OPTION-CARD ${route.request().postData() ?? ''} -> ${String(response.status())} ${text}`);
+    console.log(
+      `OPTION-CARD ${route.request().postData() ?? ''} -> ${String(fetched.response.status())} ${text}`,
+    );
     written.push({
-      status: response.status(),
+      status: fetched.response.status(),
       body: JSON.parse(text) as Record<string, unknown>,
       request: route.request().postDataJSON() as Record<string, unknown>,
     });
-    await route.fulfill({ response, body: text });
+    await route.fulfill(forwarded(fetched));
   });
   return written;
 }

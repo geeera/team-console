@@ -9,7 +9,13 @@
   "targets": {
     "build": {
       "executor": "@angular/build:application",
-      "dependsOn": ["^build", { "projects": ["design-renderer"], "target": "page" }],
+      "dependsOn": [
+        "^build",
+        {
+          "projects": ["design-renderer"],
+          "target": "page"
+        }
+      ],
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
       "options": {
@@ -55,7 +61,10 @@
           "outputHashing": "all",
           "optimization": {
             "scripts": true,
-            "styles": { "minify": true, "inlineCritical": false },
+            "styles": {
+              "minify": true,
+              "inlineCritical": false
+            },
             "fonts": true
           },
           "serviceWorker": "apps/console/ngsw-config.json",
@@ -81,6 +90,9 @@
         "development": {
           "buildTarget": "console:build:development"
         }
+      },
+      "readyWhen": {
+        "signal": true
       }
     },
     "serve-static": {

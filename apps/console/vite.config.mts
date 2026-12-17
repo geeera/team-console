@@ -1,13 +1,15 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import angular from '@analogjs/vite-plugin-angular';
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 
 // Unit tests only; the app itself builds with @angular/build:application (see project.json).
 export default defineConfig(() => ({
+  resolve: {
+    tsconfigPaths: true,
+  },
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/console',
-  plugins: [angular({ tsconfig: 'tsconfig.spec.json' }), nxViteTsPaths()],
+  plugins: [angular({ tsconfig: 'tsconfig.spec.json' })],
   test: {
     name: 'console',
     watch: false,

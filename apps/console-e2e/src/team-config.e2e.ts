@@ -7,6 +7,7 @@ import { tabTo } from './support/keyboard';
 import { expectAccessibleInPult, startOnPaperDesk } from './support/skin';
 import { meetsMinTap } from './support/tap-target';
 import { switchToConsoleTracker } from './support/tracker-seed';
+import { fetchRoute } from './support/route-body';
 
 /**
  * Settings › Team (#688) end to end on the local stack: the owner opens Team from the project's settings, edits
@@ -60,8 +61,8 @@ async function routeView(page: Page, change: (view: TeamConfigDto) => TeamConfig
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    await route.fulfill({ response, json: change((await response.json()) as TeamConfigDto) });
+    const fetched = await fetchRoute(route);
+    await route.fulfill({ response: fetched.response, json: change(fetched.json() as TeamConfigDto) });
   });
 }
 
@@ -328,8 +329,11 @@ test('a member sees values only; the subscription says why it is off; the Batch 
     await routeView(page, (view) => ({ ...view, canManage: false }));
     // #1037: the schedule section below reads its own `canManage`; a member is told no there too.
     await page.route(`**/api/v1/projects/${SLUG}/schedule`, async (route: Route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { ...((await response.json()) as object), canManage: false } });
+      const fetched = await fetchRoute(route);
+      await route.fulfill({
+        response: fetched.response,
+        json: { ...(fetched.json() as object), canManage: false },
+      });
     });
     await openTeam(page);
     await expect(page.getByTestId('team-read-only')).toHaveText(ru('teamConfig.readOnly'));

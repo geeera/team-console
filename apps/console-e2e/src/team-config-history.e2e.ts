@@ -7,6 +7,7 @@ import { seedConsoleProjects } from './support/console-project';
 import { apiClient, type Stack } from './support/stack';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { meetsMinTap } from './support/tap-target';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * Settings › Team, slice 2 (#688) on the local stack: the revision history (n, author, time, reason; a diff in words,
@@ -177,9 +178,9 @@ test('a member opens a revision that changed the budget and reads the change as 
     await page.route(
       (url) => url.pathname === `${API}/revisions/2`,
       async (route) => {
-        const response = await route.fetch();
-        revisions.push(await response.json());
-        await route.fulfill({ response });
+        const fetched = await fetchRoute(route);
+        revisions.push(fetched.json());
+        await route.fulfill(forwarded(fetched));
       },
     );
 

@@ -5,6 +5,7 @@ import { scrollsSideways } from './support/keyboard';
 import { seedSessionMember, seedSessionOwners, signIn, type SessionOwner } from './support/session-owners';
 import { addProject, apiClient } from './support/stack';
 import { localD1, sqlText } from './support/tracker-seed';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * «Заменено» (#1327 S5) and the log's URL filters (S3 QA, UX §5.2). The owner marks an earlier decision as replaced
@@ -106,9 +107,9 @@ test('the owner marks a decision as replaced by a later one, and both entries li
   await signIn(page.context(), owner);
   const writes: number[] = [];
   await page.route('**/api/v1/decisions/*/supersede', async (route) => {
-    const response = await route.fetch();
-    writes.push(response.status());
-    await route.fulfill({ response });
+    const fetched = await fetchRoute(route);
+    writes.push(fetched.response.status());
+    await route.fulfill(forwarded(fetched));
   });
   await page.goto('/decisions');
   await expect(entries(page)).toHaveCount(4);

@@ -18,6 +18,7 @@ import {
 import { apiClient, seed } from './support/stack';
 import { localD1, switchToConsoleTracker } from './support/tracker-seed';
 import { pickOption } from './support/select';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * The limits policy at claim time (#1326 S3) end to end on the local stack. A real runner reports a rejected
@@ -71,9 +72,9 @@ async function captureJobs(page: Page): Promise<() => JobListDto> {
         await route.fallback();
         return;
       }
-      const response = await route.fetch();
-      seen = (await response.json()) as JobListDto;
-      await route.fulfill({ response });
+      const fetched = await fetchRoute(route);
+      seen = fetched.json() as JobListDto;
+      await route.fulfill(forwarded(fetched));
     },
   );
   return () => {

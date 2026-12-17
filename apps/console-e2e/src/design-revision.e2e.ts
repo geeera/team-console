@@ -18,6 +18,7 @@ import { apiClient, clearFakePulls, fakePost, seed, type Stack } from './support
 import { seedSessionMember, signIn } from './support/session-owners';
 import { localD1 } from './support/tracker-seed';
 import { pickOption } from './support/select';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * The design revision loop end to end (#1173, #780 S8): the owner edits a live frame in Правка on the design PR's
@@ -129,9 +130,9 @@ async function editAndSave(page: Page): Promise<DesignRevisionDto> {
   let created: DesignRevisionDto | null = null;
   await page.route(`**${REVISIONS}`, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
-    const response = await route.fetch();
-    created = (await response.json()) as DesignRevisionDto;
-    await route.fulfill({ response });
+    const fetched = await fetchRoute(route);
+    created = fetched.json() as DesignRevisionDto;
+    await route.fulfill(forwarded(fetched));
   });
   await save(page).click();
   const dialog = page.getByRole('alertdialog');

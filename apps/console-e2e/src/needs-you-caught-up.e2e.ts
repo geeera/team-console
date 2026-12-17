@@ -3,6 +3,7 @@ import type { NeedsYouDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
+import { fetchRoute } from './support/route-body';
 
 /**
  * #1423 C1/C3 on the mock stack (team-console with a sprint, private-product without one and with project.yml that
@@ -21,9 +22,9 @@ test.beforeAll(async ({ stack }) => {
 /** The stack's own Needs-you read with its cards taken out: every project's rows stay as the Worker reports them. */
 async function serveNoQuestions(page: Page): Promise<void> {
   await page.route(NEEDS_YOU, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as NeedsYouDto;
-    await route.fulfill({ response, json: { ...body, items: [] } });
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as NeedsYouDto;
+    await route.fulfill({ response: fetched.response, json: { ...body, items: [] } });
   });
 }
 

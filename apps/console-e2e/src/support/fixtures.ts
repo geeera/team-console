@@ -33,6 +33,7 @@ interface TestFixtures {
   allowedPageErrors: readonly RegExp[];
   pageErrors: void;
   stackHealth: void;
+  lateRoutes: void;
 }
 
 function externalStack(baseURL: string): Stack {
@@ -159,6 +160,16 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         stack.incidents().slice(before),
         'local stack servers that stopped serving during the test',
       ).toEqual([]);
+    },
+    { auto: true },
+  ],
+
+  // Every test: a route handler still reading when the context closes finds its response disposed (#1487). Nothing
+  // reads a capture past the test's end, so drop the late calls.
+  lateRoutes: [
+    async ({ page }, use) => {
+      await use();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
     },
     { auto: true },
   ],

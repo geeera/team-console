@@ -7,6 +7,7 @@ import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
 import { pickOption } from './support/select';
+import { fetchRoute } from './support/route-body';
 
 /** Marks a runner suspect in the worker's local D1, as a sighting from a second address would. */
 async function markSuspect(workerIndex: number, runnerId: string): Promise<void> {
@@ -76,9 +77,9 @@ test.beforeEach(async ({ page, stack }) => {
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...body, linuxInstall: null } });
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as Record<string, unknown>;
+    await route.fulfill({ response: fetched.response, json: { ...body, linuxInstall: null } });
   });
 });
 
@@ -527,10 +528,10 @@ test('a runner under all projects says which projects it does not take for want 
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const body = (await response.json()) as RunnerListDto;
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as RunnerListDto;
     await route.fulfill({
-      response,
+      response: fetched.response,
       json: {
         ...body,
         runners: body.runners.map((runner) =>
@@ -594,10 +595,10 @@ test('another owner’s subscription runner can lose projects but is not offered
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
-    const body = (await response.json()) as RunnerListDto;
+    const fetched = await fetchRoute(route);
+    const body = fetched.json() as RunnerListDto;
     await route.fulfill({
-      response,
+      response: fetched.response,
       json: {
         ...body,
         runners: body.runners.map((runner) =>

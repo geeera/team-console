@@ -6,6 +6,7 @@ import { asRunner, claimStatus, enrolRunner, type E2eRunner } from './support/ru
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
 import { switchToConsoleTracker } from './support/tracker-seed';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * The Commands panel of a console-tracker project reads `team_state` (#738): after a real runner's finish crosses the
@@ -112,9 +113,9 @@ test('a member sees the budget stop in the panel, and the status the api sends t
     await page.route(
       (url) => url.pathname === `/api/v1/projects/${SLUG}/team/status`,
       async (route) => {
-        const response = await route.fetch();
-        statuses.push((await response.json()) as TeamStatusDto);
-        await route.fulfill({ response });
+        const fetched = await fetchRoute(route);
+        statuses.push(fetched.json() as TeamStatusDto);
+        await route.fulfill(forwarded(fetched));
       },
     );
 

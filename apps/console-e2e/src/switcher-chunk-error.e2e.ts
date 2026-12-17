@@ -1,6 +1,7 @@
 import type { Route } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * The sidebar switcher is its own chunk (#1213). One gone after a deploy (#1292) must not leave the sidebar on its
@@ -18,14 +19,14 @@ test('a missing switcher chunk offers a reload, and the reload brings the switch
 }) => {
   const blocked: string[] = [];
   await page.route(/\.js(\?.*)?$/, async (route: Route) => {
-    const response = await route.fetch();
-    const body = await response.text();
+    const fetched = await fetchRoute(route);
+    const body = fetched.text();
     if (SWITCHER_DEFINITION.test(body)) {
       blocked.push(route.request().url());
       await route.abort('failed');
       return;
     }
-    await route.fulfill({ response, body });
+    await route.fulfill(forwarded(fetched));
   });
 
   await page.goto('/overview');

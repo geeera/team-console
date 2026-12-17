@@ -5,6 +5,7 @@ import { ru } from './support/i18n';
 import { startOnPaperDesk, turnOnPult } from './support/skin';
 import { seed } from './support/stack';
 import { localD1, sqlText } from './support/tracker-seed';
+import { fetchRoute } from './support/route-body';
 
 /**
  * The «Пульт» hero's «влито сегодня · за 30 дней» on All projects (#1257), on the real local stack, desktop and
@@ -55,10 +56,10 @@ async function keepOverviewAnswers(page: Page): Promise<{ url: URL; body: Overvi
   await page.route(
     (url) => url.pathname === '/api/v1/overview',
     async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as OverviewDto;
+      const fetched = await fetchRoute(route);
+      const body = fetched.json() as OverviewDto;
       answers.push({ url: new URL(route.request().url()), body });
-      await route.fulfill({ response, json: body });
+      await route.fulfill({ response: fetched.response, json: body });
     },
   );
   return answers;
