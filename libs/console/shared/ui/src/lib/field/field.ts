@@ -6,6 +6,7 @@ import {
   Directive,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
 
@@ -17,6 +18,10 @@ let nextFieldId = 0;
  * The control is the native `input` or `textarea` carrying `tcInput`, or a kit control that reads the field itself
  * (`tc-select`, `tc-date-picker`); a native `select` is never used (#1423, `tools/design-lint` fails on one). `note`
  * is a third line that stays under both (a preview of the value) and is part of the description too.
+ *
+ * The field owns the one error line (#1423 S9b): the caller's `error` when it has one, else what a kit control inside
+ * reports about its own value (`reportControlError`, NumberInput's «not a number» or range), so the control's words
+ * are never lost behind a caller that judges other things, and the control's `aria-describedby` points at that line.
  *
  * ```html
  * <tc-field [label]="t('repo.label')" [hint]="t('repo.hint')" [error]="repoError()" required>
@@ -32,7 +37,7 @@ let nextFieldId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'tc-field',
-    '[class.tc-field--invalid]': 'error() !== ""',
+    '[class.tc-field--invalid]': 'shownError() !== ""',
   },
 })
 export class Field {
@@ -52,6 +57,10 @@ export class Field {
 
   readonly showsOptional = computed(() => !this.required() && this.optionalHint());
 
+  private readonly controlError = signal('');
+  /** The error line shown and described: the caller's, else the control's own. */
+  readonly shownError = computed(() => this.error() || this.controlError());
+
   readonly id = `tc-field-${nextFieldId++}`;
   readonly controlId = `${this.id}-control`;
   readonly hintId = `${this.id}-hint`;
@@ -61,7 +70,7 @@ export class Field {
   /** The error replaces the hint in the template, so only one of them describes the control; the note adds to it. */
   readonly describedBy = computed(() => {
     const ids: string[] = [];
-    if (this.error()) {
+    if (this.shownError()) {
       ids.push(this.errorId);
     } else if (this.hint()) {
       ids.push(this.hintId);
@@ -71,6 +80,11 @@ export class Field {
     }
     return ids.length === 0 ? null : ids.join(' ');
   });
+
+  /** A kit control's own problem with its value, already translated; `''` when it has none. */
+  reportControlError(message: string): void {
+    this.controlError.set(message);
+  }
 }
 
 @Directive({
@@ -79,7 +93,7 @@ export class Field {
     class: 'tc-input',
     '[id]': 'field?.controlId ?? null',
     '[attr.aria-describedby]': 'field?.describedBy() ?? null',
-    '[attr.aria-invalid]': 'field?.error() ? "true" : null',
+    '[attr.aria-invalid]': 'field?.shownError() ? "true" : null',
     '[attr.aria-required]': 'field?.required() ? "true" : null',
   },
 })

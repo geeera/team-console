@@ -6,21 +6,24 @@
   aria-haspopup="listbox"
   [id]="controlId()"
   [class.tc-select__trigger--placeholder]="isPlaceholder()"
+  [class.tc-chip-pill]="isChip()"
+  [class.tc-chip-pill--on]="isChip() && on()"
   [attr.data-testid]="testId"
   [attr.data-value]="selected()"
   [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
   [attr.aria-controls]="isOpen() ? listboxId : null"
   [attr.aria-describedby]="describedByIds()"
   [attr.aria-invalid]="isInvalid() ? 'true' : null"
-  [attr.aria-required]="field?.required() ? 'true' : null"
-  [attr.aria-labelledby]="isChip() ? chipLabelId : null"
+  [attr.aria-required]="isRequired() ? 'true' : null"
+  [attr.aria-label]="isChip() ? listboxLabel() : null"
   [disabled]="isDisabled()"
   (click)="toggle()"
   (keydown)="onTriggerKeydown($event)"
   (blur)="onBlur()"
 >
   @if (isChip()) {
-  <span class="tc-select__chip-label" [id]="chipLabelId"
+  <!-- The chip is named by its label once («Проект»); the words on it are what it shows, the value («Все»). -->
+  <span class="tc-select__chip-label" aria-hidden="true"
     >{{ 'ui.select.chipLabel' | transloco: { label: listboxLabel() } }}</span
   >&ngsp; }
   <span class="tc-select__value" dir="auto" [attr.lang]="selectedOption()?.lang ?? null"

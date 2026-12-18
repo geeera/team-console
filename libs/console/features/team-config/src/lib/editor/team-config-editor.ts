@@ -469,14 +469,24 @@ export class TeamConfigEditor {
       cancelLabel: this.t('teamConfig.common.cancel'),
     });
     if (isConfirmed) {
-      this.store.replace(withPreset(draft, preset));
+      this.replaceFromOutside(withPreset(draft, preset));
     }
+  }
+
+  /**
+   * A draft the page sets as a whole (a preset): every number field takes it, even one whose value did not change — its
+   * invalid text would otherwise stay over the same value (#1423 S9b), as the fields only see a changed value.
+   */
+  private replaceFromOutside(next: TeamDraft): void {
+    this.store.replace(next);
+    this.typedInvalid.set(new Set());
+    this.epoch.update((epoch) => epoch + 1);
   }
 
   protected resetToPreset(): void {
     const draft = this.draft();
     if (draft !== null) {
-      this.store.replace(withPreset(draft, draft.preset));
+      this.replaceFromOutside(withPreset(draft, draft.preset));
       this.announce(
         this.t('teamConfig.preset.resetDone', { preset: this.t(`teamConfig.preset.${draft.preset}`) }),
       );

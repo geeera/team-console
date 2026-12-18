@@ -1,7 +1,4 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { ComponentPortal } from '@angular/cdk/portal';
+import { DialogRef } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
@@ -18,7 +15,6 @@ import {
   output,
   signal,
   viewChild,
-  type ComponentRef,
 } from '@angular/core';
 import {
   NG_VALIDATORS,
@@ -29,11 +25,10 @@ import {
 } from '@angular/forms';
 import { TranslocoService } from '@console/shared/i18n';
 import { isCalendarDate } from '@shared/contracts';
-import { Subscription } from 'rxjs';
-import { BREAKPOINTS } from '../../tokens/breakpoints';
 import { IconButton } from '../button/button';
 import { Field } from '../field/field';
 import { Icon } from '../icon/icon';
+import { openAnchoredPopover, panelPresentationOf, type AnchoredPopover } from '../popover/anchored-popover';
 import { Sheet } from '../sheet/sheet';
 import { DatePickerPanel, type DatePickerPanelData } from './date-picker-panel';
 import {
@@ -110,9 +105,7 @@ export class DatePicker implements ControlValueAccessor, Validator {
   readonly problemChange = output<DatePickerProblem | null>();
 
   protected readonly field = inject(Field, { optional: true });
-  private readonly overlay = inject(Overlay);
   private readonly sheet = inject(Sheet);
-  private readonly breakpoints = inject(BreakpointObserver);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -136,7 +129,7 @@ export class DatePicker implements ControlValueAccessor, Validator {
   protected readonly controlId = computed(() => this.inputId() ?? this.field?.controlId ?? null);
   protected readonly describedByIds = computed(() => this.describedBy() ?? this.field?.describedBy() ?? null);
   protected readonly isInvalid = computed(
-    () => this.invalid() || this.problemState() !== null || (this.field?.error() ?? '') !== '',
+    () => this.invalid() || this.problemState() !== null || (this.field?.shownError() ?? '') !== '',
   );
   protected readonly placeholder = computed(() => this.t('ui.datePicker.placeholder'));
   protected readonly toggleLabel = computed(() => {
@@ -149,13 +142,13 @@ export class DatePicker implements ControlValueAccessor, Validator {
   private onChange: (value: string | null) => void = () => undefined;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
-  private popover: { ref: OverlayRef; panel: ComponentRef<DatePickerPanel>; events: Subscription } | null =
-    null;
+  private popover: AnchoredPopover<DatePickerPanel> | null = null;
   private sheetRef: DialogRef<string | null> | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      this.disposePopover();
+      this.popover?.dispose();
+      this.popover = null;
       this.sheetRef?.close();
     });
   }
@@ -235,7 +228,7 @@ export class DatePicker implements ControlValueAccessor, Validator {
       selected ??
       this.lastValid ??
       firstAvailableFrom(isUnavailable(today) ? (bounds.min ?? today) : today, isUnavailable);
-    const presentation = this.breakpoints.isMatched(BREAKPOINTS.phone) ? 'sheet' : 'popover';
+    const presentation = panelPresentationOf(this.injector);
     const data: Omit<DatePickerPanelData, 'close'> = {
       presentation,
       selected,
@@ -275,45 +268,14 @@ export class DatePicker implements ControlValueAccessor, Validator {
   }
 
   private openPopover(data: Omit<DatePickerPanelData, 'close'>): void {
-    const spacing = this.spaceToken('--space-1');
-    const ref = this.overlay.create({
-      positionStrategy: this.overlay
-        .position()
-        .flexibleConnectedTo(this.group())
-        .withPositions([
-          { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: spacing },
-          { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -spacing },
-          { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: spacing },
-          { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -spacing },
-        ])
-        .withPush(true)
-        .withViewportMargin(spacing),
-      scrollStrategy: this.overlay.scrollStrategies.reposition(),
+    this.popover = openAnchoredPopover<DatePickerPanel, DatePickerPanelData>(this.injector, DatePickerPanel, {
+      origin: this.group().nativeElement,
+      align: 'start',
+      gap: this.spaceToken('--space-1'),
       panelClass: 'tc-date-popover-pane',
+      data: { ...data, close: (day: string | null) => this.closePopover(day, true) },
+      onOutside: () => this.closePopover(null, false),
     });
-    const injector = Injector.create({
-      parent: this.injector,
-      providers: [
-        {
-          provide: DIALOG_DATA,
-          useValue: { ...data, close: (day: string | null) => this.closePopover(day, true) },
-        },
-      ],
-    });
-    const panel = ref.attach(new ComponentPortal(DatePickerPanel, null, injector));
-    const events = new Subscription();
-    // A keydown subscription makes the popover the overlay the CDK sends Escape to, so the dialog under it stays open;
-    // the panel itself handles the key.
-    events.add(ref.keydownEvents().subscribe());
-    events.add(
-      ref.outsidePointerEvents().subscribe((event) => {
-        const target = event.target instanceof Node ? event.target : null;
-        if (target === null || !this.group().nativeElement.contains(target)) {
-          this.closePopover(null, false);
-        }
-      }),
-    );
-    this.popover = { ref, panel, events };
   }
 
   private closePopover(day: string | null, shouldReturnFocus: boolean): void {
@@ -329,15 +291,9 @@ export class DatePicker implements ControlValueAccessor, Validator {
     if (shouldReturnFocus) {
       this.returnFocus();
     }
-    popover.events.unsubscribe();
+    popover.release();
     popover.panel.instance.isClosing.set(true);
-    void this.afterExit(popover.panel.location.nativeElement).then(() => popover.ref.dispose());
-  }
-
-  private disposePopover(): void {
-    this.popover?.events.unsubscribe();
-    this.popover?.ref.dispose();
-    this.popover = null;
+    void this.afterExit(popover.panel.location.nativeElement).then(() => popover.dispose());
   }
 
   /** Waits for the popover's exit animation; at once where there is none (reduced motion is 1 ms, jsdom has none). */

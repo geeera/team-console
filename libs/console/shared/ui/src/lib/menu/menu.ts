@@ -1,10 +1,6 @@
-import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Overlay } from '@angular/cdk/overlay';
-import { ComponentPortal } from '@angular/cdk/portal';
 import { inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BREAKPOINTS } from '../../tokens/breakpoints';
+import { openAnchoredPopover, panelPresentationOf } from '../popover/anchored-popover';
 import { Sheet } from '../sheet/sheet';
 import { MenuPanel, type MenuPanelData, type MenuSpec } from './menu-panel';
 
@@ -18,13 +14,11 @@ export type { MenuGroup, MenuItem, MenuSpec } from './menu-panel';
  */
 @Injectable({ providedIn: 'root' })
 export class Menu {
-  private readonly overlay = inject(Overlay);
   private readonly sheet = inject(Sheet);
-  private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
 
   open(opener: HTMLElement, spec: MenuSpec): Promise<string | null> {
-    return this.breakpoints.isMatched(BREAKPOINTS.phone)
+    return panelPresentationOf(this.injector) === 'sheet'
       ? this.openSheet(opener, spec)
       : this.openPopover(opener, spec);
   }
@@ -45,47 +39,24 @@ export class Menu {
 
   private openPopover(opener: HTMLElement, spec: MenuSpec): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      const ref = this.overlay.create({
-        positionStrategy: this.overlay
-          .position()
-          .flexibleConnectedTo(opener)
-          .withPositions([
-            { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top' },
-            { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom' },
-            { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' },
-            { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom' },
-          ])
-          .withPush(true),
-        scrollStrategy: this.overlay.scrollStrategies.reposition(),
-        panelClass: 'tc-menu-pane',
-      });
       let isDone = false;
       const close = (id: string | null): void => {
         if (isDone) {
           return;
         }
         isDone = true;
-        subscriptions.forEach((subscription) => subscription.unsubscribe());
-        ref.dispose();
+        popover.dispose();
         opener.focus();
         resolve(id);
       };
-      const injector = Injector.create({
-        parent: this.injector,
-        providers: [{ provide: DIALOG_DATA, useValue: { spec, presentation: 'popover', close } }],
+      const popover = openAnchoredPopover<MenuPanel, MenuPanelData>(this.injector, MenuPanel, {
+        origin: opener,
+        align: 'end',
+        panelClass: 'tc-menu-pane',
+        data: { spec, presentation: 'popover', close },
+        onOutside: () => close(null),
+        onDetach: () => close(null),
       });
-      ref.attach(new ComponentPortal(MenuPanel, null, injector));
-      const subscriptions = [
-        // Being subscribed makes this the overlay the CDK sends Escape to; the panel handles the key itself.
-        ref.keydownEvents().subscribe(),
-        ref.outsidePointerEvents().subscribe((event) => {
-          const target = event.target instanceof Node ? event.target : null;
-          if (target === null || !opener.contains(target)) {
-            close(null);
-          }
-        }),
-        ref.detachments().subscribe(() => close(null)),
-      ];
     });
   }
 }

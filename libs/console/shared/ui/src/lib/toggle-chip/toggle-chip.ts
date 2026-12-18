@@ -49,9 +49,10 @@ import { Menu, type MenuSpec } from '../menu/menu';
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => ToggleChip), multi: true }],
   host: {
-    class: 'tc-toggle-chip',
+    class: 'tc-toggle-chip tc-chip-pill',
     type: 'button',
     '[class.tc-toggle-chip--on]': 'pressed()',
+    '[class.tc-chip-pill--on]': 'pressed()',
     '[attr.aria-pressed]': 'menu() === null ? (pressed() ? "true" : "false") : null',
     '[attr.aria-haspopup]': 'menu() === null ? null : "menu"',
     '[attr.aria-expanded]': 'menu() === null ? null : (isOpen() ? "true" : "false")',

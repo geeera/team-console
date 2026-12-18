@@ -1,54 +1,4 @@
-/* #1423 S3: a pill one small control high (44 px on touch), the on state the accent pair like `tc-chip` accent. */
-:host {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  min-height: var(--control-h-sm);
-  padding: 0 var(--space-3);
-  border: var(--border-w) solid var(--border-strong);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-tight);
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    color var(--dur-fast) var(--ease-standard);
-}
-
-:host(:hover) {
-  background: var(--hover-solid);
-  color: var(--text);
-}
-
-:host(:focus-visible) {
-  outline: var(--focus-w) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
-:host(.tc-toggle-chip--on) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-/* Open, the chip is raised paper like an open picker (#1145 T5), so it reads as the thing its menu belongs to. */
-:host([aria-expanded='true']) {
-  background: var(--selected-bg);
-  color: var(--text);
-  box-shadow:
-    0 0 0 var(--border-w) var(--selected-border),
-    var(--selected-shadow);
-}
-
+/* #1423 S3: the pill itself is the shared `.tc-chip-pill` (controls.css); here only what a toggle chip adds. */
 .tc-toggle-chip__count {
   min-width: var(--count-h);
   padding: 0 var(--space-1);
@@ -66,7 +16,7 @@
   color: var(--text-3);
 }
 
-:host(.tc-toggle-chip--on) .tc-toggle-chip__chevron,
+:host(.tc-chip-pill--on) .tc-toggle-chip__chevron,
 :host([aria-expanded='true']) .tc-toggle-chip__chevron {
   color: inherit;
 }
@@ -85,16 +35,8 @@
   cursor: default;
 }
 
-/* Windows High Contrast: the on state would lose its fill, so it takes the system highlight. */
 @media (forced-colors: active) {
-  :host(.tc-toggle-chip--on) {
-    forced-color-adjust: none;
-    border-color: Highlight;
-    background: Highlight;
-    color: HighlightText;
-  }
-
-  :host(.tc-toggle-chip--on) .tc-toggle-chip__count {
+  :host(.tc-chip-pill--on) .tc-toggle-chip__count {
     background: HighlightText;
     color: Highlight;
   }

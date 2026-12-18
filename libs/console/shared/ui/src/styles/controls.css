@@ -165,3 +165,68 @@
   cursor: default;
   opacity: var(--disabled-opacity);
 }
+
+/*
+ * `.tc-chip-pill` (#1423 S9b): the pill of a toolbar chip, one small control high (44 px on touch), the on state the
+ * accent pair like `tc-chip` accent. ToggleChip puts it on its button, a chip Select (`appearance="chip"`) on its
+ * trigger; `--on` while the filter applies. Open, the chip is raised paper like an open picker (#1145 T5).
+ */
+.tc-chip-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.tc-chip-pill:hover {
+  background: var(--hover-solid);
+  color: var(--text);
+}
+
+.tc-chip-pill:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Doubled, so the on state outranks the hover above it. */
+.tc-chip-pill.tc-chip-pill--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.tc-chip-pill[aria-expanded='true'] {
+  background: var(--selected-bg);
+  color: var(--text);
+  box-shadow:
+    0 0 0 var(--border-w) var(--selected-border),
+    var(--selected-shadow);
+}
+
+/* Windows High Contrast: the on state would lose its fill, so it takes the system highlight. */
+@media (forced-colors: active) {
+  .tc-chip-pill.tc-chip-pill--on {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

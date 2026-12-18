@@ -28,6 +28,7 @@
     role="option"
     [id]="optionId(index)"
     [class.tc-select-panel__option--active]="active() === index"
+    [class.tc-select-panel__option--clear]="option.value === ''"
     [attr.aria-selected]="isSelected(option) ? 'true' : 'false'"
     [attr.aria-disabled]="option.disabled ? 'true' : null"
     [attr.data-value]="option.value"
