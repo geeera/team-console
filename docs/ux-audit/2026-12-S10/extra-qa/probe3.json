@@ -1,0 +1,45 @@
+{
+  "d-open-task-from-board": {
+    "open": {
+      "tag": "h1",
+      "role": null,
+      "aria": null,
+      "text": "Экран оплаты: показывать итоговую сумму до подтверждения",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(17, 24, 33)",
+      "box": [
+        953,
+        239,
+        431,
+        105
+      ],
+      "inDialog": null
+    },
+    "typed": {
+      "tag": "input",
+      "id": "tc-field-2-control",
+      "role": null,
+      "aria": null,
+      "text": "",
+      "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+      "box": [
+        953,
+        262,
+        431,
+        36
+      ],
+      "inDialog": null
+    },
+    "afterEsc": "body",
+    "url": "http://127.0.0.1:12700/p/private-product/board",
+    "dialogShown": false,
+    "sheets": [],
+    "titleAfterReopen": [
+      "private-product",
+      "Экран оплаты: показывать итоговую сумму до подтверждения"
+    ]
+  },
+  "d-task-close-return": {
+    "afterEsc": "body",
+    "url": "http://127.0.0.1:12700/p/private-product/board"
+  }
+}
