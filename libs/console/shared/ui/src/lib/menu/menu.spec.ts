@@ -120,6 +120,18 @@ describe('Menu', () => {
     expect(document.activeElement).toBe(list[0]);
   });
 
+  it('keeps one tab stop in the list, on the item last focused (#1517)', async () => {
+    const fixture = setup();
+    void fixture.componentInstance.menu.open(fixture.componentInstance.opener().nativeElement, SPEC);
+    await settle();
+    const stops = (): (string | null)[] => items().map((item) => item.getAttribute('tabindex'));
+    expect(stops()).toEqual(['-1', '0', '-1', '-1']);
+
+    key(items()[1] as HTMLElement, 'ArrowDown');
+    await settle();
+    expect(stops()).toEqual(['-1', '-1', '0', '-1']);
+  });
+
   it('a picker is menuitemradio with focus on the checked value', async () => {
     const fixture = setup();
     void fixture.componentInstance.menu.open(fixture.componentInstance.opener().nativeElement, {
