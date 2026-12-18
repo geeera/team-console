@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, Injector, type Signal } fro
 import { Router } from '@angular/router';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore } from '@console/entities/project';
 import { ProjectSwitcher } from '@console/features/project-switcher';
-import { LocalNumberPipe, TranslocoPipe } from '@console/shared/i18n';
+import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe } from '@console/shared/i18n';
 import {
   Button,
   CountBadge,
@@ -19,9 +19,20 @@ import {
 export interface ProjectsSheetData {
   /** The caller owns an account (the shell's live notices signal): the «Лимиты» row shows (#1326). Live, because the sheet can open before the first notices read lands (#1493). */
   readonly showsLimits: Signal<boolean>;
+  /** The sidebar's «Уведомления» row, the same signal (#793 slice 5): `null` until the notices read answered. */
+  readonly notices: Signal<SheetNotices | null>;
 }
 
-/** The phone's "Projects" sheet: Needs you, the switcher, then Add project (All projects, #194) and Settings. */
+/** The notices row's badge: the unread count and its text as the shell formats it. */
+export interface SheetNotices {
+  readonly count: number;
+  readonly text: string;
+}
+
+/**
+ * The phone's «Меню» sheet (#1518, UX audit P3-5): the sidebar's rows in its order (Needs you, Notices, Decisions,
+ * All projects, Analytics, Limits), the switcher, then Add project (All projects, #194) and Settings.
+ */
 @Component({
   selector: 'tc-projects-sheet',
   imports: [
@@ -35,6 +46,7 @@ export interface ProjectsSheetData {
     SheetFooter,
     StateBlock,
     TranslocoPipe,
+    TranslocoPluralPipe,
   ],
   templateUrl: './projects-sheet.html',
   styleUrl: './projects-sheet.css',
@@ -64,6 +76,6 @@ export class ProjectsSheet {
 }
 
 /** Opens the sheet; `AppShell` reaches it through a dynamic import, so neither it nor `Sheet` is in the initial bundle. */
-export function openProjectsSheet(injector: Injector, title: string, showsLimits: Signal<boolean>): void {
-  injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data: { showsLimits } });
+export function openProjectsSheet(injector: Injector, title: string, data: ProjectsSheetData): void {
+  injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data });
 }

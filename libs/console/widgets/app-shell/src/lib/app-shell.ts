@@ -129,6 +129,10 @@ export class AppShell {
     const format = (n: number): string => localNumberOf(n, this.transloco.getActiveLang());
     return loaded === null ? format(0) : loaded.badgeTextOf(this.noticeCount(), format);
   });
+  /** The menu sheet's «Уведомления» row, shown exactly when the sidebar's is (#1518). */
+  private readonly sheetNotices = computed(() =>
+    this.showsNotices() ? { count: this.noticeCount(), text: this.noticeBadgeText() } : null,
+  );
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
 
@@ -237,7 +241,10 @@ export class AppShell {
     this.openingProjects = true;
     try {
       const { openProjectsSheet } = await import('./projects-sheet');
-      openProjectsSheet(this.injector, this.transloco.translate('shell.projects'), this.showsLimits);
+      openProjectsSheet(this.injector, this.transloco.translate('shell.menu'), {
+        showsLimits: this.showsLimits,
+        notices: this.sheetNotices,
+      });
     } finally {
       this.openingProjects = false;
     }
