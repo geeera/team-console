@@ -203,7 +203,9 @@ describe('OverviewPage', () => {
     const a = tile(root, 'alpha');
     expect(a.tagName).toBe('A');
     expect(a.getAttribute('href')).toBe('/p/alpha/board');
-    expect(a.querySelector('[data-testid="team"]')?.textContent?.trim()).toBe('В работе');
+    // #1423 S9a (B4): a running team that still needs setup shows the setup in the header, not «В работе».
+    expect(a.querySelector('[data-testid="team"]')).toBeNull();
+    expect(a.querySelector('.ov__top [data-testid="setup"]')?.textContent?.trim()).toBe('Нужна настройка');
     // The milestone title is untrusted: text, never markup.
     expect(a.querySelector('[data-testid="sprint"]')?.textContent).toContain(
       'Sprint 03 <img src=x onerror=alert(1)>',
@@ -391,6 +393,22 @@ describe('OverviewPage', () => {
       el.getAttribute('data-card-slug'),
     );
     expect(dimmed).toEqual(['quiet']);
+  });
+
+  it('keeps a paused or failing team beside the setup chip in the header (#1423 S9a, B4)', async () => {
+    const failing: OverviewProjectDto = {
+      ...quietOne,
+      slug: 'failing',
+      name: 'Failing',
+      team: 'failing',
+      setup: true,
+    };
+    const { root, fixture } = await render([projectDto('failing')]);
+    await answer(fixture, { projects: [failing], checkedAt: '2026-10-01T12:00:00Z' });
+    const head = root.querySelector('[data-project="failing"] .ov__top') as HTMLElement;
+    expect(head.querySelector('[data-testid="team"]')?.getAttribute('data-team')).toBe('failing');
+    expect(head.querySelector('[data-testid="setup"]')?.textContent?.trim()).toBe('Нужна настройка');
+    expect(root.querySelector('[data-project="failing"] .ov__foot [data-testid="setup"]')).toBeNull();
   });
 
   it('leaves out an item answered from this device while GitHub still lists it', async () => {

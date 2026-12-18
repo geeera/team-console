@@ -360,7 +360,15 @@
       "setupTitle": "Nenhuma pergunta, mas o projeto requer setup",
       "setupBody": "Conclua o setup do projeto: abra-o e complete as etapas que faltam.",
       "openSetup": "Abrir setup",
-      "writePm": "Escrever ao PM"
+      "writePm": "Escrever ao PM",
+      "pausedTitle": "Nenhuma pergunta: a equipe está em pausa",
+      "pausedBody": "Enquanto a equipe estiver parada, não chegarão perguntas novas. Retome-a quando estiver pronto.",
+      "failingTitle": "Nenhuma pergunta: a equipe parou depois de falhas",
+      "failingBody": "Vários jobs seguidos terminaram com erro e a equipe parou. Veja o que quebrou e depois retome-a.",
+      "budgetTitle": "Nenhuma pergunta: o orçamento do mês acabou",
+      "budgetBody": "A equipe fica parada até o próximo mês. Aumente o orçamento ou continue neste mês.",
+      "openRuns": "Abrir os jobs da equipe",
+      "openLimits": "Abrir limites"
     }
   },
   "answer": {
@@ -2189,7 +2197,8 @@
       "taskCreate": "Criar",
       "taskCreateIn": "Criar em {{project}}",
       "taskName": "Título",
-      "taskNameHint": "Em uma frase: o que precisa ser feito."
+      "taskNameHint": "Em uma frase: o que precisa ser feito.",
+      "proseSubtitle": "“Passamos a demo para sexta: o cliente pediu para ver a exportação completa, que só fica pronta na quinta.”"
     },
     "tabBar": {
       "aria": "Seções",

@@ -299,6 +299,26 @@ class TaskSheetHost {
   }
 }
 
+/** #1442: a subtitle that is a sentence (the «Заменено» sheet quotes the owner's words there). */
+@Component({
+  selector: 'tc-story-prose-subtitle-host',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ProseSubtitleHost {
+  constructor() {
+    const sheet = inject(Sheet);
+    const transloco = inject(TranslocoService);
+    afterNextRender(() =>
+      sheet.open(TaskSheetContent, {
+        title: transloco.translate('stories.sheet.taskTitle'),
+        subtitle: transloco.translate('stories.sheet.proseSubtitle'),
+        width: 'task',
+      }),
+    );
+  }
+}
+
 @Component({
   selector: 'tc-story-full-sheet-host',
   template: '',
@@ -604,3 +624,11 @@ export const HeadActionPhoneDark: Story = {
   ...task,
   globals: { ...phoneViewport.globals, ...darkTheme.globals },
 };
+
+/** #1442: a prose subtitle reads in the body face, on the Mac and on the phone. */
+const proseSubtitle: Story = {
+  decorators: [moduleMetadata({ imports: [ProseSubtitleHost] })],
+  render: () => ({ template: '<tc-story-prose-subtitle-host />' }),
+};
+export const ProseSubtitle: Story = { ...proseSubtitle };
+export const ProseSubtitlePhone: Story = { ...proseSubtitle, ...phoneViewport };

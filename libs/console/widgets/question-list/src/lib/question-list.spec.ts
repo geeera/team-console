@@ -16,9 +16,11 @@ import {
 } from '@console/entities/project';
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
+import { TeamStatusStore } from '@console/entities/team-run';
 import { localShortDayOf, provideConsoleI18n } from '@console/shared/i18n';
 import { ANSWERS } from '@shared/owner-grammar';
 import type {
+  TeamStatusDto,
   NeedsYouDto,
   NeedsYouItemDto,
   NeedsYouProjectRef,
@@ -688,6 +690,40 @@ describe('QuestionList', () => {
       expect(empty.querySelector('[data-testid="empty-setup"]')?.getAttribute('href')).toBe(
         '/settings/projects/team-console',
       );
+    });
+
+    it('one project’s empty Questions says a paused, failing or budget-held team, with where to act (C3, #1423 S9a)', async () => {
+      const { settle, root } = await render(TC);
+      const counts = TestBed.inject(NeedsYouCounts);
+      const polled = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush({ items: [], projects: [], omittedProjects: [] });
+      await polled;
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      const team = TestBed.inject(TeamStatusStore);
+      team.slug.set(TC.slug);
+      const cases = [
+        ['paused-by-owner', 'paused', 'Вопросов нет: команда на паузе', '/p/team-console/board?tab=runs'],
+        ['paused-by-team', 'failing', 'команда остановилась после сбоев', '/p/team-console/board?tab=runs'],
+        [
+          'paused-by-budget',
+          'budget',
+          'бюджет месяца исчерпан',
+          '/settings/projects/team-console/team?focus=budget',
+        ],
+      ] as const;
+      for (const [state, health, words, href] of cases) {
+        team.status.set({ state } as TeamStatusDto);
+        await settle();
+        const empty = root.querySelector('[data-testid="empty"]') as HTMLElement;
+        expect(empty.dataset['health']).toBe(health);
+        expect(empty.textContent).toContain(words);
+        expect(empty.textContent).not.toContain('Команды работают');
+        expect(empty.querySelector('[data-testid="empty-hold-action"]')?.getAttribute('href')).toBe(href);
+      }
+      // Another project's status, or a running team, says nothing about this one.
+      team.slug.set('other');
+      await settle();
+      expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Команды работают');
     });
 
     it('one project that is set up says the team is at work once the poll knows it', async () => {

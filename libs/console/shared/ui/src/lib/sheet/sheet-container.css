@@ -90,10 +90,12 @@
   min-width: 0;
 }
 
+/* #1442: the subtitle is often prose (the owner's words, where a task goes), so it reads in the body face, not mono. */
 .tc-sheet__subtitle {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
   color: var(--text-2);
   overflow-wrap: anywhere;
 }

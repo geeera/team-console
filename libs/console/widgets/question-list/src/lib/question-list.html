@@ -100,6 +100,39 @@
   /></a>
   }
 </tc-state-block>
+} @else if (teamHold(); as hold) {
+<!-- #1423 S9a (C3): a paused, failing or budget-held team is said, with where to act, never «the teams are at work». -->
+<tc-state-block
+  kind="empty"
+  start
+  data-testid="empty"
+  [attr.data-health]="hold"
+  [icon]="hold === 'failing' ? 'alert' : 'pause'"
+  [title]="'questions.empty.' + hold + 'Title' | transloco"
+  [description]="'questions.empty.' + hold + 'Body' | transloco"
+>
+  @if (hold === 'budget') {
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    data-testid="empty-hold-action"
+    [routerLink]="limitsLinkOf(project()?.slug ?? '').path"
+    [queryParams]="limitsLinkOf(project()?.slug ?? '').queryParams"
+    >{{ 'questions.empty.openLimits' | transloco }}</a
+  >
+  } @else {
+  <a
+    tc-button
+    tc-state-action
+    variant="primary"
+    data-testid="empty-hold-action"
+    [routerLink]="boardLinkOf(project()?.slug ?? '')"
+    [queryParams]="boardRunsQuery"
+    >{{ 'questions.empty.openRuns' | transloco }}</a
+  >
+  }
+</tc-state-block>
 } @else {
 <tc-state-block
   kind="empty"

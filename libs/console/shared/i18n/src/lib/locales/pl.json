@@ -360,7 +360,15 @@
       "setupTitle": "Brak pytań, ale projekt wymaga konfiguracji",
       "setupBody": "Należy dokończyć konfigurację projektu: otworzyć ją i przejść pozostałe kroki.",
       "openSetup": "Otwórz konfigurację",
-      "writePm": "Napisz do PM"
+      "writePm": "Napisz do PM",
+      "pausedTitle": "Brak pytań: zespół jest wstrzymany",
+      "pausedBody": "Dopóki zespół stoi, nie będzie nowych pytań. Wznów go, gdy będziesz gotowy.",
+      "failingTitle": "Brak pytań: zespół zatrzymał się po błędach",
+      "failingBody": "Kilka jobów z rzędu zakończyło się błędem, więc zespół stanął. Sprawdź, co się zepsuło, a potem go wznów.",
+      "budgetTitle": "Brak pytań: budżet miesiąca się wyczerpał",
+      "budgetBody": "Zespół stoi do następnego miesiąca. Zwiększ budżet albo kontynuuj pracę w tym miesiącu.",
+      "openRuns": "Otwórz joby zespołu",
+      "openLimits": "Otwórz limity"
     }
   },
   "answer": {
@@ -2189,7 +2197,8 @@
       "taskCreate": "Utwórz",
       "taskCreateIn": "Utwórz w {{project}}",
       "taskName": "Tytuł",
-      "taskNameHint": "Jednym zdaniem: co trzeba zrobić."
+      "taskNameHint": "Jednym zdaniem: co trzeba zrobić.",
+      "proseSubtitle": "„Przenieśliśmy demo na piątek: klient chciał zobaczyć cały eksport, a będzie gotowy dopiero w czwartek.”"
     },
     "tabBar": {
       "aria": "Sekcje",
