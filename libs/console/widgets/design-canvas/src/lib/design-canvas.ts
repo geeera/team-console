@@ -939,9 +939,10 @@ export class DesignCanvas {
     if (this.isPhone() && first !== undefined) {
       this.camera.set(cameraFor(this.focusRectOf(first), this.size(), this.pad()));
     } else {
-      // #1518 (UX audit P3-6): the whole board, so no frame opens cut at the edge; the «Ждут вас» banner flies to the
-      // waiting ones. Far out it is «Карта», whose names read at any zoom.
-      const opening = cameraFor(layout.bounds, this.size(), WHOLE_BOARD_PAD);
+      // #1518 (UX audit P3-6): from the whole board, so no frame opens cut at the edge while it fits at a readable
+      // zoom; a board too large for that opens at the readable floor on the «Ждут вас» frames (else the first).
+      const opening = this.openingCameraOf();
+      if (opening === null) return;
       this.camera.set(opening);
       this.openingCamera = opening;
       // The corner (minimap, zoom bar) draws with this first camera; once it has a size, the opening view keeps every
@@ -963,11 +964,25 @@ export class DesignCanvas {
    * after the first fit (the header's actions, a banner), and the fit must follow it until the owner moves the board.
    */
   private refitOpening(): void {
-    const bounds = this.layout()?.bounds;
-    if (bounds === undefined) return;
-    const camera = this.clearCameraOf(bounds, WHOLE_BOARD_PAD);
+    const camera = this.openingCameraOf();
+    if (camera === null) return;
     this.camera.set(camera);
     this.openingCamera = camera;
+  }
+
+  /** The whole board clear of the corner when it reads, else the readable floor on the waiting (or first) frames. */
+  private openingCameraOf(): Camera | null {
+    const layout = this.layout();
+    const focus = unionOf(this.waiting()) ?? layout?.frames[0];
+    if (layout === null || focus === undefined) return null;
+    return cameraReadableOf(
+      layout.bounds,
+      focus,
+      this.size(),
+      WHOLE_BOARD_PAD,
+      this.cornerSize(),
+      layout.frames,
+    );
   }
 
   /** On the phone a frame opens at its start, at a zoom where its screens draw (spec §6); elsewhere whole. */
