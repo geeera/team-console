@@ -90,6 +90,18 @@
       "undici": "7.30.2"
     },
     "webpack-dev-middleware": "7.4.6",
+    "eslint": {
+      "minimatch": "11.0.18"
+    },
+    "typescript-eslint": {
+      "minimatch": "11.0.18"
+    },
+    "nx": {
+      "minimatch": "11.0.18"
+    },
+    "@nx/devkit": {
+      "minimatch": "11.0.18"
+    },
     "@cloudflare/vitest-plugin": {
       "zod": "4.6.7"
     },
