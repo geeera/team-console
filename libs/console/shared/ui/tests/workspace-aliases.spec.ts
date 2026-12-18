@@ -21,7 +21,9 @@ describe('workspaceAliasesOf', () => {
   it('still resolves the parent alias itself', () => {
     const aliases = workspaceAliasesOf(WORKSPACE_ROOT);
 
-    expect(aliases['@console/shared/ui']).toBe(resolve(WORKSPACE_ROOT, './libs/console/shared/ui/src/index.ts'));
+    expect(aliases['@console/shared/ui']).toBe(
+      resolve(WORKSPACE_ROOT, './libs/console/shared/ui/src/index.ts'),
+    );
     expect(aliases['@console/entities/team-config']).toBe(
       resolve(WORKSPACE_ROOT, './libs/console/entities/team-config/src/index.ts'),
     );

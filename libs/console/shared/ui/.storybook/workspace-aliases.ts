@@ -19,7 +19,8 @@ function isTsconfigBaseShape(value: unknown): value is TsconfigBaseShape {
   const { paths } = compilerOptions as { paths?: unknown };
   if (typeof paths !== 'object' || paths === null) return false;
   return Object.values(paths).every(
-    (targets) => Array.isArray(targets) && targets.length > 0 && targets.every((target) => typeof target === 'string'),
+    (targets) =>
+      Array.isArray(targets) && targets.length > 0 && targets.every((target) => typeof target === 'string'),
   );
 }
 
@@ -32,7 +33,9 @@ function isTsconfigBaseShape(value: unknown): value is TsconfigBaseShape {
 export function workspaceAliasesOf(workspaceRoot: string): Record<string, string> {
   const raw: unknown = JSON.parse(readFileSync(resolve(workspaceRoot, 'tsconfig.base.json'), 'utf8'));
   if (!isTsconfigBaseShape(raw)) {
-    throw new Error('tsconfig.base.json: expected compilerOptions.paths to be a map of non-empty string arrays');
+    throw new Error(
+      'tsconfig.base.json: expected compilerOptions.paths to be a map of non-empty string arrays',
+    );
   }
   return Object.fromEntries(
     Object.entries(raw.compilerOptions.paths)
