@@ -4535,7 +4535,7 @@
       "lead": "Hasta la fusión",
       "rework": "Devueltos tras revisión",
       "firstPass": "QA a la primera",
-      "open": "{{label}}: ver de qué se compone la cifra"
+      "open": "{{label}} {{value}}: ver de qué se compone la cifra"
     },
     "srRanked": "El valor más alto: {{name}}, {{value}}.",
     "stamp": "Fusionado",

@@ -4535,7 +4535,7 @@
       "lead": "Bis zum Merge",
       "rework": "Nach Review zurück",
       "firstPass": "QA beim ersten Mal",
-      "open": "{{label}}: zeigen, woraus sich die Zahl ergibt"
+      "open": "{{label}} {{value}}: zeigen, woraus sich die Zahl ergibt"
     },
     "srRanked": "Am höchsten: {{name}}, {{value}}.",
     "stamp": "Gemergt",
