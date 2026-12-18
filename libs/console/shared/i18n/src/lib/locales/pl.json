@@ -30,6 +30,7 @@
     "settings": "Ustawienia",
     "addProject": "Dodaj projekt",
     "projects": "Projekty",
+    "menu": "Menu",
     "pinned": "Przypięte",
     "more": "Jeszcze {{n}}",
     "less": "Zwiń",
@@ -2336,6 +2337,10 @@
     "srOnlyOnPhone": {
       "title": "Do odpowiedzi",
       "body": "Na telefonie ten nagłówek jest już w górnym pasku, więc tutaj zostaje tylko dla czytnika ekranu."
+    },
+    "srOnlyWithTopBar": {
+      "title": "Do odpowiedzi",
+      "body": "Poniżej szerokości paska bocznego górny pasek już pokazuje ten tytuł, więc tutaj zostaje tylko dla czytników ekranu."
     },
     "pinnedColumn": {
       "header": "Nagłówek strony",

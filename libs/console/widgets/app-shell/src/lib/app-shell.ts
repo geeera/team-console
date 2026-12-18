@@ -1,4 +1,3 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
@@ -31,12 +30,12 @@ import { EnvironmentMark } from '@console/entities/app-info';
 import {
   ActionBar,
   ActionBarItem,
-  BREAKPOINTS,
   Button,
   CountBadge,
   Icon,
   IconButton,
   isPageScrollLocked,
+  isTabletSignal,
   LAZY_CHUNK_FAILURE,
   List,
   ListRow,
@@ -110,7 +109,6 @@ export class AppShell {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly transloco = inject(TranslocoService);
-  private readonly breakpoints = inject(BreakpointObserver);
   private readonly state = inject(PersistedStateStore);
   private readonly badge = inject(AppBadge);
   private readonly errorHandler = inject(ErrorHandler);
@@ -135,6 +133,10 @@ export class AppShell {
     const format = (n: number): string => localNumberOf(n, this.transloco.getActiveLang());
     return loaded === null ? format(0) : loaded.badgeTextOf(this.noticeCount(), format);
   });
+  /** The menu sheet's «Уведомления» row, shown exactly when the sidebar's is (#1518). */
+  private readonly sheetNotices = computed(() =>
+    this.showsNotices() ? { count: this.noticeCount(), text: this.noticeBadgeText() } : null,
+  );
   /** The current screen's own action in the phone's top bar (#114: Commands in a project space). */
   protected readonly screenAction = inject(TopBarActions).template;
 
@@ -152,10 +154,8 @@ export class AppShell {
     { initialValue: this.router.url },
   );
 
-  protected readonly hasSidebar = toSignal(
-    this.breakpoints.observe(BREAKPOINTS.tablet).pipe(map((result) => !result.matches)),
-    { initialValue: !this.breakpoints.isMatched(BREAKPOINTS.tablet) },
-  );
+  private readonly isTablet = isTabletSignal();
+  protected readonly hasSidebar = computed(() => !this.isTablet());
 
   protected readonly area = computed(() => shellAreaOf(this.url()));
   /** The sidebar's Add project: All projects at its GitHub section (#194). */
@@ -247,7 +247,7 @@ export class AppShell {
     this.openingProjects = true;
     try {
       const { openProjectsSheet } = await import('./projects-sheet');
-      openProjectsSheet(this.injector, this.showsLimits);
+      openProjectsSheet(this.injector, { showsLimits: this.showsLimits, notices: this.sheetNotices });
     } catch (error: unknown) {
       this.errorHandler.handleError(error);
       this.chunks.lazyChunkFailed(error);

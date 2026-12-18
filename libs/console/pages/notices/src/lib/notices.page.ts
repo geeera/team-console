@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { NoticesStore } from '@console/entities/notice';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { SrOnlyOnPhone } from '@console/shared/ui';
+import { SrOnlyWithTopBar } from '@console/shared/ui';
 import { NoticeList } from '@console/widgets/notice-list';
 
 /**
@@ -10,10 +10,10 @@ import { NoticeList } from '@console/widgets/notice-list';
  */
 @Component({
   selector: 'tc-notices-page',
-  imports: [NoticeList, SrOnlyOnPhone, TranslocoPipe],
+  imports: [NoticeList, SrOnlyWithTopBar, TranslocoPipe],
   template: `
     <div class="tc-page">
-      <h1 tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">{{ 'notices.title' | transloco }}</h1>
+      <h1 tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">{{ 'notices.title' | transloco }}</h1>
       <tc-notice-list />
     </div>
   `,

@@ -6,7 +6,7 @@ import { emulatePush, fakePushDevice } from './support/push';
 import { seed } from './support/stack';
 
 /**
- * A page title kept for assistive tech on the phone (`tcSrOnlyOnPhone`) takes route-arrival focus and must not change
+ * A page title kept for assistive tech on the phone (`tcSrOnlyWithTopBar`) takes route-arrival focus and must not change
  * layout when it gets or loses it (#1031): a mouse press that moves focus off it would otherwise collapse it between
  * `mousedown` and `mouseup`, move the control out from under the pointer and lose the press (#959). A real, held
  * mouse press at phone width, so the desktop Chromium project only: a finger's tap delivers the click before the

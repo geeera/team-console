@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { SrOnlyOnPhone } from '@console/shared/ui';
+import { SrOnlyWithTopBar } from '@console/shared/ui';
 import { DecisionLog } from '@console/widgets/decision-log';
 
 /**
@@ -9,10 +9,10 @@ import { DecisionLog } from '@console/widgets/decision-log';
  */
 @Component({
   selector: 'tc-decisions-page',
-  imports: [DecisionLog, SrOnlyOnPhone, TranslocoPipe],
+  imports: [DecisionLog, SrOnlyWithTopBar, TranslocoPipe],
   template: `
     <div class="tc-page tc-page--wide">
-      <h1 tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">{{ 'decisions.title' | transloco }}</h1>
+      <h1 tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">{{ 'decisions.title' | transloco }}</h1>
       <tc-decision-log />
     </div>
   `,

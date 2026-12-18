@@ -58,6 +58,7 @@ const LOOKS = ['idle', 'active', 'warning', 'off'] as const;
         <span
           class="tg-edges__label"
           [class.tg-edges__label--active]="edge.look === 'active'"
+          [class.tg-edges__label--upright]="edge.isLabelUpright"
           [style.left.px]="edge.labelX"
           [style.top.px]="edge.labelY"
           >{{ label.key | transloco: label.params }}</span

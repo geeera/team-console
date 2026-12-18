@@ -20,7 +20,7 @@ import {
   Button,
   isPhoneSignal,
   Receipt,
-  SrOnlyOnPhone,
+  SrOnlyWithTopBar,
   StateBlock,
   TopBarAction,
 } from '@console/shared/ui';
@@ -49,7 +49,7 @@ import { QuestionList } from '@console/widgets/question-list';
     QuestionList,
     Receipt,
     RouterLink,
-    SrOnlyOnPhone,
+    SrOnlyWithTopBar,
     StateBlock,
     TopBarAction,
     TranslocoPipe,
@@ -57,7 +57,7 @@ import { QuestionList } from '@console/widgets/question-list';
   template: `
     <div class="tc-page needs-you">
       <div class="needs-you__head">
-        <h1 #heading tcSrOnlyOnPhone class="tc-page__title" tabindex="-1">
+        <h1 #heading tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">
           {{ 'needsYou.title' | transloco }}
         </h1>
         @if (list(); as questions) {

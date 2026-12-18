@@ -35,6 +35,7 @@ import {
   IconButton,
   IconName,
   isPhoneSignal,
+  isTabletSignal,
   Sheet,
   Tab,
   TabBar,
@@ -146,6 +147,8 @@ export class ProjectSpacePage {
   /** The Commands pane on a wide screen; the phone opens a sheet instead. */
   protected readonly isPaneOpen = inject(SpacePane).isOpen;
   protected readonly isPhone = isPhoneSignal();
+  /** Under the sidebar's width the shell's top bar shows the project's name (#1518). */
+  protected readonly hasTopBar = isTabletSignal();
 
   private readonly url = toSignal(
     this.router.events.pipe(

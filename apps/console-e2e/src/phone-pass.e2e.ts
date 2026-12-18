@@ -570,17 +570,20 @@ test.describe('#1423 S8: the phone pass', () => {
     const bar = page.locator('header.shell__bar');
     const more = bar.getByTestId('action-bar-more');
     await expect(more).toBeVisible();
-    // Commands gives way first; New task stays beside the name.
-    await expect(bar.getByTestId('commands-open')).toBeHidden();
+    // #1518 (P2-13): under 360 px the environment mark gives way first, so New task and Commands both stay beside
+    // the name; the rest (analytics, find, notices, settings) is in «Ещё».
+    await expect(bar.locator('tc-environment-mark')).toBeHidden();
     await expect(bar.getByTestId('new-task-open')).toBeVisible();
+    await expect(bar.getByTestId('commands-open')).toBeVisible();
     expect((await boxOf(more)).right).toBeLessThanOrEqual(320);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await expectAccessible(page, 'project top bar at 320');
-    // The folded Commands still opens the commands.
     await press(more);
     const menu = page.getByRole('menu', { name: ru('ui.moreActions') });
-    await expect(menu.getByRole('menuitem', { name: ru('commands.open') })).toBeVisible();
-    await press(menu.getByRole('menuitem', { name: ru('commands.open') }));
+    await expect(menu.getByRole('menuitem', { name: ru('analytics.projectLink') })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await press(bar.getByTestId('commands-open'));
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
 

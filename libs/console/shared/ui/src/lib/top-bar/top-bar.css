@@ -1,5 +1,7 @@
+/* One row at any width (#1518, UX audit P2-13): the title ends in "…" and the actions fold before anything wraps. */
 :host {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-h-touch);

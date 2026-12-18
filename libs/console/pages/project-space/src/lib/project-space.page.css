@@ -69,6 +69,13 @@
   padding: var(--space-4) var(--pad-x) var(--space-8);
 }
 
+/* A section that fills the body's height (the chat): the body is its column; `space__main` stretches the body to the
+   bottom of the screen. */
+.space__body--fill {
+  display: flex;
+  flex-direction: column;
+}
+
 /* A section that is a .tc-page (the PR page) already sits in this body's padding: no second inset. */
 .space__body ::ng-deep .tc-page {
   margin-inline: 0;

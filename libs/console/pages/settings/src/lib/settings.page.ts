@@ -34,7 +34,7 @@ import {
   Select,
   type SelectOption,
   SplitSection,
-  SrOnlyOnPhone,
+  SrOnlyWithTopBar,
 } from '@console/shared/ui';
 import { CONSOLE_ENVIRONMENT_PATH } from './environment/environment-paths';
 import { readNavigationState } from './settings-navigation';
@@ -60,7 +60,7 @@ import { readNavigationState } from './settings-navigation';
     Select,
     SkinSetting,
     SplitSection,
-    SrOnlyOnPhone,
+    SrOnlyWithTopBar,
     TranslocoPipe,
   ],
   templateUrl: './settings.page.html',

@@ -30,6 +30,7 @@
     "settings": "Einstellungen",
     "addProject": "Projekt hinzufügen",
     "projects": "Projekte",
+    "menu": "Menü",
     "pinned": "Angepinnt",
     "more": "{{n}} weitere",
     "less": "Weniger",
@@ -2336,6 +2337,10 @@
     "srOnlyOnPhone": {
       "title": "Wartet auf Sie",
       "body": "Auf dem Telefon zeigt die obere Leiste diesen Titel bereits an, hier bleibt er nur für Screenreader."
+    },
+    "srOnlyWithTopBar": {
+      "title": "Wartet auf Sie",
+      "body": "Unterhalb der Breite der Seitenleiste zeigt die obere Leiste diesen Titel bereits, deshalb bleibt er hier nur für Screenreader."
     },
     "pinnedColumn": {
       "header": "Seitenkopf",

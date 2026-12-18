@@ -99,15 +99,19 @@
     align-items: start;
   }
 
-  .board__tasks {
+  /*
+   * Only on the columns' own grid (#1518, UX audit P1-5): with the tabs on (768 px), a named area inside the tab host's
+   * one-column grid made implicit tracks, so the panel sat beside the tab list and Runs shrank to a 25 px strip.
+   */
+  .board__sections:not(.tc-tabs--active) > .board__tasks {
     grid-area: tasks;
   }
 
-  .board__pulls {
+  .board__sections:not(.tc-tabs--active) > .board__pulls {
     grid-area: pulls;
   }
 
-  .board__runs {
+  .board__sections:not(.tc-tabs--active) > .board__runs {
     grid-area: runs;
   }
 }
@@ -152,9 +156,9 @@
     grid-template-rows: auto;
   }
 
-  .board__tasks,
-  .board__pulls,
-  .board__runs {
+  .board__sections:not(.tc-tabs--active) > .board__tasks,
+  .board__sections:not(.tc-tabs--active) > .board__pulls,
+  .board__sections:not(.tc-tabs--active) > .board__runs {
     grid-area: auto;
   }
 }

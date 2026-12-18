@@ -1,5 +1,8 @@
+/* Its own width (#1518): beside a tier's name it moves to its own line before it would be cut; the ellipsis is for a
+   stage narrower than the chip alone. */
 :host {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
   max-width: 100%;
