@@ -1,6 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router, type UrlTree } from '@angular/router';
 import { List, ListHeading, ListRow } from './list';
 
 @Component({
@@ -157,6 +157,44 @@ describe('ListRow variants (#194)', () => {
     const [, , addable] = await render();
     const detail = addable?.querySelector('.tc-list-row__text .tc-list-row__detail');
     expect(detail?.querySelector('button')?.textContent).toBe('See why');
+  });
+});
+
+@Component({
+  imports: [List, ListRow],
+  template: `
+    <tc-list aria-label="Navigation">
+      <tc-list-row link="/decisions" [current]="true"><span tc-row-title>Decisions</span></tc-list-row>
+      <tc-list-row [link]="stored"><span tc-row-title>Team Console</span></tc-list-row>
+    </tc-list>
+  `,
+})
+class NavigationRows {
+  readonly stored: UrlTree = inject(Router).parseUrl('/p/team-console/board?tab=pr#top');
+}
+
+describe('ListRow navigation (#1517)', () => {
+  async function render() {
+    await TestBed.configureTestingModule({
+      imports: [NavigationRows],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NavigationRows);
+    await fixture.whenStable();
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('a.tc-list-row__surface'),
+    );
+  }
+
+  it('says a current link row leads to the page shown', async () => {
+    const [current, other] = await render();
+    expect(current?.getAttribute('aria-current')).toBe('page');
+    expect(other?.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('keeps the query and fragment of a URL tree, so a stored place opens as it was', async () => {
+    const [, project] = await render();
+    expect(project?.getAttribute('href')).toBe('/p/team-console/board?tab=pr#top');
   });
 });
 

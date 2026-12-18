@@ -16,7 +16,7 @@
   class="tc-list-row__surface"
   [routerLink]="commands"
   [attr.aria-label]="label() || null"
-  [attr.aria-current]="current() ? 'true' : null"
+  [attr.aria-current]="current() ? 'page' : null"
 >
   <ng-container *ngTemplateOutlet="content" />
 </a>
@@ -26,7 +26,7 @@
   [attr.href]="href()"
   [attr.target]="external() ? '_blank' : null"
   [attr.rel]="external() ? 'noopener noreferrer' : null"
-  [attr.aria-current]="current() ? 'true' : null"
+  [attr.aria-current]="current() ? 'page' : null"
 >
   <ng-container *ngTemplateOutlet="content" />
 </a>

@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
-import { Meta, Title } from '@angular/platform-browser';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import { Meta } from '@angular/platform-browser';
 import { DeploymentStore } from '@console/entities/app-info';
 import { AccessSession } from '@console/shared/api';
 import { OpenSheets } from '@console/shared/ui';
-import { AppShell } from '@console/widgets/app-shell';
+import { AppShell, syncDocumentTitle } from '@console/widgets/app-shell';
 import { appNameOf } from '@shared/contracts';
 import { SessionExpired } from './session-expired';
 import { UpdateBanner } from './update-banner';
@@ -37,7 +37,6 @@ export class App {
 
   constructor() {
     const deployment = inject(DeploymentStore);
-    const title = inject(Title);
     const meta = inject(Meta);
     // Not `Sheet`: that would put the sheet frame and the CDK dialog into the initial bundle (#337).
     const sheets = inject(OpenSheets);
@@ -51,14 +50,17 @@ export class App {
     });
     // index.html is one static file for every environment (ngsw hashes it), so the window title and the name iOS
     // offers for the Home Screen are set here once the Worker says where we are (#237). Production keeps its own.
-    effect(() => {
+    // The window title also names the screen (#1517); the Home Screen keeps the app's name alone.
+    const appName = computed(() => {
       const environment = deployment.environment();
-      if (environment === null) {
-        return;
+      return environment === null ? null : appNameOf(environment);
+    });
+    syncDocumentTitle(appName);
+    effect(() => {
+      const name = appName();
+      if (name !== null) {
+        meta.updateTag({ name: 'apple-mobile-web-app-title', content: name });
       }
-      const name = appNameOf(environment);
-      title.setTitle(name);
-      meta.updateTag({ name: 'apple-mobile-web-app-title', content: name });
     });
   }
 }

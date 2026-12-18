@@ -35,10 +35,10 @@ describe('ProjectSwitcher', () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const rowTitles = (): string[] =>
     Array.from(root().querySelectorAll('[tc-row-title]')).map((el) => el.textContent?.trim() ?? '');
-  const rowButton = (title: string): HTMLButtonElement =>
-    Array.from(root().querySelectorAll<HTMLButtonElement>('button.tc-list-row__surface')).find((button) =>
-      button.textContent?.includes(title),
-    ) as HTMLButtonElement;
+  const rowLink = (title: string): HTMLAnchorElement =>
+    Array.from(root().querySelectorAll<HTMLAnchorElement>('a.tc-list-row__surface')).find((link) =>
+      link.textContent?.includes(title),
+    ) as HTMLAnchorElement;
 
   async function setup(stored = JSON.stringify(emptyPersistedState())) {
     await TestBed.configureTestingModule({
@@ -76,10 +76,10 @@ describe('ProjectSwitcher', () => {
 
     expect(rowTitles()).toEqual(['Reader', 'Sheltrix', 'Team Console']);
     expect(root().querySelector('.switcher__more')).toBeNull();
-    const chip = rowButton('Team Console').querySelector('tc-chip') as HTMLElement;
+    const chip = rowLink('Team Console').querySelector('tc-chip') as HTMLElement;
     expect(chip.textContent).toContain('3');
     expect(chip.querySelector('.tc-sr-only')?.textContent).toBe('Ждут вас: 3');
-    expect(rowButton('Reader').querySelector('tc-chip')).toBeNull();
+    expect(rowLink('Reader').querySelector('tc-chip')).toBeNull();
   });
 
   it('puts pinned projects first in pin order and folds the rest behind a disclosure', async () => {
@@ -102,7 +102,7 @@ describe('ProjectSwitcher', () => {
     await setup();
     const navigate = vi.spyOn(router, 'navigateByUrl');
 
-    (rowButton('Sheltrix').parentElement?.querySelector('[tc-row-action]') as HTMLButtonElement).click();
+    (rowLink('Sheltrix').parentElement?.querySelector('[tc-row-action]') as HTMLButtonElement).click();
     await fixture.whenStable();
 
     expect(state.pinned()).toEqual(['sx']);
@@ -122,17 +122,34 @@ describe('ProjectSwitcher', () => {
     const switched = vi.fn();
     fixture.componentInstance.switched.subscribe(switched);
 
-    rowButton('Sheltrix').click();
+    expect(rowLink('Sheltrix').getAttribute('href')).toBe('/p/sx/artifacts?type=decisions');
+    rowLink('Sheltrix').click();
     await fixture.whenStable();
 
     expect(router.url).toBe('/p/sx/artifacts?type=decisions');
     expect(state.activeSlug()).toBe('sx');
     expect(switched).toHaveBeenCalledWith('sx');
-    expect(rowButton('Sheltrix').getAttribute('aria-current')).toBe('true');
+    expect(rowLink('Sheltrix').getAttribute('aria-current')).toBe('page');
 
-    rowButton('Reader').click();
+    rowLink('Reader').click();
     await fixture.whenStable();
     expect(router.url).toBe('/p/reader/questions');
+  });
+
+  it('leaves this tab alone on a click that opens the project in a new one (#1517)', async () => {
+    await setup();
+    const switched = vi.fn();
+    fixture.componentInstance.switched.subscribe(switched);
+    const link = rowLink('Sheltrix');
+    // The browser opens the tab; the test only stops jsdom from following the link itself.
+    link.addEventListener('click', (event) => event.preventDefault());
+
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
+    await fixture.whenStable();
+
+    expect(router.url).toBe('/');
+    expect(state.activeSlug()).toBeNull();
+    expect(switched).not.toHaveBeenCalled();
   });
 
   it('marks a snoozed project with the struck bell and the words, and drops it once turned back on (#221)', async () => {
@@ -152,15 +169,15 @@ describe('ProjectSwitcher', () => {
     });
     await fixture.whenStable();
 
-    const mark = rowButton('Sheltrix').querySelector('[data-testid="switcher-snoozed"]') as HTMLElement;
+    const mark = rowLink('Sheltrix').querySelector('[data-testid="switcher-snoozed"]') as HTMLElement;
     expect(mark.textContent?.trim()).toBe('уведомления отложены');
     expect(mark.querySelector('tc-icon')?.getAttribute('name')).toBe('bell-off');
     // An expired snooze is no snooze: no bell.
-    expect(rowButton('Reader').querySelector('[data-testid="switcher-snoozed"]')).toBeNull();
-    expect(rowButton('Team Console').querySelector('[data-testid="switcher-snoozed"]')).toBeNull();
+    expect(rowLink('Reader').querySelector('[data-testid="switcher-snoozed"]')).toBeNull();
+    expect(rowLink('Team Console').querySelector('[data-testid="switcher-snoozed"]')).toBeNull();
 
     store.applySnooze('sx', { snoozed: false });
     await fixture.whenStable();
-    expect(rowButton('Sheltrix').querySelector('[data-testid="switcher-snoozed"]')).toBeNull();
+    expect(rowLink('Sheltrix').querySelector('[data-testid="switcher-snoozed"]')).toBeNull();
   });
 });

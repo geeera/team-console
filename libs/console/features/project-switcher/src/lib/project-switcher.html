@@ -6,11 +6,11 @@
 <tc-list plain class="switcher__list" [attr.aria-labelledby]="pinnedLabelId">
   @for (project of pinnedProjects(); track project.slug) {
   <tc-list-row
-    button
     inset
     overlayAction
+    [link]="links().get(project.slug) ?? null"
     [current]="project.slug === currentSlug()"
-    (click)="switchTo(project.slug)"
+    (click)="onPick($event, project.slug)"
   >
     <span tc-row-title>{{ project.displayName }}</span>
     @if (snoozedSlugs().has(project.slug)) {
@@ -67,11 +67,11 @@
 >
   @for (project of otherProjects(); track project.slug) {
   <tc-list-row
-    button
     inset
     overlayAction
+    [link]="links().get(project.slug) ?? null"
     [current]="project.slug === currentSlug()"
-    (click)="switchTo(project.slug)"
+    (click)="onPick($event, project.slug)"
   >
     <span tc-row-title>{{ project.displayName }}</span>
     @if (snoozedSlugs().has(project.slug)) {
