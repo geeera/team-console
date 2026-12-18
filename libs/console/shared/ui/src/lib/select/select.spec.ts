@@ -76,6 +76,33 @@ class ChipHost {
   readonly value = signal('');
 }
 
+@Component({
+  imports: [Select, ReactiveFormsModule],
+  template: `
+    <div role="dialog" aria-modal="true" aria-label="Задача" data-testid="modal">
+      <tc-select
+        data-testid="clear"
+        label="Раннер"
+        placeholder="Выберите раннер"
+        clearable
+        required
+        [options]="options"
+        [value]="value()"
+        (valueChange)="value.set($event)"
+      />
+      <tc-select data-testid="form" label="Тип" clearable [options]="options" [formControl]="control" />
+    </div>
+  `,
+})
+class ClearHost {
+  readonly options: readonly SelectOption[] = [
+    { value: 'mac', label: 'Mac mini' },
+    { value: 'linux', label: 'Linux box' },
+  ];
+  readonly value = signal<string>('mac');
+  readonly control = new FormControl<string | null>('linux');
+}
+
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   TestBed.tick();
@@ -113,7 +140,7 @@ describe('Select', () => {
   beforeEach(async () => {
     isPhone = false;
     await TestBed.configureTestingModule({
-      imports: [Host, FormHost, ChipHost],
+      imports: [Host, FormHost, ChipHost, ClearHost],
       providers: [
         provideConsoleI18n(),
         { provide: BreakpointObserver, useValue: { isMatched: () => isPhone } },
@@ -266,7 +293,7 @@ describe('Select', () => {
     expect(activeOption()?.getAttribute('data-value')).toBe('burn');
   });
 
-  it('closes on Escape, Tab and a click outside without a change, and gives focus back to the button', async () => {
+  it('closes on Escape and a click outside without a change, and gives focus back to the button', async () => {
     const { host, trigger, open } = await render();
     await open();
     key(listbox(), 'ArrowDown');
@@ -278,16 +305,55 @@ describe('Select', () => {
     expect(document.activeElement).toBe(trigger);
 
     await open();
-    key(listbox(), 'Tab');
-    await settle();
-    expect(listbox()).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-
-    await open();
     document.getElementById('after')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await settle();
     expect(listbox()).toBeNull();
     expect(host.picked()).toBeNull();
+  });
+
+  it('Tab picks the active option and hands the focus to the button inside the keydown, so the Tab moves on (#1439)', async () => {
+    const { host, trigger, open } = await render();
+    await open();
+    key(listbox(), 'ArrowDown');
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    let focusedInKeydown: Element | null = null;
+    listbox()?.addEventListener('keydown', () => (focusedInKeydown = document.activeElement));
+    listbox()?.dispatchEvent(tab);
+    // The browser's own Tab runs after the keydown, from where the focus is then: the button.
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(focusedInKeydown).toBe(trigger);
+    await settle();
+    expect(listbox()).toBeNull();
+    expect(host.picked()).toBe('digest');
+    expect(trigger.textContent?.trim()).toBe('Сводка');
+
+    // Tab on the chosen option leaves the value as it was.
+    host.picked.set(null);
+    await open();
+    key(listbox(), 'Tab');
+    await settle();
+    expect(listbox()).toBeNull();
+    expect(host.picked()).toBeNull();
+  });
+
+  it('keeps keys pressed before the list holds the focus: ↓ then an immediate Enter picks the next option (#1439)', async () => {
+    const { host, trigger } = await render();
+    trigger.focus();
+    const press = (name: string): void => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    };
+    press('ArrowDown');
+    // The same frame, no render yet: the list has not taken the focus, so the keys still land on the button.
+    expect(document.activeElement).toBe(trigger);
+    press('ArrowDown');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    trigger.dispatchEvent(enter);
+    // Never the button's own click, which would close the list with no change.
+    expect(enter.defaultPrevented).toBe(true);
+    await settle();
+    expect(listbox()).toBeNull();
+    expect(host.picked()).toBe('digest');
   });
 
   it('picks an option by click, never a disabled one', async () => {
@@ -440,9 +506,13 @@ describe('Select', () => {
       const trigger = root.querySelector('[data-testid="chip"]') as HTMLButtonElement;
       expect(select.classList).toContain('tc-select--chip');
       expect(select.classList).not.toContain('tc-select--on');
-      const name = document.getElementById(trigger.getAttribute('aria-labelledby') ?? '');
-      expect(name?.textContent?.trim()).toBe('Проект:');
+      // Named once by the label; the label on the pill is hidden from assistive tech, so the value reads «Все» (#1423 S9b).
+      expect(trigger.getAttribute('aria-label')).toBe('Проект');
+      expect(trigger.getAttribute('aria-labelledby')).toBeNull();
+      expect(trigger.querySelector('.tc-select__chip-label')?.getAttribute('aria-hidden')).toBe('true');
       expect(trigger.textContent?.replace(/\s+/g, ' ').trim()).toBe('Проект: Все');
+      expect(trigger.classList).toContain('tc-chip-pill');
+      expect(trigger.classList).not.toContain('tc-chip-pill--on');
 
       trigger.click();
       await settle();
@@ -453,6 +523,71 @@ describe('Select', () => {
       expect(fixture.componentInstance.value()).toBe('tc');
       expect(trigger.textContent?.replace(/\s+/g, ' ').trim()).toBe('Проект: team-console');
       expect(select.classList).toContain('tc-select--on');
+      expect(trigger.classList).toContain('tc-chip-pill--on');
+    });
+  });
+
+  describe('clearable, required and inside a modal host (#1439)', () => {
+    async function renderClear() {
+      const fixture = TestBed.createComponent(ClearHost);
+      fixture.autoDetectChanges();
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      return {
+        host: fixture.componentInstance,
+        modal: root.querySelector('[data-testid="modal"]') as HTMLElement,
+        clear: root.querySelector('[data-testid="clear"]') as HTMLButtonElement,
+        form: root.querySelector('[data-testid="form"]') as HTMLButtonElement,
+      };
+    }
+
+    it('lists the placeholder first and picking it clears the value: `` out, the placeholder back', async () => {
+      const { host, clear } = await renderClear();
+      expect(clear.getAttribute('aria-required')).toBe('true');
+      clear.click();
+      await settle();
+      expect(options().map((option) => option.textContent?.trim())).toEqual([
+        'Выберите раннер',
+        'Mac mini',
+        'Linux box',
+      ]);
+      expect(options()[0]?.classList).toContain('tc-select-panel__option--clear');
+      options()[0]?.click();
+      await settle();
+      expect(host.value()).toBe('');
+      expect(clear.textContent?.trim()).toBe('Выберите раннер');
+      expect(clear.classList).toContain('tc-select__trigger--placeholder');
+
+      // With nothing chosen the placeholder is the selected row.
+      clear.click();
+      await settle();
+      expect(options()[0]?.getAttribute('aria-selected')).toBe('true');
+      options()[1]?.click();
+      await settle();
+      expect(host.value()).toBe('mac');
+    });
+
+    it('clears a form control to null', async () => {
+      const { host, form } = await renderClear();
+      form.click();
+      await settle();
+      options()[0]?.click();
+      await settle();
+      expect(host.control.value).toBeNull();
+      expect(form.textContent?.trim()).toBe('');
+    });
+
+    it('is owned by the aria-modal host it sits in while open, so the overlay reads as part of the dialog', async () => {
+      const { modal, clear } = await renderClear();
+      expect(modal.getAttribute('aria-owns')).toBeNull();
+      clear.click();
+      await settle();
+      const pane = listbox()?.closest('.cdk-overlay-pane');
+      expect(pane?.id).toBeTruthy();
+      expect(modal.getAttribute('aria-owns')?.split(' ')).toContain(pane?.id);
+      key(listbox(), 'Escape');
+      await settle();
+      expect(modal.getAttribute('aria-owns') ?? '').toBe('');
     });
   });
 });

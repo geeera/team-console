@@ -227,6 +227,7 @@
             class="runners__project"
             data-testid="runners-policy-pick"
             [label]="'runners.policy.pickProject' | transloco"
+            required
             [options]="projectOptions()"
             [value]="projectSlug()"
             (valueChange)="pickProject($event)"

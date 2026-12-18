@@ -4,6 +4,7 @@ import type { ScheduleDto, ScheduleInput } from '@shared/contracts';
 import { ScheduleApi, scheduleFixture, type ScheduleResult } from '@console/entities/schedule';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Sheet } from '@console/shared/ui';
+import { pickSelectOption, selectOptionsOf, selectValueOf } from '@console/shared/ui/testing';
 import { of } from 'rxjs';
 import { ScheduleEditor } from './schedule-editor';
 
@@ -174,6 +175,26 @@ describe('ScheduleEditor', () => {
         acceptUnattendedRisk: false,
       },
     ]);
+  });
+
+  it('shows the stored zone first even when the runtime lists it by another name, and saves a picked one (#1439)', async () => {
+    const { byTestId, fake, settle } = await render((api) => {
+      api.read = { ok: true, value: scheduleFixture({ timezone: 'Mars/Base' }) };
+    });
+    const zone = byTestId('schedule-timezone') as HTMLElement;
+    expect(selectValueOf(zone)).toBe('Mars/Base');
+    expect(zone.textContent?.trim()).toBe('Mars/Base');
+    const listed = await selectOptionsOf(zone);
+    expect(listed[0]?.value).toBe('Mars/Base');
+    expect(listed.map((option) => option.value)).toContain('Europe/Berlin');
+
+    await pickSelectOption(zone, 'Europe/Berlin');
+    await settle();
+    expect(selectValueOf(zone)).toBe('Europe/Berlin');
+    byTestId('schedule-save')?.click();
+    await settle();
+    await settle();
+    expect(fake.sent.map((input) => input.timezone)).toEqual(['Europe/Berlin']);
   });
 
   it('names the day of the next start, not only its time, and of a skip', async () => {

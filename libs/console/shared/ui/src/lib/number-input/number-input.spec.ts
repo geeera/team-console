@@ -32,6 +32,20 @@ class Host {
   readonly problem = signal<NumberInputProblem | null>(null);
 }
 
+/** A caller that judges the field itself (#1423 S9b): its own error, or none, never the kit's problem. */
+@Component({
+  imports: [NumberInput, Field, ReactiveFormsModule],
+  template: `
+    <tc-field label="Минут" hint="От 1 до 60" [error]="ownError()">
+      <tc-number-input [formControl]="control" [min]="1" [max]="60" />
+    </tc-field>
+  `,
+})
+class OwnErrorHost {
+  readonly control = new FormControl<number | null>(5);
+  readonly ownError = signal('');
+}
+
 function type(input: HTMLInputElement, text: string): void {
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -44,7 +58,7 @@ function key(target: Element, name: string): void {
 describe('NumberInput', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Host],
+      imports: [Host, OwnErrorHost],
       providers: [provideConsoleI18n()],
     }).compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
@@ -225,6 +239,48 @@ describe('NumberInput', () => {
     expect(element.tabIndex).toBe(-1);
     element.focus();
     expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('NumberInput inside a field with its own error (#1423 S9b)', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OwnErrorHost],
+      providers: [provideConsoleI18n()],
+    }).compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+  });
+
+  it('shows its own problem on the field’s one error line while the caller has none, described by it', async () => {
+    const fixture = TestBed.createComponent(OwnErrorHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector('input') as HTMLInputElement;
+    type(input, 'abc');
+    input.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    const lines = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('.tc-field__error'));
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]?.textContent).toContain('Введите число');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(lines()[0]?.id);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('.tc-field__hint')).toBeNull();
+
+    // The caller's own words win; still one line, still the one described.
+    fixture.componentInstance.ownError.set('Слишком долго для этой роли');
+    await fixture.whenStable();
+    expect(lines().map((line) => line.textContent?.trim())).toEqual(['Слишком долго для этой роли']);
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(lines()[0]?.id);
+
+    // Fixed, the line goes and the hint describes the field again.
+    fixture.componentInstance.ownError.set('');
+    type(input, '7');
+    input.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    expect(lines()).toHaveLength(0);
+    const hint = root.querySelector('.tc-field__hint');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual([hint?.id]);
+    expect(input.getAttribute('aria-invalid')).toBeNull();
   });
 });
 

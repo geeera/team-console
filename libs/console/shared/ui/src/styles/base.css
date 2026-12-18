@@ -211,8 +211,7 @@ body {
 
 button,
 input,
-textarea,
-select {
+textarea {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;

@@ -5,13 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import type { NeedsYouDto } from '@shared/contracts';
 import { throwError } from 'rxjs';
 import { ANSWERED_ITEMS_STORAGE, AnsweredItems } from './answered-items';
-import {
-  countNeedsYouBySlug,
-  NEEDS_YOU_REFRESH_MS,
-  NEEDS_YOU_URL,
-  NeedsYouCounts,
-  needsYouSetupsOf,
-} from './needs-you-counts';
+import { countNeedsYouBySlug, NEEDS_YOU_REFRESH_MS, NEEDS_YOU_URL, NeedsYouCounts } from './needs-you-counts';
+import { needsYouSetupOf, needsYouSetupsOf } from './needs-you-setup';
 import { PROJECTS_URL, ProjectsStore } from './projects.store';
 
 const counted = (entries: Record<string, number>): ReadonlyMap<string, number> =>
@@ -73,7 +68,7 @@ describe('countNeedsYouBySlug', () => {
 });
 
 describe('needsYouSetupsOf (#1423 C3)', () => {
-  it('names the projects whose setup is unfinished, with a GitHub setup page or none', () => {
+  it('names the projects whose setup is unfinished, with the setup link as sent or none', () => {
     const body = {
       items: [],
       projects: [
@@ -89,7 +84,8 @@ describe('needsYouSetupsOf (#1423 C3)', () => {
       new Map([
         ['a', { url: 'https://github.com/geeera/a/blob/HEAD/checklist.md' }],
         ['b', { url: null }],
-        ['d', { url: null }],
+        // Passed on as sent: the screen that links it checks it (`safeGitHubUrl`, #1423 S9b).
+        ['d', { url: 'https://evil.example/phish' }],
       ]),
     );
   });
@@ -140,7 +136,7 @@ describe('NeedsYouCounts', () => {
   });
 
   it('knows a project’s unfinished setup from the same read, and nothing before the first one (#1423 C3)', async () => {
-    expect(counts.setupOf('a')).toBeUndefined();
+    expect(needsYouSetupOf(counts, 'a')).toBeUndefined();
     const done = counts.refresh();
     http.expectOne(NEEDS_YOU_URL).flush({
       items: [],
@@ -148,8 +144,8 @@ describe('NeedsYouCounts', () => {
       omittedProjects: [],
     });
     await done;
-    expect(counts.setupOf('a')).toEqual({ url: null });
-    expect(counts.setupOf('b')).toBeNull();
+    expect(needsYouSetupOf(counts, 'a')).toEqual({ url: null });
+    expect(needsYouSetupOf(counts, 'b')).toBeNull();
   });
 
   it('leaves an archived project out of the total once the project list is known', async () => {

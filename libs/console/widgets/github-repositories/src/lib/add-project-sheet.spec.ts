@@ -26,6 +26,7 @@ describe('AddProjectLauncher (#1423 O2)', () => {
         provideRouter([
           { path: 'overview', component: Blank },
           { path: 'settings/projects/:slug', component: Blank },
+          { path: 'held', component: Blank, canActivate: [() => false] },
         ]),
         { provide: Sheet, useValue: { open } },
         { provide: OpenSheets, useValue: { closeAll } },
@@ -55,6 +56,13 @@ describe('AddProjectLauncher (#1423 O2)', () => {
     launcher.show();
     await router.navigateByUrl('/overview#add-project');
     await router.navigateByUrl('/overview');
+    expect(closeAll).not.toHaveBeenCalled();
+    expect(launcher.isOpen).toBe(true);
+  });
+
+  it('stays open when a guard cancels the navigation, as the owner never left (#1423 S9b)', async () => {
+    launcher.show();
+    expect(await router.navigateByUrl('/held')).toBe(false);
     expect(closeAll).not.toHaveBeenCalled();
     expect(launcher.isOpen).toBe(true);
   });

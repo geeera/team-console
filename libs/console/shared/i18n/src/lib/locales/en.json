@@ -2511,6 +2511,7 @@
       "title": "Weekly report",
       "export": "Export",
       "share": "Share",
+      "shareAttention": "2 new links",
       "duplicate": "Duplicate",
       "create": "Create",
       "pressed": "Pressed: {{action}}"

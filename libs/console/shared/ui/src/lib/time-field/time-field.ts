@@ -138,7 +138,7 @@ export class TimeField implements ControlValueAccessor, Validator {
   );
   protected readonly describedByIds = computed(() => this.describedBy() ?? this.field?.describedBy() ?? null);
   protected readonly isInvalid = computed(
-    () => this.invalid() || this.problemState() !== null || (this.field?.error() ?? '') !== '',
+    () => this.invalid() || this.problemState() !== null || (this.field?.shownError() ?? '') !== '',
   );
   protected readonly placeholder = computed(() => this.t('ui.timeField.placeholder'));
 

@@ -10,7 +10,7 @@ const LIB = join(dirname(fileURLToPath(import.meta.url)), '../lib');
  */
 const CONTROL_BOXES = [
   ['field/field.css', '.tc-field__control ::ng-deep .tc-input'],
-  ['select/select.css', '.tc-select__trigger'],
+  ['select/select.css', ':host(:not(.tc-select--chip)) .tc-select__trigger'],
   ['number-input/number-input.css', '.tc-number-input__group'],
   ['number-stepper/number-stepper.css', ':host'],
   ['search-field/search-field.css', '.tc-search-field__group'],

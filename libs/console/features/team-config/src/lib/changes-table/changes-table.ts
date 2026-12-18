@@ -10,6 +10,11 @@ export interface ChangeRow {
   /** The language `from` / `to` are written in when it is not the interface's (a team language by its own name). */
   readonly fromLang?: string;
   readonly toLang?: string;
+  /**
+   * The interface's words around `to` when it is set inside a sentence («добавлено …», #1423 S9b), so `to` keeps its
+   * own `lang` and the words theirs.
+   */
+  readonly toAround?: { readonly before: string; readonly after: string };
   /** A consequence of this change the owner should read before saving ("ends the waiver for November"). */
   readonly note?: string;
 }
@@ -46,7 +51,14 @@ export interface ChangeRow {
               <s class="changes__old" [attr.lang]="row.fromLang ?? null">{{ row.from }}</s>
             </td>
             <td class="changes__new">
-              <span [attr.lang]="row.toLang ?? null">{{ row.to }}</span>
+              @if (row.toAround; as around) {
+                <span
+                  >{{ around.before }}<span [attr.lang]="row.toLang ?? null">{{ row.to }}</span
+                  >{{ around.after }}</span
+                >
+              } @else {
+                <span [attr.lang]="row.toLang ?? null">{{ row.to }}</span>
+              }
               @if (row.note; as note) {
                 <span class="changes__note" [attr.data-testid]="'change-note-' + row.path">{{ note }}</span>
               }

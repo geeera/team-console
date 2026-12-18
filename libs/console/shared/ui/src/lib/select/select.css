@@ -9,17 +9,20 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+:host(:not(.tc-select--chip)) .tc-select__trigger {
   min-height: var(--control-h);
   padding: var(--input-pad-y) var(--space-3);
   border: var(--border-w) solid var(--control-edge);
   border-radius: var(--r-md);
   background: var(--surface);
-  color: var(--text);
   font: inherit;
   font-size: var(--fs-input);
   line-height: var(--lh-snug);
-  text-align: left;
-  cursor: pointer;
   transition:
     border-color var(--dur-fast) var(--ease-standard),
     box-shadow var(--dur-fast) var(--ease-standard);
@@ -41,13 +44,13 @@
   color: var(--text-2);
 }
 
-.tc-select__trigger:focus-visible {
+:host(:not(.tc-select--chip)) .tc-select__trigger:focus-visible {
   outline: none;
   border-color: var(--focus);
   box-shadow: 0 0 0 var(--border-w) var(--focus);
 }
 
-.tc-select__trigger[aria-expanded='true'] {
+:host(:not(.tc-select--chip)) .tc-select__trigger[aria-expanded='true'] {
   border-color: var(--focus);
 }
 
@@ -65,8 +68,9 @@
 }
 
 /*
- * #1423 S9a (UX audit E2): the chip of a filter bar, «Проект: Все ▾», the toggle chip's pill (`toggle-chip.css`) with
- * the filter's name before its value. As wide as its words, never wider than the row.
+ * #1423 S9a (UX audit E2): the chip of a filter bar, «Проект: Все ▾» — the shared `.tc-chip-pill` (`chip-pill/chip-pill.css`,
+ * as ToggleChip) with the filter's name before its value. As wide as its words, never wider than the row, where the
+ * value may wrap.
  */
 :host(.tc-select--chip) {
   display: inline-block;
@@ -74,19 +78,10 @@
 }
 
 :host(.tc-select--chip) .tc-select__trigger {
-  gap: var(--space-1);
   width: auto;
-  max-width: 100%;
-  min-height: var(--control-h-sm);
-  padding: 0 var(--space-3);
-  border-color: var(--border-strong);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-tight);
-}
-
-:host(.tc-select--chip) .tc-select__trigger:hover {
-  background: var(--hover-solid);
+  color: var(--text);
+  font-weight: var(--fw-regular);
+  white-space: normal;
 }
 
 .tc-select__chip-label {
@@ -104,21 +99,10 @@
 }
 
 :host(.tc-select--on) .tc-select__trigger {
-  border-color: var(--accent);
-  background: var(--accent-soft);
   color: var(--accent-text);
 }
 
 :host(.tc-select--on) .tc-select__chip-label,
 :host(.tc-select--on) .tc-select__chevron {
   color: inherit;
-}
-
-@media (forced-colors: active) {
-  :host(.tc-select--on) .tc-select__trigger {
-    forced-color-adjust: none;
-    border-color: Highlight;
-    background: Highlight;
-    color: HighlightText;
-  }
 }

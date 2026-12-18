@@ -25,6 +25,19 @@ export const MAP_BELOW = 0.3;
 /** Above this the board is «Детали»: captions and chips are readable. */
 export const DETAIL_ABOVE = 0.6;
 
+/**
+ * A frame's title in «Обзор», in board px: `canvas-frame.css` `.cf__title` is 3 × `--fs-md` (15 px). Kept in step by
+ * `camera.spec.ts`, which reads that rule.
+ */
+export const FRAME_TITLE_PX = 45;
+/** The smallest size the kit sets text at (`--fs-2xs`): below it a title is a grey line, not words. */
+export const SMALLEST_TEXT_PX = 11;
+/**
+ * The zoom below which a frame's title can no longer be read (#1423 S9b): inside «Обзор» (so titles draw, not the
+ * «Карта» blocks), and where the title reaches the kit's smallest text — about 24 %.
+ */
+export const READABLE_ZOOM = Math.max(MAP_BELOW, SMALLEST_TEXT_PX / FRAME_TITLE_PX);
+
 export function clampZoom(k: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));
 }
@@ -102,6 +115,29 @@ export function cameraClearOf(
     }
   }
   return best.camera;
+}
+
+/**
+ * «Показать» (#1423 S9b, hub decision): every waiting frame, clear of the corner, when that view keeps titles readable
+ * (`floor`); otherwise the floor itself, centred on `focus` (the selected frame) and letting its neighbours be cut
+ * rather than shrinking below it. A focus larger than the viewport at the floor keeps its top-left corner (its
+ * number and title) in view instead of its centre.
+ */
+export function cameraReadableOf(
+  all: Rect,
+  focus: Rect,
+  viewport: Size,
+  pad: number,
+  corner: Size,
+  frames: readonly Rect[],
+  floor = READABLE_ZOOM,
+): Camera {
+  const clear = cameraClearOf(all, viewport, pad, corner, frames);
+  if (clear.k >= floor) return clear;
+  const k = floor;
+  const along = (start: number, size: number, room: number): number =>
+    size * k <= room - pad * 2 ? room / 2 - (start + size / 2) * k : pad - start * k;
+  return { k, x: along(focus.x, focus.w, viewport.w), y: along(focus.y, focus.h, viewport.h) };
 }
 
 /** Zooms by `factor` keeping the board point under (cx, cy) in place: the cursor or the pinch centre. */

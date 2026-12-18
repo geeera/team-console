@@ -217,8 +217,10 @@ export class OverviewPage {
       }
       const slugs = [...this.projects.activeSlugs()].sort().join(' ');
       if (slugs !== readFor) {
+        // The first read may be one Needs you just made (#1423 S9b); a changed list is read anew.
+        const fresh = readFor !== null;
         readFor = slugs;
-        untracked(() => void this.load());
+        untracked(() => void this.load(fresh));
       }
     });
     const tick = setInterval(() => this.now.set(Date.now()), SNOOZE_TICK_MS);
@@ -257,7 +259,7 @@ export class OverviewPage {
     if (this.state().kind !== 'ready') {
       this.state.set({ kind: 'loading' });
     }
-    await this.load();
+    await this.load(true);
     this.restoreRetryFocus();
   }
 
@@ -342,11 +344,11 @@ export class OverviewPage {
     );
   }
 
-  private async load(): Promise<void> {
+  private async load(fresh: boolean): Promise<void> {
     const token = ++this.loadToken;
     this.reloading.set(true);
     try {
-      const { projects, merged } = await this.api.load();
+      const { projects, merged } = await this.api.load(undefined, { fresh });
       if (token === this.loadToken) {
         this.state.set({ kind: 'ready', projects, merged });
         this.announceHero();

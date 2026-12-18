@@ -1,5 +1,6 @@
 import type { Injector } from '@angular/core';
 import type { IconName } from '../icon/icon';
+import { TranslocoService } from '@console/shared/i18n';
 import { Menu, type MenuItem } from '../menu/menu';
 
 /** What «Ещё» needs of a folded action: its menu name and icon, and the button or link a press goes to. */
@@ -47,8 +48,10 @@ export async function openFoldedActions(
   injector: Injector,
   opener: HTMLElement,
   actions: readonly FoldedAction[],
-  translate: (key: string) => string,
 ): Promise<void> {
+  // Read here, in the menu's own chunk, so the bar in the shell's first download carries no translate callback.
+  const transloco = injector.get(TranslocoService);
+  const translate = (key: string): string => transloco.translate<string>(key);
   const items = actions.map((action, index): MenuItem => {
     const icon = action.icon();
     const blocked = blockedOf(action.pressTarget());

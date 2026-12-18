@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, Injector, type Signal } fro
 import { Router } from '@angular/router';
 import { ADD_PROJECT_URL, NeedsYouCounts, ProjectsStore } from '@console/entities/project';
 import { ProjectSwitcher } from '@console/features/project-switcher';
-import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe } from '@console/shared/i18n';
+import { LocalNumberPipe, TranslocoPipe, TranslocoPluralPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Button,
   CountBadge,
@@ -76,6 +76,8 @@ export class ProjectsSheet {
 }
 
 /** Opens the sheet; `AppShell` reaches it through a dynamic import, so neither it nor `Sheet` is in the initial bundle. */
-export function openProjectsSheet(injector: Injector, title: string, data: ProjectsSheetData): void {
+export function openProjectsSheet(injector: Injector, data: ProjectsSheetData): void {
+  // The title is read here, in the sheet's own chunk, rather than by the shell (#1423 S9b: the first download).
+  const title = injector.get(TranslocoService).translate('shell.menu');
   injector.get(Sheet).open<unknown, ProjectsSheetData>(ProjectsSheet, { title, data });
 }

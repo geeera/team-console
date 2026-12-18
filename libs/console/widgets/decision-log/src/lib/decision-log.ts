@@ -69,6 +69,7 @@ import {
   type OwnerCategory,
 } from '@shared/contracts';
 import { DecisionEntry } from './decision-entry';
+import { shownFilterValueOf } from './filter-chip';
 
 /** What a member may filter on (#1327 Q2 a); the API refuses the other kinds to a member with 403. */
 const MEMBER_KINDS: readonly OwnerCategory[] = ['scope', 'design'];
@@ -215,6 +216,10 @@ export class DecisionLog {
       ...this.projectOptions().map((project) => ({ value: project.slug, label: project.displayName })),
     ];
   });
+  /** The project chip's value: «Все» for a `?project=` the list does not hold (#1439), the filter left as it is. */
+  protected readonly projectChipValue = computed(() =>
+    shownFilterValueOf(this.filters().project, this.projectChoices()),
+  );
   /**
    * «Все эпики», «Без эпика», then the epics: with a project chosen its own, flat; otherwise one group per project
    * (UX §5.2), each value carrying its project, since an epic number means nothing without one.

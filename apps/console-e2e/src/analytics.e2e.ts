@@ -363,6 +363,10 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   await expect(page.getByRole('combobox', { name: ru('analytics.scopeLabel') })).toHaveText(
     `${ru('ui.select.chipLabel', { label: ru('analytics.scopeLabel') })} ${ru('ui.select.all')}`,
   );
+  // #1439: the chip is named once by its label, not «Что считать:, Что считать: Все».
+  await expect(page.getByRole('combobox', { name: ru('analytics.scopeLabel') })).toHaveAccessibleName(
+    ru('analytics.scopeLabel'),
+  );
   // «Спринт» is a project's: every project together has none.
   await expect(range(page, 'sprint')).toHaveCount(0);
   await expectAccessible(page, 'Analytics, every project');
