@@ -29,6 +29,21 @@
       "options": {
         "command": "storybook build --config-dir libs/console/shared/ui/.storybook --output-dir dist/storybook/console-shared-ui"
       }
+    },
+    "typecheck-stories": {
+      "executor": "nx:run-commands",
+      "outputs": [],
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/libs/console/**/src/**/*.ts"
+      ],
+      "options": {
+        "command": "tsc -p libs/console/shared/ui/.storybook/tsconfig.json --noEmit",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }

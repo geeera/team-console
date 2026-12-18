@@ -522,6 +522,33 @@ describe('ci.yml scope decisions', () => {
       expect(step?.if, target).toBe("matrix.kind == 'static'");
     }
     expect(steps.find((step) => step.name?.startsWith('Test (') === true)?.if).toBe("matrix.kind == 'test'");
+    // #1513: run directly, never through "${NX_MODE}" — every lib `typecheck-stories` typechecks depends ON
+    // console-shared-ui (FSD), so an `affected` run never marks it affected by a story-only change in them.
+    const typecheckStories = steps.find(
+      (step) => step.run === 'npx nx run console-shared-ui:typecheck-stories',
+    );
+    expect(typecheckStories?.if).toBe("matrix.kind == 'static'");
+  });
+
+  // #1513: `.storybook/tsconfig.json`'s `include` names every library the Storybook typecheck reads, each as
+  // `../../../<layer>/<slice>/src/**/*.ts` relative to `.storybook/`. The target's cache `inputs` must cover
+  // all of them (never the 5-path copy of `build-storybook`'s inputs that caused this), so a lib-only story
+  // change actually invalidates the Nx cache instead of replaying a stale pass.
+  it("covers every library .storybook/tsconfig.json includes in typecheck-stories's cache inputs", () => {
+    const tsconfig = JSON.parse(
+      readFileSync(join(workspaceRoot, 'libs/console/shared/ui/.storybook/tsconfig.json'), 'utf8'),
+    ) as { readonly include: readonly string[] };
+    const libPaths = tsconfig.include.filter((entry) => entry.startsWith('../../../'));
+    expect(libPaths.length).toBeGreaterThan(0);
+    for (const path of libPaths) {
+      expect(path, path).toMatch(/^\.\.\/\.\.\/\.\.\/[\w-]+\/[\w-]+\/src\/\*\*\/\*\.ts$/);
+    }
+    const project = JSON.parse(
+      readFileSync(join(workspaceRoot, 'libs/console/shared/ui/project.json'), 'utf8'),
+    ) as { readonly targets: { readonly ['typecheck-stories']?: { readonly inputs?: readonly string[] } } };
+    expect(project.targets['typecheck-stories']?.inputs).toContain(
+      '{workspaceRoot}/libs/console/**/src/**/*.ts',
+    );
   });
 
   it('takes the project list and the shard as plain assignments, so a failing nx or script stops the step', () => {
