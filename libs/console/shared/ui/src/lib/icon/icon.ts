@@ -68,6 +68,8 @@ const GLYPHS = {
   // A note's paperclip (#357).
   paperclip: 'M21.4 11l-9.2 9.2a6 6 0 01-8.5-8.5L13 2.5a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5',
   pencil: 'M15.5 4.5a2.1 2.1 0 013 3L8 18l-4 1 1-4zM13.5 6.5l3 3',
+  // Settings › Runners (#1531): the machines the team works on, two stacked units with a status light each.
+  server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7v.5M8 17v.5M12 7h4M12 17h4',
 } as const;
 
 export type IconName = keyof typeof GLYPHS;

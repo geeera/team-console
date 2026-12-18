@@ -157,7 +157,7 @@
   },
   "push": {
     "title": "Notifications",
-    "lead": "A push when the team needs your answer. Tapping it opens that item.",
+    "lead": "They arrive when the team needs your answer. Tapping one opens that item.",
     "checking": "Checking notifications…",
     "off": {
       "title": "Notifications are off on this device",
@@ -1341,14 +1341,17 @@
   },
   "settings": {
     "title": "Settings",
-    "language": "Interface language",
+    "groups": {
+      "connections": "Connections",
+      "device": "This device",
+      "deviceLead": "These settings apply on this device only.",
+      "console": "Console upkeep"
+    },
     "languageChoose": "Choose a language",
     "skin": {
-      "title": "Look",
       "choose": "Choose the console's look",
       "classic": "Classic",
-      "pult": "Pult",
-      "hint": "Your choice applies on this device only."
+      "pult": "Pult"
     },
     "breadcrumb": "Breadcrumb",
     "gh": {
@@ -2535,9 +2538,8 @@
     "refresh": "Refresh",
     "release": "Current runner release: {{version}} · minimum version: {{minimum}}",
     "entry": {
-      "section": "Runners",
-      "row": "Runners and placement",
-      "sub": "Enrol machines, allowed projects, which runner runs the jobs"
+      "row": "Runners",
+      "sub": "The computers your team works on, and the projects each one may take"
     },
     "empty": {
       "title": "No runners yet",

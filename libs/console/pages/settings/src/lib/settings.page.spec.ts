@@ -116,25 +116,41 @@ describe('SettingsPage', () => {
     http.verify();
   });
 
-  it('has one h1, the GitHub, App, Notifications and Language sections, and the build facts', async () => {
+  it('has one h1, two groups of rows, the operator row and the build facts (#1531)', async () => {
     await open('/settings');
 
     expect(root().querySelectorAll('h1')).toHaveLength(1);
     expect(text('h1')).toBe('Настройки');
     expect(Array.from(root().querySelectorAll('h2')).map((h) => h.textContent?.trim())).toEqual([
+      'Подключения',
+      'Это устройство',
+      'Обслуживание консоли',
+    ]);
+    expect(Array.from(root().querySelectorAll('h3.tc-kicker')).map((h) => h.textContent?.trim())).toEqual([
       'GitHub',
       'Приложение',
       'Уведомления',
-      'Раннеры',
-      'Язык интерфейса',
-      'Вид',
-      'Оператор консоли',
     ]);
-    expect(root().querySelector('[data-testid="runners-entry"] a')?.getAttribute('href')).toBe(
-      '/settings/runners',
-    );
+    const runners = root().querySelector('[data-testid="runners-entry"]') as HTMLElement;
+    expect(runners.querySelector('a')?.getAttribute('href')).toBe('/settings/runners');
+    expect(runners.querySelector('tc-icon')?.getAttribute('name')).toBe('server');
+    expect(runners.textContent).toContain('Компьютеры, на которых команда выполняет задания');
     expect(text('[data-testid="gh-connected"] h3')).toBe('Подключено как geeera');
     expect(text('[data-testid="app-built-at"]')).toBe('2026-09-29T10:00:00.000Z');
+  });
+
+  it('gives a page-sized title only to a group of two or more rows, and says "this device only" once', async () => {
+    await open('/settings');
+
+    const titled = Array.from(root().querySelectorAll('.settings__group-title'));
+    expect(titled).toHaveLength(2);
+    for (const title of titled) {
+      const items = title.closest('section')?.querySelector('.settings__items')?.children.length ?? 0;
+      expect(items, title.textContent ?? '').toBeGreaterThanOrEqual(2);
+    }
+    const device = root().querySelector('[data-testid="device-group"]') as HTMLElement;
+    expect(device.getAttribute('aria-describedby')).toBe('settings-device-lead');
+    expect(root().textContent?.match(/только на этом устройстве/g)).toHaveLength(1);
   });
 
   it('switches the language without a reload and remembers it on the device (#4, #125)', async () => {
@@ -161,13 +177,9 @@ describe('SettingsPage', () => {
     await settle();
     expect(text('h1')).toBe('Settings');
     expect(Array.from(root().querySelectorAll('h2')).map((h) => h.textContent?.trim())).toEqual([
-      'GitHub',
-      'App',
-      'Notifications',
-      'Runners',
-      'Interface language',
-      'Look',
-      'Console operator',
+      'Connections',
+      'This device',
+      'Console upkeep',
     ]);
     expect(languageStorage.value).toBe('en');
     expect(selectValueOf(picker())).toBe('en');
@@ -199,14 +211,15 @@ describe('SettingsPage', () => {
     await open('/settings');
 
     const section = root().querySelector('[data-testid="env-section"]') as HTMLElement;
-    expect(section.querySelector('h2')?.textContent?.trim()).toBe('Оператор консоли');
+    expect(section.querySelector('h2')?.textContent?.trim()).toBe('Обслуживание консоли');
     const row = section.querySelector('[data-testid="env-entry"] a') as HTMLAnchorElement;
     expect(row.getAttribute('href')).toBe('/admin/environment/dev');
     expect(row.textContent).toContain('Окружение консоли');
-    expect(row.textContent).toContain('dev · Worker’ы, GitHub, локальный запуск');
+    expect(row.textContent).toContain('dev · ключи и адреса, без которых консоль не работает');
+    expect(row.textContent).not.toContain('Worker');
     expect(text('[data-testid="env-entry-chip"]')).toBe('Не задано: 2');
-    // Last of the sections, right above the version line: nothing above it moves when it appears.
-    const sections = Array.from(root().querySelectorAll('section.settings__section'));
+    // The last group, right above the version line: nothing above it moves when it appears.
+    const sections = Array.from(root().querySelectorAll('section.settings__group'));
     expect(sections[sections.length - 1]).toBe(section);
   });
 
@@ -221,7 +234,7 @@ describe('SettingsPage', () => {
     await open('/settings', { environment: 403 });
     expect(root().querySelector('[data-testid="env-section"]')).toBeNull();
     expect(root().querySelector('[data-testid="env-entry"]')).toBeNull();
-    expect(root().textContent).not.toContain('Оператор консоли');
+    expect(root().textContent).not.toContain('Обслуживание консоли');
   });
 
   it('waits for a slow env.* copy chunk before Settings renders (the guard is awaited, not timed)', async () => {

@@ -1,93 +1,92 @@
 <div class="tc-page tc-page--wide settings">
   <h1 #heading tcSrOnlyWithTopBar class="tc-page__title" tabindex="-1">{{ 'settings.title' | transloco }}</h1>
 
-  <section class="settings__section" aria-labelledby="settings-gh">
+  <!-- #1531 (UX audit B2): two groups of rows instead of a page-sized heading over each single row. -->
+  <section class="settings__group" aria-labelledby="settings-connections" data-testid="connections-group">
     <tc-split-section>
-      <h2 tcSplitLabel id="settings-gh" class="settings__section-title">
-        {{ 'settings.gh.title' | transloco }}
+      <h2 tcSplitLabel id="settings-connections" class="settings__group-title">
+        {{ 'settings.groups.connections' | transloco }}
       </h2>
-      <tc-github-connection-card [outcome]="outcome()" />
+      <div class="settings__items">
+        <section class="settings__item" aria-labelledby="settings-gh" data-testid="gh-section">
+          <h3 id="settings-gh" class="settings__item-title tc-kicker">
+            {{ 'settings.gh.title' | transloco }}
+          </h3>
+          <tc-github-connection-card [outcome]="outcome()" />
+        </section>
+        <tc-list [attr.aria-labelledby]="'settings-connections'" data-testid="runners-section">
+          <tc-list-row link="/settings/runners" data-testid="runners-entry">
+            <tc-icon tc-row-leading name="server" />
+            <span tc-row-title>{{ 'runners.entry.row' | transloco }}</span>
+            <span tc-row-subtitle>{{ 'runners.entry.sub' | transloco }}</span>
+          </tc-list-row>
+        </tc-list>
+      </div>
     </tc-split-section>
   </section>
 
-  <section class="settings__section" aria-labelledby="settings-app" data-testid="app-section">
-    <tc-split-section>
-      <h2 tcSplitLabel #appHeading id="settings-app" class="settings__section-title" tabindex="-1">
-        {{ 'settings.app.title' | transloco }}
-      </h2>
-      <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
-    </tc-split-section>
-  </section>
-
-  <section class="settings__section" aria-labelledby="settings-push" data-testid="push-section">
+  <section
+    class="settings__group"
+    aria-labelledby="settings-device"
+    aria-describedby="settings-device-lead"
+    data-testid="device-group"
+  >
     <tc-split-section>
       <div tcSplitLabel>
-        <h2 #pushHeading id="settings-push" class="settings__section-title" tabindex="-1">
-          {{ 'push.title' | transloco }}
-        </h2>
-        <p class="settings__lead">{{ 'push.lead' | transloco }}</p>
+        <h2 id="settings-device" class="settings__group-title">{{ 'settings.groups.device' | transloco }}</h2>
+        <!-- Said once for the whole group: every setting below lives on this device only. -->
+        <p id="settings-device-lead" class="settings__lead">{{ 'settings.groups.deviceLead' | transloco }}</p>
       </div>
-      <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
-    </tc-split-section>
-  </section>
+      <div class="settings__items">
+        <section class="settings__item" aria-labelledby="settings-app" data-testid="app-section">
+          <h3 #appHeading id="settings-app" class="settings__item-title tc-kicker" tabindex="-1">
+            {{ 'settings.app.title' | transloco }}
+          </h3>
+          <tc-install-settings labelledBy="settings-app" (focusLost)="focusAppHeading()" />
+        </section>
 
-  <section class="settings__section" aria-labelledby="settings-runners" data-testid="runners-section">
-    <tc-split-section>
-      <h2 tcSplitLabel id="settings-runners" class="settings__section-title">
-        {{ 'runners.entry.section' | transloco }}
-      </h2>
-      <tc-list [attr.aria-labelledby]="'settings-runners'">
-        <tc-list-row link="/settings/runners" data-testid="runners-entry">
-          <tc-icon tc-row-leading name="play" />
-          <span tc-row-title>{{ 'runners.entry.row' | transloco }}</span>
-          <span tc-row-subtitle>{{ 'runners.entry.sub' | transloco }}</span>
-        </tc-list-row>
-      </tc-list>
-    </tc-split-section>
-  </section>
+        <section class="settings__item" aria-labelledby="settings-push" data-testid="push-section">
+          <div>
+            <h3 id="settings-push" class="settings__item-title tc-kicker" tabindex="-1">
+              {{ 'push.title' | transloco }}
+            </h3>
+            <p class="settings__lead">{{ 'push.lead' | transloco }}</p>
+          </div>
+          <tc-push-settings-card (installGuideRequested)="openInstallGuide()" />
+        </section>
 
-  <section class="settings__section" aria-labelledby="settings-lang">
-    <tc-split-section>
-      <h2 tcSplitLabel id="settings-lang" class="settings__section-title">
-        {{ 'settings.language' | transloco }}
-      </h2>
-      <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
-      <tc-field class="tc-form-row" [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
-        <tc-select
-          data-testid="interface-language"
-          [options]="languageOptions"
-          [value]="active()"
-          (valueChange)="choose($event)"
-        />
-      </tc-field>
-    </tc-split-section>
-  </section>
-
-  <section class="settings__section" aria-labelledby="settings-skin" data-testid="skin-section">
-    <tc-split-section>
-      <h2 tcSplitLabel id="settings-skin" class="settings__section-title">
-        {{ 'settings.skin.title' | transloco }}
-      </h2>
-      <tc-skin-setting />
+        <!-- Two short device preferences side by side where they fit (#1531), one under the other on a phone. -->
+        <div class="tc-grid tc-grid--tile" data-testid="look-row">
+          <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->
+          <tc-field [optionalHint]="false" [label]="'settings.languageChoose' | transloco">
+            <tc-select
+              data-testid="interface-language"
+              [options]="languageOptions"
+              [value]="active()"
+              (valueChange)="choose($event)"
+            />
+          </tc-field>
+          <tc-skin-setting data-testid="skin-section" />
+        </div>
+      </div>
     </tc-split-section>
   </section>
 
   <!-- Last, above the version line (#750): it appears only once the status answered 200, so nothing above it shifts. -->
-  @if (isOperator()) { @if (environmentCopy.failed()) {
-  <section class="settings__section" data-testid="env-section">
-    <div class="settings__env-failed" role="alert" data-testid="env-copy-failed">
-      <p>{{ 'settings.common.envFailed' | transloco }}</p>
-      <button tc-button size="sm" type="button" (click)="retryEnvironmentCopy()">
-        {{ 'settings.common.retry' | transloco }}
-      </button>
-    </div>
-  </section>
-  } @else if (environmentCopy.loaded()) {
-  <section class="settings__section" aria-labelledby="settings-env" data-testid="env-section">
+  @if (isOperator()) {
+  <section class="settings__group" aria-labelledby="settings-env" data-testid="env-section">
     <tc-split-section>
-      <h2 tcSplitLabel id="settings-env" class="settings__section-title">
-        {{ 'env.console.section' | transloco }}
+      <h2 tcSplitLabel id="settings-env" class="settings__item-title tc-kicker">
+        {{ 'settings.groups.console' | transloco }}
       </h2>
+      @if (environmentCopy.failed()) {
+      <div class="settings__env-failed" role="alert" data-testid="env-copy-failed">
+        <p>{{ 'settings.common.envFailed' | transloco }}</p>
+        <button tc-button size="sm" type="button" (click)="retryEnvironmentCopy()">
+          {{ 'settings.common.retry' | transloco }}
+        </button>
+      </div>
+      } @else if (environmentCopy.loaded()) {
       <tc-list [attr.aria-labelledby]="'settings-env'">
         <tc-list-row [link]="environmentLink()" data-testid="env-entry">
           <tc-icon tc-row-leading name="key" />
@@ -104,9 +103,10 @@
           </tc-chip>
         </tc-list-row>
       </tc-list>
+      }
     </tc-split-section>
   </section>
-  } }
+  }
 
   <p class="settings__version">
     {{ appInfo.name() }} · {{ appInfo.version() }} ·

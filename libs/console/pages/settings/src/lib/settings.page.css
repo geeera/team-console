@@ -2,21 +2,31 @@
   gap: var(--space-8);
 }
 
-.settings__section {
-  /* #1423 S4b: the heading beside its control from a 960 px frame; stacked, the gap the phone always had. */
+.settings__group {
+  /* #1423 S4b: the group's title beside its rows from a 960 px frame; stacked, the gap the phone always had. */
   --split-stack-gap: var(--space-3);
-
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
 }
 
-.settings__section-title {
+.settings__group-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-display);
-  line-height: var(--lh-tight);
+  font: var(--type-section-title);
+}
+
+/* #1531: a group's rows, each a kicker over its control; no row gets a page-sized heading of its own. */
+.settings__items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.settings__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.settings__item-title {
+  margin: 0;
 }
 
 .settings__lead {

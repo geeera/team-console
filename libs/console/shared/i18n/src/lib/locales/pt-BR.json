@@ -157,7 +157,7 @@
   },
   "push": {
     "title": "Notificações",
-    "lead": "Uma notificação push quando a equipe precisa da sua resposta. Ao tocar nela, o item é aberto.",
+    "lead": "Chegam quando a equipe precisa da sua resposta. Ao tocar em uma, o item é aberto.",
     "checking": "Verificando notificações…",
     "off": {
       "title": "As notificações estão desativadas neste dispositivo",
@@ -1341,14 +1341,17 @@
   },
   "settings": {
     "title": "Ajustes",
-    "language": "Idioma da interface",
+    "groups": {
+      "connections": "Conexões",
+      "device": "Este dispositivo",
+      "deviceLead": "Estes ajustes valem somente neste dispositivo.",
+      "console": "Manutenção do console"
+    },
     "languageChoose": "Escolha um idioma",
     "skin": {
-      "title": "Aparência",
       "choose": "Escolha a aparência do console",
       "classic": "Clássica",
-      "pult": "Pult",
-      "hint": "A escolha vale somente neste dispositivo."
+      "pult": "Pult"
     },
     "breadcrumb": "Trilha de navegação",
     "gh": {
@@ -2535,9 +2538,8 @@
     "refresh": "Atualizar",
     "release": "Versão atual do runner: {{version}} · versão mínima: {{minimum}}",
     "entry": {
-      "section": "Runners",
-      "row": "Runners e alocação",
-      "sub": "Conectar computadores, projetos permitidos, em qual runner executar os jobs"
+      "row": "Runners",
+      "sub": "Os computadores em que a equipe trabalha e os projetos que cada um pode atender"
     },
     "empty": {
       "title": "Nenhum runner ainda",

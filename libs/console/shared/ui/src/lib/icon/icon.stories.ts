@@ -42,6 +42,7 @@ const names = [
   'share',
   'more',
   'add-square',
+  'server',
 ];
 
 const sheet = `

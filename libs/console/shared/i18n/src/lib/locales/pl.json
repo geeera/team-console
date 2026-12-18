@@ -157,7 +157,7 @@
   },
   "push": {
     "title": "Powiadomienia",
-    "lead": "Powiadomienie push, gdy zespół potrzebuje odpowiedzi. Stuknięcie w nie otwiera właściwą pozycję.",
+    "lead": "Przychodzą, gdy zespół potrzebuje odpowiedzi. Stuknięcie w powiadomienie otwiera właściwą pozycję.",
     "checking": "Sprawdzanie powiadomień…",
     "off": {
       "title": "Powiadomienia na tym urządzeniu są wyłączone",
@@ -1341,14 +1341,17 @@
   },
   "settings": {
     "title": "Ustawienia",
-    "language": "Język interfejsu",
+    "groups": {
+      "connections": "Połączenia",
+      "device": "To urządzenie",
+      "deviceLead": "Te ustawienia obowiązują tylko na tym urządzeniu.",
+      "console": "Utrzymanie konsoli"
+    },
     "languageChoose": "Wybierz język",
     "skin": {
-      "title": "Wygląd",
       "choose": "Wybierz wygląd konsoli",
       "classic": "Klasyczny",
-      "pult": "Pult",
-      "hint": "Wybór obowiązuje tylko na tym urządzeniu."
+      "pult": "Pult"
     },
     "breadcrumb": "Ścieżka",
     "gh": {
@@ -2535,9 +2538,8 @@
     "refresh": "Odśwież",
     "release": "Bieżące wydanie runnera: {{version}} · wersja minimalna: {{minimum}}",
     "entry": {
-      "section": "Runnery",
-      "row": "Runnery i przydział",
-      "sub": "Łączenie komputerów, dozwolone projekty, na którym runnerze wykonywać joby"
+      "row": "Runnery",
+      "sub": "Komputery, na których pracuje zespół, i projekty, które każdy może obsługiwać"
     },
     "empty": {
       "title": "Brak runnerów",
