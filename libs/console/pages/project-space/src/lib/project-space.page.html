@@ -1,10 +1,11 @@
-<!-- On the phone the shell's top bar already shows the name; the heading stays for assistive tech. -->
+<!-- Under the sidebar's width (the phone and a tablet, #1518) the shell's top bar already shows the name; the heading
+     stays for assistive tech. -->
 <header class="space__head">
   <!-- #506 catalogue "Route change … project": the router reuses this component across projects (same path
        shape), so nothing here naturally remounts on a switch; keying on the slug recreates the heading so `m-enter`
        plays again instead of the name just changing in place. -->
   @for (s of [slug()]; track s) {
-  <h1 class="space__title m-enter" tabindex="-1" [class.tc-sr-only]="isPhone()">
+  <h1 class="space__title m-enter" tabindex="-1" [class.tc-sr-only]="hasTopBar()">
     {{ project()?.displayName ?? slug() }}
   </h1>
   } @if (!isPhone()) {
@@ -123,7 +124,8 @@
 
 <div class="space__main">
   <!-- #1423 S2: every section shares the one page frame; what reads narrower (prose, a thread) caps itself. -->
-  <div class="space__body m-route">
+  <!-- #1518 (UX audit P3-4): the chat fills the body's height, so a short thread sits on its composer at the bottom. -->
+  <div class="space__body m-route" [class.space__body--fill]="currentSection() === 'chat'">
     <router-outlet />
   </div>
   @if (isPaneOpen()) {

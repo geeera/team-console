@@ -98,8 +98,13 @@ describe('DesignCanvas', () => {
     };
     const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
     const one = (selector: string): HTMLElement | null => root.querySelector<HTMLElement>(selector);
+    /** The board opens whole, which for the fixture is «Карта» (#1518): «Показать» brings the screens into view. */
+    const showWaiting = async (): Promise<void> => {
+      one('[data-testid="canvas-waiting"]')?.click();
+      await settle();
+    };
     await settle();
-    return { http, root, settle, answer, key, all, one };
+    return { http, root, settle, answer, key, all, one, showWaiting };
   }
 
   it('says it is loading, then lays out one frame per feature in board order', async () => {
@@ -136,18 +141,23 @@ describe('DesignCanvas', () => {
     expect(one('[data-testid="canvas-jump-open"]')?.closest('.dc__head')).toBe(head);
   });
 
-  it('opens on the «Ждут вас» frame and offers to fly to it', async () => {
-    const { answer, one } = await setup();
+  it('opens on the whole board, «Карта» when that is far out, and flies to the «Ждут вас» frame (#1518)', async () => {
+    const { answer, one, all, showWaiting } = await setup();
     await answer();
     expect(textOf(one('[data-testid="canvas-waiting"]'))).toContain('Ждут вашего утверждения: 1');
+    // Every frame in view, none cut at the edge: the fixture's row of four is too wide to read, so it is «Карта».
+    expect(one('[data-testid="canvas-lod"]')?.textContent?.trim()).toBe('Карта');
+    expect(all('[data-testid="canvas-shot"]')).toHaveLength(0);
+    await showWaiting();
     expect(one('[data-testid="canvas-lod"]')?.textContent?.trim()).not.toBe('Карта');
     // The frames in view draw their screens.
     expect(one('[data-testid="canvas-shot"]')).not.toBeNull();
   });
 
   it('names every screen with the feature, stamp, state, device and theme, one tab stop at a time', async () => {
-    const { answer, all } = await setup();
+    const { answer, all, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     const stops = all('[data-stop]');
     expect(stops.filter((stop) => stop.getAttribute('tabindex') === '0')).toHaveLength(1);
     const shot = stops.find((stop) => stop.dataset['stop'] === '688:v1:loaded:mac');
@@ -159,8 +169,9 @@ describe('DesignCanvas', () => {
   });
 
   it('walks the board order with the arrows and opens a screenshot in the viewer with Enter', async () => {
-    const { answer, key, one } = await setup();
+    const { answer, key, one, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     const first = one('[data-stop="f:781"]');
     expect(first?.getAttribute('tabindex')).toBe('0');
     await key(first, 'ArrowRight');
@@ -180,8 +191,9 @@ describe('DesignCanvas', () => {
   });
 
   it('moves to the next stop from where a wheel move of the same frame left the camera (#1234)', async () => {
-    const { answer, settle, one } = await setup();
+    const { answer, settle, one, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     const world = (): { x: number; y: number; k: number } => {
       const match = /translate3d\((-?[\d.e+-]+)px, (-?[\d.e+-]+)px, 0\) scale\(([\d.e+-]+)\)/.exec(
         one('.dc__world')?.style.transform ?? '',
@@ -213,8 +225,9 @@ describe('DesignCanvas', () => {
   });
 
   it('opens Правка (#1171) on a live frame once its document is drawn, and closes back to the board', async () => {
-    const { answer, http, key, one, settle } = await setup();
+    const { answer, http, key, one, settle, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     http
       .expectOne(designManifestUrlOf('tc', 781))
       .flush({ issue: 781, sha: 'a'.repeat(40), doc: LIVE_DOC, docInvalid: null });
@@ -231,8 +244,9 @@ describe('DesignCanvas', () => {
   });
 
   it('opens a live frame at its snapshot until its document is there', async () => {
-    const { answer, key, one } = await setup();
+    const { answer, key, one, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     await key(one('[data-stop="781:v2:running:mac"]'), 'Enter');
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ issue: 781, screen: 'docs/design/781-team-graph/v2/mac-running-light.png' }),
@@ -240,8 +254,9 @@ describe('DesignCanvas', () => {
   });
 
   it('draws live frames through the sandboxed renderer once the document arrives', async () => {
-    const { answer, http, settle, all } = await setup();
+    const { answer, http, settle, all, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     expect(all('tc-design-renderer-frame')).toHaveLength(0);
     http.expectOne(designManifestUrlOf('tc', 781)).flush({
       issue: 781,
@@ -256,8 +271,9 @@ describe('DesignCanvas', () => {
   });
 
   it('keeps a live frame on its snapshot when the document belongs to another round', async () => {
-    const { answer, http, settle, all } = await setup();
+    const { answer, http, settle, all, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     http.expectOne(designManifestUrlOf('tc', 781)).flush({
       issue: 781,
       sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -367,8 +383,9 @@ describe('DesignCanvas', () => {
   });
 
   it(`loads at most ${IMAGE_LOAD_LIMIT} images at once and the next as one finishes (spec §0 Q7)`, async () => {
-    const { answer, all, settle } = await setup();
+    const { answer, all, settle, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     const images = all('tc-canvas-slot img');
     const loading = (): HTMLElement[] => images.filter((image) => image.hasAttribute('src'));
     expect(images.length).toBeGreaterThan(IMAGE_LOAD_LIMIT);
@@ -382,8 +399,9 @@ describe('DesignCanvas', () => {
   });
 
   it('marks a screen that failed to load and offers a retry', async () => {
-    const { answer, one, settle } = await setup();
+    const { answer, one, settle, showWaiting } = await setup();
     await answer();
+    await showWaiting();
     const image = one('[data-stop="688:v1:loaded:mac"] img');
     image?.dispatchEvent(new Event('error'));
     await settle();

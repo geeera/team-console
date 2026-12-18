@@ -30,6 +30,7 @@
     "settings": "Ajustes",
     "addProject": "Adicionar projeto",
     "projects": "Projetos",
+    "menu": "Menu",
     "pinned": "Fixados",
     "more": "Mais {{n}}",
     "less": "Recolher",
@@ -2336,6 +2337,10 @@
     "srOnlyOnPhone": {
       "title": "Pendências",
       "body": "No celular, este título já aparece na barra superior, por isso aqui ele fica só para o leitor de tela."
+    },
+    "srOnlyWithTopBar": {
+      "title": "Pendências",
+      "body": "Abaixo da largura da barra lateral, a barra superior já mostra este título, então aqui ele fica só para leitores de tela."
     },
     "pinnedColumn": {
       "header": "Título da página",

@@ -59,8 +59,12 @@
   column-gap: var(--space-4);
 }
 
-/* Narrow (the iPhone, a narrow window, 200 % zoom): top to bottom, the gates side by side. */
-@container tg-canvas (max-width: 559.98px) {
+/*
+ * Narrow (the iPhone, a tablet, a narrow window, 200 % zoom): top to bottom, the gates side by side. The flow of six
+ * stages fits from a 1000 px canvas (#1518, UX audit P2-11): under it the stages were ~90 px wide, so titles broke a
+ * syllable a line and every model chip was cut to its dot.
+ */
+@container tg-canvas (max-width: 999.98px) {
   .tg__graph {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
@@ -72,6 +76,10 @@
       'qa review security'
       'merge merge merge';
     gap: var(--space-8) var(--space-2);
+    /* A tablet's or a narrow window's column reads at the reading width, centred, not as stages 900 px wide. */
+    width: 100%;
+    max-width: var(--page-w-read);
+    margin-inline: auto;
     padding-bottom: 0;
     padding-left: var(--space-5);
   }
@@ -112,6 +120,13 @@
       'security security'
       'merge merge';
   }
+}
+
+/* On the phone the run page insets its words; the canvas alone runs to the screen's edges (#1518, UX audit P2-12). */
+:host(.tg--phone) tc-team-graph-canvas {
+  margin-inline: calc(-1 * var(--space-body-pad-x, var(--space-0)));
+  border-inline-width: 0;
+  border-radius: 0;
 }
 
 .tg__foot {

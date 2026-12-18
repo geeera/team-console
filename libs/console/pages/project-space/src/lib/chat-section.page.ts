@@ -27,6 +27,18 @@ import { map } from 'rxjs';
       />
     }
   `,
+  // The body's height, handed on to the thread (#1518): its log sits on the composer at the bottom of the screen.
+  styles: `
+    :host {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+    }
+
+    tc-chat-thread {
+      flex: 1 0 auto;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatSectionPage {

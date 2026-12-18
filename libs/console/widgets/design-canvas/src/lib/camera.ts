@@ -17,8 +17,6 @@ export type Lod = 'map' | 'overview' | 'detail';
 
 export const MIN_ZOOM = 0.04;
 export const MAX_ZOOM = 3;
-/** Below this the board is «Карта»: no image or frame loads. */
-export const MAP_BELOW = 0.2;
 /** Above this the board is «Детали»: captions and chips are readable. */
 export const DETAIL_ABOVE = 0.6;
 
@@ -30,10 +28,16 @@ export const FRAME_TITLE_PX = 45;
 /** The smallest size the kit sets text at (`--fs-2xs`): below it a title is a grey line, not words. */
 export const SMALLEST_TEXT_PX = 11;
 /**
- * The zoom below which a frame's title can no longer be read (#1423 S9b): inside «Обзор» (so titles draw, not the
- * «Карта» blocks), and where the title reaches the kit's smallest text — about 24 %.
+ * Below this the board is «Карта»: no image or frame loads. #1518 (UX audit P3-6): raised from 0.2 to where a frame's
+ * title reaches the kit's smallest text, so a far zoom shows «Карта»'s names, which read at any zoom, instead of
+ * frames whose titles, chips and captions drew at 3–5 px.
  */
-export const READABLE_ZOOM = Math.max(MAP_BELOW, SMALLEST_TEXT_PX / FRAME_TITLE_PX);
+export const MAP_BELOW = SMALLEST_TEXT_PX / FRAME_TITLE_PX;
+/**
+ * The zoom below which a frame's title can no longer be read (#1423 S9b): where the title reaches the kit's smallest
+ * text, about 24 % — the first zoom of «Обзор» since «Карта» ends there (#1518).
+ */
+export const READABLE_ZOOM = MAP_BELOW;
 
 export function clampZoom(k: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));

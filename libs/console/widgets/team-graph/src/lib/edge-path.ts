@@ -17,6 +17,8 @@ export interface EdgePath {
   readonly label: TeamGraphText | null;
   readonly labelX: number;
   readonly labelY: number;
+  /** The label runs along a vertical curve (the rework edge of the top-to-bottom flow), so it is turned upright. */
+  readonly isLabelUpright: boolean;
 }
 
 /** How far a rework curve swings outside the boxes it joins. */
@@ -50,6 +52,7 @@ export function edgePathOf(edge: TeamGraphEdge, from: Box, to: Box, isVertical: 
     look: edge.look,
     isDotted: edge.isDotted,
     label: edge.label,
+    isLabelUpright: false,
   };
   if (edge.kind === 'owner') {
     const x1 = midX(from);
@@ -66,6 +69,7 @@ export function edgePathOf(edge: TeamGraphEdge, from: Box, to: Box, isVertical: 
         d: curve(from.left, y1, xs, y1, xs, y2, to.left, y2),
         labelX: r(xs + SWING / 4),
         labelY: r((y1 + y2) / 2),
+        isLabelUpright: true,
       };
     }
     const x1 = midX(from);

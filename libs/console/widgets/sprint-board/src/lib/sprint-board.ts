@@ -1,4 +1,3 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -66,10 +65,10 @@ import { PersistedStateStore } from '@console/shared/persisted-state';
 import {
   ActionBar,
   ActionBarItem,
-  BREAKPOINTS,
   Button,
   focusAfterRender,
   injectRetryFocus,
+  isTabletSignal,
   Icon,
   Lane,
   markArrival,
@@ -91,7 +90,6 @@ import {
   type ItemSummaryDto,
   type TrackerSprintDto,
 } from '@shared/contracts';
-import { map } from 'rxjs';
 import { BoardJobs, type JobsPauseLine } from './board-jobs';
 import { BoardRunLog } from './board-run-log';
 import { BoardMoveButton } from './board-move-button';
@@ -302,7 +300,6 @@ export class SprintBoard {
   private readonly router = inject(Router);
   private readonly needsYou = inject(NeedsYouCounts);
   private readonly persisted = inject(PersistedStateStore);
-  private readonly breakpoints = inject(BreakpointObserver);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly jobs = inject(JobsStore);
   private readonly runners = inject(RunnersStore);
@@ -343,10 +340,7 @@ export class SprintBoard {
     initialValue: this.transloco.getActiveLang(),
   });
   /** Below the tablet breakpoint the board is the iPhone layout: four tiles, the lists as tabs (#275 §3). */
-  protected readonly compact = toSignal(
-    this.breakpoints.observe(BREAKPOINTS.tablet).pipe(map((result) => result.matches)),
-    { initialValue: this.breakpoints.isMatched(BREAKPOINTS.tablet) },
-  );
+  protected readonly compact = isTabletSignal();
   /** The board's own width; `null` until measured (and where `ResizeObserver` is missing). */
   private readonly width = signal<number | null>(null);
   protected readonly tileLayout = computed(() => tileLayoutOf(this.width(), this.compact()));

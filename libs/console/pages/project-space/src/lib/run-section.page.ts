@@ -78,6 +78,14 @@ import { BoardSectionPage } from './board-section.page';
       min-width: 0;
       max-height: none;
     }
+
+    /* #1518 (UX audit P2-12): the phone page runs edge to edge, but its words keep the space's inset like every other
+       section's, the top one included (the page's margin takes the space's away); only the team graph's canvas steps
+       back out to the edges (team-graph.css). */
+    :host(.task-section--phone) .run-section__run {
+      padding-block-start: var(--space-body-pad-top, var(--space-0));
+      padding-inline: var(--space-body-pad-x, var(--space-0));
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

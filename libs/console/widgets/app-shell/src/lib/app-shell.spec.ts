@@ -324,7 +324,7 @@ describe('AppShell', () => {
     vi.restoreAllMocks();
   });
 
-  it('phone: a top bar whose title opens the projects sheet', async () => {
+  it('phone: a top bar whose title opens the «Меню» sheet', async () => {
     await setup(false);
 
     expect(root().querySelector('nav[aria-label="Навигация"]')).toBeNull();
@@ -339,6 +339,8 @@ describe('AppShell', () => {
       return found as HTMLElement;
     });
     await fixture.whenStable();
+    // #1518 (P3-5): titled «Меню», not a second «Проекты» over the projects' own section.
+    expect(dialog.querySelector('.tc-sheet__title')?.textContent?.trim()).toBe('Меню');
     expect(dialog.querySelector('tc-project-switcher')).not.toBeNull();
     expect(dialog.textContent).toContain('Добавить проект');
     dialog.querySelector<HTMLButtonElement>('.tc-sheet__close')?.click();
@@ -355,11 +357,24 @@ describe('AppShell', () => {
     });
     await fixture.whenStable();
     expect(dialog.querySelector('[data-testid="sheet-limits"]')).toBeNull();
+    expect(dialog.querySelector('[data-testid="sheet-notices"]')).toBeNull();
 
     noticesRead.flush({ notices: [], unreadCount: 0 });
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(dialog.querySelector('[data-testid="sheet-limits"]')).not.toBeNull();
+    // #1518 (P3-5): the sheet lists what the sidebar lists, «Уведомления» included, in the sidebar's order.
+    const rows = Array.from(dialog.querySelectorAll('tc-list-row [tc-row-title]'), (row) =>
+      row.textContent?.trim(),
+    );
+    expect(rows.slice(0, 6)).toEqual([
+      'Ждут вас',
+      'Уведомления',
+      'Решения',
+      'Все проекты',
+      'Аналитика',
+      'Лимиты',
+    ]);
     dialog.querySelector<HTMLButtonElement>('.tc-sheet__close')?.click();
     await fixture.whenStable();
   });

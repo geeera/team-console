@@ -355,11 +355,24 @@
   border-radius: 0;
 }
 
+/*
+ * The phone's feature rail scrolls on its own (#1518, UX audit P3-6): the chips keep their width, a scroll into view
+ * stops a ring's width short of the edges, and a chip's selection and focus rings are drawn inside it, since the
+ * scroller clips anything outside and a ring past a chip's border lay over its neighbour.
+ */
 .dc__bar-chips {
   display: flex;
   flex: 1;
   gap: var(--space-1);
+  min-width: 0;
+  padding: var(--focus-w);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-2);
+}
+
+.dc__bar-chip:focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
 }
 
 /* --control-h is the 44 px target on the phone (addendum §7). */
