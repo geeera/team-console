@@ -204,11 +204,16 @@ test('Escape outside a field closes the pane and focus returns to the board row 
   page,
 }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 900, 'the phone shows the task as a page with Back');
-  await openTask(page);
+  // Opened from the board, as an owner would: the first task row (a lane shows five, so a newer task may be folded).
+  await page.goto(`/p/${SLUG}/board`);
+  const row = page.locator(`#tc-main a[href^="/p/${SLUG}/t/"]`).first();
+  const href = await row.getAttribute('href');
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`${String(href)}$`));
   await page.getByRole('button', { name: ru('item.editAria') }).focus();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(new RegExp(`/p/${SLUG}/board$`));
-  await expect(page.locator(`#tc-main a[href="/p/${SLUG}/t/${String(number)}"]`)).toBeFocused();
+  await expect(page.locator(`#tc-main a[href="${String(href)}"]`)).toBeFocused();
 });
 
 test('a status pick saves at once, keeps focus on the picker and lands in History', async ({ page }) => {

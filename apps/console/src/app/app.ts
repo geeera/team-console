@@ -22,13 +22,14 @@ import { UpdatedNote } from './updated-note';
   imports: [AppShell, SessionExpired, UpdateBanner, UpdatedNote],
   selector: 'tc-root',
   template: `
+    <!-- #1517 P2-9: says the new screen's name after a navigation, which a screen reader does not notice itself.
+         First in the root: an absolutely placed line at the end would add a pixel of scroll under a short page. -->
+    <p class="tc-sr-only" aria-live="polite" data-testid="route-announcement">{{ routeAnnouncement() }}</p>
     @if (session.expired()) {
       <tc-session-expired />
     } @else {
       <tc-app-shell />
     }
-    <!-- #1517 P2-9: says the new screen's name after a navigation, which a screen reader does not notice itself. -->
-    <p class="tc-sr-only" aria-live="polite" data-testid="route-announcement">{{ routeAnnouncement() }}</p>
     @defer (on idle) {
       <tc-update-banner />
       <tc-updated-note />

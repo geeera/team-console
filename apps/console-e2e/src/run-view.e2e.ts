@@ -198,7 +198,7 @@ test('an earlier run opens by ?run= from «Прошлые прогоны», read
       .getByRole('radio', { name: ru('teamGraph.view.steps') })
       .click();
     const history = view.getByTestId('run-history');
-    await expect(history.getByRole('heading', { level: 2 })).toHaveText(ru('run.history.title'));
+    await expect(history.getByRole('heading', { level: 3 })).toHaveText(ru('run.history.title'));
     const links = history.getByTestId('run-history-link');
     await expect(links).toHaveCount(1);
     await expect(links.first()).toContainText(ru('run.history.steps', { n: 1 }));
