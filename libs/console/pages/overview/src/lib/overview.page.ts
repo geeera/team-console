@@ -39,7 +39,7 @@ import {
   LiveDot,
   Monitor,
   Sheet,
-  SrOnlyOnPhone,
+  SrOnlyWithTopBar,
   StateBlock,
 } from '@console/shared/ui';
 import {
@@ -110,7 +110,7 @@ interface TileRow {
     Monitor,
     NgTemplateOutlet,
     OverviewTile,
-    SrOnlyOnPhone,
+    SrOnlyWithTopBar,
     StateBlock,
     TranslocoPipe,
     TranslocoPluralPipe,

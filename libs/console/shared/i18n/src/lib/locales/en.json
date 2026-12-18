@@ -2337,6 +2337,10 @@
       "title": "Needs you",
       "body": "On the phone the top bar already shows this title, so here it stays for screen readers only."
     },
+    "srOnlyWithTopBar": {
+      "title": "Needs you",
+      "body": "Below the sidebar width the top bar already shows this title, so here it stays for screen readers only."
+    },
     "pinnedColumn": {
       "header": "Page header",
       "page": "Page row",

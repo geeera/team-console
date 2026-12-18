@@ -135,6 +135,7 @@ const preview: Preview = {
     viewport: {
       options: {
         iphone: { name: 'iPhone (390 px)', styles: { width: '390px', height: '844px' } },
+        ipad: { name: 'iPad (768 px)', styles: { width: '768px', height: '1024px' } },
         mac: { name: 'Mac window (1180 px)', styles: { width: '1180px', height: '760px' } },
       },
     },
