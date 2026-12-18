@@ -36,6 +36,7 @@ import {
   IconButton,
   isPageScrollLocked,
   isTabletSignal,
+  LAZY_CHUNK_FAILURE,
   List,
   ListRow,
   StateBlock,
@@ -93,6 +94,8 @@ const AREA_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
     TranslocoPipe,
     TranslocoPluralPipe,
   ],
+  // A kit control whose lazy chunk fails (the bars' «Ещё», #1519) gets the shell's chunk recovery.
+  providers: [{ provide: LAZY_CHUNK_FAILURE, useExisting: RouteChunkRecovery }],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -234,7 +237,8 @@ export class AppShell {
   /**
    * The sheet, and the CDK dialog under it, load on the first tap rather than with the app (#123: the initial bundle);
    * the service worker has the chunk on the device already. A second tap while it loads opens nothing more. A chunk
-   * that cannot load (offline, a stale service-worker cache) is reported, and the next tap tries again (#1423 S9b).
+   * that cannot load (offline, a stale service-worker cache) is reported and handed to the chunk recovery, since
+   * Chromium refuses every later import of it (#1519); the switch stays pressable (#1423 S9b).
    */
   protected async openProjects(): Promise<void> {
     if (this.openingProjects) {
@@ -246,6 +250,7 @@ export class AppShell {
       openProjectsSheet(this.injector, { showsLimits: this.showsLimits, notices: this.sheetNotices });
     } catch (error: unknown) {
       this.errorHandler.handleError(error);
+      this.chunks.lazyChunkFailed(error);
     } finally {
       this.openingProjects = false;
     }

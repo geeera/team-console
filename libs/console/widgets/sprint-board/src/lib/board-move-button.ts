@@ -1,5 +1,13 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { NetworkStatus } from '@console/shared/api';
 import { ItemMover, type MovableItem } from '@console/features/move-item';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
@@ -55,6 +63,7 @@ let nextId = 0;
 })
 export class BoardMoveButton {
   private readonly mover = inject(ItemMover);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly moves = inject(BoardMoves);
   private readonly network = inject(NetworkStatus);
   private readonly transloco = inject(TranslocoService);
@@ -77,7 +86,13 @@ export class BoardMoveButton {
     }
     this.isOpen.set(true);
     try {
-      await this.mover.open(event.currentTarget, this.slug(), this.item(), this.moves.handlers);
+      await this.mover.open(
+        event.currentTarget,
+        this.slug(),
+        this.item(),
+        this.moves.handlers,
+        this.destroyRef,
+      );
     } finally {
       this.isOpen.set(false);
     }

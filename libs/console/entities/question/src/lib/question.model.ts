@@ -26,7 +26,7 @@ import {
   isOrchestrationWaitReason,
   isUlid,
 } from '@shared/contracts';
-import { pageOnOrigin } from '@console/shared/utils';
+import { pageOnOrigin, type UncheckedUrl } from '@console/shared/utils';
 import { ANSWERS, isAnswerCommand, isOwnerCategory, isTeamRecommendation } from '@shared/owner-grammar';
 
 /**
@@ -400,7 +400,7 @@ export function isQuestionsDto(value: unknown): value is QuestionsDto {
  * The server already allows only github.com links (`githubUrlOrNull`); the client does not take that on trust, and
  * reads the URL with the parser rather than by its prefix (#1423 S9b).
  */
-export function safeGitHubUrl(url: string | null): string | null {
+export function safeGitHubUrl(url: string | UncheckedUrl | null): string | null {
   return pageOnOrigin(url, GITHUB_ORIGIN);
 }
 

@@ -1,5 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { ApplicationInitStatus } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { ApplicationInitStatus, Component, DestroyRef, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { itemFixture, ItemsApi, type TrackerWrite } from '@console/entities/item';
 import { provideConsoleI18n } from '@console/shared/i18n';
@@ -192,5 +193,75 @@ describe('ItemMover (#409 §2.2, #558)', () => {
     await (failures[0] as { retry: () => Promise<void> }).retry();
     expect(items.updates[1]?.key).toBe(items.updates[0]?.key);
     expect(moves).toHaveLength(1);
+  });
+});
+
+@Component({ template: '<button type="button">Move</button>' })
+class MoveOpener {
+  readonly destroyRef = inject(DestroyRef);
+}
+
+describe('ItemMover and its opener’s lifetime (#1519)', () => {
+  async function realMenu() {
+    await TestBed.configureTestingModule({
+      providers: [
+        provideConsoleI18n(),
+        { provide: ItemsApi, useValue: new FakeItems() },
+        // A Mac: the Move menu is a popover beside the opener.
+        {
+          provide: BreakpointObserver,
+          useValue: { isMatched: () => false, observe: () => ({ pipe: () => null }) },
+        },
+      ],
+    }).compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(MoveOpener);
+    fixture.detectChanges();
+    const anchor = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+    const moves: ItemMove[] = [];
+    const handlers: MoveHandlers = {
+      moved: (move) => moves.push(move),
+      reordered: () => undefined,
+      failed: () => undefined,
+    };
+    return { fixture, anchor, moves, handlers, mover: TestBed.inject(ItemMover) };
+  }
+
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+  });
+
+  it('closes the Move menu when its opener is destroyed, moving nothing (a fast navigation)', async () => {
+    const { fixture, anchor, moves, handlers, mover } = await realMenu();
+    const opened = mover.open(anchor, 'team-console', ITEM, handlers, fixture.componentInstance.destroyRef);
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+
+    fixture.destroy();
+
+    await opened;
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(moves).toEqual([]);
+  });
+
+  it('opens no Move menu for an opener destroyed while the sprints were read', async () => {
+    const { fixture, anchor, handlers, mover } = await realMenu();
+    const opened = mover.open(anchor, 'team-console', ITEM, handlers, fixture.componentInstance.destroyRef);
+    fixture.destroy();
+
+    await opened;
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('hands the lifetime to a retry too', async () => {
+    const { items, menu, failures, handlers, mover } = await setup(null);
+    // The first read fails; the retry reads again and opens the menu.
+    vi.spyOn(items, 'sprints').mockResolvedValueOnce({ ok: false, failure: { kind: 'network' } } as never);
+    const lifetime = { destroyed: false, onDestroy: () => () => undefined } as unknown as DestroyRef;
+    await mover.open(document.body, 'team-console', ITEM, handlers, lifetime);
+    expect(menu.open).not.toHaveBeenCalled();
+
+    await (failures[0] as { retry: () => Promise<void> }).retry();
+
+    expect(menu.open).toHaveBeenCalledExactlyOnceWith(document.body, expect.anything(), lifetime);
   });
 });

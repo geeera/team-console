@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -10,6 +10,7 @@ import { Menu, type MenuSpec } from './menu';
 })
 class MenuHost {
   readonly menu = inject(Menu);
+  readonly destroyRef = inject(DestroyRef);
   readonly opener = viewChild.required<ElementRef<HTMLButtonElement>>('opener');
 }
 
@@ -159,4 +160,67 @@ describe('Menu', () => {
     await expect(opened).resolves.toBeNull();
     expect(modal.getAttribute('aria-owns') ?? '').toBe('');
   });
+
+  it('disposes its popover once the opener is destroyed, and resolves without a pick', async () => {
+    const fixture = setup();
+    const host = fixture.componentInstance;
+    const opened = host.menu.open(host.opener().nativeElement, SPEC, host.destroyRef);
+    await settle();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+
+    fixture.destroy();
+
+    await expect(opened).resolves.toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('.cdk-overlay-pane')).toBeNull();
+  });
+
+  it('closes its sheet once the opener is destroyed on the phone', async () => {
+    const fixture = setup(true);
+    const host = fixture.componentInstance;
+    const opened = host.menu.open(host.opener().nativeElement, SPEC, host.destroyRef);
+    await settle();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+
+    fixture.destroy();
+
+    await expect(opened).resolves.toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+  });
+
+  it('stops watching the opener once it closed by itself', async () => {
+    const fixture = setup();
+    const host = fixture.componentInstance;
+    const opened = host.menu.open(host.opener().nativeElement, SPEC, host.destroyRef);
+    await settle();
+    key(document.querySelector('[role="menu"]') as HTMLElement, 'Escape');
+    await expect(opened).resolves.toBeNull();
+    const second = host.menu.open(host.opener().nativeElement, SPEC);
+    await settle();
+
+    fixture.destroy();
+
+    // Only a menu opened with the destroyed lifetime is bound to it: one opened without stays up.
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    key(document.querySelector('[role="menu"]') as HTMLElement, 'Escape');
+    await expect(second).resolves.toBeNull();
+  });
+
+  it.each([
+    ['popover', false],
+    ['sheet', true],
+  ])(
+    'opens no %s for an opener destroyed before the call, as while «Ещё»’s chunk loads',
+    async (_kind, isPhone) => {
+      const fixture = setup(isPhone);
+      const host = fixture.componentInstance;
+      const opener = host.opener().nativeElement;
+      fixture.destroy();
+
+      await expect(host.menu.open(opener, SPEC, host.destroyRef)).resolves.toBeNull();
+      await settle();
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(document.querySelector('.cdk-overlay-pane')).toBeNull();
+    },
+  );
 });

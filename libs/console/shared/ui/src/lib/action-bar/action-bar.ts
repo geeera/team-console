@@ -22,6 +22,7 @@ import {
 import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, IconButton, type ButtonSize } from '../button/button';
 import { Icon, type IconName } from '../icon/icon';
+import { LAZY_CHUNK_FAILURE } from '../lazy-chunk/lazy-chunk-failure';
 
 /**
  * One action of a `tc-action-bar`: the element it sits on is the action itself (a `tc-button`, a link, or a component
@@ -310,7 +311,8 @@ export class ActionBar {
 
   /**
    * The menu loads on the first press, so its overlay and sheet stay out of the initial bundle (#123). A chunk that
-   * cannot load (offline, a stale service-worker cache) is reported, and «Ещё» stays pressable to try again (#1423 S9b).
+   * cannot load (offline, a stale service-worker cache) is reported and handed to the app's recovery, since Chromium
+   * would refuse every later import of it (#1519); «Ещё» stays pressable to try again (#1423 S9b).
    */
   protected async openMore(): Promise<void> {
     const collapsed = this.collapsed();
@@ -323,6 +325,7 @@ export class ActionBar {
       await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed);
     } catch (error: unknown) {
       this.hostInjector.get(ErrorHandler).handleError(error);
+      this.hostInjector.get(LAZY_CHUNK_FAILURE, null)?.lazyChunkFailed(error);
     } finally {
       this.isOpen.set(false);
     }

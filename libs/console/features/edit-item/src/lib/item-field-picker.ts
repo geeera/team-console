@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -72,6 +73,7 @@ export function statusChangeOf(item: ItemDto, to: ShownStatus): UpdateItemInput 
 export class ItemFieldPicker {
   private readonly api = inject(ItemsApi);
   private readonly menu = inject(Menu);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly transloco = inject(TranslocoService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly button = viewChild.required('button', { read: ElementRef<HTMLButtonElement> });
@@ -117,12 +119,16 @@ export class ItemFieldPicker {
       checked: value === this.current(),
     }));
     this.isOpen.set(true);
-    const picked = await this.menu.open(this.button().nativeElement, {
-      label: t(isStatus ? 'item.pickerStatus' : 'item.pickerKind', { key: item.key }),
-      title: t(isStatus ? 'item.pickerStatus' : 'item.pickerKind', { key: item.key }),
-      radio: true,
-      groups: [{ items }],
-    });
+    const picked = await this.menu.open(
+      this.button().nativeElement,
+      {
+        label: t(isStatus ? 'item.pickerStatus' : 'item.pickerKind', { key: item.key }),
+        title: t(isStatus ? 'item.pickerStatus' : 'item.pickerKind', { key: item.key }),
+        radio: true,
+        groups: [{ items }],
+      },
+      this.destroyRef,
+    );
     this.isOpen.set(false);
     if (picked === null || picked === this.current()) {
       return;

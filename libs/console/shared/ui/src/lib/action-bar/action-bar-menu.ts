@@ -1,4 +1,4 @@
-import type { Injector } from '@angular/core';
+import { DestroyRef, type Injector } from '@angular/core';
 import type { IconName } from '../icon/icon';
 import { TranslocoService } from '@console/shared/i18n';
 import { Menu, type MenuItem } from '../menu/menu';
@@ -68,7 +68,7 @@ export async function openFoldedActions(
   });
   const picked = await injector
     .get(Menu)
-    .open(opener, { label: translate('ui.moreActions'), groups: [{ items }] });
+    .open(opener, { label: translate('ui.moreActions'), groups: [{ items }] }, injector.get(DestroyRef));
   const action = picked === null ? undefined : actions[Number(picked)];
   const target = action?.pressTarget() ?? null;
   if (target !== null && blockedOf(target) === null) {

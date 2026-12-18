@@ -63,9 +63,11 @@ export class ItemSprintPicker {
   protected readonly isOff = computed(() => this.off() !== null);
   protected readonly label = computed(() => this.transloco.translate('item.sprint'));
 
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor() {
     // Undo can run from the toast after the screen is gone; there is nobody to tell then.
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.isDestroyed = true;
     });
   }
@@ -76,15 +78,21 @@ export class ItemSprintPicker {
     }
     this.isOpen.set(true);
     try {
-      await this.mover.open(this.button().nativeElement, this.slug(), this.item(), {
-        moved: ({ item }) => this.onChanged(item),
-        reordered: (item) => this.onChanged(item),
-        failed: (failed) => {
-          if (!this.isDestroyed) {
-            this.failed.emit(failed);
-          }
+      await this.mover.open(
+        this.button().nativeElement,
+        this.slug(),
+        this.item(),
+        {
+          moved: ({ item }) => this.onChanged(item),
+          reordered: (item) => this.onChanged(item),
+          failed: (failed) => {
+            if (!this.isDestroyed) {
+              this.failed.emit(failed);
+            }
+          },
         },
-      });
+        this.destroyRef,
+      );
     } finally {
       this.isOpen.set(false);
     }

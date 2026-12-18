@@ -35,7 +35,7 @@ export function isChunkLoadError(error: unknown): boolean {
 /** The browser surface the recovery touches, behind a token so specs never reload the test runner. */
 export interface ChunkRecoveryPlatform {
   readonly storage: DeviceStorage;
-  /** A full page load of `url`: the screen's chunks are fetched afresh. */
+  /** A full page load of `url`, its query and fragment kept: the screen's chunks are fetched afresh. */
   load(url: string): void;
 }
 
@@ -45,7 +45,11 @@ export const CHUNK_RECOVERY_PLATFORM = new InjectionToken<ChunkRecoveryPlatform>
     const document = inject(DOCUMENT);
     return {
       storage: deviceStorageOf(document.defaultView, 'chunk recovery', 'session'),
-      load: (url) => document.location.assign(url),
+      // `assign` of the current address with a fragment only scrolls to it (#1519): reload that one instead.
+      load: (url) =>
+        new URL(url, document.baseURI).href === document.location.href
+          ? document.location.reload()
+          : document.location.assign(url),
     };
   },
 });
@@ -92,6 +96,19 @@ export class RouteChunkRecovery {
   /** The error state's reload: one more full load of the screen that failed, keeping the mark so it cannot loop. */
   reload(): void {
     this.platform.load(this.externalUrlOf(this.failedUrl() ?? this.router.url));
+  }
+
+  /**
+   * A chunk a control loads on a press (a menu, a sheet) did not load (#1519). Chromium keeps that failed `import()`
+   * for the page's life, so the control can never open again in place: the screen loads afresh, the way a screen
+   * whose own chunk failed does. Each such reload follows a press, so it cannot loop; the screen that opens clears the
+   * mark, so the next failure reloads again. Any other error is left to the caller's `ErrorHandler` report.
+   */
+  lazyChunkFailed(error: unknown): void {
+    if (isChunkLoadError(error)) {
+      // The address the page shows: a press can come while the first screen still loads, before `router.url` has it.
+      this.onChunkFailed(this.locationStrategy.path(true));
+    }
   }
 
   private onChunkFailed(url: string): void {

@@ -470,13 +470,8 @@ test.describe('#1423 S8: the phone pass', () => {
     );
   }
 
-  test('S9b: «Показать» at 1280 with the panel open stays at a readable zoom, centred on the selected card', async ({
-    page,
-  }) => {
-    test.skip(isPhone(page), 'the waiting strip has no corner or details panel on the phone');
-    // Both waiting cards sit in two board columns: fitting both would take them under the readable floor.
-    const zoom = await showWaiting(page, 1280, 900);
-    expect(zoom, 'never below the readable floor').toBeGreaterThanOrEqual(READABLE_PERCENT);
+  /** The selected waiting card after «Показать»: whole, clear of the zoom bar, centred, its title still words. */
+  async function expectSelectedCentred(page: Page): Promise<Locator> {
     const selected = page.locator('tc-canvas-frame.cf--selected [data-testid="canvas-frame"]');
     await expect(selected).toHaveCount(1);
     await expect(selected.locator('[data-stamp="awaiting"]').first()).toBeVisible();
@@ -486,13 +481,39 @@ test.describe('#1423 S8: the phone pass', () => {
     expect(Math.abs((card.left + card.right) / 2 - (canvas.left + canvas.right) / 2), 'centred').toBeLessThan(
       2,
     );
-    expect(await titlesUnderCornerOf(page), 'after «Показать» at 1280').toEqual([]);
     // The title reads as words: at the floor a frame title is at least the kit's smallest text.
     const titleSize = await selected
       .locator('.cf__title')
       .evaluate((element) => element.getBoundingClientRect().height);
     expect(titleSize).toBeGreaterThanOrEqual(11);
+    return selected;
+  }
+
+  test('S9b: «Показать» at 1280 with the panel open stays at a readable zoom, centred on the selected card', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the waiting strip has no corner or details panel on the phone');
+    // Both waiting cards sit in two board columns: fitting both would take them under the readable floor.
+    const zoom = await showWaiting(page, 1280, 900);
+    expect(zoom, 'never below the readable floor').toBeGreaterThanOrEqual(READABLE_PERCENT);
+    await expectSelectedCentred(page);
+    expect(await titlesUnderCornerOf(page), 'after «Показать» at 1280').toEqual([]);
     await expectAccessible(page, 'Artifacts after «Показать» at 1280');
+  });
+
+  test('S9b: «Показать» at 1440 with the panel open settles on the readable floor, centred on the selected card (#1519)', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the waiting strip has no corner or details panel on the phone');
+    // The width the #1516 QA pass checked by hand: the two waiting cards still do not fit above the floor.
+    const zoom = await showWaiting(page, 1440, 900);
+    expect(zoom, 'at the readable floor').toBeGreaterThanOrEqual(READABLE_PERCENT);
+    expect(zoom, 'at the readable floor').toBeLessThanOrEqual(READABLE_PERCENT + 1);
+    const selected = await expectSelectedCentred(page);
+    // Its neighbours are cut by the canvas edge and may pass under the zoom bar; the selected card's title never does.
+    const selectedTitle = (await selected.locator('.cf__title').textContent())?.trim() ?? '';
+    expect(await titlesUnderCornerOf(page), 'after «Показать» at 1440').not.toContain(selectedTitle);
+    await expectAccessible(page, 'Artifacts after «Показать» at 1440');
   });
 
   test('S9b: «Показать» fits every waiting card when they fit above the readable zoom, clear of the corner', async ({

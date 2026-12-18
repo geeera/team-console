@@ -628,7 +628,7 @@ export class DesignCanvas {
     );
     this.viewOpen.set(true);
     try {
-      const picked = await this.menus.open(opener, spec);
+      const picked = await this.menus.open(opener, spec, this.destroyRef);
       const pick = picked === null ? null : canvasViewPickOf(picked, this.filters, this.themes);
       if (pick?.kind === 'filter') {
         this.filter.set(pick.value);

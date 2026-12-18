@@ -1,3 +1,4 @@
+import { uncheckedUrl, type UncheckedUrl } from '@console/shared/utils';
 import { isRecord } from '@shared/contracts';
 import type { NeedsYouCounts } from './needs-you-counts';
 
@@ -6,10 +7,11 @@ import type { NeedsYouCounts } from './needs-you-counts';
 
 /**
  * A project whose setup is unfinished (#1423 C3): where to finish it, as the server sent it. Unchecked here, so the
- * check stays out of the shell's first download (#1423 S9b): the screen that links it reads it with `safeGitHubUrl`.
+ * check stays out of the shell's first download (#1423 S9b), and held as an `UncheckedUrl` (#1519), so the screen that
+ * links it can only read it through `safeGitHubUrl` (`pageOnOrigin`), never bind it as it came.
  */
 export interface NeedsYouSetup {
-  readonly url: string | null;
+  readonly url: UncheckedUrl | null;
 }
 
 /**
@@ -29,7 +31,7 @@ export function needsYouSetupsOf(body: unknown): ReadonlyMap<string, NeedsYouSet
     const slug = project['slug'];
     const url = project['setupUrl'];
     if (typeof slug === 'string' && slug !== '') {
-      setups.set(slug, { url: typeof url === 'string' ? url : null });
+      setups.set(slug, { url: typeof url === 'string' ? uncheckedUrl(url) : null });
     }
   }
   return setups;

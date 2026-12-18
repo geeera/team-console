@@ -29,6 +29,7 @@ export * from './lib/icon/icon';
 export * from './lib/icon-badge/icon-badge';
 export * from './lib/is-phone/is-phone';
 export * from './lib/lane/lane';
+export * from './lib/lazy-chunk/lazy-chunk-failure';
 export * from './lib/ledger/ledger';
 export * from './lib/live-dot/live-dot';
 export * from './lib/menu/menu';

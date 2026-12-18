@@ -1,3 +1,5 @@
+import { DOCUMENT, LocationStrategy } from '@angular/common';
+import { MockLocationStrategy } from '@angular/common/testing';
 import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -164,5 +166,111 @@ describe('RouteChunkRecovery', () => {
     expect(load).not.toHaveBeenCalled();
     expect(recovery.failed()).toBe(false);
     expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBeNull();
+  });
+
+  describe('a control whose chunk failed (#1519)', () => {
+    const controlChunkFailure = (): TypeError =>
+      new TypeError('Failed to fetch dynamically imported module: https://tc.test/chunk-menu-Ab12Cd34.js');
+
+    it('loads the current screen afresh, since Chromium never retries that import in place', async () => {
+      const { recovery } = await startAt('/settings');
+
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).toHaveBeenCalledExactlyOnceWith('/settings');
+      expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBe('/settings');
+      expect(recovery.failed()).toBe(false);
+    });
+
+    it('reloads the address the page shows when the press comes before the first screen has opened', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'settings', component: Screen }]),
+          { provide: CHUNK_RECOVERY_PLATFORM, useValue: { storage, load } },
+          { provide: LocationStrategy, useClass: MockLocationStrategy },
+        ],
+      });
+      (TestBed.inject(LocationStrategy) as MockLocationStrategy).internalPath = '/p/a/board?x=1';
+      const recovery = TestBed.inject(RouteChunkRecovery);
+
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(TestBed.inject(Router).url).toBe('/');
+      expect(load).toHaveBeenCalledExactlyOnceWith('/p/a/board?x=1');
+    });
+
+    it('loads afresh again after the reloaded screen opened, since every reload follows a press', async () => {
+      const first = await startAt('/settings');
+      first.recovery.lazyChunkFailed(controlChunkFailure());
+      load.mockClear();
+
+      const { recovery } = await startAt('/settings');
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).toHaveBeenCalledExactlyOnceWith('/settings');
+      expect(recovery.failed()).toBe(false);
+    });
+
+    it('shows the error state where the tab cannot keep the mark', async () => {
+      const { recovery } = await startAt('/settings');
+      storage.isWritable = false;
+
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).not.toHaveBeenCalled();
+      expect(recovery.failed()).toBe(true);
+    });
+
+    it('leaves any other error to the caller’s error handler', async () => {
+      const { recovery } = await startAt('/settings');
+
+      recovery.lazyChunkFailed(new TypeError("Cannot read properties of undefined (reading 'id')"));
+
+      expect(load).not.toHaveBeenCalled();
+      expect(recovery.failed()).toBe(false);
+      expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBeNull();
+    });
+  });
+});
+
+describe('CHUNK_RECOVERY_PLATFORM.load (#1519)', () => {
+  function platformAt(href: string) {
+    const location = { href, assign: vi.fn<(url: string) => void>(), reload: vi.fn<() => void>() };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DOCUMENT, useValue: { defaultView: null, baseURI: 'https://tc.test/', location } },
+      ],
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    return { platform: TestBed.inject(CHUNK_RECOVERY_PLATFORM), location };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['a fragment', 'https://tc.test/p/team-console/questions#1', '/p/team-console/questions#1'],
+    ['a query and a fragment', 'https://tc.test/p/a/board?x=1#y', '/p/a/board?x=1#y'],
+    ['none', 'https://tc.test/p/a/board', '/p/a/board'],
+  ])('reloads the page when the target is the address it shows, with %s', (_case, href, url) => {
+    const { platform, location } = platformAt(href);
+
+    platform.load(url);
+
+    // `assign` of the same address with a fragment would only scroll to it: no load, the chunks never fetched again.
+    expect(location.reload).toHaveBeenCalledOnce();
+    expect(location.assign).not.toHaveBeenCalled();
+  });
+
+  it('loads another address with `assign`, its query and fragment kept', () => {
+    const { platform, location } = platformAt('https://tc.test/');
+
+    platform.load('/p/team-console/questions#1');
+
+    expect(location.assign).toHaveBeenCalledExactlyOnceWith('/p/team-console/questions#1');
+    expect(location.reload).not.toHaveBeenCalled();
   });
 });
