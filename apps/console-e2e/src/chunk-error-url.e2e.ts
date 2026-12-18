@@ -80,8 +80,12 @@ test('a screen opened in the app that did not load shows its address, and Back r
   const failed = page.locator('#tc-main').getByText(ru('shell.screenFailed'));
   await expect(failed).toBeVisible({ timeout: 20_000 });
   expect(cutOff, 'the in-app load and exactly one automatic reload').toHaveLength(2);
-  await expect(page).toHaveURL((url) => `${url.pathname}${url.search}${url.hash}` === '/p/team-console/board');
-  expect(await page.evaluate(() => history.length), 'one entry, the screen asked for').toBe(entriesBefore + 1);
+  await expect(page).toHaveURL(
+    (url) => `${url.pathname}${url.search}${url.hash}` === '/p/team-console/board',
+  );
+  expect(await page.evaluate(() => history.length), 'one entry, the screen asked for').toBe(
+    entriesBefore + 1,
+  );
   await expectAccessible(page, 'the screen error state after an in-app navigation');
 
   isFailing = false;

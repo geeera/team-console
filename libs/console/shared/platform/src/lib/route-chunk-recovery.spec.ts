@@ -1,5 +1,5 @@
 import { DOCUMENT, LocationStrategy, PlatformLocation } from '@angular/common';
-import { MOCK_PLATFORM_LOCATION_CONFIG, MockLocationStrategy, MockPlatformLocation } from '@angular/common/testing';
+import { MockLocationStrategy, MockPlatformLocation } from '@angular/common/testing';
 import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -32,6 +32,16 @@ class MemoryStorage implements DeviceStorage {
   }
   remove(key: string): void {
     this.values.delete(key);
+  }
+}
+
+/** The browser's address bar and history, counting the entries an app adds. */
+class RecordingPlatformLocation extends MockPlatformLocation {
+  pushedEntries = 0;
+
+  override pushState(state: unknown, title: string, newUrl: string): void {
+    this.pushedEntries += 1;
+    super.pushState(state, title, newUrl);
   }
 }
 
@@ -175,7 +185,7 @@ describe('RouteChunkRecovery', () => {
     async function openAt(startUrl: string): Promise<{
       router: Router;
       recovery: RouteChunkRecovery;
-      browser: MockPlatformLocation;
+      browser: RecordingPlatformLocation;
     }> {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
@@ -184,8 +194,10 @@ describe('RouteChunkRecovery', () => {
             { path: 'p/:slug/questions', loadComponent: () => overview() },
             { path: 'settings', component: Screen },
           ]),
-          { provide: MOCK_PLATFORM_LOCATION_CONFIG, useValue: { startUrl: `https://tc.test${startUrl}` } },
-          { provide: PlatformLocation, useClass: MockPlatformLocation },
+          {
+            provide: PlatformLocation,
+            useFactory: () => new RecordingPlatformLocation({ startUrl: `https://tc.test${startUrl}` }),
+          },
           { provide: CHUNK_RECOVERY_PLATFORM, useValue: { storage, load } },
           { provide: ErrorHandler, useValue: { handleError: () => undefined } },
         ],
@@ -195,7 +207,7 @@ describe('RouteChunkRecovery', () => {
       const router = TestBed.inject(Router);
       // What `initialNavigation()` does, with its failure caught: the address bar's URL, replacing its entry.
       await router.navigateByUrl(startUrl, { replaceUrl: true }).catch(() => false);
-      return { router, recovery, browser: TestBed.inject(PlatformLocation) as MockPlatformLocation };
+      return { router, recovery, browser: TestBed.inject(PlatformLocation) as RecordingPlatformLocation };
     }
 
     it('keeps the failed first screen’s path, query and fragment while the error state shows', async () => {
@@ -205,7 +217,7 @@ describe('RouteChunkRecovery', () => {
 
       expect(recovery.failed()).toBe(true);
       expect(browser.url).toBe(failedUrl);
-      expect(browser.urlChanges, 'restored in place, no new history entry').toHaveLength(1);
+      expect(browser.pushedEntries, 'restored in place, no new history entry').toBe(0);
     });
 
     it('keeps the failed first screen’s URL for its automatic reload, so the page reloads in place', async () => {
@@ -214,7 +226,7 @@ describe('RouteChunkRecovery', () => {
       expect(recovery.failed()).toBe(false);
       expect(load).toHaveBeenCalledExactlyOnceWith(failedUrl);
       expect(browser.url).toBe(failedUrl);
-      expect(browser.urlChanges).toHaveLength(1);
+      expect(browser.pushedEntries).toBe(0);
     });
 
     it('loads an in-app target afresh from the screen it left, so Back returns there', async () => {
@@ -224,7 +236,7 @@ describe('RouteChunkRecovery', () => {
 
       expect(load).toHaveBeenCalledExactlyOnceWith(failedUrl);
       expect(browser.url).toBe('/settings');
-      expect(browser.urlChanges).toHaveLength(1);
+      expect(browser.pushedEntries).toBe(0);
     });
 
     it('shows a failed in-app target in place when the error state shows at once', async () => {
@@ -235,7 +247,7 @@ describe('RouteChunkRecovery', () => {
 
       expect(recovery.failed()).toBe(true);
       expect(browser.url).toBe(failedUrl);
-      expect(browser.urlChanges, 'no extra history entry').toHaveLength(1);
+      expect(browser.pushedEntries, 'no extra history entry').toBe(0);
     });
   });
 
