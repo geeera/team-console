@@ -207,17 +207,23 @@ describe('ActionBar', () => {
   });
 
   it('measures once on the next frame however many sizes the observer reports, and never after it is gone (#1423 S9b)', async () => {
-    let observed: (() => void) | null = null;
+    // The observer the bar made: its callback, and what it was told to watch.
+    const observer = { callback: null as (() => void) | null, watched: 0 };
     vi.stubGlobal(
       'ResizeObserver',
       class {
         constructor(callback: () => void) {
-          observed = callback;
+          observer.callback = callback;
         }
-        observe(): void {}
-        disconnect(): void {}
+        observe(): void {
+          observer.watched += 1;
+        }
+        disconnect(): void {
+          observer.watched = 0;
+        }
       },
     );
+    const observed = (): void => observer.callback?.();
     const frames = new Map<number, FrameRequestCallback>();
     let nextFrame = 0;
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -230,13 +236,14 @@ describe('ActionBar', () => {
       const { fixture, root, bar } = await render(400);
       const instance = fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance;
       const measure = vi.spyOn(instance, 'measure');
-      expect(observed).not.toBeNull();
+      expect(observer.callback).not.toBeNull();
+      expect(observer.watched).toBeGreaterThan(0);
       frames.clear();
 
       // Showing or hiding actions inside the observer's own callback is the ResizeObserver loop: it waits a frame.
       Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 250 });
-      observed?.();
-      observed?.();
+      observed();
+      observed();
       expect(measure).not.toHaveBeenCalled();
       expect(frames.size).toBe(1);
       [...frames.values()][0]?.(0);
@@ -245,7 +252,7 @@ describe('ActionBar', () => {
       expect(shown(root.querySelector('[data-testid="export"]'))).toBe(false);
 
       frames.clear();
-      observed?.();
+      observed();
       const [pending] = [...frames.keys()];
       fixture.destroy();
       expect(frames.has(pending ?? -1)).toBe(false);

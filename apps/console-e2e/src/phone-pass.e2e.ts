@@ -465,7 +465,9 @@ test.describe('#1423 S8: the phone pass', () => {
     expect(box.right, `${what}: whole`).toBeLessThanOrEqual(canvas.right + 0.5);
     expect(box.top, `${what}: whole`).toBeGreaterThanOrEqual(canvas.top - 0.5);
     expect(box.bottom, `${what}: whole`).toBeLessThanOrEqual(canvas.bottom + 0.5);
-    expect(overlaps(box, await boxOf(page.locator('.dc__zoom'))), `${what}: clear of the zoom bar`).toBe(false);
+    expect(overlaps(box, await boxOf(page.locator('.dc__zoom'))), `${what}: clear of the zoom bar`).toBe(
+      false,
+    );
   }
 
   test('S9b: «Показать» at 1280 with the panel open stays at a readable zoom, centred on the selected card', async ({
@@ -481,7 +483,9 @@ test.describe('#1423 S8: the phone pass', () => {
     await expectWhole(page, selected, 'the selected card');
     const canvas = await boxOf(page.getByTestId('canvas'));
     const card = await boxOf(selected);
-    expect(Math.abs((card.left + card.right) / 2 - (canvas.left + canvas.right) / 2), 'centred').toBeLessThan(2);
+    expect(Math.abs((card.left + card.right) / 2 - (canvas.left + canvas.right) / 2), 'centred').toBeLessThan(
+      2,
+    );
     expect(await titlesUnderCornerOf(page), 'after «Показать» at 1280').toEqual([]);
     // The title reads as words: at the floor a frame title is at least the kit's smallest text.
     const titleSize = await selected
@@ -505,7 +509,9 @@ test.describe('#1423 S8: the phone pass', () => {
     await expectAccessible(page, 'Artifacts after «Показать» at 1920');
   });
 
-  test('S9b: zoomed out to «Карта», a card’s number, title and stamp stay inside its border', async ({ page }) => {
+  test('S9b: zoomed out to «Карта», a card’s number, title and stamp stay inside its border', async ({
+    page,
+  }) => {
     test.skip(isPhone(page), 'the zoom bar is the desktop corner');
     await showWaiting(page, 1280, 900);
     const zoomOut = page.locator('.dc__zoom').getByRole('button', { name: ru('canvas.zoomOut') });

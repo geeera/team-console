@@ -39,7 +39,9 @@ describe('AppShell when the projects sheet chunk cannot load (#1423 S9b)', () =>
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const fixture = TestBed.createComponent(AppShell);
     await fixture.whenStable();
-    const switcher = (fixture.nativeElement as HTMLElement).querySelector('.shell__switch') as HTMLButtonElement;
+    const switcher = (fixture.nativeElement as HTMLElement).querySelector(
+      '.shell__switch',
+    ) as HTMLButtonElement;
     // Vitest wraps the factory's throw in its own error, so the spec counts the reports each tap adds.
     const before = handleError.mock.calls.length;
 

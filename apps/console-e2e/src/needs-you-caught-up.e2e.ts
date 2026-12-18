@@ -159,7 +159,9 @@ test('#1423 S9b C3: before the team status is read the empty Questions stay neut
   await expect(empty).not.toContainText(ru('questions.empty.hint'));
 });
 
-test('#1423 S9b C3: a failed team status read keeps the empty Questions neutral for good', async ({ page }) => {
+test('#1423 S9b C3: a failed team status read keeps the empty Questions neutral for good', async ({
+  page,
+}) => {
   await serveNoProjectQuestions(page);
   let polls = 0;
   await page.route(NEEDS_YOU, async (route) => {

@@ -176,7 +176,9 @@ describe('camera', () => {
 
     it('keeps the top-left corner of a focus larger than the viewport at the floor in view', () => {
       const focus = { x: 500, y: 500, w: 9000, h: 6000 };
-      const camera = cameraReadableOf({ x: 0, y: 0, w: 20000, h: 9000 }, focus, VIEWPORT, 20, NO_CORNER, [focus]);
+      const camera = cameraReadableOf({ x: 0, y: 0, w: 20000, h: 9000 }, focus, VIEWPORT, 20, NO_CORNER, [
+        focus,
+      ]);
       const shown = screenRectOf(focus, camera);
       expect(shown.x).toBeCloseTo(20);
       expect(shown.y).toBeCloseTo(20);
@@ -193,7 +195,15 @@ describe('camera', () => {
       const all = { x: 0, y: 0, w: 1900, h: 300 };
       const corner = { w: 240, h: 160 };
       const floor = cameraClearOf(all, VIEWPORT, 20, corner, frames).k + 0.01;
-      const camera = cameraReadableOf(all, frames[0] as (typeof frames)[0], VIEWPORT, 20, corner, frames, floor);
+      const camera = cameraReadableOf(
+        all,
+        frames[0] as (typeof frames)[0],
+        VIEWPORT,
+        20,
+        corner,
+        frames,
+        floor,
+      );
       expect(camera.k).toBe(floor);
     });
 

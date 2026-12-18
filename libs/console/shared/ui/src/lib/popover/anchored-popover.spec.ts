@@ -23,7 +23,11 @@ describe('openAnchoredPopover (#1423 S9b)', () => {
     document.querySelectorAll('.cdk-overlay-container, [data-probe]').forEach((node) => node.remove());
   });
 
-  function anchor(inModal: boolean): { origin: HTMLButtonElement; modal: HTMLElement | null; outside: HTMLElement } {
+  function anchor(inModal: boolean): {
+    origin: HTMLButtonElement;
+    modal: HTMLElement | null;
+    outside: HTMLElement;
+  } {
     const origin = document.createElement('button');
     const outside = document.createElement('p');
     outside.dataset['probe'] = '';

@@ -52,7 +52,10 @@ export interface ChangeRow {
             </td>
             <td class="changes__new">
               @if (row.toAround; as around) {
-                <span>{{ around.before }}<span [attr.lang]="row.toLang ?? null">{{ row.to }}</span>{{ around.after }}</span>
+                <span
+                  >{{ around.before }}<span [attr.lang]="row.toLang ?? null">{{ row.to }}</span
+                  >{{ around.after }}</span
+                >
               } @else {
                 <span [attr.lang]="row.toLang ?? null">{{ row.to }}</span>
               }

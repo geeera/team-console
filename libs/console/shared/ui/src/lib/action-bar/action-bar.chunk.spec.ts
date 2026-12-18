@@ -34,7 +34,8 @@ describe('ActionBar when the «Ещё» menu chunk cannot load (#1423 S9b)', () 
     const bar = root.querySelector('tc-action-bar') as HTMLElement;
     Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 150 });
     bar.querySelectorAll<HTMLElement>('button').forEach((button) => {
-      button.getBoundingClientRect = () => ({ width: button.dataset['testid'] === 'action-bar-more' ? 40 : 100 }) as DOMRect;
+      button.getBoundingClientRect = () =>
+        ({ width: button.dataset['testid'] === 'action-bar-more' ? 40 : 100 }) as DOMRect;
     });
     await fixture.whenStable();
     fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance.measure();

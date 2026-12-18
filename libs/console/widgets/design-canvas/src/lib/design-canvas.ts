@@ -557,7 +557,14 @@ export class DesignCanvas {
         this.measureViewport();
         this.startFlight();
         this.setCamera(() =>
-          cameraReadableOf(rect, first, this.size(), this.pad(), this.cornerSize(), this.layout()?.frames ?? []),
+          cameraReadableOf(
+            rect,
+            first,
+            this.size(),
+            this.pad(),
+            this.cornerSize(),
+            this.layout()?.frames ?? [],
+          ),
         );
       },
       { injector: this.injector },

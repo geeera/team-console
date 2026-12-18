@@ -546,7 +546,9 @@ describe('ci.yml scope decisions', () => {
     const project = JSON.parse(
       readFileSync(join(workspaceRoot, 'libs/console/shared/ui/project.json'), 'utf8'),
     ) as {
-      readonly targets: Readonly<Record<'typecheck-stories' | 'build-storybook', { readonly inputs?: readonly string[] }>>;
+      readonly targets: Readonly<
+        Record<'typecheck-stories' | 'build-storybook', { readonly inputs?: readonly string[] }>
+      >;
     };
     expect(project.targets['typecheck-stories']?.inputs).toContain(
       '{workspaceRoot}/libs/console/**/src/**/*.ts',
@@ -554,7 +556,10 @@ describe('ci.yml scope decisions', () => {
     // #1423 S9b: the build composes the same libraries' stories with their templates, styles and copy, so its
     // cache reads every file of them, not a hand-kept list that falls behind `main.ts`.
     expect(project.targets['build-storybook']?.inputs).toEqual(
-      expect.arrayContaining(['{workspaceRoot}/tsconfig.base.json', '{workspaceRoot}/libs/console/**/src/**/*']),
+      expect.arrayContaining([
+        '{workspaceRoot}/tsconfig.base.json',
+        '{workspaceRoot}/libs/console/**/src/**/*',
+      ]),
     );
   });
 

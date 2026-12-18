@@ -180,7 +180,10 @@ export class OverviewApi {
    * `timezone` is the device's, so «today» is the owner's day; without one the Worker counts in UTC. A read in flight
    * for the same zone is joined, a recent one reused unless `fresh`; a failed read is never reused.
    */
-  load(timezone: string | null = deviceTimezoneOf(), { fresh = false }: OverviewLoadOptions = {}): Promise<Overview> {
+  load(
+    timezone: string | null = deviceTimezoneOf(),
+    { fresh = false }: OverviewLoadOptions = {},
+  ): Promise<Overview> {
     const last = this.last;
     if (!fresh && last !== null && last.zone === timezone && Date.now() - last.at < OVERVIEW_REUSE_MS) {
       return last.overview;

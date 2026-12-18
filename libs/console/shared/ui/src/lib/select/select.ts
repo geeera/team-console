@@ -23,7 +23,13 @@ import { Field } from '../field/field';
 import { Icon } from '../icon/icon';
 import { openAnchoredPopover, panelPresentationOf, type AnchoredPopover } from '../popover/anchored-popover';
 import { Sheet } from '../sheet/sheet';
-import { flattenOptions, groupsOf, withClearOption, type SelectGroup, type SelectOption } from './select-options';
+import {
+  flattenOptions,
+  groupsOf,
+  withClearOption,
+  type SelectGroup,
+  type SelectOption,
+} from './select-options';
 import { SelectPanel, type SelectClose, type SelectPanelData } from './select-panel';
 
 export type { SelectGroup, SelectOption } from './select-options';
@@ -243,7 +249,9 @@ export class Select implements ControlValueAccessor {
       return;
     }
     const presentation = panelPresentationOf(this.injector);
-    const groups = this.clearable() ? withClearOption(this.resolvedGroups(), this.placeholder()) : this.resolvedGroups();
+    const groups = this.clearable()
+      ? withClearOption(this.resolvedGroups(), this.placeholder())
+      : this.resolvedGroups();
     const data: Omit<SelectPanelData, 'close'> = {
       label: this.listboxLabel(),
       groups,

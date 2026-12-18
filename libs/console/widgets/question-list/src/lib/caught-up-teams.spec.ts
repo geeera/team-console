@@ -2,7 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationInitStatus, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { OverviewApi, UnexpectedOverviewResponse, type Overview, type OverviewProject } from '@console/entities/project';
+import {
+  OverviewApi,
+  UnexpectedOverviewResponse,
+  type Overview,
+  type OverviewProject,
+} from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { CaughtUpTeams } from './caught-up-teams';
 
@@ -63,7 +68,9 @@ describe('CaughtUpTeams (#1423 C1)', () => {
 
   it('says «no sprint» for a project without one, and draws nothing with no project read', async () => {
     const one = await render(async () => ({ projects: [{ ...READ_PROJECT, sprint: null }], merged: null }));
-    expect(one.root.querySelector('[data-testid="caught-up-sprint"]')?.textContent?.trim()).toBe('Нет текущего спринта');
+    expect(one.root.querySelector('[data-testid="caught-up-sprint"]')?.textContent?.trim()).toBe(
+      'Нет текущего спринта',
+    );
     TestBed.resetTestingModule();
     const none = await render(async () => ({ projects: [], merged: null }));
     expect(none.root.querySelector('h3')).toBeNull();
