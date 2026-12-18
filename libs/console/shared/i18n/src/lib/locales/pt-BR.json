@@ -2506,6 +2506,7 @@
       "title": "Relatório semanal",
       "export": "Exportar",
       "share": "Compartilhar",
+      "shareAttention": "2 links novos",
       "duplicate": "Duplicar",
       "create": "Criar",
       "pressed": "Pressionado: {{action}}"

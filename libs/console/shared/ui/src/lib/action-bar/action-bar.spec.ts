@@ -206,6 +206,49 @@ describe('ActionBar', () => {
     expect((spec as MenuSpec | null)?.groups[0]?.items[0]?.off).toBe('Сейчас недоступно');
   });
 
+  it('measures once on the next frame however many sizes the observer reports, and never after it is gone (#1423 S9b)', async () => {
+    let observed: (() => void) | null = null;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          observed = callback;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    const cancelAnimationFrame = vi.fn();
+    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrame);
+    try {
+      const { fixture, root, bar } = await render(400);
+      const instance = fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance;
+      const measure = vi.spyOn(instance, 'measure');
+      expect(observed).not.toBeNull();
+
+      // Showing or hiding actions inside the observer's own callback is the ResizeObserver loop: it waits a frame.
+      Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 250 });
+      const queued = frames.length;
+      observed?.();
+      observed?.();
+      expect(measure).not.toHaveBeenCalled();
+      expect(frames).toHaveLength(queued + 1);
+      frames[queued]?.(0);
+      expect(measure).toHaveBeenCalledTimes(1);
+      fixture.detectChanges();
+      expect(shown(root.querySelector('[data-testid="export"]'))).toBe(false);
+
+      observed?.();
+      const pending = frames.length;
+      fixture.destroy();
+      expect(cancelAnimationFrame).toHaveBeenCalledWith(pending);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('wraps instead of collapsing when collapse is off', async () => {
     const { fixture, root, more } = await render(250);
     fixture.componentInstance.collapse.set(false);

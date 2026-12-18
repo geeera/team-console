@@ -9,6 +9,7 @@ import {
   Directive,
   effect,
   ElementRef,
+  ErrorHandler,
   forwardRef,
   inject,
   InjectionToken,
@@ -199,6 +200,7 @@ export class ActionBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly hostInjector = inject(Injector);
   private readonly transloco = inject(TranslocoService);
+  private readonly errorHandler = inject(ErrorHandler);
 
   /** Moves actions into «Ещё» instead of wrapping; off, the actions wrap and «Ещё» never shows. */
   readonly collapse = input(true, { transform: booleanAttribute });
@@ -236,6 +238,8 @@ export class ActionBar {
   });
   protected readonly isOpen = signal(false);
   private sizes: ResizeObserver | null = null;
+  /** A measure the observer asked for, waiting for the next frame. */
+  private measureFrame: number | null = null;
   /** Measuring waits for the first render: before it the row has no layout and «Ещё» is not in the view yet. */
   private isRendered = false;
 
@@ -243,7 +247,7 @@ export class ActionBar {
     afterNextRender(() => {
       this.isRendered = true;
       if (typeof ResizeObserver !== 'undefined') {
-        this.sizes = new ResizeObserver(() => this.measure());
+        this.sizes = new ResizeObserver(() => this.measureNextFrame());
         this.watch();
       }
       this.measure();
@@ -261,7 +265,12 @@ export class ActionBar {
         }
       });
     });
-    inject(DestroyRef).onDestroy(() => this.sizes?.disconnect());
+    inject(DestroyRef).onDestroy(() => {
+      this.sizes?.disconnect();
+      if (this.measureFrame !== null) {
+        cancelAnimationFrame(this.measureFrame);
+      }
+    });
   }
 
   /** Adds an action rendered here from another view; the returned function takes it out again. */
@@ -298,6 +307,10 @@ export class ActionBar {
     this.collapsedCount.set(collapsed.length);
   }
 
+  /**
+   * The menu loads on the first press, so its overlay and sheet stay out of the initial bundle (#123). A chunk that
+   * cannot load (offline, a stale service-worker cache) is reported, and «Ещё» stays pressable to try again (#1423 S9b).
+   */
   protected async openMore(): Promise<void> {
     const collapsed = this.collapsed();
     if (this.isOpen() || collapsed.length === 0) {
@@ -305,14 +318,29 @@ export class ActionBar {
     }
     this.isOpen.set(true);
     try {
-      // The menu loads on the first press, so its overlay and sheet stay out of the initial bundle (#123).
       const { openFoldedActions } = await import('./action-bar-menu');
       await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed, (key) =>
         this.transloco.translate<string>(key),
       );
+    } catch (error: unknown) {
+      this.errorHandler.handleError(error);
     } finally {
       this.isOpen.set(false);
     }
+  }
+
+  /**
+   * The observer's measure waits for the next frame: showing and hiding actions inside its callback resizes what it
+   * watches, which the browser reports as a ResizeObserver loop (#1423 S9b). One frame, however many sizes changed.
+   */
+  private measureNextFrame(): void {
+    if (this.measureFrame !== null) {
+      return;
+    }
+    this.measureFrame = requestAnimationFrame(() => {
+      this.measureFrame = null;
+      this.measure();
+    });
   }
 
   private watch(): void {

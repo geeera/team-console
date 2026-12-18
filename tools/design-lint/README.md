@@ -18,6 +18,12 @@ the browser draws it, so it has the OS's height, edge and font. Use the kit: `Sw
 - the element directly follows `<!-- native-control-ok: <why> -->` (only whitespace between, a reason required). The
   comment covers that one element. There is none today.
 
+What it does not see: the check reads the markup, not what a binding evaluates to. A `type` bound to a single literal
+(`[type]="'checkbox'"`) is caught; a computed or concatenated one (`[type]="kind()"`, `[type]="'check' + 'box'"`,
+`[attr.type]="isList ? 'radio' : 'text'"`) is not, nor is a type set from code (`input.type = …`). Such a binding
+sidesteps the rule, so review it like a native control: there is never a reason to write one instead of the kit's
+primitive.
+
 ## Grid baseline (`grid-columns-baseline.json`)
 
 Rules that predate the grid check are listed per file with their hit count. The baseline is empty now: 0 hits in 0 files
