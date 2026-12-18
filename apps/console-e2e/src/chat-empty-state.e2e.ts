@@ -1,0 +1,115 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { ru } from './support/i18n';
+import { seed } from './support/stack';
+import { localD1 } from './support/tracker-seed';
+
+/**
+ * The empty PM chat (#1532, UX audit C2 of #1423): suggested first messages as chips right above the composer,
+ * which sits directly under the empty state; a chip fills the composer (the persisted draft) and sends nothing.
+ * Once the thread has messages the chips are gone and the composer is back at the bottom of the screen (#1518).
+ */
+
+const SLUG = 'team-console';
+const CHAT_PATH = `/api/v1/projects/${SLUG}/chat`;
+const SUGGESTION_KEYS = [
+  'chat.suggest.status',
+  'chat.suggest.blockers',
+  'chat.suggest.nextSprint',
+  'chat.suggest.demo',
+] as const;
+
+/** Vertical room between the bottom of `upper` and the top of `lower`, in CSS pixels. */
+async function gapBetween(upper: Locator, lower: Locator): Promise<number> {
+  const top = await upper.boundingBox();
+  const bottom = await lower.boundingBox();
+  if (top === null || bottom === null) {
+    throw new Error('both blocks must be rendered');
+  }
+  return bottom.y - (top.y + top.height);
+}
+
+/** Every write the page sends to the chat route, so a spec can say none went out. */
+function chatPosts(page: Page): string[] {
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith(CHAT_PATH)) {
+      posts.push(request.url());
+    }
+  });
+  return posts;
+}
+
+test.beforeEach(({ stack }) => {
+  requireLocalStack(stack);
+});
+
+test('an empty thread offers suggestions right above the composer; a chip fills it, sends nothing and survives a reload', async ({
+  page,
+  stack,
+}) => {
+  await seed(stack, ['geeera/team-console']);
+  const posts = chatPosts(page);
+  await page.goto(`/p/${SLUG}/chat`);
+
+  const empty = page.getByTestId('chat-empty');
+  await expect(empty).toContainText(ru('chat.emptyTitle'));
+  const group = page.getByRole('group', { name: ru('chat.suggest.label') });
+  await expect(group).toBeVisible();
+  const chips = group.getByRole('button');
+  await expect(chips).toHaveText(SUGGESTION_KEYS.map((key) => ru(key)));
+  const composer = page.locator('tc-send-message');
+  const field = page.getByTestId('chat-field');
+
+  // The empty-state rule: the state, the chips and the composer read as one block at the top of the column.
+  expect(await gapBetween(empty, group)).toBeLessThanOrEqual(32);
+  expect(await gapBetween(group, composer)).toBeLessThanOrEqual(16);
+  expect(await gapBetween(group, composer)).toBeGreaterThanOrEqual(0);
+  await expectAccessible(page, 'Chat, empty thread with suggestions');
+
+  // Tab order: the chips, then the composer they fill.
+  await chips.last().focus();
+  await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+
+  // A chip fills the composer, focuses it with the caret at the end, and sends nothing.
+  const text = ru('chat.suggest.blockers');
+  await group.getByRole('button', { name: text }).click();
+  await expect(field).toHaveValue(text);
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((element: HTMLTextAreaElement) => element.selectionStart)).toBe(text.length);
+  expect(await field.evaluate((element: HTMLTextAreaElement) => element.selectionEnd)).toBe(text.length);
+  await expect(page.getByTestId('chat-messages').locator('tc-chat-message')).toHaveCount(0);
+  expect(posts).toEqual([]);
+  await expectAccessible(page, 'Chat, a suggestion in the composer');
+
+  // The text is the persisted chat draft: it is still there after a reload, and still unsent.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tc.state.v1') ?? '')).toContain(text);
+  await page.reload();
+  await expect(page.getByTestId('chat-field')).toHaveValue(text);
+  await expect(page.getByTestId('chat-empty')).toBeVisible();
+  expect(posts).toEqual([]);
+});
+
+test('a thread with messages shows no suggestions and keeps its composer at the bottom of the screen', async ({
+  page,
+  stack,
+}, testInfo) => {
+  await seed(stack, ['geeera/team-console']);
+  await localD1(
+    testInfo.workerIndex,
+    `INSERT INTO chat_messages (id, account_id, project_slug, author_kind, author_user_id, job_id, body, client_key, created_at) VALUES ('01M6YSNJ000000000000000001', (SELECT account_id FROM projects WHERE slug = '${SLUG}'), '${SLUG}', 'owner', NULL, NULL, 'Что нового?', NULL, '2026-11-30T08:00:00.000Z')`,
+  );
+  await page.goto(`/p/${SLUG}/chat`);
+
+  await expect(page.getByTestId('chat-messages').locator('tc-chat-message')).toHaveCount(1);
+  await expect(page.getByTestId('chat-empty')).toHaveCount(0);
+  await expect(page.getByTestId('chat-suggestions')).toHaveCount(0);
+  // #1518: a short thread sits on the composer, which stays at the bottom of the screen.
+  const composer = await page.locator('tc-send-message').boundingBox();
+  const viewport = page.viewportSize();
+  expect(composer).not.toBeNull();
+  expect(viewport).not.toBeNull();
+  expect((composer?.y ?? 0) + (composer?.height ?? 0)).toBeGreaterThan((viewport?.height ?? 0) * 0.75);
+  await expectAccessible(page, 'Chat, a thread with one message');
+});

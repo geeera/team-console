@@ -185,4 +185,21 @@ describe('SendMessage', () => {
     void fixture.componentInstance.send();
     http.expectNone(URL);
   });
+
+  it('fill puts the text in the persisted draft and focuses the field with the caret at the end, sending nothing', () => {
+    const { fixture, http, drafts, field } = setup();
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    try {
+      fixture.componentInstance.fill('Что сейчас в работе?');
+      fixture.detectChanges();
+      expect(drafts.projects()[SLUG]?.chatDraft).toBe('Что сейчас в работе?');
+      expect(field.value).toBe('Что сейчас в работе?');
+      expect(document.activeElement).toBe(field);
+      expect(field.selectionStart).toBe('Что сейчас в работе?'.length);
+      expect(field.selectionEnd).toBe('Что сейчас в работе?'.length);
+      http.expectNone(URL);
+    } finally {
+      (fixture.nativeElement as HTMLElement).remove();
+    }
+  });
 });

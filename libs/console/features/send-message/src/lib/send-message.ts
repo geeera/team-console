@@ -103,6 +103,22 @@ export class SendMessage {
     }
   }
 
+  /**
+   * Puts `text` in the draft (the persisted `chatDraft`, as typing would) and focuses the field with the caret at the
+   * end; nothing is sent. A suggested first message (#1532) arrives this way.
+   */
+  fill(text: string): void {
+    if (this.isSending()) {
+      return;
+    }
+    this.setText(text);
+    const field = this.field().nativeElement;
+    // The `[value]` binding catches up on the next render; the caret needs the text now.
+    field.value = text;
+    field.focus();
+    field.setSelectionRange(text.length, text.length);
+  }
+
   async send(): Promise<void> {
     if (this.isOff() || this.isEmpty()) {
       if (this.isEmpty()) {

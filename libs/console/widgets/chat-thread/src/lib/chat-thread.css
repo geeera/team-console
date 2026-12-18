@@ -37,6 +37,15 @@
   align-content: start;
 }
 
+/* #1532: with no rows yet, the empty list, wake line and end marker add no gaps between the state and the composer. */
+.thread--empty .thread__log > :empty {
+  display: none;
+}
+
+.thread__suggestions {
+  margin-block-end: var(--space-2);
+}
+
 .thread__older {
   display: flex;
   justify-content: center;

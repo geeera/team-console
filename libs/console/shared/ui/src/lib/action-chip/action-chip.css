@@ -1,0 +1,6 @@
+/* #1532: the pill is the shared `.tc-chip-pill`; an action chip's words may wrap inside it. */
+:host {
+  padding-block: var(--space-1);
+  white-space: normal;
+  text-align: start;
+}

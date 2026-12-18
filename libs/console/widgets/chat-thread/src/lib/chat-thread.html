@@ -57,6 +57,21 @@
   </div>
   @if (showsComposer()) {
   <div class="thread__composer">
+    @if (isEmpty()) {
+    <!-- #1532 (UX audit C2): suggested first messages; Tab reaches them before the composer they fill. -->
+    <div
+      tc-toggle-chip-group
+      class="thread__suggestions"
+      data-testid="chat-suggestions"
+      [attr.aria-label]="'chat.suggest.label' | transloco"
+    >
+      @for (key of suggestionKeys; track key) {
+      <button tc-action-chip data-testid="chat-suggestion" (click)="suggest(key)">
+        {{ key | transloco }}
+      </button>
+      }
+    </div>
+    }
     <tc-send-message [slug]="slug()" [name]="name()" />
   </div>
   } } @case ('loading') {
