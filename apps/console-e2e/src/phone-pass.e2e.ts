@@ -509,6 +509,55 @@ test.describe('#1423 S8: the phone pass', () => {
     await expectAccessible(page, 'Artifacts after «Показать» at 1920');
   });
 
+  test('#1523: a board too large to read whole opens on the waiting cards, every title in view at 11 px or more', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the phone opens on the first card at its own zoom');
+    for (const [width, height] of [
+      [1000, 800],
+      [1280, 800],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/p/${SLUG}/artifacts`);
+      await expect(page.getByTestId('canvas-frame').first()).toBeVisible();
+      await settled(page);
+      // The opening refits once the corner has a size and then eases there: wait for where it lands.
+      const zoomOf = async (): Promise<number> =>
+        Number.parseInt((await page.getByTestId('canvas-zoom').textContent()) ?? '', 10);
+      await expect
+        .poll(zoomOf, { message: `${String(width)}: opens at a readable zoom` })
+        .toBeGreaterThanOrEqual(READABLE_PERCENT);
+      await expect(page.getByTestId('canvas-lod')).not.toHaveText(ru('canvas.lod.map'));
+      // No card is selected, so no details panel narrows the canvas on arrival.
+      await expect(page.locator('tc-canvas-details')).toHaveCount(0);
+      const canvas = await boxOf(page.getByTestId('canvas'));
+      const sizes = await page.locator('[data-testid="canvas-frame"] .cf__title').evaluateAll(
+        (titles, frame) =>
+          titles.flatMap((title) => {
+            const box = title.getBoundingClientRect();
+            const inView =
+              box.width > 0 &&
+              box.right > frame.left &&
+              box.left < frame.right &&
+              box.bottom > frame.top &&
+              box.top < frame.bottom;
+            // The rendered size of the title's text: its font size times the board's scale.
+            const scale = box.height / (title as HTMLElement).offsetHeight;
+            return inView ? [Number.parseFloat(getComputedStyle(title).fontSize) * scale] : [];
+          }),
+        canvas,
+      );
+      expect(sizes.length, `${String(width)}: titles in view`).toBeGreaterThan(0);
+      for (const size of sizes) {
+        expect(size, `${String(width)}: a title in view on screen`).toBeGreaterThanOrEqual(11 - 0.01);
+      }
+      for (const card of await awaitingCards(page).all()) {
+        await expect(card).toBeInViewport();
+      }
+    }
+  });
+
   test('S9b: zoomed out to «Карта», a card’s number, title and stamp stay inside its border', async ({
     page,
   }) => {

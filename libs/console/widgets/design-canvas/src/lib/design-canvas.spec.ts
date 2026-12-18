@@ -98,7 +98,7 @@ describe('DesignCanvas', () => {
     };
     const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
     const one = (selector: string): HTMLElement | null => root.querySelector<HTMLElement>(selector);
-    /** The board opens whole, which for the fixture is «Карта» (#1518): «Показать» brings the screens into view. */
+    /** «Показать»: selects the waiting frame and brings its screens into view (#1423 S9b). */
     const showWaiting = async (): Promise<void> => {
       one('[data-testid="canvas-waiting"]')?.click();
       await settle();
@@ -141,16 +141,19 @@ describe('DesignCanvas', () => {
     expect(one('[data-testid="canvas-jump-open"]')?.closest('.dc__head')).toBe(head);
   });
 
-  it('opens on the whole board, «Карта» when that is far out, and flies to the «Ждут вас» frame (#1518)', async () => {
+  it('opens on the «Ждут вас» frame at a readable zoom when the whole board would be «Карта» (#1518, #1523)', async () => {
     const { answer, one, all, showWaiting } = await setup();
     await answer();
     expect(textOf(one('[data-testid="canvas-waiting"]'))).toContain('Ждут вашего утверждения: 1');
-    // Every frame in view, none cut at the edge: the fixture's row of four is too wide to read, so it is «Карта».
-    expect(one('[data-testid="canvas-lod"]')?.textContent?.trim()).toBe('Карта');
-    expect(all('[data-testid="canvas-shot"]')).toHaveLength(0);
+    // The fixture's row of four is too wide to read whole, so it opens where its titles read, not on tiny names.
+    expect(one('[data-testid="canvas-lod"]')?.textContent?.trim()).not.toBe('Карта');
+    expect(Number.parseInt(textOf(one('[data-testid="canvas-zoom"]')), 10)).toBeGreaterThanOrEqual(24);
+    // The waiting frame draws its screens; opening selects nothing, so the details panel stays closed.
+    expect(all('[data-testid="canvas-shot"]').length).toBeGreaterThan(0);
+    expect(one('tc-canvas-details')).toBeNull();
+    // «Показать» still flies there and selects it.
     await showWaiting();
     expect(one('[data-testid="canvas-lod"]')?.textContent?.trim()).not.toBe('Карта');
-    // The frames in view draw their screens.
     expect(one('[data-testid="canvas-shot"]')).not.toBeNull();
   });
 

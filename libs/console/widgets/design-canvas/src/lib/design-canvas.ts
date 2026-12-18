@@ -53,6 +53,7 @@ import { ImageLoadQueue } from './image-load-queue';
 import { canvasViewPickOf, viewButtonLabelOf, viewMenuOf } from './view-menu';
 import {
   cameraClearOf,
+  cameraOpeningOf,
   cameraReadableOf,
   cameraFor,
   cameraShowing,
@@ -939,8 +940,8 @@ export class DesignCanvas {
     if (this.isPhone() && first !== undefined) {
       this.camera.set(cameraFor(this.focusRectOf(first), this.size(), this.pad()));
     } else {
-      // #1518 (UX audit P3-6): the whole board, so no frame opens cut at the edge; under the readable zoom it is
-      // «Карта». The «Ждут вас» banner's «Показать» flies to the waiting frames at a readable zoom (#1423 S9b).
+      // #1518 (UX audit P3-6): the whole board, so no frame opens cut at the edge, while its titles read; a board
+      // too large for that opens on the «Ждут вас» frames at a readable zoom instead of a «Карта» of tiny names (#1523).
       const opening = this.openingCameraOf();
       if (opening === null) return;
       this.camera.set(opening);
@@ -970,10 +971,26 @@ export class DesignCanvas {
     this.openingCamera = camera;
   }
 
-  /** The whole board, clear of the minimap and zoom corner; far out that is «Карта», whose names read at any zoom. */
+  /**
+   * The whole board, clear of the minimap and zoom corner, when its titles read there; otherwise the waiting frames (or
+   * the first frame) as «Показать» shows them (#1523), never selecting one, so the details panel stays closed.
+   */
   private openingCameraOf(): Camera | null {
-    const bounds = this.layout()?.bounds;
-    return bounds === undefined ? null : this.clearCameraOf(bounds, WHOLE_BOARD_PAD);
+    const layout = this.layout();
+    if (layout === null) return null;
+    const first = layout.frames[0];
+    if (first === undefined) return this.clearCameraOf(layout.bounds, WHOLE_BOARD_PAD);
+    const focus = this.waiting()[0] ?? first;
+    return cameraOpeningOf(
+      layout.bounds,
+      WHOLE_BOARD_PAD,
+      unionOf(this.waiting()) ?? first,
+      focus,
+      this.size(),
+      this.pad(),
+      this.cornerSize(),
+      layout.frames,
+    );
   }
 
   /** On the phone a frame opens at its start, at a zoom where its screens draw (spec §6); elsewhere whole. */
