@@ -42,10 +42,7 @@ export function shellAreaOf(url: string): ShellArea {
   return 'other';
 }
 
-/**
- * The window title's words per cross-project area (#1517 P2-9); the phone top bar says the same (`AREA_TITLES` in
- * `app-shell.ts`, to be read from here once #1516 has landed).
- */
+/** What names a cross-project area: the phone top bar and the window title (#1517 P2-9) say the same. */
 const AREA_PAGE_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
   'needs-you': 'shell.needsYou',
   notices: 'shell.notices',
@@ -55,6 +52,11 @@ const AREA_PAGE_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
   limits: 'shell.limits',
   settings: 'shell.settings',
 };
+
+/** The copy key that names an area, or `null` for a project space and any other screen. */
+export function areaTitleKeyOf(area: ShellArea): string | null {
+  return AREA_PAGE_TITLES[area] ?? null;
+}
 
 /** Screens inside a project space that are not tabs but have a name of their own. */
 const SPACE_PAGE_TITLES: ReadonlyMap<string, string> = new Map([
@@ -72,7 +74,7 @@ export interface PageTitleSource {
 export function pageTitleSourceOf(url: string): PageTitleSource {
   const space = spaceLocationOf(url);
   if (space === null) {
-    return { key: AREA_PAGE_TITLES[shellAreaOf(url)] ?? null, slug: null };
+    return { key: areaTitleKeyOf(shellAreaOf(url)), slug: null };
   }
   const segment = space.path.split(/[/?#]/, 1)[0] ?? '';
   const key = isVisibleSpaceSection(segment) ? `space.${segment}` : (SPACE_PAGE_TITLES.get(segment) ?? null);

@@ -149,10 +149,12 @@ export class ItemEdit implements OnInit {
       void this.save();
       return;
     }
-    // Escape cancels the edit alone, asking first when something changed (#1517 P1-7); marking it handled keeps the
-    // pane around the editor open. An IME's Escape only ends the composition.
+    // Escape cancels the edit alone, asking first when something changed (#1517 P1-7). It stops here: the pane around
+    // the editor would close on it, and the CDK's overlay keyboard listener on the body would close the confirm it
+    // has just opened. An IME's Escape only ends the composition.
     if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
       event.preventDefault();
+      event.stopPropagation();
       if (!this.isSaving()) {
         void this.cancel();
       }

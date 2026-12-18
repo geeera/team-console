@@ -1,5 +1,4 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { computed, effect, inject, type Signal, untracked } from '@angular/core';
+import { computed, effect, inject, type Signal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
@@ -11,15 +10,17 @@ import { documentTitleOf, pageTitleSourceOf } from './shell-location';
 /**
  * Names the window after the screen (#1517 P2-9): «Решения — Team Console», so tabs, history and the window list tell
  * screens apart. A screen reader does not notice a single-page navigation, so each change after the first page is
- * also said politely. Call once from the root component's constructor; `appName` is `null` until the Worker says
- * which environment this is, and nothing is written before then (index.html's title stands).
+ * also returned as an announcement for a polite live region the caller renders (not the CDK's `LiveAnnouncer`, which
+ * would bring its module into the initial bundle). Call once from the root component's constructor; `appName` is
+ * `null` until the Worker says which environment this is, and nothing is written before then (index.html's title
+ * stands).
  */
-export function syncDocumentTitle(appName: Signal<string | null>): void {
+export function syncDocumentTitle(appName: Signal<string | null>): Signal<string> {
   const router = inject(Router);
   const title = inject(Title);
   const transloco = inject(TranslocoService);
   const projects = inject(ProjectsStore);
-  const announcer = inject(LiveAnnouncer);
+  const announcement = signal('');
 
   const url = toSignal(
     router.events.pipe(
@@ -54,8 +55,9 @@ export function syncDocumentTitle(appName: Signal<string | null>): void {
     // The browser reads the first page itself. A changed query (a filter, a range) is the same page, and a title that
     // only filled in (the project's name loaded, the language switched) is not a new one either.
     if (shownPath !== null && shownPath !== shown.path) {
-      untracked(() => void announcer.announce(shown.title, 'polite'));
+      announcement.set(shown.title);
     }
     shownPath = shown.path;
   });
+  return announcement.asReadonly();
 }

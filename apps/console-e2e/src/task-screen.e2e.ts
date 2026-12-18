@@ -164,6 +164,53 @@ test('keeps an unsaved edit on the device across a reload, and asks before disca
   ).toBeVisible();
 });
 
+test('Escape in the editor cancels only the edit, asking first when the text changed (#1517 P1-7)', async ({
+  page,
+}) => {
+  await openTask(page);
+  const edit = page.getByRole('button', { name: ru('item.editAria') });
+  const taskUrl = new RegExp(`/t/${String(number)}$`);
+
+  // Nothing typed: Escape closes the editor at once, focus back on «Изменить», the pane stays.
+  await edit.click();
+  await expect(page.getByTestId('edit-title')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+  await expect(page).toHaveURL(taskUrl);
+
+  // Typed: Escape asks; keeping the edit returns to the field with the text.
+  await edit.click();
+  await page.getByTestId('edit-title').fill('A title typed in passing');
+  await page.keyboard.press('Escape');
+  const dialog = page.getByRole('alertdialog', { name: ru('item.discard.title') });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(taskUrl);
+  await dialog.getByRole('button', { name: ru('item.discard.keep') }).click();
+  await expect(page.getByTestId('edit-title')).toBeFocused();
+  await expect(page.getByTestId('edit-title')).toHaveValue('A title typed in passing');
+
+  // Discarding goes back to the task as saved, focus on «Изменить».
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: ru('item.discard.ok') }).click();
+  await expect(edit).toBeFocused();
+  await expect(page).toHaveURL(taskUrl);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Answer not saved on a slow network' }),
+  ).toBeVisible();
+  await expectAccessible(page, 'task after a cancelled edit');
+});
+
+test('Escape outside a field closes the pane and focus returns to the board row (#1517 P1-7, P2-7)', async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 900, 'the phone shows the task as a page with Back');
+  await openTask(page);
+  await page.getByRole('button', { name: ru('item.editAria') }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(new RegExp(`/p/${SLUG}/board$`));
+  await expect(page.locator(`#tc-main a[href="/p/${SLUG}/t/${String(number)}"]`)).toBeFocused();
+});
+
 test('a status pick saves at once, keeps focus on the picker and lands in History', async ({ page }) => {
   await openTask(page);
   const status = page.getByRole('button', { name: `${ru('item.status')}: ${ru('board.status.approved')}` });

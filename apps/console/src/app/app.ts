@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  type Signal,
+  untracked,
+} from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { DeploymentStore } from '@console/entities/app-info';
 import { AccessSession } from '@console/shared/api';
@@ -19,6 +27,8 @@ import { UpdatedNote } from './updated-note';
     } @else {
       <tc-app-shell />
     }
+    <!-- #1517 P2-9: says the new screen's name after a navigation, which a screen reader does not notice itself. -->
+    <p class="tc-sr-only" aria-live="polite" data-testid="route-announcement">{{ routeAnnouncement() }}</p>
     @defer (on idle) {
       <tc-update-banner />
       <tc-updated-note />
@@ -34,6 +44,7 @@ import { UpdatedNote } from './updated-note';
 })
 export class App {
   protected readonly session = inject(AccessSession);
+  protected readonly routeAnnouncement: Signal<string>;
 
   constructor() {
     const deployment = inject(DeploymentStore);
@@ -55,7 +66,7 @@ export class App {
       const environment = deployment.environment();
       return environment === null ? null : appNameOf(environment);
     });
-    syncDocumentTitle(appName);
+    this.routeAnnouncement = syncDocumentTitle(appName);
     effect(() => {
       const name = appName();
       if (name !== null) {
