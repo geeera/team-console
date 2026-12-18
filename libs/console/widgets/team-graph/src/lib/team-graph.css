@@ -59,8 +59,12 @@
   column-gap: var(--space-4);
 }
 
-/* Narrow (the iPhone, a narrow window, 200 % zoom): top to bottom, the gates side by side. */
-@container tg-canvas (max-width: 559.98px) {
+/*
+ * Narrow (the iPhone, a tablet, a narrow window, 200 % zoom): top to bottom, the gates side by side. The flow of six
+ * stages fits from a 1000 px canvas (#1518, UX audit P2-11): under it the stages were ~90 px wide, so titles broke a
+ * syllable a line and every model chip was cut to its dot.
+ */
+@container tg-canvas (max-width: 999.98px) {
   .tg__graph {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
