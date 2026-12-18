@@ -33,3 +33,21 @@ points it at the root `vite`.
 
 **Condition to remove it:** drop the entry once the repo is on an `@angular/build` release whose own
 `vite` pin is `>= 8.3.7`.
+
+## `minimatch` under `eslint`, `typescript-eslint`, `nx` and `@nx/devkit`
+
+`package.json`'s `overrides` pins `"minimatch": "11.0.18"` inside the `eslint`, `typescript-eslint`,
+`nx` and `@nx/devkit` scopes.
+
+**Why they exist:** `minimatch` `>=11.0.6 <=11.0.9` has a cache-key weighting bypass in its shared
+matcher cache (GHSA-3924-r96c-gp9w, low, first fixed in `11.0.10`, #1503). `nx` and `@nx/devkit`
+`24.1.1` each pin `minimatch` to exactly `11.0.8` (their own `node_modules` copy); `eslint` `10.15.0`
+and `typescript-eslint` `8.73.0` allow `^11.0.5`, which a prior lockfile had already resolved down to
+`11.0.9` before `11.0.10` existed. Scoping the override to these four consumers (rather than a bare
+top-level `minimatch` key) keeps `fork-ts-checker-webpack-plugin`'s own `minimatch@3.1.5` — a major
+version apart, outside the advisory's range, and on an API `11.x` dropped — untouched. `11.x` keeps
+the `minimatch.match()` API `nx` 24 calls, so no `makeRe` compat patch (#1452, removed by #1497) is
+needed this time.
+
+**Condition to remove them:** drop all four entries once every one of `eslint`, `typescript-eslint`,
+`nx` and `@nx/devkit` pins its own `minimatch` at `>= 11.0.10` by itself.
