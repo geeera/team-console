@@ -24,6 +24,8 @@
       "other": "{{n}} ungelesene Hinweise"
     },
     "noticesOpen": "Hinweise öffnen",
+    "noticesMenu": "Hinweise ({{count}})",
+    "noticesAttention": "neue Hinweise",
     "overview": "Alle Projekte",
     "settings": "Einstellungen",
     "addProject": "Projekt hinzufügen",
@@ -984,6 +986,10 @@
     "stale": "Canvas vom Stand {{time}}: Aktualisieren fehlgeschlagen.",
     "jump": "Springen zu…",
     "jumpLabel": "Zu einem Entwurf springen",
+    "viewMenu": {
+      "open": "Ansicht",
+      "active": "Ansicht · {{filter}}"
+    },
     "jumpNone": "Nichts gefunden für „{{q}}“",
     "find": "Suchen",
     "fit": "Einpassen",
@@ -2016,6 +2022,7 @@
     },
     "more": "Mehr",
     "moreActions": "Weitere Aktionen",
+    "moreActionsAttention": "Weitere Aktionen, {{attention}}",
     "actionUnavailable": "Gerade nicht verfügbar",
     "actionBusy": "Läuft bereits"
   },

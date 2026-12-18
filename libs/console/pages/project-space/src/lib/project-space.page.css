@@ -75,8 +75,14 @@
   padding-inline: 0;
 }
 
+/* A section that runs edge to edge on the phone (the Artifacts canvas, a task, #1423 S8) steps out of this padding by
+   these same properties, so the two never disagree. */
 :host(.tc-space--phone) .space__body {
-  padding: var(--space-3) var(--space-4) var(--space-6);
+  --space-body-pad-top: var(--space-3);
+  --space-body-pad-x: var(--space-4);
+  --space-body-pad-bottom: var(--space-6);
+
+  padding: var(--space-body-pad-top) var(--space-body-pad-x) var(--space-body-pad-bottom);
 }
 
 /*

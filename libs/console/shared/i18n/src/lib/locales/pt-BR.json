@@ -24,6 +24,8 @@
       "other": "{{n}} avisos não lidos"
     },
     "noticesOpen": "Abrir avisos",
+    "noticesMenu": "Avisos ({{count}})",
+    "noticesAttention": "há avisos novos",
     "overview": "Todos os projetos",
     "settings": "Ajustes",
     "addProject": "Adicionar projeto",
@@ -984,6 +986,10 @@
     "stale": "Mostrando o canvas das {{time}}: não foi possível atualizar.",
     "jump": "Ir para…",
     "jumpLabel": "Ir para um design",
+    "viewMenu": {
+      "open": "Exibição",
+      "active": "Exibição · {{filter}}"
+    },
     "jumpNone": "Nada encontrado para “{{q}}”",
     "find": "Buscar",
     "fit": "Ajustar",
@@ -2016,6 +2022,7 @@
     },
     "more": "Mais",
     "moreActions": "Mais ações",
+    "moreActionsAttention": "Mais ações, {{attention}}",
     "actionUnavailable": "Indisponível no momento",
     "actionBusy": "Já em andamento"
   },

@@ -24,6 +24,8 @@
       "other": "{{n}} unread notices"
     },
     "noticesOpen": "Open notices",
+    "noticesMenu": "Notices ({{count}})",
+    "noticesAttention": "new notices",
     "overview": "All projects",
     "settings": "Settings",
     "addProject": "Add a project",
@@ -984,6 +986,10 @@
     "stale": "Showing the canvas from {{time}}: it could not be refreshed.",
     "jump": "Jump to…",
     "jumpLabel": "Jump to a design",
+    "viewMenu": {
+      "open": "View",
+      "active": "View · {{filter}}"
+    },
     "jumpNone": "Nothing found for “{{q}}”",
     "find": "Find",
     "fit": "Fit",
@@ -2016,6 +2022,7 @@
     },
     "more": "More",
     "moreActions": "More actions",
+    "moreActionsAttention": "More actions, {{attention}}",
     "actionUnavailable": "Not available right now",
     "actionBusy": "Already in progress"
   },

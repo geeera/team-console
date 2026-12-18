@@ -62,9 +62,11 @@
   font: var(--type-card-title);
 }
 
+/* #1423 S8 (B5): as many tiles across as keep --stat-min-w, so a narrow screen drops a column instead of cutting a
+   value; `auto-fit` lets four tiles share a wide row instead of leaving empty tracks. */
 .hero__tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--stat-min-w)), 1fr));
   gap: var(--space-4);
   margin: 0;
 }
@@ -77,6 +79,8 @@
   min-inline-size: 0;
   padding: var(--space-4);
   border: var(--border-w) solid var(--night-border-strong);
+  /* The value's size follows the tile (--fs-tile-value). */
+  container-type: inline-size;
   border-radius: var(--r-md);
   background: var(--night-surface);
 }
@@ -120,8 +124,9 @@
 
 .hero__value {
   font-family: var(--font-mono);
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-tile-value);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .hero__value--quiet {
@@ -169,11 +174,6 @@
   }
 
   .hero__tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
-  }
-
-  .hero__value {
-    font-size: var(--fs-xl);
   }
 }

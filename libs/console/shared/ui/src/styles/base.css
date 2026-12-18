@@ -223,6 +223,21 @@ select {
   outline-offset: var(--focus-offset);
 }
 
+/*
+ * #1423 S8 (UX audit F1, UI audit V9): a screen's heading takes focus on arrival (`tabindex="-1"`), for screen
+ * readers. After a click or a tap that focus shows no ring: the browsers' own `:focus-visible` guess for a scripted
+ * focus differs (WebKit shows it after a tap), so `provideInputModality()` says which input came last. After a key
+ * the ring shows and hugs the words instead of spanning the column.
+ */
+:root:not([data-input='keyboard']) :is(h1, h2, h3)[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+:root[data-input='keyboard'] :is(h1, h2, h3)[tabindex='-1']:focus-visible {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
 [hidden] {
   display: none !important;
 }

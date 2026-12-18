@@ -24,6 +24,8 @@
       "other": "{{n}} nieprzeczytanego komunikatu"
     },
     "noticesOpen": "Otwórz komunikaty",
+    "noticesMenu": "Komunikaty ({{count}})",
+    "noticesAttention": "nowe komunikaty",
     "overview": "Wszystkie projekty",
     "settings": "Ustawienia",
     "addProject": "Dodaj projekt",
@@ -984,6 +986,10 @@
     "stale": "Pokazano płótno z {{time}}: nie udało się odświeżyć.",
     "jump": "Przejdź do…",
     "jumpLabel": "Przejdź do projektu",
+    "viewMenu": {
+      "open": "Widok",
+      "active": "Widok · {{filter}}"
+    },
     "jumpNone": "Nic nie znaleziono dla „{{q}}”",
     "find": "Szukaj",
     "fit": "Dopasuj",
@@ -2016,6 +2022,7 @@
     },
     "more": "Więcej",
     "moreActions": "Więcej działań",
+    "moreActionsAttention": "Więcej działań, {{attention}}",
     "actionUnavailable": "Teraz niedostępne",
     "actionBusy": "Już trwa"
   },

@@ -1,29 +1,67 @@
 <!-- #1423 O8: the header is one row — title and «updated» left, Go to and Check again right («Ещё» when narrow);
-     the view switches (filter, theme) make the toolbar row under it. -->
+     the view switches (filter, theme) make the toolbar row under it. #1423 S8 (F4): on the phone they are one «Вид»
+     menu in that same row, so the canvas starts right under the header; Go to is the canvas bar's «Найти» there. -->
 <div class="dc__head">
-  <h2 class="dc__title">{{ 'artifacts.title' | transloco }}</h2>
+  <div class="dc__heading">
+    <h2 class="dc__title">{{ 'artifacts.title' | transloco }}</h2>
+    @if (board()) {
+    <p class="dc__note" data-testid="canvas-loaded">
+      {{ 'artifacts.loadedAt' | transloco: { time: loadedTime() } }}
+    </p>
+    }
+  </div>
   @if (board()) {
-  <p class="dc__note" data-testid="canvas-loaded">
-    {{ 'artifacts.loadedAt' | transloco: { time: loadedTime() } }}
-  </p>
-  <tc-action-bar [collapse]="!isPhone()">
-    @if (frames().length > 0) {
+  <tc-action-bar>
+    @if (isPhone() && frames().length > 0) {
     <button
       tc-button
       type="button"
+      class="dc__view"
+      data-testid="canvas-view-open"
+      aria-haspopup="menu"
+      tcActionPinned
+      tcActionIcon="sliders"
+      [tcAction]="viewLabel()"
+      [attr.aria-expanded]="viewOpen()"
+      (click)="openView($event)"
+    >
+      <tc-icon name="sliders" size="sm" /><span class="dc__view-label">{{ viewLabel() }}</span>
+    </button>
+    } @if (!isPhone() && frames().length > 0) {
+    <button
+      tc-button
+      type="button"
+      class="dc__nowrap"
       data-testid="canvas-jump-open"
       aria-controls="dc-jump"
       tcActionIcon="search"
-      [tcAction]="t('jump')"
+      [tcAction]="t('jumpLabel')"
       [attr.aria-expanded]="jumpOpen()"
       (click)="toggleJump()"
     >
-      <tc-icon name="search" size="sm" /> {{ t('jump') }}
+      <tc-icon name="search" size="sm" /> {{ t('jumpLabel') }}
     </button>
-    }
+    } @if (isPhone()) {
+    <!-- #1423 S8 rework: pinned as an icon beside «Вид», so the phone row never folds one action into «Ещё». -->
+    <button
+      tc-icon-button
+      type="button"
+      data-testid="canvas-check-again"
+      tcActionPinned
+      tcActionIcon="refresh"
+      [tcAction]="'artifacts.checkAgain' | transloco"
+      [attr.aria-label]="'artifacts.checkAgain' | transloco"
+      [attr.aria-busy]="refreshing() || null"
+      [disabled]="refreshing()"
+      (click)="checkAgain()"
+    >
+      <tc-icon name="refresh" />
+    </button>
+    } @else {
     <button
       tc-button
       type="button"
+      class="dc__nowrap"
       data-testid="canvas-check-again"
       tcActionIcon="refresh"
       [tcAction]="'artifacts.checkAgain' | transloco"
@@ -32,6 +70,7 @@
     >
       {{ 'artifacts.checkAgain' | transloco }}
     </button>
+    }
   </tc-action-bar>
   }
 </div>
@@ -48,7 +87,7 @@
   }
   <p>{{ 'artifacts.partial.hint' | transloco }}</p>
 </section>
-} @if (frames().length > 0) {
+} @if (frames().length > 0 && !isPhone()) {
 <div class="dc__head">
   <div class="dc__segments" role="group" [attr.aria-label]="t('filter.legend')">
     @for (item of filters; track item) {
@@ -236,22 +275,54 @@
       <span class="dc__underline">{{ t('waitingShow') }}</span>
     </button>
     } @if (!isPhone()) {
-    <div
-      class="dc__chrome dc__zoom dc__panel"
-      role="group"
-      [attr.aria-label]="t('zoomLevel', { n: zoomPercent() })"
-    >
-      <button type="button" class="dc__icon" [attr.aria-label]="t('zoomOut')" (click)="zoomBy(1 / 1.4)">
-        <tc-icon name="minus" size="sm" />
-      </button>
-      <span data-testid="canvas-zoom">{{ zoomPercent() }} %</span>
-      <button type="button" class="dc__icon" [attr.aria-label]="t('zoomIn')" (click)="zoomBy(1.4)">
-        <tc-icon name="plus" size="sm" />
-      </button>
-      <button type="button" class="dc__icon" data-testid="canvas-fit" (click)="fitAll()">
-        {{ t('fit') }}
-      </button>
-      <span class="dc__note" data-testid="canvas-lod">{{ t('lod.' + lod()) }}</span>
+    <!-- #1423 S8 (D4): the minimap and the zoom bar share one corner, stacked, so neither covers the other. -->
+    <div #corner class="dc__chrome dc__corner" data-testid="canvas-corner">
+      @if (showMinimap()) {
+      <div class="dc__minimap dc__panel" data-testid="canvas-minimap">
+        <svg
+          role="img"
+          [attr.aria-label]="t('minimap')"
+          [attr.width]="minimap().w"
+          [attr.height]="minimap().h"
+          (pointerdown)="onMinimap($event)"
+          (pointermove)="onMinimap($event)"
+        >
+          @for (item of minimap().frames; track item.issue) {
+          <rect
+            class="dc__mm"
+            rx="1.5"
+            [attr.data-stamp]="item.stamp"
+            [class.dc__mm--dimmed]="item.isDimmed"
+            [attr.x]="item.x"
+            [attr.y]="item.y"
+            [attr.width]="item.w"
+            [attr.height]="item.h"
+          />
+          }
+          <rect
+            class="dc__mm-view"
+            rx="2"
+            [attr.x]="minimap().view.x"
+            [attr.y]="minimap().view.y"
+            [attr.width]="minimap().view.w"
+            [attr.height]="minimap().view.h"
+          />
+        </svg>
+      </div>
+      }
+      <div class="dc__zoom dc__panel" role="group" [attr.aria-label]="t('zoomLevel', { n: zoomPercent() })">
+        <button type="button" class="dc__icon" [attr.aria-label]="t('zoomOut')" (click)="zoomBy(1 / 1.4)">
+          <tc-icon name="minus" size="sm" />
+        </button>
+        <span data-testid="canvas-zoom">{{ zoomPercent() }} %</span>
+        <button type="button" class="dc__icon" [attr.aria-label]="t('zoomIn')" (click)="zoomBy(1.4)">
+          <tc-icon name="plus" size="sm" />
+        </button>
+        <button type="button" class="dc__icon" data-testid="canvas-fit" (click)="fitAll()">
+          {{ t('fit') }}
+        </button>
+        <span class="dc__note" data-testid="canvas-lod">{{ t('lod.' + lod()) }}</span>
+      </div>
     </div>
     } @else if (frames().length > 0) {
     <nav class="dc__chrome dc__bar dc__panel" [attr.aria-label]="t('features')">
@@ -276,38 +347,6 @@
         <tc-icon name="grid" size="sm" /> {{ t('fit') }}
       </button>
     </nav>
-    } @if (showMinimap()) {
-    <div class="dc__chrome dc__minimap dc__panel" data-testid="canvas-minimap">
-      <svg
-        role="img"
-        [attr.aria-label]="t('minimap')"
-        [attr.width]="minimap().w"
-        [attr.height]="minimap().h"
-        (pointerdown)="onMinimap($event)"
-        (pointermove)="onMinimap($event)"
-      >
-        @for (item of minimap().frames; track item.issue) {
-        <rect
-          class="dc__mm"
-          rx="1.5"
-          [attr.data-stamp]="item.stamp"
-          [class.dc__mm--dimmed]="item.isDimmed"
-          [attr.x]="item.x"
-          [attr.y]="item.y"
-          [attr.width]="item.w"
-          [attr.height]="item.h"
-        />
-        }
-        <rect
-          class="dc__mm-view"
-          rx="2"
-          [attr.x]="minimap().view.x"
-          [attr.y]="minimap().view.y"
-          [attr.width]="minimap().view.w"
-          [attr.height]="minimap().view.h"
-        />
-      </svg>
-    </div>
     } @if (jumpOpen()) {
     <div class="dc__chrome dc__jump dc__panel" id="dc-jump" data-testid="canvas-jump">
       <label class="dc__jump-field">

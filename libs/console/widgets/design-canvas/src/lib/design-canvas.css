@@ -14,6 +14,19 @@
   gap: var(--space-2) var(--space-4);
 }
 
+.dc__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+
+/* #1423 S8 (D4): a header action keeps its whole label on one line; the bar moves it into «Ещё» before it would cut. */
+.dc__nowrap {
+  white-space: nowrap;
+}
+
 .dc__title {
   margin: 0;
   font-family: var(--font-display);
@@ -209,7 +222,11 @@
 
 .dc__waiting {
   top: var(--space-3);
-  left: 50%;
+  /* Centred between both edges, so on a narrow canvas it takes the canvas's width rather than half of it (#1423 S8). */
+  right: var(--space-3);
+  left: var(--space-3);
+  width: fit-content;
+  margin-inline: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -221,7 +238,6 @@
   color: var(--night-plan);
   font: inherit;
   font-weight: var(--fw-semibold);
-  transform: translateX(-50%);
   cursor: pointer;
 }
 
@@ -230,18 +246,21 @@
   text-decoration: underline;
 }
 
-.dc__zoom {
+/* #1423 S8 (D4): the board's overlays in one corner, the minimap stacked over the zoom bar, never over each other. */
+.dc__corner {
   right: var(--space-3);
   bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.dc__zoom {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-xs);
-}
-
-.dc__minimap {
-  right: var(--space-3);
-  bottom: calc(var(--space-3) * 2 + var(--control-h) + var(--space-4));
 }
 
 .dc__minimap svg {
@@ -413,6 +432,74 @@
     max-width: calc(100% - 2 * var(--space-3));
     box-shadow: var(--shadow-3);
   }
+}
+
+/*
+ * #1423 S8 (UX audit F4): on the phone the header is one row (title and «updated» stacked, «Вид» and Check again
+ * beside them), and the canvas runs edge to edge under it down to the tab bar, so nothing on the page reaches past the
+ * screen and the canvas's own feature bar is in view. The space body's phone padding (`--space-body-pad-*`, set by the
+ * project space) is what the canvas steps out of; the height is the screen less both bars, that padding and the header.
+ */
+:host(.dc--phone) {
+  gap: var(--space-2);
+}
+
+:host(.dc--phone) .dc__head {
+  flex-wrap: nowrap;
+}
+
+:host(.dc--phone) .dc__heading {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0);
+}
+
+/*
+ * #1423 S8 rework: «Вид» and refresh are both pinned, so the row never folds one action into «Ещё»; on a narrow screen
+ * the picked filter in «Вид»'s label gives way (ellipsis) instead of the row wrapping. Its accessible name stays whole.
+ */
+:host(.dc--phone) .dc__head tc-action-bar {
+  flex-wrap: nowrap;
+}
+
+:host(.dc--phone) .dc__head .dc__view {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dc__view-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Explicit line heights, so the header's height is known to the canvas's below. */
+:host(.dc--phone) .dc__title {
+  line-height: var(--lh-tight);
+}
+
+:host(.dc--phone) .dc__heading .dc__note {
+  font: var(--type-meta);
+}
+
+:host(.dc--phone) .dc__stage {
+  margin-inline: calc(-1 * var(--space-body-pad-x, var(--space-0)));
+  margin-block-end: calc(-1 * var(--space-body-pad-bottom, var(--space-0)));
+}
+
+:host(.dc--phone) .dc__viewport {
+  height: max(
+    calc(var(--space-16) * 5),
+    calc(
+      100dvh - var(--top-bar-h) - var(--safe-top) - var(--tab-bar-h) - var(--safe-bottom) -
+        var(--space-body-pad-top, var(--space-0)) -
+        max(var(--control-h), calc(var(--fs-xl) * var(--lh-tight) + var(--fs-xs) * var(--lh-snug))) -
+        var(--space-2)
+    )
+  );
+  border-radius: 0;
 }
 
 /* Правка (#1171) covers the board; the board stays behind it, so closing returns to the same view. */

@@ -1,6 +1,7 @@
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
+import { pressTopBarAction } from './support/top-bar';
 import { createItem, patchItem, switchToConsoleTracker } from './support/tracker-seed';
 
 /**
@@ -30,11 +31,12 @@ test('opens from the space header and finds title words across open and closed t
   page,
 }, testInfo) => {
   await page.goto(`/p/${SLUG}/questions`);
-  await expect(page.getByTestId('find-open')).toBeVisible();
   if (testInfo.project.name === 'desktop') {
+    await expect(page.getByTestId('find-open')).toBeVisible();
     await page.keyboard.press('/');
   } else {
-    await page.getByRole('button', { name: ru('find.title') }).click();
+    // #1423 S8: beside the project's name on the phone, Find sits in the top bar's «Ещё».
+    await pressTopBarAction(page, 'find-open', 'find.title');
   }
   const field = page.getByLabel(ru('find.label'));
   await expect(field).toBeFocused();

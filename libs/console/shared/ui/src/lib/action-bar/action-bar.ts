@@ -3,33 +3,49 @@ import {
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  computed,
   contentChildren,
   DestroyRef,
   Directive,
   effect,
   ElementRef,
+  forwardRef,
   inject,
+  InjectionToken,
+  Injector,
   input,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Button, type ButtonSize } from '../button/button';
+import { Button, IconButton, type ButtonSize } from '../button/button';
 import { Icon, type IconName } from '../icon/icon';
-import { Menu, type MenuItem, type MenuSpec } from '../menu/menu';
+import type { MenuItem, MenuSpec } from '../menu/menu';
 
 /**
  * One action of a `tc-action-bar`: the element it sits on is the action itself (a `tc-button`, a link, or a component
  * whose first button or link is the action). `tcAction` is its name in the «Ещё» menu, already translated, so a
  * shortcut hint inside the button never reaches the menu. A `pinned` action never moves into the menu.
+ * `tcActionAttention` is what the action has to say while it is folded (unread items, say), already translated: the
+ * compact «Ещё» then shows a dot and adds it to its accessible name, so folding never hides that something waits.
  */
 @Directive({ selector: '[tcAction]' })
 export class ActionBarItem {
   readonly label = input.required<string>({ alias: 'tcAction' });
   readonly icon = input<IconName | null>(null, { alias: 'tcActionIcon' });
   readonly pinned = input(false, { alias: 'tcActionPinned', transform: booleanAttribute });
+  readonly attention = input<string | null>(null, { alias: 'tcActionAttention' });
   readonly element: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  constructor() {
+    // An action rendered from another component's template (a screen's top-bar actions, #1423 S8) is not this bar's
+    // content, so no content query sees it; it joins the bar through the injector its outlet was given instead.
+    const bar = inject(ACTION_BAR, { optional: true });
+    if (bar !== null) {
+      inject(DestroyRef).onDestroy(bar.register(this));
+    }
+  }
 
   /**
    * The boxes the action takes in the row. A component host with `display: contents` (the new-task button) has no
@@ -93,6 +109,20 @@ export class ActionBarItem {
   }
 }
 
+/** The bar an action joins when it sits in a template rendered into the bar from elsewhere (see `ActionBar.register`). */
+export const ACTION_BAR = new InjectionToken<Pick<ActionBar, 'register'>>('ActionBar');
+
+/** Actions in the order they stand in the row, whichever way they joined it (a template outlet may sit between two). */
+export function inDocumentOrder<T extends { readonly element: Node }>(items: readonly T[]): readonly T[] {
+  return [...new Set(items)].sort((a, b) =>
+    a.element === b.element
+      ? 0
+      : a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING
+        ? -1
+        : 1,
+  );
+}
+
 /**
  * Which actions move into «Ещё» (#1423 O8) so the rest fit `available` px on one row: unpinned ones in DOM order,
  * the first first, until the row plus the «Ещё» button fits. Empty when everything fits as it is. Pinned actions
@@ -128,7 +158,10 @@ export function actionsToCollapse(
  * ones move into an «Ещё» menu (the kit `Menu`: a popover on a Mac, a sheet on the phone) instead of wrapping onto a
  * second row. A picked item presses the hidden action itself, so its handler, dialog and focus return stay its own.
  * The bar takes the room its parent leaves it (`flex: 1 1 0`) and measures it; `collapse=false` turns the menu off
- * and lets the actions wrap (the phone's pattern).
+ * and lets the actions wrap (the phone's pattern). `compact` draws «Ещё» as an icon button (the phone's top bar).
+ *
+ * An action may also come from a template the bar renders through an outlet (`ngTemplateOutletInjector` set to
+ * `bar.outletInjector`): it then joins by DI, and the row is measured in document order across both kinds.
  *
  * ```html
  * <tc-action-bar>
@@ -140,24 +173,46 @@ export function actionsToCollapse(
  */
 @Component({
   selector: 'tc-action-bar',
-  imports: [Button, Icon, TranslocoPipe],
+  imports: [Button, Icon, IconButton, TranslocoPipe],
   template: `
     <ng-content />
-    <button
-      #more
-      tc-button
-      type="button"
-      class="tc-action-bar__more"
-      data-testid="action-bar-more"
-      aria-haspopup="menu"
-      [size]="size()"
-      [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
-      (click)="openMore()"
-    >
-      <tc-icon name="more" size="sm" />
-      {{ 'ui.more' | transloco }}
-    </button>
+    @if (compact()) {
+      <button
+        #more
+        tc-icon-button
+        type="button"
+        class="tc-action-bar__more"
+        data-testid="action-bar-more"
+        aria-haspopup="menu"
+        [dot]="attention() !== null"
+        [attr.aria-label]="
+          attention() === null
+            ? ('ui.moreActions' | transloco)
+            : ('ui.moreActionsAttention' | transloco: { attention: attention() })
+        "
+        [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
+        (click)="openMore()"
+      >
+        <tc-icon name="more" size="lg" />
+      </button>
+    } @else {
+      <button
+        #more
+        tc-button
+        type="button"
+        class="tc-action-bar__more"
+        data-testid="action-bar-more"
+        aria-haspopup="menu"
+        [size]="size()"
+        [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
+        (click)="openMore()"
+      >
+        <tc-icon name="more" size="sm" />
+        {{ 'ui.more' | transloco }}
+      </button>
+    }
   `,
+  providers: [{ provide: ACTION_BAR, useExisting: forwardRef(() => ActionBar) }],
   styleUrl: './action-bar.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -167,19 +222,40 @@ export function actionsToCollapse(
 })
 export class ActionBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly menus = inject(Menu);
+  private readonly hostInjector = inject(Injector);
   private readonly transloco = inject(TranslocoService);
 
   /** Moves actions into «Ещё» instead of wrapping; off, the actions wrap and «Ещё» never shows. */
   readonly collapse = input(true, { transform: booleanAttribute });
   /** The «Ещё» button's size: the region's one button size (V2), the same as the actions beside it. */
   readonly size = input<ButtonSize>('md');
+  /** «Ещё» as an icon button, for a row of icon buttons (the phone's top bar, #1423 S8). */
+  readonly compact = input(false, { transform: booleanAttribute });
 
-  private readonly items = contentChildren(ActionBarItem, { descendants: true });
+  /**
+   * The `ngTemplateOutletInjector` for a template rendered inside the bar from another component's view: it holds
+   * `ACTION_BAR` alone and no parent, so every other token the template's nodes ask for still comes from where the
+   * template was declared (a store its page provides), never from the bar's side.
+   */
+  readonly outletInjector: Injector = Injector.create({
+    providers: [{ provide: ACTION_BAR, useValue: this }],
+  });
+
+  private readonly content = contentChildren(ActionBarItem, { descendants: true });
+  private readonly registered = signal<readonly ActionBarItem[]>([]);
+  private readonly items = computed(() => [...this.content(), ...this.registered()]);
   private readonly more = viewChild.required('more', { read: ElementRef<HTMLElement> });
   /** The actions shown only in «Ещё» now, in DOM order. */
   private readonly collapsed = signal<readonly ActionBarItem[]>([]);
   protected readonly collapsedCount = signal(0);
+  /** What the folded actions have to say (`tcActionAttention`), joined; `null` while none says anything. */
+  protected readonly attention = computed(() => {
+    const said = this.collapsed().flatMap((item) => {
+      const text = item.attention();
+      return text === null || text === '' ? [] : [text];
+    });
+    return said.length === 0 ? null : said.join(', ');
+  });
   protected readonly isOpen = signal(false);
   private sizes: ResizeObserver | null = null;
   /** Measuring waits for the first render: before it the row has no layout and «Ещё» is not in the view yet. */
@@ -209,9 +285,15 @@ export class ActionBar {
     inject(DestroyRef).onDestroy(() => this.sizes?.disconnect());
   }
 
+  /** Adds an action rendered here from another view; the returned function takes it out again. */
+  register(item: ActionBarItem): () => void {
+    this.registered.update((items) => [...items, item]);
+    return () => this.registered.update((items) => items.filter((other) => other !== item));
+  }
+
   /** Lays the row out again: every action shown to read its own width, then the ones that do not fit hidden. */
   measure(): void {
-    const items = this.items();
+    const items = inDocumentOrder(this.items());
     const more = this.more().nativeElement;
     items.forEach((item) => item.element.style.removeProperty('display'));
     more.style.removeProperty('display');
@@ -269,7 +351,10 @@ export class ActionBar {
     };
     this.isOpen.set(true);
     try {
-      const picked = await this.menus.open(this.more().nativeElement, spec);
+      // Loaded on the first press: the shell's top bar is a bar too, and the menu's overlay and sheet would otherwise
+      // land in the app's initial bundle (#123).
+      const { Menu } = await import('../menu/menu');
+      const picked = await this.hostInjector.get(Menu).open(this.more().nativeElement, spec);
       const item = picked === null ? undefined : collapsed[Number(picked)];
       if (item !== undefined && item.blocked() === null) {
         item.activate();
@@ -286,6 +371,6 @@ export class ActionBar {
     }
     sizes.disconnect();
     sizes.observe(this.host);
-    this.items().forEach((item) => item.boxes().forEach((box) => sizes.observe(box)));
+    inDocumentOrder(this.items()).forEach((item) => item.boxes().forEach((box) => sizes.observe(box)));
   }
 }

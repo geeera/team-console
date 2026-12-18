@@ -24,6 +24,8 @@
       "other": "{{n}} непрочитанного уведомления"
     },
     "noticesOpen": "Открыть уведомления",
+    "noticesMenu": "Уведомления ({{count}})",
+    "noticesAttention": "есть новые уведомления",
     "overview": "Все проекты",
     "settings": "Настройки",
     "addProject": "Добавить проект",
@@ -984,6 +986,10 @@
     "stale": "Показан холст на {{time}}: обновить не удалось.",
     "jump": "Перейти к…",
     "jumpLabel": "Перейти к дизайну",
+    "viewMenu": {
+      "open": "Вид",
+      "active": "Вид · {{filter}}"
+    },
     "jumpNone": "Ничего не нашли по «{{q}}»",
     "find": "Найти",
     "fit": "Вписать",
@@ -2016,6 +2022,7 @@
     },
     "more": "Ещё",
     "moreActions": "Другие действия",
+    "moreActionsAttention": "Другие действия, {{attention}}",
     "actionUnavailable": "Сейчас недоступно",
     "actionBusy": "Уже выполняется"
   },
