@@ -2,12 +2,15 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { pageOnOrigin } from '@console/shared/utils';
 import type { NeedsYouDto } from '@shared/contracts';
 import { throwError } from 'rxjs';
 import { ANSWERED_ITEMS_STORAGE, AnsweredItems } from './answered-items';
 import { countNeedsYouBySlug, NEEDS_YOU_REFRESH_MS, NEEDS_YOU_URL, NeedsYouCounts } from './needs-you-counts';
 import { needsYouSetupOf, needsYouSetupsOf } from './needs-you-setup';
 import { PROJECTS_URL, ProjectsStore } from './projects.store';
+
+const GITHUB = 'https://github.com';
 
 const counted = (entries: Record<string, number>): ReadonlyMap<string, number> =>
   new Map(Object.entries(entries));
@@ -80,14 +83,30 @@ describe('needsYouSetupsOf (#1423 C3)', () => {
         'junk',
       ],
     };
-    expect(needsYouSetupsOf(body)).toEqual(
-      new Map([
-        ['a', { url: 'https://github.com/geeera/a/blob/HEAD/checklist.md' }],
-        ['b', { url: null }],
-        // Passed on as sent: the screen that links it checks it (`safeGitHubUrl`, #1423 S9b).
-        ['d', { url: 'https://evil.example/phish' }],
-      ]),
+    const setups = needsYouSetupsOf(body);
+    expect([...setups.keys()]).toEqual(['a', 'b', 'd']);
+    expect(setups.get('b')).toEqual({ url: null });
+    // Passed on as sent, and readable only through the check the screen that links it makes (#1423 S9b, #1519).
+    expect(pageOnOrigin(setups.get('a')?.url, GITHUB)).toBe(
+      'https://github.com/geeera/a/blob/HEAD/checklist.md',
     );
+    expect(pageOnOrigin(setups.get('d')?.url, 'https://evil.example')).toBe('https://evil.example/phish');
+    expect(pageOnOrigin(setups.get('d')?.url, GITHUB)).toBeNull();
+  });
+
+  it('holds a setup link so it cannot be rendered unchecked (#1519)', () => {
+    const url = needsYouSetupsOf({
+      projects: [{ slug: 'a', setup: true, setupUrl: 'javascript:alert(1)' }],
+    }).get('a')?.url;
+
+    expect(url).not.toBeNull();
+    // What a template would put in `[href]` if it bound the value as it came: no link, no URL text.
+    expect(String(url)).not.toContain('javascript');
+    expect(JSON.stringify(url)).not.toContain('javascript');
+    expect(Object.values(url ?? {})).not.toContain('javascript:alert(1)');
+    // @ts-expect-error an unchecked link is not a string: it reaches a link only through `pageOnOrigin`.
+    const href: string = url ?? '';
+    expect(typeof href).toBe('object');
   });
 
   it('is empty for a body without projects', () => {
