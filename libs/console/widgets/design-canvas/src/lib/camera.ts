@@ -141,6 +141,27 @@ export function cameraReadableOf(
   return { k, x: along(focus.x, focus.w, viewport.w), y: along(focus.y, focus.h, viewport.h) };
 }
 
+/**
+ * The desktop opening (#1523): the whole board, clear of the corner, while that view keeps titles readable
+ * (`floor`). Under it a whole board is «Карта», whose names follow a frame's height and shrank to about 6 px on a
+ * frame with no screens yet, so the opening is «Показать»'s view instead (`cameraReadableOf`): every frame of `all`
+ * (the waiting ones, else the first) when they fit above the floor, otherwise the floor centred on `focus`.
+ */
+export function cameraOpeningOf(
+  board: Rect,
+  boardPad: number,
+  all: Rect,
+  focus: Rect,
+  viewport: Size,
+  pad: number,
+  corner: Size,
+  frames: readonly Rect[],
+  floor = READABLE_ZOOM,
+): Camera {
+  const whole = cameraClearOf(board, viewport, boardPad, corner, frames);
+  return whole.k >= floor ? whole : cameraReadableOf(all, focus, viewport, pad, corner, frames, floor);
+}
+
 /** Zooms by `factor` keeping the board point under (cx, cy) in place: the cursor or the pinch centre. */
 export function zoomedAt(camera: Camera, factor: number, cx: number, cy: number): Camera {
   const k = clampZoom(camera.k * factor);

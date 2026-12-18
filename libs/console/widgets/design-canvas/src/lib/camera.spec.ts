@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   cameraClearOf,
   cameraFor,
+  cameraOpeningOf,
   cameraReadableOf,
   cameraShowing,
   clampZoom,
@@ -223,6 +224,57 @@ describe('camera', () => {
       const title = /\.cf__title \{[^}]*font-size: calc\(var\(--fs-md\) \* (\d+)\)/.exec(frameCss);
       expect(Number(title?.[1]) * px('fs-md')).toBe(FRAME_TITLE_PX);
       expect(px('fs-2xs')).toBe(SMALLEST_TEXT_PX);
+    });
+  });
+  describe('cameraOpeningOf (#1523)', () => {
+    const NO_CORNER = { w: 0, h: 0 };
+
+    it('opens on the whole board when its titles read there', () => {
+      const frames = [
+        { x: 0, y: 0, w: 900, h: 400 },
+        { x: 1000, y: 0, w: 900, h: 400 },
+      ];
+      const board = { x: 0, y: 0, w: 1900, h: 400 };
+      const first = frames[0] as (typeof frames)[0];
+      const camera = cameraOpeningOf(board, 48, first, first, VIEWPORT, 56, NO_CORNER, frames);
+      expect(camera).toEqual(cameraClearOf(board, VIEWPORT, 48, NO_CORNER, frames));
+      expect(lodOf(camera.k)).not.toBe('map');
+    });
+
+    it('opens on the waiting frames, never «Карта», when the whole board would fall below the readable zoom', () => {
+      const waiting = [
+        { x: 0, y: 0, w: 900, h: 300 },
+        { x: 1000, y: 0, w: 900, h: 300 },
+      ];
+      const frames = [
+        ...waiting,
+        ...[2, 3, 4, 5, 6, 7].map((column) => ({ x: column * 1000, y: 0, w: 900, h: 300 })),
+      ];
+      const board = { x: 0, y: 0, w: 7900, h: 300 };
+      const all = { x: 0, y: 0, w: 1900, h: 300 };
+      const first = waiting[0] as (typeof waiting)[0];
+      expect(cameraClearOf(board, VIEWPORT, 48, NO_CORNER, frames).k).toBeLessThan(READABLE_ZOOM);
+      const camera = cameraOpeningOf(board, 48, all, first, VIEWPORT, 56, NO_CORNER, frames);
+      expect(camera).toEqual(cameraReadableOf(all, first, VIEWPORT, 56, NO_CORNER, frames));
+      expect(camera.k).toBeGreaterThanOrEqual(READABLE_ZOOM);
+      expect(lodOf(camera.k)).toBe('overview');
+      // A frame title is at least the kit's smallest text on screen.
+      expect(FRAME_TITLE_PX * camera.k).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX - 1e-9);
+      for (const frame of waiting) {
+        const shown = screenRectOf(frame, camera);
+        expect(shown.x).toBeGreaterThanOrEqual(0);
+        expect(shown.x + shown.w).toBeLessThanOrEqual(VIEWPORT.w);
+      }
+    });
+
+    it('stays at the readable floor, centred on the focus, when even the waiting frames do not fit above it', () => {
+      const frames = [0, 1, 2, 3, 4, 5, 6, 7].map((column) => ({ x: column * 1000, y: 0, w: 900, h: 300 }));
+      const board = { x: 0, y: 0, w: 7900, h: 300 };
+      const focus = frames[3] as (typeof frames)[0];
+      const camera = cameraOpeningOf(board, 48, board, focus, VIEWPORT, 56, NO_CORNER, frames);
+      expect(camera.k).toBe(READABLE_ZOOM);
+      const shown = screenRectOf(focus, camera);
+      expect(shown.x + shown.w / 2).toBeCloseTo(VIEWPORT.w / 2);
     });
   });
 });

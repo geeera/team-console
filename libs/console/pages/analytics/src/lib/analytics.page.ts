@@ -18,7 +18,7 @@ import {
 } from '@console/entities/analytics';
 import { ProjectsStore } from '@console/entities/project';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Segment, SegmentedRadio, Select } from '@console/shared/ui';
+import { Segment, SegmentedRadio, Select, SrOnlyWithTopBar } from '@console/shared/ui';
 import {
   AnalyticsDashboard,
   isAnalyticsSection,
@@ -41,7 +41,15 @@ import {
  */
 @Component({
   selector: 'tc-analytics-page',
-  imports: [AnalyticsDashboard, LocalTimePipe, Segment, SegmentedRadio, Select, TranslocoPipe],
+  imports: [
+    AnalyticsDashboard,
+    LocalTimePipe,
+    Segment,
+    SegmentedRadio,
+    Select,
+    SrOnlyWithTopBar,
+    TranslocoPipe,
+  ],
   templateUrl: './analytics.page.html',
   styleUrl: './analytics.page.css',
   providers: [AnalyticsStore],

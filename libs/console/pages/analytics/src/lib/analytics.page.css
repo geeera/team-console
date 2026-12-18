@@ -59,6 +59,18 @@
   font-size: var(--fs-sm);
 }
 
+/* #1523: with the title visually hidden the period line is the row's first line, so it drops the gap that set it
+   under the title and, where the row is a row, centres on the controls beside it instead of their bottom edge. */
+@media (min-width: 520px) {
+  .page__heading:has(> .page__title.tc-sr-only) {
+    align-self: center;
+  }
+}
+
+.page__title.tc-sr-only + .page__meta {
+  margin-block-start: 0;
+}
+
 .page__controls {
   display: flex;
   flex-wrap: wrap;

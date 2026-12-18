@@ -108,6 +108,12 @@ test.describe('narrow and tablet layouts (#1518)', () => {
       const bar = page.locator('header.shell__bar');
       const name = bar.getByTestId('shell-switch-name');
       await expect(name).toBeVisible();
+      // Measured on the loaded board only: while it still says «Загружаем доску…» the space's Commands has not
+      // joined the bar yet, so the controls collected below would not be the ones the row has to hold (#1523).
+      await expect(page.getByTestId('loading')).toHaveCount(0);
+      // The tab list is there with a sprint and without one (private-product has none).
+      await expect(page.getByRole('tablist', { name: ru('board.tabs.label') })).toBeVisible();
+      await expect(bar.getByTestId('commands-open')).toBeVisible();
       await settled(page);
       const row = await boxOf(name);
       const visible = bar.locator('a, button').filter({ visible: true });
@@ -130,6 +136,8 @@ test.describe('narrow and tablet layouts (#1518)', () => {
         await page.goto(path);
         await expect(page.locator('#tc-main')).toBeVisible();
         await page.waitForLoadState('networkidle');
+        // All projects and the board measure their loaded screen, not the loading state before it (#1523).
+        await expect(page.getByTestId('loading')).toHaveCount(0);
         await settled(page);
         await expectNoSidewaysOverflow(page, `${path} at ${String(width)}`);
       }

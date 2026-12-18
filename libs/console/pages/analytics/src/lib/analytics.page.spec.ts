@@ -12,6 +12,7 @@ import {
 } from '@console/entities/analytics';
 import { ProjectsStore } from '@console/entities/project';
 import { provideConsoleI18n } from '@console/shared/i18n';
+import { BREAKPOINTS } from '@console/shared/ui';
 import { pickSelectOption, selectValueOf } from '@console/shared/ui/testing';
 import { of } from 'rxjs';
 import { AnalyticsPage } from './analytics.page';
@@ -19,11 +20,14 @@ import { AnalyticsPage } from './analytics.page';
 interface Setup {
   readonly memory?: string | null;
   readonly answer?: AnalyticsResult;
+  /** The viewport is under the sidebar's width, where the shell's top bar names the page (`BREAKPOINTS.tablet`). */
+  readonly underSidebar?: boolean;
 }
 
 async function open(url: string, setup: Setup = {}) {
   const requests: AnalyticsRequest[] = [];
   let stored = setup.memory ?? null;
+  const matchesOf = (query: string): boolean => setup.underSidebar === true && query === BREAKPOINTS.tablet;
   TestBed.configureTestingModule({
     providers: [
       provideConsoleI18n(),
@@ -62,7 +66,10 @@ async function open(url: string, setup: Setup = {}) {
       },
       {
         provide: BreakpointObserver,
-        useValue: { observe: () => of({ matches: false }), isMatched: () => false },
+        useValue: {
+          observe: (query: string) => of({ matches: matchesOf(query) }),
+          isMatched: (query: string) => matchesOf(query),
+        },
       },
     ],
   });
@@ -92,6 +99,22 @@ describe('AnalyticsPage', () => {
     expect(requests).toEqual([{ project: 'team-console', range: '90d' }]);
     expect(root.querySelector('h1')?.textContent).toContain('Аналитика');
     expect(JSON.parse(stored() ?? '{}')).toMatchObject({ project: 'team-console', range: '90d' });
+  });
+
+  it('shows its title beside the sidebar, and under it keeps the h1 for assistive tech only (#1523)', async () => {
+    const wide = await open('/analytics?range=30d');
+    const shown = wide.root.querySelector('h1');
+    expect(shown?.classList.contains('tc-sr-only')).toBe(false);
+    TestBed.resetTestingModule();
+
+    const { root } = await open('/analytics?range=30d', { underSidebar: true });
+    const heading = root.querySelector('h1');
+    expect(heading?.textContent?.trim()).toBe('Аналитика');
+    expect(heading?.classList.contains('tc-sr-only')).toBe(true);
+    expect(heading?.getAttribute('tabindex')).toBe('-1');
+    // The header row keeps the period line and the controls.
+    expect(root.querySelector('.page__head .page__meta')).not.toBeNull();
+    expect(root.querySelector('.page__head [data-testid="analytics-controls"]')).not.toBeNull();
   });
 
   it('opens with the last choice when the URL says nothing, in place', async () => {

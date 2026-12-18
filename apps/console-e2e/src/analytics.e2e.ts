@@ -717,3 +717,54 @@ test('a project with nothing counted yet shows the empty state, with no scope or
   expect(contrast(ink, fill), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
   await expectAccessible(page, 'Analytics, empty');
 });
+
+test('under 900 px the top bar names the page: the h1 is kept for screen readers, the period line heads the row (#1523)', async ({
+  page,
+  stack,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  await seedAnalytics(stack, testInfo.workerIndex);
+  const widths = isPhone(testInfo) ? [390] : [768, 1440];
+  for (const width of widths) {
+    if (!isPhone(testInfo)) await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${PAGE}?range=30d`);
+    await loaded(page, 5);
+    const heading = page.getByRole('heading', { level: 1, name: ru('analytics.title') });
+    // Still the page's one h1 for assistive tech, at every width.
+    await expect(heading).toHaveCount(1);
+    const meta = page.locator('.page__meta');
+    const controls = page.getByTestId('analytics-controls');
+    await expect(meta).toBeVisible();
+    await expect(controls).toBeVisible();
+    if (width < 900) {
+      await expect(heading).toHaveClass(/\btc-sr-only\b/u);
+      await expect(page.getByTestId('shell-switch-name')).toHaveText(ru('shell.analytics'));
+      const head = await page.locator('.page__head').boundingBox();
+      const line = await meta.boundingBox();
+      const row = await controls.boundingBox();
+      if (head === null || line === null || row === null) throw new Error('the header has no box');
+      if (width < 520) {
+        // A column on the phone: the period line is its first line, nothing of the hidden title above it.
+        expect(line.y - head.y, `${String(width)}: the period line on top`).toBeLessThan(1);
+      } else {
+        // One row: no taller than the controls, the period line level with them, nothing of the title above.
+        expect(head.height - row.height, `${String(width)}: the row is the controls' height`).toBeLessThan(1);
+        const middle = line.y + line.height / 2;
+        expect(middle, `${String(width)}: the period line beside the controls`).toBeGreaterThan(row.y);
+        expect(middle, `${String(width)}: the period line beside the controls`).toBeLessThan(
+          row.y + row.height,
+        );
+        expect(
+          line.x + line.width,
+          `${String(width)}: the period line before the controls`,
+        ).toBeLessThanOrEqual(row.x);
+      }
+    } else {
+      await expect(heading).toBeVisible();
+      await expect(heading).not.toHaveClass(/\btc-sr-only\b/u);
+    }
+    // Nothing in the header reaches past the page sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expectAccessible(page, `Analytics at ${String(width)}`);
+  }
+});
