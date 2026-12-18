@@ -96,7 +96,10 @@ test.describe('the operator screen (/admin/environment)', () => {
   }) => {
     await page.goto('/settings');
     const section = page.getByTestId('env-section');
-    await expect(section.getByRole('heading', { name: ru('env.console.section') })).toBeVisible();
+    await expect(section.getByRole('heading', { name: ru('settings.groups.console') })).toBeVisible();
+    // #1531: the owner's words, no operator jargon.
+    await expect(section.getByTestId('env-entry')).toContainText(ru('env.console.sub', { env: 'local' }));
+    await expect(section).not.toContainText('Worker');
     await expect(section.getByTestId('env-entry-chip')).toHaveText(ru('env.entry.ok'));
     await expectAccessible(page, 'Settings, console operator row');
 

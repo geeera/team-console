@@ -78,6 +78,7 @@ export const DESIGN_ICONS = [
   'add-square',
   'paperclip',
   'pencil',
+  'server',
   'flag',
   'gauge',
   'decisions',

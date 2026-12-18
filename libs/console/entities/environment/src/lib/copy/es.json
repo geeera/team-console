@@ -8,8 +8,7 @@
   "console": {
     "title": "Entorno de la consola",
     "lead": "Secretos y variables de la propia consola: Workers, GitHub, ejecución local. La consola no muestra ni guarda sus valores.",
-    "section": "Operador de la consola",
-    "sub": "{{env}} · Workers, GitHub, ejecución local",
+    "sub": "{{env}} · las claves y direcciones que la consola necesita para funcionar",
     "forbidden": "Solo el operador de la consola ve su entorno"
   },
   "project": {

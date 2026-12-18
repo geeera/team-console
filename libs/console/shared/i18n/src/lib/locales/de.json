@@ -157,7 +157,7 @@
   },
   "push": {
     "title": "Mitteilungen",
-    "lead": "Eine Push-Mitteilung, wenn das Team Ihre Antwort braucht. Ein Tipp darauf öffnet den Eintrag.",
+    "lead": "Sie kommen, wenn das Team Ihre Antwort braucht. Ein Tipp darauf öffnet den Eintrag.",
     "checking": "Mitteilungen werden geprüft …",
     "off": {
       "title": "Mitteilungen sind auf diesem Gerät aus",
@@ -1341,14 +1341,17 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "language": "Sprache der Oberfläche",
+    "groups": {
+      "connections": "Verbindungen",
+      "device": "Dieses Gerät",
+      "deviceLead": "Diese Einstellungen gelten nur auf diesem Gerät.",
+      "console": "Wartung der Konsole"
+    },
     "languageChoose": "Sprache wählen",
     "skin": {
-      "title": "Darstellung",
       "choose": "Darstellung der Konsole wählen",
       "classic": "Klassisch",
-      "pult": "Pult",
-      "hint": "Ihre Wahl gilt nur auf diesem Gerät."
+      "pult": "Pult"
     },
     "breadcrumb": "Pfad",
     "gh": {
@@ -2535,9 +2538,8 @@
     "refresh": "Neu laden",
     "release": "Aktuelle Runner-Version: {{version}} · Mindestversion: {{minimum}}",
     "entry": {
-      "section": "Runner",
-      "row": "Runner und Zuweisung",
-      "sub": "Computer verbinden, erlaubte Projekte, auf welchem Runner Jobs laufen"
+      "row": "Runner",
+      "sub": "Die Computer, auf denen Ihr Team arbeitet, und die Projekte, die jeder übernehmen darf"
     },
     "empty": {
       "title": "Noch keine Runner",

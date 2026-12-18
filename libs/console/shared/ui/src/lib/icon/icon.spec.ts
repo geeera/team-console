@@ -12,7 +12,7 @@ class Host {
 }
 
 describe('Icon', () => {
-  it.each<IconName>(['bell', 'bell-off', 'share', 'more', 'add-square', 'paperclip', 'hourglass'])(
+  it.each<IconName>(['bell', 'bell-off', 'share', 'more', 'add-square', 'paperclip', 'hourglass', 'server'])(
     'draws the %s glyph',
     async (name) => {
       const fixture = TestBed.createComponent(Host);

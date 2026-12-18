@@ -8,8 +8,7 @@
   "console": {
     "title": "Console environment",
     "lead": "The console’s own secrets and variables: Workers, GitHub, local runs. The console never shows or keeps their values.",
-    "section": "Console operator",
-    "sub": "{{env}} · Workers, GitHub, local runs",
+    "sub": "{{env}} · the keys and addresses the console needs to run",
     "forbidden": "Only the console’s operator can see its environment"
   },
   "project": {

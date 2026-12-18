@@ -3,7 +3,10 @@ import { TranslocoPipe } from '@console/shared/i18n';
 import { isSkin, PersistedStateStore, SKINS } from '@console/shared/persisted-state';
 import { Segment, SegmentedRadio } from '@console/shared/ui';
 
-/** Settings › Вид (#1179): «Классический» or «Пульт», remembered on this device and never sent anywhere. */
+/**
+ * Settings › Вид (#1179): «Классический» or «Пульт», remembered on this device and never sent anywhere. Settings says
+ * "this device only" once for its whole group (#1531), so the control carries no hint of its own.
+ */
 @Component({
   selector: 'tc-skin-setting',
   imports: [Segment, SegmentedRadio, TranslocoPipe],
@@ -21,13 +24,11 @@ import { Segment, SegmentedRadio } from '@console/shared/ui';
             name="console-skin"
             [value]="skin"
             [checked]="skin === active()"
-            aria-describedby="skin-hint"
             (change)="choose($event)"
           />
           {{ 'settings.skin.' + skin | transloco }}
         </label>
       }
-      <p tc-segmented-hint id="skin-hint">{{ 'settings.skin.hint' | transloco }}</p>
     </fieldset>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

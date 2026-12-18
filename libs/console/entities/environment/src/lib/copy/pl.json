@@ -8,8 +8,7 @@
   "console": {
     "title": "Środowisko konsoli",
     "lead": "Sekrety i zmienne samej konsoli: workery, GitHub, uruchomienie lokalne. Konsola nie pokazuje ani nie przechowuje wartości.",
-    "section": "Operator konsoli",
-    "sub": "{{env}} · workery, GitHub, uruchomienie lokalne",
+    "sub": "{{env}} · klucze i adresy, bez których konsola nie działa",
     "forbidden": "Środowisko konsoli widzi tylko jej operator"
   },
   "project": {

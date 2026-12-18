@@ -69,29 +69,30 @@ test.describe('desktop', () => {
     test.skip((page.viewportSize()?.width ?? 0) < 900, 'the wide frame: the desktop project');
   });
 
-  test('Settings at 1440: each heading beside its control, one screen shorter than before', async ({
+  test('Settings at 1440: each group title beside its rows, one screen shorter than before', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/settings');
-    const push = page.getByTestId('push-section');
-    await expect(push.getByRole('heading', { level: 2, name: ru('push.title') })).toBeVisible();
+    const device = page.getByTestId('device-group');
+    await expect(device.getByRole('heading', { level: 2, name: ru('settings.groups.device') })).toBeVisible();
+    await expect(page.getByTestId('env-entry')).toBeVisible();
     await settled(page);
     await shoot(page, 'settings-1440');
-    for (const [section, card] of [
-      [push, push.locator('tc-push-settings-card')],
-      [page.getByTestId('runners-section'), page.getByTestId('runners-entry')],
-      [page.getByTestId('skin-section'), page.getByTestId('skin-section').locator('tc-skin-setting')],
+    // #1531: a group's title (or the operator row's kicker) in the label column, its rows beside it.
+    for (const [group, row] of [
+      [page.getByTestId('connections-group'), page.getByTestId('gh-section')],
+      [device, page.getByTestId('app-section')],
+      [page.getByTestId('env-section'), page.getByTestId('env-entry')],
     ] as const) {
-      const heading = await boxOf(section.getByRole('heading', { level: 2 }));
-      const control = await boxOf(card);
-      expect(heading.right, 'the heading is left of its control').toBeLessThan(control.left);
-      expect(
-        Math.abs(heading.top - control.top),
-        'the heading starts level with its control',
-      ).toBeLessThanOrEqual(24);
+      const heading = await boxOf(group.getByRole('heading', { level: 2 }));
+      const first = await boxOf(row);
+      expect(heading.right, 'the title is left of its rows').toBeLessThan(first.left);
+      expect(Math.abs(heading.top - first.top), 'the title starts level with its rows').toBeLessThanOrEqual(
+        24,
+      );
     }
-    // Seven sections in one 900 px screen and a bit: 1260 px before the split.
+    // Seven sections in one 900 px screen and a bit: 1260 px before the split, 952 before the groups (#1531).
     expect(await page.evaluate(() => document.querySelector('main')?.scrollHeight ?? 0)).toBeLessThanOrEqual(
       1100,
     );
@@ -184,11 +185,13 @@ test('on a 375 px phone the sections stack: no index, the heading above its cont
 
   await page.goto('/settings');
   const push = page.getByTestId('push-section');
-  await expect(push.getByRole('heading', { level: 2 })).toBeVisible();
+  await expect(push.getByRole('heading', { level: 3, name: ru('push.title'), exact: true })).toBeVisible();
   await settled(page);
   await shoot(page, 'settings-375');
-  const heading = await boxOf(push.getByRole('heading', { level: 2 }));
+  const heading = await boxOf(push.getByRole('heading', { level: 3, name: ru('push.title'), exact: true }));
   expect(heading.bottom).toBeLessThanOrEqual((await boxOf(push.locator('tc-push-settings-card'))).top);
+  const group = await boxOf(page.getByTestId('device-group').getByRole('heading', { level: 2 }));
+  expect(group.bottom).toBeLessThanOrEqual((await boxOf(page.getByTestId('app-section'))).top);
   expect(await hasSidewaysScroll(page)).toBe(false);
   await expectAccessible(page, 'Settings, stacked on the phone');
 });

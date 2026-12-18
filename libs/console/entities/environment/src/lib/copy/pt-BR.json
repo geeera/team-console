@@ -8,8 +8,7 @@
   "console": {
     "title": "Ambiente do console",
     "lead": "Segredos e variáveis do próprio console: Workers, GitHub, execução local. O console não mostra nem guarda os valores.",
-    "section": "Operador do console",
-    "sub": "{{env}} · Workers, GitHub, execução local",
+    "sub": "{{env}} · as chaves e endereços de que o console precisa para funcionar",
     "forbidden": "Só o operador do console vê o ambiente dele"
   },
   "project": {

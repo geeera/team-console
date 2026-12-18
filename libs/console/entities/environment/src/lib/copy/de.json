@@ -8,8 +8,7 @@
   "console": {
     "title": "Umgebung der Konsole",
     "lead": "Secrets und Variablen der Konsole selbst: Worker, GitHub, lokaler Start. Werte zeigt und speichert die Konsole nicht.",
-    "section": "Konsolen-Betreiber",
-    "sub": "{{env}} · Worker, GitHub, lokaler Start",
+    "sub": "{{env}} · Schlüssel und Adressen, die die Konsole zum Laufen braucht",
     "forbidden": "Die Umgebung der Konsole sieht nur ihr Betreiber"
   },
   "project": {
