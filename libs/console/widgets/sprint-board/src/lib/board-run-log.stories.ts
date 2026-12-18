@@ -25,6 +25,7 @@ const RUNS: readonly SprintRun[] = [
 
 const team = (state: SprintTeam['state'], recentRuns: readonly SprintRun[]): SprintTeam => ({
   state,
+  hint: null,
   runLogUrl: 'https://github.com/o/r/issues/1',
   recentRuns,
 });

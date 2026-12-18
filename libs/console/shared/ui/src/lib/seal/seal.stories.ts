@@ -61,16 +61,17 @@ const ink = `
   </div>
 `;
 
-export const Ink: Story = { render: () => ({ template: ink }) };
-export const InkDark: Story = { ...darkTheme, render: Ink.render };
-export const InkPultDay: Story = { ...pultDay, render: Ink.render };
-export const InkPultNight: Story = { ...pultNight, render: Ink.render };
+const inkRender = () => ({ template: ink });
+export const Ink: Story = { render: inkRender };
+export const InkDark: Story = { ...darkTheme, render: inkRender };
+export const InkPultDay: Story = { ...pultDay, render: inkRender };
+export const InkPultNight: Story = { ...pultNight, render: inkRender };
 /** No press: the stamp is simply there, glow included. */
 export const InkReducedMotion: Story = {
   globals: { ...pultNight.globals, ...reducedMotion.globals },
-  render: Ink.render,
+  render: inkRender,
 };
-export const InkPhone: Story = { ...phoneViewport, render: Ink.render };
+export const InkPhone: Story = { ...phoneViewport, render: inkRender };
 
 /**
  * #1252: an ink stamp in each state's colour — the `ink` hook reads the state text tokens, so every pair keeps the
@@ -95,7 +96,8 @@ const inks = `
   </div>
 `;
 
-export const InkColours: Story = { render: () => ({ template: inks }) };
-export const InkColoursDark: Story = { ...darkTheme, render: InkColours.render };
-export const InkColoursPultDay: Story = { ...pultDay, render: InkColours.render };
-export const InkColoursPultNight: Story = { ...pultNight, render: InkColours.render };
+const inkColoursRender = () => ({ template: inks });
+export const InkColours: Story = { render: inkColoursRender };
+export const InkColoursDark: Story = { ...darkTheme, render: inkColoursRender };
+export const InkColoursPultDay: Story = { ...pultDay, render: inkColoursRender };
+export const InkColoursPultNight: Story = { ...pultNight, render: inkColoursRender };
