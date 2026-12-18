@@ -1,5 +1,5 @@
+import { ADD_PROJECT_URL } from './add-project-route';
 import {
-  ADD_PROJECT_URL,
   BOARD_RUNS_QUERY,
   projectBoardRouteOf,
   projectEnvironmentGuideRouteOf,

@@ -32,19 +32,18 @@ import {
   SPRINT_DESCRIPTION_MAX_LENGTH,
   SPRINT_TITLE_MAX_LENGTH,
   isFlagName,
-  isItemKind,
   isItemSeverity,
   isItemStatus,
   isItemTier,
   isQueueMove,
   isSprintState,
-  type ItemKind,
   type ItemSeverity,
   type ItemStatus,
   type ItemTier,
   type QueueMove,
   type SprintState,
 } from './vocabulary';
+import { isItemKind, type ItemKind } from './item-kinds';
 
 /**
  * Request bodies of the tracker routes and their checks (#410). A check never trusts the shape: unknown members,

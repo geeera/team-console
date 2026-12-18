@@ -2,7 +2,7 @@ import { ChangeDetectorRef, inject, Pipe, PipeTransform } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
 import { catchError, of, switchMap } from 'rxjs';
-import { localNumberOf } from './local-time';
+import { localNumberOf } from './local-number';
 
 /**
  * The plural forms the catalogue spells out. Russian needs one/few/many, English one/other; every counted key has

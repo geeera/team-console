@@ -11,13 +11,13 @@ import type {
   ClosedReason,
   CommentKind,
   ItemEventKind,
-  ItemKind,
   ItemSeverity,
   ItemSource,
   ItemStatus,
   ItemTier,
   SprintState,
 } from './vocabulary';
+import type { ItemKind } from './item-kinds';
 
 /**
  * The console's own tracker over the API (#410, ADR 0006): items, sprints, comments, events and labels as D1 holds

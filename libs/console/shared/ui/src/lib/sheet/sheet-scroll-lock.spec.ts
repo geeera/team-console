@@ -1,9 +1,5 @@
-import {
-  COVERED_PANE_CLASS,
-  isPageScrollLocked,
-  SCROLL_LOCK_ATTRIBUTE,
-  SheetScrollLocks,
-} from './sheet-scroll-lock';
+import { isPageScrollLocked, SCROLL_LOCK_ATTRIBUTE } from './page-scroll-lock';
+import { COVERED_PANE_CLASS, SheetScrollLocks } from './sheet-scroll-lock';
 
 describe('SheetScrollLocks', () => {
   const pane = (): HTMLElement => document.createElement('div');

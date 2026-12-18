@@ -5,7 +5,8 @@ import { isValidSlug } from './project-slug';
 import { isTimezone } from './schedule';
 import { ACCESS_SOURCES, type AccessSource } from './team-config';
 import { InputError, checked, isRecord, type InputCheck } from './tracker/inputs';
-import { ITEM_KINDS, ITEM_TIERS, type ItemKind, type ItemTier } from './tracker/vocabulary';
+import { ITEM_KINDS, type ItemKind } from './tracker/item-kinds';
+import { ITEM_TIERS, type ItemTier } from './tracker/vocabulary';
 
 /**
  * The analytics read model (#783 S2, #1162): metrics M1–M7 of the #783 spec over one project or every project the

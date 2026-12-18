@@ -10,10 +10,7 @@ export function isTimestamp(value: unknown): value is string {
   return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }
 
-/** A member of a closed list of words. */
-export function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (values as readonly string[]).includes(value);
-}
+export { isOneOf } from './one-of';
 
 /** A count: a non-negative safe integer. */
 export const isCount = (value: unknown): value is number =>

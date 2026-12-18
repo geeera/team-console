@@ -30,6 +30,8 @@ const STAR_ONLY_BARRELS = [
   'libs/console/shared/persisted-state/src/index.ts',
   'libs/console/entities/app-info/src/index.ts',
   'libs/console/features/install-app/src/index.ts',
+  // #1524: a named re-export put the date formatters only lazy screens use into the shell's chunk.
+  'libs/console/shared/i18n/src/index.ts',
 ];
 
 /** Shipped sources: every `src/` under apps/ and libs/, without specs, stories, e2e specs and test setup. */
@@ -92,6 +94,16 @@ describe('initial bundle (#123)', () => {
 
     expect(read('apps/console/src/app/app.config.ts')).toMatch(/\bprovideConsoleAppI18n\(\)/);
     expect(inline).toEqual([]);
+  });
+
+  // #1524: the CDK loads its overlay's structural styles itself before any overlay element exists (`OverlayContainer`,
+  // `createOverlayRef`), so the overlay prebuilt sheet was ~2 kB of initial CSS twice over. `LiveAnnouncer` does not load
+  // the visually-hidden rule, though: its element would show as a line under the shell without the a11y sheet.
+  it('keeps the CDK overlay prebuilt sheet out of the global styles and the a11y one in', () => {
+    const project = read('apps/console/project.json');
+
+    expect(project).not.toContain('@angular/cdk/overlay-prebuilt.css');
+    expect(project).toContain('node_modules/@angular/cdk/a11y-prebuilt.css');
   });
 
   it('fails the build over a 500 kB initial bundle and warns over 470 kB (#1213) and 4 kB per-component styles', () => {

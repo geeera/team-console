@@ -1,4 +1,5 @@
 import type { SprintRefDto } from './sprint-commands';
+import { SPRINT_TARGETS, type SprintTarget } from './sprint-target';
 
 /**
  * Owner requests to the PM (#219, ADR 0005): "move this issue to another sprint" or "up / down the queue". The
@@ -6,10 +7,8 @@ import type { SprintRefDto } from './sprint-commands';
  * reads the request at its next planning run and answers with a handled marker.
  */
 
-export type SprintTarget = 'current' | 'next' | 'backlog';
 export type QueueDirection = 'up' | 'down';
 
-export const SPRINT_TARGETS: readonly SprintTarget[] = ['current', 'next', 'backlog'];
 export const QUEUE_DIRECTIONS: readonly QueueDirection[] = ['up', 'down'];
 
 /** One request per comment: a sprint move or a queue move, never both (ADR 0005 decision 1). */

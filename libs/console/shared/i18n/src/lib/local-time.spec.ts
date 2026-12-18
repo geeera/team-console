@@ -3,11 +3,11 @@ import {
   localCalendarRangeOf,
   localDayOf,
   localCompactNumberOf,
-  localNumberOf,
   localShortDayOf,
   localTimeOf,
   localUsdOf,
 } from './local-time';
+import { localNumberOf } from './local-number';
 
 describe('localShortDayOf', () => {
   it('writes day.month with two digits, whatever the language', () => {

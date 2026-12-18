@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TopBarAction, TopBarActions } from './top-bar-action';
+import { TopBarAction } from './top-bar-action';
+import { TopBarActions } from './top-bar-actions';
 
 @Component({
   imports: [TopBarAction, NgTemplateOutlet],

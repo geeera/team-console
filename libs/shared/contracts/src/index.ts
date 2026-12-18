@@ -49,6 +49,8 @@ export * from './lib/push';
 export * from './lib/chat-feature';
 export * from './lib/chat';
 export * from './lib/owner-request';
+export * from './lib/sprint-target';
+export * from './lib/tracker/item-kinds';
 export * from './lib/tracker/vocabulary.public';
 export * from './lib/tracker/inputs.public';
 export * from './lib/tracker/dto';
