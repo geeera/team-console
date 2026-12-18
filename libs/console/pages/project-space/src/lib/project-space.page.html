@@ -124,7 +124,8 @@
 
 <div class="space__main">
   <!-- #1423 S2: every section shares the one page frame; what reads narrower (prose, a thread) caps itself. -->
-  <div class="space__body m-route">
+  <!-- #1518 (UX audit P3-4): the chat fills the body's height, so a short thread sits on its composer at the bottom. -->
+  <div class="space__body m-route" [class.space__body--fill]="currentSection() === 'chat'">
     <router-outlet />
   </div>
   @if (isPaneOpen()) {

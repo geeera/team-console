@@ -1,11 +1,19 @@
-/* Paper Desk `.log` (#17): the thread reads at the reading width; the composer stays at the bottom of the screen. */
+/*
+ * Paper Desk `.log` (#17): the thread reads at the reading width; the composer stays at the bottom of the screen.
+ * #1518 (UX audit P3-4): a messenger's column, anchored at the bottom: given the height its page leaves, the log takes
+ * the room above the composer and its messages sit at the log's end, so a short thread no longer floats the composer
+ * up under its first lines with an empty screen below.
+ */
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 .thread {
   display: grid;
+  flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-4);
   max-width: var(--page-w-read);
   /* #1145: the thread starts at the page's edge, like every other reading column. */
@@ -15,7 +23,18 @@
 .thread__log {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: end;
   gap: var(--space-4);
+}
+
+/* #1423 O5 keeps an empty thread's state at the top with the composer right under it: nothing to anchor yet. */
+.thread--empty {
+  grid-template-rows: auto auto;
+  align-content: start;
+}
+
+.thread--empty .thread__log {
+  align-content: start;
 }
 
 .thread__older {
