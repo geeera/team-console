@@ -939,8 +939,8 @@ export class DesignCanvas {
     if (this.isPhone() && first !== undefined) {
       this.camera.set(cameraFor(this.focusRectOf(first), this.size(), this.pad()));
     } else {
-      // #1518 (UX audit P3-6): from the whole board, so no frame opens cut at the edge while it fits at a readable
-      // zoom; a board too large for that opens at the readable floor on the «Ждут вас» frames (else the first).
+      // #1518 (UX audit P3-6): the whole board, so no frame opens cut at the edge; under the readable zoom it is
+      // «Карта». The «Ждут вас» banner's «Показать» flies to the waiting frames at a readable zoom (#1423 S9b).
       const opening = this.openingCameraOf();
       if (opening === null) return;
       this.camera.set(opening);
@@ -970,19 +970,10 @@ export class DesignCanvas {
     this.openingCamera = camera;
   }
 
-  /** The whole board clear of the corner when it reads, else the readable floor on the waiting (or first) frames. */
+  /** The whole board, clear of the minimap and zoom corner; far out that is «Карта», whose names read at any zoom. */
   private openingCameraOf(): Camera | null {
-    const layout = this.layout();
-    const focus = unionOf(this.waiting()) ?? layout?.frames[0];
-    if (layout === null || focus === undefined) return null;
-    return cameraReadableOf(
-      layout.bounds,
-      focus,
-      this.size(),
-      WHOLE_BOARD_PAD,
-      this.cornerSize(),
-      layout.frames,
-    );
+    const bounds = this.layout()?.bounds;
+    return bounds === undefined ? null : this.clearCameraOf(bounds, WHOLE_BOARD_PAD);
   }
 
   /** On the phone a frame opens at its start, at a zoom where its screens draw (spec §6); elsewhere whole. */
