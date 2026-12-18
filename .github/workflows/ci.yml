@@ -218,10 +218,14 @@ jobs:
         run: npx nx "${NX_MODE}" -t typecheck-spec
 
       # #1513: `test`/`build-storybook` never typecheck story files on their own; this is the only thing that
-      # does. One Nx target (`console-shared-ui`'s `typecheck-stories`), cached like the rest — no new job.
+      # does. Always run the one target directly, never through "${NX_MODE}": the ~30 libs whose stories
+      # .storybook/tsconfig.json includes all depend ON console-shared-ui (FSD: shared imports nothing of
+      # theirs), so an `affected` run never marks console-shared-ui affected by a story-only change in any of
+      # them, and the step would silently select nothing and pass. The target itself is cached (~3 s
+      # uncached, ~instant on a hit), so running it unconditionally costs nothing worth sharding.
       - name: Typecheck stories
         if: matrix.kind == 'static'
-        run: npx nx "${NX_MODE}" -t typecheck-stories
+        run: npx nx run console-shared-ui:typecheck-stories
 
       - name: Build
         if: matrix.kind == 'static'
