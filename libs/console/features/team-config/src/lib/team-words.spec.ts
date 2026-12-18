@@ -101,7 +101,8 @@ describe('revisionChangesOf', () => {
         path: 'budget.monthly_usd',
         label: 'teamConfig.field.budget.monthly_usd',
         from: 'teamConfig.history.notSet',
-        to: 'teamConfig.history.added{"value":"$200"}',
+        to: '$200',
+        toAround: { before: 'teamConfig.history.added{"value":"', after: '"}' },
       },
       {
         path: 'language',
@@ -111,6 +112,17 @@ describe('revisionChangesOf', () => {
         fromLang: 'en',
       },
     ]);
+  });
+
+  it('sets an added language inside «Added: …» in its own lang, the words around it in the interface’s (#1423 S9b)', () => {
+    const words: Translate = (key, params) =>
+      key === 'teamConfig.history.added' ? `добавлено ${String(params?.['value'])}` : key;
+    const [row] = revisionChangesOf(words, 'ru', [{ path: 'language', to: 'uk' }]);
+    expect(row).toMatchObject({
+      to: 'Українська',
+      toLang: 'uk',
+      toAround: { before: 'добавлено ', after: '' },
+    });
   });
 
   it('words a member’s budget change (ownerOnly, #1428) as owner-only on both sides, never added or removed', () => {

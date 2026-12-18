@@ -139,7 +139,7 @@
   start
   data-testid="empty"
   [title]="emptyTitle() || ('questions.emptyTitle' | transloco)"
-  [description]="emptyHint() || ((isHealthKnown() ? 'needsYou.emptyHint' : 'questions.empty.hint') | transloco)"
+  [description]="emptyHint() || ((isTeamAtWork() ? 'needsYou.emptyHint' : 'questions.empty.hint') | transloco)"
 >
   @if (shownEmptyAction(); as action) {
   <a tc-button tc-state-action data-testid="empty-action" [routerLink]="action.route"

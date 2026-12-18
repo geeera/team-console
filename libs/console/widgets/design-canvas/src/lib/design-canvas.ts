@@ -53,6 +53,7 @@ import { ImageLoadQueue } from './image-load-queue';
 import { canvasViewPickOf, viewButtonLabelOf, viewMenuOf } from './view-menu';
 import {
   cameraClearOf,
+  cameraReadableOf,
   cameraFor,
   cameraShowing,
   clampZoom,
@@ -554,7 +555,17 @@ export class DesignCanvas {
     afterNextRender(
       () => {
         this.measureViewport();
-        this.flyClear(rect);
+        this.startFlight();
+        this.setCamera(() =>
+          cameraReadableOf(
+            rect,
+            first,
+            this.size(),
+            this.pad(),
+            this.cornerSize(),
+            this.layout()?.frames ?? [],
+          ),
+        );
       },
       { injector: this.injector },
     );

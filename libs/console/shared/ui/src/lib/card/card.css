@@ -184,14 +184,11 @@
   animation-delay: calc(var(--dur-fast) * 2);
 }
 
+/* Each animation ends where the element rests (its own opacity and transform), so the keyframes name the start only. */
 @keyframes tc-stamp-press {
   from {
     opacity: 0;
     transform: rotate(-20deg) scale(1.4);
-  }
-  to {
-    opacity: 1;
-    transform: rotate(-9deg) scale(1);
   }
 }
 
@@ -219,7 +216,8 @@
   text-align: center;
   text-transform: uppercase;
   text-wrap: balance;
-  animation: tc-seal-text var(--dur-base) var(--ease-enter) var(--dur-fast) both;
+  /* `m-fade` is motion.css's global fade-in (#506): Angular scopes only the keyframes a component defines. */
+  animation: m-fade var(--dur-base) var(--ease-enter) var(--dur-fast) both;
 }
 
 :host(.tc-card--sealed) {
@@ -227,42 +225,18 @@
 }
 
 @keyframes tc-card-recoil {
-  0% {
-    transform: none;
-  }
   35% {
     transform: scale(var(--seal-recoil));
-  }
-  100% {
-    transform: none;
-  }
-}
-
-@keyframes tc-seal-text {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
 /* Reduced motion: the token durations already collapse to a frame; the fade stays. */
 @media (prefers-reduced-motion: reduce) {
   .tc-card__stamp {
-    animation: tc-stamp-fade var(--dur-fade) linear both;
+    animation: m-fade var(--dur-fade) linear both;
   }
 }
 
 :host-context(:root[data-motion='reduce']) .tc-card__stamp {
-  animation: tc-stamp-fade var(--dur-fade) linear both;
-}
-
-@keyframes tc-stamp-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  animation: m-fade var(--dur-fade) linear both;
 }

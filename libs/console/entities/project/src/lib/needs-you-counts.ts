@@ -11,8 +11,6 @@ export const NEEDS_YOU_URL = '/api/v1/needs-you';
 /** Badges are a hint, not a feed: one poll a minute while the app is visible is enough. */
 export const NEEDS_YOU_REFRESH_MS = 60_000;
 
-const GITHUB_PAGE = 'https://github.com/';
-
 /**
  * Why a refresh got no counts. Every kind keeps the last counts: a stale badge beats a flickering one, and a badge
  * never shows an error of its own.
@@ -67,34 +65,6 @@ export function needsYouRefsOf(body: unknown): NeedsYouRef[] {
   return refs;
 }
 
-/** A project whose setup is unfinished (#1423 C3): where to finish it, when the server names a GitHub page. */
-export interface NeedsYouSetup {
-  readonly url: string | null;
-}
-
-/**
- * The projects of a `GET /api/v1/needs-you` body whose setup is unfinished (`projects[].setup`), by slug. Tolerant like
- * `needsYouRefsOf`; a setup URL off github.com is dropped, the project still counts.
- */
-export function needsYouSetupsOf(body: unknown): ReadonlyMap<string, NeedsYouSetup> {
-  const projects: unknown = isRecord(body) ? body['projects'] : undefined;
-  const setups = new Map<string, NeedsYouSetup>();
-  if (!Array.isArray(projects)) {
-    return setups;
-  }
-  for (const project of projects) {
-    if (!isRecord(project) || project['setup'] !== true) {
-      continue;
-    }
-    const slug = project['slug'];
-    const url = project['setupUrl'];
-    if (typeof slug === 'string' && slug !== '') {
-      setups.set(slug, { url: typeof url === 'string' && url.startsWith(GITHUB_PAGE) ? url : null });
-    }
-  }
-  return setups;
-}
-
 /**
  * Items per project slug. A `Map`, not an object: a slug such as `constructor` or `__proto__` must not meet
  * `Object.prototype`.
@@ -130,7 +100,11 @@ export class NeedsYouCounts {
   private pollsResumeAt: number | null = null;
   private stopPolling: (() => void) | null = null;
   private readonly refs = signal<readonly NeedsYouRef[]>([]);
-  private readonly setups = signal<ReadonlyMap<string, NeedsYouSetup>>(new Map());
+  /**
+   * The last successful poll's body as it came, for a reader that takes its own part of it (`needsYouSetupOf`): what
+   * only a lazy screen reads is parsed there, not in the shell's first download (#1423 S9b).
+   */
+  readonly polled = signal<unknown>(null);
 
   /** When the last refresh succeeded (epoch ms); null until the first one, so nothing reads 0 before it knows. */
   readonly refreshedAt = signal<number | null>(null);
@@ -150,14 +124,6 @@ export class NeedsYouCounts {
     return this.counts().get(slug) ?? 0;
   }
 
-  /**
-   * The project's unfinished setup from the same poll (#1423 C3), so an empty Questions screen never says the team is
-   * at work while it is not set up; `null` once read and set up, `undefined` until the first refresh succeeds.
-   */
-  setupOf(slug: string): NeedsYouSetup | null | undefined {
-    return this.refreshedAt() === null ? undefined : (this.setups().get(slug) ?? null);
-  }
-
   refresh(): Promise<void> {
     if (this.inFlight !== null) {
       return this.inFlight;
@@ -166,7 +132,7 @@ export class NeedsYouCounts {
       try {
         const body = await firstValueFrom(this.http.get<unknown>(NEEDS_YOU_URL));
         this.refs.set(needsYouRefsOf(body));
-        this.setups.set(needsYouSetupsOf(body));
+        this.polled.set(body);
         this.refreshedAt.set(Date.now());
         this.pollsResumeAt = null;
       } catch (error: unknown) {

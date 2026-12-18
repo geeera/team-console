@@ -711,6 +711,10 @@ describe('Sheet', () => {
         scrollTo(body, { scrollHeight: 900, clientHeight: 400, scrollTop: 0 });
         await settle();
         expect(lifted()).toBe(true);
+        // Focusable to scroll by keyboard, never a second region named like the dialog (#1423 S9b).
+        expect(body.getAttribute('tabindex')).toBe('0');
+        expect(body.getAttribute('role')).toBeNull();
+        expect(body.getAttribute('aria-labelledby')).toBeNull();
 
         scrollTo(body, { scrollHeight: 900, clientHeight: 400, scrollTop: 250 });
         await settle();

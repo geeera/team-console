@@ -22,6 +22,12 @@ import {
   type SelectStep,
 } from './select-options';
 
+/**
+ * How the list was left: `return` puts focus back on the button after the next render; `tab` puts it there at once,
+ * inside the Tab's keydown, so the browser's own Tab carries on from the button.
+ */
+export type SelectClose = 'return' | 'tab';
+
 /** What `Select` hands its listbox; `close` ends it — with the picked value, or `null` to change nothing. */
 export interface SelectPanelData {
   /** The listbox's accessible name: the field's label. */
@@ -33,7 +39,7 @@ export interface SelectPanelData {
   readonly listboxId: string;
   /** A letter typed on the closed trigger: the list opens on the first option it matches. */
   readonly typed: string;
-  readonly close: (value: string | null) => void;
+  readonly close: (value: string | null, how?: SelectClose) => void;
 }
 
 const STEP_KEYS: Readonly<Record<string, SelectStep>> = {
@@ -138,6 +144,11 @@ export class SelectPanel {
     return this.options[this.indexAt(target)] ?? null;
   }
 
+  /** A key pressed on the button while the list opens, before the list holds the focus (#1439). */
+  handleKey(event: KeyboardEvent): void {
+    this.onKeydown(event);
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
@@ -167,13 +178,16 @@ export class SelectPanel {
         event.stopPropagation();
         this.data.close(null);
         return;
-      case 'Tab':
-        // The popover is one stop: Tab leaves it, as Escape does. The sheet's focus trap handles its own Tab.
+      case 'Tab': {
+        // APG: Tab picks the active option and moves on (#1439). The popover is not in the page's Tab order, so the
+        // focus goes back to the button within this keydown and the browser's Tab continues from there. The sheet's
+        // focus trap handles its own Tab.
         if (!this.isSheet) {
-          event.preventDefault();
-          this.data.close(null);
+          const option = this.options[this.active()];
+          this.data.close(option !== undefined && option.disabled !== true ? option.value : null, 'tab');
         }
         return;
+      }
       default:
         if (event.key.length === 1) {
           event.preventDefault();

@@ -3,6 +3,7 @@
 // bundle. `tools/workspace-checks` keeps this file that way.
 export * from './lib/projects.store';
 export * from './lib/needs-you-counts';
+export * from './lib/needs-you-setup';
 export * from './lib/answered-items';
 export * from './lib/space-routes';
 export * from './lib/project-routes';

@@ -35,16 +35,10 @@
   </button>
   }
 </div>
-<!-- A body that scrolls is a focusable region named by the title, so a keyboard can scroll it (axe
-     scrollable-region-focusable); one that fits adds no tab stop. -->
-<div
-  #body
-  class="tc-sheet__body"
-  [attr.tabindex]="scrollable() ? 0 : null"
-  [attr.role]="scrollable() ? 'region' : null"
-  [attr.aria-labelledby]="scrollable() ? frame.titleId : null"
-  (scroll)="measureBody()"
->
+<!-- A body that scrolls is focusable, so a keyboard can scroll it (axe scrollable-region-focusable); one that fits
+     adds no tab stop. Not a region of its own: the dialog is already named by the title, and a second landmark with
+     the same name is read twice (#1423 S9b, the 375 px Add project dialog). -->
+<div #body class="tc-sheet__body" [attr.tabindex]="scrollable() ? 0 : null" (scroll)="measureBody()">
   <div #content class="tc-sheet__content"><ng-template cdkPortalOutlet /></div>
 </div>
 <!-- Reading order on both presentations (#282): the DOM order below is the Tab order and the visual order. A dialog

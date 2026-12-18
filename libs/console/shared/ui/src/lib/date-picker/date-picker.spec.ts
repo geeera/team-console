@@ -187,6 +187,23 @@ describe('DatePicker', () => {
   });
 
   describe('the calendar popover', () => {
+    it('is owned by an aria-modal host the field sits in while open (#1439)', async () => {
+      const { root, toggle, panel } = await render();
+      const modal = document.createElement('div');
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      root.parentElement?.insertBefore(modal, root);
+      modal.append(root);
+      toggle.click();
+      await settle();
+      const pane = panel()?.closest('.cdk-overlay-pane');
+      expect(pane?.id).toBeTruthy();
+      expect(modal.getAttribute('aria-owns')?.split(' ')).toContain(pane?.id);
+      key(panel() as HTMLElement, 'Escape');
+      await settle();
+      expect(modal.getAttribute('aria-owns') ?? '').toBe('');
+    });
+
     it('circles the marked day and hatches the run, each named for a screen reader', async () => {
       const { toggle, panel } = await render();
       toggle.click();

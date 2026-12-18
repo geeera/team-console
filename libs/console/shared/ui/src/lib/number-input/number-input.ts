@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   forwardRef,
   HostAttributeToken,
@@ -52,8 +53,9 @@ let nextNumberInputId = 0;
  * are judged on blur and Enter, so a value on its way to 12 is never told it is under 10. ↑/↓ move one step, as a
  * native number input does, with or without the cells.
  *
- * Inside `tc-field` it takes the field's id, description and error; elsewhere `label`, `inputId`, `describedBy` and
- * `invalid` say the same. The test id (a static `data-testid` on the host, or `testId` when it is bound) moves to the
+ * Inside `tc-field` it takes the field's id, description and error, and reports its own problem to the field, which
+ * shows it on its one error line when the caller passes no error of its own (#1423 S9b); elsewhere `label`, `inputId`,
+ * `describedBy` and `invalid` say the same, and the caller words the problem (`problem()`). The test id (a static `data-testid` on the host, or `testId` when it is bound) moves to the
  * text input, which is what a spec fills and reads, and focusing the host focuses the text input, so a caller that
  * focuses a field by a selector («the first invalid field») needs no special case. Its own problems — text that is not a number, a value outside the bounds or off the step —
  * are `problem()` (and `problemChange`), and a validator error for forms. The unit is read as part of the field's
@@ -166,7 +168,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
     return present.length === 0 ? null : present.join(' ');
   });
   protected readonly isInvalid = computed(
-    () => this.invalid() || this.problemState() !== null || (this.field?.error() ?? '') !== '',
+    () => this.invalid() || this.problemState() !== null || (this.field?.shownError() ?? '') !== '',
   );
   /** The touch keyboard: digits only for whole numbers, with a point for fractional steps. */
   protected readonly inputMode = computed(() => (decimalsOf(this.step()) > 0 ? 'decimal' : 'numeric'));
@@ -177,6 +179,11 @@ export class NumberInput implements ControlValueAccessor, Validator {
   private isReporting = false;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
+
+  constructor() {
+    // A field that outlives this control (an `@if` inside it) must not keep its words.
+    inject(DestroyRef).onDestroy(() => this.field?.reportControlError(''));
+  }
 
   writeValue(value: unknown): void {
     const next = typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -347,6 +354,7 @@ export class NumberInput implements ControlValueAccessor, Validator {
       return;
     }
     this.problemState.set(problem);
+    this.field?.reportControlError(problem?.message ?? '');
     this.problemChange.emit(problem);
     this.onValidatorChange();
   }

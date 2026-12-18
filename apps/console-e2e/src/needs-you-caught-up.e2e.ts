@@ -3,7 +3,7 @@ import type { NeedsYouDto, TeamState, TeamStatusDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
-import { fetchRoute } from './support/route-body';
+import { fetchRoute, forwarded } from './support/route-body';
 
 /**
  * #1423 C1/C3 on the mock stack (team-console with a sprint, private-product without one and with project.yml that
@@ -118,4 +118,73 @@ test('#1423 S9a C3: a paused or failing team’s empty Questions says so with wh
   await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
   await action.click();
   await expect(page).toHaveURL(/\/p\/team-console\/board/);
+});
+
+/** The stack's own Questions read with nothing in it, so the project's empty state shows. */
+async function serveNoProjectQuestions(page: Page): Promise<void> {
+  await page.route('**/api/v1/projects/team-console/questions', async (route) => {
+    const fetched = await fetchRoute(route);
+    await route.fulfill({ response: fetched.response, json: { ...(fetched.json() as object), items: [] } });
+  });
+}
+
+test('#1423 S9b C3: before the team status is read the empty Questions stay neutral, then say the team is at work', async ({
+  page,
+}) => {
+  await serveNoProjectQuestions(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let isAnswered = false;
+  await page.route('**/api/v1/projects/team-console/team/status', async (route) => {
+    await held;
+    const fetched = await fetchRoute(route);
+    await route.fulfill({
+      response: fetched.response,
+      json: { ...(fetched.json() as TeamStatusDto), state: 'running' },
+    });
+    isAnswered = true;
+  });
+
+  await page.goto('/p/team-console/questions');
+  const empty = page.getByTestId('empty');
+  await expect(empty).toContainText(ru('questions.empty.hint'));
+  await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
+  expect(isAnswered, 'the status read is still held').toBe(false);
+  await expectAccessible(page, 'Questions, empty, team status not read yet');
+
+  release();
+  await expect(empty).toContainText(ru('needsYou.emptyHint'));
+  await expect(empty).not.toContainText(ru('questions.empty.hint'));
+});
+
+test('#1423 S9b C3: a failed team status read keeps the empty Questions neutral for good', async ({
+  page,
+}) => {
+  await serveNoProjectQuestions(page);
+  let polls = 0;
+  await page.route(NEEDS_YOU, async (route) => {
+    const fetched = await fetchRoute(route);
+    await route.fulfill(forwarded(fetched));
+    polls += 1;
+  });
+  let reads = 0;
+  await page.route('**/api/v1/projects/team-console/team/status', async (route) => {
+    reads += 1;
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/problem+json',
+      json: { type: 'about:blank', title: 'Unavailable', status: 503 },
+    });
+  });
+
+  await page.goto('/p/team-console/questions');
+  const empty = page.getByTestId('empty');
+  // Both reads have landed: the project's health is known, its team's state is not.
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await expect.poll(() => polls).toBeGreaterThan(0);
+  await expect(empty).toContainText(ru('questions.empty.hint'));
+  await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
+  await expectAccessible(page, 'Questions, empty, team status failed');
 });

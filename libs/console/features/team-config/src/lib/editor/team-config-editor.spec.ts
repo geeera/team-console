@@ -214,6 +214,25 @@ describe('TeamConfigEditor', () => {
     expect(testId(el, 'save-bar-review')?.getAttribute('aria-disabled')).not.toBe('true');
   });
 
+  it('a preset that leaves a number as it was still replaces invalid text typed over it (#1423 S9b)', async () => {
+    const { fixture, el } = await open(teamConfigViewOf(stored));
+    const field = testId(el, 'input-sprint.length_days') as HTMLInputElement;
+    const saved = field.value;
+    field.value = 'abc';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(field.value).toBe('abc');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+
+    // Reset to the preset: the sprint length is the same value, the typed text goes with it.
+    testId(el, 'preset-reset')?.click();
+    await settle(fixture);
+    expect(field.value).toBe(saved);
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    expect(testId(el, 'save-bar-review')?.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
   it('names every team language in its own tongue and marks each with its lang (#1423 V8)', async () => {
     const { fixture, el } = await open(teamConfigViewOf(stored));
     const trigger = testId(el, 'team-language') as HTMLElement;

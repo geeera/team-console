@@ -437,39 +437,101 @@ test.describe('#1423 S8: the phone pass', () => {
     expect(stamp.right).toBeLessThanOrEqual((await boxOf(result)).right);
   });
 
-  test('S9a: «Показать» fits the waiting cards after the details panel opens, clear of the corner, at 1280 and 1440', async ({
+  /** «Показать» on a desktop width with the details panel open; the zoom it settles at, in per cent. */
+  async function showWaiting(page: Page, width: number, height: number): Promise<number> {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/p/${SLUG}/artifacts`);
+    await expect(page.getByTestId('canvas-frame').first()).toBeVisible();
+    await settled(page);
+    const waiting = page.getByTestId('canvas-waiting');
+    await expect(waiting).toBeVisible();
+    await press(waiting);
+    await expect(page.locator('tc-canvas-details')).toBeVisible();
+    await settled(page);
+    // The camera eases over `--dur-slow`; measure where it lands.
+    await page.waitForTimeout(600);
+    return Number.parseInt((await page.getByTestId('canvas-zoom').textContent()) ?? '', 10);
+  }
+
+  /** The zoom «Показать» never goes below (`READABLE_ZOOM`, 11 / 45 of a frame title): titles stay words. */
+  const READABLE_PERCENT = 24;
+  const awaitingCards = (page: Page): Locator =>
+    page.locator('[data-testid="canvas-frame"]:has(.cf__stamp[data-stamp="awaiting"])');
+
+  async function expectWhole(page: Page, card: Locator, what: string): Promise<void> {
+    const canvas = await boxOf(page.getByTestId('canvas'));
+    const box = await boxOf(card);
+    expect(box.left, `${what}: whole`).toBeGreaterThanOrEqual(canvas.left - 0.5);
+    expect(box.right, `${what}: whole`).toBeLessThanOrEqual(canvas.right + 0.5);
+    expect(box.top, `${what}: whole`).toBeGreaterThanOrEqual(canvas.top - 0.5);
+    expect(box.bottom, `${what}: whole`).toBeLessThanOrEqual(canvas.bottom + 0.5);
+    expect(overlaps(box, await boxOf(page.locator('.dc__zoom'))), `${what}: clear of the zoom bar`).toBe(
+      false,
+    );
+  }
+
+  test('S9b: «Показать» at 1280 with the panel open stays at a readable zoom, centred on the selected card', async ({
     page,
   }) => {
     test.skip(isPhone(page), 'the waiting strip has no corner or details panel on the phone');
-    for (const width of [1280, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/p/${SLUG}/artifacts`);
-      await expect(page.getByTestId('canvas-frame').first()).toBeVisible();
-      await settled(page);
-      const waiting = page.getByTestId('canvas-waiting');
-      await expect(waiting).toBeVisible();
-      await press(waiting);
-      await expect(page.locator('tc-canvas-details')).toBeVisible();
-      await settled(page);
-      // The camera eases over `--dur-slow`; measure where it lands.
-      await page.waitForTimeout(600);
-      const canvas = await boxOf(page.getByTestId('canvas'));
-      const awaiting = page.locator('[data-testid="canvas-frame"]:has(.cf__stamp[data-stamp="awaiting"])');
-      expect(await awaiting.count(), `waiting cards at ${width}`).toBeGreaterThan(0);
-      for (const card of await awaiting.all()) {
-        const box = await boxOf(card);
-        expect(box.left, `a waiting card whole at ${width}`).toBeGreaterThanOrEqual(canvas.left - 0.5);
-        expect(box.right, `a waiting card whole at ${width}`).toBeLessThanOrEqual(canvas.right + 0.5);
-      }
-      expect(await titlesUnderCornerOf(page), `after «Показать» at ${width}`).toEqual([]);
-      const zoom = await boxOf(page.locator('.dc__zoom'));
-      for (const card of await awaiting.all()) {
-        expect(overlaps(await boxOf(card), zoom), `the zoom bar clear of a waiting card at ${width}`).toBe(
-          false,
-        );
-      }
+    // Both waiting cards sit in two board columns: fitting both would take them under the readable floor.
+    const zoom = await showWaiting(page, 1280, 900);
+    expect(zoom, 'never below the readable floor').toBeGreaterThanOrEqual(READABLE_PERCENT);
+    const selected = page.locator('tc-canvas-frame.cf--selected [data-testid="canvas-frame"]');
+    await expect(selected).toHaveCount(1);
+    await expect(selected.locator('[data-stamp="awaiting"]').first()).toBeVisible();
+    await expectWhole(page, selected, 'the selected card');
+    const canvas = await boxOf(page.getByTestId('canvas'));
+    const card = await boxOf(selected);
+    expect(Math.abs((card.left + card.right) / 2 - (canvas.left + canvas.right) / 2), 'centred').toBeLessThan(
+      2,
+    );
+    expect(await titlesUnderCornerOf(page), 'after «Показать» at 1280').toEqual([]);
+    // The title reads as words: at the floor a frame title is at least the kit's smallest text.
+    const titleSize = await selected
+      .locator('.cf__title')
+      .evaluate((element) => element.getBoundingClientRect().height);
+    expect(titleSize).toBeGreaterThanOrEqual(11);
+    await expectAccessible(page, 'Artifacts after «Показать» at 1280');
+  });
+
+  test('S9b: «Показать» fits every waiting card when they fit above the readable zoom, clear of the corner', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the waiting strip has no corner or details panel on the phone');
+    const zoom = await showWaiting(page, 1920, 1200);
+    expect(zoom).toBeGreaterThanOrEqual(READABLE_PERCENT);
+    expect(await awaitingCards(page).count()).toBeGreaterThan(1);
+    for (const card of await awaitingCards(page).all()) {
+      await expectWhole(page, card, 'a waiting card at 1920');
     }
-    await expectAccessible(page, 'Artifacts after «Показать» at 1440');
+    expect(await titlesUnderCornerOf(page), 'after «Показать» at 1920').toEqual([]);
+    await expectAccessible(page, 'Artifacts after «Показать» at 1920');
+  });
+
+  test('S9b: zoomed out to «Карта», a card’s number, title and stamp stay inside its border', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the zoom bar is the desktop corner');
+    await showWaiting(page, 1280, 900);
+    const zoomOut = page.locator('.dc__zoom').getByRole('button', { name: ru('canvas.zoomOut') });
+    for (let step = 0; step < 2; step += 1) {
+      await zoomOut.click();
+    }
+    await expect(page.getByTestId('canvas-lod')).toHaveText(ru('canvas.lod.map'));
+    await page.waitForTimeout(600);
+    const outside = await page.locator('[data-testid="canvas-frame"]').evaluateAll((frames) =>
+      frames.flatMap((frame) => {
+        const border = frame.getBoundingClientRect();
+        return [...frame.querySelectorAll<HTMLElement>('.cf__map > *')]
+          .filter((line) => {
+            const box = line.getBoundingClientRect();
+            return box.right > border.right + 0.5 || box.bottom > border.bottom + 0.5;
+          })
+          .map((line) => line.textContent?.trim() ?? '');
+      }),
+    );
+    expect(outside).toEqual([]);
   });
 
   test('S9a: at 320 the project name stays whole, the actions fold into «Ещё», and Artifacts keeps one header row', async ({

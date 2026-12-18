@@ -63,7 +63,8 @@ export const ReducedMotion: Story = { ...reducedMotion, render: () => ({ templat
 /**
  * #1423: the kit draws the glyph, so a checkbox has the two states the browser's own never showed well — the
  * indeterminate bar («2 of 3 ticked», set from code as the property is not an attribute) and the invalid edge of a
- * required tick left empty (`aria-invalid`, as TickConfirmSheet sets it).
+ * required tick left empty (`aria-invalid`, as TickConfirmSheet sets it). The empty glyphs, an unchecked box and an
+ * unpicked radio that can be pressed, stand beside them (#1423 S9b).
  */
 const glyphStates = `
   <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: var(--dialog-max-w)">
@@ -76,6 +77,14 @@ const glyphStates = `
       <input type="checkbox" aria-invalid="true" aria-describedby="story-consent-missing" />
       {{ 'stories.choice.consent' | transloco }}
       <small tc-choice-hint id="story-consent-missing" style="color: var(--danger-text)">{{ 'stories.choice.consentMissing' | transloco }}</small>
+    </label>
+    <label tc-choice>
+      <input type="checkbox" />
+      {{ 'stories.choice.urgent' | transloco }}
+    </label>
+    <label tc-choice>
+      <input type="radio" name="story-glyph-open" />
+      {{ 'stories.choice.hour' | transloco }}
     </label>
     <label tc-choice>
       <input type="checkbox" checked disabled />

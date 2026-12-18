@@ -145,10 +145,19 @@ a.cf__pill {
   flex-direction: column;
   justify-content: center;
   gap: var(--space-6);
+  /* #1423 S9b: the three lines fit a short frame too (a frame with no screens yet), so nothing runs past its border. */
+  container-type: size;
+  overflow: hidden;
   padding: var(--space-16);
   font-family: var(--font-display);
-  font-size: calc(var(--fs-md) * 9.25);
   line-height: var(--lh-tight);
+}
+
+.cf__map > * {
+  overflow: hidden;
+  font-size: min(calc(var(--fs-md) * 9.25), 20cqh);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cf__map-num {
@@ -156,10 +165,7 @@ a.cf__pill {
 }
 
 .cf__map-title {
-  overflow: hidden;
   color: var(--night-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .cf__map-stamp[data-stamp='awaiting'] {
