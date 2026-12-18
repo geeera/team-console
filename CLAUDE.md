@@ -261,6 +261,8 @@ visual direction «Пульт» (supersedes 0002 §1), 0006 the console as the s
 Node 22 (`.nvmrc`), npm, `npm ci` only — versions are pinned exactly, no `^`. Nx 24 / Angular 22 (`affected.legacy`
 keeps `nx affected` selecting whole projects). Commands: `npx nx run-many -t lint`, `-t test`, `-t build`; a single project with
 `npx nx test console-pages-settings`. Unit tests are Vitest through `@analogjs/vitest-angular`; the app is zoneless.
+Specs of `src/` code stay co-located as `<name>.spec.ts`; a lib's `tests/` directory (e.g.
+`libs/console/shared/ui/tests/`) holds specs for `.storybook` and other non-src config instead (#1513).
 The CI scripts in `tools/ci/` are not an Nx project: their tests are plain Node files (`security.yml` runs each one
 by name). Run them all with `node --test "tools/ci/*.test.mjs"`, the glob quoted, not `node --test tools/ci/`, which
 Node 22 reads as one file to run and fails on.
