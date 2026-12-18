@@ -118,6 +118,13 @@
   }
 }
 
+/* On the phone the run page insets its words; the canvas alone runs to the screen's edges (#1518, UX audit P2-12). */
+:host(.tg--phone) tc-team-graph-canvas {
+  margin-inline: calc(-1 * var(--space-body-pad-x, var(--space-0)));
+  border-inline-width: 0;
+  border-radius: 0;
+}
+
 .tg__foot {
   display: flex;
   flex-wrap: wrap;
