@@ -13,7 +13,8 @@ export type { MenuGroup, MenuItem, MenuSpec } from './menu-panel';
  * needs it. The opener sets `aria-expanded` from the pending promise.
  *
  * `lifetime` is the opener's `DestroyRef`: once the opener is destroyed (a fast navigation) the popover is disposed, or
- * the sheet closed, and `open` resolves `null`, as Select and DatePicker do with theirs. Without one the menu lives
+ * the sheet closed, and `open` resolves `null`, as Select and DatePicker do with theirs; an opener already destroyed
+ * opens nothing. Without one the menu lives
  * until it closes by itself.
  */
 @Injectable({ providedIn: 'root' })
@@ -22,6 +23,10 @@ export class Menu {
   private readonly injector = inject(Injector);
 
   open(opener: HTMLElement, spec: MenuSpec, lifetime?: DestroyRef): Promise<string | null> {
+    // An opener destroyed before it opened (while «Ещё»'s chunk loaded): nothing to open, and no hook to register.
+    if (lifetime?.destroyed) {
+      return Promise.resolve(null);
+    }
     return panelPresentationOf(this.injector) === 'sheet'
       ? this.openSheet(opener, spec, lifetime)
       : this.openPopover(opener, spec, lifetime);

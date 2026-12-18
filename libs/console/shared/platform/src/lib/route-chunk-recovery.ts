@@ -35,7 +35,7 @@ export function isChunkLoadError(error: unknown): boolean {
 /** The browser surface the recovery touches, behind a token so specs never reload the test runner. */
 export interface ChunkRecoveryPlatform {
   readonly storage: DeviceStorage;
-  /** A full page load of `url`: the screen's chunks are fetched afresh. */
+  /** A full page load of `url`, its query and fragment kept: the screen's chunks are fetched afresh. */
   load(url: string): void;
 }
 
@@ -45,7 +45,11 @@ export const CHUNK_RECOVERY_PLATFORM = new InjectionToken<ChunkRecoveryPlatform>
     const document = inject(DOCUMENT);
     return {
       storage: deviceStorageOf(document.defaultView, 'chunk recovery', 'session'),
-      load: (url) => document.location.assign(url),
+      // `assign` of the current address with a fragment only scrolls to it (#1519): reload that one instead.
+      load: (url) =>
+        new URL(url, document.baseURI).href === document.location.href
+          ? document.location.reload()
+          : document.location.assign(url),
     };
   },
 });

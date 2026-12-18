@@ -1,4 +1,4 @@
-import { LocationStrategy } from '@angular/common';
+import { DOCUMENT, LocationStrategy } from '@angular/common';
 import { MockLocationStrategy } from '@angular/common/testing';
 import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -231,5 +231,46 @@ describe('RouteChunkRecovery', () => {
       expect(recovery.failed()).toBe(false);
       expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBeNull();
     });
+  });
+});
+
+describe('CHUNK_RECOVERY_PLATFORM.load (#1519)', () => {
+  function platformAt(href: string) {
+    const location = { href, assign: vi.fn<(url: string) => void>(), reload: vi.fn<() => void>() };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DOCUMENT, useValue: { defaultView: null, baseURI: 'https://tc.test/', location } },
+      ],
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    return { platform: TestBed.inject(CHUNK_RECOVERY_PLATFORM), location };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['a fragment', 'https://tc.test/p/team-console/questions#1', '/p/team-console/questions#1'],
+    ['a query and a fragment', 'https://tc.test/p/a/board?x=1#y', '/p/a/board?x=1#y'],
+    ['none', 'https://tc.test/p/a/board', '/p/a/board'],
+  ])('reloads the page when the target is the address it shows, with %s', (_case, href, url) => {
+    const { platform, location } = platformAt(href);
+
+    platform.load(url);
+
+    // `assign` of the same address with a fragment would only scroll to it: no load, the chunks never fetched again.
+    expect(location.reload).toHaveBeenCalledOnce();
+    expect(location.assign).not.toHaveBeenCalled();
+  });
+
+  it('loads another address with `assign`, its query and fragment kept', () => {
+    const { platform, location } = platformAt('https://tc.test/');
+
+    platform.load('/p/team-console/questions#1');
+
+    expect(location.assign).toHaveBeenCalledExactlyOnceWith('/p/team-console/questions#1');
+    expect(location.reload).not.toHaveBeenCalled();
   });
 });

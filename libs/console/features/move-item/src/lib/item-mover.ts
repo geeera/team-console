@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, type DestroyRef } from '@angular/core';
 import {
   calendarTodayOf,
   freezeDaysOrDefault,
@@ -78,8 +78,17 @@ export class ItemMover {
   /** A seam for specs. */
   now: () => Date = () => new Date();
 
-  /** Reads the sprints and counts, opens the menu at `anchor` and applies the pick; settles once nothing is pending. */
-  async open(anchor: HTMLElement, slug: string, item: MovableItem, handlers: MoveHandlers): Promise<void> {
+  /**
+   * Reads the sprints and counts, opens the menu at `anchor` and applies the pick; settles once nothing is pending.
+   * `lifetime` is the opener's: the menu closes with it, and an opener gone while the reads ran opens none (#1519).
+   */
+  async open(
+    anchor: HTMLElement,
+    slug: string,
+    item: MovableItem,
+    handlers: MoveHandlers,
+    lifetime?: DestroyRef,
+  ): Promise<void> {
     const [sprints, open, freezeDays] = await Promise.all([
       this.api.sprints(slug),
       this.api.items(slug, { state: 'open' }),
@@ -89,7 +98,7 @@ export class ItemMover {
       handlers.failed(
         {
           failure: { kind: sprints.ok && open.ok ? 'unknown' : 'network', field: null, retryAfter: null },
-          retry: () => this.open(anchor, slug, item, handlers),
+          retry: () => this.open(anchor, slug, item, handlers, lifetime),
         },
         item,
       );
@@ -113,6 +122,7 @@ export class ItemMover {
         },
         this.copy(item),
       ),
+      lifetime,
     );
     if (picked === null) {
       return;

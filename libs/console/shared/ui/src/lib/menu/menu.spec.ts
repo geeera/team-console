@@ -205,4 +205,22 @@ describe('Menu', () => {
     key(document.querySelector('[role="menu"]') as HTMLElement, 'Escape');
     await expect(second).resolves.toBeNull();
   });
+
+  it.each([
+    ['popover', false],
+    ['sheet', true],
+  ])(
+    'opens no %s for an opener destroyed before the call, as while «Ещё»’s chunk loads',
+    async (_kind, isPhone) => {
+      const fixture = setup(isPhone);
+      const host = fixture.componentInstance;
+      const opener = host.opener().nativeElement;
+      fixture.destroy();
+
+      await expect(host.menu.open(opener, SPEC, host.destroyRef)).resolves.toBeNull();
+      await settle();
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(document.querySelector('.cdk-overlay-pane')).toBeNull();
+    },
+  );
 });

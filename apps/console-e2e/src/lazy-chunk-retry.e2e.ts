@@ -92,6 +92,31 @@ for (const width of [320, 390]) {
   }
 }
 
+// The push tap's address (#1519 rework): `assign` of the page's own address with a fragment only scrolls to it, so the
+// recovery reloads such a page instead, and the address, fragment included, survives the reload.
+for (const control of CONTROLS) {
+  test(`on a #n address, ${control.name} whose chunk failed reloads the same address, and the next press opens it`, async ({
+    page,
+  }) => {
+    const address = `/p/${SLUG}/questions#1`;
+    const aborted = await failChunk(page, control.definition, 1);
+    await page.goto(address);
+    const button = control.button(page);
+    await expect(button).toBeVisible();
+
+    await Promise.all([page.waitForEvent('load'), press(button)]);
+    expect(aborted, 'the control’s chunk was cut off once').toHaveLength(1);
+    await expect(page).toHaveURL(new RegExp(`${address}$`));
+    await expect.poll(() => reloadMarkOf(page)).toBeNull();
+    await expect(page.getByTestId('screen-reload')).toBeHidden();
+
+    await expect(button).toBeVisible();
+    await press(button);
+    await expect(control.opened(page)).toBeVisible();
+    await expectAccessible(page, `${control.name} after the recovery on ${address}`);
+  });
+}
+
 test('a control chunk that fails on the fresh page too loads it afresh again on the next press, and only then', async ({
   page,
 }) => {
