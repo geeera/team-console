@@ -40,6 +40,10 @@ async function runNow(api: APIRequestContext, slug: string): Promise<JobDto> {
 async function openDispatch(page: Page, slug: string) {
   await page.goto('/settings/runners');
   await expect(page.getByRole('heading', { level: 1, name: ru('runners.title') })).toBeFocused();
+  // #1423 S9a (E2): which project's placement shows is a filter chip, «Проект: …», named by its label.
+  await expect(page.getByTestId('runners-policy-pick')).toHaveAccessibleName(
+    ru('ui.select.chipLabel', { label: ru('runners.policy.pickProject') }),
+  );
   await pickOption(page.getByTestId('runners-policy-pick'), slug);
   const editor = page.getByTestId('runners-dispatch');
   await expect(editor.getByRole('heading', { name: ru('runners.dispatch.title') })).toBeVisible();

@@ -63,6 +63,9 @@ test.describe('with two active projects', () => {
     const pp = tileOf(page, 'private-product');
     await expect(pp.getByTestId('sprint')).toHaveText(ru('overview.noSprint'));
     await expect(pp.getByTestId('setup')).toHaveText(ru('overview.setup'));
+    // #1423 S9a (B4): the setup it needs stands in the card's header with the status chips, never «В работе» there.
+    await expect(pp.locator('.ov__top').getByTestId('setup')).toBeVisible();
+    await expect(pp.getByText(ru('overview.team.running'), { exact: true })).toHaveCount(0);
     await expect(pp.getByTestId('needs-you')).toHaveCount(0);
 
     await expectAccessible(page, 'All projects');

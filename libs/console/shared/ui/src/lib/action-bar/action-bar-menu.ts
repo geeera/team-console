@@ -1,0 +1,74 @@
+import type { Injector } from '@angular/core';
+import type { IconName } from '../icon/icon';
+import { Menu, type MenuItem } from '../menu/menu';
+
+/** What «Ещё» needs of a folded action: its menu name and icon, and the button or link a press goes to. */
+export interface FoldedAction {
+  label(): string;
+  icon(): IconName | null;
+  pressTarget(): HTMLElement | null;
+}
+
+/**
+ * Why the action cannot be pressed now, as its button says it: `disabled`, `aria-disabled` (with the visible reason it
+ * points at through `aria-describedby`, else `unavailable`), or `aria-busy` (`busy`). `null` while it can be.
+ */
+export function blockedOf(
+  target: HTMLElement | null,
+): { readonly kind: 'unavailable' | 'busy'; readonly reason: string | null } | null {
+  if (target === null) {
+    return null;
+  }
+  if (target.getAttribute('aria-busy') === 'true') {
+    return { kind: 'busy', reason: null };
+  }
+  const isDisabled =
+    (target instanceof HTMLButtonElement && target.disabled) ||
+    target.getAttribute('aria-disabled') === 'true';
+  if (!isDisabled) {
+    return null;
+  }
+  const reason = (target.getAttribute('aria-describedby') ?? '')
+    .split(/\s+/)
+    .flatMap((id) => {
+      const text = id === '' ? '' : (target.ownerDocument.getElementById(id)?.textContent ?? '');
+      return text.trim() === '' ? [] : [text.replace(/\s+/g, ' ').trim()];
+    })
+    .join(' ');
+  return { kind: 'unavailable', reason: reason === '' ? null : reason };
+}
+
+/**
+ * «Ещё»'s menu of the folded actions (#1423 O8), loaded on the first press: the shell's top bar is a bar too, and the
+ * menu's overlay and sheet would otherwise land in the app's initial bundle (#123). A picked action is pressed itself;
+ * one that is off or busy stays off in the menu, saying why, instead of doing nothing.
+ */
+export async function openFoldedActions(
+  injector: Injector,
+  opener: HTMLElement,
+  actions: readonly FoldedAction[],
+  translate: (key: string) => string,
+): Promise<void> {
+  const items = actions.map((action, index): MenuItem => {
+    const icon = action.icon();
+    const blocked = blockedOf(action.pressTarget());
+    const off =
+      blocked === null
+        ? undefined
+        : (blocked.reason ?? translate(blocked.kind === 'busy' ? 'ui.actionBusy' : 'ui.actionUnavailable'));
+    return {
+      id: String(index),
+      label: action.label(),
+      ...(icon === null ? {} : { icon }),
+      ...(off === undefined ? {} : { off }),
+    };
+  });
+  const picked = await injector
+    .get(Menu)
+    .open(opener, { label: translate('ui.moreActions'), groups: [{ items }] });
+  const action = picked === null ? undefined : actions[Number(picked)];
+  const target = action?.pressTarget() ?? null;
+  if (target !== null && blockedOf(target) === null) {
+    target.click();
+  }
+}

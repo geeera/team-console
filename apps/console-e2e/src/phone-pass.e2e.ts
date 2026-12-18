@@ -77,6 +77,28 @@ async function ringOf(heading: Locator): Promise<{ outline: string; slack: numbe
   });
 }
 
+/** The card titles in view that the canvas's corner (minimap, zoom bar) covers, by their text. */
+async function titlesUnderCornerOf(page: Page): Promise<string[]> {
+  const canvas = await boxOf(page.getByTestId('canvas'));
+  const box = await boxOf(page.getByTestId('canvas-corner'));
+  const under: string[] = [];
+  for (const title of await page.locator('[data-testid="canvas-frame"] .cf__title').all()) {
+    const rect = await title.boundingBox();
+    if (rect === null || rect.width === 0) continue;
+    const titleBox = {
+      left: rect.x,
+      right: rect.x + rect.width,
+      top: rect.y,
+      bottom: rect.y + rect.height,
+      width: rect.width,
+    };
+    if (titleBox.right <= canvas.left || titleBox.left >= canvas.right) continue;
+    if (titleBox.bottom <= canvas.top || titleBox.top >= canvas.bottom) continue;
+    if (overlaps(titleBox, box)) under.push((await title.textContent())?.trim() ?? '');
+  }
+  return under;
+}
+
 test.describe('#1423 S8: the phone pass', () => {
   test.beforeAll(async ({ stack }, info) => {
     requireLocalStack(stack);
@@ -210,26 +232,7 @@ test.describe('#1423 S8: the phone pass', () => {
     expect(zoom.bottom).toBeLessThanOrEqual(canvas.bottom);
 
     // A fitted view — the one the canvas opens on, and «Вписать» — keeps every card title clear of that corner.
-    const corner = page.getByTestId('canvas-corner');
-    const titlesUnderCorner = async (): Promise<string[]> => {
-      const box = await boxOf(corner);
-      const under: string[] = [];
-      for (const title of await page.locator('[data-testid="canvas-frame"] .cf__title').all()) {
-        const rect = await title.boundingBox();
-        if (rect === null || rect.width === 0) continue;
-        const titleBox = {
-          left: rect.x,
-          right: rect.x + rect.width,
-          top: rect.y,
-          bottom: rect.y + rect.height,
-          width: rect.width,
-        };
-        if (titleBox.right <= canvas.left || titleBox.left >= canvas.right) continue;
-        if (titleBox.bottom <= canvas.top || titleBox.top >= canvas.bottom) continue;
-        if (overlaps(titleBox, box)) under.push((await title.textContent())?.trim() ?? '');
-      }
-      return under;
-    };
+    const titlesUnderCorner = (): Promise<string[]> => titlesUnderCornerOf(page);
     expect(await titlesUnderCorner(), 'the opening view').toEqual([]);
     await press(page.locator('.dc__zoom').getByTestId('canvas-fit'));
     await settled(page);
@@ -432,5 +435,98 @@ test.describe('#1423 S8: the phone pass', () => {
       expect(overlaps(stamp, box), `the stamp over «${(await element.textContent())?.trim()}»`).toBe(false);
     }
     expect(stamp.right).toBeLessThanOrEqual((await boxOf(result)).right);
+  });
+
+  test('S9a: «Показать» fits the waiting cards after the details panel opens, clear of the corner, at 1280 and 1440', async ({
+    page,
+  }) => {
+    test.skip(isPhone(page), 'the waiting strip has no corner or details panel on the phone');
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/p/${SLUG}/artifacts`);
+      await expect(page.getByTestId('canvas-frame').first()).toBeVisible();
+      await settled(page);
+      const waiting = page.getByTestId('canvas-waiting');
+      await expect(waiting).toBeVisible();
+      await press(waiting);
+      await expect(page.locator('tc-canvas-details')).toBeVisible();
+      await settled(page);
+      // The camera eases over `--dur-slow`; measure where it lands.
+      await page.waitForTimeout(600);
+      const canvas = await boxOf(page.getByTestId('canvas'));
+      const awaiting = page.locator('[data-testid="canvas-frame"]:has(.cf__stamp[data-stamp="awaiting"])');
+      expect(await awaiting.count(), `waiting cards at ${width}`).toBeGreaterThan(0);
+      for (const card of await awaiting.all()) {
+        const box = await boxOf(card);
+        expect(box.left, `a waiting card whole at ${width}`).toBeGreaterThanOrEqual(canvas.left - 0.5);
+        expect(box.right, `a waiting card whole at ${width}`).toBeLessThanOrEqual(canvas.right + 0.5);
+      }
+      expect(await titlesUnderCornerOf(page), `after «Показать» at ${width}`).toEqual([]);
+      const zoom = await boxOf(page.locator('.dc__zoom'));
+      for (const card of await awaiting.all()) {
+        expect(overlaps(await boxOf(card), zoom), `the zoom bar clear of a waiting card at ${width}`).toBe(
+          false,
+        );
+      }
+    }
+    await expectAccessible(page, 'Artifacts after «Показать» at 1440');
+  });
+
+  test('S9a: at 320 the project name stays whole, the actions fold into «Ещё», and Artifacts keeps one header row', async ({
+    page,
+  }) => {
+    test.skip(!isPhone(page), 'a phone width');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/p/${SLUG}/board`);
+    const name = page.getByTestId('shell-switch-name');
+    await expect(name).toHaveText(SLUG);
+    await settled(page);
+    expect(await clippedIn(page, '[data-testid="shell-switch-name"]'), 'the name is not cut at 320').toEqual(
+      [],
+    );
+    const bar = page.locator('header.shell__bar');
+    const more = bar.getByTestId('action-bar-more');
+    await expect(more).toBeVisible();
+    // Commands gives way first; New task stays beside the name.
+    await expect(bar.getByTestId('commands-open')).toBeHidden();
+    await expect(bar.getByTestId('new-task-open')).toBeVisible();
+    expect((await boxOf(more)).right).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await expectAccessible(page, 'project top bar at 320');
+    // The folded Commands still opens the commands.
+    await press(more);
+    const menu = page.getByRole('menu', { name: ru('ui.moreActions') });
+    await expect(menu.getByRole('menuitem', { name: ru('commands.open') })).toBeVisible();
+    await press(menu.getByRole('menuitem', { name: ru('commands.open') }));
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Artifacts: title, «Вид» and refresh on one row, also with a filter picked into «Вид»'s label.
+    await page.goto(`/p/${SLUG}/artifacts`);
+    await expect(page.getByTestId('canvas-frame').first()).toBeVisible();
+    await settled(page);
+    const header = page.locator('.dc__head').first();
+    const oneRow = async (label: string): Promise<void> => {
+      const row = await boxOf(header);
+      expect(row.bottom - row.top, `one header row at 320, ${label}`).toBeLessThanOrEqual(56);
+      expect(row.right, label).toBeLessThanOrEqual(320);
+      await expect(header.getByTestId('action-bar-more'), `no «Ещё», ${label}`).toBeHidden();
+    };
+    await oneRow('no filter');
+    expect(
+      await clippedIn(page, '[data-testid="shell-switch-name"]'),
+      'the name on Artifacts at 320',
+    ).toEqual([]);
+    await press(header.getByTestId('canvas-view-open'));
+    await press(
+      page
+        .getByRole('menu', { name: ru('canvas.viewMenu.open') })
+        .getByRole('menuitemradio', { name: ru('canvas.filter.waiting') }),
+    );
+    await expect(header.getByTestId('canvas-view-open')).toHaveAccessibleName(
+      ru('canvas.viewMenu.active', { filter: ru('canvas.filter.waiting') }),
+    );
+    await oneRow('a filter picked');
+    await expectAccessible(page, 'Artifacts at 320');
   });
 });

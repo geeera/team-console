@@ -353,6 +353,32 @@ export function isolatedName(name: string): string {
       }
     }
 
+    /*
+     * Across a wide board (a 1440 px window) the owner's two panels — Run now (or the «no runner» block) and the team's
+     * Start — stand side by side too, a third each with the runs, so no column runs far past the others.
+     */
+    @container board-jobs (min-width: 1040px) {
+      .board-jobs__body {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      }
+
+      .board-jobs__controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-3) var(--space-6);
+      }
+
+      .board-jobs__controls > * {
+        grid-column: 1 / -1;
+      }
+
+      .board-jobs__controls > .board-jobs__panel,
+      .board-jobs__controls > tc-board-jobs-none {
+        grid-column: auto;
+      }
+    }
+
     .board-jobs__heading:focus {
       outline: none;
     }

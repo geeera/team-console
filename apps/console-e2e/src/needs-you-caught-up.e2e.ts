@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { NeedsYouDto } from '@shared/contracts';
+import type { NeedsYouDto, TeamState, TeamStatusDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
@@ -83,4 +83,39 @@ test('a project that needs setup: its empty Questions puts the setup first, neve
   await expect(empty.getByTestId('empty-setup')).toContainText(ru('questions.empty.openSetup'));
   await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
   await expectAccessible(page, 'Questions, empty, project needs setup');
+});
+
+test('#1423 S9a C3: a paused or failing team’s empty Questions says so with where to act, never «Команды работают»', async ({
+  page,
+}) => {
+  let state: TeamState = 'paused-by-owner';
+  // The stack's own reads, with no questions and the team's state as the case needs it.
+  await page.route('**/api/v1/projects/team-console/questions', async (route) => {
+    const fetched = await fetchRoute(route);
+    await route.fulfill({ response: fetched.response, json: { ...(fetched.json() as object), items: [] } });
+  });
+  await page.route('**/api/v1/projects/team-console/team/status', async (route) => {
+    const fetched = await fetchRoute(route);
+    await route.fulfill({
+      response: fetched.response,
+      json: { ...(fetched.json() as TeamStatusDto), state },
+    });
+  });
+
+  await page.goto('/p/team-console/questions');
+  const empty = page.getByTestId('empty');
+  await expect(empty).toHaveAttribute('data-health', 'paused');
+  await expect(empty).toContainText(ru('questions.empty.pausedTitle'));
+  const action = empty.getByTestId('empty-hold-action');
+  await expect(action).toHaveText(ru('questions.empty.openRuns'));
+  await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
+  await expectAccessible(page, 'Questions, empty, team paused');
+
+  state = 'paused-by-team';
+  await page.reload();
+  await expect(empty).toHaveAttribute('data-health', 'failing');
+  await expect(empty).toContainText(ru('questions.empty.failingTitle'));
+  await expect(page.getByText(ru('needsYou.emptyHint'))).toHaveCount(0);
+  await action.click();
+  await expect(page).toHaveURL(/\/p\/team-console\/board/);
 });

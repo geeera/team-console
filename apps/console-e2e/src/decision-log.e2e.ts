@@ -149,3 +149,48 @@ test('a member reads scope and design only, with the member copy and no owner-on
   ]);
   await expectAccessible(page, 'Decisions, member');
 });
+
+test('#1423 S9a E2: the three filters are chips on one row, «Проект: Все», each opening its list (a sheet on the phone)', async ({
+  page,
+}, testInfo) => {
+  await openDecisions(page, testInfo);
+  await expect(entries(page)).toHaveCount(3);
+  const bar = page.getByRole('group', { name: ru('decisions.filter.label') });
+  const chips = bar.getByRole('combobox');
+  await expect(chips).toHaveCount(3);
+  const all = ru('ui.select.all');
+  const project = bar.getByRole('combobox', { name: ru('decisions.filter.project') });
+  await expect(project).toHaveText(
+    `${ru('ui.select.chipLabel', { label: ru('decisions.filter.project') })} ${all}`,
+  );
+  await expect(bar.getByRole('combobox', { name: ru('decisions.filter.epic') })).toContainText(all);
+  const kind = bar.getByRole('combobox', { name: ru('decisions.filter.kind') });
+  await expect(kind).toContainText(all);
+
+  // One row of chips, as tall as one chip: the phone no longer stacks three full-width selects.
+  const boxes = await chips.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+  );
+  const tops = new Set(boxes.map((box) => Math.round(box.top)));
+  expect(tops.size, 'the chips share one row').toBe(1);
+  const barBox = await bar.boundingBox();
+  expect(barBox?.height ?? 0).toBeLessThanOrEqual(48);
+  expect(await scrollsSideways(page)).toBe(false);
+  await expectAccessible(page, 'Decisions, filter chips');
+
+  // A chip opens its list: under the chip on a Mac, a bottom sheet on the phone; a pick sets the filter and the chip.
+  await kind.click();
+  const listbox = page.getByRole('listbox');
+  await expect(listbox).toBeVisible();
+  if (isPhone(testInfo)) {
+    await expect(page.getByRole('dialog', { name: ru('decisions.filter.kind') })).toBeVisible();
+  } else {
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await expectAccessible(page, 'Decisions, a filter chip open');
+  await listbox.getByRole('option', { name: ru('decisions.kind.scope') }).click();
+  await expect(page).toHaveURL(/kind=scope/);
+  await expect(kind).toContainText(ru('decisions.kind.scope'));
+  await expect(kind.locator('xpath=ancestor::tc-select')).toHaveClass(/tc-select--on/);
+  await expect(kind).toBeFocused();
+});

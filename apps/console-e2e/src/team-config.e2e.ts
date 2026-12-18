@@ -471,7 +471,7 @@ test('on a 375 px phone the sections fold, nothing scrolls sideways and every ta
   }
 });
 
-test('a number left invalid keeps its text and error and blocks the review until it is fixed; languages carry their lang (#1423 S7)', async ({
+test('a number left invalid keeps its text and error and blocks the review until it is fixed; languages carry their lang (#1423 S7, S9a)', async ({
   page,
   stack,
 }, testInfo) => {
@@ -543,6 +543,20 @@ test('a number left invalid keeps its text and error and blocks the review until
     await expect(listbox.locator('[role="option"][data-value="uk"]')).toContainText('Українська');
     await page.keyboard.press('Escape');
     await expect(listbox).toBeHidden();
+
+    // #1423 S9a: the review names both languages as the picker does, by their own names in their own lang.
+    await language.click();
+    await page.getByRole('listbox').locator('[role="option"][data-value="uk"]').click();
+    await expect(language).toHaveAttribute('data-value', 'uk');
+    await review.click();
+    const sheet = page.getByRole('dialog', { name: ru('teamConfig.review.title') });
+    const row = sheet.locator('tr[data-path="language"]');
+    await expect(row.locator('.changes__old')).toHaveText('Русский');
+    await expect(row.locator('.changes__old')).toHaveAttribute('lang', 'ru');
+    const now = row.locator('.changes__new > span').first();
+    await expect(now).toHaveText('Українська');
+    await expect(now).toHaveAttribute('lang', 'uk');
+    await expectAccessible(page, 'Settings › Team, review with the languages by their own names');
   } finally {
     await api.dispose();
   }

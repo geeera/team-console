@@ -210,7 +210,8 @@ describe('ProjectSpacePage', () => {
     vi.spyOn(TestBed.inject(Menu), 'open').mockResolvedValue('0');
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     (bar.querySelector('[data-testid="action-bar-more"]') as HTMLButtonElement).click();
-    await harness.fixture.whenStable();
+    // «Ещё»'s menu is a lazy chunk: wait for the press it hands on, not just a stable app.
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(String(navigate.mock.calls[0]?.[0])).toBe('/analytics?project=tc');
   });
 
