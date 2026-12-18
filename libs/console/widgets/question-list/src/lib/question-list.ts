@@ -366,6 +366,21 @@ export class QuestionList implements AnswerQueueSource {
   });
   /** Whether the poll has read the project's health yet: until then the empty copy claims nothing about the team. */
   protected readonly isHealthKnown = computed(() => this.needsYouCounts.refreshedAt() !== null);
+  /**
+   * «Команды работают» only once both reads say so (#1423 S9b): the poll knows the project's health and this project's
+   * team status was read, is current and says it runs. Before that read, after a failed one, or for another project
+   * the empty list keeps the neutral hint.
+   */
+  protected readonly isTeamAtWork = computed(() => {
+    const project = this.project();
+    return (
+      this.isHealthKnown() &&
+      project !== null &&
+      this.teamStatus.slug() === project.slug &&
+      this.teamStatus.problem() === null &&
+      this.teamStatus.status()?.state === 'running'
+    );
+  });
   /** The empty list's one next action: the caller's, else the project's PM chat for someone who may write it. */
   protected readonly shownEmptyAction = computed<QuestionsEmptyAction | null>(() => {
     const project = this.project();

@@ -16,7 +16,7 @@ import {
 } from '@console/entities/project';
 import { NEEDS_YOU_ITEMS_URL, projectQuestionsUrl, type QuestionItem } from '@console/entities/question';
 import { answerUrl } from '@console/features/answer-question';
-import { TeamStatusStore } from '@console/entities/team-run';
+import { TeamStatusStore, teamStatusUrl } from '@console/entities/team-run';
 import { localShortDayOf, provideConsoleI18n } from '@console/shared/i18n';
 import { ANSWERS } from '@shared/owner-grammar';
 import type {
@@ -50,6 +50,8 @@ function goldenInbox(name: string): GoldenItem[] {
 }
 
 const TC: NeedsYouProjectRef = { slug: 'team-console', name: 'Team Console' };
+/** `questions.empty.hint`: the empty list's words while the team's state is not known. */
+const NEUTRAL_HINT = 'Когда команде понадобится ваше решение';
 
 /** #1423 C1: with nothing waiting, the attention rows sit inside «Всё отвечено», and there is no lead line. */
 function expectCaughtUpWithRows(root: HTMLElement): void {
@@ -720,22 +722,49 @@ describe('QuestionList', () => {
         expect(empty.textContent).not.toContain('Команды работают');
         expect(empty.querySelector('[data-testid="empty-hold-action"]')?.getAttribute('href')).toBe(href);
       }
-      // Another project's status, or a running team, says nothing about this one.
+      // Another project's status says nothing about this one: the neutral hint, never «Команды работают».
       team.slug.set('other');
       await settle();
-      expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Команды работают');
+      const other = root.querySelector('[data-testid="empty"]')?.textContent ?? '';
+      expect(other).toContain(NEUTRAL_HINT);
+      expect(other).not.toContain('Команды работают');
     });
 
-    it('one project that is set up says the team is at work once the poll knows it', async () => {
+    it('one project that is set up says the team is at work once the poll and its team status both know it', async () => {
       const { settle, root } = await render(TC);
       const counts = TestBed.inject(NeedsYouCounts);
       const polled = counts.refresh();
       http.expectOne(NEEDS_YOU_URL).flush({ items: [], projects: [], omittedProjects: [] });
       await polled;
       http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      const team = TestBed.inject(TeamStatusStore);
+      team.slug.set(TC.slug);
+      team.status.set({ state: 'running' } as TeamStatusDto);
       await settle();
 
       expect(root.querySelector('[data-testid="empty"]')?.textContent).toContain('Команды работают');
+    });
+
+    it('keeps the neutral hint while the team status is unread, and for good when its read failed (C3, #1423 S9b)', async () => {
+      const { settle, root } = await render(TC);
+      const counts = TestBed.inject(NeedsYouCounts);
+      const polled = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush({ items: [], projects: [], omittedProjects: [] });
+      await polled;
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      const team = TestBed.inject(TeamStatusStore);
+      const reading = team.load(TC.slug);
+      await settle();
+      const text = (): string => root.querySelector('[data-testid="empty"]')?.textContent ?? '';
+      expect(text()).toContain(NEUTRAL_HINT);
+      expect(text()).not.toContain('Команды работают');
+
+      http.expectOne(teamStatusUrl(TC.slug)).flush({ type: 'x' }, { status: 503, statusText: 'Unavailable' });
+      await reading;
+      await settle();
+      expect(team.phase()).toBe('error');
+      expect(text()).toContain(NEUTRAL_HINT);
+      expect(text()).not.toContain('Команды работают');
     });
   });
 
