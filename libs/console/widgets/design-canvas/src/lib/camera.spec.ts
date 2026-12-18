@@ -39,6 +39,8 @@ describe('camera', () => {
 
   it('names the level of detail by zoom: «Карта», «Обзор», «Детали»', () => {
     expect(lodOf(0.1)).toBe('map');
+    // #1518: a 27 % whole-board fit is «Карта», not frames with 3–5 px chips.
+    expect(lodOf(0.27)).toBe('map');
     expect(lodOf(0.3)).toBe('overview');
     expect(lodOf(0.6)).toBe('overview');
     expect(lodOf(0.9)).toBe('detail');

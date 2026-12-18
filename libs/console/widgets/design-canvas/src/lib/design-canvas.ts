@@ -77,6 +77,8 @@ const PAN_STEP = 120;
 /** The part of a frame the phone opens on: the header and the first columns, readable on a 390 px screen. */
 const PHONE_FOCUS = { w: 900, h: 1300 } as const;
 const ZOOM_STEP = 1.4;
+/** Air around the whole board when it is fitted (the opening and «Вписать»), in screen pixels. */
+const WHOLE_BOARD_PAD = 48;
 /** Air between a fitted board and the minimap/zoom corner, in screen pixels. */
 const CORNER_GAP = 12;
 const FLIGHT_MS = 420;
@@ -351,6 +353,8 @@ export class DesignCanvas {
   protected readonly announcement = signal('');
 
   private placed = false;
+  /** The camera the opening set, while the owner has not moved the board since; `null` once placed by hand. */
+  private openingCamera: Camera | null = null;
   private flightTimer: ReturnType<typeof setTimeout> | null = null;
   private frameRequest: number | null = null;
   private pendingCamera: Camera | null = null;
@@ -364,15 +368,29 @@ export class DesignCanvas {
       const slug = this.slug();
       untracked(() => {
         this.placed = false;
+        this.openingCamera = null;
         void this.store.load(slug);
       });
     });
-    // The first board of a project sets the camera once: the deep link, else the «Ждут вас» frames, else all.
+    // The first board of a project sets the camera once: the deep link, else the whole board (the phone: its first frame).
     effect(() => {
       const layout = this.layout();
       const size = this.size();
       if (layout === null || size.w === 0 || this.placed) return;
       untracked(() => this.place());
+    });
+    // The opening fit follows the viewport's size until the owner moves the board (#1518): the first one can be taken
+    // before the page around the canvas has settled.
+    effect(() => {
+      this.size();
+      untracked(() => {
+        const opening = this.openingCamera;
+        if (opening === null || this.camera() !== opening) {
+          this.openingCamera = null;
+          return;
+        }
+        this.refitOpening();
+      });
     });
     // The viewport is drawn anew after a failed read is retried: its size and wheel follow the element on screen.
     effect((onCleanup) => {
@@ -564,7 +582,7 @@ export class DesignCanvas {
   protected fitAll(): void {
     const bounds = this.layout()?.bounds;
     if (bounds === undefined) return;
-    this.flyClear(bounds, 48);
+    this.flyClear(bounds, WHOLE_BOARD_PAD);
     this.announce(this.t('a11y.fitAll'));
   }
 
@@ -907,14 +925,14 @@ export class DesignCanvas {
       return;
     }
     const first = layout.frames[0];
-    const waiting = unionOf(this.waiting());
     if (this.isPhone() && first !== undefined) {
       this.camera.set(cameraFor(this.focusRectOf(first), this.size(), this.pad()));
     } else {
-      const rect = waiting ?? layout.bounds;
-      const pad = waiting === null ? 48 : this.pad();
-      const opening = cameraFor(rect, this.size(), pad);
+      // #1518 (UX audit P3-6): the whole board, so no frame opens cut at the edge; the «Ждут вас» banner flies to the
+      // waiting ones. Far out it is «Карта», whose names read at any zoom.
+      const opening = cameraFor(layout.bounds, this.size(), WHOLE_BOARD_PAD);
       this.camera.set(opening);
+      this.openingCamera = opening;
       // The corner (minimap, zoom bar) draws with this first camera; once it has a size, the opening view keeps every
       // frame out from under it, unless the owner has already moved the board.
       afterNextRender(
@@ -922,11 +940,23 @@ export class DesignCanvas {
           if (this.camera() !== opening) return;
           // Eased like every other whole view, so the board settles into place rather than jumping (#1423 S9a).
           this.startFlight();
-          this.camera.set(this.clearCameraOf(rect, pad));
+          this.refitOpening();
         },
         { injector: this.injector },
       );
     }
+  }
+
+  /**
+   * The opening's whole-board view again, for the viewport's size now: the page around the canvas can still settle
+   * after the first fit (the header's actions, a banner), and the fit must follow it until the owner moves the board.
+   */
+  private refitOpening(): void {
+    const bounds = this.layout()?.bounds;
+    if (bounds === undefined) return;
+    const camera = this.clearCameraOf(bounds, WHOLE_BOARD_PAD);
+    this.camera.set(camera);
+    this.openingCamera = camera;
   }
 
   /** On the phone a frame opens at its start, at a zoom where its screens draw (spec §6); elsewhere whole. */

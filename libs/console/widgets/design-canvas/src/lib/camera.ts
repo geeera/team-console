@@ -17,8 +17,11 @@ export type Lod = 'map' | 'overview' | 'detail';
 
 export const MIN_ZOOM = 0.04;
 export const MAX_ZOOM = 3;
-/** Below this the board is «Карта»: no image or frame loads. */
-export const MAP_BELOW = 0.2;
+/**
+ * Below this the board is «Карта»: no image or frame loads. #1518 (UX audit P3-6): from 0.2, since at 27 % a frame's
+ * chips and captions drew at 3–5 px; «Карта»'s names read at any zoom.
+ */
+export const MAP_BELOW = 0.3;
 /** Above this the board is «Детали»: captions and chips are readable. */
 export const DETAIL_ABOVE = 0.6;
 
