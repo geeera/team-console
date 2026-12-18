@@ -22,7 +22,9 @@ import {
   AnsweredItem,
   AnsweredItems,
   answeredKeyOf,
+  BOARD_RUNS_QUERY,
   NeedsYouCounts,
+  projectBoardRouteOf,
   projectActionsRouteOf,
   projectSetupRouteOf,
   ProjectsStore,
@@ -63,6 +65,7 @@ import { OrchestrationWait } from '@console/features/orchestration';
 import { StalledJob } from '@console/features/run-now';
 import type { RunNowKind } from '@console/entities/job';
 import { teamLimitsLinkOf } from '@console/entities/team-config';
+import { TeamStatusStore } from '@console/entities/team-run';
 import {
   localDayOf,
   localShortDayOf,
@@ -95,6 +98,7 @@ import type { AnswerCommand, NeedsYouProjectRef, Section } from '@shared/contrac
 import { PERMISSION_NOT_ACCEPTED_PROBLEM, problemSlugOf } from '@shared/contracts';
 
 import { CaughtUpTeams } from './caught-up-teams';
+import { teamHoldOf } from './team-hold';
 
 export { STAMP_HOLD_MS };
 
@@ -186,6 +190,7 @@ export class QuestionList implements AnswerQueueSource {
   private readonly viewer = inject(DesignViewer);
   private readonly router = inject(Router);
   private readonly needsYouCounts = inject(NeedsYouCounts);
+  private readonly teamStatus = inject(TeamStatusStore);
   /** The cards' answer controls: the push button's arrival opens its confirmation on one of them (#1323). */
   private readonly answerControls = viewChildren(AnswerQuestion);
 
@@ -229,6 +234,8 @@ export class QuestionList implements AnswerQueueSource {
   protected readonly budgetStops = signal<readonly QuestionBudgetStop[]>([]);
   /** Needs-you "Open limits" (#688): the project's Settings › Team at the budget. */
   protected readonly limitsLinkOf = teamLimitsLinkOf;
+  protected readonly boardLinkOf = projectBoardRouteOf;
+  protected readonly boardRunsQuery = BOARD_RUNS_QUERY;
   /** Projects whose queued jobs the account's entitlement keeps from starting (#746): one plain row each. */
   protected readonly concurrencyStops = signal<readonly QuestionConcurrencyStop[]>([]);
   /** Actions projects whose workflow drifted (#874): one row each, to the project's Actions setup page. */
@@ -346,6 +353,16 @@ export class QuestionList implements AnswerQueueSource {
   protected readonly projectSetup = computed(() => {
     const project = this.project();
     return project === null ? null : (this.needsYouCounts.setupOf(project.slug) ?? null);
+  });
+  /**
+   * One project's team at a standstill (#1423 C3), from the status its space reads for the paused banner; `null` while
+   * it runs, before that read, or for another project than the one read.
+   */
+  protected readonly teamHold = computed(() => {
+    const project = this.project();
+    return project === null || this.teamStatus.slug() !== project.slug
+      ? null
+      : teamHoldOf(this.teamStatus.status()?.state);
   });
   /** Whether the poll has read the project's health yet: until then the empty copy claims nothing about the team. */
   protected readonly isHealthKnown = computed(() => this.needsYouCounts.refreshedAt() !== null);

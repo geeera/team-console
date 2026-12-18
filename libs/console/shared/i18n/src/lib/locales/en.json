@@ -360,7 +360,15 @@
       "setupTitle": "No questions, but the project needs setup",
       "setupBody": "Finish the project's setup: open it and complete the remaining steps.",
       "openSetup": "Open setup",
-      "writePm": "Message the PM"
+      "writePm": "Message the PM",
+      "pausedTitle": "No questions: the team is paused",
+      "pausedBody": "While the team is stopped, no new questions will come. Resume it when you are ready.",
+      "failingTitle": "No questions: the team stopped after failures",
+      "failingBody": "Several jobs in a row ended in an error, so the team stopped. See what broke, then resume it.",
+      "budgetTitle": "No questions: this month's budget is used up",
+      "budgetBody": "The team stands still until next month. Raise the budget or continue this month.",
+      "openRuns": "Open team jobs",
+      "openLimits": "Open limits"
     }
   },
   "answer": {
@@ -2024,7 +2032,11 @@
     "moreActions": "More actions",
     "moreActionsAttention": "More actions, {{attention}}",
     "actionUnavailable": "Not available right now",
-    "actionBusy": "Already in progress"
+    "actionBusy": "Already in progress",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "All"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -2185,7 +2197,8 @@
       "taskCreate": "Create",
       "taskCreateIn": "Create in {{project}}",
       "taskName": "Title",
-      "taskNameHint": "One sentence: what needs doing."
+      "taskNameHint": "One sentence: what needs doing.",
+      "proseSubtitle": "“We moved the demo to Friday: the client asked to see the whole export, and it will only be ready on Thursday.”"
     },
     "tabBar": {
       "aria": "Sections",
@@ -3695,15 +3708,6 @@
         "normal": "Normal",
         "burn": "Burn",
         "freeze": "Freeze"
-      },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Ukrainian",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
       },
       "cost": {
         "title": "Cost",
@@ -5228,7 +5232,8 @@
       "item": "Only {{key}}",
       "itemRemove": "Show all decisions of the project",
       "failed": "Couldn't apply the filter.",
-      "kindNone": "No kind"
+      "kindNone": "No kind",
+      "label": "Filters"
     },
     "found": "Found: {{n}}",
     "searching": "Searching…",

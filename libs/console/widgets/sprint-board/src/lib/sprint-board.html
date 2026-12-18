@@ -156,6 +156,7 @@
   class="board__sections"
   [class.board__sections--no-sprint]="!board.milestone"
   [class.board__sections--lean]="isLean()"
+  [class.board__sections--lifted]="isLifted()"
   [label]="'board.tabs.label' | transloco"
   [enabled]="compact()"
   [selected]="tab()"

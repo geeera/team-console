@@ -53,32 +53,36 @@
   </p>
   }
 
-  <div class="filters">
-    <tc-field [label]="'decisions.filter.project' | transloco" [optionalHint]="false">
-      <tc-select
-        data-testid="decisions-filter-project"
-        [options]="projectChoices()"
-        [value]="filters().project ?? ''"
-        (valueChange)="onProject($event)"
-      />
-    </tc-field>
-    <tc-field [label]="'decisions.filter.epic' | transloco" [optionalHint]="false">
-      <tc-select
-        data-testid="decisions-filter-epic"
-        [options]="epicPicker().options"
-        [groups]="epicPicker().groups"
-        [value]="epicValue()"
-        (valueChange)="onEpic($event)"
-      />
-    </tc-field>
-    <tc-field [label]="'decisions.filter.kind' | transloco" [optionalHint]="false">
-      <tc-select
-        data-testid="decisions-filter-kind"
-        [options]="kindChoices()"
-        [value]="filters().kind ?? ''"
-        (valueChange)="onKind($event)"
-      />
-    </tc-field>
+  <!-- #1423 S9a (UX audit E2): the three filters are chips on one row, «Проект: Все ▾», each opening its list. -->
+  <div class="filters" role="group" [attr.aria-label]="'decisions.filter.label' | transloco">
+    <tc-select
+      appearance="chip"
+      data-testid="decisions-filter-project"
+      [label]="'decisions.filter.project' | transloco"
+      [options]="projectChoices()"
+      [value]="filters().project ?? ''"
+      [on]="filters().project !== null"
+      (valueChange)="onProject($event)"
+    />
+    <tc-select
+      appearance="chip"
+      data-testid="decisions-filter-epic"
+      [label]="'decisions.filter.epic' | transloco"
+      [options]="epicPicker().options"
+      [groups]="epicPicker().groups"
+      [value]="epicValue()"
+      [on]="filters().epic !== null"
+      (valueChange)="onEpic($event)"
+    />
+    <tc-select
+      appearance="chip"
+      data-testid="decisions-filter-kind"
+      [label]="'decisions.filter.kind' | transloco"
+      [options]="kindChoices()"
+      [value]="filters().kind ?? ''"
+      [on]="filters().kind !== null"
+      (valueChange)="onKind($event)"
+    />
   </div>
 
   @if (hasFilters()) {

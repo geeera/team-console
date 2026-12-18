@@ -136,8 +136,9 @@
   <span tc-top-bar-trailing class="shell__actions">
     <tc-environment-mark />
     <!-- #1423 S8 (F3): the name keeps its room; what does not fit beside it moves into «Ещё». The screen's own actions
-         join this bar through the outlet's injector, so they fold with the shell's. -->
-    <tc-action-bar #bar compact class="shell__bar-actions">
+         join this bar through the outlet's injector, so they fold with the shell's. #1423 S9a: at 320 px even the
+         pinned New task and Commands fold, Commands first, before the name would be cut. -->
+    <tc-action-bar #bar compact foldPinned class="shell__bar-actions">
       <ng-container [ngTemplateOutlet]="screenAction()" [ngTemplateOutletInjector]="bar.outletInjector" />
       @if (showsNotices()) {
       <a

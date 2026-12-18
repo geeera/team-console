@@ -549,7 +549,15 @@ export class DesignCanvas {
     const rect = unionOf(this.waiting());
     if (first === undefined || rect === null) return;
     this.selectedIssue.set(first.feature.issue);
-    this.flyClear(rect);
+    // The selection opens the details panel, which narrows the canvas: fit the view it leaves, not the one before it
+    // (#1423 S9a: at 1280 the right column of cards was cut off and the zoom bar sat on a card).
+    afterNextRender(
+      () => {
+        this.measureViewport();
+        this.flyClear(rect);
+      },
+      { injector: this.injector },
+    );
     this.announce(this.t('a11y.jumped', { n: first.feature.issue, count: first.screenCount }));
   }
 
@@ -911,7 +919,10 @@ export class DesignCanvas {
       // frame out from under it, unless the owner has already moved the board.
       afterNextRender(
         () => {
-          if (this.camera() === opening) this.camera.set(this.clearCameraOf(rect, pad));
+          if (this.camera() !== opening) return;
+          // Eased like every other whole view, so the board settles into place rather than jumping (#1423 S9a).
+          this.startFlight();
+          this.camera.set(this.clearCameraOf(rect, pad));
         },
         { injector: this.injector },
       );
@@ -990,6 +1001,12 @@ export class DesignCanvas {
       if (slot !== undefined) return slot;
     }
     return undefined;
+  }
+
+  /** The viewport's size now, ahead of its observer: a fit right after a layout change needs the new one. */
+  private measureViewport(): void {
+    const element = this.viewport()?.nativeElement;
+    if (element !== undefined) this.size.set({ w: element.clientWidth, h: element.clientHeight });
   }
 
   /** Measures the viewport and takes its wheel (not passive: the page must not scroll under the board). */

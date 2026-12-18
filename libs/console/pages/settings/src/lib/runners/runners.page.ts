@@ -32,7 +32,6 @@ import { teamSettingsUrlOf } from '@console/entities/team-config';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import {
   Button,
-  Field,
   Icon,
   injectRetryFocus,
   SectionIndex,
@@ -58,7 +57,6 @@ import {
   selector: 'tc-runners-page',
   imports: [
     Button,
-    Field,
     Icon,
     LocalTimePipe,
     ProjectDispatchEditor,

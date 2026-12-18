@@ -21,7 +21,6 @@ import {
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { Button, IconButton, type ButtonSize } from '../button/button';
 import { Icon, type IconName } from '../icon/icon';
-import type { MenuItem, MenuSpec } from '../menu/menu';
 
 /**
  * One action of a `tc-action-bar`: the element it sits on is the action itself (a `tc-button`, a link, or a component
@@ -69,40 +68,8 @@ export class ActionBarItem {
     return Math.max(...rects.map((rect) => rect.right)) - Math.min(...rects.map((rect) => rect.left));
   }
 
-  /** Does what a press on the action does: its own click, or its first button or link's. */
-  activate(): void {
-    this.target()?.click();
-  }
-
-  /**
-   * Why the action cannot be pressed now, as its button says it: `disabled`, `aria-disabled` (with the visible reason
-   * it points at through `aria-describedby`, else `unavailable`), or `aria-busy` (`busy`). `null` while it can be.
-   */
-  blocked(): { readonly kind: 'unavailable' | 'busy'; readonly reason: string | null } | null {
-    const target = this.target();
-    if (target === null) {
-      return null;
-    }
-    if (target.getAttribute('aria-busy') === 'true') {
-      return { kind: 'busy', reason: null };
-    }
-    const isDisabled =
-      (target instanceof HTMLButtonElement && target.disabled) ||
-      target.getAttribute('aria-disabled') === 'true';
-    if (!isDisabled) {
-      return null;
-    }
-    const reason = (target.getAttribute('aria-describedby') ?? '')
-      .split(/\s+/)
-      .flatMap((id) => {
-        const text = id === '' ? '' : (target.ownerDocument.getElementById(id)?.textContent ?? '');
-        return text.trim() === '' ? [] : [text.replace(/\s+/g, ' ').trim()];
-      })
-      .join(' ');
-    return { kind: 'unavailable', reason: reason === '' ? null : reason };
-  }
-
-  private target(): HTMLElement | null {
+  /** The button or link a press on the action goes to: the element itself, or its first button or link. */
+  pressTarget(): HTMLElement | null {
     return this.element.matches('button, a')
       ? this.element
       : this.element.querySelector<HTMLElement>('button, a');
@@ -126,7 +93,8 @@ export function inDocumentOrder<T extends { readonly element: Node }>(items: rea
 /**
  * Which actions move into «Ещё» (#1423 O8) so the rest fit `available` px on one row: unpinned ones in DOM order,
  * the first first, until the row plus the «Ещё» button fits. Empty when everything fits as it is. Pinned actions
- * always stay, even when they alone do not fit (the row then wraps, which is the bar's last resort).
+ * stay, even when they alone do not fit (the row then wraps, which is the bar's last resort) — unless `foldsPinned`:
+ * then, once every unpinned action is in «Ещё», the pinned ones follow from the last, so the first one stays longest.
  */
 export function actionsToCollapse(
   widths: readonly number[],
@@ -134,6 +102,7 @@ export function actionsToCollapse(
   gap: number,
   moreWidth: number,
   available: number,
+  foldsPinned = false,
 ): readonly number[] {
   const rowOf = (items: readonly number[]): number =>
     items.reduce((sum, width) => sum + width, 0) + gap * Math.max(items.length - 1, 0);
@@ -141,16 +110,22 @@ export function actionsToCollapse(
   if (rowOf(widths) <= available + 0.5) {
     return [];
   }
+  // The unpinned ones first, from the left; then, where allowed, the pinned ones from the right.
+  const indexes = widths.map((_, index) => index);
+  const order = [
+    ...indexes.filter((index) => !pinned[index]),
+    ...(foldsPinned ? indexes.filter((index) => pinned[index]).reverse() : []),
+  ];
   const collapsed: number[] = [];
   let used = rowOf(widths) + gap + moreWidth;
-  for (let index = 0; index < widths.length && used > available + 0.5; index++) {
-    if (pinned[index] === true) {
-      continue;
+  for (const index of order) {
+    if (used <= available + 0.5) {
+      break;
     }
     collapsed.push(index);
     used -= (widths[index] ?? 0) + gap;
   }
-  return collapsed;
+  return collapsed.sort((a, b) => a - b);
 }
 
 /**
@@ -231,6 +206,11 @@ export class ActionBar {
   readonly size = input<ButtonSize>('md');
   /** «Ещё» as an icon button, for a row of icon buttons (the phone's top bar, #1423 S8). */
   readonly compact = input(false, { transform: booleanAttribute });
+  /**
+   * Pinned actions fold too, last first, once the unpinned ones are all in «Ещё» and the row still does not fit: for a
+   * bar whose neighbour must not be cut (the phone top bar's project name, #1423 S9a), rather than wrap.
+   */
+  readonly foldPinned = input(false, { transform: booleanAttribute });
 
   /**
    * The `ngTemplateOutletInjector` for a template rendered inside the bar from another component's view: it holds
@@ -250,10 +230,8 @@ export class ActionBar {
   protected readonly collapsedCount = signal(0);
   /** What the folded actions have to say (`tcActionAttention`), joined; `null` while none says anything. */
   protected readonly attention = computed(() => {
-    const said = this.collapsed().flatMap((item) => {
-      const text = item.attention();
-      return text === null || text === '' ? [] : [text];
-    });
+    // `null` and an empty string both say nothing.
+    const said = this.collapsed().flatMap((item) => item.attention() || []);
     return said.length === 0 ? null : said.join(', ');
   });
   protected readonly isOpen = signal(false);
@@ -275,6 +253,7 @@ export class ActionBar {
     effect(() => {
       this.items();
       this.collapse();
+      this.foldPinned();
       untracked(() => {
         if (this.isRendered) {
           this.watch();
@@ -307,6 +286,7 @@ export class ActionBar {
         gap,
         more.getBoundingClientRect().width,
         this.host.clientWidth,
+        this.foldPinned(),
       );
       collapsed = indexes.flatMap((index) => items[index] ?? []);
     }
@@ -323,42 +303,13 @@ export class ActionBar {
     if (this.isOpen() || collapsed.length === 0) {
       return;
     }
-    const label = this.transloco.translate('ui.moreActions');
-    const spec: MenuSpec = {
-      label,
-      groups: [
-        {
-          items: collapsed.map((item, index): MenuItem => {
-            const icon = item.icon();
-            // A hidden action that is off or busy stays off in the menu, saying why, instead of doing nothing.
-            const blocked = item.blocked();
-            const off: string | undefined =
-              blocked === null
-                ? undefined
-                : (blocked.reason ??
-                  this.transloco.translate<string>(
-                    blocked.kind === 'busy' ? 'ui.actionBusy' : 'ui.actionUnavailable',
-                  ));
-            return {
-              id: String(index),
-              label: item.label(),
-              ...(icon === null ? {} : { icon }),
-              ...(off === undefined ? {} : { off }),
-            };
-          }),
-        },
-      ],
-    };
     this.isOpen.set(true);
     try {
-      // Loaded on the first press: the shell's top bar is a bar too, and the menu's overlay and sheet would otherwise
-      // land in the app's initial bundle (#123).
-      const { Menu } = await import('../menu/menu');
-      const picked = await this.hostInjector.get(Menu).open(this.more().nativeElement, spec);
-      const item = picked === null ? undefined : collapsed[Number(picked)];
-      if (item !== undefined && item.blocked() === null) {
-        item.activate();
-      }
+      // The menu loads on the first press, so its overlay and sheet stay out of the initial bundle (#123).
+      const { openFoldedActions } = await import('./action-bar-menu');
+      await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed, (key) =>
+        this.transloco.translate<string>(key),
+      );
     } finally {
       this.isOpen.set(false);
     }

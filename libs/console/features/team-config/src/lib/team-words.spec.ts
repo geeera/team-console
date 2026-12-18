@@ -1,5 +1,13 @@
 import { boundedIntegerOf, controlPathOf, sectionOf } from './team-fields';
-import { fieldLabelOf, rawDiffOf, revisionChangesOf, valueTextOf, type Translate } from './team-words';
+import {
+  draftChangeRowsOf,
+  fieldLabelOf,
+  rawDiffOf,
+  revisionChangesOf,
+  valueLangOf,
+  valueTextOf,
+  type Translate,
+} from './team-words';
 
 /** Echoes the key and its params, so the spec reads which copy a path takes. */
 const t: Translate = (key, params) => (params === undefined ? key : `${key}${JSON.stringify(params)}`);
@@ -24,6 +32,24 @@ describe('valueTextOf', () => {
     expect(valueTextOf(t, 'en', 'budget.monthly_usd', null)).toBe('teamConfig.value.noBudget');
     expect(valueTextOf(t, 'en', 'gates.code_paths', ['apps/**', 'libs/**'])).toBe('apps/**, libs/**');
     expect(valueTextOf(t, 'en', 'access.source', 'subscription')).toBe('teamConfig.value.subscription');
+  });
+
+  it('names a team language by its own name in its own lang, as the picker does (#1423 S9a)', () => {
+    expect(valueTextOf(t, 'ru', 'language', 'uk')).toBe('Українська');
+    expect(valueTextOf(t, 'en', 'language', 'pt-BR')).toBe('Português');
+    expect(valueLangOf('language', 'uk')).toBe('uk');
+    expect(valueLangOf('language', 'xx')).toBeNull();
+    expect(valueLangOf('roles.dev.model', 'en')).toBeNull();
+    expect(draftChangeRowsOf(t, 'ru', [{ path: 'language', from: 'ru', to: 'uk' }])).toEqual([
+      {
+        path: 'language',
+        label: 'teamConfig.field.language',
+        from: 'Русский',
+        to: 'Українська',
+        fromLang: 'ru',
+        toLang: 'uk',
+      },
+    ]);
   });
 
   it('keeps markup a value might carry as plain text (threat model T4)', () => {
@@ -80,8 +106,9 @@ describe('revisionChangesOf', () => {
       {
         path: 'language',
         label: 'teamConfig.field.language',
-        from: 'teamConfig.rules.language.en',
+        from: 'English',
         to: 'teamConfig.history.removed',
+        fromLang: 'en',
       },
     ]);
   });

@@ -68,231 +68,241 @@ export function isolatedName(name: string): string {
     TranslocoPipe,
   ],
   template: `
-    <!-- #1423 C6: a kicker at the level of the column's other sections (PR, runs), not a title over them. -->
-    <h2 #heading class="board-jobs__heading tc-kicker" tabindex="-1">{{ 'jobs.view.title' | transloco }}</h2>
-
-    @if (isLoading()) {
-      <tc-state-block
-        kind="loading"
-        compact
-        data-testid="jobs-loading"
-        [title]="'jobs.view.loading' | transloco"
-      />
-    } @else {
-      @if (noneKind(); as none) {
-        <tc-board-jobs-none
-          [kind]="none"
-          [projectName]="projectLabel()"
-          [runnerName]="d3RunnerLabel()"
-          [people]="nonePeople()"
-        />
-        @if (canRun()) {
-          <!-- No runner: Start stays in place, held back with its reason; Stop still works on a run already on. -->
-          <ng-container [ngTemplateOutlet]="orchestration" />
-        }
-      } @else {
-        <!-- One polite region: a change from ready to offline on refresh is announced once. -->
-        <div
-          class="board-jobs__availability"
-          role="status"
-          data-testid="jobs-availability"
-          [attr.data-availability]="store.availability()"
-        >
-          @switch (store.availability()) {
-            @case ('offline') {
-              <div tc-callout tone="warning" class="board-jobs__line">
-                <p>
-                  <tc-icon name="offline" size="sm" />
-                  <strong>{{ 'jobs.availability.offlineLead' | transloco }}</strong
-                  >&ngsp;
-                  @if (canRun()) {
-                    {{ 'jobs.availability.offlineOwner' | transloco }}&ngsp;<a
-                      routerLink="/settings/runners"
-                      data-testid="jobs-availability-runners"
-                      >{{ 'jobs.availability.runners' | transloco }}</a
-                    >
-                  } @else {
-                    {{ 'jobs.availability.offlineMember' | transloco }}
-                  }
-                </p>
-              </div>
-            }
-            @case ('paused') {
-              <div tc-callout tone="warning" class="board-jobs__line">
-                <p>
-                  <tc-icon name="pause" size="sm" />
-                  @if (ownerPause(); as pause) {
-                    <strong>{{
-                      'jobs.availability.pausedUntil.' + pause.reason | transloco: { time: pause.time }
-                    }}</strong
-                    >&ngsp;
-                    {{ 'jobs.availability.pausedOwner' | transloco }}
-                  } @else {
-                    <strong>{{ 'jobs.availability.pausedLead' | transloco }}</strong
-                    >&ngsp;
-                    {{ 'jobs.availability.pausedMember' | transloco }}
-                  }
-                </p>
-              </div>
-            }
-            @case ('limited') {
-              <!-- #1326 §4.4: every eligible runner is at cap 0; Run now still queues, the job waits for the reset. -->
-              <div tc-callout tone="warning" class="board-jobs__line">
-                <p>
-                  <tc-icon name="hourglass" size="sm" />
-                  <strong>{{
-                    store.limitedUntil() === null
-                      ? ('jobs.hold.limitUnknown' | transloco)
-                      : (limitedKey()
-                        | transloco
-                          : {
-                              time: store.limitedUntil() ?? '' | localTime,
-                              day: store.limitedUntil() ?? '' | localDay,
-                            })
-                  }}</strong>
-                  @if (canRun()) {
-                    &ngsp;<a [routerLink]="limitsLink" data-testid="jobs-availability-limits">{{
-                      'jobs.hold.more' | transloco
-                    }}</a>
-                  }
-                </p>
-              </div>
-            }
-          }
-        </div>
-        @if (showsRunNow()) {
-          <tc-run-now
-            class="board-jobs__panel"
-            [slug]="slug()"
-            [waiting]="waitsFor()"
-            (enqueued)="onEnqueued($event)"
-          />
-          @if (canRun()) {
-            <ng-container [ngTemplateOutlet]="orchestration" />
-          }
-        } @else if (store.status() === 'ready') {
-          <p class="board-jobs__member" data-testid="jobs-member-line">
-            <tc-icon name="lock" size="sm" />
-            <span dir="auto">{{
-              ownersLabel() === ''
-                ? ('jobs.member.line' | transloco)
-                : ('jobs.member.lineNamed' | transloco: { owners: ownersLabel() })
-            }}</span>
-          </p>
-          <!-- #1036: a member follows the team run on its own page, read-only; the board itself never reads the run. -->
-          <tc-run-board-line [slug]="slug()" />
-        }
-      }
-    }
-
-    <!-- The board's runs heading (#1423 C6): over the jobs a runner holds and the last ones, under Run now. -->
-    <ng-content />
-
-    @if (!isLoading()) {
-      @switch (store.status()) {
-        @case ('forbidden') {
+    <!-- #1423 S9a: what the owner does (Run now, Start) and what the runners hold; side by side once the column is wide
+         (the board's empty-sprint layout gives it the whole width under the tasks and PRs). -->
+    <div class="board-jobs__body">
+      <div class="board-jobs__controls">
+        <!-- #1423 C6: a kicker at the level of the column's other sections (PR, runs), not a title over them. Side by
+             side, it heads the controls and lines up with the runs heading. -->
+        <h2 #heading class="board-jobs__heading tc-kicker" tabindex="-1">
+          {{ 'jobs.view.title' | transloco }}
+        </h2>
+        @if (isLoading()) {
           <tc-state-block
-            kind="empty"
+            kind="loading"
             compact
-            icon="lock"
-            data-testid="jobs-forbidden"
-            [title]="'jobs.view.forbiddenTitle' | transloco"
-            [description]="'jobs.view.forbiddenHint' | transloco"
+            data-testid="jobs-loading"
+            [title]="'jobs.view.loading' | transloco"
           />
-        }
-        @case ('error') {
-          <tc-state-block
-            kind="error"
-            compact
-            data-testid="jobs-error"
-            [title]="'jobs.view.errorTitle' | transloco"
-            [description]="failureKey(store.failure()) | transloco"
-          >
-            <button tc-button tc-state-action type="button" (click)="refresh()">
-              {{ 'ui.error.retry' | transloco }}
-            </button>
-          </tc-state-block>
-        }
-        @case ('ready') {
-          <!-- #1423 V10: both lists on one surface instead of bare text between cards. -->
-          <div class="board-jobs__lists" data-testid="jobs-lists">
-            <div class="board-jobs__head">
-              <h3 class="board-jobs__title">{{ 'jobs.view.current' | transloco }}</h3>
-              <button
-                tc-button
-                size="sm"
-                variant="quiet"
-                type="button"
-                class="board-jobs__refresh"
-                data-testid="jobs-refresh"
-                [loading]="store.refreshing()"
-                (click)="refresh()"
-              >
-                <tc-icon name="refresh" size="sm" />
-                {{ 'jobs.view.refresh' | transloco }}
-              </button>
-            </div>
-            @if (store.failure(); as stale) {
-              <p class="board-jobs__note" role="status" data-testid="jobs-stale">
-                {{ 'jobs.view.staleNote' | transloco }} {{ failureKey(stale) | transloco }}
-              </p>
+        } @else {
+          @if (noneKind(); as none) {
+            <tc-board-jobs-none
+              [kind]="none"
+              [projectName]="projectLabel()"
+              [runnerName]="d3RunnerLabel()"
+              [people]="nonePeople()"
+            />
+            @if (canRun()) {
+              <!-- No runner: Start stays in place, held back with its reason; Stop still works on a run already on. -->
+              <ng-container [ngTemplateOutlet]="orchestration" />
             }
-            @if (store.current().length > 0) {
-              <ul class="board-jobs__list" data-testid="jobs-current">
-                @for (job of store.current(); track job.id) {
-                  <li>
-                    <tc-job-card
-                      [job]="job"
-                      [runnerName]="runnerOf(job)"
-                      [events]="store.eventsOf(job.id)"
-                      [eventsFailed]="store.eventFailures().has(job.id)"
-                      [actionsSetupLink]="actionsSetupLink()"
-                      [isOwner]="canRun()"
-                      [heldRunnerName]="heldRunnerOf(job)"
-                      [limitsLink]="limitsLink"
-                      [showsCost]="ownsAccount()"
-                    />
-                  </li>
+          } @else {
+            <!-- One polite region: a change from ready to offline on refresh is announced once. -->
+            <div
+              class="board-jobs__availability"
+              role="status"
+              data-testid="jobs-availability"
+              [attr.data-availability]="store.availability()"
+            >
+              @switch (store.availability()) {
+                @case ('offline') {
+                  <div tc-callout tone="warning" class="board-jobs__line">
+                    <p>
+                      <tc-icon name="offline" size="sm" />
+                      <strong>{{ 'jobs.availability.offlineLead' | transloco }}</strong
+                      >&ngsp;
+                      @if (canRun()) {
+                        {{ 'jobs.availability.offlineOwner' | transloco }}&ngsp;<a
+                          routerLink="/settings/runners"
+                          data-testid="jobs-availability-runners"
+                          >{{ 'jobs.availability.runners' | transloco }}</a
+                        >
+                      } @else {
+                        {{ 'jobs.availability.offlineMember' | transloco }}
+                      }
+                    </p>
+                  </div>
                 }
-              </ul>
-            } @else {
+                @case ('paused') {
+                  <div tc-callout tone="warning" class="board-jobs__line">
+                    <p>
+                      <tc-icon name="pause" size="sm" />
+                      @if (ownerPause(); as pause) {
+                        <strong>{{
+                          'jobs.availability.pausedUntil.' + pause.reason | transloco: { time: pause.time }
+                        }}</strong
+                        >&ngsp;
+                        {{ 'jobs.availability.pausedOwner' | transloco }}
+                      } @else {
+                        <strong>{{ 'jobs.availability.pausedLead' | transloco }}</strong
+                        >&ngsp;
+                        {{ 'jobs.availability.pausedMember' | transloco }}
+                      }
+                    </p>
+                  </div>
+                }
+                @case ('limited') {
+                  <!-- #1326 §4.4: every eligible runner is at cap 0; Run now still queues, the job waits for the reset. -->
+                  <div tc-callout tone="warning" class="board-jobs__line">
+                    <p>
+                      <tc-icon name="hourglass" size="sm" />
+                      <strong>{{
+                        store.limitedUntil() === null
+                          ? ('jobs.hold.limitUnknown' | transloco)
+                          : (limitedKey()
+                            | transloco
+                              : {
+                                  time: store.limitedUntil() ?? '' | localTime,
+                                  day: store.limitedUntil() ?? '' | localDay,
+                                })
+                      }}</strong>
+                      @if (canRun()) {
+                        &ngsp;<a [routerLink]="limitsLink" data-testid="jobs-availability-limits">{{
+                          'jobs.hold.more' | transloco
+                        }}</a>
+                      }
+                    </p>
+                  </div>
+                }
+              }
+            </div>
+            @if (showsRunNow()) {
+              <tc-run-now
+                class="board-jobs__panel"
+                [slug]="slug()"
+                [waiting]="waitsFor()"
+                (enqueued)="onEnqueued($event)"
+              />
+              @if (canRun()) {
+                <ng-container [ngTemplateOutlet]="orchestration" />
+              }
+            } @else if (store.status() === 'ready') {
+              <p class="board-jobs__member" data-testid="jobs-member-line">
+                <tc-icon name="lock" size="sm" />
+                <span dir="auto">{{
+                  ownersLabel() === ''
+                    ? ('jobs.member.line' | transloco)
+                    : ('jobs.member.lineNamed' | transloco: { owners: ownersLabel() })
+                }}</span>
+              </p>
+              <!-- #1036: a member follows the team run on its own page, read-only; the board itself never reads the run. -->
+              <tc-run-board-line [slug]="slug()" />
+            }
+          }
+        }
+      </div>
+
+      <div class="board-jobs__runs">
+        <!-- The board's runs heading (#1423 C6): over the jobs a runner holds and the last ones, under Run now. -->
+        <ng-content />
+
+        @if (!isLoading()) {
+          @switch (store.status()) {
+            @case ('forbidden') {
               <tc-state-block
                 kind="empty"
                 compact
-                data-testid="jobs-empty"
-                [title]="'jobs.view.empty' | transloco"
-                [description]="
-                  (canRun() && noneKind() === null ? 'jobs.view.emptyHint' : 'jobs.view.emptyHintMember')
-                    | transloco
-                "
+                icon="lock"
+                data-testid="jobs-forbidden"
+                [title]="'jobs.view.forbiddenTitle' | transloco"
+                [description]="'jobs.view.forbiddenHint' | transloco"
               />
             }
-            @if (store.recent().length > 0) {
-              <h3 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h3>
-              <ul class="board-jobs__list" data-testid="jobs-recent">
-                @for (job of store.recent(); track job.id) {
-                  <li>
-                    <tc-job-card
-                      [job]="job"
-                      [runnerName]="runnerOf(job)"
-                      [events]="store.eventsOf(job.id)"
-                      [actionsSetupLink]="actionsSetupLink()"
-                      [showsCost]="ownsAccount()"
-                    />
-                  </li>
-                }
-              </ul>
-            } @else if (store.current().length > 0) {
-              <!-- With nothing running either, the empty line above already says the whole section is empty. -->
-              <h3 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h3>
-              <p class="board-jobs__note" data-testid="jobs-recent-empty">
-                {{ 'jobs.view.recentEmpty' | transloco }}
-              </p>
+            @case ('error') {
+              <tc-state-block
+                kind="error"
+                compact
+                data-testid="jobs-error"
+                [title]="'jobs.view.errorTitle' | transloco"
+                [description]="failureKey(store.failure()) | transloco"
+              >
+                <button tc-button tc-state-action type="button" (click)="refresh()">
+                  {{ 'ui.error.retry' | transloco }}
+                </button>
+              </tc-state-block>
             }
-          </div>
+            @case ('ready') {
+              <!-- #1423 V10: both lists on one surface instead of bare text between cards. -->
+              <div class="board-jobs__lists" data-testid="jobs-lists">
+                <div class="board-jobs__head">
+                  <h3 class="board-jobs__title">{{ 'jobs.view.current' | transloco }}</h3>
+                  <button
+                    tc-button
+                    size="sm"
+                    variant="quiet"
+                    type="button"
+                    class="board-jobs__refresh"
+                    data-testid="jobs-refresh"
+                    [loading]="store.refreshing()"
+                    (click)="refresh()"
+                  >
+                    <tc-icon name="refresh" size="sm" />
+                    {{ 'jobs.view.refresh' | transloco }}
+                  </button>
+                </div>
+                @if (store.failure(); as stale) {
+                  <p class="board-jobs__note" role="status" data-testid="jobs-stale">
+                    {{ 'jobs.view.staleNote' | transloco }} {{ failureKey(stale) | transloco }}
+                  </p>
+                }
+                @if (store.current().length > 0) {
+                  <ul class="board-jobs__list" data-testid="jobs-current">
+                    @for (job of store.current(); track job.id) {
+                      <li>
+                        <tc-job-card
+                          [job]="job"
+                          [runnerName]="runnerOf(job)"
+                          [events]="store.eventsOf(job.id)"
+                          [eventsFailed]="store.eventFailures().has(job.id)"
+                          [actionsSetupLink]="actionsSetupLink()"
+                          [isOwner]="canRun()"
+                          [heldRunnerName]="heldRunnerOf(job)"
+                          [limitsLink]="limitsLink"
+                          [showsCost]="ownsAccount()"
+                        />
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <tc-state-block
+                    kind="empty"
+                    compact
+                    data-testid="jobs-empty"
+                    [title]="'jobs.view.empty' | transloco"
+                    [description]="
+                      (canRun() && noneKind() === null ? 'jobs.view.emptyHint' : 'jobs.view.emptyHintMember')
+                        | transloco
+                    "
+                  />
+                }
+                @if (store.recent().length > 0) {
+                  <h3 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h3>
+                  <ul class="board-jobs__list" data-testid="jobs-recent">
+                    @for (job of store.recent(); track job.id) {
+                      <li>
+                        <tc-job-card
+                          [job]="job"
+                          [runnerName]="runnerOf(job)"
+                          [events]="store.eventsOf(job.id)"
+                          [actionsSetupLink]="actionsSetupLink()"
+                          [showsCost]="ownsAccount()"
+                        />
+                      </li>
+                    }
+                  </ul>
+                } @else if (store.current().length > 0) {
+                  <!-- With nothing running either, the empty line above already says the whole section is empty. -->
+                  <h3 class="board-jobs__title">{{ 'jobs.view.recent' | transloco }}</h3>
+                  <p class="board-jobs__note" data-testid="jobs-recent-empty">
+                    {{ 'jobs.view.recentEmpty' | transloco }}
+                  </p>
+                }
+              </div>
+            }
+          }
         }
-      }
-    }
+      </div>
+    </div>
 
     <ng-template #orchestration>
       <tc-orchestration-controls
@@ -308,10 +318,65 @@ export function isolatedName(name: string): string {
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
+      container: board-jobs / inline-size;
     }
 
     .board-jobs__heading {
       margin: 0;
+    }
+
+    /* Narrow, the two groups are not boxes at all: one column, one gap, as before them. */
+    .board-jobs__body,
+    .board-jobs__controls,
+    .board-jobs__runs {
+      display: contents;
+    }
+
+    /*
+     * #1423 S9a: given a wide column (the empty-sprint board puts the jobs under the tasks and PRs, across the board),
+     * the controls and the runs stand side by side instead of one long rail beside a short task column.
+     */
+    @container board-jobs (min-width: 640px) {
+      .board-jobs__body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-3) var(--space-6);
+      }
+
+      .board-jobs__controls,
+      .board-jobs__runs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+    }
+
+    /*
+     * Across a wide board (a 1440 px window) the owner's two panels — Run now (or the «no runner» block) and the team's
+     * Start — stand side by side too, a third each with the runs, so no column runs far past the others.
+     */
+    @container board-jobs (min-width: 1040px) {
+      .board-jobs__body {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      }
+
+      .board-jobs__controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-3) var(--space-6);
+      }
+
+      .board-jobs__controls > * {
+        grid-column: 1 / -1;
+      }
+
+      .board-jobs__controls > .board-jobs__panel,
+      .board-jobs__controls > tc-board-jobs-none {
+        grid-column: auto;
+      }
     }
 
     .board-jobs__heading:focus {

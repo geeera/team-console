@@ -360,7 +360,15 @@
       "setupTitle": "Nenhuma pergunta, mas o projeto requer setup",
       "setupBody": "Conclua o setup do projeto: abra-o e complete as etapas que faltam.",
       "openSetup": "Abrir setup",
-      "writePm": "Escrever ao PM"
+      "writePm": "Escrever ao PM",
+      "pausedTitle": "Nenhuma pergunta: a equipe está em pausa",
+      "pausedBody": "Enquanto a equipe estiver parada, não chegarão perguntas novas. Retome-a quando estiver pronto.",
+      "failingTitle": "Nenhuma pergunta: a equipe parou depois de falhas",
+      "failingBody": "Vários jobs seguidos terminaram com erro e a equipe parou. Veja o que quebrou e depois retome-a.",
+      "budgetTitle": "Nenhuma pergunta: o orçamento do mês acabou",
+      "budgetBody": "A equipe fica parada até o próximo mês. Aumente o orçamento ou continue neste mês.",
+      "openRuns": "Abrir os jobs da equipe",
+      "openLimits": "Abrir limites"
     }
   },
   "answer": {
@@ -2024,7 +2032,11 @@
     "moreActions": "Mais ações",
     "moreActionsAttention": "Mais ações, {{attention}}",
     "actionUnavailable": "Indisponível no momento",
-    "actionBusy": "Já em andamento"
+    "actionBusy": "Já em andamento",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "Todos"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -2185,7 +2197,8 @@
       "taskCreate": "Criar",
       "taskCreateIn": "Criar em {{project}}",
       "taskName": "Título",
-      "taskNameHint": "Em uma frase: o que precisa ser feito."
+      "taskNameHint": "Em uma frase: o que precisa ser feito.",
+      "proseSubtitle": "“Passamos a demo para sexta: o cliente pediu para ver a exportação completa, que só fica pronta na quinta.”"
     },
     "tabBar": {
       "aria": "Seções",
@@ -3695,15 +3708,6 @@
         "normal": "Normal",
         "burn": "Consumir backlog",
         "freeze": "Freeze"
-      },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Українська",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
       },
       "cost": {
         "title": "Custo",
@@ -5228,7 +5232,8 @@
       "item": "Só {{key}}",
       "itemRemove": "Mostrar todas as decisões do projeto",
       "failed": "Não foi possível aplicar o filtro.",
-      "kindNone": "Sem tipo"
+      "kindNone": "Sem tipo",
+      "label": "Filtros"
     },
     "found": "Encontradas: {{n}}",
     "searching": "Pesquisando…",

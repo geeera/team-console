@@ -65,6 +65,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'Weitere Aktionen, {{attention}}',
       actionUnavailable: 'Gerade nicht verfügbar',
       actionBusy: 'Läuft bereits',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'Alle',
+      },
     },
   },
   en: {
@@ -132,6 +136,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'More actions, {{attention}}',
       actionUnavailable: 'Not available right now',
       actionBusy: 'Already in progress',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'All',
+      },
     },
   },
   es: {
@@ -199,6 +207,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'Más acciones, {{attention}}',
       actionUnavailable: 'No disponible ahora',
       actionBusy: 'Ya en curso',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'Todos',
+      },
     },
   },
   pl: {
@@ -266,6 +278,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'Więcej działań, {{attention}}',
       actionUnavailable: 'Teraz niedostępne',
       actionBusy: 'Już trwa',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'Wszystkie',
+      },
     },
   },
   'pt-BR': {
@@ -333,6 +349,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'Mais ações, {{attention}}',
       actionUnavailable: 'Indisponível no momento',
       actionBusy: 'Já em andamento',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'Todos',
+      },
     },
   },
   ru: {
@@ -400,6 +420,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'Другие действия, {{attention}}',
       actionUnavailable: 'Сейчас недоступно',
       actionBusy: 'Уже выполняется',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'Все',
+      },
     },
   },
   uk: {
@@ -467,6 +491,10 @@ export const KIT_COPY = {
       moreActionsAttention: 'Інші дії, {{attention}}',
       actionUnavailable: 'Зараз недоступно',
       actionBusy: 'Уже виконується',
+      select: {
+        chipLabel: '{{label}}:',
+        all: 'Усі',
+      },
     },
   },
 } as const;

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import type { Meta, StoryObj } from '@storybook/angular';
+import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { darkTheme, phoneViewport, pultDay, pultNight, reducedMotion } from '../../../.storybook/stories';
 import { Field } from '../field/field';
@@ -103,6 +103,70 @@ class SelectStory {
   );
 }
 
+/**
+ * A filter bar (#1423 S9a, UX audit E2): chip selects in one wrapping row, the way Decisions, Analytics and Runners use
+ * them. The «all» option shows short («Все»); a chip set to anything else takes the active look.
+ */
+@Component({
+  selector: 'tc-story-select-chips',
+  imports: [Select],
+  template: `
+    <div
+      role="group"
+      [attr.aria-label]="label('label')"
+      style="display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: var(--dialog-max-w)"
+    >
+      <tc-select
+        appearance="chip"
+        [label]="label('runnerLabel')"
+        [options]="runners()"
+        [value]="runner()"
+        [on]="runner() !== ''"
+        (valueChange)="runner.set($event)"
+      />
+      <tc-select
+        appearance="chip"
+        [label]="label('label')"
+        [options]="kinds()"
+        [value]="kind()"
+        [on]="kind() !== ''"
+        (valueChange)="kind.set($event)"
+      />
+    </div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SelectChipsStory {
+  private readonly transloco = inject(TranslocoService);
+
+  readonly initialKind = input('');
+  readonly runner = linkedSignal(() => '');
+  readonly kind = linkedSignal(() => this.initialKind());
+
+  protected label(key: string): string {
+    return this.transloco.translate(`stories.select.${key}`);
+  }
+
+  private all(): SelectOption {
+    return {
+      value: '',
+      label: this.transloco.translate('stories.select.none'),
+      short: this.transloco.translate('ui.select.all'),
+    };
+  }
+
+  protected readonly runners = computed((): readonly SelectOption[] => [
+    this.all(),
+    { value: 'mac', label: 'Mac mini' },
+    { value: 'vps', label: 'VPS' },
+  ]);
+
+  protected readonly kinds = computed((): readonly SelectOption[] => [
+    this.all(),
+    ...KINDS.map((kind) => ({ value: kind, label: this.transloco.translate(`jobs.kind.${kind}`) })),
+  ]);
+}
+
 const meta: Meta<SelectStory> = {
   title: 'Kit/Select',
   component: SelectStory,
@@ -153,3 +217,21 @@ export const Dark: Story = { ...darkTheme, play: opened };
 export const ReducedMotion: Story = { ...reducedMotion, play: opened };
 export const PultDay: Story = { ...pultDay, play: opened };
 export const PultNight: Story = { ...pultNight, play: opened };
+
+/** #1423 S9a: chip selects in a filter bar; the second one set, so it shows the active look. */
+export const FilterChips: StoryObj<SelectChipsStory> = {
+  decorators: [moduleMetadata({ imports: [SelectChipsStory] })],
+  args: { initialKind: 'slot-dev' },
+  render: (args) => ({ props: args, template: '<tc-story-select-chips [initialKind]="initialKind" />' }),
+};
+export const FilterChipsOpen: StoryObj<SelectChipsStory> = {
+  ...FilterChips,
+  play: async () => {
+    await userEvent.click(document.querySelectorAll('[role="combobox"]')[1] as HTMLElement);
+    await waitFor(() => expect(document.querySelector('[role="listbox"]')).not.toBeNull());
+  },
+};
+/** On the phone the chips wrap and the list opens as a bottom sheet. */
+export const FilterChipsPhone: StoryObj<SelectChipsStory> = { ...FilterChips, ...phoneViewport };
+export const FilterChipsDark: StoryObj<SelectChipsStory> = { ...FilterChips, ...darkTheme };
+export const FilterChipsPultNight: StoryObj<SelectChipsStory> = { ...FilterChips, ...pultNight };

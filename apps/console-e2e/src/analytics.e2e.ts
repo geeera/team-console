@@ -359,6 +359,10 @@ test('the owner reaches analytics from the nav, the project and the run, and the
   await expect(page).toHaveURL(/\/analytics\?range=30d$/);
   await loaded(page, 5);
   await expect(scope(page)).toHaveAttribute('data-value', '');
+  // #1423 S9a (E2): the scope is a filter chip named by its label, «Что считать: Все».
+  await expect(page.getByRole('combobox', { name: ru('analytics.scopeLabel') })).toHaveText(
+    `${ru('ui.select.chipLabel', { label: ru('analytics.scopeLabel') })} ${ru('ui.select.all')}`,
+  );
   // «Спринт» is a project's: every project together has none.
   await expect(range(page, 'sprint')).toHaveCount(0);
   await expectAccessible(page, 'Analytics, every project');

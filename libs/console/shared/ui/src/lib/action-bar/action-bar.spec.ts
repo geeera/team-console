@@ -12,6 +12,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Button } from '../button/button';
 import { Menu, type MenuSpec } from '../menu/menu';
+import { blockedOf } from './action-bar-menu';
 import { ACTION_BAR, ActionBar, ActionBarItem, actionsToCollapse, inDocumentOrder } from './action-bar';
 
 describe('actionsToCollapse', () => {
@@ -32,6 +33,37 @@ describe('actionsToCollapse', () => {
 
   it('skips pinned actions in DOM order and takes the next unpinned one', () => {
     expect(actionsToCollapse([100, 100, 100], [true, false, false], 8, 60, 280)).toEqual([1]);
+  });
+
+  it('folds pinned actions too with foldsPinned, the last first, once the unpinned ones are gone (#1423 S9a)', () => {
+    // Unpinned first: 0 out leaves 100 + 8 + 100 + 8 + 60 = 276 ≤ 280.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 280, true)).toEqual([1]);
+    // 1 out leaves 276 > 200; then the last pinned (2): 168 ≤ 200.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 200, true)).toEqual([1, 2]);
+    // Nothing fits but «Ещё»: every action folds, reported in DOM order.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 70, true)).toEqual([0, 1, 2]);
+    // Without it the pinned ones stay.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 70)).toEqual([1]);
+  });
+});
+
+describe('blockedOf', () => {
+  it('reads why a folded action cannot be pressed from its button: busy, off with its reason, off without one', () => {
+    const reason = document.createElement('span');
+    reason.id = 'why-off';
+    reason.textContent = '  Nothing   to share ';
+    document.body.append(reason);
+    const button = document.createElement('button');
+    expect(blockedOf(null)).toBeNull();
+    expect(blockedOf(button)).toBeNull();
+    button.setAttribute('aria-busy', 'true');
+    expect(blockedOf(button)).toEqual({ kind: 'busy', reason: null });
+    button.removeAttribute('aria-busy');
+    button.disabled = true;
+    expect(blockedOf(button)).toEqual({ kind: 'unavailable', reason: null });
+    button.setAttribute('aria-describedby', 'why-off missing');
+    expect(blockedOf(button)).toEqual({ kind: 'unavailable', reason: 'Nothing to share' });
+    reason.remove();
   });
 });
 

@@ -68,6 +68,36 @@ async function expectBacklogUnder(page: Page, strip: Locator): Promise<void> {
   expect(tasksBox.y + tasksBox.height - (backlogBox.y + backlogBox.height)).toBeLessThan(64);
 }
 
+/**
+ * #1423 S9a: the short tasks column and the PRs stand side by side, and the team's jobs take the row under both across
+ * the board — no rail running ~700 px past the tasks. Across the board the jobs lay their controls and their runs side
+ * by side, so neither half leaves a long void beside the other.
+ */
+async function expectBalanced(page: Page): Promise<void> {
+  const boxOf = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    if (box === null) {
+      throw new Error(`${String(locator)} has no box`);
+    }
+    return { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height };
+  };
+  const tasks = await boxOf(page.locator('.board__tasks'));
+  const pulls = await boxOf(page.getByTestId('pulls'));
+  const runs = await boxOf(page.getByTestId('runs'));
+  expect(pulls.left, 'the PRs beside the tasks').toBeGreaterThan(tasks.right);
+  expect(runs.top, 'the jobs under the tasks and the PRs').toBeGreaterThanOrEqual(
+    Math.max(tasks.bottom, pulls.bottom) - 1,
+  );
+  expect(Math.abs(runs.left - tasks.left), 'from the board’s left edge').toBeLessThanOrEqual(1);
+  expect(Math.abs(runs.right - pulls.right), 'to its right edge').toBeLessThanOrEqual(1);
+  // The two columns of the first row end close together (the void beside the rail was 656–704 px).
+  expect(Math.abs(tasks.bottom - pulls.bottom), 'tasks and PRs end close together').toBeLessThan(160);
+  const controls = await boxOf(page.locator('tc-board-jobs .board-jobs__heading'));
+  const lists = await boxOf(page.getByTestId('jobs-lists'));
+  expect(lists.left, 'the runs beside the controls').toBeGreaterThan(controls.left + 200);
+  expect(Math.abs(lists.top - controls.top), 'both halves start together').toBeLessThan(64);
+}
+
 test('no sprint: one strip with Create a sprint, and the backlog under it', async ({ page }, testInfo) => {
   await page.goto(BOARD);
   const strip = page.getByTestId('no-sprint');
@@ -81,6 +111,7 @@ test('no sprint: one strip with Create a sprint, and the backlog under it', asyn
   }
   await expect(strip.getByRole('button', { name: ru('sprintNew.create') })).toBeVisible();
   await expectBacklogUnder(page, strip);
+  await expectBalanced(page);
   await expect(page.getByTestId('no-next')).toHaveCount(0);
   await expectAccessible(page, 'Board without a sprint');
 });
@@ -108,6 +139,7 @@ test('an empty sprint: one strip, the backlog under it, the rail beside', async 
   await expectBacklogUnder(page, strip);
   await expect(page.getByTestId('pulls')).toBeVisible();
   await expect(page.getByTestId('runs')).toBeVisible();
+  await expectBalanced(page);
   await expectAccessible(page, 'Board with an empty sprint');
 });
 

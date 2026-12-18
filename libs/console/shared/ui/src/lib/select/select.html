@@ -13,11 +13,16 @@
   [attr.aria-describedby]="describedByIds()"
   [attr.aria-invalid]="isInvalid() ? 'true' : null"
   [attr.aria-required]="field?.required() ? 'true' : null"
+  [attr.aria-labelledby]="isChip() ? chipLabelId : null"
   [disabled]="isDisabled()"
   (click)="toggle()"
   (keydown)="onTriggerKeydown($event)"
   (blur)="onBlur()"
 >
+  @if (isChip()) {
+  <span class="tc-select__chip-label" [id]="chipLabelId"
+    >{{ 'ui.select.chipLabel' | transloco: { label: listboxLabel() } }}</span
+  >&ngsp; }
   <span class="tc-select__value" dir="auto" [attr.lang]="selectedOption()?.lang ?? null"
     >{{ shownLabel() }}</span
   >

@@ -360,7 +360,15 @@
       "setupTitle": "Keine Fragen, aber das Projekt braucht noch Setup",
       "setupBody": "Schließen Sie das Setup des Projekts ab: Öffnen Sie es und erledigen Sie die übrigen Schritte.",
       "openSetup": "Setup öffnen",
-      "writePm": "Dem PM schreiben"
+      "writePm": "Dem PM schreiben",
+      "pausedTitle": "Keine Fragen: Das Team ist pausiert",
+      "pausedBody": "Solange das Team steht, kommen keine neuen Fragen. Setzen Sie es fort, wenn Sie bereit sind.",
+      "failingTitle": "Keine Fragen: Das Team hat nach Fehlern angehalten",
+      "failingBody": "Mehrere Jobs hintereinander endeten mit einem Fehler, daher hat das Team angehalten. Sehen Sie nach, was kaputt ist, und setzen Sie es dann fort.",
+      "budgetTitle": "Keine Fragen: Das Monatsbudget ist aufgebraucht",
+      "budgetBody": "Das Team steht bis zum nächsten Monat. Erhöhen Sie das Budget oder machen Sie in diesem Monat weiter.",
+      "openRuns": "Team-Jobs öffnen",
+      "openLimits": "Limits öffnen"
     }
   },
   "answer": {
@@ -2024,7 +2032,11 @@
     "moreActions": "Weitere Aktionen",
     "moreActionsAttention": "Weitere Aktionen, {{attention}}",
     "actionUnavailable": "Gerade nicht verfügbar",
-    "actionBusy": "Läuft bereits"
+    "actionBusy": "Läuft bereits",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "Alle"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -2185,7 +2197,8 @@
       "taskCreate": "Erstellen",
       "taskCreateIn": "In {{project}} erstellen",
       "taskName": "Titel",
-      "taskNameHint": "In einem Satz: Was ist zu tun?"
+      "taskNameHint": "In einem Satz: Was ist zu tun?",
+      "proseSubtitle": "„Wir haben die Demo auf Freitag verschoben: Der Kunde will den ganzen Export sehen, und der ist erst am Donnerstag fertig.“"
     },
     "tabBar": {
       "aria": "Bereiche",
@@ -3695,15 +3708,6 @@
         "normal": "Normal",
         "burn": "Abarbeiten",
         "freeze": "Freeze"
-      },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Українська",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
       },
       "cost": {
         "title": "Kosten",
@@ -5228,7 +5232,8 @@
       "item": "Nur {{key}}",
       "itemRemove": "Alle Entscheidungen des Projekts zeigen",
       "failed": "Der Filter konnte nicht angewendet werden.",
-      "kindNone": "Ohne Art"
+      "kindNone": "Ohne Art",
+      "label": "Filter"
     },
     "found": "Gefunden: {{n}}",
     "searching": "Suche läuft…",

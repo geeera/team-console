@@ -221,14 +221,16 @@
             {{ 'runners.policy.project' | transloco }}
           </h3>
           @if (projectScope(); as scope) {
-          <tc-field [label]="'runners.policy.pickProject' | transloco" required>
-            <tc-select
-              data-testid="runners-policy-pick"
-              [options]="projectOptions()"
-              [value]="projectSlug()"
-              (valueChange)="pickProject($event)"
-            />
-          </tc-field>
+          <!-- #1423 S9a (UX audit E2): which project's placement shows is a filter chip, «Проект: team-console ▾». -->
+          <tc-select
+            appearance="chip"
+            class="runners__project"
+            data-testid="runners-policy-pick"
+            [label]="'runners.policy.pickProject' | transloco"
+            [options]="projectOptions()"
+            [value]="projectSlug()"
+            (valueChange)="pickProject($event)"
+          />
           <tc-runner-policy-editor
             [scope]="scope"
             [runners]="store.runners()"

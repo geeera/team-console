@@ -16,14 +16,16 @@
   </div>
   @if (!isEmptyAccount()) {
   <div class="page__controls" data-testid="analytics-controls">
-    <tc-field class="page__scope" [label]="'analytics.scopeLabel' | transloco">
-      <tc-select
-        data-testid="analytics-scope"
-        [options]="scopeOptions()"
-        [value]="request()?.project ?? ''"
-        (valueChange)="onScopeChange($event)"
-      />
-    </tc-field>
+    <!-- #1423 S9a (UX audit E2): the scope is a filter chip, «Что считать: Все ▾», like the Decisions filters. -->
+    <tc-select
+      appearance="chip"
+      data-testid="analytics-scope"
+      [label]="'analytics.scopeLabel' | transloco"
+      [options]="scopeOptions()"
+      [value]="request()?.project ?? ''"
+      [on]="(request()?.project ?? null) !== null"
+      (valueChange)="onScopeChange($event)"
+    />
     <fieldset tc-segmented data-testid="analytics-range" [legend]="'analytics.rangeLabel' | transloco">
       @for (range of ranges(); track range) {
       <label tc-segment>

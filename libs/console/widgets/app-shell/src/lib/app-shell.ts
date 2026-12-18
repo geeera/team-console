@@ -46,7 +46,7 @@ import {
 import { filter, map } from 'rxjs';
 import { ProjectSwitcher, ToastOutlet } from './deferred-ui';
 import { restoreScroll, type ScrollRestore } from './scroll-restore';
-import { shellAreaOf } from './shell-location';
+import { shellAreaOf, type ShellArea } from './shell-location';
 
 interface LoadedNotices {
   readonly store: NoticesStore;
@@ -59,6 +59,17 @@ interface LoadedNotices {
  * scroll, and on the iPhone a tap on the status bar takes the page to the top. The shell owns scroll persistence:
  * it records the document's position per project screen and restores it after each navigation.
  */
+/** The phone top bar's title per cross-project area; any other screen says the app's name. */
+const AREA_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
+  'needs-you': 'shell.needsYou',
+  notices: 'shell.notices',
+  decisions: 'shell.decisions',
+  overview: 'shell.overview',
+  analytics: 'shell.analytics',
+  limits: 'shell.limits',
+  settings: 'shell.settings',
+};
+
 @Component({
   selector: 'tc-app-shell',
   imports: [
@@ -152,26 +163,7 @@ export class AppShell {
   });
 
   /** What the phone top bar says: the project, the cross-project screen, or the app. */
-  protected readonly titleKey = computed(() => {
-    switch (this.area()) {
-      case 'needs-you':
-        return 'shell.needsYou';
-      case 'notices':
-        return 'shell.notices';
-      case 'decisions':
-        return 'shell.decisions';
-      case 'overview':
-        return 'shell.overview';
-      case 'analytics':
-        return 'shell.analytics';
-      case 'limits':
-        return 'shell.limits';
-      case 'settings':
-        return 'shell.settings';
-      default:
-        return 'app.name';
-    }
-  });
+  protected readonly titleKey = computed(() => AREA_TITLES[this.area()] ?? 'app.name');
 
   constructor() {
     const destroyRef = inject(DestroyRef);

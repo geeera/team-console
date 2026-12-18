@@ -78,9 +78,16 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
         <span class="ov__name">{{ row.name }}</span>
         @if (row.kind === 'read') {
           <tc-team-glyph class="ov__glyph tc-pult-only" name="orchestrator" size="sm" />
-          <tc-chip dot [tone]="teamTone()" data-testid="team" [attr.data-team]="row.team">{{
-            'overview.team.' + row.team | transloco
-          }}</tc-chip>
+          <!-- #1423 S9a (UX audit B4): the status chips stand together in the header; «В работе» gives way to the
+               setup a project still needs, while a paused or failing team still says so beside it. -->
+          @if (!(row.setup && row.team === 'running')) {
+            <tc-chip dot [tone]="teamTone()" data-testid="team" [attr.data-team]="row.team">{{
+              'overview.team.' + row.team | transloco
+            }}</tc-chip>
+          }
+          @if (row.setup) {
+            <tc-chip tone="warning" data-testid="setup">{{ 'overview.setup' | transloco }}</tc-chip>
+          }
         }
       </span>
       @if (row.kind === 'read') {
@@ -124,9 +131,6 @@ const KNOWN_PROBLEMS: ReadonlySet<string> = new Set([
               }}
             }
           </span>
-          @if (row.setup) {
-            <tc-chip tone="warning" data-testid="setup">{{ 'overview.setup' | transloco }}</tc-chip>
-          }
           @if (waiting() > 0) {
             <!-- A number with its words (#275 §7.10): a bare «9» said nothing. -->
             <tc-chip tone="accent" data-testid="needs-you">{{

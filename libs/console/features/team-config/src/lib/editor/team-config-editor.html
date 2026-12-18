@@ -457,7 +457,9 @@
       @if (readOnly()) {
       <p class="team__pair">
         <span class="team__muted">{{ 'teamConfig.field.language' | transloco }}</span>
-        <span class="team__strong">{{ valueText('language', draft.language) }}</span>
+        <span class="team__strong" [attr.lang]="valueLang('language', draft.language)"
+          >{{ valueText('language', draft.language) }}</span
+        >
       </p>
       } @else {
       <!-- #1423 V8: seven languages are a Select; a segmented control holds four values at most. -->

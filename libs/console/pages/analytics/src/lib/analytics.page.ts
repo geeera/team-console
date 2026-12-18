@@ -18,7 +18,7 @@ import {
 } from '@console/entities/analytics';
 import { ProjectsStore } from '@console/entities/project';
 import { LocalTimePipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
-import { Field, Segment, SegmentedRadio, Select } from '@console/shared/ui';
+import { Segment, SegmentedRadio, Select } from '@console/shared/ui';
 import {
   AnalyticsDashboard,
   isAnalyticsSection,
@@ -41,7 +41,7 @@ import {
  */
 @Component({
   selector: 'tc-analytics-page',
-  imports: [AnalyticsDashboard, Field, LocalTimePipe, Segment, SegmentedRadio, Select, TranslocoPipe],
+  imports: [AnalyticsDashboard, LocalTimePipe, Segment, SegmentedRadio, Select, TranslocoPipe],
   templateUrl: './analytics.page.html',
   styleUrl: './analytics.page.css',
   providers: [AnalyticsStore],
@@ -101,7 +101,11 @@ export class AnalyticsPage {
   protected readonly scopeOptions = computed(() => {
     this.dictionary();
     return [
-      { value: '', label: this.transloco.translate('analytics.scopeAll') },
+      {
+        value: '',
+        label: this.transloco.translate('analytics.scopeAll'),
+        short: this.transloco.translate('ui.select.all'),
+      },
       ...this.scopes().map((scope) => ({ value: scope.slug, label: scope.name })),
     ];
   });
