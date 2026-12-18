@@ -47,6 +47,9 @@ test('Settings: the first mouse press after arrival turns push on, the focused t
 }) => {
   const subscription = await fakePushDevice(stack);
   await emulatePush(context, subscription, { permission: 'default', isSubscribed: false });
+  // Since #1531 the Connections group comes first and Turn on sits just below an 844 px fold. The press must start on
+  // screen without a scroll (see expectPressable); the directive under test depends on the width alone.
+  await page.setViewportSize({ width: 390, height: 1000 });
 
   await page.goto('/settings');
   const off = page.getByTestId('push-off');
