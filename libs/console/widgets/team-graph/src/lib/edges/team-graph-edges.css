@@ -78,7 +78,9 @@
   white-space: nowrap;
 }
 
-:host-context(.tg--phone) .tg-edges__label {
+/* Wherever the flow runs down (the phone, a tablet, a narrow window), not only on the phone (#1518): lying flat, the
+   label stuck out of the canvas's left edge. */
+.tg-edges__label--upright {
   transform: translate(-50%, -50%) rotate(-90deg);
 }
 

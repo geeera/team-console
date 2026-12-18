@@ -34,10 +34,10 @@ export const SMALLEST_TEXT_PX = 11;
  */
 export const MAP_BELOW = SMALLEST_TEXT_PX / FRAME_TITLE_PX;
 /**
- * The zoom below which a frame's title can no longer be read (#1423 S9b): inside «Обзор» (so titles draw, not the
- * «Карта» blocks), and where the title reaches the kit's smallest text — about 24 %.
+ * The zoom below which a frame's title can no longer be read (#1423 S9b): where the title reaches the kit's smallest
+ * text, about 24 % — the first zoom of «Обзор» since «Карта» ends there (#1518).
  */
-export const READABLE_ZOOM = Math.max(MAP_BELOW, SMALLEST_TEXT_PX / FRAME_TITLE_PX);
+export const READABLE_ZOOM = MAP_BELOW;
 
 export function clampZoom(k: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
+import { seedConsoleProjects } from './support/console-project';
 import { settled } from './support/motion';
 import { seed } from './support/stack';
 
@@ -8,11 +9,13 @@ import { seed } from './support/stack';
  * Narrow and tablet layouts from the S10 UX audit (#1518), on the desktop project resized per check: at 768 px the
  * board's tabs stand over a full-width panel on every tab (P1-5: the panel sat beside the tab list, Runs a 25 px
  * strip), the phone's top bar keeps one row at 320 px for a 15-character name (P2-13), and no screen scrolls or
- * clips sideways at 320, 390, 768, 1280 or 1440.
+ * clips sideways at 320, 390, 768, 1280 or 1440. The team graph's run page neither, at those widths and 1000 px, and
+ * its rework label stays inside the canvas wherever the flow runs down (P2-11 moved that to every canvas under 1000 px).
  */
 
 const BOARD = '/p/team-console/board';
 const WIDTHS = [320, 390, 768, 1280, 1440] as const;
+const RUN_WIDTHS = [320, 390, 768, 1000, 1280, 1440] as const;
 const HEIGHT = 900;
 
 interface Box {
@@ -55,13 +58,11 @@ async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void>
 }
 
 test.describe('narrow and tablet layouts (#1518)', () => {
-  test.beforeAll(async ({ stack }) => {
+  // Seeded per test, not per describe: the run page's tests below seed another database on the same worker.
+  test.beforeEach(async ({ page, stack }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'resized per check: the desktop project');
     requireLocalStack(stack);
     await seed(stack, ['geeera/team-console', 'geeera/private-product']);
-  });
-
-  test.beforeEach(async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'resized per check: the desktop project');
     await page.setViewportSize({ width: 768, height: HEIGHT });
   });
 
@@ -87,8 +88,14 @@ test.describe('narrow and tablet layouts (#1518)', () => {
       // The tab list is a full row of its own, as wide as the board, and the panel takes that same width under it.
       expect(list.width, `${name}: the tab list spans the board`).toBeGreaterThan(600);
       expect(shown.top, `${name}: the panel is under the tab list`).toBeGreaterThanOrEqual(list.bottom - 0.5);
-      expect(Math.abs(shown.left - list.left), `${name}: the panel starts at the tab list’s edge`).toBeLessThan(1);
-      expect(Math.abs(shown.width - list.width), `${name}: the panel is as wide as the tab list`).toBeLessThan(1);
+      expect(
+        Math.abs(shown.left - list.left),
+        `${name}: the panel starts at the tab list’s edge`,
+      ).toBeLessThan(1);
+      expect(
+        Math.abs(shown.width - list.width),
+        `${name}: the panel is as wide as the tab list`,
+      ).toBeLessThan(1);
       await expectNoSidewaysOverflow(page, `board, ${name} tab at 768`);
     }
     await expectAccessible(page, 'Board at 768 px');
@@ -126,6 +133,39 @@ test.describe('narrow and tablet layouts (#1518)', () => {
         await settled(page);
         await expectNoSidewaysOverflow(page, `${path} at ${String(width)}`);
       }
+    });
+  }
+});
+
+test.describe('the team graph’s run page at narrow and tablet widths (#1518)', () => {
+  test.beforeEach(async ({ stack }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'resized per check: the desktop project');
+    requireLocalStack(stack);
+    // The graph and its team config are a console-tracker project's.
+    await seedConsoleProjects(stack, testInfo.workerIndex);
+  });
+
+  for (const width of RUN_WIDTHS) {
+    test(`at ${String(width)} px nothing scrolls sideways and the rework label sits inside the canvas`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: HEIGHT });
+      await page.goto('/p/team-console/run');
+      const canvas = page.locator('tc-team-graph-canvas');
+      await expect(canvas).toBeVisible();
+      const label = canvas.locator('.tg-edges__label');
+      // «доработка ≤ N», N the preset's rework rounds: the label is there once the team config is read.
+      const [before = '', after = ''] = ru('teamGraph.edge.rework', { n: '#' }).split('#');
+      await expect(label).toHaveText(new RegExp(`^${before}\\d+${after}$`, 'u'));
+      await settled(page);
+      // The label's box after its rotation: every edge within the canvas, which clips what reaches past it.
+      const frame = await boxOf(canvas);
+      const shown = await boxOf(label);
+      expect(shown.left, 'the label’s left edge inside the canvas').toBeGreaterThanOrEqual(frame.left);
+      expect(shown.right, 'the label’s right edge inside the canvas').toBeLessThanOrEqual(frame.right);
+      expect(shown.top, 'the label’s top inside the canvas').toBeGreaterThanOrEqual(frame.top);
+      expect(shown.bottom, 'the label’s bottom inside the canvas').toBeLessThanOrEqual(frame.bottom);
+      await expectNoSidewaysOverflow(page, `run page at ${String(width)}`);
     });
   }
 });

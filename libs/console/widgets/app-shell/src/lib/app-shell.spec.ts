@@ -364,8 +364,17 @@ describe('AppShell', () => {
     await fixture.whenStable();
     expect(dialog.querySelector('[data-testid="sheet-limits"]')).not.toBeNull();
     // #1518 (P3-5): the sheet lists what the sidebar lists, «Уведомления» included, in the sidebar's order.
-    const rows = Array.from(dialog.querySelectorAll('tc-list-row [tc-row-title]'), (row) => row.textContent?.trim());
-    expect(rows.slice(0, 6)).toEqual(['Ждут вас', 'Уведомления', 'Решения', 'Все проекты', 'Аналитика', 'Лимиты']);
+    const rows = Array.from(dialog.querySelectorAll('tc-list-row [tc-row-title]'), (row) =>
+      row.textContent?.trim(),
+    );
+    expect(rows.slice(0, 6)).toEqual([
+      'Ждут вас',
+      'Уведомления',
+      'Решения',
+      'Все проекты',
+      'Аналитика',
+      'Лимиты',
+    ]);
     dialog.querySelector<HTMLButtonElement>('.tc-sheet__close')?.click();
     await fixture.whenStable();
   });

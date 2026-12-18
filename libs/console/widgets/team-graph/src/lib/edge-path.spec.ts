@@ -36,8 +36,10 @@ describe('edgePathOf', () => {
     expect(wide.d).toBe('M450,160 C450,188 250,188 250,60');
     expect([wide.labelX, wide.labelY]).toEqual([350, 181]);
     expect(wide.label).toEqual(label);
+    expect(wide.isLabelUpright).toBe(false);
     const narrow = edgePathOf(back, box(40, 300), box(30, 100), true);
     expect(narrow.d).toBe('M40,330 C2,330 2,130 30,130');
+    expect(narrow).toMatchObject({ labelX: 9, labelY: 230, isLabelUpright: true });
   });
 
   it('draws the run’s wait for the owner from the orchestrator into the side of «Вы»', () => {
