@@ -2024,7 +2024,11 @@
     "moreActions": "Mais ações",
     "moreActionsAttention": "Mais ações, {{attention}}",
     "actionUnavailable": "Indisponível no momento",
-    "actionBusy": "Já em andamento"
+    "actionBusy": "Já em andamento",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "Todos"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -3696,15 +3700,6 @@
         "burn": "Consumir backlog",
         "freeze": "Freeze"
       },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Українська",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
-      },
       "cost": {
         "title": "Custo",
         "subOnly": "Só com chave de API: na assinatura, os recursos de economia ficam desativados.",
@@ -5228,7 +5223,8 @@
       "item": "Só {{key}}",
       "itemRemove": "Mostrar todas as decisões do projeto",
       "failed": "Não foi possível aplicar o filtro.",
-      "kindNone": "Sem tipo"
+      "kindNone": "Sem tipo",
+      "label": "Filtros"
     },
     "found": "Encontradas: {{n}}",
     "searching": "Pesquisando…",

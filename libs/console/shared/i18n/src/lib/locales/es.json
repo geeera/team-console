@@ -2024,7 +2024,11 @@
     "moreActions": "Más acciones",
     "moreActionsAttention": "Más acciones, {{attention}}",
     "actionUnavailable": "No disponible ahora",
-    "actionBusy": "Ya en curso"
+    "actionBusy": "Ya en curso",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "Todos"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -3696,15 +3700,6 @@
         "burn": "Consumir backlog",
         "freeze": "Freeze"
       },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Українська",
-        "es": "Español",
-        "de": "Deutsch",
-        "pl": "Polski",
-        "pt-BR": "Português"
-      },
       "cost": {
         "title": "Coste",
         "subOnly": "Solo con clave de API: con una suscripción las palancas de coste están desactivadas.",
@@ -5228,7 +5223,8 @@
       "item": "Solo {{key}}",
       "itemRemove": "Mostrar todas las decisiones del proyecto",
       "failed": "No se pudo aplicar el filtro.",
-      "kindNone": "Sin tipo"
+      "kindNone": "Sin tipo",
+      "label": "Filtros"
     },
     "found": "Encontradas: {{n}}",
     "searching": "Buscando…",

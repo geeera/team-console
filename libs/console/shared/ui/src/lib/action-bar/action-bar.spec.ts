@@ -33,6 +33,17 @@ describe('actionsToCollapse', () => {
   it('skips pinned actions in DOM order and takes the next unpinned one', () => {
     expect(actionsToCollapse([100, 100, 100], [true, false, false], 8, 60, 280)).toEqual([1]);
   });
+
+  it('folds pinned actions too with foldsPinned, the last first, once the unpinned ones are gone (#1423 S9a)', () => {
+    // Unpinned first: 0 out leaves 100 + 8 + 100 + 8 + 60 = 276 ≤ 280.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 280, true)).toEqual([1]);
+    // 1 out leaves 276 > 200; then the last pinned (2): 168 ≤ 200.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 200, true)).toEqual([1, 2]);
+    // Nothing fits but «Ещё»: every action folds, reported in DOM order.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 70, true)).toEqual([0, 1, 2]);
+    // Without it the pinned ones stay.
+    expect(actionsToCollapse([100, 100, 100], [true, false, true], 8, 60, 70)).toEqual([1]);
+  });
 });
 
 @Component({

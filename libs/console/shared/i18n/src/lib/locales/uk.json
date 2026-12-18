@@ -2024,7 +2024,11 @@
     "moreActions": "Інші дії",
     "moreActionsAttention": "Інші дії, {{attention}}",
     "actionUnavailable": "Зараз недоступно",
-    "actionBusy": "Уже виконується"
+    "actionBusy": "Уже виконується",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "Усі"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -3696,15 +3700,6 @@
         "burn": "Добір завдань",
         "freeze": "Заморожування"
       },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Українська",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
-      },
       "cost": {
         "title": "Витрати",
         "subOnly": "Працює лише з ключем API: з підпискою важелі витрат вимкнені.",
@@ -5228,7 +5223,8 @@
       "item": "Лише {{key}}",
       "itemRemove": "Показати всі рішення проєкту",
       "failed": "Не вдалося застосувати фільтр.",
-      "kindNone": "Без виду"
+      "kindNone": "Без виду",
+      "label": "Фільтри"
     },
     "found": "Знайдено: {{n}}",
     "searching": "Шукаємо…",

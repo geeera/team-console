@@ -2024,7 +2024,11 @@
     "moreActions": "Другие действия",
     "moreActionsAttention": "Другие действия, {{attention}}",
     "actionUnavailable": "Сейчас недоступно",
-    "actionBusy": "Уже выполняется"
+    "actionBusy": "Уже выполняется",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "Все"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -3696,15 +3700,6 @@
         "burn": "Добор задач",
         "freeze": "Заморозка"
       },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Украинский",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
-      },
       "cost": {
         "title": "Расходы",
         "subOnly": "Работает только с ключом API: при подписке рычаги расходов выключены.",
@@ -5228,7 +5223,8 @@
       "item": "Только {{key}}",
       "itemRemove": "Показать все решения проекта",
       "failed": "Не удалось применить фильтр.",
-      "kindNone": "Без вида"
+      "kindNone": "Без вида",
+      "label": "Фильтры"
     },
     "found": "Найдено: {{n}}",
     "searching": "Ищем…",

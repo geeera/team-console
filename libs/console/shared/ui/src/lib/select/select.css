@@ -63,3 +63,62 @@
   opacity: var(--disabled-opacity);
   cursor: default;
 }
+
+/*
+ * #1423 S9a (UX audit E2): the chip of a filter bar, «Проект: Все ▾», the toggle chip's pill (`toggle-chip.css`) with
+ * the filter's name before its value. As wide as its words, never wider than the row.
+ */
+:host(.tc-select--chip) {
+  display: inline-block;
+  max-width: 100%;
+}
+
+:host(.tc-select--chip) .tc-select__trigger {
+  gap: var(--space-1);
+  width: auto;
+  max-width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border-color: var(--border-strong);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+}
+
+:host(.tc-select--chip) .tc-select__trigger:hover {
+  background: var(--hover-solid);
+}
+
+.tc-select__chip-label {
+  flex: none;
+  color: var(--text-2);
+}
+
+:host(.tc-select--chip) .tc-select__value {
+  font-weight: var(--fw-semibold);
+}
+
+:host(.tc-select--chip) .tc-select__chevron {
+  margin-inline-end: calc(-1 * var(--space-1));
+  color: var(--text-3);
+}
+
+:host(.tc-select--on) .tc-select__trigger {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+:host(.tc-select--on) .tc-select__chip-label,
+:host(.tc-select--on) .tc-select__chevron {
+  color: inherit;
+}
+
+@media (forced-colors: active) {
+  :host(.tc-select--on) .tc-select__trigger {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -7,6 +7,9 @@ export interface ChangeRow {
   readonly label: string;
   readonly from: string;
   readonly to: string;
+  /** The language `from` / `to` are written in when it is not the interface's (a team language by its own name). */
+  readonly fromLang?: string;
+  readonly toLang?: string;
   /** A consequence of this change the owner should read before saving ("ends the waiver for November"). */
   readonly note?: string;
 }
@@ -40,10 +43,10 @@ export interface ChangeRow {
           <tr [attr.data-path]="row.path">
             <th scope="row">{{ row.label }}</th>
             <td>
-              <s class="changes__old">{{ row.from }}</s>
+              <s class="changes__old" [attr.lang]="row.fromLang ?? null">{{ row.from }}</s>
             </td>
             <td class="changes__new">
-              {{ row.to }}
+              <span [attr.lang]="row.toLang ?? null">{{ row.to }}</span>
               @if (row.note; as note) {
                 <span class="changes__note" [attr.data-testid]="'change-note-' + row.path">{{ note }}</span>
               }

@@ -126,7 +126,8 @@ export function inDocumentOrder<T extends { readonly element: Node }>(items: rea
 /**
  * Which actions move into «Ещё» (#1423 O8) so the rest fit `available` px on one row: unpinned ones in DOM order,
  * the first first, until the row plus the «Ещё» button fits. Empty when everything fits as it is. Pinned actions
- * always stay, even when they alone do not fit (the row then wraps, which is the bar's last resort).
+ * stay, even when they alone do not fit (the row then wraps, which is the bar's last resort) — unless `foldsPinned`:
+ * then, once every unpinned action is in «Ещё», the pinned ones follow from the last, so the first one stays longest.
  */
 export function actionsToCollapse(
   widths: readonly number[],
@@ -134,6 +135,7 @@ export function actionsToCollapse(
   gap: number,
   moreWidth: number,
   available: number,
+  foldsPinned = false,
 ): readonly number[] {
   const rowOf = (items: readonly number[]): number =>
     items.reduce((sum, width) => sum + width, 0) + gap * Math.max(items.length - 1, 0);
@@ -150,7 +152,14 @@ export function actionsToCollapse(
     collapsed.push(index);
     used -= (widths[index] ?? 0) + gap;
   }
-  return collapsed;
+  for (let index = widths.length - 1; foldsPinned && index >= 0 && used > available + 0.5; index--) {
+    if (pinned[index] !== true) {
+      continue;
+    }
+    collapsed.push(index);
+    used -= (widths[index] ?? 0) + gap;
+  }
+  return collapsed.sort((a, b) => a - b);
 }
 
 /**
@@ -231,6 +240,11 @@ export class ActionBar {
   readonly size = input<ButtonSize>('md');
   /** «Ещё» as an icon button, for a row of icon buttons (the phone's top bar, #1423 S8). */
   readonly compact = input(false, { transform: booleanAttribute });
+  /**
+   * Pinned actions fold too, last first, once the unpinned ones are all in «Ещё» and the row still does not fit: for a
+   * bar whose neighbour must not be cut (the phone top bar's project name, #1423 S9a), rather than wrap.
+   */
+  readonly foldPinned = input(false, { transform: booleanAttribute });
 
   /**
    * The `ngTemplateOutletInjector` for a template rendered inside the bar from another component's view: it holds
@@ -275,6 +289,7 @@ export class ActionBar {
     effect(() => {
       this.items();
       this.collapse();
+      this.foldPinned();
       untracked(() => {
         if (this.isRendered) {
           this.watch();
@@ -307,6 +322,7 @@ export class ActionBar {
         gap,
         more.getBoundingClientRect().width,
         this.host.clientWidth,
+        this.foldPinned(),
       );
       collapsed = indexes.flatMap((index) => items[index] ?? []);
     }

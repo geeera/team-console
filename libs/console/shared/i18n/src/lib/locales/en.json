@@ -2024,7 +2024,11 @@
     "moreActions": "More actions",
     "moreActionsAttention": "More actions, {{attention}}",
     "actionUnavailable": "Not available right now",
-    "actionBusy": "Already in progress"
+    "actionBusy": "Already in progress",
+    "select": {
+      "chipLabel": "{{label}}:",
+      "all": "All"
+    }
   },
   "stories": {
     "demoLeaf": {
@@ -3696,15 +3700,6 @@
         "burn": "Burn",
         "freeze": "Freeze"
       },
-      "language": {
-        "ru": "Русский",
-        "en": "English",
-        "uk": "Ukrainian",
-        "de": "Deutsch",
-        "es": "Español",
-        "pl": "Polski",
-        "pt-BR": "Português"
-      },
       "cost": {
         "title": "Cost",
         "subOnly": "API key only: on a subscription the cost levers are off.",
@@ -5228,7 +5223,8 @@
       "item": "Only {{key}}",
       "itemRemove": "Show all decisions of the project",
       "failed": "Couldn't apply the filter.",
-      "kindNone": "No kind"
+      "kindNone": "No kind",
+      "label": "Filters"
     },
     "found": "Found: {{n}}",
     "searching": "Searching…",

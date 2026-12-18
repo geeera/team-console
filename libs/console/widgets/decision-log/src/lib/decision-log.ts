@@ -203,11 +203,15 @@ export class DecisionLog {
     () => this.store.status() === 'ready' && this.store.entries().length === 0,
   );
   protected readonly noEpic = DECISION_LOG_NO_EPIC;
+  /** A chip's «all»: «Проект: Все» rather than «Проект: Все проекты». */
+  private allShort(): string {
+    return this.transloco.translate('ui.select.all');
+  }
   /** The three filter pickers: «all» is `''`, the one value a filter cannot hold. */
   protected readonly projectChoices = computed((): readonly SelectOption[] => {
     this.lang();
     return [
-      { value: '', label: this.transloco.translate('decisions.filter.projectAll') },
+      { value: '', label: this.transloco.translate('decisions.filter.projectAll'), short: this.allShort() },
       ...this.projectOptions().map((project) => ({ value: project.slug, label: project.displayName })),
     ];
   });
@@ -219,7 +223,7 @@ export class DecisionLog {
     (): { options: readonly SelectOption[]; groups: readonly SelectGroup[] | null } => {
       this.lang();
       const fixed: readonly SelectOption[] = [
-        { value: '', label: this.transloco.translate('decisions.filter.epicAll') },
+        { value: '', label: this.transloco.translate('decisions.filter.epicAll'), short: this.allShort() },
         { value: this.noEpic, label: this.transloco.translate('decisions.filter.epicNone') },
       ];
       const groups = this.epicGroups();
@@ -253,7 +257,7 @@ export class DecisionLog {
         ? [{ value: DECISION_LOG_NO_KIND, label: this.transloco.translate('decisions.filter.kindNone') }]
         : [];
     return [
-      { value: '', label: this.transloco.translate('decisions.filter.kindAll') },
+      { value: '', label: this.transloco.translate('decisions.filter.kindAll'), short: this.allShort() },
       ...noKind,
       ...this.kindOptions().map((kind) => ({
         value: kind,

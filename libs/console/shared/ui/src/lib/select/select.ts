@@ -21,6 +21,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+import { TranslocoPipe } from '@console/shared/i18n';
 import { Subscription } from 'rxjs';
 import { BREAKPOINTS } from '../../tokens/breakpoints';
 import { Field } from '../field/field';
@@ -33,11 +34,18 @@ export type { SelectGroup, SelectOption } from './select-options';
 
 let nextSelectId = 0;
 
+/** `field`: the form control look; `chip`: a filter chip for a toolbar, «Проект: Все ▾» (#1423 S9a, UX audit E2). */
+export type SelectAppearance = 'field' | 'chip';
+
 /**
  * The kit's select (#1423, in place of every browser-native select): a button showing the chosen option (or the
  * placeholder) that opens a listbox — a popover under the button on the Mac, a bottom `Sheet` on the phone — after
  * the APG select-only combobox: `role="combobox"`, `aria-expanded`, `aria-controls`; ↑ ↓ Home End, type-ahead, Enter
  * or Space pick, Escape closes, a click outside closes, and focus comes back to the button either way.
+ *
+ * `appearance="chip"` draws it as a filter chip for a toolbar (#1423 S9a, UX audit E2): «label: value ▾» on a pill, the
+ * label naming the control, so no `tc-field` around it; an option's `short` stands in for a long label there, and `on`
+ * gives it the active look while the filter applies. The list it opens is the same, a sheet on the phone included.
  *
  * Works both ways the console binds a value: plain `[value]` + `(valueChange)`, and Angular forms (`ngModel`,
  * `formControl`) through `ControlValueAccessor`. Inside `tc-field` it takes the field's id, description and error, so
@@ -52,7 +60,7 @@ let nextSelectId = 0;
  */
 @Component({
   selector: 'tc-select',
-  imports: [Icon],
+  imports: [Icon, TranslocoPipe],
   templateUrl: './select.html',
   styleUrl: './select.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +68,8 @@ let nextSelectId = 0;
   host: {
     class: 'tc-select',
     '[class.tc-select--disabled]': 'isDisabled()',
+    '[class.tc-select--chip]': 'isChip()',
+    '[class.tc-select--on]': 'isChip() && on()',
     // The test id moves to the button, which is what a spec presses, focuses and reads.
     '[attr.data-testid]': 'null',
     // Focusing the host focuses the button (a caller focusing «the first invalid field» by a selector); -1 keeps the
@@ -83,6 +93,9 @@ export class Select implements ControlValueAccessor {
   readonly inputId = input<string | null>(null);
   readonly describedBy = input<string | null>(null);
   readonly invalid = input(false, { transform: booleanAttribute });
+  readonly appearance = input<SelectAppearance>('field');
+  /** A chip's active look: the filter it sets applies now. */
+  readonly on = input(false, { transform: booleanAttribute });
 
   /** The option the owner picked (a different one than before, like a native `change`). */
   readonly valueChange = output<string>();
@@ -99,6 +112,7 @@ export class Select implements ControlValueAccessor {
 
   private readonly id = `tc-select-${nextSelectId++}`;
   protected readonly listboxId = `${this.id}-listbox`;
+  protected readonly chipLabelId = `${this.id}-chip-label`;
 
   protected readonly isOpen = signal(false);
   private readonly formDisabled = signal(false);
@@ -129,7 +143,11 @@ export class Select implements ControlValueAccessor {
     const value = this.selected();
     return this.flatOptions().find((option) => option.value === value) ?? null;
   });
-  protected readonly shownLabel = computed(() => this.selectedOption()?.label ?? this.placeholder());
+  protected readonly isChip = computed(() => this.appearance() === 'chip');
+  protected readonly shownLabel = computed(() => {
+    const option = this.selectedOption();
+    return (this.isChip() ? option?.short : undefined) ?? option?.label ?? this.placeholder();
+  });
   protected readonly isPlaceholder = computed(() => this.selectedOption() === null);
   protected readonly controlId = computed(
     () => this.inputId() ?? this.field?.controlId ?? `${this.id}-trigger`,

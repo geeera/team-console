@@ -146,9 +146,9 @@
   /* The phone's top bar (`tc-top-bar`): one tap target and --space-1 above and under it, its bottom border; the
      safe area is added where this is consumed (#1423 S8: the Artifacts canvas sizes to what the two bars leave). */
   --top-bar-h: calc(var(--control-h-touch) + 2 * var(--space-1) + var(--border-w));
-  /* #1423 S8 (F3): what a folding top bar keeps beside its title — three tap targets and the environment mark — so
-     a long title ends in "…" there instead of squeezing the actions out. */
-  --top-bar-actions-min: 12rem;
+  /* #1423 S8 (F3), S9a: what a folding top bar keeps beside its title — «Ещё» and the environment mark — so a title
+     is cut only past that; every action folds before it (`tc-action-bar foldPinned`). */
+  --top-bar-actions-min: 6.5rem;
 
   --sidebar-w: 256px;
   --pane-w: 392px;

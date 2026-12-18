@@ -127,6 +127,20 @@
 }
 
 /*
+ * #1423 S9a: an empty or missing sprint with its backlog lifted keeps a short tasks column (the strip and five rows),
+ * about as tall as the PRs: the two stand side by side, and the team's jobs, which ran some 700 px past the tasks as a
+ * rail, take the row under both across the board (and lay their controls and runs side by side there).
+ */
+@container (min-width: 560px) {
+  .board__sections--lifted:not(.tc-tabs--active) {
+    grid-template-areas:
+      'tasks pulls'
+      'runs runs';
+    grid-template-rows: auto auto;
+  }
+}
+
+/*
  * #1145 X3: beside a task or run pane (the page's `beside-pane` container) the board is the secondary column; under
  * `--cq-split-min` it falls back to one column (issues, then PRs and runs) instead of squeezing cards to 230 px.
  * Without a pane there is no such container, so the 1024 px screen and the Commands pane keep two columns (#294).
@@ -161,6 +175,14 @@
       'tasks tasks'
       'pulls runs';
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .board__sections--lifted:not(.tc-tabs--active) {
+    grid-template-areas:
+      'tasks pulls'
+      'runs runs';
+    grid-template-columns: minmax(0, 2fr) minmax(var(--board-side-w), 1fr);
     grid-template-rows: auto auto;
   }
 }

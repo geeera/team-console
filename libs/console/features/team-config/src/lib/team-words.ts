@@ -1,6 +1,6 @@
 import { localNumberOf, localUsdOf } from '@console/shared/i18n';
 import { isKnownModel, modelKeyOf } from '@console/entities/team-config';
-import type { TeamConfigChange, TeamModel } from '@shared/contracts';
+import { isLanguage, LANGUAGE_INFO, type TeamConfigChange, type TeamModel } from '@shared/contracts';
 import type { ChangeRow } from './changes-table/changes-table';
 
 /** A translate function as `TranslocoService.translate` is one; a seam so the wording is a pure, testable function. */
@@ -60,12 +60,28 @@ export function valueTextOf(t: Translate, lang: string, path: string, value: unk
     case 'reviewer':
       return t(`teamConfig.rules.gate.${value}`);
     case 'language':
-      return t(`teamConfig.rules.language.${value}`);
+      // By its own name, as the picker lists it (#1423 S9a); `valueLangOf` gives the `lang` to show it in.
+      return isLanguage(value) ? LANGUAGE_INFO[value].nativeName : value;
     case 'reviewer_context':
       return t(`teamConfig.rules.cost.context.${value}`);
     default:
       return value;
   }
+}
+
+/**
+ * The language a value of `path` is written in when it is not the interface's: a team language reads in its own
+ * name («Українська»), so it is spoken in its own `lang`. `null` for every other value.
+ */
+export function valueLangOf(path: string, value: unknown): string | null {
+  return path === 'language' && isLanguage(value) ? value : null;
+}
+
+/** The `lang` members of a row, present only where a value has one. */
+function rowLangsOf(path: string, from: unknown, to: unknown): Pick<ChangeRow, 'fromLang' | 'toLang'> {
+  const fromLang = valueLangOf(path, from);
+  const toLang = valueLangOf(path, to);
+  return { ...(fromLang === null ? {} : { fromLang }), ...(toLang === null ? {} : { toLang }) };
 }
 
 /** Changes between two drafts in words: the review, "Show their changes" and the import's table. */
@@ -79,6 +95,7 @@ export function draftChangeRowsOf(
     label: fieldLabelOf(t, change.path),
     from: valueTextOf(t, lang, change.path, change.from),
     to: valueTextOf(t, lang, change.path, change.to),
+    ...rowLangsOf(change.path, change.from, change.to),
   }));
 }
 
@@ -115,6 +132,8 @@ export function revisionChangesOf(
           : hasFrom
             ? to
             : t('teamConfig.history.added', { value: to }),
+        // Only a value standing alone takes its language: «not set», «Removed» and «Added: …» are the interface's.
+        ...rowLangsOf(change.path, hasFrom ? change.from : null, hasTo && hasFrom ? change.to : null),
       };
     });
 }

@@ -56,6 +56,26 @@ class FormHost {
   readonly control = new FormControl<string | null>('digest');
 }
 
+@Component({
+  imports: [Select],
+  template: `<tc-select
+    appearance="chip"
+    data-testid="chip"
+    label="Проект"
+    [options]="options"
+    [value]="value()"
+    [on]="value() !== ''"
+    (valueChange)="value.set($event)"
+  />`,
+})
+class ChipHost {
+  readonly options: readonly SelectOption[] = [
+    { value: '', label: 'Все проекты', short: 'Все' },
+    { value: 'tc', label: 'team-console' },
+  ];
+  readonly value = signal('');
+}
+
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   TestBed.tick();
@@ -93,7 +113,7 @@ describe('Select', () => {
   beforeEach(async () => {
     isPhone = false;
     await TestBed.configureTestingModule({
-      imports: [Host, FormHost],
+      imports: [Host, FormHost, ChipHost],
       providers: [
         provideConsoleI18n(),
         { provide: BreakpointObserver, useValue: { isMatched: () => isPhone } },
@@ -407,6 +427,32 @@ describe('Select', () => {
       expect(host.picked()).toBe('audit');
       expect(overlay()?.querySelector('tc-sheet-container')).toBeNull();
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
+  describe('as a filter chip (#1423 S9a)', () => {
+    it('names itself by its label, shows an option short where it has one, and looks on while the filter applies', async () => {
+      const fixture = TestBed.createComponent(ChipHost);
+      fixture.autoDetectChanges();
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      const select = root.querySelector('tc-select') as HTMLElement;
+      const trigger = root.querySelector('[data-testid="chip"]') as HTMLButtonElement;
+      expect(select.classList).toContain('tc-select--chip');
+      expect(select.classList).not.toContain('tc-select--on');
+      const name = document.getElementById(trigger.getAttribute('aria-labelledby') ?? '');
+      expect(name?.textContent?.trim()).toBe('Проект:');
+      expect(trigger.textContent?.replace(/\s+/g, ' ').trim()).toBe('Проект: Все');
+
+      trigger.click();
+      await settle();
+      // The list keeps the whole labels; only the chip is short.
+      expect(options().map((option) => option.textContent?.trim())).toEqual(['Все проекты', 'team-console']);
+      options()[1]?.click();
+      await settle();
+      expect(fixture.componentInstance.value()).toBe('tc');
+      expect(trigger.textContent?.replace(/\s+/g, ' ').trim()).toBe('Проект: team-console');
+      expect(select.classList).toContain('tc-select--on');
     });
   });
 });

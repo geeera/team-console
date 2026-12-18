@@ -94,7 +94,7 @@ import {
   type TeamDraft,
 } from '@console/entities/team-config';
 import { controlPathOf, sectionOf, type TeamSectionName } from '../team-fields';
-import { draftChangeRowsOf, fieldLabelOf, valueTextOf } from '../team-words';
+import { draftChangeRowsOf, fieldLabelOf, valueLangOf, valueTextOf } from '../team-words';
 import { NumberField } from './number-field';
 import { TeamSection, teamSectionIdOf } from './team-section';
 
@@ -171,7 +171,6 @@ export class TeamConfigEditor {
   protected readonly presets = TEAM_CONFIG_PRESETS;
   protected readonly gatePolicies = GATE_POLICIES;
   protected readonly gates = ['qa', 'reviewer'] as const;
-  /** The team's language choices, named in the interface language. */
   /** Each language by its own name in its own `lang`, as the interface-language picker in Settings shows it. */
   protected readonly languageOptions: readonly SelectOption[] = TEAM_LANGUAGES.map((language) => ({
     value: language,
@@ -783,6 +782,10 @@ export class TeamConfigEditor {
 
   protected valueText(path: string, value: unknown): string {
     return valueTextOf(this.t, this.lang(), path, value);
+  }
+
+  protected valueLang(path: string, value: unknown): string | null {
+    return valueLangOf(path, value);
   }
 
   protected readonly capLabelOf = (mode: CapMode, key: CapKey): string =>
