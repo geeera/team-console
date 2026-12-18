@@ -160,7 +160,8 @@ describe('App', () => {
       await new Promise((resolve) => setTimeout(resolve));
       await fixture.whenStable();
 
-      expect(document.title).toBe(name);
+      // The first visit lands on Needs you (#1517: the window title names the screen).
+      expect(document.title).toBe(`Ждут вас — ${name}`);
       expect(document.querySelector('meta[name="apple-mobile-web-app-title"]')?.getAttribute('content')).toBe(
         name,
       );

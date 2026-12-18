@@ -534,7 +534,8 @@ describe('AnalyticsDashboard', () => {
     it("opens a tile's rows from its number (#1228)", async () => {
       const { root, fixture } = await render();
       const tile = root.querySelector<HTMLButtonElement>('[data-testid="analytics-kpi-merged"]');
-      expect(tile?.getAttribute('aria-label')).toMatch(/^Влито задач: показать/);
+      // #1517 P2-10: the name carries the number the tile settles on (WCAG 2.5.3), not a frame of its count-up.
+      expect(tile?.getAttribute('aria-label')).toBe('Влито задач 38: показать, из чего сложилось число');
       tile?.click();
       await settle(fixture);
       expect(answer([], null)).toMatchObject({ metric: 'merged', bucket: null, sprint: null });

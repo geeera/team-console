@@ -8,7 +8,7 @@ export type TaskLoadState = 'loading' | 'not-found' | 'error' | 'offline' | 'for
 /**
  * The task screen before it has a task (#409 §3): the skeleton (`aria-busy`, static), "There's no task TC-999 in
  * team-console" with Board, the load error and the never-loaded offline block with Try again, the owner-only note.
- * Each has its own h1 (`tabindex="-1"`), so the screen's focus-on-open lands on it.
+ * Each has its own heading (`tabindex="-1"`), so the screen's focus-on-open lands on it.
  */
 @Component({
   selector: 'tc-task-state',

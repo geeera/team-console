@@ -25,7 +25,8 @@
     <button
       type="button"
       class="tc-menu__item"
-      tabindex="-1"
+      [attr.tabindex]="activeKey() === itemKey(g, i) ? 0 : -1"
+      [attr.data-key]="itemKey(g, i)"
       [attr.role]="spec.radio ? 'menuitemradio' : 'menuitem'"
       [attr.aria-checked]="spec.radio ? (item.checked ? 'true' : 'false') : null"
       [attr.aria-disabled]="item.off !== undefined ? 'true' : null"

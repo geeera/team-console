@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, type UrlTree } from '@angular/router';
 import { NeedsYouCounts, ProjectsStore, spaceLocationOf, spaceUrlOf } from '@console/entities/project';
 import { LocalNumberPipe, TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { PersistedStateStore } from '@console/shared/persisted-state';
@@ -23,7 +23,8 @@ const SNOOZE_TICK_MS = 60_000;
 /**
  * The project list of the sidebar and of the phone sheet: pinned projects first (in pin order),
  * the rest sorted by name behind a disclosure once anything is pinned. Choosing a project opens
- * its last screen; the badge is that project's open "needs you" count.
+ * its last screen; the badge is that project's open "needs you" count. Each row is a link (#1517), so a modified
+ * click or the middle button opens the project in a new tab and a screen reader announces navigation.
  */
 @Component({
   selector: 'tc-project-switcher',
@@ -41,7 +42,7 @@ export class ProjectSwitcher {
 
   private readonly now = signal(Date.now());
 
-  /** Fires after the navigation to the chosen project starts, so a sheet can close. */
+  /** Fires when a project is chosen in this tab, so a sheet can close. */
   readonly switched = output<string>();
 
   private readonly id = `tc-switcher-${nextSwitcherId++}`;
@@ -80,6 +81,19 @@ export class ProjectSwitcher {
       .sort((a, b) => collator.compare(a.displayName, b.displayName));
   });
 
+  /** Each project's last screen as a tree, so its stored query survives (a command string would encode it). */
+  protected readonly links = computed(
+    () =>
+      new Map<string, UrlTree>(
+        this.projects
+          .active()
+          .map((project) => [
+            project.slug,
+            this.router.parseUrl(spaceUrlOf(project.slug, this.state.projectState(project.slug)?.lastPath)),
+          ]),
+      ),
+  );
+
   /** The rest folds only once something is pinned; otherwise folding would empty the list. */
   protected readonly hasDisclosure = computed(
     () => this.pinnedProjects().length > 0 && this.otherProjects().length > 0,
@@ -110,11 +124,17 @@ export class ProjectSwitcher {
     return this.state.isPinned(slug);
   }
 
-  protected async switchTo(slug: string): Promise<void> {
+  /**
+   * The row's link navigates; a plain click also makes the project the active one and lets a sheet close. A click
+   * that opens a new tab (a modifier, the middle button) leaves this tab as it is. The pin beside the row stops its
+   * own click, so it never lands here.
+   */
+  protected onPick(event: MouseEvent, slug: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
     this.state.setActiveSlug(slug);
-    const navigation = this.router.navigateByUrl(spaceUrlOf(slug, this.state.projectState(slug)?.lastPath));
     this.switched.emit(slug);
-    await navigation;
   }
 
   protected togglePin(event: Event, slug: string): void {

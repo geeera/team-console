@@ -4536,7 +4536,7 @@
       "lead": "Até a mesclagem",
       "rework": "Devolvidos após revisão",
       "firstPass": "QA de primeira",
-      "open": "{{label}}: ver do que este número é feito"
+      "open": "{{label}} {{value}}: ver do que este número é feito"
     },
     "srRanked": "Maior valor: {{name}}, {{value}}.",
     "stamp": "Mesclado",

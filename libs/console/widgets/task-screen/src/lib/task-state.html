@@ -12,9 +12,9 @@
 </div>
 } @case ('not-found') {
 <div class="tc-task-state__body tc-task-state__block" data-testid="task-not-found">
-  <h1 class="tc-task-state__title" tabindex="-1" data-focus="task-title">
+  <h2 class="tc-task-state__title" tabindex="-1" data-focus="task-title">
     {{ 'item.notFound.title' | transloco: { key: key(), name: projectName() } }}
-  </h1>
+  </h2>
   <p class="tc-task-state__hint">{{ 'item.notFound.hint' | transloco }}</p>
   <div class="tc-task-state__actions">
     <a tc-button [routerLink]="['/p', slug(), 'board']">{{ 'item.notFound.board' | transloco }}</a>
@@ -22,9 +22,9 @@
 </div>
 } @case ('error') {
 <div class="tc-task-state__body tc-task-state__block" role="alert" data-testid="task-error">
-  <h1 class="tc-task-state__title tc-task-state__title--sm" tabindex="-1" data-focus="task-title">
+  <h2 class="tc-task-state__title tc-task-state__title--sm" tabindex="-1" data-focus="task-title">
     {{ 'item.error.title' | transloco }}
-  </h1>
+  </h2>
   <p class="tc-task-state__hint">{{ 'item.error.hint' | transloco }}</p>
   <div class="tc-task-state__actions">
     <button tc-button type="button" (click)="retry.emit()">
@@ -34,9 +34,9 @@
 </div>
 } @case ('offline') {
 <div class="tc-task-state__body tc-task-state__block" data-testid="task-offline">
-  <h1 class="tc-task-state__title tc-task-state__title--sm" tabindex="-1" data-focus="task-title">
+  <h2 class="tc-task-state__title tc-task-state__title--sm" tabindex="-1" data-focus="task-title">
     {{ 'item.offlineNever.title' | transloco }}
-  </h1>
+  </h2>
   <p class="tc-task-state__hint">{{ 'item.offlineNever.hint' | transloco }}</p>
   <div class="tc-task-state__actions">
     <button tc-button type="button" (click)="retry.emit()">
@@ -46,9 +46,9 @@
 </div>
 } @case ('forbidden') {
 <div class="tc-task-state__body tc-task-state__block" data-testid="task-forbidden">
-  <h1 class="tc-task-state__title tc-task-state__title--sm" tabindex="-1" data-focus="task-title">
+  <h2 class="tc-task-state__title tc-task-state__title--sm" tabindex="-1" data-focus="task-title">
     {{ 'item.forbiddenRead.title' | transloco }}
-  </h1>
+  </h2>
   <p class="tc-task-state__hint">{{ 'item.forbiddenRead.hint' | transloco }}</p>
 </div>
 } }

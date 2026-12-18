@@ -54,8 +54,9 @@ const SETTLED: ReadonlySet<OrchestrationFailure['kind']> = new Set(['active', 'i
       [class.orchestration--headless]="headless()"
       [attr.data-state]="store.run()?.state ?? store.status()"
       [attr.aria-labelledby]="headless() ? null : titleId"
-      [attr.aria-label]="headless() ? ('orchestration.title' | transloco) : null"
     >
+      <!-- Headless, the host's own region names it («Команда» on the run view): a second region of the same name
+           inside it would be read twice (#1517 P3-1), so the section stays unnamed. -->
       @if (!headless()) {
         <h4 class="orchestration__title" [id]="titleId">{{ 'orchestration.title' | transloco }}</h4>
         <p class="orchestration__state" data-testid="orchestration-state">

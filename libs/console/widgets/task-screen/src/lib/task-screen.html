@@ -51,7 +51,7 @@
         }
       </p>
       @if (!isEditing()) {
-      <h1
+      <h2
         class="tc-task-screen__title"
         tabindex="-1"
         data-focus="task-title"
@@ -59,7 +59,7 @@
         dir="auto"
       >
         {{ item.title }}
-      </h1>
+      </h2>
       <div class="tc-task-screen__actions">
         <button
           tc-button
@@ -75,7 +75,7 @@
         </button>
       </div>
       } @else {
-      <h1 class="tc-sr-only" tabindex="-1" data-focus="task-title" dir="auto">{{ item.title }}</h1>
+      <h2 class="tc-sr-only" tabindex="-1" data-focus="task-title" dir="auto">{{ item.title }}</h2>
       <tc-item-edit
         [slug]="slug()"
         [item]="item"
@@ -225,7 +225,7 @@
 
     @if (!isEditing()) {
     <section class="tc-task-screen__section" aria-labelledby="tc-task-details">
-      <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-details">{{ 'item.details' | transloco }}</h2>
+      <h3 class="tc-task-screen__h2 tc-kicker" id="tc-task-details">{{ 'item.details' | transloco }}</h3>
       @if (item.body) {
       <p class="tc-task-screen__details" data-testid="task-details" dir="auto">{{ item.body }}</p>
       } @else {
@@ -236,7 +236,7 @@
 
     <section class="tc-task-screen__section" aria-labelledby="tc-task-history">
       <div class="tc-task-screen__section-head">
-        <h2 class="tc-task-screen__h2 tc-kicker" id="tc-task-history">{{ 'item.history' | transloco }}</h2>
+        <h3 class="tc-task-screen__h2 tc-kicker" id="tc-task-history">{{ 'item.history' | transloco }}</h3>
         <!-- The log filtered to this task (#1445): the API's own «В журнале» query, project + item. -->
         <a
           tc-button

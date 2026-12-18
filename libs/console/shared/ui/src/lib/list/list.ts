@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, type UrlTree } from '@angular/router';
 
 export type ListRowAlign = 'center' | 'start';
 
@@ -94,11 +94,17 @@ export class ListHeading {}
   },
 })
 export class ListRow {
-  /** Router commands for an in-app link row: navigates without a reload, unlike `href`. */
-  readonly link = input<string | readonly unknown[] | null>(null);
+  /**
+   * Router commands for an in-app link row: navigates without a reload, unlike `href`. A `UrlTree` (from
+   * `Router.parseUrl`) keeps a stored URL's query and fragment, which a command string would encode into the path.
+   */
+  readonly link = input<string | readonly unknown[] | UrlTree | null>(null);
   readonly href = input<string>('');
   readonly button = input(false, { transform: booleanAttribute });
-  /** Marks the row the user is on (`aria-current="true"`), e.g. the open project. */
+  /**
+   * Marks the row the user is on, e.g. the open project: `aria-current="page"` on a link row (it leads to the page
+   * shown, #1517), `"true"` on a button or static row.
+   */
   readonly current = input(false, { transform: booleanAttribute });
   readonly disabled = input(false, { transform: booleanAttribute });
   /**

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DOCUMENT, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { itemNumberOfSegment } from '@console/entities/item';
@@ -8,6 +8,7 @@ import { isPhoneSignal, PinnedColumn } from '@console/shared/ui';
 import { TaskScreen } from '@console/widgets/task-screen';
 import { map } from 'rxjs';
 import { BoardSectionPage } from './board-section.page';
+import { closePane, closesPaneOn } from './pane-focus';
 
 /**
  * `/p/:slug/t/:n` (#435, #409 §1): a task of the console tracker. On a Mac the board stays on the left and the task
@@ -51,6 +52,7 @@ export class TaskSectionPage {
   private readonly router = inject(Router);
   private readonly projects = inject(ProjectsStore);
   private readonly runners = inject(RunnersStore);
+  private readonly document = inject(DOCUMENT);
 
   private readonly slug = toSignal(
     (this.route.parent ?? this.route).paramMap.pipe(map((params) => params.get('slug'))),
@@ -80,12 +82,13 @@ export class TaskSectionPage {
   protected close(): void {
     const slug = this.slug();
     if (slug !== null) {
-      void this.router.navigate(['/p', slug, 'board']);
+      void closePane(this.router, this.document, ['/p', slug, 'board']);
     }
   }
 
+  /** Escape outside a field closes the pane (#1517 P1-7); in the title editor it cancels only the edit. */
   protected onEscape(event: Event): void {
-    if (this.isPhone() || event.defaultPrevented) {
+    if (this.isPhone() || !closesPaneOn(event)) {
       return;
     }
     event.preventDefault();

@@ -1,6 +1,6 @@
 @if (theirs(); as theirs) {
 <div class="tc-item-edit__conflict" role="alert" tabindex="-1" data-testid="edit-conflict">
-  <h2 class="tc-item-edit__conflict-title">{{ 'item.err.conflict.title' | transloco }}</h2>
+  <h3 class="tc-item-edit__conflict-title">{{ 'item.err.conflict.title' | transloco }}</h3>
   <p>{{ 'item.err.conflict.message' | transloco: { time: (theirs.updatedAt | localTime) } }}</p>
   <div class="tc-item-edit__conflict-actions">
     <button
