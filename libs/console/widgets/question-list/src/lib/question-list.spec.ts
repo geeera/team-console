@@ -686,6 +686,25 @@ describe('QuestionList', () => {
       );
     });
 
+    it.each([
+      ['https://github.com/acme/tc/issues/7', 'https://github.com/acme/tc/issues/7'],
+      ['https://github.com.evil.example/x', '/settings/projects/team-console'],
+      ['https://user@github.com/acme', '/settings/projects/team-console'],
+    ])('links the setup page %s only when it is a github.com page (#1423 S9b)', async (setupUrl, href) => {
+      const { settle, root } = await render(TC);
+      const counts = TestBed.inject(NeedsYouCounts);
+      const polled = counts.refresh();
+      http.expectOne(NEEDS_YOU_URL).flush({
+        items: [],
+        projects: [{ slug: TC.slug, setup: true, setupUrl }],
+        omittedProjects: [],
+      });
+      await polled;
+      http.expectOne(projectQuestionsUrl(TC.slug)).flush({ items: [] });
+      await settle();
+      expect(root.querySelector('[data-testid="empty-setup"]')?.getAttribute('href')).toBe(href);
+    });
+
     it('one project’s empty Questions says a paused, failing or budget-held team, with where to act (C3, #1423 S9a)', async () => {
       const { settle, root } = await render(TC);
       const counts = TestBed.inject(NeedsYouCounts);

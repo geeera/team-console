@@ -45,7 +45,7 @@ import { Menu, type MenuSpec } from '../menu/menu';
       <tc-icon class="tc-toggle-chip__chevron" name="chevron-down" size="sm" />
     }
   `,
-  styleUrl: './toggle-chip.css',
+  styleUrls: ['../chip-pill/chip-pill.css', './toggle-chip.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => ToggleChip), multi: true }],
   host: {

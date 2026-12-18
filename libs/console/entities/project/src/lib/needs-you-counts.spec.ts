@@ -10,8 +10,8 @@ import {
   NEEDS_YOU_REFRESH_MS,
   NEEDS_YOU_URL,
   NeedsYouCounts,
-  needsYouSetupsOf,
 } from './needs-you-counts';
+import { needsYouSetupOf, needsYouSetupsOf } from './needs-you-setup';
 import { PROJECTS_URL, ProjectsStore } from './projects.store';
 
 const counted = (entries: Record<string, number>): ReadonlyMap<string, number> =>
@@ -73,7 +73,7 @@ describe('countNeedsYouBySlug', () => {
 });
 
 describe('needsYouSetupsOf (#1423 C3)', () => {
-  it('names the projects whose setup is unfinished, with a GitHub setup page or none', () => {
+  it('names the projects whose setup is unfinished, with the setup link as sent or none', () => {
     const body = {
       items: [],
       projects: [
@@ -89,23 +89,10 @@ describe('needsYouSetupsOf (#1423 C3)', () => {
       new Map([
         ['a', { url: 'https://github.com/geeera/a/blob/HEAD/checklist.md' }],
         ['b', { url: null }],
-        ['d', { url: null }],
+        // Passed on as sent: the screen that links it checks it (`safeGitHubUrl`, #1423 S9b).
+        ['d', { url: 'https://evil.example/phish' }],
       ]),
     );
-  });
-
-  it('links only an https page on github.com itself, as the URL parser reads it (#1423 S9b)', () => {
-    const urlOf = (setupUrl: string): string | null =>
-      needsYouSetupsOf({ projects: [{ slug: 'a', setup: true, setupUrl }] }).get('a')?.url ?? null;
-    expect(urlOf('https://github.com/acme/a/issues/1')).toBe('https://github.com/acme/a/issues/1');
-    expect(urlOf('https://GitHub.com/acme/a')).toBe('https://github.com/acme/a');
-    expect(urlOf('https://github.com/@evil.example/x')).toBe('https://github.com/@evil.example/x');
-    expect(urlOf('https://github.com.evil.example/x')).toBeNull();
-    expect(urlOf('https://user:pass@github.com/acme')).toBeNull();
-    expect(urlOf('https://github.com:8443/acme')).toBeNull();
-    expect(urlOf('http://github.com/acme')).toBeNull();
-    expect(urlOf('https://gist.github.com/acme')).toBeNull();
-    expect(urlOf('github.com/acme')).toBeNull();
   });
 
   it('is empty for a body without projects', () => {
@@ -154,7 +141,7 @@ describe('NeedsYouCounts', () => {
   });
 
   it('knows a project’s unfinished setup from the same read, and nothing before the first one (#1423 C3)', async () => {
-    expect(counts.setupOf('a')).toBeUndefined();
+    expect(needsYouSetupOf(counts, 'a')).toBeUndefined();
     const done = counts.refresh();
     http.expectOne(NEEDS_YOU_URL).flush({
       items: [],
@@ -162,8 +149,8 @@ describe('NeedsYouCounts', () => {
       omittedProjects: [],
     });
     await done;
-    expect(counts.setupOf('a')).toEqual({ url: null });
-    expect(counts.setupOf('b')).toBeNull();
+    expect(needsYouSetupOf(counts, 'a')).toEqual({ url: null });
+    expect(needsYouSetupOf(counts, 'b')).toBeNull();
   });
 
   it('leaves an archived project out of the total once the project list is known', async () => {

@@ -24,6 +24,7 @@ import {
   answeredKeyOf,
   BOARD_RUNS_QUERY,
   NeedsYouCounts,
+  needsYouSetupOf,
   projectBoardRouteOf,
   projectActionsRouteOf,
   projectSetupRouteOf,
@@ -352,7 +353,9 @@ export class QuestionList implements AnswerQueueSource {
   /** One project's unfinished setup, from the shell's Needs-you poll (#1423 C3); `null` when set up or unknown. */
   protected readonly projectSetup = computed(() => {
     const project = this.project();
-    return project === null ? null : (this.needsYouCounts.setupOf(project.slug) ?? null);
+    const setup = project === null ? null : needsYouSetupOf(this.needsYouCounts, project.slug);
+    // The poll passes the server's link as is; only a github.com page is linked.
+    return setup == null ? null : { url: safeGitHubUrl(setup.url) };
   });
   /**
    * One project's team at a standstill (#1423 C3), from the status its space reads for the paused banner; `null` while

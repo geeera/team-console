@@ -69,7 +69,7 @@ export type SelectAppearance = 'field' | 'chip';
   selector: 'tc-select',
   imports: [Icon, TranslocoPipe],
   templateUrl: './select.html',
-  styleUrl: './select.css',
+  styleUrls: ['../chip-pill/chip-pill.css', './select.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => Select), multi: true }],
   host: {

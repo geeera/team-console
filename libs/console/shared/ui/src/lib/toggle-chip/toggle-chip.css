@@ -1,4 +1,4 @@
-/* #1423 S3: the pill itself is the shared `.tc-chip-pill` (controls.css); here only what a toggle chip adds. */
+/* #1423 S3: the pill itself is the shared `.tc-chip-pill` (`chip-pill/chip-pill.css`); here only what a toggle chip adds. */
 .tc-toggle-chip__count {
   min-width: var(--count-h);
   padding: 0 var(--space-1);

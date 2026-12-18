@@ -68,8 +68,8 @@
 }
 
 /*
- * #1423 S9a (UX audit E2): the chip of a filter bar, «Проект: Все ▾» — the shared `.tc-chip-pill` (controls.css, as
- * ToggleChip) with the filter's name before its value. As wide as its words, never wider than the row, where the
+ * #1423 S9a (UX audit E2): the chip of a filter bar, «Проект: Все ▾» — the shared `.tc-chip-pill` (`chip-pill/chip-pill.css`,
+ * as ToggleChip) with the filter's name before its value. As wide as its words, never wider than the row, where the
  * value may wrap.
  */
 :host(.tc-select--chip) {

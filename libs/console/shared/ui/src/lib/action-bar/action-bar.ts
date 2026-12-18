@@ -19,7 +19,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { TranslocoPipe } from '@console/shared/i18n';
 import { Button, IconButton, type ButtonSize } from '../button/button';
 import { Icon, type IconName } from '../icon/icon';
 
@@ -199,8 +199,6 @@ export function actionsToCollapse(
 export class ActionBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly hostInjector = inject(Injector);
-  private readonly transloco = inject(TranslocoService);
-  private readonly errorHandler = inject(ErrorHandler);
 
   /** Moves actions into «Ещё» instead of wrapping; off, the actions wrap and «Ещё» never shows. */
   readonly collapse = input(true, { transform: booleanAttribute });
@@ -238,8 +236,8 @@ export class ActionBar {
   });
   protected readonly isOpen = signal(false);
   private sizes: ResizeObserver | null = null;
-  /** A measure the observer asked for, waiting for the next frame. */
-  private measureFrame: number | null = null;
+  /** The frame a measure the observer asked for waits on (0: none; cancelling it is a no-op). */
+  private measureFrame = 0;
   /** Measuring waits for the first render: before it the row has no layout and «Ещё» is not in the view yet. */
   private isRendered = false;
 
@@ -247,7 +245,12 @@ export class ActionBar {
     afterNextRender(() => {
       this.isRendered = true;
       if (typeof ResizeObserver !== 'undefined') {
-        this.sizes = new ResizeObserver(() => this.measureNextFrame());
+        // Not inside the callback: showing and hiding actions there resizes what it watches, which the browser reports
+        // as a ResizeObserver loop (#1423 S9b). One measure on the next frame, however many sizes changed.
+        this.sizes = new ResizeObserver(() => {
+          cancelAnimationFrame(this.measureFrame);
+          this.measureFrame = requestAnimationFrame(() => this.measure());
+        });
         this.watch();
       }
       this.measure();
@@ -267,9 +270,7 @@ export class ActionBar {
     });
     inject(DestroyRef).onDestroy(() => {
       this.sizes?.disconnect();
-      if (this.measureFrame !== null) {
-        cancelAnimationFrame(this.measureFrame);
-      }
+      cancelAnimationFrame(this.measureFrame);
     });
   }
 
@@ -319,28 +320,12 @@ export class ActionBar {
     this.isOpen.set(true);
     try {
       const { openFoldedActions } = await import('./action-bar-menu');
-      await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed, (key) =>
-        this.transloco.translate<string>(key),
-      );
+      await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed);
     } catch (error: unknown) {
-      this.errorHandler.handleError(error);
+      this.hostInjector.get(ErrorHandler).handleError(error);
     } finally {
       this.isOpen.set(false);
     }
-  }
-
-  /**
-   * The observer's measure waits for the next frame: showing and hiding actions inside its callback resizes what it
-   * watches, which the browser reports as a ResizeObserver loop (#1423 S9b). One frame, however many sizes changed.
-   */
-  private measureNextFrame(): void {
-    if (this.measureFrame !== null) {
-      return;
-    }
-    this.measureFrame = requestAnimationFrame(() => {
-      this.measureFrame = null;
-      this.measure();
-    });
   }
 
   private watch(): void {

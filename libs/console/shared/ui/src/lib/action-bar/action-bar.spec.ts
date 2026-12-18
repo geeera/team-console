@@ -218,32 +218,37 @@ describe('ActionBar', () => {
         disconnect(): void {}
       },
     );
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
-    const cancelAnimationFrame = vi.fn();
-    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrame);
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      nextFrame += 1;
+      frames.set(nextFrame, callback);
+      return nextFrame;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
     try {
       const { fixture, root, bar } = await render(400);
       const instance = fixture.debugElement.query((node) => node.name === 'tc-action-bar').componentInstance;
       const measure = vi.spyOn(instance, 'measure');
       expect(observed).not.toBeNull();
+      frames.clear();
 
       // Showing or hiding actions inside the observer's own callback is the ResizeObserver loop: it waits a frame.
       Object.defineProperty(bar, 'clientWidth', { configurable: true, value: 250 });
-      const queued = frames.length;
       observed?.();
       observed?.();
       expect(measure).not.toHaveBeenCalled();
-      expect(frames).toHaveLength(queued + 1);
-      frames[queued]?.(0);
+      expect(frames.size).toBe(1);
+      [...frames.values()][0]?.(0);
       expect(measure).toHaveBeenCalledTimes(1);
       fixture.detectChanges();
       expect(shown(root.querySelector('[data-testid="export"]'))).toBe(false);
 
+      frames.clear();
       observed?.();
-      const pending = frames.length;
+      const [pending] = [...frames.keys()];
       fixture.destroy();
-      expect(cancelAnimationFrame).toHaveBeenCalledWith(pending);
+      expect(frames.has(pending ?? -1)).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
