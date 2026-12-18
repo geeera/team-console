@@ -517,7 +517,7 @@ describe('ci.yml scope decisions', () => {
     expect(new Set(include.map((entry) => entry['name'])).size).toBe(include.length);
     // Each target still has a step, and only the job of its kind runs it.
     const steps = stepsOf('lint-test-build-shard') as readonly (Step & { readonly if?: string })[];
-    for (const target of ['lint', 'typecheck-spec', 'build']) {
+    for (const target of ['lint', 'typecheck-spec', 'typecheck-stories', 'build']) {
       const step = steps.find((candidate) => candidate.run === `npx nx "\${NX_MODE}" -t ${target}`);
       expect(step?.if, target).toBe("matrix.kind == 'static'");
     }

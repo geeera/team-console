@@ -217,6 +217,12 @@ jobs:
         if: matrix.kind == 'static'
         run: npx nx "${NX_MODE}" -t typecheck-spec
 
+      # #1513: `test`/`build-storybook` never typecheck story files on their own; this is the only thing that
+      # does. One Nx target (`console-shared-ui`'s `typecheck-stories`), cached like the rest — no new job.
+      - name: Typecheck stories
+        if: matrix.kind == 'static'
+        run: npx nx "${NX_MODE}" -t typecheck-stories
+
       - name: Build
         if: matrix.kind == 'static'
         run: npx nx "${NX_MODE}" -t build

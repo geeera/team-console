@@ -29,6 +29,25 @@
       "options": {
         "command": "storybook build --config-dir libs/console/shared/ui/.storybook --output-dir dist/storybook/console-shared-ui"
       }
+    },
+    "typecheck-stories": {
+      "executor": "nx:run-commands",
+      "outputs": [],
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/libs/console/widgets/github-repositories/src/**/*",
+        "{workspaceRoot}/libs/console/widgets/question-list/src/**/*",
+        "{workspaceRoot}/libs/console/entities/design/src/**/*",
+        "{workspaceRoot}/libs/console/features/design-viewer/src/**/*",
+        "{workspaceRoot}/libs/console/shared/i18n/src/**/*"
+      ],
+      "options": {
+        "command": "tsc -p libs/console/shared/ui/.storybook/tsconfig.json --noEmit",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }
