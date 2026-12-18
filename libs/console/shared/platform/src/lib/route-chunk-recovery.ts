@@ -1,4 +1,4 @@
-import { DOCUMENT, LocationStrategy } from '@angular/common';
+import { DOCUMENT, Location, LocationStrategy } from '@angular/common';
 import {
   DestroyRef,
   EnvironmentProviders,
@@ -63,16 +63,20 @@ export const CHUNK_RECOVERY_PLATFORM = new InjectionToken<ChunkRecoveryPlatform>
  *   it never reloads by itself again, so a deploy that is still broken cannot loop.
  * - Any screen that opens clears both, so a later failure gets its own automatic reload.
  * - Without `sessionStorage` there is no loop guard, so the error state shows at once.
+ * - The address bar keeps the failed URL (#1525): the router puts back its last good URL on a failed navigation —
+ *   `/` when no screen has opened yet — so a manual refresh would leave the screen the owner asked for.
  */
 @Injectable({ providedIn: 'root' })
 export class RouteChunkRecovery {
   private readonly router = inject(Router);
   private readonly platform = inject(CHUNK_RECOVERY_PLATFORM);
   private readonly locationStrategy = inject(LocationStrategy);
+  private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly failedUrl = signal<string | null>(null);
   private isStarted = false;
+  private hasOpenedScreen = false;
 
   /** A screen's code did not load even after the automatic reload. */
   readonly failed = computed(() => this.failedUrl() !== null);
@@ -115,14 +119,28 @@ export class RouteChunkRecovery {
     const storage = this.platform.storage;
     if (storage.read(CHUNK_RELOAD_MARK_KEY) === null && storage.write(CHUNK_RELOAD_MARK_KEY, url)) {
       console.warn('[chunks] a screen did not load; loading it once more', url);
+      // Before any screen, the URL is the one this page was opened at: the reload replaces this history entry rather
+      // than adding one after the router's `/`. An in-app failure keeps the screen it left, so Back returns to it.
+      if (!this.hasOpenedScreen) {
+        this.showAddress(url);
+      }
       this.platform.load(this.externalUrlOf(url));
       return;
     }
     console.error('[chunks] a screen did not load after a reload; showing the error state', url);
+    this.showAddress(url);
     this.failedUrl.set(url);
   }
 
+  /** Puts `url` back in the address bar in place, never as a new history entry, keeping the router's history state. */
+  private showAddress(url: string): void {
+    if (this.location.path(true) !== url) {
+      this.location.replaceState(url, '', this.location.getState());
+    }
+  }
+
   private onScreenOpened(): void {
+    this.hasOpenedScreen = true;
     this.failedUrl.set(null);
     const storage = this.platform.storage;
     if (storage.read(CHUNK_RELOAD_MARK_KEY) !== null) {

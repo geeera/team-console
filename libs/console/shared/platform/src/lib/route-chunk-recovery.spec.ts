@@ -1,5 +1,5 @@
-import { DOCUMENT, LocationStrategy } from '@angular/common';
-import { MockLocationStrategy } from '@angular/common/testing';
+import { DOCUMENT, LocationStrategy, PlatformLocation } from '@angular/common';
+import { MockLocationStrategy, MockPlatformLocation } from '@angular/common/testing';
 import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -32,6 +32,16 @@ class MemoryStorage implements DeviceStorage {
   }
   remove(key: string): void {
     this.values.delete(key);
+  }
+}
+
+/** The browser's address bar and history, counting the entries an app adds. */
+class RecordingPlatformLocation extends MockPlatformLocation {
+  pushedEntries = 0;
+
+  override pushState(state: unknown, title: string, newUrl: string): void {
+    this.pushedEntries += 1;
+    super.pushState(state, title, newUrl);
   }
 }
 
@@ -166,6 +176,79 @@ describe('RouteChunkRecovery', () => {
     expect(load).not.toHaveBeenCalled();
     expect(recovery.failed()).toBe(false);
     expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBeNull();
+  });
+
+  describe('the address bar (#1525)', () => {
+    const failedUrl = '/p/a/questions?x=1#2';
+
+    /** One app start at `startUrl`, the page's address, as after a full page load of it. */
+    async function openAt(startUrl: string): Promise<{
+      router: Router;
+      recovery: RouteChunkRecovery;
+      browser: RecordingPlatformLocation;
+    }> {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: 'p/:slug/questions', loadComponent: () => overview() },
+            { path: 'settings', component: Screen },
+          ]),
+          {
+            provide: PlatformLocation,
+            useFactory: () => new RecordingPlatformLocation({ startUrl: `https://tc.test${startUrl}` }),
+          },
+          { provide: CHUNK_RECOVERY_PLATFORM, useValue: { storage, load } },
+          { provide: ErrorHandler, useValue: { handleError: () => undefined } },
+        ],
+      });
+      const recovery = TestBed.inject(RouteChunkRecovery);
+      recovery.start();
+      const router = TestBed.inject(Router);
+      // What `initialNavigation()` does, with its failure caught: the address bar's URL, replacing its entry.
+      await router.navigateByUrl(startUrl, { replaceUrl: true }).catch(() => false);
+      return { router, recovery, browser: TestBed.inject(PlatformLocation) as RecordingPlatformLocation };
+    }
+
+    it('keeps the failed first screen’s path, query and fragment while the error state shows', async () => {
+      storage.write(CHUNK_RELOAD_MARK_KEY, failedUrl);
+
+      const { recovery, browser } = await openAt(failedUrl);
+
+      expect(recovery.failed()).toBe(true);
+      expect(browser.url).toBe(failedUrl);
+      expect(browser.pushedEntries, 'restored in place, no new history entry').toBe(0);
+    });
+
+    it('keeps the failed first screen’s URL for its automatic reload, so the page reloads in place', async () => {
+      const { recovery, browser } = await openAt(failedUrl);
+
+      expect(recovery.failed()).toBe(false);
+      expect(load).toHaveBeenCalledExactlyOnceWith(failedUrl);
+      expect(browser.url).toBe(failedUrl);
+      expect(browser.pushedEntries).toBe(0);
+    });
+
+    it('loads an in-app target afresh from the screen it left, so Back returns there', async () => {
+      const { router, browser } = await openAt('/settings');
+
+      await router.navigateByUrl(failedUrl).catch(() => false);
+
+      expect(load).toHaveBeenCalledExactlyOnceWith(failedUrl);
+      expect(browser.url).toBe('/settings');
+      expect(browser.pushedEntries).toBe(0);
+    });
+
+    it('shows a failed in-app target in place when the error state shows at once', async () => {
+      const { router, recovery, browser } = await openAt('/settings');
+      storage.isWritable = false;
+
+      await router.navigateByUrl(failedUrl).catch(() => false);
+
+      expect(recovery.failed()).toBe(true);
+      expect(browser.url).toBe(failedUrl);
+      expect(browser.pushedEntries, 'no extra history entry').toBe(0);
+    });
   });
 
   describe('a control whose chunk failed (#1519)', () => {
