@@ -76,6 +76,10 @@
       'qa review security'
       'merge merge merge';
     gap: var(--space-8) var(--space-2);
+    /* A tablet's or a narrow window's column reads at the reading width, centred, not as stages 900 px wide. */
+    width: 100%;
+    max-width: var(--page-w-read);
+    margin-inline: auto;
     padding-bottom: 0;
     padding-left: var(--space-5);
   }
