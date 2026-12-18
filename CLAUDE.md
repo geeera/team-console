@@ -311,7 +311,15 @@ Going forward, a spec builds a synthetic secret-shaped value at run time (string
 key pair) instead of writing one as a literal, so gitleaks has nothing to flag on new commits and no new
 `.gitleaksignore` entry is ever needed for it.
 Dependabot (`.github/dependabot.yml`) proposes github-actions updates weekly, grouped into one PR into `dev`;
-those PRs go through the same gate as any other (CI + QA/REVIEW/SECURITY).
+those PRs go through the same gate as any other (CI + QA/REVIEW/SECURITY). Minimum release age (#1511, owner
+decision 2026-12-18): both ecosystem blocks set `cooldown.default-days: 7`, so a version update there never
+proposes a release under a week old — a security update is never delayed by it. A manual version bump (by an
+agent or by hand) must likewise pick a version published ≥ 7 days ago (`npm view <pkg> time --json`, check the
+chosen version's timestamp); a fix for a published advisory may take the first patched version instead, but
+only once the SECURITY reviewer verifies its provenance and the PR records the version's age — `audit-gate`
+itself is unchanged. See `docs/dependency-notes.md` "Minimum release age (7 days)" for the full policy and why
+npm 10.9.9's lack of a rolling `min-release-age` keeps it out of `.npmrc` for now. The plugin's own dev/SECURITY
+agent guidance needs the same rule, carried there through the plugin repository, not this one.
 
 `dependency-audit` fails on any high/critical `npm audit` advisory except one with a matching, unexpired entry
 in `.audit-allowlist.json` (`tools/ci/audit-gate.mjs`, unit-tested by `tools/ci/audit-gate.test.mjs`, spawned

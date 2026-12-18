@@ -51,3 +51,72 @@ needed this time.
 
 **Condition to remove them:** drop all four entries once every one of `eslint`, `typescript-eslint`,
 `nx` and `@nx/devkit` pins its own `minimatch` at `>= 11.0.10` by itself.
+
+## Minimum release age (7 days)
+
+Owner decision (geeera/team-console#1511, 2026-12-18), prompted by #1509 (#1503): minimatch `11.0.18` was
+pinned the same day it was published. Its provenance checked out, but a release's first days are the
+window a supply-chain attacker has the least to lose from — the fewer eyes have looked at it, the better
+the odds a malicious version ships before anyone notices. The rule below applies the same caution to every
+future bump, automated or manual.
+
+### Dependabot (`cooldown`)
+
+Both blocks in `.github/dependabot.yml` carry:
+
+| Ecosystem | `cooldown` |
+|---|---|
+| `github-actions` | `default-days: 7` |
+| `docker` | `default-days: 7` |
+
+`cooldown` only delays **version** updates; Dependabot's **security** updates are never delayed by it and
+keep going out immediately. `semver-major-days`, `semver-minor-days` and `semver-patch-days` give a longer
+window for a riskier jump, but GitHub does not support them for the `github-actions` or `docker`
+ecosystems — only `default-days` applies there, so setting them would be silently ignored (and might read
+as a guarantee that isn't enforced). Without any `cooldown` key, Dependabot's own implicit default is 3
+days, which is why both blocks set `default-days` explicitly rather than relying on it.
+When an `npm` ecosystem block is added (#44), it must carry both `default-days: 7` and
+`semver-major-days: 14` — the one ecosystem here where GitHub does honour the semver-scoped keys — so a
+major bump gets the longer look a breaking change deserves.
+
+### Manual bumps (agents and humans)
+
+A manual version bump — an agent editing `package.json`/`package-lock.json`, or a person doing the same —
+must pick a version published at least 7 days ago. Check with:
+
+```
+npm view <pkg> time --json
+```
+
+and compare the chosen version's timestamp to "now". A version younger than 7 days is not a valid pick
+unless the exception below applies.
+
+**Advisory exception:** a bump that fixes a published security advisory (the one the `dependency-audit`
+gate or `npm audit` reports) may take the first patched version even if it is younger than 7 days, but only
+when:
+
+- a SECURITY reviewer verifies its provenance (e.g. `npm audit signatures`, a published attestation, or the
+  maintainer's own signed release), and
+- the PR records the version's exact publish date/age (from `npm view <pkg> time --json`) next to the
+  justification, so the exception is visible in review rather than assumed.
+
+This does not change `tools/ci/audit-gate.mjs`: the gate still judges `npm audit` advisories and the
+allowlist exactly as before. The age rule is a human/agent discipline on top of it, not a new CI check.
+
+The same rule belongs in the product-team plugin's own dev/SECURITY agent guidance, so an agent launched
+from the plugin (not just this repo's `CLAUDE.md`) picks it up too — that change ships separately in the
+plugin repository, not in this PR.
+
+### Native npm setting — not adopted yet
+
+npm ships a rolling `min-release-age` setting (days) from npm 11.10 onward. This repo pins npm 10.9.9
+(`package.json#packageManager`, `engines.npm": ">=10.9.0 <11"`), and npm 10.9.9 has no rolling-window
+setting — only an absolute-date `before` field, which drifts stale the moment it's written and can't stand
+in for "always at least 7 days old". Adding either to `.npmrc` now would do nothing (10.9.9) or need
+constant upkeep (`before`), so neither is adopted.
+
+Revisit this once the repo moves to npm ≥ 11.10. At that point, note the effect on `npm ci`: with an
+unchanged lockfile `npm ci` reads no age data and is unaffected, but `npm install`/an update that would
+otherwise bump a package is refused for any version inside the window — including an advisory fix, which
+would then need an explicit override to land. That interaction should be checked against the advisory
+exception above before `min-release-age` is turned on.

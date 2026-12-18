@@ -1,5 +1,14 @@
 # Dependabot config (SPEC decision, issue #41). github-actions, plus the two scanner pins of security.yml —
 # npm ecosystem is a separate owner decision, tracked in #44.
+#
+# Minimum release age (#1511, owner decision 2026-12-18): every block below sets `cooldown.default-days: 7`,
+# so a version update never proposes a release younger than that — only security updates (never delayed by
+# cooldown) can still land sooner. `semver-major-days` is not in either block: Dependabot does not support
+# `semver-*-days` for the `github-actions` or `docker` ecosystems (only `default-days` applies there), so a
+# major-only window would be silently ignored. A future npm block (#44) must carry both
+# `default-days: 7` and `semver-major-days: 14`, where the keys are supported. See
+# docs/dependency-notes.md "Minimum release age (7 days)" for the full policy, including the manual-bump
+# rule for agents and the advisory exception.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -16,6 +25,8 @@ updates:
           - "*"
     commit-message:
       prefix: "ci"
+    cooldown:
+      default-days: 7
 
   # #48: the gitleaks and Semgrep images security.yml runs, pinned by version and digest in
   # .github/scanners/*.Dockerfile. `directory` is not recursive, so this entry sees those files only — never the
@@ -31,3 +42,5 @@ updates:
     open-pull-requests-limit: 2
     commit-message:
       prefix: "ci"
+    cooldown:
+      default-days: 7
