@@ -37,6 +37,7 @@ type Width = 'full' | 'pane' | 'measure';
             type="button"
             [tcAction]="t('stories.actionBar.share')"
             tcActionIcon="link"
+            [tcActionAttention]="attention() ? t('stories.actionBar.shareAttention') : null"
             (click)="press('share')"
           >
             <tc-icon name="link" size="sm" />
@@ -80,6 +81,7 @@ class ActionBarStory {
   readonly width = input<Width>('full');
   readonly collapse = input(true);
   readonly compact = input(false);
+  readonly attention = input(false);
 
   private readonly transloco = inject(TranslocoService);
   protected readonly pressed = signal<string | null>(null);
@@ -97,16 +99,17 @@ interface StoryArgs {
   readonly width: Width;
   readonly collapse: boolean;
   readonly compact: boolean;
+  readonly attention: boolean;
 }
 
 const meta: Meta<StoryArgs> = {
   title: 'Kit/ActionBar',
   decorators: [moduleMetadata({ imports: [ActionBarStory] })],
-  args: { width: 'full', collapse: true, compact: false },
+  args: { width: 'full', collapse: true, compact: false, attention: false },
   argTypes: { width: { control: 'inline-radio', options: ['full', 'pane', 'measure'] } },
   render: (args) => ({
     props: args,
-    template: `<tc-story-action-bar [width]="width" [collapse]="collapse" [compact]="compact" />`,
+    template: `<tc-story-action-bar [width]="width" [collapse]="collapse" [compact]="compact" [attention]="attention" />`,
   }),
 };
 
@@ -127,4 +130,12 @@ export const PultNight: Story = { ...pultNight, args: { width: 'pane' } };
 export const Phone: Story = { ...phoneViewport };
 /** #1423 S8: `compact`, the phone top bar's «Ещё» as an icon button beside icon actions. */
 export const Compact: Story = { ...phoneViewport, args: { width: 'pane', compact: true } };
+/**
+ * #1423 S9b: a folded action with something to say (`tcActionAttention`): a dot on the compact «Ещё», and its name
+ * says why.
+ */
+export const CompactAttention: Story = {
+  ...phoneViewport,
+  args: { width: 'pane', compact: true, attention: true },
+};
 export const ReducedMotion: Story = { ...reducedMotion, args: { width: 'pane' } };

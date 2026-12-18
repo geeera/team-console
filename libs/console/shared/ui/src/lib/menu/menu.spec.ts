@@ -153,4 +153,22 @@ describe('Menu', () => {
     ]);
     expect(document.activeElement).toBe(items()[1]);
   });
+
+  it('is owned by an aria-modal host its opener sits in while open (#1439)', async () => {
+    const fixture = setup();
+    const opener = fixture.componentInstance.opener().nativeElement;
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    opener.parentElement?.insertBefore(modal, opener);
+    modal.append(opener);
+    const opened = fixture.componentInstance.menu.open(opener, SPEC);
+    await settle();
+    const pane = document.querySelector('[role="menu"]')?.closest('.cdk-overlay-pane');
+    expect(pane?.id).toBeTruthy();
+    expect(modal.getAttribute('aria-owns')?.split(' ')).toContain(pane?.id);
+    key(document.querySelector('[role="menu"]') as HTMLElement, 'Escape');
+    await expect(opened).resolves.toBeNull();
+    expect(modal.getAttribute('aria-owns') ?? '').toBe('');
+  });
 });

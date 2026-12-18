@@ -11,6 +11,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { readingSectionOf } from './reading-section';
 
 /** One entry of a page's section index: the id of the section it jumps to, its title and its value in one line. */
 export interface SectionIndexItem {
@@ -25,29 +26,6 @@ const LINE_SLACK_PX = 8;
 const PICK_WAIT_MS = 1000;
 /** How long that scroll may go quiet before the pick stops holding (no `scrollend` in older Safari). */
 const SETTLE_MS = 200;
-
-/**
- * The section being read (#1423 S4b): the last one whose top has passed the reading line (the scroller's top plus
- * the `--jump-margin` a jump leaves above a heading), the first one while none has, and the last one once the page is
- * scrolled to its end, so a short last section is reachable. `tops` are the sections' tops in index order, `null` for
- * a section not on the page; the answer is an index into `tops`, `-1` when none is on the page.
- */
-export function readingSectionOf(tops: readonly (number | null)[], line: number, isAtEnd: boolean): number {
-  const present = tops.flatMap((top, at) => (top === null ? [] : [at]));
-  if (present.length === 0) {
-    return -1;
-  }
-  if (isAtEnd) {
-    return present[present.length - 1] ?? -1;
-  }
-  let reading = present[0] ?? -1;
-  for (const at of present) {
-    if ((tops[at] ?? Number.POSITIVE_INFINITY) <= line) {
-      reading = at;
-    }
-  }
-  return reading;
-}
 
 /**
  * A long page's section index (#1423 S4b, UX audit O3), for the label column of a `tc-split-section whenNarrow="hide"
@@ -175,6 +153,10 @@ export class SectionIndex {
     this.settle = setTimeout(() => this.release(), ms);
   }
 
+  /**
+   * Ends a pick's hold, so the owner's own scrolling marks the section again: on `scrollend` once the jump has
+   * landed, or after `SETTLE_MS` of quiet where there is no `scrollend` (older Safari).
+   */
   private release(): void {
     if (this.settle !== null) {
       clearTimeout(this.settle);

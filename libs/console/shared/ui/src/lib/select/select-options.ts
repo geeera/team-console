@@ -25,6 +25,18 @@ export function groupsOf(
   return groups !== null && groups.length > 0 ? groups : [{ options }];
 }
 
+/** The value of a clearable select's first option (#1439): picking it takes the chosen value back. */
+export const CLEAR_VALUE = '';
+
+/** The groups with the placeholder listed first as the option that clears the value, as a native select's empty one. */
+export function withClearOption(groups: readonly SelectGroup[], placeholder: string): readonly SelectGroup[] {
+  const clear: SelectOption = { value: CLEAR_VALUE, label: placeholder };
+  const [first, ...rest] = groups;
+  return first === undefined || first.label !== undefined
+    ? [{ options: [clear] }, ...groups]
+    : [{ ...first, options: [clear, ...first.options] }, ...rest];
+}
+
 export function flattenOptions(groups: readonly SelectGroup[]): readonly SelectOption[] {
   return groups.flatMap((group) => group.options);
 }

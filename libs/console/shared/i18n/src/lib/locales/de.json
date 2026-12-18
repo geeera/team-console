@@ -2506,6 +2506,7 @@
       "title": "Wochenbericht",
       "export": "Exportieren",
       "share": "Teilen",
+      "shareAttention": "2 neue Links",
       "duplicate": "Duplizieren",
       "create": "Erstellen",
       "pressed": "Gedrückt: {{action}}"

@@ -1,13 +1,21 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   cameraClearOf,
   cameraFor,
+  cameraReadableOf,
   cameraShowing,
   clampZoom,
   liveWithin,
+  FRAME_TITLE_PX,
   lodOf,
+  MAP_BELOW,
   MAX_ZOOM,
   MIN_ZOOM,
+  READABLE_ZOOM,
   screenRectOf,
+  SMALLEST_TEXT_PX,
   viewOf,
   zoomedAt,
 } from './camera';
@@ -139,6 +147,80 @@ describe('camera', () => {
       expect(cameraClearOf(rect, VIEWPORT, 20, { w: 0, h: 0 }, [rect])).toEqual(
         cameraFor(rect, VIEWPORT, 20),
       );
+    });
+  });
+
+  describe('cameraReadableOf (#1423 S9b)', () => {
+    const NO_CORNER = { w: 0, h: 0 };
+
+    it('fits every waiting frame when that view stays at or above the readable floor', () => {
+      const frames = [
+        { x: 0, y: 0, w: 900, h: 400 },
+        { x: 1000, y: 0, w: 900, h: 400 },
+      ];
+      const all = { x: 0, y: 0, w: 1900, h: 400 };
+      const camera = cameraReadableOf(all, frames[0] as (typeof frames)[0], VIEWPORT, 20, NO_CORNER, frames);
+      expect(camera).toEqual(cameraClearOf(all, VIEWPORT, 20, NO_CORNER, frames));
+      expect(camera.k).toBeGreaterThanOrEqual(READABLE_ZOOM);
+    });
+
+    it('stays at the floor, centred on the focus, when fitting them all would go below it', () => {
+      const focus = { x: 3000, y: 200, w: 900, h: 400 };
+      const all = { x: 0, y: 0, w: 8000, h: 800 };
+      const camera = cameraReadableOf(all, focus, VIEWPORT, 20, NO_CORNER, [focus]);
+      expect(camera.k).toBe(READABLE_ZOOM);
+      const shown = screenRectOf(focus, camera);
+      expect(shown.x + shown.w / 2).toBeCloseTo(VIEWPORT.w / 2);
+      expect(shown.y + shown.h / 2).toBeCloseTo(VIEWPORT.h / 2);
+    });
+
+    it('keeps the top-left corner of a focus larger than the viewport at the floor in view', () => {
+      const focus = { x: 500, y: 500, w: 9000, h: 6000 };
+      const camera = cameraReadableOf({ x: 0, y: 0, w: 20000, h: 9000 }, focus, VIEWPORT, 20, NO_CORNER, [
+        focus,
+      ]);
+      const shown = screenRectOf(focus, camera);
+      expect(shown.x).toBeCloseTo(20);
+      expect(shown.y).toBeCloseTo(20);
+    });
+
+    it('drops to the floor when only a corner-clear view would go below it', () => {
+      const frames = [
+        { x: 0, y: 0, w: 900, h: 300 },
+        { x: 1000, y: 0, w: 900, h: 300 },
+        { x: 0, y: 400, w: 900, h: 300 },
+        { x: 1000, y: 400, w: 900, h: 300 },
+        { x: 2000, y: 400, w: 900, h: 300 },
+      ];
+      const all = { x: 0, y: 0, w: 1900, h: 300 };
+      const corner = { w: 240, h: 160 };
+      const floor = cameraClearOf(all, VIEWPORT, 20, corner, frames).k + 0.01;
+      const camera = cameraReadableOf(
+        all,
+        frames[0] as (typeof frames)[0],
+        VIEWPORT,
+        20,
+        corner,
+        frames,
+        floor,
+      );
+      expect(camera.k).toBe(floor);
+    });
+
+    it('is the zoom where a frame title reaches the kit’s smallest text, inside «Обзор»', () => {
+      expect(READABLE_ZOOM).toBeCloseTo(SMALLEST_TEXT_PX / FRAME_TITLE_PX);
+      expect(READABLE_ZOOM).toBeGreaterThanOrEqual(MAP_BELOW);
+      expect(lodOf(READABLE_ZOOM)).toBe('overview');
+    });
+
+    it('reads the title size and the smallest text from the styles it mirrors', () => {
+      const here = dirname(fileURLToPath(import.meta.url));
+      const frameCss = readFileSync(join(here, 'canvas-frame.css'), 'utf8');
+      const tokens = readFileSync(join(here, '../../../../shared/ui/src/tokens/tokens.css'), 'utf8');
+      const px = (name: string): number => Number(new RegExp(`--${name}:\\s*(\\d+)px`).exec(tokens)?.[1]);
+      const title = /\.cf__title \{[^}]*font-size: calc\(var\(--fs-md\) \* (\d+)\)/.exec(frameCss);
+      expect(Number(title?.[1]) * px('fs-md')).toBe(FRAME_TITLE_PX);
+      expect(px('fs-2xs')).toBe(SMALLEST_TEXT_PX);
     });
   });
 });

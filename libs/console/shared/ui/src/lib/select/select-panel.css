@@ -103,6 +103,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A clearable select's first option is its placeholder (#1439): read as «nothing chosen», not as a value. */
+.tc-select-panel__option--clear .tc-select-panel__label {
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+}
+
 .tc-select-panel__hint {
   grid-column: 2;
   font: var(--type-meta);

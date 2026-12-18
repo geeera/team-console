@@ -2506,6 +2506,7 @@
       "title": "Informe semanal",
       "export": "Exportar",
       "share": "Compartir",
+      "shareAttention": "2 enlaces nuevos",
       "duplicate": "Duplicar",
       "create": "Crear",
       "pressed": "Pulsado: {{action}}"

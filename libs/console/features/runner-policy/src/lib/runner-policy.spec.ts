@@ -177,7 +177,8 @@ describe('RunnerPolicyEditor (#464, ADR 0008 decision 12)', () => {
     await choose('pinned');
     expect(selectLabelOf(find('policy-pinned') as HTMLElement)).toBe('Выберите раннер');
     const options = await selectOptionsOf(find('policy-pinned') as HTMLElement);
-    expect(options.map((option) => option.label)).toEqual(['Mac', 'VPS']);
+    // The placeholder first: picking it clears the choice (#1439).
+    expect(options.map((option) => option.label)).toEqual(['Выберите раннер', 'Mac', 'VPS']);
     await select('policy-pinned', VPS);
     await save();
     expect(writes).toEqual([{ scope: accountScope, policy: { mode: 'pinned', runner: VPS } }]);
@@ -238,6 +239,19 @@ describe('RunnerPolicyEditor (#464, ADR 0008 decision 12)', () => {
     await type('policy-offline', '5');
     await save();
     expect(root.textContent).toContain('Введите целое число секунд от 30 до 86400.');
+    expect(writes).toEqual([]);
+  });
+
+  it('clears a chosen runner back to none, which Save then asks for (#1439)', async () => {
+    const pinned: RunnerPolicy = { mode: 'pinned', runner: MAC };
+    const { root, find, select, save, writes } = await render(accountScope, {
+      read: () => ({ ok: true, value: { policy: pinned, effective: pinned } }),
+    });
+    expect(selectLabelOf(find('policy-pinned') as HTMLElement)).toBe('Mac');
+    await select('policy-pinned', '');
+    expect(selectLabelOf(find('policy-pinned') as HTMLElement)).toBe('Выберите раннер');
+    await save();
+    expect(root.textContent).toContain('Выберите раннер.');
     expect(writes).toEqual([]);
   });
 

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { OverviewProjectReadDto } from '@shared/contracts';
-import { isOverviewDto, OVERVIEW_URL, OverviewApi } from './overview';
+import { isOverviewDto, OVERVIEW_REUSE_MS, OVERVIEW_URL, OverviewApi } from './overview';
 
 const row: OverviewProjectReadDto = {
   kind: 'read',
@@ -112,5 +112,53 @@ describe('OverviewApi.load (#1299)', () => {
     expect(request.request.params.has('tz')).toBe(false);
     request.flush(bodyOf(row));
     expect((await loaded).merged).toBeNull();
+  });
+});
+
+describe('OverviewApi.load: one read for readers close together (#1423 S9b)', () => {
+  function setup(): { api: OverviewApi; http: HttpTestingController } {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { api: TestBed.inject(OverviewApi), http: TestBed.inject(HttpTestingController) };
+  }
+  const reads = (http: HttpTestingController) => http.match((candidate) => candidate.url === OVERVIEW_URL);
+
+  afterEach(() => vi.useRealTimers());
+
+  it('joins a read in flight and reuses its answer inside the window, then reads again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { api, http } = setup();
+    const first = api.load('Europe/Kyiv');
+    const joined = api.load('Europe/Kyiv');
+    const [request, ...more] = reads(http);
+    expect(more).toHaveLength(0);
+    request?.flush(bodyOf(row));
+    expect(await joined).toBe(await first);
+
+    vi.advanceTimersByTime(OVERVIEW_REUSE_MS - 1);
+    expect(await api.load('Europe/Kyiv')).toBe(await first);
+    expect(reads(http)).toHaveLength(0);
+
+    vi.advanceTimersByTime(1);
+    void api.load('Europe/Kyiv');
+    expect(reads(http)).toHaveLength(1);
+  });
+
+  it('reads anew when asked fresh or for another zone', async () => {
+    const { api, http } = setup();
+    void api.load('Europe/Kyiv');
+    reads(http)[0]?.flush(bodyOf(row));
+    await Promise.resolve();
+    void api.load('Europe/Kyiv', { fresh: true });
+    void api.load('UTC');
+    expect(reads(http).map((request) => request.request.params.get('tz'))).toEqual(['Europe/Kyiv', 'UTC']);
+  });
+
+  it('never reuses a failed read', async () => {
+    const { api, http } = setup();
+    const failed = api.load('Europe/Kyiv');
+    reads(http)[0]?.flush('x', { status: 503, statusText: 'x' });
+    await expect(failed).rejects.toBeDefined();
+    void api.load('Europe/Kyiv');
+    expect(reads(http)).toHaveLength(1);
   });
 });

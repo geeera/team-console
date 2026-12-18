@@ -53,12 +53,6 @@ interface LoadedNotices {
   readonly badgeTextOf: (count: number, format: (n: number) => string) => string;
 }
 
-/**
- * The frame around every screen: the Paper Desk sidebar on wide screens (pinned beside the page), a sticky top bar
- * that opens the projects sheet on the phone, and `<main>`. Only the document scrolls (#274): no scroll inside a
- * scroll, and on the iPhone a tap on the status bar takes the page to the top. The shell owns scroll persistence:
- * it records the document's position per project screen and restores it after each navigation.
- */
 /** The phone top bar's title per cross-project area; any other screen says the app's name. */
 const AREA_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
   'needs-you': 'shell.needsYou',
@@ -69,6 +63,13 @@ const AREA_TITLES: Readonly<Partial<Record<ShellArea, string>>> = {
   limits: 'shell.limits',
   settings: 'shell.settings',
 };
+
+/**
+ * The frame around every screen: the Paper Desk sidebar on wide screens (pinned beside the page), a sticky top bar
+ * that opens the projects sheet on the phone, and `<main>`. Only the document scrolls (#274): no scroll inside a
+ * scroll, and on the iPhone a tap on the status bar takes the page to the top. The shell owns scroll persistence:
+ * it records the document's position per project screen and restores it after each navigation.
+ */
 
 @Component({
   selector: 'tc-app-shell',
@@ -232,7 +233,8 @@ export class AppShell {
 
   /**
    * The sheet, and the CDK dialog under it, load on the first tap rather than with the app (#123: the initial bundle);
-   * the service worker has the chunk on the device already. A second tap while it loads opens nothing more.
+   * the service worker has the chunk on the device already. A second tap while it loads opens nothing more. A chunk
+   * that cannot load (offline, a stale service-worker cache) is reported, and the next tap tries again (#1423 S9b).
    */
   protected async openProjects(): Promise<void> {
     if (this.openingProjects) {
@@ -241,7 +243,9 @@ export class AppShell {
     this.openingProjects = true;
     try {
       const { openProjectsSheet } = await import('./projects-sheet');
-      openProjectsSheet(this.injector, this.transloco.translate('shell.projects'), this.showsLimits);
+      openProjectsSheet(this.injector, this.showsLimits);
+    } catch (error: unknown) {
+      this.errorHandler.handleError(error);
     } finally {
       this.openingProjects = false;
     }

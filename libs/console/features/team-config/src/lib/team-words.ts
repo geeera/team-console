@@ -123,19 +123,29 @@ export function revisionChangesOf(
       const hasFrom = Object.hasOwn(change, 'from');
       const hasTo = Object.hasOwn(change, 'to');
       const to = valueTextOf(t, lang, change.path, change.to);
-      return {
+      const isAdded = hasTo && !hasFrom;
+      const row: ChangeRow = {
         path: change.path,
         label: fieldLabelOf(t, change.path),
         from: hasFrom ? valueTextOf(t, lang, change.path, change.from) : t('teamConfig.history.notSet'),
-        to: !hasTo
-          ? t('teamConfig.history.removed')
-          : hasFrom
-            ? to
-            : t('teamConfig.history.added', { value: to }),
-        // Only a value standing alone takes its language: «not set», «Removed» and «Added: …» are the interface's.
-        ...rowLangsOf(change.path, hasFrom ? change.from : null, hasTo && hasFrom ? change.to : null),
+        to: hasTo ? to : t('teamConfig.history.removed'),
+        // «not set» and «Removed» are the interface's words; a value, alone or inside «Added: …», keeps its language.
+        ...rowLangsOf(change.path, hasFrom ? change.from : null, hasTo ? change.to : null),
       };
+      return isAdded ? { ...row, toAround: wordsAround(t, 'teamConfig.history.added') } : row;
     });
+}
+
+/** Stands in for `{{value}}` while the words around it are read: a private-use character no copy ever contains. */
+const SLOT = '\uE000';
+
+/** The interface's words of `key` before and after its `{{value}}`, so the value can be set in its own element. */
+function wordsAround(t: Translate, key: string): { readonly before: string; readonly after: string } {
+  const sentence = t(key, { value: SLOT });
+  const at = sentence.indexOf(SLOT);
+  return at < 0
+    ? { before: `${sentence} `, after: '' }
+    : { before: sentence.slice(0, at), after: sentence.slice(at + SLOT.length) };
 }
 
 /** "Show raw": the diff as JSON, one member per changed path, as the Worker stored it. */

@@ -82,6 +82,7 @@
   <tc-field [label]="'runners.policy.pinnedRunner' | transloco" [error]="errorOf('pinned')" required>
     <tc-select
       data-testid="policy-pinned"
+      clearable
       [options]="runnerOptions(form().pinned)"
       [value]="form().pinned"
       [placeholder]="'runners.policy.choose' | transloco"
@@ -93,6 +94,7 @@
   <tc-field [label]="'runners.policy.preferred' | transloco" [error]="errorOf('preferred')" required>
     <tc-select
       data-testid="policy-preferred"
+      clearable
       [options]="runnerOptions(form().preferred)"
       [value]="form().preferred"
       [placeholder]="'runners.policy.choose' | transloco"

@@ -26,6 +26,7 @@ import {
   isOrchestrationWaitReason,
   isUlid,
 } from '@shared/contracts';
+import { pageOnOrigin } from '@console/shared/utils';
 import { ANSWERS, isAnswerCommand, isOwnerCategory, isTeamRecommendation } from '@shared/owner-grammar';
 
 /**
@@ -171,6 +172,7 @@ export interface NeedsYouView {
 
 const SECTIONS: ReadonlySet<string> = new Set(Object.keys(ANSWERS));
 const GITHUB_PREFIX = 'https://github.com/';
+const GITHUB_ORIGIN = 'https://github.com';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -394,9 +396,12 @@ export function isQuestionsDto(value: unknown): value is QuestionsDto {
   return isRecord(value) && Array.isArray(value['items']) && value['items'].every(isQuestion);
 }
 
-/** The server already allows only github.com links (`githubUrlOrNull`); the client does not take that on trust. */
+/**
+ * The server already allows only github.com links (`githubUrlOrNull`); the client does not take that on trust, and
+ * reads the URL with the parser rather than by its prefix (#1423 S9b).
+ */
 export function safeGitHubUrl(url: string | null): string | null {
-  return url !== null && url.startsWith(GITHUB_PREFIX) ? url : null;
+  return pageOnOrigin(url, GITHUB_ORIGIN);
 }
 
 // `owner/name` as the registry stores it (#15): GitHub's login and repository-name characters only.

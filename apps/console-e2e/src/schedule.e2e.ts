@@ -73,6 +73,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
         for (const day of ['sat', 'sun']) {
           await expect(section.getByTestId(`schedule-day-${day}`)).toHaveAttribute('aria-pressed', 'false');
         }
+        // #1439: the stored zone shows even where the browser lists it by an older name (Chromium: Europe/Kiev).
+        const zone = section.getByTestId('schedule-timezone');
+        await expect(zone).toHaveAttribute('data-value', 'Europe/Kyiv');
+        await expect(zone).toHaveText('Europe/Kyiv');
         await section.getByTestId('schedule-enabled').click();
         await section.getByTestId('schedule-save').click();
         const consent = page.getByRole('alertdialog', { name: ru('schedule.consent.title') });

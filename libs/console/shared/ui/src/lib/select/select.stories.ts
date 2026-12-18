@@ -11,12 +11,19 @@ type Variant = 'kinds' | 'runners' | 'timezones';
 
 const KINDS = ['slot-pm', 'slot-dev', 'slot-qa', 'burn', 'audit', 'review', 'digest'] as const;
 
-/** A long list: every IANA zone the runtime knows (hundreds), as the schedule's time-zone field shows. */
+/** The zone LongList opens on: a name every runtime lists (Chromium still says `Europe/Kiev`, not `Europe/Kyiv`). */
+const LONG_LIST_ZONE = 'Europe/Berlin';
+
+/**
+ * A long list: every IANA zone the runtime knows (hundreds), as the schedule's time-zone field shows — with the chosen
+ * zone kept even when the runtime lists it by another name, as `timezonesWith` does there.
+ */
 function timezones(): readonly SelectOption[] {
-  const zones =
+  const listed =
     'supportedValuesOf' in Intl
       ? (Intl as unknown as { supportedValuesOf(key: string): string[] }).supportedValuesOf('timeZone')
-      : ['Europe/Kyiv', 'Europe/Berlin', 'UTC'];
+      : [];
+  const zones = listed.includes(LONG_LIST_ZONE) ? listed : [LONG_LIST_ZONE, ...listed];
   return zones.map((zone) => ({ value: zone, label: zone }));
 }
 
@@ -199,7 +206,7 @@ export const DisabledOption: Story = { args: { disabledKind: 'slot-qa' }, play: 
 
 export const Invalid: Story = { args: { initial: null, invalid: true } };
 
-export const LongList: Story = { args: { variant: 'timezones', initial: 'Europe/Kyiv' }, play: opened };
+export const LongList: Story = { args: { variant: 'timezones', initial: LONG_LIST_ZONE }, play: opened };
 
 export const Groups: Story = { args: { variant: 'runners', initial: 'vps' }, play: opened };
 

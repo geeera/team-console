@@ -1,7 +1,4 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { ComponentPortal } from '@angular/cdk/portal';
+import { DialogRef } from '@angular/cdk/dialog';
 import {
   afterNextRender,
   booleanAttribute,
@@ -22,13 +19,18 @@ import {
 } from '@angular/core';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
 import { TranslocoPipe } from '@console/shared/i18n';
-import { Subscription } from 'rxjs';
-import { BREAKPOINTS } from '../../tokens/breakpoints';
 import { Field } from '../field/field';
 import { Icon } from '../icon/icon';
+import { openAnchoredPopover, panelPresentationOf, type AnchoredPopover } from '../popover/anchored-popover';
 import { Sheet } from '../sheet/sheet';
-import { flattenOptions, groupsOf, type SelectGroup, type SelectOption } from './select-options';
-import { SelectPanel, type SelectPanelData } from './select-panel';
+import {
+  flattenOptions,
+  groupsOf,
+  withClearOption,
+  type SelectGroup,
+  type SelectOption,
+} from './select-options';
+import { SelectPanel, type SelectClose, type SelectPanelData } from './select-panel';
 
 export type { SelectGroup, SelectOption } from './select-options';
 
@@ -49,8 +51,19 @@ export type SelectAppearance = 'field' | 'chip';
  *
  * Works both ways the console binds a value: plain `[value]` + `(valueChange)`, and Angular forms (`ngModel`,
  * `formControl`) through `ControlValueAccessor`. Inside `tc-field` it takes the field's id, description and error, so
- * the field's `<label for>` names it; elsewhere `inputId`, `describedBy` and `invalid` say the same. `label` names
- * the listbox and the phone sheet; it falls back to the field's.
+ * the field's `<label for>` names it; elsewhere `inputId`, `describedBy`, `invalid` and `required` say the same. `label`
+ * names the listbox and the phone sheet; it falls back to the field's. `clearable` lists the placeholder as a first
+ * option, so a chosen value can be taken back (`valueChange` then emits `''`, a form gets `null`), as a native select's
+ * empty option did (#1439).
+ *
+ * In the open list Tab picks the active option and moves on, as the APG combobox does (#1439): focus goes back to the
+ * button inside the keydown, so the browser's own Tab carries on from there. Keys pressed before the list has focus
+ * (↓ then an immediate Enter) reach it through the button.
+ *
+ * Safari (#1439): with macOS's default «Keyboard navigation» off, Safari leaves every `<button>` out of the Tab order —
+ * this trigger and every kit button alike; Option+Tab reaches them. It is the platform's setting, not the kit's: the
+ * trigger stays a real button (a `tabindex` or a role change would break it elsewhere), and the Mac's own setting
+ * (System Settings › Keyboard › Keyboard navigation) puts buttons back in the order.
  *
  * ```html
  * <tc-field [label]="t('jobs.runNow.kind')" required>
@@ -62,7 +75,7 @@ export type SelectAppearance = 'field' | 'chip';
   selector: 'tc-select',
   imports: [Icon, TranslocoPipe],
   templateUrl: './select.html',
-  styleUrl: './select.css',
+  styleUrls: ['../chip-pill/chip-pill.css', './select.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => Select), multi: true }],
   host: {
@@ -93,17 +106,19 @@ export class Select implements ControlValueAccessor {
   readonly inputId = input<string | null>(null);
   readonly describedBy = input<string | null>(null);
   readonly invalid = input(false, { transform: booleanAttribute });
+  /** Outside `tc-field` (a chip): a value is required. Inside one, the field's `required` says it. */
+  readonly required = input(false, { transform: booleanAttribute });
+  /** The placeholder is listed first and picking it clears the value (`''` out of `valueChange`, `null` to a form). */
+  readonly clearable = input(false, { transform: booleanAttribute });
   readonly appearance = input<SelectAppearance>('field');
   /** A chip's active look: the filter it sets applies now. */
   readonly on = input(false, { transform: booleanAttribute });
 
-  /** The option the owner picked (a different one than before, like a native `change`). */
+  /** The option the owner picked (a different one than before, like a native `change`); `''` when cleared. */
   readonly valueChange = output<string>();
 
   protected readonly field = inject(Field, { optional: true });
-  private readonly overlay = inject(Overlay);
   private readonly sheet = inject(Sheet);
-  private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
 
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
@@ -112,7 +127,6 @@ export class Select implements ControlValueAccessor {
 
   private readonly id = `tc-select-${nextSelectId++}`;
   protected readonly listboxId = `${this.id}-listbox`;
-  protected readonly chipLabelId = `${this.id}-chip-label`;
 
   protected readonly isOpen = signal(false);
   private readonly formDisabled = signal(false);
@@ -153,23 +167,25 @@ export class Select implements ControlValueAccessor {
     () => this.inputId() ?? this.field?.controlId ?? `${this.id}-trigger`,
   );
   protected readonly describedByIds = computed(() => this.describedBy() ?? this.field?.describedBy() ?? null);
-  protected readonly isInvalid = computed(() => this.invalid() || (this.field?.error() ?? '') !== '');
+  protected readonly isInvalid = computed(() => this.invalid() || (this.field?.shownError() ?? '') !== '');
+  protected readonly isRequired = computed(() => this.required() || (this.field?.required() ?? false));
   protected readonly listboxLabel = computed(() => this.label() || (this.field?.label() ?? ''));
 
   private onChange: (value: string | null) => void = () => undefined;
   private onTouched: () => void = () => undefined;
-  private popover: { ref: OverlayRef; events: Subscription } | null = null;
+  private popover: AnchoredPopover<SelectPanel> | null = null;
   private sheetRef: DialogRef<string | null> | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      this.disposePopover();
+      this.popover?.dispose();
+      this.popover = null;
       this.sheetRef?.close();
     });
   }
 
   writeValue(value: unknown): void {
-    this.selected.set(typeof value === 'string' ? value : null);
+    this.selected.set(typeof value === 'string' && value !== '' ? value : null);
   }
 
   registerOnChange(fn: (value: string | null) => void): void {
@@ -198,7 +214,17 @@ export class Select implements ControlValueAccessor {
   }
 
   protected onTriggerKeydown(event: KeyboardEvent): void {
-    if (this.isOpen() || this.isDisabled() || event.altKey || event.ctrlKey || event.metaKey) {
+    if (this.isDisabled() || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    const panel = this.openPanel();
+    if (panel !== null) {
+      // The list takes the focus after its first render; a key pressed before that (↓ then an immediate Enter) is the
+      // list's, never the button's own click.
+      panel.handleKey(event);
+      return;
+    }
+    if (this.isOpen()) {
       return;
     }
     // Enter and Space are the button's own click; the arrows and a letter open the list the way a native select does.
@@ -222,11 +248,14 @@ export class Select implements ControlValueAccessor {
     if (this.isOpen() || this.isDisabled()) {
       return;
     }
-    const presentation = this.breakpoints.isMatched(BREAKPOINTS.phone) ? 'sheet' : 'popover';
+    const presentation = panelPresentationOf(this.injector);
+    const groups = this.clearable()
+      ? withClearOption(this.resolvedGroups(), this.placeholder())
+      : this.resolvedGroups();
     const data: Omit<SelectPanelData, 'close'> = {
       label: this.listboxLabel(),
-      groups: this.resolvedGroups(),
-      selected: this.selected(),
+      groups,
+      selected: this.selected() ?? (this.clearable() ? '' : null),
       presentation,
       listboxId: this.listboxId,
       typed,
@@ -237,6 +266,15 @@ export class Select implements ControlValueAccessor {
     } else {
       this.openPopover(data);
     }
+  }
+
+  /** The open list's panel, once it exists (the popover's at once, the sheet's after the dialog attaches it). */
+  private openPanel(): SelectPanel | null {
+    if (this.popover !== null) {
+      return this.popover.panel.instance;
+    }
+    const instance = this.sheetRef?.componentInstance;
+    return instance instanceof SelectPanel ? instance : null;
   }
 
   private openSheet(data: Omit<SelectPanelData, 'close'>): void {
@@ -256,68 +294,42 @@ export class Select implements ControlValueAccessor {
 
   private openPopover(data: Omit<SelectPanelData, 'close'>): void {
     const trigger = this.trigger().nativeElement;
-    const ref = this.overlay.create({
-      positionStrategy: this.overlay
-        .position()
-        .flexibleConnectedTo(trigger)
-        .withPositions([
-          { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' },
-          { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom' },
-          { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top' },
-          { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom' },
-        ])
-        .withPush(true),
-      scrollStrategy: this.overlay.scrollStrategies.reposition(),
+    this.popover = openAnchoredPopover<SelectPanel, SelectPanelData>(this.injector, SelectPanel, {
+      origin: trigger,
+      align: 'start',
       // The list is never narrower than the button it belongs to.
       minWidth: trigger.getBoundingClientRect().width,
       panelClass: 'tc-select-pane',
+      data: { ...data, close: (value, how) => this.close(value, how) },
+      onOutside: () => this.close(null),
+      onDetach: () => this.close(null),
     });
-    const injector = Injector.create({
-      parent: this.injector,
-      providers: [
-        { provide: DIALOG_DATA, useValue: { ...data, close: (value: string | null) => this.close(value) } },
-      ],
-    });
-    ref.attach(new ComponentPortal(SelectPanel, null, injector));
-    const events = new Subscription();
-    // Being subscribed makes this the overlay the CDK sends Escape to, so a dialog under it stays open; the panel
-    // handles the key itself.
-    events.add(ref.keydownEvents().subscribe());
-    events.add(
-      ref.outsidePointerEvents().subscribe((event) => {
-        const target = event.target instanceof Node ? event.target : null;
-        if (target === null || !trigger.contains(target)) {
-          this.close(null);
-        }
-      }),
-    );
-    events.add(ref.detachments().subscribe(() => this.close(null)));
-    this.popover = { ref, events };
   }
 
-  private close(value: string | null): void {
+  private close(value: string | null, how: SelectClose = 'return'): void {
     if (this.popover === null) {
       return;
     }
-    this.disposePopover();
+    this.popover.dispose();
+    this.popover = null;
     this.isOpen.set(false);
     this.commit(value);
-    this.returnFocus();
-  }
-
-  private disposePopover(): void {
-    this.popover?.events.unsubscribe();
-    this.popover?.ref.dispose();
-    this.popover = null;
+    if (how === 'tab') {
+      // Inside the Tab's keydown: the browser's own Tab then moves on from the button, to the next stop or the last.
+      this.trigger().nativeElement.focus();
+    } else {
+      this.returnFocus();
+    }
   }
 
   private commit(value: string | null): void {
     this.onTouched();
-    if (value === null || value === this.selected()) {
+    const next = value === '' ? null : value;
+    if (value === null || next === this.selected()) {
       return;
     }
-    this.selected.set(value);
-    this.onChange(value);
+    this.selected.set(next);
+    this.onChange(next);
     this.valueChange.emit(value);
   }
 

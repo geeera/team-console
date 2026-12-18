@@ -2506,6 +2506,7 @@
       "title": "Отчёт за неделю",
       "export": "Экспорт",
       "share": "Поделиться",
+      "shareAttention": "2 новых ссылки",
       "duplicate": "Дублировать",
       "create": "Создать",
       "pressed": "Нажато: {{action}}"

@@ -26,8 +26,10 @@ async function openLongDialog(page: Page): Promise<{ foot: Locator; body: Locato
   const dialog = page.getByRole('dialog', { name: new RegExp(ru('quickTask.title')) });
   await expect(dialog).toBeVisible();
   const body = dialog.locator('.tc-sheet__body');
-  // The form is taller than the short window: the body scrolls, so it is a named region.
-  await expect(body).toHaveAttribute('role', 'region');
+  // The form is taller than the short window: the body scrolls, so it is a tab stop — not a second region named like
+  // the dialog (#1423 S9b).
+  await expect(body).toHaveAttribute('tabindex', '0');
+  await expect(body).not.toHaveAttribute('role', /./);
   return { foot: dialog.locator('.tc-sheet__foot'), body };
 }
 
