@@ -152,13 +152,62 @@ export class UnexpectedOverviewResponse extends Error {
   }
 }
 
+/**
+ * How long a read answers another reader of the same zone (#1423 S9b): Needs you's «Что делают команды» and All
+ * projects open one after the other, and the Worker reads every project's GitHub state for each request.
+ */
+export const OVERVIEW_REUSE_MS = 15_000;
+
+export interface OverviewLoadOptions {
+  /** A read the owner asked for (Retry, a changed project list): never an earlier answer. */
+  readonly fresh?: boolean;
+}
+
+interface OverviewRead {
+  readonly zone: string | null;
+  readonly at: number;
+  readonly overview: Promise<Overview>;
+}
+
 /** Reads the overview. Errors propagate as `HttpErrorResponse` or `UnexpectedOverviewResponse`. */
 @Injectable({ providedIn: 'root' })
 export class OverviewApi {
   private readonly http = inject(HttpClient);
+  /** The last read: shared while in flight, and reused for `OVERVIEW_REUSE_MS` once it answered. */
+  private last: OverviewRead | null = null;
 
-  /** `timezone` is the device's, so «today» is the owner's day; without one the Worker counts in UTC. */
-  async load(timezone: string | null = deviceTimezoneOf()): Promise<Overview> {
+  /**
+   * `timezone` is the device's, so «today» is the owner's day; without one the Worker counts in UTC. A read in flight
+   * for the same zone is joined, a recent one reused unless `fresh`; a failed read is never reused.
+   */
+  load(timezone: string | null = deviceTimezoneOf(), { fresh = false }: OverviewLoadOptions = {}): Promise<Overview> {
+    const last = this.last;
+    if (!fresh && last !== null && last.zone === timezone && Date.now() - last.at < OVERVIEW_REUSE_MS) {
+      return last.overview;
+    }
+    const overview = this.read(timezone);
+    const read: OverviewRead = { zone: timezone, at: Date.now(), overview };
+    this.last = read;
+    void this.remember(read);
+    return overview;
+  }
+
+  /** Keeps an answered read for the window, counted from the answer; forgets a failed one. */
+  private async remember(read: OverviewRead): Promise<void> {
+    try {
+      await read.overview;
+      if (this.last === read) {
+        this.last = { ...read, at: Date.now() };
+      }
+    } catch {
+      // The caller that made the read gets its error; here it only means there is nothing to reuse.
+      if (this.last === read) {
+        this.last = null;
+      }
+    }
+  }
+
+  private async read(timezone: string | null): Promise<Overview> {
     const params: Record<string, string> = timezone === null ? {} : { tz: timezone };
     const body = await firstValueFrom(this.http.get<unknown>(OVERVIEW_URL, { params }));
     if (!isOverviewDto(body)) {

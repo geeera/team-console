@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { readingSectionOf, SectionIndex, type SectionIndexItem } from './section-index';
+import { readingSectionOf } from './reading-section';
+import { SectionIndex, type SectionIndexItem } from './section-index';
 
 describe('readingSectionOf', () => {
   const LINE = 28;

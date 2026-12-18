@@ -11,7 +11,29 @@ export const NEEDS_YOU_URL = '/api/v1/needs-you';
 /** Badges are a hint, not a feed: one poll a minute while the app is visible is enough. */
 export const NEEDS_YOU_REFRESH_MS = 60_000;
 
-const GITHUB_PAGE = 'https://github.com/';
+/**
+ * A setup page the console links to: an https page on github.com itself, read by the URL parser rather than by its
+ * prefix (#1423 S9b), so credentials, a port or a look-alike host never pass; `null` for anything else.
+ */
+function githubPageOf(raw: unknown): string | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    // Not a URL at all (`URL.canParse` is Safari 17+, and iOS 16.4 is supported): nothing to link to.
+    return null;
+  }
+  const isGitHub =
+    url.protocol === 'https:' &&
+    url.hostname === 'github.com' &&
+    url.port === '' &&
+    url.username === '' &&
+    url.password === '';
+  return isGitHub ? url.href : null;
+}
 
 /**
  * Why a refresh got no counts. Every kind keeps the last counts: a stale badge beats a flickering one, and a badge
@@ -89,7 +111,7 @@ export function needsYouSetupsOf(body: unknown): ReadonlyMap<string, NeedsYouSet
     const slug = project['slug'];
     const url = project['setupUrl'];
     if (typeof slug === 'string' && slug !== '') {
-      setups.set(slug, { url: typeof url === 'string' && url.startsWith(GITHUB_PAGE) ? url : null });
+      setups.set(slug, { url: githubPageOf(url) });
     }
   }
   return setups;

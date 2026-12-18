@@ -94,6 +94,20 @@ describe('needsYouSetupsOf (#1423 C3)', () => {
     );
   });
 
+  it('links only an https page on github.com itself, as the URL parser reads it (#1423 S9b)', () => {
+    const urlOf = (setupUrl: string): string | null =>
+      needsYouSetupsOf({ projects: [{ slug: 'a', setup: true, setupUrl }] }).get('a')?.url ?? null;
+    expect(urlOf('https://github.com/acme/a/issues/1')).toBe('https://github.com/acme/a/issues/1');
+    expect(urlOf('https://GitHub.com/acme/a')).toBe('https://github.com/acme/a');
+    expect(urlOf('https://github.com/@evil.example/x')).toBe('https://github.com/@evil.example/x');
+    expect(urlOf('https://github.com.evil.example/x')).toBeNull();
+    expect(urlOf('https://user:pass@github.com/acme')).toBeNull();
+    expect(urlOf('https://github.com:8443/acme')).toBeNull();
+    expect(urlOf('http://github.com/acme')).toBeNull();
+    expect(urlOf('https://gist.github.com/acme')).toBeNull();
+    expect(urlOf('github.com/acme')).toBeNull();
+  });
+
   it('is empty for a body without projects', () => {
     expect(needsYouSetupsOf([{ project: 'a' }]).size).toBe(0);
     expect(needsYouSetupsOf(null).size).toBe(0);

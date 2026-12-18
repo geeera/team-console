@@ -163,6 +163,8 @@ test('#1423 S9a E2: the three filters are chips on one row, «Проект: Вс
   await expect(project).toHaveText(
     `${ru('ui.select.chipLabel', { label: ru('decisions.filter.project') })} ${all}`,
   );
+  // #1439: named once, «Проект», never «Проект:, Проект: Все».
+  await expect(project).toHaveAccessibleName(ru('decisions.filter.project'));
   await expect(bar.getByRole('combobox', { name: ru('decisions.filter.epic') })).toContainText(all);
   const kind = bar.getByRole('combobox', { name: ru('decisions.filter.kind') });
   await expect(kind).toContainText(all);
@@ -193,4 +195,11 @@ test('#1423 S9a E2: the three filters are chips on one row, «Проект: Вс
   await expect(kind).toContainText(ru('decisions.kind.scope'));
   await expect(kind.locator('xpath=ancestor::tc-select')).toHaveClass(/tc-select--on/);
   await expect(kind).toBeFocused();
+
+  // #1439: a `?project=` no project of the list holds reads «Проект: Все», never a bare label.
+  await page.goto('/decisions?project=gone');
+  await expect(project).toHaveText(
+    `${ru('ui.select.chipLabel', { label: ru('decisions.filter.project') })} ${all}`,
+  );
+  await expect(project.locator('xpath=ancestor::tc-select')).not.toHaveClass(/tc-select--on/);
 });

@@ -60,8 +60,8 @@
       data-testid="decisions-filter-project"
       [label]="'decisions.filter.project' | transloco"
       [options]="projectChoices()"
-      [value]="filters().project ?? ''"
-      [on]="filters().project !== null"
+      [value]="projectChipValue()"
+      [on]="projectChipValue() !== ''"
       (valueChange)="onProject($event)"
     />
     <tc-select

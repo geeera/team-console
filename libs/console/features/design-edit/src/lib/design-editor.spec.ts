@@ -6,7 +6,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { DesignBoardStore, type LiveDocState } from '@console/entities/design-board';
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { Sheet, type ConfirmOptions } from '@console/shared/ui';
-import { pickSelectOption, selectOptionsOf } from '@console/shared/ui/testing';
+import { pickSelectOption, selectOptionsOf, selectValueOf } from '@console/shared/ui/testing';
 import { designRevisionsUrlOf, type DesignRevisionDto } from '@shared/contracts';
 import { of } from 'rxjs';
 import { DesignEditor } from './design-editor';
@@ -188,6 +188,41 @@ describe('DesignEditor', () => {
     await settle();
     expect(saveButton(root)?.textContent).toContain('(2)');
     expect(root.querySelector('input[type="checkbox"], input[type="number"]')).toBeNull();
+  });
+
+  it('sets a stack’s layout from the registry’s lists in the kit select, labelled by its row, one op per change (#1439)', async () => {
+    const { root, http, settle } = await setup();
+    layer(root, 'root')?.click();
+    await settle();
+    const dir = root.querySelector<HTMLButtonElement>('#de-layout-dir') as HTMLButtonElement;
+    expect(dir.getAttribute('role')).toBe('combobox');
+    expect(root.querySelector('label[for="de-layout-dir"]')?.textContent?.trim()).toBeTruthy();
+    expect(selectValueOf(dir)).toBe('col');
+    expect((await selectOptionsOf(dir)).map((option) => option.value)).toEqual(['row', 'col']);
+    const align = root.querySelector<HTMLButtonElement>('#de-layout-align') as HTMLButtonElement;
+    expect((await selectOptionsOf(align)).map((option) => option.value)).toEqual([
+      'start',
+      'center',
+      'end',
+      'stretch',
+    ]);
+
+    // The value it holds already is no change; another one is one op.
+    await pickSelectOption(dir, 'col');
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(0)');
+    await pickSelectOption(dir, 'row');
+    await pickSelectOption(align, 'center');
+    await settle();
+    expect(saveButton(root)?.textContent).toContain('(2)');
+    expect(selectValueOf(root.querySelector('#de-layout-dir') as HTMLElement)).toBe('row');
+    saveButton(root)?.click();
+    await settle();
+    const post = http.expectOne((request) => request.method === 'POST' && request.url === LIST_URL);
+    expect((post.request.body as { ops: unknown[] }).ops).toEqual([
+      { op: 'setLayout', id: 'root', key: 'dir', value: 'row' },
+      { op: 'setLayout', id: 'root', key: 'align', value: 'center' },
+    ]);
   });
 
   it('reorders with ⌥↓ in the layers', async () => {

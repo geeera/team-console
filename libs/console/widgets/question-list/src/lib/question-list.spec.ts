@@ -633,16 +633,8 @@ describe('QuestionList', () => {
       expect(panel.textContent).toContain('Всё отвечено');
       expect(panel.textContent).toContain('Ни один проект не ждёт вашего ответа.');
       expect(panel.querySelector('[data-testid="desk-stamp"]')).toBeNull();
-      const teams = panel.querySelector('[data-testid="caught-up-teams"]') as HTMLElement;
-      const rows = teams.querySelectorAll('tc-list-row');
-      // A project that could not be read is left to the attention rows, which say why.
-      expect(rows).toHaveLength(1);
-      expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('/p/team-console/board');
-      expect(rows[0]?.textContent).toContain('Team Console');
-      expect(rows[0]?.querySelector('[data-testid="caught-up-sprint"]')?.textContent).toContain(
-        'Sprint 03 · демо 16 октября',
-      );
-      expect(rows[0]?.querySelector('[data-testid="caught-up-team"]')?.textContent?.trim()).toBe('В работе');
+      // The rows themselves are CaughtUpTeams' own (`caught-up-teams.spec.ts`).
+      expect(panel.querySelectorAll('[data-testid="caught-up-teams"] tc-list-row')).toHaveLength(1);
     });
 
     it('says so in one quiet line when the teams cannot be read', async () => {
