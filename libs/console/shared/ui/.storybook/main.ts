@@ -1,7 +1,7 @@
 import type { StorybookConfig } from '@analogjs/storybook-angular';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mergeConfig, type UserConfig } from 'vite';
+import { workspaceAliasesOf } from './workspace-aliases';
 
 const WORKSPACE_ROOT = resolve(import.meta.dirname, '../../../../..');
 
@@ -10,15 +10,7 @@ const WORKSPACE_ROOT = resolve(import.meta.dirname, '../../../../..');
  * includes a file, and no lib tsconfig includes its `*.stories.ts`, so stories would not resolve `@console/*` (#1497).
  */
 function workspaceAliases(): Record<string, string> {
-  const base = JSON.parse(readFileSync(resolve(WORKSPACE_ROOT, 'tsconfig.base.json'), 'utf8')) as {
-    compilerOptions: { paths: Record<string, [string]> };
-  };
-  return Object.fromEntries(
-    Object.entries(base.compilerOptions.paths).map(([name, [target]]) => [
-      name,
-      resolve(WORKSPACE_ROOT, target),
-    ]),
-  );
+  return workspaceAliasesOf(WORKSPACE_ROOT);
 }
 
 /**

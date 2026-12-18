@@ -74,9 +74,8 @@ export const ScopedTheme: Story = {
 };
 
 /** #361: the release card answered /go — a large round seal with words, the card giving a little under it. */
-export const Sealed: Story = {
-  render: () => ({ template: decision("'positive'", "'stories.card.seal' | transloco") }),
-};
+const sealedRender = () => ({ template: decision("'positive'", "'stories.card.seal' | transloco") });
+export const Sealed: Story = { render: sealedRender };
 
 export const Minimal: Story = {
   render: () => ({
@@ -95,9 +94,9 @@ export const StampAsidePhone: Story = { ...phoneViewport, args: { stamp: 'positi
 
 export const Dark: Story = { ...darkTheme, args: { stamp: 'positive' } };
 export const ReducedMotion: Story = { ...reducedMotion, args: { stamp: 'positive' } };
-export const SealedDark: Story = { ...darkTheme, render: Sealed.render };
-export const SealedReducedMotion: Story = { ...reducedMotion, render: Sealed.render };
-export const SealedPhone: Story = { ...phoneViewport, render: Sealed.render };
+export const SealedDark: Story = { ...darkTheme, render: sealedRender };
+export const SealedReducedMotion: Story = { ...reducedMotion, render: sealedRender };
+export const SealedPhone: Story = { ...phoneViewport, render: sealedRender };
 export const Phone: Story = { ...phoneViewport, args: { stamp: null } };
 
 /** The radius a surface reads, --r-surface (#1181): --r-lg on paper, the crisper --r-md under «Пульт». */
@@ -126,13 +125,14 @@ const live = `
   </div>
 `;
 
-export const Live: Story = { render: () => ({ template: live }) };
-export const LiveDark: Story = { ...darkTheme, render: Live.render };
-export const LivePultDay: Story = { ...pultDay, render: Live.render };
-export const LivePultNight: Story = { ...pultNight, render: Live.render };
+const liveRender = () => ({ template: live });
+export const Live: Story = { render: liveRender };
+export const LiveDark: Story = { ...darkTheme, render: liveRender };
+export const LivePultDay: Story = { ...pultDay, render: liveRender };
+export const LivePultNight: Story = { ...pultNight, render: liveRender };
 /** The glow is static and simply appears; the live dot stops pulsing. */
 export const LiveReducedMotion: Story = {
   globals: { ...pultNight.globals, ...reducedMotion.globals },
-  render: Live.render,
+  render: liveRender,
 };
-export const LivePhone: Story = { ...phoneViewport, render: Live.render };
+export const LivePhone: Story = { ...phoneViewport, render: liveRender };

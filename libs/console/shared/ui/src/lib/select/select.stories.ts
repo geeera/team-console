@@ -73,7 +73,9 @@ class SelectStory {
           value: kind,
           label: this.transloco.translate(`jobs.kind.${kind}`),
           disabled: kind === this.disabledKind(),
-          hint: kind === this.disabledKind() ? this.transloco.translate('stories.select.offHint') : undefined,
+          ...(kind === this.disabledKind()
+            ? { hint: this.transloco.translate('stories.select.offHint') }
+            : {}),
         }));
       case 'timezones':
         return timezones();

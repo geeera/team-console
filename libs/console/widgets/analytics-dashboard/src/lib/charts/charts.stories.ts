@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
+import type { ChartTone } from './chart-tip';
 import { ColumnChart, type ColumnChartColumn } from './column-chart';
 import { HeatScale, HeatStrip } from './heat-strip';
 import { LineChart, type LineChartPoint } from './line-chart';
@@ -35,18 +36,24 @@ const STAGES: readonly StageBarRow[] = [
 
 export default { title: 'Widgets/Analytics charts' } satisfies Meta;
 
+const stageBarsFullArgs = {
+  label: 'Время от одобрения до слияния',
+  rows: STAGES,
+  tones: ['plan', 'build', 'check'] as const satisfies readonly ChartTone[],
+};
+
 export const StageBarsFull: StoryObj<StageBars> = {
   render: (args) => ({
     props: args,
     template: night(`<tc-stage-bars [label]="label" [rows]="rows" [tones]="tones" />`),
   }),
-  args: { label: 'Время от одобрения до слияния', rows: STAGES, tones: ['plan', 'build', 'check'] },
+  args: stageBarsFullArgs,
 };
 
 export const StageBarsWithEmptyBuckets: StoryObj<StageBars> = {
   ...StageBarsFull,
   args: {
-    ...StageBarsFull.args,
+    ...stageBarsFullArgs,
     rows: [STAGES[0], row('9–14 нояб.', [0, 0, 0], 0), STAGES[2]].filter((r) => r !== undefined),
   },
 };
@@ -58,7 +65,7 @@ export const StageBarsCompact: StoryObj<StageBars> = {
       `<div style="max-width: calc(var(--space-16) * 5.36)"><tc-stage-bars [label]="label" [rows]="rows" [tones]="tones" [isCompact]="true" /></div>`,
     ),
   }),
-  args: StageBarsFull.args,
+  args: stageBarsFullArgs,
 };
 
 const sprint = (n: number, done: number, carried: number, isStrong = false): ColumnChartColumn => ({
