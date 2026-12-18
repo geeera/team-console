@@ -200,7 +200,6 @@ export function actionsToCollapse(
 export class ActionBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly hostInjector = inject(Injector);
-  private readonly chunkFailure = inject(LAZY_CHUNK_FAILURE, { optional: true });
 
   /** Moves actions into «Ещё» instead of wrapping; off, the actions wrap and «Ещё» never shows. */
   readonly collapse = input(true, { transform: booleanAttribute });
@@ -326,7 +325,7 @@ export class ActionBar {
       await openFoldedActions(this.hostInjector, this.more().nativeElement, collapsed);
     } catch (error: unknown) {
       this.hostInjector.get(ErrorHandler).handleError(error);
-      this.chunkFailure?.lazyChunkFailed(error);
+      this.hostInjector.get(LAZY_CHUNK_FAILURE, null)?.lazyChunkFailed(error);
     } finally {
       this.isOpen.set(false);
     }

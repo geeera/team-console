@@ -9,4 +9,6 @@ export interface LazyChunkFailureHandler {
   lazyChunkFailed(error: unknown): void;
 }
 
-export const LAZY_CHUNK_FAILURE = new InjectionToken<LazyChunkFailureHandler>('LAZY_CHUNK_FAILURE');
+export const LAZY_CHUNK_FAILURE = new InjectionToken<LazyChunkFailureHandler>(
+  typeof ngDevMode !== 'undefined' && ngDevMode ? 'LAZY_CHUNK_FAILURE' : '',
+);
