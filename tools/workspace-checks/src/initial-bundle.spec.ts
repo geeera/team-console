@@ -30,6 +30,8 @@ const STAR_ONLY_BARRELS = [
   'libs/console/shared/persisted-state/src/index.ts',
   'libs/console/entities/app-info/src/index.ts',
   'libs/console/features/install-app/src/index.ts',
+  // #1524: a named re-export put the date formatters only lazy screens use into the shell's chunk.
+  'libs/console/shared/i18n/src/index.ts',
 ];
 
 /** Shipped sources: every `src/` under apps/ and libs/, without specs, stories, e2e specs and test setup. */
@@ -92,6 +94,14 @@ describe('initial bundle (#123)', () => {
 
     expect(read('apps/console/src/app/app.config.ts')).toMatch(/\bprovideConsoleAppI18n\(\)/);
     expect(inline).toEqual([]);
+  });
+
+  // #1524: the CDK loads the structural styles of its overlay and visually-hidden text itself when one is first used
+  // (`_CdkPrivateStyleLoader`), so the prebuilt sheets in the global styles were ~2 kB of initial CSS twice over.
+  it('keeps the CDK prebuilt stylesheets out of the global styles', () => {
+    const project = read('apps/console/project.json');
+
+    expect(project).not.toMatch(/@angular\/cdk\/[\w-]+-prebuilt\.css/);
   });
 
   it('fails the build over a 500 kB initial bundle and warns over 470 kB (#1213) and 4 kB per-component styles', () => {

@@ -6,6 +6,7 @@ export * from './lib/needs-you-counts';
 export * from './lib/needs-you-setup';
 export * from './lib/answered-items';
 export * from './lib/space-routes';
+export * from './lib/add-project-route';
 export * from './lib/project-routes';
 export * from './lib/project-setup';
 export * from './lib/embed-origins';
