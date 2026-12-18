@@ -372,7 +372,8 @@ test.describe('Settings › App', () => {
     test.skip(testInfo.project.name !== 'iphone', 'the iPhone Safari agent');
     await page.goto('/settings');
     await expect(page.getByTestId('push-section')).toBeVisible();
-    const titles = await page.locator('h2').allTextContents();
+    // #1531: the rows' kickers, in order — App opens the device group, Notifications follows it.
+    const titles = await page.locator('h3.tc-kicker').allTextContents();
     const at = (title: string): number => titles.map((text) => text.trim()).indexOf(title);
     expect(at(ru('settings.app.title'))).toBe(at(ru('settings.gh.title')) + 1);
     expect(at(ru('push.title'))).toBe(at(ru('settings.app.title')) + 1);
@@ -381,7 +382,7 @@ test.describe('Settings › App', () => {
 
     await page.getByTestId('push-go-to-app').click();
 
-    await expect(page.getByRole('heading', { level: 2, name: ru('settings.app.title') })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 3, name: ru('settings.app.title') })).toBeFocused();
     await expect(page.getByTestId('push-install-guide')).toHaveCount(1);
     await expect(page.getByTestId('install-settings-how')).toHaveAttribute('aria-expanded', 'true');
     await expectAccessible(page, 'Settings › App, iPhone steps open');
@@ -394,7 +395,7 @@ test.describe('Settings › App', () => {
     await page.getByTestId('push-nudge-how').click();
 
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.getByRole('heading', { level: 2, name: ru('settings.app.title') })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 3, name: ru('settings.app.title') })).toBeFocused();
     await expect(page.getByTestId('push-install-guide')).toHaveCount(1);
   });
 
@@ -415,7 +416,7 @@ test.describe('Settings › App', () => {
         ru('settings.app.subJustInstalled', { app: name }),
       );
       await expect(section.getByTestId('install-entry-chip')).toHaveText(ru('settings.app.chipOn'));
-      await expect(page.getByRole('heading', { level: 2, name: ru('settings.app.title') })).toBeFocused();
+      await expect(page.getByRole('heading', { level: 3, name: ru('settings.app.title') })).toBeFocused();
     });
   });
 });

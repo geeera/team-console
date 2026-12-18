@@ -1,0 +1,114 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { seedConsoleProjects } from './support/console-project';
+import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
+import { ru } from './support/i18n';
+import { settled } from './support/motion';
+
+/**
+ * The Settings root as one grouped list (#1531; #1423 UX audit B2, S10 P3-16). A page-sized title only over a group
+ * of two or more rows, a kicker over a single one, "this device only" said once, and the root shorter than the seven
+ * single-row sections it replaces. `TC_SHOTS_DIR` keeps a full-page capture of each width for the owner.
+ */
+const SHOTS = process.env['TC_SHOTS_DIR'] ?? '';
+
+/**
+ * The root's height on dev before #1531, measured on this stack with the same seed (GitHub connected, the operator
+ * row shown): 952 px at 1440 (desktop) and 1488 px at 390 (iphone).
+ */
+const BEFORE = { 1440: 952, 390: 1488 } as const;
+
+interface Heading {
+  readonly text: string;
+  readonly fontSize: number;
+  readonly rows: number;
+}
+
+async function headingsOf(page: Page): Promise<{ readonly kicker: number; readonly headings: Heading[] }> {
+  return page.evaluate(() => {
+    const root = document.querySelector('.settings') as HTMLElement;
+    const kicker = root.querySelector('.tc-kicker') as HTMLElement;
+    return {
+      kicker: parseFloat(getComputedStyle(kicker).fontSize),
+      headings: Array.from(root.querySelectorAll<HTMLElement>('h2')).map((heading) => ({
+        text: heading.textContent?.trim() ?? '',
+        fontSize: parseFloat(getComputedStyle(heading).fontSize),
+        rows:
+          heading.closest('section')?.querySelector('.settings__items')?.children.length ??
+          heading.closest('section')?.querySelectorAll('[role="listitem"]').length ??
+          0,
+      })),
+    };
+  });
+}
+
+async function openRoot(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/settings');
+  await expect(page.getByTestId('env-entry')).toBeVisible();
+  await expect(page.getByTestId('gh-loading')).toBeHidden();
+  await expect(page.getByTestId('push-section').locator('[tc-status-card]').first()).toBeVisible();
+  await settled(page);
+  if (SHOTS !== '') {
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: join(SHOTS, `settings-root-${width}.png`), fullPage: true });
+  }
+}
+
+test.beforeEach(async ({ stack }, testInfo) => {
+  requireLocalStack(stack);
+  await seedConsoleProjects(stack, testInfo.workerIndex, { repos: ['geeera/team-console'] });
+});
+
+for (const [width, project] of [
+  [1440, 'desktop'],
+  [390, 'iphone'],
+] as const) {
+  test(`at ${width}: no single row under a page-sized title, and the root is shorter than before`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== project, `the ${project} project`);
+    await openRoot(page, width);
+
+    const { kicker, headings } = await headingsOf(page);
+    expect(headings.map((heading) => heading.text)).toEqual([
+      ru('settings.groups.connections'),
+      ru('settings.groups.device'),
+      ru('settings.groups.console'),
+    ]);
+    for (const heading of headings) {
+      if (heading.fontSize > kicker) {
+        expect(heading.rows, `${heading.text} holds two or more rows`).toBeGreaterThanOrEqual(2);
+      }
+    }
+    // The device group says it once; no row repeats it.
+    await expect(page.getByText(ru('settings.groups.deviceLead'))).toHaveCount(1);
+    // P3-16: Runners is a machine, not a play button; the operator row speaks the owner's words.
+    await expect(page.getByTestId('runners-entry').locator('tc-icon')).toHaveAttribute('name', 'server');
+    await expect(page.getByTestId('runners-entry')).toContainText(ru('runners.entry.sub'));
+    await expect(page.locator('.settings')).not.toContainText('Worker');
+
+    const height = await page.evaluate(() =>
+      Math.round((document.querySelector('.settings') as HTMLElement).getBoundingClientRect().height),
+    );
+    testInfo.annotations.push({
+      type: 'settings-root-height',
+      description: `${width}: ${BEFORE[width]} → ${height}`,
+    });
+    expect(height, `the root at ${width} is shorter than dev's ${BEFORE[width]} px`).toBeLessThan(
+      BEFORE[width],
+    );
+
+    // Every row keeps its destination.
+    await expect(page.getByTestId('runners-entry').getByRole('link')).toHaveAttribute(
+      'href',
+      '/settings/runners',
+    );
+    await expect(page.getByTestId('env-entry').getByRole('link')).toHaveAttribute(
+      'href',
+      '/admin/environment/local',
+    );
+    await expectAccessible(page, `Settings root at ${width}`);
+  });
+}
