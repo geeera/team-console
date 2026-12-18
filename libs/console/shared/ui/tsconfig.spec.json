@@ -19,7 +19,8 @@
     "src/**/*.spec.jsx",
     "src/**/*.d.ts",
     ".storybook/*.ts",
-    "src/testing/**/*.ts"
+    "src/testing/**/*.ts",
+    "tests/**/*.ts"
   ],
   "files": ["src/test-setup.ts"]
 }
