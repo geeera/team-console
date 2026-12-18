@@ -19,6 +19,16 @@ import { deviceStorageOf, type DeviceStorage } from './device-storage';
 export const CHUNK_RELOAD_MARK_KEY = 'tc.chunk-reload.v1';
 
 /**
+ * `sessionStorage` key holding when a control's lazy chunk (a menu, a sheet) last got its automatic reload (#1519). Not
+ * cleared by a screen opening, as the screen mark is: the reload lands on the same screen, so only time can tell a
+ * second failure on the fresh page from the first one.
+ */
+export const LAZY_CHUNK_RELOAD_MARK_KEY = 'tc.lazy-chunk-reload.v1';
+
+/** A control's chunk that fails again within this long of its reload gets the error state, never another reload. */
+export const LAZY_CHUNK_RELOAD_WINDOW_MS = 10 * 60 * 1000;
+
+/**
  * Each engine words a failed `import()` differently: Chromium, WebKit, Firefox, and webpack-style loaders.
  */
 const CHUNK_LOAD_FAILURE =
@@ -92,6 +102,30 @@ export class RouteChunkRecovery {
   /** The error state's reload: one more full load of the screen that failed, keeping the mark so it cannot loop. */
   reload(): void {
     this.platform.load(this.externalUrlOf(this.failedUrl() ?? this.router.url));
+  }
+
+  /**
+   * A chunk a control loads on a press (a menu, a sheet) did not load (#1519). Chromium keeps that failed `import()`
+   * for the page's life, so the control can never open again in place: the first failure loads the current screen
+   * afresh, one that follows within `LAZY_CHUNK_RELOAD_WINDOW_MS` shows the error state and its manual reload. Any
+   * other error is left to the caller's `ErrorHandler` report.
+   */
+  lazyChunkFailed(error: unknown): void {
+    if (!isChunkLoadError(error)) {
+      return;
+    }
+    const url = this.router.url;
+    const storage = this.platform.storage;
+    const now = Date.now();
+    const reloadedAt = Number(storage.read(LAZY_CHUNK_RELOAD_MARK_KEY));
+    const isFreshFailure = !(now - reloadedAt < LAZY_CHUNK_RELOAD_WINDOW_MS);
+    if (isFreshFailure && storage.write(LAZY_CHUNK_RELOAD_MARK_KEY, String(now))) {
+      console.warn('[chunks] a control did not load; loading the screen once more', url);
+      this.platform.load(this.externalUrlOf(url));
+      return;
+    }
+    console.error('[chunks] a control did not load after a reload; showing the error state', url);
+    this.failedUrl.set(url);
   }
 
   private onChunkFailed(url: string): void {

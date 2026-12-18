@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   forwardRef,
   inject,
@@ -76,6 +77,7 @@ export class ToggleChip implements ControlValueAccessor {
 
   private readonly host = inject<ElementRef<HTMLButtonElement>>(ElementRef);
   private readonly menus = inject(Menu);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isOpen = signal(false);
   protected readonly formDisabled = signal(false);
@@ -122,7 +124,7 @@ export class ToggleChip implements ControlValueAccessor {
     }
     this.isOpen.set(true);
     try {
-      const id = await this.menus.open(this.host.nativeElement, spec);
+      const id = await this.menus.open(this.host.nativeElement, spec, this.destroyRef);
       if (id !== null) {
         this.picked.emit(id);
       }

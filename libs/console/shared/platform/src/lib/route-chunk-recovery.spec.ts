@@ -6,6 +6,8 @@ import {
   CHUNK_RECOVERY_PLATFORM,
   CHUNK_RELOAD_MARK_KEY,
   isChunkLoadError,
+  LAZY_CHUNK_RELOAD_MARK_KEY,
+  LAZY_CHUNK_RELOAD_WINDOW_MS,
   RouteChunkRecovery,
   type ChunkRecoveryPlatform,
 } from './route-chunk-recovery';
@@ -164,5 +166,85 @@ describe('RouteChunkRecovery', () => {
     expect(load).not.toHaveBeenCalled();
     expect(recovery.failed()).toBe(false);
     expect(storage.read(CHUNK_RELOAD_MARK_KEY)).toBeNull();
+  });
+
+  describe('a control whose chunk failed (#1519)', () => {
+    const controlChunkFailure = (): TypeError =>
+      new TypeError('Failed to fetch dynamically imported module: https://tc.test/chunk-menu-Ab12Cd34.js');
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-18T10:00:00Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('loads the current screen afresh once, since Chromium never retries that import in place', async () => {
+      const { recovery } = await startAt('/settings');
+
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).toHaveBeenCalledExactlyOnceWith('/settings');
+      expect(storage.read(LAZY_CHUNK_RELOAD_MARK_KEY)).toBe(String(Date.now()));
+      expect(recovery.failed()).toBe(false);
+    });
+
+    it('shows the error state instead of a second reload when the fresh page fails too', async () => {
+      const first = await startAt('/settings');
+      first.recovery.lazyChunkFailed(controlChunkFailure());
+      load.mockClear();
+      vi.setSystemTime(Date.now() + 1000);
+
+      const { recovery } = await startAt('/settings');
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).not.toHaveBeenCalled();
+      expect(recovery.failed()).toBe(true);
+
+      recovery.reload();
+      expect(load).toHaveBeenCalledExactlyOnceWith('/settings');
+    });
+
+    it('keeps the mark when the screen opens, so the reload it caused cannot clear its own guard', async () => {
+      storage.write(LAZY_CHUNK_RELOAD_MARK_KEY, String(Date.now()));
+
+      const { recovery } = await startAt('/settings');
+
+      expect(storage.read(LAZY_CHUNK_RELOAD_MARK_KEY)).toBe(String(Date.now()));
+      recovery.lazyChunkFailed(controlChunkFailure());
+      expect(load).not.toHaveBeenCalled();
+      expect(recovery.failed()).toBe(true);
+    });
+
+    it('reloads again once the window has passed', async () => {
+      storage.write(LAZY_CHUNK_RELOAD_MARK_KEY, String(Date.now() - LAZY_CHUNK_RELOAD_WINDOW_MS));
+      const { recovery } = await startAt('/settings');
+
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).toHaveBeenCalledExactlyOnceWith('/settings');
+    });
+
+    it('shows the error state at once where the tab cannot keep the mark', async () => {
+      const { recovery } = await startAt('/settings');
+      storage.isWritable = false;
+
+      recovery.lazyChunkFailed(controlChunkFailure());
+
+      expect(load).not.toHaveBeenCalled();
+      expect(recovery.failed()).toBe(true);
+    });
+
+    it('leaves any other error to the caller’s error handler', async () => {
+      const { recovery } = await startAt('/settings');
+
+      recovery.lazyChunkFailed(new TypeError("Cannot read properties of undefined (reading 'id')"));
+
+      expect(load).not.toHaveBeenCalled();
+      expect(recovery.failed()).toBe(false);
+      expect(storage.read(LAZY_CHUNK_RELOAD_MARK_KEY)).toBeNull();
+    });
   });
 });

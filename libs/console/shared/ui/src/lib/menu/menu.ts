@@ -1,4 +1,4 @@
-import { inject, Injectable, Injector } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { openAnchoredPopover, panelPresentationOf } from '../popover/anchored-popover';
 import { Sheet } from '../sheet/sheet';
@@ -11,19 +11,27 @@ export type { MenuGroup, MenuItem, MenuSpec } from './menu-panel';
  * phone. `open` resolves with the picked item's id, or `null` when it closed without a pick (Escape, Tab, a click
  * outside, the sheet's close). Focus goes back to the opener either way; the caller then moves it where the result
  * needs it. The opener sets `aria-expanded` from the pending promise.
+ *
+ * `lifetime` is the opener's `DestroyRef`: once the opener is destroyed (a fast navigation) the popover is disposed, or
+ * the sheet closed, and `open` resolves `null`, as Select and DatePicker do with theirs. Without one the menu lives
+ * until it closes by itself.
  */
 @Injectable({ providedIn: 'root' })
 export class Menu {
   private readonly sheet = inject(Sheet);
   private readonly injector = inject(Injector);
 
-  open(opener: HTMLElement, spec: MenuSpec): Promise<string | null> {
+  open(opener: HTMLElement, spec: MenuSpec, lifetime?: DestroyRef): Promise<string | null> {
     return panelPresentationOf(this.injector) === 'sheet'
-      ? this.openSheet(opener, spec)
-      : this.openPopover(opener, spec);
+      ? this.openSheet(opener, spec, lifetime)
+      : this.openPopover(opener, spec, lifetime);
   }
 
-  private async openSheet(opener: HTMLElement, spec: MenuSpec): Promise<string | null> {
+  private async openSheet(
+    opener: HTMLElement,
+    spec: MenuSpec,
+    lifetime?: DestroyRef,
+  ): Promise<string | null> {
     const ref = this.sheet.open<string | null, MenuPanelData>(MenuPanel, {
       title: spec.title ?? spec.label,
       data: { spec, presentation: 'sheet', close: (id) => ref.close(id) },
@@ -32,12 +40,14 @@ export class Menu {
         ? '.tc-menu__item[aria-checked="true"]'
         : '.tc-menu__item:not([aria-disabled="true"])',
     });
+    const stopWatching = lifetime?.onDestroy(() => ref.close(null));
     const picked = await firstValueFrom(ref.closed, { defaultValue: null });
+    stopWatching?.();
     opener.focus();
     return typeof picked === 'string' ? picked : null;
   }
 
-  private openPopover(opener: HTMLElement, spec: MenuSpec): Promise<string | null> {
+  private openPopover(opener: HTMLElement, spec: MenuSpec, lifetime?: DestroyRef): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
       let isDone = false;
       const close = (id: string | null): void => {
@@ -45,6 +55,7 @@ export class Menu {
           return;
         }
         isDone = true;
+        stopWatching?.();
         popover.dispose();
         opener.focus();
         resolve(id);
@@ -57,6 +68,7 @@ export class Menu {
         onOutside: () => close(null),
         onDetach: () => close(null),
       });
+      const stopWatching = lifetime?.onDestroy(() => close(null));
     });
   }
 }
