@@ -42,9 +42,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.getByTestId('runs').getByTestId('run-open').click();
         await expect(page).toHaveURL(new RegExp(`${RUN}$`));
         const view = page.getByTestId('run-view');
-        await expect(view.getByRole('heading', { level: 1 })).toHaveText(ru('teamGraph.title'));
+        await expect(view.getByRole('heading', { level: 2 })).toHaveText(ru('teamGraph.title'));
         if (testInfo.project.name !== 'desktop') {
-          await expect(view.getByRole('heading', { level: 1 })).toBeFocused();
+          await expect(view.getByRole('heading', { level: 2 })).toBeFocused();
         }
         // «Схема» is the default: the team graph, then «Шаги» for the run's story.
         await expect(page.getByTestId('team-graph')).toBeVisible();
@@ -207,7 +207,7 @@ test('an earlier run opens by ?run= from «Прошлые прогоны», read
     await links.first().click();
     await expect(page).toHaveURL(new RegExp(`${RUN}\\?run=[0-9A-Z]{26}$`));
     const past = page.getByTestId('past-run');
-    await expect(past.getByRole('heading', { level: 1 })).toContainText(
+    await expect(past.getByRole('heading', { level: 2 })).toContainText(
       ru('run.past.title', { time: '' }).trim(),
     );
     await expect(past.getByTestId('past-run-steps').locator('tc-run-step')).toHaveCount(1);

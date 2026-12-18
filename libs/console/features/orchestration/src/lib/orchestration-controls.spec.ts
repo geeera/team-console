@@ -300,7 +300,9 @@ describe('OrchestrationControls (#1042)', () => {
     expect(root.querySelector('[data-testid="run-board-line"]')).toBeNull();
     expect(root.querySelector('[data-testid="orchestration-state"]')).toBeNull();
     expect(root.querySelector('h4')).toBeNull();
-    expect(root.querySelector('[data-testid="orchestration"]')?.getAttribute('aria-label')).toBe('Команда');
+    // #1517 P3-1: no second region named «Команда» inside the run view's own.
+    expect(root.querySelector('[data-testid="orchestration"]')?.hasAttribute('aria-label')).toBe(false);
+    expect(root.querySelector('[data-testid="orchestration"]')?.hasAttribute('aria-labelledby')).toBe(false);
     expect(root.querySelector('[data-testid="orchestration-action"]')).not.toBeNull();
   });
 });

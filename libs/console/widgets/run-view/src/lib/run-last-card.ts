@@ -32,7 +32,7 @@ const TONES: Readonly<Record<OrchestrationEndReason, StatusCardTone>> = {
     >
       <div tc-status-card-row>
         <span tc-status-card-mark aria-hidden="true"><tc-icon [name]="mark()" size="sm" /></span>
-        <h2 tc-status-card-title [id]="titleId">{{ 'run.last.title' | transloco }}</h2>
+        <h3 tc-status-card-title [id]="titleId">{{ 'run.last.title' | transloco }}</h3>
       </div>
       <p tc-status-card-body data-testid="run-last-text">
         @switch (last().reason) {

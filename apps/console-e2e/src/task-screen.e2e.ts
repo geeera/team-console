@@ -48,7 +48,7 @@ test.beforeEach(async ({ stack }) => {
 async function openTask(page: Page): Promise<void> {
   await page.goto(`/p/${SLUG}/t/${String(number)}`);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Answer not saved on a slow network' }),
+    page.getByRole('heading', { level: 2, name: 'Answer not saved on a slow network' }),
   ).toBeFocused();
 }
 
@@ -139,7 +139,7 @@ test('edits the title and details together and records it in History', async ({ 
   await expectAccessible(page, 'task editing');
   await page.getByTestId('edit-save').click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Answer saved once on a slow network' }),
+    page.getByRole('heading', { level: 2, name: 'Answer saved once on a slow network' }),
   ).toBeFocused();
   await expect(page.getByTestId('task-details')).toHaveText('Retry reuses the idempotency key.');
   await expect(page.getByTestId('task-history')).toContainText(ru('item.ev.edit'));
@@ -160,7 +160,7 @@ test('keeps an unsaved edit on the device across a reload, and asks before disca
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: ru('item.discard.ok') }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Answer not saved on a slow network' }),
+    page.getByRole('heading', { level: 2, name: 'Answer not saved on a slow network' }),
   ).toBeVisible();
 });
 

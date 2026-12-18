@@ -43,13 +43,13 @@ import { RunStep } from './run-step';
   template: `
     <section class="run-view__frame" aria-labelledby="tc-past-run-title" data-testid="past-run">
       <header class="run-view__header">
-        <h1 #heading id="tc-past-run-title" class="run-view__title" tabindex="-1">
+        <h2 #heading id="tc-past-run-title" class="run-view__title" tabindex="-1">
           @if (story()?.startedAt; as started) {
             {{ 'run.past.title' | transloco: { time: (started | localTime) } }}
           } @else {
             {{ 'teamGraph.title' | transloco }}
           }
-        </h1>
+        </h2>
         <a
           tc-button
           variant="quiet"
@@ -98,9 +98,9 @@ import { RunStep } from './run-step';
                 aria-labelledby="tc-past-run-tasks"
                 data-testid="past-run-tally"
               >
-                <h2 id="tc-past-run-tasks" class="run-view__block-title">
+                <h3 id="tc-past-run-tasks" class="run-view__block-title">
                   {{ 'run.past.tasks' | transloco }}
-                </h2>
+                </h3>
                 <dl tc-ledger>
                   <div tc-ledger-row [label]="'jobs.state.finished' | transloco">
                     {{ run.children.finished }}
@@ -117,9 +117,9 @@ import { RunStep } from './run-step';
             }
             @if (run.steps.length > 0) {
               <section class="run-view__steps" aria-labelledby="tc-past-run-steps">
-                <h2 id="tc-past-run-steps" class="run-view__block-title">
+                <h3 id="tc-past-run-steps" class="run-view__block-title">
                   {{ 'run.steps.title' | transloco }}
-                </h2>
+                </h3>
                 <ol class="run-view__step-list" reversed data-testid="past-run-steps">
                   @for (step of run.steps; track step.job.id; let index = $index) {
                     <li [attr.value]="step.n">

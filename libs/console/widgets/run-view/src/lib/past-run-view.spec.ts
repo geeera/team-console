@@ -49,7 +49,7 @@ describe('PastRunView (#1242)', () => {
   it('reads the run named by ?run= and shows its steps and tally, its ending no longer recorded', async () => {
     const view = await render([ok(pastRunFixture())]);
     expect(view.api.getPastRun).toHaveBeenCalledWith('team-console', ORCHESTRATION_FIXTURE_IDS.olderRun);
-    expect(view.root.querySelector('h1')?.textContent).toContain('Прогон от');
+    expect(view.root.querySelector('h2')?.textContent).toContain('Прогон от');
     expect(view.root.querySelectorAll('[data-testid="past-run-steps"] > li')).toHaveLength(2);
     expect(view.text('past-run-tally')).toContain('3');
     expect(view.text('past-run-tally')).toContain('записано только для последнего');

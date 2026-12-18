@@ -65,7 +65,7 @@ export const ASSIGNEE_JOBS_LIMIT = 100;
 
 /**
  * The task screen (#409 §2.1, §3, §5): `/p/:slug/t/:n`, a pane beside the board on a Mac and a page on the iPhone.
- * Title (h1, focused on open) with Edit; the field ledger with Status ▾ and Kind ▾ (pick saves), sprint, queue,
+ * Title (an h2 under the project's h1, focused on open) with Edit; the field ledger with Status ▾ and Kind ▾ (pick saves), sprint, queue,
  * tier, labels, who works it (#1259), author and the old GitHub link; Details; History (events and comments, oldest first, newest last)
  * and the comment box. Offline after load it keeps what it showed with a stale note, and every write control says
  * why it is off. A failed write is a block at the top with Try again (same idempotency key).
@@ -224,7 +224,7 @@ export class TaskScreen {
     });
   }
 
-  /** Reads the task and everything around it; `focus` moves focus to the h1 once it shows (open, Refresh). */
+  /** Reads the task and everything around it; `focus` moves focus to the title once it shows (open, Refresh). */
   async load(slug = this.slug(), number = this.number(), focus = false): Promise<void> {
     this.state.set('loading');
     this.failedWrite.set(null);

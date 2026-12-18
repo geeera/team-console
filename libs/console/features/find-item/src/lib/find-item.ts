@@ -175,7 +175,7 @@ export class FindItem implements OnInit {
     }
   }
 
-  /** The page's h1, for the route's focus on arrival. */
+  /** The page's heading, for the route's focus on arrival. */
   focusHeading(): void {
     this.heading().nativeElement.focus();
   }
