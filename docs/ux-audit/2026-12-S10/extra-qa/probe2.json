@@ -1,0 +1,1515 @@
+{
+  "d-skip-_overview": {
+    "skip": {
+      "tag": "a",
+      "role": null,
+      "aria": null,
+      "text": "К содержимому",
+      "ring": "solid 2px rgb(45, 95, 168) | rgba(17, 24, 33, 0.22) 0px 10px 28px -10px | border rgb(17, 24, 33)",
+      "box": [
+        8,
+        8,
+        127,
+        39
+      ],
+      "inDialog": null
+    },
+    "href": "http://127.0.0.1:12700/#tc-main",
+    "navs": [
+      "http://127.0.0.1:12700/#tc-main",
+      "http://127.0.0.1:12700/needs-you",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/#tc-main",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/overview",
+      "http://127.0.0.1:12700/overview",
+      "http://127.0.0.1:12700/decisions",
+      "http://127.0.0.1:12700/decisions",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/t/1",
+      "http://127.0.0.1:12700/p/private-product/t/1",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/chat",
+      "http://127.0.0.1:12700/p/private-product/chat",
+      "http://127.0.0.1:12700/p/team-console/artifacts",
+      "http://127.0.0.1:12700/p/team-console/artifacts",
+      "http://127.0.0.1:12700/analytics",
+      "http://127.0.0.1:12700/analytics",
+      "http://127.0.0.1:12700/analytics?range=30d"
+    ],
+    "survived": false,
+    "url": "http://127.0.0.1:12700/needs-you",
+    "after": "body",
+    "next": {
+      "tag": "a",
+      "role": null,
+      "aria": null,
+      "text": "К содержимому",
+      "ring": "solid 2px rgb(45, 95, 168) | rgba(17, 24, 33, 0.22) 0px 10px 28px -10px | border rgb(17, 24, 33)",
+      "box": [
+        8,
+        8,
+        127,
+        39
+      ],
+      "inDialog": null
+    }
+  },
+  "d-skip-_p_private_product_board": {
+    "skip": {
+      "tag": "a",
+      "role": null,
+      "aria": null,
+      "text": "К содержимому",
+      "ring": "solid 2px rgb(45, 95, 168) | rgba(17, 24, 33, 0.22) 0px 10px 28px -10px | border rgb(17, 24, 33)",
+      "box": [
+        8,
+        8,
+        127,
+        39
+      ],
+      "inDialog": null
+    },
+    "href": "http://127.0.0.1:12700/#tc-main",
+    "navs": [
+      "http://127.0.0.1:12700/#tc-main",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/overview",
+      "http://127.0.0.1:12700/overview",
+      "http://127.0.0.1:12700/decisions",
+      "http://127.0.0.1:12700/decisions",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/t/1",
+      "http://127.0.0.1:12700/p/private-product/t/1",
+      "http://127.0.0.1:12700/p/private-product/board",
+      "http://127.0.0.1:12700/p/private-product/chat",
+      "http://127.0.0.1:12700/p/private-product/chat",
+      "http://127.0.0.1:12700/p/team-console/artifacts",
+      "http://127.0.0.1:12700/p/team-console/artifacts",
+      "http://127.0.0.1:12700/analytics",
+      "http://127.0.0.1:12700/analytics",
+      "http://127.0.0.1:12700/analytics?range=30d"
+    ],
+    "survived": false,
+    "url": "http://127.0.0.1:12700/p/private-product/board",
+    "after": "body",
+    "next": {
+      "tag": "a",
+      "role": null,
+      "aria": null,
+      "text": "К содержимому",
+      "ring": "solid 2px rgb(45, 95, 168) | rgba(17, 24, 33, 0.22) 0px 10px 28px -10px | border rgb(17, 24, 33)",
+      "box": [
+        8,
+        8,
+        127,
+        39
+      ],
+      "inDialog": null
+    }
+  },
+  "d-pane-escape": {
+    "open": {
+      "tag": "h2",
+      "id": "tc-cp-0-title",
+      "role": null,
+      "aria": null,
+      "text": "Команды · private-product",
+      "ring": "none 3px rgb(17, 24, 33) | none | border rgb(17, 24, 33)",
+      "box": [
+        1069,
+        15,
+        236,
+        23
+      ],
+      "inDialog": null
+    },
+    "afterEsc": {
+      "tag": "button",
+      "role": null,
+      "aria": "Команды проекта private-product",
+      "text": "Команды K",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+      "box": [
+        1269,
+        678,
+        122,
+        28
+      ],
+      "inDialog": null
+    },
+    "paneVisible": false
+  },
+  "d-supersede": {
+    "error": "TimeoutError: locator.focus: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Отметить как заменённое' }).first()\u001b[22m\n"
+  },
+  "d-select-focus": {
+    "sel": {
+      "tag": "input",
+      "id": "tc-field-0-control",
+      "role": null,
+      "aria": null,
+      "text": "",
+      "ring": "none 3px rgb(17, 24, 33) | none | border rgb(17, 24, 33)",
+      "box": [
+        289,
+        162,
+        718,
+        34
+      ],
+      "inDialog": null
+    },
+    "searchName": {
+      "aria": null,
+      "lb": null,
+      "labels": [
+        "Поиск по решениям"
+      ],
+      "ph": ""
+    }
+  },
+  "d-more-menu": {
+    "error": "TimeoutError: locator.focus: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Другие действия' }).first()\u001b[22m\n"
+  },
+  "d-ask-pm": {
+    "triggerFocused": {
+      "tag": "button",
+      "role": null,
+      "aria": "Попросить PM о задаче: выбрать задачу",
+      "text": "Попросить PM",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+      "box": [
+        1284,
+        141,
+        124,
+        36
+      ],
+      "inDialog": null
+    },
+    "afterOpen": {
+      "tag": "input",
+      "id": "tc-field-1-control",
+      "role": null,
+      "aria": null,
+      "text": "",
+      "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+      "box": [
+        520,
+        400,
+        400,
+        36
+      ],
+      "inDialog": "dialog:tc-sheet-title-0"
+    },
+    "dialogs": [
+      {
+        "role": "dialog",
+        "modal": "true",
+        "label": null,
+        "labelledby": "tc-sheet-title-0",
+        "labelText": "О какой задаче попросить?"
+      }
+    ],
+    "axe": {
+      "blocking": [],
+      "all": []
+    },
+    "tab": [
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Отмена",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+        "box": [
+          839,
+          523,
+          82,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          892,
+          333,
+          36,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "input",
+        "id": "tc-field-1-control",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+        "box": [
+          520,
+          400,
+          400,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Отмена",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+        "box": [
+          839,
+          523,
+          82,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          892,
+          333,
+          36,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "input",
+        "id": "tc-field-1-control",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+        "box": [
+          520,
+          400,
+          400,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Отмена",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+        "box": [
+          839,
+          523,
+          82,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          892,
+          333,
+          36,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "input",
+        "id": "tc-field-1-control",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+        "box": [
+          520,
+          400,
+          400,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Отмена",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+        "box": [
+          839,
+          523,
+          82,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          892,
+          333,
+          36,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "input",
+        "id": "tc-field-1-control",
+        "role": null,
+        "aria": null,
+        "text": "",
+        "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+        "box": [
+          520,
+          400,
+          400,
+          36
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      }
+    ],
+    "afterEscape": {
+      "tag": "button",
+      "role": null,
+      "aria": "Попросить PM о задаче: выбрать задачу",
+      "text": "Попросить PM",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+      "box": [
+        1284,
+        141,
+        124,
+        36
+      ],
+      "inDialog": null
+    },
+    "dialogsAfter": []
+  },
+  "d-move-demo": {
+    "triggerFocused": {
+      "tag": "button",
+      "role": null,
+      "aria": "Перенести демо Sprint 01",
+      "text": "Перенести демо",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+      "box": [
+        1118,
+        141,
+        158,
+        36
+      ],
+      "inDialog": null
+    },
+    "afterOpen": {
+      "tag": "button",
+      "role": null,
+      "aria": "Перенести демо Sprint 01",
+      "text": "Перенести демо",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+      "box": [
+        1118,
+        141,
+        158,
+        36
+      ],
+      "inDialog": null
+    },
+    "dialogs": [],
+    "axe": {
+      "blocking": [],
+      "all": [
+        "moderate heading-order: #tc-run-now-0"
+      ]
+    },
+    "tab": [
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Попросить PM о задаче: выбрать задачу",
+        "text": "Попросить PM",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(120, 133, 150)",
+        "box": [
+          1284,
+          141,
+          124,
+          36
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "CI: Нет открытых PR. Открыть PR",
+        "text": "Нет открытых PR",
+        "ring": "none 3px rgb(17, 24, 33) | none | border rgb(17, 24, 33)",
+        "box": [
+          756,
+          223,
+          184,
+          19
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Прогоны: В очереди: 1. Открыть прогоны",
+        "text": "В очереди: 1",
+        "ring": "none 3px rgb(17, 24, 33) | none | border rgb(17, 24, 33)",
+        "box": [
+          982,
+          223,
+          184,
+          19
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Ждут вас: Ничего. Открыть вопросы",
+        "text": "Ничего",
+        "ring": "none 3px rgb(17, 24, 33) | none | border rgb(17, 24, 33)",
+        "box": [
+          1207,
+          223,
+          184,
+          19
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "a",
+        "role": null,
+        "aria": null,
+        "text": "#1Экран оплаты: показывать итоговую сумму до подтверждения Ф",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(17, 24, 33)",
+        "box": [
+          289,
+          326,
+          689,
+          56
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Переместить PP-1: Экран оплаты: показывать итоговую сумму до подтверждения",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          982,
+          326,
+          36,
+          36
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "a",
+        "role": null,
+        "aria": null,
+        "text": "#2Fix: crash on empty cart ФункцияСложность: средняяСложност",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(17, 24, 33)",
+        "box": [
+          289,
+          382,
+          689,
+          56
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Переместить PP-2: Fix: crash on empty cart",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          982,
+          382,
+          36,
+          36
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "a",
+        "role": null,
+        "aria": null,
+        "text": "Раннеры",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(26, 99, 57)",
+        "box": [
+          1335,
+          397,
+          54,
+          20
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "id": "tc-field-0-control",
+        "role": "combobox",
+        "aria": null,
+        "text": "Слот PM",
+        "ring": "none 3px rgb(17, 24, 33) | rgba(0, 0, 0, 0) 0px 0px 0px 0px | border rgb(120, 133, 150)",
+        "box": [
+          1060,
+          536,
+          331,
+          36
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Запустить",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgba(0, 0, 0, 0)",
+        "box": [
+          1060,
+          580,
+          120,
+          36
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "a",
+        "role": null,
+        "aria": null,
+        "text": "Открыть прогон",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(143, 209, 158)",
+        "box": [
+          1111,
+          754,
+          120,
+          36
+        ],
+        "inDialog": null
+      }
+    ],
+    "afterEscape": {
+      "tag": "a",
+      "role": null,
+      "aria": null,
+      "text": "Открыть прогон",
+      "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(143, 209, 158)",
+      "box": [
+        1111,
+        754,
+        120,
+        36
+      ],
+      "inDialog": null
+    },
+    "dialogsAfter": []
+  },
+  "d-task-edit-cancel": {
+    "open": {
+      "tag": "input",
+      "id": "tc-field-1-control",
+      "role": null,
+      "aria": null,
+      "text": "",
+      "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 1px | border rgb(45, 95, 168)",
+      "box": [
+        953,
+        262,
+        431,
+        36
+      ],
+      "inDialog": null
+    },
+    "esc": "body",
+    "h": [
+      "H1: private-product",
+      "H2: Sprint 01",
+      "H2: Открытые PR 0",
+      "H2: Задачи команды",
+      "H2: Последние прогоны 1",
+      "H2: Следующий спринт",
+      "H2: Бэклог Задачи без спринта"
+    ]
+  },
+  "d-chat": {
+    "live": [
+      "DIV:log:Как идёт спринт?Вы19:28 Раннер не в сети. Задача встанет в о",
+      "TC-TOAST-OUTLET:polite:",
+      "TC-UPDATE-BANNER:status:",
+      "TC-UPDATED-NOTE:status:",
+      "DIV:polite:"
+    ],
+    "textarea": {
+      "aria": null,
+      "labels": [
+        "Сообщение"
+      ],
+      "lb": null,
+      "ph": "Написать PM проекта private-product"
+    },
+    "snap": "- main:\n  - heading \"private-product\" [level=1]\n  - link \"Аналитика проекта\":\n    - /url: /analytics?project=private-product\n  - button \"Найти задачу\"\n  - button \"Команды проекта private-product\": Команды\n  - button \"Новая задача\"\n  - navigation \"Разделы\":\n    - link \"Вопросы\":\n      - /url: /p/private-product/questions\n    - link \"Чат\":\n      - /url: /p/private-product/chat\n    - link \"Доска\":\n      - /url: /p/private-product/board\n    - link \"До цели\":\n      - /url: /p/private-product/goal\n    - link \"Артефакты\":\n      - /url: /p/private-product/artifacts\n    - link \"Демо\":\n      - /url: /p/private-product/demo\n  - region \"Чат\":\n    - log:\n      - list:\n        - listitem:\n          - paragraph: Как идёт спринт?\n          - paragraph:\n            - text: Вы\n            - time: 19:28\n            - img \"Отправлено\":\n              - img\n      - paragraph: Раннер не в сети. Задача встанет в очередь и начнётся, когда раннер снова подключится.\n    - text: Сообщение\n    - textbox \"Сообщение\":\n      - /placeholder: Написать PM проекта private-product\n    - button \"Отправить\""
+  },
+  "d-canvas": {
+    "region": {
+      "tag": "div",
+      "role": "region",
+      "aria": "Холст дизайнов",
+      "text": "Тащите доску, чтобы двигать её; ⌘ или Ctrl с колёсиком меняе",
+      "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+      "box": [
+        288,
+        241,
+        1120,
+        648
+      ],
+      "inDialog": null
+    },
+    "tab": [
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "#90006 Дизайн: онбординг (прототип вне Storybook), Ждёт утверждения, экранов: 0",
+        "text": "Дизайн: онбординг (прототип вне Storybook)",
+        "ring": "solid 12px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+        "box": [
+          403,
+          322,
+          275,
+          15
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Повторить",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(91, 107, 128)",
+        "box": [
+          1240,
+          478,
+          22,
+          8
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Ждут вашего утверждения: 2 Показать",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 185, 106)",
+        "box": [
+          687,
+          253,
+          323,
+          36
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Мельче",
+        "text": "",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+        "box": [
+          1158,
+          840,
+          38,
+          28
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Крупнее",
+        "text": "",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+        "box": [
+          1228,
+          840,
+          38,
+          28
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Вписать",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+        "box": [
+          1270,
+          840,
+          74,
+          28
+        ],
+        "inDialog": null
+      }
+    ],
+    "afterEnter": {
+      "tag": "button",
+      "role": null,
+      "aria": null,
+      "text": "Вписать",
+      "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+      "box": [
+        1273,
+        840,
+        74,
+        28
+      ],
+      "inDialog": null
+    },
+    "dialogs": [],
+    "axe": {
+      "blocking": [],
+      "all": []
+    },
+    "afterEscape": {
+      "tag": "button",
+      "role": null,
+      "aria": null,
+      "text": "Вписать",
+      "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+      "box": [
+        1273,
+        840,
+        74,
+        28
+      ],
+      "inDialog": null
+    }
+  },
+  "d-analytics": {
+    "kpi": {
+      "aria": "Потрачено: показать, из чего сложилось число",
+      "text": "0 $"
+    },
+    "open": {
+      "tag": "button",
+      "role": null,
+      "aria": "Закрыть",
+      "text": "",
+      "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(169, 182, 197)",
+      "box": [
+        1384,
+        20,
+        36,
+        36
+      ],
+      "inDialog": "dialog:tc-analytics-drill-title"
+    },
+    "dialogs": [
+      {
+        "role": "dialog",
+        "modal": null,
+        "label": null,
+        "labelledby": "tc-analytics-drill-title",
+        "labelText": "Во что обошлись PR, влитые за 30 дней"
+      }
+    ],
+    "axe": {
+      "blocking": [],
+      "all": [
+        "minor aria-allowed-role: aside"
+      ]
+    },
+    "esc": {
+      "tag": "button",
+      "role": null,
+      "aria": "Потрачено: показать, из чего сложилось число",
+      "text": "0 $",
+      "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+      "box": [
+        330,
+        219,
+        45,
+        46
+      ],
+      "inDialog": null
+    }
+  },
+  "p-skip": {
+    "url": "http://127.0.0.1:12700/needs-you",
+    "after": "body"
+  },
+  "p-more-shifttab": {
+    "triggerFocused": {
+      "tag": "button",
+      "role": null,
+      "aria": "Другие действия",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        338,
+        4,
+        44,
+        44
+      ],
+      "inDialog": null
+    },
+    "afterOpen": {
+      "tag": "button",
+      "role": "menuitem",
+      "aria": null,
+      "text": "Аналитика проекта",
+      "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 2px inset | border rgb(17, 24, 33)",
+      "box": [
+        20,
+        644,
+        350,
+        44
+      ],
+      "inDialog": "menu:Другие действия"
+    },
+    "dialogs": [
+      {
+        "role": "dialog",
+        "modal": "true",
+        "label": null,
+        "labelledby": "tc-sheet-title-0",
+        "labelText": "Другие действия"
+      },
+      {
+        "role": "menu",
+        "modal": null,
+        "label": "Другие действия",
+        "labelledby": null,
+        "labelText": null
+      }
+    ],
+    "axe": {
+      "blocking": [],
+      "all": []
+    },
+    "t1": {
+      "tag": "button",
+      "role": null,
+      "aria": "Закрыть",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        334,
+        592,
+        44,
+        44
+      ],
+      "inDialog": "dialog:tc-sheet-title-0"
+    },
+    "st1": {
+      "tag": "button",
+      "role": null,
+      "aria": "Закрыть",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        334,
+        592,
+        44,
+        44
+      ],
+      "inDialog": "dialog:tc-sheet-title-0"
+    },
+    "st2": {
+      "tag": "button",
+      "role": null,
+      "aria": "Закрыть",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        334,
+        592,
+        44,
+        44
+      ],
+      "inDialog": "dialog:tc-sheet-title-0"
+    },
+    "tab": [
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          334,
+          592,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      }
+    ],
+    "afterEscape": {
+      "tag": "button",
+      "role": null,
+      "aria": "Другие действия",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        338,
+        4,
+        44,
+        44
+      ],
+      "inDialog": null
+    },
+    "dialogsAfter": []
+  },
+  "p-dec-supersede": {
+    "error": "TimeoutError: locator.focus: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Отметить как заменённое' }).first()\u001b[22m\n"
+  },
+  "p-ny-error": {
+    "axe": {
+      "blocking": [],
+      "all": []
+    },
+    "live": [
+      "P:polite:",
+      "TC-STATE-BLOCK:alert:Не удалось загрузить вопросы\nПроверьте связь и попробуйте ещё раз. Повторить",
+      "TC-TOAST-OUTLET:polite:",
+      "TC-UPDATE-BANNER:status:",
+      "TC-UPDATED-NOTE:status:",
+      "DIV:polite:"
+    ],
+    "snap": "- main:\n  - heading \"Ждут вас\" [level=1]\n  - paragraph\n  - alert:\n    - paragraph: Не удалось загрузить вопросы\n    - paragraph: Проверьте связь и попробуйте ещё раз.\n    - button \"Повторить\""
+  },
+  "p-board-error": {
+    "axe": {
+      "blocking": [],
+      "all": []
+    },
+    "snap": "- main:\n  - heading \"private-product\" [level=1]\n  - alert:\n    - paragraph: Не удалось загрузить доску\n    - paragraph: GitHub или консоль не ответили. Попробуйте ещё раз.\n    - button \"Повторить\"\n  - alert:\n    - paragraph: Не удалось загрузить следующие спринты и бэклог\n    - paragraph: Консоль не ответила. Остальная доска работает.\n    - button \"Повторить\"\n  - navigation \"Разделы\":\n    - link \"Вопросы\":\n      - /url: /p/private-product/questions\n    - link \"Чат\":\n      - /url: /p/private-product/chat\n    - link \"Доска\":\n      - /url: /p/private-product/board\n    - link \"До цели\":\n      - /url: /p/private-product/goal\n    - link \"Артефакты\":\n      - /url: /p/private-product/artifacts\n    - link \"Демо\":\n      - /url: /p/private-product/demo"
+  },
+  "p-chat-send": {
+    "btn": {
+      "tag": "button",
+      "role": null,
+      "aria": null,
+      "text": "Отправить",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgba(0, 0, 0, 0)",
+      "box": [
+        281,
+        234,
+        84,
+        44
+      ],
+      "inDialog": null
+    },
+    "after": {
+      "tag": "textarea",
+      "id": "tc-send-message-0",
+      "role": null,
+      "aria": null,
+      "text": "",
+      "ring": "none 3px rgb(17, 24, 33) | none | border rgb(17, 24, 33)",
+      "box": [
+        33,
+        310,
+        240,
+        61
+      ],
+      "inDialog": null
+    },
+    "live": [
+      "DIV:log:Как идёт спринт?Вы19:28ПроверкаВы19:29 Раннер не в сети. Зад",
+      "TC-TOAST-OUTLET:polite:",
+      "TC-UPDATE-BANNER:status:",
+      "TC-UPDATED-NOTE:status:",
+      "DIV:polite:Отправлено"
+    ]
+  },
+  "p320-more": {
+    "triggerFocused": {
+      "tag": "button",
+      "role": null,
+      "aria": "Другие действия",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        268,
+        52,
+        44,
+        44
+      ],
+      "inDialog": null
+    },
+    "afterOpen": {
+      "tag": "button",
+      "role": "menuitem",
+      "aria": null,
+      "text": "Аналитика проекта",
+      "ring": "none 3px rgb(17, 24, 33) | rgb(45, 95, 168) 0px 0px 0px 2px inset | border rgb(17, 24, 33)",
+      "box": [
+        20,
+        396,
+        280,
+        44
+      ],
+      "inDialog": "menu:Другие действия"
+    },
+    "dialogs": [
+      {
+        "role": "dialog",
+        "modal": "true",
+        "label": null,
+        "labelledby": "tc-sheet-title-0",
+        "labelText": "Другие действия"
+      },
+      {
+        "role": "menu",
+        "modal": null,
+        "label": "Другие действия",
+        "labelledby": null,
+        "labelText": null
+      }
+    ],
+    "axe": {
+      "blocking": [],
+      "all": []
+    },
+    "tab": [
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "Закрыть",
+        "text": "",
+        "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+        "box": [
+          264,
+          344,
+          44,
+          44
+        ],
+        "inDialog": "dialog:tc-sheet-title-0"
+      }
+    ],
+    "afterEscape": {
+      "tag": "button",
+      "role": null,
+      "aria": "Другие действия",
+      "text": "",
+      "ring": "solid 2px rgb(45, 95, 168) | none | border rgb(66, 78, 93)",
+      "box": [
+        268,
+        52,
+        44,
+        44
+      ],
+      "inDialog": null
+    },
+    "dialogsAfter": []
+  },
+  "p-canvas": {
+    "tab": [
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "#90006 Дизайн: онбординг (прототип вне Storybook), Ждёт утверждения, экранов: 0",
+        "text": "Дизайн: онбординг (прототип вне Storybook)",
+        "ring": "solid 12px rgb(232, 237, 243) | none | border rgb(232, 237, 243)",
+        "box": [
+          23,
+          311,
+          341,
+          19
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": null,
+        "text": "Ждут вашего утверждения: 2 Показать",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 185, 106)",
+        "box": [
+          12,
+          129,
+          296,
+          49
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "#90006 Дизайн: онбординг (прототип вне Storybook), Ждёт утверждения, экранов: 0",
+        "text": "#90006",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 185, 106)",
+        "box": [
+          9,
+          528,
+          76,
+          44
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "#90004 Дизайн #20: экран дизайна и демо, Ждёт утверждения, экранов: 7",
+        "text": "#90004",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(232, 185, 106)",
+        "box": [
+          89,
+          528,
+          76,
+          44
+        ],
+        "inDialog": null
+      },
+      {
+        "tag": "button",
+        "role": null,
+        "aria": "#9010 unlabelled folder, экранов: 0",
+        "text": "#9010",
+        "ring": "solid 2px rgb(232, 237, 243) | none | border rgb(91, 107, 128)",
+        "box": [
+          32,
+          528,
+          68,
+          44
+        ],
+        "inDialog": null
+      }
+    ]
+  }
+}
