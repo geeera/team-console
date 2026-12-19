@@ -169,9 +169,6 @@ test.describe('PWA updates', () => {
     expect(evicted).toBeGreaterThan(0);
     deploys.deployNext();
 
-    const healingLoad = page.waitForRequest(
-      (request) => request.isNavigationRequest() && new URL(request.url()).searchParams.has('ngsw-bypass'),
-    );
     // A screen whose code the page has not loaded yet.
     await page
       .getByRole('link', { name: ru('shell.settings') })
@@ -179,7 +176,9 @@ test.describe('PWA updates', () => {
       .first()
       .click();
 
-    await healingLoad;
+    // A `waitForRequest` for the heal's one navigation raced its two async cleanup steps under load (#1529):
+    // this waits on `expectBuildB` instead, the condition that actually matters, then reads the heal's own
+    // guard — `localStorage` outlives the reload, so it is still there once the page has settled.
     await expectBuildB(page);
     await expect.poll(() => new URL(page.url()).searchParams.has('ngsw-bypass')).toBe(false);
     expect(await page.evaluate(() => localStorage.getItem('tc.sw-recovery.v1'))).toMatch(/^\d+$/);

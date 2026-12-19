@@ -1,4 +1,4 @@
-import { isCount, isNullable, isString, isTimestamp } from './guards';
+import { isCount, isNullable, isOneOf, isString, isTimestamp } from './guards';
 import { isRecord } from './tracker/inputs';
 
 /**
@@ -144,10 +144,6 @@ export interface GoalDto {
     readonly complete: boolean;
     readonly items: readonly GoalDiscrepancyDto[];
   };
-}
-
-function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (values as readonly string[]).includes(value);
 }
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
