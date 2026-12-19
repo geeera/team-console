@@ -5,7 +5,7 @@ import { settled } from './support/motion';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, seed, type Stack } from './support/stack';
 import { createItem, patchItem, switchToConsoleTracker } from './support/tracker-seed';
-import { fetchRoute, forwarded } from './support/route-body';
+import { observeRoute } from './support/route-body';
 
 /**
  * «Ответить по очереди» (#1323 slice 3) on the built Worker, over five option cards of two console-tracker projects:
@@ -73,11 +73,11 @@ async function recordDecisions(page: Page): Promise<number[]> {
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const text = fetched.text();
-    console.log(`QUEUE-DECISION ${route.request().url()} -> ${String(fetched.response.status())} ${text}`);
-    statuses.push(fetched.response.status());
-    await route.fulfill(forwarded(fetched));
+    await observeRoute(route, (fetched) => {
+      const text = fetched.text();
+      console.log(`QUEUE-DECISION ${route.request().url()} -> ${String(fetched.response.status())} ${text}`);
+      statuses.push(fetched.response.status());
+    });
   });
   return statuses;
 }

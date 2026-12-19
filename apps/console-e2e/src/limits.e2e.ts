@@ -7,7 +7,7 @@ import { enrolRunner } from './support/runner';
 import { seedSessionMember, signIn } from './support/session-owners';
 import { apiClient, type Stack } from './support/stack';
 import { localD1, sqlText } from './support/tracker-seed';
-import { fetchRoute, forwarded } from './support/route-body';
+import { observeRoute } from './support/route-body';
 
 /**
  * «Лимиты» (#1326 S2) on the real local stack at 1440 px and 390 px. A runner enrolled through the owner's code has
@@ -111,9 +111,9 @@ test('the owner reads a runner’s window and changes the concurrency rule throu
   await page.route(
     (url) => url.pathname === `/api/v1/accounts/${OWNER_ACCOUNT_ID}/limit-policy`,
     async (route) => {
-      const fetched = await fetchRoute(route);
-      saves.push(fetched.response.status());
-      await route.fulfill(forwarded(fetched));
+      await observeRoute(route, (fetched) => {
+        saves.push(fetched.response.status());
+      });
     },
   );
 
@@ -177,20 +177,22 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
   await page.route(
     (url) => url.pathname.endsWith('/limits') || url.pathname.endsWith('/cost'),
     async (route) => {
-      const fetched = await fetchRoute(route);
-      answers.push({ path: new URL(route.request().url()).pathname, status: fetched.response.status() });
-      await route.fulfill(forwarded(fetched));
+      await observeRoute(route, (fetched) => {
+        answers.push({ path: new URL(route.request().url()).pathname, status: fetched.response.status() });
+      });
     },
   );
 
-  const notices = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/notices');
+  const notices = isPhone(testInfo)
+    ? page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/notices')
+    : undefined;
   await page.goto('/overview');
   await expect(page.getByTestId('sidebar-limits')).toHaveCount(0);
   if (isPhone(testInfo)) {
     // The sidebar never renders on the phone, so the check above proves nothing there (#1494). Wait for the
     // member's notices read (403) to land before asserting absence, so a future regression that shows
     // «Лимиты» only once that read resolves could not slip past (QA follow-up on #1495).
-    await notices;
+    await notices!;
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: ru('shell.analytics') })).toBeVisible();
