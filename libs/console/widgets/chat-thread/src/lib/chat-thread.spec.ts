@@ -12,7 +12,11 @@ import {
   projectChatUrl,
 } from '@console/entities/chat';
 import { provideConsoleI18n } from '@console/shared/i18n';
-import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
+import {
+  memoryPersistedStateStorage,
+  PERSISTED_STATE_STORAGE,
+  PersistedStateStore,
+} from '@console/shared/persisted-state';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
 import type { ChatSuggestionAction } from './chat-suggestions';
 import { ChatThread } from './chat-thread';
@@ -221,6 +225,20 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
   });
 
+  it('a draft already in the field when the thread mounts starts the chips off (#1536)', async () => {
+    TestBed.inject(PersistedStateStore).setChatDraft(SLUG, 'Уже написанное до открытия чата');
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-suggestion"]')];
+    expect(chips).toHaveLength(4);
+    expect(chips.every((chip) => !chip.disabled)).toBe(true);
+    expect(chips.every((chip) => chip.getAttribute('aria-disabled') === 'true')).toBe(true);
+    const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+    expect(field.value).toBe('Уже написанное до открытия чата');
+  });
+
   it('a tapped suggestion fills the composer and sends nothing by default', async () => {
     const { root, settle } = await render();
     http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
@@ -253,14 +271,23 @@ describe('ChatThread', () => {
 
       await typeText('Мой черновик');
       expect(chips()).toHaveLength(4);
-      expect(chips().every((chip) => chip.disabled)).toBe(true);
+      // Off, never native `disabled` (#1536): still focusable, the reason read through `aria-describedby`.
+      expect(chips().every((chip) => !chip.disabled)).toBe(true);
+      expect(chips().every((chip) => chip.getAttribute('aria-disabled') === 'true')).toBe(true);
+      expect(chips().every((chip) => chip.getAttribute('aria-describedby') === 'chat-suggestions-off')).toBe(
+        true,
+      );
+      const reason = root.querySelector('[data-testid="chat-suggestions-off"]');
+      expect(reason?.id).toBe('chat-suggestions-off');
+      expect(reason?.textContent).toContain('Очистите поле');
       chips()[0]?.click();
       await settle();
       expect(field.value).toBe('Мой черновик');
       http.expectNone(CHAT);
 
       await typeText('   ');
-      expect(chips().every((chip) => !chip.disabled)).toBe(true);
+      expect(chips().every((chip) => chip.hasAttribute('aria-disabled'))).toBe(false);
+      expect(root.querySelector('[data-testid="chat-suggestions-off"]')).toBeNull();
     },
   );
 

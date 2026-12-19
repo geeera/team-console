@@ -16,9 +16,21 @@ const KEYS = ['stories.actionChip.one', 'stories.actionChip.two', 'stories.actio
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3)">
       <div tc-toggle-chip-group [attr.aria-label]="t('stories.actionChip.group')">
         @for (key of keys; track key) {
-          <button tc-action-chip [disabled]="disabled()" (click)="picked.set(t(key))">{{ t(key) }}</button>
+          <button
+            tc-action-chip
+            [off]="off()"
+            [attr.aria-describedby]="off() ? 'story-action-chip-why' : null"
+            (action)="picked.set(t(key))"
+          >
+            {{ t(key) }}
+          </button>
         }
       </div>
+      @if (off()) {
+        <p id="story-action-chip-why" style="margin: 0; font: var(--type-meta); color: var(--text-2)">
+          {{ t('stories.actionChip.offWhy') }}
+        </p>
+      }
       <p style="margin: 0; font-size: var(--fs-sm); color: var(--text-2)">
         {{ t('stories.actionChip.picked', { value: picked() }) }}
       </p>
@@ -27,7 +39,7 @@ const KEYS = ['stories.actionChip.one', 'stories.actionChip.two', 'stories.actio
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ActionChipStory {
-  readonly disabled = input(false);
+  readonly off = input(false);
   private readonly transloco = inject(TranslocoService);
   protected readonly keys = KEYS;
   protected readonly picked = signal('—');
@@ -38,22 +50,22 @@ class ActionChipStory {
 }
 
 interface StoryArgs {
-  readonly disabled: boolean;
+  readonly off: boolean;
 }
 
 const meta: Meta<StoryArgs> = {
   title: 'Kit/ActionChip',
   decorators: [moduleMetadata({ imports: [ActionChipStory] })],
-  args: { disabled: false },
-  render: (args) => ({ props: args, template: `<tc-story-action-chip [disabled]="disabled" />` }),
+  args: { off: false },
+  render: (args) => ({ props: args, template: `<tc-story-action-chip [off]="off" />` }),
 };
 
 export default meta;
 type Story = StoryObj<StoryArgs>;
 
 export const Suggestions: Story = {};
-/** #1532: off while the owner's own draft is in the composer — in place and named, never hovered. */
-export const Disabled: Story = { args: { disabled: true } };
+/** #1532, #1536: off while the owner's own draft is in the composer — focusable, `aria-disabled`, reason named. */
+export const Off: Story = { args: { off: true } };
 export const Dark: Story = { ...darkTheme };
 export const PultDay: Story = { ...pultDay };
 export const PultNight: Story = { ...pultNight };

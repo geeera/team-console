@@ -80,7 +80,8 @@
       "status": "¿Qué está en curso ahora?",
       "blockers": "¿Qué está frenando al equipo?",
       "nextSprint": "¿Qué hay previsto para el próximo sprint?",
-      "demo": "¿Qué mostrará en la demo?"
+      "demo": "¿Qué mostrará en la demo?",
+      "off": "Vacíe el campo para elegir un ejemplo"
     }
   },
   "notFound": {
@@ -2531,6 +2532,7 @@
       "one": "¿Qué está en curso ahora?",
       "two": "¿Qué está frenando al equipo?",
       "three": "¿Qué mostrará en la demo?",
+      "offWhy": "No disponible mientras el campo tenga texto",
       "picked": "Elegido: {{value}}"
     }
   },

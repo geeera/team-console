@@ -80,7 +80,8 @@
       "status": "What's in progress right now?",
       "blockers": "What is blocking the team?",
       "nextSprint": "What's planned for the next sprint?",
-      "demo": "What will you show at the demo?"
+      "demo": "What will you show at the demo?",
+      "off": "Clear the field to pick a suggestion"
     }
   },
   "notFound": {
@@ -2531,6 +2532,7 @@
       "one": "What's in progress right now?",
       "two": "What is blocking the team?",
       "three": "What will you show at the demo?",
+      "offWhy": "Unavailable while the field holds text",
       "picked": "Picked: {{value}}"
     }
   },

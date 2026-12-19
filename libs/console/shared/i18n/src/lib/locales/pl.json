@@ -80,7 +80,8 @@
       "status": "Co jest teraz w toku?",
       "blockers": "Co blokuje zespół?",
       "nextSprint": "Co jest zaplanowane na następny sprint?",
-      "demo": "Co zostanie pokazane na demo?"
+      "demo": "Co zostanie pokazane na demo?",
+      "off": "Wyczyść pole, aby wybrać przykład"
     }
   },
   "notFound": {
@@ -2531,6 +2532,7 @@
       "one": "Co jest teraz w toku?",
       "two": "Co blokuje zespół?",
       "three": "Co zostanie pokazane na demo?",
+      "offWhy": "Niedostępne, dopóki w polu jest tekst",
       "picked": "Wybrano: {{value}}"
     }
   },

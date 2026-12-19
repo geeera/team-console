@@ -80,7 +80,8 @@
       "status": "Woran wird gerade gearbeitet?",
       "blockers": "Was blockiert das Team?",
       "nextSprint": "Was ist für den nächsten Sprint geplant?",
-      "demo": "Was zeigen Sie in der Demo?"
+      "demo": "Was zeigen Sie in der Demo?",
+      "off": "Leeren Sie das Feld, um einen Vorschlag auszuwählen"
     }
   },
   "notFound": {
@@ -2531,6 +2532,7 @@
       "one": "Woran wird gerade gearbeitet?",
       "two": "Was blockiert das Team?",
       "three": "Was zeigen Sie in der Demo?",
+      "offWhy": "Nicht verfügbar, solange das Feld Text enthält",
       "picked": "Gewählt: {{value}}"
     }
   },

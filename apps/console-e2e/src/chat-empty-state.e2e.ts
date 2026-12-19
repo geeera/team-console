@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { CHAT_SUGGESTION_KEYS } from '@console/widgets/chat-thread/testing';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
@@ -12,13 +13,8 @@ import { localD1 } from './support/tracker-seed';
 
 const SLUG = 'team-console';
 const CHAT_PATH = `/api/v1/projects/${SLUG}/chat`;
-// The order of `CHAT_SUGGESTION_KEYS` (widgets/chat-thread): its barrel is Angular code the e2e runner cannot load.
-const SUGGESTION_KEYS = [
-  'chat.suggest.status',
-  'chat.suggest.blockers',
-  'chat.suggest.nextSprint',
-  'chat.suggest.demo',
-] as const;
+// #1536: shared with the widget through `@console/widgets/chat-thread/testing`, a plain-TS entry the e2e can load.
+const SUGGESTION_KEYS = CHAT_SUGGESTION_KEYS;
 
 /** Vertical room between the bottom of `upper` and the top of `lower`, in CSS pixels. */
 async function gapBetween(upper: Locator, lower: Locator): Promise<number> {
@@ -113,11 +109,17 @@ test("a chip never replaces the owner's own draft: the chips are off while the f
 
   const draft = 'Мой черновик';
   await field.fill(draft);
-  // Off, yet still in place and named: nothing moves while the owner types.
+  // Off, still in place and named, now with the reason too (#1536): the chips neither disappear nor shrink.
   for (const key of SUGGESTION_KEYS) {
-    await expect(group.getByRole('button', { name: ru(key) })).toBeDisabled();
+    const chip = group.getByRole('button', { name: ru(key) });
+    await expect(chip).toBeDisabled();
+    await expect(chip).toHaveAttribute('aria-describedby', 'chat-suggestions-off');
   }
-  expect((await composer.boundingBox())?.y).toBeCloseTo(before?.y ?? Number.NaN, 0);
+  const hint = page.getByTestId('chat-suggestions-off');
+  await expect(hint).toHaveAttribute('id', 'chat-suggestions-off');
+  await expect(hint).toHaveText(ru('chat.suggest.off'));
+  // The reason takes its own line, so the composer settles lower than before the draft was typed.
+  expect((await composer.boundingBox())?.y ?? 0).toBeGreaterThan(before?.y ?? 0);
   await expectAccessible(page, 'Chat, suggestions off over a draft');
 
   // A tap on an off chip changes nothing and sends nothing.
