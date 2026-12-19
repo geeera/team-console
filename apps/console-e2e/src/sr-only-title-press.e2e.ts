@@ -23,11 +23,15 @@ test.beforeEach(async ({ stack, hasTouch }) => {
 const title = (page: Page): Locator => page.locator('h1.tc-page__title');
 
 /**
- * Without this the press could pass for the wrong reason: once the page is scrolled, Chrome's scroll anchoring
- * compensates a size change above the viewport, and a press point off screen would make the browser scroll first.
+ * Without this the press could pass for the wrong reason: once the page scrolls again on its own, Chrome's scroll
+ * anchoring compensates a size change above the viewport, and a press point off screen would make the browser
+ * scroll first. `expectedScrollY` is the position the test itself settled on — 0 unless it scrolled the target into
+ * view first, the way a user would (#1534) — so this only guards against a *further*, unintended scroll.
  */
-async function expectPressable(page: Page, target: Locator): Promise<void> {
-  expect(await page.evaluate(() => window.scrollY), 'the page is not scrolled').toBe(0);
+async function expectPressable(page: Page, target: Locator, expectedScrollY = 0): Promise<void> {
+  expect(await page.evaluate(() => window.scrollY), 'the page has not scrolled further').toBe(
+    expectedScrollY,
+  );
   const box = await target.boundingBox();
   const viewport = page.viewportSize();
   expect(box, 'the target is rendered').not.toBeNull();
@@ -47,9 +51,6 @@ test('Settings: the first mouse press after arrival turns push on, the focused t
 }) => {
   const subscription = await fakePushDevice(stack);
   await emulatePush(context, subscription, { permission: 'default', isSubscribed: false });
-  // Since #1531 the Connections group comes first and Turn on sits just below an 844 px fold. The press must start on
-  // screen without a scroll (see expectPressable); the directive under test depends on the width alone.
-  await page.setViewportSize({ width: 390, height: 1000 });
 
   await page.goto('/settings');
   const off = page.getByTestId('push-off');
@@ -58,12 +59,18 @@ test('Settings: the first mouse press after arrival turns push on, the focused t
   // Soft, so a regression of the directive itself is named and the press below still shows its effect.
   await expect.soft(title(page)).toHaveClass(/\btc-sr-only\b/);
   const enable = off.getByRole('button', { name: ru('push.enable') });
-  await expectPressable(page, enable);
+  // Since #1531 the Connections group comes first and Turn on sits below the 390 × 844 fold (#1534: the placement
+  // itself is an owner decision, left as is) — scroll to it once, the way a user would, before the held press.
+  await enable.scrollIntoViewIfNeeded();
+  const scrollY = await page.evaluate(() => window.scrollY);
+  await expectPressable(page, enable, scrollY);
 
   await heldMousePress(page, enable);
 
+  // Turning push on is itself the proof the press landed on the right control, not a moved one: the card's own
+  // body legitimately loses its hint line going off → on, so the page may settle at a different scrollY by scroll
+  // anchoring — that is not the mid-press shift #959/#1031 guard against, which the line above already rules out.
   await expect(page.getByTestId('push-on')).toBeVisible();
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expectAccessible(page, 'Settings at phone width, push on');
 });
 

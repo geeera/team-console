@@ -135,7 +135,9 @@ describe('SettingsPage', () => {
     expect(runners.querySelector('a')?.getAttribute('href')).toBe('/settings/runners');
     expect(runners.querySelector('tc-icon')?.getAttribute('name')).toBe('server');
     expect(runners.textContent).toContain('Компьютеры, на которых команда выполняет задания');
-    expect(text('[data-testid="gh-connected"] h3')).toBe('Подключено как geeera');
+    expect(text('[data-testid="gh-connected"] h3')).toBe('');
+    // #1534: the card's own heading nests under the item's kicker (h3), rather than sitting beside it.
+    expect(text('[data-testid="gh-connected"] h4')).toBe('Подключено как geeera');
     expect(text('[data-testid="app-built-at"]')).toBe('2026-09-29T10:00:00.000Z');
   });
 
@@ -151,6 +153,12 @@ describe('SettingsPage', () => {
     const device = root().querySelector('[data-testid="device-group"]') as HTMLElement;
     expect(device.getAttribute('aria-describedby')).toBe('settings-device-lead');
     expect(root().textContent?.match(/только на этом устройстве/g)).toHaveLength(1);
+    // #1534: the group's aria-describedby is silent when focus lands straight on a radio, so each one carries it too.
+    const skinRadios = root().querySelectorAll('[data-testid="skin-section"] input[type="radio"]');
+    expect(skinRadios.length).toBeGreaterThan(0);
+    for (const input of Array.from(skinRadios)) {
+      expect(input.getAttribute('aria-describedby')).toBe('settings-device-lead');
+    }
   });
 
   it('switches the language without a reload and remembers it on the device (#4, #125)', async () => {

@@ -68,7 +68,7 @@ describe('GitHubConnectionCard', () => {
   it('connected: "Connected as {login}" from the Worker, the date and the app', async () => {
     await render(CONNECTED);
 
-    expect(root.querySelector('[data-testid="gh-connected"] h3')?.textContent?.trim()).toBe(
+    expect(root.querySelector('[data-testid="gh-connected"] h4')?.textContent?.trim()).toBe(
       'Подключено как geeera',
     );
     expect(root.textContent).toContain('С 28 сентября · приложение team-console-dev');
@@ -105,7 +105,7 @@ describe('GitHubConnectionCard', () => {
     const error = root.querySelector('[data-testid="gh-error"]') as HTMLElement;
     expect(error.getAttribute('role')).toBe('alert');
     expect(error.textContent).toContain('Консоль вернула неожиданный адрес для входа');
-    expect(document.activeElement).toBe(error.querySelector('h3'));
+    expect(document.activeElement).toBe(error.querySelector('h4'));
   });
 
   it('a connection lost while showing "connected" is a warning with Connect again', async () => {
@@ -113,7 +113,7 @@ describe('GitHubConnectionCard', () => {
     TestBed.inject(GitHubConnectionStore).noteNotConnected();
     await settle();
 
-    expect(root.querySelector('[data-testid="gh-lost"] h3')?.textContent?.trim()).toBe(
+    expect(root.querySelector('[data-testid="gh-lost"] h4')?.textContent?.trim()).toBe(
       'Подключение к GitHub потеряно',
     );
     expect(root.querySelector('[data-testid="gh-lost"] tc-connect-github-button')).not.toBeNull();
@@ -127,7 +127,7 @@ describe('GitHubConnectionCard', () => {
     http.expectOne(GITHUB_CONNECTION_URL).flush(CONNECTED);
     await settle();
 
-    expect(root.querySelector('[data-testid="gh-connected"] h3')?.textContent?.trim()).toBe(
+    expect(root.querySelector('[data-testid="gh-connected"] h4')?.textContent?.trim()).toBe(
       'Подключено как geeera',
     );
   });
@@ -171,7 +171,7 @@ describe('GitHubConnectionCard', () => {
     await settle();
 
     expect(root.querySelector('[data-testid="gh-error"]')).toBeNull();
-    expect(root.querySelector('[data-testid="gh-connected"] h3')?.textContent?.trim()).toBe(
+    expect(root.querySelector('[data-testid="gh-connected"] h4')?.textContent?.trim()).toBe(
       'Подключено как geeera',
     );
   });
@@ -194,10 +194,10 @@ describe('GitHubConnectionCard', () => {
 
       const notice = root.querySelector('[data-testid="gh-user-id-changed"]');
       expect(notice?.getAttribute('role')).toBe('alert');
-      expect(notice?.querySelector('h3')?.textContent?.trim()).toBe('Это другой аккаунт GitHub');
+      expect(notice?.querySelector('h4')?.textContent?.trim()).toBe('Это другой аккаунт GitHub');
       expect(notice?.textContent).toContain('Под логином geeera');
       expect(notice?.textContent).toContain('сначала нажмите «Отключить»');
-      expect(document.activeElement).toBe(notice?.querySelector('h3'));
+      expect(document.activeElement).toBe(notice?.querySelector('h4'));
       expect(root.querySelector('[data-testid="gh-error"]')).toBeNull();
       expect(root.querySelector('[data-testid="gh-connected"]')).not.toBeNull();
     });

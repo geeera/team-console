@@ -111,7 +111,8 @@ for (const screen of [
     // Settings focuses its heading on load; focus no longer reveals it (#1031), so this measures it focused too.
     const box = await heading.boundingBox();
     if (isPhone(page)) {
-      expect(box?.height ?? 0).toBeLessThanOrEqual(1);
+      // Subpixel layout rounding (#1534: 1.0000076 on the iphone project) — a hair over 1 is still "sr-only".
+      expect(box?.height ?? 0).toBeLessThanOrEqual(1 + 0.01);
     } else {
       expect(box?.height ?? 0).toBeGreaterThan(20);
     }

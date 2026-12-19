@@ -69,15 +69,13 @@ describe('ActionChip', () => {
     expect(chip2.tabIndex).not.toBe(-1);
   });
 
-  it('ignores a tap while off, both by click and by Enter', () => {
+  it('ignores a tap while off', () => {
+    // A native button turns an Enter keypress into its own `click` event; jsdom does not reproduce that
+    // translation, so there is nothing of it left to assert here — `onClick`'s guard is what this covers (#1534).
     const { fixture, chip } = render();
     fixture.componentInstance.off.set(true);
     fixture.detectChanges();
-    const chip2 = chip('two');
-    chip2.click();
-    expect(fixture.componentInstance.picked()).toBeNull();
-    // A native button turns an Enter keypress into a `click` event by itself.
-    chip2.dispatchEvent(new MouseEvent('click'));
+    chip('two').click();
     expect(fixture.componentInstance.picked()).toBeNull();
   });
 
