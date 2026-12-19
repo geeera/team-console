@@ -29,7 +29,9 @@
       [title]="'chat.emptyTitle' | transloco"
       [description]="(showsComposer() ? 'chat.emptyHint' : 'chat.emptyHintReadOnly') | transloco"
     />
-    }
+    } @if (!isEmpty()) {
+    <!-- #1536: the list, wake line and end marker only exist once there is a row — an explicit condition on
+         component state, not a CSS rule that happened to match their markup when they rendered nothing. -->
     <ol #list class="thread__list" data-testid="chat-messages">
       @for (message of store.messages(); track message.id) {
       <li class="thread__row" [attr.data-message-id]="message.id">
@@ -54,6 +56,7 @@
       (retry)="store.wakePm()"
     />
     <div #end class="thread__end" aria-hidden="true"></div>
+    }
   </div>
   @if (showsComposer()) {
   <div class="thread__composer">
@@ -69,14 +72,20 @@
       <button
         tc-action-chip
         data-testid="chat-suggestion"
-        [disabled]="suggestionsOff()"
-        (click)="suggest(key)"
+        [off]="suggestionsOff()"
+        [attr.aria-describedby]="suggestionsOff() ? 'chat-suggestions-off' : null"
+        (action)="suggest(key)"
       >
         {{ key | transloco }}
       </button>
       }
     </div>
-    }
+    @if (suggestionsOff()) {
+    <!-- #1536: focusable and off, never native `disabled` — the reason is read by screen readers too. -->
+    <p id="chat-suggestions-off" class="thread__suggestionsOff" data-testid="chat-suggestions-off">
+      {{ 'chat.suggest.off' | transloco }}
+    </p>
+    } }
     <tc-send-message [slug]="slug()" [name]="name()" />
   </div>
   } } @case ('loading') {

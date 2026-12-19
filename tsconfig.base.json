@@ -142,6 +142,7 @@
       "@console/entities/chat": ["./libs/console/entities/chat/src/index.ts"],
       "@console/features/send-message": ["./libs/console/features/send-message/src/index.ts"],
       "@console/widgets/chat-thread": ["./libs/console/widgets/chat-thread/src/index.ts"],
+      "@console/widgets/chat-thread/testing": ["./libs/console/widgets/chat-thread/src/testing/index.ts"],
       "@console/widgets/run-view": ["./libs/console/widgets/run-view/src/index.ts"],
       "@console/widgets/analytics-dashboard": ["./libs/console/widgets/analytics-dashboard/src/index.ts"],
       "@console/widgets/team-graph": ["./libs/console/widgets/team-graph/src/index.ts"],
