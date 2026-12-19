@@ -2245,7 +2245,9 @@
       "blockedBody": "O aplicativo não pode perguntar de novo. Permita-as nos ajustes.",
       "offline": "Sem conexão. Você poderá ativar as notificações quando a rede voltar.",
       "errorTitle": "Não foi possível ativar as notificações",
-      "errorBody": "O servidor não aceitou este dispositivo e nada foi salvo."
+      "errorBody": "O servidor não aceitou este dispositivo e nada foi salvo.",
+      "nestedKicker": "Um segundo Mac",
+      "nestedBody": "O título deste cartão é h4, porque já há um h3 acima."
     },
     "arrival": {
       "kind": "Pergunta",

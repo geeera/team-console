@@ -7,7 +7,7 @@ import { clippedBlocksOf, scrollRegionsOf, strayScrollsOf } from './support/scro
 import { apiClient, clearFakeMilestones, fakePost, seed } from './support/stack';
 import { openDesignFromCanvas } from './support/design-canvas';
 import { createItem, createSprint, switchToConsoleTracker } from './support/tracker-seed';
-import { fetchRoute } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /**
  * One scroll at a time (#274, root cause in the #275 spec), at 375×812 (iphone) and 1280×800 (desktop), the scroll
@@ -329,16 +329,16 @@ test("the phone's Projects sheet with a long list: Add project and Settings stay
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const projects = fetched.json() as Record<string, unknown>[];
-    const [first] = projects;
-    const extra = Array.from({ length: 30 }, (_, index) => ({
-      ...first,
-      slug: `extra-${index + 1}`,
-      repo: `geeera/extra-${index + 1}`,
-      displayName: `Extra project ${index + 1}`,
-    }));
-    await route.fulfill({ response: fetched.response, json: [...projects, ...extra] });
+    await rewriteJson<Record<string, unknown>[]>(route, (projects) => {
+      const [first] = projects;
+      const extra = Array.from({ length: 30 }, (_, index) => ({
+        ...first,
+        slug: `extra-${index + 1}`,
+        repo: `geeera/extra-${index + 1}`,
+        displayName: `Extra project ${index + 1}`,
+      }));
+      return [...projects, ...extra];
+    });
   });
   await page.goto('/needs-you');
   await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();

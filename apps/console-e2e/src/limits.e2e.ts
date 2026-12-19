@@ -183,10 +183,14 @@ test('a member sees no «Лимиты» entry, is told the page is the owner’s
     },
   );
 
+  const notices = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/notices');
   await page.goto('/overview');
   await expect(page.getByTestId('sidebar-limits')).toHaveCount(0);
   if (isPhone(testInfo)) {
-    // The sidebar never renders on the phone, so the check above proves nothing there (#1494).
+    // The sidebar never renders on the phone, so the check above proves nothing there (#1494). Wait for the
+    // member's notices read (403) to land before asserting absence, so a future regression that shows
+    // «Лимиты» only once that read resolves could not slip past (QA follow-up on #1495).
+    await notices;
     await page.getByRole('button', { name: ru('shell.openSwitcher') }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: ru('shell.analytics') })).toBeVisible();

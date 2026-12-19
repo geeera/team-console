@@ -1,11 +1,13 @@
 import type { APIResponse, Route } from '@playwright/test';
 
 /**
- * The one way a spec reads the Worker's answer as it passes through `page.route`.
+ * The one way a spec reads the Worker's answer as it passes through `page.route` or `context.route`.
  *
  * `route.fetch()` + `response.json()` + `route.fulfill({ response })` races the context closing: Playwright clears a
  * fetch body on disposal, so a late `fulfill({ response })` throws «Response has been disposed» (#1487). The body is
- * read once here and handed back to `fulfill` as bytes, so the browser gets exactly what the spec parsed.
+ * read once here and handed back to `fulfill` as bytes, so the browser gets exactly what the spec parsed. `fetchRoute`
+ * takes `route.fetch`'s own options (`headers`, `maxRedirects`) for the rarer handler that must change the outgoing
+ * request too (`access-headers.ts`'s context-wide route, #1504 item 2) — the race is the same either way.
  */
 
 /** A fetched answer whose body has been read once. */
@@ -22,8 +24,11 @@ export interface ForwardedBody {
   readonly body: Buffer;
 }
 
-export async function fetchRoute(route: Route): Promise<FetchedRoute> {
-  const response = await route.fetch();
+export async function fetchRoute(
+  route: Route,
+  options?: { headers?: Record<string, string>; maxRedirects?: number },
+): Promise<FetchedRoute> {
+  const response = await route.fetch(options);
   const body = await response.body();
   return {
     response,

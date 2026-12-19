@@ -2245,7 +2245,9 @@
       "blockedBody": "La aplicación no puede volver a preguntar. Permítalos en Configuración.",
       "offline": "Sin conexión. Podrá activar los avisos cuando vuelva la red.",
       "errorTitle": "No se pudieron activar los avisos",
-      "errorBody": "El servidor no aceptó este dispositivo y no se ha guardado nada."
+      "errorBody": "El servidor no aceptó este dispositivo y no se ha guardado nada.",
+      "nestedKicker": "Un segundo Mac",
+      "nestedBody": "El título de esta tarjeta es h4, porque ya hay un h3 encima."
     },
     "arrival": {
       "kind": "Pregunta",

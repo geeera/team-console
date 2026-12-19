@@ -6,7 +6,7 @@ import { ru } from './support/i18n';
 import { claimCheck, claimStatus, finishCheck, type E2eRunner } from './support/runner';
 import { turnOnPult } from './support/skin';
 import { seed, type Stack } from './support/stack';
-import { fetchRoute } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /**
  * The runner check on step 4b of the add-runner wizard (#1059 PR 3, UX §12) end to end. The happy paths run against
@@ -82,8 +82,7 @@ async function answerReads(page: Page, body: (check: RunnerCheckDto) => unknown)
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    await route.fulfill({ response: fetched.response, json: body(fetched.json() as RunnerCheckDto) });
+    await rewriteJson<RunnerCheckDto>(route, body);
   });
 }
 
@@ -390,12 +389,9 @@ test('a 403 on the start falls into the banner and leaves no «Проверит�
 
 test('a member gets no wizard and so no «Проверить» (review item 1)', async ({ page }) => {
   await page.route('**/api/v1/accounts', async (route) => {
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as { accounts: { role: string }[] };
-    await route.fulfill({
-      response: fetched.response,
-      json: { accounts: body.accounts.map((account) => ({ ...account, role: 'member' })) },
-    });
+    await rewriteJson<{ accounts: { role: string }[] }>(route, (body) => ({
+      accounts: body.accounts.map((account) => ({ ...account, role: 'member' })),
+    }));
   });
   await page.goto('/settings/runners');
   await expect(page.getByTestId('runners-forbidden')).toBeVisible();

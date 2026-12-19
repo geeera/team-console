@@ -1,4 +1,5 @@
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
+import { fetchRoute, forwarded } from './route-body';
 
 /**
  * The Cloudflare Access service token for a run against a target behind Access (stage, #142).
@@ -55,6 +56,10 @@ export function accessRunOptions(access: AccessHeaders | null): {
  * Registered first, so a spec's own `context.route`/`page.route` runs before it: one that ends with
  * `route.fallback()` reaches it, one that ends with `route.continue()` sends its request without the token (Access
  * then refuses it — closed, never leaked).
+ *
+ * This is a context-wide route, so the `lateRoutes` fixture's `page.unrouteAll()` does not reach it: the body is read
+ * once through `fetchRoute`/`forwarded`, same as every `page.route` handler, so a `fulfill` that runs after the test
+ * ends (the context closing) never touches a disposed response (#1487, #1504 item 2).
  */
 export async function routeAccessHeaders(
   context: BrowserContext,
@@ -66,8 +71,11 @@ export async function routeAccessHeaders(
       await route.fallback();
       return;
     }
-    const response = await route.fetch({ headers: { ...request.headers(), ...access }, maxRedirects: 0 });
-    await route.fulfill({ response });
+    const fetched = await fetchRoute(route, {
+      headers: { ...request.headers(), ...access },
+      maxRedirects: 0,
+    });
+    await route.fulfill(forwarded(fetched));
   });
 }
 

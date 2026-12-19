@@ -21,6 +21,13 @@ describe('fetchRoute', () => {
     expect(fetched.json<{ a: number }>()).toEqual({ a: 1 });
     expect(body).toHaveBeenCalledTimes(1);
   });
+
+  it('passes its options straight to route.fetch (a handler that must change the outgoing request too)', async () => {
+    const { route, calls } = routeAnswering({ a: 1 });
+    const options = { headers: { 'x-test': '1' }, maxRedirects: 0 };
+    await fetchRoute(route, options);
+    expect(calls.fetch).toHaveBeenCalledWith(options);
+  });
 });
 
 describe('observeRoute', () => {

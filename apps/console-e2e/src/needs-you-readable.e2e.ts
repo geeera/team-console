@@ -3,7 +3,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { settled } from './support/motion';
 import { seed } from './support/stack';
-import { meetsMinTap } from './support/tap-target';
+import { EPSILON_PX, meetsMinTap } from './support/tap-target';
 
 /**
  * Needs you readable on the phone (#204): the recommendation in plain words, details without markup, one title on
@@ -112,7 +112,7 @@ for (const screen of [
     const box = await heading.boundingBox();
     if (isPhone(page)) {
       // Subpixel layout rounding (#1534: 1.0000076 on the iphone project) — a hair over 1 is still "sr-only".
-      expect(box?.height ?? 0).toBeLessThanOrEqual(1 + 0.01);
+      expect(box?.height ?? 0).toBeLessThanOrEqual(1 + EPSILON_PX);
     } else {
       expect(box?.height ?? 0).toBeGreaterThan(20);
     }

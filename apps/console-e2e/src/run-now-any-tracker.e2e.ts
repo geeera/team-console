@@ -5,7 +5,7 @@ import { ru } from './support/i18n';
 import { claimStatus, enrolRunner } from './support/runner';
 import { apiClient, seed } from './support/stack';
 import { pickOption } from './support/select';
-import { fetchRoute } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /**
  * Run now and «Team jobs» on a project still on GitHub Issues (#775): the section shows on every project a runner may
@@ -30,8 +30,7 @@ async function routeJobs(page: Page, change: (list: JobListDto) => JobListDto): 
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    await route.fulfill({ response: fetched.response, json: change(fetched.json() as JobListDto) });
+    await rewriteJson<JobListDto>(route, change);
   });
 }
 
@@ -71,9 +70,7 @@ async function routeRunners(page: Page, runners: readonly RunnerDto[]): Promise<
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as RunnerListDto;
-    await route.fulfill({ response: fetched.response, json: { ...body, runners } });
+    await rewriteJson<RunnerListDto>(route, (body) => ({ ...body, runners }));
   });
 }
 
@@ -334,12 +331,12 @@ test('an API of another version: no or an unknown availability keeps the jobs an
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const { jobs, nextCursor } = fetched.json() as JobListDto;
-    await route.fulfill({
-      response: fetched.response,
-      json: { jobs, nextCursor, canRunNow: true, ...availability },
-    });
+    await rewriteJson<JobListDto>(route, ({ jobs, nextCursor }) => ({
+      jobs,
+      nextCursor,
+      canRunNow: true,
+      ...availability,
+    }));
   });
   await page.goto(BOARD);
   const runs = page.getByTestId('runs');

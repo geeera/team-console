@@ -3,7 +3,7 @@ import type { TeamStatusDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed, seedFakeRunLog, type Stack } from './support/stack';
-import { fetchRoute, forwarded } from './support/route-body';
+import { fetchRoute, forwarded, rewriteJson } from './support/route-body';
 
 /**
  * Environment setup (#104), split by #750: the console's own rows on the operator screen `/admin/environment/:env`,
@@ -365,12 +365,10 @@ test.describe('a project’s environment (/settings/projects/:slug/environment)'
     await seedFakeRunLog(stack);
     // Locally no slot has a trigger token; the status is told otherwise so Run now can be pressed and refused.
     await page.route(`**/api/v1/projects/${SLUG}/team/status*`, async (route) => {
-      const fetched = await fetchRoute(route);
-      const status = fetched.json() as TeamStatusDto;
-      await route.fulfill({
-        response: fetched.response,
-        json: { ...status, slots: status.slots.map((slot) => ({ ...slot, setup: 'present' })) },
-      });
+      await rewriteJson<TeamStatusDto>(route, (status) => ({
+        ...status,
+        slots: status.slots.map((slot) => ({ ...slot, setup: 'present' })),
+      }));
     });
     await page.goto(`/p/${SLUG}/questions`);
     await page.getByTestId('commands-open').click();

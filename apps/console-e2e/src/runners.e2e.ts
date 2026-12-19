@@ -7,7 +7,7 @@ import { ru } from './support/i18n';
 import { apiClient, seed, type Stack } from './support/stack';
 import { localD1 } from './support/tracker-seed';
 import { pickOption } from './support/select';
-import { fetchRoute } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /** Marks a runner suspect in the worker's local D1, as a sighting from a second address would. */
 async function markSuspect(workerIndex: number, runnerId: string): Promise<void> {
@@ -77,9 +77,7 @@ test.beforeEach(async ({ page, stack }) => {
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as Record<string, unknown>;
-    await route.fulfill({ response: fetched.response, json: { ...body, linuxInstall: null } });
+    await rewriteJson<Record<string, unknown>>(route, (body) => ({ ...body, linuxInstall: null }));
   });
 });
 
@@ -528,17 +526,12 @@ test('a runner under all projects says which projects it does not take for want 
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as RunnerListDto;
-    await route.fulfill({
-      response: fetched.response,
-      json: {
-        ...body,
-        runners: body.runners.map((runner) =>
-          runner.id === runnerId ? { ...runner, unattributedProjects: 2 } : runner,
-        ),
-      },
-    });
+    await rewriteJson<RunnerListDto>(route, (body) => ({
+      ...body,
+      runners: body.runners.map((runner) =>
+        runner.id === runnerId ? { ...runner, unattributedProjects: 2 } : runner,
+      ),
+    }));
   });
 
   await page.getByTestId('runners-refresh').click();
@@ -595,17 +588,12 @@ test('another owner’s subscription runner can lose projects but is not offered
       await route.fallback();
       return;
     }
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as RunnerListDto;
-    await route.fulfill({
-      response: fetched.response,
-      json: {
-        ...body,
-        runners: body.runners.map((runner) =>
-          runner.id === runnerId ? { ...runner, canWiden: true } : runner,
-        ),
-      },
-    });
+    await rewriteJson<RunnerListDto>(route, (body) => ({
+      ...body,
+      runners: body.runners.map((runner) =>
+        runner.id === runnerId ? { ...runner, canWiden: true } : runner,
+      ),
+    }));
   });
   await page.getByTestId('runners-refresh').click();
   await card.getByTestId('runner-edit-projects').click();
