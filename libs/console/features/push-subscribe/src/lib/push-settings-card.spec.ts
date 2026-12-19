@@ -60,7 +60,7 @@ describe('PushSettingsCard', () => {
     expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ endpoint: expect.any(String) }), 'ru');
     const on = byTestId('push-on');
     expect(on?.textContent).toContain('Уведомления на этом устройстве включены');
-    expect(document.activeElement).toBe(on?.querySelector('h3'));
+    expect(document.activeElement).toBe(on?.querySelector('h4'));
   });
 
   it('points iPhone Safari to the Home Screen steps in Settings › App instead of the button', async () => {

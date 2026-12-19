@@ -8,12 +8,12 @@
 </tc-state-block>
 } @default { @if (isUserIdChanged()) {
 <div tc-status-card tone="warning" role="alert" data-testid="gh-user-id-changed">
-  <h3 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.idChanged.title' | transloco }}</h3>
+  <h4 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.idChanged.title' | transloco }}</h4>
   <p tc-status-card-body>{{ 'settings.gh.idChanged.body' | transloco: { login: store.login() } }}</p>
 </div>
 } @if (errorKey(); as key) {
 <div tc-status-card tone="danger" role="alert" data-testid="gh-error">
-  <h3 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.error.title' | transloco }}</h3>
+  <h4 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.error.title' | transloco }}</h4>
   <p tc-status-card-body>{{ key | transloco: errorParams() }}</p>
   @if (!network.online()) {
   <p tc-status-card-note><tc-icon name="offline" size="sm" />{{ 'settings.gh.offline' | transloco }}</p>
@@ -25,9 +25,9 @@
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="check" size="sm" /></span>
     <div tc-status-card-who>
-      <h3 #title tc-status-card-title tabindex="-1">
+      <h4 #title tc-status-card-title tabindex="-1">
         {{ 'settings.gh.connected' | transloco: { login: store.login() } }}
-      </h3>
+      </h4>
       @if (store.connectedAt(); as connectedAt) {
       <p tc-status-card-meta>
         {{ 'settings.gh.connectedMeta' | transloco: { date: (connectedAt | localDay), app: store.appName() }
@@ -55,7 +55,7 @@
 <div tc-status-card tone="warning" data-testid="gh-lost">
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="alert" size="sm" /></span>
-    <h3 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.lost.title' | transloco }}</h3>
+    <h4 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.lost.title' | transloco }}</h4>
   </div>
   <p tc-status-card-body>{{ 'settings.gh.lost.body' | transloco }}</p>
   @if (!network.online()) {
@@ -67,7 +67,7 @@
 <div tc-status-card data-testid="gh-none">
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="link" size="sm" /></span>
-    <h3 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.none.title' | transloco }}</h3>
+    <h4 #title tc-status-card-title tabindex="-1">{{ 'settings.gh.none.title' | transloco }}</h4>
   </div>
   <p tc-status-card-body>{{ 'settings.gh.none.body' | transloco }}</p>
   @if (!network.online()) {

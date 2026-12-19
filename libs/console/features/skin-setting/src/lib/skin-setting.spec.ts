@@ -15,6 +15,7 @@ describe('SkinSetting', () => {
       providers: [provideConsoleI18n(), { provide: PERSISTED_STATE_STORAGE, useValue: storage }],
     });
     const fixture = TestBed.createComponent(SkinSetting);
+    fixture.componentRef.setInput('describedBy', 'device-lead');
     fixture.detectChanges();
     return { fixture, storage, store: TestBed.inject(PersistedStateStore) };
   }
@@ -32,6 +33,13 @@ describe('SkinSetting', () => {
     expect(root.querySelector('[data-testid="skin-pult"]')?.textContent).toContain('Пульт');
     expect(radio(root, 'pult').checked).toBe(true);
     expect(radio(root, 'classic').checked).toBe(false);
+  });
+
+  it('reaches "this device only" from each radio directly, not only from the group (#1534)', () => {
+    const { fixture } = setup();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(radio(root, 'classic').getAttribute('aria-describedby')).toBe('device-lead');
+    expect(radio(root, 'pult').getAttribute('aria-describedby')).toBe('device-lead');
   });
 
   it('stores the classic look on the device when chosen, and «Пульт» again when switched back', () => {

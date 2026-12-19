@@ -4,7 +4,7 @@
 <div tc-status-card data-testid="push-install">
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="add-square" size="sm" /></span>
-    <h3 #title tc-status-card-title tabindex="-1">{{ 'push.install.title' | transloco }}</h3>
+    <h4 #title tc-status-card-title tabindex="-1">{{ 'push.install.title' | transloco }}</h4>
   </div>
   <p tc-status-card-body>{{ 'push.install.body' | transloco }}</p>
   <!-- The steps live once on the page, in Settings › App, which owns installing (#761). -->
@@ -18,7 +18,7 @@
 <div tc-status-card data-testid="push-unsupported">
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="bell-off" size="sm" /></span>
-    <h3 #title tc-status-card-title tabindex="-1">{{ 'push.unsupported.title' | transloco }}</h3>
+    <h4 #title tc-status-card-title tabindex="-1">{{ 'push.unsupported.title' | transloco }}</h4>
   </div>
   <p tc-status-card-body>{{ 'push.unsupported.' + store.view() | transloco }}</p>
 </div>
@@ -26,7 +26,7 @@
 <div tc-status-card tone="warning" data-testid="push-denied">
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="bell-off" size="sm" /></span>
-    <h3 #title tc-status-card-title tabindex="-1">{{ 'push.denied.title' | transloco }}</h3>
+    <h4 #title tc-status-card-title tabindex="-1">{{ 'push.denied.title' | transloco }}</h4>
   </div>
   <p tc-status-card-body>{{ 'push.denied.body' | transloco }}</p>
   <p class="push__path" data-testid="push-denied-path">{{ deniedKey() | transloco: { host: siteHost } }}</p>
@@ -41,7 +41,7 @@
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="check" size="sm" /></span>
     <div tc-status-card-who>
-      <h3 #title tc-status-card-title tabindex="-1">{{ 'push.on.title' | transloco }}</h3>
+      <h4 #title tc-status-card-title tabindex="-1">{{ 'push.on.title' | transloco }}</h4>
       @if (store.since(); as since) {
       <p tc-status-card-meta>{{ 'push.on.meta' | transloco: { date: (since | localDay) } }}</p>
       }
@@ -106,7 +106,7 @@
 <div tc-status-card data-testid="push-off">
   <div tc-status-card-row>
     <span tc-status-card-mark aria-hidden="true"><tc-icon name="bell-off" size="sm" /></span>
-    <h3 #title tc-status-card-title tabindex="-1">{{ 'push.off.title' | transloco }}</h3>
+    <h4 #title tc-status-card-title tabindex="-1">{{ 'push.off.title' | transloco }}</h4>
   </div>
   <p tc-status-card-body>{{ 'push.off.body' | transloco }}</p>
   @if (store.failure(); as failure) {
