@@ -1,0 +1,15 @@
+/* #1532: the pill is the shared `.tc-chip-pill`; an action chip's words may wrap inside it. */
+:host {
+  padding-block: var(--space-1);
+  white-space: normal;
+  text-align: start;
+}
+
+/* Unavailable for now (a draft is in the field): still in place and named, never hovered. */
+:host(:disabled),
+:host(:disabled:hover) {
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: default;
+  opacity: var(--disabled-opacity);
+}

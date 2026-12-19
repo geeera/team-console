@@ -14,6 +14,7 @@ import {
 import { provideConsoleI18n } from '@console/shared/i18n';
 import { memoryPersistedStateStorage, PERSISTED_STATE_STORAGE } from '@console/shared/persisted-state';
 import { PROBLEM_TYPE_PREFIX } from '@shared/contracts';
+import type { ChatSuggestionAction } from './chat-suggestions';
 import { ChatThread } from './chat-thread';
 
 const SLUG = 'team-console';
@@ -22,11 +23,17 @@ const STATUS = chatStatusUrl(SLUG);
 
 @Component({
   imports: [ChatThread],
-  template: `<tc-chat-thread [slug]="slug()" name="Team Console" [canWrite]="canWrite()" />`,
+  template: `<tc-chat-thread
+    [slug]="slug()"
+    name="Team Console"
+    [canWrite]="canWrite()"
+    [suggestionAction]="suggestionAction()"
+  />`,
 })
 class Host {
   readonly slug = signal(SLUG);
   readonly canWrite = signal(true);
+  readonly suggestionAction = signal<ChatSuggestionAction>('fill');
 }
 
 /** The sentinel observer, driven by the case: `reach()` says the top came into view. */
@@ -112,6 +119,7 @@ describe('ChatThread', () => {
     expect(root.querySelector('[data-testid="chat-field"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="chat-empty"]')).toBeNull();
     expect(root.querySelector('[data-testid="chat-older"]')).toBeNull();
+    expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
   });
 
   it('says the thread is empty, and hides the composer for a member', async () => {
@@ -187,6 +195,96 @@ describe('ChatThread', () => {
       CHAT_FIXTURE_IDS.fourth,
     ]);
     expect(root.querySelector('[data-testid="chat-older"]')).toBeNull();
+  });
+
+  it('offers suggested first messages over the composer of an empty thread, in a named group of buttons', async () => {
+    const { root, settle, host, fixture } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    const group = root.querySelector('[data-testid="chat-suggestions"]') as HTMLElement;
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBe('Примеры первого сообщения');
+    const chips = [...group.querySelectorAll<HTMLButtonElement>('button[tc-action-chip]')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual([
+      'Что сейчас в работе?',
+      'Что мешает команде?',
+      'Что будет в следующем спринте?',
+      'Что покажете на демо?',
+    ]);
+    expect(chips.every((chip) => chip.type === 'button')).toBe(true);
+    // Chips come first in the composer block, so Tab reaches them before the field they fill.
+    expect(group.nextElementSibling?.tagName.toLowerCase()).toBe('tc-send-message');
+
+    host.canWrite.set(false);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
+  });
+
+  it('a tapped suggestion fills the composer and sends nothing by default', async () => {
+    const { root, settle } = await render();
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    root.querySelector<HTMLButtonElement>('[data-testid="chat-suggestion"]')?.click();
+    await settle();
+    const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+    expect(field.value).toBe('Что сейчас в работе?');
+    http.expectNone(CHAT);
+  });
+
+  it.each<ChatSuggestionAction>(['fill', 'send'])(
+    "with %s, the chips are off while the owner's own draft is in the field, and on again once it is cleared",
+    async (action) => {
+      const { root, settle, host } = await render();
+      host.suggestionAction.set(action);
+      http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+      await settle();
+      const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+      const chips = (): HTMLButtonElement[] => [
+        ...root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-suggestion"]'),
+      ];
+      const typeText = async (value: string): Promise<void> => {
+        field.value = value;
+        field.dispatchEvent(new Event('input'));
+        await settle();
+      };
+
+      await typeText('Мой черновик');
+      expect(chips()).toHaveLength(4);
+      expect(chips().every((chip) => chip.disabled)).toBe(true);
+      chips()[0]?.click();
+      await settle();
+      expect(field.value).toBe('Мой черновик');
+      http.expectNone(CHAT);
+
+      await typeText('   ');
+      expect(chips().every((chip) => !chip.disabled)).toBe(true);
+    },
+  );
+
+  it("with the switch on send, a tapped suggestion is sent as the owner's message", async () => {
+    const { root, settle, host } = await render();
+    host.suggestionAction.set('send');
+    http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+    http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+    await settle();
+    root.querySelector<HTMLButtonElement>('[data-testid="chat-suggestion"]')?.click();
+    await settle();
+    const request = http.expectOne(CHAT);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toMatchObject({ body: 'Что сейчас в работе?' });
+    request.flush(
+      {
+        message: ownerMessageFixture({ body: 'Что сейчас в работе?' }),
+        status: chatStatusFixture({ wake: 'queued', pending: 1 }),
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    await settle();
+    expect(rows(root)).toEqual([CHAT_FIXTURE_IDS.first]);
+    expect(root.querySelector('[data-testid="chat-suggestions"]')).toBeNull();
   });
 
   it('shows a sent message at once as sending, then as the stored row; a drop leaves it with Retry', async () => {

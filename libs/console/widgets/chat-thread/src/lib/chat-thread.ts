@@ -18,8 +18,15 @@ import {
   type PendingSend,
 } from '@console/entities/chat';
 import { SendMessage } from '@console/features/send-message';
-import { TranslocoPipe } from '@console/shared/i18n';
-import { Button, PinnedColumn, Spinner, StateBlock } from '@console/shared/ui';
+import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
+import { ActionChip, Button, PinnedColumn, Spinner, StateBlock, ToggleChipGroup } from '@console/shared/ui';
+import {
+  applySuggestion,
+  canApplySuggestion,
+  CHAT_SUGGESTION_ACTION,
+  CHAT_SUGGESTION_KEYS,
+  type ChatSuggestionAction,
+} from './chat-suggestions';
 import { ChatWakeLine, type ChatPauseLine } from './chat-wake-line';
 
 /** The element whose `scrollTop` moves `element`: the nearest scrolling ancestor, else the document's. */
@@ -46,11 +53,12 @@ interface ScrollAnchor {
  * the top comes into view (the scroll position kept), the one wake line under the last message, and the composer.
  * Composes `ChatStore`, `ChatMessageRow`, `ChatWakeLine` and `SendMessage`; the store is provided here, so the
  * composer and the rows share one thread. A member reads and never writes: the composer is hidden by `canWrite` or
- * after the Worker's 403.
+ * after the Worker's 403. An empty thread offers suggested first messages over the composer (#1532).
  */
 @Component({
   selector: 'tc-chat-thread',
   imports: [
+    ActionChip,
     Button,
     ChatMessageRow,
     ChatWakeLine,
@@ -58,6 +66,7 @@ interface ScrollAnchor {
     SendMessage,
     Spinner,
     StateBlock,
+    ToggleChipGroup,
     TranslocoPipe,
   ],
   providers: [ChatStore],
@@ -71,6 +80,8 @@ export class ChatThread {
   private readonly top = viewChild<ElementRef<HTMLElement>>('top');
   private readonly end = viewChild<ElementRef<HTMLElement>>('end');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  private readonly composer = viewChild(SendMessage);
+  private readonly transloco = inject(TranslocoService);
 
   readonly slug = input.required<string>();
   /** The project's display name, for the composer's placeholder and the paused lines. */
@@ -79,6 +90,15 @@ export class ChatThread {
   readonly canWrite = input(true);
   /** The runners' pause line for the owner (the board's #571 copy); `null` for a member or while unknown. */
   readonly pause = input<ChatPauseLine | null>(null);
+  /** What a suggested first message does when tapped; the default is the one switch in `chat-suggestions.ts`. */
+  readonly suggestionAction = input<ChatSuggestionAction>(CHAT_SUGGESTION_ACTION);
+
+  protected readonly suggestionKeys = CHAT_SUGGESTION_KEYS;
+  /** Off (still named and in place) while the owner's own draft is in the field, so nothing shifts as they type. */
+  protected readonly suggestionsOff = computed(() => {
+    const composer = this.composer();
+    return composer !== undefined && !canApplySuggestion(composer);
+  });
 
   protected readonly isEmpty = computed(
     () => this.store.messages().length === 0 && this.store.pending().length === 0,
@@ -168,6 +188,14 @@ export class ChatThread {
   }
 
   private observer: IntersectionObserver | null = null;
+
+  /** A suggested first message, tapped: into the composer (and sent, if the switch says so). */
+  protected async suggest(key: string): Promise<void> {
+    const composer = this.composer();
+    if (composer !== undefined) {
+      await applySuggestion(composer, this.transloco.translate(key), this.suggestionAction());
+    }
+  }
 
   /** The page before the oldest row, with the row kept where it is on screen. */
   async loadOlder(): Promise<void> {

@@ -79,3 +79,4 @@ export * from './lib/number-input/number-input';
 export * from './lib/search-field/search-field';
 export * from './lib/time-field/time-field';
 export * from './lib/toggle-chip/toggle-chip';
+export * from './lib/action-chip/action-chip';

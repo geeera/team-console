@@ -74,7 +74,14 @@
     "notSent": "No enviado. Reintentar",
     "emptyTitle": "Aún no hay nada",
     "emptyHint": "Cuéntele al PM lo que necesita: una tarea, una pregunta o una idea. La respuesta aparecerá aquí.",
-    "emptyHintReadOnly": "La conversación del equipo con el PM aparecerá aquí."
+    "emptyHintReadOnly": "La conversación del equipo con el PM aparecerá aquí.",
+    "suggest": {
+      "label": "Ejemplos de primer mensaje",
+      "status": "¿Qué está en curso ahora?",
+      "blockers": "¿Qué está frenando al equipo?",
+      "nextSprint": "¿Qué hay previsto para el próximo sprint?",
+      "demo": "¿Qué mostrará en la demo?"
+    }
   },
   "notFound": {
     "projectTitle": "Proyecto no encontrado",
@@ -2518,6 +2525,13 @@
       "duplicate": "Duplicar",
       "create": "Crear",
       "pressed": "Pulsado: {{action}}"
+    },
+    "actionChip": {
+      "group": "Ejemplos de mensajes",
+      "one": "¿Qué está en curso ahora?",
+      "two": "¿Qué está frenando al equipo?",
+      "three": "¿Qué mostrará en la demo?",
+      "picked": "Elegido: {{value}}"
     }
   },
   "review": {

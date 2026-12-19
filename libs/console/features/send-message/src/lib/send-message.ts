@@ -57,6 +57,8 @@ export class SendMessage {
   protected readonly maxLength = CHAT_BODY_MAX_CHARS;
   protected readonly draft = computed(() => this.drafts.projects()[this.slug()]?.chatDraft ?? '');
   protected readonly isEmpty = computed(() => this.draft().trim() === '');
+  /** The field holds the owner's own words: a suggested message must not replace them (#1532). */
+  readonly hasDraft = computed(() => !this.isEmpty());
   protected readonly isOffline = computed(() => !this.network.online());
   protected readonly isSending = computed(() => this.store.isSending());
   protected readonly isOff = computed(() => this.isOffline() || this.isSending());
@@ -101,6 +103,22 @@ export class SendMessage {
     if (this.pending !== null && this.pending.body !== value) {
       this.pending = null;
     }
+  }
+
+  /**
+   * Puts `text` in the draft (the persisted `chatDraft`, as typing would) and focuses the field with the caret at the
+   * end; nothing is sent. A suggested first message (#1532) arrives this way.
+   */
+  fill(text: string): void {
+    if (this.isSending()) {
+      return;
+    }
+    this.setText(text);
+    const field = this.field().nativeElement;
+    // The `[value]` binding catches up on the next render; the caret needs the text now.
+    field.value = text;
+    field.focus();
+    field.setSelectionRange(text.length, text.length);
   }
 
   async send(): Promise<void> {

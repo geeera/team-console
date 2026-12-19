@@ -74,7 +74,14 @@
     "notSent": "Nie wysłano. Ponów",
     "emptyTitle": "Na razie pusto",
     "emptyHint": "Można napisać do PM, czego potrzeba: zadanie, pytanie lub pomysł. Odpowiedź pojawi się tutaj.",
-    "emptyHintReadOnly": "Rozmowa zespołu z PM pojawi się tutaj."
+    "emptyHintReadOnly": "Rozmowa zespołu z PM pojawi się tutaj.",
+    "suggest": {
+      "label": "Przykłady pierwszej wiadomości",
+      "status": "Co jest teraz w toku?",
+      "blockers": "Co blokuje zespół?",
+      "nextSprint": "Co jest zaplanowane na następny sprint?",
+      "demo": "Co zostanie pokazane na demo?"
+    }
   },
   "notFound": {
     "projectTitle": "Nie znaleziono projektu",
@@ -2518,6 +2525,13 @@
       "duplicate": "Duplikuj",
       "create": "Utwórz",
       "pressed": "Naciśnięto: {{action}}"
+    },
+    "actionChip": {
+      "group": "Przykłady wiadomości",
+      "one": "Co jest teraz w toku?",
+      "two": "Co blokuje zespół?",
+      "three": "Co zostanie pokazane na demo?",
+      "picked": "Wybrano: {{value}}"
     }
   },
   "review": {

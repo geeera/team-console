@@ -74,7 +74,14 @@
     "notSent": "Nicht gesendet. Wiederholen",
     "emptyTitle": "Hier ist noch nichts",
     "emptyHint": "Sagen Sie dem PM, was Sie brauchen: eine Aufgabe, eine Frage oder eine Idee. Die Antwort erscheint hier.",
-    "emptyHintReadOnly": "Der Austausch des Teams mit dem PM erscheint hier."
+    "emptyHintReadOnly": "Der Austausch des Teams mit dem PM erscheint hier.",
+    "suggest": {
+      "label": "Beispiele für die erste Nachricht",
+      "status": "Woran wird gerade gearbeitet?",
+      "blockers": "Was blockiert das Team?",
+      "nextSprint": "Was ist für den nächsten Sprint geplant?",
+      "demo": "Was zeigen Sie in der Demo?"
+    }
   },
   "notFound": {
     "projectTitle": "Projekt nicht gefunden",
@@ -2518,6 +2525,13 @@
       "duplicate": "Duplizieren",
       "create": "Erstellen",
       "pressed": "Gedrückt: {{action}}"
+    },
+    "actionChip": {
+      "group": "Beispielnachrichten",
+      "one": "Woran wird gerade gearbeitet?",
+      "two": "Was blockiert das Team?",
+      "three": "Was zeigen Sie in der Demo?",
+      "picked": "Gewählt: {{value}}"
     }
   },
   "review": {

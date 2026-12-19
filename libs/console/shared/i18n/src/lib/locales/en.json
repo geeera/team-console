@@ -74,7 +74,14 @@
     "notSent": "Not sent. Retry",
     "emptyTitle": "Nothing here yet",
     "emptyHint": "Tell the PM what you need: a task, a question or an idea. The reply appears here.",
-    "emptyHintReadOnly": "The team's conversation with the PM appears here."
+    "emptyHintReadOnly": "The team's conversation with the PM appears here.",
+    "suggest": {
+      "label": "Suggested first messages",
+      "status": "What's in progress right now?",
+      "blockers": "What is blocking the team?",
+      "nextSprint": "What's planned for the next sprint?",
+      "demo": "What will you show at the demo?"
+    }
   },
   "notFound": {
     "projectTitle": "Project not found",
@@ -2518,6 +2525,13 @@
       "duplicate": "Duplicate",
       "create": "Create",
       "pressed": "Pressed: {{action}}"
+    },
+    "actionChip": {
+      "group": "Suggested messages",
+      "one": "What's in progress right now?",
+      "two": "What is blocking the team?",
+      "three": "What will you show at the demo?",
+      "picked": "Picked: {{value}}"
     }
   },
   "review": {
