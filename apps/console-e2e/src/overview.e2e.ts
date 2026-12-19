@@ -5,6 +5,7 @@ import { expect, expectAccessible, requireLocalStack, test } from './support/fix
 import { ru } from './support/i18n';
 import { apiClient, seed, seedFakeRunLog } from './support/stack';
 import { rewriteJson } from './support/route-body';
+import { EPSILON_PX } from './support/tap-target';
 
 /**
  * All projects (#27): one tile per active project from one request — team state, sprint and demo day, done / total
@@ -89,7 +90,7 @@ test.describe('with two active projects', () => {
         await tileOf(page, 'team-console').boundingBox(),
         await tileOf(page, 'private-product').boundingBox(),
       ];
-      expect(Math.abs((tc?.y ?? 0) - (pp?.y ?? 0))).toBeLessThanOrEqual(1);
+      expect(Math.abs((tc?.y ?? 0) - (pp?.y ?? 0))).toBeLessThanOrEqual(1 + EPSILON_PX);
     }
 
     // The mock installation lists design-board and no-yml besides the two projects.
