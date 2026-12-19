@@ -233,6 +233,37 @@ describe('ChatThread', () => {
     http.expectNone(CHAT);
   });
 
+  it.each<ChatSuggestionAction>(['fill', 'send'])(
+    "with %s, the chips are off while the owner's own draft is in the field, and on again once it is cleared",
+    async (action) => {
+      const { root, settle, host } = await render();
+      host.suggestionAction.set(action);
+      http.expectOne((r) => r.url === CHAT).flush({ messages: [], nextCursor: null });
+      http.expectOne(STATUS).flush(chatStatusFixture({ latestMessageId: null }));
+      await settle();
+      const field = root.querySelector('[data-testid="chat-field"]') as HTMLTextAreaElement;
+      const chips = (): HTMLButtonElement[] => [
+        ...root.querySelectorAll<HTMLButtonElement>('[data-testid="chat-suggestion"]'),
+      ];
+      const typeText = async (value: string): Promise<void> => {
+        field.value = value;
+        field.dispatchEvent(new Event('input'));
+        await settle();
+      };
+
+      await typeText('Мой черновик');
+      expect(chips()).toHaveLength(4);
+      expect(chips().every((chip) => chip.disabled)).toBe(true);
+      chips()[0]?.click();
+      await settle();
+      expect(field.value).toBe('Мой черновик');
+      http.expectNone(CHAT);
+
+      await typeText('   ');
+      expect(chips().every((chip) => !chip.disabled)).toBe(true);
+    },
+  );
+
   it("with the switch on send, a tapped suggestion is sent as the owner's message", async () => {
     const { root, settle, host } = await render();
     host.suggestionAction.set('send');

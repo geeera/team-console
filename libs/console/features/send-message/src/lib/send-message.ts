@@ -57,6 +57,8 @@ export class SendMessage {
   protected readonly maxLength = CHAT_BODY_MAX_CHARS;
   protected readonly draft = computed(() => this.drafts.projects()[this.slug()]?.chatDraft ?? '');
   protected readonly isEmpty = computed(() => this.draft().trim() === '');
+  /** The field holds the owner's own words: a suggested message must not replace them (#1532). */
+  readonly hasDraft = computed(() => !this.isEmpty());
   protected readonly isOffline = computed(() => !this.network.online());
   protected readonly isSending = computed(() => this.store.isSending());
   protected readonly isOff = computed(() => this.isOffline() || this.isSending());

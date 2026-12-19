@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { TranslocoService } from '@console/shared/i18n';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
@@ -16,7 +16,7 @@ const KEYS = ['stories.actionChip.one', 'stories.actionChip.two', 'stories.actio
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3)">
       <div tc-toggle-chip-group [attr.aria-label]="t('stories.actionChip.group')">
         @for (key of keys; track key) {
-          <button tc-action-chip (click)="picked.set(t(key))">{{ t(key) }}</button>
+          <button tc-action-chip [disabled]="disabled()" (click)="picked.set(t(key))">{{ t(key) }}</button>
         }
       </div>
       <p style="margin: 0; font-size: var(--fs-sm); color: var(--text-2)">
@@ -27,6 +27,7 @@ const KEYS = ['stories.actionChip.one', 'stories.actionChip.two', 'stories.actio
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ActionChipStory {
+  readonly disabled = input(false);
   private readonly transloco = inject(TranslocoService);
   protected readonly keys = KEYS;
   protected readonly picked = signal('—');
@@ -36,16 +37,23 @@ class ActionChipStory {
   }
 }
 
-const meta: Meta = {
+interface StoryArgs {
+  readonly disabled: boolean;
+}
+
+const meta: Meta<StoryArgs> = {
   title: 'Kit/ActionChip',
   decorators: [moduleMetadata({ imports: [ActionChipStory] })],
-  render: () => ({ template: `<tc-story-action-chip />` }),
+  args: { disabled: false },
+  render: (args) => ({ props: args, template: `<tc-story-action-chip [disabled]="disabled" />` }),
 };
 
 export default meta;
-type Story = StoryObj;
+type Story = StoryObj<StoryArgs>;
 
 export const Suggestions: Story = {};
+/** #1532: off while the owner's own draft is in the composer — in place and named, never hovered. */
+export const Disabled: Story = { args: { disabled: true } };
 export const Dark: Story = { ...darkTheme };
 export const PultDay: Story = { ...pultDay };
 export const PultNight: Story = { ...pultNight };

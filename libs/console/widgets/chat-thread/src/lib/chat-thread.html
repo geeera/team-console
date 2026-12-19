@@ -66,7 +66,12 @@
       [attr.aria-label]="'chat.suggest.label' | transloco"
     >
       @for (key of suggestionKeys; track key) {
-      <button tc-action-chip data-testid="chat-suggestion" (click)="suggest(key)">
+      <button
+        tc-action-chip
+        data-testid="chat-suggestion"
+        [disabled]="suggestionsOff()"
+        (click)="suggest(key)"
+      >
         {{ key | transloco }}
       </button>
       }

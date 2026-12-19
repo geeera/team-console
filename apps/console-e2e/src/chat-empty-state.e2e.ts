@@ -12,6 +12,7 @@ import { localD1 } from './support/tracker-seed';
 
 const SLUG = 'team-console';
 const CHAT_PATH = `/api/v1/projects/${SLUG}/chat`;
+// The order of `CHAT_SUGGESTION_KEYS` (widgets/chat-thread): its barrel is Angular code the e2e runner cannot load.
 const SUGGESTION_KEYS = [
   'chat.suggest.status',
   'chat.suggest.blockers',
@@ -88,6 +89,50 @@ test('an empty thread offers suggestions right above the composer; a chip fills 
   await page.reload();
   await expect(page.getByTestId('chat-field')).toHaveValue(text);
   await expect(page.getByTestId('chat-empty')).toBeVisible();
+  expect(posts).toEqual([]);
+});
+
+test("a chip never replaces the owner's own draft: the chips are off while the field holds text, on again once cleared", async ({
+  page,
+  stack,
+}) => {
+  await seed(stack, ['geeera/team-console']);
+  const posts = chatPosts(page);
+  await page.goto(`/p/${SLUG}/chat`);
+
+  const group = page.getByRole('group', { name: ru('chat.suggest.label') });
+  const chips = group.getByRole('button');
+  await expect(chips).toHaveCount(SUGGESTION_KEYS.length);
+  const field = page.getByTestId('chat-field');
+  const composer = page.locator('tc-send-message');
+  // The page's enter motion first: the measure is of the layout at rest.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== 'running'),
+  );
+  const before = await composer.boundingBox();
+
+  const draft = 'Мой черновик';
+  await field.fill(draft);
+  // Off, yet still in place and named: nothing moves while the owner types.
+  for (const key of SUGGESTION_KEYS) {
+    await expect(group.getByRole('button', { name: ru(key) })).toBeDisabled();
+  }
+  expect((await composer.boundingBox())?.y).toBeCloseTo(before?.y ?? Number.NaN, 0);
+  await expectAccessible(page, 'Chat, suggestions off over a draft');
+
+  // A tap on an off chip changes nothing and sends nothing.
+  await chips.first().click({ force: true });
+  await expect(field).toHaveValue(draft);
+  await expect(page.getByTestId('chat-messages').locator('tc-chat-message')).toHaveCount(0);
+  expect(posts).toEqual([]);
+
+  await field.fill('');
+  await expect(chips).toHaveCount(SUGGESTION_KEYS.length);
+  for (const key of SUGGESTION_KEYS) {
+    await expect(group.getByRole('button', { name: ru(key) })).toBeEnabled();
+  }
+  await chips.first().click();
+  await expect(field).toHaveValue(ru('chat.suggest.status'));
   expect(posts).toEqual([]);
 });
 

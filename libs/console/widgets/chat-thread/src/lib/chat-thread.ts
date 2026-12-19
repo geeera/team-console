@@ -22,6 +22,7 @@ import { TranslocoPipe, TranslocoService } from '@console/shared/i18n';
 import { ActionChip, Button, PinnedColumn, Spinner, StateBlock, ToggleChipGroup } from '@console/shared/ui';
 import {
   applySuggestion,
+  canApplySuggestion,
   CHAT_SUGGESTION_ACTION,
   CHAT_SUGGESTION_KEYS,
   type ChatSuggestionAction,
@@ -93,6 +94,11 @@ export class ChatThread {
   readonly suggestionAction = input<ChatSuggestionAction>(CHAT_SUGGESTION_ACTION);
 
   protected readonly suggestionKeys = CHAT_SUGGESTION_KEYS;
+  /** Off (still named and in place) while the owner's own draft is in the field, so nothing shifts as they type. */
+  protected readonly suggestionsOff = computed(() => {
+    const composer = this.composer();
+    return composer !== undefined && !canApplySuggestion(composer);
+  });
 
   protected readonly isEmpty = computed(
     () => this.store.messages().length === 0 && this.store.pending().length === 0,

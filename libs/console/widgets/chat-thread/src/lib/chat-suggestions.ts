@@ -20,16 +20,29 @@ export const CHAT_SUGGESTION_ACTION: ChatSuggestionAction = 'fill';
 
 /** The part of the composer a suggestion drives. */
 export interface SuggestionComposer {
+  /** Whether the field holds text the owner wrote (anything but whitespace). */
+  hasDraft(): boolean;
   fill(text: string): void;
   send(): Promise<void>;
 }
 
-/** Hands `text` to the composer as `action` says: always filled first, so a send goes through the persisted draft. */
+/** Whether a suggestion may act now: never over the owner's own draft, whichever the action. */
+export function canApplySuggestion(composer: SuggestionComposer): boolean {
+  return !composer.hasDraft();
+}
+
+/**
+ * Hands `text` to the composer as `action` says: always filled first, so a send goes through the persisted draft.
+ * Over a draft it does nothing at all — a script-set value cannot be undone, so the owner's words would be lost.
+ */
 export async function applySuggestion(
   composer: SuggestionComposer,
   text: string,
   action: ChatSuggestionAction,
 ): Promise<void> {
+  if (!canApplySuggestion(composer)) {
+    return;
+  }
   composer.fill(text);
   if (action === 'send') {
     await composer.send();
