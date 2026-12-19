@@ -176,14 +176,12 @@ test.describe('PWA updates', () => {
       .first()
       .click();
 
-    // The heal claims its guard at once but only reloads after clearing caches and unregistering the worker, so
-    // a `waitForRequest` for that one navigation raced those steps under load (#1529): this waits on the claim
-    // itself — recorded before the slower cleanup — and lets `expectBuildB` below absorb the rest of the heal.
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('tc.sw-recovery.v1')), { timeout: 20_000 })
-      .toMatch(/^\d+$/);
+    // A `waitForRequest` for the heal's one navigation raced its two async cleanup steps under load (#1529):
+    // this waits on `expectBuildB` instead, the condition that actually matters, then reads the heal's own
+    // guard — `localStorage` outlives the reload, so it is still there once the page has settled.
     await expectBuildB(page);
     await expect.poll(() => new URL(page.url()).searchParams.has('ngsw-bypass')).toBe(false);
+    expect(await page.evaluate(() => localStorage.getItem('tc.sw-recovery.v1'))).toMatch(/^\d+$/);
     // The old worker's caches went with it; whatever a fresh worker caches now is build B's.
     const oldChunks = await page.evaluate(async () => {
       const found: string[] = [];
