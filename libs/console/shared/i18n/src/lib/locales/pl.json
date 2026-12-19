@@ -2245,7 +2245,9 @@
       "blockedBody": "Aplikacja nie może zapytać ponownie. Należy zezwolić na nie w ustawieniach.",
       "offline": "Brak połączenia. Powiadomienia można włączyć, gdy sieć wróci.",
       "errorTitle": "Nie udało się włączyć powiadomień",
-      "errorBody": "Serwer nie przyjął tego urządzenia, nic nie zapisano."
+      "errorBody": "Serwer nie przyjął tego urządzenia, nic nie zapisano.",
+      "nestedKicker": "Drugi Mac",
+      "nestedBody": "Tytuł tej karty to h4, ponieważ powyżej jest już h3."
     },
     "arrival": {
       "kind": "Pytanie",

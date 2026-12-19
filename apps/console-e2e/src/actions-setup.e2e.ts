@@ -12,7 +12,7 @@ import { ru } from './support/i18n';
 import { meetsMinTap } from './support/tap-target';
 import { apiClient, seed, useApiKey } from './support/stack';
 import { pickOption } from './support/select';
-import { fetchRoute } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /**
  * The customer's GitHub Actions setup page (#759 PR 5) end to end. The local stack names `LOCAL_CONSOLE_ORIGIN` as its
@@ -337,12 +337,9 @@ test('ready: «Включить» switches on, focuses the summary; a not-ready 
 test('a member gets no setup row, and no readiness check is made', async ({ page }) => {
   // The seeded owner is replayed as a member of the same account (`GET …/dispatch` would answer a member 200 too).
   await page.route('**/api/v1/accounts', async (route) => {
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as { accounts: { role: string }[] };
-    await route.fulfill({
-      response: fetched.response,
-      json: { accounts: body.accounts.map((account) => ({ ...account, role: 'member' })) },
-    });
+    await rewriteJson<{ accounts: { role: string }[] }>(route, (body) => ({
+      accounts: body.accounts.map((account) => ({ ...account, role: 'member' })),
+    }));
   });
   const { calls } = await answerReadiness(page, () => problem(403, 'owner-only'));
   const accounts = page.waitForResponse('**/api/v1/accounts');

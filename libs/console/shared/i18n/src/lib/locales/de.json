@@ -2245,7 +2245,9 @@
       "blockedBody": "Die App kann nicht erneut fragen. Aktivieren Sie die Mitteilungen in den Einstellungen.",
       "offline": "Keine Verbindung. Mitteilungen lassen sich einschalten, sobald das Netz wieder da ist.",
       "errorTitle": "Mitteilungen konnten nicht eingeschaltet werden",
-      "errorBody": "Der Server hat dieses Gerät nicht akzeptiert, nichts wurde gespeichert."
+      "errorBody": "Der Server hat dieses Gerät nicht akzeptiert, nichts wurde gespeichert.",
+      "nestedKicker": "Ein zweiter Mac",
+      "nestedBody": "Der Titel dieser Karte ist h4, weil darüber bereits ein h3 steht."
     },
     "arrival": {
       "kind": "Frage",

@@ -12,6 +12,7 @@ import { StatusCard, type StatusCardTone } from './status-card';
       [live]="live()"
       loadingLabel="Checking notifications…"
     >
+      <!-- h3 is this fixture's own choice, not a requirement: the card takes whatever level the host gives it. -->
       <h3 tc-status-card-title>Notifications are on</h3>
       <p tc-status-card-body>Since 2 October</p>
     </section>

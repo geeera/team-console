@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { fakeComments, seed } from './support/stack';
-import { fetchRoute, forwarded } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /**
  * Approve team recommendations in one go (#220): from Needs you, the safe scope questions (#72, #90007) are listed
@@ -57,23 +57,27 @@ test('one dropped item stays with Try again; approved cards leave Needs you, eac
   let posts = 0;
   await page.route(BATCH, async (route) => {
     posts += 1;
-    const fetched = await fetchRoute(route);
-    if (posts > 1) {
-      await route.fulfill(forwarded(fetched));
-      return;
-    }
-    // The Worker wrote both; the answer says GitHub dropped #90007, as a 502 on its comment would.
-    const body = fetched.json() as { results: { number: number }[] };
-    const results = body.results.map((result) =>
-      result.number === 90007
-        ? {
-            number: 90007,
-            ok: false,
-            problem: { type: 'https://team-console/problems/github-unavailable', title: 'x', status: 502 },
-          }
-        : result,
-    );
-    await route.fulfill({ response: fetched.response, json: { results } });
+    await rewriteJson<{ results: { number: number }[] }>(route, (body) => {
+      if (posts > 1) {
+        return body;
+      }
+      // The Worker wrote both; the answer says GitHub dropped #90007, as a 502 on its comment would.
+      return {
+        results: body.results.map((result) =>
+          result.number === 90007
+            ? {
+                number: 90007,
+                ok: false,
+                problem: {
+                  type: 'https://team-console/problems/github-unavailable',
+                  title: 'x',
+                  status: 502,
+                },
+              }
+            : result,
+        ),
+      };
+    });
   });
   await page.goto('/needs-you');
   await page.getByTestId('batch-approve').click();

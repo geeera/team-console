@@ -5,11 +5,14 @@ export type StatusCardTone = 'neutral' | 'success' | 'warning' | 'danger';
 /**
  * A Settings block that states how one connection stands on this device or account (#24 GitHub, #36 notifications):
  * a round mark, a serif title, a body, and the block's actions. The tone colours the mark and the edge and always
- * repeats what the title says. The caller owns the heading element (level and focus); the parts are attributes.
- * `live` marks running work with the «Пульт» glow, as Card's does (#1182); the card still says so in words.
- * `loading` shows the skeleton row with `loadingLabel` for screen readers instead of the content.
+ * repeats what the title says. The caller owns the heading element entirely — level and focus — so `tc-status-card-
+ * title` is not tied to one level: it nests under whatever heading the host page already has (`h3` on its own, `h4`
+ * when Settings' item kicker is the `h3` above it, #1534). `live` marks running work with the «Пульт» glow, as
+ * Card's does (#1182); the card still says so in words. `loading` shows the skeleton row with `loadingLabel` for
+ * screen readers instead of the content.
  *
  * ```html
+ * <!-- the level below is this host's own choice; a caller nested under another heading uses the next level down -->
  * <div tc-status-card tone="success">
  *   <div tc-status-card-row>
  *     <span tc-status-card-mark aria-hidden="true"><tc-icon name="check" size="sm" /></span>

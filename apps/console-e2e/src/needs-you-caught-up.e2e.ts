@@ -3,7 +3,7 @@ import type { NeedsYouDto, TeamState, TeamStatusDto } from '@shared/contracts';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { seed } from './support/stack';
-import { fetchRoute, forwarded } from './support/route-body';
+import { fetchRoute, forwarded, rewriteJson } from './support/route-body';
 
 /**
  * #1423 C1/C3 on the mock stack (team-console with a sprint, private-product without one and with project.yml that
@@ -22,9 +22,7 @@ test.beforeAll(async ({ stack }) => {
 /** The stack's own Needs-you read with its cards taken out: every project's rows stay as the Worker reports them. */
 async function serveNoQuestions(page: Page): Promise<void> {
   await page.route(NEEDS_YOU, async (route) => {
-    const fetched = await fetchRoute(route);
-    const body = fetched.json() as NeedsYouDto;
-    await route.fulfill({ response: fetched.response, json: { ...body, items: [] } });
+    await rewriteJson<NeedsYouDto>(route, (body) => ({ ...body, items: [] }));
   });
 }
 
@@ -91,15 +89,10 @@ test('#1423 S9a C3: a paused or failing team’s empty Questions says so with wh
   let state: TeamState = 'paused-by-owner';
   // The stack's own reads, with no questions and the team's state as the case needs it.
   await page.route('**/api/v1/projects/team-console/questions', async (route) => {
-    const fetched = await fetchRoute(route);
-    await route.fulfill({ response: fetched.response, json: { ...(fetched.json() as object), items: [] } });
+    await rewriteJson<Record<string, unknown>>(route, (body) => ({ ...body, items: [] }));
   });
   await page.route('**/api/v1/projects/team-console/team/status', async (route) => {
-    const fetched = await fetchRoute(route);
-    await route.fulfill({
-      response: fetched.response,
-      json: { ...(fetched.json() as TeamStatusDto), state },
-    });
+    await rewriteJson<TeamStatusDto>(route, (body) => ({ ...body, state }));
   });
 
   await page.goto('/p/team-console/questions');
@@ -123,8 +116,7 @@ test('#1423 S9a C3: a paused or failing team’s empty Questions says so with wh
 /** The stack's own Questions read with nothing in it, so the project's empty state shows. */
 async function serveNoProjectQuestions(page: Page): Promise<void> {
   await page.route('**/api/v1/projects/team-console/questions', async (route) => {
-    const fetched = await fetchRoute(route);
-    await route.fulfill({ response: fetched.response, json: { ...(fetched.json() as object), items: [] } });
+    await rewriteJson<Record<string, unknown>>(route, (body) => ({ ...body, items: [] }));
   });
 }
 
@@ -139,11 +131,7 @@ test('#1423 S9b C3: before the team status is read the empty Questions stay neut
   let isAnswered = false;
   await page.route('**/api/v1/projects/team-console/team/status', async (route) => {
     await held;
-    const fetched = await fetchRoute(route);
-    await route.fulfill({
-      response: fetched.response,
-      json: { ...(fetched.json() as TeamStatusDto), state: 'running' },
-    });
+    await rewriteJson<TeamStatusDto>(route, (body) => ({ ...body, state: 'running' }));
     isAnswered = true;
   });
 

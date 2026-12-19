@@ -2245,7 +2245,9 @@
       "blockedBody": "The app can’t ask again. Allow them in settings.",
       "offline": "You’re offline. Notifications can be turned on when you’re back online.",
       "errorTitle": "Couldn’t turn notifications on",
-      "errorBody": "The server didn’t accept this device, so nothing was saved."
+      "errorBody": "The server didn’t accept this device, so nothing was saved.",
+      "nestedKicker": "A second Mac",
+      "nestedBody": "This card’s title is h4, because an h3 already sits above it."
     },
     "arrival": {
       "kind": "Question",

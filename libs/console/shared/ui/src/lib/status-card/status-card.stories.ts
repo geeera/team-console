@@ -47,6 +47,20 @@ const states = `
       <h3 tc-status-card-title>{{ 'stories.statusCard.errorTitle' | transloco }}</h3>
       <p tc-status-card-body>{{ 'stories.statusCard.errorBody' | transloco }}</p>
     </div>
+    <!--
+      The title's heading level follows the host, not the card: Settings nests this block under its own h3 item
+      kicker, so the card's title here is h4 (github-connection-card, push-settings-card, #1534).
+    -->
+    <section>
+      <h3>{{ 'stories.statusCard.nestedKicker' | transloco }}</h3>
+      <div tc-status-card tone="success">
+        <div tc-status-card-row>
+          <span tc-status-card-mark aria-hidden="true"><tc-icon name="check" size="sm" /></span>
+          <h4 tc-status-card-title>{{ 'stories.statusCard.onTitle' | transloco }}</h4>
+        </div>
+        <p tc-status-card-body>{{ 'stories.statusCard.nestedBody' | transloco }}</p>
+      </div>
+    </section>
   </div>
 `;
 

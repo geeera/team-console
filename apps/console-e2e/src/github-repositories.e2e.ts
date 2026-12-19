@@ -8,7 +8,7 @@ import { expectSetupChecklistWithNoDialog } from './support/add-flow';
 import { expect, expectAccessible, requireLocalStack, test } from './support/fixtures';
 import { ru } from './support/i18n';
 import { apiClient, seed } from './support/stack';
-import { fetchRoute, forwarded } from './support/route-body';
+import { rewriteJson } from './support/route-body';
 
 /**
  * #194 on the mock stack: the Add project sheet (#1423 O2, opened from All projects) lists the repositories of the
@@ -200,15 +200,11 @@ test('#348: a private repository wears a lock badge with a hint, and rows new af
   ];
   // Only the owner's «Обновить» (`?fresh=1`) brings the two new repositories; the first load is the stack's own list.
   await page.route(`**${INSTALLATION_REPOSITORIES_URL}*`, async (route) => {
-    const fetched = await fetchRoute(route);
-    if (new URL(route.request().url()).search !== '?fresh=1') {
-      await route.fulfill(forwarded(fetched));
-      return;
-    }
-    const body = fetched.json() as InstallationRepositoriesDto;
-    await route.fulfill({
-      response: fetched.response,
-      json: { ...body, repositories: [...body.repositories, ...arrivals] },
+    await rewriteJson<InstallationRepositoriesDto>(route, (body) => {
+      if (new URL(route.request().url()).search !== '?fresh=1') {
+        return body;
+      }
+      return { ...body, repositories: [...body.repositories, ...arrivals] };
     });
   });
   await openAddProject(page);
@@ -254,12 +250,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
     // The installation's list is stretched in the browser: the api's mock repositories stay as other specs expect.
     await page.route(`**${INSTALLATION_REPOSITORIES_URL}*`, async (route) => {
-      const fetched = await fetchRoute(route);
-      const body = fetched.json() as InstallationRepositoriesDto;
-      await route.fulfill({
-        response: fetched.response,
-        json: { ...body, repositories: [...LONG_ROWS, ...body.repositories] },
-      });
+      await rewriteJson<InstallationRepositoriesDto>(route, (body) => ({
+        ...body,
+        repositories: [...LONG_ROWS, ...body.repositories],
+      }));
     });
     await openAddProject(page);
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
