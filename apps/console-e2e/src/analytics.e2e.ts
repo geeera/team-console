@@ -699,7 +699,7 @@ test('a member reads the numbers with no money and no runner names, on the page 
 test('a project with nothing counted yet shows the empty state, with no scope or period to pick (#1423 C5)', async ({
   page,
   stack,
-}) => {
+}, testInfo) => {
   await seed(stack, [`geeera/${API_KEY.slug}`]);
   // The page is ink in both themes; the light one is where the primary button lost its contrast (#1221).
   await page.emulateMedia({ colorScheme: 'light' });
@@ -715,6 +715,21 @@ test('a project with nothing counted yet shows the empty state, with no scope or
     return [style.color, style.backgroundColor];
   });
   expect(contrast(ink, fill), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+  if (isPhone(testInfo)) {
+    // #1527: under the sidebar's width the h1 is sr-only too, so the header draws nothing here; its top gap must
+    // not survive that — the empty state sits right under the page's own top padding, not a blank band below it.
+    const host = page.locator('tc-analytics-page');
+    const hostBox = await host.boundingBox();
+    const paddingTop = await host.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).paddingTop),
+    );
+    const empty = await page.getByTestId('analytics-empty').boundingBox();
+    if (hostBox === null || empty === null) throw new Error('the page or the empty state has no box');
+    expect(
+      empty.y - (hostBox.y + paddingTop),
+      'no gap above the empty state beyond the page padding',
+    ).toBeLessThan(2);
+  }
   await expectAccessible(page, 'Analytics, empty');
 });
 

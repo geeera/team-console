@@ -210,6 +210,36 @@ describe('camera', () => {
       expect(camera.k).toBe(floor);
     });
 
+    it('#1527: keeps every waiting frame in view at the floor when the corner dodge alone pushed it below it', () => {
+      // Both waiting frames fit the viewport well above the floor on their own (`whole`); only the corner-avoidance
+      // step, which only ever steps the zoom further down than that plain fit, lands below it here. Centring only on
+      // `focus` at the floor (the pre-#1527 behaviour) then cut the second frame at the canvas edge.
+      const row = [
+        { x: 0, y: 0, w: 900, h: 300 },
+        { x: 1000, y: 0, w: 900, h: 300 },
+      ];
+      // Dense bands above and below the row so that centring, a top pin or a bottom pin each still leaves some
+      // band inside the corner at the plain fit's zoom, forcing the corner dodge to shrink further to clear it.
+      const bandAbove = [-1, 0, 1, 2].map((column) => ({ x: column * 1000, y: -1200, w: 900, h: 1100 }));
+      const bandBelow = [-1, 0, 1, 2].map((column) => ({ x: column * 1000, y: 400, w: 900, h: 1100 }));
+      const all = { x: 0, y: 0, w: 1900, h: 300 };
+      const corner = { w: 240, h: 160 };
+      const frames = [...row, ...bandAbove, ...bandBelow];
+      const whole = cameraFor(all, VIEWPORT, 20);
+      const clear = cameraClearOf(all, VIEWPORT, 20, corner, frames);
+      expect(clear.k).toBeLessThan(whole.k);
+      const floor = (clear.k + whole.k) / 2;
+      const camera = cameraReadableOf(all, row[0] as (typeof row)[0], VIEWPORT, 20, corner, frames, floor);
+      expect(camera.k).toBe(floor);
+      for (const frame of row) {
+        const shown = screenRectOf(frame, camera);
+        expect(shown.x, 'left edge').toBeGreaterThanOrEqual(-0.5);
+        expect(shown.x + shown.w, 'right edge').toBeLessThanOrEqual(VIEWPORT.w + 0.5);
+        expect(shown.y, 'top edge').toBeGreaterThanOrEqual(-0.5);
+        expect(shown.y + shown.h, 'bottom edge').toBeLessThanOrEqual(VIEWPORT.h + 0.5);
+      }
+    });
+
     it('is the zoom where a frame title reaches the kit’s smallest text, inside «Обзор»', () => {
       expect(READABLE_ZOOM).toBeCloseTo(SMALLEST_TEXT_PX / FRAME_TITLE_PX);
       expect(READABLE_ZOOM).toBeGreaterThanOrEqual(MAP_BELOW);

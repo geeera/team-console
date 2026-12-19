@@ -57,6 +57,21 @@ async function expectNoSidewaysOverflow(page: Page, what: string): Promise<void>
   expect(await page.evaluate(sidewaysOverflowOf), `${what}: nothing past the viewport sideways`).toEqual([]);
 }
 
+/**
+ * The content that only exists once a path has finished loading (#1527): waiting for the shared `loading`
+ * marker to be gone can pass before it has even appeared (a race at navigation's start), and the chat thread
+ * never used that testid anyway (its own `chat-loading`). A per-page marker that only renders once the data has
+ * arrived has no such race. The board's tab list only exists under the sidebar's width (`tc-tabs [enabled]`), so
+ * the board's own host element, not the tablist role, is the marker that holds at every width; the chat
+ * thread's `<ol>` can be empty (no messages yet) and collapse to nothing, so the thread section around it, not
+ * the list itself, is the marker there.
+ */
+function loadedMarkerOf(page: Page, path: string): Locator {
+  if (path === '/overview') return page.getByTestId('overview-list');
+  if (path.endsWith('/chat')) return page.getByTestId('chat-thread');
+  return page.locator('tc-tabs.board__sections');
+}
+
 test.describe('narrow and tablet layouts (#1518)', () => {
   // Seeded per test, not per describe: the run page's tests below seed another database on the same worker.
   test.beforeEach(async ({ page, stack }, testInfo) => {
@@ -110,8 +125,9 @@ test.describe('narrow and tablet layouts (#1518)', () => {
       await expect(name).toBeVisible();
       // Measured on the loaded board only: while it still says «Загружаем доску…» the space's Commands has not
       // joined the bar yet, so the controls collected below would not be the ones the row has to hold (#1523).
-      await expect(page.getByTestId('loading')).toHaveCount(0);
-      // The tab list is there with a sprint and without one (private-product has none).
+      // The tab list only renders once the board has loaded (#1527: unlike the shared `loading` testid being
+      // gone, which can pass before it has even appeared), with a sprint and without one (private-product has
+      // none).
       await expect(page.getByRole('tablist', { name: ru('board.tabs.label') })).toBeVisible();
       await expect(bar.getByTestId('commands-open')).toBeVisible();
       await settled(page);
@@ -135,9 +151,10 @@ test.describe('narrow and tablet layouts (#1518)', () => {
       for (const path of ['/overview', BOARD, '/p/private-product/board', '/p/team-console/chat']) {
         await page.goto(path);
         await expect(page.locator('#tc-main')).toBeVisible();
-        await page.waitForLoadState('networkidle');
-        // All projects and the board measure their loaded screen, not the loading state before it (#1523).
-        await expect(page.getByTestId('loading')).toHaveCount(0);
+        // All projects, the board and chat measure their loaded screen, not the loading state before it
+        // (#1423 S10c, #1527): a per-page marker instead of the shared `loading` testid being gone, which can
+        // pass before it has even appeared.
+        await expect(loadedMarkerOf(page, path)).toBeVisible();
         await settled(page);
         await expectNoSidewaysOverflow(page, `${path} at ${String(width)}`);
       }

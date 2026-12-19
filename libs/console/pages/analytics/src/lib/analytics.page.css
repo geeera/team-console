@@ -71,6 +71,17 @@
   margin-block-start: 0;
 }
 
+/* #1527: below the sidebar's width an empty account hides the period line and the controls, and with the h1 also
+   visually hidden there (`tcSrOnlyWithTopBar`) the header draws nothing — yet the host's `gap` still opened a blank
+   band above the dashboard. Taking the header out of the flex flow removes that band; the h1 stays in the DOM and
+   the accessibility tree (`position`, unlike `display: none`, never does). Above the breakpoint the h1 is the
+   header's own visible title, so the rule only applies where the header can in fact render empty. */
+@media (max-width: 899.98px) {
+  .page__head--empty {
+    position: absolute;
+  }
+}
+
 .page__controls {
   display: flex;
   flex-wrap: wrap;
